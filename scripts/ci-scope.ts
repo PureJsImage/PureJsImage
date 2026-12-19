@@ -19,6 +19,7 @@ const full = {
   tests: '',
   docs: false,
   docsOnly: false,
+  measurementSite: true,
   example: false,
   integrations: true,
   formats,
@@ -65,6 +66,23 @@ const codecFamily = (path: string) => {
   return undefined
 }
 
+// These pages run against the built Astro site, outside the library browser suites.
+const isMeasurementDemo = (path: string) =>
+  path === 'docs-astro/src/pages/measurements/v1/[sample].ts' ||
+  path.startsWith('browser-tests/site/') ||
+  path.startsWith('docs-astro/src/scripts/measurements/') ||
+  path.startsWith('docs-astro/public/measurements/') ||
+  path.startsWith('docs-astro/src/data/measurement-') ||
+  path === 'docs-astro/src/layouts/MeasurementLayout.astro' ||
+  /^docs-astro\/src\/components\/(MeasurementVerifier|SpectralWorkbench|StackConversionLab)\.astro$/u.test(
+    path,
+  ) ||
+  /^docs-astro\/src\/pages\/scientific\/(raman|eds|measurements|ome-zarr-writing|reproducibility)\.astro$/u.test(
+    path,
+  ) ||
+  path === 'docs-astro/src/styles/spectral-workbench.css' ||
+  path === 'scripts/measurement-site-samples.ts'
+
 export const ciPlan = (paths: readonly string[]) => {
   if (!paths.length || paths.length > 100) return full
   const tests = new Set<string>()
@@ -72,10 +90,17 @@ export const ciPlan = (paths: readonly string[]) => {
   const codecs = new Set<string>()
   let docs = false
   let site = false
+  let demoFiles = 0
   let example = false
   let integrations = false
   for (const path of paths) {
-    if (!/^[a-zA-Z0-9_./-]+$/u.test(path) || path.length > 250) return full
+    if (path.length > 250) return full
+    if (isMeasurementDemo(path)) {
+      demoFiles++
+      site = true
+      continue
+    }
+    if (!/^[a-zA-Z0-9_./-]+$/u.test(path)) return full
     if (path === 'CHANGELOG.md') continue
     const codec = codecFamily(path)
     const related = exampleTests[path]
@@ -104,7 +129,10 @@ export const ciPlan = (paths: readonly string[]) => {
         path === 'docs-astro/public/fixtures/exif/orientation-6.jpg'
       )
         integrations = true
-    } else if (/^(README|CONTRIBUTING|docs\/.+|examples\/.+\/README)\.md$/u.test(path)) {
+    } else if (
+      path === '.agents/skills/release-purejsimage/SKILL.md' ||
+      /^(README|CONTRIBUTING|docs\/.+|examples\/.+\/README)\.md$/u.test(path)
+    ) {
       docs = true
     } else return full
   }
@@ -112,7 +140,16 @@ export const ciPlan = (paths: readonly string[]) => {
   const smoke = paths.some((path) =>
     /^(tests\/jpegxl|docs\/(jpeg-xl|architecture\/jpegxl|codecs\/jpegxl))/u.test(path),
   )
-  const selected = { ...full, formats: [], wasmFormats: [], slow: false, smoke, integrations }
+  const selected = {
+    ...full,
+    formats: [],
+    wasmFormats: [],
+    slow: false,
+    smoke,
+    integrations,
+    measurementSite: demoFiles > 0,
+  }
+  if (demoFiles === paths.length) return { ...selected, scope: 'measurement-site', matrix: [] }
   if (site || codecs.size) {
     if (site && tests.size) return full
     const slow =

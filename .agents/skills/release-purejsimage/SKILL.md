@@ -36,6 +36,37 @@ report exactly which gate has passed.
 6. Review the complete candidate diff. Exclude benchmark corpora, local results, secrets, temporary
    files, and unrelated changes unless they are intentional published project artifacts.
 
+## Measurement builds and versioned guides
+
+After an authorized version change or a change to the portable measurement sources, run
+`npm run measurement:build-id` and commit `src/analysis/measurements/build-id.generated.ts`.
+Run `npm run measurement:build-id:check` before packing. A version-only change updates
+`packageVersion` and can leave the source fingerprint unchanged. The generated `dev-sha256`
+fingerprint covers the portable code and excludes the CLI. Keep the six historical bundles in
+`tests/fixtures/measurement-v1/` unchanged so the new verifier still checks older producers.
+
+Update the local tarball filename in `docs/measurement-cli.md` to match `npm pack`. Keep the
+offline install and `npm exec` examples runnable. The `package:types` step in `check:full` installs
+the tarball, runs the documented Raman commands and checks all three verification modes and the
+limit error. Check the reported producer and verifier against the generated identity.
+
+Keep the current npm reference and unreleased labels until the new version is available on npm.
+For the documentation update after publication, follow these steps.
+
+1. Preserve the previous built `index.json` and `api.md` under `docs-astro/public/docs/v/<old>/`
+   before moving the live routes in `docs-astro/src/pages/docs/v/` to the new version. Use the
+   previous published reference for the snapshot. Update `docsVersion` and the previous-version
+   link in `docs-astro/src/data/docs/catalog.ts`.
+2. Promote only shipped APIs and examples. Review `data/docs/markdown.ts`, `data/measurement-guides.ts`,
+   `layouts/MeasurementLayout.astro`, search, navigation, the README and `docs/measurement-*.md`.
+   Check for old npm pins, “unreleased” and “development build” labels, including the CLI install
+   instructions. Keep historical examples and unshipped work clearly identified.
+3. Run `npm run build`, `npm run docs:build` and `npm run docs:examples -- --published <consumer>`
+   with a clean install of the exact registry version in that directory. Development examples
+   still use the checkout. Check both version URLs and update the release expectations in
+   `tests/docs-reference.test.ts` and `browser-tests/site/measurement-discovery.spec.ts`.
+   Run those tests and check that the previous downloads are unchanged.
+
 ## Validate before publication
 
 Run every mandatory gate from a clean install:

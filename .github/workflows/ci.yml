@@ -13,6 +13,8 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '33 6 * * *'
+    # Use the same calling workflow for the weekly and PR CodeQL baselines.
+    - cron: '17 10 * * 1'
 
 permissions:
   contents: read
@@ -30,6 +32,7 @@ concurrency:
 
 jobs:
   changes:
+    if: github.event.schedule != '17 10 * * 1'
     name: Select checks and verify documentation
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -42,6 +45,7 @@ jobs:
       specs: ${{ steps.plan.outputs.specs }}
       tests: ${{ steps.plan.outputs.tests }}
       docsOnly: ${{ steps.plan.outputs.docsOnly }}
+      measurementSite: ${{ steps.plan.outputs.measurementSite }}
       example: ${{ steps.plan.outputs.example }}
       integrations: ${{ steps.plan.outputs.integrations }}
       formats: ${{ steps.plan.outputs.formats }}
@@ -156,9 +160,11 @@ jobs:
   codeql:
     needs: changes
     if: >-
-      !cancelled() && needs.changes.outputs.docsOnly != 'true' &&
-      ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
-       (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      !cancelled() &&
+      (github.event.schedule == '17 10 * * 1' ||
+       (needs.changes.outputs.docsOnly != 'true' &&
+        ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+         (github.event_name == 'push' && github.ref == 'refs/heads/main'))))
     permissions:
       contents: read
       security-events: write
@@ -192,7 +198,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ${{ fromJSON((needs.changes.outputs.reused == 'true' || needs.changes.outputs.scope == 'site' || needs.changes.outputs.example == 'true') && '[26]' || '[26,22,24]') }}
+        node-version: ${{ fromJSON((needs.changes.outputs.reused == 'true' || endsWith(needs.changes.outputs.scope, 'site') || needs.changes.outputs.example == 'true') && '[26]' || '[26,22,24]') }}
 
     steps:
       - name: Checkout repository
@@ -219,8 +225,24 @@ jobs:
 
       # Run the generated file, documentation, size, type and style checks once.
       - name: Run clean-checkout validation
-        if: matrix.node-version == 26 && needs.changes.outputs.reused != 'true' && needs.changes.outputs.example != 'true'
+        if: matrix.node-version == 26 && needs.changes.outputs.reused != 'true' && needs.changes.outputs.example != 'true' && needs.changes.outputs.scope != 'measurement-site'
         run: npm run check
+
+      - name: Check the measurement demos and their fixtures
+        if: needs.changes.outputs.scope == 'measurement-site' && needs.changes.outputs.reused != 'true'
+        run: |
+          npm run build
+          npm run typecheck
+          npm run lint
+          npm run format:check
+          npm run test:all -- tests/docs-reference.test.ts tests/measurement-{archive,evidence,site-samples,worker-commands}.test.ts
+          npm run docs:build
+
+      - name: Exercise the built measurement demos in Chrome
+        if: matrix.node-version == 26 && needs.changes.outputs.measurementSite == 'true' && needs.changes.outputs.reused != 'true'
+        env:
+          PUREJSIMAGE_SITE_CHROME: '1'
+        run: npm run test:measurement-site -- --project=chromium --grep @smoke
 
       # Examples are embedded in the guides. Never deploy an artifact from a pull request.
       - name: Rebuild the site from the trusted main checkout
@@ -344,6 +366,8 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ matrix.browser }}-${{ matrix.suite }}-${{ matrix.shard }}
       cancel-in-progress: true
+    env:
+      PUREJSIMAGE_SCIENTIFIC_COMPETITORS: ${{ matrix.browser == 'chromium' && (matrix.suite == 'compatibility' || contains(needs.changes.outputs.specs, 'scientific-competitors.pw.ts')) }}
     name: Browser ${{ matrix.browser }} / ${{ matrix.suite }} / ${{ matrix.shard }}
     runs-on: ubuntu-latest
     # Use the Ubuntu 26.04 image. WebKit on 24.04 produced inconsistent canvas
@@ -402,11 +426,11 @@ jobs:
           key: corpus-tundra-4000x3000-af55711534d744a385a805d7c0ff20c7e32c19f9fb886b468b078af24ddb8ab6
 
       - name: Prepare pinned HDF5 browser fixture
-        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed')
+        if: env.PUREJSIMAGE_SCIENTIFIC_COMPETITORS == 'true'
         run: npm run fixtures:hdf5:prepare
 
       - name: Install pinned scientific browser competitors
-        if: (matrix.suite == 'compatibility' || matrix.suite == 'changed')
+        if: env.PUREJSIMAGE_SCIENTIFIC_COMPETITORS == 'true'
         run: npm ci --prefix benchmark/competitors-js --no-fund --no-audit
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
