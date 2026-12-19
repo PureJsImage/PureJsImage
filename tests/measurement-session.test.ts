@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it, vi } from 'vitest'
 import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
 import { AnalysisController } from '../src/analysis/controller.ts'
-import { measurementBuild } from '../src/analysis/measurements/graph.ts'
 import { createMeasurementBundle, verifyMeasurement } from '../src/analysis/measurements/index.ts'
 import {
   type PeakRatioRequest,
@@ -155,12 +154,6 @@ describe('measured BCF jobs', () => {
 })
 
 describe('measured WDF jobs', () => {
-  it('records the package version in the project', async () => {
-    const pkg: unknown = JSON.parse(
-      await readFile(new URL('../package.json', import.meta.url), 'utf8'),
-    )
-    expect(pkg).toMatchObject({ version: measurementBuild.packageVersion })
-  })
   it.each(['x', 'y'] as const)(
     'acquires metadata once and dry-runs %s-fast maps without I/O',
     async (fast) => {

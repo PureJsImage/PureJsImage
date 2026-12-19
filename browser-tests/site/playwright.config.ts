@@ -17,7 +17,9 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        ...(process.env.CI ? {} : { channel: 'chrome', launchOptions: { chromiumSandbox: true } }),
+        ...(process.env.CI && !process.env.PUREJSIMAGE_SITE_CHROME
+          ? {}
+          : { channel: 'chrome', launchOptions: { chromiumSandbox: true } }),
       },
     },
     { name: 'firefox', use: devices['Desktop Firefox'] },

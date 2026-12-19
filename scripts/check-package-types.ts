@@ -6,12 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import packageJson from '../package.json' with { type: 'json' }
 import { checkJpegXlPackageBoundary } from './check-jpegxl-package-boundary.ts'
-import { checkMeasurementCli } from './check-measurement-cli.ts'
-import {
-  assertPortableInputs,
-  buildPackedBrowser,
-  checkBrowserExports,
-} from './check-packed-browser.ts'
+import { installAndCheckMeasurementCli } from './check-measurement-cli.ts'
+import { assertPortableInputs, checkBrowserExports } from './check-packed-browser.ts'
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const fixtureRoot = join(repositoryRoot, 'test-fixtures/packed-package-consumer')
@@ -482,13 +478,13 @@ try {
   }
 
   const tarball = join(temporaryDirectory, `purejsimage-${packageJson.version}.tgz`)
-  await checkMeasurementCli(tarball)
-  const consumerDirectory = join(temporaryDirectory, 'consumer')
+  const consumerDirectory = join(temporaryDirectory, 'package consumer')
   await mkdir(consumerDirectory)
   await writeFile(
     join(consumerDirectory, 'package.json'),
     `${JSON.stringify({ name: 'purejsimage-type-consumer', private: true, type: 'module' }, null, 2)}\n`,
   )
+  await installAndCheckMeasurementCli(tarball, consumerDirectory)
   await writeFile(
     join(consumerDirectory, 'tsconfig.json'),
     `${JSON.stringify(
@@ -1288,19 +1284,12 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
   await cp(join(repositoryRoot, 'tests/fixtures/optical'), join(consumerDirectory, 'optical'), {
     recursive: true,
   })
-  for (const file of ['raman.wdf', 'bcf-map.bcf', 'channels.lif', 'signal.nxs'])
+  for (const file of ['bcf-map.bcf', 'channels.lif', 'signal.nxs'])
     await copyFile(
       join(repositoryRoot, 'tests/fixtures/scientific-containers', file),
       join(consumerDirectory, file),
     )
-  run(
-    'npm',
-    ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', tarball],
-    consumerDirectory,
-    environment,
-  )
   await checkJpegXlPackageBoundary(join(consumerDirectory, 'node_modules/purejsimage/dist/codecs'))
-  await buildPackedBrowser(consumerDirectory)
   await checkBrowserExports(consumerDirectory, Object.keys(packageJson.exports))
   // A dedicated worker has OffscreenCanvas but no document or HTML elements.
   await writeFile(

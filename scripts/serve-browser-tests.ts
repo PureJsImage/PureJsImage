@@ -56,7 +56,6 @@ const benchmarkEntries = {
   'jsquash-png-encode': 'browser-tests/benchmark/jsquash-png-encode.ts',
   'jsquash-webp-decode': 'browser-tests/benchmark/jsquash-webp-decode.ts',
   'jsquash-webp-encode': 'browser-tests/benchmark/jsquash-webp-encode.ts',
-  'scientific-competitors': 'benchmark/competitors-js/browser-harness.ts',
 } as const
 
 const alphaFixture = (): Uint8Array => {
@@ -317,6 +316,7 @@ await copyFile(
   'benchmark/corpus/files/libtiff-rgb-3c-8b.tiff',
   resolve(scientificFixtureDirectory, 'ordinary.tiff'),
 )
+const competitors = process.env.PUREJSIMAGE_SCIENTIFIC_COMPETITORS !== 'false'
 const suite = process.env.PUREJSIMAGE_BROWSER_SUITE
 if (suite === 'pipeline' || suite === 'jpegxl') {
   await buildBrowserBundles(outputDirectory, {
@@ -324,7 +324,7 @@ if (suite === 'pipeline' || suite === 'jpegxl') {
     'jpegxl-workers': benchmarkEntries['jpegxl-workers'],
     'jpegxl-pipeline': benchmarkEntries['jpegxl-pipeline'],
   })
-} else {
+} else if (competitors) {
   await copyFile(
     'benchmark/corpus/files/hdf5/h5repack_layout.h5',
     resolve(scientificFixtureDirectory, 'layout.h5'),
@@ -337,6 +337,11 @@ if (suite === 'pipeline' || suite === 'jpegxl') {
       )
     }
   }
+  await buildBrowserBundles(outputDirectory, {
+    ...benchmarkEntries,
+    'scientific-competitors': 'benchmark/competitors-js/browser-harness.ts',
+  })
+} else {
   await buildBrowserBundles(outputDirectory, benchmarkEntries)
 }
 await build({
@@ -879,7 +884,8 @@ await copyFile(
 await copyFile(resolve(outputDirectory, 'index.html'), resolve(outputDirectory, 'homepage.html'))
 await writeFile(
   resolve(outputDirectory, 'index.html'),
-  '<!doctype html><meta charset="utf-8"><title>PureJsImage browser validation</title><script type="module" src="/compatibility.js"></script><script type="module" src="/benchmark.js"></script><script type="module" src="/scientific-competitors.js"></script>',
+  '<!doctype html><meta charset="utf-8"><title>PureJsImage browser validation</title><script type="module" src="/compatibility.js"></script><script type="module" src="/benchmark.js"></script>' +
+    (competitors ? '<script type="module" src="/scientific-competitors.js"></script>' : ''),
 )
 await writeFile(
   resolve(outputDirectory, 'codec-validation.html'),

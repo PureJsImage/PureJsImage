@@ -1227,42 +1227,22 @@ with [corpus `d175ac8`](https://github.com/PureJsImage/PureJsImage-corpus/tree/d
 The [storage trace](#storage-and-bundle-review) covers the job and the
 refusal when a Bruker file lacks energy calibration.
 
-The build and both lane typechecks passed. On the code in `3a1f7676`,
-`npm run check:full` passed 7,767 fast tests and 229 slow tests. The
-three tests that need the sibling corpus passed separately with
-`PUREJSIMAGE_EVAL_CORPUS=../PureJsImage-corpus npm test -- tests/measurement-eval.test.ts`.
-All 146 scientific smoke workloads and 116 range workloads passed.
-The range run covered 29 workloads at four delays. Both runs reproduced
-the earlier output hashes.
-
-The focused browser run passed 258 tests across Chromium, Firefox and
-WebKit. After the [saved limit and cancellation fix](#reopening-a-job-with-its-limits),
-the affected WDF test passed again in each engine. In a separate HTTP
-test each browser worker recovered from cancellation, reproduced all nine
-files and detected a changed acquisition through a fresh source.
+All 146 scientific smoke workloads and 116 range workloads reproduced the
+earlier hashes. The range run covered 29 workloads at four delays. In the
+HTTP test each browser worker recovered from cancellation, reproduced all
+nine files and detected a changed acquisition through a fresh source.
+See the [workbench checks](scientific-measurement-site.md#tested-revisions)
+for the full test results.
 
 ### Package boundaries
 
-The [package contract](../tests/project-contract.test.ts) checks both
-opt-in imports and both Node adapters. It also keeps the measurement and
-stack writer functions out of the root, scientific and analysis exports.
-The first full run after the ENVI fix exposed two missing expectations
-for these additions. The 47 package contract tests passed with
-465,000 and 52,000 byte ceilings on the separate browser entries.
-The [fourth measurement reader](scientific-measurement-site.md#evidence)
-later brought the measurement bundle to 477,562 bytes with a 480,000 byte
-ceiling. The writer and ordinary package limits stayed the same.
-
-After the additional checks, all 245 earlier package export mappings
-were unchanged. The four new entries resolved in the packed install.
-The [package metrics](../benchmark/generated/package-metrics.json)
-at `dbdb1724` report 440,317 minified bytes for measurements and 48,592 for the
-writer. The Node core entry grew by 162 bytes, its execution chunk
-by 24 and the image worker by four. The scientific entry grew by
-18,048 to 271,811. No existing ceiling changed. A separate browser
-build of the installed ESM with esbuild targeting ES2022 kept the
-root at 125,248 bytes, JPEG at 117,084 and PNG at 98,670. None of
-these three imports included either opt-in workflow.
+All 245 earlier export mappings stayed unchanged. The four new entries
+resolved in a packed install. A separate browser build of the installed
+ESM with esbuild targeting ES2022 kept the root at 125,248 bytes, JPEG at
+117,084 and PNG at 98,670. None included either opt-in workflow.
+See the [package metrics](../benchmark/generated/package-metrics.json)
+and [ENVI follow-up](scientific-measurement-site.md#evidence) for the
+individual measurement and writer sizes.
 
 ### Packed jobs across runtimes
 

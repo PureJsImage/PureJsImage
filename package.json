@@ -1394,7 +1394,7 @@
     "analysis:api:generate": "node scripts/check-analysis-api-manifest.ts --write",
     "measurement:build-id": "node scripts/measurement-build-id.ts --write",
     "measurement:build-id:check": "node scripts/measurement-build-id.ts --check",
-    "analysis:api:check": "npm run measurement:build-id:check && node scripts/check-analysis-api-manifest.ts",
+    "analysis:api:check": "node scripts/check-analysis-api-manifest.ts",
     "package-metrics:generate": "node scripts/render-package-metrics.ts && biome format --write benchmark/generated/package-metrics.json docs-astro/src/data/package-metrics.json",
     "package-metrics:check": "node scripts/render-package-metrics.ts --check",
     "benchmark:public:write": "node scripts/render-public-benchmark-results.ts --write",

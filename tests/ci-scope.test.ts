@@ -58,6 +58,32 @@ describe('CI on pull requests and pushes', () => {
     )
   })
 
+  it('runs the built demos once and keeps shared changes covered', () => {
+    const demo = 'docs-astro/src/scripts/measurements/conversion.ts'
+    expect(
+      ciPlan([
+        demo,
+        'browser-tests/site/measurement-conversion.spec.ts',
+        'docs-astro/src/pages/measurements/v1/[sample].ts',
+      ]),
+    ).toMatchObject({
+      scope: 'measurement-site',
+      measurementSite: true,
+      matrix: [],
+      formats: [],
+      slow: false,
+      integrations: false,
+    })
+    expect(ciPlan([demo, 'src/codecs/jpeg.ts'])).toMatchObject({
+      scope: 'codec',
+      measurementSite: true,
+      slow: true,
+    })
+    expect(ciPlan(['src/analysis/measurements/verify.ts']).measurementSite).toBe(true)
+    expect(ciPlan(['README.md']).measurementSite).toBe(false)
+    expect(ciPlan(['src/codecs/gif.ts']).measurementSite).toBe(false)
+  })
+
   it('tests the site in every engine and retains any edited heavy suite', () => {
     const files = ['CHANGELOG.md', 'docs-astro/src/scripts/demo.ts', 'browser-tests/demo.pw.ts']
     const plan = ciPlan(files)

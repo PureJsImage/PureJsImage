@@ -36,7 +36,7 @@ async function setTile(page: Page, dimension: 'width' | 'height', value: string)
   await expect(field).toBeEnabled()
 }
 
-test('prove the sample coordinates and save the six resumed chunks', async ({
+test('@smoke prove the sample coordinates and save the six resumed chunks', async ({
   page,
   browserName,
 }) => {

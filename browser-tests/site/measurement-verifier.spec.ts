@@ -121,7 +121,7 @@ test('cancel a pending example, then reopen without accepting a stale result', a
   await verified(page, 'subset')
 })
 
-test('inspect a saved pixel and run only the requested checks', async ({ page }) => {
+test('@smoke inspect a saved pixel and run only the requested checks', async ({ page }) => {
   await expect(page.locator('#mv-subset')).toHaveText('Unchecked')
   await expect(page.locator('#mv-original')).toHaveText('Unchecked')
   await expect(page.locator('#mv-roi')).toHaveText('ROI 2 × 2 from (1, 0)')

@@ -53,7 +53,7 @@ test.afterEach(async ({ page }) => {
   ).toEqual([])
 })
 
-test('open from the homepage, inspect wood, change the map and replay the exported selection', async ({
+test('@smoke open from the homepage, inspect wood, change the map and replay the exported selection', async ({
   page,
 }) => {
   await page.goto('/')
@@ -335,7 +335,7 @@ test('drag a rectangular selection, move through all products, and read the map 
   await expect(control(page, 'notice')).toBeHidden()
 })
 
-test('measure spatial EDS counts and recover from a partial map and absent energy calibration', async ({
+test('@smoke measure spatial EDS counts and recover from a partial map and absent energy calibration', async ({
   page,
 }) => {
   await page.goto('/scientific/eds/')
