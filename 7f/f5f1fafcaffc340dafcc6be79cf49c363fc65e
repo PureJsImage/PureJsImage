@@ -1,0 +1,59 @@
+tests/ci-scope.test.ts
+  s_54f3aec499a630::t_2ef9fc252d6199 63-69,78-80
+  s_54f3aec499a630::t_9975e762ffb643 61-62,70-77,81-86
+browser-tests/site/measurement-conversion.spec.ts
+  s_54f3aec499a630::t_61fb5e1536676b 39
+browser-tests/site/measurement-verifier.spec.ts
+  s_54f3aec499a630::t_61fb5e1536676b 124
+browser-tests/site/measurement-raman.spec.ts
+  s_54f3aec499a630::t_61fb5e1536676b 56,338
+scripts/serve-browser-tests.ts
+  s_54f3aec499a630::t_61fb5e1536676b 319,327,340-344,887-888
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_521d350f4cbfa9 4,11,22,24,133,135-140,142,144-152,154,156-159,161-165
+.agents/skills/release-purejsimage/SKILL.md
+  s_54f3aec499a630::t_bc803e9d7ada51 39-69
+.github/workflows/ci.yml
+  s_54f3aec499a630::t_ad5b1b036a41a0 48,201,228,231-237,239-245
+  s_54f3aec499a630::t_61fb5e1536676b 369-370,429,433
+  s_54f3aec499a630::t_bccb2bc6388423 238
+  s_54f3aec499a630::t_0ac04fbdcffa15 246
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_521d350f4cbfa9 1230-1235,1239-1245
+browser-tests/site/playwright.config.ts
+  s_54f3aec499a630::t_2ef9fc252d6199 20-22
+scripts/ci-scope.ts
+  s_54f3aec499a630::t_2ef9fc252d6199 69-85,93,97-100,103,132-135,143-152
+  s_54f3aec499a630::t_eedaf4f1b6f883 22
+  s_54f3aec499a630::t_9975e762ffb643 101-102
+scripts/check-package-types.ts
+  s_54f3aec499a630::t_2ef9fc252d6199 10
+  s_54f3aec499a630::t_61fb5e1536676b 9,481,487,1287
+package.json
+  s_54f3aec499a630::t_9975e762ffb643 1397
+scripts/check-measurement-cli.ts
+  s_54f3aec499a630::t_61fb5e1536676b 3,9,16-39,41-66,68-79,82-87
+  s_54f3aec499a630::t_2ef9fc252d6199 67
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_594318ae1b866c 179
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_fbc005022fe979 245
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_d55658cea606c7 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ff5f1fafcaffc340dafcc6be79cf49c363fc65e",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
