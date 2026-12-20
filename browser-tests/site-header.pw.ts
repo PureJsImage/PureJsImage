@@ -416,13 +416,15 @@ test('keeps the 390px header inside the viewport', async ({ page }) => {
   await noHorizontalOverflow(page)
 })
 
-for (const width of overflowViewports) {
-  test(`does not overflow horizontally at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/guides/')
-    await noHorizontalOverflow(page)
-  })
-}
+test('does not overflow horizontally when resizing the header', async ({ page }) => {
+  await page.goto('/guides/')
+  for (const width of overflowViewports) {
+    await test.step(`${width}px`, async () => {
+      await page.setViewportSize({ width, height: 900 })
+      await noHorizontalOverflow(page)
+    })
+  }
+})
 
 test('opens search on demand, follows an API result and restores focus on Escape', async ({
   page,

@@ -10,7 +10,7 @@ for (const fixture of manifest.fixtures)
     const reference = gunzipSync(await readFile(new URL(`${fixture.id}.rgba.gz`, root)))
     await page.route('**/dc-alpha-input', (route) => route.fulfill({ body: input }))
     await page.route('**/dc-alpha-reference', (route) => route.fulfill({ body: reference }))
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     const result = await page.evaluate(async (fixture) => {
       const path = '/jpegxl-pipeline.js'
       const { verifyJpegXlModularDcAlpha } = await import(path)

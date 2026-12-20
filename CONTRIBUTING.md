@@ -231,6 +231,11 @@ PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1 PUREJSIMAGE_BROWSER_SUITE=pipeline npm run brows
 PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1 PUREJSIMAGE_BROWSER_SUITE=photos npm run browser:test -- --project=webkit
 ```
 
+WebKit divides `compatibility` across three runners. Each runner takes every third test from
+`playwright test --project=webkit --list` with the same suite selected. This distributes the
+scientific readers and JPEG XL tests across runners. To reproduce a single job, pass its lines
+from that list to Playwright with `--test-list <file>`. CI records traces on the first retry.
+
 New files run in `compatibility`. The `jpegxl` suite runs the pipeline, luma and photo tests
 together. For full-size runs, CI splits them into `pipeline` and `photos` so the two large
 photos run on one worker. Keep the exact results

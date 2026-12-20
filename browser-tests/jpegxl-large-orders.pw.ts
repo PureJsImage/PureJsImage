@@ -5,7 +5,7 @@ import { verifyLargeSourceSelection } from '../tests/helpers/jpegxl-large-source
 test('JPEG XL LF-only square and rectangle transforms preserve their footprints', async ({
   page,
 }) => {
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const payload = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const namespace: unknown = await import(path)
@@ -27,7 +27,7 @@ test('JPEG XL LF-only square and rectangle transforms preserve their footprints'
 
 test('JPEG XL mixed large orders preserve every pixel across runtimes', async ({ page }) => {
   const expected = await verifyLargeCoefficientOrders()
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const payload = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const namespace: unknown = await import(path)
@@ -51,7 +51,7 @@ test('JPEG XL source weighting and large transform selection agree across runtim
   page,
 }) => {
   const expected = verifyLargeSourceSelection()
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const payload = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     const namespace: unknown = await import(path)

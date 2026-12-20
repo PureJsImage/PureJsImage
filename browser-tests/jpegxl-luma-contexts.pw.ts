@@ -3,7 +3,7 @@ import { lumaFixture } from '../tests/helpers/jpegxl-parity.ts'
 
 test('luma and spatial context selection and LIMIT recovery match Node', async ({ page }) => {
   if (lumaFixture.exhaustive) test.setTimeout(1_200_000)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async (blocks) => {
     const path = '/jpegxl-pipeline.js'
     const module = await import(path)

@@ -9,7 +9,7 @@ test('JPEG XL document patch encoding and decoding agree in a real browser', asy
   ])
   expect(expected.samples).toBe(256 * 256 * 3)
   expect(expected.maximum).toBe(0)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const actual = await page.evaluate(async () => {
     const path = '/jpegxl-pipeline.js'
     return (await import(path)).verifyJpegXlDocumentPatch()
