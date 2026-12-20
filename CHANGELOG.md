@@ -4,6 +4,31 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-20
+
+### Added
+
+- Plan a [scientific measurement](docs/measurement-workflow.md), save the source
+  references and results together, and verify the calculation in a separate
+  process. Use the new [`purejsimage` command](docs/measurement-cli.md) or the
+  JavaScript API for Raman, EDS, ENVI and Sentinel-2 examples.
+- [Register a microscope image to a detector](docs/measurement-registered.md)
+  with paired landmarks. Inspect the fit, count native detector samples inside
+  a region and [export patches](docs/measurement-patches.md) for review.
+- Read [EDAX SPD and SPC](docs/measurement-edax.md),
+  [MLA xpoints and JKF links](docs/measurement-mla-xpoints.md) and
+  [Tofwerk fibTOF nominal peaks](docs/measurement-tofwerk.md).
+- [Write OME-Zarr](docs/measurement-conversion.md) and reopen chunks to check
+  the converted samples against the source.
+- Try the experimental [4D-STEM parallax phase preview](docs/four-d-stem-explorer.md)
+  in the browser with measured scan parameters.
+
+### Fixed
+
+- [GSF coordinates](docs/registered-scientific-measurements.md#gsf-coordinates-and-independent-checks)
+  now treat the header offsets as pixel edges. The first sample center is half
+  a step inside each edge. Recheck registrations that used the old coordinates.
+
 ## [0.27.0] - 2026-12-18
 
 ### Added
@@ -2827,4 +2852,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.25.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.24.0...v0.25.0
 [0.26.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.25.0...v0.26.0
 [0.27.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.26.0...v0.27.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.27.0...HEAD
+[0.28.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.27.0...v0.28.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.28.0...HEAD

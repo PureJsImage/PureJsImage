@@ -118,16 +118,18 @@ const assertPermittedInnerScrollOnly = async (page: Page) => {
   expect(result.offenders, 'unpermitted overflow').toEqual([])
 }
 
-for (const width of overflowViewports) {
-  for (const route of documentationRoutes) {
-    test(`contains ${route} at ${width}px with only named inner scrollers`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 1100 })
-      await page.goto(route)
-      await waitForContainment(page)
-      await noHorizontalOverflow(page)
-      await assertPermittedInnerScrollOnly(page)
-    })
-  }
+for (const route of documentationRoutes) {
+  test(`contains ${route} with only named inner scrollers`, async ({ page }) => {
+    for (const width of overflowViewports) {
+      await test.step(`${width}px`, async () => {
+        await page.setViewportSize({ width, height: 1100 })
+        if (width === overflowViewports[0]) await page.goto(route)
+        await waitForContainment(page)
+        await noHorizontalOverflow(page)
+        await assertPermittedInnerScrollOnly(page)
+      })
+    }
+  })
 }
 
 // CI runners fall back to wider fonts than most desktops; DejaVu Sans reproduced a 413px OME-Zarr

@@ -1,19 +1,18 @@
-import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { readJpegXlFixture } from './jpegxl-fixtures.ts'
 
-for (const depth of [8, 16] as const) {
-  test(`grouped RGB${depth} palettes and color transforms decode exact samples and crops`, async ({
-    page,
-  }) => {
-    const bytes = await readFile(`tests/fixtures/jpegxl/grouped-transforms/rgb${depth}.jxl`)
-    await page.goto('/compatibility.html')
-    const valid = await page.evaluate(
-      async ({ input, depth }) => {
-        const path = '/jpegxl-pipeline.js'
-        return (await import(path)).verifyJpegXlGroupedTransforms(new Uint8Array(input), depth)
-      },
-      { input: Array.from(bytes), depth },
-    )
-    expect(valid).toBe(true)
-  })
-}
+test('grouped palettes and color transforms decode exact samples and crops', async ({ page }) => {
+  await page.goto('/codec-validation.html')
+  for (const depth of [8, 16] as const)
+    await test.step(`RGB${depth}`, async () => {
+      const bytes = await readJpegXlFixture(`grouped-transforms/rgb${depth}.jxl`)
+      const valid = await page.evaluate(
+        async ({ input, depth }) => {
+          const path = '/jpegxl-pipeline.js'
+          return (await import(path)).verifyJpegXlGroupedTransforms(input, depth)
+        },
+        { input: bytes, depth },
+      )
+      expect(valid).toBe(true)
+    })
+})

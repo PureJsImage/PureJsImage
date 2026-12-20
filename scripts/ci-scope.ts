@@ -362,7 +362,12 @@ export function browserShards(
         suite = 'jpegxl'
       }
     }
-    const total = suite === 'compatibility' || suite === 'pipeline' || suite === 'jpegxl' ? 2 : 1
+    const total =
+      suite === 'compatibility' && browser === 'webkit'
+        ? 3
+        : suite === 'compatibility' || suite === 'pipeline' || suite === 'jpegxl'
+          ? 2
+          : 1
     return Array.from({ length: total }, (_, index) => ({
       browser,
       suite,

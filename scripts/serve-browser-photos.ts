@@ -12,7 +12,7 @@ createServer((request, response) => {
   response.setHeader('cache-control', 'no-store')
   if (request.url === '/jpegxl-pipeline.js') {
     response.writeHead(200, { 'content-type': 'text/javascript' }).end(bundle)
-  } else if (request.url === '/' || request.url === '/compatibility.html') {
+  } else if (request.url === '/' || request.url === '/codec-validation.html') {
     response
       .writeHead(200, { 'content-type': 'text/html' })
       .end('<!doctype html><meta charset="utf-8">')

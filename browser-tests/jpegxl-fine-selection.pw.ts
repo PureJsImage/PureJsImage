@@ -5,7 +5,7 @@ test('JPEG XL fine-photo policy preserves complete browser rows and opaque alpha
   page,
 }) => {
   if (exhaustiveJpegXl) test.setTimeout(600_000)
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const payload = await page.evaluate(async (original) => {
     const path = '/jpegxl-pipeline.js'
     const namespace: unknown = await import(path)

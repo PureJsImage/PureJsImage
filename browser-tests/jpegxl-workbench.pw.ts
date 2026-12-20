@@ -171,7 +171,7 @@ test('JPEG XL workbench opens a reconstruction file and enables exact output', a
   await expect(page.locator('#jxl-reconstruct')).toBeEnabled()
 })
 
-test('JPEG XL workbench converts linear samples and honors lower-depth display ranges', async ({
+test('JPEG XL workbench converts linear samples and preserves 10-bit precision through re-encoding', async ({
   page,
 }) => {
   await page.goto('/jpeg-xl/convert/')
@@ -219,9 +219,16 @@ test('JPEG XL workbench converts linear samples and honors lower-depth display r
   })
   expect(lowerDepthPixel).toEqual([0, 137, 187, 255])
   expect(lowerDepthPixel).not.toEqual([0, 13, 22, 255])
+  await page.locator('#jxl-encode').click()
+  await expect(page.locator('#jxl-status')).toContainText('byte-exact local round trip verified')
+  await expect(page.locator('#jxl-details')).toContainText('"bitDepth": 10')
 })
 
 test('JPEG XL workbench pixel-losslessly encodes and reopens the checked PNG', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET') requests.push(r.url())
+  })
   await page.goto('/jpeg-xl/convert/')
   await expect(page.locator('#jxl-status')).toContainText('inspected and decoded locally')
 
@@ -248,6 +255,7 @@ test('JPEG XL workbench pixel-losslessly encodes and reopens the checked PNG', a
     'jpegxl-pixel-lossless.jxl inspected and decoded locally',
   )
   await expect(page.locator('#jxl-summary')).toContainText('JPEG XL')
+  expect(requests).toEqual([])
 })
 
 test('JPEG XL workbench scales a 12 MP preview without changing logical dimensions', async ({
@@ -317,9 +325,9 @@ test('JPEG XL workbench writes progressive lossy pixels and reopens them locally
   page,
 }) => {
   await page.goto('/jpeg-xl/convert/')
-  await expect(page.locator('#jxl-status')).toContainText('inspected and decoded locally')
-  await page.locator('#jxl-open-png').click()
-  await expect(page.locator('#jxl-status')).toContainText('jpegxl-pixel-lossless.png inspected')
+  await expect(page.locator('#jxl-status')).toContainText(
+    'jpegxl-pixel-lossless.png inspected and decoded locally',
+  )
   await page.locator('#jxl-encode-mode').selectOption('lossy')
   await page.locator('#jxl-effort').selectOption('3')
   await page.locator('#jxl-distance').fill('1')

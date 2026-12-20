@@ -26,12 +26,10 @@ cd "$work"
 If you already have the local tarball, put it in an empty directory with
 [raman.wdf](/measurements/v1/raman.wdf) and
 [raman.json](/measurements/v1/raman.json). Start here in that directory.
-The branch still uses the same version number as the release. Keep the
-local tarball separate from registry downloads.
 
 ```sh
 printf '%s\n' '{"private":true,"type":"module"}' > package.json
-npm install --offline --ignore-scripts --no-audit --no-fund ./purejsimage-0.27.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund ./purejsimage-0.28.0.tgz
 npm exec --offline --yes=false -- purejsimage --help
 ```
 

@@ -882,11 +882,16 @@ await copyFile(
   resolve(fixtureDirectory, 'iso5436-sample4.x3p'),
 )
 await copyFile(resolve(outputDirectory, 'index.html'), resolve(outputDirectory, 'homepage.html'))
-await writeFile(
-  resolve(outputDirectory, 'index.html'),
-  '<!doctype html><meta charset="utf-8"><title>PureJsImage browser validation</title><script type="module" src="/compatibility.js"></script><script type="module" src="/benchmark.js"></script>' +
-    (competitors ? '<script type="module" src="/scientific-competitors.js"></script>' : ''),
-)
+for (const entry of [
+  'compatibility',
+  'benchmark',
+  ...(competitors ? ['scientific-competitors'] : []),
+]) {
+  await writeFile(
+    resolve(outputDirectory, entry === 'compatibility' ? 'index.html' : `${entry}.html`),
+    `<!doctype html><meta charset="utf-8"><title>PureJsImage browser validation</title><script type="module" src="/${entry}.js"></script>`,
+  )
+}
 await writeFile(
   resolve(outputDirectory, 'codec-validation.html'),
   '<!doctype html><meta charset="utf-8"><title>PureJsImage codec validation</title>',
@@ -987,7 +992,9 @@ const server = createServer(async (request, response) => {
     }
     response.writeHead(200, {
       'accept-ranges': 'bytes',
-      'cache-control': 'no-store',
+      'cache-control': pathname.startsWith('/_astro/')
+        ? 'public, max-age=3600, immutable'
+        : 'no-store',
       'content-length': data.byteLength,
       'content-type': contentTypes[extname(path)] ?? 'application/octet-stream',
     })

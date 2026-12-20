@@ -13,6 +13,7 @@ import tiffReport from '../benchmark/results/tiff-competitor-conformance.json' w
 import viewerLanePackageJson from '../benchmark/viewers/package.json' with { type: 'json' }
 import { workflows, workflowsForProfile } from '../benchmark/workflows.ts'
 import capabilityManifestJson from '../capabilities/manifest.json' with { type: 'json' }
+import { docsVersion } from '../docs-astro/src/data/docs/catalog.ts'
 import documentationData from '../docs-astro/src/data/documentation-data.json' with { type: 'json' }
 import packageMetrics from '../docs-astro/src/data/package-metrics.json' with { type: 'json' }
 import { webCodecCharts } from '../docs-astro/src/data/web-codec-charts.ts'
@@ -765,9 +766,10 @@ describe('package contract', () => {
     expect(demo).toContain('Rust/WASM JPEG decoder')
     expect(demo).toContain('demo-metric-comparison')
     expect(demo).toContain('Max observed JS heap')
-    expect(demo).toContain(`purejsimage@${packageJson.version}/dist/browser.js`)
+    // The CDN can serve only published versions, including while a release is in review.
+    expect(demo).toContain(`purejsimage@${docsVersion}/dist/browser.js`)
     for (const format of ['jpeg', 'webp']) {
-      expect(demo).toContain(`purejsimage@${packageJson.version}/dist/codec-entries/${format}.js`)
+      expect(demo).toContain(`purejsimage@${docsVersion}/dist/codec-entries/${format}.js`)
     }
     expect(demo).not.toMatch(/<script[^>]+src=["']https?:/)
     expect(packageJson.scripts['docs:build']).toBe('node scripts/build-docs-site.ts')

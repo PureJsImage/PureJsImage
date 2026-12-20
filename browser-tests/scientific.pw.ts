@@ -246,14 +246,32 @@ test('opens a local file through the generated generic reader catalog', async ({
   expect(mutatingRequests).toEqual([])
 })
 
-// Reuse the explorer for a handful of files. Each open still starts a fresh
-// worker, and named steps identify the exact input in the Playwright report.
-const openReaderTab = async (page: Page) => {
-  await page.goto('/scientific/')
-  await page.getByRole('tab', { name: 'All package readers' }).click()
+const openReaderTab = async (page: Page, range?: 'dataset') => {
+  await page.goto('/scientific/', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('tab', { name: 'All package readers' }).press('Enter')
   await expect(page.locator('#scientific-generic-files')).toBeVisible()
+  // Range persists across opens. Choose it before opening any file so each
+  // worker renders once, rather than rendering again after a range change.
+  if (range) await page.locator('#scientific-range-mode').selectOption(range)
 }
 
+const renderSelectedFiles = async (page: Page, timeout = 5_000) => {
+  await page.locator('#scientific-open-generic').click()
+  // Wait inside the page instead of paying the assertion retry backoff for
+  // every fixture. A reader failure should include the explorer's own message.
+  await page.waitForFunction(
+    (expected) => {
+      const status = document.getElementById('scientific-status')
+      if (status?.dataset.error === 'true') throw new Error(status.textContent ?? 'Reader failed')
+      return status?.textContent === expected
+    },
+    'Rendered locally from native numeric samples.',
+    { timeout },
+  )
+}
+
+// Reuse the explorer for a handful of files. Each open still starts a fresh
+// worker, and named steps identify the exact input in the Playwright report.
 const containers = [
   ['depth.png', 'depth.png', 'png'],
   ['imagej.tif', 'imagej.tif', 'tiff'],
@@ -283,24 +301,26 @@ const containers = [
   ['indexed.ndpi', 'indexed.ndpi', 'ndpi'],
   ['frames.nd2', 'frames.nd2', 'nd2'],
   ['stack.czi', 'stack.czi', 'czi'],
+  ['scan.tif', 'stack.lsm', 'lsm'],
+  ['scan.mgh.gz', 'anatomy.mgz', 'mgh'],
   ['slide.ndpi', 'slide.ndpi', 'ndpi'],
 ] as const
-for (let start = 0; start < containers.length; start += 6) {
-  const batch = containers.slice(start, start + 6)
+for (let start = 0; start < containers.length; start += 7) {
+  const batch = containers.slice(start, start + 7)
   test(`opens local scientific containers from ${batch[0]?.[0]}`, async ({ page }) => {
     await openReaderTab(page)
     for (const [name, file, reader] of batch) {
       await test.step(name, async () => {
-        await page.locator('#scientific-generic-files').setInputFiles({
-          name,
-          mimeType: 'application/octet-stream',
-          buffer: await readFile(`tests/fixtures/scientific-containers/${file}`),
-        })
+        const path = `tests/fixtures/scientific-containers/${file}`
+        await page
+          .locator('#scientific-generic-files')
+          .setInputFiles(
+            name === file
+              ? path
+              : { name, mimeType: 'application/octet-stream', buffer: await readFile(path) },
+          )
         await expect(page.locator('#scientific-generic-primary')).toBeEnabled()
-        await page.locator('#scientific-open-generic').click()
-        await expect(page.locator('#scientific-status')).toHaveText(
-          'Rendered locally from native numeric samples.',
-        )
+        await renderSelectedFiles(page)
         await expect(page.locator('#scientific-metric-physical')).toContainText(
           `purejsimage/${reader}`,
         )
@@ -320,8 +340,7 @@ for (let start = 0; start < containers.length; start += 6) {
 test('opens local scientific container planes in the referenced OME-TIFF file', async ({
   page,
 }) => {
-  await page.goto('/scientific/')
-  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await openReaderTab(page, 'dataset')
   const files = page.locator('#scientific-generic-files')
   const open = page.locator('#scientific-open-generic')
   const folder = 'tests/fixtures/scientific-containers'
@@ -342,7 +361,6 @@ test('opens local scientific container planes in the referenced OME-TIFF file', 
   await files.setInputFiles([`${folder}/a.ome.tif`, `${folder}/b.ome.tif`])
   await open.click()
   await expect(page.locator('#scientific-metric-physical')).toContainText('purejsimage/ome-tiff')
-  await page.locator('#scientific-range-mode').selectOption('dataset')
   const range = page.locator('#scientific-metric-range')
   await expect(range).toHaveText('1.00000–4.00000')
   await page.locator('#scientific-generic-fixed-axes input[max="1"]').fill('1')
@@ -352,8 +370,7 @@ test('opens local scientific container planes in the referenced OME-TIFF file', 
 test('detects local scientific containers by ENVI companion name and NPY signature', async ({
   page,
 }) => {
-  await page.goto('/scientific/')
-  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await openReaderTab(page, 'dataset')
   const files = page.locator('#scientific-generic-files')
   const open = page.locator('#scientific-open-generic')
   const mimeType = 'application/octet-stream'
@@ -386,7 +403,6 @@ test('detects local scientific containers by ENVI companion name and NPY signatu
   await files.setInputFiles({ name: 'mask.npy', mimeType, buffer: mask })
   await open.click()
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('2 × 2')
-  await page.locator('#scientific-range-mode').selectOption('dataset')
   await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–1.00000')
 })
 
@@ -396,8 +412,7 @@ for (const [file, prefix] of [
   ['coordinates.npz', ''],
 ] as const) {
   test(`skips the coordinate vector and displays the image plane in ${file}`, async ({ page }) => {
-    await page.goto('/scientific/')
-    await page.getByRole('tab', { name: 'All package readers' }).click()
+    await openReaderTab(page, 'dataset')
     await page
       .locator('#scientific-generic-files')
       .setInputFiles(`tests/fixtures/scientific-containers/${file}`)
@@ -420,7 +435,6 @@ for (const [file, prefix] of [
     await expect(dimensions).toHaveText('24 × 16')
     await expect(canvas).toHaveAttribute('width', '24')
     await expect(canvas).toHaveAttribute('height', '16')
-    await page.locator('#scientific-range-mode').selectOption('dataset')
     const range = page.locator('#scientific-metric-range')
     await expect(range).toHaveText('0.00000–383.000')
     await page.locator('#scientific-generic-fixed-axes input').fill('2')
@@ -458,8 +472,7 @@ for (const [file, prefix] of [
 }
 
 test('explains a series-only file and can still open a subsequent image', async ({ page }) => {
-  await page.goto('/scientific/')
-  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await openReaderTab(page)
   const files = page.locator('#scientific-generic-files')
   const open = page.locator('#scientific-open-generic')
   const status = page.locator('#scientific-status')
@@ -485,8 +498,7 @@ for (const [file, unit, from, to, sum, mean] of [
   ['bcf-map.bcf', 'keV', '0.375', '0.5', '11.0000–66.0000', '5.50000–33.0000'],
 ] as const) {
   test(`maps a calibrated spectral window in ${file}`, async ({ page }) => {
-    await page.goto('/scientific/')
-    await page.getByRole('tab', { name: 'All package readers' }).click()
+    await openReaderTab(page, 'dataset')
     await page
       .locator('#scientific-generic-files')
       .setInputFiles(`tests/fixtures/scientific-containers/${file}`)
@@ -494,7 +506,6 @@ for (const [file, unit, from, to, sum, mean] of [
     if (file === 'bcf-map.bcf') await page.locator('#scientific-dataset').selectOption('map/0')
     await expect(page.locator('#scientific-spectral-label')).toContainText(unit)
     await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
-    await page.locator('#scientific-range-mode').selectOption('dataset')
     const reduction = page.locator('#scientific-spectral-reduction')
     const range = page.locator('#scientific-metric-range')
     await reduction.selectOption('sum')
@@ -516,8 +527,7 @@ for (const [file, unit, from, to, sum, mean] of [
 }
 
 test('opens a signed Gaussian Cube field and navigates the final Z slice', async ({ page }) => {
-  await page.goto('/scientific/')
-  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await openReaderTab(page, 'dataset')
   await page
     .locator('#scientific-generic-files')
     .setInputFiles('tests/fixtures/scientific-containers/field.cube')
@@ -526,15 +536,13 @@ test('opens a signed Gaussian Cube field and navigates the final Z slice', async
     'purejsimage/gaussian-cube',
   )
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
-  await page.locator('#scientific-range-mode').selectOption('dataset')
   await expect(page.locator('#scientific-metric-range')).toHaveText('-12.0000–8.00000')
   await page.locator('#scientific-generic-fixed-axes input').fill('3')
   await expect(page.locator('#scientific-metric-range')).toHaveText('-9.00000–11.0000')
 })
 
 test('opens paired EMPAD files and omits the footer rows on the last pattern', async ({ page }) => {
-  await page.goto('/scientific/')
-  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await openReaderTab(page, 'dataset')
   const folder = 'tests/fixtures/scientific-containers'
   const files = page.locator('#scientific-generic-files')
   const open = page.locator('#scientific-open-generic')
@@ -545,7 +553,6 @@ test('opens paired EMPAD files and omits the footer rows on the last pattern', a
   await open.click()
   await expect(page.locator('#scientific-metric-physical')).toContainText('purejsimage/empad')
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('128 × 128')
-  await page.locator('#scientific-range-mode').selectOption('dataset')
   const indices = page.locator('#scientific-generic-fixed-axes')
   await indices.locator('input[max="2"]').fill('2')
   await indices.locator('input[max="1"]').fill('1')
@@ -555,13 +562,11 @@ test('opens paired EMPAD files and omits the footer rows on the last pattern', a
 test('uses the same calibrated sum on an existing ENVI cube and recovers from an empty interval', async ({
   page,
 }) => {
-  await page.goto('/scientific/')
-  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await openReaderTab(page, 'dataset')
   const prefix = 'docs-astro/public/demo-data/scientific/synthetic-hyperspectral'
   await page.locator('#scientific-generic-files').setInputFiles([`${prefix}.hdr`, `${prefix}.bin`])
   await page.locator('#scientific-open-generic').click()
   await expect(page.locator('#scientific-spectral-label')).toContainText('Nanometers')
-  await page.locator('#scientific-range-mode').selectOption('dataset')
   await page.locator('#scientific-spectral-reduction').selectOption('sum')
   const range = page.locator('#scientific-metric-range')
   // Independently summed the first two BIL rows for each line (450 and 472 nm).
@@ -587,16 +592,11 @@ const loadScientificFiles = async (page: Page, names: readonly string[]) => {
   await page
     .locator('#scientific-generic-files')
     .setInputFiles(names.map((name) => `tests/fixtures/scientific-containers/${name}`))
-  await page.locator('#scientific-open-generic').click()
-  const status = page.locator('#scientific-status')
-  await expect(status).toHaveText('Rendered locally from native numeric samples.', {
-    timeout: 10_000,
-  })
-  await page.locator('#scientific-range-mode').selectOption('dataset')
+  await renderSelectedFiles(page, 10_000)
 }
 
 const openScientificFiles = async (page: Page, ...names: string[]) => {
-  await openReaderTab(page)
+  await openReaderTab(page, 'dataset')
   await loadScientificFiles(page, names)
 }
 
@@ -661,7 +661,6 @@ const acquisitions = [
     [3],
     '300.000–65535.0',
   ],
-  ['scn', ['areas.scn'], '20 × 18', [], ''],
   ['philips-tiff', ['philips.tiff'], '48 × 48', [], 'RGB 0–255'],
   ['scanimage', ['scanimage.tif'], '4 × 3', [1, 1, 1], '-1121.00–-1110.00'],
   ['edf', ['frames.edf'], '3 × 2', [], '1.00000–6.00000'],
@@ -686,7 +685,6 @@ const acquisitions = [
   ['segy', ['survey.sgy'], '4 × 3', [1], '-121.000–123.000'],
   ['micro-manager', ['positions.ome.tif'], '4 × 3', [0, 0, 0], '0.00000–11.0000'],
   ['dv', ['stack.dv'], '4 × 3', [1, 1, 1], '1110.00–1121.00'],
-  ['evt3', ['events.raw'], '32 × 2', [], '0.00000–3.00000'],
   ['grib2', ['weather.grib2'], '5 × 3', [], '270.500–277.500'],
   ['pds3', ['lunar.lbl', 'lunar.img'], '4 × 3', [1], '101.000–123.000'],
   ['vicar', ['multiband.vic'], '4 × 3', [1], '100.000–123.000'],
@@ -712,7 +710,10 @@ const checkAcquisition = async (
   await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText(dimensions)
   const inputs = page.locator('#scientific-generic-fixed-axes input')
-  for (const [i, index] of indices.entries()) await inputs.nth(i).fill(String(index))
+  for (const [i, index] of indices.entries()) {
+    if (index === 0) await expect(inputs.nth(i)).toHaveValue('0')
+    else await inputs.nth(i).fill(String(index))
+  }
   if (range) await expect(page.locator('#scientific-metric-range')).toHaveText(range)
   if (reader === 'nexrad-level2') {
     await expect(page.locator('#scientific-comparison-caption')).toContainText(
@@ -738,10 +739,6 @@ const checkAcquisition = async (
         }),
       )
       .toEqual([132, 12, 21, 255])
-  }
-  if (reader === 'scn') {
-    await page.locator('#scientific-dataset').selectOption('region-1')
-    await expect(page.locator('#scientific-metric-dimensions')).toHaveText('12 × 8')
   }
   if (reader === 'vti') {
     await page.locator('#scientific-dataset').selectOption('cell/label')
@@ -797,7 +794,7 @@ for (let start = 0; start < acquisitions.length; start += 6) {
   test(`discovers and displays ${batch.map(([reader]) => reader).join(', ')} in the scientific worker`, async ({
     page,
   }) => {
-    await openReaderTab(page)
+    await openReaderTab(page, 'dataset')
     for (const item of batch) {
       await test.step(item[0], () => checkAcquisition(page, item))
     }
@@ -882,22 +879,27 @@ test('places ODIM rays north up with separate undetected, missing and acquired g
   await expect(sweep).toBeVisible()
 })
 
-for (const [name, reader] of [
-  ['packed.hspy', 'hspy'],
-  ['simulation.emd', 'ncem-emd'],
-  ['velox-stream.zip', 'velox-emd'],
-] as const) {
-  test(`renders the scientific compatibility fixture ${name}`, async ({ page }) => {
-    await openScientificFiles(page, name)
-    await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
-    if (name === 'velox-stream.zip') {
-      const datasets = page.locator('#scientific-dataset')
-      await expect(datasets.locator('option[value^="SpectrumStream/"]')).toHaveCount(2)
-      await datasets.selectOption('SpectrumStream/generated-stream')
-      await expect(page.locator('#scientific-spectral-label')).toContainText('eV')
-    }
-  })
-}
+test('renders scientific compatibility fixtures', async ({ page }) => {
+  await openReaderTab(page, 'dataset')
+  for (const [name, reader] of [
+    ['packed.hspy', 'hspy'],
+    ['simulation.emd', 'ncem-emd'],
+    ['velox-stream.zip', 'velox-emd'],
+  ] as const) {
+    await test.step(name, async () => {
+      await loadScientificFiles(page, [name])
+      await expect(page.locator('#scientific-metric-physical')).toContainText(
+        `purejsimage/${reader}`,
+      )
+      if (name === 'velox-stream.zip') {
+        const datasets = page.locator('#scientific-dataset')
+        await expect(datasets.locator('option[value^="SpectrumStream/"]')).toHaveCount(2)
+        await datasets.selectOption('SpectrumStream/generated-stream')
+        await expect(page.locator('#scientific-spectral-label')).toContainText('eV')
+      }
+    })
+  }
+})
 
 test('maps Velox SpectrumStream events independently by frame and detector', async ({ page }) => {
   await openScientificFiles(page, 'velox-stream.emd')
@@ -978,6 +980,9 @@ test('exports a calibrated native NPY crop and invalidates both downloads on a n
 
 test('updates the polarity and inclusive event window across rollover', async ({ page }) => {
   await openScientificFiles(page, 'events.raw')
+  await expect(page.locator('#scientific-metric-physical')).toContainText('purejsimage/evt3')
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('32 × 2')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–3.00000')
   await expect(page.locator('#scientific-events-recording')).toContainText('16777214–16777217')
   await page.locator('#scientific-events-from').fill('16777215')
   await page.locator('#scientific-events-to').fill('16777216')
@@ -1025,8 +1030,7 @@ for (const [folder, x, y] of [
 }
 
 test('assembles an explicit DICOM series in patient position order', async ({ page }) => {
-  await page.goto('/scientific/')
-  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await openReaderTab(page)
   await page
     .locator('#scientific-generic-files')
     .setInputFiles(
@@ -1111,6 +1115,8 @@ test('selects a slide resolution for display and native export, then reads a lev
   page,
 }) => {
   await openScientificFiles(page, 'areas.scn')
+  await expect(page.locator('#scientific-metric-physical')).toContainText('purejsimage/scn')
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('20 × 18')
   await page.locator('#scientific-crop summary').click()
   const level = page.locator('#crop-level')
   const canvas = page.locator('#scientific-canvas')
@@ -1138,30 +1144,9 @@ test('selects a slide resolution for display and native export, then reads a lev
   await expect(canvas).toHaveAttribute('width', '2')
   expect(await pixels()).toEqual([161, 162, 163, 255, 164, 165, 166, 255])
   await page.locator('#scientific-dataset').selectOption('region-1')
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('12 × 8')
   await expect(canvas).toHaveAttribute('width', '12')
 })
-
-for (const [name, original, expected] of [
-  ['scan.tif', 'stack.lsm', 'lsm'],
-  ['scan.mgh.gz', 'anatomy.mgz', 'mgh'],
-] as const) {
-  test(`keeps the instrument profile when opening ${original} as ${name}`, async ({ page }) => {
-    await page.goto('/scientific/')
-    await page.getByRole('tab', { name: 'All package readers' }).click()
-    await page.locator('#scientific-generic-files').setInputFiles({
-      name,
-      mimeType: 'application/octet-stream',
-      buffer: await readFile(`tests/fixtures/scientific-containers/${original}`),
-    })
-    await page.locator('#scientific-open-generic').click()
-    await expect(page.locator('#scientific-metric-physical')).toContainText(
-      `purejsimage/${expected}`,
-    )
-    await expect(page.locator('#scientific-status')).toHaveText(
-      'Rendered locally from native numeric samples.',
-    )
-  })
-}
 
 for (const [name, files, sum, mean, last] of [
   [

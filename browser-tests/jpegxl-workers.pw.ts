@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('importing the JPEG XL worker in a page leaves window messages alone', async ({ page }) => {
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const reads = await page.evaluate(async () => {
     const path = '/browser-jpegxl-worker.js'
     await import(path)
@@ -21,7 +21,7 @@ test('importing the JPEG XL worker in a page leaves window messages alone', asyn
 })
 
 test('JPEG XL gain maps preserve SDR pixels and render linear highlights', async ({ page }) => {
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const result = await page.evaluate(async () => {
     const path = '/jpegxl-workers.js'
     const harness: typeof import('./jpegxl-workers-harness.ts') = await import(path)
@@ -34,7 +34,7 @@ test('JPEG XL gain maps preserve SDR pixels and render linear highlights', async
 })
 
 test('JPEG XL workers preserve lossy group bytes and permuted Modular rows', async ({ page }) => {
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const result = await page.evaluate(async () => {
     const path = '/jpegxl-workers.js'
     const harness: typeof import('./jpegxl-workers-harness.ts') = await import(path)
@@ -47,7 +47,7 @@ for (const blocked of [false, true]) {
   test(`JPEG XL module worker with script ${blocked ? 'blocked' : 'available'}`, async ({
     page,
   }) => {
-    await page.goto('/compatibility.html')
+    await page.goto('/codec-validation.html')
     if (blocked) await page.route('**/browser-jpegxl-worker.js', (route) => route.abort())
     const result = await page.evaluate(async () => {
       const path = '/jpegxl-workers.js'
@@ -59,7 +59,7 @@ for (const blocked of [false, true]) {
 }
 
 test('JPEG XL browser bands agree with serial RGBA at partial group edges', async ({ page }) => {
-  await page.goto('/compatibility.html')
+  await page.goto('/codec-validation.html')
   const exact = await page.evaluate(async () => {
     const path = '/jpegxl-workers.js'
     const harness: typeof import('./jpegxl-workers-harness.ts') = await import(path)
