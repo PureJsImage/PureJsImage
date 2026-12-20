@@ -1,0 +1,49 @@
+docs/measurement-eds.md
+  s_3ff65564f1c3bc::t_cc2a67340430ec 13
+docs-astro/src/components/PatchReconstruction.astro
+  s_3ff65564f1c3bc::t_cc2a67340430ec 11
+docs-astro/src/pages/demo-data/scientific/[...sample].astro
+  s_3ff65564f1c3bc::t_bee1d8316dcbf3 27
+  s_3ff65564f1c3bc::t_8f2d4c4b68a0ab 1-26,28-49
+docs-astro/src/pages/demo.astro
+  s_3ff65564f1c3bc::t_cc2a67340430ec 12,21,30,39,48
+docs-astro/src/pages/scientific/edax.astro
+  s_3ff65564f1c3bc::t_cc2a67340430ec 20
+docs-astro/src/pages/scientific/envi.astro
+  s_3ff65564f1c3bc::t_cc2a67340430ec 31
+browser-tests/site/measurement-discovery.spec.ts
+  s_3ff65564f1c3bc::t_f88ad2e3b13e0f 65-67,71-75
+  s_3ff65564f1c3bc::t_fab380cf689985 68-70
+docs/measurement-conversion.md
+  s_3ff65564f1c3bc::t_cc2a67340430ec 22
+docs/measurement-edax.md
+  s_3ff65564f1c3bc::t_cc2a67340430ec 18
+docs-astro/src/components/LunarSpectrum.astro
+  s_3ff65564f1c3bc::t_cc2a67340430ec 9
+docs-astro/src/pages/scientific/fits.astro
+  s_3ff65564f1c3bc::t_cc2a67340430ec 79
+docs/measurement-patches.md
+  s_3ff65564f1c3bc::t_cc2a67340430ec 15
+docs-astro/src/pages/scientific.astro
+  s_3ff65564f1c3bc::t_cc2a67340430ec 204,209,214,218
+docs-astro/src/pages/scientific/gsf.astro
+  s_3ff65564f1c3bc::t_cc2a67340430ec 33
+docs-astro/src/pages/4d-stem.astro
+  s_3ff65564f1c3bc::t_cc2a67340430ec 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ad4d250a25a3d76df7cc9601ab1fc3253eea9bb",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
