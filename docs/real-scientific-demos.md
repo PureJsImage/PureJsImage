@@ -7,9 +7,9 @@ operation on a local file. Keep generated examples for controlled comparisons.
 
 | Repository | Base on main | Working branch |
 | --- | --- | --- |
-| PureJsImage | f83991d49e5a88ede623edeab7f0d4ecf0045f29 | codex/real-scientific-demos |
-| PureJsImage-corpus | 03dfd93767c9af2b0022bf9def5760f4f571562a | codex/real-scientific-demos |
-| PureJsImage-LabViewer | bcc542d18d255ea58454bbab0b78a8bb10b35832 | codex/real-scientific-demos |
+| PureJsImage | f83991d49e5a88ede623edeab7f0d4ecf0045f29 | [codex/real-scientific-demos](https://github.com/PureJsImage/PureJsImage/tree/codex/real-scientific-demos) |
+| PureJsImage-corpus | 03dfd93767c9af2b0022bf9def5760f4f571562a | [codex/real-scientific-demos](https://github.com/PureJsImage/PureJsImage-corpus/tree/codex/real-scientific-demos) |
+| PureJsImage-LabViewer | bcc542d18d255ea58454bbab0b78a8bb10b35832 | [codex/real-scientific-demos](https://github.com/PureJsImage/PureJsImage-LabViewer/tree/codex/real-scientific-demos) |
 
 Push the scoped branches for review. Leave pull requests and issue submissions
 to the maintainer. The library checkout and npm both report 0.28.0. Check the
@@ -20,11 +20,11 @@ recipes against the installed release. Leave releases and deployment separate.
 - [x] M1 Record the scope and revisions.
 - [x] M2–M3 Trace current defaults, controls, deep links, downloads, workers and tests.
 - [x] M4–M5 Verify the first small real file in a browser, then five interactions across at least four families.
-- [ ] R1–R7 Check rights, metadata, credits, hashes and independent measurements. Regenerate the derivatives from pinned inputs and validate the external cases.
+- [x] R1–R7 Check rights, metadata, credits, hashes and independent measurements. Regenerate the derivatives from pinned inputs and validate the external cases.
 - [x] A–E Check the five main interactions below, including the full source workflows.
 - [x] F1–F6 Check registration evidence and preserve the local Allende workflow and practice controls.
 - [x] G1–G5 Review FITS, Raman, other spectral sources, native MIB and aligned acquisitions.
-- [ ] W1–W4 Check discovery, accessibility, state resets, errors, transfers and published recipes.
+- [x] W1–W4 Check discovery, accessibility, state resets, errors, transfers and published recipes.
 - [x] W5–W6 Review LabViewer and record three measured claims and a recommended first demo.
 - [x] H1–H6 Check existing requests and prepare drafts outside the checkouts. Nothing submitted.
 - [ ] V1–V5 Review the built site on desktop and phone, test offline builds and package contents, validate both repositories and record the local handoff.
@@ -51,19 +51,24 @@ recipes against the installed release. Leave releases and deployment separate.
 
 Start with the [explorer sources](../docs-astro/public/demo-data/scientific/SOURCES.md),
 [registered measurements](registered-scientific-measurements.md) and
-[local pair guide](measurement-registered.md). Next, verify the isolated build
-against the digests and finish the browser reruns after the range and cursor fixes.
+[local pair guide](measurement-registered.md). Next, repeat the checks on the final
+gallery and detector changes and compare the served files to Git before pushing.
 
 ## Three examples to try
 
 Start with the cell. Both heights appear above the image
-and moving one pin changes the result immediately.
+and moving one pin changes the result immediately. Use Node.js 26.15.0,
+run `npm ci` and `npm run docs:build`, then serve the branch locally.
+
+```sh
+node node_modules/vite/bin/vite.js preview --outDir benchmark/.tmp/docs-site --host 127.0.0.1 --port 4399 --strictPort
+```
 
 | Action | Source | Result and limit |
 | --- | --- | --- |
-| [Compare two heights](/scientific/?sample=hela) | [Marxer et al.](https://doi.org/10.5281/zenodo.15789575) | (144,81) is 7.81 nm higher than (81,144). Both are heights on a section, with no baseline removed. |
-| [Reassemble a nucleus](/scientific/patches/#image76) | [Jukkala and Jacquemet](https://doi.org/10.5281/zenodo.7949940) | Label 14 crosses four cores. All 525 pixels survive. This checks the supplied mask and patch geometry. It measures no model performance. |
-| [Change the energy window](/scientific/edax/#alloy) | [Kozlík](https://doi.org/10.5281/zenodo.13834660) | The same boxes give 3,828 vs 1,291 counts in bins [207,228) and 149 vs 828 in [435,465). These are raw detector counts without image registration. |
+| [Compare two heights](http://127.0.0.1:4399/scientific/?sample=hela) | [Marxer et al.](https://doi.org/10.5281/zenodo.15789575) | (144,81) is 7.81 nm higher than (81,144). Both are heights on a section, with no baseline removed. |
+| [Reassemble a nucleus](http://127.0.0.1:4399/scientific/patches/#image76) | [Jukkala and Jacquemet](https://doi.org/10.5281/zenodo.7949940) | Label 14 crosses four cores. All 525 pixels survive. This checks the supplied mask and patch geometry. It measures no model performance. |
+| [Change the energy window](http://127.0.0.1:4399/scientific/edax/#alloy) | [Kozlík](https://doi.org/10.5281/zenodo.13834660) | The same boxes give 3,828 vs 1,291 counts in bins [207,228) and 149 vs 828 in [435,465). These are raw detector counts without image registration. |
 
 ## Before the changes
 
@@ -119,7 +124,25 @@ plane with correction set to **None**. Plan and run it to get Rz = 141.6 nm.
 The result layer still says “leveled surface” with correction off.
 The existing 0.28.0 install suffices. No package or lockfile change is needed.
 
-## Verification in progress
+## Local verification
+
+- Starting with only the source notes and unchanged practice controls, the
+  [rebuild scripts](../scripts/real-demos/) reproduced every added file under
+  `demo-data/scientific` byte for byte. Run `patches.ts` before `rasters.ts`
+  to derive the two classes from the original label plane. Run `previews.ts`
+  last against the built site. Each source note identifies its pinned input.
+- A clean npm 0.28.0 consumer passed all 116 Node.js documentation examples.
+  Desktop and phone checks covered the five sample cards, local files, keyboard
+  and touch input, interrupted loads, a failed integrity check, retry, and PNG
+  output. Exported PNGs carried the sample credit only for demo inputs.
+- On the full local alloy pair, shifting a 255 × 200 selection one column
+  used to read almost 56 million counts. The demo now subtracts the excluded
+  column from sums computed while reading the SPD. Every bin matched a separate
+  byte read. In three Chrome runs of nine moves each, median key handling
+  fell from 67–70 ms to 0.9 ms. An 8 × 8 move took about 0.7 ms either way.
+  Three isolated Node runs per version peaked at 267–269 MiB before and
+  267–268 MiB after. The demo retains four bytes per pixel for the all-bin
+  view. This comparison covers this file and interaction only.
 
 - The HeLa ZIP range includes a 139-byte header and 246,922 compressed bytes.
   The exact range stops before the next member. The GSF declares metres.
