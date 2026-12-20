@@ -34,6 +34,10 @@ async function readCounts(map: ScientificDataset, signal: AbortSignal) {
   )
     throw new Error('This view fits up to 512 × 512 pixels, 4,096 bins and 64 MiB of counts.')
   const counts = sampleType === 'uint8' ? new Uint8Array(length) : new Uint16Array(length)
+  // Sum the map independently of the SPC as the blocks arrive. Each pixel
+  // has at most 4,096 unsigned 16-bit bins, but a whole bin can exceed 32 bits.
+  const whole = new Float64Array(bins)
+  const totals = new Uint32Array(width * height)
   for (let row = 0; row < height; row++) {
     for await (const block of map.readPlane({
       displayAxes: [energy.id, x.id],
@@ -42,7 +46,8 @@ async function readCounts(map: ScientificDataset, signal: AbortSignal) {
     })) {
       const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
       for (let col = 0; col < block.height; col++) {
-        const start = (row * width + block.y + col) * bins + block.x
+        const pixel = row * width + block.y + col
+        const start = pixel * bins + block.x
         const offset = col * block.stride
         if (sampleType === 'uint8')
           counts.set(block.data.subarray(offset, offset + block.width), start)
@@ -50,11 +55,19 @@ async function readCounts(map: ScientificDataset, signal: AbortSignal) {
           // Scientific raster blocks use canonical big-endian bytes.
           for (let i = 0; i < block.width; i++) counts[start + i] = view.getUint16(offset + i * 2)
         }
+        let total = 0
+        for (let i = 0; i < block.width; i++) {
+          const count = counts[start + i] ?? 0
+          const bin = block.x + i
+          whole[bin] = (whole[bin] ?? 0) + count
+          total += count
+        }
+        totals[pixel] = (totals[pixel] ?? 0) + total
       }
       block.release?.()
     }
   }
-  return { width, height, bins, origin, step, counts }
+  return { width, height, bins, origin, step, counts, whole, totals }
 }
 
 type Counts = Awaited<ReturnType<typeof readCounts>>
@@ -109,14 +122,25 @@ export async function openEdax(files: readonly File[], signal: AbortSignal) {
 export type Detector = Awaited<ReturnType<typeof openAlloy | typeof openEdax>>
 
 export function spectrumIn(map: Counts, box: Box) {
-  const { width, bins, counts } = map
-  const result = new Float64Array(bins)
-  for (let y = box.y; y < box.y + box.height; y++) {
-    let start = (y * width + box.x) * bins
-    for (let x = 0; x < box.width; x++, start += bins) {
-      for (let i = 0; i < bins; i++) result[i] = (result[i] ?? 0) + (counts[start + i] ?? 0)
+  const { width, height, bins, counts } = map
+  // For large boxes, subtract the gaps between selected rows from the
+  // whole spectrum. Moving a nearly full box then only reads the margins.
+  const outside = box.width * box.height * 2 > width * height
+  const result = outside ? map.whole.slice() : new Float64Array(bins)
+  const sign = outside ? -1 : 1
+  function accumulate(first: number, end: number) {
+    for (let start = first * bins; start < end * bins; start += bins) {
+      for (let i = 0; i < bins; i++) result[i] = (result[i] ?? 0) + sign * (counts[start + i] ?? 0)
     }
   }
+  let previousEnd = 0
+  for (let y = box.y; y < box.y + box.height; y++) {
+    const first = y * width + box.x
+    if (outside) accumulate(previousEnd, first)
+    else accumulate(first, first + box.width)
+    previousEnd = first + box.width
+  }
+  if (outside) accumulate(previousEnd, width * height)
   return result
 }
 
@@ -131,6 +155,7 @@ export function sum(
 }
 
 export function windowMap(map: Counts, start: number, stop: number) {
+  if (start === 0 && stop === map.bins) return map.totals
   const values = new Uint32Array(map.width * map.height)
   for (let p = 0; p < values.length; p++) {
     const index = p * map.bins

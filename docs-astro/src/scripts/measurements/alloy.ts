@@ -46,7 +46,7 @@ function draw(canvas: HTMLCanvasElement, map: Detector, start: number, stop: num
 }
 
 function display(canvas: HTMLCanvasElement, map: Detector, signal: AbortSignal) {
-  const { width, height, bins, origin, step, stored } = map
+  const { width, height, bins, origin, step, stored, whole } = map
   const energy = (i: number) => Number((origin + i * step).toFixed(6))
   const options = { signal }
   const sides = ['A', 'B'] as const
@@ -60,7 +60,6 @@ function display(canvas: HTMLCanvasElement, map: Detector, signal: AbortSignal) 
     B: { x: width - size - x, y, width: size, height: size },
   }
   const spectra = { A: spectrumIn(map, boxes.A), B: spectrumIn(map, boxes.B) }
-  const whole = spectrumIn(map, { x: 0, y: 0, width, height })
   const area = stored ? 'Full map' : 'Crop'
   element('view').style.maxWidth = `${(width / height) * 500}px`
   set('bounds', `X ${map.x}–${map.x + width - 1} · Y ${map.y}–${map.y + height - 1}`)
