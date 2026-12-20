@@ -1,0 +1,25 @@
+tests/hdf5-file.test.ts
+  s_22743e60985eff::t_c32afb9c81dd25 18,23,25,457,464,470-474,480-482,494
+src/scientific/formats/hdf5-file.ts
+  s_22743e60985eff::t_c32afb9c81dd25 786-788,809,813-814,820
+docs/architecture/application-platform.md
+  s_22743e60985eff::t_dc8ec0fff86252 2745
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_585b4bac5a0f7e 9,45,55,94-97,100,372-402
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3a04093d24cab1646eed63ce49118fde2df474b7",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
