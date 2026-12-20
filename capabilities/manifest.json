@@ -1824,7 +1824,7 @@
       "resourceModel": "companion-set",
       "datasetKinds": ["spectrum-image", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read SPD 1001 little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification.",
+      "boundary": "Read SPD 1001 uint8 or little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. A renamed IPR requires a trusted SHA-256. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification.",
       "evidence": ["tests/scientific-edax.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/map.spd"]
     },

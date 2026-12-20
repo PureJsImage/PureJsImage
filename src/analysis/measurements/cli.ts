@@ -18,7 +18,7 @@ import { verifyOpenedMeasurement } from './verify.ts'
 
 const sourceFlags = '--reader wdf|bcf|envi|sentinel2 --input FILE [--limits LIMITS.json]'
 const registeredFlags =
-  '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE]'
+  '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
 const exampleInput = '--reader wdf --input raman.wdf'
 const usage = {
   inspect: {
@@ -89,6 +89,7 @@ const flags = {
   registered: { type: 'boolean' },
   spc: string,
   ipr: string,
+  'ipr-sha256': string,
   jkf: string,
   image: string,
   reader: string,
@@ -136,7 +137,7 @@ async function command(args: string[], signal: AbortSignal) {
   const allowed = new Set(source ? ['reader', 'input', 'limits'] : [])
   const registered = values.reader === 'edax' || values.registered || !!values.image
   if (source && registered)
-    for (const key of ['registered', 'image', 'spc', 'ipr']) allowed.add(key)
+    for (const key of ['registered', 'image', 'spc', 'ipr', 'ipr-sha256']) allowed.add(key)
   if (action === 'inspect' && values.reader === 'mla-xpoints') allowed.add('jkf')
   const parameters = {
     inspect: ['verbose'],

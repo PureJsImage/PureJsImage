@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14818717,
+    "unpackedPackageBytes": 14970789,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1698,13 +1698,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 143492,
+      "gzipBytes": 143663,
       "id": "analysis-measurements",
       "implementation": "package-core",
-      "minifiedJsBytes": 477562,
+      "minifiedJsBytes": 478012,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 119376
+      "brotliBytes": 119417
     },
     {
       "category": "purejsimage-entry",
@@ -3303,13 +3303,13 @@
         "packageExports": ["purejsimage/scientific/readers/edax"],
         "sourceEntries": ["./src/scientific/readers/edax.ts"]
       },
-      "gzipBytes": 15022,
+      "gzipBytes": 15078,
       "id": "scientific-reader-edax",
       "implementation": "package-core",
-      "minifiedJsBytes": 46411,
+      "minifiedJsBytes": 46521,
       "name": "Scientific reader: EDAX TEAM / Genesis",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 13152
+      "brotliBytes": 13228
     },
     {
       "category": "purejsimage-entry",
@@ -3843,13 +3843,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 607864,
+      "gzipBytes": 607911,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1923559,
+      "minifiedJsBytes": 1923669,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 478358
+      "brotliBytes": 478850
     },
     {
       "category": "purejsimage-entry",

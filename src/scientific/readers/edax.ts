@@ -144,8 +144,10 @@ export function createEdaxReader(options: EdaxOptions = {}): ScientificReader {
       const bytes = view.getUint32(36, true),
         offset = view.getUint32(40, true),
         frames = view.getUint32(44, true)
-      if (view.getUint32(16, true) !== 1001 || bytes !== 2 || offset !== 1068)
-        throw unsupportedOperation('EDAX requires an SPD 1001 uint16 map with a 1068-byte header')
+      if (view.getUint32(16, true) !== 1001 || (bytes !== 1 && bytes !== 2) || offset !== 1068)
+        throw unsupportedOperation(
+          'EDAX requires an SPD 1001 uint8 or uint16 map with a 1068-byte header',
+        )
       if (
         !width ||
         !height ||
@@ -176,10 +178,13 @@ export function createEdaxReader(options: EdaxOptions = {}): ScientificReader {
       if (ipr) {
         const name = options.imageParameters?.name.split('/').at(-1)
         if (
-          !embedded?.toLowerCase().endsWith('.bmp') ||
-          name?.toLowerCase() !== `${embedded.slice(0, -4).toLowerCase()}.ipr`
+          options.imageParameters?.sha256 === undefined &&
+          (!embedded?.toLowerCase().endsWith('.bmp') ||
+            name?.toLowerCase() !== `${embedded.slice(0, -4).toLowerCase()}.ipr`)
         )
-          throw invalidInput('IPR does not match the image reference in the SPD header')
+          throw invalidInput(
+            'IPR does not match the SPD image reference. For a documented rename, supply a trusted IPR SHA-256.',
+          )
         const v = ipr.bytes.length >= 72 ? viewOf(ipr.bytes).getUint16(0, true) : 0
         if ((v !== 333 && v !== 334) || ipr.bytes.length !== (v === 333 ? 254 : 264))
           throw unsupportedOperation('Expected EDAX IPR 333 or 334')
@@ -227,7 +232,7 @@ export function createEdaxReader(options: EdaxOptions = {}): ScientificReader {
         source,
         dataOffset: offset,
         sourceLittleEndian: true,
-        sourceSampleType: 'uint16',
+        sourceSampleType: bytes === 1 ? 'uint8' : 'uint16',
         axes: [energy, spatial('x', width), spatial('y', height)],
         components,
         spectralSeries: true,

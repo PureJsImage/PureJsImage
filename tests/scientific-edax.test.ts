@@ -94,3 +94,39 @@ it('rejects replacements and incompatible calibration independently of the valid
   other[36] = 4
   await expect(edaxReader.open({ primary: resource('bad.spd', other) })).rejects.toThrow(/uint16/)
 })
+
+it('preserves uint8 counts and uses an explicit digest to resolve a documented IPR rename', async () => {
+  const small = spd.slice(0, 1068 + 40)
+  small[36] = 1
+  for (let i = 0; i < 40; i++) small[1068 + i] = 255 - i
+  const raw = resource('renamed.spd', small)
+  const digest = await hashImageSource(new MemorySource(ipr))
+  const context = {
+    primary: raw,
+    companions: {
+      async resolve() {
+        return resource('renamed.ipr', ipr)
+      },
+    },
+  }
+  const name = 'renamed.ipr'
+  await expect(createEdaxReader({ imageParameters: { name } }).open(context)).rejects.toThrow(
+    /SHA-256/,
+  )
+  const doc = await createEdaxReader({ imageParameters: { name, sha256: digest.digest } }).open(
+    context,
+  )
+  const map = await doc.openDataset('map')
+  expect(map.descriptor.sampleType).toBe('uint8')
+  const values = []
+  for await (const block of map.readPlane({
+    displayAxes: ['x', 'y'],
+    fixedIndices: [{ axisId: 'energy', index: 1 }],
+    x: 1,
+    y: 2,
+    width: 3,
+    height: 1,
+  }))
+    values.push(...block.data)
+  expect(values).toEqual([232, 230, 228])
+})

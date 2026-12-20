@@ -30,7 +30,11 @@ export interface RegisteredInput {
   /** If absent, select an internal BCF image. The image reader must expose a numeric XY plane. */
   readonly image?: { readonly source: ImageSource; readonly reader: ScientificReader }
   readonly spectrum?: ImageSource
-  readonly imageParameters?: { readonly name: string; readonly source: ImageSource }
+  readonly imageParameters?: {
+    readonly name: string
+    readonly source: ImageSource
+    readonly sha256?: string
+  }
 }
 export interface RegisteredOptions extends AbortOptions {
   readonly limits?: MeasurementLimits
@@ -70,11 +74,11 @@ export async function openRegisteredMeasurement(
     throw invalidInput('Only EDAX accepts SPC and IPR companions')
   if (
     image &&
-    !['purejsimage/gsf', 'purejsimage/tiff', 'purejsimage/aperio-svs'].includes(
+    !['purejsimage/bmp', 'purejsimage/gsf', 'purejsimage/tiff', 'purejsimage/aperio-svs'].includes(
       image.reader.descriptor.id,
     )
   )
-    throw unsupportedOperation('Select a GSF, TIFF or Aperio SVS microscope image')
+    throw unsupportedOperation('Select a BMP, GSF, TIFF or Aperio SVS microscope image')
   const limits = resolveMeasurementLimits(options.limits)
   const resources: ScientificResource[] = [{ id: 'detector', source }]
   if (spectrum) resources.push({ id: 'spectrum', source: spectrum })
@@ -88,7 +92,16 @@ export async function openRegisteredMeasurement(
       ? bcfReader
       : createEdaxReader({
           ...(spectrum ? { spectrum: { name: 'calibration.spc' } } : {}),
-          ...(imageParameters ? { imageParameters: { name: imageParameters.name } } : {}),
+          ...(imageParameters
+            ? {
+                imageParameters: {
+                  name: imageParameters.name,
+                  ...(imageParameters.sha256 === undefined
+                    ? {}
+                    : { sha256: imageParameters.sha256 }),
+                },
+              }
+            : {}),
         })
   const detector = await reader.open({
     ...abort,

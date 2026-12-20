@@ -85,7 +85,7 @@ Pursue all four targets. Make EDAX the first new real reader because it directly
 - [ ] **F04** Tofwerk fibTOF. Start with [RosettaSciIO Tofwerk](https://hyperspy.org/rosettasciio/supported_formats/tofwerk.html). Reuse HDF5 infrastructure to expose independently confirmed stored peak counts, axis order, physical coordinates and supported mass metadata. Compare a depth profile, calibrated mass window or explicit bin selection and a spatial slice across chunks. Check memory and decompression reuse. Label stored peaks accurately. Leave raw-event reconstruction out unless independently established.
 - [ ] **F05** Direct Electron DE5. Read `docs/scientific-roadmap-progress.md#why-de5-is-open` and follow original-source leads. Require an original camera file and independent values at asymmetric scan positions, detector orientation, scan order, coordinate shape, axis scales and units. Implement supported variants if evidenced. A generic HDF5 transpose or converted file is insufficient. If blocked, document specific sources checked, missing data and exact future acceptance procedure. Continue the rest.
 - [ ] **F06** For each verified implementation add detection and ambiguity tests, public entry point, inspection, bounded reads, resource limits, real-file evidence, tiny deterministic offline examples where justified, data and metadata comparisons, documented partial support and refusal behavior. Update generated reader catalog, capabilities, API docs, browser registry, format pages, examples and coverage via existing tools. Exercise clean Node and browser imports. Never count file extensions as separate capabilities.
-- [ ] **F07** When a candidate lacks accessible evidence, keep research notes concise, record exact limits, and redirect effort to another independently sourced variant of a supported target. Prefer a second producer or acquisition mode that exposes a real limitation. Keep the original candidate's status honest. Do not add speculative public readers or filler fixtures.
+- [x] **F07** When a candidate lacks accessible evidence, keep research notes concise, record exact limits, and redirect effort to another independently sourced variant of a supported target. Prefer a second producer or acquisition mode that exposes a real limitation. Keep the original candidate's status honest. Do not add speculative public readers or filler fixtures.
 
 ## Corpus and numerical ground truth
 
@@ -303,3 +303,54 @@ through the largest safe integer, with overflow refused. Window sums can
 overlap. A count is neither a mean nor an elemental abundance. No ratio
 is computed in this profile, so a zero-count denominator cannot yield an
 abundance estimate. Existing peak-ratio tests cover denominator masking.
+
+## Allende 69-G
+
+The [Illinois SEM data](https://publish.illinois.edu/allendedata/sem-data/)
+and [scan guide](https://publish.illinois.edu/allendedata/how-to-use-this-website/)
+identify backscatter and X-ray scans. Use slide 2 of the
+[location index](https://publish.illinois.edu/allendedata/files/2025/04/Scan-Locations-1.pptx)
+and the [69-G folder](https://uofi.box.com/s/o4l6syakonhcxmjbx8rmdg6i40mp4mlh).
+Keep the four originals local. Run
+`node examples/registered-measurements/allende.ts /path/to/69-G new-result`
+after building. The SPD references a different instrument filename. The
+example requires the known IPR digest and then checks the complete pair ID.
+
+The 1024 × 800 detector stores 1,500 uint8 channels per pixel. RosettaSciIO
+confirms the 0.01 keV step and relative steps of 0.069183 and 0.068591 µm.
+The image is a bottom-up grayscale BMP. Equal dimensions hide a large Y
+offset. The example pairs dark features in the backscatter and total-count
+images using pixel centers. Four landmarks give a similarity fit from image
+to detector with RMS 2.80 detector pixels. Three separate checkpoints give
+RMS 4.71 and maximum 5.90. These are analyst choices for testing the method.
+The files provide no independently certified alignment.
+
+The polygon selects 313 detector centers, 94,393 counts, including 24,298
+in 1.595 to 1.895 keV and 1,368 in 6.195 to 6.595 keV. Move the first
+destination landmark four pixels left, right, up and down, and refit each
+time. The sensitivity ranges are 23,837 to 24,842 and 1,346 to 1,401.
+This calculation measures the effect of one choice. It gives no confidence
+interval. The saved job reads 469,500 native bins in 18 calls. With image
+patches, execution transfers 586,632 bytes. The two separate identity
+passes each read 1,229,642,604 bytes.
+
+## Reader leads that still need originals
+
+- Tofwerk fibTOF. [RosettaSciIO 491](https://github.com/hyperspy/rosettasciio/pull/491),
+  [490](https://github.com/hyperspy/rosettasciio/issues/490) and
+  [NexusLIMS 89](https://github.com/datasophos/NexusLIMS/issues/89) describe
+  the schema or test generation. No accessible instrument file with an
+  independently checked stored PeakData slice was verified. Obtain an
+  original with reuse terms and a reference reader. Check peak labels,
+  mass calibration, profile, scan axes and a cross-chunk slice before
+  implementing this path.
+- DE5. [spyde 162](https://github.com/directelectron/spyde/pull/162) and
+  [164](https://github.com/directelectron/spyde/pull/164) describe camera
+  data. Generated scan-first arrays and column coordinates do not prove
+  an original camera's orientation. Follow the [existing procedure](scientific-roadmap-progress.md#why-de5-is-open)
+  with an original and independent detector values at asymmetric positions.
+  Check physical scales and scan order before exposing a reader.
+
+The RosettaSciIO registry and searches of Zenodo, Figshare and GitHub yielded
+no qualifying original for either path. These items stay open. Instead, the
+Illinois acquisition exposed the one-byte EDAX variant and renamed companion.

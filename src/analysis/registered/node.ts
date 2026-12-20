@@ -18,6 +18,7 @@ export interface RegisteredPaths {
   readonly image?: string
   readonly spc?: string
   readonly ipr?: string
+  readonly iprSha256?: string
 }
 async function file(path: string, options: AbortOptions) {
   return FileSource.open(path, options).catch(() => {
@@ -27,6 +28,8 @@ async function file(path: string, options: AbortOptions) {
 }
 async function imageReader(path: string) {
   switch (extname(path).toLowerCase()) {
+    case '.bmp':
+      return (await import('../../scientific/readers/bmp.ts')).bmpReader
     case '.gsf':
       return (await import('../../scientific/readers/gsf.ts')).gsfReader
     case '.svs':
@@ -35,7 +38,7 @@ async function imageReader(path: string) {
     case '.tiff':
       return (await import('../../scientific/readers/tiff.ts')).tiffReader
     default:
-      throw unsupportedOperation('Use a .gsf, .tif, .tiff or .svs image')
+      throw unsupportedOperation('Use a .bmp, .gsf, .tif, .tiff or .svs image')
   }
 }
 
@@ -45,6 +48,8 @@ export async function openRegisteredFiles(
   paths: RegisteredPaths = {},
   options: RegisteredOptions = {},
 ) {
+  if (paths.iprSha256 !== undefined && !paths.ipr)
+    throw invalidInput('An IPR digest requires the selected IPR')
   return openRegisteredMeasurement(
     {
       kind,
@@ -59,7 +64,13 @@ export async function openRegisteredFiles(
         : {}),
       ...(paths.spc ? { spectrum: await file(paths.spc, options) } : {}),
       ...(paths.ipr
-        ? { imageParameters: { name: basename(paths.ipr), source: await file(paths.ipr, options) } }
+        ? {
+            imageParameters: {
+              name: basename(paths.ipr),
+              ...(paths.iprSha256 === undefined ? {} : { sha256: paths.iprSha256 }),
+              source: await file(paths.ipr, options),
+            },
+          }
         : {}),
     },
     options,
@@ -98,6 +109,7 @@ interface RegisteredArguments {
   readonly image?: string
   readonly spc?: string
   readonly ipr?: string
+  readonly 'ipr-sha256'?: string
   readonly request?: string
   readonly output?: string
   readonly limits?: string
@@ -129,7 +141,12 @@ export async function registeredCommand(
   const session = await openRegisteredFiles(
     reader,
     input,
-    { ...(image ? { image } : {}), ...(spc ? { spc } : {}), ...(ipr ? { ipr } : {}) },
+    {
+      ...(image ? { image } : {}),
+      ...(spc ? { spc } : {}),
+      ...(ipr ? { ipr } : {}),
+      ...(args['ipr-sha256'] === undefined ? {} : { iprSha256: args['ipr-sha256'] }),
+    },
     { limits, signal },
   )
   try {

@@ -129,7 +129,12 @@ export async function replayRegisteredArrays(
   const { samples, patches } = arrays
   if (!samples) throw invalidInput('Missing detector subset')
   const spectrum = new Float64Array(job.channels)
-  const ceiling = job.detector.descriptor.sampleType === 'uint16' ? 65535 : 4294967295
+  const ceiling =
+    job.detector.descriptor.sampleType === 'uint8'
+      ? 255
+      : job.detector.descriptor.sampleType === 'uint16'
+        ? 65535
+        : 4294967295
   for (let i = 0; i < samples.length; i += job.channels) {
     throwIfAborted(options.signal)
     for (let k = 0; k < job.channels; k++) {
