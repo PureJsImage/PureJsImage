@@ -44,7 +44,6 @@ export function startRegistered() {
   let id = 0
   let pending = false
   let verify = false
-  let physical = true
   let loadedRegion: LoadedRegion | undefined
   let hasPolygon = false
   let names = ['A', 'B']
@@ -118,7 +117,7 @@ export function startRegistered() {
       pairs,
     }
     try {
-      const request = requestFor(data, alignment, physical, names, loadedRegion)
+      const request = requestFor(data, alignment, names, loadedRegion)
       post({ action: 'measure', request })
       message('Measuring native counts…')
     } catch (error) {
@@ -155,7 +154,7 @@ export function startRegistered() {
     edit()
     label(
       'space',
-      physical
+      loadedRegion?.roi.coordinateSpace === 'physical'
         ? 'Enter image pixel boundaries. This job saves the corresponding physical coordinates.'
         : 'Enter image pixel boundaries. The top left is (0,0).',
     )
@@ -178,7 +177,6 @@ export function startRegistered() {
   async function open() {
     clear()
     const name = source.value
-    physical = ['A', 'B', 'raw'].includes(name)
     label(
       'provenance',
       name === 'local'
@@ -224,7 +222,7 @@ export function startRegistered() {
           return
         case 'opened':
           state.data = r.data
-          configure(r.data, source.value)
+          loadedRegion = configure(r.data, source.value)
           applyFit()
           view.reset()
           measure()
@@ -242,7 +240,6 @@ export function startRegistered() {
           loadedRegion = restored.loadedRegion
           hasPolygon = r.request.recipe.roi.geometry.kind === 'polygon'
           names = restored.names
-          physical = restored.physical
           if (r.embed !== undefined) field('embed').checked = r.embed
           saved = r.request.alignment
           applyFit(saved)

@@ -27,7 +27,7 @@ node control.ts
 node stream.ts
 ```
 
-`control.ts` compares all 80 pixels in the smaller GSF image, counts a seam point once and measures the predicted region. `stream.ts` uses physical spacing of 1 um and sends completed regions to a sink. It reports 80 covered, zero uncovered and 16 positive pixels. To connect a different predictor, replace `classify` with an async function returning one integer label per input position. Preserve the patch ID, index and validity. This is the contract for a single intensity channel.
+`control.ts` compares all 80 pixels in the smaller GSF image, counts a seam point once and measures the predicted region. `stream.ts` requests 1 µm steps as `1e-6` m on each axis and sends completed regions to a sink. It reports 80 covered, zero uncovered and 16 positive pixels. To connect a different predictor, replace `classify` with an async function returning one integer label per input position. Preserve the patch ID, index and validity. This is the contract for a single intensity channel.
 
 ```ts
 import type {

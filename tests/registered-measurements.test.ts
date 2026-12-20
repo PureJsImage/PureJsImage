@@ -279,6 +279,27 @@ it('selects original half-open edges and inclusive polygon edges under reflectio
   const shifted = await landmarkSensitivity(image, target, recipe, fit, 0, 1.5)
   expect(shifted.trials.some((t) => t.added.count + t.removed.count > 0)).toBe(true)
 })
+it('includes only the lower physical edges on swapped axes with unequal signed steps', async () => {
+  const stage = {
+    ...image,
+    axes: [
+      { ...image.axes[0], coordinates: { type: 'linear', origin: 101, step: -1.5 } },
+      { ...image.axes[1], coordinates: { type: 'linear', origin: -4.75, step: 0.5 } },
+    ],
+  } as const
+  const swap = registerFrames(stage, frame, [0, 0.5, 0.25, 0.5, 0, 0.25], supplied)
+  // Center (i, j) is at (101 − 3j, −4.75 + i) µm. Include 92 and exclude 98.
+  const region = {
+    ...roi,
+    coordinateSpace: 'physical',
+    units: ['um', 'um'],
+    geometry: { kind: 'rectangle', x: 92, y: -3.75, width: 6, height: 1.5 },
+  }
+  const plan = planRegisteredSpectrum(target, swap, { roi: region, windows })
+  expect(indices(plan.region)).toEqual([11, 12, 16, 17])
+  expect([...(await plan.run()).spectrum]).toEqual([1064, 60])
+})
+
 it('separates clipping by the original image from a detector outside the ROI', async () => {
   const shifted = registerFrames(image, frame, [0.5, 0, 1, 0, 0.5, 0], supplied)
   const part = planRegisteredSpectrum(target, shifted, {

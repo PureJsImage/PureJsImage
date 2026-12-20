@@ -85,7 +85,7 @@ const geometry = {
   width: Math.max(...xs) + 1 - x,
   height: Math.max(...ys) + 1 - y,
 }
-assert.deepEqual(geometry, particle.geometry)
+assert.deepEqual(geometry, { kind: 'rectangle', x: 2, y: 2, width: 4, height: 4 })
 const plan = planRegisteredSpectrum({ dataset, binding }, fit.registration, {
   roi: { ...particle, coordinateSpace: 'pixel', units: undefined, geometry },
   windows: detectorWindows,
@@ -101,6 +101,14 @@ assert.deepEqual(indices, [
   [3, 2],
 ])
 assert.deepEqual([...result.spectrum], [704, 44])
+// The GSF starts at the field edge (0.5, 0.5) µm. Pixel boundaries [2, 6)
+// therefore represent [2.5, 6.5) µm on both axes.
+const physical = planRegisteredSpectrum({ dataset, binding }, fit.registration, {
+  roi: particle,
+  windows: detectorWindows,
+})
+assert.deepEqual([...physical.region.masks()], [...plan.region.masks()])
+assert.deepEqual((await physical.run()).spectrum, result.spectrum)
 console.log(
   JSON.stringify({
     indices,

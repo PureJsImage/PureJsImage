@@ -43,17 +43,28 @@ describe('Gwyddion Simple Field scientific rasters', () => {
       sampleType: 'float32',
       physicalSizeX: { value: 2e-6, unit: 'm' },
       physicalSizeY: { value: 4e-6, unit: 'm' },
-      originX: { value: -1e-6, unit: 'm' },
-      originY: { value: 2e-6, unit: 'm' },
+      originX: { value: 0, unit: 'm' },
+      originY: { value: 4e-6, unit: 'm' },
       channel: { name: 'AFM Δ signal', samplesPerPixel: 1, unit: 'V' },
       comment: 'deterministic synthetic fixture',
     })
+    expect(dataset.metadata).toMatchObject({ XOffset: '-0.000001', YOffset: '0.000002' })
     const values = await collectValues(dataset)
     expect(values.slice(0, 2)).toEqual([1.25, -2.5])
     expect(Number.isNaN(values[2])).toBe(true)
     expect(values[3]).toBe(Number.POSITIVE_INFINITY)
     expect(Object.is(values[4], -0)).toBe(true)
     expect(values[5]).toBe(9)
+  })
+
+  it('defaults each missing extent and offset independently without assuming a unit', async () => {
+    const dataset = await openGsf(
+      encodeGsf({ width: 4, height: 2, values: new Float32Array(8), xOffset: -1, yReal: 3 }),
+    )
+    expect(dataset.physicalSizeX).toEqual({ value: 0.25 })
+    expect(dataset.originX).toEqual({ value: -0.875 })
+    expect(dataset.originY).toEqual({ value: 0.75 })
+    expect(dataset.metadata).not.toHaveProperty('XReal')
   })
 
   it('reads only requested ROI rows and emits canonical big-endian float32 blocks', async () => {
@@ -85,6 +96,9 @@ describe('Gwyddion Simple Field scientific rasters', () => {
 
   it('rejects malformed, truncated, trailing, and allocation-hostile files', async () => {
     const valid = encodeGsf({ width: 2, height: 1, values: new Float32Array([1, 2]) })
+    await expect(
+      openGsf(encodeGsf({ width: 2, height: 1, values: [1, 2], xReal: Number.MIN_VALUE })),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     await expect(openGsf(valid.subarray(0, valid.byteLength - 1))).rejects.toMatchObject({
       code: 'TRUNCATED_INPUT',
     })

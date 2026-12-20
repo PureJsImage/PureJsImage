@@ -219,18 +219,34 @@ export function ownedPatchPoint(
   point: RoiPoint,
   valid: Uint8Array,
 ) {
-  const { x, y, core, toBase } = plan.geometry(index)
+  const patch = plan.geometry(index)
+  const { x, y, core, fromBase } = patch
   const [w, h] = plan.request.size
   if (valid.length !== w * h || !Number.isFinite(point.x) || !Number.isFinite(point.y))
     throw invalidInput('Invalid patch point or mask')
+  // A fractional spacing can put an exact seam just below its integer edge
+  // after projection. Match only the round trip of that particular internal edge.
+  function local(axis: 'x' | 'y', size: number, limit: number) {
+    const value = point[axis]
+    const edge = Math.round(value)
+    if (edge === value || (edge !== core[axis] && edge !== core[axis] + size)) return value
+    const global = patch[axis] + edge
+    if (global <= 0 || global >= limit) return value
+    const scale = axis === 'x' ? 0 : 4,
+      offset = axis === 'x' ? 2 : 5
+    const base = global * plan.gridToBase[scale] + plan.gridToBase[offset]
+    return base * fromBase[scale] + fromBase[offset] === value ? edge : value
+  }
+  const px = local('x', core.width, plan.width),
+    py = local('y', core.height, plan.height)
   if (
-    point.x < core.x ||
-    point.y < core.y ||
-    point.x >= core.x + core.width ||
-    point.y >= core.y + core.height ||
-    valid[Math.floor(point.y) * w + Math.floor(point.x)] !== 1 ||
-    !isInsidePatchGrid(plan, x + point.x, y + point.y)
+    px < core.x ||
+    py < core.y ||
+    px >= core.x + core.width ||
+    py >= core.y + core.height ||
+    valid[Math.floor(py) * w + Math.floor(px)] !== 1 ||
+    !isInsidePatchGrid(plan, x + px, y + py)
   )
     return undefined
-  return mapPoint(toBase, point)
+  return mapPoint(plan.gridToBase, { x: x + px, y: y + py })
 }

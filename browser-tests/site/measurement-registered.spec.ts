@@ -36,6 +36,7 @@ test('@smoke count native pixels across a reflection, refit and reopen the stitc
   const c = (id: string) => control(page, id)
   await expect(c('total-A')).toHaveText('704')
   await expect(c('total-B')).toHaveText('44')
+  await expect(c('image-position')).toContainText('5 µm, 4.5 µm')
   await expect(c('indices')).toContainText('(2,1) (3,1) (2,2) (3,2)')
   const requests: string[] = []
   context.on('request', (request) => {
@@ -140,24 +141,22 @@ test('preserve unedited physical boundaries through window and region edits', as
       width: 10,
       height: 8,
       values: new Float32Array(80),
-      xReal: 9,
-      xOffset: 0.45,
+      xReal: 8.5e-6,
       yReal: 8e-7,
-      yOffset: 5e-8,
-      xyUnit: 'um',
+      xyUnit: 'm',
     }),
   )
   await page.goto(href)
   await expect(c('save')).toBeEnabled()
   await c('files').setInputFiles(files)
   await expect(c('status')).toHaveText('MISSING_ALIGNMENT')
-  await expect(c('details')).toContainText('first center 5e-8, step 1e-7 um')
-  // Rounding the left edge through image pixels makes it 2.7000000000000006,
+  await expect(c('details')).toContainText('first center 5e-8, step 1e-7 m')
+  // Rounding the left edge through image pixels can give 2.5500000000000006e-6,
   // excluding two detector centers that are exactly on the edge.
   const roi = {
     ...particle,
     name: 'Edge',
-    geometry: { kind: 'rectangle', x: 2.7, y: 2e-7, width: 4, height: 4e-7 },
+    geometry: { kind: 'rectangle', x: 2.55e-6, y: 2e-7, width: 3.8e-6, height: 4e-7 },
   }
   const request = {
     schemaVersion: 1,
@@ -181,7 +180,7 @@ test('preserve unedited physical boundaries through window and region edits', as
   await expect(c('total-A')).toHaveText('1,026')
   await expect(c('matrix')).toContainText('0.5, 1e-9]')
   await c('image').press('ArrowRight')
-  await expect(c('image-position')).toContainText(/\de-7 um/u)
+  await expect(c('image-position')).toContainText('4.675 µm, 0.45 µm')
   await c('A-to').fill('1.5')
   await expect(c('total-A')).toHaveText('1,089')
   await expect(c('count')).toHaveText('6')
@@ -197,10 +196,10 @@ test('preserve unedited physical boundaries through window and region edits', as
   await expect(c('count')).toHaveText('4')
 
   const points = [
-    { x: 2.7, y: 2e-7 },
-    { x: 6.7, y: 2e-7 },
-    { x: 6.7, y: 6e-7 },
-    { x: 2.7, y: 6e-7 },
+    { x: 2.55e-6, y: 2e-7 },
+    { x: 6.35e-6, y: 2e-7 },
+    { x: 6.35e-6, y: 6e-7 },
+    { x: 2.55e-6, y: 6e-7 },
   ]
   const polygon = { ...roi, geometry: { kind: 'polygon', points } }
   await c('request-file').setInputFiles({
@@ -297,7 +296,7 @@ test('draw under zoom at phone width and distinguish bin, stored and shifted spe
     await expect(c('total-A')).toHaveText('362')
     await expect(c('total-B')).toHaveText('23')
     await c('image').press('ArrowLeft')
-    await expect(c('image-position')).toContainText('um')
+    await expect(c('image-position')).toContainText('µm')
     await expect(c('detector-position')).toContainText('µm')
     await c('zoom').selectOption('3')
     await c('pan').click()

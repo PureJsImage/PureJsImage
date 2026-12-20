@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 15098892,
+    "unpackedPackageBytes": 15100875,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1707,13 +1707,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 143699,
+      "gzipBytes": 143697,
       "id": "analysis-measurements",
       "implementation": "package-core",
       "minifiedJsBytes": 478080,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 119372
+      "brotliBytes": 119383
     },
     {
       "category": "purejsimage-entry",
@@ -1722,13 +1722,13 @@
         "packageExports": ["purejsimage/analysis/measurements/registered"],
         "sourceEntries": ["./src/analysis/registered/index.ts"]
       },
-      "gzipBytes": 89769,
+      "gzipBytes": 90018,
       "id": "analysis-registered",
       "implementation": "package-core",
-      "minifiedJsBytes": 291191,
+      "minifiedJsBytes": 291829,
       "name": "Registered spectra and patches",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 76071
+      "brotliBytes": 76290
     },
     {
       "category": "purejsimage-entry",
@@ -1812,13 +1812,13 @@
         "packageExports": ["purejsimage/scientific/readers/gsf"],
         "sourceEntries": ["./src/scientific/readers/gsf.ts"]
       },
-      "gzipBytes": 14364,
+      "gzipBytes": 14365,
       "id": "scientific-reader-gsf",
       "implementation": "package-core",
-      "minifiedJsBytes": 45308,
+      "minifiedJsBytes": 45238,
       "name": "Scientific reader: Gwyddion Simple Field",
       "recordedBaselineMinifiedBytes": 37864,
-      "brotliBytes": 12615
+      "brotliBytes": 12610
     },
     {
       "category": "purejsimage-entry",
@@ -2112,13 +2112,13 @@
         "packageExports": ["purejsimage/scientific/readers/aperio-svs"],
         "sourceEntries": ["./src/scientific/readers/aperio-svs.ts"]
       },
-      "gzipBytes": 98464,
+      "gzipBytes": 98474,
       "id": "scientific-reader-aperio-svs",
       "implementation": "package-core",
-      "minifiedJsBytes": 306565,
+      "minifiedJsBytes": 306561,
       "name": "Scientific reader: Aperio SVS",
       "recordedBaselineMinifiedBytes": 259477,
-      "brotliBytes": 82536
+      "brotliBytes": 82687
     },
     {
       "category": "purejsimage-entry",
@@ -3882,13 +3882,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 609908,
+      "gzipBytes": 609930,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1930118,
+      "minifiedJsBytes": 1930046,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 480293
+      "brotliBytes": 480488
     },
     {
       "category": "purejsimage-entry",

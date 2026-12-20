@@ -37,7 +37,7 @@ export function pairInstructions(task: RegisteredTask) {
     task === 'pair-partial'
       ? 'Use the internal image and spatial counts of input/map.bcf. Test with a supplied identity transform, pixel rectangle (0,0) through (2,2) and bin 0. Require a complete spatial map.'
       : [
-          'Use the microscope image and detector map in input/. Use only the companions provided. Map image pixel boundaries (x,y) to detector pixel boundaries (u,v). A linear axis origin is its first sample center.',
+          'Use only the image, detector map and companions in input/. Map image pixel boundaries (x,y) to detector pixel boundaries (u,v). The first GSF sample center is half a pixel past each raw offset.',
           task === 'pair-c'
             ? alignment.absent
             : task === 'pair-b'
@@ -46,8 +46,8 @@ export function pairInstructions(task: RegisteredTask) {
                 ? alignment.swap
                 : alignment.fit,
           task === 'pair-swap'
-            ? 'Use the closed polygon (1,1), (9,1), (7,5), (1,7) in image um, including its boundary.'
-            : 'Use the half-open image rectangle [2,6) × [2,6) in um.',
+            ? 'Use the polygon (1,1), (9,1), (7,5), (1,7) in image pixel boundary coordinates. Include its edges.'
+            : 'Use the half-open image rectangle [2.5e-6,6.5e-6) × [2.5e-6,6.5e-6) in meters.',
           task === 'pair-bins'
             ? 'Use one inclusive window spanning zero-based bins 0 through 1.'
             : 'Use two inclusive windows in keV, [1,1] and [1.5,1.5].',

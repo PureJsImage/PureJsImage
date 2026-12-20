@@ -175,8 +175,9 @@ describe('generic whole-slide scientific bridge', () => {
         { axisId: 'y', length: 2 },
       ],
       axisCoordinates: [
-        { axisId: 'x', coordinates: { type: 'linear', step: 1 } },
-        { axisId: 'y', coordinates: { type: 'linear', step: 1.5 } },
+        // Both levels start at the same outer boundary, −0.25 µm on each axis.
+        { axisId: 'x', coordinates: { type: 'linear', origin: 0.25, step: 1 } },
+        { axisId: 'y', coordinates: { type: 'linear', origin: 0.5, step: 1.5 } },
       ],
     })
     expect(pyramid.descriptor.metadata).toMatchObject({

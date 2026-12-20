@@ -10,6 +10,7 @@ import {
   type AffineMatrix,
   type CoordinateFrame,
   corners,
+  imageBoundary,
   inverseAffine,
   mapPoint,
   physicalAxes,
@@ -56,20 +57,26 @@ export function planeRoi(frame: CoordinateFrame, value: unknown) {
   return roi
 }
 
-function inPolygon(points: readonly RoiPoint[], x: number, y: number) {
+function inPolygon(points: readonly RoiPoint[], x: number, y: number, physical: boolean) {
   let inside = false
   let a = points.at(-1)
   if (!a) return false
+  // A conversion to physical units can move a center on a closed edge by a few
+  // rounding units. Bound the cross-product error in each axis's own units.
+  const ex = physical ? 4 * Number.EPSILON * Math.abs(x) : 0
+  const ey = physical ? 4 * Number.EPSILON * Math.abs(y) : 0
   for (let i = 0; i < points.length; i++) {
     const b = points[i]
     if (!b) continue
-    const cross = (x - a.x) * (b.y - a.y) - (y - a.y) * (b.x - a.x)
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const cross = (x - a.x) * dy - (y - a.y) * dx
     if (
-      cross === 0 &&
-      x >= Math.min(a.x, b.x) &&
-      x <= Math.max(a.x, b.x) &&
-      y >= Math.min(a.y, b.y) &&
-      y <= Math.max(a.y, b.y)
+      Math.abs(cross) <= ex * Math.abs(dy) + ey * Math.abs(dx) &&
+      x >= Math.min(a.x, b.x) - ex &&
+      x <= Math.max(a.x, b.x) + ex &&
+      y >= Math.min(a.y, b.y) - ey &&
+      y <= Math.max(a.y, b.y) + ey
     )
       return true
     if (a.y > y !== b.y > y && cross < 0 === b.y > a.y) inside = !inside
@@ -81,7 +88,7 @@ function inPolygon(points: readonly RoiPoint[], x: number, y: number) {
 export function member(roi: Roi, x: number, y: number): boolean {
   const g = roi.geometry
   if (g.kind === 'rectangle') return x >= g.x && x < g.x + g.width && y >= g.y && y < g.y + g.height
-  return g.kind === 'polygon' && inPolygon(g.points, x, y)
+  return g.kind === 'polygon' && inPolygon(g.points, x, y, roi.coordinateSpace === 'physical')
 }
 
 export interface DetectorMask {
@@ -110,9 +117,9 @@ export function planRegisteredRegion(
   const points = g.kind === 'rectangle' ? corners(g.x, g.y, g.width, g.height) : g.points
   const physical = roi.coordinateSpace === 'physical' ? physicalAxes(from) : undefined
   const toImage = physical ? inverseAffine(physical) : undefined
-  const toDetector = toImage ? thenAffine(toImage, forward) : forward
+  const imagePoints = toImage ? points.map((p) => imageBoundary(toImage, p)) : points
   const toRegion = physical ? thenAffine(inverse, physical) : inverse
-  const vertices = Object.freeze(points.map((p) => Object.freeze(mapPoint(toDetector, p))))
+  const vertices = Object.freeze(imagePoints.map((p) => Object.freeze(mapPoint(forward, p))))
   const xs = vertices.map((p) => p.x),
     ys = vertices.map((p) => p.y)
   const x = Math.max(0, Math.min(to.width, Math.floor(Math.min(...xs))))
@@ -139,8 +146,8 @@ export function planRegisteredRegion(
   }
   // Extents are convex, so an affine image of each ROI edge is in bounds
   // exactly when both endpoints are. A vertex may lie on the upper boundary.
-  const clipped = points.some((point) => {
-    let p = toImage ? mapPoint(toImage, point) : point
+  const clipped = imagePoints.some((point) => {
+    let p = point
     if (p.x < 0 || p.y < 0 || p.x > from.width || p.y > from.height) return true
     for (const step of registration.steps) {
       p = mapPoint(step.matrix, p)

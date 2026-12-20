@@ -79,6 +79,7 @@ it('round trips native counts and stitched labels through a v1 project in all ve
   })
   expect(hashed).toBe(session.inspection.costs.identity.bytes)
   expect(preview.arrays).toEqual(result.arrays)
+  expect(plan.region.bounds).toEqual({ x: 2, y: 1, width: 2, height: 2 })
   expect(result.project.sourceReferences).toHaveLength(2)
   expect(plan.costs).toMatchObject({ detectorCalls: 2, transferBytes: 16, ownedArrayBytes: 60 })
   expect(result.observed.work.detector).toMatchObject({
@@ -189,10 +190,54 @@ it('keeps the hashed inputs and subset opt-in fixed while an operation is pendin
   await session.close()
 })
 
+it('keeps fractional rectangle and closed polygon boundaries in GSF meters', async () => {
+  const session = await open()
+  try {
+    // The full extent reaches the field edges exactly. No part lies outside the image.
+    const field = {
+      ...particle,
+      geometry: { kind: 'rectangle', x: 5e-7, y: 5e-7, width: 1e-5, height: 8e-6 },
+    }
+    const full = await session.plan({ ...request(session), recipe: { ...recipe, roi: field } })
+    expect(full.region).toMatchObject({ clipped: false, selected: 20 })
+    const roi = {
+      ...particle,
+      geometry: { kind: 'rectangle', x: 2e-6, y: 2e-6, width: 3.25e-6, height: 4e-6 },
+    }
+    const job = await session.plan({ ...request(session), recipe: { ...recipe, roi } })
+    // The detector sees x = 9.5 − 2i, y = 1.5 + 2j in µm. Only (3,1) and (3,2) fit.
+    const { arrays } = await session.run(job, { embedSubset: true })
+    expect(arrays.samples).toEqual(Uint32Array.of(131, 9, 231, 14))
+    expect([...arrays.spectrum]).toEqual([362, 23])
+
+    // After a quarter turn, detector index 11 lands at (5.5, 5.5) µm on the sloped edge.
+    const points = [
+      { x: 1e-6, y: 1e-6 },
+      { x: 9e-6, y: 1e-6 },
+      { x: 7e-6, y: 5e-6 },
+      { x: 1e-6, y: 7e-6 },
+    ]
+    const polygon = await session.preview({
+      ...request(session),
+      alignment: {
+        kind: 'supplied',
+        pairId: job.request.alignment.pairId,
+        direction: 'image-to-detector',
+        matrix: [0, -0.5, 4, 0.5, 0, 0],
+        reference: 'Quarter turn',
+      },
+      recipe: { ...recipe, roi: { ...roi, geometry: { kind: 'polygon', points } } },
+    })
+    expect([...polygon.arrays.spectrum]).toEqual([1741, 109])
+  } finally {
+    await session.close()
+  }
+})
+
 it('separates native centers beyond image overlap from those outside the ROI', async () => {
   const session = await open()
   const req = request(session)
-  const roi = { ...particle, geometry: { ...particle.geometry, x: -2, y: 0 } }
+  const roi = { ...particle, geometry: { ...particle.geometry, x: -1.5e-6, y: 5e-7 } }
   const job = await session.plan({
     ...req,
     alignment: {

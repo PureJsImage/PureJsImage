@@ -154,6 +154,17 @@ export function physicalAxes(frame: CoordinateFrame): AffineMatrix {
   return matrix
 }
 
+/** Remove round-off at integer grid bounds after a unit conversion. Never round sample centers. */
+export function pixelBoundary(n: number) {
+  const edge = Math.round(n)
+  return Math.abs(n - edge) <= 4 * Number.EPSILON * Math.max(1, Math.abs(n)) ? edge : n
+}
+
+export function imageBoundary(toImage: AffineMatrix, point: RoiPoint): RoiPoint {
+  const { x, y } = mapPoint(toImage, point)
+  return { x: pixelBoundary(x), y: pixelBoundary(y) }
+}
+
 export type RegistrationEvidence =
   | { readonly kind: 'supplied'; readonly reference: string }
   | { readonly kind: 'reader'; readonly reference: string }

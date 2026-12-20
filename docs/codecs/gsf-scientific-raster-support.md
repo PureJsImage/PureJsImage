@@ -11,6 +11,7 @@ This document is the capability contract for PureJsImage's first-party GSF scien
 - [x] Exact little-endian IEEE float32 payload with top-to-bottom rows and no trailing bytes
 - [x] Single scalar labeled-axis `ScientificDataset` with native float32 samples
 - [x] `XReal`, `YReal`, `XOffset`, `YOffset`, `XYUnits`, `ZUnits`, and `Title` mapping
+- [x] Raw offsets locate field edges. The first X sample center is `XOffset + 0.5 * XReal / XRes`. Y uses the same rule. Each missing extent defaults to 1 and each missing offset to 0. Missing units remain unspecified.
 - [x] Unknown header-field preservation as generic metadata
 - [x] Bounded rectangular row-range reads through portable `ImageSource` inputs
 - [x] Node and browser operation without Canvas or runtime dependencies in the reader
@@ -18,6 +19,7 @@ This document is the capability contract for PureJsImage's first-party GSF scien
 ## Write
 
 - [x] Deterministic GSF 1.0 header, alignment, and little-endian float32 payload output
+- [x] Supply offsets at the field edges and use [unprefixed units](https://gwyddion.net/documentation/user-guide-en/gsf.html) such as `m`. The writer stores the numbers and units as supplied.
 - [x] Physical metadata, title, and application metadata writing
 - [x] Exact finite, NaN, and infinity float32 roundtrips
 

@@ -25,7 +25,7 @@ try {
         displayAxes: ['x', 'y'],
         fixedIndices: [],
       },
-      spacing: { x: 1, y: 1, unit: 'um' },
+      spacing: { x: 1e-6, y: 1e-6, unit: 'm' },
     },
     { maxWorkingBytes: 1048576 },
   )
@@ -52,6 +52,7 @@ try {
     { kind: 'labels', policy: 'core', maxWorkingBytes: 1048576 },
   )
   assert.equal(covered, 80)
+  assert.equal(uncovered, 0)
   assert.equal(positive, 16)
   console.log(
     JSON.stringify({ covered, uncovered, positive, workingBytes, first: plan.geometry(0) }),

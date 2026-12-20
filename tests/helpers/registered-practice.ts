@@ -44,7 +44,11 @@ async function measure() {
   const roi =
     task === 'pair-swap'
       ? {
-          ...particle,
+          schemaVersion: 1,
+          id: 'particle',
+          axisIds: ['x', 'y'],
+          fixedIndices: [],
+          coordinateSpace: 'pixel',
           geometry: {
             kind: 'polygon',
             points: [

@@ -1,4 +1,4 @@
-import { examplePair } from '../../../../examples/registered-measurements/sample.ts'
+import { examplePair, particle } from '../../../../examples/registered-measurements/sample.ts'
 import type { Alignment } from '../../../../src/analysis/registered/request.ts'
 import {
   boundaries,
@@ -138,10 +138,13 @@ export function configure(data: Acquisition, source: string) {
   put('tolerance', 1.5)
   put('bin', 0)
   menu('shape').value = 'rectangle'
+  let loadedRegion: LoadedRegion | undefined
   if (tiled) setRectangle(10, 10, 20, 20)
   else if (local)
     setRectangle(0, 0, Math.min(32, image?.width ?? 1), Math.min(32, image?.height ?? 1))
-  else setRectangle(source === 'B' ? 1 : 2, 2, 4, 4)
+  else if (source === 'A' || source === 'B' || source === 'raw')
+    loadedRegion = loadRegion(data, particle)
+  else setRectangle(2, 2, 4, 4)
   setPolygon(boundaries())
   showShape()
   label(
@@ -158,6 +161,7 @@ export function configure(data: Acquisition, source: string) {
       ...(inspection.skippedMap ? ['The reader skipped an incomplete spatial map.'] : []),
     ].join('\n'),
   )
+  return loadedRegion
 }
 type Request = Preview['job']['request']
 
@@ -221,13 +225,12 @@ export function restore(data: Acquisition, request: Request) {
     put('cutoff', p.threshold ?? 128)
     menu('padding').value = p.padding.mode
   }
-  return { loadedRegion, physical: roi.coordinateSpace === 'physical', names: [a.name, b.name] }
+  return { loadedRegion, names: [a.name, b.name] }
 }
 
 export function requestFor(
   data: Acquisition,
   alignment: Alignment,
-  physical: boolean,
   names: readonly string[],
   loadedRegion?: LoadedRegion,
 ) {
@@ -241,7 +244,7 @@ export function requestFor(
     detectorDataset: pair.detectorDataset,
     alignment,
     recipe: {
-      roi: region(data.image, physical, loadedRegion),
+      roi: region(data.image, loadedRegion),
       windows: ['A', 'B'].map((key, i) => ({
         name: names[i],
         unit,

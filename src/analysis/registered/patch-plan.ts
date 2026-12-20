@@ -16,6 +16,7 @@ import {
   inverseAffine,
   type PlaneBinding,
   physicalAxes,
+  pixelBoundary,
   thenAffine,
 } from './frame.ts'
 import { planeRoi } from './region.ts'
@@ -223,8 +224,10 @@ export async function planPatches(
     dx /= Math.abs(calibration[0])
     dy /= Math.abs(calibration[4])
   }
-  const width = Math.ceil(extent.width / dx),
-    height = Math.ceil(extent.height / dy)
+  // A physical grid that covers exactly ten pixels may divide to 10.000000000000002.
+  const cells = (n: number) => Math.ceil(spacing.unit === 'pixel' ? n : pixelBoundary(n))
+  const width = cells(extent.width / dx),
+    height = cells(extent.height / dy)
   if (!Number.isSafeInteger(width * height) || width * height < 1)
     throw limitExceeded('Unsafe patch output grid')
   // The last partial cell may have a center outside the half-open extent.

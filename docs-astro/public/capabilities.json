@@ -5962,6 +5962,10 @@
         },
         {
           "status": "supported",
+          "text": "Raw offsets locate field edges. The first X sample center is `XOffset + 0.5 * XReal / XRes`. Y uses the same rule. Each missing extent defaults to 1 and each missing offset to 0. Missing units remain unspecified."
+        },
+        {
+          "status": "supported",
           "text": "Unknown header-field preservation as generic metadata"
         },
         {
@@ -5975,6 +5979,10 @@
         {
           "status": "supported",
           "text": "Deterministic GSF 1.0 header, alignment, and little-endian float32 payload output"
+        },
+        {
+          "status": "supported",
+          "text": "Supply offsets at the field edges and use [unprefixed units](https://gwyddion.net/documentation/user-guide-en/gsf.html) such as `m`. The writer stores the numbers and units as supplied."
         },
         {
           "status": "supported",

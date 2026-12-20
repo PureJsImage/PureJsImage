@@ -10,12 +10,16 @@ The 10 × 8 image and 5 × 4 detector use continuous coordinates. Edges start at
 
 For this control the detector faces the other way. Use `u = 5 − x/2` and `v = y/2` to map image edges into the detector. Test each detector center with the inverse `x = 10 − 2u`, `y = 2v`. The image rectangle includes the left and top edges and excludes the right and bottom. The detector column boundaries reverse after reflection.
 
-|Detector index|Image center in µm|1 keV|1.5 keV|
+The [GSF header](https://gwyddion.net/documentation/user-guide-en/gsf.html) stores meters. In A, the left and top edges start at 0.5 µm, and each step is 1 µm. The first image sample is at (1, 1) µm. The bright square spans image boundaries 2 to 6 on each axis, or 2.5 to 6.5 µm.
+
+|Detector index|Position on the image in µm|1 keV|1.5 keV|
 |---|---|---:|---:|
-|(2, 1)|(5, 3)|121|8|
-|(3, 1)|(3, 3)|131|9|
-|(2, 2)|(5, 5)|221|13|
-|(3, 2)|(3, 5)|231|14|
+|(2, 1)|(5.5, 3.5)|121|8|
+|(3, 1)|(3.5, 3.5)|131|9|
+|(2, 2)|(5.5, 5.5)|221|13|
+|(3, 2)|(3.5, 5.5)|231|14|
+
+Try a narrower region. Enter image **X** and **Y** of 1.5, **Width** of 3.25 and **Height** of 4. This selects [2, 5.25) × [2, 6) µm. Only column 3 in rows 1 and 2 remains. You should see **362** and **23** counts. Choose **Reset** to restore the square.
 
 ## Repeat in the terminal
 
@@ -55,7 +59,7 @@ Detector column           0   1   2   3   4
 - A similarity fit allows translation, rotation and a common scale. Use at least two distinct pairs. A full affine fit also permits shear and different X and Y scales. Use at least three noncollinear pairs. Choose reflection explicitly. A minimal fit can pass exactly through all its training points.
 - Spread landmarks over the image. Disable a pair to exclude it. Reserve independently recognizable features as checkpoints. Inspect the root mean square (RMS) and largest residuals in detector pixels. Choose **Bad fit**. The checkpoint error rises from zero to 1.3125 pixels. The first window drops to 453. Choose **Restore**.
 - Choose **Refit four times**. Each trial moves one detector landmark by the stated tolerance in one direction and refits. Compare the added and removed centers and both sums. The observed sensitivity range describes these four trials. It has no statistical confidence level.
-- Try **B**. Its first X center is at 1.5 um. The same physical selection starts at image x = 1 and gives 708 and 44 counts. The batch example supplies B's own matrix. **C** has the same dimensions but no alignment evidence. No region counts are available until you supply valid correspondences. A supplied matrix records a claim. Numerical replay cannot confirm physical alignment.
+- Try **B**. Its first X center is at 2 µm. The same physical selection starts at image x = 1 and gives 708 and 44 counts. The batch example supplies B's own matrix. **C** has the same dimensions but no alignment evidence. No region counts are available until you supply valid correspondences. A supplied matrix records a claim. Numerical replay cannot confirm physical alignment.
 
 ## Select native counts
 
@@ -64,6 +68,8 @@ Choose **Polygon**, then **Draw polygon**. Click each vertex on the microscope a
 Use inclusive calibrated windows or zero-based bins. Overlapping windows may count a channel twice. The spectrum total always sums each participating channel once. A stored aggregate has no spatial positions. Try the partial map under **Acquisition** to see the difference.
 
 ## Use local files
+
+For a real sample, [open the Allende meteorite scan locally](/scientific/edax/#repeat-on-the-allende-meteorite). The four originals total 1.23 GB. We could not confirm permission to redistribute a smaller pair. The supplied request uses four manual landmarks. Three held-out points have an RMS error of 4.71 detector pixels.
 
 Select one complete [Bruker BCF](/scientific/eds/) with an internal image or select a separate GSF, BMP, TIFF or SVS image with the BCF or [EDAX files](/scientific/edax/). For BCF with multiple images choose one pair. Check the first centers and steps under **Source files and calibration**. Supply the alignment from known landmarks or an external reference with a direction and pair ID. A change of image, dataset or companion invalidates the previous pair ID.
 
@@ -95,6 +101,8 @@ try {
 ## Save and replay
 
 **Request JSON** saves the input choices. **Plan JSON** adds the bound geometry, expected reads and limits. **Save job ZIP** runs the measurement and includes the project, result and verification files. **Load request or ZIP** checks the current pair before editing. Use the standalone verifier for jobs outside the editor's two-window and square-patch controls.
+
+For GSF results saved before the pixel-center correction, integrity and embedded subset replay use the recorded coordinates. Original replay stops if the calibration differs. Check the physical selection against the field edges and save a new job with the corrected reader.
 
 **Open in verifier** starts with integrity. Replay the optional numeric subset to check masks, sums and [stitched predictions](/scientific/patches/). Choose the original files to check their identities and read the source samples again. Embedded spectra and patches may reveal private data. Above 16 MiB of combined samples, the editor keeps the results and skips the subset and patch thumbnails. Keep the originals to replay those jobs. For a large slide use the streaming API.
 

@@ -28,12 +28,69 @@ All three pull requests use `codex/registered-scientific-measurements`.
 | [PureJsImage-corpus #4](https://github.com/PureJsImage/PureJsImage-corpus/pull/4) | `4642ec24e0654950c83b9ab4327a7ce5c328d76f` |
 | [PureJsImage-LabViewer #1](https://github.com/PureJsImage/PureJsImage-LabViewer/pull/1) | `b3401833007d4882b525c0421fe5db944bc410ed` |
 
+## GSF coordinates and independent checks
+
+The [GSF specification](https://gwyddion.net/documentation/user-guide-en/gsf.html)
+requires unprefixed units. An omitted extent is 1. An omitted offset is 0.
+Missing units stay unknown. The [Gwyddion 2.67 source](https://gwyddion.net/download/2.67/)
+copies the offsets unchanged in `modules/file/gsffile.c` lines 174 to 187.
+The [pixel conversion functions](https://gwyddion.net/documentation/libgwyprocess/GwyDataField.php#gwy-data-field-jtor)
+use continuous coordinates. In `modules/file/xyzexport.c` lines 304 to 315
+the exporter adds half a step. For column j the center is
+`XOffset + (j + 0.5) × XReal / XRes`. Rows follow the same rule.
+
+We loaded the three corrected controls and the small 3 × 2 corpus surface
+with Gwyddion 2.67 and [snpl](https://github.com/shntrnkgw/snpl/blob/c4678df6deed6d89fd16ae17f5719a01b6fea8df/src/snpl/afm.py#L129-L139).
+All 246 values matched the independent Python reference. The largest
+coordinate difference was below 3.4 × 10⁻²¹ m. The Python reader starts
+from decimal header values. The TypeScript GSF reader preserves the raw
+header fields and reports the first center as the axis origin with
+`gsf-pixel-center-v2` evidence. Other formats keep their own origin rules.
+
+A and C start at a field edge of (0.5, 0.5) µm. The first sample center
+is (1, 1) µm. B shifts both X positions by 1 µm. The headers and physical
+requests use meters. The standard A rectangle spans [2.5, 6.5) µm on each
+axis. In image pixel coordinates this is the original [2, 6) square.
+
+| Independent calculation | Result |
+| --- | --- |
+| A, [2, 5.25) × [2, 6) µm | Detector centers have X = 9.5 − 2i and Y = 1.5 + 2j in µm. Index 8 gives (131, 9) and index 13 gives (231, 14). Totals are **362 and 23**. The old interpretation incorrectly included column 2. |
+| A, quarter turn | Index 11 lies at (5.5, 5.5) µm on the segment from (7, 5) to (1, 7) µm. The closed polygon gives 1,741 and 109. The separate pixel-coordinate exercise gives 2,053 and 127. |
+| Swapped axes with −1.5 and 0.5 µm steps | X = 101 − 3j, Y = −4.75 + i. The range [92, 98) × [−3.75, −2.25) includes indices 11, 12, 16, 17 on a five-column detector. Sums are 1,064 and 60. |
+| Anisotropic pyramid | An 8 × 6 field reduced to 4 × 2 retains its outer edges. With 0.5 µm base pixels, level one starts at (0.25, 0.5) µm. Adding calibration leaves the bilinear samples unchanged. |
+| Fractional patches | An internal seam has one owner after a round trip through base coordinates. The adjacent representable point retains its side. A 1 µm grid on A has 80 valid cells and no extra column. |
+
+The detector checks membership against the original half-open rectangle.
+Normalizing the projected image boundaries prevents a blank mask row or
+a false clipping report. A full-field request selects all 20 centers. A
+request starting 0.0001 µm outside the image still reports clipping.
+A closed physical polygon allows for round-off in the cross product.
+Calibration comparisons in the corpus use one billionth of the reference
+step, so a half-step error on a nanometer grid fails.
+
+An earlier A job still passes integrity and embedded subset replay with
+its recorded axes. Original replay on those same files stops with
+`Image identity, plane or calibration differs`. Corrected A has a new
+digest and pair ID. Inspect the files and make a new plan. Replacing the
+IPR, SPC or image also invalidates the original alignment.
+
+The public example stays generated. We could not verify redistribution
+permission for the eight Bruker files or the two RosettaSciIO EDAX maps.
+The [Illinois collection](https://publish.illinois.edu/allendedata/sem-data/)
+provides the 1.23 GB Allende originals for download and local analysis.
+We found no explicit permission to host a crop. The [Kindisch sample](https://rodare.hzdr.de/record/4896)
+has a CC BY 4.0 license and sparse observations, without a matching dense
+detector map. Use the [local Allende example](measurement-edax.md#repeat-on-the-allende-meteorite)
+for a real sample with manual alignment and three held-out checks.
+
 ## Hosted checks
 
-All 35 selected [library jobs](https://github.com/PureJsImage/PureJsImage/actions/runs/50628812271)
-passed on `54eeb1e1`. The focused subset and
+The following runs precede the GSF correction.
+
+All 35 selected [library jobs](https://github.com/PureJsImage/PureJsImage/actions/runs/50632400078)
+passed on `262901c1`. The focused subset and
 Pages deployment were skipped. CodeQL analysis passed. Its
-[separate comparison](https://github.com/PureJsImage/PureJsImage/runs/156224792203)
+[separate comparison](https://github.com/PureJsImage/PureJsImage/runs/156236246400)
 was neutral with zero annotations. GitHub still expected the older
 `codeql.yml:analyze` configuration on main. The current run used
 `ci.yml:analyze`.
@@ -49,16 +106,15 @@ pins [the tested implementation](https://github.com/PureJsImage/PureJsImage/comm
 Its compiled SHA-256 matched the local build below. Later library documentation
 changes keep that pin. Registered comparisons remain opt-in.
 
-H04 covers hosted library and corpus checks. The final LabViewer checks
-are local. An earlier [Firefox run](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50630679905/job/156228518123)
+All six [LabViewer GitHub jobs](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50632249026)
+passed on `1755ddc7`, including Firefox. An earlier [Firefox run](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50630679905/job/156228518123)
 exposed a first-tile race. See the [local retest](#local-labviewer-check).
-The separate Atlas preview failed on that revision. We removed the
-experimental preview change and left the deployment settings alone.
+The external Geo preview is outside these checks. The experimental change was reverted.
 
 ## Local handoff
 
-These local results refer to the revisions in the table. The hosted
-corpus check above also tested the final companion pin.
+The following baseline results predate the GSF correction. They refer to
+the exact revisions in the table.
 
 | Checkout and revision | Reproduce | Result |
 | --- | --- | --- |
@@ -71,9 +127,9 @@ corpus check above also tested the final companion pin.
 
 Run the measurement comparison in the corpus row on its own, with `--full`,
 with `--registered` and with both flags. Full runs use cached originals.
-The compiled library SHA-256 is
+The baseline compiled library SHA-256 was
 `29097070f30bc4e57f49f97721ee06fb365077eb53cef3c4de534ba93f08be98`.
-The measurement source fingerprint is
+The baseline measurement source fingerprint was
 `purejsimage-measurements-dev-sha256-df7b743cc67ba5a9ab2be16eac33025a76fbf46576cfa2509312d14275464bea`.
 
 The library skips were the live KyFromAbove request and two optional
@@ -83,7 +139,7 @@ cover opt-in live checks. We added no skips.
 
 An earlier WebKit run timed out on navigation after downloading a mobile
 crop in the playground. The three playground tests passed three consecutive
-times with the original assertions. The full run on the final build passed
+times with the original assertions. The full run on the baseline build passed
 without a timeout or retry.
 
 The optional `npm run documentation:write` step needs the untracked
@@ -457,8 +513,8 @@ The Illinois acquisition exposed the one-byte EDAX variant and renamed companion
 
 ## Independent raw reads
 
-The companion corpus change `705d2a0` verifies 16 cases using 31 distinct
-blobs, including 10 new generated blobs totalling 16,536 bytes. The
+The companion corpus verifies 16 cases using 31 distinct
+blobs, including 10 new generated blobs totaling 16,560 bytes. The
 TypeScript comparison and the independent Python checks passed 16/16.
 The 4,096-bin standalone SPC was held out until comparison. All values
 matched, including the empty stored spectrum beside the nonempty EDAX map.
@@ -636,7 +692,11 @@ diagnostic on stdout all failed as intended. The scorer and expected refusals
 live in the corpus under `oracles/score_registered_outcome.py` and
 `docs/ORACLES.md`.
 
-Fourteen offline trials used fresh contexts, one per task and tool group.
+The corrected controls passed all seven scripted exercises. Their prompts
+and inputs total 17,301 and 63,624 bytes respectively. We did not repeat
+the blind trials after changing the GSF headers.
+
+The earlier fourteen offline trials used fresh contexts, one per task and tool group.
 The two groups received the same 17,235 bytes of task text and 63,576 bytes
 of inputs. Each context saw one task without prior answers or the scorer.
 The library group used the public API and CLI on Node 26.15.0 with guide
@@ -707,7 +767,7 @@ area gives 252 and 17 counts without reusing the original totals.
 With the usual installs and library build, run `corepack pnpm dev:science:local -- ../PureJsImage`
 in the viewer. Choose **Open linked EDS example** at `http://127.0.0.1:5197/`.
 Inspect the pair, measure, select pixel 13 at (3, 2) and check the marker
-at image position (3, 5). The saved outline leaves project ROIs alone.
+at image position (3, 5), or (3.5, 5.5) µm in corrected A. The saved outline leaves project ROIs alone.
 See the viewer's `docs/registered-scientific-measurements.md` for the limits.
 
 All three consumers resolved one installed entry. `corepack pnpm test:science:local`
@@ -721,15 +781,17 @@ are local and the server was stopped. Plain `corepack pnpm check` passed
 645 tests with three skipped, 10 Science and 16 Atlas browser checks,
 build budgets and the three deployment dry runs on `3d7d8d5f`.
 
-On LabViewer `1755ddc7`, a resize can request a cancelled tile again
-before the worker replies. A late reply cannot discard its replacement.
+The resize race was already present on `b3401833`. A quick change from
+viewport A to B and back to A left the first tile marked as pending after
+cancellation. Both requests could finish without a tile. LabViewer `1755ddc7`
+allows a replacement immediately and ignores late completions.
 The viewport reports readiness after it renders a tile. The HHV-6 scenario
 failed twice in 12 local Firefox runs before the fix. Afterward, all 24
 runs passed with retries disabled. The 50 Science unit tests and the
 Science type checks passed.
 
-With the published package, the Science entry grew by 536 gzip bytes
-(257,160 to 257,696),
+With the published package, the Science entry grew by 807 gzip bytes
+(257,160 to 257,967),
 `imaging-worker-entry.js` by 216 (179,146 to 179,362), and `worker-entry.js`
 by 196 (145,170 to 145,366). No pins or tracked lockfiles changed.
 
@@ -746,11 +808,11 @@ uses one temporary installation, with no dependency change to normal builds.
 | Core initial and execution | 28.2 / 99.7 | 28.2 / 99.7 |
 | Scientific and analysis | 265.4 / 304.5 | 265.5 / 304.5 |
 | Existing measurements and BCF | 466.4 / 54.0 | 466.9 / 54.0 |
-| Registered spectra and patches | absent | 284.4 |
+| Registered spectra and patches | absent | 285.0 |
 | EDAX, MLA and Tofwerk | absent | 45.5 / 48.1 / 182.8 |
 
 `npm run size` measures each entry separately. The new measurements entry
-compresses to 87.7 KiB gzip. These sizes include shared code, so adding
+compresses to 87.9 KiB gzip. These sizes include shared code, so adding
 them would overstate the cost of importing several together. With esbuild
 tree shaking off, the installed Node and browser roots resolved 47 and 43
 modules. Both JPEG and PNG resolved 38 and 35 modules respectively. None
@@ -792,11 +854,12 @@ makes zero reads and leaves window totals unavailable.
 
 ### Independent install and replay
 
+These measurements record the earlier build before the GSF correction.
 A clean archive of `e9c55108` installed 508 packages offline with both
 sibling checkouts absent. The public control and all 93 built-site tests
 passed. The next commit (`13226d4a`) refreshed three package size records.
 All 1,878 library files and all 1,449 files from the 233-page site were
-byte-identical between the isolated and final builds.
+byte-identical between those two builds.
 
 In a new directory containing spaces, install the output of
 `npm pack --ignore-scripts --json` with `npm install --offline --ignore-scripts`.

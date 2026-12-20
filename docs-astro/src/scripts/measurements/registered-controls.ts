@@ -1,6 +1,11 @@
 import { controlFit } from '../../../../examples/registered-measurements/sample.ts'
 import type { Landmark } from '../../../../src/analysis/registered/fit.ts'
-import { inverseAffine, mapPoint, physicalAxes } from '../../../../src/analysis/registered/frame.ts'
+import {
+  imageBoundary,
+  inverseAffine,
+  mapPoint,
+  physicalAxes,
+} from '../../../../src/analysis/registered/frame.ts'
 import type { Alignment, PatchExample } from '../../../../src/analysis/registered/request.ts'
 import type { Acquisition, Point, Preview } from './registered-model.ts'
 import { concise } from './registered-plots.ts'
@@ -80,7 +85,8 @@ export function showShape() {
 }
 export type LoadedRegion = ReturnType<typeof loadRegion>
 
-export function region(plane: Acquisition['image'], physical: boolean, loaded?: LoadedRegion) {
+export function region(plane: Acquisition['image'], loaded?: LoadedRegion) {
+  const physical = loaded?.roi.coordinateSpace === 'physical'
   if (!plane) throw new Error('Choose an image.')
   const points = boundaries()
   // Rounding a physical edge through image coordinates can lose a detector center.
@@ -137,7 +143,7 @@ export function loadRegion(data: Acquisition, roi: Preview['job']['request']['re
   if (!data.image) throw new Error('Select an image to edit this region.')
   const m =
     roi.coordinateSpace === 'physical' ? inverseAffine(physicalAxes(data.image.frame)) : undefined
-  const toPixel = (p: Point) => (m ? mapPoint(m, p) : p)
+  const toPixel = (p: Point) => (m ? imageBoundary(m, p) : p)
   const g = roi.geometry
   menu('shape').value = g.kind
   // Keep each displayed coordinate tied to its original value, including

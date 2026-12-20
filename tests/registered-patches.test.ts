@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   collectPredictions,
+  mapPoint,
   ownedPatchPoint,
   type PatchPrediction,
   type PatchRequest,
@@ -152,6 +153,40 @@ it('owns every sample exactly once, removes seam duplicates and tolerates bounde
   ).rejects.toThrow(/geometry/)
   expect((await planPatches(dataset, request)).id).toBe(plan.id)
 })
+it.each([
+  [0, 0, 1.1, 1.1],
+  [3, 5, 1.1, 1.3],
+  [2, 3, 1.4, 1.3],
+])(
+  'owns an exact seam once after a round trip at (%i,%i) with steps %f × %f',
+  async (x, y, dx, dy) => {
+    const { dataset } = source(60, 48)
+    const plan = await planPatches(dataset, {
+      ...request,
+      extent: { x, y, width: 50, height: 40 },
+      spacing: { x: dx, y: dy, unit: 'pixel' },
+      size: [16, 16],
+      overlap: [4, 4],
+      halo: 2,
+    })
+    // The third core on each axis starts at grid position 18, local position 4.
+    const seam = { x: x + 18 * dx, y: y + 18 * dy }
+    const owner = 2 * plan.columns + 2
+    const hits = []
+    for await (const patch of readPatches(dataset, plan)) {
+      const local = mapPoint(patch.fromBase, seam)
+      const hit = ownedPatchPoint(plan, patch.index, local, patch.valid)
+      if (hit) hits.push({ index: patch.index, point: hit })
+      if (patch.index === owner) {
+        const before = { x: 4 - 2 * Number.EPSILON, y: 4 }
+        expect(ownedPatchPoint(plan, owner, before, patch.valid)).toBeUndefined()
+        patch.valid[4 * 16 + 4] = 0
+        expect(ownedPatchPoint(plan, owner, local, patch.valid)).toBeUndefined()
+      }
+    }
+    expect(hits).toEqual([{ index: owner, point: seam }])
+  },
+)
 it('selects anisotropic levels across the transition, remaining in global base coordinates', async () => {
   const { dataset } = source(17, 13, true)
   const physical = { ...request, spacing: { x: 5, y: 6, unit: 'nm' } }

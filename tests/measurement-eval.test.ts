@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { type Task, tasks } from '../benchmark/scientific/agent-tasks.ts'
 
-import { registeredTasks } from '../benchmark/scientific/registered-tasks.ts'
+import { pairInstructions, registeredTasks } from '../benchmark/scientific/registered-tasks.ts'
 
 const cli = 'benchmark/scientific/agent-eval.ts'
 
@@ -71,6 +71,8 @@ it('stages separate, exclusive attempts and never counts an unfinished task as a
     command(0, cli, ...one, '--neutral')
     const task = await readFile(join(paired, 'pair-c', '1', 'work', 'TASK.md'), 'utf8')
     expect(task).toContain('answer/stderr.json')
+    expect(task).toContain('[2.5e-6,6.5e-6) × [2.5e-6,6.5e-6) in meters')
+    expect(pairInstructions('pair-swap')).toContain('in image pixel boundary coordinates')
     expect(task).not.toMatch(/PureJsImage|answer\/outcome/u)
     expect(report(paired)).toMatchObject({ tasks: 7, submitted: 0, unsubmitted: registeredTasks })
     expect(report(other)).toMatchObject({ neutral: true, kind: 'practice', submitted: 0 })

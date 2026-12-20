@@ -220,9 +220,9 @@
       "minifiedBytes": 983607
     },
     "allReaders": {
-      "brotliBytes": 480293,
-      "gzipBytes": 609908,
-      "minifiedBytes": 1930118
+      "brotliBytes": 480488,
+      "gzipBytes": 609930,
+      "minifiedBytes": 1930046
     },
     "allStableCodecs": {
       "brotliBytes": 522804,
@@ -245,7 +245,7 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 15098892,
+      "bytes": 15100875,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",

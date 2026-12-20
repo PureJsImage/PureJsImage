@@ -15,7 +15,14 @@ export function location(frame: Plane['frame'], p: Point) {
   const pixels = `(${concise(p.x)}, ${concise(p.y)}) px`
   if (p.x < 0 || p.y < 0 || p.x >= frame.width || p.y >= frame.height) return `${pixels} · outside`
   try {
-    const { x, y } = mapPoint(physicalAxes(frame), p)
+    const axes = physicalAxes(frame)
+    const { x, y } = mapPoint(axes, p)
+    if (
+      frame.axes[0].unit === 'm' &&
+      frame.axes[1].unit === 'm' &&
+      Math.max(Math.abs(axes[0]), Math.abs(axes[4])) < 1e-3
+    )
+      return `${pixels}\n${concise(x * 1e6)} µm, ${concise(y * 1e6)} µm`
     return `${pixels}\n${concise(x)} ${frame.axes[0].unit}, ${concise(y)} ${frame.axes[1].unit}`
   } catch {
     return `${pixels}\nCalibration unknown`

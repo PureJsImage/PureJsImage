@@ -3,7 +3,7 @@ export function examplePair(variant: 'A' | 'B' | 'C' = 'A') {
   const encoder = new TextEncoder()
   const shifted = variant === 'B'
   const imageHeader = encoder.encode(
-    `Gwyddion Simple Field 1.0\nXRes = 10\nYRes = 8\nXReal = 10\nYReal = 8\nXOffset = ${shifted ? 1.5 : 0.5}\nYOffset = 0.5\nXYUnits = um\n`,
+    `Gwyddion Simple Field 1.0\nXRes = 10\nYRes = 8\nXReal = 1e-5\nYReal = 8e-6\nXOffset = ${shifted ? '1.5e-6' : '5e-7'}\nYOffset = 5e-7\nXYUnits = m\n`,
   )
   const offset = Math.ceil((imageHeader.length + 1) / 4) * 4
   const image = new Uint8Array(offset + 320)
@@ -58,8 +58,8 @@ export const particle = {
   axisIds: ['x', 'y'],
   fixedIndices: [],
   coordinateSpace: 'physical',
-  units: ['um', 'um'],
-  geometry: { kind: 'rectangle', x: 2, y: 2, width: 4, height: 4 },
+  units: ['m', 'm'],
+  geometry: { kind: 'rectangle', x: 2.5e-6, y: 2.5e-6, width: 4e-6, height: 4e-6 },
 } as const
 export const detectorWindows = [
   { name: 'A', unit: 'keV', from: 1, to: 1 },
