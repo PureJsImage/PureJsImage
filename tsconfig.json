@@ -42,6 +42,7 @@
       "purejsimage": ["./src/index.ts"],
       "purejsimage/analysis": ["./src/analysis/index.ts"],
       "purejsimage/analysis/measurements": ["./src/analysis/measurements/index.ts"],
+      "purejsimage/analysis/measurements/registered": ["./src/analysis/registered/index.ts"],
       "purejsimage/analysis/measurements/node": ["./src/analysis/measurements/node.ts"],
       "purejsimage/analysis/project": ["./src/analysis/project-entry.ts"],
       "purejsimage/analysis/results": ["./src/analysis/results.ts"],

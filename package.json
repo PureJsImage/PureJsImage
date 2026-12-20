@@ -1172,6 +1172,11 @@
       "import": "./dist/analysis/measurements/index.js",
       "default": "./dist/analysis/measurements/index.js"
     },
+    "./analysis/measurements/registered": {
+      "types": "./dist/analysis/registered/index.d.ts",
+      "import": "./dist/analysis/registered/index.js",
+      "default": "./dist/analysis/registered/index.js"
+    },
     "./analysis/measurements/node": {
       "types": "./dist/analysis/measurements/node.d.ts",
       "import": "./dist/analysis/measurements/node.js",

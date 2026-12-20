@@ -1,0 +1,186 @@
+import { throwIfAborted } from '../../abort.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import {
+  type NormalizedScientificDatasetDescriptor,
+  normalizeScientificDatasetDescriptor,
+  positiveInteger,
+} from '../../scientific/dataset.ts'
+import { normalizeRoi, type Roi, type RoiPoint } from '../roi.ts'
+import {
+  type AffineMatrix,
+  type CoordinateFrame,
+  corners,
+  inverseAffine,
+  mapPoint,
+  physicalAxes,
+  type Registration,
+  thenAffine,
+} from './frame.ts'
+
+export function planeDescriptor(frame: CoordinateFrame): NormalizedScientificDatasetDescriptor {
+  return normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: [
+      ...frame.axes,
+      ...frame.fixedIndices.map(({ axisId, index }) => ({
+        id: axisId,
+        length: index + 1,
+        coordinates: { type: 'index' },
+        kind: 'index',
+      })),
+    ],
+    sampleType: 'uint8',
+    components: [{ id: 'value', kind: 'scalar' }],
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [frame.displayAxes] },
+    },
+  })
+}
+
+export function planeRoi(frame: CoordinateFrame, value: unknown) {
+  const roi = normalizeRoi(value, planeDescriptor(frame), { maxPointsPerGeometry: 4096 })
+  if (
+    roi.axisIds[0] !== frame.displayAxes[0] ||
+    roi.axisIds[1] !== frame.displayAxes[1] ||
+    frame.fixedIndices.some(
+      (p) => (roi.fixedIndices.find((f) => f.axisId === p.axisId)?.index ?? 0) !== p.index,
+    )
+  )
+    throw invalidInput('ROI does not belong to the selected plane')
+  if (roi.geometry.kind !== 'rectangle' && roi.geometry.kind !== 'polygon')
+    throw unsupportedOperation(
+      'Registered measurements require a rectangle or a polygon without holes',
+    )
+  return roi
+}
+
+function inPolygon(points: readonly RoiPoint[], x: number, y: number) {
+  let inside = false
+  let a = points.at(-1)
+  if (!a) return false
+  for (let i = 0; i < points.length; i++) {
+    const b = points[i]
+    if (!b) continue
+    const cross = (x - a.x) * (b.y - a.y) - (y - a.y) * (b.x - a.x)
+    if (
+      cross === 0 &&
+      x >= Math.min(a.x, b.x) &&
+      x <= Math.max(a.x, b.x) &&
+      y >= Math.min(a.y, b.y) &&
+      y <= Math.max(a.y, b.y)
+    )
+      return true
+    if (a.y > y !== b.y > y && cross < 0 === b.y > a.y) inside = !inside
+    a = b
+  }
+  return inside
+}
+
+export function member(roi: Roi, x: number, y: number): boolean {
+  const g = roi.geometry
+  if (g.kind === 'rectangle') return x >= g.x && x < g.x + g.width && y >= g.y && y < g.y + g.height
+  return g.kind === 'polygon' && inPolygon(g.points, x, y)
+}
+
+export interface DetectorMask {
+  readonly x: number
+  readonly y: number
+  readonly data: Uint8Array
+}
+
+export interface RegionLimits {
+  readonly tileWidth?: number
+  readonly maxCandidates?: number
+}
+
+export function planRegisteredRegion(
+  registration: Registration,
+  value: unknown,
+  limits: RegionLimits = {},
+) {
+  const { from, to, forward, inverse } = registration
+  if (from.seriesAxis) throw invalidInput('Fix the source plane before drawing a region')
+  const roi = planeRoi(from, value)
+  const { geometry: g } = roi
+  if (g.kind !== 'rectangle' && g.kind !== 'polygon') throw invalidInput('Expected area ROI')
+  const points = g.kind === 'rectangle' ? corners(g.x, g.y, g.width, g.height) : g.points
+  const physical = roi.coordinateSpace === 'physical' ? physicalAxes(from) : undefined
+  const toDetector = physical ? thenAffine(inverseAffine(physical), forward) : forward
+  const toRegion = physical ? thenAffine(inverse, physical) : inverse
+  const vertices = Object.freeze(points.map((p) => Object.freeze(mapPoint(toDetector, p))))
+  const xs = vertices.map((p) => p.x),
+    ys = vertices.map((p) => p.y)
+  const x = Math.max(0, Math.min(to.width, Math.floor(Math.min(...xs))))
+  const y = Math.max(0, Math.min(to.height, Math.floor(Math.min(...ys))))
+  const width = Math.max(0, Math.min(to.width, Math.ceil(Math.max(...xs))) - x)
+  const height = Math.max(0, Math.min(to.height, Math.ceil(Math.max(...ys))) - y)
+  const tileWidth = positiveInteger(limits.tileWidth ?? 256, 'tileWidth')
+  const candidates = width * height
+  if (
+    tileWidth > 65536 ||
+    !Number.isSafeInteger(candidates) ||
+    candidates > positiveInteger(limits.maxCandidates ?? 16777216, 'maxCandidates') ||
+    candidates * points.length > 500_000_000
+  )
+    throw limitExceeded('Registered region exceeds candidate or tile limit')
+  // Check every intermediate frame. A composed matrix alone loses intermediate cropping.
+  let matrix: AffineMatrix = inverse
+  const domains: { matrix: AffineMatrix; width: number; height: number }[] = []
+  let frame = from
+  for (const step of registration.steps) {
+    domains.push({ matrix, width: frame.width, height: frame.height })
+    frame = step.frame
+    matrix = thenAffine(matrix, step.matrix)
+  }
+  function contains(i: number, j: number) {
+    if (
+      !Number.isSafeInteger(i) ||
+      !Number.isSafeInteger(j) ||
+      i < x ||
+      j < y ||
+      i >= x + width ||
+      j >= y + height
+    )
+      return false
+    const u = i + 0.5,
+      v = j + 0.5
+    for (let n = 0; n < domains.length; n++) {
+      const domain = domains[n]
+      if (!domain) continue
+      const m = domain.matrix
+      const px = m[0] * u + m[1] * v + m[2],
+        py = m[3] * u + m[4] * v + m[5]
+      if (px < 0 || py < 0 || px >= domain.width || py >= domain.height) return false
+    }
+    return member(
+      roi,
+      toRegion[0] * u + toRegion[1] * v + toRegion[2],
+      toRegion[3] * u + toRegion[4] * v + toRegion[5],
+    )
+  }
+  function* masks(signal?: AbortSignal): Generator<DetectorMask> {
+    throwIfAborted(signal)
+    for (let j = y; j < y + height; j++) {
+      for (let start = x; start < x + width; start += tileWidth) {
+        throwIfAborted(signal)
+        const data = new Uint8Array(Math.min(tileWidth, x + width - start))
+        for (let k = 0; k < data.length; k++) if (contains(start + k, j)) data[k] = 1
+        yield { x: start, y: j, data }
+      }
+    }
+  }
+  const clipped = vertices.some((p) => p.x < 0 || p.y < 0 || p.x > to.width || p.y > to.height)
+  return Object.freeze({
+    registration,
+    roi,
+    vertices,
+    bounds: Object.freeze({ x, y, width, height }),
+    candidates,
+    tileWidth,
+    clipped,
+    contains,
+    masks,
+  })
+}

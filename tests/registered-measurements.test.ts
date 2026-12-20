@@ -1,0 +1,259 @@
+import { expect, it } from 'vitest'
+import {
+  calibratedRegistration,
+  composeRegistration,
+  coordinateFrame,
+  fitRegistration,
+  identityRegistration,
+  inspectRegistration,
+  inverseAffine,
+  type LandmarkFit,
+  landmarkSensitivity,
+  mapPoint,
+  physicalAxes,
+  planRegisteredRegion,
+  planRegisteredSpectrum,
+  registerFrames,
+  reverseRegistration,
+} from '../src/analysis/registered/index.ts'
+import {
+  normalizeScientificDatasetDescriptor,
+  normalizeScientificPlaneReadRequest,
+  type ScientificDataset,
+} from '../src/scientific/dataset.ts'
+
+function grid(width: number, height: number, counts = false, calibrated = true) {
+  return normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: [
+      {
+        id: 'x',
+        kind: 'space',
+        length: width,
+        unit: 'um',
+        coordinates: { type: 'linear', origin: counts ? 9.5 : 0.5, step: counts ? -2 : 1 },
+      },
+      {
+        id: 'y',
+        kind: 'space',
+        length: height,
+        unit: 'um',
+        coordinates: { type: 'linear', origin: counts ? 1 : 0.5, step: counts ? 2 : 1 },
+      },
+      ...(counts
+        ? [
+            {
+              id: 'energy',
+              kind: 'spectral',
+              length: 2,
+              ...(calibrated
+                ? { unit: 'keV', coordinates: { type: 'linear', origin: 2, step: -1 } }
+                : { coordinates: { type: 'index' } }),
+            },
+          ]
+        : []),
+    ],
+    sampleType: 'uint16',
+    components: [{ id: 'data', kind: 'scalar', unit: 'counts' }],
+    noDataValue: 65535,
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'any-axis-pair' },
+    },
+  })
+}
+const binding = {
+  sourceId: 'A',
+  datasetId: 'image',
+  displayAxes: ['x', 'y'],
+  fixedIndices: [],
+} as const
+const detector = { ...binding, datasetId: 'map', seriesAxis: 'energy' }
+const image = coordinateFrame(grid(10, 8), binding)
+function acquisition(calibrated = true, masked = -1) {
+  const descriptor = grid(5, 4, true, calibrated)
+  const dataset: ScientificDataset = {
+    descriptor,
+    async *readPlane(request) {
+      const { x, y, width, fixedIndices } = normalizeScientificPlaneReadRequest(descriptor, request)
+      const data = new Uint8Array(width * 2)
+      for (let p = 0; p < width; p++) {
+        const i = x + p
+        new DataView(data.buffer).setUint16(
+          p * 2,
+          5 * y + i === masked
+            ? 65535
+            : fixedIndices[0]?.index
+              ? 1 + i + 5 * y
+              : 100 * y + 10 * i + 1,
+        )
+      }
+      yield {
+        x,
+        y,
+        width,
+        height: 1,
+        data,
+        stride: width * 2,
+        format: { sampleType: 'uint16', channels: 1, planar: false },
+      }
+    },
+  }
+  return { dataset, binding: detector }
+}
+const target = acquisition()
+const frame = coordinateFrame(target.dataset.descriptor, detector)
+const supplied = { kind: 'supplied', reference: 'test fixture' } as const
+const forward = registerFrames(image, frame, [-0.5, 0, 5, 0, 0.5, 0], supplied)
+const roi = {
+  schemaVersion: 1,
+  id: 'particle',
+  axisIds: ['x', 'y'],
+  fixedIndices: [],
+  coordinateSpace: 'pixel',
+  geometry: { kind: 'rectangle', x: 2, y: 2, width: 4, height: 4 },
+}
+const windows = [
+  { name: 'both', from: 1, to: 2, unit: 'keV' },
+  { name: 'first', from: 2, to: 2, unit: 'keV' },
+  { name: 'last', from: 1, to: 1, unit: 'bin' },
+]
+const recipe = { roi, windows }
+const pairs = [
+  { from: { x: 0, y: 0 }, to: { x: 5, y: 0 } },
+  { from: { x: 10, y: 0 }, to: { x: 0, y: 0 } },
+  { from: { x: 0, y: 8 }, to: { x: 5, y: 4 } },
+  { from: { x: 10, y: 8 }, to: { x: 0, y: 4 } },
+]
+const fit: LandmarkFit = { model: 'affine', reflected: true, pairs }
+function indices(region: ReturnType<typeof planRegisteredRegion>) {
+  const result = []
+  for (const { x, y, data } of region.masks())
+    for (let i = 0; i < data.length; i++) if (data[i]) result.push(y * 5 + x + i)
+  return result
+}
+it('maps centers, retains shifted origins, checks path endpoints and clips intermediate domains', () => {
+  expect(mapPoint(physicalAxes(frame), { x: 0.5, y: 0.5 })).toEqual({ x: 9.5, y: 1 })
+  expect(calibratedRegistration(image, frame, 'same stage').forward).toEqual([
+    -0.5, 0, 5.25, 0, 0.5, 0,
+  ])
+  expect(mapPoint(forward.forward, { x: 3, y: 5 })).toEqual({ x: 3.5, y: 2.5 })
+  expect(mapPoint(reverseRegistration(forward).forward, { x: 3.5, y: 2.5 })).toEqual({ x: 3, y: 5 })
+  expect(composeRegistration(forward, reverseRegistration(forward)).forward).toEqual(
+    identityRegistration(image).forward,
+  )
+  expect(() => composeRegistration(forward, forward)).toThrow(/mismatch/)
+  const crop = registerFrames(image, frame, [1, 0, 0, 0, 1, 0], supplied)
+  const clipped = composeRegistration(crop, reverseRegistration(crop))
+  expect(planRegisteredRegion(clipped, roi).contains(5, 3)).toBe(false)
+  expect(() => registerFrames(image, frame, [1, 0, 5, 0, 1, 0], supplied)).toThrow(/overlap/)
+  expect(() => inverseAffine([1, 2, 3, 2, 4, 5])).toThrow(/Singular/)
+  expect(inverseAffine([1e-200, 0, 0, 0, 1e-200, 0])[0]).toBe(1e200)
+  expect(() => coordinateFrame(target.dataset.descriptor, binding)).toThrow(/energy/)
+  expect(() =>
+    planRegisteredSpectrum(
+      { ...target, binding: { ...detector, sourceId: 'wrong' } },
+      forward,
+      recipe,
+    ),
+  ).toThrow(/mismatch/)
+})
+it('fits two explicit models with independent checkpoints and rejects reuse and weak geometry', () => {
+  const checkpoint = { role: 'checkpoint', from: { x: 2, y: 2 }, to: { x: 3, y: 1 } } as const
+  for (const model of ['similarity', 'affine'] as const) {
+    const result = fitRegistration(image, frame, { ...fit, model, pairs: [...pairs, checkpoint] })
+    expect(result.registration.forward).toEqual(forward.forward)
+    expect(result.training.rms).toBe(0)
+    expect(result.checkpoints.rms).toBe(1)
+    expect(result.minimal).toBe(false)
+  }
+  expect(fitRegistration(image, frame, { ...fit, pairs: pairs.slice(0, 3) }).minimal).toBe(true)
+  expect(() => fitRegistration(image, frame, { ...fit, reflected: false })).toThrow(/reflection/)
+  expect(() => fitRegistration(image, frame, { ...fit, pairs: [...pairs, ...pairs] })).toThrow(
+    /Repeated/,
+  )
+  expect(() =>
+    fitRegistration(image, frame, {
+      ...fit,
+      pairs: [...pairs.slice(0, 2), { from: { x: 5, y: 1e-9 }, to: { x: 2.5, y: 0 } }],
+    }),
+  ).toThrow(/Collinear/)
+})
+it('selects original half-open edges and inclusive polygon edges under reflection across every tile split', async () => {
+  for (const tileWidth of [1, 2, 3, 50]) {
+    const plan = planRegisteredSpectrum(target, forward, recipe, { tileWidth })
+    expect(indices(plan.region)).toEqual([7, 8, 12, 13])
+    const result = await plan.run()
+    expect([...result.spectrum]).toEqual([704, 44])
+    expect(result.totals.map((w) => w.counts)).toEqual([748, 704, 44])
+    expect(result.included).toBe(4)
+    const edge = { ...roi, geometry: { ...roi.geometry, x: 3, y: 3 } }
+    expect(indices(planRegisteredRegion(forward, edge, { tileWidth }))).toEqual([7, 8, 12, 13])
+    const triangle = {
+      ...roi,
+      geometry: {
+        kind: 'polygon',
+        points: [
+          { x: 1, y: 1 },
+          { x: 7, y: 1 },
+          { x: 1, y: 5 },
+        ],
+      },
+    }
+    expect(indices(planRegisteredRegion(forward, triangle, { tileWidth }))).toEqual([
+      1, 2, 3, 4, 8, 9, 14,
+    ])
+  }
+  expect(() =>
+    planRegisteredRegion(forward, { ...roi, geometry: { kind: 'point', point: { x: 1, y: 1 } } }),
+  ).toThrow(/rectangle/)
+  const shifted = await landmarkSensitivity(image, target, recipe, fit, 0, 1.5)
+  expect(shifted.trials.some((t) => t.added.count + t.removed.count > 0)).toBe(true)
+})
+it('separates empty overlap, missing coverage, no-data and uncalibrated bin counts', async () => {
+  const empty = await planRegisteredSpectrum(target, forward, {
+    roi: { ...roi, geometry: { ...roi.geometry, x: 20 } },
+    windows,
+  }).run()
+  expect(empty.status).toBe('empty')
+  expect(empty.totals[0]?.counts).toBeNull()
+  const some = await planRegisteredSpectrum(acquisition(true, 7), forward, {
+    ...recipe,
+    missingRows: [2],
+  }).run()
+  expect(some).toMatchObject({
+    selected: 4,
+    included: 1,
+    missingCoverage: 2,
+    invalid: 1,
+    status: 'partial',
+  })
+  expect([...some.spectrum]).toEqual([131, 9])
+  const raw = acquisition(false)
+  const mapping = registerFrames(
+    image,
+    coordinateFrame(raw.dataset.descriptor, detector),
+    forward.forward,
+    supplied,
+  )
+  expect(() => planRegisteredSpectrum(raw, mapping, recipe)).toThrow(/calibration/)
+  expect(
+    (await planRegisteredSpectrum(raw, mapping, { roi, windows: windows.slice(2) }).run()).included,
+  ).toBe(4)
+  const abort = new AbortController()
+  const plan = planRegisteredSpectrum(target, forward, recipe)
+  await expect(plan.run({ signal: abort.signal, onSamples: () => abort.abort() })).rejects.toThrow()
+  expect((await plan.run()).included).toBe(4)
+})
+it('requires evidence even on equal grids and refuses ambiguous or vendor-invalid planes', () => {
+  const unrelated = coordinateFrame(grid(10, 8), { ...binding, sourceId: 'B' })
+  expect(inspectRegistration(image, unrelated)).toMatchObject({ code: 'MISSING_ALIGNMENT' })
+  expect(inspectRegistration(image, unrelated, [forward])).toMatchObject({ code: 'FRAME_MISMATCH' })
+  expect(inspectRegistration(image, frame, [forward, forward])).toMatchObject({
+    code: 'AMBIGUOUS_ALIGNMENT',
+  })
+  expect(() =>
+    registerFrames({ ...image, vendorInvalid: true }, frame, forward.forward, supplied),
+  ).toThrow(/Vendor-invalid/)
+})

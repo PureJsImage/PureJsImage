@@ -841,6 +841,128 @@
         "name": "verifyMeasurement"
       }
     ],
+    "purejsimage/analysis/measurements/registered": [
+      {
+        "kind": "type",
+        "name": "AffineMatrix"
+      },
+      {
+        "kind": "value",
+        "name": "calibratedRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "composeRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "coordinateFrame"
+      },
+      {
+        "kind": "type",
+        "name": "CoordinateFrame"
+      },
+      {
+        "kind": "type",
+        "name": "CountLimits"
+      },
+      {
+        "kind": "type",
+        "name": "CountRecipe"
+      },
+      {
+        "kind": "type",
+        "name": "CountRunOptions"
+      },
+      {
+        "kind": "type",
+        "name": "CountSamples"
+      },
+      {
+        "kind": "type",
+        "name": "CountTarget"
+      },
+      {
+        "kind": "type",
+        "name": "CountWindow"
+      },
+      {
+        "kind": "type",
+        "name": "DetectorMask"
+      },
+      {
+        "kind": "value",
+        "name": "fitRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "identityRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "inspectRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "inverseAffine"
+      },
+      {
+        "kind": "type",
+        "name": "Landmark"
+      },
+      {
+        "kind": "type",
+        "name": "LandmarkFit"
+      },
+      {
+        "kind": "value",
+        "name": "landmarkSensitivity"
+      },
+      {
+        "kind": "value",
+        "name": "mapPoint"
+      },
+      {
+        "kind": "value",
+        "name": "physicalAxes"
+      },
+      {
+        "kind": "type",
+        "name": "PlaneBinding"
+      },
+      {
+        "kind": "value",
+        "name": "planRegisteredRegion"
+      },
+      {
+        "kind": "value",
+        "name": "planRegisteredSpectrum"
+      },
+      {
+        "kind": "type",
+        "name": "RegionLimits"
+      },
+      {
+        "kind": "value",
+        "name": "registerFrames"
+      },
+      {
+        "kind": "type",
+        "name": "Registration"
+      },
+      {
+        "kind": "type",
+        "name": "RegistrationEvidence"
+      },
+      {
+        "kind": "value",
+        "name": "reverseRegistration"
+      },
+      {
+        "kind": "value",
+        "name": "thenAffine"
+      }
+    ],
     "purejsimage/analysis/measurements/node": [
       {
         "kind": "value",
