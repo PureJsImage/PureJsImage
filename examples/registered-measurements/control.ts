@@ -1,72 +1,112 @@
 import { strict as assert } from 'node:assert'
-import { normalizeRoi } from 'purejsimage/analysis/roi'
-import { normalizeScientificDatasetDescriptor } from 'purejsimage/scientific'
+import { MemorySource } from 'purejsimage'
+import {
+  collectPredictions,
+  coordinateFrame,
+  fitRegistration,
+  mapPoint,
+  ownedPatchPoint,
+  planPatches,
+  planRegisteredSpectrum,
+  readPatches,
+} from 'purejsimage/analysis/measurements/registered'
+import { createEdaxReader } from 'purejsimage/scientific/readers/edax'
+import { gsfReader } from 'purejsimage/scientific/readers/gsf'
+import { controlFit, controlPatches, detectorWindows, examplePair, particle } from './sample.ts'
 
-const microscope = normalizeScientificDatasetDescriptor({
-  schemaVersion: 1,
-  axes: [
-    { id: 'x', kind: 'space', length: 10, coordinates: { type: 'index' } },
-    { id: 'y', kind: 'space', length: 8, coordinates: { type: 'index' } },
-  ],
-  sampleType: 'uint8',
-  components: [{ id: 'image', kind: 'intensity' }],
-  capabilities: {
-    regionReads: true,
-    resolutionLevels: false,
-    planeReads: { kind: 'any-axis-pair' },
+const bytes = examplePair()
+function resource(name: string, data: Uint8Array) {
+  return { id: name, name, source: new MemorySource(data) }
+}
+const microscope = await gsfReader.open({ primary: resource('image.gsf', bytes.image) })
+const detector = await createEdaxReader({
+  spectrum: { name: 'map.spc' },
+  imageParameters: { name: 'field.ipr' },
+}).open({
+  primary: resource('map.spd', bytes.spd),
+  companions: {
+    async resolve(request) {
+      if (request.kind !== 'role') return
+      if (request.relativeName === 'map.spc') return resource('map.spc', bytes.spc)
+      if (request.relativeName === 'field.ipr') return resource('field.ipr', bytes.ipr)
+    },
   },
 })
-const roi = normalizeRoi(
-  {
-    schemaVersion: 1,
-    id: 'particle',
-    axisIds: ['x', 'y'],
-    fixedIndices: [],
-    coordinateSpace: 'pixel',
-    geometry: { kind: 'rectangle', x: 2, y: 2, width: 4, height: 4 },
-  },
-  microscope,
+const image = await microscope.openDataset('surface')
+const dataset = await detector.openDataset('map')
+const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
+const source = { ...plane, sourceId: 'image.gsf', datasetId: 'surface' }
+const binding = { ...plane, sourceId: 'map.spd', datasetId: 'map', seriesAxis: 'energy' }
+const fit = fitRegistration(
+  coordinateFrame(image.descriptor, source),
+  coordinateFrame(dataset.descriptor, binding),
+  controlFit,
 )
-const region = roi.geometry
-if (region.kind !== 'rectangle') throw new Error('Expected rectangle')
-const image = Uint8Array.from({ length: 80 }, (_, p) => p)
-const rebuilt = new Uint8Array(image.length)
-// Six-wide overlapping patches. Each owns four columns.
-for (let start = 0; start < 10; start += 4) {
-  for (let y = 0; y < 8; y++) {
-    const patch = image.slice(y * 10 + start, y * 10 + Math.min(start + 6, 10))
-    rebuilt.set(patch.subarray(0, 4), y * 10 + start)
+assert.equal(fit.checkpoints.rms, 0)
+
+const patches = await planPatches(image, { ...controlPatches, binding: source })
+const rebuilt = await collectPredictions(patches, readPatches(image, patches), {
+  kind: 'scores',
+  policy: 'core',
+})
+assert.equal(rebuilt.covered, 80)
+for (let p = 0; p < 80; p++)
+  assert.equal(
+    rebuilt.data[p],
+    new DataView(bytes.image.buffer).getFloat32(bytes.image.length - 320 + p * 4, true),
+  )
+
+// A predictor returns one label per input pixel, including padding. Validity is separate.
+const detections: { x: number; y: number }[] = []
+async function* predict() {
+  for await (const patch of readPatches(image, patches)) {
+    const local = mapPoint(patch.fromBase, { x: 4, y: 4 })
+    const point = ownedPatchPoint(patches, patch.index, local, patch.valid)
+    if (point) detections.push(point)
+    yield {
+      id: patch.id,
+      index: patch.index,
+      data: Uint8Array.from(patch.data, (n) => Number(n >= 128)),
+      valid: patch.valid,
+    }
   }
 }
-assert.deepEqual(rebuilt, image)
+const labels = await collectPredictions(patches, predict(), { kind: 'labels', policy: 'core' })
+assert.deepEqual(detections, [{ x: 4, y: 4 }])
+const hits = [...labels.data.keys()].filter((p) => labels.data[p] === 1)
+const xs = hits.map((p) => p % labels.width),
+  ys = hits.map((p) => Math.floor(p / labels.width))
+const x = Math.min(...xs),
+  y = Math.min(...ys)
+const geometry = {
+  kind: 'rectangle',
+  x,
+  y,
+  width: Math.max(...xs) + 1 - x,
+  height: Math.max(...ys) + 1 - y,
+}
+assert.deepEqual(geometry, particle.geometry)
+const plan = planRegisteredSpectrum({ dataset, binding }, fit.registration, {
+  roi: { ...particle, coordinateSpace: 'pixel', units: undefined, geometry },
+  windows: detectorWindows,
+})
 const mask = new Uint8Array(20)
-const indices: number[][] = []
-let a = 0
-let b = 0
-for (let j = 0; j < 4; j++) {
-  for (let i = 0; i < 5; i++) {
-    const x = 10 - 2 * (i + 0.5)
-    const y = 2 * (j + 0.5)
-    if (
-      x < region.x ||
-      x >= region.x + region.width ||
-      y < region.y ||
-      y >= region.y + region.height
-    )
-      continue
-    indices.push([i, j])
-    mask[5 * j + i] = 1
-    a += 100 * j + 10 * i + 1
-    b += 1 + i + 5 * j
-  }
-}
+for (const row of plan.region.masks()) mask.set(row.data, 5 * row.y + row.x)
+const indices = [...mask.keys()].filter((i) => mask[i]).map((i) => [i % 5, Math.floor(i / 5)])
+const result = await plan.run()
 assert.deepEqual(indices, [
   [2, 1],
   [3, 1],
   [2, 2],
   [3, 2],
 ])
-assert.deepEqual([a, b], [704, 44])
+assert.deepEqual([...result.spectrum], [704, 44])
 console.log(
-  JSON.stringify({ indices, mask: [...mask], spectrum: [a, b], identityPixels: rebuilt.length }),
+  JSON.stringify({
+    indices,
+    mask: [...mask],
+    spectrum: [...result.spectrum],
+    identityPixels: rebuilt.covered,
+    geometry,
+  }),
 )

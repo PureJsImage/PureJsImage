@@ -295,3 +295,9 @@ Both use the regular_ll_sfc_grib2 sample with one-degree spacing,
 grid_complex_spatial_differencing packing and 8 requested bits.
 The first uses a statistical minimum over forecast hours 3 to 15.
 The second uses a point forecast.
+
+### EDAX map
+
+`map.spd` is the 5 × 4 two-bin synthetic count grid in
+`examples/registered-measurements/sample.ts`. Each spectrum is two little-endian
+uint16 words. No acquisition or vendor metadata was copied.

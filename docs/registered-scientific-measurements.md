@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. Next, bind the reflected-grid control to the new public geometry and patch APIs. See the
+Development only. The public control reproduces the expected mask and counts. Next, verify sparse MLA records and the saved job workflow. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -26,8 +26,8 @@ criteria include those later handoff tasks. Check only items with reproducible e
 - [x] **P01** Add `docs/registered-scientific-measurements.md` in PureJsImage. Copy the substantive checklist below with stable IDs, acceptance criteria and checkboxes. Link it from the active roadmap and the previous measurement milestone. Include a short current status, next action, base revisions and companion branches. Keep the milestone current in the same commits as implementation. Add short links in companion repos instead of copying the entire checklist.
 - [x] **P02** Read `docs/application-platform.md` through its checklist, `docs/roi-geometry-and-sampling.md`, `docs/analysis-tile-runtime.md`, relevant contracts under `docs/contracts/`, `docs/verified-scientific-measurements.md`, `docs/scientific-measurement-site.md` and the source behind them. Reconcile affected architecture checklists. Inventory public capabilities before inventing new ones. Check astronomy registration, geo transforms, scientific axes, pyramid levels, tile addressing, ROI masks, reader descriptors, project replay, measurement CLI and website workers.
 - [x] **P03** Run focused baselines from clean checkouts. Record existing failures separately. Capture ordinary core/optional import sizes, a representative BCF read, a large tiled read, relevant test times and existing CI selection. Use repo-pinned toolchains independently. Keep large data and working outputs outside Git.
-- [ ] **P04** In the corpus, inspect `docs/measurement-checks.md`, `catalog/collections/verified-measurements*.json`, existing BCF cases, `oracles/bcf_measurements.py`, gate scripts and rights records. Locate real candidates and independent readers for every format below now. Record source, availability, expected size and rights before expensive downloads. Use cached inputs first.
-- [ ] **P05** Establish a tiny complete vertical slice first. A generated microscope image plus a native two-channel count grid, known transform, one rectangle, verified spectrum, an overlapping patch round trip and a public TypeScript example. Build on it incrementally. Keep this first example small enough to run offline and use the production public API as it becomes available. Use it as a correctness control throughout the real-data work.
+- [x] **P04** In the corpus, inspect `docs/measurement-checks.md`, `catalog/collections/verified-measurements*.json`, existing BCF cases, `oracles/bcf_measurements.py`, gate scripts and rights records. Locate real candidates and independent readers for every format below now. Record source, availability, expected size and rights before expensive downloads. Use cached inputs first.
+- [x] **P05** Establish a tiny complete vertical slice first. A generated microscope image plus a native two-channel count grid, known transform, one rectangle, verified spectrum, an overlapping patch round trip and a public TypeScript example. Build on it incrementally. Keep this first example small enough to run offline and use the production public API as it becomes available. Use it as a correctness control throughout the real-data work.
 
 ### Hand-checkable acceptance fixture
 
@@ -64,7 +64,7 @@ Use continuous pixel-boundary coordinates. The source image is 10 × 8, destinat
 - [x] **T06** Stream completed output strips or tiles to a caller sink under a memory budget. No requirement to keep a whole-slide accumulator in RAM. Provide a bounded small-output convenience path. Reject duplicate, missing, foreign-plan and mismatched results. Bound any reorder queue. Preserve exact totals for non-overlapping ownership.
 - [ ] **T07** Ship runnable headless and browser examples with an identity predictor, a simple intensity threshold or deterministic classifier, and known points crossing patch boundaries. No model weights or paid APIs. Demonstrate how to plug in an external predictor by returning typed outputs. Include a small sample export with machine-readable patch metadata and a deterministic readback example.
 - [ ] **T08** Compare against direct processing of the whole *small* reference image. Require exact no-resample identity on valid pixels. Compare resampled outputs to an independent implementation with predefined tolerances. Test prime dimensions, odd overlap, patches larger than input, nonzero origins, channels with distinct patterns, borders, tile seams and a pyramid. Use a procedural very large source and a real tiled source to demonstrate bounded live memory at fixed patch size as extent grows.
-- [ ] **T09** Close the workflow. Convert a predicted mask or point back to the microscope frame and use it to select or locate an EDS measurement. Compare to the known source object. Expose the exact intermediate geometry so a downstream tool can reproduce it.
+- [x] **T09** Close the workflow. Convert a predicted mask or point back to the microscope frame and use it to select or locate an EDS measurement. Compare to the known source object. Expose the exact intermediate geometry so a downstream tool can reproduce it.
 
 ## Public API, CLI, saved jobs and independent replay
 
@@ -79,7 +79,7 @@ Use continuous pixel-boundary coordinates. The source image is 10 × 8, destinat
 
 Pursue all four targets. Make EDAX the first new real reader because it directly tests M7 and M8 outside Bruker. Follow the existing reader catalog, detection, inspection and capability contracts. Check whether main or another merged change now covers part of each. Extend it rather than starting over. Source links are research leads. Verify the actual schemas, rights and files before claiming support.
 
-- [ ] **F01** EDAX TEAM / Genesis. Start with [RosettaSciIO EDAX](https://hyperspy.org/rosettasciio/supported_formats/edax.html). Read the supported SPD spatial count data, SPC spectrum and IPR image/calibration companions through explicit resolvers. Compare map orientation, native bins, byte width, axes, units and selected spectra. Remove, replace and mismatch each companion independently. Report which count, energy and distance operations remain justified. Do not infer co-registration from a matching basename.
+- [x] **F01** EDAX TEAM / Genesis. Start with [RosettaSciIO EDAX](https://hyperspy.org/rosettasciio/supported_formats/edax.html). Read the supported SPD spatial count data, SPC spectrum and IPR image/calibration companions through explicit resolvers. Compare map orientation, native bins, byte width, axes, units and selected spectra. Remove, replace and mismatch each companion independently. Report which count, energy and distance operations remain justified. Do not infer co-registration from a matching basename.
 - [ ] **F02** Demonstrate an EDAX ROI spectrum and a second acquisition or variant if available. Connect it to the same public analysis and website path as BCF. Keep count-only operation usable without optional metadata. Include real multi-file browser selection and a directory/explicit-companion CLI example.
 - [ ] **F03** FEI / Thermo MLA xpoints and JKF. Investigate [reader documentation](https://hyperspy.org/rosettasciio/supported_formats/mla_xpoints.html) and the [Kindisch dataset](https://rodare.hzdr.de/record/4896). Identify record and companion variants before coding. Implement lazy access to supported variable-length records, points, spectra, frame and grain associations. Preserve repeated measurements. Build a bounded offset index keyed to exact source identity with explicit invalidation. Verify random records, frame joins, duplicates, calibration source and behavior when a companion is absent. Never silently rasterize sparse observations.
 - [ ] **F04** Tofwerk fibTOF. Start with [RosettaSciIO Tofwerk](https://hyperspy.org/rosettasciio/supported_formats/tofwerk.html). Reuse HDF5 infrastructure to expose independently confirmed stored peak counts, axis order, physical coordinates and supported mass metadata. Compare a depth profile, calibrated mass window or explicit bin selection and a spatial slice across chunks. Check memory and decompression reuse. Label stored peaks accurately. Leave raw-event reconstruction out unless independently established.
@@ -202,3 +202,32 @@ reordering and a procedural 100,000 × 100,000 input with a 2,000,000 byte
 patch limit. Core ownership emits one tile per prediction. Score means
 retain at most the current patch band. Both modes reject duplicates, missing
 IDs and unexpected output stride. A sink should commit only after success.
+
+## Source review and first control
+
+The existing corpus has eight Bruker BCFs locally with an independent parser in
+`oracles/bcf_measurements.py`. The previous 29-case gate stays separate. We used
+RosettaSciIO 0.16.0 as a second reader for new microscope data.
+
+| Source | Access and size | Decision |
+| --- | --- | --- |
+| [EDAX test data](https://github.com/hyperspy/rosettasciio/tree/bc254db14cd7d4d23169b11aeb622a0a7eac1fbe/rsciio/tests/data/edax) | 36,543,564-byte ZIP, SHA-256 `fdf845254df324cf421b75d319e8050f7904cf6ec9bbe81adad17ae5345cb580` | Download only. Redistribution rights unclear. Do not copy instrument metadata into demos. |
+| [Kindisch](https://doi.org/10.14278/rodare.4896) | 15,821,751,662-byte ZIP, CC BY 4.0 | Read just the directory and 1,695,170 bytes for sample 3 X-Ray. Keep the original external. |
+| Tofwerk, DE5 | No qualifying original in the RosettaSciIO registry. Size and rights unknown. | Keep looking for independently readable originals. Synthetic HDF5 tests cannot establish support. |
+
+After `npm run build`, run `node examples/registered-measurements/control.ts`.
+The generated GSF and SPD pair uses actual public readers, a four-pair fit and one
+held-out point. Identity reconstructs all 80 pixels. Threshold 128 gives one 4 × 4
+region at (2,2). The seam point (4,4) has one owner. Independent inverse-center
+enumeration gives mask rows `00000 00110 00110 00000`, flat indices 7, 8, 12, 13,
+and totals 704 and 44. On a separate proportional grid, the correct 88/44 and
+mirrored 80/40 have the same ratio. Check indices and raw sums.
+
+Both original SPD files store little-endian uint16 bins in Y, X, bin order.
+At zero-based X=3 and Y=2, the reader and RosettaSciIO sum 388 counts
+for `spd_map` (2,500 bins, 0.005 keV step) and 2,069 for
+`spc0_61-ipr333_xrf` (2,000 bins, 0.01 keV step). SPC provides energy,
+IPR provides relative X and Y steps. Either can be absent. An explicitly selected
+missing or mismatched sidecar fails that open. Reopen with the verified subset.
+Pin known digests to detect same-name replacements. A stored SPC spectrum can
+differ from the sum over the SPD map. It has no spatial assignment.

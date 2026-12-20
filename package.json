@@ -632,6 +632,11 @@
       "import": "./dist/scientific/readers/gaussian-cube.js",
       "default": "./dist/scientific/readers/gaussian-cube.js"
     },
+    "./scientific/readers/edax": {
+      "types": "./dist/scientific/readers/edax.d.ts",
+      "import": "./dist/scientific/readers/edax.js",
+      "default": "./dist/scientific/readers/edax.js"
+    },
     "./scientific/readers/bcf": {
       "types": "./dist/scientific/readers/bcf.d.ts",
       "import": "./dist/scientific/readers/bcf.js",

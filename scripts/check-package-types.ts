@@ -321,6 +321,7 @@ try {
     'dist/scientific/readers/empad.js',
     'dist/scientific/readers/gaussian-cube.js',
     'dist/scientific/readers/bcf.js',
+    'dist/scientific/readers/edax.js',
     'dist/scientific/readers/zspy.js',
     'dist/scientific/readers/delmic.js',
     'dist/scientific/readers/hspy.js',
@@ -396,6 +397,7 @@ try {
     'dist/analysis/index.js',
     'dist/analysis/four-d-stem.js',
     'dist/analysis/measurements/index.js',
+    'dist/analysis/registered/index.js',
     'dist/analysis/measurements/node.js',
     'dist/analysis/measurements/cli.js',
     'dist/analysis/project-entry.js',
@@ -421,6 +423,7 @@ try {
   }
   for (const entry of [
     './analysis/measurements',
+    './analysis/measurements/registered',
     './analysis/measurements/node',
     './hdr',
     './worker',
@@ -671,6 +674,7 @@ export { wdfReader } from 'purejsimage/scientific/readers/wdf'
 export { empadReader } from 'purejsimage/scientific/readers/empad'
 export { gaussianCubeReader } from 'purejsimage/scientific/readers/gaussian-cube'
 export { bcfReader } from 'purejsimage/scientific/readers/bcf'
+export { edaxReader, createEdaxReader } from 'purejsimage/scientific/readers/edax'
 export { createZspyReader, zspyReader } from 'purejsimage/scientific/readers/zspy'
 export { delmicReader } from 'purejsimage/scientific/readers/delmic'
 export { hspyReader } from 'purejsimage/scientific/readers/hspy'
@@ -757,6 +761,7 @@ import type { AnalysisGraph, AnalysisProjectV1, NumericRasterGrid, RasterCoordin
 export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffractionReductionOperationId, virtualDetectorMapOperationId } from 'purejsimage/analysis/4d-stem'
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
+export { coordinateFrame, planRegisteredSpectrum, fitRegistration, planPatches, readPatches, collectPredictions } from 'purejsimage/analysis/measurements/registered'
 export type { MeasurementPlan, MeasurementRequest, MeasurementSession } from 'purejsimage/analysis/measurements'
 export { openMeasurementFile, readMeasurementDirectory, writeMeasurementDirectory } from 'purejsimage/analysis/measurements/node'
 import { canonicalTileKey, createTileRuntime } from 'purejsimage/analysis/runtime'

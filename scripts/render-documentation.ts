@@ -917,6 +917,7 @@ const readerFamilyIds: Readonly<Record<string, readonly string[]>> = {
     'purejsimage/eer',
     'purejsimage/empad',
     'purejsimage/bcf',
+    'purejsimage/edax',
     'purejsimage/zspy',
     'purejsimage/delmic',
     'purejsimage/hspy',

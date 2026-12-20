@@ -2389,6 +2389,19 @@
       "fixtures": ["tests/fixtures/scientific-containers/field.cube"]
     },
     {
+      "id": "purejsimage/edax",
+      "version": "1.0.0",
+      "format": "EDAX TEAM / Genesis",
+      "packageExport": "purejsimage/scientific/readers/edax",
+      "extensions": ["spd", "spc"],
+      "mediaTypes": ["application/x-edax-spd", "application/x-edax-spc"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["spectrum-image", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-edax.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/map.spd"]
+    },
+    {
       "id": "purejsimage/bcf",
       "version": "1.0.0",
       "format": "Bruker BCF",

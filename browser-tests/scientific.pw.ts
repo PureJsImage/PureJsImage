@@ -264,6 +264,7 @@ const containers = [
   ['climate.nc', 'climate.nc', 'netcdf4'],
   ['pyramid.ims', 'pyramid.ims', 'ims'],
   ['image.bcf', 'image.bcf', 'bcf'],
+  ['map.spd', 'map.spd', 'edax'],
   ['spectra.zspy', 'spectra.zspy', 'zspy'],
   ['spectra.hspy', 'spectra.hspy', 'hspy'],
   ['experiment.hdf5', 'spectra.hspy', 'hspy'],

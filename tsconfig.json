@@ -169,6 +169,7 @@
       "purejsimage/scientific/readers/empad": ["./src/scientific/readers/empad.ts"],
       "purejsimage/scientific/readers/gaussian-cube": ["./src/scientific/readers/gaussian-cube.ts"],
       "purejsimage/scientific/readers/bcf": ["./src/scientific/readers/bcf.ts"],
+      "purejsimage/scientific/readers/edax": ["./src/scientific/readers/edax.ts"],
       "purejsimage/scientific/readers/zspy": ["./src/scientific/readers/zspy.ts"],
       "purejsimage/scientific/readers/delmic": ["./src/scientific/readers/delmic.ts"],
       "purejsimage/scientific/readers/hspy": ["./src/scientific/readers/hspy.ts"],

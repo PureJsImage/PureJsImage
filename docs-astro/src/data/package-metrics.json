@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14704260,
+    "unpackedPackageBytes": 14799571,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -228,6 +228,7 @@
         "purejsimage/ebsp",
         "purejsimage/eer",
         "purejsimage/empad",
+        "purejsimage/edax",
         "purejsimage/bcf",
         "purejsimage/blockfile",
         "purejsimage/mib",
@@ -1173,6 +1174,14 @@
       "id": "purejsimage/gaussian-cube",
       "packageExport": "purejsimage/scientific/readers/gaussian-cube",
       "targetId": "scientific-reader-gaussian-cube"
+    },
+    {
+      "demoWired": false,
+      "family": "Electron microscopy",
+      "format": "EDAX TEAM / Genesis",
+      "id": "purejsimage/edax",
+      "packageExport": "purejsimage/scientific/readers/edax",
+      "targetId": "scientific-reader-edax"
     },
     {
       "demoWired": false,
@@ -3282,6 +3291,21 @@
       "category": "purejsimage-entry",
       "configuredCeilingMinifiedBytes": null,
       "entry": {
+        "packageExports": ["purejsimage/scientific/readers/edax"],
+        "sourceEntries": ["./src/scientific/readers/edax.ts"]
+      },
+      "gzipBytes": 15022,
+      "id": "scientific-reader-edax",
+      "implementation": "package-core",
+      "minifiedJsBytes": 46411,
+      "name": "Scientific reader: EDAX TEAM / Genesis",
+      "recordedBaselineMinifiedBytes": null,
+      "brotliBytes": 13152
+    },
+    {
+      "category": "purejsimage-entry",
+      "configuredCeilingMinifiedBytes": null,
+      "entry": {
         "packageExports": ["purejsimage/scientific/readers/bcf"],
         "sourceEntries": ["./src/scientific/readers/bcf.ts"]
       },
@@ -3795,13 +3819,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 602502,
+      "gzipBytes": 605187,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1909277,
+      "minifiedJsBytes": 1916778,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 474543
+      "brotliBytes": 476647
     },
     {
       "category": "purejsimage-entry",

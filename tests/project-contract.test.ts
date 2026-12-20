@@ -945,6 +945,7 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/empad',
       'purejsimage/scientific/readers/gaussian-cube',
       'purejsimage/scientific/readers/bcf',
+      'purejsimage/scientific/readers/edax',
       'purejsimage/scientific/readers/zspy',
       'purejsimage/scientific/readers/delmic',
       'purejsimage/scientific/readers/hspy',
@@ -1100,6 +1101,7 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('empadReader')
     expect(allScientificReaders).toHaveProperty('gaussianCubeReader')
     expect(allScientificReaders).toHaveProperty('bcfReader')
+    expect(allScientificReaders).toHaveProperty('edaxReader')
     expect(allScientificReaders).toHaveProperty('zspyReader')
     expect(allScientificReaders).toHaveProperty('delmicReader')
     expect(allScientificReaders).toHaveProperty('hspyReader')
@@ -1411,6 +1413,7 @@ describe('package contract', () => {
       './scientific/readers/wdf',
       './scientific/readers/empad',
       './scientific/readers/gaussian-cube',
+      './scientific/readers/edax',
       './scientific/readers/bcf',
       './scientific/readers/zspy',
       './scientific/readers/delmic',
@@ -1519,6 +1522,7 @@ describe('package contract', () => {
       './analysis',
       './analysis/4d-stem',
       './analysis/measurements',
+      './analysis/measurements/registered',
       './analysis/measurements/node',
       './analysis/results',
       './analysis/roi',

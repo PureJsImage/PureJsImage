@@ -257,3 +257,48 @@ it('requires evidence even on equal grids and refuses ambiguous or vendor-invali
     registerFrames({ ...image, vendorInvalid: true }, frame, forward.forward, supplied),
   ).toThrow(/Vendor-invalid/)
 })
+
+it('identical ratios cannot validate a registration on asymmetric intensities', async () => {
+  const proportional = acquisition()
+  const dataset: ScientificDataset = {
+    descriptor: proportional.dataset.descriptor,
+    async *readPlane(request) {
+      const { x, y, width, fixedIndices } = normalizeScientificPlaneReadRequest(
+        this.descriptor,
+        request,
+      )
+      const data = new Uint8Array(width * 2)
+      for (let p = 0; p < width; p++)
+        new DataView(data.buffer).setUint16(
+          p * 2,
+          (1 + x + p + 5 * y) * (fixedIndices[0]?.index ? 1 : 2),
+        )
+      yield {
+        x,
+        y,
+        width,
+        height: 1,
+        data,
+        stride: width * 2,
+        format: { sampleType: 'uint16', channels: 1, planar: false },
+      }
+    },
+  }
+  const wrong = registerFrames(image, frame, [0.5, 0, 0, 0, 0.5, 0], supplied)
+  const results = []
+  for (const r of [forward, wrong]) {
+    const plan = planRegisteredSpectrum({ dataset, binding: detector }, r, recipe)
+    const { spectrum } = await plan.run()
+    results.push([indices(plan.region), [...spectrum]])
+  }
+  expect(results).toEqual([
+    [
+      [7, 8, 12, 13],
+      [88, 44],
+    ],
+    [
+      [6, 7, 11, 12],
+      [80, 40],
+    ],
+  ])
+})

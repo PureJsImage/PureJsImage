@@ -9866,6 +9866,20 @@
       "fixtures": ["tests/fixtures/scientific-containers/field.cube"]
     },
     {
+      "id": "purejsimage/edax",
+      "version": "1.0.0",
+      "format": "EDAX TEAM / Genesis",
+      "packageExport": "purejsimage/scientific/readers/edax",
+      "extensions": ["spd", "spc"],
+      "mediaTypes": ["application/x-edax-spd", "application/x-edax-spc"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["spectrum-image", "spectrum"],
+      "directRangeReads": true,
+      "boundary": "Read SPD 1001 little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification.",
+      "evidence": ["tests/scientific-edax.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/map.spd"]
+    },
+    {
       "id": "purejsimage/bcf",
       "version": "1.0.0",
       "format": "Bruker BCF",

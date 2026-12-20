@@ -6,7 +6,7 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)"],
-    "scientificReaderCount": 135,
+    "scientificReaderCount": 136,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
@@ -52,6 +52,7 @@
           "purejsimage/eer",
           "purejsimage/empad",
           "purejsimage/bcf",
+          "purejsimage/edax",
           "purejsimage/zspy",
           "purejsimage/delmic",
           "purejsimage/hspy",
@@ -217,9 +218,9 @@
       "minifiedBytes": 983376
     },
     "allReaders": {
-      "brotliBytes": 474543,
-      "gzipBytes": 602502,
-      "minifiedBytes": 1909277
+      "brotliBytes": 476647,
+      "gzipBytes": 605187,
+      "minifiedBytes": 1916778
     },
     "allStableCodecs": {
       "brotliBytes": 523013,
@@ -242,7 +243,7 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 14704260,
+      "bytes": 14799571,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
@@ -2527,6 +2528,25 @@
       "packageExport": "purejsimage/scientific/readers/gaussian-cube",
       "resourceModel": "single",
       "supportBoundary": "Read one scalar grid with atoms, origin and grid vectors. Keep signed float64 field values and the full lattice, including skew. Load the volume into memory at open. Default limits are 256 MiB of text and 128 MiB of samples. No multi-field or multi-orbital grids."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum-image", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["spd", "spc"],
+      "family": "electron-microscopy",
+      "format": "EDAX TEAM / Genesis",
+      "id": "purejsimage/edax",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/edax",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read SPD 1001 little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification."
     },
     {
       "benchmarkCoverage": {

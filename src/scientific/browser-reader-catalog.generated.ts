@@ -33,6 +33,7 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [0,[71,114,105,100,32,100,105,109,61],["purejsimage/nanonis-3ds"]],
   [42,[42,73,68,69,78,84,73,70,73,67,65,84,73,79,78],["purejsimage/sdt"]],
   [0,[65,65,77,86,72,70,83,83],["purejsimage/bcf"]],
+  [0,[77,65,80,83,80,69,67,84,82,65,95,68,65,84,65],["purejsimage/edax"]],
   [16,[78,68,50,32,70,73,76,69,32,83,73,71,78,65,84,85,82,69,32,67,72,85,78,75,32,78,65,77,69,48,49,33],["purejsimage/nd2"]],
   [13,[60,0,76,0,77,0,83,0,68,0,97,0],["purejsimage/lif"]],
   [0,[76,66,76,83,73,90,69,61],["purejsimage/vicar"]],
@@ -2083,6 +2084,27 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "boundary": "Read one scalar grid with atoms, origin and grid vectors. Keep signed float64 field values and the full lattice, including skew. Load the volume into memory at open. Default limits are 256 MiB of text and 128 MiB of samples. No multi-field or multi-orbital grids."
   },
   {
+    "id": "purejsimage/edax",
+    "version": "1.0.0",
+    "format": "EDAX TEAM / Genesis",
+    "packageExport": "purejsimage/scientific/readers/edax",
+    "extensions": [
+      "spd",
+      "spc"
+    ],
+    "mediaTypes": [
+      "application/x-edax-spd",
+      "application/x-edax-spc"
+    ],
+    "resourceModel": "companion-set",
+    "datasetKinds": [
+      "spectrum-image",
+      "spectrum"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read SPD 1001 little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification."
+  },
+  {
     "id": "purejsimage/bcf",
     "version": "1.0.0",
     "format": "Bruker BCF",
@@ -2829,6 +2851,7 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/wdf": return import('./readers/wdf.ts')
     case "purejsimage/empad": return import('./readers/empad.ts')
     case "purejsimage/gaussian-cube": return import('./readers/gaussian-cube.ts')
+    case "purejsimage/edax": return import('./readers/edax.ts')
     case "purejsimage/bcf": return import('./readers/bcf.ts')
     case "purejsimage/npy": return import('./readers/npy.ts')
     case "purejsimage/blockfile": return import('./readers/blockfile.ts')
