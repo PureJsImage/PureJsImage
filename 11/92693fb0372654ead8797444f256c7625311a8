@@ -1,0 +1,29 @@
+scripts/real-demos/raster-input.ts
+  s_3ff65564f1c3bc::t_df50515cd9df83 87-91
+  s_3ff65564f1c3bc::t_71a33d686df6b0 1-86,92-93
+tests/raster-input.test.ts
+  s_3ff65564f1c3bc::t_df50515cd9df83 52-77
+  s_3ff65564f1c3bc::t_593b544fee104a 1-51
+scripts/real-demos/rasters.ts
+  s_3ff65564f1c3bc::t_0fc6a948aa71ac 10,19,38-39
+docs/real-scientific-demos.md
+  s_3ff65564f1c3bc::t_609266c31e6230 197
+  s_3ff65564f1c3bc::t_13a1144ddd8f2f 15-16,137,164-167,173,193,198-199
+  s_3ff65564f1c3bc::t_5ceeff0f5c7a98 155,194-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1192693fb0372654ead8797444f256c7625311a8",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
