@@ -12,7 +12,8 @@ operation on a local file. Keep generated examples for controlled comparisons.
 | PureJsImage-LabViewer | bcc542d18d255ea58454bbab0b78a8bb10b35832 | [codex/real-scientific-demos](https://github.com/PureJsImage/PureJsImage-LabViewer/tree/codex/real-scientific-demos) |
 
 The library checkout and npm both report 0.28.0. The examples use the published
-release. The website, [corpus checks](https://github.com/PureJsImage/PureJsImage-corpus/pull/7)
+release. The [website](https://github.com/PureJsImage/PureJsImage/pull/110),
+[corpus checks](https://github.com/PureJsImage/PureJsImage-corpus/pull/7)
 and [LabViewer example](https://github.com/PureJsImage/PureJsImage-LabViewer/pull/2)
 can be reviewed independently. The website builds without a sibling checkout
 or a new release.
@@ -133,7 +134,7 @@ use gzip containers. No page fetched the research archives.
 
 ## LabViewer
 
-The [Science example](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/708cf92692d70da2f56fd5cd462aaaf938773560/apps/science/public/examples/real/README.md#hela-cell-section-topography)
+The [Science example](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/1dff1a4e382148a0c0e6fd9e239bf6cda7307264/apps/science/public/examples/real/README.md#hela-cell-section-topography)
 uses the same GSF and a 32,369-byte grayscale preview. Search for **topography**
 in Examples. In Analysis choose the AFM/SPM surface workspace and use the whole
 plane with correction set to **None**. Plan and run it to get Rz = 141.6 nm.
@@ -151,7 +152,7 @@ Assuming the whole plane could silently change a smaller measurement.
 
 ## Local verification
 
-- `npm run check` passed on Node.js 26.15.0 with 7,884 tests and three skips.
+- `npm run check` passed on Node.js 26.15.0 with 7,889 tests and three skips.
   All 105 measurement site checks and 243 affected browser checks passed
   across Chromium, Firefox and WebKit.
 - The corpus passed validation, index generation and checks on Node.js 22
@@ -160,13 +161,16 @@ Assuming the whole plane could silently change a smaller measurement.
 - LabViewer passed `corepack pnpm check` on Node.js 24.16.0. It ran 651
   tests with three skips, 36 type checks, 19 builds, 26 quick browser tests,
   the bundle check and three packaging dry runs. Both surface examples also
-  passed in all three browsers. There was no deployment.
+  passed in all three browsers. A follow-up checked all three HeLa search
+  results and the Linux screenshot against the current empty workspace.
+  The [viewer review](https://github.com/PureJsImage/PureJsImage-LabViewer/pull/2)
+  records the comparison with main.
 - The new data and preview files total 9,192,417 bytes. After replacing the
   old 400,533-byte image, the increase is 8,791,884 bytes. Including public
   text, the increase is 8,824,977 bytes. The largest file is 1,966,080 bytes.
   The npm dry run listed 1,883 files, 3,459,717 bytes packed, and no demo data.
 - The existing CI selection treats the mixed site, test and script changes
-  as a full run. There are three more unit tests, four more measurement
+  as a full run. There are eight more unit tests, four more measurement
   scenarios and one more explorer scenario. Running all five scenarios in
   three browsers adds 15 executions. No CI job downloads a research archive.
 - A standalone archive built 240 pages with an offline dependency install.
@@ -186,6 +190,13 @@ Assuming the whole plane could silently change a smaller measurement.
   local preview. Run `patches.ts` before `rasters.ts`
   to derive the two classes from the original label plane. Run `previews.ts`
   last against the built site. Each source note identifies its pinned input.
+- With an empty cache, `rasters.ts` downloaded just the HeLa member range and
+  the two apple files from Zenodo. All five outputs matched on the first run
+  and again with network access disabled. Use a local cache that supports
+  hard links. The 12 download and cache tests passed on Node.js 22, 24 and 26.
+  The script verifies each download in a private directory before linking the file
+  into the cache. If another run got there first, it checks the size and SHA-256
+  of that file and leaves it in place.
 - A clean npm 0.28.0 consumer passed all 116 Node.js documentation examples.
   Desktop and phone checks covered the five sample cards, local files, keyboard
   and touch input, interrupted loads, a failed integrity check, retry, and PNG
