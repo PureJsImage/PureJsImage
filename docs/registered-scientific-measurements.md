@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. Next, run the small reflected-grid example below. See the
+Development only. Next, bind the reflected-grid control to the new public geometry and patch APIs. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -24,7 +24,7 @@ criteria include those later handoff tasks. Check only items with reproducible e
 ## 0. First commit and baseline
 
 - [x] **P01** Add `docs/registered-scientific-measurements.md` in PureJsImage. Copy the substantive checklist below with stable IDs, acceptance criteria and checkboxes. Link it from the active roadmap and the previous measurement milestone. Include a short current status, next action, base revisions and companion branches. Keep the milestone current in the same commits as implementation. Add short links in companion repos instead of copying the entire checklist.
-- [ ] **P02** Read `docs/application-platform.md` through its checklist, `docs/roi-geometry-and-sampling.md`, `docs/analysis-tile-runtime.md`, relevant contracts under `docs/contracts/`, `docs/verified-scientific-measurements.md`, `docs/scientific-measurement-site.md` and the source behind them. Reconcile affected architecture checklists. Inventory public capabilities before inventing new ones. Check astronomy registration, geo transforms, scientific axes, pyramid levels, tile addressing, ROI masks, reader descriptors, project replay, measurement CLI and website workers.
+- [x] **P02** Read `docs/application-platform.md` through its checklist, `docs/roi-geometry-and-sampling.md`, `docs/analysis-tile-runtime.md`, relevant contracts under `docs/contracts/`, `docs/verified-scientific-measurements.md`, `docs/scientific-measurement-site.md` and the source behind them. Reconcile affected architecture checklists. Inventory public capabilities before inventing new ones. Check astronomy registration, geo transforms, scientific axes, pyramid levels, tile addressing, ROI masks, reader descriptors, project replay, measurement CLI and website workers.
 - [ ] **P03** Run focused baselines from clean checkouts. Record existing failures separately. Capture ordinary core/optional import sizes, a representative BCF read, a large tiled read, relevant test times and existing CI selection. Use repo-pinned toolchains independently. Keep large data and working outputs outside Git.
 - [ ] **P04** In the corpus, inspect `docs/measurement-checks.md`, `catalog/collections/verified-measurements*.json`, existing BCF cases, `oracles/bcf_measurements.py`, gate scripts and rights records. Locate real candidates and independent readers for every format below now. Record source, availability, expected size and rights before expensive downloads. Use cached inputs first.
 - [ ] **P05** Establish a tiny complete vertical slice first. A generated microscope image plus a native two-channel count grid, known transform, one rectangle, verified spectrum, an overlapping patch round trip and a public TypeScript example. Build on it incrementally. Keep this first example small enough to run offline and use the production public API as it becomes available. Use it as a correctness control throughout the real-data work.
@@ -149,3 +149,29 @@ Treat this as a consumer of the successful primary implementation. No releases a
 - [ ] **H04** Push the final implementation and pin the tested core revision in the corpus workflow where appropriate. Cross-link the draft PRs, include reproduction commands, honest limitations, numerical evidence, screenshots, sample credits and performance deltas. Check live CI on the actual heads and fix failures attributable to this work. Keep already passing implementations stable while other repos finish. Never mark unobserved checks as passed.
 - [ ] **H05** Finish the milestone with a concise evidence table, exact revisions, commands, remaining gaps and what would unblock them. Reconcile every checkbox. If everything actionable is complete, stop. Do not invent extra scope. Return a compact summary with PR links, what I can try first, exact local startup commands for the website and LabViewer, supported format variants, real versus synthetic evidence, CI impact and unresolved risks.
 
+## Starting measurements
+
+Run `npm run build` and `node examples/registered-measurements/control.ts`.
+The four pairs are (121,8), (131,9), (221,13) and (231,14).
+The 5 × 4 mask rows are 00000, 00110, 00110, 00000.
+The identity control reconstructs all 80 samples.
+
+The new path can reuse descriptor plane validation, normalized ROI semantics,
+numeric tiles, native spectral layouts, content identities, v1 project bindings,
+measurement directories and worker cancellation. Star matching estimates its
+own correspondences. Geo affines use the same six coefficients but have CRS
+and pixel interpretation rules. Neither establishes microscope alignment.
+Existing BCF eagerly indexes complete packed records and can expose only an
+image and aggregate when spatial data are unsupported. The old ratio job
+takes one rectangular pixel selection. Keep its replay semantics unchanged.
+
+On Node 26.15.0 at the bases above, `npm run size:check` reported 28.2 KiB
+for the initial core chunk, 99.7 KiB for execution, 265.4 KiB for scientific,
+304.5 KiB for analysis, 466.4 KiB for measurements and 54.0 KiB for BCF
+(minified). The measurement, ROI, tile runtime and BCF suites passed 170
+tests in 11.78 s. The built Chromium site passed 24 in 28.0 s, including
+four CI smoke cases (5.8 s separately). CI selects the existing built site
+on Node 26. The corpus passed `npm run check` with 713 cases and 35 collections.
+The full measurement check passed 29/29 twice (library and Python), 49 Python
+tests and three evaluation tests. The 16 × 16 BCF comparison took 466 ms.
+Compiled tree SHA-256 was `50be133655836c4421e8d92894fea1f2bad88f87ce41e78ff24b75fc333e1a2f`.
