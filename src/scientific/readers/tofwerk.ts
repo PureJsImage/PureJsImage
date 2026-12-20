@@ -9,7 +9,7 @@ import {
   hdf5IntegerAttributeValue,
 } from '../formats/hdf5-attributes.ts'
 import { recordSpectralChunkGrid } from '../formats/hdf5-chunk-cache.ts'
-import { type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
+import { type Hdf5File, openHdf5File, rejectMissingChunk } from '../formats/hdf5-file.ts'
 import { Hdf5ScientificDataset } from '../formats/hdf5-raster.ts'
 import { attributeMap, openHdf5Document } from '../formats/hdf5-reader.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -290,6 +290,10 @@ export const tofwerkReader: ScientificReader = Object.freeze({
           },
           seriesReads: { kind: 'any-axis' },
         },
+      })
+      // A fill value cannot establish that a peak intensity was measured.
+      rejectMissingChunk.set(data.metadata, (start) => {
+        throw unsupportedOperation(`fibTOF ${path} has no stored chunk at [${start.join(', ')}]`)
       })
       recordSpectralChunkGrid(descriptor, data, context.hdf5ChunkCacheBytes)
       const dataset = new Hdf5ScientificDataset(

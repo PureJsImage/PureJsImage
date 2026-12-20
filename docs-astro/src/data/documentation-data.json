@@ -215,14 +215,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 245812,
-      "gzipBytes": 304434,
-      "minifiedBytes": 983620
+      "brotliBytes": 246052,
+      "gzipBytes": 304463,
+      "minifiedBytes": 983607
     },
     "allReaders": {
-      "brotliBytes": 479985,
-      "gzipBytes": 609879,
-      "minifiedBytes": 1930040
+      "brotliBytes": 480293,
+      "gzipBytes": 609908,
+      "minifiedBytes": 1930118
     },
     "allStableCodecs": {
       "brotliBytes": 522804,
@@ -245,7 +245,7 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 15098242,
+      "bytes": 15098929,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
@@ -1454,7 +1454,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/tofwerk",
       "resourceModel": "single",
-      "supportBoundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported."
+      "supportBoundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Missing peak chunks stop the read. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported."
     },
     {
       "benchmarkCoverage": {

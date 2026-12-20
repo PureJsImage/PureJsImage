@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createEvidenceSession } from '../src/evidence.ts'
 import { prepareSpectralWindows, ScientificReaderRegistry } from '../src/scientific/index.ts'
+import { openHdf5File } from '../src/scientific/readers/hdf5.ts'
 import { tofwerkReader } from '../src/scientific/readers/tofwerk.ts'
 import { MemorySource } from '../src/source.ts'
+import { sparseFibtof } from './helpers/fibtof.ts'
 
 const bytes = () => readFileSync('tests/fixtures/scientific-containers/fibtof.h5')
 const primary = (data = bytes()) => ({
@@ -107,6 +109,60 @@ describe('Tofwerk fibTOF stored nominal peaks', () => {
     expect(report.physicalTransfers).toMatchObject({ cacheMisses: 8, cacheHits: 8 })
     expect(report.managedMemory).toMatchObject({ peakLiveBytes: 128, currentLiveBytes: 0 })
   })
+
+  it.each([0, 128])(
+    'distinguishes stored zeros from missing peaks with %i cache bytes',
+    async (cache) => {
+      const scan = primary(sparseFibtof())
+      const doc = await tofwerkReader.open({
+        primary: scan,
+        ...(cache ? { hdf5ChunkCacheBytes: cache } : {}),
+      })
+      try {
+        const peaks = await doc.openDataset('peaks')
+        const sum = async (to: number) => {
+          const measurement = prepareSpectralWindows(peaks, {
+            spectralAxis: 'mass',
+            unit: 'Da',
+            selection: {
+              displayAxes: ['x', 'y'],
+              fixedIndices: [{ axisId: 'depth', index: 2 }],
+              x: 2,
+              y: 2,
+              width: 1,
+              height: 1,
+            },
+            windows: [{ name: 'sum', from: 3, to, reduction: 'sum' }],
+          })
+          const values = []
+          for await (const tile of measurement.read()) {
+            values.push(...tile.data)
+            tile.release()
+          }
+          return values
+        }
+        await expect(sum(3)).resolves.toEqual([0])
+        await expect(sum(4)).rejects.toMatchObject({
+          code: 'UNSUPPORTED_OPERATION',
+          message: expect.stringContaining('no stored chunk at [2, 2, 2, 3]'),
+        })
+      } finally {
+        await doc.close?.()
+      }
+      const file = await openHdf5File(scan.source)
+      try {
+        const values = []
+        for await (const block of file.readDataset('/PeakData/PeakData', {
+          start: [2, 2, 2, 3],
+          shape: [1, 1, 1, 1],
+        }))
+          values.push(...block.data)
+        expect(values).toEqual([0, 0, 0, 0])
+      } finally {
+        file.close()
+      }
+    },
+  )
 
   it.each([
     ['Tofwerk AG', 'Other Type', 'user block'],

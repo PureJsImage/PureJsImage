@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
 import { uncalibratedBcf } from '../tests/helpers/bcf.ts'
+import { sparseFibtof } from '../tests/helpers/fibtof.ts'
 
 type Consumer = Pick<
   typeof import('purejsimage/scientific'),
@@ -104,7 +105,7 @@ test('reads a fibTOF depth profile through the public browser entry points', asy
   type PeakConsumer = Consumer &
     Pick<typeof import('purejsimage/scientific/readers/tofwerk'), 'tofwerkReader'> &
     Pick<typeof import('purejsimage/browser'), 'BlobSource'>
-  const body = await readFile('tests/fixtures/scientific-containers/fibtof.h5')
+  const body = sparseFibtof()
   await page.route('/fibtof.h5', (route) => route.fulfill({ body }))
   const profile = await page.evaluate(async (url) => {
     const { tofwerkReader, ScientificReaderRegistry, BlobSource }: PeakConsumer = await import(url)
@@ -127,12 +128,32 @@ test('reads a fibTOF depth profile through the public browser entry points', asy
         const v = new DataView(b.data.buffer, b.data.byteOffset, b.data.byteLength)
         for (let i = 0; i < b.length; i++) values.push(v.getFloat32(4 * i))
       }
-      return values
+      try {
+        for await (const block of d.readSeries({
+          axisId: 'mass',
+          fixedIndices: [
+            { axisId: 'x', index: 2 },
+            { axisId: 'y', index: 2 },
+            { axisId: 'depth', index: 2 },
+          ],
+          start: 2,
+          length: 2,
+        })) {
+          values.push(new DataView(block.data.buffer, block.data.byteOffset).getFloat32(0))
+        }
+      } catch (error) {
+        if (error instanceof Error && 'code' in error) return { values, refusal: error.code }
+        throw error
+      }
+      throw new Error('An unrecorded peak was read as intensity')
     } finally {
       await doc.close?.()
     }
   }, '/windows.js')
-  expect(profile).toEqual([120.25, 1120.25, 2120.25])
+  expect(profile).toEqual({
+    values: [120.25, 1120.25, 2120.25, 0],
+    refusal: 'UNSUPPORTED_OPERATION',
+  })
 })
 
 test('reuses a Delmic chunk until the browser source identity changes', async ({ page }) => {

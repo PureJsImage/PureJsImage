@@ -1008,7 +1008,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported."
+    "boundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Missing peak chunks stop the read. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported."
   },
   {
     "id": "purejsimage/hspy",

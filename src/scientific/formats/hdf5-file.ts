@@ -66,6 +66,13 @@ export interface Hdf5DatasetObject extends Hdf5ObjectBase {
   readonly metadata: Hdf5DatasetMetadata
 }
 
+// Metadata is cached by dataset address for one open file. An instrument reader
+// can reject gaps for one array without changing other datasets' fill values.
+export const rejectMissingChunk = new WeakMap<
+  Hdf5DatasetMetadata,
+  (start: readonly number[]) => never
+>()
+
 export interface Hdf5OtherObject extends Hdf5ObjectBase {
   readonly kind: 'other'
 }
@@ -726,6 +733,7 @@ class Hdf5FileImplementation implements Hdf5File {
     if (object.metadata.layout.kind !== 'chunked') {
       throw invalidInput('HDF5 chunked reader received a non-chunked dataset')
     }
+    const { chunkDimensions } = object.metadata.layout
     const selectedChunkLimit = Math.min(
       this.#readLimits.maxSelectedChunks ?? defaultReadOperations,
       this.#readLimits.maxReadOperations,
@@ -739,7 +747,7 @@ class Hdf5FileImplementation implements Hdf5File {
     }
     // The planner checks both operation limits before the first chunk read.
     for (const chunk of planHdf5ChunkHyperslab(object.metadata, selection, options)) {
-      const data = await this.#selectedBytes(object, chunk, options)
+      const data = await this.#selectedBytes(object, chunk, chunkDimensions, options)
       throwIfAborted(signal)
       this.#assertOpen()
       const start = selection.start.map((value, axis) => value + (chunk.outputStart[axis] ?? 0))
@@ -756,29 +764,31 @@ class Hdf5FileImplementation implements Hdf5File {
   async #selectedBytes(
     object: Hdf5DatasetObject,
     chunk: Hdf5PlannedChunk,
+    chunkDimensions: readonly number[],
     options: Hdf5ChunkReadOptions,
   ) {
     const { metadata } = object
-    if (metadata.layout.kind !== 'chunked') throw invalidInput('Expected HDF5 chunked storage')
     const decoded = this.#chunkCache
       ? await this.#chunkCache.read(this.#layer, object, chunk, options)
       : (await readHdf5DecodedChunk(this.#layer, metadata, chunk, options)).decoded
     throwIfAborted(options.signal)
     this.#assertOpen()
-    return decoded === undefined
-      ? materializeHdf5FillBytes(
-          metadata,
-          chunk.outputBytes,
-          `HDF5 dataset ${JSON.stringify(object.path)}`,
-        )
-      : selectedChunkBytes(
-          decoded,
-          metadata.layout.chunkDimensions,
-          chunk.selectionStart,
-          chunk.selectionShape,
-          metadata.datatype.byteLength,
-          chunk.outputBytes,
-        )
+    if (decoded === undefined) {
+      rejectMissingChunk.get(metadata)?.(chunk.chunkStart)
+      return materializeHdf5FillBytes(
+        metadata,
+        chunk.outputBytes,
+        `HDF5 dataset ${JSON.stringify(object.path)}`,
+      )
+    }
+    return selectedChunkBytes(
+      decoded,
+      chunkDimensions,
+      chunk.selectionStart,
+      chunk.selectionShape,
+      metadata.datatype.byteLength,
+      chunk.outputBytes,
+    )
   }
 }
 

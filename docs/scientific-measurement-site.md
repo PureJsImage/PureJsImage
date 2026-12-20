@@ -4,7 +4,7 @@ Track the unreleased examples for [the library](https://github.com/PureJsImage/P
 and [the merged corpus changes](https://github.com/PureJsImage/PureJsImage-corpus/pull/3).
 The [engineering record](verified-scientific-measurements.md) covers the earlier implementation.
 The published 0.27.0 documentation remains separate. These examples use the development build.
-Checks apply only to the profiles and inputs named here.
+Checks apply only to the profiles and inputs named here. The [registration and patch checklist](registered-scientific-measurements.md) tracks the next set of changes.
 
 ## Tested revisions
 
@@ -136,6 +136,8 @@ After `npm run build` and `npm run docs:build`, run
 `npm run test:measurement-site -- --project=chromium --grep @smoke`.
 This uses the built pages and local samples. It checks Raman selection and replay,
 EDS recovery after a refused input, a resumed six-chunk export and a saved pixel.
+The development suite also fits a reflected pair and reopens a detector
+measurement of the predicted particle.
 The main workflow reuses the Node 26 site build. The companion workflow runs the
 full suite in three engines with independent numerical checks.
 

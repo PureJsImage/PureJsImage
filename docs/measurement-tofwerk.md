@@ -38,6 +38,6 @@ The ten values are zero except for **0.25 on slice 2**. The sum at 2 and 3 Da on
 
 ## Bound the reads
 
-This reader covers square scans with a 512-byte Tofwerk user block, fibTOF groups, a 76-byte nominal peak record and chunked little-endian float32 samples in `/PeakData/PeakData`. Each chunk spans one slice and one mass. The limits are 1,024 peaks, 16 MiB per decoded sample chunk and 64 MiB per selected plane or series. Smaller selections still decompress the chunks they touch. The reader does not reconstruct `EventList`, infer a physical sputter rate or align a microscope image.
+This reader covers square scans with a 512-byte Tofwerk user block, fibTOF groups, a 76-byte nominal peak record and chunked little-endian float32 samples in `/PeakData/PeakData`. Each chunk spans one slice and one mass. The limits are 1,024 peaks, 16 MiB per decoded sample chunk and 64 MiB per selected plane or series. Smaller selections still decompress the chunks they touch. If a selected chunk is missing, the read stops with `UNSUPPORTED_OPERATION` and the chunk coordinates. A stored zero is valid. The reader does not reconstruct `EventList`, infer a physical sputter rate or align a microscope image.
 
 On the instrument scan each mass plane occupies one 16 KiB decoded chunk. A 5 × 3 crop across six masses still needs six chunk decodes. With `hdf5ChunkCacheBytes: 98304`, the same request on the open document reused all six. A 48 KiB cache evicted them before reuse. The [decoded chunk cache](/scientific/hdf5/) is off by default. Close the document to release its entries.

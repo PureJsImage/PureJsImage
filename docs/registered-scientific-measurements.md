@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack and LabViewer integration passed. Stored fibTOF peaks now match the original acquisition. Review fixes are in place. Next, rerun both test tiers and verify the packed consumers against the final compiled tree. See the
+Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack and LabViewer integration passed. Stored fibTOF peaks now match the original acquisition. Both test tiers, the clean install, the standalone site, all corpus comparisons and the local viewer passed on the same compiled library. Next, finish the run-time checks and reconcile the handoff. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -145,7 +145,7 @@ Treat this as a consumer of the successful primary implementation. No releases a
 
 - [x] **H01** Review the complete diff against all three bases. Remove unused abstractions, redundant tests, speculative flags, scaffolding, generated noise, stale TODOs, accidental dependency changes and dead examples. Review all new exports for portability and packed resolution. Check ordinary image imports do not pull in new scientific readers, CLI or viewer dependencies. Report measured size differences.
 - [ ] **H02** Run repository-required gates and focused benchmarks. For PureJsImage include `npm run check`, relevant browser/type lanes, package consumers, measurement build identity, real examples and the built-site suite. Run wider gates where required by touched shared code. For the corpus include `npm run check`, deterministic regeneration, the offline comparison and independent verification. For the viewer use its own applicable pnpm gates. Distinguish local, hosted, skipped and blocked results. Fix actual failures without weakening assertions.
-- [ ] **H03** From a clean consumer reproduce a complete public journey from fresh install or local tarball through inspection, registration, measurement, patch prediction, export, verification and expected refusal. Verify a website sample against the CLI and independent oracle. Verify the primary repo functions with neither sibling present. Check staged LabViewer mode independently with the same library revision.
+- [x] **H03** From a clean consumer reproduce a complete public journey from fresh install or local tarball through inspection, registration, measurement, patch prediction, export, verification and expected refusal. Verify a website sample against the CLI and independent oracle. Verify the primary repo functions with neither sibling present. Check staged LabViewer mode independently with the same library revision.
 - [ ] **H04** Push the final implementation and pin the tested core revision in the corpus workflow where appropriate. Cross-link the draft PRs, include reproduction commands, honest limitations, numerical evidence, screenshots, sample credits and performance deltas. Check live CI on the actual heads and fix failures attributable to this work. Keep already passing implementations stable while other repos finish. Never mark unobserved checks as passed.
 - [ ] **H05** Finish the milestone with a concise evidence table, exact revisions, commands, remaining gaps and what would unblock them. Reconcile every checkbox. If everything actionable is complete, stop. Do not invent extra scope. Return a compact summary with PR links, what I can try first, exact local startup commands for the website and LabViewer, supported format variants, real versus synthetic evidence, CI impact and unresolved risks.
 
@@ -287,6 +287,15 @@ The first P45 image gave 458. The 4 × 3 over16bit map has partial overlap
 with two detector centers and 29,675,809 counts. All five subset replays
 passed. These are computation checks over real bytes.
 
+The offline browser check uses the first two windows of corpus case
+`30`. Each engine first asked for alignment and rejected a three-window
+request in the two-window editor. With the test reflection, the first
+four indices were 84 through 87. The 16 spectra gave 48,899 counts
+at 0.42 to 0.69 keV and 10,823 at 0.56 to 0.84 keV. All eight files
+matched the CLI. Independent Python replay, original verification and
+subset verification passed. Switching to the TEM file reported
+`MISSING_SPATIAL_COUNTS` and cleared the previous result.
+
 ## Saved executions
 
 Use `node examples/registered-measurements/prepare.ts pairs` followed by
@@ -424,6 +433,14 @@ slice 2 and zero on all other slices. At (7,4) every slice reads zero.
 Mass centers 2 and 3 Da sum to 2 at (4,7) on slice 2. The mass axis is
 a lookup table. Sputter slices carry no calibrated distance.
 
+All 2,590 chunks of the original peak array are stored. The sparse
+control removes one of 48 chunks and places measured zeroes in a
+neighboring mass at the same position. The reader reports the missing
+chunk's coordinates and refuses the incomplete sum, with or without
+a decoded cache. It still reads the actual zeroes and the generic HDF5
+reader still honors the file's fill value. The NCEM and Velox entries
+measure 194,957 and 212,895 minified bytes within their original limits.
+
 Run `node benchmark/scientific/run-hdf5-windows.ts tofwerk "$file" 7`
 with `file` pointing at `pfib-tofwerk opened.h5`. The independent oracle
 covers every value and validity flag in seven products on a 5 × 3 crop.
@@ -495,6 +512,14 @@ impossible budget. The output sink test aborts after its first tile.
 The independent Python resampling comparison in the corpus checks the
 native grids, validity, selected inputs and reconstructed weights.
 
+On the reviewed implementation, we repeated the seven pairs for each
+selection. The same input hashes and numerical signatures matched in all
+280 cold and warm runs. Dense warm BCF went from 16.28 to 11.80 ms
+and EDAX from 25.07 to 11.28 ms. The small edge BCF case took
+2.11 vs 2.22 ms cold. The whole slide took 5.74 vs 1.63 s cold,
+with median process peak RSS of 210 vs 170 MiB. These are local
+observations on the named inputs.
+
 ## Browser, CLI and independent replay
 
 Use Node 26 and run `npm run build`, `npm run docs:build` and
@@ -513,7 +538,7 @@ keeps two valid outputs after an unsupported third input. See [EDAX](measurement
 | Installed package | An offline npm install in a directory containing spaces added just the local tarball. The copied CLI snippets, TypeScript examples and strict consumer type check passed. A and B wrote success JSON. C left empty stdout and wrote `UNSUPPORTED_OPERATION` with `MISSING_ALIGNMENT` to stderr. |
 | `npm run test:measurement-site` | All 87 tests passed in Chromium, Firefox and WebKit. The 10 files from each browser for A matched the installed CLI byte for byte. CLI results opened and replayed in each browser. Python checked the three exports independently. Changed calibration, axis, direction, mask, ID and samples are also checked in the browser and bundle suites. |
 | Real input | Chromium, Firefox and WebKit each opened all four Illinois originals offline. The centered 256 × 256 image and 64 × 64 count previews kept their base coordinates. The 313 spectra and six image patches reproduced the Node result byte for byte. Each ZIP had SHA-256 `d6d537d468eeeef6a6098cb9ceb4ca9bf7f40b891e77542a255f4c074c037d5f`. Independent Python replay passed on all three `69-G` exports. Original files and screenshots stay local. |
-| CI selection | `npm run test:measurement-site -- --project=chromium --grep @smoke` went from 4 tests in 5.8 s to 5 in 7.0 s locally. The selector tests cover demo-only changes, shared files, unrelated Markdown and codec-only changes. No new jobs, downloads or Python installs in core CI. |
+| CI selection | `npm run test:measurement-site -- --project=chromium --grep @smoke` went from four tests in 5.50 s to five in 7.27 s locally. The selector tests cover demo-only changes, shared files, unrelated Markdown and codec-only changes. No new jobs, downloads or Python installs in core CI. |
 
 Set `PUREJSIMAGE_MEASUREMENT_EXPORTS` to a **new** output directory for
 the full site suite. Run the corpus command from the [independent replay guide](measurement-registered.md#save-and-replay)
@@ -559,12 +584,12 @@ times, including operator delays, parallel work and a grader launch retry
 with unchanged files. Token counts and full environment setup times were
 unavailable. A single attempt on each task cannot establish a speed advantage.
 
-Isolated archives of `53ba0f49` and `67cf0f79` built without either sibling
+Isolated archives of `53ba0f49` and `536d7e2a` built without either sibling
 using `npm ci --offline --ignore-scripts --workspaces=false`, `npm run build`
-and `npm run docs:build`. They produced 228 and 232 pages. Four alternating
+and `npm run docs:build`. They produced 228 and 233 pages. Four alternating
 local Chromium runs with `--grep @smoke --reporter=json` gave median suite
-times of 5.43 and 7.30 s (+1.87 s). The longest test in each was the
-homepage-to-wood journey, median 3.36 and 3.40 s. No comparable hosted job
+times of 5.50 and 7.27 s (+1.77 s). The longest test in each was the
+homepage-to-wood journey, median 3.36 and 3.48 s. No comparable hosted job
 duration is available. No CI time assertion or extra always-on job was added.
 
 ### Viewer boundary
@@ -585,8 +610,8 @@ mass and slice selection in four chunks. These small controls check correctness.
 
 ### Local LabViewer check
 
-LabViewer `1a7afd2c0b596612de564e87b1aa0cbb7891c115` ran against the packed
-PureJsImage `97841b58d918065717b75384161553f581fe4ff1`. With the usual installs
+LabViewer `6e9e6474667585b65178b720464558f7f3234e17` ran against the packed
+PureJsImage `536d7e2aa07f3bc0789565887f28e847fd31aa9f`. With the usual installs
 and library build, run `corepack pnpm dev:science:local -- ../PureJsImage`
 in the viewer. Choose **Open linked EDS example** at `http://127.0.0.1:5197/`.
 Inspect the pair, measure, select pixel 13 at (3, 2) and check the marker
@@ -620,7 +645,7 @@ uses one temporary installation, with no dependency change to normal builds.
 | Scientific and analysis | 265.4 / 304.5 | 265.5 / 304.5 |
 | Existing measurements and BCF | 466.4 / 54.0 | 466.9 / 54.0 |
 | Registered spectra and patches | absent | 284.4 |
-| EDAX, MLA and Tofwerk | absent | 45.5 / 48.1 / 182.7 |
+| EDAX, MLA and Tofwerk | absent | 45.5 / 48.1 / 182.8 |
 
 `npm run size` measures each entry separately. The new measurements entry
 compresses to 87.7 KiB gzip. These sizes include shared code, so adding
@@ -648,3 +673,28 @@ After a preview exceeds the 16 MiB subset ceiling, the editor still offers
 the result and original-source replay. The new non-smoke boundary test
 passed in all three engines. Independent Python replay of the generated
 control passed for all three browsers and the LabViewer export.
+
+### Independent install and replay
+
+A clean archive of `536d7e2a` installed 508 packages offline with both
+sibling checkouts absent. The public control and all 87 built-site tests
+passed. The 233 pages included the same two generated ZIPs as the working
+checkout. The two compiled trees agreed byte for byte.
+
+In a new directory containing spaces, install the output of
+`npm pack --ignore-scripts --json` with `npm install --offline --ignore-scripts`.
+We checked the [registration](measurement-registered.md), [EDAX](measurement-edax.md),
+[MLA](measurement-mla-xpoints.md), [fibTOF](measurement-tofwerk.md),
+[patch](measurement-patches.md) and [batch](measurement-cli.md#repeat-a-region-on-three-acquisitions)
+commands and compiled the extracted TypeScript with strict NodeNext settings.
+The tarball SHA-256 was
+`f054d37c07b2ac016b6385ca8bb86b7b91bf8784c782851ae75879d3d6913c7b`.
+The three viewer consumers resolved the same archive. The live viewer ZIP
+matched the generated result, SHA-256
+`8765cd07dbdb4053e5530bb1ed491ab9390e772fe8a1f866d3d2f822543bfce2`.
+The installed CLI checked that export against the originals. The independent
+checker verified CLI results A, B and 69-G, all three browser controls and
+the LabViewer result. The same CLI examples for A, B and C passed with
+Node 22.21.1, 24.16.0 and 24.22.1, including the refusal on stderr and
+the browser subset replay. The local Astro preview served the same bytes
+as the installed example. Stop it with `npm run docs:preview -- stop`.
