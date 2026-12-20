@@ -852,6 +852,10 @@
       },
       {
         "kind": "value",
+        "name": "collectPredictions"
+      },
+      {
+        "kind": "value",
         "name": "composeRegistration"
       },
       {
@@ -899,6 +903,10 @@
         "name": "identityRegistration"
       },
       {
+        "kind": "type",
+        "name": "ImagePatch"
+      },
+      {
         "kind": "value",
         "name": "inspectRegistration"
       },
@@ -924,6 +932,34 @@
       },
       {
         "kind": "value",
+        "name": "ownedPatchPoint"
+      },
+      {
+        "kind": "type",
+        "name": "PatchData"
+      },
+      {
+        "kind": "type",
+        "name": "PatchGeometry"
+      },
+      {
+        "kind": "type",
+        "name": "PatchLimits"
+      },
+      {
+        "kind": "type",
+        "name": "PatchPlan"
+      },
+      {
+        "kind": "type",
+        "name": "PatchPrediction"
+      },
+      {
+        "kind": "type",
+        "name": "PatchRequest"
+      },
+      {
+        "kind": "value",
         "name": "physicalAxes"
       },
       {
@@ -932,11 +968,23 @@
       },
       {
         "kind": "value",
+        "name": "planPatches"
+      },
+      {
+        "kind": "value",
         "name": "planRegisteredRegion"
       },
       {
         "kind": "value",
         "name": "planRegisteredSpectrum"
+      },
+      {
+        "kind": "type",
+        "name": "PredictionTile"
+      },
+      {
+        "kind": "value",
+        "name": "readPatches"
       },
       {
         "kind": "type",
@@ -957,6 +1005,14 @@
       {
         "kind": "value",
         "name": "reverseRegistration"
+      },
+      {
+        "kind": "type",
+        "name": "StitchOptions"
+      },
+      {
+        "kind": "value",
+        "name": "stitchPredictions"
       },
       {
         "kind": "value",

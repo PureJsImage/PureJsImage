@@ -1,0 +1,215 @@
+import { type AbortOptions, throwIfAborted } from '../../abort.ts'
+import { invalidInput, limitExceeded } from '../../errors.ts'
+import { positiveInteger } from '../../scientific/dataset.ts'
+import type { RoiPoint } from '../roi.ts'
+import type { RoiTileRegion } from '../roi-sampling.ts'
+import { mapPoint } from './frame.ts'
+import type { PatchPlan } from './patch-plan.ts'
+import type { PatchData } from './patch-read.ts'
+
+/** Exactly one value per input pixel, including padding. No implicit model scaling. */
+export interface PatchPrediction {
+  readonly id: string
+  readonly index: number
+  readonly data: PatchData
+  readonly valid: Uint8Array
+  readonly outputStride?: 1
+}
+export interface PredictionTile extends RoiTileRegion {
+  readonly data: Float64Array
+  /** Zero means uncovered. Otherwise this is the exact denominator. */
+  readonly weights: Uint32Array
+}
+export interface StitchOptions extends AbortOptions {
+  readonly kind: 'labels' | 'scores'
+  readonly policy: 'core' | 'mean'
+  readonly maxWorkingBytes?: number
+  readonly maxReorder?: number
+}
+
+type Predictions = Iterable<PatchPrediction> | AsyncIterable<PatchPrediction>
+type Sink = (tile: PredictionTile) => void | Promise<void>
+
+function checked(plan: PatchPlan, p: PatchPrediction, labels: boolean) {
+  const [w, h] = plan.request.size
+  if (p.id !== plan.geometry(p.index).id) throw invalidInput('Foreign patch ID')
+  if (
+    (p.outputStride !== undefined && p.outputStride !== 1) ||
+    !ArrayBuffer.isView(p.data) ||
+    p.data.length !== w * h ||
+    !(p.valid instanceof Uint8Array) ||
+    p.valid.length !== w * h
+  )
+    throw invalidInput('Prediction must match the full patch geometry at stride one')
+  for (let i = 0; i < w * h; i++) {
+    if (p.valid[i] !== 0 && p.valid[i] !== 1) throw invalidInput('Invalid prediction validity bit')
+    if (p.valid[i] && (!Number.isFinite(p.data[i]) || (labels && !Number.isSafeInteger(p.data[i]))))
+      throw invalidInput('Expected finite scores or safe integer labels')
+  }
+  // Borrowed prediction views can retain large model buffers. Copy only the compact samples.
+  return {
+    index: p.index,
+    id: p.id,
+    data: Float64Array.from(p.data),
+    valid: Uint8Array.from(p.valid),
+  }
+}
+
+function output(region: RoiTileRegion): PredictionTile {
+  const n = region.width * region.height
+  return { ...region, data: new Float64Array(n), weights: new Uint32Array(n) }
+}
+
+/** Sink writes are provisional until this resolves. Discard partial output on any error. */
+export async function stitchPredictions(
+  plan: PatchPlan,
+  results: Predictions,
+  sink: Sink,
+  options: StitchOptions,
+) {
+  const { policy, kind, maxReorder = 0, signal } = options
+  throwIfAborted(signal)
+  if (
+    !['core', 'mean'].includes(policy) ||
+    !['labels', 'scores'].includes(kind) ||
+    (kind === 'labels' && policy === 'mean')
+  )
+    throw invalidInput('Use core ownership for categorical labels')
+  if (!Number.isSafeInteger(maxReorder) || maxReorder < 0 || maxReorder > 1024)
+    throw invalidInput('Invalid reorder limit')
+  const { width, height } = plan
+  const {
+    size: [w, h],
+    halo,
+    stride,
+  } = plan.request
+  const ringRows = Math.min(height, h - 2 * halo)
+  const bytes =
+    (maxReorder + 1) * w * h * 9 + (policy === 'core' ? w * h : width * (ringRows + 1)) * 12
+  if (
+    !Number.isSafeInteger(bytes) ||
+    bytes > positiveInteger(options.maxWorkingBytes ?? 67108864, 'maxWorkingBytes') ||
+    bytes > 2147483647
+  )
+    throw limitExceeded('Stitch working set exceeds budget')
+  const ring = policy === 'mean' ? output({ x: 0, y: 0, width, height: ringRows }) : undefined
+  let expected = 0,
+    completed = 0,
+    covered = 0
+  async function emit(tile: PredictionTile) {
+    throwIfAborted(signal)
+    for (const n of tile.weights) if (n) covered++
+    await sink(tile)
+    throwIfAborted(signal)
+  }
+  async function process(p: PatchPrediction) {
+    const { x, y, core } = plan.geometry(p.index)
+    if (!ring) {
+      const tile = output({ x: x + core.x, y: y + core.y, width: core.width, height: core.height })
+      let k = 0
+      for (let j = core.y; j < core.y + core.height; j++) {
+        for (let i = core.x; i < core.x + core.width; i++, k++) {
+          const offset = j * w + i
+          if (!p.valid[offset]) continue
+          tile.data[k] = p.data[offset] ?? 0
+          tile.weights[k] = 1
+        }
+      }
+      await emit(tile)
+      return
+    }
+    for (let j = halo; j < h - halo && j + y < height; j++) {
+      const row = ((j + y) % ringRows) * width
+      for (let i = halo; i < w - halo && i + x < width; i++) {
+        const offset = j * w + i
+        if (!p.valid[offset]) continue
+        const k = row + x + i
+        const sum = (ring.data[k] ?? 0) + (p.data[offset] ?? 0)
+        const n = (ring.weights[k] ?? 0) + 1
+        if (!Number.isFinite(sum) || n > 4294967295)
+          throw limitExceeded('Score sum or weight overflow')
+        ring.data[k] = sum
+        ring.weights[k] = n
+      }
+    }
+    if ((p.index + 1) % plan.columns !== 0) return
+    const end = p.index + 1 === plan.count ? height : y + halo + stride[1]
+    for (; completed < end; completed++) {
+      const row = (completed % ringRows) * width
+      const tile = output({ x: 0, y: completed, width, height: 1 })
+      for (let i = 0; i < width; i++) {
+        const n = ring.weights[row + i] ?? 0
+        tile.weights[i] = n
+        tile.data[i] = n ? (ring.data[row + i] ?? 0) / n : 0
+        ring.weights[row + i] = 0
+        ring.data[row + i] = 0
+      }
+      await emit(tile)
+    }
+  }
+  const pending = new Map<number, PatchPrediction>()
+  for await (const p of results) {
+    throwIfAborted(signal)
+    if (p.index < expected || pending.has(p.index)) throw invalidInput('Duplicate prediction')
+    if (p.index > expected + maxReorder) throw limitExceeded('Prediction outside reorder limit')
+    pending.set(p.index, checked(plan, p, kind === 'labels'))
+    while (pending.has(expected)) {
+      const next = pending.get(expected)
+      if (!next) throw invalidInput('Missing prediction')
+      pending.delete(expected++)
+      await process(next)
+    }
+  }
+  throwIfAborted(signal)
+  if (expected !== plan.count) throw invalidInput(`Missing prediction at patch ${expected}`)
+  return { covered, uncovered: width * height - covered, workingBytes: bytes }
+}
+
+export async function collectPredictions(
+  plan: PatchPlan,
+  results: Predictions,
+  options: StitchOptions,
+) {
+  throwIfAborted(options.signal)
+  const budget = positiveInteger(options.maxWorkingBytes ?? 67108864, 'maxWorkingBytes')
+  const { width, height } = plan
+  const bytes = width * height * 12
+  if (bytes >= budget || bytes > 268435456) throw limitExceeded('Use a tile sink for this output')
+  const out = output({ x: 0, y: 0, width, height })
+  const summary = await stitchPredictions(
+    plan,
+    results,
+    (tile) => {
+      for (let j = 0; j < tile.height; j++) {
+        const dest = (tile.y + j) * width + tile.x,
+          start = j * tile.width
+        out.data.set(tile.data.subarray(start, start + tile.width), dest)
+        out.weights.set(tile.weights.subarray(start, start + tile.width), dest)
+      }
+    },
+    { ...options, maxWorkingBytes: budget - bytes },
+  )
+  return { ...out, ...summary, workingBytes: summary.workingBytes + bytes }
+}
+
+/** Continuous patch coordinates. Accept only the owning core, so exact seam duplicates disappear. */
+export function ownedPatchPoint(
+  plan: PatchPlan,
+  index: number,
+  point: RoiPoint,
+  valid: Uint8Array,
+) {
+  const { core, toBase } = plan.geometry(index)
+  const [w, h] = plan.request.size
+  if (valid.length !== w * h || !Number.isFinite(point.x) || !Number.isFinite(point.y))
+    throw invalidInput('Invalid patch point or mask')
+  if (
+    point.x < core.x ||
+    point.y < core.y ||
+    point.x >= core.x + core.width ||
+    point.y >= core.y + core.height ||
+    !valid[Math.floor(point.y) * w + Math.floor(point.x)]
+  )
+    return undefined
+  return mapPoint(toBase, point)
+}

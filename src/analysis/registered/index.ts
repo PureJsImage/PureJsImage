@@ -31,6 +31,12 @@ export {
   reverseRegistration,
   thenAffine,
 } from './frame.ts'
+export type { PatchGeometry, PatchLimits, PatchPlan, PatchRequest } from './patch-plan.ts'
+export { planPatches } from './patch-plan.ts'
+export type { ImagePatch, PatchData } from './patch-read.ts'
+export { readPatches } from './patch-read.ts'
 export type { DetectorMask, RegionLimits } from './region.ts'
 export { planRegisteredRegion } from './region.ts'
 export { landmarkSensitivity } from './sensitivity.ts'
+export type { PatchPrediction, PredictionTile, StitchOptions } from './stitch.ts'
+export { collectPredictions, ownedPatchPoint, stitchPredictions } from './stitch.ts'
