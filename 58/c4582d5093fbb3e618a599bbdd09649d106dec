@@ -1,0 +1,77 @@
+tests/registered-measurements.test.ts
+  s_22743e60985eff::t_421bd2c4895147 260-304
+README.md
+  s_22743e60985eff::t_98f8750338db99 1867,1875,1879
+  s_22743e60985eff::t_28d3bef3523962 19,82,90,1709,1894
+examples/registered-measurements/control.ts
+  s_22743e60985eff::t_cc7241a13d2141 2-15,17-23,25-31,35-42,45-49,51-55,57-59,61-68,71,74-86,88-94,96,103,105-109
+  s_22743e60985eff::t_307ee338f747e8 24,32,43,50,56,60,69-70,95,110-111
+examples/registered-measurements/sample.ts
+  s_22743e60985eff::t_cc7241a13d2141 16-18,20-32,34-91
+  s_22743e60985eff::t_8ec5d8f1098da8 1-15,19,33
+docs-astro/src/data/documentation-data.json
+  s_22743e60985eff::t_98f8750338db99 9,55,221-223,246,2532-2549
+  s_22743e60985eff::t_d1750a0889b8ee 2550
+benchmark/generated/package-metrics.json
+  s_22743e60985eff::t_dad57796958d90 179,231,1178-1185,3290-3304,3822,3825,3828
+browser-tests/scientific.pw.ts
+  s_22743e60985eff::t_ebd3e799475ed3 267
+capabilities/manifest.json
+  s_22743e60985eff::t_5bb6f200122402 1817-1830
+docs-astro/public/capabilities.json
+  s_22743e60985eff::t_3a783bbd9b57fc 9868-9881
+docs-astro/public/llms.txt
+  s_22743e60985eff::t_9a31ceab89d6b6 930
+docs-astro/src/data/format-overview.json
+  s_22743e60985eff::t_9bb8f425326ca8 188
+docs-astro/src/data/package-metrics.json
+  s_22743e60985eff::t_57a98d065fb57d 179,231,1178-1185,3290-3304,3822,3825,3828
+docs-astro/src/pages/api.astro
+  s_22743e60985eff::t_d28de108dfd1c4 475
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_77e3c9960febed 9,29-30,67,82,205-233
+package.json
+  s_22743e60985eff::t_b1b3405626a18f 635-639
+scripts/bundle-size.ts
+  s_22743e60985eff::t_e30b796ccf0bfe 660
+scripts/check-package-types.ts
+  s_22743e60985eff::t_377d9e8468f6d8 324,400,426,677,764
+scripts/render-documentation.ts
+  s_22743e60985eff::t_0abfe178bf3fe4 920
+scripts/render-scientific-browser-reader-catalog.ts
+  s_22743e60985eff::t_5a4e6f1c90cd3d 98
+src/scientific/browser-reader-catalog.generated.ts
+  s_22743e60985eff::t_00310d4c069dbc 36,2086-2106,2854
+src/scientific/readers/all.ts
+  s_22743e60985eff::t_548b123d533a06 8
+src/scientific/readers/edax.ts
+  s_22743e60985eff::t_f4bd75691834af 1-266
+tests/capability-manifest.test.ts
+  s_22743e60985eff::t_f02befdc3e6fbc 45,270
+tests/fixtures/scientific-containers/README.md
+  s_22743e60985eff::t_88895e9bc3fdcd 298-303
+tests/generated/capability-expectations.json
+  s_22743e60985eff::t_d518ab261ded07 2391-2403
+tests/project-contract.test.ts
+  s_22743e60985eff::t_db384e0b000c33 948,1104,1416,1525
+tests/scientific-edax.test.ts
+  s_22743e60985eff::t_051a1a365a1033 1-96
+tsconfig.json
+  s_22743e60985eff::t_8376ab7b257a9f 172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "58c4582d5093fbb3e618a599bbdd09649d106dec",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
