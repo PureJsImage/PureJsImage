@@ -27,31 +27,30 @@ stem=Fig10_EDS_AlTiNbMoCr_as-sintered
 ./node_modules/.bin/purejsimage inspect --registered --reader edax --input "$stem.spd" --spc "$stem.spc"
 ```
 
-Expect `MISSING_IMAGE`. The SPC gives 0 keV at bin zero and 0.01 keV per bin. The deposit supplies no matching microscope image or IPR pixel spacing. To count bins without registration, save this as `alloy.mts` and run `node alloy.mts`.
+Expect `MISSING_IMAGE`. The SPC gives 0 keV at bin zero and 0.01 keV per bin. The deposit supplies no matching microscope image or IPR pixel spacing. Save this as `alloy.mts` and run `node alloy.mts`. Each line prints X, Y and the two window sums. Read down the rows for A, B and the whole crop.
 
 ```ts
-import { FileSource } from 'purejsimage'
-import { edaxReader } from 'purejsimage/scientific/readers/edax'
+import { readRegionSpectrum } from 'purejsimage/scientific'
+import { createScientificPathContext } from 'purejsimage/scientific/node'
+import { createEdaxReader } from 'purejsimage/scientific/readers/edax'
 
-const source = await FileSource.open('Fig10_EDS_AlTiNbMoCr_as-sintered.spd')
-const doc = await edaxReader.open({ primary: { id: 'alloy', source } })
-const map = await doc.openDataset('map')
-if (map.descriptor.sampleType !== 'uint8') throw new Error('Expected Figure 10')
-let counts = 0
-for (let bin = 207; bin < 228; bin++) {
-  for await (const block of map.readPlane({
-    displayAxes: ['x', 'y'],
-    fixedIndices: [{ axisId: 'energy', index: bin }],
-    x: 184, y: 64, width: 64, height: 64,
-  })) {
-    for (let y = 0; y < block.height; y++) {
-      const start = y * block.stride
-      for (const n of block.data.subarray(start, start + block.width)) counts += n
-    }
-    block.release?.()
+const stem = 'Fig10_EDS_AlTiNbMoCr_as-sintered'
+const reader = createEdaxReader({ spectrum: { name: stem + '.spc' } })
+const doc = await reader.open(await createScientificPathContext(stem + '.spd'))
+try {
+  const map = await doc.openDataset('map')
+  for (const [x, y, size] of [[192, 92, 8], [232, 92, 8], [184, 64, 64]] as const) {
+    const { values } = await readRegionSpectrum(map, {
+      displayAxes: ['x', 'y'], fixedIndices: [], spectralAxis: 'energy',
+      x, y, width: size, height: size, reduction: 'sum',
+    })
+    const counts = (start: number, stop: number) =>
+      values.subarray(start, stop).reduce((sum, n) => sum + n, 0)
+    console.log(x, y, counts(207, 228), counts(435, 465))
   }
+} finally {
+  await doc.close?.()
 }
-console.log(counts) // 162327
 ```
 
 ## Choose the files explicitly
