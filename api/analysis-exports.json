@@ -847,6 +847,10 @@
         "name": "AffineMatrix"
       },
       {
+        "kind": "type",
+        "name": "Alignment"
+      },
+      {
         "kind": "value",
         "name": "calibratedRegistration"
       },
@@ -891,6 +895,10 @@
         "name": "CountWindow"
       },
       {
+        "kind": "value",
+        "name": "createRegisteredBundle"
+      },
+      {
         "kind": "type",
         "name": "DetectorMask"
       },
@@ -915,6 +923,10 @@
         "name": "inverseAffine"
       },
       {
+        "kind": "value",
+        "name": "isRegisteredMeasurement"
+      },
+      {
         "kind": "type",
         "name": "Landmark"
       },
@@ -932,11 +944,27 @@
       },
       {
         "kind": "value",
+        "name": "openRegisteredBundle"
+      },
+      {
+        "kind": "value",
+        "name": "openRegisteredMeasurement"
+      },
+      {
+        "kind": "value",
         "name": "ownedPatchPoint"
+      },
+      {
+        "kind": "value",
+        "name": "parseRegisteredRequest"
       },
       {
         "kind": "type",
         "name": "PatchData"
+      },
+      {
+        "kind": "type",
+        "name": "PatchExample"
       },
       {
         "kind": "type",
@@ -991,6 +1019,38 @@
         "name": "RegionLimits"
       },
       {
+        "kind": "type",
+        "name": "RegisteredArrays"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredInput"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredOptions"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredPlan"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredRequest"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredResult"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredRunOptions"
+      },
+      {
+        "kind": "type",
+        "name": "RegisteredSession"
+      },
+      {
         "kind": "value",
         "name": "registerFrames"
       },
@@ -1017,6 +1077,14 @@
       {
         "kind": "value",
         "name": "thenAffine"
+      },
+      {
+        "kind": "value",
+        "name": "type RegisteredVerificationOptions"
+      },
+      {
+        "kind": "value",
+        "name": "verifyRegisteredMeasurement"
       }
     ],
     "purejsimage/analysis/measurements/node": [
@@ -1026,7 +1094,15 @@
       },
       {
         "kind": "value",
+        "name": "openRegisteredFiles"
+      },
+      {
+        "kind": "value",
         "name": "readMeasurementDirectory"
+      },
+      {
+        "kind": "value",
+        "name": "type RegisteredPaths"
       },
       {
         "kind": "value",

@@ -233,3 +233,11 @@ async function collectPatches(source: ReturnType<typeof readPatches>) {
   for await (const patch of source) patches.push(patch)
   return patches
 }
+
+it('rejects an unrelated open dataset even when every axis and component agrees', async () => {
+  const first = source(),
+    second = source()
+  const plan = await planPatches(first.dataset, request)
+  await expect(readPatches(second.dataset, plan).next()).rejects.toThrow(/different open dataset/)
+  expect(second.stats().reads).toBe(0)
+})

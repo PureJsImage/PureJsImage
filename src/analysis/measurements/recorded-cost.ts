@@ -15,7 +15,7 @@ function count(n: unknown, max = Number.MAX_SAFE_INTEGER) {
   return n
 }
 
-function checkReads(value: unknown, maxReads: number, maxBytes: number) {
+export function checkReads(value: unknown, maxReads: number, maxBytes: number) {
   const input = recordValue(value, 'Measured reads')
   measurementKeys(input, ['reads', 'bytes', 'largestRead'], 'measured reads')
   const reads = count(input.reads, maxReads)

@@ -48,10 +48,10 @@ export const measurementImplementation = Object.freeze({
   providerVersion: measurementPolicy.providerVersion,
   implementationVersion: '1.0.0',
 })
-const sourceType = { id: scientificDatasetValueTypeId, version: 1 }
-const roiType = { id: roiValueTypeId, version: 1 }
+export const sourceType = { id: scientificDatasetValueTypeId, version: 1 }
+export const roiType = { id: roiValueTypeId, version: 1 }
 const resultType = { id: 'purejsimage.measurements.planes', version: 1 }
-const outputType = createValueTypeDefinition({
+export const outputType = createValueTypeDefinition({
   descriptor: {
     ...resultType,
     title: 'Numeric planes and validity mask',
@@ -77,8 +77,8 @@ const spectralParameters = {
   backgroundB: bounds,
   selectionHash: text,
 }
-function defineOperation(
-  operation: MeasurementRequest['operation'],
+export function defineOperation(
+  operation: MeasurementRequest['operation'] | 'registered-spectrum',
   title: string,
   parameters: Record<string, unknown>,
 ) {
@@ -91,6 +91,9 @@ function defineOperation(
       tags: ['scientific', 'roi'],
       inputs: [
         { name: 'dataset', valueType: sourceType },
+        ...(operation === 'registered-spectrum'
+          ? [{ name: 'detector', valueType: sourceType }]
+          : []),
         { name: 'roi', valueType: roiType },
       ],
       outputs: [{ name: 'planes', valueType: resultType }],

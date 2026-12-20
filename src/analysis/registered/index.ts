@@ -1,5 +1,12 @@
 /** Optional cross-instrument analysis. No filesystem, display or inference dependencies. */
 
+export {
+  createRegisteredBundle,
+  isRegisteredMeasurement,
+  openRegisteredBundle,
+  type RegisteredVerificationOptions,
+  verifyRegisteredMeasurement,
+} from './bundle.ts'
 export type {
   CountLimits,
   CountRecipe,
@@ -35,8 +42,20 @@ export type { PatchGeometry, PatchLimits, PatchPlan, PatchRequest } from './patc
 export { planPatches } from './patch-plan.ts'
 export type { ImagePatch, PatchData } from './patch-read.ts'
 export { readPatches } from './patch-read.ts'
+export type { RegisteredPlan } from './plan.ts'
 export type { DetectorMask, RegionLimits } from './region.ts'
 export { planRegisteredRegion } from './region.ts'
+export type { Alignment, PatchExample, RegisteredRequest } from './request.ts'
+export { parseRegisteredRequest } from './request.ts'
+export type { RegisteredArrays } from './result.ts'
 export { landmarkSensitivity } from './sensitivity.ts'
+export type {
+  RegisteredInput,
+  RegisteredOptions,
+  RegisteredResult,
+  RegisteredRunOptions,
+  RegisteredSession,
+} from './session.ts'
+export { openRegisteredMeasurement } from './session.ts'
 export type { PatchPrediction, PredictionTile, StitchOptions } from './stitch.ts'
 export { collectPredictions, ownedPatchPoint, stitchPredictions } from './stitch.ts'

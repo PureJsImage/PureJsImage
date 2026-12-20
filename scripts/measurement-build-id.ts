@@ -19,7 +19,8 @@ if (
 
 const result = await build({
   absWorkingDir: root,
-  entryPoints: ['src/analysis/measurements/index.ts'],
+  entryPoints: ['src/analysis/measurements/index.ts', 'src/analysis/registered/index.ts'],
+  outdir: 'dist',
   bundle: true,
   platform: 'browser',
   format: 'esm',

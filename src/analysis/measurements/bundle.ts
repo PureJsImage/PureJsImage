@@ -25,7 +25,8 @@ export interface MeasurementBundle {
   readonly summary: MeasurementSummary
 }
 const required = ['project.json', 'values.npy', 'mask.npy', 'summary.json', 'preview.bmp']
-export const payloadNames = [...required, 'samples.npy', 'classes.npy']
+export const optionalPayloads = ['samples.npy', 'classes.npy', 'stitch.npy', 'patches.npy']
+export const payloadNames = [...required, ...optionalPayloads]
 export const bundleNames = [...payloadNames, 'measurement.json', 'complete.json']
 
 export function fileLimit(name: string): number {
@@ -45,6 +46,9 @@ export function fileLimit(name: string): number {
       return 4 * maxPixels + 54
     case 'classes.npy':
       return maxPixels + 256
+    case 'stitch.npy':
+      return maxPixels * 16 + 256
+    case 'patches.npy':
     case 'samples.npy':
       return maxSubsetBytes + 256
     default:
@@ -60,7 +64,7 @@ export function requireFile(files: MeasurementFiles, name: string): Uint8Array {
   return data
 }
 
-function jsonFile(value: unknown) {
+export function jsonFile(value: unknown) {
   return new TextEncoder().encode(measurementJson(value))
 }
 
@@ -79,7 +83,7 @@ export function parseMeasurementJson(bytes: Uint8Array): unknown {
   }
 }
 
-function readJson(files: MeasurementFiles, name: string) {
+export function readJson(files: MeasurementFiles, name: string) {
   const bytes = requireFile(files, name)
   const value = parseMeasurementJson(bytes)
   if (!sameBytes(bytes, jsonFile(value)))
@@ -96,7 +100,7 @@ async function fingerprint(bytes: Uint8Array, options: AbortOptions) {
 async function fileIndex(files: MeasurementFiles, options: AbortOptions) {
   const index: Record<string, { bytes: number; sha256: string }> = {}
   for (const name of payloadNames) {
-    if ((name === 'samples.npy' || name === 'classes.npy') && !files.has(name)) continue
+    if (optionalPayloads.includes(name) && !files.has(name)) continue
     index[name] = await fingerprint(requireFile(files, name), options)
   }
   return index
@@ -134,22 +138,31 @@ export async function createMeasurementBundle(
   const snapshot: unknown = JSON.parse(measurementJson({ job, observed }))
   const receipt = recordValue(snapshot, 'Measurement receipt')
   files.set('preview.bmp', await measurementPreview(result, summary, options))
+  await sealMeasurement(files, receipt.job, receipt.observed, options)
+  return { files, summary }
+}
+
+export async function sealMeasurement(
+  files: Map<string, Uint8Array>,
+  job: unknown,
+  observed: unknown,
+  options: AbortOptions,
+) {
   const manifest = jsonFile({
     schemaVersion: 1,
     profile,
     implementation: measurementImplementation,
-    job: receipt.job,
-    observed: receipt.observed,
+    job,
+    observed,
     files: await fileIndex(files, options),
   })
   files.set('measurement.json', manifest)
   files.set('complete.json', jsonFile(await completion(manifest, options)))
-  return { files, summary }
 }
 
 /** Copy at the trust boundary. An asynchronous digest must check the same
  * bytes the parser and replay consume, even for mutable caller buffers. */
-export async function openMeasurementBundle(input: MeasurementFiles, options: AbortOptions) {
+export async function openMeasurementEnvelope(input: MeasurementFiles, options: AbortOptions) {
   throwIfAborted(options.signal)
   if (!input || typeof input.get !== 'function' || typeof input.keys !== 'function')
     throw invalidInput('Expected a map of measurement bundle files')
@@ -190,6 +203,13 @@ export async function openMeasurementBundle(input: MeasurementFiles, options: Ab
     },
     'Unexpected measurement manifest field',
   )
+  return { files, job, observed, implementation }
+}
+
+export async function openMeasurementBundle(input: MeasurementFiles, options: AbortOptions) {
+  const { files, job, observed, implementation } = await openMeasurementEnvelope(input, options)
+  if (files.has('patches.npy') || files.has('stitch.npy'))
+    throw invalidInput('Unexpected patch payload')
   const saved = await restoreMeasurement(job, readJson(files, 'project.json'), implementation)
   checkRecordedCost(job, observed, saved.definition, saved.identity, files.has('samples.npy'))
   const arrays = decodeArrays(

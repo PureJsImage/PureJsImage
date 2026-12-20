@@ -13,6 +13,7 @@ import {
 import { scalarNoData, usableScalar } from '../../scientific/scalar-no-data.ts'
 import { coordinateFrame, requireFrame } from './frame.ts'
 import type { PatchGeometry, PatchPlan } from './patch-plan.ts'
+import { requirePatchSource } from './patch-plan.ts'
 import { member } from './region.ts'
 
 export type PatchData = Exclude<NumericArray, BigInt64Array | BigUint64Array>
@@ -206,6 +207,7 @@ export async function* readPatches(
   options: AbortOptions = {},
 ): AsyncGenerator<ImagePatch> {
   throwIfAborted(options.signal)
+  requirePatchSource(plan, dataset)
   const { base, level, components, sampleType } = plan.request
   if (
     dataset.descriptor.sampleType !== sampleType ||

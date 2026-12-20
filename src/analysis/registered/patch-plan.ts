@@ -88,6 +88,12 @@ function partition(length: number, size: number, halo: number, stride: number) {
   return { count, split: Math.floor((useful - stride) / 2) }
 }
 
+const owners = new WeakMap<object, ScientificDataset>()
+export function requirePatchSource(plan: PatchPlan, dataset: ScientificDataset) {
+  if (owners.get(plan) !== dataset)
+    throw invalidInput('Patch plan belongs to a different open dataset')
+}
+
 export async function planPatches(
   dataset: ScientificDataset,
   input: PatchRequest,
@@ -264,7 +270,14 @@ export async function planPatches(
     scale,
     outputType,
   })
-  const id = await hashCanonicalJson('purejsimage.patch-plan.v1', request)
+  const id = await hashCanonicalJson('purejsimage.patch-plan.v1', {
+    ...request,
+    components: components.map(({ id, kind, unit }) => ({
+      id,
+      kind,
+      ...(unit === undefined ? {} : { unit }),
+    })),
+  })
   const shape = Object.freeze(layout === 'HWC' ? [h, w, channels.length] : [channels.length, h, w])
   function geometry(index: number) {
     if (!Number.isSafeInteger(index) || index < 0 || index >= count)
@@ -293,7 +306,7 @@ export async function planPatches(
       toLevel: thenAffine(shift, gridToLevel),
     }
   }
-  return Object.freeze({
+  const plan = Object.freeze({
     schemaVersion: 1 as const,
     id,
     request,
@@ -312,6 +325,8 @@ export async function planPatches(
     sourceBytes,
     geometry,
   })
+  owners.set(plan, dataset)
+  return plan
 }
 export type PatchPlan = Awaited<ReturnType<typeof planPatches>>
 export type PatchGeometry = ReturnType<PatchPlan['geometry']>

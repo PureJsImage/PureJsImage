@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. The public control reproduces the expected mask and counts. Next, verify sparse MLA records and the saved job workflow. See the
+Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. Next, independently check the original acquisitions and browser workflow. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -41,17 +41,17 @@ Use continuous pixel-boundary coordinates. The source image is 10 × 8, destinat
 - [x] **R04** Accept an explicit external transform, a proven reader-derived relationship, or paired landmarks. Distinguish the provenance of each. A filename, shared container, same dimensions, shared pixel size or matching-looking contrast is insufficient evidence for alignment. Give machine-readable reasons when no defensible transform exists. Allow independent raw inspection.
 - [x] **R05** Implement landmark fitting for an explicit simple model and full affine. Center and scale coordinates and use a stable small solver. Reject insufficient, repeated, nearly collinear or badly conditioned input with actionable diagnostics. Keep reflection explicit. Return model, fitted matrix and inverse, per-point residuals, RMS, maximum, units, sample count and conditioning. Reserve independent checkpoints, report their errors separately and never train on them. Flag exact minimal fits with no redundancy. Do not manufacture confidence estimates.
 - [ ] **R06** Allow inspection, correction, save and reload of a fit. Changing a source, plane, calibration or landmark invalidates derived results and cached previews. Distinguish fit, supplied transform and verified physical alignment. Provide a documented sensitivity analysis by perturbing landmarks within an explicit tolerance, refitting and reporting changed pixels and counts. Label this a sensitivity range.
-- [ ] **R07** Exercise the existing Bruker BCF microscope images, detector choices, spatial maps and summed spectra. Trace parser fields back to an actual file and independent reference. Record which relationships are proven, which need landmarks and which are unavailable. Respect vendor-invalid planes, multi-image ambiguity and partial-map support. Publish one real evidence table with field names, units, direction, assumptions and limits.
+- [x] **R07** Exercise the existing Bruker BCF microscope images, detector choices, spatial maps and summed spectra. Trace parser fields back to an actual file and independent reference. Record which relationships are proven, which need landmarks and which are unavailable. Respect vendor-invalid planes, multi-image ambiguity and partial-map support. Publish one real evidence table with field names, units, direction, assumptions and limits.
 - [ ] **R08** Verify a second independent acquisition or modality with different geometry. Include unequal grids, unrelated equal-sized images, a shifted origin, partial overlap, axis swap, deliberate reflection, and a wrong same-sized companion. Add deterministic forward/inverse and tile-partition checks. Keep arbitrary nonlinear registration and automatic feature matching outside the critical path.
 
 ## 8. Measure a region across instruments
 
 - [x] **Q01** Expose a public measurement path from source ROI and directed relationship to a target dataset. Reuse `normalizeRoi`, canonical semantics, tile-local masks and the measurement plan where possible. Support rectangles and polygons first. Preserve fixed non-spatial axes. Declare behavior for ellipses, lines, points and holes. Reject unsupported geometries clearly.
 - [x] **Q02** For native counting, evaluate target pixel centers against the original ROI through the inverse map. Respect rectangle half-open boundaries and existing polygon edge conventions even after reflection. Clip to valid acquisition overlap, preserve partial coverage, avoid seam duplicates, and distinguish empty intersection, invalid sample, missing coverage and true zero. Distinguish target coverage from physical area. Never interpolate counts from rendered pixels.
-- [ ] **Q03** Return included native pixel count, coverage information, exclusion reasons, a bounded mask or tile iterator, spectrum, named energy-window totals, units, validity and selected channels. Compute on native counts with a documented overflow policy. Distinguish counts, means, background-corrected values, densities and intensity ratios. No elemental abundance claims from an uncalibrated peak window.
-- [ ] **Q04** For calibrated EDS, support a full spectrum and several windows from one selected region. With missing energy calibration permit valid channel-index operations only. With only an aggregate spectrum never attribute it to a spatial ROI. Preserve partial document access. Prove overlapping windows, zero denominators, skipped rows, masked values and channels on exact bounds.
+- [x] **Q03** Return included native pixel count, coverage information, exclusion reasons, a bounded mask or tile iterator, spectrum, named energy-window totals, units, validity and selected channels. Compute on native counts with a documented overflow policy. Distinguish counts, means, background-corrected values, densities and intensity ratios. No elemental abundance claims from an uncalibrated peak window.
+- [x] **Q04** For calibrated EDS, support a full spectrum and several windows from one selected region. With missing energy calibration permit valid channel-index operations only. With only an aggregate spectrum never attribute it to a spatial ROI. Preserve partial document access. Prove overlapping windows, zero denominators, skipped rows, masked values and channels on exact bounds.
 - [ ] **Q05** Plan selected reads against native layout. Restrict work to the bounding tiles and participating ranges. Group packed BCF reads by scanline or block. Avoid a whole cube, full-resolution RGBA conversion or full-plane mask by default. Cache only with explicit identity and byte limits. Report planned vs actual bytes, calls, decoded work, peak retained memory, cache behavior and cancellation. Report unavoidable scans honestly.
-- [ ] **Q06** Add a reusable recipe separate from a bound result. Apply the same physical selection and channel definitions to acquisition B only after resolving its own identity, calibration and alignment. Refuse C with missing evidence and identify the field required. Never copy acquisition A's transform onto B merely because shapes agree.
+- [x] **Q06** Add a reusable recipe separate from a bound result. Apply the same physical selection and channel definitions to acquisition B only after resolving its own identity, calibration and alignment. Refuse C with missing evidence and identify the field required. Never copy acquisition A's transform onto B merely because shapes agree.
 - [ ] **Q07** Exercise two real acquisitions against independently enumerated native indices, masks, count spectra and physical coordinates. If a real mapping is unavailable, use a plainly labeled supplied test transform over real bytes to check computation, keep physical alignment unverified, and pursue a genuinely calibrated pair separately.
 
 ## 9. Bounded model inputs and predictions in original coordinates
@@ -69,9 +69,9 @@ Use continuous pixel-boundary coordinates. The source image is 10 × 8, destinat
 ## Public API, CLI, saved jobs and independent replay
 
 - [ ] **J01** Keep the shortest public TypeScript path discoverable. Extend the current optional measurement and analysis exports and `inspect → plan → run → verify` workflow. Avoid a second CLI, duplicate project format or generic plugin system. Keep filesystem code in Node-only entries. Document the smallest runnable example of each operation.
-- [ ] **J02** Inspect both sources, possible frames, companion status, permitted operations and missing evidence. Plan with explicit units, landmarks or alignment reference, selected region, expected shape, known and unknown costs and limits. Return small JSON by default. Put arrays and masks in durable files. Permit preview without authorizing a verified result.
-- [ ] **J03** Save exact source and companion identities, selected datasets, planes, transforms, landmark provenance, masks, operations, normalization, overlap rules, versioned parameters, costs and required artifacts. Separate instructions reusable across files from immutable acquisition-specific evidence. Preserve existing project and bundle readers. Regenerate build identity via the existing script only when needed.
-- [ ] **J04** Allow an explicit, bounded, opt-in numeric subset to replay ROI or patch results independently. Keep integrity, subset replay and original-source verification distinct. A replay of supplied predictions can verify placement and aggregation without proving external inference. State this clearly. Never embed full source files silently. Keep local paths and private metadata out of shared examples.
+- [x] **J02** Inspect both sources, possible frames, companion status, permitted operations and missing evidence. Plan with explicit units, landmarks or alignment reference, selected region, expected shape, known and unknown costs and limits. Return small JSON by default. Put arrays and masks in durable files. Permit preview without authorizing a verified result.
+- [x] **J03** Save exact source and companion identities, selected datasets, planes, transforms, landmark provenance, masks, operations, normalization, overlap rules, versioned parameters, costs and required artifacts. Separate instructions reusable across files from immutable acquisition-specific evidence. Preserve existing project and bundle readers. Regenerate build identity via the existing script only when needed.
+- [x] **J04** Allow an explicit, bounded, opt-in numeric subset to replay ROI or patch results independently. Keep integrity, subset replay and original-source verification distinct. A replay of supplied predictions can verify placement and aggregation without proving external inference. State this clearly. Never embed full source files silently. Keep local paths and private metadata out of shared examples.
 - [ ] **J05** Replay a web export through the installed CLI, a CLI export in the browser and both through independent Python. Compare arrays, coordinates, masks, counts, exclusions and summaries. Change a source, transform direction, axis, companion, mask or patch ID and show the first relevant discrepancy. Retest preserved legacy v1 jobs without rewriting fixtures.
 - [ ] **J06** Provide a copy-paste shell recipe and one compact TypeScript batch example that operate on a folder of A, B and C. Preserve independent per-input status, exact refusal codes and successful outputs when one file is unsupported. Demonstrate success JSON on stdout and diagnostics on stderr with correct redirection. Verify commands against a clean install of the actual packed tarball in a directory containing spaces.
 
@@ -255,3 +255,51 @@ The original sample contains uint8 records. Generated tests also cover
 mixed widths, repeated positions and short spectra. Missing trailing bins
 use the explicit uint32 no-data value 65,536. A missing JKF leaves the
 raw fields and spectra available without grain or particle assignments.
+
+## Bruker evidence
+
+Inspected all eight original corpus containers with the TypeScript reader
+and RosettaSciIO's BCF reader. The following fields are in `EDSDatabase/HeaderData`
+unless a binary member is named. The [reader](../src/scientific/readers/bcf.ts)
+keeps stored and spatial counts separate.
+
+| Field in the original 16 × 16 file | Value and direction | Interpretation |
+| --- | --- | --- |
+| Unnamed `TRTImageData`, `Plane0`, `Width`, `Height` | uint16 microscope plane, X then Y | Named auxiliary arrays are separate. The image is usable in pixel coordinates. |
+| `XCalibration`, `YCalibration`, `ImageRect` | 0, 0, empty | No directed image-to-detector transform. The common shape cannot prove registration. |
+| `TRTSEMData/DX,DY` | 0.966497572879044 and 0.966497572879043 µm per increasing map index | Comma decimals in the file. Relative to the first center. An absolute stage origin is unknown. |
+| `DetectorCount`, `SpectrumData0/TRTSpectrumHeader` | 1 detector, 2,048 channels, `CalibAbs` −0.47095867 keV, `CalibLin` 0.009997 keV per bin | Channel k is at origin + k × step. Include centers exactly on a window endpoint. |
+| `EDSDatabase/SpectrumData0` | Height, width, then scanlines with explicit X indices | Spatial spectra require a complete, unique row index. The XML total differs from the spatial sum in four bins. |
+
+The 30 × 30 map differs from the aggregate in 188 bins. The 50 × 50
+map agrees and has unequal X and Y steps. P45 has two image choices.
+The TEM sample lacks 13 spectra across 10 rows. The Hitachi and EDX/EBSD
+maps are incomplete too. EDX/EBSD marks its plane invalid despite complete
+line counters. Only this flagged file has nonzero X and Y image calibration,
+and its image rectangle is also empty. None of these observations establishes
+a physical registration. Multiple detectors remain unsupported for spatial
+counts. Inspect individual stored spectra instead.
+
+A supplied horizontal test reflection on [2,6) × [2,6) gave 1,345,
+330,596 and 6,070 counts on the 16, 30 and 50 square maps respectively.
+The first P45 image gave 458. The 4 × 3 over16bit map has partial overlap
+with two detector centers and 29,675,809 counts. All five subset replays
+passed. These are computation checks over real bytes.
+
+## Saved executions
+
+Use `node examples/registered-measurements/prepare.ts pairs` followed by
+`node examples/registered-measurements/batch.ts pairs`. The same physical
+recipe gives (704,44) on A and (708,44) on shifted B. C returns
+`UNSUPPORTED_OPERATION` with `MISSING_ALIGNMENT` on stderr and a nonzero
+exit. A and B keep their independently verified directories.
+
+The v1 project binds the selected image and detector with content hashes.
+Reopening a job checks the direction, fit, plane, patch IDs, geometry and
+mask. Optional numeric replay is limited to 16 MiB across both subsets.
+The supported job profile accepts complete unsigned map spectra. Direct
+streaming also reports invalid or missing values. Counts are summed exactly
+through the largest safe integer, with overflow refused. Window sums can
+overlap. A count is neither a mean nor an elemental abundance. No ratio
+is computed in this profile, so a zero-count denominator cannot yield an
+abundance estimate. Existing peak-ratio tests cover denominator masking.
