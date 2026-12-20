@@ -9,7 +9,7 @@ operation on a local file. Keep generated examples for controlled comparisons.
 | --- | --- | --- |
 | PureJsImage | f83991d49e5a88ede623edeab7f0d4ecf0045f29 | codex/real-scientific-demos |
 | PureJsImage-corpus | 03dfd93767c9af2b0022bf9def5760f4f571562a | codex/real-scientific-demos |
-| PureJsImage-LabViewer | bcc542d18d255ea58454bbab0b78a8bb10b35832 | Review after the site works |
+| PureJsImage-LabViewer | bcc542d18d255ea58454bbab0b78a8bb10b35832 | codex/real-scientific-demos |
 
 Push the scoped branches for review. Leave pull requests and issue submissions to the maintainer. The library checkout and npm both report 0.28.0. Check the
 recipes against the installed release. Leave releases and deployment separate.
@@ -18,11 +18,11 @@ recipes against the installed release. Leave releases and deployment separate.
 
 - [x] M1 Record the scope and revisions.
 - [x] M2–M3 Trace current defaults, controls, deep links, downloads, workers and tests.
-- [ ] M4–M5 Verify the first small real file in a browser, then five interactions across at least four families.
+- [x] M4–M5 Verify the first small real file in a browser, then five interactions across at least four families.
 - [ ] R1–R7 Check rights, metadata, credits, hashes and independent measurements. Regenerate the derivatives from pinned inputs and validate the external cases.
-- [ ] A–E Check the five main interactions below, including the full source workflows.
-- [ ] F1–F6 Check registration evidence and preserve the local Allende workflow and practice controls.
-- [ ] G1–G5 Review FITS, Raman, other spectral sources, native MIB and aligned acquisitions.
+- [x] A–E Check the five main interactions below, including the full source workflows.
+- [x] F1–F6 Check registration evidence and preserve the local Allende workflow and practice controls.
+- [x] G1–G5 Review FITS, Raman, other spectral sources, native MIB and aligned acquisitions.
 - [ ] W1–W4 Check discovery, accessibility, state resets, errors, transfers and published recipes.
 - [ ] W5–W6 Review LabViewer and record three measured claims and a recommended first demo.
 - [ ] H1–H6 Check existing requests and prepare remaining drafts privately.
@@ -32,25 +32,25 @@ recipes against the installed release. Leave releases and deployment separate.
 
 | Sample | Intended route | First action | State |
 | --- | --- | --- | --- |
-| HeLa GSF | /scientific/ | Compare two heights | Render verified locally |
-| Apple ENVI | /scientific/?sample=apple | Compare two bands | Input verified locally |
-| Project007 LIF | /scientific/ome-zarr-writing/ | Convert and reopen a stack | Pending |
-| StarDist signal and mask | /scientific/patches/ | Check a nucleus across a seam | Pending |
-| StarDist foreground | /scientific/ | Compare two classes | Optional |
-| Kozlík SPD + SPC | /scientific/edax/ | Sum a detector window | Pending |
-| Apollo 79221 BCF | /scientific/eds/ | Inspect the image and aggregate | Pending |
-| Jurassic BCF | /scientific/registered/ | Check for complete spatial spectra | External review |
-| Ti–Nb/TiC and silica EMD | /scientific/registered/ | Check acquisition geometry | External review |
-| Allende 69-G | /scientific/registered/ | Run the local pair | External review |
-| Pillars of Creation | /scientific/?sample=eagle | Inspect a native FITS pixel | Pending |
-| Wood Raman | /scientific/raman/ | Compare peak windows | Preserve |
-| Ceria WDF | /scientific/raman/ | Verify a second ratio | Optional |
-| Halsvuori ENVI | /scientific/ | Compare bands | Fallback for apple |
-| Merlin MIB | /4d-stem/ | Check a diffraction pattern | External search |
+| HeLa GSF | /scientific/ | Compare two heights | Verified locally, 7.81 nm apart |
+| Apple ENVI | /scientific/?sample=apple | Compare two spectra | Verified locally, band 0 at A is negative |
+| Project007 LIF | /scientific/ome-zarr-writing/ | Convert and reopen a stack | Verified locally, 112 chunks |
+| StarDist signal and mask | /scientific/patches/ | Check a nucleus across a seam | Shipped on branch, ID 14 spans four cores |
+| StarDist foreground | /scientific/?sample=nuclei | Compare two classes | Verified locally, two classes |
+| Kozlík SPD + SPC | /scientific/edax/ | Sum a detector window | Verified locally, compare two 8 × 8 regions |
+| Apollo 79221 BCF | /scientific/eds/ | Inspect the image and aggregate | Verified locally, image and stored spectrum only |
+| Jurassic BCF | /scientific/registered/ | Check for complete spatial spectra | Blocked, incomplete map and no checkpoints |
+| Ti–Nb/TiC and silica EMD | /scientific/registered/ | Check acquisition geometry | Blocked, image axes reversed and no registered EMD replay |
+| Allende 69-G | /scientific/registered/ | Run the local pair | External only, rights unresolved |
+| Pillars of Creation | /scientific/?sample=eagle | Inspect a native FITS pixel | Verified locally, cropped primary image |
+| Wood Raman | /scientific/raman/ | Compare peak windows | Retained real derivative and practice control |
+| Ceria WDF | /scientific/raman/ | Verify a second ratio | External only, recipe on branch |
+| Halsvuori ENVI | /scientific/ | Compare bands | Deferred, original header refused |
+| Merlin MIB | /4d-stem/ | Check a diffraction pattern | Verified locally, processed 12 × 12 subset |
 
 Start with the [explorer sources](../docs-astro/public/demo-data/scientific/SOURCES.md),
 [registered measurements](registered-scientific-measurements.md) and
-[local pair guide](measurement-registered.md). Next, compare two pinned measurements and test switching samples.
+[local pair guide](measurement-registered.md). Next, review the fresh static build and compare browser exports with the inputs.
 
 ## Before the changes
 
@@ -86,8 +86,72 @@ Use separate licensed inputs under [demo-data](../docs-astro/public/demo-data/sc
   Direct float32 reads give a 141.5967 nm span. Chrome rendered the 300 × 300 grid.
 - The apple pair matches the corpus hashes. Its smallest sample is negative.
   The ENVI header gives channel centers without a unit.
-- Raw checks reproduced the Leica green values, all 1,100 alloy totals and 209
-  manual labels. Browser checks are still pending.
+- NumPy and Zarr checked all 7,340,032 Leica samples. Channel 1, Z=3 at
+  (256,256) starts with 85, 57, 98, 117. The metadata preflight still needs a
+  deliberate report-mode choice. The alloy check matched every stored bin
+  over the full field. The TIFF reconstruction retained all 209 IDs.
 - Keep Allende external. The Illinois citation instructions do not establish
   permission to redistribute the source image and map. The local 0.28.0
   workflow reproduced 94,393 counts across 313 detector pixels.
+- The [corpus collection](https://github.com/PureJsImage/PureJsImage-corpus/blob/codex/real-scientific-demos/catalog/collections/real-scientific-demos.json)
+  added six external cases and no vendored bytes. Python, npm and the local reader
+  agreed on all eight cases. The full and registered comparisons passed 29 and
+  16 cases respectively. The site serves its own checked inputs.
+- The [ceria recipe](measurement-raman.md#compare-a-ceria-map) reproduced 2,601
+  valid ratios and 655,452 embedded sample bytes. The maximum at (24,10) shares
+  its location with two companion maps. They use different calculations.
+  The WDF contains a local path and third-party scripts. Keep the file external.
+- [Halsvuori](https://doi.org/10.5281/zenodo.12544151) archive 025 passed all
+  24 member CRCs. Its header says `file type = ENVI`, which 0.28.0 refuses.
+  A test with an ENVI Standard header reproduced 131,072 values, but eight
+  bands looked similar. Keep the native apple instead. The deposit requests
+  [the IGARSS paper](https://doi.org/10.1109/IGARSS53475.2024.10640641).
+
+## Registration decision
+
+Keep the generated reflected and shifted grids. They have a known answer.
+Matching dimensions and an aggregate spectrum do not show which image
+position corresponds to a detector pixel. Keep [Allende](measurement-edax.md)
+local with the existing manual fit. Three held-out checkpoints gave 4.7083
+detector pixels RMS. Physical alignment remains unverified.
+
+| Candidate | Evidence | Decision |
+| --- | --- | --- |
+| [Apollo](https://doi.org/10.5281/zenodo.8403583) | S3 lacks 114,485 coordinates. In S4, x=400, y=208, 64 × 64 contains 39,774 events including 6,853 in bins [410,430). | Show S3 image and recorded aggregate only. S4 has 147,877 missing positions overall. |
+| [Jurassic fossil](https://doi.org/10.5061/dryad.sr34t33) | Fig-4-B-E-G, x=208, y=448, 64 × 64 contains 40,228 events including 4,578 in [455,475). | The full map has multiple indexes and 602 missing positions. Neither dense crop has independent alignment checkpoints. |
+| [Ti–Nb/TiC](https://doi.org/10.5281/zenodo.18155452) | Four detector histograms matched all 4,096 bins over 77 frames. The scan spans 467 × 420 and the image opens as 420 × 467. | The image axes are reversed. Corrections in frames 1–75 differ between the image and stream metadata. |
+| [Silica control](https://doi.org/10.5281/zenodo.11099398) | Both grids are 400 × 400, 55 frames. HAADF (144,81) reads 4,682 instead of 4,664. The first and last images drift by roughly 20 × 15 pixels. | The square shape hides the axis problem. EMD lacks the registered session and replay route. |
+
+The BCF crop checks used independent event decoding and RosettaSciIO at
+every position. They say nothing about support for opening those maps with
+the native spatial reader. The full-file guards remain in force. Further BCFs
+from [Husremovic](https://zenodo.org/records/13821437) and
+[Steurer](https://zenodo.org/records/12799207) needed multiple index blocks.
+Maps from [Nurak](https://zenodo.org/records/23213891),
+[Jiang](https://zenodo.org/records/7530292) and
+[Harrison](https://zenodo.org/records/19472886) exceeded 16 MiB.
+
+For a new pair, obtain a documented transform or landmarks plus independent
+checkpoints and one region sum. Check the residuals, overlap and detector
+membership before testing registration, export and replay. Do not substitute
+a count-derived image for the microscope image or fill missing spectra with zeros.
+
+### Repeat the Velox check
+
+Afonso, Veselý, Minárik and Knapek, [Ti–Nb/TiC data](https://zenodo.org/records/18155452),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). In the Fig. 8 and 9
+archive extract `0049 - Ti42Nb05c 180 kx HAADF-BF.emd`. Its SHA-256 is
+`1b56287875befc9400da37bfb4c4122d7c945d511bf0fd4281bb936d3c1e4c25`.
+Run `node scripts/real-demos/velox-points.ts /path/to/file.emd` after building.
+In HAADF frame 0, (144,81) returns 24,757 and (81,144) returns 27,419.
+HDF5 `/Data/Image/d942b70566854ee898a16c2cb3fb3ab9/Data` indexed as
+`[y,x,frame]` and RosettaSciIO 0.16 give 27,419 and 24,757. The 512² scan
+specifies x=[12,479) and y=[45,465).
+
+The native energy axis is −250 + 5i eV. Summing [4350,4650) and [2070,2280)
+eV gives 2,336,008 and 1,201,602 events. Grouping x=[0,464), y=[0,416)
+in 8 × 8 blocks and bins [50,1330) in tens produced 52 × 58 × 128 uint16
+values, 5,649,996 events and a maximum of 403. Little-endian Y,X,E SHA-256
+`282f3411492f9f418b159fac23da8eb17893d35eb7ec50a16409df7dfa3b83f5`.
+Each group spans ten nominal centers from 50j through 50j + 45 eV.
+The narrower [2070,2280) window cannot be recovered from those groups.
