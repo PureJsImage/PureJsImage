@@ -1,0 +1,84 @@
+<section id="lunar" class="spectral" aria-label="Stored EDS spectrum">
+  <header class="source">
+    <div>
+      <h2 id="lunar-title">Apollo 17 · Lunar soil 79221</h2>
+      <div id="lunar-credit">
+        <a href="https://doi.org/10.5281/zenodo.8403583">Burgess et al.</a> ·
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> ·
+        <a download href="/demo-data/scientific/lunar/apollo-79221.asdf">ASDF extract (429 kB)</a> ·
+        <a href="/demo-data/scientific/lunar/">Source and changes</a>
+      </div>
+    </div>
+    <div class="choices">
+      <button id="lunar-reset" type="button" hidden>Open Apollo sample</button>
+      <button id="lunar-pick" type="button">Inspect local BCF</button>
+      <input type="file" accept=".bcf" id="lunar-file" aria-label="Inspect local BCF spectrum" hidden />
+      <a href="#workbench">Practice on a complete map ↓</a>
+    </div>
+  </header>
+  <div class="notice" id="lunar-notice">
+    <p id="lunar-status" role="status">Opening the image and spectrum…</p>
+    <button type="button" id="lunar-cancel">Cancel</button>
+    <button type="button" id="lunar-retry" hidden>Retry</button>
+  </div>
+  <div id="lunar-plots" hidden>
+    <figure>
+      <canvas id="lunar-image" role="img" aria-label="Microscope image"></canvas>
+      <figcaption class="hint" id="lunar-caption"></figcaption>
+    </figure>
+    <div class="readout">
+      <div class="plot-tools"><h3>Stored spectrum</h3><strong id="lunar-total"></strong></div>
+      <div class="chart" id="lunar-chart">
+        <svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Counts per channel in the stored spectrum">
+          <path id="lunar-trace" vector-effect="non-scaling-stroke" />
+          <rect id="lunar-window" y="0" height="200" vector-effect="non-scaling-stroke" />
+        </svg>
+        <span class="hint" id="lunar-max"></span>
+      </div>
+      <div class="map-notes"><span>Channel 0</span><span id="lunar-last"></span></div>
+      <label for="lunar-start" id="lunar-label">Slide the window or tap the plot to compare counts.</label>
+      <input type="range" min="0" step="1" id="lunar-start" />
+      <div class="plot-tools">
+        <output for="lunar-start" id="lunar-sum"></output>
+        <button id="lunar-restore" type="button">Reset window</button>
+      </div>
+      <details id="lunar-values">
+        <summary>See the counts in each channel</summary>
+        <p id="lunar-list"></p>
+      </details>
+      <p id="lunar-note"></p>
+    </div>
+  </div>
+</section>
+<script>
+  import { startLunarSpectrum } from '../scripts/measurements/lunar.ts'
+  startLunarSpectrum()
+</script>
+
+<style>
+  #lunar [hidden] { display: none; }
+  #lunar a { text-decoration: underline; text-underline-offset: 0.16em; }
+  #lunar-credit { font-size: 0.82rem; color: var(--text-soft); margin-top: 0.2rem; }
+  #lunar-plots { display: grid; grid-template-columns: 36% minmax(0, 1fr); }
+  #lunar-notice { color: var(--text); }
+  #lunar figure { margin: 0; padding: 1rem; background: var(--surface-soft); }
+  #lunar-image { max-width: 100%; height: auto; max-height: 380px; object-fit: contain; }
+  .readout { padding: 0.6rem 1.25rem 1rem; }
+  .chart { position: relative; margin-top: 0.7rem; cursor: crosshair;
+    background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%); }
+  .chart svg { width: 100%; height: clamp(145px, 16vw, 195px); display: block; }
+  #lunar-trace { stroke: var(--brand-strong); stroke-width: 1.5; fill: var(--brand-soft); }
+  #lunar-window { fill: color-mix(in srgb, var(--orange) 35%, transparent); stroke: var(--orange); }
+  #lunar-max { position: absolute; top: 0; right: 0; background: var(--surface); padding-inline: 0.3em; }
+  #lunar-label { display: block; margin-top: 0.6rem; }
+  #lunar-start { width: 100%; accent-color: var(--brand-strong); min-height: 32px; margin: 0; padding: 0; }
+  #lunar-sum { color: var(--brand-strong); font-weight: 700; font-size: 0.94rem; }
+  #lunar-list { font: 0.86rem/1.5 var(--font-mono); overflow-wrap: anywhere; }
+  #lunar-note { color: var(--text-soft); margin-top: 0.7rem; }
+  @media(max-width: 760px) {
+    #lunar-plots { grid-template-columns: minmax(0,1fr); }
+    #lunar figure { padding: 0.7rem; }
+    #lunar-image { max-height: 225px; }
+    .readout { padding: 0.6rem 0.8rem 1rem; }
+  }
+</style>

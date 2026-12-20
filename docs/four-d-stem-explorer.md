@@ -7,9 +7,20 @@ pattern at one scan position. Click the scan map to move the cursor. Draw a dete
 virtual detector map. Draw a scan ROI to sum or average diffraction patterns. The work stays in a
 dedicated browser worker and uses bounded source regions and output tiles.
 
-## What the built-in example proves
+## Change the contrast of a real crystal scan
 
-The built-in file is a generated processed Merlin MIB acquisition with an HDR sidecar. It has a
+In the [strontium titanate example](https://purejsimage.com/4d-stem/?sample=merlin), compare
+position (6, 6) with the top left. The outer ring records **6,460** counts against **3,973**.
+Switch to **Center disk**. The same two positions now give **19,085** and **25,190**. The
+display rescales each map separately. The count comparison uses the original uint8 values.
+
+The 1.58 MB download pairs 144 complete Merlin detector frames with a new scan header.
+The 12 × 12 crop starts at (35, 76) in the [Strauch et al. scan](https://doi.org/10.5281/zenodo.5113449),
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the
+[credit, changes and Node.js recipe](../docs-astro/public/demo-data/scientific/merlin/SOURCES.md).
+
+The [practice file](https://purejsimage.com/4d-stem/?sample=practice) is a generated processed
+Merlin MIB acquisition with an HDR sidecar. It has a
 7 by 5 scan grid and a 17 by 15 detector. Its uint16 counts contain a central beam, displaced disks,
 two specimen regions, and an annular signal. The same generator supplies exact expectations to the
 operation tests.
@@ -24,7 +35,7 @@ uses different IDs but preserves those semantics and a readable detector plane.
 
 1. Open the 4D-STEM explorer.
 2. Choose the processed `.mib` file.
-3. Choose its `.hdr` sidecar when it is available.
+3. Choose its matching `.hdr` sidecar.
 4. Select **Open local MIB**.
 
 Local files stay in the tab. A processed MIB without navigation metadata remains a frame sequence,
@@ -88,7 +99,7 @@ Integer paths reject a worst-case sum that would exceed JavaScript's exact float
 They never wrap silently. A 64-bit integer sum uses an exact scalar accumulator for a virtual
 detector ROI and rejects unsafe output conversion.
 
-## Real data path
+## Separate full-size DM4 check
 
 The repository includes an opt-in verifier for the CC-BY-4.0 Zenodo record
 `10.5281/zenodo.4307783`, **Ni-W Based Alloy 4D STEM Data**, attributed to Xiaobing Hu, Stephanie M.
@@ -104,7 +115,7 @@ npm run fixtures:digital-micrograph:remote
 
 The verifier opens the public HTTP source through bounded ranges, confirms the descriptor and a
 pinned raw sample window, and rejects excess fetched bytes. Normal CI does not contact Zenodo. The
-live site uses the small same-origin fixture because public CORS and Range behavior can change.
+live site serves the smaller Merlin crop from the same origin.
 The generic scientific explorer can open supported DM4 datasets. The linked 4D workspace remains
 MIB-only until a DM4 descriptor proves the required navigation and detector roles.
 
@@ -130,9 +141,10 @@ Open the [4D-STEM explorer](https://purejsimage.com/4d-stem/) and expand
   in pixels. The center of the top-left detector pixel is (0, 0).
 - An output grid at 1×, 2×, or 4× the scan sampling.
 
-For a browser smoke test only, the built-in synthetic fixture accepts values 1, 0.002,
-10, −25, (8, 7), and 1, respectively. At 2× the separate preview canvas is 14 × 10.
-These numbers are illustrative; the fixture has no physical calibration or phase ground truth.
+To test the controls, open [Practice data](https://purejsimage.com/4d-stem/?sample=practice).
+Enter 1, 0.002, 10, −25, (8, 7), and 1, respectively. At 2× the separate preview canvas
+is 14 × 10. These numbers are illustrative. The synthetic fixture has no physical
+calibration or phase ground truth. The crystal crop has no measured defocus.
 
 The worker reads a detector rectangle around the bright-field disk at each scan position
 in a region of up to 32 × 32 positions around the cursor. It deposits disk intensities

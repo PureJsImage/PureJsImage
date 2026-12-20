@@ -47,7 +47,7 @@ async function writeFile(
  * After publication, copy that metadata to the folder, .zgroup last. The
  * browser has no transactional directory export. Never delete user files.
  */
-export function folderDestination(folder: FileSystemDirectoryHandle) {
+export function folderDestination(folder: FileSystemDirectoryHandle, credit?: Uint8Array) {
   const metadata = memoryZarrSink()
   const chunks = new Map<string, File>()
   const sink: OmeZarrSink = {
@@ -90,6 +90,7 @@ export function folderDestination(folder: FileSystemDirectoryHandle) {
         throw new Error('Metadata readback failed. Keep the original and choose a new folder.')
       chunks.set(key, file)
     }
+    if (credit) await writeFile(folder, 'README.txt', credit, signal)
     const marker = await writeFile(folder, '.zgroup', group, signal)
     return omeZarrReader.open({
       primary: { name: '.zgroup', id: 'primary', source: new BlobSource(marker) },

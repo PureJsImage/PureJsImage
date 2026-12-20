@@ -4,6 +4,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { readZip } from '../../docs-astro/src/scripts/measurements/archive.ts'
 
 const route = '/scientific/ome-zarr-writing/'
+const practice = `${route}?sample=practice`
 const sample = resolve('tests/fixtures/scientific-containers/channels.lif')
 
 async function acceptLosses(page: Page) {
@@ -50,7 +51,17 @@ test('@smoke prove the sample coordinates and save the six resumed chunks', asyn
     if (response.status() >= 400) errors.push(response.url())
   })
   page.on('requestfailed', (request) => errors.push(request.url()))
-  await page.locator(`a[href="${route}"]`).first().click()
+  await expect(page.locator('#pin-difference')).toHaveText('7.81 nm')
+  await page.getByRole('link', { name: 'Convert a Leica stack', exact: true }).click()
+  await expect(page.locator('#stack-dataset')).toHaveValue('MemBlock_2642')
+  await expect(page.locator('#stack-probe')).toHaveText('x 256–259, y 256 · 85, 57, 98, 117')
+  await expect(page.locator('#stack-chunks')).toHaveText('112')
+  await expect(page.locator('#stack-run')).toBeDisabled()
+  await page.locator('#stack-preview').press('ArrowRight')
+  await expect(page.locator('#stack-probe')).toContainText('57, 98, 117, 84')
+  await page.getByRole('button', { name: 'Practice data' }).click()
+  await expect(page.locator('#stack-probe')).toBeHidden()
+  await expect(page.locator('#stack-credit')).toBeHidden()
   await expect(page.locator('#stack-dataset')).toHaveValue('Scan')
   await expect(page.locator('#stack-shape')).toContainText('float32')
   await expect(page.locator('#stack-channel option')).toHaveText(['A', 'B', 'C'])
@@ -151,7 +162,7 @@ test('resume rejects a changed sample or calibration, then preserves padded edge
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(route)
+  await page.goto(practice)
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Open local LIF' }).click()
   await (await chooser).setFiles(sample)
@@ -202,7 +213,7 @@ test('resume rejects a changed sample or calibration, then preserves padded edge
 test('invalid input, tile limits and a discarded checkpoint leave no stale output', async ({
   page,
 }) => {
-  await page.goto(route)
+  await page.goto(practice)
   await expect(page.locator('#stack-decision')).toContainText('Strict mode declined')
   await page.locator('#stack-file').setInputFiles({
     name: 'truncated.lif',
@@ -267,7 +278,7 @@ test('feature-detect directory export, publish last and reject occupied output',
   browserName,
 }) => {
   if (browserName !== 'chromium') {
-    await page.goto(route)
+    await page.goto(practice)
     await acceptLosses(page)
     if (!(await page.evaluate(() => 'showDirectoryPicker' in window))) {
       await expect(page.locator('#stack-folder-option')).toBeHidden()
@@ -282,7 +293,7 @@ test('feature-detect directory export, publish last and reject occupied output',
         (await navigator.storage.getDirectory()).getDirectoryHandle('scan', { create: true }),
     })
   })
-  await page.goto(route)
+  await page.goto(practice)
   await acceptLosses(page)
   // A padded layout just above the ZIP limit must stream to the selected folder.
   await setTile(page, 'width', '1024')

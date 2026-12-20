@@ -4,6 +4,8 @@
 
 The bright square in this generated microscope image covers **four detector centers**. Together they record **704 counts at 1 keV** and **44 at 1.5 keV**. Drag a new rectangle, check the alignment or try a tiled image under **Patches**. Your files stay in this browser.
 
+This practice pair has a known transform. For real measurements, [compare two regions of an alloy](/scientific/edax/#alloy) in detector coordinates or [inspect lunar soil](/scientific/eds/?sample=lunar) with its stored spectrum. Neither supplies an independently verified microscope-to-map transform. You can also [reconstruct a real annotated image](/scientific/patches/#image76) without an EDS file.
+
 ## Check the four pixels
 
 The 10 × 8 image and 5 × 4 detector use continuous coordinates. Edges start at zero. A pixel at column 2, row 1 has its center at (2.5, 1.5). A calibrated axis gives the position of its first **center** at index zero.

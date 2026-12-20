@@ -62,6 +62,17 @@ test('reach the examples from existing scientific pages on a tablet', async ({ p
       expect(
         await page.locator('#satellite .geo-code-footer p').evaluate((p) => p.clientWidth),
       ).toBeGreaterThan(250)
+    if (href === '/scientific/envi/') {
+      await page.getByRole('link', { name: 'Source and checksums', exact: true }).click()
+      await expect(page.locator('#apple-skin-and-flesh')).toHaveText('Apple skin and flesh')
+      await expect(
+        page.locator('article a[href="https://doi.org/10.5281/zenodo.20719557"]'),
+      ).toHaveCount(1)
+      await expect(page.getByRole('link', { name: 'Download Markdown' })).toHaveAttribute(
+        'href',
+        '/demo-data/scientific/SOURCES.md',
+      )
+    }
   }
 })
 

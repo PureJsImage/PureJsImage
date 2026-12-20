@@ -2,11 +2,60 @@
 
 ## Quick Answer
 
-An SPD map holds a spectrum at each position. An SPC file can provide an energy axis and a separate stored spectrum. An IPR file can supply the pixel spacing. Use the [linked measurement example](/scientific/registered/) to try the three together. An SPD alone supports counts by bin.
+An EDAX SPD map holds a spectrum at each detector pixel. Its matching SPC file can provide an energy scale and a separate stored spectrum. [Compare two regions of an alloy scan](/scientific/edax/#alloy) or open a local SPD and SPC together.
+
+## Repeat the alloy measurement
+
+Choose **4.35–4.65 keV**. The bright side changes. Each box contains 64 pixels. A starts at detector pixel (192, 92) and B at (232, 92). Coordinates and bins start at zero. The stop bin is excluded.
+
+| Bins | A | B | Whole crop |
+| --- | ---: | ---: | ---: |
+| [207, 228) | 3,828 | 1,291 | 162,327 |
+| [435, 465) | 149 | 828 | 27,051 |
+
+Each value is a raw count sum. The display scales each window from zero to its own brightest pixel. The colors do not identify elements or measure concentrations.
+
+The [373 kB NRRD crop](/demo-data/scientific/alloy/fig10-crop.nrrd) keeps all 1,100 bins in a 64 × 64 region of Jiří Kozlík’s [Figure 10 data](https://doi.org/10.5281/zenodo.13834660) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). See the [source, changes and checksums](/demo-data/scientific/alloy/).
+
+To check the entire scan, download the [original SPD](https://zenodo.org/records/13834660/files/Fig10_EDS_AlTiNbMoCr_as-sintered.spd?download=1) and [matching SPC](https://zenodo.org/records/13834660/files/Fig10_EDS_AlTiNbMoCr_as-sintered.spc?download=1). Choose **Open SPD + SPC** and select both. Expand **Set a precise rectangle and check the totals**. All 1,100 sums over the 256 × 200 map agree with the stored spectrum for this pair, totaling 6,944,974 counts. The browser view accepts up to 512 × 512 pixels, 4,096 bins and 64 MiB of SPD counts.
+
+In the same folder, use Node.js 26 to check the original files.
+
+```sh
+npm install purejsimage@0.28.0
+stem=Fig10_EDS_AlTiNbMoCr_as-sintered
+./node_modules/.bin/purejsimage inspect --registered --reader edax --input "$stem.spd" --spc "$stem.spc"
+```
+
+Expect `MISSING_IMAGE`. The SPC gives 0 keV at bin zero and 0.01 keV per bin. The deposit supplies no matching microscope image or IPR pixel spacing. Save this as `alloy.mts` and run `node alloy.mts`. Each line prints X, Y and the two window sums. Read down the rows for A, B and the whole crop.
+
+```ts
+import { readRegionSpectrum } from 'purejsimage/scientific'
+import { createScientificPathContext } from 'purejsimage/scientific/node'
+import { createEdaxReader } from 'purejsimage/scientific/readers/edax'
+
+const stem = 'Fig10_EDS_AlTiNbMoCr_as-sintered'
+const reader = createEdaxReader({ spectrum: { name: stem + '.spc' } })
+const doc = await reader.open(await createScientificPathContext(stem + '.spd'))
+try {
+  const map = await doc.openDataset('map')
+  for (const [x, y, size] of [[192, 92, 8], [232, 92, 8], [184, 64, 64]] as const) {
+    const { values } = await readRegionSpectrum(map, {
+      displayAxes: ['x', 'y'], fixedIndices: [], spectralAxis: 'energy',
+      x, y, width: size, height: size, reduction: 'sum',
+    })
+    const counts = (start: number, stop: number) =>
+      values.subarray(start, stop).reduce((sum, n) => sum + n, 0)
+    console.log(x, y, counts(207, 228), counts(435, 465))
+  }
+} finally {
+  await doc.close?.()
+}
+```
 
 ## Choose the files explicitly
 
-Download and unzip the [generated examples](/measurements/v1/registered-example.zip). In the workbench choose **Open local files** and select `A/image.gsf`, `A/map.spd`, `A/map.spc` and `A/field.ipr` together. You should see `MISSING_ALIGNMENT`. Choose **Load request or ZIP** and open `A/request.json`. The four selected pixels contribute 748 counts.
+Download and unzip the [generated examples](/measurements/v1/registered-example.zip). In the [linked workbench](/scientific/registered/) choose **Open local files** and select `A/image.gsf`, `A/map.spd`, `A/map.spc` and `A/field.ipr` together. You should see `MISSING_ALIGNMENT`. Choose **Load request or ZIP** and open `A/request.json`. The four selected pixels contribute 748 counts.
 
 [Install PureJsImage 0.28.0](/cli/#install-from-npm) in the directory containing folder A. Use the CLI to compare the axes and permitted operations.
 
@@ -36,6 +85,6 @@ node allende.ts 69-G allende-result
 ./node_modules/.bin/purejsimage verify --mode subset --bundle allende-result
 ```
 
-To try the same measurement in the browser, expand **Source files and calibration**. Set the identity limit to **1.5 GB** and enter the known IPR SHA-256 `53b453651fc572843d8ef98d5323f6a0b79b1f52541fd2ee30744a45eee2e69a`. Open all four files. Load `allende-request.json` from the examples. Each full identity pass reads 1,229,642,604 bytes. The count operation itself needs 469,500 bins.
+To try the same measurement in the [linked workbench](/scientific/registered/), expand **Source files and calibration**. Set the identity limit to **1.5 GB** and enter the known IPR SHA-256 `53b453651fc572843d8ef98d5323f6a0b79b1f52541fd2ee30744a45eee2e69a`. Open all four files. Load `allende-request.json` from the examples. Each full identity pass reads 1,229,642,604 bytes. The count operation itself needs 469,500 bins.
 
 The BMP and detector are both 1024 × 800. A dark feature at image index (456,538) appears near detector index (452,577). Four manually chosen landmark pairs fit a similarity transform. Three other pairs have a root mean square error of 4.71 detector pixels. These are analyst choices without an instrument-certified alignment. The example polygon selects 313 centers and 94,393 counts. The 1.595 to 1.895 keV window has 24,298 counts. The 6.195 to 6.595 keV window has 1,368. Moving the first detector landmark by four pixels along each axis in separate refits gives ranges of 23,837 to 24,842 and 1,346 to 1,401. Use those ranges to judge sensitivity to that choice.

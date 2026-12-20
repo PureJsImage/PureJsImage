@@ -1,0 +1,7 @@
+HDR
+Frames per Trigger (Number):	12
+Frames in Acquisition (Number):	144
+Source:	Achim Strauch, Alexander Clausen, Dieter Weber and Knut Müller-Caspary (2021). https://doi.org/10.5281/zenodo.5113449
+License:	CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes:	SrTiO3 scan crop [35,47) x [76,88). Original detector frames. New scan header.
+End	HDR

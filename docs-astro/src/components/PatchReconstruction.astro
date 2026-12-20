@@ -1,0 +1,141 @@
+<section id="image76" aria-label="Patch reconstruction" class="patch-lab">
+  <div class="row sources">
+    <button id="patch-example" aria-pressed="true">Image 76 · 1.33 MB</button>
+    <button id="patch-local" aria-describedby="patch-hint">Open local TIFFs</button>
+    <input id="patch-files" type="file" multiple accept=".tif,.tiff" aria-label="Signal and mask TIFF files" hidden />
+    <a href="/scientific/registered/#patches">Practice data · Tiled RGB</a>
+    <button id="patch-cancel" hidden>Cancel</button>
+    <button id="patch-retry" hidden>Retry</button>
+    <span role="status" id="patch-status">Opening the image and manual labels…</span>
+    <p id="patch-credit">
+      <a href="https://doi.org/10.5281/zenodo.7949940">Johanna Jukkala and Guillaume Jacquemet</a> · ZeroCostDL4Mic · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Two original TIFFs, renamed and repacked · <a href="/demo-data/scientific/patches/image76.zip" download>Download pair</a> · <a href="/demo-data/scientific/patches/">Sources and checks</a>
+    </p>
+  </div>
+  <div class="grid" id="patch-content" hidden>
+    <figure>
+      <div class="row tools" role="group" aria-label="Reconstruction view">
+        <button id="patch-original" aria-pressed="true">Original</button>
+        <button id="patch-stitched" aria-pressed="false">Stitched</button>
+        <button id="patch-difference" aria-pressed="false">Difference</button>
+        <button id="patch-zoom">Whole frame</button>
+      </div>
+      <div class="stage">
+        <div class="picture" id="patch-picture">
+          <canvas id="patch-canvas" tabindex="0" role="img" aria-label="Signal and label reconstruction" aria-describedby="patch-position patch-gesture"></canvas>
+          <div class="corners" id="patch-corners" aria-hidden="true" hidden>
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <span id="patch-cursor"></span>
+        </div>
+      </div>
+      <figcaption>
+        <output id="patch-position"></output>
+        <div class="row" id="patch-overlays">
+          <label><input id="patch-image" type="checkbox" checked /> Image</label>
+          <label><input id="patch-outlines" type="checkbox" checked /> Label outlines</label>
+          <label><input id="patch-seams" type="checkbox" checked /> Core boundaries</label>
+        </div>
+        <p id="patch-scale"></p>
+        <p id="patch-gesture">Point, tap or use the arrow keys to read a pixel.</p>
+      </figcaption>
+    </figure>
+    <div class="readout">
+      <div id="patch-focus">
+        <h2 id="patch-title"></h2>
+        <div class="owners" id="patch-owners"></div>
+        <strong id="patch-area"></strong>
+        <button id="patch-next">Next crossing</button>
+      </div>
+      <h2 id="patch-frame"></h2>
+      <dl>
+        <div><dt>Distinct IDs before → after</dt><dd id="patch-ids"></dd></div>
+        <div><dt>Original labeled pixels</dt><dd id="patch-foreground"></dd></div>
+        <div><dt>Changed pixels</dt><dd id="patch-changed"></dd></div>
+        <div><dt>Uncovered pixels</dt><dd id="patch-uncovered"></dd></div>
+      </dl>
+      <p id="patch-plan"></p>
+      <p>Each core writes its part of the overlap. The comparison checks both planes against direct TIFF reads. No model runs.</p>
+    </div>
+  </div>
+  <div class="credit">
+    <p id="patch-hint">To try your own data, choose or drop two aligned single-channel TIFFs. Use uint16 for the signal and uint8 for IDs, up to 1024 × 1024 and 4 MiB each. Files stay in your browser.</p>
+  </div>
+</section>
+
+<script>
+  import { startPatches } from '../scripts/measurements/patches.ts'
+  startPatches()
+</script>
+
+<style>
+  .patch-lab {
+    --gap: clamp(.75rem, 1.5vw, 1.3rem);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    font-size: .91rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  [hidden] { display: none !important; }
+  figure, h2, p, dl, dd { margin: 0; }
+  h2 { font-size: 1.08rem; letter-spacing: -.02em; }
+  p, #patch-status { font-size: .85rem; color: var(--text-soft); }
+  p + p { margin-top: .4rem; }
+  .row, label { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  .sources, .credit { padding: .85rem var(--gap); }
+  .sources { border-bottom: 1px solid var(--line); }
+  .credit { border-top: 1px solid var(--line); }
+  .sources > a { margin-inline: .3rem auto; }
+  #patch-credit { flex-basis: 100%; }
+  button {
+    font: inherit;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    cursor: pointer;
+    min-height: 38px;
+    padding: .4rem .8rem;
+  }
+  button:hover, button[aria-pressed="true"] {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand-strong);
+  }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: var(--gap); padding: var(--gap); }
+  .tools { margin-bottom: .65rem; }
+  #patch-zoom { margin-left: auto; }
+  .stage { border-radius: 10px; overflow: hidden; background: #080e22; }
+  .picture { position: relative; margin-inline: auto; }
+  .corners { display: grid; position: absolute; inset: 3%; grid-template-columns: 1fr 1fr; align-content: space-between; justify-items: start; pointer-events: none; }
+  .corners span { background: #080e22d9; color: white; border-radius: 5px; padding: .2em .6em; font-size: .8rem; }
+  .corners span:nth-child(even) { justify-self: end; }
+  canvas { display: block; image-rendering: pixelated; width: 100%; height: auto; cursor: crosshair; }
+  canvas:focus-visible { outline-offset: -3px; outline-color: var(--amber); }
+  #patch-cursor { position: absolute; width: 13px; height: 13px; transform: translate(-50%, -50%); border-radius: 100%; border: 2px solid white; box-shadow: 0 0 0 1px #111; pointer-events: none; }
+  output { display: block; margin-top: .55rem; font: 600 .88rem/1.45 var(--font-mono); }
+  #patch-overlays { column-gap: 1rem; margin: .25rem 0; }
+  label { min-height: 34px; cursor: pointer; }
+  input { accent-color: var(--brand); margin: 0; width: 1rem; height: 1rem; }
+  #patch-focus { padding: 1rem; background: var(--surface-soft); border-radius: 12px; margin-bottom: 1.3rem; }
+  .owners { display: grid; grid-template-columns: repeat(2, 1fr); gap: .4rem; margin: .65rem 0; }
+  .owners :global(span) { background: var(--surface); padding: .55rem .7rem; border-radius: 7px; }
+  #patch-area { display: block; }
+  #patch-next { margin-top: .75rem; }
+  dl { margin: .5rem 0 .9rem; }
+  dl div { display: flex; justify-content: space-between; gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+  dd { font-weight: 700; }
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .row { gap: .45rem; }
+    button { padding: .4rem .55rem; font-size: .86rem; min-height: 40px; }
+    .tools { display: grid; grid-template-columns: 1fr 1fr; }
+    output { font-size: .77rem; }
+    #patch-overlays { column-gap: .75rem; font-size: .82rem; }
+    #patch-zoom { margin-left: 0; }
+  }
+</style>

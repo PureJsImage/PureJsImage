@@ -17,6 +17,7 @@ import {
 import type { AnalysisExecutionResult, AnalysisGraph } from '../../../src/analysis/index.ts'
 import { scientificDatasetValueTypeId } from '../../../src/analysis/index.ts'
 import { createTileRuntime, type TileRuntime } from '../../../src/analysis/runtime.ts'
+import { measurementBuild } from '../../../src/analysis/measurements/build-id.generated.ts'
 import {
   createEvidenceSession,
   instrumentImageSource,
@@ -29,15 +30,28 @@ import type {
   ScientificResource,
 } from '../../../src/scientific/index.ts'
 import { renderScientificPlane } from '../../../src/scientific/render.ts'
+import { inflateBlock } from '../../../src/scientific/formats/deflate-block.ts'
 import { ScientificReaderRegistry } from '../../../src/scientific/reader.ts'
 import { mibReader } from '../../../src/scientific/readers/mib.ts'
 import { BlobSource, MemorySource } from '../../../src/source.ts'
+import { hashImageSource } from '../../../src/source-identity.ts'
 import type {
   FourDStemEvidenceSnapshot,
   FourDStemRenderedView,
   FourDStemWorkerResponse,
 } from './four-d-stem-types.ts'
-import { isFourDStemWorkerRequest } from './four-d-stem-types.ts'
+import {
+  isFourDStemWorkerRequest,
+  localRing,
+  maxNavigationValues,
+  merlinDirectory,
+  merlinHdrBytes,
+  merlinHdrSha,
+  merlinMibBytes,
+  merlinMibSha,
+  merlinRing,
+  practiceRing,
+} from './four-d-stem-types.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 interface WorkerScope {
@@ -240,6 +254,28 @@ const coalesceInteraction = async (signal: AbortSignal): Promise<void> => {
   signal.throwIfAborted()
 }
 
+async function sampleFile(name: string, length: number, sha256: string, signal: AbortSignal) {
+  const response = await fetch(merlinDirectory + name, { signal })
+  if (!response.ok || !response.body)
+    throw new Error(`Cannot download ${name} (${response.status}).`)
+  const bytes = new Uint8Array(length)
+  let offset = 0
+  await response.body.pipeTo(
+    new WritableStream<Uint8Array>({
+      write(chunk) {
+        if (chunk.length > length - offset) throw new Error(`Unexpected size for ${name}.`)
+        bytes.set(chunk, offset)
+        offset += chunk.length
+      },
+    }),
+    { signal },
+  )
+  if (offset !== length) throw new Error(`Incomplete download of ${name}.`)
+  const { digest } = await hashImageSource(new MemorySource(bytes), { signal })
+  if (digest !== sha256) throw new Error(`Unexpected contents of ${name}.`)
+  return bytes
+}
+
 const createState = async (
   name: string,
   mib: Uint8Array<ArrayBuffer> | File,
@@ -247,6 +283,7 @@ const createState = async (
   signal: AbortSignal,
 ): Promise<WorkerState> => {
   await cleanup()
+  signal.throwIfAborted()
   resetEvidence()
   const evidence = createEvidenceSession({
     mode: 'trace',
@@ -313,7 +350,10 @@ const createState = async (
     })
     const controller = createAnalysisController({
       ...bundle,
-      library: { version: '0.17.0', buildFingerprint: 'docs-four-d-stem-worker-v1' },
+      library: {
+        version: measurementBuild.packageVersion,
+        buildFingerprint: 'docs-four-d-stem-worker-v1',
+      },
     })
     return Object.freeze({
       name,
@@ -437,13 +477,17 @@ const render = async (
   })
 }
 
-const diffraction = (active: WorkerState, signal: AbortSignal): Promise<FourDStemRenderedView> =>
+const diffraction = (
+  active: WorkerState,
+  position: readonly [number, number],
+  signal: AbortSignal,
+): Promise<FourDStemRenderedView> =>
   render(
     active.dataset,
     [active.roles.detectorX, active.roles.detectorY],
     [
-      { axisId: active.roles.navigationX, index: cursor[0] },
-      { axisId: active.roles.navigationY, index: cursor[1] },
+      { axisId: active.roles.navigationX, index: position[0] },
+      { axisId: active.roles.navigationY, index: position[1] },
     ],
     signal,
     active.evidence,
@@ -463,13 +507,29 @@ const navigation = async (
     signal,
   )
   try {
-    return await render(
-      derived.dataset,
-      [active.roles.navigationX, active.roles.navigationY],
-      [],
+    const axes = [active.roles.navigationX, active.roles.navigationY] as const
+    const view = await render(derived.dataset, axes, [], signal, active.evidence)
+    // Read the cached float64 tile for the cursor. Never infer counts from color.
+    if (view.width * view.height > maxNavigationValues) return view
+    const values = new Float64Array(view.width * view.height)
+    for await (const block of derived.dataset.readPlane({
+      displayAxes: axes,
+      fixedIndices: [],
       signal,
-      active.evidence,
-    )
+    })) {
+      try {
+        const data = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+        for (let y = 0; y < block.height; y++) {
+          const row = (block.y + y) * view.width + block.x
+          for (let x = 0; x < block.width; x++) {
+            values[row + x] = data.getFloat64(y * block.stride + x * 8)
+          }
+        }
+      } finally {
+        block.release?.()
+      }
+    }
+    return { ...view, values }
   } finally {
     await derived.execution.release()
   }
@@ -539,21 +599,28 @@ scope.addEventListener('message', (event: MessageEvent<unknown>) => {
   activeAbort = abort
   void (async () => {
     try {
-      if (request.type === 'open-fixture' || request.type === 'open-mib') {
+      if (
+        request.type === 'open-fixture' ||
+        request.type === 'open-mib' ||
+        request.type === 'open-merlin'
+      ) {
         if (request.type === 'open-fixture') {
           const fixture = createGeneratedFourDStemFixture()
           state = await createState('Generated 4D-STEM MIB', fixture.mib, fixture.hdr, abort.signal)
+        } else if (request.type === 'open-merlin') {
+          await cleanup()
+          const [encoded, hdr] = await Promise.all([
+            sampleFile('sto.mib.gzip', merlinMibBytes, merlinMibSha, abort.signal),
+            sampleFile('sto.hdr', merlinHdrBytes, merlinHdrSha, abort.signal),
+          ])
+          const frames = new Uint8Array(12 * 12 * (384 + 256 * 256))
+          await inflateBlock('Merlin sample', encoded, frames, abort.signal, 'gzip')
+          abort.signal.throwIfAborted()
+          state = await createState('sto.mib', frames, hdr, abort.signal)
         } else {
           state = await createState(request.mib.name, request.mib, request.hdr, abort.signal)
         }
-        cursor = Object.freeze([3, 2] as const)
-        const navigationView = await navigation(
-          state,
-          { kind: 'annulus', x: 8.5, y: 7.5, innerRadius: 3.5, outerRadius: 6 },
-          'sum',
-          abort.signal,
-        )
-        const diffractionView = await diffraction(state, abort.signal)
+        abort.signal.throwIfAborted()
         const scanX = state.dataset.descriptor.axes.find(
           (axis) => axis.id === state?.roles.navigationX,
         )
@@ -565,6 +632,15 @@ scope.addEventListener('message', (event: MessageEvent<unknown>) => {
         if (scanX === undefined || scanY === undefined || kx === undefined || ky === undefined) {
           throw new Error('Dataset does not expose scanX, scanY, kx, and ky axes')
         }
+        cursor = [Math.floor(scanX.length / 2), Math.floor(scanY.length / 2)]
+        const roi =
+          request.type === 'open-merlin'
+            ? merlinRing
+            : request.type === 'open-fixture'
+              ? practiceRing
+              : localRing(kx.length, ky.length)
+        const navigationView = await navigation(state, roi, 'sum', abort.signal)
+        const diffractionView = await diffraction(state, cursor, abort.signal)
         post(
           {
             version: 1,
@@ -607,8 +683,10 @@ scope.addEventListener('message', (event: MessageEvent<unknown>) => {
         ) {
           throw new Error('Scan cursor is outside the navigation plane')
         }
-        cursor = Object.freeze([request.scanX, request.scanY] as const)
-        const view = await diffraction(active, abort.signal)
+        const position = [request.scanX, request.scanY] as const
+        const view = await diffraction(active, position, abort.signal)
+        abort.signal.throwIfAborted()
+        cursor = position
         post(
           {
             version: 1,

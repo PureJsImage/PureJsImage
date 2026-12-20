@@ -1,3 +1,5 @@
+import { pixelPins } from './scientific-pins.ts'
+import { isSample, openSample, type Sample, sampleMode } from './scientific-samples.ts'
 import { createSpectrumPanel, imagePoint } from './scientific-spectra.ts'
 import type {
   ScientificCrop,
@@ -65,13 +67,22 @@ export const startScientificExplorer = (): void => {
   const fitsSource = requiredElement('scientific-fits-source', HTMLElement)
   const mrcSource = requiredElement('scientific-mrc-source', HTMLElement)
   const cbfSource = requiredElement('scientific-cbf-source', HTMLElement)
-  const surfaceSample = requiredElement('scientific-sample-surface', HTMLButtonElement)
-  const enviSample = requiredElement('scientific-sample-envi', HTMLButtonElement)
-  const classificationSample = requiredElement(
-    'scientific-sample-classification',
-    HTMLButtonElement,
-  )
-  const fitsSample = requiredElement('scientific-sample-fits', HTMLButtonElement)
+  const stop = requiredElement('scientific-cancel', HTMLButtonElement)
+  const retry = requiredElement('scientific-retry', HTMLButtonElement)
+  const notes = document.querySelectorAll<HTMLElement>('[data-raster-note]')
+  const examples = document.querySelectorAll<HTMLButtonElement>('[data-raster-sample]')
+  let pending: AbortController | undefined
+  let sample: Sample | undefined
+  const setSample = (id?: Sample) => {
+    sample = id
+    const url = new URL(location.href)
+    if (id) url.searchParams.set('sample', id)
+    else url.searchParams.delete('sample')
+    if (url.href !== location.href) history.replaceState(history.state, '', url)
+    for (const note of notes) note.hidden = note.dataset.rasterNote !== id
+    for (const button of examples)
+      button.setAttribute('aria-pressed', String(button.dataset.rasterSample === id))
+  }
   const gsfFile = requiredElement('scientific-gsf-file', HTMLInputElement)
   const enviHeader = requiredElement('scientific-envi-header', HTMLInputElement)
   const enviData = requiredElement('scientific-envi-data', HTMLInputElement)
@@ -180,9 +191,13 @@ export const startScientificExplorer = (): void => {
     return `${formatNumber(value)}${unit ? ` ${unit}` : ''}`
   }
 
+  const heightRange = (range: readonly [number, number]) =>
+    `${range.map((value) => (value * 1e9).toFixed(2)).join(' – ')} nm`
+
   const numeric = (input: HTMLInputElement): number => Number(input.value)
 
   const settings = (): ScientificDemoRenderSettings => ({
+    measureHeightSpan: sample === 'hela',
     displayMode: displayMode.value === 'composite' ? 'composite' : 'band',
     palette:
       palette.value === 'grayscale' ||
@@ -320,7 +335,17 @@ export const startScientificExplorer = (): void => {
     sliceIndexField.hidden = projection.value !== 'none'
   }
 
+  const pins = pixelPins(canvas, wavelength, (points, token) => {
+    worker?.postMessage({
+      type: 'pins',
+      token,
+      pins: points,
+      sequence: renderSequence,
+      traces: sample === 'apple',
+    })
+  })
   const invalidateDisplay = (): void => {
+    pins.pending()
     window.clearTimeout(renderTimer)
     renderSequence++
     downloadPng.disabled = true
@@ -394,6 +419,8 @@ export const startScientificExplorer = (): void => {
   }
 
   const beginSelection = (): void => {
+    pins.hide()
+    retry.hidden = true
     invalidateDisplay()
     opened = false
     dataset.disabled = fitsHdu.disabled = applyEvents.disabled = true
@@ -405,7 +432,14 @@ export const startScientificExplorer = (): void => {
     status.textContent = 'Opening scientific data…'
   }
 
-  const resetDocument = (): void => {
+  const resetDocument = (next?: Sample): void => {
+    pending?.abort()
+    pending = undefined
+    stop.hidden = true
+    // A local reader can request the new dataset's full range before picking its files.
+    // Never carry an explicit stretch or a built-in sample's settings into another file.
+    if (sample || next || rangeMode.value === 'explicit') rangeMode.value = 'percentile'
+    setSample(next)
     if (worker) {
       worker.onmessage = null
       worker.terminate()
@@ -416,6 +450,24 @@ export const startScientificExplorer = (): void => {
     showAxes.hidden = true
     events.hidden = true
     openedMetadata = undefined
+    viewport = undefined
+    displayMode.value = 'band'
+    palette.value = 'viridis'
+    scale.value = 'linear'
+    relief.checked = true
+    percentileLow.value = '1'
+    percentileHigh.value = '99'
+    sliceAxis.value = 'xy'
+    projection.value = 'none'
+    sliceIndex.value = '0'
+    for (const [control, output, suffix] of [
+      [azimuth, azimuthValue, '°'],
+      [elevation, elevationValue, '°'],
+      [strength, strengthValue, ''],
+    ] as const) {
+      control.value = control.defaultValue
+      output.value = control.value + suffix
+    }
     dataset.replaceChildren()
     fitsHdu.replaceChildren()
     for (const metric of [
@@ -432,19 +484,31 @@ export const startScientificExplorer = (): void => {
 
   // A worker owns one document. Termination also cancels probes and pending
   // reads from the previous file, even before its metadata has arrived.
-  const beginOpen = (): Worker => {
-    resetDocument()
+  const beginOpen = (id?: Sample): Worker => {
+    resetDocument(id)
     empty.hidden = true
     worker = new Worker(new URL('./scientific-worker-entry.ts', import.meta.url), {
       type: 'module',
     })
     worker.onmessage = receiveMessage
+    worker.onerror = (event) => {
+      if (event.currentTarget !== worker) return
+      pending?.abort()
+      worker?.terminate()
+      worker = undefined
+      pins.hide()
+      canvas.hidden = downloadPng.disabled = true
+      retry.hidden = !sample
+      loading.hidden = stop.hidden = true
+      status.dataset.error = 'true'
+      status.textContent = 'The reader stopped. Select the sample again or open another file.'
+    }
     return worker
   }
 
-  const setMode = (next: ScientificDemoMode): void => {
+  const setMode = (next: ScientificDemoMode, id?: Sample): void => {
     mode = next
-    resetDocument()
+    resetDocument(id)
     modeGeneric.setAttribute('aria-selected', String(next === 'generic'))
     modeSurface.setAttribute('aria-selected', String(next === 'surface'))
     modeHyperspectral.setAttribute('aria-selected', String(next === 'hyperspectral'))
@@ -471,56 +535,6 @@ export const startScientificExplorer = (): void => {
               : next === 'mrc'
                 ? 'Load an MRC2014 or CCP4 volume.'
                 : 'Load a CBF or imgCIF detector frame.'
-  }
-
-  const fetchBytes = async (url: string): Promise<ArrayBuffer> => {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error(`Demo data request failed with HTTP ${response.status}`)
-    return response.arrayBuffer()
-  }
-
-  const loadSurfaceSample = async (target: Worker): Promise<void> => {
-    const data = await fetchBytes('../demo-data/scientific/synthetic-afm.gsf')
-    target.postMessage({ type: 'open-gsf', name: 'synthetic-afm.gsf', data }, [data])
-  }
-
-  const loadEnviSample = async (target: Worker): Promise<void> => {
-    const [header, data] = await Promise.all([
-      fetchBytes('../demo-data/scientific/synthetic-hyperspectral.hdr'),
-      fetchBytes('../demo-data/scientific/synthetic-hyperspectral.bin'),
-    ])
-    target.postMessage(
-      {
-        type: 'open-envi',
-        headerName: 'synthetic-hyperspectral.hdr',
-        dataName: 'synthetic-hyperspectral.bin',
-        header,
-        data,
-      },
-      [header, data],
-    )
-  }
-
-  const loadFitsSample = async (target: Worker): Promise<void> => {
-    const data = await fetchBytes('../demo-data/scientific/synthetic-cube.fits')
-    target.postMessage({ type: 'open-fits', name: 'synthetic-cube.fits', data }, [data])
-  }
-
-  const loadClassificationSample = async (target: Worker): Promise<void> => {
-    const [header, data] = await Promise.all([
-      fetchBytes('../demo-data/scientific/synthetic-classification.hdr'),
-      fetchBytes('../demo-data/scientific/synthetic-classification.dat'),
-    ])
-    target.postMessage(
-      {
-        type: 'open-envi',
-        headerName: 'synthetic-classification.hdr',
-        dataName: 'synthetic-classification.dat',
-        header,
-        data,
-      },
-      [header, data],
-    )
   }
 
   const openLocalGsf = (file: File): void => {
@@ -551,6 +565,7 @@ export const startScientificExplorer = (): void => {
 
   const spectralOutput = (channel: number): string => {
     const center = openedMetadata?.channelCenters?.[channel]
+    if (sample === 'apple') return `Index ${channel} of 0–119 · center ${center ?? 'unknown'}`
     return `Band ${channel + 1} of ${openedMetadata?.bands ?? 1}${center == null ? '' : ` · ${center} ${openedMetadata?.wavelengthUnit ?? ''}`}`.trim()
   }
 
@@ -567,7 +582,7 @@ export const startScientificExplorer = (): void => {
       control.max = String(Math.max(0, metadata.bands - 1))
       control.step = '1'
     }
-    wavelength.value = String(Math.floor(metadata.bands / 2))
+    wavelength.value = sample === 'apple' ? '32' : String(Math.floor(metadata.bands / 2))
     red.value = String(Math.min(metadata.bands - 1, Math.floor(metadata.bands * 0.65)))
     green.value = String(Math.min(metadata.bands - 1, Math.floor(metadata.bands * 0.4)))
     blue.value = String(Math.min(metadata.bands - 1, Math.floor(metadata.bands * 0.15)))
@@ -767,6 +782,11 @@ export const startScientificExplorer = (): void => {
     comparisonImage.width = comparisonImage.height = 0
     opened = true
     mode = metadata.mode
+    pins.reset(metadata, sample)
+    canvas.classList.toggle(
+      'pixel-grid',
+      metadata.mode === 'hyperspectral' && metadata.width <= 256,
+    )
     openedMetadata = metadata
     events.hidden = !metadata.events
     if (metadata.events) {
@@ -804,6 +824,13 @@ export const startScientificExplorer = (): void => {
     io.hidden = true
     rangeMin.value = String(metadata.dataMin ?? 0)
     rangeMax.value = String(metadata.dataMax ?? 1)
+    if (sample === 'eagle') {
+      palette.value = 'magma'
+      rangeMode.value = 'explicit'
+      rangeMin.value = '25'
+      rangeMax.value = '235'
+      updateControlVisibility()
+    }
     if (metadata.mode === 'surface') {
       metricPhysical.textContent =
         metadata.physicalWidth === undefined || metadata.physicalHeight === undefined
@@ -821,7 +848,7 @@ export const startScientificExplorer = (): void => {
         metricPhysical.textContent =
           metadata.wavelengthMin === undefined || metadata.wavelengthMax === undefined
             ? 'No spectral axis'
-            : `${metadata.wavelengthMin}–${metadata.wavelengthMax} ${metadata.wavelengthUnit ?? ''}`.trim()
+            : `${metadata.wavelengthMin}–${metadata.wavelengthMax} ${metadata.wavelengthUnit ?? '(unit unspecified)'}`
         metricDetail.textContent = `${metadata.bands} spectral bands`
         setSpectralSliders(metadata)
       }
@@ -888,6 +915,10 @@ export const startScientificExplorer = (): void => {
     if (event.currentTarget !== worker || !isDedicatedWorkerMessage(event)) return
     const response = event.data
     if ('sequence' in response && response.sequence !== renderSequence) return
+    if (response.type === 'pins') {
+      pins.receive(response)
+      return
+    }
     if (response.type === 'crop' || response.type === 'crop-error') {
       if (response.token !== cropToken) return
       prepareCrop.disabled = false
@@ -920,6 +951,9 @@ export const startScientificExplorer = (): void => {
       return
     }
     if (response.type === 'error') {
+      stop.hidden = true
+      pins.hide()
+      retry.hidden = !sample
       if (!opened && openedMetadata) {
         // A rejected switch leaves the previous dataset active in the worker.
         dataset.disabled = fitsHdu.disabled = applyEvents.disabled = false
@@ -971,6 +1005,8 @@ export const startScientificExplorer = (): void => {
     canvas.height = response.height
     context.putImageData(new ImageData(response.pixels, response.width, response.height), 0, 0)
     canvas.hidden = false
+    stop.hidden = retry.hidden = true
+    pins.show(response)
     // A camera image belongs to the dataset and can be reused after a range error.
     comparisonPanel.hidden = comparisonCaption.hidden = comparisonImage.width === 0
     empty.hidden = true
@@ -978,9 +1014,14 @@ export const startScientificExplorer = (): void => {
     status.dataset.error = 'false'
     downloadPng.disabled = false
     status.textContent = 'Rendered locally from native numeric samples.'
-    metricRange.textContent = response.rangeLabel
+    metricRange.textContent =
+      sample === 'hela' && response.probeRange
+        ? heightRange(response.probeRange)
+        : response.rangeLabel
     if (mode === 'generic') metricDimensions.textContent = `${response.width} × ${response.height}`
-    if (response.nativeRangeLabel !== undefined)
+    if (response.heightRange && sample === 'hela')
+      metricNativeRange.textContent = heightRange(response.heightRange)
+    else if (response.nativeRangeLabel !== undefined)
       metricNativeRange.textContent = response.nativeRangeLabel
     io.hidden = !response.fileReads
     if (response.fileReads) {
@@ -990,32 +1031,69 @@ export const startScientificExplorer = (): void => {
     }
     metricTime.textContent = `${response.renderMilliseconds.toFixed(1)} ms`
     selection.hidden = response.selectionLabel === undefined
-    selection.textContent = response.selectionLabel ?? ''
+    selection.textContent =
+      sample === 'apple'
+        ? displayMode.value === 'band'
+          ? `Band index ${wavelength.value} · ${openedMetadata?.bands} bands · header omits wavelength units`
+          : `Band indices R ${red.value}, G ${green.value}, B ${blue.value} · header omits wavelength units`
+        : (response.selectionLabel ?? '')
   }
 
-  modeGeneric.addEventListener('click', () => setMode('generic'))
-  modeSurface.addEventListener('click', () => setMode('surface'))
-  modeHyperspectral.addEventListener('click', () => setMode('hyperspectral'))
-  modeFits.addEventListener('click', () => setMode('fits'))
-  modeMrc.addEventListener('click', () => setMode('mrc'))
-  modeCbf.addEventListener('click', () => setMode('cbf'))
-  const loadSample = (load: (target: Worker) => Promise<void>): void => {
-    const target = beginOpen()
-    void load(target).catch((cause: unknown) => {
+  const loadSample = (id: Sample) => {
+    if (mode !== sampleMode(id)) setMode(sampleMode(id), id)
+    const target = beginOpen(id)
+    const tab = document.querySelector<HTMLElement>(
+      '.scientific-mode-tabs button[aria-selected="true"]',
+    )
+    if (tab?.parentElement && tab.parentElement.scrollWidth > tab.parentElement.clientWidth) {
+      tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 16
+    }
+    pending = new AbortController()
+    stop.hidden = false
+    void openSample(id, target, pending.signal).catch(() => {
       if (target !== worker) return
-      loading.hidden = true
+      pending?.abort()
+      target.terminate()
+      worker = undefined
+      loading.hidden = stop.hidden = true
+      retry.hidden = false
       status.dataset.error = 'true'
-      status.textContent = cause instanceof Error ? cause.message : 'Could not load sample'
+      status.textContent = 'Could not load or verify this sample. Try again or open a local file.'
     })
   }
-  surfaceSample.addEventListener('click', () => loadSample(loadSurfaceSample))
-  enviSample.addEventListener('click', () => loadSample(loadEnviSample))
-  classificationSample.addEventListener('click', () => loadSample(loadClassificationSample))
-  fitsSample.addEventListener('click', () => loadSample(loadFitsSample))
-  gsfFile.addEventListener('change', () => {
-    const file = gsfFile.files?.[0]
-    if (file) openLocalGsf(file)
+  for (const button of examples) {
+    const id = button.dataset.rasterSample
+    if (id && isSample(id)) button.addEventListener('click', () => loadSample(id))
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-apple-index]')) {
+    button.addEventListener('click', () => {
+      wavelength.value = button.dataset.appleIndex ?? '0'
+      wavelength.dispatchEvent(new Event('input'))
+    })
+  }
+  stop.addEventListener('click', () => setMode(mode))
+  retry.addEventListener('click', () => {
+    if (sample) loadSample(sample)
   })
+  modeGeneric.addEventListener('click', () => setMode('generic'))
+  modeSurface.addEventListener('click', () => loadSample('hela'))
+  modeHyperspectral.addEventListener('click', () => loadSample('apple'))
+  modeFits.addEventListener('click', () => loadSample('eagle'))
+  modeMrc.addEventListener('click', () => setMode('mrc'))
+  modeCbf.addEventListener('click', () => setMode('cbf'))
+  for (const [input, open] of [
+    [gsfFile, openLocalGsf],
+    [fitsFile, openLocalFits],
+    [mrcFile, openLocalMrc],
+    [cbfFile, openLocalCbf],
+  ] as const) {
+    input.addEventListener('change', () => {
+      const file = input.files?.[0]
+      // Allow the same file again after switching back to a bundled sample.
+      input.value = ''
+      if (file) open(file)
+    })
+  }
   const updateEnviButton = (): void => {
     openEnviButton.disabled = !enviHeader.files?.[0] || !enviData.files?.[0]
   }
@@ -1025,18 +1103,6 @@ export const startScientificExplorer = (): void => {
     const header = enviHeader.files?.[0]
     const data = enviData.files?.[0]
     if (header && data) openLocalEnvi(header, data)
-  })
-  fitsFile.addEventListener('change', () => {
-    const file = fitsFile.files?.[0]
-    if (file) openLocalFits(file)
-  })
-  mrcFile.addEventListener('change', () => {
-    const file = mrcFile.files?.[0]
-    if (file) openLocalMrc(file)
-  })
-  cbfFile.addEventListener('change', () => {
-    const file = cbfFile.files?.[0]
-    if (file) openLocalCbf(file)
   })
   let selectedFiles: File[] = []
   let selectedPaths: string[] = []
@@ -1125,7 +1191,12 @@ export const startScientificExplorer = (): void => {
     beginSelection()
     worker?.postMessage({ type: 'select-fits-hdu', index: Number(fitsHdu.value) })
   })
-  downloadPng.addEventListener('click', () => worker?.postMessage({ type: 'download-png' }))
+  downloadPng.addEventListener('click', () => {
+    const credit = sample
+      ? document.querySelector<HTMLElement>(`[data-raster-note="${sample}"]`)?.dataset.credit
+      : undefined
+    worker?.postMessage({ type: 'download-png', credit })
+  })
 
   for (const control of [
     displayMode,
@@ -1207,6 +1278,6 @@ export const startScientificExplorer = (): void => {
     status.textContent = 'Drop at least one local scientific file.'
   })
 
-  setMode('surface')
-  loadSample(loadSurfaceSample)
+  const requested = new URLSearchParams(location.search).get('sample')
+  loadSample(isSample(requested) ? requested : 'hela')
 }

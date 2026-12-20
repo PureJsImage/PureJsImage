@@ -25,11 +25,14 @@ import {
   sliceScientificVolume,
   supportsScientificPlaneRead,
 } from '../../../src/scientific/index.ts'
+import { scalarNoData, usableScalar } from '../../../src/scientific/scalar-no-data.ts'
+import { readScalarStrips } from '../../../src/scientific/scalar-strips.ts'
 import { isSignalAxis } from '../../../src/scientific/spectral.ts'
 import { Uint8ArraySink } from '../../../src/sink.ts'
 import { BlobSource, BufferedSource, type ImageSource, MemorySource } from '../../../src/source.ts'
 import { radarView } from './scientific-radar.ts'
 import type {
+  Pin,
   ScientificDemoMode,
   ScientificDemoRenderSettings,
   ScientificOpenedMetadata,
@@ -51,6 +54,9 @@ let cameraDataset: string | undefined
 let latestSequence = 0
 let currentRender: AbortController | undefined
 let currentSpectrum: AbortController | undefined
+let currentPins: AbortController | undefined
+const pinTraces = new Map<string, Float64Array>()
+let probePlane: ScientificPlaneMeasurement['selection'] | undefined
 let currentCrop: AbortController | undefined
 let generation = 0
 let latestDisplay:
@@ -187,6 +193,7 @@ const beginDataset = (opened: ScientificDataset, bytes: number, id: string): voi
       : undefined
   dataset = opened
   sourceBytes = bytes
+  pinTraces.clear()
   generation += 1
   rangeCache.clear()
   latestDisplay = undefined
@@ -863,6 +870,9 @@ const render = async (
   let displayHeight = viewport?.height ?? displayY.length
   const channelId = channelAxis(displayed)?.id
   let pixels: Uint8ClampedArray<ArrayBuffer>
+  probePlane = undefined
+  let probeRange: readonly [number, number] | undefined
+  let heightRange: readonly [number, number] | undefined
   let rangeLabel: string
   let selectionLabel: string | undefined
   let nativeRangeLabel: string | undefined
@@ -988,6 +998,28 @@ const render = async (
     pixels = rendered.pixels
     rangeLabel = `${rendered.measurement.range.min.toPrecision(6)}–${rendered.measurement.range.max.toPrecision(6)}`
     if (settings.rangeMode === 'dataset') nativeRangeLabel = rangeLabel
+    // Preserve the selected native plane for two bounded reads. Never sample the PNG.
+    if (
+      !genericDocument &&
+      !depth &&
+      ['purejsimage/gsf', 'purejsimage/envi', 'purejsimage/fits'].includes(openedDocument.reader.id)
+    ) {
+      const { range } = rendered.measurement
+      probeRange = [range.min, range.max]
+      if (
+        settings.measureHeightSpan &&
+        openedDocument.reader.id === 'purejsimage/gsf' &&
+        displayWidth * displayHeight <= 100_000
+      ) {
+        const full = await measuredRange(active, signal, displayAxes, selectedIndices, {
+          ...settings,
+          rangeMode: 'dataset',
+        })
+        heightRange = [full.range.min, full.range.max]
+      }
+      if (signal.aborted || sequence !== latestSequence) return
+      probePlane = rendered.measurement.selection
+    }
     if (genericDocument) {
       const labels = Object.entries(genericIndices).map(
         ([axisId, index]) => `${axis(active, axisId)?.name ?? axisId} index ${index}`,
@@ -1038,6 +1070,8 @@ const render = async (
       renderMilliseconds: performance.now() - started,
       ...(fileReads ? { fileReads } : {}),
       rangeLabel,
+      ...(probeRange ? { probeRange } : {}),
+      ...(heightRange ? { heightRange } : {}),
       ...(selectionLabel === undefined ? {} : { selectionLabel }),
       ...(nativeRangeLabel === undefined ? {} : { nativeRangeLabel }),
     },
@@ -1046,7 +1080,75 @@ const render = async (
   if (cameraDataset) await cameraImage(openedDocument, cameraDataset, sequence, signal)
 }
 
-const downloadPng = async (): Promise<void> => {
+const readPins = async (
+  request: Extract<ScientificWorkerRequest, { type: 'pins' }>,
+  signal: AbortSignal,
+) => {
+  const { sequence, token, pins } = request
+  const active = dataset
+  const plane = probePlane
+  if (!active || !plane || sequence !== latestSequence) return
+  const missing = scalarNoData(active.descriptor, plane.resolutionLevel)
+  const sample = async ([x, y]: Pin) => {
+    for await (const strip of readScalarStrips(active, {
+      ...plane,
+      signal,
+      x,
+      y,
+      width: 1,
+      height: 1,
+    })) {
+      const raw = strip.data[0] ?? Number.NaN
+      return usableScalar(raw, missing) ? raw : Number.NaN
+    }
+    return Number.NaN
+  }
+  try {
+    // Only the bundled 64 × 64 apple needs traces. A band change reuses both point reads.
+    if (request.traces && channelAxis(active)?.length === 120) {
+      const axis = channelAxis(active)
+      const channel = plane.fixedIndices.find((index) => index.axisId === axis?.id)
+      if (!axis || !channel) throw new Error('Choose one ENVI band to compare spectra.')
+      const trace = async ([x, y]: Pin) => {
+        const key = `${x},${y}`
+        const cached = pinTraces.get(key)
+        if (cached) return cached
+        const { values } = await readRegionSpectrum(active, {
+          signal,
+          displayAxes: plane.displayAxes,
+          fixedIndices: [],
+          spectralAxis: axis.id,
+          x,
+          y,
+          width: 1,
+          height: 1,
+          reduction: 'mean',
+        })
+        signal.throwIfAborted()
+        if (pinTraces.size >= 4) pinTraces.clear()
+        pinTraces.set(key, values)
+        return values
+      }
+      const a = await trace(pins[0])
+      const b = await trace(pins[1])
+      if (!signal.aborted)
+        post({
+          type: 'pins',
+          token,
+          sequence,
+          traces: [a, b],
+          values: [a[channel.index] ?? Number.NaN, b[channel.index] ?? Number.NaN],
+        })
+      return
+    }
+    const values: [number, number] = [await sample(pins[0]), await sample(pins[1])]
+    if (!signal.aborted) post({ type: 'pins', token, sequence, values })
+  } catch (error) {
+    if (!signal.aborted) post({ type: 'pins', token, sequence, values: errorMessage(error) })
+  }
+}
+
+const downloadPng = async (credit?: string): Promise<void> => {
   const sequence = latestSequence
   const display = latestDisplay
   if (!display) throw new Error('Render a scientific display before downloading it')
@@ -1074,7 +1176,23 @@ const downloadPng = async (): Promise<void> => {
     ),
   })
   await encoder.finish()
-  const data = Uint8Array.from(sink.toUint8Array())
+  const png = sink.toUint8Array()
+  let data: Uint8Array<ArrayBuffer>
+  if (credit) {
+    // Insert a UTF-8 attribution chunk immediately before our encoder's final IEND.
+    const { writeChunk } = await import('../../../src/codecs/png-encode.ts')
+    const note = new Uint8ArraySink()
+    await writeChunk(note, 'iTXt', new TextEncoder().encode(`Description\0\0\0\0\0${credit}`))
+    const chunk = note.toUint8Array()
+    data = new Uint8Array(png.length + chunk.length)
+    data.set(png.subarray(0, -12))
+    data.set(chunk, png.length - 12)
+    data.set(png.subarray(-12), data.length - 12)
+  } else
+    data =
+      png.buffer instanceof ArrayBuffer
+        ? new Uint8Array(png.buffer, png.byteOffset, png.byteLength)
+        : Uint8Array.from(png)
   post({ type: 'png', sequence, data }, [data.buffer])
 }
 
@@ -1104,6 +1222,12 @@ const regionSpectrum = async (
 }
 
 export function receive(request: ScientificWorkerRequest): void {
+  if (request.type === 'render' || request.type === 'pins') currentPins?.abort()
+  if (request.type === 'pins') {
+    currentPins = new AbortController()
+    void readPins(request, currentPins.signal)
+    return
+  }
   if (request.type === 'cancel-crop') {
     currentCrop?.abort()
     return
@@ -1162,7 +1286,7 @@ export function receive(request: ScientificWorkerRequest): void {
   else if (request.type === 'select-fits-hdu') operation = selectFitsHdu(request.index)
   else if (request.type === 'select-dataset') operation = selectDataset(request.id)
   else if (request.type === 'select-events') operation = selectEvents(request)
-  else if (request.type === 'download-png') operation = downloadPng()
+  else if (request.type === 'download-png') operation = downloadPng(request.credit)
   else {
     const controller = new AbortController()
     currentRender = controller

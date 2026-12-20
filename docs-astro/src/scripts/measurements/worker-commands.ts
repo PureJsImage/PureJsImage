@@ -105,7 +105,8 @@ export function stackCommand(value: unknown): StackRequest {
   const task = recordValue(value, 'Stack command')
   switch (task.action) {
     case 'open':
-      return { action: 'open', file: file(task.file) }
+    case 'open-dendrites':
+      return { action: task.action, file: file(task.file) }
     case 'inspect':
       return { action: 'inspect', selection: stackSelection(task.selection) }
     case 'cancel':

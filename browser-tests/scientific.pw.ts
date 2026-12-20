@@ -63,6 +63,15 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
     'Rendered locally from native numeric samples.',
     { timeout: 15_000 },
   )
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('300 × 300')
+  await expect(page.locator('#pin-summary')).toContainText('Full span 141.60 nm')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('1337.99 – 1372.60 nm')
+  await expect(page.locator('#scientific-metric-native-range')).toHaveText('1288.22 – 1429.81 nm')
+  await expect(page.locator('#pin-difference')).toHaveText('7.81 nm')
+  await page.locator('#pin-a').press('ArrowRight')
+  await expect(page.locator('#pin-pos-a')).toHaveText('(145, 81)')
+  await page.getByRole('button', { name: 'Practice with a synthetic mound' }).click()
+  await expect(page).toHaveURL(/\?sample=mound$/)
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('128 × 96')
   await expect(page.locator('#scientific-metric-physical')).toContainText('12.8 µm × 9.6 µm')
   await expect(page.locator('#scientific-metric-samples')).toContainText('float32 · m')
@@ -80,9 +89,23 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
   })
   await expect(page.locator('#scientific-metric-name')).toContainText('local-surface.gsf')
   await expect(page.locator('#scientific-metric-bytes-label')).toHaveText('Source size')
+  await expect(page.locator('#scientific-gsf-file')).toHaveValue('')
+  await expect(page.locator('[data-raster-note="hela"]')).toBeHidden()
+  await expect(page).toHaveURL(/\/scientific\/$/)
 
   await page.getByRole('tab', { name: 'ENVI raster' }).click()
+  await expect(page.locator('#pin-traces')).toBeVisible()
+  const desktop = page.viewportSize()
+  if (!desktop) throw new Error('Missing viewport')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.scientific-images + #pin-traces')).toBeVisible()
+  await page.getByRole('button', { name: 'Band 0', exact: true }).click()
+  await expect(page.locator('#scientific-selection')).toContainText('header omits wavelength units')
+  await expect(page.locator('#pin-value-a')).toHaveText('-0.00054830592')
+  await page.setViewportSize(desktop)
+  await expect(page.locator('.scientific-sidebar #pin-traces')).toBeVisible()
   await page.getByRole('button', { name: 'Load synthetic ENVI cube' }).click()
+  await expect(page.locator('#pin-traces')).toBeHidden()
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('96 × 64 × 16')
   await expect(page.locator('#scientific-metric-detail')).toHaveText('16 spectral bands')
   await expect(page.locator('#scientific-metric-bytes-label')).toHaveText('Source size')
@@ -106,9 +129,15 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
     readFile('docs-astro/public/demo-data/scientific/synthetic-hyperspectral.bin'),
   ])
   const institutionalHeader = Buffer.from(
-    header.toString('utf8').replace('header offset = 0\n', ''),
+    header
+      .toString('utf8')
+      .replace('header offset = 0\n', '')
+      .replace('data ignore value = 0', 'data ignore value = 65535'),
     'utf8',
   )
+  // The two default pins land on row 32 of band 8 in this BIL file.
+  data.writeUInt16LE(65535, 2 * (32 + 96 * (8 + 16 * 32)))
+  data.writeUInt16LE(2, 2 * (64 + 96 * (8 + 16 * 32)))
   await page.locator('#scientific-envi-header').setInputFiles({
     name: 'M3G20081129T171431_V03_RDN.HDR.txt',
     mimeType: 'text/plain',
@@ -125,8 +154,14 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
     'M3G20081129T171431_V03_RDN.HDR.txt + local-cube.bin',
   )
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('96 × 64 × 16')
+  await expect(page.locator('#pin-value-a')).toHaveText('missing')
+  await expect(page.locator('#pin-value-b')).toHaveText('2')
+  await expect(page.locator('#pin-difference')).toHaveText('missing')
 
   await page.getByRole('tab', { name: 'FITS image arrays' }).click()
+  await expect(page.locator('#pin-pos-a')).toHaveText('(871, 728)')
+  await expect(page.locator('#pin-value-a')).toHaveText('121.86143')
+  await expect(page.locator('#pin-value-b')).toHaveText('55.28722')
   await page.getByRole('button', { name: 'Load synthetic FITS cube' }).click()
   await expect(page.locator('#scientific-metric-name')).toHaveText('synthetic-cube.fits')
   await expect(page.locator('#scientific-metric-detail')).toHaveText(

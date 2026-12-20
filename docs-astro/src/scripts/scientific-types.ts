@@ -11,6 +11,7 @@ export type ScientificDemoRangeMode = 'dataset' | 'percentile' | 'explicit'
 export type ScientificDemoDisplayMode = 'band' | 'composite'
 
 export interface ScientificDemoRenderSettings {
+  readonly measureHeightSpan?: boolean
   readonly displayMode: ScientificDemoDisplayMode
   readonly palette: ScientificPalette
   readonly rangeMode: ScientificDemoRangeMode
@@ -55,6 +56,8 @@ export interface ScientificCrop extends SpectrumRegion {
   readonly resolutionLevel: number
 }
 
+export type Pin = readonly [x: number, y: number]
+
 export type ScientificWorkerRequest =
   | {
       readonly type: 'open-generic'
@@ -76,7 +79,14 @@ export type ScientificWorkerRequest =
   | { readonly type: 'open-cbf'; readonly name: string; readonly data: ArrayBuffer | File }
   | { readonly type: 'select-fits-hdu'; readonly index: number }
   | { readonly type: 'select-dataset'; readonly id: string }
-  | { readonly type: 'download-png' }
+  | { readonly type: 'download-png'; readonly credit?: string }
+  | {
+      readonly type: 'pins'
+      readonly sequence: number
+      readonly token: number
+      readonly pins: readonly [Pin, Pin]
+      readonly traces: boolean
+    }
   | {
       readonly type: 'select-events'
       readonly fromUs: number
@@ -174,6 +184,13 @@ export interface ScientificOpenedMetadata {
 
 export type ScientificWorkerResponse =
   | {
+      readonly type: 'pins'
+      readonly sequence: number
+      readonly token: number
+      readonly values: readonly [number, number] | string
+      readonly traces?: readonly [Float64Array, Float64Array]
+    }
+  | {
       readonly type: 'crop'
       readonly token: number
       readonly npy: Uint8Array<ArrayBuffer>
@@ -204,6 +221,8 @@ export type ScientificWorkerResponse =
       readonly renderMilliseconds: number
       readonly fileReads?: { readonly bytes: number; readonly count: number }
       readonly rangeLabel: string
+      readonly probeRange?: readonly [number, number]
+      readonly heightRange?: readonly [number, number]
       readonly selectionLabel?: string
       readonly nativeRangeLabel?: string
     }

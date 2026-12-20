@@ -4,19 +4,26 @@ import {
 } from '../../../../examples/verified-measurements/memory-zarr.ts'
 import { createScientificFileContext } from '../../../../src/scientific/browser.ts'
 import type { ScientificDataset } from '../../../../src/scientific/dataset.ts'
+import { inflateBlock } from '../../../../src/scientific/formats/deflate-block.ts'
 import {
   type OmeZarrSink,
   type OmeZarrStackPlan,
   preflightOmeZarrStack,
   writeOmeZarrStack,
 } from '../../../../src/scientific/ome-zarr/index.ts'
+import { digest } from '../../../../src/scientific/ome-zarr/verify.ts'
 import { lifReader } from '../../../../src/scientific/readers/lif.ts'
 import { readRasterSample, validateRasterBlock } from '../../../../src/scientific/samples.ts'
+import { BufferedSource } from '../../../../src/source.ts'
 import { isDedicatedWorkerMessage } from '../worker-message.ts'
 import { storeZip } from './archive.ts'
 import { folderDestination, isStackChunk } from './conversion-folder.ts'
 import {
   chunkLimit,
+  dendritesBytes,
+  dendritesCompressed,
+  dendritesCredit,
+  dendritesHash,
   folderPayloadLimit,
   memoryPayloadLimit,
   type StackPhase,
@@ -32,16 +39,33 @@ function send(reply: StackReply) {
   globalThis.postMessage(reply, { transfer })
 }
 
-async function openSource(file: File, signal: AbortSignal) {
-  const { primary } = createScientificFileContext(file, { id: 'primary', signal })
+async function openDendrites(file: File, signal: AbortSignal) {
+  if (file.size !== dendritesCompressed) throw new Error('Unexpected Leica example size.')
+  const gzip = new Uint8Array(await file.arrayBuffer())
+  if ((await digest(gzip, { signal })) !== dendritesHash)
+    throw new Error('The Leica example has changed. Retry or use a local LIF.')
+  const bytes = new Uint8Array(dendritesBytes)
+  await inflateBlock('Leica example', gzip, bytes, signal, 'gzip')
+  return new File([bytes], 'dendrites.lif')
+}
+
+async function openSource(file: File, signal: AbortSignal, dendrites = false) {
+  const input = dendrites ? await openDendrites(file, signal) : file
+  const primary = createScientificFileContext(input, { id: 'primary', signal }).primary
+  // A tiled conversion of Project007 otherwise performs over 57,000 Blob reads.
+  // Keep four 64 KiB regions for large files. Leave small inputs unbuffered
+  // so File reads still let the worker process cancellation messages.
+  const region = 64 * 1024
+  const source =
+    input.size > 4 * region ? new BufferedSource(primary.source, region) : primary.source
   const cost = { reads: 0, bytes: 0 }
   const doc = await lifReader.open({
     primary: {
       ...primary,
       source: {
-        size: primary.source.size,
+        size: source.size,
         async read(offset, length, options) {
-          const bytes = await primary.source.read(offset, length, options)
+          const bytes = await source.read(offset, length, options)
           cost.reads++
           cost.bytes += bytes.length
           return bytes
@@ -54,7 +78,7 @@ async function openSource(file: File, signal: AbortSignal) {
     await doc.close?.()
     throw new Error('Choose a Leica LIF with 1 to 1,024 datasets.')
   }
-  return { doc, cost }
+  return { doc, cost, dendrites }
 }
 
 type Source = Awaited<ReturnType<typeof openSource>>
@@ -62,6 +86,7 @@ type Destination = ReturnType<typeof memoryZarrSink> | ReturnType<typeof folderD
 interface Checkpoint {
   readonly target: Destination
   readonly selection: StackSelection
+  readonly credit?: Uint8Array
   stored: number
   identified: boolean
 }
@@ -78,9 +103,18 @@ async function readPreview(
   signal: AbortSignal,
 ): Promise<StackPreview> {
   const axis = (id: string) => dataset.descriptor.axes.find((axis) => axis.id === id)
-  const width = Math.min(240, axis('x')?.length ?? 0)
-  const height = Math.min(160, axis('y')?.length ?? 0)
-  const values = new Float64Array(width * height)
+  const columns = axis('x')?.length ?? 0
+  const rows = axis('y')?.length ?? 0
+  // A full 512² byte plane fits in less space than the fixed float64 preview.
+  const native =
+    dataset.descriptor.sampleType === 'uint8' &&
+    columns >= 8 &&
+    rows >= 8 &&
+    columns <= 512 &&
+    rows <= 512
+  const width = native ? columns : Math.min(240, columns)
+  const height = native ? rows : Math.min(160, rows)
+  const values = native ? new Uint8Array(width * height) : new Float64Array(width * height)
   let count = 0
   for await (const block of dataset.readPlane({
     displayAxes: ['x', 'y'],
@@ -284,7 +318,13 @@ async function convert(
       totalBytesRead: input.cost.bytes,
       matches,
       elapsed: performance.now() - started,
-      ...(memory ? { archive: storeZip(target.objects) } : {}),
+      ...(memory
+        ? {
+            archive: storeZip(
+              run.credit ? new Map(target.objects).set('README.txt', run.credit) : target.objects,
+            ),
+          }
+        : {}),
     })
   } finally {
     await doc.close?.()
@@ -293,16 +333,21 @@ async function convert(
 
 async function processRequest(request: StackRequest, controller: AbortController) {
   const { signal } = controller
-  if (request.action === 'open') {
+  if (request.action === 'open' || request.action === 'open-dendrites') {
     if (checkpoint) throw new Error('Resume or discard the current checkpoint first.')
     await source?.doc.close?.()
     source = undefined
-    source = await openSource(request.file, signal)
+    source = await openSource(request.file, signal, request.action === 'open-dendrites')
     const series = source.doc.datasets.find((item) => item.id === 'Scan') ?? source.doc.datasets[0]
     if (!series) throw new Error('No series found in this file.')
     return inspect(
       source,
-      { dataset: series.id, channel: 0, depth: 0, conversion: { fidelity: 'strict' } },
+      {
+        dataset: series.id,
+        channel: source.dendrites ? 1 : 0,
+        depth: source.dendrites ? 3 : 0,
+        conversion: { fidelity: 'strict' },
+      },
       signal,
     )
   }
@@ -310,9 +355,16 @@ async function processRequest(request: StackRequest, controller: AbortController
   if (request.action === 'inspect') return inspect(source, request.selection, signal)
   if (request.action === 'start') {
     if (checkpoint) throw new Error('The destination already has a checkpoint.')
+    const credit = source.dendrites
+      ? new TextEncoder().encode(
+          dendritesCredit +
+            'Converted to OME-Zarr in C, Z, Y, X order. See purejsimage.json for metadata changes.\n',
+        )
+      : undefined
     checkpoint = {
       selection: request.selection,
-      target: request.folder ? folderDestination(request.folder) : memoryZarrSink(),
+      target: request.folder ? folderDestination(request.folder, credit) : memoryZarrSink(),
+      ...(credit ? { credit } : {}),
       stored: 0,
       identified: false,
     }

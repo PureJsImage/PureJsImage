@@ -26,7 +26,7 @@ const guides = [
     href: '/scientific/eds/',
     title: 'EDS maps and spectra from Bruker BCF files',
     description:
-      'Measure a peak ratio on a BCF map. Compare a pixel spectrum with the stored total and see when missing data prevents a spatial measurement.',
+      'Inspect the Apollo 17 lunar soil image and its stored spectrum. Compare a pixel with the whole field on a complete practice BCF map.',
     keywords: 'EDX energy dispersive spectroscopy X-ray counts keV spectrum images alignment',
   },
   {
@@ -41,7 +41,7 @@ const guides = [
     href: '/scientific/patches/',
     title: 'Predict on patches and stitch the result',
     description:
-      'Stream typed patches from a scientific image. Choose spacing, overlap and padding. Put scores or labels back into the original image coordinates.',
+      'Reassemble fluorescence and manual labels from overlapping patches. Check a nucleus at a seam, count changed pixels and inspect the difference.',
     keywords:
       'planPatches readPatches predict tiled TIFF SVS stitching halo overlapping seam ownership HWC CHW whole slide',
   },
@@ -49,7 +49,7 @@ const guides = [
     href: '/scientific/edax/',
     title: 'Read EDAX SPD counts and SPC spectra',
     description:
-      'Choose an EDAX TEAM map, an SPC energy axis and IPR pixel spacing. Repeat a region measurement on a real Allende meteorite scan.',
+      'Compare two regions of an alloy across energy windows. Open an EDAX SPD map and SPC spectrum, or repeat the local Allende measurement.',
     keywords:
       'EDAX Genesis EDS EDX XRF SPD IPR detector bins companions spectrum energy microscopy keV',
   },
@@ -79,7 +79,8 @@ const guides = [
     title: 'OME-Zarr writer for calibrated stacks',
     description:
       'Convert a Leica LIF stack to OME-Zarr, inspect metadata changes, resume an interrupted export and compare channel samples at their physical positions.',
-    keywords: 'NGFF 0.4 Zarr v2 CZYX channels microscopy conversion write export preflight',
+    keywords:
+      'Leica dendrites NGFF 0.4 Zarr v2 CZYX channels microscopy conversion write export preflight',
   },
   {
     href: '/scientific/reproducibility/',

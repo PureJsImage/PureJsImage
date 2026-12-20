@@ -1,0 +1,16 @@
+ENVI
+description = {Image 76 manual nuclei by Johanna Jukkala and Guillaume Jacquemet (2023).
+Source: https://doi.org/10.5281/zenodo.7949940
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+PureJsImage cropped at 80,80 and merged all nonzero IDs into one class.}
+samples = 256
+lines = 256
+bands = 1
+header offset = 0
+file type = ENVI Classification
+data type = 1
+interleave = bsq
+byte order = 0
+classes = 2
+class names = { Background, Nucleus }
+class lookup = { 22, 26, 53, 89, 232, 196 }

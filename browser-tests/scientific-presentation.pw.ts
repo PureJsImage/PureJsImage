@@ -24,7 +24,7 @@ test('keeps the scientific explorer screenshot and mode tabs inside the page', a
 
   const figure = page.locator('.scientific-explain-figure')
   await expect(figure.getByRole('img')).toBeVisible()
-  await expect(figure.locator('figcaption')).toContainText('uint16')
+  await expect(figure.locator('figcaption')).toContainText('float32')
   await boxInsideViewport(page, '.scientific-explain-figure', 1440)
   await boxInsideViewport(page, '.scientific-explain-figure img', 1440)
 

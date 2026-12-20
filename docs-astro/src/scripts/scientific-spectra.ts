@@ -1,8 +1,8 @@
 import type { RegionSpectrum } from '../../../src/scientific/index.ts'
 import type {
   ScientificCrop,
-  SpectrumRegion,
   ScientificWorkerResponse,
+  SpectrumRegion,
 } from './scientific-types.ts'
 
 interface Trace {
@@ -28,7 +28,7 @@ const between = (start: Point, end: Point): SpectrumRegion => ({
 const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n))
 
 // The image has object-fit: contain. Ignore letterboxing on both axes.
-const imageBox = (image: HTMLCanvasElement) => {
+export const imageBox = (image: HTMLCanvasElement) => {
   const box = image.getBoundingClientRect()
   const scale = Math.min(box.width / image.width, box.height / image.height)
   return {
