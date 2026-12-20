@@ -1,0 +1,13 @@
+ENVI
+description = {Manual nuclei from Jukkala and Jacquemet, Zenodo 7949940, CC BY 4.0. Crop at 80,80. Nonzero IDs merged.}
+samples = 256
+lines = 256
+bands = 1
+header offset = 0
+file type = ENVI Classification
+data type = 1
+interleave = bsq
+byte order = 0
+classes = 2
+class names = { Background, Nucleus }
+class lookup = { 22, 26, 53, 89, 232, 196 }

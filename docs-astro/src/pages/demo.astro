@@ -1,6 +1,54 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro'
 
+const experiments = [
+  {
+    id: 'hela',
+    action: 'Compare two heights on a cell',
+    info: 'HeLa section · Original GSF · 360 KB',
+    search: 'topography microscopy s-snom surface afm hela',
+    author: 'Marxer et al.',
+    href: '/scientific/?sample=hela',
+    credit: 'SOURCES.md#hela-section',
+  },
+  {
+    id: 'apple',
+    action: 'Compare two apple spectra',
+    info: '120 bands · Original ENVI pair · 1.97 MB',
+    search: 'hyperspectral cube apple skin flesh bsq',
+    author: 'Jurewicz et al.',
+    href: '/scientific/?sample=apple',
+    credit: 'SOURCES.md#apple-skin-and-flesh',
+  },
+  {
+    id: 'leica',
+    action: 'Convert a Leica stack to OME-Zarr',
+    info: 'Dendrites · Single-series LIF extract · 1.53 MB',
+    search: 'microscopy z stack project007',
+    author: '© Peter Zentis, University of Cologne',
+    href: '/scientific/ome-zarr-writing/?sample=leica#conversion-lab',
+    credit: 'leica/SOURCES.md',
+  },
+  {
+    id: 'patches',
+    action: 'Find a nucleus crossing four tiles',
+    info: 'Image 76 · Two original TIFFs in a ZIP · 1.33 MB',
+    search: 'microscopy segmentation fluorescence patch mask labels nuclei stardist',
+    author: 'Jukkala and Jacquemet',
+    href: '/scientific/patches/#image76',
+    credit: 'patches/SOURCES.md',
+  },
+  {
+    id: 'alloy',
+    action: 'Compare two regions in an alloy',
+    info: 'EDAX counts · NRRD crop · 373 KB',
+    search: 'eds detector spd spc spectra energy',
+    author: 'Jiří Kozlík',
+    href: '/scientific/edax/#alloy',
+    credit: 'alloy/SOURCES.md',
+  },
+]
+
 const converter = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -58,7 +106,7 @@ const converter = `<!doctype html>
           <h1 id="workspace-title">View and convert images locally</h1>
           <p>Drop a file to zoom in and save a PNG clip. Choose <strong>Convert</strong> to resize it or change formats. Building your own converter? <a href="#webp-example">Copy the HTML example</a>.</p>
         </div>
-        <p class="demo-local-summary"><strong>No server upload</strong><span>Your files stay in this tab. Public samples load from their named source only when you click Open here.</span></p>
+        <p class="demo-local-summary"><strong>No server upload</strong><span>Your files stay in this tab. Choose a scientific example to open its explorer, or select Open here to try a file in this viewer.</span></p>
       </div>
     </section>
 
@@ -76,13 +124,22 @@ const converter = `<!doctype html>
             <section class="demo-example-panel" aria-labelledby="demo-example-title">
               <header>
                 <div><p class="demo-card-kicker">Public sample files</p><h2 id="demo-example-title">Sample library</h2></div>
-                <span>26 files</span>
+                <span>{26 + experiments.length} samples</span>
               </header>
               <label class="demo-sample-search">
                 <span>Search samples</span>
                 <input id="demo-sample-search" type="search" placeholder="electron microscopy, OME, GeoTIFF, 12-bit…" autocomplete="off">
               </label>
               <div class="demo-example-list" aria-live="polite">
+                {experiments.map(({id, action, info, search, href, author, credit}) => (
+                  <article class="demo-sample-card" data-demo-sample-card data-sample-search={`scientific ${search}`}>
+                    <a class="demo-sample-summary experiment" href={href}>
+                      <img src={`/demo-data/scientific/${id}/thumb.webp`} alt="" width="58" height="58" loading="lazy" decoding="async" />
+                      <span><strong>{action}</strong><small>{info}</small></span>
+                    </a>
+                    <div class="demo-sample-actions"><a href={`/demo-data/scientific/${credit}`}>{author} · CC BY 4.0</a></div>
+                  </article>
+                ))}
                 <article class="demo-sample-card" data-demo-sample-card data-sample-search="real biological microscopy c elegans embryo tubulin histone gfp time series ome tiff channel 1">
                   <div class="demo-sample-summary"><span aria-hidden="true">CELL</span><span><strong>C. elegans embryo time series · channel 1</strong><small>Actual biological sample · 20 timepoints · 5.09 MiB · multiphoton OME-TIFF</small></span></div>
                   <div class="demo-sample-actions"><a href="https://downloads.openmicroscopy.org/images/OME-TIFF/2016-06/tubhiswt-3D/tubhiswt_C0.ome.tif" target="_blank" rel="noreferrer" download="tubhiswt_C0.ome.tif">Download, then drop ↗</a><a href="https://docs.openmicroscopy.org/ome-model/6.3.1/ome-tiff/data.html#biological-datasets" target="_blank" rel="noreferrer">OME Consortium · CC BY 4.0 ↗</a></div>
@@ -251,7 +308,7 @@ const converter = `<!doctype html>
                 </article>
                 <p class="demo-sample-empty" id="demo-sample-empty" hidden>No sample names match that search.</p>
               </div>
-              <p class="demo-example-status" id="demo-example-status" role="status" aria-live="polite">26 public sample files. Open verified CORS-enabled files here, or download source-hosted datasets and drop them above.</p>
+              <p class="demo-example-status" id="demo-example-status" role="status" aria-live="polite">Choose an explorer, open a file here or download it and drop it above.</p>
             </section>
           </aside>
 
@@ -485,6 +542,9 @@ const converter = `<!doctype html>
 <script is:inline src="../assets/demo-app.js" type="module"></script>
 </SiteLayout>
 <style>
+  .experiment { grid-template-columns: 58px minmax(0,1fr); }
+  .experiment img { display:block; border-radius:9px; }
+  .experiment strong { text-decoration:underline; text-underline-offset:3px; }
   #webp-example {
     align-items: start;
   }

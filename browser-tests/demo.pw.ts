@@ -332,7 +332,12 @@ test('searches the expanded scientific sample library and keeps JPEG 2000 in the
   await page.goto('/demo/')
   await page.waitForFunction(() => window.pureJsImageDemoReady === true)
 
-  await expect(page.locator('[data-demo-sample-card]')).toHaveCount(26)
+  await expect(page.locator('[data-demo-sample-card]')).toHaveCount(31)
+  await page.locator('#demo-sample-search').fill('hyperspectral')
+  await expect(page.getByRole('link', { name: 'Compare two apple spectra' })).toHaveAttribute(
+    'href',
+    '/scientific/?sample=apple',
+  )
   await expect(page.locator('a[href*="bioformats-artificial"]')).toHaveCount(0)
   await page.locator('#demo-sample-search').fill('electron microscopy')
   await expect(page.locator('[data-demo-sample-card]:visible')).toHaveCount(6)

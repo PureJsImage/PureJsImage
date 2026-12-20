@@ -1320,7 +1320,7 @@ const filterSamples = (): void => {
   sampleEmpty.hidden = visible !== 0
   exampleStatus.textContent =
     query === ''
-      ? `${sampleCards.length} public sample files. Open verified CORS-enabled files here, or download source-hosted datasets and drop them above.`
+      ? `${sampleCards.length} public samples. Choose an explorer, open a file here or download it and drop it above.`
       : `${visible} sample${visible === 1 ? '' : 's'} match “${sampleSearch.value.trim()}”.`
 }
 
