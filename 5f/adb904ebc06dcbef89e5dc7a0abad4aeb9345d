@@ -1,0 +1,25 @@
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_d479efa9d390ad 92-93,357-371
+src/analysis/measurements/build-id.generated.ts
+  s_22743e60985eff::t_47c443bbac41ad 5
+src/scientific/npy-export.ts
+  s_22743e60985eff::t_b6760ba8fcf071 83-85
+tests/registered-bundle.test.ts
+  s_22743e60985eff::t_ad7784e285fb0d 64-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5fadb904ebc06dcbef89e5dc7a0abad4aeb9345d",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
