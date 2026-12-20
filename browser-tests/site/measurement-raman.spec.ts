@@ -339,6 +339,12 @@ test('@smoke measure spatial EDS counts and recover from a partial map and absen
   page,
 }) => {
   await page.goto('/scientific/eds/')
+  const sum = page.locator('#lunar-sum')
+  await expect(page.locator('#lunar-total')).toContainText('126,948 counts · 2,048 channels')
+  await expect(sum).toContainText('13,040 counts · Channels 410–429')
+  await page.locator('#lunar-start').press('ArrowRight')
+  await expect(sum).toContainText('12,727 counts · Channels 411–430')
+  await expect(page.locator('#lunar-note')).toContainText('Every row')
   await ready(page)
   await expect(control(page, 'info')).toContainText('Spatial events 70,261 · Stored total 70,261')
   await expect(control(page, 'out-2')).toHaveText('0.6')
