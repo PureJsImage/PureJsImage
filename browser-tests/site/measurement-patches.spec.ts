@@ -47,7 +47,14 @@ test('reconstruct local TIFF labels across four cores and at a clipped edge afte
   await expect(control('uncovered')).toHaveText('0')
   await control('stitched').click()
   await control('zoom').click()
-  for (let i = 0; i < 3; i++) await control('canvas').press('Shift+ArrowRight')
+  await control('canvas').press('Shift+ArrowRight')
+  await control('canvas').dispatchEvent('pointermove', {
+    pointerType: 'mouse',
+    movementX: 0,
+    movementY: 0,
+  })
+  await expect(control('position')).toContainText('(216, 208)')
+  for (let i = 0; i < 2; i++) await control('canvas').press('Shift+ArrowRight')
   for (let i = 0; i < 2; i++) await control('canvas').press('Shift+ArrowDown')
   await expect(control('position')).toHaveText('(228, 224) · Signal 57572 → 57572 · ID 254 → 254')
   await control('difference').click()

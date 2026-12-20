@@ -30,6 +30,7 @@ export function startPatches() {
     outlines = input('outlines'),
     seams = input('seams')
   let active: Worker | undefined, data: Reconstruction | undefined
+  let keyboardCursor = false
   let selection: Selection = 'image76'
   let mode: Mode = 'original',
     whole = false,
@@ -184,6 +185,7 @@ export function startPatches() {
     data = result
     const { width, height, mask, changed, uncovered, foreground, before, after } = result
     mode = 'original'
+    keyboardCursor = false
     whole = false
     focus = 0
     image.checked = outlines.checked = seams.checked = true
@@ -272,6 +274,16 @@ export function startPatches() {
     showCrossing()
   }
   canvas.onpointerdown = canvas.onpointermove = (event) => {
+    // Keyboard focus can scroll the image under a stationary mouse in WebKit.
+    if (
+      keyboardCursor &&
+      event.type === 'pointermove' &&
+      event.pointerType === 'mouse' &&
+      !event.movementX &&
+      !event.movementY
+    )
+      return
+    keyboardCursor = false
     const rect = canvas.getBoundingClientRect()
     inspect(
       Math.floor(((event.clientX - rect.left) * canvas.width) / rect.width) + left,
@@ -285,6 +297,7 @@ export function startPatches() {
     else if (event.key === 'ArrowUp') inspect(x, y - step)
     else if (event.key === 'ArrowDown') inspect(x, y + step)
     else return
+    keyboardCursor = true
     event.preventDefault()
   }
   open('image76')
