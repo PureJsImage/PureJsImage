@@ -30,7 +30,7 @@ const integrity = new Map([
   ['hela/hela-z.gsf', 'sha256-eGBsquTULS2c2wD/f4QlH19vm4yrwIUTVNy5AoopaKg='],
   ['apple/square.hdr', 'sha256-8yZdRC9A+ywGEwpeAkgtMj91grbZ/pDhKmDPhYCtczw='],
   ['apple/square.bin', 'sha256-2GE/0gOCLAm0sHnGlmujqIJKN5w8+5opAqe/XhS4p+4='],
-  ['nuclei/foreground.hdr', 'sha256-7GyyEUeAlCMZErY7LJg6eiZ3eukt7co9CnjT7q6M9F4='],
+  ['nuclei/foreground.hdr', 'sha256-40lBdn1tNU9OCknpWzyHjI/1a13uqMobpQc1y98nmAc='],
   ['nuclei/foreground.dat', 'sha256-RG+RFxKbDcr5yJ43kM612KIwEf4GCmhNK9NCoSem/eo='],
   ['eagle/pillars-f656n.fits', 'sha256-TkweC1kCExSzpHjoF0ZCMTGC2ExsuvCnZp5S9IOxnkM='],
 ])

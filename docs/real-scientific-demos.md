@@ -35,6 +35,34 @@ or a new release.
 - [x] Repeat LabViewer checks for the raw height label and confirm the scope of saved project replay.
 - [x] V4–V5 Prepare the three branches for independent review. Record the local checks, next decisions and limits here. Each pull request tracks its own hosted checks.
 
+## Review follow-up
+
+- [x] Check the full scan and detector in both directions and at the edges.
+  Merlin evidence in Chrome now gives 12 × 12 scan positions and 256 × 256
+  detector pixels in both directions. Before the fix it gave 11 × 11 and
+  255 × 255. At (6, 6) the full detector gave 89,726 counts, matching an
+  independent sum of the raw frame. A click still moves the cursor. The
+  regular browser test drags back across two positions at the bottom right
+  and checks the exported JSON. The full scan check stays local.
+- [x] Bring the apple plot and band buttons next to the image on phones.
+  At 390 pixels wide in Chrome they moved from 2,028 and 2,232 pixels down
+  the page to 1,082 and 1,204. The image ends at 1,042. The five demo links
+  now start at 279 pixels. The first sample card used to start at 1,951.
+  At 1,366 pixels the image, chart, file picker and workbench kept their positions.
+- [x] Check source credits on downloads. The Merlin map and diffraction PNGs
+  show the authors, source DOI and full [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  link. The evidence JSON uses the same URL. The nuclei header now names both
+  authors and links to the source and license. The mask bytes are unchanged.
+  Also checked the four raster PNGs, the Image 76 ZIP, the Leica LIF and
+  Zarr exports, and the source notes in the MIB header, FITS, NRRD and ASDF files.
+- [x] Verify the [corpus rerun](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50686586469/job/156407956760).
+  All 93 browser checks passed, including the phone-width WebKit test for registered images.
+- [x] Run `npm run check` and the 15 focused browser checks. All passed
+  without browser retries. Inspect the apple and demo pages at 320, 390,
+  700, 900, 901 and 1,366 pixels in Chromium, Firefox and WebKit.
+  [PR #110 checks](https://github.com/PureJsImage/PureJsImage/pull/110/checks)
+  track the hosted results for each push.
+
 ## Sample decisions
 
 | Sample | Intended route | First action | State |
@@ -122,7 +150,7 @@ use gzip containers. No page fetched the research archives.
 
 | Page | Initial science data in bytes | Other choices |
 | --- | ---: | --- |
-| /scientific/ | 360,324 | The ENVI tab loads 1,967,071 for the apple. FITS loads 1,232,640. Manual nuclei use 65,887. |
+| /scientific/ | 360,324 | The ENVI tab loads 1,967,071 for the apple. FITS loads 1,232,640. Manual nuclei use 66,031. |
 | /scientific/ome-zarr-writing/ | 1,525,551 | `?sample=practice` keeps the six-chunk LIF example. |
 | /scientific/patches/ | 1,330,403 | A local TIFF pair or the registered practice example |
 | /scientific/registered/ | 39,550 | Unchanged generated pair and local workflow |
@@ -165,9 +193,9 @@ Assuming the whole plane could silently change a smaller measurement.
   results and the Linux screenshot against the current empty workspace.
   The [viewer review](https://github.com/PureJsImage/PureJsImage-LabViewer/pull/2)
   records the comparison with main.
-- The new data and preview files total 9,192,417 bytes. After replacing the
-  old 400,533-byte image, the increase is 8,791,884 bytes. Including public
-  text, the increase is 8,824,977 bytes. The largest file is 1,966,080 bytes.
+- The new data and preview files total 9,192,561 bytes. After replacing the
+  old 400,533-byte image, the increase is 8,792,028 bytes. Including public
+  text, the increase is 8,825,121 bytes. The largest file is 1,966,080 bytes.
   The npm dry run listed 1,883 files, 3,459,717 bytes packed, and no demo data.
 - The existing CI selection treats the mixed site, test and script changes
   as a full run. There are eight more unit tests, four more measurement

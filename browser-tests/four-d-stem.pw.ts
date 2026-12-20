@@ -22,6 +22,15 @@ test('reverses contrast with native Merlin counts and resets the practice detect
   await expect(counts).toHaveText(/19,?085 counts\s+Top left · 25,?190/)
   await expect(page.locator('#stem-cursor-summary')).toContainText('original (41, 82)')
   expect(await pattern()).toBe(center)
+  const scan = page.locator('#stem-navigation')
+  // Drag back from the last pixel. Two positions catch the dropped edge without reducing all 144.
+  const box = await scan.boundingBox()
+  if (!box) throw new Error('Missing navigation map')
+  await scan.dragTo(scan, {
+    sourcePosition: { x: box.width - 2, y: box.height - 2 },
+    targetPosition: { x: (box.width * 10.5) / 12, y: box.height - 2 },
+  })
+  await expect(page.locator('#stem-detector-summary')).toHaveText('Scan region · mean')
   const download = page.waitForEvent('download')
   await page.locator('#stem-export-evidence').click()
   const record: unknown = JSON.parse(await readFile(await (await download).path(), 'utf8'))
@@ -29,7 +38,9 @@ test('reverses contrast with native Merlin counts and resets the practice detect
     cursor: [6, 6],
     value: 19085,
     detector: { roi: { innerRadius: 0, outerRadius: 15 }, reduction: 'sum' },
+    scanRegion: { roi: { kind: 'rectangle', x: 10, y: 11, width: 2, height: 1 } },
     credit: expect.stringContaining('10.5281/zenodo.5113449'),
+    license: 'https://creativecommons.org/licenses/by/4.0/',
   })
   await page.locator('#stem-navigation').press('ArrowLeft')
   await expect(counts).toContainText(/19,?102 counts/)

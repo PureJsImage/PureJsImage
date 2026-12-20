@@ -329,10 +329,17 @@ test('plays and manually navigates a multi-image TIFF time series', async ({ pag
 test('searches the expanded scientific sample library and keeps JPEG 2000 in the selected mode', async ({
   page,
 }) => {
+  const desktop = page.viewportSize()
+  if (!desktop) throw new Error('Missing viewport')
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/demo/')
   await page.waitForFunction(() => window.pureJsImageDemoReady === true)
 
   await expect(page.locator('[data-demo-sample-card]')).toHaveCount(31)
+  const shortcuts = page.getByRole('navigation', { name: 'Real scientific examples' })
+  await expect(shortcuts.getByRole('link')).toHaveCount(5)
+  await expect(shortcuts.getByRole('link', { name: 'Apple' })).toBeInViewport()
+  await page.setViewportSize(desktop)
   await page.locator('#demo-sample-search').fill('hyperspectral')
   await expect(page.getByRole('link', { name: 'Compare two apple spectra' })).toHaveAttribute(
     'href',

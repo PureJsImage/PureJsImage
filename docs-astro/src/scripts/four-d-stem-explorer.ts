@@ -10,9 +10,9 @@ import {
   localRing,
   merlinCredit,
   merlinDisk,
-  merlinRing,
   merlinHdrBytes,
   merlinMibBytes,
+  merlinRing,
   practiceRing,
 } from './four-d-stem-types.ts'
 
@@ -39,6 +39,8 @@ const formatBytes = (bytes: number): string =>
     : bytes < 1_048_576
       ? `${(bytes / 1_024).toFixed(1)} KiB`
       : `${(bytes / 1_048_576).toFixed(2)} MiB`
+
+const merlinLicense = 'https://creativecommons.org/licenses/by/4.0/'
 
 const draw = (canvas: HTMLCanvasElement, view: FourDStemRenderedView): void => {
   canvas.width = view.width
@@ -70,53 +72,46 @@ function outlineDetector(svg: SVGSVGElement, roi: FourDStemWorkerRoi) {
   }
 }
 
-const canvasPoint = (
-  canvas: HTMLCanvasElement,
-  event: PointerEvent,
-): readonly [x: number, y: number] => {
+const canvasPoint = (canvas: HTMLCanvasElement, event: PointerEvent) => {
   const bounds = canvas.getBoundingClientRect()
-  return Object.freeze([
-    Math.max(
-      0,
-      Math.min(canvas.width - 1, ((event.clientX - bounds.left) / bounds.width) * canvas.width),
-    ),
-    Math.max(
-      0,
-      Math.min(canvas.height - 1, ((event.clientY - bounds.top) / bounds.height) * canvas.height),
-    ),
-  ])
+  // Keep fractional motion through the last pixel. Only indices stop at size - 1.
+  const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)) * canvas.width
+  const y = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height)) * canvas.height
+  return Object.freeze({
+    x,
+    y,
+    column: Math.min(canvas.width - 1, Math.floor(x)),
+    row: Math.min(canvas.height - 1, Math.floor(y)),
+  })
 }
 
-const roiFromDrag = (
-  kind: string,
-  start: readonly [number, number],
-  end: readonly [number, number],
-): FourDStemWorkerRoi => {
+type CanvasPoint = ReturnType<typeof canvasPoint>
+
+const roiFromDrag = (kind: string, start: CanvasPoint, end: CanvasPoint): FourDStemWorkerRoi => {
   if (kind === 'point') {
-    return Object.freeze({ kind: 'point', x: Math.floor(end[0]), y: Math.floor(end[1]) })
+    return Object.freeze({ kind: 'point', x: end.column, y: end.row })
   }
   if (kind === 'rectangle') {
-    const x = Math.floor(Math.min(start[0], end[0]))
-    const y = Math.floor(Math.min(start[1], end[1]))
+    // Include the pixels under both ends of the drag.
     return Object.freeze({
       kind: 'rectangle',
-      x,
-      y,
-      width: Math.max(1, Math.ceil(Math.max(start[0], end[0])) - x),
-      height: Math.max(1, Math.ceil(Math.max(start[1], end[1])) - y),
+      x: Math.min(start.column, end.column),
+      y: Math.min(start.row, end.row),
+      width: Math.abs(end.column - start.column) + 1,
+      height: Math.abs(end.row - start.row) + 1,
     })
   }
-  const radius = Math.max(0.75, Math.hypot(end[0] - start[0], end[1] - start[1]))
+  const radius = Math.max(0.75, Math.hypot(end.x - start.x, end.y - start.y))
   if (kind === 'annulus') {
     return Object.freeze({
       kind: 'annulus',
-      x: start[0],
-      y: start[1],
+      x: start.x,
+      y: start.y,
       innerRadius: radius * 0.55,
       outerRadius: radius,
     })
   }
-  return Object.freeze({ kind: 'circle', x: start[0], y: start[1], radius })
+  return Object.freeze({ kind: 'circle', x: start.x, y: start.y, radius })
 }
 
 export const startFourDStemExplorer = (): void => {
@@ -198,7 +193,7 @@ export const startFourDStemExplorer = (): void => {
   let drag:
     | {
         readonly target: 'navigation' | 'diffraction'
-        readonly start: readonly [number, number]
+        readonly start: CanvasPoint
       }
     | undefined
 
@@ -526,16 +521,17 @@ export const startFourDStemExplorer = (): void => {
       // Keep credit legible even on a 12 × 12 map. The image itself uses nearest neighbors.
       output = document.createElement('canvas')
       output.width = 768
-      output.height = 804
+      output.height = 824
       const ctx = output.getContext('2d')
       if (!ctx) throw new Error('Canvas 2D context is unavailable')
       ctx.imageSmoothingEnabled = false
       ctx.drawImage(canvas, 0, 0, 768, 768)
       ctx.fillStyle = '#101827'
-      ctx.fillRect(0, 768, 768, 36)
+      ctx.fillRect(0, 768, 768, 56)
       ctx.fillStyle = '#ffffff'
       ctx.font = '15px sans-serif'
-      ctx.fillText(merlinCredit, 12, 792, 744)
+      ctx.fillText(merlinCredit, 12, 790, 744)
+      ctx.fillText(merlinLicense, 12, 812, 744)
     }
     output.toBlob((blob) => {
       if (blob === null) {
@@ -563,7 +559,7 @@ export const startFourDStemExplorer = (): void => {
         ? {
             ...latestEvidence,
             credit: merlinCredit,
-            license: 'https://creativecommons.org/licenses/by/4.0/',
+            license: merlinLicense,
             demoBytes: merlinMibBytes + merlinHdrBytes,
             crop: { x: 35, y: 76, width: 12, height: 12 },
             cursor,
@@ -623,12 +619,16 @@ export const startFourDStemExplorer = (): void => {
       const end = canvasPoint(canvas, event)
       const start = drag.start
       drag = undefined
-      if (target === 'navigation' && Math.hypot(end[0] - start[0], end[1] - start[1]) < 0.75) {
-        send({ type: 'cursor', scanX: Math.floor(end[0]), scanY: Math.floor(end[1]) })
-        return
-      }
       const kind = target === 'navigation' ? scanShape.value : detectorShape.value
       const roi = roiFromDrag(kind, start, end)
+      if (
+        target === 'navigation' &&
+        Math.hypot(end.x - start.x, end.y - start.y) < 0.75 &&
+        (roi.kind !== 'rectangle' || (roi.width === 1 && roi.height === 1))
+      ) {
+        send({ type: 'cursor', scanX: end.column, scanY: end.row })
+        return
+      }
       if (target === 'navigation') {
         if (roi.kind === 'annulus') return
         send({

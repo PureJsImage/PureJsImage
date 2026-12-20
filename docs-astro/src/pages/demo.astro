@@ -4,6 +4,7 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 const experiments = [
   {
     id: 'hela',
+    label: 'Cell',
     action: 'Compare two heights on a cell',
     info: 'HeLa section · Original GSF · 360 KB',
     search: 'topography microscopy s-snom surface afm hela',
@@ -13,6 +14,7 @@ const experiments = [
   },
   {
     id: 'apple',
+    label: 'Apple',
     action: 'Compare two apple spectra',
     info: '120 bands · Original ENVI pair · 1.97 MB',
     search: 'hyperspectral cube apple skin flesh bsq',
@@ -22,6 +24,7 @@ const experiments = [
   },
   {
     id: 'leica',
+    label: 'Leica',
     action: 'Convert a Leica stack to OME-Zarr',
     info: 'Dendrites · Single-series LIF extract · 1.53 MB',
     search: 'microscopy z stack project007',
@@ -31,6 +34,7 @@ const experiments = [
   },
   {
     id: 'patches',
+    label: 'Nuclei',
     action: 'Find a nucleus crossing four tiles',
     info: 'Image 76 · Two original TIFFs in a ZIP · 1.33 MB',
     search: 'microscopy segmentation fluorescence patch mask labels nuclei stardist',
@@ -40,6 +44,7 @@ const experiments = [
   },
   {
     id: 'alloy',
+    label: 'Alloy',
     action: 'Compare two regions in an alloy',
     info: 'EDAX counts · NRRD crop · 373 KB',
     search: 'eds detector spd spc spectra energy',
@@ -106,7 +111,18 @@ const converter = `<!doctype html>
           <h1 id="workspace-title">View and convert images locally</h1>
           <p>Drop a file to zoom in and save a PNG clip. Choose <strong>Convert</strong> to resize it or change formats. Building your own converter? <a href="#webp-example">Copy the HTML example</a>.</p>
         </div>
-        <p class="demo-local-summary"><strong>No server upload</strong><span>Your files stay in this tab. Choose a scientific example to open its explorer, or select Open here to try a file in this viewer.</span></p>
+        <div class="demo-local-summary">
+          <strong>No server upload. Your files stay in this tab.</strong>
+          <nav class="real-demos" aria-label="Real scientific examples">
+            <strong>Real scientific examples</strong>
+            {experiments.map(({id, label, action, href}) => (
+              <a href={href} title={action}>
+                <img src={`/demo-data/scientific/${id}/thumb.webp`} width="40" height="40" loading="lazy" alt="" />
+                {label}
+              </a>
+            ))}
+          </nav>
+        </div>
       </div>
     </section>
 
@@ -542,6 +558,22 @@ const converter = `<!doctype html>
 <script is:inline src="../assets/demo-app.js" type="module"></script>
 </SiteLayout>
 <style>
+  .real-demos {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin-top: .35rem;
+    gap: .3rem;
+  }
+  .real-demos strong { grid-column: 1 / -1; }
+  .real-demos a { font-size: .82rem; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .real-demos img { display: none; }
+  @media (max-width: 980px) {
+    .demo-local-summary { width: 100%; padding: 0; border: 0; }
+    .real-demos { max-width: 26rem; gap: .5rem; }
+    .real-demos strong { font-size: .9rem; }
+    .real-demos a { display: grid; justify-items: center; gap: .25rem; }
+    .real-demos img { display: block; border-radius: 8px; }
+  }
   .experiment {
     grid-template-columns: 58px minmax(0, 1fr);
     text-decoration: none;

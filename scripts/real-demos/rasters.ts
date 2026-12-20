@@ -55,7 +55,10 @@ for (let y = 0; y < 256; ++y) {
 }
 assert.equal(hash(classes), '446f9117129b0dcaf9c89e3790ceb5d8a23011fe060a684d2bd342a127a6fdea')
 const legend = new TextEncoder().encode(`ENVI
-description = {Manual nuclei from Jukkala and Jacquemet, Zenodo 7949940, CC BY 4.0. Crop at 80,80. Nonzero IDs merged.}
+description = {Image 76 manual nuclei by Johanna Jukkala and Guillaume Jacquemet (2023).
+Source: https://doi.org/10.5281/zenodo.7949940
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+PureJsImage cropped at 80,80 and merged all nonzero IDs into one class.}
 samples = 256
 lines = 256
 bands = 1

@@ -80,8 +80,8 @@ retains the individual labels. This is a human annotation, with no model step.
 
 - [foreground.dat](nuclei/foreground.dat), 65,536 bytes of uint8, SHA-256
   `446f9117129b0dcaf9c89e3790ceb5d8a23011fe060a684d2bd342a127a6fdea`.
-- [foreground.hdr](nuclei/foreground.hdr), 351 bytes, SHA-256
-  `ec6cb211478094231912b63b2c983a7a26777ae92dedca3d0a78d3eeae8cf45e`.
+- [foreground.hdr](nuclei/foreground.hdr), 495 bytes, SHA-256
+  `e34941767d6d354f4e0a49e95b3c878c8ff56b5deea8ca1ba50735cbdf279807`.
 
 ## Regeneration and other acquisitions
 

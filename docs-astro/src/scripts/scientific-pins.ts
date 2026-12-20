@@ -34,6 +34,12 @@ export function pixelPins(
   const plot = chart.querySelector('canvas')
   const panel = element('panel')
   const summary = element('summary')
+  const displayPanel = chart.nextElementSibling
+  if (!displayPanel) throw new Error('Missing display panel')
+  const narrow = matchMedia('(max-width: 900px)')
+  const placeChart = () => (narrow.matches ? summary : displayPanel).before(chart)
+  if (narrow.matches) placeChart()
+  narrow.addEventListener('change', placeChart)
   const difference = element('difference')
   const buttons = [element('a'), element('b')] as const
   const values = [element('value-a'), element('value-b')] as const
