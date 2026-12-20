@@ -783,7 +783,9 @@ class Hdf5FileImplementation implements Hdf5File {
 }
 
 // Read-only access does not use persisted allocator state. Accept only the
-// checksummed H5O_FSINFO v1 layout with 64-bit sizes, never a driver message.
+// H5O_FSINFO v1 layout with 64-bit sizes, never a driver message.
+// V1 object headers pad this 125-byte message to eight bytes. V2 has
+// a header checksum and records the unpadded size.
 const validateSuperblockExtension = async (
   file: Hdf5FileLayer,
   address: bigint,
@@ -799,22 +801,23 @@ const validateSuperblockExtension = async (
   const messages = header.messages.filter(({ type }) => type !== 0 && type !== 0x10)
   const info = messages[0]
   if (
-    header.version !== 2 ||
     messages.length !== 1 ||
     info?.type !== 0x17 ||
     (info.flags & ~0x14) !== 0 ||
     file.superblock.offsetSize !== 8 ||
     file.superblock.lengthSize !== 8 ||
-    info.dataBytes !== 125
+    info.dataBytes !== (header.version === 1 ? 128 : 125)
   )
     throw unsupportedOperation('Unsupported HDF5 superblock extension')
   const bytes = await file.readMetadata(info.dataAddress, info.dataBytes, options)
+  if (header.version === 1 && (bytes[125] !== 0 || bytes[126] !== 0 || bytes[127] !== 0))
+    throw invalidInput('Invalid padding in HDF5 free-space manager message')
   if (bytes[0] !== 1 || bytes[1] !== 0 || bytes[2] !== 1)
     throw unsupportedOperation('Unsupported HDF5 free-space manager version or strategy')
   // Allocator end-of-address followed by twelve optional manager addresses.
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
   file.resolveAddress(view.getBigUint64(21, true), 0n, 'free-space manager end')
-  for (let offset = 29; offset < bytes.length; offset += 8) {
+  for (let offset = 29; offset < 125; offset += 8) {
     const manager = view.getBigUint64(offset, true)
     if (manager !== 0xffff_ffff_ffff_ffffn) file.resolveAddress(manager, 1n, 'free-space manager')
   }

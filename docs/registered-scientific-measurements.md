@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. Next, independently check the original acquisitions and browser workflow. See the
+Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. Next, measure read costs and exercise browser replay. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -42,7 +42,7 @@ Use continuous pixel-boundary coordinates. The source image is 10 × 8, destinat
 - [x] **R05** Implement landmark fitting for an explicit simple model and full affine. Center and scale coordinates and use a stable small solver. Reject insufficient, repeated, nearly collinear or badly conditioned input with actionable diagnostics. Keep reflection explicit. Return model, fitted matrix and inverse, per-point residuals, RMS, maximum, units, sample count and conditioning. Reserve independent checkpoints, report their errors separately and never train on them. Flag exact minimal fits with no redundancy. Do not manufacture confidence estimates.
 - [ ] **R06** Allow inspection, correction, save and reload of a fit. Changing a source, plane, calibration or landmark invalidates derived results and cached previews. Distinguish fit, supplied transform and verified physical alignment. Provide a documented sensitivity analysis by perturbing landmarks within an explicit tolerance, refitting and reporting changed pixels and counts. Label this a sensitivity range.
 - [x] **R07** Exercise the existing Bruker BCF microscope images, detector choices, spatial maps and summed spectra. Trace parser fields back to an actual file and independent reference. Record which relationships are proven, which need landmarks and which are unavailable. Respect vendor-invalid planes, multi-image ambiguity and partial-map support. Publish one real evidence table with field names, units, direction, assumptions and limits.
-- [ ] **R08** Verify a second independent acquisition or modality with different geometry. Include unequal grids, unrelated equal-sized images, a shifted origin, partial overlap, axis swap, deliberate reflection, and a wrong same-sized companion. Add deterministic forward/inverse and tile-partition checks. Keep arbitrary nonlinear registration and automatic feature matching outside the critical path.
+- [x] **R08** Verify a second independent acquisition or modality with different geometry. Include unequal grids, unrelated equal-sized images, a shifted origin, partial overlap, axis swap, deliberate reflection, and a wrong same-sized companion. Add deterministic forward/inverse and tile-partition checks. Keep arbitrary nonlinear registration and automatic feature matching outside the critical path.
 
 ## 8. Measure a region across instruments
 
@@ -52,7 +52,7 @@ Use continuous pixel-boundary coordinates. The source image is 10 × 8, destinat
 - [x] **Q04** For calibrated EDS, support a full spectrum and several windows from one selected region. With missing energy calibration permit valid channel-index operations only. With only an aggregate spectrum never attribute it to a spatial ROI. Preserve partial document access. Prove overlapping windows, zero denominators, skipped rows, masked values and channels on exact bounds.
 - [ ] **Q05** Plan selected reads against native layout. Restrict work to the bounding tiles and participating ranges. Group packed BCF reads by scanline or block. Avoid a whole cube, full-resolution RGBA conversion or full-plane mask by default. Cache only with explicit identity and byte limits. Report planned vs actual bytes, calls, decoded work, peak retained memory, cache behavior and cancellation. Report unavoidable scans honestly.
 - [x] **Q06** Add a reusable recipe separate from a bound result. Apply the same physical selection and channel definitions to acquisition B only after resolving its own identity, calibration and alignment. Refuse C with missing evidence and identify the field required. Never copy acquisition A's transform onto B merely because shapes agree.
-- [ ] **Q07** Exercise two real acquisitions against independently enumerated native indices, masks, count spectra and physical coordinates. If a real mapping is unavailable, use a plainly labeled supplied test transform over real bytes to check computation, keep physical alignment unverified, and pursue a genuinely calibrated pair separately.
+- [x] **Q07** Exercise two real acquisitions against independently enumerated native indices, masks, count spectra and physical coordinates. If a real mapping is unavailable, use a plainly labeled supplied test transform over real bytes to check computation, keep physical alignment unverified, and pursue a genuinely calibrated pair separately.
 
 ## 9. Bounded model inputs and predictions in original coordinates
 
@@ -91,13 +91,13 @@ Pursue all four targets. Make EDAX the first new real reader because it directly
 
 - [x] **C01** Create a small deterministic offline control collection and a larger opt-in real-data collection using existing catalog and measurement tooling. Distinguish logical datasets, companions, regions and repeated windows. Start with known BCF inputs and compare independent decoder capabilities before selecting examples. Keep the existing measurement gate and previous published comparisons intact.
 - [x] **C02** For each source record provenance, versioned upstream locator, rights per asset, privacy review, required companions, exact bytes, SHA-256, acquisition mode, what this case adds and how to reproduce it. Respect mirror and cache policy. Never vendor large or uncleared assets. Keep references download-only when appropriate. Public website samples need explicit redistribution rights and attribution. Generate clearly labeled controls when redistribution is unavailable.
-- [ ] **C03** Write an independent small reference implementation for transform fitting/checkpoints, inverse center membership, spectra and patch reconstruction using existing Python or simple independently derived arithmetic. Read actual original inputs with independent tooling wherever possible. Do not feed the library's derived mask, transform solution or selected channel list back as expected truth. Record which inputs are stipulated and which are independently observed.
-- [ ] **C04** Include the hand calculation, asymmetric fiducials, a mirrored plausible-wrong case, equal dimensions but unrelated data, shifted calibration, descending axis, partial overlap, no energy calibration, an invalid map, non-square sampling, seams and edge padding. Combine cases efficiently. Check numerical arrays and shapes individually, masks and categorical decisions exactly. Document quantitative tolerances before seeing the implementation output.
-- [ ] **C05** Add real cases for each format with available evidence and at least two independent acquisition geometries for cross-frame work. Keep one acquisition or variant held out during development where possible. Resolve at least one meaningful reader disagreement by tracing bytes and conventions. If no disagreement is observed, record that result. Never adjust expectations to match PureJsImage without independent proof.
-- [ ] **C06** Revisit the original corpus breadth goal. Inspect current coverage, rank ten single-case families by the consequence of another acquisition, and pursue available second cases with different scan orders, physical scales, compression, firmware or companion layouts. Prioritize the milestone formats and add useful sources only. Report attempted, blocked and successfully verified additions separately. No quota padding.
+- [x] **C03** Write an independent small reference implementation for transform fitting/checkpoints, inverse center membership, spectra and patch reconstruction using existing Python or simple independently derived arithmetic. Read actual original inputs with independent tooling wherever possible. Do not feed the library's derived mask, transform solution or selected channel list back as expected truth. Record which inputs are stipulated and which are independently observed.
+- [x] **C04** Include the hand calculation, asymmetric fiducials, a mirrored plausible-wrong case, equal dimensions but unrelated data, shifted calibration, descending axis, partial overlap, no energy calibration, an invalid map, non-square sampling, seams and edge padding. Combine cases efficiently. Check numerical arrays and shapes individually, masks and categorical decisions exactly. Document quantitative tolerances before seeing the implementation output.
+- [x] **C05** Add real cases for each format with available evidence and at least two independent acquisition geometries for cross-frame work. Keep one acquisition or variant held out during development where possible. Resolve at least one meaningful reader disagreement by tracing bytes and conventions. If no disagreement is observed, record that result. Never adjust expectations to match PureJsImage without independent proof.
+- [x] **C06** Revisit the original corpus breadth goal. Inspect current coverage, rank ten single-case families by the consequence of another acquisition, and pursue available second cases with different scan orders, physical scales, compression, firmware or companion layouts. Prioritize the milestone formats and add useful sources only. Report attempted, blocked and successfully verified additions separately. No quota padding.
 - [ ] **C07** Extend existing independent checks to reopen one library/CLI export and browser-produced ROI and patch results. Keep repeatable offline tests tiny. Use cached or opt-in larger comparisons locally. No external downloads or heavy Python matrix in the main repository's normal PR lane.
 - [ ] **C08** Follow `docs/measurement-checks.md`. For local iterations build the sibling library and run `npm run check:measurements -- --library ../PureJsImage` without the pinned revision argument. Never switch the active implementation checkout back to a historical pin. For hosted cross-repo validation pin the exact pushed, tested implementation SHA following the existing pattern. Record compiled identity. Avoid a pin-update loop for documentation-only commits.
-- [ ] **C09** Regenerate derived files with `npm run corpus -- build-index`. Run `npm run check`, independent oracle tests and relevant report commands. Compare to a verified baseline under the same conditions. Report changes in families, unique real acquisitions, independent numerical cases, verified refusals, coverage gaps and vendored bytes. Keep raw downloads and temporary reports outside Git.
+- [x] **C09** Regenerate derived files with `npm run corpus -- build-index`. Run `npm run check`, independent oracle tests and relevant report commands. Compare to a verified baseline under the same conditions. Report changes in families, unique real acquisitions, independent numerical cases, verified refusals, coverage gaps and vendored bytes. Keep raw downloads and temporary reports outside Git.
 
 ## Website documentation and working demos in PureJsImage
 
@@ -369,3 +369,34 @@ instead of a tuple. We corrected the writer. NumPy now opens all five arrays
 for both controls with `allow_pickle=False`. The shapes are (2,), (2,2),
 (4,2), (12,2,6,6) and (2,8,10). The legacy plane and stack headers remain
 unchanged. The 103 focused tests include the original golden measurements.
+
+## Independent geometry and second acquisitions
+
+The corpus `1b9aa6f` check ran against library `5fadb904`. NumPy used
+least squares on the stipulated pairs, enumerated native centers, checked
+every bin and recomputed patch inputs, validity, predictions and overlap.
+Both 16-case comparisons, 15 CLI experiments, 53 Python tests and three
+evaluation tests passed. Use the companion `docs/measurement-checks.md` runbook
+in a sibling checkout for the inputs, numerical tolerances and commands.
+A swapped-axis polygon on the control selects 13 positions, including
+centers on its edges. Counts were 2,053 and 127. Allende reproduced 313
+positions and 94,393 counts with its held-out errors. The Bruker test
+reflection matched the five complete maps. Three others refuse registration.
+
+The [HDF5 specification](https://support.hdfgroup.org/documentation/hdf5/latest/_f_m_t4.html)
+includes alignment padding in version 1 object header messages. Two Oxford
+6.0 scans use that layout with the same 125-byte allocator message seen
+in checksummed version 2 headers. Accept the three zero bytes only in the
+padded variant. Continue to check all twelve manager addresses and reject
+driver extensions. The 166 HDF5 and H5OINA tests and both original scans
+passed. The two Oxford 187-11_121 exports agree on 25,704 phase and band
+values. Error-code numbering differs. Keep each source's native codes.
+
+Corpus `2041bbf` records all ten single-case investigations, with eight
+successful checks in six families. The TIA spectrum grid uses descending
+Y and explicit first-center tags. The Merlin 6-bit timestamps suggest a
+4 × 2 trajectory but its HDR groups the frames one per trigger. Compare
+frame order without inferring a physical scan. The corpus now has 729
+logical cases and 189 families. The added 16 cases include 13 external
+records for 11 distinct acquisition groups and a detector mask after
+grouping the two Oxford encodings. The other three are generated controls.
