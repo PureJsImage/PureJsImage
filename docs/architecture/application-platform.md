@@ -2735,3 +2735,13 @@ use the same public scientific APIs as the local examples.
   The [tested revisions](../scientific-measurement-site.md#tested-revisions) passed
   both repository workflows. GitHub could not compare the older CodeQL configuration
   on main. The analysis job passed and the separate result had zero annotations.
+
+### Registered scientific measurements
+
+The [milestones 7 to 9 checklist](../registered-scientific-measurements.md)
+tracks the provisional additions. Preserve v1 projects, existing measurement
+bundles, explicit reader registration and the ordinary image entry points.
+
+- [ ] Validate directed frames, landmarks and native detector membership.
+- [ ] Verify bounded patch extraction and reconstruction in base coordinates.
+- [ ] Reopen saved results through the public CLI and browser.
