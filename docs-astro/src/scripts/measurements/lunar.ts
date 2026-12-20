@@ -167,15 +167,24 @@ export function startLunarSpectrum() {
       end('Could not start the reader. Retry or use the practice map.')
     }
   }
-  stop.onclick = () => end('Stopped before the sample was ready.')
-  reset.onclick = () => open(null)
+  function cancel() {
+    if (worker) end('Stopped before the sample was ready.')
+  }
+  stop.onclick = cancel
+  reset.onclick = () => {
+    const url = new URL(location.href)
+    url.searchParams.set('sample', 'lunar')
+    if (url.hash === '#workbench' || url.hash === '#practice') url.hash = ''
+    history.replaceState(history.state, '', url)
+    open(null)
+  }
   element('pick').onclick = () => file.click()
   file.onchange = () => {
     const selected = file.files?.[0]
     file.value = ''
     if (selected) open(selected)
   }
-  window.addEventListener('pagehide', () => worker?.terminate())
+  window.addEventListener('pagehide', cancel)
   if (
     location.hash === '#workbench' ||
     new URL(location.href).searchParams.get('sample') === 'practice'
