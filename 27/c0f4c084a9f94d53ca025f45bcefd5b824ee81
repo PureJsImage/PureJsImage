@@ -1,0 +1,60 @@
+docs-astro/src/scripts/measurements/conversion.ts
+  s_3ff65564f1c3bc::t_e868d9cf569b2f 27,238,241,273-276,278,286,291,296-297,321,346,350,478
+  s_3ff65564f1c3bc::t_359a760f216795 469
+  s_3ff65564f1c3bc::t_fae45964f10e20 381,494-495,497
+  s_3ff65564f1c3bc::t_42bb6ed29d5117 4-6,31-54,109,129-130,140-141,181,199-220,222-230,303-306,310-311,316,318-320,322-329,345,347-348,379-380,382,402-405
+  s_3ff65564f1c3bc::t_49d5008948a5a2 142,221,231,317,371,418,420-446,465-468,471,473,476-477,479-480,483-485,487-489,491,493,498-503,507,510,622-625,628-629,635,643,645
+  s_3ff65564f1c3bc::t_f2afc46736b3e7 239,245-246,279-285
+  s_3ff65564f1c3bc::t_160e11bc48da51 312-315
+  s_3ff65564f1c3bc::t_e40c628f4ee50b 232,240,470,496
+docs-astro/src/scripts/measurements/conversion-model.ts
+  s_3ff65564f1c3bc::t_db8a08fc281814 17-25
+  s_3ff65564f1c3bc::t_53baf621f1c1b7 13-16,34,48
+browser-tests/site/measurement-conversion.spec.ts
+  s_3ff65564f1c3bc::t_7a015c88821e7f 7,55-63,164,215,280,295
+docs/measurement-conversion.md
+  s_3ff65564f1c3bc::t_5e17756564ab97 5,9-48,59,105
+docs-astro/src/scripts/measurements/conversion-worker.ts
+  s_3ff65564f1c3bc::t_3b38797d3bbe83 7,14,23-26,42-48,50-52,81,89,106-117,321-327,336,340,345-350,358-363,366-367
+  s_3ff65564f1c3bc::t_5f07b638c06186 59-60
+  s_3ff65564f1c3bc::t_fae45964f10e20 55,66,68
+  s_3ff65564f1c3bc::t_8f9bcf5f41c71b 17,49,53-54,56-58
+docs-astro/src/components/StackConversionLab.astro
+  s_3ff65564f1c3bc::t_6caaae37a53354 253-257
+  s_3ff65564f1c3bc::t_fae45964f10e20 18,24
+  s_3ff65564f1c3bc::t_359a760f216795 16-17,19-20,44,210,214
+  s_3ff65564f1c3bc::t_336b4616c0f9e9 1-3,15,25,45-48,128-129,195,200-202,204-209,258
+  s_3ff65564f1c3bc::t_1d9fbf67d0aa1a 203
+scripts/real-demos/leica.ts
+  s_3ff65564f1c3bc::t_db8a08fc281814 1-5,17-97,100,103-104
+  s_3ff65564f1c3bc::t_759c7b15bce9ec 13-15,105-112,115-116
+  s_3ff65564f1c3bc::t_53baf621f1c1b7 6-12,98-99,101-102
+  s_3ff65564f1c3bc::t_fae45964f10e20 113-114
+  s_3ff65564f1c3bc::t_6125e1bba4a81a 16
+docs-astro/src/scripts/measurements/conversion-folder.ts
+  s_3ff65564f1c3bc::t_3b38797d3bbe83 50,93
+docs-astro/public/demo-data/scientific/leica/SOURCES.md
+  s_3ff65564f1c3bc::t_1c7ee7df0f8887 1-73
+docs-astro/src/scripts/measurements/worker-commands.ts
+  s_3ff65564f1c3bc::t_53baf621f1c1b7 108-109
+docs-astro/src/scripts/measurements/conversion-preview.ts
+  s_3ff65564f1c3bc::t_27838de8fade7e 12,22-27,69-74,76-81
+  s_3ff65564f1c3bc::t_759c7b15bce9ec 30-37,75
+  s_3ff65564f1c3bc::t_806235cc8da1de 28-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "27c0f4c084a9f94d53ca025f45bcefd5b824ee81",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
