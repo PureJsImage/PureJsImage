@@ -79,7 +79,8 @@ const guides = [
     title: 'OME-Zarr writer for calibrated stacks',
     description:
       'Convert a Leica LIF stack to OME-Zarr, inspect metadata changes, resume an interrupted export and compare channel samples at their physical positions.',
-    keywords: 'Leica dendrites NGFF 0.4 Zarr v2 CZYX channels microscopy conversion write export preflight',
+    keywords:
+      'Leica dendrites NGFF 0.4 Zarr v2 CZYX channels microscopy conversion write export preflight',
   },
   {
     href: '/scientific/reproducibility/',

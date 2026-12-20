@@ -433,6 +433,9 @@ export const startScientificExplorer = (): void => {
     pending?.abort()
     pending = undefined
     stop.hidden = true
+    // A local reader can request the new dataset's full range before picking its files.
+    // Never carry an explicit stretch or a built-in sample's settings into another file.
+    if (sample || next || rangeMode.value === 'explicit') rangeMode.value = 'percentile'
     setSample(next)
     if (worker) {
       worker.onmessage = null
@@ -446,7 +449,6 @@ export const startScientificExplorer = (): void => {
     openedMetadata = undefined
     viewport = undefined
     displayMode.value = 'band'
-    rangeMode.value = 'percentile'
     palette.value = 'viridis'
     scale.value = 'linear'
     relief.checked = true
