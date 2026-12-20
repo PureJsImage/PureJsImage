@@ -1,0 +1,16 @@
+.gitignore
+  h_9f4a25732fa0c1 1
+source.txt
+  h_9f4a25732fa0c1 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e4e79f8182a2271f64f819754020ca805346344",
+  "prompts": {},
+  "humans": {
+    "h_9f4a25732fa0c1": {
+      "author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
