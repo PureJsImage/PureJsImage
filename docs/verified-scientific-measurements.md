@@ -1,6 +1,8 @@
 # Verified scientific measurements at bounded cost
 
-See [registered scientific measurements](registered-scientific-measurements.md) for milestones 7 to 9.
+PureJsImage 0.28.0 includes the [measurement APIs](https://purejsimage.com/scientific/measurements/)
+and [CLI](https://purejsimage.com/cli/#install-from-npm). See
+[registered scientific measurements](registered-scientific-measurements.md) for milestones 7 to 9.
 
 A developer should be able to select two peaks and two backgrounds on a real
 instrument map, check the calibration and cost, then repeat the measurement

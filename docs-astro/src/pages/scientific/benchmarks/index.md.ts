@@ -47,9 +47,9 @@ Grouping adjacent Raman spectra reduced the HTTP requests for one 64-channel sum
 
 ## Measurement experiments
 
-Unreleased builds on ${measurements.date}. Node ${measurements.node}, ${measurements.platform}, ${measurements.cpu}. Timings are medians. Cold means a fresh client process with no attempt to clear OS caches. Logical reads count requests to the source. HTTP body bytes count actual data returned by the loopback server. Peak RSS includes process startup. Compare rows within one table.
+Measurements from pre-release builds on ${measurements.date}. Node ${measurements.node}, ${measurements.platform}, ${measurements.cpu}. Timings are medians. Cold means a fresh client process with no attempt to clear OS caches. Logical reads count requests to the source. HTTP body bytes count actual data returned by the loopback server. Peak RSS includes process startup. Compare rows within one table.
 
-Run npm ci and npm run build in the development checkout. The first experiment generates its own data. For the others, [prepare and sync the measurement corpus](https://purejsimage.com/scientific/corpus/#repeat) in a sibling checkout.
+Run npm ci and npm run build in a PureJsImage source checkout. The first experiment generates its own data. For the others, [prepare and sync the measurement corpus](https://purejsimage.com/scientific/corpus/#repeat) in a sibling checkout.
 
 ${sections.join('\n\n')}
 

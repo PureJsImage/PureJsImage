@@ -156,7 +156,7 @@ export function measurementSiteSamples(registered?: ReadonlyMap<string, Uint8Arr
       )
   const manifest = {
     schemaVersion: 1,
-    status: 'unreleased',
+    status: 'published',
     path: '/measurements/v1/',
     files: entries,
   }

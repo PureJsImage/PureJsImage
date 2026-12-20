@@ -1,4 +1,5 @@
-// These guides use the development build. Keep them outside the published npm reference.
+import { docsVersion } from './docs/catalog.ts'
+
 const guides = [
   {
     href: '/scientific/measurements/',
@@ -91,7 +92,7 @@ const guides = [
     href: '/cli/',
     title: 'PureJsImage CLI for scientific measurements',
     description:
-      'Install the command line tool from a local tarball. Inspect an input, plan a job, run it and verify the files with Node.js.',
+      'Install the command line tool from npm or a local tarball. Inspect an input, plan a job, run it and verify the files with Node.js.',
     keywords: 'terminal shell npm pack inspect plan run verify bundle flags limits stderr JSON',
   },
   {
@@ -113,7 +114,7 @@ const guides = [
 export const measurementGuides = guides.map((guide) => ({
   ...guide,
   markdown: `${guide.href}index.md`,
-  version: 'unreleased',
+  version: docsVersion,
 }))
 
 const readerGuides: Readonly<Record<string, string>> = {

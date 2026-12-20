@@ -31,7 +31,7 @@ Choose **Four-channel control** or download [raman.wdf](/measurements/v1/raman.w
 
 **Run and verify** reopens the file and checks its entire content before and after execution. The worker checks the saved files and, if selected, repeats the calculation on embedded samples. **Open in verifier** lets you run [each check separately](/scientific/reproducibility/), including comparison with the original.
 
-Download the plan and use the command beside it with the [development CLI](/cli/). For a local input, put a copy named `input.wdf` beside `job.json`. Keep the file unchanged. The ZIP includes NumPy arrays in product, Y, X order. A zero in the matching mask means invalid, even if a value looks plausible. A PNG keeps only the rendering.
+Download the plan and use the command beside it with the [PureJsImage CLI](/cli/#install-from-npm). For a local input, put a copy named `input.wdf` beside `job.json`. Keep the file unchanged. The ZIP includes NumPy arrays in product, Y, X order. A zero in the matching mask means invalid, even if a value looks plausible. A PNG keeps only the rendering.
 
 ## Supported inputs and limits
 

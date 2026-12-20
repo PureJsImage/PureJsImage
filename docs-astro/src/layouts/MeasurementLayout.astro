@@ -40,7 +40,7 @@ const related = measurementGuides.filter(
         <a href="/scientific/">Scientific</a>
         <span aria-hidden="true">/</span>
         <a href="/scientific/measurements/">Measurements</a>
-        <span class="development">Unreleased</span>
+        <span class="version">PureJsImage {guide.version}</span>
         <a class="plain" href={guide.markdown}>Markdown</a>
       </nav>
       <h1>{guide.title}</h1>
@@ -70,7 +70,7 @@ const related = measurementGuides.filter(
   nav {font-size:.88rem;line-height:1.5}
   .guide-heading nav {display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; font-weight:600}
   .plain {margin-left:auto;}
-  .development {font-size:.78rem;color:var(--brand-strong);background:var(--brand-soft);border-radius:6px;padding:2px 7px;}
+  .version {font-size:.78rem;color:var(--brand-strong);background:var(--brand-soft);border-radius:6px;padding:2px 7px;}
   h1 {font-size:clamp(1.8rem,3.5vw,2.55rem);letter-spacing:-.04em;line-height:1.12;margin:.9rem 0 .55rem;}
   .answer {max-width:95ch; font-size:1rem; color:var(--text-soft); line-height:1.5}
   .answer :global(p) {margin: .35rem 0;}

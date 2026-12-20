@@ -6,7 +6,9 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-**75 of 76 items complete.** All three pull requests are open.
+**75 of 76 items complete.** PureJsImage 0.28.0 includes the
+[registered measurement API and CLI](https://purejsimage.com/scientific/registered/).
+Install with `npm install --save-exact purejsimage@0.28.0`.
 See the [hosted checks](#hosted-checks) and [local commands](#local-handoff).
 Only [DE5](#still-open) remains open. The next step needs an unconverted
 camera file with independently known scan order and detector values.
@@ -20,7 +22,7 @@ and the limits of a manual fit.
 See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
-All three pull requests use `codex/registered-scientific-measurements`.
+All three pull requests used `codex/registered-scientific-measurements`.
 
 | Pull request | Base on main |
 | --- | --- |
@@ -317,7 +319,7 @@ not CI thresholds.
 
 ## Directed frames and masks
 
-Use `purejsimage/analysis/measurements/registered` after a local build.
+Import `purejsimage/analysis/measurements/registered` from PureJsImage 0.28.0.
 `tests/registered-measurements.test.ts` covers endpoint, conditioning, checkpoint,
 reflection, gap, invalid sample, exact edge, cancellation and partition tests.
 The source-bound ROI stays in its original space. `mapPoint` extrapolates finite
@@ -748,14 +750,14 @@ longest job in each run. Single runs include runner variation.
 
 ### Viewer boundary
 
-LabViewer's three direct consumers still pin 0.26.0 on Node 24.16.0 and
-pnpm 11.21.0. The original `check:base` passed with 643 tests and three
-skips. The published viewer stays on those pins. The local build uses the
+The first LabViewer tests used 0.26.0 in three packages on Node 24.16.0
+and pnpm 11.21.0. The original `check:base` passed with 643 tests and
+three skips. The 0.28.0 integration uses the
 same [bounded ZIP transport](measurement-registered.md#save-and-replay)
 as the Science site to exchange files. The library exposes it on the optional
 registered entry. Ordinary image imports remain separate.
 
-The guide and reader inventories now require all 15 unreleased guides and
+The guide and reader inventories cover all 15 measurement guides and
 three new browser readers. Run `npm run bench:scientific:smoke -- --workload instrument-edax`
 and repeat with `instrument-mla-xpoints`. Each generated correctness workload
 emitted one block of two samples, (121, 8) at EDAX (2,1) and (256, 65535)
@@ -764,13 +766,15 @@ mass and slice selection in four chunks. These small controls check correctness.
 
 ### Local LabViewer check
 
-With the usual installs and library build, run `corepack pnpm dev:science:local -- ../PureJsImage`
-in LabViewer. Choose **Open linked EDS example** at `http://127.0.0.1:5197/`.
+In the LabViewer checkout that uses PureJsImage 0.28.0, use Node 24 with
+Corepack. Run `corepack pnpm install --frozen-lockfile` and
+`corepack pnpm dev:science`. Open the address Vite prints and choose
+**Open linked EDS example**.
 Inspect the pair, measure and select detector pixel 13 at (3, 2). The marker
 lands at image position (3, 5), or (3.5, 5.5) µm in A. The image center
 reads (5.5, 4.5) µm in A and (6.5, 4.5) µm in B. The viewport and ROI
-inspector use the same calibration. The [viewer guide](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/5428296c0f515e517c26489a9cb0e713304ec051/docs/registered-scientific-measurements.md)
-explains how the display recognizes the older published GSF formula.
+inspector use the same calibration. The [original viewer guide](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/5428296c0f515e517c26489a9cb0e713304ec051/docs/registered-scientific-measurements.md)
+explains how the earlier prototype handled GSF coordinates.
 
 All three consumers resolved the same installed entry. The packed test checked
 cancellation, a swapped map, viewport drawing, undo, redo, saved limits,
@@ -786,18 +790,18 @@ The viewport reports readiness after it renders a tile. The HHV-6 scenario
 failed twice in 12 local Firefox runs before the fix. Afterward, all 24
 runs passed with retries disabled. The timing assertions are unchanged.
 
-With the published package, the Science entry grew by 807 gzip bytes
+With 0.26.0, the Science entry grew by 807 gzip bytes
 (257,160 to 257,967),
 `imaging-worker-entry.js` by 216 (179,146 to 179,362), and `worker-entry.js`
 by 196 (145,170 to 145,366). No pins or tracked lockfiles changed.
 
 ## Local review
 
-Reviewed all three changes against the bases above. Dependencies, lockfiles
+The original review compared all three changes against the bases above. Dependencies, lockfiles
 and package versions stayed the same. The only workflow edit sets the
 companion revision in the corpus. Generated support surfaces come from the manifest.
-The sensor readers stay behind optional imports. The local Science integration
-uses one temporary installation, with no dependency change to normal builds.
+The sensor readers stay behind optional imports. At that time, the local Science integration
+used a temporary installation. The 0.28.0 integration uses the npm package directly.
 
 | Minified entry, KiB | Main | Local |
 | --- | ---: | ---: |

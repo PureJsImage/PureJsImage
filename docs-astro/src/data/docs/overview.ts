@@ -103,8 +103,8 @@ export const science: Chapter = {
     },
     {
       id: 'repeat',
-      title: 'Save and repeat a measurement (unreleased)',
-      text: 'Move the peak boundaries on a Raman map and check how the ratio changes. Save the selected channels, result and validity mask. These examples use the development build. For a local project, install the tarball from this source checkout.',
+      title: 'Save and repeat a measurement',
+      text: 'Move the peak boundaries on a Raman map and check how the ratio changes. Save the selected channels, result and validity mask. To run the examples locally, install `purejsimage@0.28.0`.',
       links: [
         { href: '/scientific/measurements/', label: 'Plan a measurement and check its cost' },
         { href: '/scientific/registered/', label: 'Measure EDS counts on a microscope image' },

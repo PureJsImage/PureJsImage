@@ -9,10 +9,9 @@ input bytes twice, even for a few pixels.
 
 ## Try both paths on the same Raman map
 
-These provisional APIs are in the unreleased checkout. Run `npm run build`
-after installing the repository dependencies. From the repository root,
-use Node.js 26 with the included [920-byte map](../tests/fixtures/scientific-containers/raman.wdf)
-and [request](../examples/verified-measurements/raman.json).
+Use Node.js 26 and [install PureJsImage 0.28.0](https://purejsimage.com/cli/#install-from-npm).
+Save the [920-byte map](https://purejsimage.com/measurements/v1/raman.wdf)
+and [request](https://purejsimage.com/measurements/v1/raman.json) in that directory.
 
 ```sh
 node --input-type=module <<'NODE'
@@ -25,9 +24,9 @@ import {
 
 const input = async () => ({
   kind: 'wdf',
-  source: await FileSource.open('tests/fixtures/scientific-containers/raman.wdf')
+  source: await FileSource.open('raman.wdf')
 })
-const json = await readFile('examples/verified-measurements/raman.json', 'utf8')
+const json = await readFile('raman.json', 'utf8')
 const request = parseMeasurementRequest(JSON.parse(json))
 const reader = await openMeasurementPreview(await input())
 try {
@@ -127,6 +126,8 @@ A null coordinate unit indicates zero-based channel indices.
 
 ## Reproduce the range measurements
 
+Run these commands from a repository checkout after `npm ci` and `npm run build`.
+
 ```sh
 node benchmark/scientific/run-measurement-costs.ts 5
 npm test -- tests/measurement-costs.test.ts
@@ -152,7 +153,7 @@ The repeat hit four cached blocks in preview mode, so it transferred zero
 bytes. After clearing the cache the same selection transferred 1,048,576
 bytes. The full run reread the whole map twice per selection.
 
-These are five paired trials on the unreleased branch with Node.js 26.15.0,
+The five paired trials ran before the 0.28.0 release with Node.js 26.15.0,
 Linux and an Intel Core i7-10700. Each mode used a fresh client process
 with alternating order. Elapsed time sums the open and four calls, including
 planning for full runs. It excludes fixture creation, cache clearing,

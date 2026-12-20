@@ -8,8 +8,7 @@ two corrected peaks of 30 and 10 counts. Their ratio is **3**.
 
 ## Check one pixel
 
-With Node.js 26, [install the unreleased local tarball](/cli/#install-from-a-local-tarball).
-The published 0.27.0 package lacks this API. Save
+With Node.js 26, [install PureJsImage 0.28.0](/cli/#install-from-npm). Save
 [spectral-windows.ts](/measurements/v1/spectral-windows.ts) and the
 [920-byte Raman map](/measurements/v1/raman.wdf) in the install directory.
 

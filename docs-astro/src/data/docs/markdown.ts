@@ -111,9 +111,9 @@ export function reference(pinned = false) {
     version: docsVersion,
     scope: pinned ? 'published' : 'published and unreleased',
     optionNotes,
+    measurementGuides,
     ...(!pinned && {
       unreleasedOptions: {},
-      measurementGuides,
       versions: [
         {
           version: docsVersion,

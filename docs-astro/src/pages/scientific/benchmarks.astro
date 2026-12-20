@@ -93,11 +93,11 @@ const rangeReaderLabels = benchmark.range.readerIds.map(readerLabel).join(', ')
           <p><a href={benchmarkJsonHref}>Download the JSON</a> · <a href="./index.md">Read as Markdown</a> · <a href="../corpus/">Check the sources</a></p>
         </section>
         <section id="measurements">
-          <p class="eyebrow">Unreleased builds · {measurements.date}</p>
+          <p class="eyebrow">Pre-release measurements · {measurements.date}</p>
           <h2>Measurement experiments</h2>
           <p>These runs used Node {measurements.node} on {measurements.platform} with an {measurements.cpu}. Times are medians. Cold means a new client process. The operating system may still have cached the file. Compare rows within one table.</p>
           <p>Logical reads count requests to the source. HTTP body bytes count the data returned over loopback after page caching. Peak RSS includes process startup and allocations outside the numerical kernel.</p>
-          <p>Use a checkout with the unreleased examples. Run <code>npm ci</code> and <code>npm run build</code> in the library. The first example generates its own data. For the rest, <a href="../corpus/#repeat">prepare the sibling corpus</a> and sync the measurement collection before running the commands.</p>
+          <p>Run the examples from a PureJsImage source checkout. Run <code>npm ci</code> and <code>npm run build</code> in the library. The first example generates its own data. For the rest, <a href="../corpus/#repeat">prepare the sibling corpus</a> and sync the measurement collection before running the commands.</p>
           {measurements.tables.map((table, index)=>(
             <section class="measurement-result" id={table.id}>
               <h3>{table.title}</h3>

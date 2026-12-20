@@ -23,7 +23,7 @@ Try a narrower region. Enter image **X** and **Y** of 1.5, **Width** of 3.25 and
 
 ## Repeat in the terminal
 
-Install the [local development package](/cli/) and download the [example and TypeScript files](/measurements/v1/registered-example.zip) to that directory. Run these commands there in a POSIX shell.
+[Install PureJsImage 0.28.0](/cli/#install-from-npm) and download the [example and TypeScript files](/measurements/v1/registered-example.zip) to that directory. Run these commands there with Node.js 26 in a POSIX shell.
 
 ```sh
 unzip registered-example.zip

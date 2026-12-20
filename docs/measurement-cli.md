@@ -2,14 +2,31 @@
 
 ## Quick Answer
 
-The unreleased `purejsimage` command inspects a local acquisition, plans a
-measurement and saves a result you can verify in another process. Install
-the tarball from this branch. The published npm package at 0.27.0 does
-not include this command.
+The `purejsimage` command inspects a local acquisition, plans a measurement
+and saves a result you can verify in another process. PureJsImage 0.28.0
+includes the CLI and the JavaScript measurement APIs.
+
+## Install from npm
+
+Use Node.js 22, 24 or 26 for the CLI. Use Node.js 26 for the downloadable
+TypeScript examples. The following commands create a project that runs
+the examples as ES modules. Start in an empty directory.
+
+```sh
+npm init -y
+npm pkg set type=module
+npm install --save-exact purejsimage@0.28.0
+npm exec --offline --yes=false -- purejsimage --help
+```
+
+The help output lists commands in JSON. To [run the Raman example](#run-the-raman-example),
+save [raman.wdf](/measurements/v1/raman.wdf) and [raman.json](/measurements/v1/raman.json)
+in that directory. You can run the remaining commands offline.
 
 ## Install from a local tarball
 
-Use Node.js 26 and npm to build this branch in a clean checkout.
+If you prefer to build the package yourself, use Node.js 26 and npm in a
+clean checkout of the `v0.28.0` tag.
 These commands use a POSIX shell. They create a new directory outside the
 checkout and copy two small files into it.
 
@@ -33,8 +50,7 @@ npm install --offline --ignore-scripts --no-audit --no-fund ./purejsimage-0.28.0
 npm exec --offline --yes=false -- purejsimage --help
 ```
 
-The installed command runs on Node.js 22, 24 and 26. These examples
-disable registry downloads. In the checkout you can also use
+In the checkout you can also use
 `npm run --silent measure -- --help` for the source or
 `node dist/analysis/measurements/cli.js --help` after a build.
 

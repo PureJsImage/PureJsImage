@@ -4,7 +4,7 @@
 
 Keep Sharp if you need a specific libvips operation or your own benchmarks show it meets a speed target that PureJsImage misses. Keep Jimp if your code relies on its plugins or mutable bitmaps.
 
-The opening examples use [npm 0.27.0](https://www.npmjs.com/package/purejsimage). Run `npm ls purejsimage` in an existing project and check the reference for that version.
+The opening examples use [npm 0.28.0](https://www.npmjs.com/package/purejsimage). Run `npm ls purejsimage` in an existing project and check the reference for that version.
 
 ## Find the right PureJsImage project
 
@@ -25,13 +25,13 @@ Find a symptom or error in the [troubleshooting index](https://purejsimage.com/t
 - [Start with a square thumbnail](https://purejsimage.com/docs/index.md)
 - [Read a scanned TIFF page into image-js and measure ink regions](https://purejsimage.com/guides/image-js/)
 - [All topics and methods in JSON](https://purejsimage.com/docs/index.json). Each entry links to its HTML and Markdown. Check the version field before using a method.
-- [npm 0.27.0 signatures and defaults in JSON](https://purejsimage.com/docs/v/0.27.0/index.json)
-- [npm 0.27.0 methods and examples in one Markdown file](https://purejsimage.com/docs/v/0.27.0/api.md)
+- [npm 0.28.0 signatures and defaults in JSON](https://purejsimage.com/docs/v/0.28.0/index.json)
+- [npm 0.28.0 methods and examples in one Markdown file](https://purejsimage.com/docs/v/0.28.0/api.md)
 - [resize() in Markdown](https://purejsimage.com/docs/api/resize.md) or [resize() with a visual guide](https://purejsimage.com/docs/api/resize/)
 
-## Scientific measurements (unreleased)
+## Scientific measurements
 
-Use the [CLI and local tarball](https://purejsimage.com/cli/index.md). These examples require the development build. npm 0.27.0 lacks these exports. See `measurementGuides` in the [current JSON index](https://purejsimage.com/docs/index.json) for both HTML and Markdown.
+Install `purejsimage@0.28.0` to use the [measurement CLI](https://purejsimage.com/cli/index.md). See `measurementGuides` in the [versioned JSON index](https://purejsimage.com/docs/v/0.28.0/index.json) for HTML and Markdown links.
 
 - [Inspect, plan and run a measurement](https://purejsimage.com/scientific/measurements/index.md) with `openMeasurement` from `purejsimage/analysis/measurements`. For Sentinel-2 NDVI use local SAFE files and check the masks. Budget both passes over the inputs for identity checks.
 - [Measure a Raman ratio in a Renishaw WDF map](https://purejsimage.com/scientific/raman/index.md) using two peaks and their background windows.
@@ -69,7 +69,7 @@ Choose the [integration](https://purejsimage.com/integrations/) for your app. Ea
 
 ## Make a JPEG thumbnail in Node.js
 
-Run `npm install purejsimage@0.27.0`. Save [this sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg) as `photo.jpg`. Save this code as `thumb.mjs` in the same directory and run `node thumb.mjs`.
+Run `npm install purejsimage@0.28.0`. Save [this sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg) as `photo.jpg`. Save this code as `thumb.mjs` in the same directory and run `node thumb.mjs`.
 
 ```js
 import { createImageLibrary } from 'purejsimage'

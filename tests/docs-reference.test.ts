@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { docsVersion, linksFor, methods, pages } from '../docs-astro/src/data/docs/catalog.ts'
@@ -55,21 +56,35 @@ describe('documentation index', () => {
     }
   })
 
-  it('links unreleased measurement guides from search and the current reference only', async () => {
+  it('keeps both 0.27.0 downloads byte for byte identical to the published reference', () => {
+    for (const [name, digest] of [
+      ['api.md', '4e437366973f85d93a5b9a86d303ba872f2946772520fbcde431783d77dc74fd'],
+      ['index.json', '8bcc85b947705ce863f81aaf1d134740ae2ac8ceeb9a502f1eeb188d63426595'],
+    ] as const) {
+      const bytes = readFileSync(`docs-astro/public/docs/v/0.27.0/${name}`)
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(digest)
+    }
+  })
+
+  it('links published measurement guides from search and both current references', async () => {
     const { measurementGuides } = reference()
-    if (!measurementGuides) throw new Error('Missing measurement guides')
-    expect(reference(true)).not.toHaveProperty('measurementGuides')
+    expect(reference(true).measurementGuides).toEqual(measurementGuides)
+    const previous: unknown = JSON.parse(
+      readFileSync('docs-astro/public/docs/v/0.27.0/index.json', 'utf8'),
+    )
+    expect(previous).toMatchObject({ version: '0.27.0' })
+    expect(previous).not.toHaveProperty('measurementGuides')
     expect(new Set(measurementGuides.map(({ href }) => href)).size).toBe(15)
     const search: unknown = await searchIndex().json()
     const llms = readFileSync('docs-astro/public/llms.txt', 'utf8')
     for (const { title, description, href, markdown, version } of measurementGuides) {
-      expect(version).toBe('unreleased')
+      expect(version).toBe(docsVersion)
       expect(description.length).toBeGreaterThan(0)
       expect(description.length).toBeLessThan(160)
       expect(markdown).toBe(`${href}index.md`)
       expect(llms).toContain(`https://purejsimage.com${markdown}`)
       expect(search).toContainEqual(
-        expect.objectContaining({ title: `${title} (unreleased)`, href, markdown }),
+        expect.objectContaining({ title: `${title} (${docsVersion})`, href, markdown }),
       )
     }
   })

@@ -5,6 +5,8 @@ the job as JSON and run it again on another machine. A separate Node adapter
 opens files and saves results. Both entry points are provisional. Nothing is
 registered by the root package.
 
+For the npm package, [install the CLI and run the Raman example](https://purejsimage.com/cli/#install-from-npm) with PureJsImage 0.28.0. The commands below use a repository checkout.
+
 For repeated selections, [preview the region and count the reads](measurement-costs.md).
 Previews have no source identity. Use a full run to save a result.
 

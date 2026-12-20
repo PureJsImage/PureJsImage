@@ -20,7 +20,7 @@ Input 1 starts at (−2, −2) and has 196 valid locations. The first two usable
 
 ## Run the two examples
 
-Unpack the [TypeScript examples](/measurements/v1/registered-example.zip) next to the [installed development package](/cli/). Run with Node.js 26.
+Unpack the [TypeScript examples](/measurements/v1/registered-example.zip) next to the [PureJsImage 0.28.0 installation](/cli/#install-from-npm). Run with Node.js 26.
 
 ```sh
 node control.ts

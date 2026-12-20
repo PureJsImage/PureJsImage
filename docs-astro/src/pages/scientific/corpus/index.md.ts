@@ -21,7 +21,7 @@ export function GET(): Response {
 
 ## Quick Answer
 
-On ${snapshot.date}, the [unreleased library](${libraryUrl}) passed ${snapshot.catalog.passed} of ${snapshot.catalog.total} cases in the [pinned corpus](${corpusUrl}/generated/coverage.json) on Linux x64 with Node 26.15.0. The [GSC grid](${unsupportedUrl}) had no matching reader. All ${measurementCases.length} cases in the measurement collection passed and replayed with [independent Python recipes](${referenceUrl}).
+On ${snapshot.date}, the [pre-release library snapshot](${libraryUrl}) passed ${snapshot.catalog.passed} of ${snapshot.catalog.total} cases in the [pinned corpus](${corpusUrl}/generated/coverage.json) on Linux x64 with Node 26.15.0. The [GSC grid](${unsupportedUrl}) had no matching reader. All ${measurementCases.length} cases in the measurement collection passed and replayed with [independent Python recipes](${referenceUrl}).
 
 ## Measurement cases
 

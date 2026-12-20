@@ -53,6 +53,10 @@
   },
   "overrides": [
     {
+      "includes": ["docs-astro/public/docs/v/*/index.json"],
+      "formatter": { "enabled": false }
+    },
+    {
       "includes": ["docs-astro/**/*.astro"],
       "linter": {
         "rules": {

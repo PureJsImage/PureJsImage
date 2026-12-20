@@ -82,8 +82,6 @@ the full project and original source checks.
 Download a ZIP from the Raman map. Keep the original bytes of every
 file, including `complete.json`. For the sample below, save the embedded
 ZIP and the original WDF next to the [locally installed CLI](/cli/).
-The published 0.27.0 package lacks these commands. Use the tarball built
-from this branch.
 
 ```sh
 unzip raman-embedded.zip -d result

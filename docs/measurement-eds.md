@@ -20,7 +20,7 @@ A negative corrected peak is possible. A zero denominator produces an invalid ma
 
 ## Run from the terminal
 
-Download the complete example and request above into a directory with the [development CLI](/cli/). Leave the names unchanged. Use a new output directory.
+Download the complete example and request above into a directory with the [PureJsImage CLI](/cli/#install-from-npm). Leave the names unchanged. Use a new output directory.
 
 ```sh
 npm exec --offline --yes=false -- purejsimage inspect --reader bcf --input bcf-map.bcf

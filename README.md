@@ -211,7 +211,7 @@ Copernicus Sentinel data 2024.
 
 ### Find a working example
 
-[Guide for AI agents](https://purejsimage.com/llms.txt) · [0.27.0 API in JSON](https://purejsimage.com/docs/v/0.27.0/index.json) · [Thumbnail example in Markdown](https://purejsimage.com/recipes/thumbnail.md) · [Format support in JSON](https://purejsimage.com/capabilities.json)
+[Guide for AI agents](https://purejsimage.com/llms.txt) · [0.28.0 API in JSON](https://purejsimage.com/docs/v/0.28.0/index.json) · [Thumbnail example in Markdown](https://purejsimage.com/recipes/thumbnail.md) · [Format support in JSON](https://purejsimage.com/capabilities.json)
 
 | Your input | Working example |
 | --- | --- |
@@ -385,9 +385,9 @@ border trimming and visual comparisons.
 
 ### Create a canvas and add a border
 
-Install `purejsimage@0.27.0` to run the editing examples. Save each Node example as
+Install `purejsimage@0.28.0` to run the editing examples. Save each Node example as
 `example.mjs` and run `node example.mjs`. See the
-[0.27.0 API reference](https://purejsimage.com/docs/v/0.27.0/api.md).
+[0.28.0 API reference](https://purejsimage.com/docs/v/0.28.0/api.md).
 
 `images.create()` starts a solid or transparent
 RGBA8 image. This Node example creates a blue badge with a white border and rounded
@@ -1620,15 +1620,16 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 ## Scientific datasets
 
-**Scientific measurements (unreleased).** [Measure a Raman ratio](https://purejsimage.com/scientific/raman/),
+**Scientific measurements.** [Measure a Raman ratio](https://purejsimage.com/scientific/raman/),
 [verify the saved result](https://purejsimage.com/scientific/reproducibility/) or
 [convert a Leica LIF stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/).
-The [measurement guide](https://purejsimage.com/scientific/measurements/) and
-[offline examples](docs/measurement-jobs.md) use the [CLI from a local tarball](https://purejsimage.com/cli/).
+Install `purejsimage@0.28.0` and use the [CLI](https://purejsimage.com/cli/) or
+`purejsimage/analysis/measurements` to [plan, run and verify a measurement](https://purejsimage.com/scientific/measurements/).
+See the [offline examples](docs/measurement-jobs.md).
+
 [Align a microscope image with an EDS map](https://purejsimage.com/scientific/registered/),
 count native detector pixels and [stitch overlapping patches](docs/measurement-patches.md).
 Import these tools from `purejsimage/analysis/measurements/registered`.
-These APIs are unavailable in npm 0.27.0.
 
 **Astronomy processing.** [Stack seven TESS exposures](docs/astronomy-stack.md#stack-seven-tess-exposures),
 [measure a star](docs/astronomy.md#measure-a-star) or [open your own FITS cube](https://purejsimage.com/astronomy/cube/).

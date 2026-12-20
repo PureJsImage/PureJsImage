@@ -8,7 +8,7 @@ An SPD map holds a spectrum at each position. An SPC file can provide an energy 
 
 Download and unzip the [generated examples](/measurements/v1/registered-example.zip). In the workbench choose **Open local files** and select `A/image.gsf`, `A/map.spd`, `A/map.spc` and `A/field.ipr` together. You should see `MISSING_ALIGNMENT`. Choose **Load request or ZIP** and open `A/request.json`. The four selected pixels contribute 748 counts.
 
-On the [development CLI](/cli/), compare the axes and permitted operations.
+[Install PureJsImage 0.28.0](/cli/#install-from-npm) in the directory containing folder A. Use the CLI to compare the axes and permitted operations.
 
 ```sh
 pji=./node_modules/.bin/purejsimage

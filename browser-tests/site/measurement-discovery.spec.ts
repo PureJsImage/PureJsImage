@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { docsVersion } from '../../docs-astro/src/data/docs/catalog.ts'
 import { measurementGuides } from '../../docs-astro/src/data/measurement-guides.ts'
+import { measurementPages } from '../../docs-astro/src/data/measurement-pages.ts'
 
 const queries = {
   WDF: 'raman',
@@ -18,7 +20,7 @@ const queries = {
   'OME-Zarr writer': 'ome-zarr-writing',
 }
 
-test('find each development guide by keyboard and visit the first match', async ({ page }) => {
+test('find each measurement guide by keyboard and visit the first match', async ({ page }) => {
   await page.goto('/')
   const input = page.getByRole('searchbox', { name: 'Search documentation' })
   for (const [q, slug] of Object.entries(queries)) {
@@ -63,7 +65,7 @@ test('reach the examples from existing scientific pages on a tablet', async ({ p
   }
 })
 
-test('keep guides, sample links and the public npm reference distinct', async ({
+test('publish measurement guides with the current reference and preserve the previous one', async ({
   page,
   request,
 }) => {
@@ -71,8 +73,10 @@ test('keep guides, sample links and the public npm reference distinct', async ({
   const llms = await (await request.get('/llms.txt')).text()
   const current: unknown = await (await request.get('/docs/index.json')).json()
   expect(current).toMatchObject({ measurementGuides })
-  const versioned = await (await request.get('/docs/v/0.27.0/index.json')).text()
-  expect(versioned).not.toContain('measurementGuides')
+  const versioned: unknown = await (await request.get(`/docs/v/${docsVersion}/index.json`)).json()
+  expect(versioned).toMatchObject({ measurementGuides })
+  const previous: unknown = await (await request.get('/docs/v/0.27.0/index.json')).json()
+  expect(previous).not.toHaveProperty('measurementGuides')
   for (const guide of measurementGuides) {
     expect(map).toContain(`https://purejsimage.com${guide.href}`)
     expect(llms).toContain(guide.markdown)
@@ -86,7 +90,11 @@ test('keep guides, sample links and the public npm reference distinct', async ({
       `https://purejsimage.com${guide.href}`,
     )
     await expect(page.locator('meta[name=description]')).toHaveAttribute('content', /.{25,}/u)
-    await expect(page.locator('main')).toContainText(/unreleased|development build/iu)
+    if (measurementPages.includes(guide)) {
+      await expect(page.getByRole('navigation', { name: 'Guide navigation' })).toContainText(
+        `PureJsImage ${docsVersion}`,
+      )
+    }
     await expect(page.locator('link[rel=alternate][type="text/markdown"]')).toHaveAttribute(
       'href',
       guide.markdown,

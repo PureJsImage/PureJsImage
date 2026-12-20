@@ -29,7 +29,7 @@ const operations = [...new Set(measurementCases.flatMap((row) => row.operations)
   <main id="main">
     <header class="page-hero">
       <div class="container">
-        <p class="eyebrow">Scientific measurements · Unreleased build · {snapshot.date}</p>
+        <p class="eyebrow">Scientific measurements · Pre-release snapshot · {snapshot.date}</p>
         <h1>Scientific measurement test corpus</h1>
         <p class="page-lede">Find the input, expected values and independent calculation behind a measurement. Each case covers specific selections and tolerances in a particular file.</p>
         <nav aria-label="Corpus sections">
@@ -44,7 +44,7 @@ const operations = [...new Set(measurementCases.flatMap((row) => row.operations)
     <article class="container content">
       <section class="quick-answer" aria-labelledby="quick-answer-title">
         <h2 id="quick-answer-title">Quick Answer</h2>
-        <p>The <a href={libraryUrl}>unreleased library {snapshot.library.slice(0,8)}</a> passed <strong>{snapshot.catalog.passed} of {snapshot.catalog.total} cases</strong> on <a href={`${corpusUrl}/generated/coverage.json`}>corpus {snapshot.corpus.slice(0,7)}</a>. The <a href={unsupportedUrl}>GSC grid</a> had no matching reader. All <strong>{measurementCases.length} measurement cases</strong> below passed and replayed with <a href={referenceUrl}>independent Python recipes</a>.</p>
+        <p><a href={libraryUrl}>PureJsImage commit {snapshot.library.slice(0,8)}</a> passed <strong>{snapshot.catalog.passed} of {snapshot.catalog.total} cases</strong> on <a href={`${corpusUrl}/generated/coverage.json`}>corpus {snapshot.corpus.slice(0,7)}</a>. The <a href={unsupportedUrl}>GSC grid</a> had no matching reader. All <strong>{measurementCases.length} measurement cases</strong> below passed and replayed with <a href={referenceUrl}>independent Python recipes</a>.</p>
       </section>
 
       <section id="cases">

@@ -2,7 +2,7 @@
 
 ## Quick Answer
 
-Use the [conversion lab](/scientific/ome-zarr-writing/#conversion-lab) to inspect a calibrated LIF, check the metadata changes and write a single multichannel image. This writer is in the development build. The published 0.27.0 package does not include it.
+Use the [conversion lab](/scientific/ome-zarr-writing/#conversion-lab) to inspect a calibrated LIF, check the metadata changes and write a single multichannel image. PureJsImage 0.28.0 includes the writer at `purejsimage/scientific/writers/ome-zarr`.
 
 The [synthetic Leica sample](/measurements/v1/channels.lif) has 36 float32 samples. The lab uses the same reader and writer for this example and your local LIF. All processing stays in your browser.
 
@@ -72,4 +72,4 @@ Only this tab can resume its checkpoint. Reloading loses the checkpoint. A chang
 
 ## Repeat the export in code
 
-Use the [browser example](/measurements/v1/memory-zarr.ts) for a small file. For larger stacks or durable checkpoints, use the [Node.js example](/measurements/v1/export-stack.ts). Both need the development build. The [writer guide](https://github.com/PureJsImage/PureJsImage/blob/codex/verified-scientific-measurements/docs/ome-zarr-stack.md#write-from-an-open-dataset) covers `preflightOmeZarrStack(descriptor, options)`, `writeOmeZarrStack(dataset, sink, options)` and how to resume a directory export.
+Use the [browser example](/measurements/v1/memory-zarr.ts) for a small file. For larger stacks or durable checkpoints, use the [Node.js example](/measurements/v1/export-stack.ts). [Install PureJsImage 0.28.0](/cli/#install-from-npm) for either example. The [writer guide](https://github.com/PureJsImage/PureJsImage/blob/v0.28.0/docs/ome-zarr-stack.md#write-from-an-open-dataset) covers `preflightOmeZarrStack(descriptor, options)`, `writeOmeZarrStack(dataset, sink, options)` and how to resume a directory export.

@@ -13,7 +13,7 @@ import type { Chapter, Method } from './types.ts'
 import { workflows } from './workflows.ts'
 
 // The examples target a published package, even when main has newer exports.
-export const docsVersion = '0.27.0'
+export const docsVersion = '0.28.0'
 export const nodeSetup = 'Use Node.js 26 LTS for new projects. Node.js 22 and 24 also work.'
 export const versionPath = `/docs/v/${docsVersion}/`
 export const sample = '/assets/readme/whole-slide-viewer.jpg'
@@ -58,8 +58,8 @@ const api: Chapter = {
     })),
     {
       id: 'measurements',
-      title: 'Scientific measurements (unreleased)',
-      text: 'These opt-in APIs require the development build. They are outside the npm 0.27.0 reference.',
+      title: 'Scientific measurements',
+      text: 'Use the measurement API or CLI to inspect local files, save results and verify a calculation.',
       links: [
         { href: '/api/#entry-measurements', label: 'Measurement and stack writer imports' },
         { href: '/scientific/measurements/', label: 'Inspect a file, plan a job and verify it' },
@@ -85,7 +85,7 @@ const agents: Chapter = {
         { href: '/docs/index.json', label: 'Documentation index (JSON)' },
         {
           href: '/scientific/measurements/index.md',
-          label: 'Unreleased measurement examples and the local CLI (Markdown)',
+          label: 'Measurement examples and the CLI (Markdown)',
         },
         { href: '/llms.txt', label: 'Implementation guide and format notes' },
       ],
@@ -104,8 +104,8 @@ const agents: Chapter = {
           label: `PureJsImage ${docsVersion} method reference (Markdown)`,
         },
         {
-          href: '/docs/v/0.26.0/index.json',
-          label: 'Previous reference for PureJsImage 0.26.0 (JSON)',
+          href: '/docs/v/0.27.0/index.json',
+          label: 'Previous reference for PureJsImage 0.27.0 (JSON)',
         },
         { href: '/capabilities.json', label: 'Format support (JSON)' },
       ],
