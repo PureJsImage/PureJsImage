@@ -29,7 +29,9 @@ submissions and deployment to the maintainer.
 - [x] W5–W6 Review LabViewer and record three measured claims and a recommended first demo.
 - [x] H1–H6 Check existing requests and prepare drafts outside the checkouts. Nothing submitted.
 - [x] V1–V2 Review the built site on desktop and phone, measure transfers and check test selection.
-- [ ] V3–V5 Repeat the final checks, verify the branch heads and record the handoff. Pull requests are outside the approved scope.
+- [x] V3 Check the library, the corpus and the built site independently.
+- [ ] Repeat LabViewer checks for the raw height label and confirm the scope of saved project replay.
+- [ ] V4–V5 Verify the branch heads and record the handoff. Pull requests are outside the approved scope.
 
 ## Sample decisions
 
@@ -53,8 +55,8 @@ submissions and deployment to the maintainer.
 
 Start with the [explorer sources](../docs-astro/public/demo-data/scientific/SOURCES.md),
 [registered measurements](registered-scientific-measurements.md) and
-[local pair guide](measurement-registered.md). Next, rerun the browser suites
-and library check after stabilizing the cell view, then verify the three remotes.
+[local pair guide](measurement-registered.md). Next, compare the saved AFM
+project with the original viewer and verify the three remotes.
 
 ## Three examples to try
 
@@ -123,11 +125,27 @@ The [Science example](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/
 uses the same GSF and a 32,369-byte grayscale preview. Search for **topography**
 in Examples. In Analysis choose the AFM/SPM surface workspace and use the whole
 plane with correction set to **None**. Plan and run it to get Rz = 141.6 nm.
-The result layer still says “leveled surface” with correction off.
+The result now says “raw surface” with correction off. The generated tilted
+surface still says “leveled surface” with first-order plane leveling. Both
+labels passed in Chromium, Firefox and WebKit.
 The existing 0.28.0 install suffices. No package or lockfile change is needed.
 
 ## Local verification
 
+- `npm run check` passed on Node.js 26.15.0 with 7,884 tests and three skips.
+  All 105 measurement site checks and 243 affected browser checks passed
+  across Chromium, Firefox and WebKit.
+- The corpus passed validation, index generation and checks on Node.js 22
+  and 26 with 99 tests. The separate Python run passed 65 tests. Regenerating
+  the index left no changes.
+- The new data and preview files total 9,192,417 bytes. After replacing the
+  old 400,533-byte image, the increase is 8,791,884 bytes. Including public
+  text, the increase is 8,824,977 bytes. The largest file is 1,966,080 bytes.
+  The npm dry run listed 1,883 files, 3,459,717 bytes packed, and no demo data.
+- The existing CI selection treats the mixed site, test and script changes
+  as a full run. There are three more unit tests, four more measurement
+  scenarios and one more explorer scenario. Running all five scenarios in
+  three browsers adds 15 executions. No CI job downloads a research archive.
 - A standalone archive built 240 pages with an offline dependency install.
   The 28 changed public files matched Git over HTTP. All 28 files in the
   [measurement manifest](http://127.0.0.1:4399/measurements/v1/manifest.json)
