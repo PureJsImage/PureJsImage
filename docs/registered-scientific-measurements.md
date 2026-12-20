@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack is ready. LabViewer is next. See the
+Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack and LabViewer integration passed. Next, add the stored fibTOF peaks confirmed in the NexusLIMS acquisition, then repeat the end-to-end checks. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -118,7 +118,7 @@ This is a required deliverable. The primary repo has to demonstrate the complete
 Treat this as a consumer of the successful primary implementation. No releases are required anywhere. Do not hold the library or corpus PR open waiting for this integration. Do not rebuild the application.
 
 - [x] **L01** Read LabViewer instructions, product and architecture docs. Target `apps/science`, its existing Materials Workbench, ROI flow, results and imaging worker. Leave Atlas, gallery, AI services, accounts and deployment alone. At planning time the viewer uses Node 24, pnpm 11 through Corepack, with PureJsImage 0.26.0 in `packages/imaging`, `packages/materials-analysis` and `packages/workspace`. Recheck the live manifests. Respect each repo's own Node version.
-- [ ] **L02** Provide a **single documented local command** from LabViewer, e.g. `corepack pnpm dev:science:local -- ../PureJsImage`, after the ordinary per-repo prerequisite installs and sibling build. Reuse an existing script if available. The default sibling path should work without configuration. No registry release, tag, merge, personal credentials, manually edited lockfile or global npm link. Make a missing build point to the exact next command.
+- [x] **L02** Provide a **single documented local command** from LabViewer, e.g. `corepack pnpm dev:science:local -- ../PureJsImage`, after the ordinary per-repo prerequisite installs and sibling build. Reuse an existing script if available. The default sibling path should work without configuration. No registry release, tag, merge, personal credentials, manually edited lockfile or global npm link. Make a missing build point to the exact next command.
 
 ### Preferred local consumer procedure
 
@@ -128,9 +128,9 @@ Treat this as a consumer of the successful primary implementation. No releases a
 4. Start the existing Science app in local mode with the linked feature enabled. Provide the equivalent noninteractive command to test it. Show the exact commands actually run, selected checkout, port and example entry point in the README and PR. If staging is a snapshot, say when to rerun it. No requirement for live syncing both repositories.
 5. Keep the normal viewer build and tests working with its published dependency. Prefer a small opt-in provider or existing composition seam selected only in local mode, with an honest unavailable state when the new capability is absent. Resolve this at build time if a missing package export would break bundling. Never import private library paths, copy its numerical implementation, add fake declarations to make a broken build pass or ship a machine-specific path. Do not commit a dependency on an unpublished version. If needed, isolate the new integration in the local example mode and document the one change for promotion after publication.
 
-- [ ] **L03** Implement one polished Science workflow. Open the example pair or compatible local acquisition, choose an existing ROI or draw one, inspect calibration and linked markers, see spectrum and counts in an existing results panel, export a compatible job and reopen it. Reuse the base library fit, masking and measurement code. Keep live objects and heavy processing in `packages/imaging` and its worker. Keep UI state bounded and respect undo, redo, cancellation and changing files.
-- [ ] **L04** If the main flow is solid, add a modest patch-grid or stitched-mask preview sharing the same image coordinates. Prefer a focused useful viewer integration over porting every site control. No independent reader, model runtime or parallel viewer architecture.
-- [ ] **L05** Verify clean default build behavior and a local packed consumer separately. Run applicable repo checks, a focused browser test, exercise a wrong pair and cancellation and compare the exported job with CLI and site results. Close the dev server after verification. If the viewer has an unrelated baseline problem, record evidence, reproduce with its original dependency and keep the smallest useful integration. Continue primary repo and corpus work regardless.
+- [x] **L03** Implement one polished Science workflow. Open the example pair or compatible local acquisition, choose an existing ROI or draw one, inspect calibration and linked markers, see spectrum and counts in an existing results panel, export a compatible job and reopen it. Reuse the base library fit, masking and measurement code. Keep live objects and heavy processing in `packages/imaging` and its worker. Keep UI state bounded and respect undo, redo, cancellation and changing files.
+- [x] **L04** If the main flow is solid, add a modest patch-grid or stitched-mask preview sharing the same image coordinates. Prefer a focused useful viewer integration over porting every site control. No independent reader, model runtime or parallel viewer architecture.
+- [x] **L05** Verify clean default build behavior and a local packed consumer separately. Run applicable repo checks, a focused browser test, exercise a wrong pair and cancellation and compare the exported job with CLI and site results. Close the dev server after verification. If the viewer has an unrelated baseline problem, record evidence, reproduce with its original dependency and keep the smallest useful integration. Continue primary repo and corpus work regardless.
 
 ## Performance, evaluation and CI discipline
 
@@ -334,16 +334,15 @@ interval. The saved job reads 469,500 native bins in 18 calls. With image
 patches, execution transfers 586,632 bytes. The two separate identity
 passes each read 1,229,642,604 bytes.
 
-## Reader leads that still need originals
+## Reader leads
 
-- Tofwerk fibTOF. [RosettaSciIO 491](https://github.com/hyperspy/rosettasciio/pull/491),
-  [490](https://github.com/hyperspy/rosettasciio/issues/490) and
-  [NexusLIMS 89](https://github.com/datasophos/NexusLIMS/issues/89) describe
-  the schema or test generation. No accessible instrument file with an
-  independently checked stored PeakData slice was verified. Obtain an
-  original with reuse terms and a reference reader. Check peak labels,
-  mass calibration, profile, scan axes and a cross-chunk slice before
-  implementing this path.
+- Tofwerk fibTOF. [NexusLIMS 90](https://github.com/datasophos/NexusLIMS/commit/ab2b4077aa2d6463d3f05afa22b4a321b9c5e039)
+  identifies two anonymized instrument files in its test archive. At
+  `1ce2effd1491891e0b1e0f0c350ce061711c7baa`, the opened variant contains
+  10 × 64 × 64 × 259 Float32 peak intensities. RosettaSciIO 0.16.0
+  (`nominal_peak_data`) matches h5py exactly over the full array, including
+  quarter increments. The raw variant lacks stored peaks. Reader checks
+  and corpus integration are in progress. Keep both files download-only.
 - DE5. [spyde 162](https://github.com/directelectron/spyde/pull/162) and
   [164](https://github.com/directelectron/spyde/pull/164) describe camera
   data. Generated scan-first arrays and column coordinates do not prove
@@ -351,9 +350,9 @@ passes each read 1,229,642,604 bytes.
   with an original and independent detector values at asymmetric positions.
   Check physical scales and scan order before exposing a reader.
 
-The RosettaSciIO registry and searches of Zenodo, Figshare and GitHub yielded
-no qualifying original for either path. These items stay open. Instead, the
-Illinois acquisition exposed the one-byte EDAX variant and renamed companion.
+The RosettaSciIO registry, [LiberTEM examples](https://libertem.github.io/LiberTEM/sample_datasets.html)
+and searches of Zenodo, Figshare and GitHub yielded no verified DE5 original.
+The Illinois acquisition exposed the one-byte EDAX variant and renamed companion.
 
 ## Independent raw reads
 
@@ -518,3 +517,25 @@ both new browser readers. Run `npm run bench:scientific:smoke -- --workload inst
 and repeat with `instrument-mla-xpoints`. Each generated correctness workload
 emitted one block of two samples, (121, 8) at EDAX (2,1) and (256, 65535)
 at MLA observation 1. Neither row is a representative speed measurement.
+
+### Local LabViewer check
+
+LabViewer `1a7afd2c0b596612de564e87b1aa0cbb7891c115` ran against the packed
+PureJsImage `97841b58d918065717b75384161553f581fe4ff1`. With the usual installs
+and library build, run `corepack pnpm dev:science:local -- ../PureJsImage`
+in the viewer. Choose **Open linked EDS example** at `http://127.0.0.1:5197/`.
+Inspect the pair, measure, select pixel 13 at (3, 2) and check the marker
+at image position (3, 5). The saved outline leaves project ROIs alone.
+See the viewer's `docs/registered-scientific-measurements.md` for the limits.
+
+All three consumers resolved one installed entry. `corepack pnpm test:science:local`
+passed the 30 TypeScript tasks and three Chrome tests including cancellation,
+a swapped map, viewport drawing, undo, redo and verified ZIP reopening.
+All ten saved control files were byte-identical across Lab, the installed CLI
+and all three website browsers. Independent Python read the four indices,
+704 and 44 counts, 12 patches and 16 positive labels. The original files
+are local and the server was stopped. Plain `corepack pnpm check` passed
+645 tests with three skipped, 10 Science and 16 Atlas browser checks,
+build budgets and the three deployment dry runs. With the published package,
+the Science entry grew by 458 gzip bytes (257,160 to 257,618), the imaging
+worker by 196 (145,170 to 145,366). No pins or tracked lockfiles changed.
