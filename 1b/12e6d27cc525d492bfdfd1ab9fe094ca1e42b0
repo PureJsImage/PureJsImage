@@ -1,0 +1,22 @@
+docs-astro/src/scripts/four-d-stem-explorer.ts
+  s_3ff65564f1c3bc::t_751e6e0a936562 193-194,258,268,423,430-433,571
+browser-tests/four-d-stem.pw.ts
+  s_3ff65564f1c3bc::t_18bb9a410b99c3 95-102
+  s_3ff65564f1c3bc::t_28eb38d27800f8 93-94,103-104,107-108,113-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b12e6d27cc525d492bfdfd1ab9fe094ca1e42b0",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
