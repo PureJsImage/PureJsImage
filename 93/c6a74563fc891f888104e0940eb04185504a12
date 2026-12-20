@@ -1,0 +1,48 @@
+src/analysis/registered/region.ts
+  s_22743e60985eff::t_12e26fb692324c 130
+  s_22743e60985eff::t_e8265f53d078d3 1-129,131-186
+package.json
+  s_22743e60985eff::t_35be85f00d7269 1175-1179
+scripts/check-analysis-api-manifest.ts
+  s_22743e60985eff::t_35be85f00d7269 10
+scripts/check-browser-build.ts
+  s_22743e60985eff::t_35be85f00d7269 144
+src/analysis/registered/frame.ts
+  s_22743e60985eff::t_35be85f00d7269 1-2,5-36,38-44,46-66,69-78,80-129,131-139,141-174,176-184,187-204,206-220,223-224,265-273,275,277-284,286-295,297,322-329
+  s_22743e60985eff::t_15674aae45722b 3-4,37,45,67-68,79,130,140,175,185-186,205,221-222,225-264,274,276,285,296,298-321
+tsconfig.json
+  s_22743e60985eff::t_35be85f00d7269 45
+tests/registered-measurements.test.ts
+  s_22743e60985eff::t_12e26fb692324c 1-210,212-259
+  s_22743e60985eff::t_57abaf10ceefe2 211
+src/analysis/registered/index.ts
+  s_22743e60985eff::t_e8265f53d078d3 2,12-35
+  s_22743e60985eff::t_12e26fb692324c 3-11,36
+  s_22743e60985eff::t_35be85f00d7269 1
+src/analysis/registered/fit.ts
+  s_22743e60985eff::t_e8265f53d078d3 1-174
+src/analysis/registered/counts.ts
+  s_22743e60985eff::t_12e26fb692324c 1-302
+src/analysis/registered/sensitivity.ts
+  s_22743e60985eff::t_12e26fb692324c 1-90
+api/analysis-exports.json
+  s_22743e60985eff::t_a1f973ca02517d 844-965
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_2b46cf7cbdfa69 28,38-42,49-50,178-195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "93c6a74563fc891f888104e0940eb04185504a12",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
