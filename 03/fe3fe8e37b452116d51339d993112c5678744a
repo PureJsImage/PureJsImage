@@ -1,0 +1,19 @@
+docs/real-scientific-demos.md
+  s_3ff65564f1c3bc::t_c74a50e3b5dc0b 14-15,29,38,41-42,50,54-66,106-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "03fe3fe8e37b452116d51339d993112c5678744a",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
