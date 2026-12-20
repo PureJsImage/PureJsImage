@@ -1,0 +1,56 @@
+docs-astro/src/scripts/measurements/registered-runtime.ts
+  s_22743e60985eff::t_d5eb9a527c4740 2-7,24,74,251,257-288,306-307,309,311-312,327,335,346-348,350-385
+  s_22743e60985eff::t_c30eb747617651 389,392
+docs-astro/src/scripts/measurements/registered-scene.ts
+  s_22743e60985eff::t_20553cc083f9ec 15,53,124-127,159-165,167-169,172,195,225,247-251,257-266,324-327,334-336
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_db04642db1252b 515,644-650
+docs-astro/src/styles/registered.css
+  s_22743e60985eff::t_20553cc083f9ec 216-219
+docs-astro/src/scripts/measurements/registered.ts
+  s_22743e60985eff::t_3cd3e2b197b9af 48,120,166,240
+  s_22743e60985eff::t_d5eb9a527c4740 61,243,468
+  s_22743e60985eff::t_e78e3d280ecfb6 10
+docs-astro/src/scripts/measurements/registered-controls.ts
+  s_22743e60985eff::t_3cd3e2b197b9af 81-83,85-95
+  s_22743e60985eff::t_de216228590323 96-100,138,228
+docs-astro/src/scripts/measurements/registered-form.ts
+  s_22743e60985eff::t_3cd3e2b197b9af 156,200,224,232,244
+  s_22743e60985eff::t_8c9a11eadb0d77 8
+docs-astro/src/scripts/measurements/registered-readout.ts
+  s_22743e60985eff::t_b79e71497de1ee 84,94-101,128,180-183
+  s_22743e60985eff::t_4a8d34d8bb7d6e 60
+  s_22743e60985eff::t_2072e6829553cc 52
+docs-astro/src/scripts/measurements/registered-plots.ts
+  s_22743e60985eff::t_3cd3e2b197b9af 12
+  s_22743e60985eff::t_20553cc083f9ec 60-70
+  s_22743e60985eff::t_7b3b4680a6f255 71-72
+docs-astro/src/scripts/measurements/verifier-view.ts
+  s_22743e60985eff::t_d59c4837692c71 353-356
+docs-astro/src/components/RegisteredWorkbench.astro
+  s_22743e60985eff::t_b79e71497de1ee 156,163
+  s_22743e60985eff::t_20553cc083f9ec 66
+browser-tests/site/measurement-registered.spec.ts
+  s_22743e60985eff::t_c5fc03c500574e 5-9,132-134,139-150,158-162,178-180,295-308
+  s_22743e60985eff::t_4a8d34d8bb7d6e 10,89-90,104-105,107,109,111-112,121,135-138,151-157,163-177,181-197,239-257,309
+docs/measurement-registered.md
+  s_22743e60985eff::t_800a94f5fd3303 62,99
+docs-astro/src/scripts/measurements/registered-model.ts
+  s_22743e60985eff::t_7a8b646c45923b 45,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "536d7e2aa07f3bc0789565887f28e847fd31aa9f",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
