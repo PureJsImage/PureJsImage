@@ -1,0 +1,41 @@
+scripts/real-demos/alloy.ts
+  s_3ff65564f1c3bc::t_88a236d1f5ad3b 41-44
+  s_3ff65564f1c3bc::t_71b881b478570c 88
+  s_3ff65564f1c3bc::t_2baec19caa15bc 1-40,45-87,89-90
+docs/measurement-edax.md
+  s_3ff65564f1c3bc::t_71b881b478570c 5-55,59,89
+docs-astro/src/scripts/measurements/alloy.ts
+  s_3ff65564f1c3bc::t_8a90f4b08a7dda 10-21,25-37,39-55,58-64,66-72,77,82-83,87-90,93-94,97-101,103-112,117-119,124-126,136-141,144-147,149,152-162,165-174,180,194-196,201-211,213-229,251-259,262-267,274,305,329-331,335-372,375-387
+  s_3ff65564f1c3bc::t_1d0d212b4fe72f 1-9,22-24,38,56-57,73-76,78-81,84-86,91-92,95-96,102,113-116,120-123,127-135,150,163-164,175-179,181-193,197-200,212,230-250,260-261,268-273,275-304,306-328,373-374
+  s_3ff65564f1c3bc::t_71b881b478570c 65,142-143,148,151,332-334
+docs-astro/src/pages/scientific/edax.astro
+  s_3ff65564f1c3bc::t_88a236d1f5ad3b 4-8
+  s_3ff65564f1c3bc::t_1eedb698c625fc 3,11-33,35-151,153-156,158-193
+  s_3ff65564f1c3bc::t_71b881b478570c 9,34,152,157
+tests/alloy-demo.test.ts
+  s_3ff65564f1c3bc::t_9d2ad10204a7ac 1,8-48
+  s_3ff65564f1c3bc::t_5eb9212c37cec1 2-7
+browser-tests/site/measurement-alloy.spec.ts
+  s_3ff65564f1c3bc::t_5b28ebc9981f0a 1-32
+docs-astro/src/scripts/measurements/alloy-data.ts
+  s_3ff65564f1c3bc::t_88a236d1f5ad3b 19-24,29-34,45,47-48,123-127
+  s_3ff65564f1c3bc::t_5617c606649e01 1-18,25-28,35-44,46,49-122,128-140
+docs-astro/public/demo-data/scientific/alloy/SOURCES.md
+  s_3ff65564f1c3bc::t_19e39c4df6e63b 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "654d474e7d663d21d67204b8c86966e67167dabe",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
