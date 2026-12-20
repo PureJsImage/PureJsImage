@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-**75 of 76 items complete.** The three draft pull requests are open.
+**75 of 76 items complete.** All three pull requests are open.
 See the [hosted checks](#hosted-checks) and [local commands](#local-handoff).
 Only [DE5](#still-open) remains open. The next step needs an unconverted
 camera file with independently known scan order and detector values.
@@ -22,7 +22,7 @@ See the
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three pull requests use `codex/registered-scientific-measurements`.
 
-| Draft pull request | Base on main |
+| Pull request | Base on main |
 | --- | --- |
 | [PureJsImage #107](https://github.com/PureJsImage/PureJsImage/pull/107) | `53ba0f49f6cc153d78477c196a446dfe98144dc5` |
 | [PureJsImage-corpus #4](https://github.com/PureJsImage/PureJsImage-corpus/pull/4) | `4642ec24e0654950c83b9ab4327a7ce5c328d76f` |
@@ -85,62 +85,65 @@ for a real sample with manual alignment and three held-out checks.
 
 ## Hosted checks
 
-The following runs precede the GSF correction.
-
-All 35 selected [library jobs](https://github.com/PureJsImage/PureJsImage/actions/runs/50632400078)
-passed on `262901c1`. The focused subset and
-Pages deployment were skipped. CodeQL analysis passed. Its
-[separate comparison](https://github.com/PureJsImage/PureJsImage/runs/156236246400)
-was neutral with zero annotations. GitHub still expected the older
-`codeql.yml:analyze` configuration on main. The current run used
+All 35 selected [PureJsImage jobs](https://github.com/PureJsImage/PureJsImage/actions/runs/50636038491)
+passed on [`87484ecb`](https://github.com/PureJsImage/PureJsImage/commit/87484ecbb94283c62320bfefcd0ae1347201e626).
+The [Node 26 job](https://github.com/PureJsImage/PureJsImage/actions/runs/50636038491/job/156245476151)
+ran all five Chrome smoke tests in 12.3 seconds. The focused subset
+and Pages deployment were skipped. CodeQL analysis passed. The
+[separate comparison](https://github.com/PureJsImage/PureJsImage/runs/156247723256)
+was neutral with zero annotations. GitHub expected the older
+`codeql.yml:analyze` configuration from main. The current workflow runs
 `ci.yml:analyze`.
 
-On corpus `25181649`, the [repository and 0.17 checks](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50629049286)
-and [measurement workflow](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50629049380)
-passed. Both readers matched all eight controls. The runner passed 60 Python
-tests, four evaluation tests and 93 site tests. It verified the Raman and
-Leica exports from Chromium, Firefox and WebKit.
+On corpus [`202f5215`](https://github.com/PureJsImage/PureJsImage-corpus/commit/202f52153736d66088e4c055d8fce5df7abc45a7),
+the [repository and 0.17 checks](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50636682849)
+and the [measurement comparison](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50636682824/job/156247384972)
+passed. Both readers matched all eight controls. All 63 Python tests,
+four evaluation tests and 93 site tests passed. The runner verified
+the Raman and Leica exports from Chromium, Firefox and WebKit.
+The [workflow](https://github.com/PureJsImage/PureJsImage-corpus/blob/202f52153736d66088e4c055d8fce5df7abc45a7/.github/workflows/measurements.yml)
+pins the tested implementation above. The compiled SHA-256 matched the
+local build. Later edits to this checklist keep that pin. The larger
+registered comparisons remain opt-in.
 
-The [workflow](https://github.com/PureJsImage/PureJsImage-corpus/blob/25181649cf8b8389e5f41da6be096f9a75b310e4/.github/workflows/measurements.yml)
-pins [the tested implementation](https://github.com/PureJsImage/PureJsImage/commit/13226d4a1f28fa7118c7467afcbf00fb988f8748).
-Its compiled SHA-256 matched the local build below. Later library documentation
-changes keep that pin. Registered comparisons remain opt-in.
-
-All six [LabViewer GitHub jobs](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50632249026)
-passed on `1755ddc7`, including Firefox. An earlier [Firefox run](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50630679905/job/156228518123)
-exposed a first-tile race. See the [local retest](#local-labviewer-check).
-The external Geo preview is outside these checks. The experimental change was reverted.
+All six [LabViewer GitHub jobs](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50636741966)
+passed on [`5428296c`](https://github.com/PureJsImage/PureJsImage-LabViewer/commit/5428296c0f515e517c26489a9cb0e713304ec051),
+including [Firefox](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50636741966/job/156247566708).
+All 80 Firefox Science tests passed. `nci.hhv6-em` took 4.0 seconds on
+its first attempt. An [earlier run](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50630679905/job/156228518123)
+had exposed a cancellation race while loading the first tile.
+See the [local reproduction](#local-labviewer-check). The [WebKit run](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50636741966/job/156247566733)
+needed one retry for the Zarr folder picker. That test passed three times
+locally with retries off and the original timeout.
 
 ## Local handoff
 
-The following baseline results predate the GSF correction. They refer to
-the exact revisions in the table.
-
 | Checkout and revision | Reproduce | Result |
 | --- | --- | --- |
-| PureJsImage · `13226d4a1f28fa7118c7467afcbf00fb988f8748` | `npm run check:full` and `npm run typecheck:lanes` | 7,874 fast tests and 229 slow tests passed. Three optional checks were skipped. The standard check includes browser imports, types, 116 docs examples, size limits and build identity. |
-| Browser compatibility | `npm run browser:test:full -- --workers=4 --retries=1` | 2,735 passed and 18 skipped across Chromium, Firefox and WebKit. No retries. |
-| Site and consumers | `npm run build`, `npm run docs:build`, `npm run test:measurement-site`, `npm pack --ignore-scripts --json` | 233 pages. All 93 site tests passed in the isolated checkout. The installed CLI, three browsers and LabViewer produced identical control files. See [commands and screenshots](#browser-cli-and-independent-replay). |
-| PureJsImage-corpus · `bb2a81f1ee63ef75029d081ce6a50bc541bce2d6` | `npm run check`, `npm run corpus -- build-index`, `npm run check:measurements -- --library ../PureJsImage` | Both implementations passed the earlier 8 and 29 cases and the new 3 and 16 cases. All 15 full CLI experiments, 60 Python tests and four evaluation tests passed. |
-| Corpus coverage | `npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 2 --output .cache/all` and `.cache/oracles/bin/python -B oracles/regions.py` | 729 of 730 passed. The existing GSC case remains unsupported. All 713 prior records matched, including 362 output hashes. All 17 additional cases passed. Independent replay covered 453 scientific and 125 geospatial measurements. |
-| PureJsImage-LabViewer · `3d7d8d5f80609e4b0eb4826bf81406371136e039` | `corepack pnpm check` and `corepack pnpm test:science:local -- ../PureJsImage` | 645 passed, three skipped and 26 browser checks on published dependencies. The packed build passed four Chrome tests and 30 type checks. [Start Science](#local-labviewer-check). |
+| PureJsImage · `87484ecbb94283c62320bfefcd0ae1347201e626` | `npm run check:full` and `npm run typecheck:lanes` | 7,880 fast tests and 229 slow tests passed. Three optional checks were skipped. Both benchmark lanes, browser imports, 116 docs examples, size limits and the measurement build identity passed. |
+| Browser compatibility | `npm run browser:test:full -- browser-tests/scientific.pw.ts browser-tests/wsi.pw.ts browser-tests/scientific-instruments.pw.ts --workers=3 --retries=0` | All 171 passed in Chromium, Firefox and WebKit. The earlier complete run on `13226d4a` passed 2,735 with 18 skipped and no retries. |
+| Site and consumers | `npm run build`, `npm run docs:build`, `npm run test:measurement-site`, `npm pack --ignore-scripts --json` | 233 pages. All 93 site tests passed. Ten files matched across the installed CLI, all three browsers and LabViewer. See [commands and screenshots](#browser-cli-and-independent-replay). |
+| PureJsImage-corpus · `202f52153736d66088e4c055d8fce5df7abc45a7` | `npm run check` and `npm run check:measurements -- --library ../PureJsImage` | 99 tests and the index check passed on Node 22 and 26. Both readers passed 8 and 29 existing cases and 3 and 16 registered cases. All 15 full CLI experiments, 63 Python tests and four evaluation tests passed. |
+| Corpus coverage | `npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 2 --output .cache/all` and `.cache/oracles/bin/python -B oracles/regions.py` | 729 of 730 passed. The existing GSC case remains unsupported. All 730 outcomes and 362 output hashes matched `13226d4a`. Independent replay covered 453 scientific and 125 geospatial measurements. |
+| PureJsImage-LabViewer · `5428296c0f515e517c26489a9cb0e713304ec051` | `corepack pnpm check:base`, `corepack pnpm test:e2e:quick` and `corepack pnpm test:science:local -- ../PureJsImage` | 649 passed, three skipped and 26 browser checks passed on published dependencies. The packed build passed four Chrome tests and 30 type checks. [Start Science](#local-labviewer-check). |
 
-Run the measurement comparison in the corpus row on its own, with `--full`,
-with `--registered` and with both flags. Full runs use cached originals.
-The baseline compiled library SHA-256 was
-`29097070f30bc4e57f49f97721ee06fb365077eb53cef3c4de534ba93f08be98`.
-The baseline measurement source fingerprint was
-`purejsimage-measurements-dev-sha256-df7b743cc67ba5a9ab2be16eac33025a76fbf46576cfa2509312d14275464bea`.
+Run the measurement comparison on its own, with `--full`, with
+`--registered` and with both flags. Full runs use cached originals.
+We used `--revision 87484ecbb94283c62320bfefcd0ae1347201e626` with a clean
+library checkout at that commit. Omit the flag on a later checkout.
+
+The compiled library SHA-256 was
+`c737ac3c0e9a1116be0a967426a641cc072b634d0c64a7c367e131072607ba0d`.
+The measurement source fingerprint was
+`purejsimage-measurements-dev-sha256-a626282b8084ecc62ebba5febe44ca577797a405cb9d4bb334e68fa58ebeda00`.
 
 The library skips were the live KyFromAbove request and two optional
-GDAL command-line comparisons. Browser skips cover public sources, an
-optional astronomy observation and manual asset captures. Viewer skips
-cover opt-in live checks. We added no skips.
-
-An earlier WebKit run timed out on navigation after downloading a mobile
-crop in the playground. The three playground tests passed three consecutive
-times with the original assertions. The full run on the baseline build passed
-without a timeout or retry.
+GDAL command-line comparisons. Viewer skips cover opt-in live checks.
+We added no skips. WebKit closed one whole-slide page before the sample
+picker loaded. Both tests passed three times in isolation and again in the
+171-test run. A Sentinel-2 case timed out during concurrent browser tests.
+It took 39 seconds in the successful 29-case rerun with the same 92-second
+limit. The full catalog also passed that case.
 
 The optional `npm run documentation:write` step needs the untracked
 `2026-12-16T065440333Z-baseline.json` to rebuild a historical benchmark.
@@ -672,7 +675,7 @@ keeps two valid outputs after an unsupported third input. See [EDAX](measurement
 | [Tiled RGB control](registered/patches.png) | 12 storage tiles, 30 overlapping inputs. Point (20,20) is in four inputs and has one core owner. All 2,000 native locations agree with direct processing. |
 | Installed package | An offline npm install in a directory containing spaces added just the local tarball. The copied CLI snippets, TypeScript examples and strict consumer type check passed. A and B wrote success JSON. C left empty stdout and wrote `UNSUPPORTED_OPERATION` with `MISSING_ALIGNMENT` to stderr. |
 | `npm run test:measurement-site` | All 93 tests passed in Chromium, Firefox and WebKit. The 10 files from each browser for A matched the installed CLI byte for byte. CLI results opened and replayed in each browser. Python checked the three exports independently. Changed calibration, axis, direction, mask, ID and samples are also checked in the browser and bundle suites. |
-| Real input | Chromium, Firefox and WebKit each opened all four Illinois originals offline. The centered 256 × 256 image and 64 × 64 count previews kept their base coordinates. The 313 spectra and six image patches reproduced the Node result byte for byte. Each ZIP had SHA-256 `6e514a68a049b2cb8f0e03274288c21744566d7c4b460fea14385b6d9eb8ff53`. Independent Python replay passed on all three `69-G` exports. Original files and screenshots stay local. |
+| Real input before the GSF correction | Chromium, Firefox and WebKit each opened all four Illinois originals offline. The centered 256 × 256 image and 64 × 64 count previews kept their base coordinates. The 313 spectra and six image patches reproduced the Node result byte for byte. Each ZIP had SHA-256 `6e514a68a049b2cb8f0e03274288c21744566d7c4b460fea14385b6d9eb8ff53`. Independent Python replay passed on all three `69-G` exports. Original files and screenshots stay local. |
 | CI selection | `npm run test:measurement-site -- --project=chromium --grep @smoke` went from four tests in 5.69 s to five in 7.49 s locally. The selector tests cover demo-only changes, shared files, unrelated Markdown and codec-only changes. No new jobs, downloads or Python installs in core CI. |
 
 Set `PUREJSIMAGE_MEASUREMENT_EXPORTS` to a **new** output directory for
@@ -733,7 +736,7 @@ and five smoke tests respectively. The earlier comparison with `806825de`
 measured an increase of 1.89 s. No CI time assertion or extra always-on job
 was added.
 
-The hosted runs each passed 35 jobs. Playwright used two workers in both.
+The two earlier hosted runs below each passed 35 jobs. Playwright used two workers in both.
 The Chrome suite took 16.3 s before and 20.8 s with the extra case (+4.5 s).
 The GitHub step took 17 and 21 s. WebKit compatibility shard 2 was the
 longest job in each run. Single runs include runner variation.
@@ -761,34 +764,27 @@ mass and slice selection in four chunks. These small controls check correctness.
 
 ### Local LabViewer check
 
-LabViewer `3d7d8d5f80609e4b0eb4826bf81406371136e039` also checks the
-archived calibration when reusing a renamed IPR on a new area. The drawn
-area gives 252 and 17 counts without reusing the original totals.
 With the usual installs and library build, run `corepack pnpm dev:science:local -- ../PureJsImage`
-in the viewer. Choose **Open linked EDS example** at `http://127.0.0.1:5197/`.
-Inspect the pair, measure, select pixel 13 at (3, 2) and check the marker
-at image position (3, 5), or (3.5, 5.5) µm in corrected A. The saved outline leaves project ROIs alone.
-See the viewer's `docs/registered-scientific-measurements.md` for the limits.
+in LabViewer. Choose **Open linked EDS example** at `http://127.0.0.1:5197/`.
+Inspect the pair, measure and select detector pixel 13 at (3, 2). The marker
+lands at image position (3, 5), or (3.5, 5.5) µm in A. The image center
+reads (5.5, 4.5) µm in A and (6.5, 4.5) µm in B. The viewport and ROI
+inspector use the same calibration. The [viewer guide](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/5428296c0f515e517c26489a9cb0e713304ec051/docs/registered-scientific-measurements.md)
+explains how the display recognizes the older published GSF formula.
 
-All three consumers resolved one installed entry. `corepack pnpm test:science:local`
-passed the 30 TypeScript tasks and four Chrome tests including cancellation,
-a swapped map, viewport drawing, undo, redo, saved limits, renamed and changed
-IPR companions and verified ZIP reopening.
-All ten saved control files were byte-identical across Lab, the installed CLI
-and all three website browsers. Independent Python read the four indices,
-704 and 44 counts, 12 patches and 16 positive labels. The original files
-are local and the server was stopped. Plain `corepack pnpm check` passed
-645 tests with three skipped, 10 Science and 16 Atlas browser checks,
-build budgets and the three deployment dry runs on `3d7d8d5f`.
+All three consumers resolved the same installed entry. The packed test checked
+cancellation, a swapped map, viewport drawing, undo, redo, saved limits,
+renamed and changed IPR companions and verified ZIP reopening. The drawn
+area gave 252 and 17 counts. Independent replay of the original control
+checked the four indices, 704 and 44 counts, 12 patches and 16 positive labels.
 
 The resize race was already present on `b3401833`. A quick change from
 viewport A to B and back to A left the first tile marked as pending after
-cancellation. Both requests could finish without a tile. LabViewer `1755ddc7`
+cancellation. Both requests could finish without a tile. [The fix](https://github.com/PureJsImage/PureJsImage-LabViewer/commit/253ff4e937486679aeae5b1b50e563e111f273c5)
 allows a replacement immediately and ignores late completions.
 The viewport reports readiness after it renders a tile. The HHV-6 scenario
 failed twice in 12 local Firefox runs before the fix. Afterward, all 24
-runs passed with retries disabled. The 50 Science unit tests and the
-Science type checks passed.
+runs passed with retries disabled. The timing assertions are unchanged.
 
 With the published package, the Science entry grew by 807 gzip bytes
 (257,160 to 257,967),
@@ -854,28 +850,31 @@ makes zero reads and leaves window totals unavailable.
 
 ### Independent install and replay
 
-These measurements record the earlier build before the GSF correction.
-A clean archive of `e9c55108` installed 508 packages offline with both
-sibling checkouts absent. The public control and all 93 built-site tests
-passed. The next commit (`13226d4a`) refreshed three package size records.
-All 1,878 library files and all 1,449 files from the 233-page site were
-byte-identical between those two builds.
-
 In a new directory containing spaces, install the output of
 `npm pack --ignore-scripts --json` with `npm install --offline --ignore-scripts`.
 We checked the [registration](measurement-registered.md), [EDAX](measurement-edax.md),
 [MLA](measurement-mla-xpoints.md), [fibTOF](measurement-tofwerk.md),
 [patch](measurement-patches.md) and [batch](measurement-cli.md#repeat-a-region-on-three-acquisitions)
 commands and compiled the extracted TypeScript with strict NodeNext settings.
-The tarball SHA-256 was
-`d7ebd7c8ee40c0e42764e9050da3f59d0c3909f97924b1f3dbd15d0adb32d7eb`.
-All three direct viewer consumers resolved this archive during both
-the local test and the interactive startup. The live viewer ZIP
-matched the generated result, SHA-256
-`84081d56d9777e00f0661a6621cf549982c36aa944b28772f43233b03e3a6952`.
-The installed CLI checked that export against the originals. The independent
-checker verified CLI results A, B and 69-G, all three browser controls and
-the LabViewer result. The same CLI examples for A, B and C passed with
-Node 22.21.1, 24.16.0 and 24.22.1, including the refusal on stderr and
-the browser subset replay. The local Astro preview served the same bytes
-as the installed example. Stop it with `npm run docs:preview -- stop`.
+
+| File from `87484ecb` | SHA-256 |
+| --- | --- |
+| Local npm archive | `8629c984c4bbb5032ae2ef438336d820934ee22d65af14bbae913ad06771063a` |
+| `registered-example.zip` | `5c149ac3f45b81d57a4d669504c4db880c7503e050885b3706022e4136709d18` |
+| `registered-result.zip` | `e40753715827fa5160dba8d57d4d85423d8203d3bdfd9142b2e0f1b48f5f485f` |
+
+The Astro preview served the same two downloads. Stop it with
+`npm run docs:preview -- stop`. All three direct viewer consumers resolved
+the packed archive in the local test and the interactive preview. The live
+viewer ZIP matched the website result byte for byte. The CLI verified
+the LabViewer ZIP contents against the originals. Independent Python
+replay passed for A, B and 69-G from the CLI, A from LabViewer and A from
+each browser. The controls, the refusal on stderr for C, all three browser
+subsets and LabViewer original replay also passed with Node 22.21.1,
+24.16.0 and 24.22.1.
+
+Before the GSF correction, a clean archive of `e9c55108` installed 508
+packages offline with both sibling checkouts absent. The public control
+and all 93 built-site tests passed. The next commit, `13226d4a`, refreshed
+three package size records. The library and site files were byte-identical
+between those two builds.
