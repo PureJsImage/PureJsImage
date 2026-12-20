@@ -1,0 +1,39 @@
+docs-astro/src/scripts/measurements/registered-plots.ts
+  s_22743e60985eff::t_3692c41a155a09 60-68,253,269,333-336,343-344,346
+  s_22743e60985eff::t_366f8181e6f2c2 337-342
+browser-tests/site/measurement-registered-crop.spec.ts
+  s_22743e60985eff::t_c53b365b6b6180 1-85
+docs-astro/src/scripts/measurements/registered-scene.ts
+  s_22743e60985eff::t_366f8181e6f2c2 15-23,41-46
+  s_22743e60985eff::t_3692c41a155a09 14,49,290-291,315
+docs-astro/src/scripts/measurements/registered-controls.ts
+  s_22743e60985eff::t_366f8181e6f2c2 105-110,124-131,145-146,158-165
+  s_22743e60985eff::t_6e6adf78b42289 86-88,90-92,94,111,143-144,151-157,166,168
+docs-astro/src/scripts/measurements/registered.ts
+  s_22743e60985eff::t_19cd61dd318cbf 49,168,243,347-349,353
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_2ae140ff0ba953 613-614,671-677
+  s_22743e60985eff::t_2e371d04e4796e 615-616,678-679
+browser-tests/site/measurement-registered.spec.ts
+  s_22743e60985eff::t_19cd61dd318cbf 220-223
+  s_22743e60985eff::t_279326ae95c72e 10,192-194,198-199,204-206,212-219,224-225,229-232,236-237,241,246-247,250-258
+  s_22743e60985eff::t_366f8181e6f2c2 133,200-203,207-211,226-228,233-235,238-240,242-245,248-249
+docs-astro/src/scripts/measurements/registered-readout.ts
+  s_22743e60985eff::t_3692c41a155a09 130-134,136-137,143-144,177-182,185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "806825de4414d66977a5be8e9e486ba64c6b1183",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
