@@ -61,6 +61,9 @@ it('round trips native counts and stitched labels through a v1 project in all ve
   expect(result.observed.execution).toMatchObject({ reads: 2, bytes: 16 })
   expect(result.arrays.samples).toEqual(Uint32Array.of(121, 8, 131, 9, 221, 13, 231, 14))
   const { summary, files } = await createRegisteredBundle(result)
+  expect(new TextDecoder().decode(requireFile(files, 'values.npy').subarray(10, 128))).toContain(
+    "'shape': (2,),",
+  )
   expect(summary).toMatchObject({ total: 748, included: 4, patches: { positive: 16, covered: 80 } })
   expect(new TextDecoder().decode(requireFile(files, 'measurement.json'))).not.toContain(
     'field.ipr',

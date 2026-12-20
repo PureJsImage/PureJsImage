@@ -89,8 +89,8 @@ Pursue all four targets. Make EDAX the first new real reader because it directly
 
 ## Corpus and numerical ground truth
 
-- [ ] **C01** Create a small deterministic offline control collection and a larger opt-in real-data collection using existing catalog and measurement tooling. Distinguish logical datasets, companions, regions and repeated windows. Start with known BCF inputs and compare independent decoder capabilities before selecting examples. Keep the existing measurement gate and previous published comparisons intact.
-- [ ] **C02** For each source record provenance, versioned upstream locator, rights per asset, privacy review, required companions, exact bytes, SHA-256, acquisition mode, what this case adds and how to reproduce it. Respect mirror and cache policy. Never vendor large or uncleared assets. Keep references download-only when appropriate. Public website samples need explicit redistribution rights and attribution. Generate clearly labeled controls when redistribution is unavailable.
+- [x] **C01** Create a small deterministic offline control collection and a larger opt-in real-data collection using existing catalog and measurement tooling. Distinguish logical datasets, companions, regions and repeated windows. Start with known BCF inputs and compare independent decoder capabilities before selecting examples. Keep the existing measurement gate and previous published comparisons intact.
+- [x] **C02** For each source record provenance, versioned upstream locator, rights per asset, privacy review, required companions, exact bytes, SHA-256, acquisition mode, what this case adds and how to reproduce it. Respect mirror and cache policy. Never vendor large or uncleared assets. Keep references download-only when appropriate. Public website samples need explicit redistribution rights and attribution. Generate clearly labeled controls when redistribution is unavailable.
 - [ ] **C03** Write an independent small reference implementation for transform fitting/checkpoints, inverse center membership, spectra and patch reconstruction using existing Python or simple independently derived arithmetic. Read actual original inputs with independent tooling wherever possible. Do not feed the library's derived mask, transform solution or selected channel list back as expected truth. Record which inputs are stipulated and which are independently observed.
 - [ ] **C04** Include the hand calculation, asymmetric fiducials, a mirrored plausible-wrong case, equal dimensions but unrelated data, shifted calibration, descending axis, partial overlap, no energy calibration, an invalid map, non-square sampling, seams and edge padding. Combine cases efficiently. Check numerical arrays and shapes individually, masks and categorical decisions exactly. Document quantitative tolerances before seeing the implementation output.
 - [ ] **C05** Add real cases for each format with available evidence and at least two independent acquisition geometries for cross-frame work. Keep one acquisition or variant held out during development where possible. Resolve at least one meaningful reader disagreement by tracing bytes and conventions. If no disagreement is observed, record that result. Never adjust expectations to match PureJsImage without independent proof.
@@ -354,3 +354,18 @@ passes each read 1,229,642,604 bytes.
 The RosettaSciIO registry and searches of Zenodo, Figshare and GitHub yielded
 no qualifying original for either path. These items stay open. Instead, the
 Illinois acquisition exposed the one-byte EDAX variant and renamed companion.
+
+## Independent raw reads
+
+The companion corpus change `705d2a0` verifies 16 cases using 31 distinct
+blobs, including 10 new generated blobs totalling 16,536 bytes. The
+TypeScript comparison and the independent Python checks passed 16/16.
+The 4,096-bin standalone SPC was held out until comparison. All values
+matched, including the empty stored spectrum beside the nonempty EDAX map.
+The larger archive allowance applies only to the two selected ZIP members.
+
+Opening the first CLI export with NumPy found a vector header with an integer
+instead of a tuple. We corrected the writer. NumPy now opens all five arrays
+for both controls with `allow_pickle=False`. The shapes are (2,), (2,2),
+(4,2), (12,2,6,6) and (2,8,10). The legacy plane and stack headers remain
+unchanged. The 103 focused tests include the original golden measurements.
