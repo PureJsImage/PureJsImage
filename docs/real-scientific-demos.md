@@ -11,7 +11,8 @@ operation on a local file. Keep generated examples for controlled comparisons.
 | PureJsImage-corpus | 03dfd93767c9af2b0022bf9def5760f4f571562a | codex/real-scientific-demos |
 | PureJsImage-LabViewer | bcc542d18d255ea58454bbab0b78a8bb10b35832 | codex/real-scientific-demos |
 
-Push the scoped branches for review. Leave pull requests and issue submissions to the maintainer. The library checkout and npm both report 0.28.0. Check the
+Push the scoped branches for review. Leave pull requests and issue submissions
+to the maintainer. The library checkout and npm both report 0.28.0. Check the
 recipes against the installed release. Leave releases and deployment separate.
 
 ## Work list
@@ -25,7 +26,7 @@ recipes against the installed release. Leave releases and deployment separate.
 - [x] G1–G5 Review FITS, Raman, other spectral sources, native MIB and aligned acquisitions.
 - [ ] W1–W4 Check discovery, accessibility, state resets, errors, transfers and published recipes.
 - [ ] W5–W6 Review LabViewer and record three measured claims and a recommended first demo.
-- [ ] H1–H6 Check existing requests and prepare remaining drafts privately.
+- [x] H1–H6 Check existing requests and prepare drafts outside the checkouts. Nothing submitted.
 - [ ] V1–V5 Review the built site on desktop and phone, test offline builds and package contents, validate both repositories and record the local handoff.
 
 ## Sample decisions
@@ -34,11 +35,11 @@ recipes against the installed release. Leave releases and deployment separate.
 | --- | --- | --- | --- |
 | HeLa GSF | /scientific/ | Compare two heights | Verified locally, 7.81 nm apart |
 | Apple ENVI | /scientific/?sample=apple | Compare two spectra | Verified locally, band 0 at A is negative |
-| Project007 LIF | /scientific/ome-zarr-writing/ | Convert and reopen a stack | Verified locally, 112 chunks |
+| Project007 LIF | /scientific/ome-zarr-writing/ | Convert and reopen a stack | Shipped on branch, 112 chunks |
 | StarDist signal and mask | /scientific/patches/ | Check a nucleus across a seam | Shipped on branch, ID 14 spans four cores |
 | StarDist foreground | /scientific/?sample=nuclei | Compare two classes | Verified locally, two classes |
-| Kozlík SPD + SPC | /scientific/edax/ | Sum a detector window | Verified locally, compare two 8 × 8 regions |
-| Apollo 79221 BCF | /scientific/eds/ | Inspect the image and aggregate | Verified locally, image and stored spectrum only |
+| Kozlík SPD + SPC | /scientific/edax/ | Sum a detector window | Shipped on branch, compare two 8 × 8 regions |
+| Apollo 79221 BCF | /scientific/eds/ | Inspect the image and aggregate | Shipped on branch, image and stored spectrum only |
 | Jurassic BCF | /scientific/registered/ | Check for complete spatial spectra | Blocked, incomplete map and no checkpoints |
 | Ti–Nb/TiC and silica EMD | /scientific/registered/ | Check acquisition geometry | Blocked, image axes reversed and no registered EMD replay |
 | Allende 69-G | /scientific/registered/ | Run the local pair | External only, rights unresolved |
@@ -46,11 +47,23 @@ recipes against the installed release. Leave releases and deployment separate.
 | Wood Raman | /scientific/raman/ | Compare peak windows | Retained real derivative and practice control |
 | Ceria WDF | /scientific/raman/ | Verify a second ratio | External only, recipe on branch |
 | Halsvuori ENVI | /scientific/ | Compare bands | Deferred, original header refused |
-| Merlin MIB | /4d-stem/ | Check a diffraction pattern | Verified locally, processed 12 × 12 subset |
+| Merlin MIB | /4d-stem/ | Check a diffraction pattern | Shipped on branch, processed 12 × 12 subset |
 
 Start with the [explorer sources](../docs-astro/public/demo-data/scientific/SOURCES.md),
 [registered measurements](registered-scientific-measurements.md) and
-[local pair guide](measurement-registered.md). Next, review the fresh static build and compare browser exports with the inputs.
+[local pair guide](measurement-registered.md). Next, check switching between
+local files and samples, then test discovery links and the clean build.
+
+## Three examples to try
+
+Start with the cell. Both heights and the scale appear on the first screen
+and moving one pin changes the result immediately.
+
+| Action | Source | Result and limit |
+| --- | --- | --- |
+| [Compare two heights](/scientific/?sample=hela) | [Marxer et al.](https://doi.org/10.5281/zenodo.15789575) | (144,81) is 7.81 nm higher than (81,144). Both are heights on a section, with no baseline removed. |
+| [Reassemble a nucleus](/scientific/patches/#image76) | [Jukkala and Jacquemet](https://doi.org/10.5281/zenodo.7949940) | Label 14 crosses four cores. All 525 pixels survive. This checks the supplied mask and patch geometry. It measures no model performance. |
+| [Change the energy window](/scientific/edax/#alloy) | [Kozlík](https://doi.org/10.5281/zenodo.13834660) | The same boxes give 3,828 vs 1,291 counts in bins [207,228) and 149 vs 828 in [435,465). These are raw detector counts without image registration. |
 
 ## Before the changes
 
@@ -90,6 +103,13 @@ Use separate licensed inputs under [demo-data](../docs-astro/public/demo-data/sc
   (256,256) starts with 85, 57, 98, 117. The metadata preflight still needs a
   deliberate report-mode choice. The alloy check matched every stored bin
   over the full field. The TIFF reconstruction retained all 209 IDs.
+- Chrome, Firefox and WebKit wrote identical Leica ZIPs. Each reopened
+  browser view checked one plane (262,144 samples). The independent check
+  covered the entire series. Four metadata fields move to the sidecar and
+  one is dropped. See the [conversion guide](measurement-conversion.md).
+- The [Merlin scan](../docs-astro/public/demo-data/scientific/merlin/SOURCES.md)
+  matched NumPy and RosettaSciIO for all 9,437,184 detector samples.
+  At (6,6) the outer ring gives 6,460 counts and the disk gives 19,085.
 - Keep Allende external. The Illinois citation instructions do not establish
   permission to redistribute the source image and map. The local 0.28.0
   workflow reproduced 94,393 counts across 313 detector pixels.
