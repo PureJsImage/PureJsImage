@@ -1,0 +1,19 @@
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_2e3a90a7602e78 9,25,88-95,98-117,123-138,141-146,678,739,768-779,783,787,859-880
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "33c8b901ae84f205431da95829fdb21610d76caa",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
