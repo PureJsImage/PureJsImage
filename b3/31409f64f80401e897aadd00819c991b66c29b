@@ -1,0 +1,22 @@
+docs/measurement-raman.md
+  s_3ff65564f1c3bc::t_1e8e9f972ce77b 5,57-60,63-68
+  s_3ff65564f1c3bc::t_32093fb3223476 45,75-76
+  s_3ff65564f1c3bc::t_a41454891dfba3 36-44,46-56,61-62,69-74
+  s_3ff65564f1c3bc::t_b8d89c99624948 77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b331409f64f80401e897aadd00819c991b66c29b",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
