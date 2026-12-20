@@ -1,0 +1,48 @@
+benchmark/generated/package-metrics.json
+  s_22743e60985eff::t_8985b99688b9f6 179,1701,1704,1707,3306,3309,3312,3846,3849,3852
+docs-astro/src/data/package-metrics.json
+  s_22743e60985eff::t_8985b99688b9f6 179,1701,1704,1707,3306,3309,3312,3846,3849,3852
+docs-astro/src/data/documentation-data.json
+  s_22743e60985eff::t_8985b99688b9f6 222-224,247,2550
+README.md
+  s_22743e60985eff::t_8985b99688b9f6 1875,1879,1894
+examples/registered-measurements/allende.ts
+  s_22743e60985eff::t_823ca1ddb4f803 29
+  s_22743e60985eff::t_e116a2960ba49e 1-28,30-110
+capabilities/manifest.json
+  s_22743e60985eff::t_060dc372000994 1827
+docs-astro/public/capabilities.json
+  s_22743e60985eff::t_42256be3a0d8a3 9878
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_4a02c8d839a902 88,306-356
+src/analysis/measurements/build-id.generated.ts
+  s_22743e60985eff::t_c1f5f30c9a1d67 5
+src/analysis/measurements/cli.ts
+  s_22743e60985eff::t_f748ddd263dca6 21,92,140
+src/analysis/registered/node.ts
+  s_22743e60985eff::t_83de8cb9b884a2 21,31-32,41,51-52,67-73,112,144-149
+src/analysis/registered/result.ts
+  s_22743e60985eff::t_a00622427668de 132-137
+src/analysis/registered/session.ts
+  s_22743e60985eff::t_d7feb3f5d6d2d0 33-37,77,81,95-104
+src/scientific/readers/edax.ts
+  s_22743e60985eff::t_b0a33e28d21932 147-150,181-183,185-187,235
+tests/scientific-edax.test.ts
+  s_22743e60985eff::t_5bea2b9201405d 97-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "150d5455ef1cde016bf3f45979d4e3f24beb7052",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
