@@ -30,8 +30,8 @@ submissions and deployment to the maintainer.
 - [x] H1–H6 Check existing requests and prepare drafts outside the checkouts. Nothing submitted.
 - [x] V1–V2 Review the built site on desktop and phone, measure transfers and check test selection.
 - [x] V3 Check the library, the corpus and the built site independently.
-- [ ] Repeat LabViewer checks for the raw height label and confirm the scope of saved project replay.
-- [ ] V4–V5 Verify the branch heads and record the handoff. Pull requests are outside the approved scope.
+- [x] Repeat LabViewer checks for the raw height label and confirm the scope of saved project replay.
+- [x] V4–V5 Prepare the three branches for independent review. Record the checks, next decisions and limits here. Pull requests are outside the approved scope.
 
 ## Sample decisions
 
@@ -55,8 +55,10 @@ submissions and deployment to the maintainer.
 
 Start with the [explorer sources](../docs-astro/public/demo-data/scientific/SOURCES.md),
 [registered measurements](registered-scientific-measurements.md) and
-[local pair guide](measurement-registered.md). Next, compare the saved AFM
-project with the original viewer and verify the three remotes.
+[local pair guide](measurement-registered.md). The next step is maintainer
+review of the branches and unsent requests. The most useful missing evidence
+is a redistributable microscope image and a complete detector map with
+independently checked alignment. See the [registration decision](#registration-decision).
 
 ## Three examples to try
 
@@ -121,7 +123,7 @@ use gzip containers. No page fetched the research archives.
 
 ## LabViewer
 
-The [Science example](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/a9d1674f49400ec8f28a9242c3a81fda03197e6d/apps/science/public/examples/real/README.md#hela-cell-section-topography)
+The [Science example](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/708cf92692d70da2f56fd5cd462aaaf938773560/apps/science/public/examples/real/README.md#hela-cell-section-topography)
 uses the same GSF and a 32,369-byte grayscale preview. Search for **topography**
 in Examples. In Analysis choose the AFM/SPM surface workspace and use the whole
 plane with correction set to **None**. Plan and run it to get Rz = 141.6 nm.
@@ -129,6 +131,13 @@ The result now says “raw surface” with correction off. The generated tilted
 surface still says “leveled surface” with first-order plane leveling. Both
 labels passed in Chromium, Firefox and WebKit.
 The existing 0.28.0 install suffices. No package or lockfile change is needed.
+
+Saving and reopening a project restores the image. The previous Science
+version and this branch both omit the region when replaying the AFM graph.
+Dismiss the replay notice and repeat the steps above. The whole-plane run
+again gave Rq = 6.230 nm, Ra = 4.332 nm and Rz = 141.6 nm. A separate viewer
+change would need to save and restore the exact region used for each graph.
+Assuming the whole plane could silently change a smaller measurement.
 
 ## Local verification
 
@@ -138,6 +147,10 @@ The existing 0.28.0 install suffices. No package or lockfile change is needed.
 - The corpus passed validation, index generation and checks on Node.js 22
   and 26 with 99 tests. The separate Python run passed 65 tests. Regenerating
   the index left no changes.
+- LabViewer passed `corepack pnpm check` on Node.js 24.16.0. It ran 651
+  tests with three skips, 36 type checks, 19 builds, 26 quick browser tests,
+  the bundle check and three packaging dry runs. Both surface examples also
+  passed in all three browsers. There was no deployment.
 - The new data and preview files total 9,192,417 bytes. After replacing the
   old 400,533-byte image, the increase is 8,791,884 bytes. Including public
   text, the increase is 8,824,977 bytes. The largest file is 1,966,080 bytes.
@@ -157,9 +170,10 @@ The existing 0.28.0 install suffices. No package or lockfile change is needed.
   With a delayed GSF response, its vertical position now stays fixed at all
   seven tested widths from 320 to 1,440 pixels in each browser. The conversion
   test follows **Convert a Leica stack** once the two heights appear.
-- Starting with only the source notes and unchanged practice controls, the
-  [rebuild scripts](../scripts/real-demos/) reproduced every added file under
-  `demo-data/scientific` byte for byte. Run `patches.ts` before `rasters.ts`
+- Starting with only the source notes in the output directory, the
+  [rebuild scripts](../scripts/real-demos/) reproduced all 19 data and preview
+  files under `demo-data/scientific` byte for byte from cached inputs and a
+  local preview. Run `patches.ts` before `rasters.ts`
   to derive the two classes from the original label plane. Run `previews.ts`
   last against the built site. Each source note identifies its pinned input.
 - A clean npm 0.28.0 consumer passed all 116 Node.js documentation examples.
@@ -174,7 +188,6 @@ The existing 0.28.0 install suffices. No package or lockfile change is needed.
   Three isolated Node runs per version peaked at 267–269 MiB before and
   267–268 MiB after. The demo retains four bytes per pixel for the all-bin
   view. This comparison covers this file and interaction only.
-
 - The HeLa ZIP range includes a 139-byte header and 246,922 compressed bytes.
   The exact range stops before the next member. The GSF declares metres.
   Direct float32 reads give a 141.5967 nm span. Chrome rendered the 300 × 300 grid.
