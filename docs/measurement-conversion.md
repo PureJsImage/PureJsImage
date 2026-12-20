@@ -19,7 +19,7 @@ Open [one Leica stack](/scientific/ome-zarr-writing/?sample=leica#conversion-lab
 
 PureJsImage extracted **Cell 1 Dendrites zoom 1.5** into a [single-series LIF](/demo-data/scientific/leica/dendrites.lif.gzip) (1.53 MB gzip, 7.35 MB unpacked). This new container keeps the series description, dimensions, channel definitions and original samples. It omits project details, attachments, timestamps and other series. The stitched image discussed in the deposit is a different series.
 
-To use the [original Project007.lif](https://zenodo.org/records/6606445/files/Project007.lif?download=1) (111.64 MB), choose **Open local LIF**, then select `MemBlock_2642`, channel 1 and Z plane 3. Both inputs produced the same C, Z, Y, X array. NumPy and Zarr Python independently compared all 7,340,032 samples with the original block. See [checksums, calibration and the extraction recipe](/demo-data/scientific/leica/SOURCES.md).
+To use the [original Project007.lif](https://zenodo.org/records/6606445/files/Project007.lif?download=1) (111.64 MB), choose **Open local LIF**, then select `MemBlock_2642`, channel 1 and Z plane 3. Both inputs produced the same C, Z, Y, X array. NumPy and Zarr Python independently compared all 7,340,032 samples with the original block. See [checksums, calibration and the extraction recipe](/demo-data/scientific/leica/).
 
 ## Repeat the export in code
 

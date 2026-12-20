@@ -12,7 +12,7 @@ Each input is 256 × 256. Discarding a 16-pixel border on each side leaves a 224
 
 Expect 209 distinct nonzero IDs, 96,218 labeled pixels, zero changed and zero uncovered. The check includes the last row and column. A black difference image means the identity operation preserved the samples. The authors drew the outlines by hand. No model predicts them here. The display maps fluorescence from 150 to 1,000 for every patch. The calculation keeps the full uint16 values and uint8 palette indices.
 
-Johanna Jukkala and Guillaume Jacquemet, [ZeroCostDL4Mic StarDist 2D light dataset](https://doi.org/10.5281/zenodo.7949940), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [demo ZIP](/demo-data/scientific/patches/image76.zip) contains the two renamed, unchanged TIFFs and the [source and checksums](/demo-data/scientific/patches/SOURCES.md). ZIP SHA-256 `dfcb416f46d6181836c934788cd3e088bddd131e363e326d83367d8bca1ee61b`.
+Johanna Jukkala and Guillaume Jacquemet, [ZeroCostDL4Mic StarDist 2D light dataset](https://doi.org/10.5281/zenodo.7949940), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [demo ZIP](/demo-data/scientific/patches/image76.zip) contains the two renamed, unchanged TIFFs and the [source and checksums](/demo-data/scientific/patches/). ZIP SHA-256 `dfcb416f46d6181836c934788cd3e088bddd131e363e326d83367d8bca1ee61b`.
 
 ## Reproduce the mask check
 

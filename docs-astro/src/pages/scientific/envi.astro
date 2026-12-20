@@ -28,7 +28,7 @@ try &#123;
 &#125; finally &#123;
   await file.close?.()
 &#125;</code></pre>
-<p>Check the first number after (51, 19). Band 0 is −0.0005483059212565422. This float32 BSQ file lists centers from 400 to 1000. The authors describe nm, but the header omits the unit. Use indices here. For a calibrated example choose <a href="/scientific/?sample=envi">the synthetic BIL cube</a>. <a href="/demo-data/scientific/SOURCES.md">Source and checksums</a></p>
+<p>Check the first number after (51, 19). Band 0 is −0.0005483059212565422. This float32 BSQ file lists centers from 400 to 1000. The authors describe nm, but the header omits the unit. Use indices here. For a calibrated example choose <a href="/scientific/?sample=envi">the synthetic BIL cube</a>. <a href="/demo-data/scientific/#apple-skin-and-flesh">Source and checksums</a></p>
 <h2>Node.js example</h2><pre><code>import &#123; createScientificLibrary, renderSpectralBand &#125; from 'purejsimage/scientific'
 import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
 import &#123; enviReader &#125; from 'purejsimage/scientific/readers/envi'

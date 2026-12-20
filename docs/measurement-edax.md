@@ -15,7 +15,7 @@ Choose **4.35–4.65 keV**. The bright side changes. Each box contains 64 pixels
 
 Each value is a raw count sum. The display scales each window from zero to its own brightest pixel. The colors do not identify elements or measure concentrations.
 
-The [373 kB NRRD crop](/demo-data/scientific/alloy/fig10-crop.nrrd) keeps all 1,100 bins in a 64 × 64 region of Jiří Kozlík’s [Figure 10 data](https://doi.org/10.5281/zenodo.13834660) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). See the [source, changes and checksums](/demo-data/scientific/alloy/SOURCES.md).
+The [373 kB NRRD crop](/demo-data/scientific/alloy/fig10-crop.nrrd) keeps all 1,100 bins in a 64 × 64 region of Jiří Kozlík’s [Figure 10 data](https://doi.org/10.5281/zenodo.13834660) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). See the [source, changes and checksums](/demo-data/scientific/alloy/).
 
 To check the entire scan, download the [original SPD](https://zenodo.org/records/13834660/files/Fig10_EDS_AlTiNbMoCr_as-sintered.spd?download=1) and [matching SPC](https://zenodo.org/records/13834660/files/Fig10_EDS_AlTiNbMoCr_as-sintered.spc?download=1). Choose **Open SPD + SPC** and select both. Expand **Set a precise rectangle and check the totals**. All 1,100 sums over the 256 × 200 map agree with the stored spectrum for this pair, totaling 6,944,974 counts. The browser view accepts up to 512 × 512 pixels, 4,096 bins and 64 MiB of SPD counts.
 

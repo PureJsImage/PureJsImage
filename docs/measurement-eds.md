@@ -10,7 +10,7 @@ The window starts on channels 410 through 429. Open **See the counts in each cha
 
 The [ASDF extract](/demo-data/scientific/lunar/apollo-79221.asdf) preserves the image, stored spectrum and energy calibration. Grayscale stretches the display only. For the original, download [FigS3_merrillite_context.bcf](https://zenodo.org/records/8403583/files/FigS3_merrillite_context.bcf?download=1) (4.76 MB) and choose **Inspect local BCF**. This view reads `image/0` and `SpectrumData0`. It accepts BCF files up to 20 MiB with a valid image up to 4,096 pixels per side and 1,048,576 pixels in total.
 
-Katherine D. Burgess, Brittany A. Cymes and Rhonda M. Stroud, [Zenodo](https://doi.org/10.5281/zenodo.8403583), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [paper](https://doi.org/10.1038/s43247-023-01060-5) and [source, changes and checks](/demo-data/scientific/lunar/SOURCES.md).
+Katherine D. Burgess, Brittany A. Cymes and Rhonda M. Stroud, [Zenodo](https://doi.org/10.5281/zenodo.8403583), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [paper](https://doi.org/10.1038/s43247-023-01060-5) and [source, changes and checks](/demo-data/scientific/lunar/).
 
 With Node.js 26 and `purejsimage@0.28.0`, save this as `lunar.mts` beside the original. Run `node lunar.mts` to sum the same 20 stored channels.
 
