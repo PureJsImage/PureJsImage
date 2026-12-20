@@ -57,6 +57,15 @@ export function position(canvas: HTMLCanvasElement, plane: Plane, event: Pointer
   }
 }
 
+export function visiblePoint(plane: Plane, p: Point) {
+  return (
+    p.x >= plane.x &&
+    p.x <= plane.x + plane.width &&
+    p.y >= plane.y &&
+    p.y <= plane.y + plane.height
+  )
+}
+
 export function reveal(canvas: HTMLCanvasElement, plane: Plane, point: Point) {
   const viewport = canvas.parentElement
   if (!viewport) return
@@ -234,9 +243,6 @@ export function drawMap(canvas: HTMLCanvasElement, options: MapOptions) {
   }
   c.restore()
   c.restore()
-  function visible(p: Point) {
-    return p.x >= plane.x && p.x <= plane.x + width && p.y >= plane.y && p.y <= plane.y + height
-  }
   if (mode === 'alignment') {
     c.font = 'bold 11px system-ui'
     c.textAlign = 'center'
@@ -244,7 +250,7 @@ export function drawMap(canvas: HTMLCanvasElement, options: MapOptions) {
     for (const [i, pair] of landmarks.entries()) {
       if (pair.role === 'disabled') continue
       const p = detector ? pair.to : pair.from
-      if (!visible(p)) continue
+      if (!visiblePoint(plane, p)) continue
       const u = x + (p.x - plane.x) * scale,
         v = y + (p.y - plane.y) * scale
       c.fillStyle = pair.role === 'checkpoint' ? '#ffe398' : '#f1f8ff'
@@ -260,7 +266,7 @@ export function drawMap(canvas: HTMLCanvasElement, options: MapOptions) {
     }
   } else if (!detector && mode === 'spectrum') {
     for (const p of polygon) {
-      if (!visible(p)) continue
+      if (!visiblePoint(plane, p)) continue
       c.fillStyle = '#5bffdb'
       c.strokeStyle = '#0b1634'
       c.lineWidth = 1.5
@@ -324,7 +330,20 @@ function patchGrid(
           : 158
     }
     ctx.putImageData(pixels, 0, 0)
+    c.save()
+    if (settings.extent) {
+      // The final sampled cell can straddle the edge of the selected area.
+      c.beginPath()
+      c.rect(
+        0,
+        0,
+        settings.extent.width / grid.gridToBase[0],
+        settings.extent.height / grid.gridToBase[4],
+      )
+      c.clip()
+    }
     c.drawImage(mask, 0, 0)
+    c.restore()
   }
   c.lineWidth = 0.9 / (scale * grid.gridToBase[0])
   c.strokeStyle = '#c9d2ee'

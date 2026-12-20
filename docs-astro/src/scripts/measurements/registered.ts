@@ -46,6 +46,7 @@ export function startRegistered() {
   let verify = false
   let physical = true
   let loadedRegion: LoadedRegion | undefined
+  let hasPolygon = false
   let names = ['A', 'B']
   let supplied: Alignment | undefined
   let saved: Alignment | undefined
@@ -164,6 +165,7 @@ export function startRegistered() {
     state.pairs = []
     saved = supplied = undefined
     loadedRegion = undefined
+    hasPolygon = false
     names = ['A', 'B']
     edit()
     invalidate()
@@ -238,6 +240,7 @@ export function startRegistered() {
           state.data = r.data
           view.reset()
           loadedRegion = restored.loadedRegion
+          hasPolygon = r.request.recipe.roi.geometry.kind === 'polygon'
           names = restored.names
           physical = restored.physical
           if (r.embed !== undefined) field('embed').checked = r.embed
@@ -341,10 +344,13 @@ export function startRegistered() {
     message('Checking this request against the current pair…')
   }
   menu('shape').onchange = () => {
-    if (menu('shape').value === 'polygon') {
+    // Start the first polygon at the current rectangle. Toggling the shape
+    // must not overwrite vertices the user has already drawn or imported.
+    if (menu('shape').value === 'polygon' && !hasPolygon) {
       menu('shape').value = 'rectangle'
       setPolygon(boundaries())
       menu('shape').value = 'polygon'
+      hasPolygon = true
     }
     view.polygon(false)
     showShape()

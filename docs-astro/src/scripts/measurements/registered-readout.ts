@@ -127,18 +127,21 @@ export function patchInfo(result: Preview, image: Plane) {
     'patch-info',
     `${grid.count} patches · level ${grid.level} · step ${concise(dx)} × ${concise(dy)} base px · ${settings.sampling}\nOrigin (${concise(origin.x)}, ${concise(origin.y)}) · core ${patch.core.width} × ${patch.core.height} · ${validity} Yellow outlines the input and green the owned core.`,
   )
-  const seam = mapPoint(grid.gridToBase, {
-    x: Math.floor(grid.width * 0.4),
-    y: Math.floor(grid.height * 0.5),
-  })
+  // Test ownership in the original grid. A fractional step can move an
+  // exact seam to either side of an edge on a round trip through base pixels.
+  const gx = Math.floor(grid.width * 0.4),
+    gy = Math.floor(grid.height * 0.5)
+  const seam = mapPoint(grid.gridToBase, { x: gx, y: gy })
   const owners = grid.geometry.filter((p) => {
-    const { x, y } = mapPoint(p.fromBase, seam)
+    const x = gx - p.x,
+      y = gy - p.y
     return (
       x >= p.core.x && x < p.core.x + p.core.width && y >= p.core.y && y < p.core.y + p.core.height
     )
   })
   const hits = grid.geometry.filter((p) => {
-    const { x, y } = mapPoint(p.fromBase, seam)
+    const x = gx - p.x,
+      y = gy - p.y
     return x >= 0 && x < size[0] && y >= 0 && y < size[1]
   })
   label(
@@ -171,9 +174,15 @@ export function particleBounds(result: Preview): Point[] {
   }
   if (left >= right || top >= bottom)
     throw new Error('The threshold selected no foreground. Lower the cutoff.')
+  const { extent } = result.job.request.patches
+  const { axes } = result.job.image.descriptor
+  const maxX = extent ? extent.x + extent.width : axes.find((a) => a.id === 'x')?.length
+  const maxY = extent ? extent.y + extent.height : axes.find((a) => a.id === 'y')?.length
+  if (maxX === undefined || maxY === undefined) throw new Error('Missing image dimensions.')
+  const end = mapPoint(grid.gridToBase, { x: right, y: bottom })
   return [
     mapPoint(grid.gridToBase, { x: left, y: top }),
-    mapPoint(grid.gridToBase, { x: right, y: bottom }),
+    { x: Math.min(maxX, end.x), y: Math.min(maxY, end.y) },
   ]
 }
 export function actions(busy: boolean, preview?: Preview) {

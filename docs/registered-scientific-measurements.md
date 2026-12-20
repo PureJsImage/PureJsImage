@@ -610,9 +610,10 @@ mass and slice selection in four chunks. These small controls check correctness.
 
 ### Local LabViewer check
 
-LabViewer `6e9e6474667585b65178b720464558f7f3234e17` ran against the packed
-PureJsImage `536d7e2aa07f3bc0789565887f28e847fd31aa9f`. With the usual installs
-and library build, run `corepack pnpm dev:science:local -- ../PureJsImage`
+LabViewer `3d7d8d5f80609e4b0eb4826bf81406371136e039` also checks the
+archived calibration when reusing a renamed IPR on a new area. The drawn
+area gives 252 and 17 counts without reusing the original totals.
+With the usual installs and library build, run `corepack pnpm dev:science:local -- ../PureJsImage`
 in the viewer. Choose **Open linked EDS example** at `http://127.0.0.1:5197/`.
 Inspect the pair, measure, select pixel 13 at (3, 2) and check the marker
 at image position (3, 5). The saved outline leaves project ROIs alone.
@@ -667,8 +668,15 @@ The independent verifier reconstructs the two content identities, compares
 the pair ID, and checks the descriptors, array lengths and artifact list.
 The library validates the complete project and patch plan hash.
 
-The browser editor retains the original physical ROI through a window or
-patch edit. A saved job cannot silently increase the user's read allowance.
+The browser editor preserves the exact physical coordinates of untouched
+rectangle edges and polygon vertices. In all three browsers, changing only
+the height kept six detector centers and 1,089 counts. Dragging a checkpoint
+at the edge of a 256 × 256 preview left its hidden neighbor untouched.
+With a 1.1 pixel step, patch 15 owns (19.8, 19.8). With a 7 pixel step,
+the last valid cell ends at the requested edge of 25. The selected particle
+covers four detector centers and gives 344 and 28 counts.
+
+A saved job cannot silently increase the user's read allowance.
 After a preview exceeds the 16 MiB subset ceiling, the editor still offers
 the result and original-source replay. The new non-smoke boundary test
 passed in all three engines. Independent Python replay of the generated

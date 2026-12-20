@@ -11,8 +11,16 @@ import {
   setRectangle,
   value,
 } from './registered-controls.ts'
-import type { Acquisition, Point, Preview } from './registered-model.ts'
-import { drawMap, location, type Mode, position, reveal, type Side } from './registered-plots.ts'
+import type { Acquisition, Plane, Point, Preview } from './registered-model.ts'
+import {
+  drawMap,
+  location,
+  type Mode,
+  position,
+  reveal,
+  type Side,
+  visiblePoint,
+} from './registered-plots.ts'
 import { displayTrace, patchInfo } from './registered-readout.ts'
 
 const sides = ['image', 'detector'] as const
@@ -30,9 +38,15 @@ function points() {
     return []
   }
 }
-function nearest(positions: readonly Point[], p: Point, radius: number) {
+function nearest(
+  plane: Plane,
+  positions: readonly (Point | undefined)[],
+  p: Point,
+  radius: number,
+) {
   let index = -1
   for (const [i, q] of positions.entries()) {
+    if (!q || !visiblePoint(plane, q)) continue
     const distance = Math.hypot(q.x - p.x, q.y - p.y)
     if (distance <= radius) {
       index = i
@@ -273,7 +287,8 @@ export function scene(
         Math.min((view.clientWidth - 52) / plane.width, (view.clientHeight - 32) / plane.height)
       if (state.mode === 'alignment') {
         const i = nearest(
-          state.pairs.map((p) => (p.role === 'disabled' ? { x: Infinity, y: Infinity } : p[key])),
+          plane,
+          state.pairs.map((p) => (p.role === 'disabled' ? undefined : p[key])),
           start,
           radius,
         )
@@ -297,7 +312,7 @@ export function scene(
             ])
             invalid()
           } else {
-            const index = nearest(vertices, start, radius)
+            const index = nearest(plane, vertices, start, radius)
             if (index >= 0)
               moving = (p) => {
                 vertices[index] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }

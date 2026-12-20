@@ -7,6 +7,7 @@ import {
   examplePair,
   particle,
 } from '../../examples/registered-measurements/sample.ts'
+import { parseRegisteredRequest } from '../../src/analysis/registered/request.ts'
 import { encodeGsf } from '../../src/scientific/readers/gsf.ts'
 
 const href = '/scientific/registered/'
@@ -129,9 +130,7 @@ test('open the four original files, refuse changed calibration, cancel and recov
   expect(await page.pageErrors()).toEqual([])
 })
 
-test('preserve an exact physical boundary and its detector centers through a window edit', async ({
-  page,
-}) => {
+test('preserve unedited physical boundaries through window and region edits', async ({ page }) => {
   const c = (id: string) => control(page, id)
   const files = acquisition()
   const image = files.find((file) => file.name === 'image.gsf')
@@ -190,9 +189,73 @@ test('preserve an exact physical boundary and its detector centers through a win
   await c('request').click()
   const exported: unknown = JSON.parse(await readFile(await (await pending).path(), 'utf8'))
   expect(exported).toMatchObject({ recipe: { roi } })
+  await c('height').fill('4.1')
+  await expect(c('total-A')).toHaveText('1,089')
+  await expect(c('count')).toHaveText('6')
   await c('x').fill('4')
   await expect(c('total-A')).toHaveText('704')
   await expect(c('count')).toHaveText('4')
+
+  const points = [
+    { x: 2.7, y: 2e-7 },
+    { x: 6.7, y: 2e-7 },
+    { x: 6.7, y: 6e-7 },
+    { x: 2.7, y: 6e-7 },
+  ]
+  const polygon = { ...roi, geometry: { kind: 'polygon', points } }
+  await c('request-file').setInputFiles({
+    name: 'polygon.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({ ...request, recipe: { ...request.recipe, roi: polygon } }),
+    ),
+  })
+  await expect(c('count')).toHaveText('6')
+  const vertices = (await c('vertices').inputValue()).split('\n')
+  // Shift just the top-right vertex. The opposite edge passes through two centers.
+  vertices[1] = '7.5, 2'
+  await c('vertices').fill(vertices.join('\n'))
+  await expect(c('total-A')).toHaveText('1,026')
+  await expect(c('count')).toHaveText('6')
+  await c('shape').selectOption('rectangle')
+  await c('shape').selectOption('polygon')
+  await expect(c('vertices')).toHaveValue(vertices.join('\n'))
+  await expect(c('total-A')).toHaveText('1,026')
+})
+
+test('assign a fractional seam once and clip the selected particle to the requested area', async ({
+  page,
+}) => {
+  const c = (id: string) => control(page, id)
+  await page.goto(`${href}#patches`)
+  await expect(c('patch-info')).toContainText('196 of 256 valid')
+  await c('spacing').fill('1.1')
+  await expect(c('seam')).toContainText(
+    '(19.8, 19.8) in base pixels touches 4 patches. Core owner · 15.',
+  )
+  const pending = page.waitForEvent('download')
+  await c('request').click()
+  const request = parseRegisteredRequest(
+    JSON.parse(await readFile(await (await pending).path(), 'utf8')),
+  )
+  const patches = {
+    ...request.patches,
+    extent: { x: 0, y: 0, width: 25, height: 25 },
+    spacing: { x: 7, y: 7, unit: 'pixel' },
+    threshold: 0,
+  }
+  await c('request-file').setInputFiles({
+    name: 'clipped.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...request, patches })),
+  })
+  await expect(c('stitch')).toContainText('16 of 16 covered')
+  await c('particle').click()
+  await expect(c('width')).toHaveValue('25')
+  await expect(c('height')).toHaveValue('25')
+  await expect(c('indices')).toContainText('(3,0) (4,0) (3,1) (4,1)')
+  await expect(c('total-A')).toHaveText('344')
+  await expect(c('total-B')).toHaveText('28')
 })
 
 test('draw under zoom at phone width and distinguish bin, stored and shifted spectra', async ({

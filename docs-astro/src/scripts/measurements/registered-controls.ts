@@ -83,15 +83,15 @@ export type LoadedRegion = ReturnType<typeof loadRegion>
 export function region(plane: Acquisition['image'], physical: boolean, loaded?: LoadedRegion) {
   if (!plane) throw new Error('Choose an image.')
   const points = boundaries()
-  // An inverse transform followed by a forward transform can move a physical
-  // boundary off a detector center. Reuse the exact region until the user edits it.
+  // Rounding a physical edge through image coordinates can lose a detector center.
+  const shape = menu('shape').value
+  const prior = loaded?.roi.geometry.kind === shape ? loaded : undefined
   if (
-    loaded &&
-    loaded.roi.geometry.kind === menu('shape').value &&
-    loaded.points.length === points.length &&
-    points.every((p, i) => p.x === loaded.points[i]?.x && p.y === loaded.points[i]?.y)
+    prior &&
+    prior.points.length === points.length &&
+    points.every((p, i) => p.x === prior.points[i]?.x && p.y === prior.points[i]?.y)
   )
-    return loaded.roi
+    return prior.roi
   const common = loaded?.roi ?? {
     schemaVersion: 1,
     id: 'particle',
@@ -102,8 +102,13 @@ export function region(plane: Acquisition['image'], physical: boolean, loaded?: 
     ? { coordinateSpace: 'physical', units: plane.frame.axes.map((a) => a.unit) }
     : { coordinateSpace: 'pixel' }
   const coords = physical ? physicalAxes(plane.frame) : undefined
-  const mapped = coords ? points.map((p) => mapPoint(coords, p)) : points
-  if (menu('shape').value === 'polygon')
+  const mapped = coords
+    ? points.map((p) => {
+        const next = mapPoint(coords, p)
+        return { x: prior?.x.get(p.x) ?? next.x, y: prior?.y.get(p.y) ?? next.y }
+      })
+    : points
+  if (shape === 'polygon')
     return { ...common, ...space, geometry: { kind: 'polygon', points: mapped } }
   const a = mapped[0],
     b = mapped[2]
@@ -116,8 +121,14 @@ export function region(plane: Acquisition['image'], physical: boolean, loaded?: 
       kind: 'rectangle',
       x: Math.min(a.x, b.x),
       y: Math.min(a.y, b.y),
-      width: Math.abs(b.x - a.x),
-      height: Math.abs(b.y - a.y),
+      width:
+        prior?.roi.geometry.kind === 'rectangle' && value('width') === prior.width
+          ? prior.roi.geometry.width
+          : Math.abs(b.x - a.x),
+      height:
+        prior?.roi.geometry.kind === 'rectangle' && value('height') === prior.height
+          ? prior.roi.geometry.height
+          : Math.abs(b.y - a.y),
     },
   }
 }
@@ -129,13 +140,32 @@ export function loadRegion(data: Acquisition, roi: Preview['job']['request']['re
   const toPixel = (p: Point) => (m ? mapPoint(m, p) : p)
   const g = roi.geometry
   menu('shape').value = g.kind
+  // Keep each displayed coordinate tied to its original value, including
+  // descending axes and vertices that change position in the list.
+  const x = new Map<number, number>(),
+    y = new Map<number, number>()
   if (g.kind === 'rectangle') {
     const a = toPixel(g),
       b = toPixel({ x: g.x + g.width, y: g.y + g.height })
     setRectangle(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
-  } else if (g.kind === 'polygon') setPolygon(g.points.map(toPixel))
+    const right = value('x') + value('width')
+    const bottom = value('y') + value('height')
+    x.set(a.x < b.x ? value('x') : right, g.x)
+    x.set(a.x < b.x ? right : value('x'), g.x + g.width)
+    y.set(a.y < b.y ? value('y') : bottom, g.y)
+    y.set(a.y < b.y ? bottom : value('y'), g.y + g.height)
+  } else if (g.kind === 'polygon') {
+    setPolygon(
+      g.points.map((p) => {
+        const pixel = toPixel(p)
+        x.set(pixel.x, p.x)
+        y.set(pixel.y, p.y)
+        return pixel
+      }),
+    )
+  }
   showShape()
-  return { roi, points: boundaries() }
+  return { roi, points: boundaries(), x, y, width: value('width'), height: value('height') }
 }
 
 export function generatedPairs(source: string) {
