@@ -12,9 +12,10 @@ operation on a local file. Keep generated examples for controlled comparisons.
 | PureJsImage-LabViewer | bcc542d18d255ea58454bbab0b78a8bb10b35832 | [codex/real-scientific-demos](https://github.com/PureJsImage/PureJsImage-LabViewer/tree/codex/real-scientific-demos) |
 
 The library checkout and npm both report 0.28.0. The examples use the published
-release. The three branches can be reviewed independently. The website needs
-neither a sibling checkout nor a new release. Leave pull requests, issue
-submissions and deployment to the maintainer.
+release. The website, [corpus checks](https://github.com/PureJsImage/PureJsImage-corpus/pull/7)
+and [LabViewer example](https://github.com/PureJsImage/PureJsImage-LabViewer/pull/2)
+can be reviewed independently. The website builds without a sibling checkout
+or a new release.
 
 ## Work list
 
@@ -27,11 +28,11 @@ submissions and deployment to the maintainer.
 - [x] G1–G5 Review FITS, Raman, other spectral sources, native MIB and aligned acquisitions.
 - [x] W1–W4 Check discovery, accessibility, state resets, errors, transfers and published recipes.
 - [x] W5–W6 Review LabViewer and record three measured claims and a recommended first demo.
-- [x] H1–H6 Check existing requests and prepare drafts outside the checkouts. Nothing submitted.
+- [x] H1–H6 Check existing requests and prepare drafts outside the checkouts. The maintainer opened the three issues linked below.
 - [x] V1–V2 Review the built site on desktop and phone, measure transfers and check test selection.
 - [x] V3 Check the library, the corpus and the built site independently.
 - [x] Repeat LabViewer checks for the raw height label and confirm the scope of saved project replay.
-- [x] V4–V5 Prepare the three branches for independent review. Record the checks, next decisions and limits here. Pull requests are outside the approved scope.
+- [x] V4–V5 Prepare the three branches for independent review. Record the local checks, next decisions and limits here. Each pull request tracks its own hosted checks.
 
 ## Sample decisions
 
@@ -55,10 +56,19 @@ submissions and deployment to the maintainer.
 
 Start with the [explorer sources](../docs-astro/public/demo-data/scientific/SOURCES.md),
 [registered measurements](registered-scientific-measurements.md) and
-[local pair guide](measurement-registered.md). The next step is maintainer
-review of the branches and unsent requests. The most useful missing evidence
-is a redistributable microscope image and a complete detector map with
-independently checked alignment. See the [registration decision](#registration-decision).
+[local pair guide](measurement-registered.md).
+
+## Open questions
+
+- [Corpus #5](https://github.com/PureJsImage/PureJsImage-corpus/issues/5) seeks
+  a redistributable microscope image and complete detector map with independently
+  checked alignment. See the [registration decision](#registration-decision).
+- [Corpus #6](https://github.com/PureJsImage/PureJsImage-corpus/issues/6) seeks
+  a native Direct Electron DE5 acquisition and independent reference pixels.
+  The Merlin sample exercises a different camera format.
+- [PureJsImage #109](https://github.com/PureJsImage/PureJsImage/issues/109)
+  tracks the reversed Velox image axes. The [manual check](#repeat-the-velox-check)
+  reproduces the problem on a rectangular image. The reader is unchanged.
 
 ## Three examples to try
 
