@@ -1,0 +1,130 @@
+docs/measurement-mla-xpoints.md
+  s_22743e60985eff::t_941545254464f2 9
+docs-astro/src/pages/scientific/corpus/index.md.ts
+  s_22743e60985eff::t_e4a5ff81a4752a 24
+docs-astro/src/pages/scientific/benchmarks.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 96,100
+docs-astro/src/pages/scientific/envi.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 48,50
+docs-astro/src/pages/scientific-formats.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 82
+docs-astro/src/pages/guides.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 352
+docs-astro/src/data/docs/basics.ts
+  s_22743e60985eff::t_b342995f6a3371 18,50,89,137
+docs/measurement-jobs.md
+  s_22743e60985eff::t_941545254464f2 8-9
+docs/measurement-patches.md
+  s_22743e60985eff::t_941545254464f2 23
+tests/docs-reference.test.ts
+  s_22743e60985eff::t_fa39bfe423bdbe 69,71-76,81,87
+  s_22743e60985eff::t_40db0de3a61ff1 1,59-65
+  s_22743e60985eff::t_1dc2d448fb9eb3 66-68
+docs-astro/src/data/docs/encoders.ts
+  s_22743e60985eff::t_b342995f6a3371 577
+docs-astro/src/components/SpectralWorkbench.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 178
+docs-astro/src/pages/geo.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 217
+docs-astro/public/docs/v/0.27.0/index.json
+  s_22743e60985eff::t_b342995f6a3371 1
+docs-astro/src/data/measurement-guides.ts
+  s_22743e60985eff::t_e4a5ff81a4752a 1-2,95,117
+docs/measurement-eds.md
+  s_22743e60985eff::t_941545254464f2 23
+docs/measurement-raman.md
+  s_22743e60985eff::t_941545254464f2 34
+docs-astro/src/pages/scientific/corpus.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 32,47
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_562a6b164aa7ab 9-11,25,322,753-755,760,769-772,776-777,793,800,803-804
+docs-astro/src/pages/scientific/gsf.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 48
+docs/verified-scientific-measurements.md
+  s_22743e60985eff::t_562a6b164aa7ab 3-5
+docs-astro/src/data/documentation-data.json
+  s_22743e60985eff::t_2cbc2f6ef87bde 248
+docs/measurement-workflow.md
+  s_22743e60985eff::t_941545254464f2 21,23
+docs/measurement-costs.md
+  s_22743e60985eff::t_941545254464f2 12-14,27,29,129-130
+  s_22743e60985eff::t_562a6b164aa7ab 156
+docs/measurement-tofwerk.md
+  s_22743e60985eff::t_941545254464f2 9
+docs/measurement-conversion.md
+  s_22743e60985eff::t_941545254464f2 5,75
+docs-astro/src/pages/scientific.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 34
+docs-astro/src/pages/api.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 439,444-445,478,562
+docs-astro/src/pages/scientific/benchmarks/index.md.ts
+  s_22743e60985eff::t_e4a5ff81a4752a 50,52
+docs-astro/src/data/docs/production.ts
+  s_22743e60985eff::t_b342995f6a3371 24,45,77,121,169,207
+docs-astro/src/components/ScientificFormatCard.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 116
+browser-tests/site/measurement-discovery.spec.ts
+  s_22743e60985eff::t_84b17969b7580c 3,5,23,68,76-79,93-97
+biome.json
+  s_22743e60985eff::t_40db0de3a61ff1 56-58
+  s_22743e60985eff::t_8807417f7684f5 55
+docs/measurement-edax.md
+  s_22743e60985eff::t_941545254464f2 11
+docs-astro/src/pages/ome-zarr.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 408
+docs/measurement-hdf5.md
+  s_22743e60985eff::t_941545254464f2 12-13
+docs-astro/src/layouts/MeasurementLayout.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 43,73
+README.md
+  s_22743e60985eff::t_941545254464f2 214,388,390,1623,1626-1629
+docs-astro/src/pages/demo.astro
+  s_22743e60985eff::t_b342995f6a3371 13,15,17,473
+docs-astro/src/pages/scientific/platform.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 30
+docs-astro/public/docs/v/0.27.0/api.md
+  s_22743e60985eff::t_b342995f6a3371 1-4408
+docs-astro/src/data/docs/geometry.ts
+  s_22743e60985eff::t_b342995f6a3371 294,394
+docs-astro/src/data/docs/io.ts
+  s_22743e60985eff::t_b342995f6a3371 232,261,320,344,368
+docs/measurement-spectral.md
+  s_22743e60985eff::t_941545254464f2 11
+docs-astro/src/pages/index.astro
+  s_22743e60985eff::t_e4a5ff81a4752a 305
+docs/measurement-cli.md
+  s_22743e60985eff::t_941545254464f2 5-10,14-24,28-29,53
+  s_22743e60985eff::t_6e125922ffefb9 11-13
+benchmark/generated/package-metrics.json
+  s_22743e60985eff::t_71d90f7b89d441 179
+docs-astro/public/llms.txt
+  s_22743e60985eff::t_978ad4fd33d978 7,28-29,32,34,72
+docs-astro/src/data/docs/catalog.ts
+  s_22743e60985eff::t_bd41589804065e 16,61-62,88,107-108
+docs-astro/src/data/docs/markdown.ts
+  s_22743e60985eff::t_db338073f91c21 114
+docs-astro/src/data/docs/overview.ts
+  s_22743e60985eff::t_9fd0e9c58d321a 106-107
+docs-astro/src/data/package-metrics.json
+  s_22743e60985eff::t_9b84baa28cf5a1 179
+docs/measurement-registered.md
+  s_22743e60985eff::t_69169402f4265a 26
+scripts/measurement-site-samples.ts
+  s_22743e60985eff::t_44bb9b95c2999c 159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f83991d49e5a88ede623edeab7f0d4ecf0045f29",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
