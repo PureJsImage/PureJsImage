@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. Next, measure read costs and exercise browser replay. See the
+Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Next, exercise browser editing and replay. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -50,7 +50,7 @@ Use continuous pixel-boundary coordinates. The source image is 10 × 8, destinat
 - [x] **Q02** For native counting, evaluate target pixel centers against the original ROI through the inverse map. Respect rectangle half-open boundaries and existing polygon edge conventions even after reflection. Clip to valid acquisition overlap, preserve partial coverage, avoid seam duplicates, and distinguish empty intersection, invalid sample, missing coverage and true zero. Distinguish target coverage from physical area. Never interpolate counts from rendered pixels.
 - [x] **Q03** Return included native pixel count, coverage information, exclusion reasons, a bounded mask or tile iterator, spectrum, named energy-window totals, units, validity and selected channels. Compute on native counts with a documented overflow policy. Distinguish counts, means, background-corrected values, densities and intensity ratios. No elemental abundance claims from an uncalibrated peak window.
 - [x] **Q04** For calibrated EDS, support a full spectrum and several windows from one selected region. With missing energy calibration permit valid channel-index operations only. With only an aggregate spectrum never attribute it to a spatial ROI. Preserve partial document access. Prove overlapping windows, zero denominators, skipped rows, masked values and channels on exact bounds.
-- [ ] **Q05** Plan selected reads against native layout. Restrict work to the bounding tiles and participating ranges. Group packed BCF reads by scanline or block. Avoid a whole cube, full-resolution RGBA conversion or full-plane mask by default. Cache only with explicit identity and byte limits. Report planned vs actual bytes, calls, decoded work, peak retained memory, cache behavior and cancellation. Report unavoidable scans honestly.
+- [x] **Q05** Plan selected reads against native layout. Restrict work to the bounding tiles and participating ranges. Group packed BCF reads by scanline or block. Avoid a whole cube, full-resolution RGBA conversion or full-plane mask by default. Cache only with explicit identity and byte limits. Report planned vs actual bytes, calls, decoded work, peak retained memory, cache behavior and cancellation. Report unavoidable scans honestly.
 - [x] **Q06** Add a reusable recipe separate from a bound result. Apply the same physical selection and channel definitions to acquisition B only after resolving its own identity, calibration and alignment. Refuse C with missing evidence and identify the field required. Never copy acquisition A's transform onto B merely because shapes agree.
 - [x] **Q07** Exercise two real acquisitions against independently enumerated native indices, masks, count spectra and physical coordinates. If a real mapping is unavailable, use a plainly labeled supplied test transform over real bytes to check computation, keep physical alignment unverified, and pursue a genuinely calibrated pair separately.
 
@@ -63,7 +63,7 @@ Use continuous pixel-boundary coordinates. The source image is 10 × 8, destinat
 - [x] **T05** Stitch masks or continuous predictions back through the recorded geometry. Implement deterministic crop-to-core ownership and one explicit overlap aggregation policy for scores. Never average categorical IDs. Define the output sampling grid, denominator, tie-breaks, padding, invalidity and uncovered pixels. Map points to source coordinates and handle duplicate detections at seams with a documented policy. Account for model output stride and halo or reject unsupported output geometry.
 - [x] **T06** Stream completed output strips or tiles to a caller sink under a memory budget. No requirement to keep a whole-slide accumulator in RAM. Provide a bounded small-output convenience path. Reject duplicate, missing, foreign-plan and mismatched results. Bound any reorder queue. Preserve exact totals for non-overlapping ownership.
 - [ ] **T07** Ship runnable headless and browser examples with an identity predictor, a simple intensity threshold or deterministic classifier, and known points crossing patch boundaries. No model weights or paid APIs. Demonstrate how to plug in an external predictor by returning typed outputs. Include a small sample export with machine-readable patch metadata and a deterministic readback example.
-- [ ] **T08** Compare against direct processing of the whole *small* reference image. Require exact no-resample identity on valid pixels. Compare resampled outputs to an independent implementation with predefined tolerances. Test prime dimensions, odd overlap, patches larger than input, nonzero origins, channels with distinct patterns, borders, tile seams and a pyramid. Use a procedural very large source and a real tiled source to demonstrate bounded live memory at fixed patch size as extent grows.
+- [x] **T08** Compare against direct processing of the whole *small* reference image. Require exact no-resample identity on valid pixels. Compare resampled outputs to an independent implementation with predefined tolerances. Test prime dimensions, odd overlap, patches larger than input, nonzero origins, channels with distinct patterns, borders, tile seams and a pyramid. Use a procedural very large source and a real tiled source to demonstrate bounded live memory at fixed patch size as extent grows.
 - [x] **T09** Close the workflow. Convert a predicted mask or point back to the microscope frame and use it to select or locate an EDS measurement. Compare to the known source object. Expose the exact intermediate geometry so a downstream tool can reproduce it.
 
 ## Public API, CLI, saved jobs and independent replay
@@ -134,8 +134,8 @@ Treat this as a consumer of the successful primary implementation. No releases a
 
 ## Performance, evaluation and CI discipline
 
-- [ ] **V01** Benchmark a real BCF ROI, repeated windows, a second format, overlapping patch extraction and tile reconstruction. Compare naive versus grouped reads and cache on/off on identical inputs. Use tiny, edge, sparse and dense selections. Distinguish cold/warm runs, logical bytes, actual transfers, request counts, decompressions, output bytes, peak owned live memory, process memory and elapsed time. Record exact environment, inputs and commands. Check numerical equivalence before claiming improvement.
-- [ ] **V02** Demonstrate bounded behavior on an input larger than the memory budget without committing a massive fixture. Use a deterministic procedural source plus an actual tiled file where available. Test cancellation during reads and output, memory pressure, reuse after failure and rejection of an impossible plan. Account for source-identity passes separately from numerical processing. Avoid machine-specific timing assertions in CI.
+- [x] **V01** Benchmark a real BCF ROI, repeated windows, a second format, overlapping patch extraction and tile reconstruction. Compare naive versus grouped reads and cache on/off on identical inputs. Use tiny, edge, sparse and dense selections. Distinguish cold/warm runs, logical bytes, actual transfers, request counts, decompressions, output bytes, peak owned live memory, process memory and elapsed time. Record exact environment, inputs and commands. Check numerical equivalence before claiming improvement.
+- [x] **V02** Demonstrate bounded behavior on an input larger than the memory budget without committing a massive fixture. Use a deterministic procedural source plus an actual tiled file where available. Test cancellation during reads and output, memory pressure, reuse after failure and rejection of an impossible plan. Account for source-identity passes separately from numerical processing. Avoid machine-specific timing assertions in CI.
 - [ ] **V03** Validate the artifact-value thesis with a small independent task set. Include a correct pair, unrelated pair, partial BCF, missing calibration, shifted or mirrored geometry, overlapping patch seams and a second acquisition. Supply task text, reference inputs, exact scoring and expected refusals separately. Score native indices, coordinates, masks and intermediate values. Test that the scorer rejects a visually plausible wrong answer.
 - [ ] **V04** If an existing authorized fresh-context harness is available, run a compact blind comparison of the new documented workflow and an independent approach with identical outputs and inputs. Recheck strict file delivery, especially stderr diagnostics. Report first-pass correctness, silent wrong results, setup and repeat work, interventions and observed time/tokens when available. No paid or external model calls, fabricated trials or savings claims. A runnable offline task pack and honest unrun status are sufficient when the harness is absent.
 - [ ] **V05** **Keep CI fast.** Reuse current jobs, fixtures, the existing Node 26 built site and Chromium smoke selection. Prefer extending an existing end-to-end case. Add only the cheapest distinct numerical protection required. Do not create a new always-on matrix, provision the viewer in core CI, duplicate builds, download large files, run inference, or install scientific Python in standard library PR CI. Avoid broad path triggers and sprawling tests that assert implementation details. Keep the larger browser, corpus and performance checks local or in existing dedicated lanes.
@@ -400,3 +400,59 @@ frame order without inferring a physical scan. The corpus now has 729
 logical cases and 189 families. The added 16 cases include 13 external
 records for 11 distinct acquisition groups and a detector mask after
 grouping the two Oxford encodings. The other three are generated controls.
+
+## Reading and reconstruction costs
+
+Use the [benchmark commands](../benchmark/README.md#registered-detector-reads-and-overlapping-patches).
+The [attempt log](../benchmark/optimization-log.md#registered-measurements-december-20-2026)
+includes medians, deviations and controls for Node 26.15.0 on Linux x64,
+Intel i7-10700. The following results compare seven fresh process pairs
+per geometry. Repeat the same two overlapping windows on the same open
+document after reclaiming temporary arrays. Compare the mask, full spectrum
+and both totals before timing conclusions.
+
+| Source | Centers | Pixel to grouped calls | Numeric source bytes | Cold ms, pixel / grouped | Warm ms, pixel / grouped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BCF 30, tiny | 1 | 1 / 1 | 0 | 1.24 / 1.22 | 0.41 / 0.39 |
+| BCF 30, edge | 6 | 6 / 2 | 0 | 2.11 / 2.08 | 0.36 / 0.36 |
+| BCF 30, diagonal | 87 | 87 / 30 | 0 | 6.28 / 5.53 | 2.33 / 1.87 |
+| BCF 30, square | 900 | 900 / 30 | 0 | 20.18 / 17.31 | 16.20 / 11.97 |
+| EDAX TEAM, tiny | 1 | 1 / 1 | 5,000 | 1.45 / 1.45 | 0.39 / 0.38 |
+| EDAX TEAM, edge | 6 | 6 / 2 | 30,000 | 2.11 / 1.87 | 0.64 / 0.78 |
+| EDAX TEAM, diagonal | 87 | 87 / 30 | 435,000 | 7.21 / 5.35 | 4.57 / 3.78 |
+| EDAX TEAM, square | 900 | 900 / 30 | 4,500,000 | 31.97 / 13.08 | 26.81 / 11.33 |
+
+The 954,648-byte Bruker input took about 14 ms to hash, then 223
+requests, 888,161 bytes and four block inflations to open. Grouped
+calls here mean spans over indexed memory. Each selected spectrum still
+needs unpacking. The large selection expanded 1,843,200 bins, logically
+7,372,800 bytes, with 24,606 bytes of live count arrays and 16,400
+numeric output bytes. The 256,001,068-byte EDAX identity pass took about
+1.75 s. Opening needed 456 bytes. The dense selection read 2,250,000
+bins, used 30,030 bytes of count arrays and produced 20,016 numeric bytes.
+Saving a job verifies every input a second time. A preview skips that
+last check and cannot be turned into a project. Recording individual
+samples needs a separate row and subset budget. Receipt verification
+checks read spans and storage against the plan.
+
+The CMU slide has 2,220 × 2,967 RGB samples. Red identity returned
+6,586,740 unit weights and 79,040,880 output bytes including denominators.
+Direct and cached output hashes matched on all runs. Both the 503 × 457
+selection and the whole slide kept per-patch arrays at 186,368 bytes
+and the core stitch budget at 344,064 bytes. Using `tileCache: { size:
+[240, 240], maxBytes: 4194304 }` raised the extraction bound from
+241,712 to 4,436,016 bytes. This opt-in pays for aligned reads outside
+the patch. Cached peak managed storage grew from 1,267,200 to 4,170,240
+bytes. The runtime evicted 98 entries and reused 2,676 tiles on the
+whole slide. The whole-slide cold run dropped from 2,806 to 130 JPEG
+decodes, 461 to 129 source requests and 4,264,538 to 1,272,250 bytes.
+Elapsed medians were 5.97 and 1.85 seconds (1.10 and 3.57 MP/s).
+Warm medians were 5.95 and 1.81 seconds. The file hash reads 1,938,955
+bytes separately. RSS includes Node, private decoder memory and garbage.
+
+The 100,000-square procedural test reads at most 256 rows before early
+exit. The cache test cancels during a read, forces evictions under 600
+bytes, compares two complete reruns with direct results and rejects an
+impossible budget. The output sink test aborts after its first tile.
+The independent Python resampling comparison in the corpus checks the
+native grids, validity, selected inputs and reconstructed weights.

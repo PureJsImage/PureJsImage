@@ -45,6 +45,8 @@ export interface PatchLimits {
   readonly maxWorkingBytes?: number
   readonly maxPatches?: number
   readonly concurrency?: number
+  /** Explicit decoded tile size and total runtime budget, including in-flight reads. */
+  readonly tileCache?: { readonly size: Size; readonly maxBytes: number }
 }
 
 function vector(value: Size, name: string, min: number): Size {
@@ -242,7 +244,23 @@ export async function planPatches(
   const sourceBytes = readPixels * componentBytes
   // One incoming tile, one coverage plane, packed support samples and axis weights.
   const perPatch = outputBytes + sourceBytes + readPixels * (1 + 8 * channels.length) + (w + h) * 24
-  const workingBytes = concurrency * perPatch
+  const tileCache = limits.tileCache
+    ? Object.freeze({
+        size: vector(limits.tileCache.size, 'cache size', 1),
+        maxBytes: positiveInteger(limits.tileCache.maxBytes, 'cache maxBytes'),
+      })
+    : null
+  if (tileCache) {
+    const pixels = tileCache.size[0] * tileCache.size[1]
+    if (
+      !Number.isSafeInteger(pixels) ||
+      pixels * (componentBytes * 2 + 1) * concurrency > tileCache.maxBytes
+    )
+      throw limitExceeded(
+        'Cache budget must fit a decoded tile and its conversion per concurrent read',
+      )
+  }
+  const workingBytes = concurrency * perPatch + (tileCache?.maxBytes ?? 0)
   if (
     concurrency > 8 ||
     !Number.isSafeInteger(workingBytes) ||
@@ -320,6 +338,7 @@ export async function planPatches(
     gridToRoi,
     levelToBase: Object.freeze(levelToBase),
     concurrency,
+    tileCache,
     workingBytes,
     outputBytes,
     sourceBytes,

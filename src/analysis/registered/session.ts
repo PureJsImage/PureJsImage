@@ -36,10 +36,14 @@ export interface RegisteredInput {
     readonly sha256?: string
   }
 }
-export interface RegisteredOptions extends AbortOptions {
+interface WithIdentityProgress extends AbortOptions {
+  /** Cumulative bytes across this complete pass. Opening and saving each make one pass. */
+  readonly onIdentityProgress?: (read: number, total: number) => void
+}
+export interface RegisteredOptions extends WithIdentityProgress {
   readonly limits?: MeasurementLimits
 }
-export interface RegisteredRunOptions extends AbortOptions {
+export interface RegisteredRunOptions extends WithIdentityProgress {
   readonly embedSubset?: boolean
 }
 
@@ -265,6 +269,25 @@ export async function openRegisteredMeasurement(
       return prepareRegistered(selected.image, selected.detector, parsed, limits)
     }
     let busy = false
+    /** Interactive numeric result only. Save via run() to recheck source identities and bind the project. */
+    async function preview(value: unknown, request: RegisteredRunOptions = {}) {
+      usable()
+      if (busy) throw invalidInput('A registered run is already active')
+      busy = true
+      try {
+        const prepared = await prepare(value, request)
+        const { job } = prepared
+        const embed = request.embedSubset === true
+        if (embed && job.costs.subsetBytes > maxSubsetBytes)
+          throw limitExceeded('Combined numeric subset exceeds 16 MiB')
+        meter.beginExecution()
+        const { arrays, work } = await executeRegisteredArrays(prepared, embed, request)
+        usable()
+        return { verified: false as const, job, arrays, work, execution: meter.snapshot() }
+      } finally {
+        busy = false
+      }
+    }
     async function run(value: unknown, request: RegisteredRunOptions = {}) {
       usable()
       if (busy) throw invalidInput('A registered run is already active')
@@ -330,6 +353,7 @@ export async function openRegisteredMeasurement(
       async plan(value: unknown, request: AbortOptions = {}) {
         return (await prepare(value, request)).job
       },
+      preview,
       run,
       close,
     })

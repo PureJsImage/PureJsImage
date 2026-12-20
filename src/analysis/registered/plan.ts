@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
   recordValue,
@@ -127,10 +128,24 @@ export async function prepareRegistered(
   // Saved files use a compact bounding rectangle. Low-level plans can still represent empty intersections.
   if (!region.candidates) throw invalidInput('EMPTY_SELECTION: region outside detector')
   const mask = new Uint8Array(region.candidates)
-  let selected = 0
+  const packed = reader === 'purejsimage/bcf'
+  const spectrumBytes = counts.channels * rasterSampleBytes(detector.dataset.descriptor.sampleType)
+  const maxSpan = packed
+    ? region.tileWidth
+    : Math.floor(Math.min(maxWorkingBytes - counts.channels * 12, 1048576) / spectrumBytes)
+  let selected = 0,
+    detectorCalls = 0
   for (const row of region.masks()) {
     mask.set(row.data, (row.y - region.bounds.y) * region.bounds.width + row.x - region.bounds.x)
-    for (let i = 0; i < row.data.length; i++) selected += row.data[i] ?? 0
+    let run = 0
+    for (let i = 0; i < row.data.length; i++) {
+      if (!row.data[i]) {
+        run = 0
+        continue
+      }
+      if (run++ % maxSpan === 0) detectorCalls++
+      selected++
+    }
   }
   if (!selected) throw invalidInput('EMPTY_SELECTION: no native detector centers')
   const plan = patches
@@ -215,7 +230,8 @@ export async function prepareRegistered(
     costs: {
       ...costs,
       access: reader === 'purejsimage/bcf' ? 'indexed-events' : 'contiguous-spectra',
-      transferBytes: reader === 'purejsimage/bcf' ? 0 : null,
+      detectorCalls,
+      transferBytes: packed ? 0 : selected * spectrumBytes,
       patchWorkingBytes: plan?.workingBytes ?? 0,
       subsetBytes,
       identityPasses: 2,

@@ -241,3 +241,42 @@ it('rejects an unrelated open dataset even when every axis and component agrees'
   await expect(readPatches(second.dataset, plan).next()).rejects.toThrow(/different open dataset/)
   expect(second.stats().reads).toBe(0)
 })
+
+it('reuses native tiles only for one iterator and recovers after a cancelled read', async () => {
+  const raw = source()
+  const abort = new AbortController()
+  let interrupt = true
+  const dataset: ScientificDataset = {
+    descriptor: raw.dataset.descriptor,
+    async *readPlane(request) {
+      for await (const row of raw.dataset.readPlane(request)) {
+        if (interrupt) {
+          interrupt = false
+          abort.abort()
+        }
+        yield row
+      }
+    },
+  }
+  const tileCache = { size: [6, 5] as const, maxBytes: 600 }
+  const cached = await planPatches(dataset, request, { tileCache, concurrency: 2 })
+  const direct = await planPatches(dataset, request)
+  expect(cached.id).toBe(direct.id)
+  await expect(readPatches(dataset, cached, { signal: abort.signal }).next()).rejects.toThrow()
+  expect(raw.stats().released).toBe(raw.stats().reads)
+  const expected = await collectPredictions(direct, readPatches(dataset, direct), core)
+  for (let repeat = 0; repeat < 2; repeat++) {
+    const before = raw.stats().reads
+    const patches = await collectPatches(readPatches(dataset, cached))
+    const cache = patches.at(-1)?.cache
+    expect(cache?.peakManagedBytes).toBeLessThanOrEqual(tileCache.maxBytes)
+    expect(cache?.hits).toBeGreaterThan(0)
+    expect(cache?.evictions).toBeGreaterThan(0)
+    expect(raw.stats().reads).toBeGreaterThan(before)
+    expect(raw.stats().released).toBe(raw.stats().reads)
+    expect((await collectPredictions(cached, patches, core)).data).toEqual(expected.data)
+  }
+  await expect(
+    planPatches(dataset, request, { tileCache: { ...tileCache, maxBytes: 50 } }),
+  ).rejects.toThrow(/budget/)
+})

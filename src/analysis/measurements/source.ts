@@ -195,7 +195,7 @@ export class ReadMeter {
 export async function identifyResources(
   resources: readonly MeasurementResource[],
   limits: Required<MeasurementLimits>,
-  options: AbortOptions,
+  options: AbortOptions & { readonly onIdentityProgress?: (read: number, total: number) => void },
 ) {
   const bytes = resourceBytes(resources)
   if (bytes > limits.maxIdentityBytes)
@@ -217,6 +217,7 @@ export async function identifyResources(
         largestRead = Math.max(largestRead, amount)
         previous = bytesRead
         observed += amount
+        options.onIdentityProgress?.(observed, bytes)
       },
     })
     identities.push(Object.freeze({ id, identity }))

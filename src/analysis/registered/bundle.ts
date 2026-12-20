@@ -107,7 +107,7 @@ function readArrays(job: RegisteredPlan, files: MeasurementFiles): RegisteredArr
   }
 }
 
-function checkCosts(job: RegisteredPlan, observed: unknown) {
+function checkCosts(job: RegisteredPlan, observed: unknown, embedded: boolean) {
   const v = recordValue(observed, 'registered costs'),
     l = job.limits
   measurementKeys(
@@ -141,14 +141,14 @@ function checkCosts(job: RegisteredPlan, observed: unknown) {
   measurementKeys(work, ['detector', 'patches'], 'numeric work')
   const detector = recordValue(work.detector, 'detector work')
   const decodedSamples = job.region.selected * job.channels
-  const calls = positiveInteger(detector.calls, 'detector calls')
-  if (calls > job.region.selected) throw invalidInput('Excess detector spans')
+  const calls = job.costs.detectorCalls
   requireEqual(
     detector,
     {
       calls,
       decodedSamples,
       logicalBytes: decodedSamples * rasterSampleBytes(job.detector.descriptor.sampleType),
+      peakOwnedBytes: embedded ? job.costs.ownedArrayBytes : job.costs.directArrayBytes,
       transferBytes: job.costs.transferBytes,
     },
     'Detector work differs',
@@ -183,7 +183,7 @@ export async function openRegisteredBundle(input: MeasurementFiles, options: Abo
   requireEqual(saved.region, job.region, 'Detector region or selected centers differ')
   requireEqual(saved.patches, job.patches, 'Patch IDs or geometry differ')
   requireEqual(saved, job, 'Registered job differs from replay plan')
-  checkCosts(job, observed)
+  checkCosts(job, observed, files.has('samples.npy'))
   const original = readJson(files, 'project.json')
   const created = recordValue(original.createdWith, 'measurement build')
   const project = await registeredProject(

@@ -101,6 +101,7 @@ export async function executeRegisteredArrays(
       : {}),
   })
   if (
+    measured.observed.calls !== job.costs.detectorCalls ||
     measured.included !== job.region.selected ||
     measured.invalid ||
     measured.missingCoverage ||
@@ -117,7 +118,11 @@ export async function executeRegisteredArrays(
     ...(patches ? { patches } : {}),
     ...(prediction ? { stitch: prediction.stitch } : {}),
   }
-  return { arrays, work: { detector: measured.observed, patches: prediction?.work ?? null } }
+  const detector = {
+    ...measured.observed,
+    transferBytes: measured.observed.transferBytes ?? measured.observed.logicalBytes,
+  }
+  return { arrays, work: { detector, patches: prediction?.work ?? null } }
 }
 
 export async function replayRegisteredArrays(

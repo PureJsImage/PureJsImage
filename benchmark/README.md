@@ -1202,3 +1202,53 @@ filters saved 11.5% on the screenshot and 0.8% on the logo. The other files
 kept their ordinary size. The indexed photo and gradient were smaller than
 Sharp's versions with higher visible error. Timing includes startup and
 varies across runs. These measurements do not predict sustained throughput.
+
+### Registered detector reads and overlapping patches
+
+Use Node 26 with the corpus inputs cached as in the companion
+`docs/measurement-checks.md`. Each invocation validates the SHA-256 in
+[run-registered.ts](scientific/run-registered.ts). The script has no download
+step. Run one process at a time. For seven pairs, repeat this loop and reverse
+the strategy order on even passes.
+
+```sh
+dir=../PureJsImage-corpus/.cache/materialized/scientific
+for kind in bcf edax; do
+  for area in tiny edge sparse dense; do
+    for method in pixel grouped; do
+      node --expose-gc benchmark/scientific/run-registered.ts "$dir" "$kind" "$area" "$method"
+    done
+  done
+done
+for area in small full; do
+  for method in direct cached; do
+    node --expose-gc benchmark/scientific/run-registered.ts "$dir" svs "$area" "$method"
+  done
+done
+```
+
+First check that `signature` matches in every row for a given input and
+selection. It covers the detector mask, full spectrum and both overlapping
+windows, or every reconstructed tile with its coordinates and weights.
+The detector tests use an explicit reflection of the first band. They
+measure one pixel, six pixels at a clipped edge, 87 along a diagonal
+and a 30 × 30 square. The 128 × 128 patches have eight pixels of halo
+and 32 of interior overlap. Red is the input. The sink checks the
+identity prediction and releases each tile after hashing it.
+
+Cold means first calculation on a new document in a fresh process. Warm
+repeats it on that document after stable post-GC ArrayBuffer measurements.
+Each iterator has a fresh decoded cache. The operating system file cache
+is uncontrolled. Timing includes the output checks. Identity, opening and
+planning have separate timings. Source requests count bytes returned to
+the reader before adapter buffering. Logical bytes count the selected
+native samples, including repeated patch support. The BCF header declares
+four zlib blocks at open. The SVS counter counts JPEG tile intersections
+passed to the decoder. The TIFF encoded cache remains enabled in both arms.
+
+The output reports peak live measurement arrays per span or patch,
+runtime cache high water, the stitch budget, and process high-water RSS
+through that phase. The three array budgets exclude private decoder
+buffers, JS objects, the caller's retained outputs and the source. Compare
+medians and median absolute deviations. Use paired time ratios. Keep the
+JSON outside Git and record findings in the [attempt log](optimization-log.md#registered-measurements-december-20-2026).

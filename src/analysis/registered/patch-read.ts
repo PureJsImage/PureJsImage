@@ -20,7 +20,20 @@ export type PatchData = Exclude<NumericArray, BigInt64Array | BigUint64Array>
 export interface ImagePatch extends PatchGeometry {
   readonly data: PatchData
   readonly valid: Uint8Array
-  readonly reads: { readonly tiles: number; readonly samples: number; readonly bytes: number }
+  /** Cumulative for the batches read in this iterator. Does not include reader-private storage. */
+  readonly cache?: {
+    readonly hits: number
+    readonly misses: number
+    readonly evictions: number
+    readonly peakManagedBytes: number
+    readonly decodedBytes: number
+  }
+  readonly reads: {
+    readonly tiles: number
+    readonly samples: number
+    readonly bytes: number
+    readonly ownedArrayBytes: number
+  }
 }
 
 function axisWeights(
@@ -86,7 +99,13 @@ async function extract(
   const read = { x: col.start, y: row.start, width, height }
   const values = new Float64Array(width * height * nc)
   const seen = new Uint8Array(width * height)
-  const reads = { tiles: 0, samples: 0, bytes: 0 }
+  // Include both three-vector weight tables, support and outputs. Borrowed tiles and cache are separate.
+  const reads = {
+    tiles: 0,
+    samples: 0,
+    bytes: 0,
+    ownedArrayBytes: (w + h) * 24 + values.byteLength + seen.byteLength + plan.outputBytes,
+  }
   const { series, displayAxes, resolutionLevel } = level
   const missing = scalarNoData(source.descriptor, resolutionLevel)
   for (let pass = 0; pass < (series ? nc : 1); pass++) {
@@ -99,7 +118,7 @@ async function extract(
       source,
       selection,
     ).maximumEmittedTileRetainedBytes
-    if (bound > plan.sourceBytes)
+    if (bound > (plan.tileCache?.maxBytes ?? plan.sourceBytes))
       throw limitExceeded('Numeric source exceeds the patch tile budget')
     for await (const tile of source.readNumericTiles(selection)) {
       try {
@@ -119,7 +138,7 @@ async function extract(
           throw invalidInput('Patch tile outside its requested support')
         reads.tiles++
         reads.samples += tile.width * tile.height * tile.componentCount
-        reads.bytes += tile.data.byteLength
+        reads.bytes += tile.width * tile.height * tile.componentCount * tile.data.BYTES_PER_ELEMENT
         const planar = tile.layout === 'planar'
         const step = planar ? 1 : tile.componentCount
         const plane = planar ? (tile.planeStrideElements ?? 0) : 1
@@ -221,16 +240,36 @@ export async function* readPatches(
   const signal = options.signal
     ? AbortSignal.any([controller.signal, options.signal])
     : controller.signal
+  const cache = plan.tileCache
+    ? (await import('./patch-cache.ts')).patchCache(dataset, source, plan, signal)
+    : undefined
   try {
     for (let i = 0; i < plan.count; i += plan.concurrency) {
       throwIfAborted(signal)
       const batch = []
       for (let j = i; j < Math.min(plan.count, i + plan.concurrency); j++)
-        batch.push(extract(source, plan, j, signal))
+        batch.push(extract(cache?.source ?? source, plan, j, signal))
       try {
         for (const patch of await Promise.all(batch)) {
           throwIfAborted(signal)
-          yield patch
+          if (!cache) yield patch
+          else {
+            const {
+              cache: { hits, misses, evictions },
+              memory,
+              tasks,
+            } = cache.runtime.metrics()
+            yield {
+              ...patch,
+              cache: {
+                hits,
+                misses,
+                evictions,
+                peakManagedBytes: memory.highWaterTotalManagedBytes,
+                decodedBytes: tasks.decodedInputBytes,
+              },
+            }
+          }
         }
       } catch (error) {
         controller.abort(error)
@@ -240,5 +279,6 @@ export async function* readPatches(
     }
   } finally {
     controller.abort()
+    await cache?.runtime.dispose()
   }
 }

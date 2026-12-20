@@ -56,8 +56,26 @@ function request(session: RegisteredSession) {
 it('round trips native counts and stitched labels through a v1 project in all verification modes', async () => {
   const session = await open()
   const plan = await session.plan(request(session))
-  const result = await session.run(plan, { embedSubset: true })
+  const preview = await session.preview(request(session), { embedSubset: true })
+  expect(preview.verified).toBe(false)
+  let hashed = 0
+  const result = await session.run(plan, {
+    embedSubset: true,
+    onIdentityProgress(read, total) {
+      expect(read).toBeGreaterThanOrEqual(hashed)
+      expect(read).toBeLessThanOrEqual(total)
+      hashed = read
+    },
+  })
+  expect(hashed).toBe(session.inspection.costs.identity.bytes)
+  expect(preview.arrays).toEqual(result.arrays)
   expect(result.project.sourceReferences).toHaveLength(2)
+  expect(plan.costs).toMatchObject({ detectorCalls: 2, transferBytes: 16, ownedArrayBytes: 60 })
+  expect(result.observed.work.detector).toMatchObject({
+    calls: 2,
+    transferBytes: 16,
+    peakOwnedBytes: 60,
+  })
   expect(result.observed.execution).toMatchObject({ reads: 2, bytes: 16 })
   expect(result.arrays.samples).toEqual(Uint32Array.of(121, 8, 131, 9, 221, 13, 231, 14))
   const { summary, files } = await createRegisteredBundle(result)

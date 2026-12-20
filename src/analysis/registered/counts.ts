@@ -7,6 +7,7 @@ import {
   type ScientificAxisDescriptor,
   type ScientificDataset,
 } from '../../scientific/dataset.ts'
+import type { NumericArray } from '../../scientific/numeric-tile.ts'
 import { scalarNoData, usableScalar } from '../../scientific/scalar-no-data.ts'
 import { readScalarStrips } from '../../scientific/scalar-strips.ts'
 import { packedSpectra } from '../../scientific/spectra-source.ts'
@@ -101,6 +102,15 @@ function add(a: number, b: number) {
   return value
 }
 
+function sumSpectra(
+  sums: Float64Array,
+  input: Exclude<NumericArray, BigInt64Array | BigUint64Array>,
+) {
+  for (let i = 0; i < input.length; ) {
+    for (let k = 0; k < sums.length; k++) sums[k] = (sums[k] ?? 0) + (input[i++] ?? 0)
+  }
+}
+
 /** Plan against the target's native storage. The reusable recipe contains no registration. */
 export function planRegisteredSpectrum(
   target: CountTarget,
@@ -163,20 +173,30 @@ export function planRegisteredSpectrum(
   const bytes = rasterSampleBytes(descriptor.sampleType)
   const access = packed ? 'indexed-events' : native ? 'contiguous-spectra' : 'scalar-planes'
   const width = Math.min(region.tileWidth, region.bounds.width)
+  // Each destination contributes at most one unsigned sample per bin.
+  // Prove the worst-case sum once before skipping the general missing-value pass.
+  const exact =
+    Number.isNaN(missing.sample) &&
+    Number.isNaN(missing.spatial) &&
+    region.candidates <= Math.floor(Number.MAX_SAFE_INTEGER / (2 ** (8 * bytes) - 1))
   const costs = {
     access,
     maximumSamples: region.candidates * channels,
     maximumLogicalBytes: region.candidates * channels * bytes,
     maximumWorkingBytes: fixed + perPixel * width,
+    // Spectrum, packed scratch, expanded row, validity and one membership strip.
+    ownedArrayBytes: fixed + width * (8 * channels + 2),
+    directArrayBytes: fixed + width,
     transferBytes: packed ? 0 : null,
   }
   async function run(options: CountRunOptions = {}) {
     const { signal, onSamples } = options
     throwIfAborted(signal)
     const spectrum = new Float64Array(channels)
-    const scratch = new Float64Array(width * channels)
+    const direct = exact && !onSamples && (packed?.axisId === axisId || !!native)
+    const scratch = new Float64Array(direct ? 0 : width * channels)
     const bins = new Uint32Array(channels)
-    const validity = new Uint8Array(width)
+    const validity = new Uint8Array(direct ? 0 : width)
     let selected = 0,
       included = 0,
       invalid = 0,
@@ -213,13 +233,15 @@ export function planRegisteredSpectrum(
         if (packed && packed.axisId === axisId) {
           for (let p = 0; p < count; p++) {
             packed.readCounts(x + p, y, 0, bins)
-            scratch.set(bins, p * channels)
+            if (direct) sumSpectra(spectrum, bins)
+            else scratch.set(bins, p * channels)
           }
           packed.recordBlock?.()
           calls++
         } else if (native) {
           for await (const span of readSpectrumRuns(native, request)) {
-            scratch.set(span.data, span.target * channels)
+            if (direct) sumSpectra(spectrum, span.data)
+            else scratch.set(span.data, span.target * channels)
             calls++
           }
         } else {
@@ -237,6 +259,10 @@ export function planRegisteredSpectrum(
           }
         }
         decodedSamples += count * channels
+        if (direct) {
+          included += count
+          continue
+        }
         for (let p = 0; p < count; p++) {
           const base = p * channels
           let valid = true
@@ -294,6 +320,12 @@ export function planRegisteredSpectrum(
         calls,
         decodedSamples,
         logicalBytes: decodedSamples * bytes,
+        peakOwnedBytes:
+          spectrum.byteLength +
+          bins.byteLength +
+          scratch.byteLength +
+          validity.byteLength +
+          (region.candidates ? width : 0),
         transferBytes: packed ? 0 : null,
       },
     }
