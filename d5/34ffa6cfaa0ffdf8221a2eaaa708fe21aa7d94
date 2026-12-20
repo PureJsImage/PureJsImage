@@ -1,0 +1,19 @@
+docs/measurement-edax.md
+  s_3ff65564f1c3bc::t_067523ddcc9b0f 30,33-49,51-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d534ffa6cfaa0ffdf8221a2eaaa708fe21aa7d94",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
