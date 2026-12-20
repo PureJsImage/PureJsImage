@@ -1,0 +1,31 @@
+browser-tests/site/measurement-conversion.spec.ts
+  s_3ff65564f1c3bc::t_7bb3c1a8d1785b 55
+  s_3ff65564f1c3bc::t_6fe9bb6e2466e8 54
+docs-astro/src/pages/scientific.astro
+  s_3ff65564f1c3bc::t_b6f05acd0ef5c2 560
+  s_3ff65564f1c3bc::t_e07b77167ea1b0 223-235
+  s_3ff65564f1c3bc::t_6fe9bb6e2466e8 553
+  s_3ff65564f1c3bc::t_7bb3c1a8d1785b 545-552,554-559,561-563,565,572
+  s_3ff65564f1c3bc::t_2293b770076b9c 564,566-571
+docs-astro/src/scripts/scientific-explorer.ts
+  s_3ff65564f1c3bc::t_2293b770076b9c 194-196,1017,1023
+  s_3ff65564f1c3bc::t_427f059801c95d 1018-1020
+browser-tests/scientific.pw.ts
+  s_3ff65564f1c3bc::t_2293b770076b9c 68-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ebbc3f5a6e07cb42fbd949b8f0e6a85b37396bd",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
