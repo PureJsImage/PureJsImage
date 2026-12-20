@@ -6,6 +6,7 @@ import {
 import { openZipArchive } from '../../../../src/archive/zip.ts'
 import { createTiffReader } from '../../../../src/scientific/readers/tiff.ts'
 import { readRasterSample } from '../../../../src/scientific/samples.ts'
+import { scalarNoData, usableScalar } from '../../../../src/scientific/scalar-no-data.ts'
 import { MemorySource } from '../../../../src/source.ts'
 
 const MiB = 1024 * 1024
@@ -139,7 +140,8 @@ async function reconstructPlane(bytes: Uint8Array) {
       },
       { kind: labels ? 'labels' : 'scores', policy: 'core', maxWorkingBytes: 8 * MiB },
     )
-    return { labels, width, height, original, stitched, covered, cores }
+    const missing = scalarNoData(dataset.descriptor, 0)
+    return { labels, width, height, original, stitched, covered, cores, missing }
   } finally {
     await doc.close?.()
   }
@@ -163,12 +165,13 @@ export async function reconstructPair(a: Uint8Array, b: Uint8Array) {
   for (let i = 0; i < width * height; i++) {
     const id = mask.original[i] ?? 0,
       next = mask.stitched[i] ?? 0
-    if (id) {
+    if (id && usableScalar(id, mask.missing)) {
       before[id] = (before[id] ?? 0) + 1
       foreground++
     }
     if (next && mask.covered[i]) after[next] = (after[next] ?? 0) + 1
-    peak = Math.max(peak, signal.original[i] ?? 0)
+    const intensity = signal.original[i] ?? 0
+    if (usableScalar(intensity, signal.missing)) peak = Math.max(peak, intensity)
     if (!signal.covered[i] || !mask.covered[i]) uncovered++
     else if (signal.original[i] !== signal.stitched[i] || id !== next) changed++
   }
@@ -178,6 +181,7 @@ export async function reconstructPair(a: Uint8Array, b: Uint8Array) {
     const id = mask.original[p]
     return (
       id &&
+      usableScalar(id, mask.missing) &&
       mask.original[p - 1] === id &&
       mask.original[p - width] === id &&
       mask.original[p - width - 1] === id

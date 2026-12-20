@@ -48,7 +48,7 @@ export function startPatches() {
     cursor.style.top = `${(100 * (y - top + 0.5)) / canvas.height}%`
     const i = y * width + x
     const value = (plane: Reconstruction['signal']) =>
-      `${plane.original[i]} → ${plane.covered[i] ? plane.stitched[i] : 'uncovered'}`
+      plane.covered[i] ? `${plane.original[i]} → ${plane.stitched[i]}` : 'uncovered'
     label('position', `(${x}, ${y}) · Signal ${value(signal)} · ID ${value(mask)}`)
   }
 
@@ -79,14 +79,11 @@ export function startPatches() {
       for (let col = left; col < left + canvas.width; col++, out += 4) {
         const i = row * width + col
         const id = ids[i]
-        if (diff) {
-          if (!mask.covered[i] || !signal.covered[i]) {
-            rgb[out] = 255
-            rgb[out + 1] = 204
-          } else if (
-            mask.original[i] !== mask.stitched[i] ||
-            signal.original[i] !== signal.stitched[i]
-          ) {
+        if (!mask.covered[i] || !signal.covered[i]) {
+          rgb[out] = 255
+          rgb[out + 1] = 204
+        } else if (diff) {
+          if (mask.original[i] !== mask.stitched[i] || signal.original[i] !== signal.stitched[i]) {
             rgb[out] = 255
             rgb[out + 2] = 80
           }
@@ -143,12 +140,12 @@ export function startPatches() {
       }
       context.stroke()
     }
-    label(
-      'scale',
-      diff
-        ? 'Black means unchanged. Pink marks changes and yellow marks missing coverage.'
-        : `Display window ${low}–${count(high)}. ID 0 is background.${seams.checked ? ' Dashed lines separate core owners.' : ''}`,
-    )
+    let legend = diff
+      ? 'Black means unchanged. Pink marks changes.'
+      : `Display window ${low}–${count(high)}. ID 0 is background.`
+    if (!diff && seams.checked) legend += ' Dashed lines separate core owners.'
+    if (data.uncovered) legend += ' Yellow marks missing coverage.'
+    label('scale', legend)
     label('zoom', whole ? 'Show crossing' : 'Whole frame')
     element('zoom').hidden = !center
     element('overlays').hidden = diff

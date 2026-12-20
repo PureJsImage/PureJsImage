@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { tiledGeoTiff } from '../../tests/helpers/stac-cog.ts'
 
-const input = (bits: 8 | 16) => ({
+const input = (bits: 8 | 16, missing = false) => ({
   name: `plane-${bits}.tif`,
   mimeType: 'image/tiff',
   buffer: Buffer.from(
@@ -12,8 +12,10 @@ const input = (bits: 8 | 16) => ({
       tile: 64,
       epsg: 32631,
       transform: [1, 0, 0, 0, -1, 0],
+      ...(missing ? { noData: 255 } : {}),
       sample(x, y) {
         if (bits === 16) return x + 256 * y
+        if (missing && x === 0 && y === 0) return 255
         if (x === 228 && y === 224) return 254
         return x >= 205 && x <= 209 && y >= 207 && y <= 211 ? 251 : 0
       },
@@ -49,6 +51,11 @@ test('reconstruct local TIFF labels across four cores and at a clipped edge afte
   await expect(control('position')).toHaveText('(228, 224) · Signal 57572 → 57572 · ID 254 → 254')
   await control('difference').click()
   await expect(control('overlays')).toBeHidden()
+  await control('files').setInputFiles([input(16), input(8, true)])
+  await expect(control('uncovered')).toHaveText('1')
+  await expect(control('ids')).toHaveText('2 → 2')
+  await expect(control('foreground')).toHaveText('26')
+  await expect(control('overlays')).toBeVisible()
   await control('example').click()
   await expect(control('content')).toBeHidden()
   await expect(control('retry')).toBeVisible()
