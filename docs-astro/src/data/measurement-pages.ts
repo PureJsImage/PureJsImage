@@ -11,6 +11,7 @@ const pages: Record<string, string> = {
   '/scientific/patches/': 'patches',
   '/scientific/edax/': 'edax',
   '/scientific/mla-xpoints/': 'mla-xpoints',
+  '/scientific/tofwerk/': 'tofwerk',
   '/scientific/hdf5/': 'hdf5',
   '/scientific/ome-zarr-writing/': 'conversion',
   '/scientific/reproducibility/': 'replay',

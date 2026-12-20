@@ -752,6 +752,7 @@ export const scientificReaderFamilies: Readonly<Record<string, readonly string[]
     'purejsimage/cbf',
     'purejsimage/rpl',
     'purejsimage/imzml',
+    'purejsimage/tofwerk',
     'purejsimage/sdt',
     'purejsimage/spe',
     'purejsimage/ptu',

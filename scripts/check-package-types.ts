@@ -325,6 +325,7 @@ try {
     'dist/scientific/readers/mla-xpoints.js',
     'dist/scientific/readers/zspy.js',
     'dist/scientific/readers/delmic.js',
+    'dist/scientific/readers/tofwerk.js',
     'dist/scientific/readers/hspy.js',
     'dist/scientific/readers/mat.js',
     'dist/scientific/readers/bdv.js',
@@ -679,6 +680,7 @@ export { edaxReader, createEdaxReader } from 'purejsimage/scientific/readers/eda
 export { mlaXpointsReader, createMlaXpointsReader } from 'purejsimage/scientific/readers/mla-xpoints'
 export { createZspyReader, zspyReader } from 'purejsimage/scientific/readers/zspy'
 export { delmicReader } from 'purejsimage/scientific/readers/delmic'
+export { tofwerkReader } from 'purejsimage/scientific/readers/tofwerk'
 export { hspyReader } from 'purejsimage/scientific/readers/hspy'
 export { matReader } from 'purejsimage/scientific/readers/mat'
 export { bdvReader } from 'purejsimage/scientific/readers/bdv'

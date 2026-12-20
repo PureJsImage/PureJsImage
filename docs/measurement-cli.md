@@ -117,6 +117,8 @@ node batch.ts "three pairs" > successes.jsonl 2> refusals.jsonl
 
 For a single pair use the [registered spectrum walkthrough](/scientific/registered/). Supply `--registered` with `--reader edax` or `--reader bcf` for inspection, planning, running and original replay. Use `--image` for an external GSF, BMP, TIFF or SVS. Bruker files can supply an internal microscope plane. EDAX accepts `--spc` for energy and `--ipr` for pixel size. Use `--ipr-sha256` to check a known renamed companion. To inspect a sparse mineral analysis pair use [`inspect --reader mla-xpoints` with an optional JKF](/scientific/mla-xpoints/). A sparse table has no automatic map.
 
+For [Tofwerk fibTOF](/scientific/tofwerk/) use `inspect --reader tofwerk --input fibtof.h5`. The output includes nominal mass centers, limits and spatial steps. Use the public reader for selections. The CLI only supports inspection for MLA and fibTOF.
+
 ## Commands and flags
 
 Use `purejsimage COMMAND --help` for examples. A single-source ratio or NDVI job requires

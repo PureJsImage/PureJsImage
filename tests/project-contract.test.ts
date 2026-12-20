@@ -949,6 +949,7 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/mla-xpoints',
       'purejsimage/scientific/readers/zspy',
       'purejsimage/scientific/readers/delmic',
+      'purejsimage/scientific/readers/tofwerk',
       'purejsimage/scientific/readers/hspy',
       'purejsimage/scientific/readers/mat',
       'purejsimage/scientific/readers/bdv',
@@ -1106,6 +1107,7 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('mlaXpointsReader')
     expect(allScientificReaders).toHaveProperty('zspyReader')
     expect(allScientificReaders).toHaveProperty('delmicReader')
+    expect(allScientificReaders).toHaveProperty('tofwerkReader')
     expect(allScientificReaders).toHaveProperty('hspyReader')
     expect(allScientificReaders).toHaveProperty('matReader')
     expect(allScientificReaders).toHaveProperty('bdvReader')
@@ -1420,6 +1422,7 @@ describe('package contract', () => {
       './scientific/readers/bcf',
       './scientific/readers/zspy',
       './scientific/readers/delmic',
+      './scientific/readers/tofwerk',
       './scientific/readers/hspy',
       './scientific/readers/mat',
       './scientific/readers/bdv',

@@ -62,6 +62,26 @@ describe('measurement command line', () => {
     })
   }, 30_000)
 
+  it('inspects the stored fibTOF mass table without claiming EDS registration', () => {
+    const args = [
+      '--reader',
+      'tofwerk',
+      '--input',
+      'tests/fixtures/scientific-containers/fibtof.h5',
+    ]
+    expect(success('inspect', ...args)).toMatchObject({
+      reader: { id: 'purejsimage/tofwerk' },
+      datasets: [
+        {
+          id: 'peaks',
+          sampleType: 'float32',
+          metadata: { tofwerk: { label: 'nominal', lower: [0.5, 1.5, 2.5, 3.5] } },
+        },
+      ],
+    })
+    expect(failure('inspect', ...args, '--registered')).toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
   it('inspects a partial SAFE directory and refuses to plan without a tile grid', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'private-scene-'))
     try {

@@ -604,6 +604,12 @@ const definitions: readonly FixtureDefinition[] = [
     '0 and 1',
   ),
   containerFixture('delmic', 'odemis.h5', 'Delmic temporal spectrum at X = Y = 0.', '0 and 12'),
+  containerFixture(
+    'tofwerk',
+    'fibtof.h5',
+    'Nominal peaks by mass and depth at X = 2, Y = 1.',
+    '1121.25, 1122.25, 2121.25, 2122.25',
+  ),
   containerFixture('hspy', 'spectra.hspy', 'Calibrated HDF5 spectrum image.', '0 and 1'),
   containerFixture('mat', 'matrix.mat', 'Nonsquare MATLAB matrices in column order.', '1 and 2'),
   containerFixture(

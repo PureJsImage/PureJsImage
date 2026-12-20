@@ -6,7 +6,7 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)"],
-    "scientificReaderCount": 137,
+    "scientificReaderCount": 138,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
@@ -167,6 +167,7 @@
           "purejsimage/cbf",
           "purejsimage/rpl",
           "purejsimage/imzml",
+          "purejsimage/tofwerk",
           "purejsimage/sdt",
           "purejsimage/spe",
           "purejsimage/ptu",
@@ -219,9 +220,9 @@
       "minifiedBytes": 983620
     },
     "allReaders": {
-      "brotliBytes": 478646,
-      "gzipBytes": 607950,
-      "minifiedBytes": 1923786
+      "brotliBytes": 480254,
+      "gzipBytes": 609719,
+      "minifiedBytes": 1929702
     },
     "allStableCodecs": {
       "brotliBytes": 522804,
@@ -244,7 +245,7 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 15008369,
+      "bytes": 15022926,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
@@ -1435,6 +1436,25 @@
       "packageExport": "purejsimage/scientific/readers/delmic",
       "resourceModel": "single",
       "supportBoundary": "Read five-dimensional Delmic acquisitions with singleton Z, including intensity, wavelength, time and angle signals. Read XY maps at selected wavelengths when both spatial axes are present. Group rectangular angular scans by stage position and polarization. Exclude surveys and drift anchors. Use index coordinates where angular calibration has gaps."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["h5", "hdf5"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Tofwerk fibTOF",
+      "id": "purejsimage/tofwerk",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/tofwerk",
+      "resourceModel": "single",
+      "supportBoundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported."
     },
     {
       "benchmarkCoverage": {

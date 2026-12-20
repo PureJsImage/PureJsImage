@@ -657,6 +657,11 @@
       "import": "./dist/scientific/readers/delmic.js",
       "default": "./dist/scientific/readers/delmic.js"
     },
+    "./scientific/readers/tofwerk": {
+      "types": "./dist/scientific/readers/tofwerk.d.ts",
+      "import": "./dist/scientific/readers/tofwerk.js",
+      "default": "./dist/scientific/readers/tofwerk.js"
+    },
     "./scientific/readers/hspy": {
       "types": "./dist/scientific/readers/hspy.d.ts",
       "import": "./dist/scientific/readers/hspy.js",

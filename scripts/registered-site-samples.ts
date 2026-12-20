@@ -84,6 +84,7 @@ export async function registeredSiteSamples() {
     const { xpoints, jkf } = mlaExample()
     controls.set('points.xpoints', xpoints)
     controls.set('points.jkf', jkf)
+    controls.set('fibtof.h5', readFileSync('tests/fixtures/scientific-containers/fibtof.h5'))
     controls.set(
       'allende-request.json',
       new TextEncoder().encode(JSON.stringify(allendeRequest, null, 2)),
@@ -96,6 +97,7 @@ export async function registeredSiteSamples() {
       'readback',
       'stream',
       'points',
+      'peaks',
       'allende',
       'allende-request',
     ]) {

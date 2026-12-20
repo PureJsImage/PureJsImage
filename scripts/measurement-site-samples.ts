@@ -152,7 +152,7 @@ export function measurementSiteSamples(registered?: ReadonlyMap<string, Uint8Arr
       add(
         name,
         bytes,
-        'Generated microscope, EDAX and MLA controls, TypeScript examples and analyst landmarks for Allende 69-G. See examples/registered-measurements, scripts/registered-site-samples.ts and tests/helpers/mla.ts. No original instrument files.',
+        'Generated microscope, EDAX, MLA and fibTOF controls, TypeScript examples and analyst landmarks for Allende 69-G. See examples/registered-measurements, scripts/registered-site-samples.ts, tests/fixtures/scientific-containers and tests/helpers/mla.ts. No original instrument files.',
       )
   const manifest = {
     schemaVersion: 1,

@@ -169,6 +169,7 @@ const hdf5 = [
   'nexus',
   'hspy',
   'delmic',
+  'tofwerk',
   'mat',
 ]
 for (const offset of [0, 512, 1024]) add([137, 72, 68, 70, 13, 10, 26, 10], hdf5, offset)

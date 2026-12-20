@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack and LabViewer integration passed. Next, add the stored fibTOF peaks confirmed in the NexusLIMS acquisition, then repeat the end-to-end checks. See the
+Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack and LabViewer integration passed. Stored fibTOF peaks now match the original acquisition. Next, integrate review fixes and repeat the end-to-end checks. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -82,7 +82,7 @@ Pursue all four targets. Make EDAX the first new real reader because it directly
 - [x] **F01** EDAX TEAM / Genesis. Start with [RosettaSciIO EDAX](https://hyperspy.org/rosettasciio/supported_formats/edax.html). Read the supported SPD spatial count data, SPC spectrum and IPR image/calibration companions through explicit resolvers. Compare map orientation, native bins, byte width, axes, units and selected spectra. Remove, replace and mismatch each companion independently. Report which count, energy and distance operations remain justified. Do not infer co-registration from a matching basename.
 - [x] **F02** Demonstrate an EDAX ROI spectrum and a second acquisition or variant if available. Connect it to the same public analysis and website path as BCF. Keep count-only operation usable without optional metadata. Include real multi-file browser selection and a directory/explicit-companion CLI example.
 - [x] **F03** FEI / Thermo MLA xpoints and JKF. Investigate [reader documentation](https://hyperspy.org/rosettasciio/supported_formats/mla_xpoints.html) and the [Kindisch dataset](https://rodare.hzdr.de/record/4896). Identify record and companion variants before coding. Implement lazy access to supported variable-length records, points, spectra, frame and grain associations. Preserve repeated measurements. Build a bounded offset index keyed to exact source identity with explicit invalidation. Verify random records, frame joins, duplicates, calibration source and behavior when a companion is absent. Never silently rasterize sparse observations.
-- [ ] **F04** Tofwerk fibTOF. Start with [RosettaSciIO Tofwerk](https://hyperspy.org/rosettasciio/supported_formats/tofwerk.html). Reuse HDF5 infrastructure to expose independently confirmed stored peak counts, axis order, physical coordinates and supported mass metadata. Compare a depth profile, calibrated mass window or explicit bin selection and a spatial slice across chunks. Check memory and decompression reuse. Label stored peaks accurately. Leave raw-event reconstruction out unless independently established.
+- [x] **F04** Tofwerk fibTOF. Start with [RosettaSciIO Tofwerk](https://hyperspy.org/rosettasciio/supported_formats/tofwerk.html). Reuse HDF5 infrastructure to expose independently confirmed stored peak counts, axis order, physical coordinates and supported mass metadata. Compare a depth profile, calibrated mass window or explicit bin selection and a spatial slice across chunks. Check memory and decompression reuse. Label stored peaks accurately. Leave raw-event reconstruction out unless independently established.
 - [ ] **F05** Direct Electron DE5. Read `docs/scientific-roadmap-progress.md#why-de5-is-open` and follow original-source leads. Require an original camera file and independent values at asymmetric scan positions, detector orientation, scan order, coordinate shape, axis scales and units. Implement supported variants if evidenced. A generic HDF5 transpose or converted file is insufficient. If blocked, document specific sources checked, missing data and exact future acceptance procedure. Continue the rest.
 - [x] **F06** For each verified implementation add detection and ambiguity tests, public entry point, inspection, bounded reads, resource limits, real-file evidence, tiny deterministic offline examples where justified, data and metadata comparisons, documented partial support and refusal behavior. Update generated reader catalog, capabilities, API docs, browser registry, format pages, examples and coverage via existing tools. Exercise clean Node and browser imports. Never count file extensions as separate capabilities.
 - [x] **F07** When a candidate lacks accessible evidence, keep research notes concise, record exact limits, and redirect effort to another independently sourced variant of a supported target. Prefer a second producer or acquisition mode that exposes a real limitation. Keep the original candidate's status honest. Do not add speculative public readers or filler fixtures.
@@ -213,7 +213,8 @@ RosettaSciIO 0.16.0 as a second reader for new microscope data.
 | --- | --- | --- |
 | [EDAX test data](https://github.com/hyperspy/rosettasciio/tree/bc254db14cd7d4d23169b11aeb622a0a7eac1fbe/rsciio/tests/data/edax) | 36,543,564-byte ZIP, SHA-256 `fdf845254df324cf421b75d319e8050f7904cf6ec9bbe81adad17ae5345cb580` | Download only. Redistribution rights unclear. Do not copy instrument metadata into demos. |
 | [Kindisch](https://doi.org/10.14278/rodare.4896) | 15,821,751,662-byte ZIP, CC BY 4.0 | Read just the directory and 1,695,170 bytes for sample 3 X-Ray. Keep the original external. |
-| Tofwerk, DE5 | No qualifying original in the RosettaSciIO registry. Size and rights unknown. | Keep looking for independently readable originals. Synthetic HDF5 tests cannot establish support. |
+| Tofwerk | [NexusLIMS](https://github.com/datasophos/NexusLIMS/commit/ab2b4077aa2d6463d3f05afa22b4a321b9c5e039), 4,341,307 compressed bytes, data rights unconfirmed. | Keep the archive external. Check the opened file against stored peaks, and refuse the raw variant. |
+| DE5 | A camera sidecar names an unavailable original. Size and rights unknown. | Synthetic and converted examples cannot establish support. |
 
 After `npm run build`, run `node examples/registered-measurements/control.ts`.
 The generated GSF and SPD pair uses actual public readers, a four-pair fit and one
@@ -341,14 +342,25 @@ passes each read 1,229,642,604 bytes.
   `1ce2effd1491891e0b1e0f0c350ce061711c7baa`, the opened variant contains
   10 × 64 × 64 × 259 Float32 peak intensities. RosettaSciIO 0.16.0
   (`nominal_peak_data`) matches h5py exactly over the full array, including
-  quarter increments. The raw variant lacks stored peaks. Reader checks
-  and corpus integration are in progress. Keep both files download-only.
+  quarter increments. The raw variant lacks stored peaks. The installed
+  reader refuses it. Keep both files download-only. See the [depth profile
+  and mass window example](measurement-tofwerk.md).
 - DE5. [spyde 162](https://github.com/directelectron/spyde/pull/162) and
   [164](https://github.com/directelectron/spyde/pull/164) describe camera
   data. Generated scan-first arrays and column coordinates do not prove
   an original camera's orientation. Follow the [existing procedure](scientific-roadmap-progress.md#why-de5-is-open)
   with an original and independent detector values at asymmetric positions.
-  Check physical scales and scan order before exposing a reader.
+  [A CeleritasXS metadata file](https://github.com/hyperspy/rosettasciio/blob/ca69d3588af72aaefbac4373204925fbc4239466/rsciio/tests/data/mrc/info.txt)
+  names `20230925_01497_movie.de5`. It lists 16,384 frames and 8 × 32 scan
+  positions. The unrelated MRC cannot establish which frames belong where.
+  The [vendor dataset](https://doi.org/10.5281/zenodo.21632101) uses converted
+  formats. Neither the twelve public vendor trees nor their release assets
+  yielded an original. The [LiberTEM 16 × 8 example](https://github.com/LiberTEM/LiberTEM/issues/1675)
+  documents capture settings only. A rectangular, unconverted camera file
+  with known positions, rights, camera version and scan order would unblock
+  this. Pin its hash. Compare h5py and SpyDE at (1,2), (2,1) and a corner.
+  Distinguish detector samples (3,7) and (7,3). Check the four coordinate
+  shapes, signed steps, units, flyback and unwritten frames.
 
 The RosettaSciIO registry, [LiberTEM examples](https://libertem.github.io/LiberTEM/sample_datasets.html)
 and searches of Zenodo, Figshare and GitHub yielded no verified DE5 original.
@@ -395,10 +407,34 @@ Corpus `2041bbf` records all ten single-case investigations, with eight
 successful checks in six families. The TIA spectrum grid uses descending
 Y and explicit first-center tags. The Merlin 6-bit timestamps suggest a
 4 × 2 trajectory but its HDR groups the frames one per trigger. Compare
-frame order without inferring a physical scan. The corpus now has 729
-logical cases and 189 families. The added 16 cases include 13 external
-records for 11 distinct acquisition groups and a detector mask after
+frame order without inferring a physical scan. With fibTOF, the corpus now
+has 730 logical cases and 190 families. The 17 added cases include 14 external
+records for 12 distinct acquisition groups and a detector mask after
 grouping the two Oxford encodings. The other three are generated controls.
+
+### Stored fibTOF peaks
+
+The corpus `acquisition-variants` selection passed all nine entries using
+the independent recipes and the built TypeScript package. The 10 × 64 × 64
+scan has a relative 0.15625 µm step. At (4,7) the first bin reads 0.25 on
+slice 2 and zero on all other slices. At (7,4) every slice reads zero.
+Mass centers 2 and 3 Da sum to 2 at (4,7) on slice 2. The mass axis is
+a lookup table. Sputter slices carry no calibrated distance.
+
+Run `node benchmark/scientific/run-hdf5-windows.ts tofwerk "$file" 7`
+with `file` pointing at `pfib-tofwerk opened.h5`. The independent oracle
+covers every value and validity flag in seven products on a 5 × 3 crop.
+The SHA-256 is `bcc452e1a263a565882938c96877c904308440e0a5ded30f925a2215345b8672`.
+The two peak sums and backgrounds here exercise storage, with no chemical
+interpretation. Seven isolated trials per cache budget and transport
+used Node 26.15.0. Each cold file selection made nine reads for 13,455
+bytes including index pages and decoded six 16 KiB chunks. Median cold
+times were 20.14, 21.77 and 21.25 ms at 0, 48 and 96 KiB. Repeats took
+6.57, 7.53 and 2.32 ms. The two smaller budgets both required six reads
+and six inflations. At 96 KiB the repeat incurred neither. Median peak RSS
+at repeat was 110,216, 109,532 and 109,624 KiB. Closing released all cache
+entries. On loopback HTTP the 8 KiB page cache covered the repeated transfers
+even without a decoded cache. Repeat medians were 6.70, 6.66 and 1.95 ms.
 
 ## Reading and reconstruction costs
 
@@ -512,11 +548,12 @@ same [bounded ZIP transport](measurement-registered.md#save-and-replay)
 as the Science site to exchange files. The library exposes it on the optional
 registered entry. Ordinary image imports remain separate.
 
-The guide and reader inventories now require all 14 unreleased guides and
-both new browser readers. Run `npm run bench:scientific:smoke -- --workload instrument-edax`
+The guide and reader inventories now require all 15 unreleased guides and
+three new browser readers. Run `npm run bench:scientific:smoke -- --workload instrument-edax`
 and repeat with `instrument-mla-xpoints`. Each generated correctness workload
 emitted one block of two samples, (121, 8) at EDAX (2,1) and (256, 65535)
-at MLA observation 1. Neither row is a representative speed measurement.
+at MLA observation 1. The `container-tofwerk` workload reads a two by two
+mass and slice selection in four chunks. These small controls check correctness.
 
 ### Local LabViewer check
 

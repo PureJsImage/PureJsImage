@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 15008369,
+    "unpackedPackageBytes": 15022926,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -326,6 +326,7 @@
         "purejsimage/cbf",
         "purejsimage/rpl",
         "purejsimage/emsa",
+        "purejsimage/tofwerk",
         "purejsimage/imzml",
         "purejsimage/eiger",
         "purejsimage/edf",
@@ -719,6 +720,14 @@
       "id": "purejsimage/delmic",
       "packageExport": "purejsimage/scientific/readers/delmic",
       "targetId": "scientific-reader-delmic"
+    },
+    {
+      "demoWired": false,
+      "family": "Spectroscopy and detector interchange",
+      "format": "Tofwerk fibTOF",
+      "id": "purejsimage/tofwerk",
+      "packageExport": "purejsimage/scientific/readers/tofwerk",
+      "targetId": "scientific-reader-tofwerk"
     },
     {
       "demoWired": false,
@@ -2445,6 +2454,21 @@
       "category": "purejsimage-entry",
       "configuredCeilingMinifiedBytes": null,
       "entry": {
+        "packageExports": ["purejsimage/scientific/readers/tofwerk"],
+        "sourceEntries": ["./src/scientific/readers/tofwerk.ts"]
+      },
+      "gzipBytes": 52334,
+      "id": "scientific-reader-tofwerk",
+      "implementation": "package-core",
+      "minifiedJsBytes": 187123,
+      "name": "Scientific reader: Tofwerk fibTOF",
+      "recordedBaselineMinifiedBytes": null,
+      "brotliBytes": 44305
+    },
+    {
+      "category": "purejsimage-entry",
+      "configuredCeilingMinifiedBytes": null,
+      "entry": {
         "packageExports": ["purejsimage/scientific/readers/hspy"],
         "sourceEntries": ["./src/scientific/readers/hspy.ts"]
       },
@@ -3843,13 +3867,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 607950,
+      "gzipBytes": 609719,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1923786,
+      "minifiedJsBytes": 1929702,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 478646
+      "brotliBytes": 480254
     },
     {
       "category": "purejsimage-entry",

@@ -80,9 +80,9 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [0,[77,77,0,42],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[73,73,43,0],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[77,77,0,43],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
-  [512,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
-  [1024,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
+  [0,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/tofwerk","purejsimage/mat"]],
+  [512,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/tofwerk","purejsimage/mat"]],
+  [1024,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/tofwerk","purejsimage/mat"]],
   [96,[160,192],["purejsimage/dv"]],
   [96,[192,160],["purejsimage/dv"]],
 ]
@@ -988,6 +988,27 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     ],
     "directRangeReads": true,
     "boundary": "Read five-dimensional Delmic acquisitions with singleton Z, including intensity, wavelength, time and angle signals. Read XY maps at selected wavelengths when both spatial axes are present. Group rectangular angular scans by stage position and polarization. Exclude surveys and drift anchors. Use index coordinates where angular calibration has gaps."
+  },
+  {
+    "id": "purejsimage/tofwerk",
+    "version": "1.0.0",
+    "format": "Tofwerk fibTOF",
+    "packageExport": "purejsimage/scientific/readers/tofwerk",
+    "extensions": [
+      "h5",
+      "hdf5"
+    ],
+    "mediaTypes": [
+      "application/x-hdf5"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "spectrum",
+      "spectrum-image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported."
   },
   {
     "id": "purejsimage/hspy",
@@ -2816,6 +2837,7 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/bdv": return import('./readers/bdv.ts')
     case "purejsimage/mat": return import('./readers/mat.ts')
     case "purejsimage/delmic": return import('./readers/delmic.ts')
+    case "purejsimage/tofwerk": return import('./readers/tofwerk.ts')
     case "purejsimage/hspy": return import('./readers/hspy.ts')
     case "purejsimage/zspy": return import('./readers/zspy.ts')
     case "purejsimage/imzml": return import('./readers/imzml.ts')

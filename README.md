@@ -16,7 +16,7 @@
 <!-- capabilities:readme-strip:start -->
 <p>
   JPEG · PNG · WebP · AVIF · JPEG XL · GIF · BMP · TIFF · ICO · JPEG 2000 · Radiance HDR · QOI · Netpbm and PFM · TGA<br>
-  <a href="#supported-formats">137 scientific readers · 36 geographic raster readers</a>
+  <a href="#supported-formats">138 scientific readers · 36 geographic raster readers</a>
 </p>
 <!-- capabilities:readme-strip:end -->
 
@@ -79,7 +79,7 @@ In the browser, [open a File or Blob](https://purejsimage.com/compress-image-bef
 ## Supported formats
 
 <!-- capabilities:readme:start -->
-PureJsImage reads **14 image formats** and writes 13 of them. It also has **137 scientific readers** and **36 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
+PureJsImage reads **14 image formats** and writes 13 of them. It also has **138 scientific readers** and **36 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
 
 | Group | Count | Formats |
 | --- | ---: | --- |
@@ -92,7 +92,7 @@ PureJsImage reads **14 image formats** and writes 13 of them. It also has **137 
 | [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 17 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image, FreeSurfer MGH / MGZ, AFNI HEAD + BRIK, MINC2, VASP CHGCAR, XCrySDen XSF, OpenDX, VTK XML ImageData, Philips PAR + REC, SEG-Y, DSN6 / BRIX, Gaussian Cube, MINC1 stored voxels |
 | [Astronomy](https://purejsimage.com/scientific-formats/#astronomy) | 8 | FITS, ASDF, XISF, Astronomy Zarr, NASA PDS4, NASA PDS3, VICAR, USGS ISIS3 |
 | [Weather, radar and satellite](https://purejsimage.com/scientific-formats/#weather-radar-satellite) | 5 | ODIM_H5 radar, GRIB2, NEXRAD Level II, Sentinel-1 SAFE, GRIB edition 1 |
-| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 26 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, imzML + IBD, EIGER NXmx, ESRF EDF, ADSC SMV, Becker & Hickl SDT, Princeton Instruments SPE 3, PicoQuant PTU, Andor SIF, Prophesee EVT3, MAR345, Bruker SFRM, Renishaw WiRE WDF, ANG/CTF orientation map, HORIBA Jobin Yvon LabSpec XML, TriVista spectra, Bruker SPX, Hamamatsu streak camera IMG, KappaCCD KCD, GE ADEPT detector, FIT2D array, FIT2D mask, MPA coincidence map |
+| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 27 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, Tofwerk fibTOF, imzML + IBD, EIGER NXmx, ESRF EDF, ADSC SMV, Becker & Hickl SDT, Princeton Instruments SPE 3, PicoQuant PTU, Andor SIF, Prophesee EVT3, MAR345, Bruker SFRM, Renishaw WiRE WDF, ANG/CTF orientation map, HORIBA Jobin Yvon LabSpec XML, TriVista spectra, Bruker SPX, Hamamatsu streak camera IMG, KappaCCD KCD, GE ADEPT detector, FIT2D array, FIT2D mask, MPA coincidence map |
 | [Raw numeric interchange](https://purejsimage.com/scientific-formats/#raw-numeric-interchange) | 10 | HDF5, NumPy NPZ, NetCDF-4, NeXus NXdata, MATLAB v7.3, MATLAB Level 5, N5, Neuroglancer precomputed, Zarr, NumPy NPY |
 | [Geographic rasters](#geographic-rasters) | 36 | GeoTIFF, GeoZarr, Image plus world file, ENVI, Esri ASCII Grid, SRTM HGT, Classic NetCDF / CF, NetCDF-4 / CF, Golden Software Surfer, GRASS ASCII Grid, GXF, ISG geoid grid, Leveller, Terragen, Japanese DEM, NRCan BYN, NOAA GTX, NTv2, Raster Matrix Format, ERDAS IMAGINE, Bathymetric Attributed Grid, National Imagery Transmission Format, PCIDSK, BSB, EHdr, ER Mapper, ERDAS LAN, PCRaster, FARSITE LCP, Northwood GRC, Northwood GRD, Vaisala IRIS CAPPI, USGS DEM, DTED Level 0, Sentinel-2 Level-2A SAFE, Landsat Collection 2 Level-2 |
 
@@ -1709,7 +1709,7 @@ shift-and-deposit and Fourier phase-flip method from Küçükoğlu et al. (2026)
 
 ### Scientific readers
 
-Import the **137 scientific readers** from `purejsimage/scientific/readers/*`. The [format table](#supported-formats) lists them by field.
+Import the **138 scientific readers** from `purejsimage/scientific/readers/*`. The [format table](#supported-formats) lists them by field.
 
 Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](capabilities/manifest.json).
 
@@ -1867,7 +1867,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 **14 stable ordinary codecs** and **1 experimental codec** are listed in the [format tables](#supported-formats). Read/write subsets remain separate.
 
-**137 scientific readers** are grouped in the [format table](#supported-formats). This count includes ordinary image adapters; it is not an additional count of unique file formats.
+**138 scientific readers** are grouped in the [format table](#supported-formats). This count includes ordinary image adapters; it is not an additional count of unique file formats.
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
@@ -1875,7 +1875,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Common web codecs | 935.9 KiB | 356.9 KiB | 294.2 KiB |
 | All stable codecs | 1767.7 KiB | 636.0 KiB | 510.6 KiB |
 | Scientific platform | 265.5 KiB | 87.1 KiB | 74.1 KiB |
-| All scientific readers | 1878.7 KiB | 593.7 KiB | 467.4 KiB |
+| All scientific readers | 1884.5 KiB | 595.4 KiB | 469.0 KiB |
 | Geo raster platform | 152.0 KiB | 42.9 KiB | 36.7 KiB |
 | All Geo readers | 960.6 KiB | 297.3 KiB | 240.1 KiB |
 
@@ -1894,7 +1894,7 @@ Generated for purejsimage 0.27.0. Use these imports to select an entry point; th
 | Core + common web codecs | `purejsimage/codecs/web` | 935.9 KiB | 356.9 KiB | 294.2 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1767.7 KiB | 636.0 KiB | 510.6 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 265.5 KiB | 87.1 KiB | 74.1 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1878.7 KiB | 593.7 KiB | 467.4 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1884.5 KiB | 595.4 KiB | 469.0 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1033.3 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

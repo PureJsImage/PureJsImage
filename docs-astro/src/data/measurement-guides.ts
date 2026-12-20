@@ -60,6 +60,13 @@ const guides = [
     keywords: 'MLA mineral liberation analysis xpoints JKF Kindisch EDS record offset counts grain',
   },
   {
+    href: '/scientific/tofwerk/',
+    title: 'Read Tofwerk fibTOF nominal peaks',
+    description:
+      'Inspect a SIMS depth profile at one pixel, select nominal masses and sum the stored peak intensities. See when the HDF5 cache avoids repeat reads.',
+    keywords: 'Tofwerk fibTOF SIMS depth profile nominal mass Da sputter slice PeakData TofDAQ',
+  },
+  {
     href: '/scientific/hdf5/',
     title: 'HDF5 chunk cache for repeated reads',
     description:
@@ -118,6 +125,7 @@ const readerGuides: Readonly<Record<string, string>> = {
   'purejsimage/hdf5': '/scientific/hdf5/',
   'purejsimage/hspy': '/scientific/hdf5/',
   'purejsimage/delmic': '/scientific/hdf5/',
+  'purejsimage/tofwerk': '/scientific/tofwerk/',
   'purejsimage/eiger': '/scientific/hdf5/',
   'purejsimage/lif': '/scientific/ome-zarr-writing/',
   'purejsimage/ome-zarr': '/scientific/ome-zarr-writing/',

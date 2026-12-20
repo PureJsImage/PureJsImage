@@ -2,7 +2,6 @@ import { basename, extname } from 'node:path'
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { FileSource } from '../../node-source.ts'
-import { createMlaXpointsReader } from '../../scientific/readers/mla-xpoints.ts'
 import type { MeasurementFiles } from '../measurements/bundle.ts'
 import { readJobJson, writeMeasurementDirectory } from '../measurements/directory.ts'
 import { measurementJson } from '../measurements/request.ts'
@@ -77,8 +76,19 @@ export async function openRegisteredFiles(
   )
 }
 
-export async function inspectMla(path: string, jkf: string | undefined, options: AbortOptions) {
-  const doc = await createMlaXpointsReader(jkf ? { jkf: { name: basename(jkf) } } : {}).open({
+export async function inspectInstrument(
+  reader: 'mla-xpoints' | 'tofwerk',
+  path: string,
+  jkf: string | undefined,
+  options: AbortOptions,
+) {
+  const implementation =
+    reader === 'tofwerk'
+      ? (await import('../../scientific/readers/tofwerk.ts')).tofwerkReader
+      : (await import('../../scientific/readers/mla-xpoints.ts')).createMlaXpointsReader(
+          jkf ? { jkf: { name: basename(jkf) } } : {},
+        )
+  const doc = await implementation.open({
     primary: { id: 'source', source: await file(path, options) },
     ...options,
     companions: {
@@ -96,6 +106,7 @@ export async function inspectMla(path: string, jkf: string | undefined, options:
         id,
         axes: descriptor.axes,
         sampleType: descriptor.sampleType,
+        ...(reader === 'tofwerk' ? { metadata: descriptor.metadata } : {}),
       })),
     }
   } finally {

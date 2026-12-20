@@ -8917,6 +8917,24 @@
       "fixtures": ["tests/fixtures/scientific-containers/odemis.h5"]
     },
     {
+      "id": "purejsimage/tofwerk",
+      "version": "1.0.0",
+      "format": "Tofwerk fibTOF",
+      "packageExport": "purejsimage/scientific/readers/tofwerk",
+      "extensions": ["h5", "hdf5"],
+      "mediaTypes": ["application/x-hdf5"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "boundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported.",
+      "evidence": [
+        "tests/scientific-tofwerk.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
+      "fixtures": ["tests/fixtures/scientific-containers/fibtof.h5"]
+    },
+    {
       "id": "purejsimage/hspy",
       "version": "1.0.0",
       "format": "HyperSpy HSpy",

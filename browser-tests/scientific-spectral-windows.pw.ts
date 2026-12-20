@@ -26,6 +26,7 @@ test.beforeEach(async ({ page }) => {
       export { enviReader } from 'purejsimage/scientific/readers/envi'
       export { eigerReader } from 'purejsimage/scientific/readers/eiger'
       export { hspyReader } from 'purejsimage/scientific/readers/hspy'
+      export { tofwerkReader } from 'purejsimage/scientific/readers/tofwerk'
       export { delmicReader } from 'purejsimage/scientific/readers/delmic'
       export { createEvidenceSession } from 'purejsimage/evidence'
       export { openMeasurement } from 'purejsimage/analysis/measurements'
@@ -97,6 +98,41 @@ test('reads raw BCF counts in a browser and declines a keV request', async ({ pa
   }, '/windows.js')
   expect(result.counts).toEqual([7, 8, 9, 1, 2, 3])
   expect(result.message).toMatch(/energy lacks numeric spectral calibration.*raw indices/)
+})
+
+test('reads a fibTOF depth profile through the public browser entry points', async ({ page }) => {
+  type PeakConsumer = Consumer &
+    Pick<typeof import('purejsimage/scientific/readers/tofwerk'), 'tofwerkReader'> &
+    Pick<typeof import('purejsimage/browser'), 'BlobSource'>
+  const body = await readFile('tests/fixtures/scientific-containers/fibtof.h5')
+  await page.route('/fibtof.h5', (route) => route.fulfill({ body }))
+  const profile = await page.evaluate(async (url) => {
+    const { tofwerkReader, ScientificReaderRegistry, BlobSource }: PeakConsumer = await import(url)
+    const blob = await (await fetch('/fibtof.h5')).blob()
+    const doc = await new ScientificReaderRegistry([tofwerkReader]).open({
+      primary: { id: 'processed', source: new BlobSource(blob) },
+    })
+    try {
+      const d = await doc.openDataset('peaks')
+      if (!d.readSeries) throw new Error('Missing depth series')
+      const values: number[] = []
+      for await (const b of d.readSeries({
+        axisId: 'depth',
+        fixedIndices: [
+          { axisId: 'x', index: 2 },
+          { axisId: 'y', index: 1 },
+          { axisId: 'mass', index: 0 },
+        ],
+      })) {
+        const v = new DataView(b.data.buffer, b.data.byteOffset, b.data.byteLength)
+        for (let i = 0; i < b.length; i++) values.push(v.getFloat32(4 * i))
+      }
+      return values
+    } finally {
+      await doc.close?.()
+    }
+  }, '/windows.js')
+  expect(profile).toEqual([120.25, 1120.25, 2120.25])
 })
 
 test('reuses a Delmic chunk until the browser source identity changes', async ({ page }) => {

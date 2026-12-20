@@ -26,6 +26,7 @@ const usage = {
       `inspect ${sourceFlags} [--verbose]`,
       `inspect ${registeredFlags}`,
       'inspect --reader mla-xpoints --input FILE [--jkf FILE]',
+      'inspect --reader tofwerk --input FILE',
     ],
     examples: [`purejsimage inspect ${exampleInput} --verbose`],
     result: 'Check datasets, calibration, raw reads, missing companions and available operations.',
@@ -158,10 +159,11 @@ async function command(args: string[], signal: AbortSignal) {
     return isRegisteredMeasurement(files)
       ? verifyRegisteredMeasurement(files, { mode, signal })
       : verifyMeasurement(files, { mode, signal })
-  if (action === 'inspect' && values.reader === 'mla-xpoints') {
+  if (action === 'inspect' && (values.reader === 'mla-xpoints' || values.reader === 'tofwerk')) {
     if (values.limits || registered)
-      throw invalidInput('Use --input and optional --jkf for MLA inspection')
-    return (await import('../registered/node.ts')).inspectMla(
+      throw invalidInput('Use --input for instrument inspection. Only MLA accepts --jkf.')
+    return (await import('../registered/node.ts')).inspectInstrument(
+      values.reader,
       required(values.input, 'input'),
       values.jkf,
       { signal },

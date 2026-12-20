@@ -8,6 +8,7 @@ const queries = {
   BCF: 'eds',
   'EDAX SPD': 'edax',
   'MLA xpoints': 'mla-xpoints',
+  fibTOF: 'tofwerk',
   'landmark fit': 'registered',
   'predict on patches': 'patches',
   EDS: 'eds',
