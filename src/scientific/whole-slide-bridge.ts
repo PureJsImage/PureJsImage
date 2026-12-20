@@ -144,6 +144,12 @@ const axis = (
     ...(micronsPerPixel === undefined || calibration === undefined ? {} : { calibration }),
   })
 
+const levelCoordinates = (micronsPerPixel: number, downsample: number) => {
+  const step = micronsPerPixel * downsample
+  // Level zero centers its first pixel at zero. Keep the same outer boundary on every level.
+  return Object.freeze({ type: 'linear' as const, origin: (step - micronsPerPixel) / 2, step })
+}
+
 const sourceMetadata = (context: Readonly<ScientificOpenContext>): ScientificMetadataObject =>
   normalizeScientificMetadataObject({
     id: context.primary.id,
@@ -177,19 +183,17 @@ const pyramidDescriptor = (
               axisCoordinates: Object.freeze([
                 Object.freeze({
                   axisId: 'x',
-                  coordinates: Object.freeze({
-                    type: 'linear' as const,
-                    origin: 0,
-                    step: slide.micronsPerPixel * (level.downsampleX ?? level.downsample),
-                  }),
+                  coordinates: levelCoordinates(
+                    slide.micronsPerPixel,
+                    level.downsampleX ?? level.downsample,
+                  ),
                 }),
                 Object.freeze({
                   axisId: 'y',
-                  coordinates: Object.freeze({
-                    type: 'linear' as const,
-                    origin: 0,
-                    step: slide.micronsPerPixel * (level.downsampleY ?? level.downsample),
-                  }),
+                  coordinates: levelCoordinates(
+                    slide.micronsPerPixel,
+                    level.downsampleY ?? level.downsample,
+                  ),
                 }),
               ]),
             }),

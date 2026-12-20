@@ -4,6 +4,8 @@
 
 Choose a pixel to see its X-ray counts. The [complete BCF example](/measurements/v1/bcf-map.bcf) starts at (0, 0) with corrected peaks of 6 and 10 counts. Their ratio is **0.6**. Local files stay in your browser.
 
+To draw on a microscope image, [align the image and the EDS map](/scientific/registered/). Choose a complete BCF and supply paired landmarks. The image and spectrum can share a file without sharing a coordinate system.
+
 ## Recalculate the example
 
 Open **Channel values**. The pixel has counts 7, 1, 10 and 0 at 0.25, 0.375, 0.5 and 0.625 keV. The [EDS request](/measurements/v1/eds.json) uses the first and third channels as peaks. It uses the second and fourth channels for the two background means. Each peak spans one channel. Subtract to obtain 7 − 1 = 6 and 10 − 0 = 10.

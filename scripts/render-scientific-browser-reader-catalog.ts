@@ -95,6 +95,10 @@ add([0, 0, 64, 64], ['spe'], 1992)
 add('Grid dim=', ['nanonis-3ds'])
 add('*IDENTIFICATION', ['sdt'], 42)
 add('AAMVHFSS', ['bcf'])
+add('MAPSPECTRA_DATA', ['edax'])
+add([246, 40, 28, 63], ['edax'])
+add([51, 51, 51, 63], ['edax'])
+add([3, 0, 2, 0], ['mla-xpoints'], 2)
 add('ND2 FILE SIGNATURE CHUNK NAME01!', ['nd2'], 16)
 add([60, 0, 76, 0, 77, 0, 83, 0, 68, 0, 97, 0], ['lif'], 13)
 add('LBLSIZE=', ['vicar'])
@@ -167,7 +171,11 @@ const hdf5 = [
   'delmic',
   'mat',
 ]
-for (const offset of [0, 512, 1024]) add([137, 72, 68, 70, 13, 10, 26, 10], hdf5, offset)
+for (const offset of [0, 512, 1024]) {
+  // The verified TofDAQ layout requires a 512-byte user block before the HDF5 header.
+  const readers = offset === 512 ? [...hdf5, 'tofwerk'] : hdf5
+  add([137, 72, 68, 70, 13, 10, 26, 10], readers, offset)
+}
 
 add([0xa0, 0xc0], ['dv'], 96)
 add([0xc0, 0xa0], ['dv'], 96)

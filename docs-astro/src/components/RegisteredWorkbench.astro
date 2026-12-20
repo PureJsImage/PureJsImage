@@ -1,0 +1,178 @@
+---
+const panes = [
+  ['image', 'Microscope', '01'],
+  ['detector', 'Detector counts', '02'],
+]
+const modes = [
+  ['spectrum', 'Spectrum'],
+  ['alignment', 'Alignment'],
+  ['patches', 'Patches'],
+]
+---
+<section id="linked-measurements" class="rm" aria-label="Linked measurement workbench">
+  <div class="rm-top rm-row">
+    <label class="rm-source">Acquisition
+      <select id="rm-source">
+        <option value="A">A · Reflected particle</option>
+        <option value="tiles">Tiled RGB microscope</option>
+        <option value="B">B · Shifted origin</option>
+        <option value="C">C · Unrelated image</option>
+        <option value="raw">No energy calibration</option>
+        <option value="aggregate">Stored spectrum only</option>
+        <option value="partial">Partial Bruker BCF</option>
+        <option value="local" hidden>Local acquisition</option>
+      </select>
+    </label>
+    <button id="rm-open">Open local files</button>
+    <input type="file" id="rm-files" aria-label="Local acquisition and companion files" multiple accept=".bcf,.spd,.spc,.ipr,.gsf,.bmp,.tif,.tiff,.svs" hidden />
+    <button id="rm-load">Load request or ZIP</button>
+    <input type="file" id="rm-request-file" aria-label="Saved request or job" accept=".zip,.json" hidden />
+    <button id="rm-reset">Reset</button>
+    <span class="rm-note" id="rm-provenance">Generated control · local only</span>
+  </div>
+  <div class="rm-row rm-bar">
+    <div class="rm-tabs" role="group" aria-label="Workbench view">
+      {modes.map(([key,label])=><button id={`rm-tab-${key}`} aria-pressed={String(key==='spectrum')} aria-controls={`rm-${key}`}>{label}</button>)}
+    </div>
+    <label id="rm-pair-label" hidden>Image → map <select id="rm-pair"></select></label>
+    <span id="rm-status" role="status" aria-live="polite">Opening the workbench…</span>
+    <button id="rm-cancel" hidden>Cancel</button>
+    <button id="rm-retry" hidden>Try again</button>
+  </div>
+  <div id="rm-alert" role="alert" hidden></div>
+  <div class="rm-grid">
+    <div class="rm-stage">
+      <div class="rm-planes">
+        {panes.map(([key,title,number])=>(
+          <figure>
+            <figcaption><strong><small>{number}</small> {title}</strong> <span id={`rm-${key}-size`}></span></figcaption>
+            <div class="rm-viewport">
+              <canvas id={`rm-${key}`} tabindex="0" role="img" aria-label={`${title}. Use arrows to move the cursor.`} aria-describedby="rm-gesture"></canvas>
+              <span class="rm-empty" id={`rm-${key}-empty`}>Waiting for data</span>
+            </div>
+            <output id={`rm-${key}-position`}>No position</output>
+          </figure>
+        ))}
+      </div>
+      <div class="rm-row rm-legend" id="rm-legend">
+        <span><i class="rm-line"></i> Region</span>
+        <span><i class="rm-dot"></i> Included center</span>
+        <span><i class="rm-cross">+</i> Cursor</span>
+        <span id="rm-legend-detail"></span>
+      </div>
+      <div class="rm-row rm-sliders">
+        <label>Overlay <input type="range" id="rm-overlay" min="0" max="100" value="15" /><output id="rm-alpha">15%</output></label>
+        <label>Zoom <select id="rm-zoom"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+        <button id="rm-pan" aria-pressed="false" aria-controls="rm-image rm-detector" hidden>Pan</button>
+        <button id="rm-focus" hidden>Center on region</button>
+        <button id="rm-particle">Select particle</button>
+      </div>
+      <p class="rm-note" id="rm-gesture"></p>
+      <div id="rm-trace">
+        <div class="rm-row"><strong id="rm-trace-title">Native spectrum</strong><span id="rm-trace-label"></span></div>
+        <canvas id="rm-chart" role="img" aria-label="Counts per channel" ></canvas>
+        <details><summary>Read channel values</summary>
+          <div class="rm-row"><label>Bin <input id="rm-bin" type="number" min="0" step="1" value="0" /></label><output id="rm-bin-value"></output></div>
+        </details>
+      </div>
+      <details class="rm-note" id="rm-info"><summary>Source files and calibration</summary>
+        <p id="rm-details"></p>
+        <p>Select one BCF, or one SPD with its optional SPC and IPR, and a GSF, BMP, TIFF or SVS image. You can also open an SPC alone. Select several files together. Each role accepts one file. Files stay in this browser.</p>
+        <label>Trusted SHA-256 for a renamed IPR <input id="rm-ipr" placeholder="Optional, check against your source" maxlength="64" /></label>
+        <label>Identity limit per pass<select id="rm-limit"><option value="536870912">512 MiB</option><option value="1500000000">1.5 GB</option></select></label>
+        <p>For local files the previews start at the top left. The image shows up to 256 × 256 samples. The detector shows up to 64 × 64 spectra. Use the full file coordinates for numerical inputs. Choose Center on region to move both previews. Set the identity limit before opening large files. A save reads every file again.</p>
+      </details>
+    </div>
+    <div class="rm-tools">
+      <div class="rm-metrics" aria-label="Selected native detector centers">
+        <div><span>Centers</span><strong id="rm-count">…</strong></div>
+        {['A','B'].map(w=><div><span id={`rm-label-${w}`}>Window {w}</span><strong id={`rm-total-${w}`}>…</strong></div>)}
+      </div>
+      <p class="rm-note" id="rm-result"></p>
+      <section id="rm-spectrum">
+        <div class="rm-row"><h2>Particle region</h2>
+          <select id="rm-shape" aria-label="Region shape"><option value="rectangle">Rectangle</option><option value="polygon">Polygon</option></select>
+        </div>
+        <div id="rm-rectangle" class="rm-fields">
+          {['X','Y','Width','Height'].map(key=><label>{key}<input type="number" id={`rm-${key.toLowerCase()}`} step="any" required /></label>)}
+        </div>
+        <div id="rm-polygon" hidden>
+          <label>Vertices, one x,y pair per line<textarea id="rm-vertices" rows="4" spellcheck="false"></textarea></label>
+          <div class="rm-row"><button id="rm-draw">Draw polygon</button><button id="rm-finish" hidden>Finish</button><button id="rm-undo" hidden>Undo point</button></div>
+        </div>
+        <p id="rm-space" class="rm-note"></p>
+        <div class="rm-row"><h2>Count windows</h2>
+          <select id="rm-unit" aria-label="Window units"><option value="keV">keV</option><option value="bin">Bin</option></select>
+        </div>
+        {['A','B'].map(w=><div class="rm-range">
+          <strong>{w}</strong>
+          {['from','to'].map(bound=><label>{bound}<input id={`rm-${w}-${bound}`} type="number" step="any" required /></label>)}
+        </div>)}
+        <p class="rm-note" id="rm-energy">Both endpoints count. Windows can overlap.</p>
+        <button class="rm-primary" id="rm-measure">Measure region</button>
+        <details><summary id="rm-index-title">Included indices and read budget</summary><p id="rm-indices"></p><p id="rm-costs"></p></details>
+      </section>
+      <section id="rm-alignment" hidden>
+        <h2>Image → detector</h2>
+        <p id="rm-evidence"></p>
+        <div class="rm-row">
+          <label>Model <select id="rm-model"><option value="affine">Affine</option><option value="similarity">Similarity</option></select></label>
+          <label><input id="rm-reflect" type="checkbox" checked /> Reflection</label>
+        </div>
+        <div id="rm-points"></div>
+        <div class="rm-row"><button id="rm-add">Add pair</button><button id="rm-bad">Bad fit</button><button id="rm-clear">Clear</button><button id="rm-fit-reset">Restore</button></div>
+        <p class="rm-note" id="rm-matrix"></p>
+        <h2>Sensitivity</h2>
+        <div class="rm-row">
+          <label>Pair <input id="rm-test-point" type="number" min="1" value="1" step="1" /></label>
+          <label>± pixels <input id="rm-tolerance" type="number" min="0" value="1.5" step="any" /></label>
+          <button id="rm-test">Refit four times</button>
+        </div>
+        <output id="rm-sensitivity"></output>
+      </section>
+      <section id="rm-patches" hidden>
+        <div class="rm-row"><h2>Patch grid</h2><button id="rm-tiles">Use tiled RGB</button></div>
+        <label><input id="rm-patch-enabled" type="checkbox" checked /> Include patch prediction in this job</label>
+        <div id="rm-extent" hidden>
+          <p class="rm-note">Prediction area in image pixels</p>
+          <div class="rm-fields">{['X','Y','Width','Height'].map(key=><label>{key}<input type="number" id={`rm-area-${key.toLowerCase()}`} step="1" min="0" required /></label>)}</div>
+        </div>
+        <div class="rm-fields rm-three">
+          {['Size','Overlap','Halo'].map(key=><label>{key}<input id={`rm-${key.toLowerCase()}`} type="number" min="0" step="1" required /></label>)}
+          <label>Spacing<input id="rm-spacing" type="number" step="any" min="0" /></label>
+          <label>Units<select id="rm-spacing-unit"><option value="pixel">Pixel</option></select></label>
+          <label>Channel<select id="rm-channel"></select></label>
+        </div>
+        <div class="rm-row">
+          <label>Predictor <select id="rm-predict"><option value="threshold">Threshold</option><option value="identity">Identity · mean</option><option value="core">Identity · core</option></select></label>
+          <label>Cutoff <input type="number" id="rm-cutoff" value="128" step="any"/></label>
+          <label>Pad <select id="rm-padding"><option value="edge">Edge</option><option value="constant">Zero</option></select></label>
+        </div>
+        <div class="rm-row"><button class="rm-primary" id="rm-run">Run patches</button>
+          <label>Show <select id="rm-show"><option value="grid">Grid</option><option value="output">Stitched</option><option value="error">Error</option></select></label>
+        </div>
+        <div id="rm-patch-detail">
+          <label>Patch <input id="rm-patch" type="number" step="1" value="1" min="1"/></label>
+          <div id="rm-patch-pair" class="rm-patch-pair">{['input','valid'].map((name,i)=><figure><figcaption>{i?'Valid pixels':'Padded input'}</figcaption><canvas id={`rm-${name}`} role="img" aria-label={i?'Patch validity':'Patch input'}></canvas></figure>)}</div>
+          <p id="rm-patch-info"></p><p id="rm-seam"></p><p id="rm-stitch"></p>
+        </div>
+        <p class="rm-note">A deterministic example. No trained model runs. Identity can average overlapping scores or keep one core owner. Threshold labels use one core owner.</p>
+      </section>
+      <div class="rm-export">
+        <label><input id="rm-embed" type="checkbox" checked /> Include samples for replay</label>
+        <p id="rm-subset-note" class="rm-note" hidden>Samples exceed 16 MiB. Save without samples and use the originals for replay.</p>
+        <div class="rm-row"><button id="rm-request" disabled>Request JSON</button><button id="rm-plan" disabled>Plan JSON</button></div>
+        <div class="rm-row"><button id="rm-save" class="rm-primary" disabled>Save job ZIP</button><button id="rm-verify" disabled>Open in verifier</button></div>
+        <p id="rm-saved" class="rm-note"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import {startRegistered} from '../scripts/measurements/registered.ts'
+  startRegistered()
+</script>
+<style is:global>
+  @import '../styles/registered.css';
+</style>

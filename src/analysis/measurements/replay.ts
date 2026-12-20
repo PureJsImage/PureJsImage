@@ -269,7 +269,7 @@ function identifier(value: unknown) {
 
 // The package label and build describe the producer. Executability depends on
 // the operation contract, the implementation and the project's provider pin.
-function recordedImplementation(raw: unknown, project: AnalysisProjectV1) {
+export function recordedImplementation(raw: unknown, project: AnalysisProjectV1) {
   const policy = project.providerPolicy
   if (policy?.mode !== 'pinned') throw invalidInput('Measurement requires a pinned provider')
   if (policy.buildFingerprint !== undefined) identifier(policy.buildFingerprint)

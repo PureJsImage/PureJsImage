@@ -1497,6 +1497,23 @@
       "fixtures": ["tests/fixtures/scientific-containers/odemis.h5"]
     },
     {
+      "id": "purejsimage/tofwerk",
+      "version": "1.0.0",
+      "format": "Tofwerk fibTOF",
+      "packageExport": "purejsimage/scientific/readers/tofwerk",
+      "extensions": ["h5", "hdf5"],
+      "mediaTypes": ["application/x-hdf5"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "evidence": [
+        "tests/scientific-tofwerk.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
+      "fixtures": ["tests/fixtures/scientific-containers/fibtof.h5"]
+    },
+    {
       "id": "purejsimage/hspy",
       "version": "1.0.0",
       "format": "HyperSpy HSpy",
@@ -2387,6 +2404,32 @@
       "directRangeReads": false,
       "evidence": ["tests/scientific-gaussian-cube.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/field.cube"]
+    },
+    {
+      "id": "purejsimage/edax",
+      "version": "1.0.0",
+      "format": "EDAX TEAM / Genesis",
+      "packageExport": "purejsimage/scientific/readers/edax",
+      "extensions": ["spd", "spc"],
+      "mediaTypes": ["application/x-edax-spd", "application/x-edax-spc"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["spectrum-image", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-edax.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/map.spd"]
+    },
+    {
+      "id": "purejsimage/mla-xpoints",
+      "version": "1.0.0",
+      "format": "FEI / Thermo MLA xpoints",
+      "packageExport": "purejsimage/scientific/readers/mla-xpoints",
+      "extensions": ["xpoints"],
+      "mediaTypes": ["application/x-mla-xpoints"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["spectrum", "point-table"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-mla-xpoints.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/points.xpoints"]
     },
     {
       "id": "purejsimage/bcf",

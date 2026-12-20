@@ -3,11 +3,13 @@ import { lstat, mkdir, open, opendir, rmdir, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
+import { isRegisteredMeasurement, openRegisteredBundle } from '../registered/bundle.ts'
 import {
   bundleNames,
   fileLimit,
   type MeasurementFiles,
   openMeasurementBundle,
+  optionalPayloads,
   parseMeasurementJson,
   requireFile,
   sameBytes,
@@ -74,7 +76,7 @@ export async function readMeasurementDirectory(
   }
   const files = new Map<string, Uint8Array>()
   for (const name of [...bundleNames].reverse()) {
-    if ((name === 'samples.npy' || name === 'classes.npy') && !names.has(name)) continue
+    if (optionalPayloads.includes(name) && !names.has(name)) continue
     if (!names.has(name)) throw invalidInput(`Incomplete measurement. Missing ${name}`)
     files.set(name, await readBounded(join(path, name), fileLimit(name), options))
   }
@@ -118,7 +120,9 @@ export async function writeMeasurementDirectory(
   input: MeasurementFiles,
   options: WriteMeasurementOptions = {},
 ): Promise<void> {
-  const { files } = await openMeasurementBundle(input, options)
+  const { files } = isRegisteredMeasurement(input)
+    ? await openRegisteredBundle(input, options)
+    : await openMeasurementBundle(input, options)
   throwIfAborted(options.signal)
   try {
     await mkdir(path, { mode: 0o700 })

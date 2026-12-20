@@ -4,11 +4,16 @@ import type {
   MeasurementSummary,
   MeasurementVerification,
 } from '../../../../src/analysis/measurements/index.ts'
+import type {
+  RegisteredPlan,
+  verifyRegisteredMeasurement,
+} from '../../../../src/analysis/registered/index.ts'
 
 export type VerificationMode = MeasurementVerification['mode']
 
 export function isMemoryBundle(files: unknown): files is MeasurementFiles {
-  if (!(files instanceof Map) || files.size > 9) return false
+  if (!(files instanceof Map) || files.size > 10) return false
+  if (files.size === 10 && (!files.has('stitch.npy') || !files.has('patches.npy'))) return false
   let size = 0
   for (const [name, bytes] of files) {
     if (typeof name !== 'string' || !(bytes instanceof Uint8Array)) return false
@@ -49,6 +54,13 @@ export interface BundleView {
   pixel: Pixel
 }
 
+export type PairReport = Awaited<ReturnType<typeof verifyRegisteredMeasurement>>
+export interface PairView extends Pick<BundleView, 'files' | 'resources' | 'reads' | 'preview'> {
+  integrity: PairReport
+  job: RegisteredPlan
+  positions: string[]
+}
+
 export type VerifierRequest =
   | { action: 'open'; input: BundleInput }
   | { action: 'pixel'; x: number; y: number }
@@ -57,6 +69,8 @@ export type VerifierRequest =
 
 export type VerifierReply =
   | { action: 'ready'; view: BundleView }
+  | { action: 'pair'; view: PairView }
+  | { action: 'pair-verified'; report: PairReport }
   | { action: 'pixel'; pixel: Pixel }
   | { action: 'verified'; report: MeasurementVerification }
   | {

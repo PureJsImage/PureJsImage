@@ -66,6 +66,13 @@ export interface Hdf5DatasetObject extends Hdf5ObjectBase {
   readonly metadata: Hdf5DatasetMetadata
 }
 
+// Metadata is cached by dataset address for one open file. An instrument reader
+// can reject gaps for one array without changing other datasets' fill values.
+export const rejectMissingChunk = new WeakMap<
+  Hdf5DatasetMetadata,
+  (start: readonly number[]) => never
+>()
+
 export interface Hdf5OtherObject extends Hdf5ObjectBase {
   readonly kind: 'other'
 }
@@ -726,6 +733,7 @@ class Hdf5FileImplementation implements Hdf5File {
     if (object.metadata.layout.kind !== 'chunked') {
       throw invalidInput('HDF5 chunked reader received a non-chunked dataset')
     }
+    const { chunkDimensions } = object.metadata.layout
     const selectedChunkLimit = Math.min(
       this.#readLimits.maxSelectedChunks ?? defaultReadOperations,
       this.#readLimits.maxReadOperations,
@@ -739,7 +747,7 @@ class Hdf5FileImplementation implements Hdf5File {
     }
     // The planner checks both operation limits before the first chunk read.
     for (const chunk of planHdf5ChunkHyperslab(object.metadata, selection, options)) {
-      const data = await this.#selectedBytes(object, chunk, options)
+      const data = await this.#selectedBytes(object, chunk, chunkDimensions, options)
       throwIfAborted(signal)
       this.#assertOpen()
       const start = selection.start.map((value, axis) => value + (chunk.outputStart[axis] ?? 0))
@@ -756,34 +764,38 @@ class Hdf5FileImplementation implements Hdf5File {
   async #selectedBytes(
     object: Hdf5DatasetObject,
     chunk: Hdf5PlannedChunk,
+    chunkDimensions: readonly number[],
     options: Hdf5ChunkReadOptions,
   ) {
     const { metadata } = object
-    if (metadata.layout.kind !== 'chunked') throw invalidInput('Expected HDF5 chunked storage')
     const decoded = this.#chunkCache
       ? await this.#chunkCache.read(this.#layer, object, chunk, options)
       : (await readHdf5DecodedChunk(this.#layer, metadata, chunk, options)).decoded
     throwIfAborted(options.signal)
     this.#assertOpen()
-    return decoded === undefined
-      ? materializeHdf5FillBytes(
-          metadata,
-          chunk.outputBytes,
-          `HDF5 dataset ${JSON.stringify(object.path)}`,
-        )
-      : selectedChunkBytes(
-          decoded,
-          metadata.layout.chunkDimensions,
-          chunk.selectionStart,
-          chunk.selectionShape,
-          metadata.datatype.byteLength,
-          chunk.outputBytes,
-        )
+    if (decoded === undefined) {
+      rejectMissingChunk.get(metadata)?.(chunk.chunkStart)
+      return materializeHdf5FillBytes(
+        metadata,
+        chunk.outputBytes,
+        `HDF5 dataset ${JSON.stringify(object.path)}`,
+      )
+    }
+    return selectedChunkBytes(
+      decoded,
+      chunkDimensions,
+      chunk.selectionStart,
+      chunk.selectionShape,
+      metadata.datatype.byteLength,
+      chunk.outputBytes,
+    )
   }
 }
 
 // Read-only access does not use persisted allocator state. Accept only the
-// checksummed H5O_FSINFO v1 layout with 64-bit sizes, never a driver message.
+// H5O_FSINFO v1 layout with 64-bit sizes, never a driver message.
+// V1 object headers pad this 125-byte message to eight bytes. V2 has
+// a header checksum and records the unpadded size.
 const validateSuperblockExtension = async (
   file: Hdf5FileLayer,
   address: bigint,
@@ -799,22 +811,23 @@ const validateSuperblockExtension = async (
   const messages = header.messages.filter(({ type }) => type !== 0 && type !== 0x10)
   const info = messages[0]
   if (
-    header.version !== 2 ||
     messages.length !== 1 ||
     info?.type !== 0x17 ||
     (info.flags & ~0x14) !== 0 ||
     file.superblock.offsetSize !== 8 ||
     file.superblock.lengthSize !== 8 ||
-    info.dataBytes !== 125
+    info.dataBytes !== (header.version === 1 ? 128 : 125)
   )
     throw unsupportedOperation('Unsupported HDF5 superblock extension')
   const bytes = await file.readMetadata(info.dataAddress, info.dataBytes, options)
+  if (header.version === 1 && (bytes[125] !== 0 || bytes[126] !== 0 || bytes[127] !== 0))
+    throw invalidInput('Invalid padding in HDF5 free-space manager message')
   if (bytes[0] !== 1 || bytes[1] !== 0 || bytes[2] !== 1)
     throw unsupportedOperation('Unsupported HDF5 free-space manager version or strategy')
   // Allocator end-of-address followed by twelve optional manager addresses.
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
   file.resolveAddress(view.getBigUint64(21, true), 0n, 'free-space manager end')
-  for (let offset = 29; offset < bytes.length; offset += 8) {
+  for (let offset = 29; offset < 125; offset += 8) {
     const manager = view.getBigUint64(offset, true)
     if (manager !== 0xffff_ffff_ffff_ffffn) file.resolveAddress(manager, 1n, 'free-space manager')
   }

@@ -1,4 +1,4 @@
-// node benchmark/scientific/run-hdf5-windows.ts delmic|hspy|hspy-tiled|patch|eiger <file> [trials] [HTTP page bytes] [HTTP cache bytes]
+// node benchmark/scientific/run-hdf5-windows.ts delmic|hspy|hspy-tiled|patch|eiger|tofwerk <file> [trials] [HTTP page bytes] [HTTP cache bytes]
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -13,6 +13,7 @@ import { delmicReader } from '../../src/scientific/readers/delmic.ts'
 import { createEigerReader } from '../../src/scientific/readers/eiger.ts'
 import { hdf5Reader } from '../../src/scientific/readers/hdf5.ts'
 import { hspyReader } from '../../src/scientific/readers/hspy.ts'
+import { tofwerkReader } from '../../src/scientific/readers/tofwerk.ts'
 import { prepareSpectralWindows } from '../../src/scientific/spectral-windows.ts'
 import { type ImageSource, withSourceSession } from '../../src/source.ts'
 import { imageSourceIdentity } from '../../src/source-identity.ts'
@@ -37,6 +38,36 @@ const fixtures = {
     chunks: 2,
     uncached: 5,
     samples: 87,
+  },
+  // NexusLIMS stored peak data. Check the same six mass chunks as acquisition_variants.py.
+  tofwerk: {
+    input: '6394265ba52fbdf01dfb7b3a073936940999e67223ee19c8eba947bf33aad6ae',
+    output: 'bcc452e1a263a565882938c96877c904308440e0a5ded30f925a2215345b8672',
+    reader: tofwerkReader,
+    dataset: 'peaks',
+    adequate: 6 * 16384,
+    pressure: 3 * 16384,
+    chunks: 6,
+    uncached: 6,
+    samples: 15 * 6,
+    measurement: {
+      spectralAxis: 'mass',
+      unit: 'Da',
+      selection: {
+        displayAxes: ['x', 'y'],
+        x: 3,
+        y: 6,
+        width: 5,
+        height: 3,
+        fixedIndices: [{ axisId: 'depth', index: 2 }],
+      },
+      windows: [
+        { name: 'a', from: 1, to: 1, reduction: 'sum' },
+        { name: 'bgA', from: 4, to: 5, reduction: 'mean' },
+        { name: 'b', from: 2, to: 3, reduction: 'sum' },
+        { name: 'bgB', from: 6, to: 6, reduction: 'mean' },
+      ],
+    },
   },
   delmic: {
     input: '7518419cf7949b8b07257cfac3f7f1ad91076501e15f6ad6fec3676b32f3f7f6',
@@ -119,10 +150,15 @@ const tiledHspy = {
 const [id, input, repetitions = '5', page = '4096', capacity = '8192', worker, bytes, extra] =
   process.argv.slice(2)
 if (
-  (id !== 'delmic' && id !== 'hspy' && id !== 'hspy-tiled' && id !== 'patch' && id !== 'eiger') ||
+  (id !== 'delmic' &&
+    id !== 'hspy' &&
+    id !== 'hspy-tiled' &&
+    id !== 'patch' &&
+    id !== 'eiger' &&
+    id !== 'tofwerk') ||
   !input
 )
-  throw new Error('Expected delmic|hspy|hspy-tiled|patch|eiger and a path')
+  throw new Error('Expected delmic|hspy|hspy-tiled|patch|eiger|tofwerk and a path')
 const job = id === 'hspy-tiled' ? tiledHspy : fixtures[id]
 const blockBytes = Number(page)
 const maxCacheBytes = Number(capacity)
@@ -380,6 +416,10 @@ async function client(location: string, transport: 'file' | 'http', budget: numb
           assert.ok(resultPhase.evictions > 0)
         }
         if (!budget) assert.equal(decodes, job.uncached)
+        if (id === 'tofwerk') {
+          assert.equal(resultPhase.hits, budget ? job.chunks - decodes : 0)
+          if (!decodes) assert.equal(resultPhase.readCalls, 0)
+        }
         if (id === 'eiger') {
           assert.equal(resultPhase.inflations, 0)
           assert.equal(resultPhase.misses, budget ? decodes : 0)
@@ -417,7 +457,7 @@ async function client(location: string, transport: 'file' | 'http', budget: numb
   assert.equal(report.managedMemory.retainedCacheBytes, 0)
   const peakCacheBytes = report.managedMemory.categories['hdf5-decoded-chunks']?.peakBytes ?? 0
   assert.ok(peakCacheBytes <= budget)
-  if (id === 'eiger') assert.equal(peakCacheBytes, budget)
+  if (id === 'eiger' || id === 'tofwerk') assert.equal(peakCacheBytes, budget)
   for (const phase of phases)
     console.log(
       JSON.stringify({

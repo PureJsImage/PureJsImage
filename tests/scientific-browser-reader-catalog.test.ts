@@ -233,6 +233,7 @@ describe('generated browser scientific reader catalog', () => {
       candidateScientificBrowserReaders({ name, header }).map(({ id }) => id)
     expect(ids('unknown.emd')).toEqual(['purejsimage/ncem-emd', 'purejsimage/velox-emd'])
     expect(ids('unknown')).toContain('purejsimage/hdf5')
+    expect(ids('unknown.h5')).not.toContain('purejsimage/tofwerk')
     expect(ids('unknown')).not.toContain('purejsimage/npy')
     const raw = candidateScientificBrowserReaders({
       name: 'folder/data.bin',
@@ -270,6 +271,7 @@ describe('generated browser scientific reader catalog', () => {
       ['scanimage.tif', 'scanimage'],
       ['philips.tiff', 'philips-tiff'],
       ['eiger_master.h5', 'eiger'],
+      ['fibtof.h5', 'tofwerk'],
       ['scan.h5oina', 'h5oina'],
       ['radar.pvol.h5', 'odim-h5'],
       ['coordinates.h5', 'hdf5'],

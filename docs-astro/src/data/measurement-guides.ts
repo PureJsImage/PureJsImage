@@ -29,6 +29,44 @@ const guides = [
     keywords: 'EDX energy dispersive spectroscopy X-ray counts keV spectrum images alignment',
   },
   {
+    href: '/scientific/registered/',
+    title: 'Measure EDS counts on a microscope image',
+    description:
+      'Align two grids with landmarks, count detector pixels and see how the fit changes the spectrum. Try overlapping patches on a tiled image.',
+    keywords:
+      'registration registered-spectrum alignment EDS EDAX Bruker BCF ROI polygon landmark fit residuals masks sensitivity patches stitching',
+  },
+  {
+    href: '/scientific/patches/',
+    title: 'Predict on patches and stitch the result',
+    description:
+      'Stream typed patches from a scientific image. Choose spacing, overlap and padding. Put scores or labels back into the original image coordinates.',
+    keywords:
+      'planPatches readPatches predict tiled TIFF SVS stitching halo overlapping seam ownership HWC CHW whole slide',
+  },
+  {
+    href: '/scientific/edax/',
+    title: 'Read EDAX SPD counts and SPC spectra',
+    description:
+      'Choose an EDAX TEAM map, an SPC energy axis and IPR pixel spacing. Repeat a region measurement on a real Allende meteorite scan.',
+    keywords:
+      'EDAX Genesis EDS EDX XRF SPD IPR detector bins companions spectrum energy microscopy keV',
+  },
+  {
+    href: '/scientific/mla-xpoints/',
+    title: 'Read MLA xpoints spectra and JKF links',
+    description:
+      'Read sparse FEI or Thermo MLA spectra by record. Check JKF frame, grain and particle IDs, repeated positions and missing channels.',
+    keywords: 'MLA mineral liberation analysis xpoints JKF Kindisch EDS record offset counts grain',
+  },
+  {
+    href: '/scientific/tofwerk/',
+    title: 'Read Tofwerk fibTOF nominal peaks',
+    description:
+      'Inspect a SIMS depth profile at one pixel, select nominal masses and sum the stored peak intensities. See when the HDF5 cache avoids repeat reads.',
+    keywords: 'Tofwerk fibTOF SIMS depth profile nominal mass Da sputter slice PeakData TofDAQ',
+  },
+  {
     href: '/scientific/hdf5/',
     title: 'HDF5 chunk cache for repeated reads',
     description:
@@ -80,11 +118,14 @@ export const measurementGuides = guides.map((guide) => ({
 
 const readerGuides: Readonly<Record<string, string>> = {
   'purejsimage/wdf': '/scientific/raman/',
+  'purejsimage/edax': '/scientific/edax/',
+  'purejsimage/mla-xpoints': '/scientific/mla-xpoints/',
   'purejsimage/bcf': '/scientific/eds/',
   'purejsimage/envi': '/scientific/spectral-windows/',
   'purejsimage/hdf5': '/scientific/hdf5/',
   'purejsimage/hspy': '/scientific/hdf5/',
   'purejsimage/delmic': '/scientific/hdf5/',
+  'purejsimage/tofwerk': '/scientific/tofwerk/',
   'purejsimage/eiger': '/scientific/hdf5/',
   'purejsimage/lif': '/scientific/ome-zarr-writing/',
   'purejsimage/ome-zarr': '/scientific/ome-zarr-writing/',

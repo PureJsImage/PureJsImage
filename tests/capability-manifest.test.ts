@@ -42,6 +42,7 @@ import { dsn6ReaderDescriptor } from '../src/scientific/readers/dsn6.ts'
 import { dvReaderDescriptor } from '../src/scientific/readers/dv.ts'
 import { ebsdTextReaderDescriptor } from '../src/scientific/readers/ebsd-text.ts'
 import { ebspReaderDescriptor } from '../src/scientific/readers/ebsp.ts'
+import { edaxReaderDescriptor } from '../src/scientific/readers/edax.ts'
 import { edfReaderDescriptor } from '../src/scientific/readers/edf.ts'
 import { eerReaderDescriptor } from '../src/scientific/readers/eer.ts'
 import { eigerReaderDescriptor } from '../src/scientific/readers/eiger.ts'
@@ -90,6 +91,7 @@ import { microManagerReaderDescriptor } from '../src/scientific/readers/micro-ma
 import { minc1ReaderDescriptor } from '../src/scientific/readers/minc1.ts'
 import { minc2ReaderDescriptor } from '../src/scientific/readers/minc2.ts'
 import { miraxReaderDescriptor } from '../src/scientific/readers/mirax.ts'
+import { mlaXpointsReaderDescriptor } from '../src/scientific/readers/mla-xpoints.ts'
 import { mpaReaderDescriptor } from '../src/scientific/readers/mpa.ts'
 import { mrcReaderDescriptor } from '../src/scientific/readers/mrc.ts'
 import { n5ReaderDescriptor } from '../src/scientific/readers/n5.ts'
@@ -140,6 +142,7 @@ import { spxReaderDescriptor } from '../src/scientific/readers/spx.ts'
 import { tiaEmiReaderDescriptor } from '../src/scientific/readers/tia-emi.ts'
 import { tiaSerReaderDescriptor } from '../src/scientific/readers/tia-ser.ts'
 import { tiffReaderDescriptor } from '../src/scientific/readers/tiff.ts'
+import { tofwerkReaderDescriptor } from '../src/scientific/readers/tofwerk.ts'
 import { trivistaReaderDescriptor } from '../src/scientific/readers/trivista.ts'
 import { tvipsReaderDescriptor } from '../src/scientific/readers/tvips.ts'
 import { veloxEmdReaderDescriptor } from '../src/scientific/readers/velox-emd.ts'
@@ -266,8 +269,11 @@ const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
   empadReaderDescriptor,
   gaussianCubeReaderDescriptor,
   bcfReaderDescriptor,
+  edaxReaderDescriptor,
+  mlaXpointsReaderDescriptor,
   zspyReaderDescriptor,
   delmicReaderDescriptor,
+  tofwerkReaderDescriptor,
   hspyReaderDescriptor,
   matReaderDescriptor,
   bdvReaderDescriptor,

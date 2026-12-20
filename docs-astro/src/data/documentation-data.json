@@ -6,7 +6,7 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)"],
-    "scientificReaderCount": 135,
+    "scientificReaderCount": 138,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
@@ -52,6 +52,8 @@
           "purejsimage/eer",
           "purejsimage/empad",
           "purejsimage/bcf",
+          "purejsimage/edax",
+          "purejsimage/mla-xpoints",
           "purejsimage/zspy",
           "purejsimage/delmic",
           "purejsimage/hspy",
@@ -165,6 +167,7 @@
           "purejsimage/cbf",
           "purejsimage/rpl",
           "purejsimage/imzml",
+          "purejsimage/tofwerk",
           "purejsimage/sdt",
           "purejsimage/spe",
           "purejsimage/ptu",
@@ -212,19 +215,19 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 245827,
-      "gzipBytes": 304336,
-      "minifiedBytes": 983376
+      "brotliBytes": 246052,
+      "gzipBytes": 304463,
+      "minifiedBytes": 983607
     },
     "allReaders": {
-      "brotliBytes": 474543,
-      "gzipBytes": 602502,
-      "minifiedBytes": 1909277
+      "brotliBytes": 480488,
+      "gzipBytes": 609930,
+      "minifiedBytes": 1930046
     },
     "allStableCodecs": {
-      "brotliBytes": 523013,
-      "gzipBytes": 651180,
-      "minifiedBytes": 1809915
+      "brotliBytes": 522804,
+      "gzipBytes": 651226,
+      "minifiedBytes": 1810077
     },
     "commonWebCodecs": {
       "brotliBytes": 301221,
@@ -242,14 +245,14 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 14704260,
+      "bytes": 15100875,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
     "scientificPlatform": {
-      "brotliBytes": 75796,
-      "gzipBytes": 89131,
-      "minifiedBytes": 271811
+      "brotliBytes": 75865,
+      "gzipBytes": 89158,
+      "minifiedBytes": 271843
     }
   },
   "ordinary": {
@@ -1441,6 +1444,25 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["h5", "hdf5"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Tofwerk fibTOF",
+      "id": "purejsimage/tofwerk",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/tofwerk",
+      "resourceModel": "single",
+      "supportBoundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Missing peak chunks stop the read. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
       "extensions": ["hspy"],
@@ -2527,6 +2549,44 @@
       "packageExport": "purejsimage/scientific/readers/gaussian-cube",
       "resourceModel": "single",
       "supportBoundary": "Read one scalar grid with atoms, origin and grid vectors. Keep signed float64 field values and the full lattice, including skew. Load the volume into memory at open. Default limits are 256 MiB of text and 128 MiB of samples. No multi-field or multi-orbital grids."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum-image", "spectrum"],
+      "directRangeReads": true,
+      "extensions": ["spd", "spc"],
+      "family": "electron-microscopy",
+      "format": "EDAX TEAM / Genesis",
+      "id": "purejsimage/edax",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/edax",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Read SPD 1001 uint8 or little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. A renamed IPR requires a trusted SHA-256. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum", "point-table"],
+      "directRangeReads": false,
+      "extensions": ["xpoints"],
+      "family": "electron-microscopy",
+      "format": "FEI / Thermo MLA xpoints",
+      "id": "purejsimage/mla-xpoints",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mla-xpoints",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Scan xpoints 3.2 once to index up to 1,048,576 records below 4 GiB. Read individual uint8 and uint16 spectra and observation rows. Select a JKF v4 X-Ray companion up to 64 MiB for frame, particle and grain. Energy and stage calibration are unknown. Repeated positions stay separate."
     },
     {
       "benchmarkCoverage": {

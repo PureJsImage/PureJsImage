@@ -38,8 +38,11 @@ export interface GsfWriteOptions extends ImageLimitOptions {
   readonly values: Float32Array | readonly number[]
   readonly xReal?: number
   readonly yReal?: number
+  /** X coordinate of the left field boundary, half a step before the first center. */
   readonly xOffset?: number
+  /** Y coordinate of the top field boundary, half a step before the first center. */
   readonly yOffset?: number
+  /** Use unprefixed units, for example "m" with extents and offsets in meters. */
   readonly xyUnit?: string
   readonly valueUnit?: string
   readonly title?: string
@@ -175,13 +178,8 @@ const parseGsfHeader = async (
   return parseHeaderText(text, dataOffset)
 }
 
-const physical = (
-  value: number | undefined,
-  unit: string | undefined,
-): PhysicalPixelSize | undefined =>
-  value === undefined
-    ? undefined
-    : Object.freeze({ value, ...(unit === undefined ? {} : { unit }) })
+const physical = (value: number, unit: string | undefined): PhysicalPixelSize =>
+  Object.freeze({ value, ...(unit === undefined ? {} : { unit }) })
 
 const validatePlaneRequest = (
   request: Readonly<RasterPlaneRequest>,
@@ -227,10 +225,10 @@ class GsfRasterDataset implements GsfDataset {
   readonly sampleType = 'float32' as const
   readonly dimensionOrder = 'XYCZT'
   readonly channels: readonly RasterChannelInfo[]
-  readonly physicalSizeX?: PhysicalPixelSize
-  readonly physicalSizeY?: PhysicalPixelSize
-  readonly originX?: PhysicalPixelSize
-  readonly originY?: PhysicalPixelSize
+  readonly physicalSizeX: PhysicalPixelSize
+  readonly physicalSizeY: PhysicalPixelSize
+  readonly originX: PhysicalPixelSize
+  readonly originY: PhysicalPixelSize
   readonly metadata: Readonly<Record<string, string>>
   readonly dataOffset: number
   readonly #source: ImageSource
@@ -250,16 +248,18 @@ class GsfRasterDataset implements GsfDataset {
         ...(header.valueUnit === undefined ? {} : { unit: header.valueUnit }),
       }),
     ])
-    const pixelX = header.xReal === undefined ? undefined : header.xReal / header.width
-    const pixelY = header.yReal === undefined ? undefined : header.yReal / header.height
-    const physicalSizeX = physical(pixelX, header.xyUnit)
-    const physicalSizeY = physical(pixelY, header.xyUnit)
-    const originX = physical(header.xOffset, header.xyUnit)
-    const originY = physical(header.yOffset, header.xyUnit)
-    if (physicalSizeX !== undefined) this.physicalSizeX = physicalSizeX
-    if (physicalSizeY !== undefined) this.physicalSizeY = physicalSizeY
-    if (originX !== undefined) this.originX = originX
-    if (originY !== undefined) this.originY = originY
+    // Gwyddion offsets locate field edges. Dataset origins locate sample centers.
+    // Each omitted extent defaults to one, even when its offset is present.
+    const dx = (header.xReal ?? 1) / header.width
+    const dy = (header.yReal ?? 1) / header.height
+    const x = (header.xOffset ?? 0) + dx / 2
+    const y = (header.yOffset ?? 0) + dy / 2
+    if (!dx || !dy || !Number.isFinite(x) || !Number.isFinite(y))
+      throw invalidInput('GSF sample spacing or origin is out of range')
+    this.physicalSizeX = physical(dx, header.xyUnit)
+    this.physicalSizeY = physical(dy, header.xyUnit)
+    this.originX = physical(x, header.xyUnit)
+    this.originY = physical(y, header.xyUnit)
   }
 
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {

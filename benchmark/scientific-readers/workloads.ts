@@ -870,6 +870,22 @@ export const scientificReaderWorkloads: readonly ScientificWorkload[] = Object.f
     descriptorAssertion: { sampleType: 'uint32', componentCount: 1 },
   }),
   workload({
+    id: 'container-tofwerk',
+    title: 'Tofwerk fibTOF nominal peaks across four chunks',
+    readerId: 'purejsimage/tofwerk',
+    fixtureId: 'container-tofwerk',
+    selection: plane({
+      datasetId: 'peaks',
+      displayAxes: ['mass', 'depth'],
+      fixedIndices: [
+        { axisId: 'x', index: 2 },
+        { axisId: 'y', index: 1 },
+      ],
+      region: { x: 1, y: 1, width: 2, height: 2 },
+    }),
+    descriptorAssertion: { sampleType: 'float32', componentCount: 1 },
+  }),
+  workload({
     id: 'container-hspy',
     title: 'HyperSpy HSpy plane',
     readerId: 'purejsimage/hspy',

@@ -632,6 +632,16 @@
       "import": "./dist/scientific/readers/gaussian-cube.js",
       "default": "./dist/scientific/readers/gaussian-cube.js"
     },
+    "./scientific/readers/edax": {
+      "types": "./dist/scientific/readers/edax.d.ts",
+      "import": "./dist/scientific/readers/edax.js",
+      "default": "./dist/scientific/readers/edax.js"
+    },
+    "./scientific/readers/mla-xpoints": {
+      "types": "./dist/scientific/readers/mla-xpoints.d.ts",
+      "import": "./dist/scientific/readers/mla-xpoints.js",
+      "default": "./dist/scientific/readers/mla-xpoints.js"
+    },
     "./scientific/readers/bcf": {
       "types": "./dist/scientific/readers/bcf.d.ts",
       "import": "./dist/scientific/readers/bcf.js",
@@ -646,6 +656,11 @@
       "types": "./dist/scientific/readers/delmic.d.ts",
       "import": "./dist/scientific/readers/delmic.js",
       "default": "./dist/scientific/readers/delmic.js"
+    },
+    "./scientific/readers/tofwerk": {
+      "types": "./dist/scientific/readers/tofwerk.d.ts",
+      "import": "./dist/scientific/readers/tofwerk.js",
+      "default": "./dist/scientific/readers/tofwerk.js"
     },
     "./scientific/readers/hspy": {
       "types": "./dist/scientific/readers/hspy.d.ts",
@@ -1171,6 +1186,11 @@
       "types": "./dist/analysis/measurements/index.d.ts",
       "import": "./dist/analysis/measurements/index.js",
       "default": "./dist/analysis/measurements/index.js"
+    },
+    "./analysis/measurements/registered": {
+      "types": "./dist/analysis/registered/index.d.ts",
+      "import": "./dist/analysis/registered/index.js",
+      "default": "./dist/analysis/registered/index.js"
     },
     "./analysis/measurements/node": {
       "types": "./dist/analysis/measurements/node.d.ts",

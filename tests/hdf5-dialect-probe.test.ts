@@ -186,6 +186,18 @@ it.each(['legacy.hspy', 'spectra.hspy', 'packed.hspy'])(
   },
 )
 
+it('selects fibTOF from the full registry only with the instrument groups', async () => {
+  const data = readFileSync('tests/fixtures/scientific-containers/fibtof.h5')
+  const registry = new ScientificReaderRegistry(allReaders)
+  const detect = () =>
+    registry.detect({ primary: { id: 'scan', name: 'unknown.h5', source: new MemorySource(data) } })
+  expect((await detect()).reader.id).toBe('purejsimage/tofwerk')
+  const at = data.indexOf('FIBImages')
+  expect(at).toBeGreaterThan(0)
+  data.write('OtherScan', at)
+  expect((await detect()).reader.id).toBe('purejsimage/hdf5')
+})
+
 it('does not claim generic HDF5 experiment groups without HyperSpy metadata', async () => {
   const data = readFileSync('tests/fixtures/scientific-containers/legacy.hspy')
   const offset = data.indexOf('mapped_parameters')

@@ -262,6 +262,7 @@ describe('package contract', () => {
         ]),
     ).toEqual([
       ['analysis-measurements', 433_580, 480_000],
+      ['analysis-registered', undefined, undefined],
       ['analysis-results', 55_713, 72_427],
       ['analysis-roi', 32_622, 42_409],
       ['analysis-runtime', 57_784, 75_120],
@@ -945,8 +946,11 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/empad',
       'purejsimage/scientific/readers/gaussian-cube',
       'purejsimage/scientific/readers/bcf',
+      'purejsimage/scientific/readers/edax',
+      'purejsimage/scientific/readers/mla-xpoints',
       'purejsimage/scientific/readers/zspy',
       'purejsimage/scientific/readers/delmic',
+      'purejsimage/scientific/readers/tofwerk',
       'purejsimage/scientific/readers/hspy',
       'purejsimage/scientific/readers/mat',
       'purejsimage/scientific/readers/bdv',
@@ -1100,8 +1104,11 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('empadReader')
     expect(allScientificReaders).toHaveProperty('gaussianCubeReader')
     expect(allScientificReaders).toHaveProperty('bcfReader')
+    expect(allScientificReaders).toHaveProperty('edaxReader')
+    expect(allScientificReaders).toHaveProperty('mlaXpointsReader')
     expect(allScientificReaders).toHaveProperty('zspyReader')
     expect(allScientificReaders).toHaveProperty('delmicReader')
+    expect(allScientificReaders).toHaveProperty('tofwerkReader')
     expect(allScientificReaders).toHaveProperty('hspyReader')
     expect(allScientificReaders).toHaveProperty('matReader')
     expect(allScientificReaders).toHaveProperty('bdvReader')
@@ -1411,9 +1418,12 @@ describe('package contract', () => {
       './scientific/readers/wdf',
       './scientific/readers/empad',
       './scientific/readers/gaussian-cube',
+      './scientific/readers/edax',
+      './scientific/readers/mla-xpoints',
       './scientific/readers/bcf',
       './scientific/readers/zspy',
       './scientific/readers/delmic',
+      './scientific/readers/tofwerk',
       './scientific/readers/hspy',
       './scientific/readers/mat',
       './scientific/readers/bdv',
@@ -1519,6 +1529,7 @@ describe('package contract', () => {
       './analysis',
       './analysis/4d-stem',
       './analysis/measurements',
+      './analysis/measurements/registered',
       './analysis/measurements/node',
       './analysis/results',
       './analysis/roi',

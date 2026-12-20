@@ -1,0 +1,62 @@
+# Predict on patches and stitch the result
+
+## Quick Answer
+
+Open the [tiled microscope example](/scientific/registered/#patches). The red channel has a bright 20 × 20 square. Use **Threshold** at 128 and **Stitched**, then **Select particle**. The predicted rectangle covers four native detector centers. Switch to **Identity** and **Error** to check all 2,000 image pixels against direct processing.
+
+## Follow a seam
+
+The [generated TIFF](/measurements/v1/registered-tiles.tif) stores RGB samples on a 50 × 40 grid in twelve 16 × 16 tiles. A storage tile and a model input have different jobs. This prediction requests 16 × 16 inputs with a two-pixel border called a halo on each side. The usable width is 12. Four pixels of overlap leave an eight-pixel stride. The last inputs extend past the image. Padding gives the predictor values there, with zero validity.
+
+```text
+Base x       0         10      18      26               50
+             |----------|-------|-------|------ ... ------|
+First input   [--------- usable ---]     starts at −2, ends at 14
+Second input         [---------- usable ----]  from 6 to 22
+First owner  [0,10)     [10,18) [18,26)   ...
+```
+
+Input 1 starts at (−2, −2) and has 196 valid locations. The first two usable intervals are [0,12) and [8,20). The split at 10 gives x = 10 to the second core. On this grid the point (20,20) appears in four inputs and belongs to patch 15 in the one-based display. The API uses index 14. Use `mapPoint(patch.fromBase, point)` to locate an image point and `ownedPatchPoint` to keep a single valid detection. Apply `patch.toBase` to coordinates measured from the input's top left, including the halo.
+
+## Run the two examples
+
+Unpack the [TypeScript examples](/measurements/v1/registered-example.zip) next to the [installed development package](/cli/). Run with Node.js 26.
+
+```sh
+node control.ts
+node stream.ts
+```
+
+`control.ts` compares all 80 pixels in the smaller GSF image, counts a seam point once and measures the predicted region. `stream.ts` requests 1 µm steps as `1e-6` m on each axis and sends completed regions to a sink. It reports 80 covered, zero uncovered and 16 positive pixels. To connect a different predictor, replace `classify` with an async function returning one integer label per input position. Preserve the patch ID, index and validity. This is the contract for a single intensity channel.
+
+```ts
+import type {
+  ImagePatch,
+  PatchPrediction,
+} from 'purejsimage/analysis/measurements/registered'
+
+export async function predict(
+  patch: ImagePatch,
+  classify: (input: ImagePatch) => Promise<Uint8Array>,
+): Promise<PatchPrediction> {
+  const data = await classify(patch)
+  return { id: patch.id, index: patch.index, data, valid: patch.valid }
+}
+```
+
+## Choose sampling and ownership
+
+1. Call `planPatches` on the original numeric dataset. Bind a source identity, dataset, ordered axes and fixed indices. Provide `size`, `halo` and either `stride` or `overlap`. Spacing uses `pixel` or the exact calibrated unit on both axes. The planner selects the coarsest suitable level without exceeding the requested step on either axis. Check `gridToBase` and `toLevel` for fractional or anisotropic scales.
+2. Choose channels in output order. HWC stores components together at each location. CHW stores a plane at a time. Native nearest sampling preserves labels. For fractional intensity sampling choose float32 and bilinear interpolation. Optional scaling uses a fixed gain and bias per channel. The displayed colors never enter the calculation.
+3. Iterate `readPatches` in order. For integer labels use `kind: 'labels'` and `policy: 'core'`. For scores, `mean` averages valid overlapping values outside the halos. Zero weight means no contributor. Do not interpret it as background. Output stride is one. Duplicate, missing, foreign and incorrectly shaped predictions fail.
+4. Feed `stitchPredictions` a sink that finishes writing before it resolves. Core mode emits owned rectangles. Mean mode holds a ring of rows and emits completed rows. The bounded `collectPredictions` helper keeps a full output for small comparisons. Map the output through `gridToBase` before passing a rectangle back to the [spectrometer](/scientific/registered/). A bounding rectangle includes gaps between separate objects.
+
+The planner uses the native offset and scale of an overview when its axes align with the base axes and it covers the requested centers. A shifted overview may suit a crop and miss part of the complete image. The planner skips incompatible levels.
+
+A sample is valid only if the selected channels have usable values. This includes per-channel missing markers. With edge padding, an incomplete last cell whose center lies beyond the selection repeats the nearest in-bounds sample and stays invalid. Reduce the spacing if the selection contains no centers.
+
+## Check memory and the saved arrays
+
+Set `maxWorkingBytes` for the input plan and stitcher separately. Account for both at once, plus decoder work, model buffers and any tiles retained by your sink. `maxPatches` limits enumeration. Keep concurrency at one unless the added live inputs fit. The optional decoded tile cache uses a separate byte limit counted in the plan. A bounded `maxReorder` allows early results. Wait for completion before using the output. A missing input can fail after earlier tiles have been written.
+
+The browser example saves at most 128 patch descriptions. The [example result](/measurements/v1/registered-result.zip) contains 12 patches for the small reflected GSF. `patches.npy` holds an input and validity plane for each patch. `stitch.npy` holds the stitched output and weights. Open `measurement.json` for the geometry. Run `node readback.ts registered-result` after unpacking that ZIP into `registered-result`. It verifies the control geometry and totals. The embedded inputs reproduce these deterministic predictions. Verification cannot establish the accuracy of an external model.

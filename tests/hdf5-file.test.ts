@@ -13,15 +13,16 @@ import {
   createGeneratedVariableStringDatatypeMessage,
 } from '../benchmark/hdf5/generated-dataset-fixture.ts'
 import { createGeneratedHdf5Fixture } from '../benchmark/hdf5/generated-fixture.ts'
-import { independentHdf5D6Fixture } from '../benchmark/hdf5/independent-d6-fixture.ts'
 import {
   createGeneratedSharedMessageLocator,
+  createGeneratedVersion1ObjectHeader,
   createGeneratedVersion2ObjectHeader,
   type GeneratedHdf5ObjectMessage,
 } from '../benchmark/hdf5/generated-object-fixture.ts'
 import { independentHdf5ChunkIndexFixture } from '../benchmark/hdf5/independent-chunk-fixture.ts'
+import { independentHdf5D6Fixture } from '../benchmark/hdf5/independent-d6-fixture.ts'
 import { FileSource } from '../src/node-source.ts'
-import { openHdf5File, type Hdf5Block } from '../src/scientific/formats/hdf5-file.ts'
+import { type Hdf5Block, openHdf5File } from '../src/scientific/formats/hdf5-file.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../src/source.ts'
 import {
   localPageReads,
@@ -453,29 +454,32 @@ describe('HDF5 D6 low-level file API', () => {
     broken.close()
   })
 
-  it('accepts only a bounded checksummed allocator extension without a driver', async () => {
+  it('validates padded and checksummed allocator extensions and rejects driver messages', async () => {
     const info = new Uint8Array(125)
     info.set([1, 0, 1])
     writeUint64(info, 3, 1n)
     writeUint64(info, 11, 4096n)
     writeUint64(info, 21, 800n)
     info.fill(255, 29)
-    const source = (extra: GeneratedHdf5ObjectMessage[] = [], corrupt = false) => {
+    const source = (extra: GeneratedHdf5ObjectMessage[] = [], corrupt = false, legacy = false) => {
       const file = createGeneratedHdf5Fixture({
         version: 2,
         fileBytes: 1024,
         superblockExtensionAddress: 400n,
       })
-      const ext = createGeneratedVersion2ObjectHeader([
-        { type: 0x17, flags: 0x14, data: info },
-        ...extra,
-      ])
-      if (corrupt) ext[12] = 0xff
+      const make = legacy
+        ? createGeneratedVersion1ObjectHeader
+        : createGeneratedVersion2ObjectHeader
+      const ext = make([{ type: 0x17, flags: 0x14, data: info }, ...extra])
+      if (corrupt) ext[legacy ? ext.length - 1 : 12] = 0xff
       file.bytes.set(ext, 400)
       return new MemorySource(file.bytes)
     }
     const file = await openHdf5File(source())
     file.close()
+    const padded = await openHdf5File(source([], false, true))
+    padded.close()
+    await expect(openHdf5File(source([], true, true))).rejects.toThrow('padding')
     await expect(openHdf5File(source([], true))).rejects.toThrow('checksum')
     for (const type of [0x14, 0x17, 0x42]) {
       await expect(openHdf5File(source([{ type, data: new Uint8Array(8) }]))).rejects.toThrow(
@@ -487,6 +491,7 @@ describe('HDF5 D6 low-level file API', () => {
     info[1] = 0
     writeUint64(info, 29, 2000n)
     await expect(openHdf5File(source())).rejects.toThrow('free-space manager')
+    await expect(openHdf5File(source([], false, true))).rejects.toThrow('free-space manager')
   })
 
   it('describes and lists graph objects without exposing a package entry point', async () => {

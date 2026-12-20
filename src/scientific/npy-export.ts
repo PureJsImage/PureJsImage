@@ -80,7 +80,9 @@ const describe = (
 /** Internal NumPy v1 encoder for row-major planes and measurement stacks.
  * Pass zero payload bytes to obtain just the exact header for validation. */
 export function allocateNpy(sampleType: RasterSampleType, shape: readonly number[], bytes: number) {
-  const header = `{'descr': '${numpyDtypes[sampleType]}', 'fortran_order': False, 'shape': (${shape.join(', ')}), }`
+  // Python parses (n) as an integer. A vector needs a one-element tuple.
+  const dimensions = shape.length === 1 ? `${shape[0]},` : shape.join(', ')
+  const header = `{'descr': '${numpyDtypes[sampleType]}', 'fortran_order': False, 'shape': (${dimensions}), }`
   const offset = Math.ceil((10 + header.length + 1) / 64) * 64
   const npy = new Uint8Array(offset + bytes)
   npy.set([147, 78, 85, 77, 80, 89, 1, 0])

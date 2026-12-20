@@ -1,3 +1,4 @@
+import { decodePackBits } from './packbits.ts'
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type {
   DecodeRequest,
@@ -1975,40 +1976,6 @@ const describeTiff = async (
   const graph = await readTiffIfdGraph(source, limits)
   const selected = await selectTiffIfd(source, graph, options)
   return describeTiffIfd(source, limits, graph, selected, options, 'pixels')
-}
-
-const decodePackBits = (encoded: Uint8Array, expectedBytes: number): Uint8Array => {
-  const output = new Uint8Array(expectedBytes)
-  let sourceOffset = 0
-  let outputOffset = 0
-  while (sourceOffset < encoded.byteLength && outputOffset < expectedBytes) {
-    const controlByte = encoded[sourceOffset]
-    if (controlByte === undefined) break
-    sourceOffset += 1
-    const control = controlByte > 127 ? controlByte - 256 : controlByte
-    if (control >= 0) {
-      const count = control + 1
-      if (sourceOffset + count > encoded.byteLength || outputOffset + count > expectedBytes) {
-        throw truncatedInput('TIFF PackBits literal run exceeds its strip')
-      }
-      output.set(encoded.subarray(sourceOffset, sourceOffset + count), outputOffset)
-      sourceOffset += count
-      outputOffset += count
-    } else if (control >= -127) {
-      const value = encoded[sourceOffset]
-      const count = 1 - control
-      if (value === undefined || outputOffset + count > expectedBytes) {
-        throw truncatedInput('TIFF PackBits repeat run exceeds its strip')
-      }
-      output.fill(value, outputOffset, outputOffset + count)
-      sourceOffset += 1
-      outputOffset += count
-    }
-  }
-  if (outputOffset !== expectedBytes) {
-    throw truncatedInput(`TIFF PackBits produced ${outputOffset} of ${expectedBytes} bytes`)
-  }
-  return output
 }
 
 class LzwBitReader {

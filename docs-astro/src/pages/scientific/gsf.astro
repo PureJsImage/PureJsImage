@@ -45,5 +45,6 @@ for await (const block of dataset.readPlane(&#123; displayAxes: ['x', 'y'], fixe
 <h2>Display rendering</h2><p><code>renderScientificPlane()</code> maps the quantitative values into RGB display blocks. Percentiles use bounded approximate sampling. Relief is display hillshading, not a quantitative surface-slope measurement. The current relief calculation uses sample coordinates and does not apply physical X/Y spacing.</p>
 <h2>Unsupported features</h2><p>Multiple fields, alternate sample types, compressed wrappers, charting, contour plots, and AFM analysis are not implemented. Extra trailing bytes and malformed headers reject.</p>
 <h2>Official specification</h2><p><a href="https://gwyddion.net/documentation/user-guide-en/gsf.html">Gwyddion Simple Field 1.0 specification</a></p>
+<p>In the development build, <a href="/scientific/registered/">measure an EDS spectrum on a GSF image</a>. The example uses a known reflection and calibrated micrometer axes.</p>
 <p><a href="../">Scientific Raster Explorer</a> · <a href="../envi/">ENVI guide</a> · <a href="../fits/">FITS guide</a> · <a href="../../api/#scientific">API</a></p>
 </article></div></main></SiteLayout>

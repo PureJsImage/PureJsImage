@@ -7,6 +7,11 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 20, [registered measurements](#registered-measurements-december-20-2026).
+  Use direct sums for complete native unsigned maps inside the safe
+  integer range. Keep the decoded patch cache explicit and private
+  to each iterator. The full CMU example needed 130 JPEG decodes.
+
 - December 19, [WDF window reads](#wdf-window-reads-december-19-2026).
   Keep bounded interleaved reads for WDF maps and ENVI BIP. The 64-channel
   StreamLine sum took 45 logical reads and matched the independent reference.
@@ -20156,3 +20161,107 @@ bytes, including 155,553 bytes of ArrayBuffers. NumPy checked the values
 and masks separately. Every run matched the SHA-256 of the verified
 `values.npy` followed by `mask.npy`,
 `cc4f1d4314e67d701bf4ed08a86b4f68f8c59b77829d33e06794e56e92aaeca0`.
+
+## Registered measurements, December 20, 2026
+
+### REG-001. Establish the direct patch control, 03:00 UTC
+
+Library `3a04093d`, Node 26.15.0, Linux x64, Intel i7-10700.
+Run `node --expose-gc --cpu-prof benchmark/scientific/run-registered.ts DIR svs small direct`
+with the materialized scientific corpus. The first 503 × 457 pixels of CMU-1
+Small Region need six distinct 240 × 240 tiles. Reading 36 patches of 128 × 128
+pixels triggered 72 tile decodes per pass in `src/pathology/aperio-svs.ts`.
+The warm encoded cache hit all 72 requests. Rendering RGB rows, baseline JPEG
+decoding and extraction dominated the profile. Both passes gave the same
+229,871 pixels with weight one. Cold 188.89 ms, warm 169.46 ms with profiling.
+This is a neutral control with one process and no paired delta or MAD.
+Artifacts are `.tmp/hillclimb/registered/{first.json,direct.cpuprofile}`.
+Test explicit bounded reuse on this grid and the entire slide next.
+
+### REG-002. Reuse decoded tiles, 03:01 UTC
+
+The same control and processor as REG-001 with a working copy over
+`3a04093d`. Use a private tile runtime per patch iterator in
+`src/analysis/registered/patch-cache.ts`. Cache 240 × 240 tiles with a
+4 MiB runtime ceiling including in-flight work. The same command with
+`small cached` gave 6 misses, 66 hits, 1,267,200 managed bytes at peak
+and an identical output hash. Cold 119.13 ms, warm 102.89 ms, process
+peak 122,814,464 bytes. The profile overhead on the original control and
+one run make the timing inconclusive. No paired delta or MAD. Retain
+for paired runs. Artifact `.tmp/hillclimb/registered/cached.json`.
+
+### REG-003. Seven alternating pairs, 03:07 UTC
+
+Same revision, CPU and Node as REG-001. Compare pixel and grouped (256-wide
+maximum) reads of the first band reflected onto the map. Two overlapping
+windows [90,180] and [140,290]. Compare direct and 4 MiB runtime cached
+CMU extraction plus reconstruction. See `benchmark/scientific/run-registered.ts`
+and `.tmp/hillclimb/registered/paired`. All 140 processes and both phases
+matched masks, spectra and windows or tile coordinates, values and weights.
+Times below are median ms ± MAD. Delta is the median of paired percentages.
+
+| Input | First to second, cold | Delta | First to second, warm | Delta |
+| --- | --- | ---: | --- | ---: |
+| SVS 503 × 457 | 191.12 ± 1.49 to 122.91 ± 4.28 | −36.37% | 166.92 ± 2.00 to 103.78 ± 3.10 | −38.94% |
+| SVS all 1,036 patches | 5,970.58 ± 58.20 to 1,845.80 ± 15.94 | −70.12% | 5,951.92 ± 68.36 to 1,807.63 ± 25.15 | −69.75% |
+| BCF dense | 35.61 ± 0.32 to 44.05 ± 0.81 | +23.42% | 33.85 ± 0.61 to 34.78 ± 0.90 | −0.13% |
+| BCF sparse | 9.91 ± 0.12 to 12.25 ± 0.51 | +14.80% | 14.69 ± 0.75 to 14.66 ± 0.24 | +1.37% |
+| EDAX dense | 51.61 ± 1.15 to 51.58 ± 1.40 | −0.21% | 46.04 ± 0.48 to 43.71 ± 0.68 | −6.23% |
+| EDAX sparse | 12.23 ± 0.32 to 9.79 ± 0.12 | −18.37% | 9.33 ± 0.28 to 8.06 ± 0.31 | −17.82% |
+
+SVS reuse is material. Keep opt-in only. Whole-slide peak RSS fell from
+212.62 to 163.66 MiB cold and 223.82 to 187.00 MiB after the repeat.
+Warm file reads fell from 439 to 130. EDAX grouping is useful for I/O
+but retains a 630,060-byte expanded row on dense and sparse selections.
+Reject expanded grouping as a BCF speed optimization. It still unpacks
+one record per pixel and repeatedly copies 2,048 bins. Test a direct
+unsigned sum in `src/analysis/registered/counts.ts` on the same selections.
+
+### REG-004. Direct native accumulation, 03:11 UTC
+
+Working copy `3a04093d` plus REG-003, calculation fingerprint begins
+`ab59f54b`. With only complete unsigned spans, a safe bound on every
+sum and no sample consumer, sum directly into the output once. Keep
+the checked path for masked, potentially overflowing or emitted values.
+Seven interleaved triples (old grouped, pixel, direct grouped) alternating
+the first and last. All 168 paired processes agreed with REG-003.
+Raw data under `.tmp/hillclimb/registered/direct`. Same machine and runner.
+
+| Grouped | Cold ms ± MAD | Paired | Warm ms ± MAD | Paired |
+| --- | --- | ---: | --- | ---: |
+| BCF dense | 42.91 ± 1.52 to 35.09 ± 0.10 | −20.91% | 33.00 ± 2.97 to 18.96 ± 0.47 | −46.14% |
+| BCF sparse | 11.48 ± 1.05 to 6.35 ± 0.06 | −38.56% | 14.52 ± 0.22 to 6.28 ± 0.29 | −57.30% |
+| EDAX dense | 49.62 ± 0.53 to 29.64 ± 0.60 | −40.13% | 43.41 ± 0.73 to 10.38 ± 0.41 | −75.80% |
+| EDAX sparse | 9.85 ± 0.24 to 5.98 ± 0.19 | −38.06% | 8.20 ± 0.21 to 4.36 ± 0.16 | −46.73% |
+
+Material over expanded groups. Keep. Dense owned arrays fell to 24,606
+from 516,156 bytes on BCF and to 30,030 from 630,060 on EDAX. Warm
+process peaks were 112.45 and 112.50 MiB. Direct pixel BCF was still
+faster at 17.50 ± 0.08 cold and 13.65 ± 0.16 warm. That suggests
+moving the sum out of the large async function and timing it separately.
+
+### REG-005. Synchronous sum loop, 03:16 UTC
+
+On the REG-004 inputs and machine, compare the sum inside the async
+function with a synchronous loop over one borrowed span. Same order,
+limits and sample checks, now with the calculation fingerprint
+`36b300c0`. Seven alternating triples in `.tmp/hillclimb/registered/sum`.
+All 168 processes matched the prior signatures. No cache of detector
+pixels. The comparison excludes hash and open time in all arms.
+
+| Grouped | Cold ms ± MAD | Paired | Warm ms ± MAD | Paired |
+| --- | --- | ---: | --- | ---: |
+| BCF dense | 34.92 ± 1.07 to 17.31 ± 0.19 | −49.02% | 18.49 ± 0.46 to 11.97 ± 0.16 | −28.10% |
+| BCF sparse | 6.29 ± 0.03 to 5.53 ± 0.08 | −12.59% | 5.86 ± 0.22 to 1.87 ± 0.05 | −67.88% |
+| EDAX dense | 29.09 ± 0.30 to 13.08 ± 0.17 | −55.70% | 10.41 ± 0.37 to 11.33 ± 0.17 | +9.38% |
+| EDAX sparse | 5.87 ± 0.14 to 5.35 ± 0.11 | −9.81% | 4.22 ± 0.07 to 3.78 ± 0.16 | −10.10% |
+
+Material on the cumulative stack, including the warm EDAX repeat
+(43.41 ms with expansion). Keep one synchronous loop for both readers.
+There is a cost of 0.03 to 0.04 ms on the warm single pixel relative
+to REG-004, and the dense warm EDAX cost increased in all seven
+pairs relative to REG-004. Avoid a per-VM strategy switch. Compared
+to single-pixel calls with the same loop, grouped dense BCF was
+13.89% faster cold and 25.54% faster warm, EDAX 59.14% and 57.12%.
+All four comparisons favored grouping in 7/7 pairs. Peak process RSS
+through the repeat was 109.96 MiB for BCF and 109.73 MiB for EDAX.

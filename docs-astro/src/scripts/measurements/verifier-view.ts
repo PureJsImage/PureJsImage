@@ -1,5 +1,5 @@
 import type { MeasurementVerification } from '../../../../src/analysis/measurements/index.ts'
-import type { BundleView, VerificationMode } from './verifier-types.ts'
+import type { BundleView, PairView, VerificationMode } from './verifier-types.ts'
 
 export function element(id: string) {
   const item = document.getElementById(`mv-${id}`)
@@ -84,16 +84,7 @@ const number = (value: number) => value.toLocaleString('en-US')
 function provenance(view: BundleView) {
   const { producer, verifier } = view.integrity
   const { files, reads, kernelBytes, reader, summary, selection } = view
-  const size = files.reduce((total, file) => total + file.size, 0)
-  element('files-label').textContent =
-    `File manifest · ${files.length} files · ${number(size)} bytes`
-  facts(
-    'manifest',
-    files.map(({ name, size, digest }) => [
-      name,
-      `${number(size)} bytes · ${digest ? `SHA-256 ${digest}` : 'Completion record'}`,
-    ]),
-  )
+  evidenceTables(files, reads)
   facts('provenance', [
     ['Artifact', `${view.profile} v${summary.schemaVersion}`],
     ['Saved by', `PureJsImage ${producer.packageVersion} · ${producer.buildFingerprint}`],
@@ -109,15 +100,6 @@ function provenance(view: BundleView) {
         [`Source · ${id}`, `${number(size)} bytes · SHA-256 ${digest}`] as const,
     ),
   ])
-  const body = element('reads')
-  body.replaceChildren()
-  for (const row of reads) {
-    const tr = document.createElement('tr')
-    tr.insertCell().textContent = names.get(row.phase) ?? row.phase
-    tr.insertCell().textContent = number(row.reads)
-    tr.insertCell().textContent = number(row.bytes)
-    body.append(tr)
-  }
   const logical = reads.reduce((total, step) => total + step.bytes, 0)
   element('cost').textContent =
     `Recorded run · ${number(logical)} logical source bytes, including both identity passes. The numerical kernel used ${number(kernelBytes)} managed bytes at peak. Network transfer and process memory are unknown.`
@@ -330,4 +312,88 @@ export function showResult(view: BundleView, url: string) {
       : 'Choose original'
   provenance(view)
   showPixel(view)
+}
+
+function evidenceTables(files: BundleView['files'], reads: BundleView['reads']) {
+  const size = files.reduce((total, file) => total + file.size, 0)
+  element('files-label').textContent =
+    `File manifest · ${files.length} files · ${number(size)} bytes`
+  facts(
+    'manifest',
+    files.map(({ name, size, digest }) => [
+      name,
+      `${number(size)} bytes · ${digest ? `SHA-256 ${digest}` : 'Completion record'}`,
+    ]),
+  )
+  const body = element('reads')
+  body.replaceChildren()
+  for (const row of reads) {
+    const tr = document.createElement('tr')
+    tr.insertCell().textContent = names.get(row.phase) ?? row.phase
+    tr.insertCell().textContent = number(row.reads)
+    tr.insertCell().textContent = number(row.bytes)
+    body.append(tr)
+  }
+}
+
+export function showPair(view: PairView, url: string) {
+  const {
+    integrity: { summary, replay, producer, verifier },
+    job,
+  } = view
+  const image = element('pair-mask')
+  if (image instanceof HTMLImageElement) image.src = url
+  element('pair').hidden = false
+  element('evidence').hidden = false
+  element('pair-total').textContent =
+    `${number(summary.total)} counts · ${number(summary.included)} native centers`
+  const patch = summary.patches
+  const { x, y, width, height } = summary.bounds
+  facts('pair-summary', [
+    [
+      'Mask',
+      `${width} × ${height} from (${x}, ${y}) · ${summary.outsideRoi} outside the region${summary.outsideOverlap ? ` · ${summary.outsideOverlap} outside overlap` : ''}`,
+    ],
+    [
+      'Detector indices',
+      view.positions.join(' ') + (summary.included > view.positions.length ? ' …' : ''),
+    ],
+    ...summary.windows.map((w) => [w.name, `${number(w.counts)} counts`] as const),
+    [
+      'Patches',
+      patch
+        ? `${patch.count} · ${patch.covered} covered · ${patch.positive} positive`
+        : 'None saved',
+    ],
+  ])
+  facts('recipe', [
+    ['Image → detector', job.alignment.forward.join(', ')],
+    ['Evidence', `${job.request.alignment.kind} · physical alignment unverified`],
+    ['Image region', JSON.stringify(job.request.recipe.roi)],
+    ...job.windows.map(
+      (w) => [w.name, `${w.from} through ${w.to} ${w.unit} · ${w.indices.length} bins`] as const,
+    ),
+  ])
+  facts('provenance', [
+    ['Image', `${job.image.identity.reader.id} · ${job.image.identity.datasetId}`],
+    ['Detector', `${job.detector.identity.reader.id} · ${job.detector.identity.datasetId}`],
+    ['Saved by', producer.buildFingerprint],
+    ['Verifier', verifier.buildFingerprint],
+    ...view.resources.map((r) => [r.id, `${number(r.size)} bytes · SHA-256 ${r.digest}`] as const),
+  ])
+  evidenceTables(view.files, view.reads)
+  element('cost').textContent =
+    `The detector required ${number(job.costs.detectorCalls)} spans and ${number(job.costs.transferBytes)} source bytes after opening. Both identity scans are separate.`
+  const picker = input('original-input')
+  picker.removeAttribute('webkitdirectory')
+  picker.multiple = true
+  button('original-open').textContent = 'Choose original files'
+  element('original-hint').textContent =
+    'Select the original files together, including the same image and calibration companions.'
+  if (replay.reason || replay.subset !== 'available') {
+    status('subset', 'Unavailable')
+    element('subset-hint').textContent =
+      replay.reason ?? 'No samples saved. Use the original files.'
+  }
+  if (replay.reason) status('original', 'Unavailable')
 }

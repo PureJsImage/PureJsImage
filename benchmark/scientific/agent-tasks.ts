@@ -1,6 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { sparseBcf, uncalibratedBcf } from '../../tests/helpers/bcf.ts'
+import {
+  isRegisteredTask,
+  pairInstructions,
+  type RegisteredTask,
+  stagePair,
+} from './registered-tasks.ts'
 
 export const tasks = ['raman', 'eds-a', 'eds-b', 'eds-c', 'ndvi', 'stack'] as const
 export type Task = (typeof tasks)[number]
@@ -103,7 +109,7 @@ ${deliverable}`
 const fixtures = resolve(import.meta.dirname, '../../tests/fixtures')
 const tile = 'GRANULE/L2A_T10SEG_A000001_20250304T000000'
 
-export async function stage(task: Task, work: string, neutral = false) {
+export async function stage(task: Task | RegisteredTask, work: string, neutral = false) {
   await mkdir(join(work, 'answer'), { recursive: true })
   let inputBytes = 0
   async function save(name: string, data: Uint8Array) {
@@ -112,7 +118,8 @@ export async function stage(task: Task, work: string, neutral = false) {
     await writeFile(path, data, { flag: 'wx' })
     inputBytes += data.length
   }
-  if (task === 'ndvi') {
+  if (isRegisteredTask(task) && task !== 'pair-partial') await stagePair(task, save)
+  else if (task === 'ndvi') {
     for (const name of [
       'MTD_MSIL2A.xml',
       `${tile}/MTD_TL.xml`,
@@ -124,11 +131,13 @@ export async function stage(task: Task, work: string, neutral = false) {
   } else {
     const name = task === 'stack' ? 'channels.lif' : task === 'raman' ? 'raman.wdf' : 'bcf-map.bcf'
     const bytes = await readFile(join(fixtures, 'scientific-containers', name))
-    if (task === 'eds-a') await save('map.bcf', sparseBcf(bytes))
+    if (task === 'eds-a' || task === 'pair-partial') await save('map.bcf', sparseBcf(bytes))
     else if (task === 'eds-c') await save('map.bcf', uncalibratedBcf(bytes))
     else await save(task === 'eds-b' ? 'map.bcf' : name, bytes)
   }
-  const prompt = `${neutral ? neutralIntro : common}\n\n${instructions(task, neutral)}\n`
+  const prompt = isRegisteredTask(task)
+    ? pairInstructions(task)
+    : `${neutral ? neutralIntro : common}\n\n${instructions(task, neutral)}\n`
   await writeFile(join(work, 'TASK.md'), prompt, { flag: 'wx' })
   return { inputBytes, promptBytes: Buffer.byteLength(prompt) }
 }

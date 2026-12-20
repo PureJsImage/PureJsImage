@@ -58,26 +58,18 @@ export const gsfReader: ScientificReader = Object.freeze({
     const dataset = descriptorWithFormatMetadata(
       toScientificDataset(legacy, {
         calibrationEvidence: {
-          ...(legacy.physicalSizeX === undefined
-            ? {}
-            : {
-                x: {
-                  kind: 'derived' as const,
-                  resourceId: context.primary.id,
-                  locator: 'gsf:header:XReal,XRes,XOffset,XYUnits',
-                  formula: 'gsf-extent-per-sample-v1',
-                },
-              }),
-          ...(legacy.physicalSizeY === undefined
-            ? {}
-            : {
-                y: {
-                  kind: 'derived' as const,
-                  resourceId: context.primary.id,
-                  locator: 'gsf:header:YReal,YRes,YOffset,XYUnits',
-                  formula: 'gsf-extent-per-sample-v1',
-                },
-              }),
+          x: {
+            kind: 'derived',
+            resourceId: context.primary.id,
+            locator: 'gsf:header:XReal,XRes,XOffset,XYUnits',
+            formula: 'gsf-pixel-center-v2',
+          },
+          y: {
+            kind: 'derived',
+            resourceId: context.primary.id,
+            locator: 'gsf:header:YReal,YRes,YOffset,XYUnits',
+            formula: 'gsf-pixel-center-v2',
+          },
         },
       }),
       'purejsimage:gsf',

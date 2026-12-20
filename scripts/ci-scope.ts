@@ -74,13 +74,15 @@ const isMeasurementDemo = (path: string) =>
   path.startsWith('docs-astro/public/measurements/') ||
   path.startsWith('docs-astro/src/data/measurement-') ||
   path === 'docs-astro/src/layouts/MeasurementLayout.astro' ||
-  /^docs-astro\/src\/components\/(MeasurementVerifier|SpectralWorkbench|StackConversionLab)\.astro$/u.test(
+  /^docs-astro\/src\/components\/(MeasurementVerifier|RegisteredWorkbench|SpectralWorkbench|StackConversionLab)\.astro$/u.test(
     path,
   ) ||
-  /^docs-astro\/src\/pages\/scientific\/(raman|eds|measurements|ome-zarr-writing|reproducibility)\.astro$/u.test(
+  /^docs-astro\/src\/pages\/scientific\/(raman|eds|registered|measurements|ome-zarr-writing|reproducibility)\.astro$/u.test(
     path,
   ) ||
   path === 'docs-astro/src/styles/spectral-workbench.css' ||
+  path === 'docs-astro/src/styles/registered.css' ||
+  path === 'scripts/registered-site-samples.ts' ||
   path === 'scripts/measurement-site-samples.ts'
 
 export const ciPlan = (paths: readonly string[]) => {

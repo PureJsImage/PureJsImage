@@ -116,7 +116,91 @@ function verifyCli(directory: string, bundle: string, embedded: boolean) {
   }
 }
 
-test('exchange embedded and reference Raman results with the installed CLI and every browser', async ({
+async function registeredRoundTrip(page: Page, directory: string, browserName: string) {
+  const path = (name: string) => join(directory, name)
+  const base = resolve('benchmark/.tmp/docs-site/measurements/v1')
+  const original = readZip(await readFile(join(base, 'registered-example.zip')))
+  const names = ['A/map.spd', 'A/map.spc', 'A/field.ipr', 'A/image.gsf']
+  await mkdir(path('A'))
+  for (const name of names) {
+    const data = original.get(name)
+    if (!data) throw new Error('Missing example file')
+    await writeFile(path(name), data)
+  }
+  await page.goto('/scientific/registered/')
+  await expect(page.locator('#rm-total-A')).toHaveText('704')
+  for (const name of ['request', 'plan', 'save']) {
+    const downloading = page.waitForEvent('download')
+    await page.locator(`#rm-${name}`).click()
+    await (await downloading).saveAs(
+      path(name === 'save' ? 'result.zip' : `registered-${name}.json`),
+    )
+  }
+  const args = [
+    '--registered',
+    '--reader',
+    'edax',
+    '--input',
+    'A/map.spd',
+    '--image',
+    'A/image.gsf',
+    '--spc',
+    'A/map.spc',
+    '--ipr',
+    'A/field.ipr',
+  ]
+  const job: unknown = JSON.parse(
+    cli(directory, 'plan', ...args, '--request', 'registered-request.json'),
+  )
+  expect(job).toEqual(JSON.parse(await readFile(path('registered-plan.json'), 'utf8')))
+  const files = readZip(await readFile(path('result.zip')))
+  await extract(files, path('web result'))
+  for (const mode of ['subset', 'original']) {
+    const check: unknown = JSON.parse(
+      cli(
+        directory,
+        'verify',
+        '--mode',
+        mode,
+        '--bundle',
+        'web result',
+        ...(mode === 'original' ? args : []),
+      ),
+    )
+    expect(check).toMatchObject({
+      verified: true,
+      mode,
+      summary: { total: 748, included: 4, patches: { covered: 80, positive: 16 } },
+    })
+  }
+  cli(
+    directory,
+    'run',
+    ...args,
+    '--plan',
+    'registered-plan.json',
+    '--output',
+    'cli result',
+    '--embed-subset',
+  )
+  const fromCli = await readdir(path('cli result'))
+  expect(fromCli.sort()).toEqual([...files.keys()].sort())
+  for (const name of fromCli)
+    expect(await readFile(path(`cli result/${name}`)), name).toEqual(files.get(name))
+  const root = process.env.PUREJSIMAGE_MEASUREMENT_EXPORTS
+  if (root) await extract(files, join(root, browserName, 'registered'))
+  await page.goto('/scientific/reproducibility/')
+  await expect(page.locator('#mv-integrity')).toHaveText('Verified')
+  await page.locator('#mv-input').setInputFiles(fromCli.map((name) => path(`cli result/${name}`)))
+  await expect(page.locator('#mv-pair-summary')).toContainText('(2, 1) (3, 1) (2, 2) (3, 2)')
+  await expect(page.locator('#mv-pair-summary')).toContainText('12 · 80 covered · 16 positive')
+  await page.locator('#mv-replay').click()
+  await expect(page.locator('#mv-subset')).toHaveText('Verified')
+  await page.locator('#mv-original-input').setInputFiles(names.map(path))
+  await expect(page.locator('#mv-original')).toHaveText('Verified')
+}
+
+test('exchange Raman and registered results with the installed CLI and browsers', async ({
   page,
   browser,
   browserName,
@@ -127,6 +211,7 @@ test('exchange embedded and reference Raman results with the installed CLI and e
   const source = path('raman.wdf')
   try {
     await install(directory)
+    await registeredRoundTrip(page, directory, browserName)
     await page.goto('/scientific/raman/')
     await expect(page.locator('#sp-run')).toBeEnabled()
     await page.locator('#sp-example').selectOption('raman.wdf')

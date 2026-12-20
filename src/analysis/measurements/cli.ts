@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
+import { isRegisteredMeasurement, verifyRegisteredMeasurement } from '../registered/bundle.ts'
 import { openMeasurementBundle } from './bundle.ts'
 import { readJobJson } from './directory.ts'
 import {
@@ -16,15 +17,25 @@ import { resolveMeasurementLimits, savedLimits } from './source.ts'
 import { verifyOpenedMeasurement } from './verify.ts'
 
 const sourceFlags = '--reader wdf|bcf|envi|sentinel2 --input FILE [--limits LIMITS.json]'
+const registeredFlags =
+  '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
 const exampleInput = '--reader wdf --input raman.wdf'
 const usage = {
   inspect: {
-    commands: [`inspect ${sourceFlags} [--verbose]`],
+    commands: [
+      `inspect ${sourceFlags} [--verbose]`,
+      `inspect ${registeredFlags}`,
+      'inspect --reader mla-xpoints --input FILE [--jkf FILE]',
+      'inspect --reader tofwerk --input FILE',
+    ],
     examples: [`purejsimage inspect ${exampleInput} --verbose`],
     result: 'Check datasets, calibration, raw reads, missing companions and available operations.',
   },
   plan: {
-    commands: [`plan ${sourceFlags} --request REQUEST.json`],
+    commands: [
+      `plan ${sourceFlags} --request REQUEST.json`,
+      `plan ${registeredFlags} --request REQUEST.json`,
+    ],
     examples: [
       `purejsimage plan ${exampleInput} --request raman.json > job.json 2> diagnostic.json`,
     ],
@@ -32,13 +43,17 @@ const usage = {
       'On success review the region, channels, read budgets and both identity passes in job.json. On failure read diagnostic.json. The plan file will be empty.',
   },
   run: {
-    commands: [`run ${sourceFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`],
+    commands: [
+      `run ${sourceFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`,
+      `run ${registeredFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`,
+    ],
     examples: [`purejsimage run ${exampleInput} --plan job.json --output result --embed-subset`],
     result: 'Create a new result directory. Add --embed-subset to include selected native samples.',
   },
   verify: {
     commands: [
       'verify --bundle DIRECTORY --mode integrity|subset',
+      `verify --bundle DIRECTORY --mode original ${registeredFlags}`,
       `verify --bundle DIRECTORY --mode original ${sourceFlags}`,
     ],
     examples: [
@@ -72,6 +87,12 @@ function help(action?: keyof typeof usage) {
 const string = { type: 'string' } as const
 const flags = {
   help: { type: 'boolean', short: 'h' },
+  registered: { type: 'boolean' },
+  spc: string,
+  ipr: string,
+  'ipr-sha256': string,
+  jkf: string,
+  image: string,
   reader: string,
   input: string,
   request: string,
@@ -115,6 +136,10 @@ async function command(args: string[], signal: AbortSignal) {
     throw invalidInput('Choose --mode integrity, subset or original')
   const source = action !== 'verify' || mode === 'original'
   const allowed = new Set(source ? ['reader', 'input', 'limits'] : [])
+  const registered = values.reader === 'edax' || values.registered || !!values.image
+  if (source && registered)
+    for (const key of ['registered', 'image', 'spc', 'ipr', 'ipr-sha256']) allowed.add(key)
+  if (action === 'inspect' && values.reader === 'mla-xpoints') allowed.add('jkf')
   const parameters = {
     inspect: ['verbose'],
     plan: ['request'],
@@ -131,7 +156,21 @@ async function command(args: string[], signal: AbortSignal) {
       ? await readMeasurementDirectory(required(values.bundle, 'bundle'), { signal })
       : undefined
   if (files && (mode === 'integrity' || mode === 'subset'))
-    return verifyMeasurement(files, { mode, signal })
+    return isRegisteredMeasurement(files)
+      ? verifyRegisteredMeasurement(files, { mode, signal })
+      : verifyMeasurement(files, { mode, signal })
+  if (action === 'inspect' && (values.reader === 'mla-xpoints' || values.reader === 'tofwerk')) {
+    if (values.limits || registered)
+      throw invalidInput('Use --input for instrument inspection. Only MLA accepts --jkf.')
+    return (await import('../registered/node.ts')).inspectInstrument(
+      values.reader,
+      required(values.input, 'input'),
+      values.jkf,
+      { signal },
+    )
+  }
+  if (registered || (files && isRegisteredMeasurement(files)))
+    return (await import('../registered/node.ts')).registeredCommand(action, values, files, signal)
   if (
     values.reader !== 'wdf' &&
     values.reader !== 'bcf' &&

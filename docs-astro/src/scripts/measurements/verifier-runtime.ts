@@ -6,19 +6,27 @@ import {
   requireFile,
 } from '../../../../src/analysis/measurements/bundle.ts'
 import {
+  type MeasurementFiles,
   type MeasurementInput,
   openMeasurement,
 } from '../../../../src/analysis/measurements/index.ts'
 import { savedLimits } from '../../../../src/analysis/measurements/source.ts'
 import { verifyOpenedMeasurement } from '../../../../src/analysis/measurements/verify.ts'
+import {
+  isRegisteredMeasurement,
+  openRegisteredBundle,
+  verifyRegisteredMeasurement,
+} from '../../../../src/analysis/registered/index.ts'
 import { ImageError, invalidInput } from '../../../../src/errors.ts'
 import { finiteNumber, recordValue, requiredString } from '../../../../src/scientific/dataset.ts'
 import { normalizeScientificRelativeName } from '../../../../src/scientific/reader.ts'
 import { BlobSource } from '../../../../src/source.ts'
 import { maxZipBytes, readZip } from './archive.ts'
+import { openPair } from './registered-input.ts'
 import type {
   BundleInput,
   BundleView,
+  PairView,
   Pixel,
   SourceFile,
   VerificationMode,
@@ -28,6 +36,7 @@ import { verifierCommand } from './worker-commands.ts'
 
 type Saved = Awaited<ReturnType<typeof openMeasurementBundle>>
 let current: Saved | undefined
+let registered: MeasurementFiles | undefined
 const send = (reply: VerifierReply) => self.postMessage(reply)
 
 async function load(input: BundleInput) {
@@ -83,9 +92,7 @@ function pixel(saved: Saved, x: number, y: number): Pixel {
   return { x, y, values, samples, sceneClass }
 }
 
-async function describe(saved: Saved): Promise<BundleView> {
-  const integrity = await verifyOpenedMeasurement(saved, { mode: 'integrity' })
-  const { files, definition, identity, summary } = saved
+function describeFiles(files: MeasurementFiles, steps: string[]) {
   // Both envelopes and all numerical arrays have already passed the library's integrity check.
   const manifest = recordValue(
     parseMeasurementJson(requireFile(files, 'measurement.json')),
@@ -97,6 +104,99 @@ async function describe(saved: Saved): Promise<BundleView> {
   )
   const index = recordValue(manifest.files, 'Payload index')
   const phases = recordValue(manifest.observed, 'Read counts')
+  return {
+    preview: new Blob([Uint8Array.from(requireFile(files, 'preview.bmp'))], { type: 'image/bmp' }),
+    files: [...files]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, data]) => {
+        const entry = name === 'measurement.json' ? completion.manifest : index[name]
+        const digest =
+          name === 'complete.json'
+            ? ''
+            : requiredString(recordValue(entry, 'File').sha256, 'Digest')
+        return { name, size: data.byteLength, digest }
+      }),
+    reads: steps.map((phase) => {
+      const step = recordValue(phases[phase], phase)
+      return {
+        phase,
+        bytes: finiteNumber(step.bytes, 'Bytes'),
+        reads: finiteNumber(step.reads, 'Reads'),
+      }
+    }),
+    profile: requiredString(manifest.profile, 'Profile'),
+    phases,
+  }
+}
+
+async function describePair(files: MeasurementFiles): Promise<PairView> {
+  const {
+    arrays,
+    prepared: { job },
+  } = await openRegisteredBundle(files)
+  const integrity = await verifyRegisteredMeasurement(files, { mode: 'integrity' })
+  const { x, y, width } = job.region.bounds
+  const positions: string[] = []
+  for (let i = 0; i < arrays.mask.length && positions.length < 32; i++)
+    if (arrays.mask[i]) positions.push(`(${x + (i % width)}, ${y + Math.floor(i / width)})`)
+  const resources = new Map(
+    [...job.image.identity.resources, ...job.detector.identity.resources].map((r) => [
+      r.id,
+      r.identity,
+    ]),
+  )
+  const {
+    preview,
+    files: listed,
+    reads,
+  } = describeFiles(files, ['metadata', 'identity', 'execution', 'secondIdentity'])
+  return {
+    job,
+    integrity,
+    positions,
+    preview,
+    files: listed,
+    reads,
+    resources: Array.from(resources, ([id, source]) => {
+      if (source.kind !== 'content') throw invalidInput('Expected a content identity.')
+      return { id, size: source.size, digest: source.digest }
+    }),
+  }
+}
+
+async function checkPair(files: MeasurementFiles, originals: readonly SourceFile[]) {
+  const {
+    prepared: { job },
+  } = await openRegisteredBundle(files)
+  const ipr = job.detector.identity.resources.find((r) => r.id === 'parameters')?.identity
+  const session = await openPair(
+    originals.map((r) => r.file),
+    { limits: savedLimits(job) },
+    ipr?.kind === 'content' ? ipr.digest : undefined,
+  )
+  try {
+    return await verifyRegisteredMeasurement(files, { mode: 'original', source: session })
+  } finally {
+    await session.close()
+  }
+}
+
+async function describe(saved: Saved): Promise<BundleView> {
+  const integrity = await verifyOpenedMeasurement(saved, { mode: 'integrity' })
+  const { files, definition, identity, summary } = saved
+  const {
+    preview,
+    files: listed,
+    reads,
+    profile,
+    phases,
+  } = describeFiles(files, [
+    'metadata',
+    'identityBefore',
+    'revalidation',
+    'execution',
+    'identityAfter',
+  ])
   const kernel = recordValue(phases.kernel, 'Kernel')
   // For tiny maps the preview alone may be a single shade of gray.
   const { width, height } = summary.roi
@@ -112,33 +212,15 @@ async function describe(saved: Saved): Promise<BundleView> {
     summary,
     integrity,
     labels,
-    preview: new Blob([Uint8Array.from(requireFile(files, 'preview.bmp'))], { type: 'image/bmp' }),
-    files: [...files]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([name, data]) => {
-        const entry = name === 'measurement.json' ? completion.manifest : index[name]
-        const digest =
-          name === 'complete.json'
-            ? ''
-            : requiredString(recordValue(entry, 'File').sha256, 'Digest')
-        return { name, size: data.byteLength, digest }
-      }),
+    preview,
+    files: listed,
+    reads,
+    profile,
     resources: identity.resources.map(({ id, identity: source }) => {
       if (source.kind !== 'content') throw invalidInput('Expected a content identity.')
       return { id, size: source.size, digest: source.digest }
     }),
-    reads: ['metadata', 'identityBefore', 'revalidation', 'execution', 'identityAfter'].map(
-      (phase) => {
-        const step = recordValue(phases[phase], phase)
-        return {
-          phase,
-          bytes: finiteNumber(step.bytes, 'Bytes'),
-          reads: finiteNumber(step.reads, 'Reads'),
-        }
-      },
-    ),
     kernelBytes: finiteNumber(kernel.peakManagedBytes, 'Kernel bytes'),
-    profile: requiredString(manifest.profile, 'Profile'),
     pixel: pixel(saved, summary.roi.x, summary.roi.y),
   }
 }
@@ -244,8 +326,25 @@ export async function receive(value: unknown) {
     const request = verifierCommand(value)
     if (request.action === 'open') {
       current = undefined
-      current = await openMeasurementBundle(await load(request.input), {})
+      registered = undefined
+      const files = await load(request.input)
+      if (isRegisteredMeasurement(files)) {
+        const view = await describePair(files)
+        registered = files
+        send({ action: 'pair', view })
+        return
+      }
+      current = await openMeasurementBundle(files, {})
       send({ action: 'ready', view: await describe(current) })
+      return
+    }
+    if (registered && request.action === 'verify') {
+      mode = request.mode
+      const report =
+        request.mode === 'original'
+          ? await checkPair(registered, request.originals)
+          : await verifyRegisteredMeasurement(registered, { mode: 'subset' })
+      send({ action: 'pair-verified', report })
       return
     }
     if (!current) throw invalidInput('Open a complete measurement first.')

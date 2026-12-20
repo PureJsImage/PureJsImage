@@ -62,7 +62,7 @@ export function encodeArray(data: Samples, shape: readonly number[]) {
   return npy
 }
 
-function decodeArray(bytes: Uint8Array, type: SampleType, shape: readonly number[]) {
+export function decodeArray(bytes: Uint8Array, type: SampleType, shape: readonly number[]) {
   // Accept only the writer's exact header, with no object arrays, extra fields
   // or trailing bytes. Sizes come from the checked job, never from the file.
   const header = allocateNpy(type, shape, 0).npy
@@ -225,6 +225,17 @@ export async function measurementPreview(
   if (!product) throw invalidInput('No preview product')
   const { width, height } = summary.roi
   const { values, mask } = arrays
+  return numericPreview(width, height, values, mask, product, options)
+}
+
+export async function numericPreview(
+  width: number,
+  height: number,
+  values: Float32Array | Float64Array | Uint8Array,
+  mask: Uint8Array,
+  product: { minimum: number | null; maximum: number | null },
+  options: AbortOptions,
+) {
   const min = product.minimum ?? 0
   const max = product.maximum ?? 0
   const factor = Number.isFinite(max - min) ? 1 : 0.5

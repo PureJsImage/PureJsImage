@@ -6,6 +6,7 @@ import {
   readZip,
   storeZip,
 } from '../docs-astro/src/scripts/measurements/archive.ts'
+import { readMeasurementZip, writeMeasurementZip } from '../src/analysis/registered/index.ts'
 
 const sequence = new TextEncoder().encode('123456789')
 
@@ -136,6 +137,16 @@ describe('measurement lab ZIP transport', () => {
       if (badName === 'a/b') expect(readZip(replaced).has(badName)).toBe(true)
       else expect(() => readZip(replaced)).toThrow()
     }
+  })
+
+  it('shares the public transport and validates both copies of malformed UTF-8', () => {
+    const bytes = writeMeasurementZip(new Map([['foo', sequence]]))
+    expect(readMeasurementZip(bytes).get('foo')).toEqual(sequence)
+    bytes[30] = 0xff
+    bytes[30 + 3 + sequence.length + 46] = 0xff
+    expect(() => readMeasurementZip(bytes)).toThrow(
+      expect.objectContaining({ code: 'INVALID_INPUT' }),
+    )
   })
 
   it('bounds entry count and complete size including both copies of each file name', () => {

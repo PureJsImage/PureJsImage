@@ -1,5 +1,7 @@
 # Verified scientific measurements at bounded cost
 
+See [registered scientific measurements](registered-scientific-measurements.md) for milestones 7 to 9.
+
 A developer should be able to select two peaks and two backgrounds on a real
 instrument map, check the calibration and cost, then repeat the measurement
 in a separate process. A second workflow writes regular calibrated stacks

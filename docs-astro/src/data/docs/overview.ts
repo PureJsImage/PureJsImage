@@ -107,6 +107,7 @@ export const science: Chapter = {
       text: 'Move the peak boundaries on a Raman map and check how the ratio changes. Save the selected channels, result and validity mask. These examples use the development build. For a local project, install the tarball from this source checkout.',
       links: [
         { href: '/scientific/measurements/', label: 'Plan a measurement and check its cost' },
+        { href: '/scientific/registered/', label: 'Measure EDS counts on a microscope image' },
         { href: '/scientific/raman/', label: 'Explore a WDF map and spectrum' },
         { href: '/scientific/eds/', label: 'Compare BCF map counts and the stored EDS spectrum' },
         { href: '/scientific/spectral-windows/', label: 'Calculate several spectral windows' },

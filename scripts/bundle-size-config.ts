@@ -360,6 +360,13 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     sourceEntries: ['./src/analysis/measurements/index.ts'],
   }),
   sourceTarget({
+    id: 'analysis-registered',
+    implementation: 'package-core',
+    name: 'Registered spectra and patches',
+    packageExport: 'purejsimage/analysis/measurements/registered',
+    sourceEntries: ['./src/analysis/registered/index.ts'],
+  }),
+  sourceTarget({
     id: 'analysis-results',
     implementation: 'package-core',
     name: 'Analysis result schemas',

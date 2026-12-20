@@ -60,6 +60,7 @@ export async function buildPackedBrowser(consumerDirectory: string) {
     export * as root from 'purejsimage'
     export * as browser from 'purejsimage/browser'
     export * as measurements from 'purejsimage/analysis/measurements'
+    export * as registered from 'purejsimage/analysis/measurements/registered'
     export * as scientific from 'purejsimage/scientific/browser'
     export * as png from 'purejsimage/codecs/png'
   `,
@@ -71,6 +72,7 @@ export async function buildPackedBrowser(consumerDirectory: string) {
       `${dist}browser.js`,
       `${dist}browser.js`,
       `${dist}analysis/measurements/index.js`,
+      `${dist}analysis/registered/index.js`,
       `${dist}scientific/browser.js`,
       `${dist}codec-entries/png.js`,
     ],

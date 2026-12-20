@@ -33,6 +33,10 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [0,[71,114,105,100,32,100,105,109,61],["purejsimage/nanonis-3ds"]],
   [42,[42,73,68,69,78,84,73,70,73,67,65,84,73,79,78],["purejsimage/sdt"]],
   [0,[65,65,77,86,72,70,83,83],["purejsimage/bcf"]],
+  [0,[77,65,80,83,80,69,67,84,82,65,95,68,65,84,65],["purejsimage/edax"]],
+  [0,[246,40,28,63],["purejsimage/edax"]],
+  [0,[51,51,51,63],["purejsimage/edax"]],
+  [2,[3,0,2,0],["purejsimage/mla-xpoints"]],
   [16,[78,68,50,32,70,73,76,69,32,83,73,71,78,65,84,85,82,69,32,67,72,85,78,75,32,78,65,77,69,48,49,33],["purejsimage/nd2"]],
   [13,[60,0,76,0,77,0,83,0,68,0,97,0],["purejsimage/lif"]],
   [0,[76,66,76,83,73,90,69,61],["purejsimage/vicar"]],
@@ -77,7 +81,7 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [0,[73,73,43,0],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[77,77,0,43],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
-  [512,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
+  [512,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat","purejsimage/tofwerk"]],
   [1024,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
   [96,[160,192],["purejsimage/dv"]],
   [96,[192,160],["purejsimage/dv"]],
@@ -984,6 +988,27 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     ],
     "directRangeReads": true,
     "boundary": "Read five-dimensional Delmic acquisitions with singleton Z, including intensity, wavelength, time and angle signals. Read XY maps at selected wavelengths when both spatial axes are present. Group rectangular angular scans by stage position and polarization. Exclude surveys and drift anchors. Use index coordinates where angular calibration has gaps."
+  },
+  {
+    "id": "purejsimage/tofwerk",
+    "version": "1.0.0",
+    "format": "Tofwerk fibTOF",
+    "packageExport": "purejsimage/scientific/readers/tofwerk",
+    "extensions": [
+      "h5",
+      "hdf5"
+    ],
+    "mediaTypes": [
+      "application/x-hdf5"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "image",
+      "spectrum",
+      "spectrum-image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read stored nominal float32 peaks in chunked square fibTOF scans. Select an XY region or a mass by sputter slice plane. Missing peak chunks stop the read. Read relative positions in micrometers and nominal masses in Da. Raw event reconstruction and calibrated depth are unsupported."
   },
   {
     "id": "purejsimage/hspy",
@@ -2083,6 +2108,46 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "boundary": "Read one scalar grid with atoms, origin and grid vectors. Keep signed float64 field values and the full lattice, including skew. Load the volume into memory at open. Default limits are 256 MiB of text and 128 MiB of samples. No multi-field or multi-orbital grids."
   },
   {
+    "id": "purejsimage/edax",
+    "version": "1.0.0",
+    "format": "EDAX TEAM / Genesis",
+    "packageExport": "purejsimage/scientific/readers/edax",
+    "extensions": [
+      "spd",
+      "spc"
+    ],
+    "mediaTypes": [
+      "application/x-edax-spd",
+      "application/x-edax-spc"
+    ],
+    "resourceModel": "companion-set",
+    "datasetKinds": [
+      "spectrum-image",
+      "spectrum"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read SPD 1001 uint8 or little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. A renamed IPR requires a trusted SHA-256. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification."
+  },
+  {
+    "id": "purejsimage/mla-xpoints",
+    "version": "1.0.0",
+    "format": "FEI / Thermo MLA xpoints",
+    "packageExport": "purejsimage/scientific/readers/mla-xpoints",
+    "extensions": [
+      "xpoints"
+    ],
+    "mediaTypes": [
+      "application/x-mla-xpoints"
+    ],
+    "resourceModel": "companion-set",
+    "datasetKinds": [
+      "spectrum",
+      "point-table"
+    ],
+    "directRangeReads": false,
+    "boundary": "Scan xpoints 3.2 once to index up to 1,048,576 records below 4 GiB. Read individual uint8 and uint16 spectra and observation rows. Select a JKF v4 X-Ray companion up to 64 MiB for frame, particle and grain. Energy and stage calibration are unknown. Repeated positions stay separate."
+  },
+  {
     "id": "purejsimage/bcf",
     "version": "1.0.0",
     "format": "Bruker BCF",
@@ -2772,6 +2837,7 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/bdv": return import('./readers/bdv.ts')
     case "purejsimage/mat": return import('./readers/mat.ts')
     case "purejsimage/delmic": return import('./readers/delmic.ts')
+    case "purejsimage/tofwerk": return import('./readers/tofwerk.ts')
     case "purejsimage/hspy": return import('./readers/hspy.ts')
     case "purejsimage/zspy": return import('./readers/zspy.ts')
     case "purejsimage/imzml": return import('./readers/imzml.ts')
@@ -2829,6 +2895,8 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/wdf": return import('./readers/wdf.ts')
     case "purejsimage/empad": return import('./readers/empad.ts')
     case "purejsimage/gaussian-cube": return import('./readers/gaussian-cube.ts')
+    case "purejsimage/edax": return import('./readers/edax.ts')
+    case "purejsimage/mla-xpoints": return import('./readers/mla-xpoints.ts')
     case "purejsimage/bcf": return import('./readers/bcf.ts')
     case "purejsimage/npy": return import('./readers/npy.ts')
     case "purejsimage/blockfile": return import('./readers/blockfile.ts')
