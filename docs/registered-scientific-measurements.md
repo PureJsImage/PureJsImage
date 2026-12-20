@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack and LabViewer integration passed. Stored fibTOF peaks now match the original acquisition. Both test tiers, the clean install, the standalone site, all corpus comparisons and the local viewer passed on the same compiled library. Next, finish the run-time checks and reconcile the handoff. See the
+Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack and LabViewer integration passed. Stored fibTOF peaks now match the original acquisition. The standalone site, corpus comparisons and local viewer passed on `806825de`. We are repeating the checks after bounding the empty selection path. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -447,14 +447,16 @@ covers every value and validity flag in seven products on a 5 × 3 crop.
 The SHA-256 is `bcc452e1a263a565882938c96877c904308440e0a5ded30f925a2215345b8672`.
 The two peak sums and backgrounds here exercise storage, with no chemical
 interpretation. Seven isolated trials per cache budget and transport
-used Node 26.15.0. Each cold file selection made nine reads for 13,455
-bytes including index pages and decoded six 16 KiB chunks. Median cold
-times were 20.14, 21.77 and 21.25 ms at 0, 48 and 96 KiB. Repeats took
-6.57, 7.53 and 2.32 ms. The two smaller budgets both required six reads
+used Node 26.15.0 on `806825de`. Every digest, read count, inflation,
+cache counter and HTTP transfer matched the earlier run. Each cold file
+selection made nine reads for 13,455 bytes including index pages and
+decoded six 16 KiB chunks. Median cold
+times were 20.23, 21.46 and 21.21 ms at 0, 48 and 96 KiB. Repeats took
+6.66, 7.59 and 2.27 ms. The two smaller budgets both required six reads
 and six inflations. At 96 KiB the repeat incurred neither. Median peak RSS
-at repeat was 110,216, 109,532 and 109,624 KiB. Closing released all cache
+at repeat was 109,876, 110,380 and 109,156 KiB. Closing released all cache
 entries. On loopback HTTP the 8 KiB page cache covered the repeated transfers
-even without a decoded cache. Repeat medians were 6.70, 6.66 and 1.95 ms.
+even without a decoded cache. Repeat medians were 6.29, 6.56 and 2.04 ms.
 
 ## Reading and reconstruction costs
 
@@ -536,9 +538,9 @@ keeps two valid outputs after an unsupported third input. See [EDAX](measurement
 | Browser editing | [A bad landmark](registered/fit.png) changes the held-out distance to 1.3125 px and window A from 704 to 453. Restore returns to 704. [Phone view](registered/phone.png) uses the same physical rectangle. |
 | [Tiled RGB control](registered/patches.png) | 12 storage tiles, 30 overlapping inputs. Point (20,20) is in four inputs and has one core owner. All 2,000 native locations agree with direct processing. |
 | Installed package | An offline npm install in a directory containing spaces added just the local tarball. The copied CLI snippets, TypeScript examples and strict consumer type check passed. A and B wrote success JSON. C left empty stdout and wrote `UNSUPPORTED_OPERATION` with `MISSING_ALIGNMENT` to stderr. |
-| `npm run test:measurement-site` | All 87 tests passed in Chromium, Firefox and WebKit. The 10 files from each browser for A matched the installed CLI byte for byte. CLI results opened and replayed in each browser. Python checked the three exports independently. Changed calibration, axis, direction, mask, ID and samples are also checked in the browser and bundle suites. |
+| `npm run test:measurement-site` | All 93 tests passed in Chromium, Firefox and WebKit. The 10 files from each browser for A matched the installed CLI byte for byte. CLI results opened and replayed in each browser. Python checked the three exports independently. Changed calibration, axis, direction, mask, ID and samples are also checked in the browser and bundle suites. |
 | Real input | Chromium, Firefox and WebKit each opened all four Illinois originals offline. The centered 256 × 256 image and 64 × 64 count previews kept their base coordinates. The 313 spectra and six image patches reproduced the Node result byte for byte. Each ZIP had SHA-256 `d6d537d468eeeef6a6098cb9ceb4ca9bf7f40b891e77542a255f4c074c037d5f`. Independent Python replay passed on all three `69-G` exports. Original files and screenshots stay local. |
-| CI selection | `npm run test:measurement-site -- --project=chromium --grep @smoke` went from four tests in 5.50 s to five in 7.27 s locally. The selector tests cover demo-only changes, shared files, unrelated Markdown and codec-only changes. No new jobs, downloads or Python installs in core CI. |
+| CI selection | `npm run test:measurement-site -- --project=chromium --grep @smoke` went from four tests in 5.50 s to five in 7.39 s locally. The selector tests cover demo-only changes, shared files, unrelated Markdown and codec-only changes. No new jobs, downloads or Python installs in core CI. |
 
 Set `PUREJSIMAGE_MEASUREMENT_EXPORTS` to a **new** output directory for
 the full site suite. Run the corpus command from the [independent replay guide](measurement-registered.md#save-and-replay)
@@ -584,12 +586,12 @@ times, including operator delays, parallel work and a grader launch retry
 with unchanged files. Token counts and full environment setup times were
 unavailable. A single attempt on each task cannot establish a speed advantage.
 
-Isolated archives of `53ba0f49` and `536d7e2a` built without either sibling
+Isolated archives of `53ba0f49` and `806825de` built without either sibling
 using `npm ci --offline --ignore-scripts --workspaces=false`, `npm run build`
 and `npm run docs:build`. They produced 228 and 233 pages. Four alternating
 local Chromium runs with `--grep @smoke --reporter=json` gave median suite
-times of 5.50 and 7.27 s (+1.77 s). The longest test in each was the
-homepage-to-wood journey, median 3.36 and 3.48 s. No comparable hosted job
+times of 5.50 and 7.39 s (+1.89 s). The longest test in each was the
+homepage-to-wood journey, median 3.38 and 3.39 s. No comparable hosted job
 duration is available. No CI time assertion or extra always-on job was added.
 
 ### Viewer boundary
@@ -682,22 +684,30 @@ the result and original-source replay. The new non-smoke boundary test
 passed in all three engines. Independent Python replay of the generated
 control passed for all three browsers and the LabViewer export.
 
+An empty horizontal intersection used to visit every row, even though
+there were no detector centers to test. The public mask iterator now
+exits after the cancellation check. A 20 × 67,108,864 procedural plane
+returns no strips with a one-candidate limit. For the two-channel control,
+a miss in either direction costs 24 bytes for the two spectrum buffers,
+makes zero reads and leaves window totals unavailable.
+
 ### Independent install and replay
 
-A clean archive of `536d7e2a` installed 508 packages offline with both
-sibling checkouts absent. The public control and all 87 built-site tests
+A clean archive of `806825de` installed 508 packages offline with both
+sibling checkouts absent. The public control and all 93 built-site tests
 passed. The 233 pages included the same two generated ZIPs as the working
 checkout. The two compiled trees agreed byte for byte.
 
-In a new directory containing spaces, install the output of
+On this revision, in a new directory containing spaces, install the output of
 `npm pack --ignore-scripts --json` with `npm install --offline --ignore-scripts`.
 We checked the [registration](measurement-registered.md), [EDAX](measurement-edax.md),
 [MLA](measurement-mla-xpoints.md), [fibTOF](measurement-tofwerk.md),
 [patch](measurement-patches.md) and [batch](measurement-cli.md#repeat-a-region-on-three-acquisitions)
 commands and compiled the extracted TypeScript with strict NodeNext settings.
 The tarball SHA-256 was
-`f054d37c07b2ac016b6385ca8bb86b7b91bf8784c782851ae75879d3d6913c7b`.
-The three viewer consumers resolved the same archive. The live viewer ZIP
+`8c6fbf691e1c8117513e1eebb58ad82bb35001c403a5279d31ee6001fb42c56b`.
+All three direct viewer consumers resolved this archive during both
+the local test and the interactive startup. The live viewer ZIP
 matched the generated result, SHA-256
 `8765cd07dbdb4053e5530bb1ed491ab9390e772fe8a1f866d3d2f822543bfce2`.
 The installed CLI checked that export against the originals. The independent

@@ -182,6 +182,7 @@ export function planRegisteredRegion(
   }
   function* masks(signal?: AbortSignal): Generator<DetectorMask> {
     throwIfAborted(signal)
+    if (!candidates) return
     for (let j = y; j < y + height; j++) {
       for (let start = x; start < x + width; start += tileWidth) {
         throwIfAborted(signal)

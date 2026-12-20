@@ -297,6 +297,33 @@ it('separates clipping by the original image from a detector outside the ROI', a
   })
 })
 
+it('skips rows and strip storage when either dimension misses the detector', async () => {
+  const height = 2 ** 26
+  const tall = coordinateFrame(grid(20, height), binding)
+  const region = planRegisteredRegion(
+    identityRegistration(tall),
+    { ...roi, geometry: { ...roi.geometry, x: 21, y: 0, height } },
+    { maxCandidates: 1 },
+  )
+  expect(region.candidates).toBe(0)
+  expect(region.masks().next().done).toBe(true)
+  expect(() => region.masks(AbortSignal.abort()).next()).toThrow()
+
+  for (const [x, y] of [
+    [20, 0],
+    [0, 20],
+  ]) {
+    const plan = planRegisteredSpectrum(target, forward, {
+      ...recipe,
+      roi: { ...roi, geometry: { ...roi.geometry, x, y } },
+    })
+    const result = await plan.run()
+    expect(result.status).toBe('empty')
+    expect(result.observed).toMatchObject({ calls: 0, decodedSamples: 0, peakOwnedBytes: 24 })
+    expect(plan.costs.maximumWorkingBytes).toBe(24)
+  }
+})
+
 it('separates empty overlap, missing coverage, no-data and uncalibrated bin counts', async () => {
   const empty = await planRegisteredSpectrum(target, forward, {
     roi: { ...roi, geometry: { ...roi.geometry, x: 20 } },

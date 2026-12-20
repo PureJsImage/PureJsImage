@@ -172,7 +172,7 @@ export function planRegisteredSpectrum(
   )
   const bytes = rasterSampleBytes(descriptor.sampleType)
   const access = packed ? 'indexed-events' : native ? 'contiguous-spectra' : 'scalar-planes'
-  const width = Math.min(region.tileWidth, region.bounds.width)
+  const width = region.candidates ? Math.min(region.tileWidth, region.bounds.width) : 0
   // Each destination contributes at most one unsigned sample per bin.
   // Prove the worst-case sum once before skipping the general missing-value pass.
   const exact =
@@ -325,11 +325,7 @@ export function planRegisteredSpectrum(
         decodedSamples,
         logicalBytes: decodedSamples * bytes,
         peakOwnedBytes:
-          spectrum.byteLength +
-          bins.byteLength +
-          scratch.byteLength +
-          validity.byteLength +
-          (region.candidates ? width : 0),
+          spectrum.byteLength + bins.byteLength + scratch.byteLength + validity.byteLength + width,
         transferBytes: packed ? 0 : null,
       },
     }
