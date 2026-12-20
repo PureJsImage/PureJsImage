@@ -1,0 +1,26 @@
+docs-astro/src/data/measurement-guides.ts
+  s_3ff65564f1c3bc::t_ab83fc140326a4 29,44,52,82
+docs-astro/public/llms.txt
+  s_3ff65564f1c3bc::t_ab83fc140326a4 37-38,40,42
+  s_3ff65564f1c3bc::t_f3bade66f53f14 43
+docs/measurement-registered.md
+  s_3ff65564f1c3bc::t_ab83fc140326a4 7-8
+docs-astro/src/layouts/MeasurementLayout.astro
+  s_3ff65564f1c3bc::t_ab83fc140326a4 27-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6fff415d98c88bec84ec605a59581a27b35b560e",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
