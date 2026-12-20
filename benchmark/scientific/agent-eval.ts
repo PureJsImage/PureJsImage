@@ -6,6 +6,9 @@ import { lstat, mkdir, opendir, readdir, readFile, rm, writeFile } from 'node:fs
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { isTask, stage, type Task, tasks } from './agent-tasks.ts'
+import { isRegisteredTask, type RegisteredTask, registeredTasks } from './registered-tasks.ts'
+
+type Exercise = Task | RegisteredTask
 
 function argumentsForRun() {
   return parseArgs({
@@ -48,7 +51,7 @@ async function save(path: string, data: Record<string, unknown>) {
   await writeFile(path, `${JSON.stringify({ schemaVersion: 1, ...data })}\n`, { flag: 'wx' })
 }
 
-async function attempts(run: string, task: Task) {
+async function attempts(run: string, task: Exercise) {
   const dir = join(run, task)
   if (!(await readdir(run)).includes(task)) return []
   const names = await readdir(dir)
@@ -66,18 +69,24 @@ async function attempts(run: string, task: Task) {
   return results
 }
 
-async function start(run: string, task: Task, practice: boolean, neutral: boolean) {
+async function start(run: string, task: Exercise, practice: boolean, neutral: boolean) {
   await mkdir(run, { recursive: true })
   const kind = practice ? 'practice' : 'agent'
+  const registered = isRegisteredTask(task)
+  if (registered) assert(neutral, 'Paired trials require --neutral for identical deliverables')
   const config = join(run, 'campaign.json')
   if ((await readdir(run)).includes('campaign.json')) {
     const existing = await read(config)
+    assert(
+      (existing.registered ?? false) === registered,
+      'Use separate directories for paired trials',
+    )
     assert(existing.kind === kind, 'Use separate directories for practice and agent trials')
     assert(
       (existing.neutral ?? false) === neutral,
       'Use separate directories for different deliverables',
     )
-  } else await save(config, { kind, neutral })
+  } else await save(config, { kind, neutral, registered })
   const existing = await attempts(run, task)
   assert(!existing.length || existing.at(-1)?.result, 'Finish the open attempt before retrying')
   const attempt = existing.length + 1
@@ -116,7 +125,7 @@ async function answerSize(work: string) {
   return bytes
 }
 
-async function finish(run: string, task: Task, values: Options) {
+async function finish(run: string, task: Exercise, values: Options) {
   const submittedMs = Date.now()
   const current = (await attempts(run, task)).at(-1)
   assert(current && !current.result, 'Start a new attempt before grading')
@@ -127,8 +136,11 @@ async function finish(run: string, task: Task, values: Options) {
   const work = join(folder, 'work')
   const answerBytes = await answerSize(work).catch(() => null)
   const corpus = resolve(values.corpus ?? join(import.meta.dirname, '../../../PureJsImage-corpus'))
-  const grader =
-    begin.neutral === true ? 'score_measurement_outcome.py' : 'score_measurement_task.py'
+  const grader = isRegisteredTask(task)
+    ? 'score_registered_outcome.py'
+    : begin.neutral === true
+      ? 'score_measurement_outcome.py'
+      : 'score_measurement_task.py'
   const text = execFileSync(
     join(corpus, '.cache/oracles/bin/python'),
     ['-B', join(corpus, 'oracles', grader), task, work],
@@ -170,11 +182,12 @@ async function finish(run: string, task: Task, values: Options) {
 }
 
 async function report(run: string) {
-  const { kind, neutral = false } = await read(join(run, 'campaign.json'))
+  const { kind, neutral = false, registered = false } = await read(join(run, 'campaign.json'))
   assert(kind === 'agent' || kind === 'practice')
   assert(typeof neutral === 'boolean')
+  const exercises = registered ? registeredTasks : tasks
   const rows = []
-  for (const task of tasks) {
+  for (const task of exercises) {
     const history = await attempts(run, task)
     for (const { begin, result } of history) {
       assert(begin.kind === kind && (begin.neutral ?? false) === neutral)
@@ -190,6 +203,7 @@ async function report(run: string) {
         task,
         attempt: integer(begin.attempt),
         passed: grade.passed,
+        failure: typeof grade.failure === 'string' ? grade.failure : null,
         elapsedMs: integer(result.elapsedMs),
         interventions: integer(result.interventions),
         tokens: result.tokens === null ? null : integer(result.tokens),
@@ -210,11 +224,12 @@ async function report(run: string) {
     schemaVersion: 1,
     kind,
     neutral,
-    tasks: tasks.length,
+    tasks: exercises.length,
     submitted: first.length,
-    unsubmitted: tasks.filter((t) => !first.some((r) => r.task === t)),
+    unsubmitted: exercises.filter((t) => !first.some((r) => r.task === t)),
     firstAttempts: {
       correct: passed.length,
+      incorrectValues: first.filter((row) => row.failure === 'IncorrectValues').length,
       accuracy: first.length ? passed.length / first.length : null,
       unassistedCorrect: passed.filter((r) => !r.interventions).length,
       elapsedMs: first.reduce((s, r) => s + r.elapsedMs, 0),
@@ -237,7 +252,7 @@ async function run() {
   const [action] = positionals
   const usage =
     'Use start|finish|report --run DIR [--task ' +
-    tasks.join('|') +
+    [...tasks, ...registeredTasks].join('|') +
     '] [--practice] [--neutral] [--interventions N] [--tokens N] [--corpus DIR]'
   assert(values.run && positionals.length === 1, usage)
   const dir = resolve(values.run)
@@ -251,7 +266,7 @@ async function run() {
     assert(!values.task, usage)
     return report(dir)
   }
-  assert(isTask(values.task), usage)
+  assert(isTask(values.task) || isRegisteredTask(values.task), usage)
   if (action === 'start')
     return start(dir, values.task, values.practice ?? false, values.neutral ?? false)
   if (action === 'finish') return finish(dir, values.task, values)

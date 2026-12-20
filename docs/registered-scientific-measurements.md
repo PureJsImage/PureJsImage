@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. LabViewer and evaluation work are in progress. See the
+Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack is ready. LabViewer is next. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -110,7 +110,7 @@ This is a required deliverable. The primary repo has to demonstrate the complete
 - [x] **W05** Link the demonstrations. Select a particle on the reconstructed mask, inspect its corresponding detector spectrum, save a job, then reopen and verify it in the existing verifier. Include a downloadable example, exact CLI commands, TypeScript and a readable explanation of what is verified. Show a changed calibration or wrong-source refusal. Offer real redistributable samples where rights permit, plus obviously labeled synthetic controls. Provide a local real-data recipe when public redistribution is impossible.
 - [x] **W06** Write concise task-oriented guides for registration, cross-frame ROI spectra, patches and stitching, every new verified reader, companion resolution, and independent replay. Include a worked numeric example, coordinate diagrams made from real geometry, limitations, errors and remedies, units, edge rules, memory implications, credits and exact commands. Use the real package's public imports. Test code copied from the docs against a packed install.
 - [x] **W07** Keep scientific content prominent on desktop and usable on a narrow phone. Provide keyboard and numeric alternatives to dragging, labeled controls, focus handling, readable axes and legends, accurate pointer mapping under zoom and high DPI, responsive layouts, loading/error/empty states, cancel/reset, and contrast beyond color alone. Protect interactivity with workers, bounded previews, progress and stale-result rejection. Lazy-load optional reader code and sample bytes only where needed.
-- [ ] **W08** Use local resources. Never send user files, names, metadata or derived data to a service. Confirm the example still works offline after resources are loaded. Verify no unexpected requests on local file selection or export. Build the site with no sibling corpus or viewer checkout present. Verify all sample links, sizes, digests, provenance and download contents.
+- [x] **W08** Use local resources. Never send user files, names, metadata or derived data to a service. Confirm the example still works offline after resources are loaded. Verify no unexpected requests on local file selection or export. Build the site with no sibling corpus or viewer checkout present. Verify all sample links, sizes, digests, provenance and download contents.
 - [x] **W09** Test the built site via `npm run docs:build` and the existing `npm run test:measurement-site` suite. Drive Chromium, Firefox and WebKit locally. Exercise real interactions, imports, downloads, reload, cancellation and recovery. Assert visible numbers, coordinates and independent exported results. Inspect desktop and phone screenshots yourself, fix clipping and visual defects, and provide a few useful screenshots in the primary PR. Keep bulky traces and redundant snapshots out of Git.
 
 ## LabViewer | small, useful and locally runnable
@@ -136,10 +136,10 @@ Treat this as a consumer of the successful primary implementation. No releases a
 
 - [x] **V01** Benchmark a real BCF ROI, repeated windows, a second format, overlapping patch extraction and tile reconstruction. Compare naive versus grouped reads and cache on/off on identical inputs. Use tiny, edge, sparse and dense selections. Distinguish cold/warm runs, logical bytes, actual transfers, request counts, decompressions, output bytes, peak owned live memory, process memory and elapsed time. Record exact environment, inputs and commands. Check numerical equivalence before claiming improvement.
 - [x] **V02** Demonstrate bounded behavior on an input larger than the memory budget without committing a massive fixture. Use a deterministic procedural source plus an actual tiled file where available. Test cancellation during reads and output, memory pressure, reuse after failure and rejection of an impossible plan. Account for source-identity passes separately from numerical processing. Avoid machine-specific timing assertions in CI.
-- [ ] **V03** Validate the artifact-value thesis with a small independent task set. Include a correct pair, unrelated pair, partial BCF, missing calibration, shifted or mirrored geometry, overlapping patch seams and a second acquisition. Supply task text, reference inputs, exact scoring and expected refusals separately. Score native indices, coordinates, masks and intermediate values. Test that the scorer rejects a visually plausible wrong answer.
-- [ ] **V04** If an existing authorized fresh-context harness is available, run a compact blind comparison of the new documented workflow and an independent approach with identical outputs and inputs. Recheck strict file delivery, especially stderr diagnostics. Report first-pass correctness, silent wrong results, setup and repeat work, interventions and observed time/tokens when available. No paid or external model calls, fabricated trials or savings claims. A runnable offline task pack and honest unrun status are sufficient when the harness is absent.
+- [x] **V03** Validate the artifact-value thesis with a small independent task set. Include a correct pair, unrelated pair, partial BCF, missing calibration, shifted or mirrored geometry, overlapping patch seams and a second acquisition. Supply task text, reference inputs, exact scoring and expected refusals separately. Score native indices, coordinates, masks and intermediate values. Test that the scorer rejects a visually plausible wrong answer.
+- [x] **V04** If an existing authorized fresh-context harness is available, run a compact blind comparison of the new documented workflow and an independent approach with identical outputs and inputs. Recheck strict file delivery, especially stderr diagnostics. Report first-pass correctness, silent wrong results, setup and repeat work, interventions and observed time/tokens when available. No paid or external model calls, fabricated trials or savings claims. A runnable offline task pack and honest unrun status are sufficient when the harness is absent.
 - [x] **V05** **Keep CI fast.** Reuse current jobs, fixtures, the existing Node 26 built site and Chromium smoke selection. Prefer extending an existing end-to-end case. Add only the cheapest distinct numerical protection required. Do not create a new always-on matrix, provision the viewer in core CI, duplicate builds, download large files, run inference, or install scientific Python in standard library PR CI. Avoid broad path triggers and sprawling tests that assert implementation details. Keep the larger browser, corpus and performance checks local or in existing dedicated lanes.
-- [ ] **V06** Record the incremental smoke duration and longest running job before and after where comparable. Aim for roughly ten extra seconds or less on the existing Chrome job, with no new always-on job. Optimize any material regression, retain high-value correctness assertions, remove duplication and document unavoidable cost. Do not add flaky wall-clock thresholds. Verify unrelated docs and codec-only changes still select appropriately. Check the demo-only path too.
+- [x] **V06** Record the incremental smoke duration and longest running job before and after where comparable. Aim for roughly ten extra seconds or less on the existing Chrome job, with no new always-on job. Optimize any material regression, retain high-value correctness assertions, remove duplication and document unavoidable cost. Do not add flaky wall-clock thresholds. Verify unrelated docs and codec-only changes still select appropriately. Check the demo-only path too.
 
 ## Final integration and handoff
 
@@ -483,3 +483,23 @@ with `--case A` and `--bundle PATH/ENGINE/registered` for each engine.
 All screenshots linked here show generated controls. Preview and overlay
 pixels do not enter numerical calculations. A valid result cannot certify
 physical registration or the predictive value of a threshold.
+
+### Offline scoring and smoke cost
+
+The [seven separate exercises](../benchmark/README.md#offline-microscope-and-detector-exercises)
+ran with a scripted public API consumer. All four numeric answers and three
+stderr-only refusals passed the independent Python scorer. A changed selection
+with unchanged totals, swapped sample rows, a wrong seam owner and a correct
+diagnostic on stdout all failed as intended. The scorer and expected refusals
+live in the corpus under `oracles/score_registered_outcome.py` and
+`docs/ORACLES.md`. There is no authorized fresh-context runner here.
+Blind first attempts, silent failures by participants, interventions, time,
+tokens and repeat work remain unmeasured. No productivity claim follows.
+
+Isolated archives of `53ba0f49` and `67cf0f79` built without either sibling
+using `npm ci --offline --ignore-scripts --workspaces=false`, `npm run build`
+and `npm run docs:build`. They produced 228 and 232 pages. Four alternating
+local Chromium runs with `--grep @smoke --reporter=json` gave median suite
+times of 5.43 and 7.30 s (+1.87 s). The longest test in each was the
+homepage-to-wood journey, median 3.36 and 3.40 s. No comparable hosted job
+duration is available. No CI time assertion or extra always-on job was added.

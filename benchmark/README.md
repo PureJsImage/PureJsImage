@@ -1252,3 +1252,52 @@ through that phase. The three array budgets exclude private decoder
 buffers, JS objects, the caller's retained outputs and the source. Compare
 medians and median absolute deviations. Use paired time ratios. Keep the
 JSON outside Git and record findings in the [attempt log](optimization-log.md#registered-measurements-december-20-2026).
+
+## Offline microscope and detector exercises
+
+The [seven task descriptions](scientific/registered-tasks.ts) use the
+[existing operator tool](scientific/agent-eval.ts). They are separate from the
+[earlier six trials](../docs/measurement-agent-trials.md).
+They require the same answer for every tool. No model or external service runs.
+
+Build the library and prepare the adjacent corpus Python environment as in
+`PureJsImage-corpus/docs/measurement-checks.md`. Run this scripted practice check
+to stage all seven tasks and score both captured output streams.
+
+```sh
+npm run build
+PUREJSIMAGE_EVAL_CORPUS=../PureJsImage-corpus node_modules/.bin/vitest run tests/measurement-eval.test.ts
+```
+
+For manual practice, run these commands in the library checkout. In a fresh
+folder, give the participant only the contents of `work` and their offline tools.
+Copy their two answer files back unchanged. Read the exact requested fields
+in `TASK.md`. Keep stderr separate, including when it has no bytes.
+
+```sh
+run=$(mktemp -d)
+task=pair-a
+node benchmark/scientific/agent-eval.ts start --run "$run" --task "$task" --neutral --practice
+work="$run/$task/1/work"
+cat "$work/TASK.md"
+# For a scripted dry run only, replace a participant with this public API test.
+node tests/helpers/registered-practice.ts "$task" "$work/input" > "$work/answer/stdout.json" 2> "$work/answer/stderr.json"
+node benchmark/scientific/agent-eval.ts finish --run "$run" --task "$task" --interventions 0
+node benchmark/scientific/agent-eval.ts report --run "$run"
+```
+
+Repeat in the same run with `pair-b`, `pair-swap`, `pair-c`, `pair-bins`,
+`pair-energy` and `pair-partial`. The independent corpus grader lives in
+`oracles/score_registered_outcome.py`. It reads the inputs and answers as data.
+It checks native indices and spectra, inverse coordinates, the full detector mask,
+window sums, patch padding and validity, seam ownership and every output label.
+A correct total at the wrong location fails. A missing or misplaced diagnostic fails.
+
+For an authorized blind comparison, use a separate new run per tool group,
+omit `--practice` and keep `--neutral`. Use a fresh context per task and identical
+task text and inputs. Do not expose the test helper, graders, earlier answers
+or expected refusals. Record setup time separately, interventions at every
+finish and `--tokens N` only when measured. Keep first attempts, retries and
+repeat setup work separate. Inspect the failure categories and answers before
+classifying a silent wrong result. Elapsed time includes operator delays. File
+grading alone cannot prove which tool was used.

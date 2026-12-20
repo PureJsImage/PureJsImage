@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { type Task, tasks } from '../benchmark/scientific/agent-tasks.ts'
 
+import { registeredTasks } from '../benchmark/scientific/registered-tasks.ts'
+
 const cli = 'benchmark/scientific/agent-eval.ts'
 
 function command(status: number, ...args: string[]) {
@@ -62,6 +64,15 @@ it('stages separate, exclusive attempts and never counts an unfinished task as a
     const neutral = await readFile(join(other, 'eds-b', '1', 'work', 'TASK.md'), 'utf8')
     expect(neutral).toContain('answer/outcome.json')
     expect(neutral).not.toMatch(/PureJsImage|verify\.json/u)
+    command(2, cli, 'start', '--run', other, '--task', 'pair-c', '--neutral', '--practice')
+    const paired = join(dir, 'paired')
+    const one = ['start', '--run', paired, '--task', 'pair-c', '--practice']
+    command(2, cli, ...one)
+    command(0, cli, ...one, '--neutral')
+    const task = await readFile(join(paired, 'pair-c', '1', 'work', 'TASK.md'), 'utf8')
+    expect(task).toContain('answer/stderr.json')
+    expect(task).not.toMatch(/PureJsImage|answer\/outcome/u)
+    expect(report(paired)).toMatchObject({ tasks: 7, submitted: 0, unsubmitted: registeredTasks })
     expect(report(other)).toMatchObject({ neutral: true, kind: 'practice', submitted: 0 })
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -73,6 +84,35 @@ const corpus = process.env.PUREJSIMAGE_EVAL_CORPUS
 // Use the independent Python environment only when the companion checkout is supplied.
 // Ordinary library tests do not download data or install any oracle packages.
 if (corpus) {
+  it('scores four scripted pairs and three strict refusals using only captured streams', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'registered-practice-'))
+    try {
+      for (const task of registeredTasks) {
+        const args = ['--run', dir, '--task', task]
+        command(0, cli, 'start', ...args, '--neutral', '--practice')
+        const work = join(dir, task, '1', 'work')
+        const result = spawnSync(
+          process.execPath,
+          ['tests/helpers/registered-practice.ts', task, join(work, 'input')],
+          { timeout: 30000, env: { ...process.env, FORCE_COLOR: undefined } },
+        )
+        if (result.error) throw result.error
+        assert.equal(result.status, 0, result.stderr.toString())
+        await writeFile(join(work, 'answer', 'stdout.json'), result.stdout)
+        await writeFile(join(work, 'answer', 'stderr.json'), result.stderr)
+        command(0, cli, 'finish', ...args, '--interventions', '0', '--corpus', corpus)
+      }
+      expect(report(dir)).toMatchObject({
+        kind: 'practice',
+        tasks: 7,
+        submitted: 7,
+        unsubmitted: [],
+        firstAttempts: { correct: 7, reportedTokens: null },
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }, 120000)
   const measure = 'dist/analysis/measurements/cli.js'
   async function answer(task: Task, work: string) {
     const input = join(work, 'input'),
