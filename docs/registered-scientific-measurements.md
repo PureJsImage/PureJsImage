@@ -6,10 +6,10 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. **73 of 76 items complete.** The [local handoff](#local-handoff)
-lists the tested builds and commands. An original DE5 acquisition and the two
-GitHub steps remain [open](#still-open). The next data check needs known scan
-order and detector values from an unconverted camera file.
+**75 of 76 items complete.** The three draft pull requests are open.
+See the [hosted checks](#hosted-checks) and [local commands](#local-handoff).
+Only [DE5](#still-open) remains open. The next step needs an unconverted
+camera file with independently known scan order and detector values.
 
 Start with [the linked example](#browser-cli-and-independent-replay).
 Four native detector pixels give 704 and 44 counts. The same job runs in
@@ -20,23 +20,45 @@ and the limits of a manual fit.
 See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
-All three local branches are `codex/registered-scientific-measurements`.
+All three pull requests use `codex/registered-scientific-measurements`.
 
-| Repository | Base on main |
+| Draft pull request | Base on main |
 | --- | --- |
-| PureJsImage | `53ba0f49f6cc153d78477c196a446dfe98144dc5` |
-| PureJsImage-corpus | `4642ec24e0654950c83b9ab4327a7ce5c328d76f` |
-| PureJsImage-LabViewer | `b3401833007d4882b525c0421fe5db944bc410ed` |
+| [PureJsImage #107](https://github.com/PureJsImage/PureJsImage/pull/107) | `53ba0f49f6cc153d78477c196a446dfe98144dc5` |
+| [PureJsImage-corpus #4](https://github.com/PureJsImage/PureJsImage-corpus/pull/4) | `4642ec24e0654950c83b9ab4327a7ce5c328d76f` |
+| [PureJsImage-LabViewer #1](https://github.com/PureJsImage/PureJsImage-LabViewer/pull/1) | `b3401833007d4882b525c0421fe5db944bc410ed` |
 
-Keep work local. Publication, remote branches, pull requests, hosted checks and a
-hosted companion pin are deferred for separate approval. The following acceptance
-criteria include those later handoff tasks. Check only items with reproducible evidence.
+## Hosted checks
+
+All 35 selected [library jobs](https://github.com/PureJsImage/PureJsImage/actions/runs/50628812271)
+passed on `54eeb1e1`. The focused subset and
+Pages deployment were skipped. CodeQL analysis passed. Its
+[separate comparison](https://github.com/PureJsImage/PureJsImage/runs/156224792203)
+was neutral with zero annotations. GitHub still expected the older
+`codeql.yml:analyze` configuration on main. The current run used
+`ci.yml:analyze`.
+
+On corpus `25181649`, the [repository and 0.17 checks](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50629049286)
+and [measurement workflow](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50629049380)
+passed. Both readers matched all eight controls. The runner passed 60 Python
+tests, four evaluation tests and 93 site tests. It verified the Raman and
+Leica exports from Chromium, Firefox and WebKit.
+
+The [workflow](https://github.com/PureJsImage/PureJsImage-corpus/blob/25181649cf8b8389e5f41da6be096f9a75b310e4/.github/workflows/measurements.yml)
+pins [the tested implementation](https://github.com/PureJsImage/PureJsImage/commit/13226d4a1f28fa7118c7467afcbf00fb988f8748).
+Its compiled SHA-256 matched the local build below. Later library documentation
+changes keep that pin. Registered comparisons remain opt-in.
+
+H04 covers hosted library and corpus checks. The final LabViewer checks
+are local. An earlier [Firefox run](https://github.com/PureJsImage/PureJsImage-LabViewer/actions/runs/50630679905/job/156228518123)
+exposed a first-tile race. See the [local retest](#local-labviewer-check).
+The separate Atlas preview failed on that revision. We removed the
+experimental preview change and left the deployment settings alone.
 
 ## Local handoff
 
-All checks below ran locally. These are the tested revisions. The
-corpus follow-up `1bbac7b6f43f41ccf6b5ad22afa262d0ab33b68b` and the
-library handoff only change documentation.
+These local results refer to the revisions in the table. The hosted
+corpus check above also tested the final companion pin.
 
 | Checkout and revision | Reproduce | Result |
 | --- | --- | --- |
@@ -73,13 +95,6 @@ formatted the generated site data and passed `npm run documentation:check`.
 
 - **F05** needs an [original DE5 acquisition](#reader-leads) with independent
   positions and detector samples. Converted data cannot resolve orientation.
-- **C08** has a reproducible local comparison. The corpus workflow
-  `.github/workflows/measurements.yml` still pins `4f75bb68`.
-  After pushing and checking the library, set `COMPANION_REVISION` to
-  the full tested revision above (`13226d4a`). Keep the registered
-  comparisons opt-in and preserve the published 0.17 baseline.
-- **H04** awaits authorization to push the three branches and open draft
-  pull requests. Hosted CI has not run. No releases or deployments were made.
 
 ## 0. First commit and baseline
 
@@ -156,7 +171,7 @@ Pursue all four targets. Make EDAX the first new real reader because it directly
 - [x] **C05** Add real cases for each format with available evidence and at least two independent acquisition geometries for cross-frame work. Keep one acquisition or variant held out during development where possible. Resolve at least one meaningful reader disagreement by tracing bytes and conventions. If no disagreement is observed, record that result. Never adjust expectations to match PureJsImage without independent proof.
 - [x] **C06** Revisit the original corpus breadth goal. Inspect current coverage, rank ten single-case families by the consequence of another acquisition, and pursue available second cases with different scan orders, physical scales, compression, firmware or companion layouts. Prioritize the milestone formats and add useful sources only. Report attempted, blocked and successfully verified additions separately. No quota padding.
 - [x] **C07** Extend existing independent checks to reopen one library/CLI export and browser-produced ROI and patch results. Keep repeatable offline tests tiny. Use cached or opt-in larger comparisons locally. No external downloads or heavy Python matrix in the main repository's normal PR lane.
-- [ ] **C08** Follow `docs/measurement-checks.md`. For local iterations build the sibling library and run `npm run check:measurements -- --library ../PureJsImage` without the pinned revision argument. Never switch the active implementation checkout back to a historical pin. For hosted cross-repo validation pin the exact pushed, tested implementation SHA following the existing pattern. Record compiled identity. Avoid a pin-update loop for documentation-only commits.
+- [x] **C08** Follow `docs/measurement-checks.md`. For local iterations build the sibling library and run `npm run check:measurements -- --library ../PureJsImage` without the pinned revision argument. Never switch the active implementation checkout back to a historical pin. For hosted cross-repo validation pin the exact pushed, tested implementation SHA following the existing pattern. Record compiled identity. Avoid a pin-update loop for documentation-only commits.
 - [x] **C09** Regenerate derived files with `npm run corpus -- build-index`. Run `npm run check`, independent oracle tests and relevant report commands. Compare to a verified baseline under the same conditions. Report changes in families, unique real acquisitions, independent numerical cases, verified refusals, coverage gaps and vendored bytes. Keep raw downloads and temporary reports outside Git.
 
 ## Website documentation and working demos in PureJsImage
@@ -206,7 +221,7 @@ Treat this as a consumer of the successful primary implementation. No releases a
 - [x] **H01** Review the complete diff against all three bases. Remove unused abstractions, redundant tests, speculative flags, scaffolding, generated noise, stale TODOs, accidental dependency changes and dead examples. Review all new exports for portability and packed resolution. Check ordinary image imports do not pull in new scientific readers, CLI or viewer dependencies. Report measured size differences.
 - [x] **H02** Run repository-required gates and focused benchmarks. For PureJsImage include `npm run check`, relevant browser/type lanes, package consumers, measurement build identity, real examples and the built-site suite. Run wider gates where required by touched shared code. For the corpus include `npm run check`, deterministic regeneration, the offline comparison and independent verification. For the viewer use its own applicable pnpm gates. Distinguish local, hosted, skipped and blocked results. Fix actual failures without weakening assertions.
 - [x] **H03** From a clean consumer reproduce a complete public journey from fresh install or local tarball through inspection, registration, measurement, patch prediction, export, verification and expected refusal. Verify a website sample against the CLI and independent oracle. Verify the primary repo functions with neither sibling present. Check staged LabViewer mode independently with the same library revision.
-- [ ] **H04** Push the final implementation and pin the tested core revision in the corpus workflow where appropriate. Cross-link the draft PRs, include reproduction commands, honest limitations, numerical evidence, screenshots, sample credits and performance deltas. Check live CI on the actual heads and fix failures attributable to this work. Keep already passing implementations stable while other repos finish. Never mark unobserved checks as passed.
+- [x] **H04** Push the final implementation and pin the tested core revision in the corpus workflow where appropriate. Cross-link the draft PRs, include reproduction commands, honest limitations, numerical evidence, screenshots, sample credits and performance deltas. Check live CI on the actual heads and fix failures attributable to this work. Keep already passing implementations stable while other repos finish. Never mark unobserved checks as passed.
 - [x] **H05** Finish the milestone with a concise evidence table, exact revisions, commands, remaining gaps and what would unblock them. Reconcile every checkbox. If everything actionable is complete, stop. Do not invent extra scope. Return a compact summary with PR links, what I can try first, exact local startup commands for the website and LabViewer, supported format variants, real versus synthetic evidence, CI impact and unresolved risks.
 
 ## Starting measurements
@@ -655,8 +670,18 @@ local Chromium runs with `--grep @smoke --reporter=json` gave median suite
 times of 5.69 and 7.49 s (+1.80 s). The longest test in each was the
 homepage-to-wood journey, median 3.54 and 3.68 s. The two sites had four
 and five smoke tests respectively. The earlier comparison with `806825de`
-measured an increase of 1.89 s. No comparable hosted job duration is
-available. No CI time assertion or extra always-on job was added.
+measured an increase of 1.89 s. No CI time assertion or extra always-on job
+was added.
+
+The hosted runs each passed 35 jobs. Playwright used two workers in both.
+The Chrome suite took 16.3 s before and 20.8 s with the extra case (+4.5 s).
+The GitHub step took 17 and 21 s. WebKit compatibility shard 2 was the
+longest job in each run. Single runs include runner variation.
+
+| Pull request | Chrome smoke tests | Node 26 job | WebKit shard 2 |
+| --- | ---: | ---: | ---: |
+| [#106 at `7ff5f1fa`](https://github.com/PureJsImage/PureJsImage/actions/runs/50542063794) | [4 in 16.3 s](https://github.com/PureJsImage/PureJsImage/actions/runs/50542063794/job/155952052997) | 431 s | [661 s](https://github.com/PureJsImage/PureJsImage/actions/runs/50542063794/job/155952053350) |
+| [#107 at `54eeb1e1`](https://github.com/PureJsImage/PureJsImage/actions/runs/50628812271) | [5 in 20.8 s](https://github.com/PureJsImage/PureJsImage/actions/runs/50628812271/job/156222822489) | 304 s | [588 s](https://github.com/PureJsImage/PureJsImage/actions/runs/50628812271/job/156222822820) |
 
 ### Viewer boundary
 
@@ -694,15 +719,25 @@ and all three website browsers. Independent Python read the four indices,
 704 and 44 counts, 12 patches and 16 positive labels. The original files
 are local and the server was stopped. Plain `corepack pnpm check` passed
 645 tests with three skipped, 10 Science and 16 Atlas browser checks,
-build budgets and the three deployment dry runs. With the published package,
-the Science entry grew by 465 gzip bytes (257,160 to 257,625),
+build budgets and the three deployment dry runs on `3d7d8d5f`.
+
+On LabViewer `1755ddc7`, a resize can request a cancelled tile again
+before the worker replies. A late reply cannot discard its replacement.
+The viewport reports readiness after it renders a tile. The HHV-6 scenario
+failed twice in 12 local Firefox runs before the fix. Afterward, all 24
+runs passed with retries disabled. The 50 Science unit tests and the
+Science type checks passed.
+
+With the published package, the Science entry grew by 536 gzip bytes
+(257,160 to 257,696),
 `imaging-worker-entry.js` by 216 (179,146 to 179,362), and `worker-entry.js`
 by 196 (145,170 to 145,366). No pins or tracked lockfiles changed.
 
 ## Local review
 
-Reviewed all three changes against the bases above. No dependency, lockfile,
-version or workflow file changes. Generated support surfaces come from the manifest.
+Reviewed all three changes against the bases above. Dependencies, lockfiles
+and package versions stayed the same. The only workflow edit sets the
+companion revision in the corpus. Generated support surfaces come from the manifest.
 The sensor readers stay behind optional imports. The local Science integration
 uses one temporary installation, with no dependency change to normal builds.
 
