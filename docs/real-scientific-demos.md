@@ -11,9 +11,10 @@ operation on a local file. Keep generated examples for controlled comparisons.
 | PureJsImage-corpus | 03dfd93767c9af2b0022bf9def5760f4f571562a | [codex/real-scientific-demos](https://github.com/PureJsImage/PureJsImage-corpus/tree/codex/real-scientific-demos) |
 | PureJsImage-LabViewer | bcc542d18d255ea58454bbab0b78a8bb10b35832 | [codex/real-scientific-demos](https://github.com/PureJsImage/PureJsImage-LabViewer/tree/codex/real-scientific-demos) |
 
-Push the scoped branches for review. Leave pull requests and issue submissions
-to the maintainer. The library checkout and npm both report 0.28.0. Check the
-recipes against the installed release. Leave releases and deployment separate.
+The library checkout and npm both report 0.28.0. The examples use the published
+release. The three branches can be reviewed independently. The website needs
+neither a sibling checkout nor a new release. Leave pull requests, issue
+submissions and deployment to the maintainer.
 
 ## Work list
 
@@ -27,7 +28,8 @@ recipes against the installed release. Leave releases and deployment separate.
 - [x] W1–W4 Check discovery, accessibility, state resets, errors, transfers and published recipes.
 - [x] W5–W6 Review LabViewer and record three measured claims and a recommended first demo.
 - [x] H1–H6 Check existing requests and prepare drafts outside the checkouts. Nothing submitted.
-- [ ] V1–V5 Review the built site on desktop and phone, test offline builds and package contents, validate both repositories and record the local handoff.
+- [x] V1–V2 Review the built site on desktop and phone, measure transfers and check test selection.
+- [ ] V3–V5 Repeat the final checks, verify the branch heads and record the handoff. Pull requests are outside the approved scope.
 
 ## Sample decisions
 
@@ -51,8 +53,8 @@ recipes against the installed release. Leave releases and deployment separate.
 
 Start with the [explorer sources](../docs-astro/public/demo-data/scientific/SOURCES.md),
 [registered measurements](registered-scientific-measurements.md) and
-[local pair guide](measurement-registered.md). Next, repeat the checks on the final
-gallery and detector changes and compare the served files to Git before pushing.
+[local pair guide](measurement-registered.md). Next, rerun the browser suites
+and library check after stabilizing the cell view, then verify the three remotes.
 
 ## Three examples to try
 
@@ -61,7 +63,7 @@ and moving one pin changes the result immediately. Use Node.js 26.15.0,
 run `npm ci` and `npm run docs:build`, then serve the branch locally.
 
 ```sh
-node node_modules/vite/bin/vite.js preview --outDir benchmark/.tmp/docs-site --host 127.0.0.1 --port 4399 --strictPort
+npm run docs:preview -- --host 127.0.0.1 --port 4399
 ```
 
 | Action | Source | Result and limit |
@@ -126,6 +128,17 @@ The existing 0.28.0 install suffices. No package or lockfile change is needed.
 
 ## Local verification
 
+- A standalone archive built 240 pages with an offline dependency install.
+  The 28 changed public files matched Git over HTTP. All 28 files in the
+  [measurement manifest](http://127.0.0.1:4399/measurements/v1/manifest.json)
+  matched their existing sizes and SHA-256 digests.
+- Seven [source pages](http://127.0.0.1:4399/demo-data/scientific/) render the
+  same Markdown that accompanies the data. All seven Markdown downloads matched
+  the originals in Chromium, Firefox and WebKit. The 45 local links worked.
+- The cell controls used to move the conversion link during a slow open.
+  With a delayed GSF response, its vertical position now stays fixed at all
+  seven tested widths from 320 to 1,440 pixels in each browser. The conversion
+  test follows **Convert a Leica stack** once the two heights appear.
 - Starting with only the source notes and unchanged practice controls, the
   [rebuild scripts](../scripts/real-demos/) reproduced every added file under
   `demo-data/scientific` byte for byte. Run `patches.ts` before `rasters.ts`
@@ -148,7 +161,14 @@ The existing 0.28.0 install suffices. No package or lockfile change is needed.
   The exact range stops before the next member. The GSF declares metres.
   Direct float32 reads give a 141.5967 nm span. Chrome rendered the 300 × 300 grid.
 - The apple pair matches the corpus hashes. Its smallest sample is negative.
-  The ENVI header gives channel centers without a unit.
+  At (51,19), band 0 is −0.00054830592. The order of the two pins reverses
+  between bands 32 and 70. The ENVI header gives channel centers without a unit.
+- The [Eagle cutout](../docs-astro/public/demo-data/scientific/eagle/SOURCES.md)
+  matched all 307,200 source samples in Astropy. The source pixels (871,728)
+  and (728,871) read 121.86143 and 55.28722. Use the original for sky coordinates.
+- The [Apollo image and aggregate](../docs-astro/public/demo-data/scientific/lunar/SOURCES.md)
+  give 13,040 counts in bins [410,430) out of 126,948 stored counts. The
+  measurement applies to the aggregate only.
 - NumPy and Zarr checked all 7,340,032 Leica samples. Channel 1, Z=3 at
   (256,256) starts with 85, 57, 98, 117. The metadata preflight still needs a
   deliberate report-mode choice. The alloy check matched every stored bin
