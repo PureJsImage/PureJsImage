@@ -63,6 +63,7 @@ const modes = [
       <div class="rm-row rm-sliders">
         <label>Overlay <input type="range" id="rm-overlay" min="0" max="100" value="15" /><output id="rm-alpha">15%</output></label>
         <label>Zoom <select id="rm-zoom"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+        <button id="rm-pan" aria-pressed="false" aria-controls="rm-image rm-detector" hidden>Pan</button>
         <button id="rm-focus" hidden>Center on region</button>
         <button id="rm-particle">Select particle</button>
       </div>
@@ -152,13 +153,14 @@ const modes = [
         </div>
         <div id="rm-patch-detail">
           <label>Patch <input id="rm-patch" type="number" step="1" value="1" min="1"/></label>
-          <div class="rm-patch-pair">{['input','valid'].map((name,i)=><figure><figcaption>{i?'Valid pixels':'Padded input'}</figcaption><canvas id={`rm-${name}`} role="img" aria-label={i?'Patch validity':'Patch input'}></canvas></figure>)}</div>
+          <div id="rm-patch-pair" class="rm-patch-pair">{['input','valid'].map((name,i)=><figure><figcaption>{i?'Valid pixels':'Padded input'}</figcaption><canvas id={`rm-${name}`} role="img" aria-label={i?'Patch validity':'Patch input'}></canvas></figure>)}</div>
           <p id="rm-patch-info"></p><p id="rm-seam"></p><p id="rm-stitch"></p>
         </div>
         <p class="rm-note">A deterministic example. No trained model runs. Identity can average overlapping scores or keep one core owner. Threshold labels use one core owner.</p>
       </section>
       <div class="rm-export">
         <label><input id="rm-embed" type="checkbox" checked /> Include samples for replay</label>
+        <p id="rm-subset-note" class="rm-note" hidden>Samples exceed 16 MiB. Save without samples and use the originals for replay.</p>
         <div class="rm-row"><button id="rm-request" disabled>Request JSON</button><button id="rm-plan" disabled>Plan JSON</button></div>
         <div class="rm-row"><button id="rm-save" class="rm-primary" disabled>Save job ZIP</button><button id="rm-verify" disabled>Open in verifier</button></div>
         <p id="rm-saved" class="rm-note"></p>

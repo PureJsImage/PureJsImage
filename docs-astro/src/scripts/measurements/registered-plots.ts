@@ -9,7 +9,7 @@ import type { Plane, Point, Preview } from './registered-model.ts'
 export type Side = 'image' | 'detector'
 export type Mode = 'spectrum' | 'alignment' | 'patches'
 export function concise(n: number) {
-  return Number(n.toFixed(4)).toString()
+  return Number(Math.abs(n) < 0.001 ? n.toPrecision(6) : n.toFixed(4)).toString()
 }
 export function location(frame: Plane['frame'], p: Point) {
   const pixels = `(${concise(p.x)}, ${concise(p.y)}) px`
@@ -55,6 +55,19 @@ export function position(canvas: HTMLCanvasElement, plane: Plane, event: Pointer
     x: plane.x + Math.max(0, Math.min(plane.width, (event.clientX - r.left - x) / scale)),
     y: plane.y + Math.max(0, Math.min(plane.height, (event.clientY - r.top - y) / scale)),
   }
+}
+
+export function reveal(canvas: HTMLCanvasElement, plane: Plane, point: Point) {
+  const viewport = canvas.parentElement
+  if (!viewport) return
+  const { x, y, scale } = geometry(canvas, plane)
+  const px = x + (point.x - plane.x) * scale
+  const py = y + (point.y - plane.y) * scale
+  const { scrollLeft, scrollTop, clientWidth, clientHeight } = viewport
+  if (px < scrollLeft + 8 || px > scrollLeft + clientWidth - 8)
+    viewport.scrollLeft = px - clientWidth / 2
+  if (py < scrollTop + 8 || py > scrollTop + clientHeight - 8)
+    viewport.scrollTop = py - clientHeight / 2
 }
 
 function raster(

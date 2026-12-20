@@ -5,6 +5,7 @@ import {
   button,
   element,
   field,
+  type LoadedRegion,
   label,
   loadRegion,
   menu,
@@ -152,7 +153,7 @@ export function configure(data: Acquisition, source: string) {
         : []),
       ...[...inspection.images, ...inspection.detectors].map(
         (d) =>
-          `${d.id + (d.valid ? '' : ' (invalid)')} · ${d.sampleType} · ${d.axes.map((a) => `${a.id} × ${a.length}${'origin' in a.coordinates ? ` (first center ${concise(a.coordinates.origin)}, step ${concise(a.coordinates.step)} ${a.unit ?? 'uncalibrated'})` : ''}`).join(', ')}`,
+          `${d.id + (d.valid ? '' : ' (invalid)')} · ${d.sampleType} · ${d.axes.map((a) => `${a.id} × ${a.length}${'origin' in a.coordinates ? ` (first center ${a.coordinates.origin}, step ${a.coordinates.step} ${a.unit ?? 'uncalibrated'})` : ''}`).join(', ')}`,
       ),
       ...(inspection.skippedMap ? ['The reader skipped an incomplete spatial map.'] : []),
     ].join('\n'),
@@ -196,7 +197,7 @@ export function restore(data: Acquisition, request: Request) {
         'Use the verifier for this patch configuration. The editor accepts square inputs at uniform spacing.',
       )
   }
-  loadRegion(data, roi)
+  const loadedRegion = loadRegion(data, roi)
   menu('unit').value = a.unit
   resetWindows(data)
   for (const [key, w] of [
@@ -220,7 +221,7 @@ export function restore(data: Acquisition, request: Request) {
     put('cutoff', p.threshold ?? 128)
     menu('padding').value = p.padding.mode
   }
-  return { regionId: roi.id, physical: roi.coordinateSpace === 'physical', names: [a.name, b.name] }
+  return { loadedRegion, physical: roi.coordinateSpace === 'physical', names: [a.name, b.name] }
 }
 
 export function requestFor(
@@ -228,7 +229,7 @@ export function requestFor(
   alignment: Alignment,
   physical: boolean,
   names: readonly string[],
-  regionId: string,
+  loadedRegion?: LoadedRegion,
 ) {
   const pair = data.pair
   if (!pair) throw new Error(data.inspection.requires)
@@ -240,7 +241,7 @@ export function requestFor(
     detectorDataset: pair.detectorDataset,
     alignment,
     recipe: {
-      roi: region(data.image, physical, regionId),
+      roi: region(data.image, physical, loadedRegion),
       windows: ['A', 'B'].map((key, i) => ({
         name: names[i],
         unit,

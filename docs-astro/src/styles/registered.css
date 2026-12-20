@@ -213,6 +213,10 @@
   cursor: crosshair;
   touch-action: none;
 }
+.rm .rm-viewport canvas[data-pan] {
+  cursor: grab;
+  touch-action: auto;
+}
 .rm .rm-viewport canvas:focus-visible {
   outline: 2px solid #bcb5ff;
   outline-offset: -3px;

@@ -78,13 +78,29 @@ export function showShape() {
   element('polygon').hidden = !polygon
   element('rectangle').hidden = polygon
 }
-export function region(plane: Acquisition['image'], physical: boolean, id: string) {
+export type LoadedRegion = ReturnType<typeof loadRegion>
+
+export function region(plane: Acquisition['image'], physical: boolean, loaded?: LoadedRegion) {
   if (!plane) throw new Error('Choose an image.')
-  const common = { schemaVersion: 1, id, axisIds: ['x', 'y'], fixedIndices: [] }
+  const points = boundaries()
+  // An inverse transform followed by a forward transform can move a physical
+  // boundary off a detector center. Reuse the exact region until the user edits it.
+  if (
+    loaded &&
+    loaded.roi.geometry.kind === menu('shape').value &&
+    loaded.points.length === points.length &&
+    points.every((p, i) => p.x === loaded.points[i]?.x && p.y === loaded.points[i]?.y)
+  )
+    return loaded.roi
+  const common = loaded?.roi ?? {
+    schemaVersion: 1,
+    id: 'particle',
+    axisIds: ['x', 'y'],
+    fixedIndices: [],
+  }
   const space = physical
     ? { coordinateSpace: 'physical', units: plane.frame.axes.map((a) => a.unit) }
     : { coordinateSpace: 'pixel' }
-  const points = boundaries()
   const coords = physical ? physicalAxes(plane.frame) : undefined
   const mapped = coords ? points.map((p) => mapPoint(coords, p)) : points
   if (menu('shape').value === 'polygon')
@@ -119,6 +135,7 @@ export function loadRegion(data: Acquisition, roi: Preview['job']['request']['re
     setRectangle(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
   } else if (g.kind === 'polygon') setPolygon(g.points.map(toPixel))
   showShape()
+  return { roi, points: boundaries() }
 }
 
 export function generatedPairs(source: string) {
@@ -208,7 +225,7 @@ export function showFit(result: Preview, supplied?: Alignment) {
     label('evidence', `Supplied matrix · ${supplied.reference}`)
   label(
     'matrix',
-    `Forward [${alignment.forward.map(concise).join(', ')}]\nInverse [${alignment.inverse.map(concise).join(', ')}]\n${f ? `Condition ${concise(f.condition)} · ` : ''}Physical alignment unverified.`,
+    `Forward [${alignment.forward.join(', ')}]\nInverse [${alignment.inverse.join(', ')}]\n${f ? `Condition ${concise(f.condition)} · ` : ''}Physical alignment unverified.`,
   )
 }
 

@@ -12,7 +12,7 @@ import {
   value,
 } from './registered-controls.ts'
 import type { Acquisition, Point, Preview } from './registered-model.ts'
-import { drawMap, location, type Mode, position, type Side } from './registered-plots.ts'
+import { drawMap, location, type Mode, position, reveal, type Side } from './registered-plots.ts'
 import { displayTrace, patchInfo } from './registered-readout.ts'
 
 const sides = ['image', 'detector'] as const
@@ -50,6 +50,7 @@ export function scene(
 ) {
   let cursor: { side: Side; point: Point } | undefined
   let drawing = false
+  let panning = false
   let moving: ((point: Point) => void) | undefined
   let frame = 0
   function cursorAt(side: Side) {
@@ -120,6 +121,10 @@ export function scene(
     drawing = active
     button('finish').hidden = button('undo').hidden = !active
     button('draw').hidden = active
+    if (panning) {
+      label('gesture', 'Drag either plane to pan. Turn off Pan to edit.')
+      return
+    }
     label(
       'gesture',
       state.mode === 'patches'
@@ -151,10 +156,20 @@ export function scene(
     refresh()
   }
   for (const mode of modes) button(`tab-${mode}`).onclick = () => tab(mode)
+  function pan(active: boolean) {
+    panning = active
+    button('pan').setAttribute('aria-pressed', String(active))
+    for (const side of sides) canvas(side).toggleAttribute('data-pan', active)
+    polygon(drawing)
+  }
+  button('pan').onclick = () => pan(!panning)
   function zoom() {
+    const factor = Number(menu('zoom').value)
+    button('pan').hidden = factor === 1
+    if (factor === 1) pan(false)
     for (const side of sides) {
       const view = canvas(side)
-      view.style.width = view.style.height = `${Number(menu('zoom').value) * 100}%`
+      view.style.width = view.style.height = `${factor * 100}%`
       view.parentElement?.scrollTo(0, 0)
     }
     redraw()
@@ -177,6 +192,7 @@ export function scene(
   }
 
   button('draw').onclick = () => {
+    pan(false)
     polygon(true)
     setPolygon([])
     invalid()
@@ -206,6 +222,7 @@ export function scene(
   for (const side of sides) {
     const view = canvas(side)
     const key = side === 'image' ? 'from' : 'to'
+    let drag: ((event: PointerEvent) => void) | undefined
     view.onkeydown = (event) => {
       const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')
       const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')
@@ -227,11 +244,26 @@ export function scene(
           ),
         },
       }
+      for (const target of sides) {
+        const layer = state.data?.[target]
+        const point = cursorAt(target)
+        if (layer && point) reveal(canvas(target), layer, point)
+      }
       redraw()
     }
     view.onpointerdown = (e) => {
       const plane = state.data?.[side]
       if (!e.isPrimary || e.button !== 0 || !plane) return
+      if (panning) {
+        const viewport = view.parentElement
+        // Let touch devices use native scrolling, including momentum.
+        if (!viewport || e.pointerType === 'touch') return
+        view.setPointerCapture(e.pointerId)
+        const x = viewport.scrollLeft + e.clientX
+        const y = viewport.scrollTop + e.clientY
+        drag = (event) => viewport.scrollTo(x - event.clientX, y - event.clientY)
+        return
+      }
       const start = position(view, plane, e)
       view.setPointerCapture(e.pointerId)
       cursor = { side, point: start }
@@ -289,13 +321,19 @@ export function scene(
     view.onpointermove = (e) => {
       const plane = state.data?.[side]
       if (!e.isPrimary || !plane) return
+      if (panning) {
+        if (view.hasPointerCapture(e.pointerId)) drag?.(e)
+        return
+      }
       const p = position(view, plane, e)
       cursor = { side, point: p }
       if (view.hasPointerCapture(e.pointerId)) moving?.(p)
       redraw()
     }
     const release = (event: PointerEvent) => {
-      if (!event.isPrimary || !moving) return
+      if (!event.isPrimary) return
+      drag = undefined
+      if (!moving) return
       moving = undefined
       changed()
     }

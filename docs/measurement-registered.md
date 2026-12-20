@@ -59,7 +59,7 @@ Detector column           0   1   2   3   4
 
 ## Select native counts
 
-Choose **Polygon**, then **Draw polygon**. Click each vertex on the microscope and choose **Finish**. You can edit individual coordinates or drag vertices. A center on a polygon segment counts. Rectangles use half-open edges. Neither operation interpolates counts. Only positions inside the image and detector overlap can contribute. A clipped selection and excluded candidates appear beside the totals. See **Included indices and read budget** for the first 64 centers.
+Choose **Polygon**, then **Draw polygon**. Click each vertex on the microscope and choose **Finish**. You can edit individual coordinates or drag vertices. A center on a polygon segment counts. Rectangles use half-open edges. Neither operation interpolates counts. Only positions inside the image and detector overlap can contribute. The totals distinguish centers outside the ROI from selected centers outside the common footprint. See **Included indices and read budget** for the first 64 centers.
 
 Use inclusive calibrated windows or zero-based bins. Overlapping windows may count a channel twice. The spectrum total always sums each participating channel once. A stored aggregate has no spatial positions. Try the partial map under **Acquisition** to see the difference.
 
@@ -96,7 +96,7 @@ try {
 
 **Request JSON** saves the input choices. **Plan JSON** adds the bound geometry, expected reads and limits. **Save job ZIP** runs the measurement and includes the project, result and verification files. **Load request or ZIP** checks the current pair before editing. Use the standalone verifier for jobs outside the editor's two-window and square-patch controls.
 
-**Open in verifier** starts with integrity. Replay the optional numeric subset to check masks, sums and [stitched predictions](/scientific/patches/). Choose the original files to check their identities and read the source samples again. Embedded spectra and patches may reveal private data. The combined subset is limited to 16 MiB. For a large slide use the streaming API and keep the originals separately.
+**Open in verifier** starts with integrity. Replay the optional numeric subset to check masks, sums and [stitched predictions](/scientific/patches/). Choose the original files to check their identities and read the source samples again. Embedded spectra and patches may reveal private data. Above 16 MiB of combined samples, the editor keeps the results and skips the subset and patch thumbnails. Keep the originals to replay those jobs. For a large slide use the streaming API.
 
 To exchange the same files in another app, import `writeMeasurementZip` and `readMeasurementZip` from `purejsimage/analysis/measurements/registered`. Pass the file map from `createRegisteredBundle` to the writer. The reader accepts the lab's uncompressed ZIP layout, up to 64 MiB including headers and 4,096 files. Keep the ZIP bytes unchanged while using the returned views. Pass the map to `verifyRegisteredMeasurement` before relying on a result.
 

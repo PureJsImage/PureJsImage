@@ -7,6 +7,7 @@ import {
   element,
   field,
   generatedPairs,
+  type LoadedRegion,
   label,
   menu,
   setPolygon,
@@ -44,7 +45,7 @@ export function startRegistered() {
   let pending = false
   let verify = false
   let physical = true
-  let regionId = 'particle'
+  let loadedRegion: LoadedRegion | undefined
   let names = ['A', 'B']
   let supplied: Alignment | undefined
   let saved: Alignment | undefined
@@ -57,7 +58,7 @@ export function startRegistered() {
   }
   function post(request: PairCommand) {
     worker.postMessage({ ...request, id: ++id })
-    pending = request.action !== 'cancel'
+    pending = request.action !== 'cancel' && request.action !== 'close'
     actions(pending, state.result)
     warning('')
     button('retry').hidden = true
@@ -116,7 +117,7 @@ export function startRegistered() {
       pairs,
     }
     try {
-      const request = requestFor(data, alignment, physical, names, regionId)
+      const request = requestFor(data, alignment, physical, names, loadedRegion)
       post({ action: 'measure', request })
       message('Measuring native counts…')
     } catch (error) {
@@ -162,7 +163,7 @@ export function startRegistered() {
     state.data = undefined
     state.pairs = []
     saved = supplied = undefined
-    regionId = 'particle'
+    loadedRegion = undefined
     names = ['A', 'B']
     edit()
     invalidate()
@@ -236,9 +237,10 @@ export function startRegistered() {
           const restored = restore(state.data, r.request)
           state.data = r.data
           view.reset()
-          regionId = restored.regionId
+          loadedRegion = restored.loadedRegion
           names = restored.names
           physical = restored.physical
+          if (r.embed !== undefined) field('embed').checked = r.embed
           saved = r.request.alignment
           applyFit(saved)
           measure()
@@ -463,7 +465,7 @@ export function startRegistered() {
   void open()
   window.addEventListener('pagehide', () => {
     clear()
-    post({ action: 'cancel' })
+    post({ action: 'close' })
   })
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) void open()

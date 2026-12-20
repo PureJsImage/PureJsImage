@@ -350,7 +350,10 @@ export function showPair(view: PairView, url: string) {
   const patch = summary.patches
   const { x, y, width, height } = summary.bounds
   facts('pair-summary', [
-    ['Mask', `${width} × ${height} from (${x}, ${y}) · ${summary.outsideRoi} excluded`],
+    [
+      'Mask',
+      `${width} × ${height} from (${x}, ${y}) · ${summary.outsideRoi} outside the region${summary.outsideOverlap ? ` · ${summary.outsideOverlap} outside overlap` : ''}`,
+    ],
     [
       'Detector indices',
       view.positions.join(' ') + (summary.included > view.positions.length ? ' …' : ''),

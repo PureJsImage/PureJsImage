@@ -2,7 +2,12 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { readZip } from '../../docs-astro/src/scripts/measurements/archive.ts'
-import { examplePair } from '../../examples/registered-measurements/sample.ts'
+import {
+  detectorWindows,
+  examplePair,
+  particle,
+} from '../../examples/registered-measurements/sample.ts'
+import { encodeGsf } from '../../src/scientific/readers/gsf.ts'
 
 const href = '/scientific/registered/'
 const asset = (file: string) => resolve('benchmark/.tmp/docs-site/measurements/v1', file)
@@ -81,6 +86,8 @@ test('open the four original files, refuse changed calibration, cancel and recov
   const json = { name: 'request.json', buffer: Buffer.from(request), mimeType: 'application/json' }
   await page.goto(href, { waitUntil: 'networkidle' })
   await expect(c('save')).toBeEnabled()
+  await c('info').locator('summary').click()
+  await c('limit').selectOption('1500000000')
   await context.setOffline(true)
   const requests: string[] = []
   context.on('request', (r) => {
@@ -94,10 +101,15 @@ test('open the four original files, refuse changed calibration, cancel and recov
   await expect(c('status')).toHaveText('MISSING_ALIGNMENT')
   await c('request-file').setInputFiles(json)
   await expect(c('total-A')).toHaveText('704')
-  await page.evaluate(() => {
+  await expect(c('costs')).toContainText('Identity limit per pass · 1,500,000,000 bytes')
+  const locked = await page.evaluate(() => {
     document.getElementById('rm-save')?.click()
+    const disabled = document.querySelector<HTMLInputElement>('#rm-embed')?.disabled
     document.getElementById('rm-cancel')?.click()
+    return disabled
   })
+  expect(locked).toBe(true)
+  await expect(c('embed')).toBeEnabled()
   await expect(c('status')).toHaveText('Cancelled')
   await c('retry').click()
   await expect(c('save')).toBeEnabled()
@@ -106,6 +118,7 @@ test('open the four original files, refuse changed calibration, cancel and recov
   await expect(c('evidence')).toContainText('Minimal fit')
   await c('request-file').setInputFiles(asset('registered-result.zip'))
   await expect(c('evidence')).toContainText('4 fit pairs')
+  await expect(c('costs')).toContainText('Identity limit per pass · 536,870,912 bytes')
   await c('verify').click()
   await expect(page.locator('#mv-integrity')).toHaveText('Verified')
   await page.locator('#mv-original-input').setInputFiles(acquisition(true))
@@ -114,6 +127,72 @@ test('open the four original files, refuse changed calibration, cancel and recov
   await expect(page.locator('#mv-original')).toHaveText('Verified')
   expect(requests).toEqual([])
   expect(await page.pageErrors()).toEqual([])
+})
+
+test('preserve an exact physical boundary and its detector centers through a window edit', async ({
+  page,
+}) => {
+  const c = (id: string) => control(page, id)
+  const files = acquisition()
+  const image = files.find((file) => file.name === 'image.gsf')
+  if (!image) throw new Error('Missing GSF')
+  image.buffer = Buffer.from(
+    encodeGsf({
+      width: 10,
+      height: 8,
+      values: new Float32Array(80),
+      xReal: 9,
+      xOffset: 0.45,
+      yReal: 8e-7,
+      yOffset: 5e-8,
+      xyUnit: 'um',
+    }),
+  )
+  await page.goto(href)
+  await expect(c('save')).toBeEnabled()
+  await c('files').setInputFiles(files)
+  await expect(c('status')).toHaveText('MISSING_ALIGNMENT')
+  await expect(c('details')).toContainText('first center 5e-8, step 1e-7 um')
+  // Rounding the left edge through image pixels makes it 2.7000000000000006,
+  // excluding two detector centers that are exactly on the edge.
+  const roi = {
+    ...particle,
+    name: 'Edge',
+    geometry: { kind: 'rectangle', x: 2.7, y: 2e-7, width: 4, height: 4e-7 },
+  }
+  const request = {
+    schemaVersion: 1,
+    operation: 'registered-spectrum',
+    imageDataset: 'surface',
+    detectorDataset: 'map',
+    alignment: {
+      kind: 'supplied',
+      pairId: await c('pair').inputValue(),
+      direction: 'image-to-detector',
+      matrix: [-0.5, 0, 5, 0, 0.5, 1e-9],
+      reference: 'Known calibration',
+    },
+    recipe: { roi, windows: detectorWindows },
+  }
+  await c('request-file').setInputFiles({
+    name: 'request.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(request)),
+  })
+  await expect(c('total-A')).toHaveText('1,026')
+  await expect(c('matrix')).toContainText('0.5, 1e-9]')
+  await c('image').press('ArrowRight')
+  await expect(c('image-position')).toContainText(/\de-7 um/u)
+  await c('A-to').fill('1.5')
+  await expect(c('total-A')).toHaveText('1,089')
+  await expect(c('count')).toHaveText('6')
+  const pending = page.waitForEvent('download')
+  await c('request').click()
+  const exported: unknown = JSON.parse(await readFile(await (await pending).path(), 'utf8'))
+  expect(exported).toMatchObject({ recipe: { roi } })
+  await c('x').fill('4')
+  await expect(c('total-A')).toHaveText('704')
+  await expect(c('count')).toHaveText('4')
 })
 
 test('draw under zoom at phone width and distinguish bin, stored and shifted spectra', async ({
@@ -157,6 +236,25 @@ test('draw under zoom at phone width and distinguish bin, stored and shifted spe
     await c('image').press('ArrowLeft')
     await expect(c('image-position')).toContainText('um')
     await expect(c('detector-position')).toContainText('µm')
+    await c('zoom').selectOption('3')
+    await c('pan').click()
+    await expect(c('image')).toHaveCSS('touch-action', 'auto')
+    const viewport = page.locator('.rm-viewport').first()
+    await viewport.scrollIntoViewIfNeeded()
+    const rect = await viewport.boundingBox()
+    if (!rect) throw new Error('Missing image viewport')
+    await page.mouse.move(rect.x + rect.width * 0.75, rect.y + rect.height * 0.75)
+    await page.mouse.down()
+    await page.mouse.move(rect.x + rect.width * 0.25, rect.y + rect.height * 0.25)
+    await page.mouse.up()
+    expect(await viewport.evaluate((v) => v.scrollLeft > 0 && v.scrollTop > 0)).toBe(true)
+    await expect(c('width')).toHaveValue('2')
+    await c('pan').click()
+    await c('image').focus()
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight')
+    await expect(c('image-position')).toContainText('(9.5,')
+    expect(await viewport.evaluate((v) => v.scrollLeft > v.clientWidth)).toBe(true)
+    await expect(c('total-A')).toHaveText('362')
     await c('shape').selectOption('polygon')
     await c('vertices').fill('2,2\n6,2\n6,6\n2,6')
     await expect(c('total-A')).toHaveText('704')
@@ -193,6 +291,21 @@ test('inspect the edge mask, choose another channel and compare identity at nati
   await expect(c('save')).toBeDisabled()
   await c('halo').fill('2')
   await c('run').click()
+  await expect(c('save')).toBeEnabled()
+  // A wide halo on the tiny GSF control makes the optional patch samples
+  // exceed 16 MiB. Counts and the 10 × 8 stitch still fit comfortably.
+  await c('source').selectOption('A')
+  await expect(c('stitch')).toContainText('80 of 80 covered')
+  await c('size').fill('132')
+  await c('overlap').fill('1')
+  await c('halo').fill('65')
+  await c('run').click()
+  await expect(c('subset-note')).toBeVisible()
+  await expect(c('embed')).toBeDisabled()
+  await expect(c('embed')).not.toBeChecked()
+  await expect(c('patch-pair')).toBeHidden()
+  await expect(c('stitch')).toContainText('80 of 80 covered')
+  await expect(c('total-A')).toHaveText('704')
   await expect(c('save')).toBeEnabled()
   expect(await page.pageErrors()).toEqual([])
 })

@@ -1,4 +1,10 @@
 import { throwIfAborted } from '../../../../src/abort.ts'
+import { requireEqual } from '../../../../src/analysis/measurements/replay.ts'
+import { measurementJson } from '../../../../src/analysis/measurements/request.ts'
+import {
+  resolveMeasurementLimits,
+  savedLimits,
+} from '../../../../src/analysis/measurements/source.ts'
 import {
   coordinateFrame,
   createRegisteredBundle,
@@ -15,7 +21,7 @@ import {
   verifyRegisteredMeasurement,
 } from '../../../../src/analysis/registered/index.ts'
 import { registeredSummary } from '../../../../src/analysis/registered/result.ts'
-import { ImageError, invalidInput } from '../../../../src/errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../../../../src/errors.ts'
 import { rasterSampleBytes } from '../../../../src/raster.ts'
 import {
   arrayValue,
@@ -65,6 +71,7 @@ function command(task: Record<string, unknown>): PairCommand {
     case 'focus':
       return { action }
     case 'cancel':
+    case 'close':
       return { action }
   }
   throw invalidInput('Unknown measurement action.')
@@ -241,10 +248,43 @@ async function inspect(
 }
 
 let session: RegisteredSession | undefined
+let input: Extract<PairCommand, { action: 'open' }> | undefined
 let job: RegisteredPlan | undefined
 let pending: AbortController | undefined
 let latest = 0
 let tail = Promise.resolve()
+
+async function preview(
+  current: RegisteredSession,
+  request: ReturnType<typeof parseRegisteredRequest>,
+  plan: RegisteredPlan | undefined,
+  signal: AbortSignal,
+) {
+  // Thumbnails use the optional patch subset. A large subset must not prevent
+  // measuring the same selection or exporting a job that uses the originals.
+  if (
+    request.patches &&
+    !(
+      plan &&
+      plan.costs.subsetBytes > plan.limits.maxSubsetBytes &&
+      measurementJson(plan.request) === measurementJson(request)
+    )
+  ) {
+    try {
+      return await current.preview(request, { embedSubset: true, signal })
+    } catch (error) {
+      if (
+        !(
+          error instanceof ImageError &&
+          error.code === 'LIMIT_EXCEEDED' &&
+          error.message === 'Combined numeric subset exceeds 16 MiB'
+        )
+      )
+        throw error
+    }
+  }
+  return current.preview(request, { signal })
+}
 
 async function execute(id: number, task: PairCommand, signal: AbortSignal) {
   const send = (reply: PairReply) => {
@@ -263,10 +303,13 @@ async function execute(id: number, task: PairCommand, signal: AbortSignal) {
     })
   }
   if (task.action === 'cancel') return
-  if (task.action === 'open') {
-    await session?.close()
+  if (task.action === 'open' || task.action === 'close') {
+    const previous = session
     session = undefined
+    input = undefined
     job = undefined
+    await previous?.close()
+    if (task.action === 'close') return
     const opened = await openPair(
       task.files,
       {
@@ -281,6 +324,7 @@ async function execute(id: number, task: PairCommand, signal: AbortSignal) {
       const data = await inspect(opened, signal)
       throwIfAborted(signal)
       session = opened
+      input = task
       send({ id, action: 'opened', data })
     } catch (error) {
       await opened.close()
@@ -288,7 +332,7 @@ async function execute(id: number, task: PairCommand, signal: AbortSignal) {
     }
     return
   }
-  if (!session) throw invalidInput('Open the acquisition first.')
+  if (!session || !input) throw invalidInput('Open the acquisition first.')
   if (task.action === 'select') {
     job = undefined
     send({ id, action: 'opened', data: await inspect(session, signal, task.pairId) })
@@ -299,20 +343,53 @@ async function execute(id: number, task: PairCommand, signal: AbortSignal) {
     const zip = /\.zip$/iu.test(file.name)
     if (file.size > (zip ? maxZipBytes : 1048576))
       throw invalidInput('Choose a request up to 1 MiB or a ZIP up to 64 MiB.')
-    const raw: unknown = zip
-      ? (await openRegisteredBundle(readZip(new Uint8Array(await file.arrayBuffer())), { signal }))
-          .prepared.job.request
-      : JSON.parse(await file.text())
+    const files = zip ? readZip(new Uint8Array(await file.arrayBuffer())) : undefined
+    const saved = files && (await openRegisteredBundle(files, { signal })).prepared.job
+    const raw: unknown = saved?.request ?? JSON.parse(await file.text())
     const request = parseRegisteredRequest(raw)
-    const plan = await session.plan(request, { signal })
-    const data = await inspect(session, signal, plan.request.alignment.pairId, plan)
-    send({ id, action: 'restored', request: plan.request, data })
+    let current = session
+    const limits = saved && savedLimits(saved)
+    if (limits && measurementJson(limits) !== measurementJson(session.inspection.limits)) {
+      const budget: Readonly<Record<string, number>> = resolveMeasurementLimits({
+        maxIdentityBytes: input.maxIdentityBytes,
+      })
+      for (const [key, value] of Object.entries(limits))
+        if (value > (budget[key] ?? 0))
+          throw limitExceeded(
+            key === 'maxIdentityBytes'
+              ? 'The ZIP needs a higher identity limit. Choose the matching budget or use the verifier.'
+              : `The saved ${key} exceeds this editor’s limit. Use the verifier for this job.`,
+          )
+      current = await openPair(input.files, { signal, onIdentityProgress, limits }, input.iprDigest)
+    }
+    try {
+      const plan = await current.plan(request, { signal })
+      if (saved) requireEqual(saved, plan, 'The ZIP differs from this acquisition or its limits.')
+      const data = await inspect(current, signal, plan.request.alignment.pairId, plan)
+      throwIfAborted(signal)
+      if (current !== session) {
+        const previous = session
+        session = current
+        await previous.close()
+      }
+      job = plan
+      send({
+        id,
+        action: 'restored',
+        request: plan.request,
+        data,
+        ...(files ? { embed: files.has('samples.npy') } : {}),
+      })
+    } finally {
+      if (current !== session) await current.close()
+    }
     return
   }
   if (task.action === 'measure') {
+    const previous = job
     job = undefined
     const request = parseRegisteredRequest(task.request)
-    const result = await session.preview(request, { embedSubset: !!request.patches, signal })
+    const result = await preview(session, request, previous, signal)
     const {
       arrays: { samples: _samples, ...arrays },
       ...rest

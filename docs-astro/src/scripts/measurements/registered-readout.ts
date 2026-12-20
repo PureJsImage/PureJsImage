@@ -49,7 +49,7 @@ export function displayCounts(data: Acquisition, result: Preview) {
   }
   label(
     'result',
-    `${count(summary.total)} counts · ${summary.outsideRoi} outside the region · ${summary.invalid} invalid${job.region.clipped ? ' · clipped to overlap' : ''}`,
+    `${count(summary.total)} counts · ${summary.outsideRoi} outside the region${job.region.outsideOverlap ? ` · ${job.region.outsideOverlap} outside overlap` : ''} · ${summary.invalid} invalid${job.region.clipped ? ' · clipped to overlap' : ''}`,
   )
   label(
     'indices',
@@ -57,7 +57,7 @@ export function displayCounts(data: Acquisition, result: Preview) {
   )
   label(
     'costs',
-    `Detector plan and actual · ${job.costs.detectorCalls} / ${work.detector.calls} spans, ${job.costs.transferBytes} / ${work.detector.transferBytes} source bytes. ${count(work.detector.decodedSamples)} bins, ${count(work.detector.logicalBytes)} logical bytes. Count arrays peaked at ${count(work.detector.peakOwnedBytes)} bytes. This preview used ${count(execution.bytes)} source bytes in ${count(execution.reads)} requests. Opening read ${count(data.inspection.costs.metadata.bytes)} metadata bytes plus a ${count(data.inspection.costs.identity.bytes)}-byte identity scan. Saving repeats that scan.`,
+    `Detector plan and actual · ${job.costs.detectorCalls} / ${work.detector.calls} spans, ${job.costs.transferBytes} / ${work.detector.transferBytes} source bytes. ${count(work.detector.decodedSamples)} bins, ${count(work.detector.logicalBytes)} logical bytes. Count arrays peaked at ${count(work.detector.peakOwnedBytes)} bytes. This preview used ${count(execution.bytes)} source bytes in ${count(execution.reads)} requests. Opening read ${count(data.inspection.costs.metadata.bytes)} metadata bytes plus a ${count(data.inspection.costs.identity.bytes)}-byte identity scan. Saving repeats that scan. Identity limit per pass · ${count(job.limits.maxIdentityBytes)} bytes.`,
   )
 }
 
@@ -81,7 +81,7 @@ export function patchInfo(result: Preview, image: Plane) {
   const { job, summary, work, arrays } = result
   const grid = job.patches,
     settings = job.request.patches
-  if (!grid || !settings || !arrays.patches || !arrays.stitch || !summary.patches) return
+  if (!grid || !settings || !arrays.stitch || !summary.patches) return
   const size = settings.size,
     n = size[0] * size[1]
   field('patch').max = String(grid.count)
@@ -91,9 +91,14 @@ export function patchInfo(result: Preview, image: Plane) {
   const patch = grid.geometry[index]
   if (!patch) return
   const at = 2 * index * n
-  const valid = arrays.patches.subarray(at + n, at + 2 * n)
-  drawPatch(canvas('input'), arrays.patches.subarray(at, at + n), size[0], size[1], false)
-  drawPatch(canvas('valid'), valid, size[0], size[1], true)
+  element('patch-pair').hidden = !arrays.patches
+  let validity = 'Patch thumbnails unavailable above the 16 MiB sample limit.'
+  if (arrays.patches) {
+    const valid = arrays.patches.subarray(at + n, at + 2 * n)
+    drawPatch(canvas('input'), arrays.patches.subarray(at, at + n), size[0], size[1], false)
+    drawPatch(canvas('valid'), valid, size[0], size[1], true)
+    validity = `${valid.reduce((a, b) => a + b, 0)} of ${n} valid (mint).`
+  }
   const origin = mapPoint(patch.toBase, { x: 0, y: 0 })
   const [dx, , , , dy] = grid.gridToBase
   const direct =
@@ -120,7 +125,7 @@ export function patchInfo(result: Preview, image: Plane) {
   const reads = work.patches
   label(
     'patch-info',
-    `${grid.count} patches · level ${grid.level} · step ${concise(dx)} × ${concise(dy)} base px · ${settings.sampling}\nOrigin (${concise(origin.x)}, ${concise(origin.y)}) · core ${patch.core.width} × ${patch.core.height} · ${valid.reduce((a, b) => a + b, 0)} of ${n} valid (mint). Yellow outlines the input and green the owned core.`,
+    `${grid.count} patches · level ${grid.level} · step ${concise(dx)} × ${concise(dy)} base px · ${settings.sampling}\nOrigin (${concise(origin.x)}, ${concise(origin.y)}) · core ${patch.core.width} × ${patch.core.height} · ${validity} Yellow outlines the input and green the owned core.`,
   )
   const seam = mapPoint(grid.gridToBase, {
     x: Math.floor(grid.width * 0.4),
@@ -172,6 +177,10 @@ export function particleBounds(result: Preview): Point[] {
   ]
 }
 export function actions(busy: boolean, preview?: Preview) {
+  const oversized = !!preview && preview.job.costs.subsetBytes > preview.job.limits.maxSubsetBytes
+  field('embed').disabled = busy || oversized
+  if (oversized) field('embed').checked = false
+  element('subset-note').hidden = !oversized
   for (const name of ['save', 'request', 'plan', 'verify', 'focus'])
     button(name).disabled = busy || !preview
   button('particle').disabled = busy || preview?.job.request.patches?.threshold === undefined

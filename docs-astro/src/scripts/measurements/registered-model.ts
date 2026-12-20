@@ -42,13 +42,14 @@ export type PairCommand =
   | { action: 'restore'; file: File }
   | { action: 'save'; embed: boolean }
   | { action: 'cancel' }
+  | { action: 'close' }
 export type PairReply = { id: number } & (
   | { action: 'progress'; label: string; percent?: number }
   | { action: 'opened'; data: Acquisition }
   | { action: 'focused'; data: Acquisition }
   | { action: 'measured'; data: Preview }
   | { action: 'sensitivity'; data: Sensitivity }
-  | { action: 'restored'; data: Acquisition; request: RegisteredPlan['request'] }
+  | { action: 'restored'; data: Acquisition; request: RegisteredPlan['request']; embed?: boolean }
   | { action: 'saved'; files: MeasurementFiles; zip: Blob; job: RegisteredPlan }
   | { action: 'error'; message: string }
 )

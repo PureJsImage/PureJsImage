@@ -512,7 +512,7 @@ keeps two valid outputs after an unsupported third input. See [EDAX](measurement
 | [Tiled RGB control](registered/patches.png) | 12 storage tiles, 30 overlapping inputs. Point (20,20) is in four inputs and has one core owner. All 2,000 native locations agree with direct processing. |
 | Installed package | An offline npm install in a directory containing spaces added just the local tarball. The copied CLI snippets, TypeScript examples and strict consumer type check passed. A and B wrote success JSON. C left empty stdout and wrote `UNSUPPORTED_OPERATION` with `MISSING_ALIGNMENT` to stderr. |
 | `npm run test:measurement-site` | All 87 tests passed in Chromium, Firefox and WebKit. The 10 files from each browser for A matched the installed CLI byte for byte. CLI results opened and replayed in each browser. Python checked the three exports independently. Changed calibration, axis, direction, mask, ID and samples are also checked in the browser and bundle suites. |
-| Real input | Chrome with network disabled opened all four Illinois originals locally. The centered 256 × 256 image and 64 × 64 count previews kept their base coordinates. The 313 spectra and six image patches reproduced the Node result byte for byte. The separate Python check also passed for `69-G`. Original files and screenshots stay local. |
+| Real input | Chromium, Firefox and WebKit each opened all four Illinois originals offline. The centered 256 × 256 image and 64 × 64 count previews kept their base coordinates. The 313 spectra and six image patches reproduced the Node result byte for byte. Each ZIP had SHA-256 `d6d537d468eeeef6a6098cb9ceb4ca9bf7f40b891e77542a255f4c074c037d5f`. Independent Python replay passed on all three `69-G` exports. Original files and screenshots stay local. |
 | CI selection | `npm run test:measurement-site -- --project=chromium --grep @smoke` went from 4 tests in 5.8 s to 5 in 7.0 s locally. The selector tests cover demo-only changes, shared files, unrelated Markdown and codec-only changes. No new jobs, downloads or Python installs in core CI. |
 
 Set `PUREJSIMAGE_MEASUREMENT_EXPORTS` to a **new** output directory for
@@ -641,3 +641,10 @@ membership outside the common footprint and deterministic fit diagnostics.
 The independent verifier reconstructs the two content identities, compares
 the pair ID, and checks the descriptors, array lengths and artifact list.
 The library validates the complete project and patch plan hash.
+
+The browser editor retains the original physical ROI through a window or
+patch edit. A saved job cannot silently increase the user's read allowance.
+After a preview exceeds the 16 MiB subset ceiling, the editor still offers
+the result and original-source replay. The new non-smoke boundary test
+passed in all three engines. Independent Python replay of the generated
+control passed for all three browsers and the LabViewer export.
