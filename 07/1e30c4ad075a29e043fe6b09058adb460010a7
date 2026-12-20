@@ -1,0 +1,154 @@
+browser-tests/jpegxl-cone-selection.pw.ts
+  s_22743e60985eff::t_8404b32db97662 6
+browser-tests/jpegxl-libjxl-policy.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 15-16
+  s_22743e60985eff::t_ec6ea61fc02244 13
+browser-tests/jpegxl-palette-public.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 3,6
+  s_22743e60985eff::t_f9425d91c0c365 4,8-9
+browser-tests/jpegxl-untagged-input.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 10-11
+  s_22743e60985eff::t_ec6ea61fc02244 8
+browser-tests/jpegxl-practical-progressive.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 28,32-33
+  s_22743e60985eff::t_ec6ea61fc02244 2,4-24,27,29
+browser-tests/jpegxl-document-patches.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 12
+browser-tests/jpegxl-native-pipeline.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 6-21,23-24
+  s_22743e60985eff::t_2b0ea0a364b3a7 4,22,25
+browser-tests/jpegxl-thin-geometry.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 5-22,24,34,40-43
+  s_22743e60985eff::t_ec6ea61fc02244 4,27,31,33,35-36,38
+tests/test-schedule.test.ts
+  s_22743e60985eff::t_75f3032e6cfd3c 50,67
+  s_22743e60985eff::t_19d454b1c415d5 69-70
+browser-tests/jpegxl-group-contexts.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 6
+.github/workflows/ci.yml
+  s_22743e60985eff::t_d060d0848bbd96 444-452,454-460,462
+  s_22743e60985eff::t_8404b32db97662 453
+browser-tests/scientific-competitors.pw.ts
+  s_22743e60985eff::t_75f3032e6cfd3c 29
+browser-tests/jpegxl-ans-header.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 7-9
+  s_22743e60985eff::t_ec6ea61fc02244 6
+browser-tests/jpegxl-fine-selection.pw.ts
+  s_22743e60985eff::t_8404b32db97662 8
+browser-tests/jpegxl-rgb-projection.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 8-9
+  s_22743e60985eff::t_ec6ea61fc02244 6
+browser-tests/jpegxl-grouped-alpha.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 15
+CONTRIBUTING.md
+  s_22743e60985eff::t_d060d0848bbd96 234-238
+browser-tests/jpegxl-dct16-orders.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 6
+browser-tests/jpegxl-workers.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 4,24,37,50,62
+browser-tests/jpegxl-ac-model-reuse.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 4,10-11
+  s_22743e60985eff::t_ec6ea61fc02244 8
+browser-tests/jpegxl-luma-contexts.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 6
+browser-tests/scientific.pw.ts
+  s_22743e60985eff::t_4150fb1ff3c1ae 304-305,308-309,315-321,713-716,882-902,983-985,1118-1119,1147
+  s_22743e60985eff::t_6fbad4b0290a87 249-251,253-270,273-274,314,323,343,373,415,475,501,530,545,565,595,599,797,1033
+browser-tests/jpegxl-ac-histogram-assignment.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 6-8
+  s_22743e60985eff::t_ec6ea61fc02244 5
+scripts/serve-browser-tests.ts
+  s_22743e60985eff::t_75f3032e6cfd3c 890-894
+  s_22743e60985eff::t_19d454b1c415d5 885-889,995-997
+browser-tests/jpegxl-gap-completion.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 3,5-22,27,36,45
+  s_22743e60985eff::t_2b0ea0a364b3a7 24
+browser-tests/jpegxl-workbench.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 174,222-224,228-231,258,328-330
+browser-tests/jpegxl-m8-sequence.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 2,15,33,37,39,50
+  s_22743e60985eff::t_f9425d91c0c365 8,18-19,24-25,46,53-54
+browser-tests/jpegxl-large-blocks.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 36
+browser-tests/jpegxl-large-plane-reconstruction.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 8-11
+  s_22743e60985eff::t_f9425d91c0c365 13-14
+browser-tests/jpegxl-transform-gaps.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 4,6-22,24,27-41,43-49
+  s_22743e60985eff::t_f9425d91c0c365 23
+browser-tests/jpegxl-dc-color-model.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 8
+  s_22743e60985eff::t_f9425d91c0c365 9-11
+browser-tests/jpegxl-effort9.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 4,10-11
+  s_22743e60985eff::t_ec6ea61fc02244 8
+browser-tests/jpegxl-fine-rate-map.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 9
+  s_22743e60985eff::t_f9425d91c0c365 4,11-12
+browser-tests/jpegxl-dc-metadata-model.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 9-11
+  s_22743e60985eff::t_ec6ea61fc02244 8
+scripts/ci-scope.ts
+  s_22743e60985eff::t_19d454b1c415d5 365-370
+browser-tests/jpegxl-color.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 4,14,24
+browser-tests/jpegxl-grouped-transforms.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 2,4-18
+browser-tests/jpegxl-float-color.pw.ts
+  s_22743e60985eff::t_2b0ea0a364b3a7 1,3,7
+  s_22743e60985eff::t_ec6ea61fc02244 5-6
+browser-tests/benchmark.pw.ts
+  s_22743e60985eff::t_75f3032e6cfd3c 28
+browser-tests/jpegxl-float-completion.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 4,10-27,29-31,33-34
+browser-tests/jpegxl-inspection.pw.ts
+  s_22743e60985eff::t_f9425d91c0c365 14,18-19
+  s_22743e60985eff::t_ec6ea61fc02244 3,8
+browser-tests/jpegxl-large-orders.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 8,30,54
+browser-tests/jpegxl-pipeline.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 67,93,273,286,305,332,349,404,416,437,457,473,489,545,595,615,626,644,663,688,703,722,740,758,772,789,800,812,835,860,880,897,933,961,987,1007,1030,1103,1120,1132,1147,1173,1207,1222
+playwright.config.ts
+  s_22743e60985eff::t_75f3032e6cfd3c 22
+browser-tests/jpegxl-pipeline-harness.ts
+  s_22743e60985eff::t_ec6ea61fc02244 5,8-9,17,25,32,43,49,51-52,56
+  s_22743e60985eff::t_f9425d91c0c365 2-3
+browser-tests/jpegxl-profile-pipeline.pw.ts
+  s_22743e60985eff::t_2b0ea0a364b3a7 3,17-18
+  s_22743e60985eff::t_ec6ea61fc02244 5-16
+browser-tests/responsive-containment.pw.ts
+  s_22743e60985eff::t_75f3032e6cfd3c 121-132
+browser-tests/jpegxl-structured-pipeline.pw.ts
+  s_22743e60985eff::t_2b0ea0a364b3a7 1,5,9
+  s_22743e60985eff::t_ec6ea61fc02244 7-8
+browser-tests/site-header.pw.ts
+  s_22743e60985eff::t_75f3032e6cfd3c 419-427
+browser-tests/jpegxl-rgb-rgba-equivalence.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 9,12
+  s_22743e60985eff::t_f9425d91c0c365 5,11
+scripts/serve-browser-photos.ts
+  s_22743e60985eff::t_8404b32db97662 15
+browser-tests/jpegxl-modular-dc-alpha.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 13
+browser-tests/jpegxl-showcase.pw.ts
+  s_22743e60985eff::t_ec6ea61fc02244 18,21,24,27,30,33,36,39,44
+browser-tests/jpegxl-fixtures.ts
+  s_22743e60985eff::t_ec6ea61fc02244 19,26-33
+  s_22743e60985eff::t_2b0ea0a364b3a7 1-18,20-25,34-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "071e30c4ad075a29e043fe6b09058adb460010a7",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
