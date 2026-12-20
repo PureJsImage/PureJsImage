@@ -65,6 +65,8 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
   )
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('300 × 300')
   await expect(page.locator('#pin-summary')).toContainText('Full span 141.60 nm')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('1337.99 – 1372.60 nm')
+  await expect(page.locator('#scientific-metric-native-range')).toHaveText('1288.22 – 1429.81 nm')
   await expect(page.locator('#pin-difference')).toHaveText('7.81 nm')
   await page.locator('#pin-a').press('ArrowRight')
   await expect(page.locator('#pin-pos-a')).toHaveText('(145, 81)')

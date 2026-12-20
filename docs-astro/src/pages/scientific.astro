@@ -196,7 +196,6 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
           </aside>
 
           <div class="scientific-main-panel">
-            <button type="button" class="button secondary small" id="scientific-cancel" hidden>Cancel load</button>
             <button type="button" class="button secondary small" id="scientific-retry" hidden>Try again</button>
             <div class="sample-note" data-raster-note="hela" hidden data-credit="HeLa Z topography. Florina Marxer et al., https://doi.org/10.5281/zenodo.15789575. Display rendering of the original field. https://creativecommons.org/licenses/by/4.0/">
               <strong>HeLa cell section · s-SNOM height</strong>
@@ -221,17 +220,20 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
               <div id="scientific-band-controls" hidden>
                 <label>Spectral band <output id="scientific-wavelength-value">Band 1 of 1</output><input id="scientific-wavelength" type="range" min="0" max="0" value="0" step="1"></label>
               </div>
-            <div id="pin-panel" hidden>
-              <div class="pin-controls">
-                {['a', 'b'].map(id => (
-                  <button id={`pin-${id}`} type="button" aria-describedby="pin-help">
-                    <b>{id.toUpperCase()}</b><span id={`pin-pos-${id}`}></span>
-                    <strong id={`pin-value-${id}`}></strong>
-                  </button>
-                ))}
-                <div><span>A − B</span><output id="pin-difference"></output></div>
+            <div class="pin-slot">
+              <button type="button" class="button secondary small" id="scientific-cancel" hidden>Cancel load</button>
+              <div id="pin-panel" hidden>
+                <div class="pin-controls">
+                  {['a', 'b'].map(id => (
+                    <button id={`pin-${id}`} type="button" aria-describedby="pin-help">
+                      <b>{id.toUpperCase()}</b><span id={`pin-pos-${id}`}></span>
+                      <strong id={`pin-value-${id}`}></strong>
+                    </button>
+                  ))}
+                  <div><span>A − B</span><output id="pin-difference"></output></div>
+                </div>
+                <p id="pin-help">Tap the image to move A, then B. Select either pin and use the arrow keys for a single pixel.</p>
               </div>
-              <p id="pin-help">Tap the image to move A, then B. Select either pin and use the arrow keys for a single pixel.</p>
             </div>
             <div class="scientific-images">
               <div class="scientific-canvas-stage">
@@ -540,6 +542,34 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
   .sample-note:not([hidden]) {display:grid;gap:.2rem;padding:.9rem 1rem .55rem;line-height:1.4;}
   .sample-note span {color:var(--text-soft);font-size:.86rem;}
   .sample-note a {text-decoration:underline; text-underline-offset:2px;}
+  /* Keep the links below the first example in place while its worker opens the file. */
+  .pin-slot {display:grid;}
+  .pin-slot > * {grid-area:1 / 1;}
+  #scientific-cancel {place-self:center start;}
+  [data-raster-note="hela"]:not([hidden]) ~ .pin-slot:has(#scientific-cancel:not([hidden])) #pin-panel {
+    display:block;
+    visibility:hidden;
+  }
+  .pin-controls strong:empty::before, .pin-controls output:empty::before {content:"\00a0";}
+  [data-raster-note="hela"]:not([hidden]) ~ .scientific-images .scientific-canvas-stage:first-child {
+    min-height:0;
+    width:100%;
+    aspect-ratio:1;
+    max-height:calc(min(64vh, 630px) + 1px);
+  }
+  [data-raster-note="hela"]:not([hidden]) ~ #pin-summary {
+    display:block;
+    min-height:calc(1lh + 24px);
+  }
+  @media (min-width:601px), (max-width:360px) {
+    [data-raster-note="hela"]:not([hidden]) ~ .scientific-metrics #scientific-metric-detail {min-height:2lh;}
+  }
+  @media (max-width:420px) {
+    [data-raster-note="hela"]:not([hidden]) ~ #pin-summary {min-height:calc(2lh + 24px);}
+  }
+  @media (max-width:360px) {
+    [data-raster-note="hela"]:not([hidden]) ~ #scientific-status {min-height:calc(2lh + 25px);}
+  }
   #pin-panel {padding:.5rem 1rem .75rem;}
   .pin-controls {display:grid;grid-template-columns: 1fr 1fr minmax(0,.85fr); gap:.65rem;}
   .pin-controls button, .pin-controls div {

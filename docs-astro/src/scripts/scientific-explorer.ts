@@ -191,6 +191,9 @@ export const startScientificExplorer = (): void => {
     return `${formatNumber(value)}${unit ? ` ${unit}` : ''}`
   }
 
+  const heightRange = (range: readonly [number, number]) =>
+    `${range.map((value) => (value * 1e9).toFixed(2)).join(' – ')} nm`
+
   const numeric = (input: HTMLInputElement): number => Number(input.value)
 
   const settings = (): ScientificDemoRenderSettings => ({
@@ -1011,10 +1014,13 @@ export const startScientificExplorer = (): void => {
     status.dataset.error = 'false'
     downloadPng.disabled = false
     status.textContent = 'Rendered locally from native numeric samples.'
-    metricRange.textContent = response.rangeLabel
+    metricRange.textContent =
+      sample === 'hela' && response.probeRange
+        ? heightRange(response.probeRange)
+        : response.rangeLabel
     if (mode === 'generic') metricDimensions.textContent = `${response.width} × ${response.height}`
     if (response.heightRange && sample === 'hela')
-      metricNativeRange.textContent = `${response.heightRange.map((v) => (v * 1e9).toFixed(2)).join(' – ')} nm`
+      metricNativeRange.textContent = heightRange(response.heightRange)
     else if (response.nativeRangeLabel !== undefined)
       metricNativeRange.textContent = response.nativeRangeLabel
     io.hidden = !response.fileReads
