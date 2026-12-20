@@ -1,0 +1,59 @@
+scripts/check-package-types.ts
+  s_22743e60985eff::t_be4179ad86dc26 766
+docs-astro/src/components/RegisteredWorkbench.astro
+  s_22743e60985eff::t_be4179ad86dc26 2-10
+benchmark/scientific-readers/registry.ts
+  s_22743e60985eff::t_0e37f1da6025c5 27,76,245-246
+tests/measurement-archive.test.ts
+  s_22743e60985eff::t_be4179ad86dc26 9,142-149
+  s_22743e60985eff::t_3143401cc2456b 150-151
+tests/docs-reference.test.ts
+  s_22743e60985eff::t_0e37f1da6025c5 62,81-82
+src/analysis/measurements/archive.ts
+  s_22743e60985eff::t_be4179ad86dc26 1-177
+docs-astro/src/data/measurement-guides.ts
+  s_22743e60985eff::t_be4179ad86dc26 36-37,44-45,52-53
+benchmark/scientific-readers/instrument-cases.ts
+  s_22743e60985eff::t_0e37f1da6025c5 1,28,37,43-78
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_6eb435920ccc97 515-520
+  s_22743e60985eff::t_9ee480cb4e85b4 120,506-514
+benchmark/scientific-readers/catalog.ts
+  s_22743e60985eff::t_0e37f1da6025c5 82-104
+api/analysis-exports.json
+  s_22743e60985eff::t_be4179ad86dc26 945-948,1017-1020,1096-1099
+src/analysis/registered/index.ts
+  s_22743e60985eff::t_be4179ad86dc26 4-7
+  s_22743e60985eff::t_1ceae3c3e4bc37 3
+docs-astro/src/scripts/measurements/archive.ts
+  s_22743e60985eff::t_be4179ad86dc26 1-6
+docs-astro/src/styles/registered.css
+  s_22743e60985eff::t_be4179ad86dc26 2,5-13,15-191,193-487,490-495
+  s_22743e60985eff::t_62de59192f42cc 192
+scripts/check-packed-browser.ts
+  s_22743e60985eff::t_be4179ad86dc26 63,75
+docs/measurement-registered.md
+  s_22743e60985eff::t_0eb95bb1ca8248 101-102
+src/analysis/measurements/build-id.generated.ts
+  s_22743e60985eff::t_f13b24bee86162 5
+src/scientific/browser-reader-catalog.generated.ts
+  s_22743e60985eff::t_f929ee77417774 2108
+README.md
+  s_22743e60985eff::t_0f57a487c24ef6 1877-1878,1880,1896-1897
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "97841b58d918065717b75384161553f581fe4ff1",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
