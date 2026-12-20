@@ -7,6 +7,13 @@ import type {
 import {
   isCurrentFourDStemWorkerResponseSequence,
   isFourDStemWorkerResponse,
+  localRing,
+  merlinCredit,
+  merlinDisk,
+  merlinRing,
+  merlinHdrBytes,
+  merlinMibBytes,
+  practiceRing,
 } from './four-d-stem-types.ts'
 
 type FourDStemRequestPayload = FourDStemWorkerRequest extends infer Request
@@ -39,6 +46,28 @@ const draw = (canvas: HTMLCanvasElement, view: FourDStemRenderedView): void => {
   const context = canvas.getContext('2d')
   if (context === null) throw new Error('Canvas 2D context is unavailable')
   context.putImageData(new ImageData(view.pixels, view.width, view.height), 0, 0)
+}
+
+function outlineDetector(svg: SVGSVGElement, roi: FourDStemWorkerRoi) {
+  svg.replaceChildren()
+  if (roi.kind === 'rectangle' || roi.kind === 'point') {
+    const rect = document.createElementNS(svg.namespaceURI, 'rect')
+    rect.setAttribute('x', String(roi.x))
+    rect.setAttribute('y', String(roi.y))
+    rect.setAttribute('width', String(roi.kind === 'point' ? 1 : roi.width))
+    rect.setAttribute('height', String(roi.kind === 'point' ? 1 : roi.height))
+    svg.append(rect)
+    return
+  }
+  const radii = roi.kind === 'circle' ? [roi.radius] : [roi.outerRadius, roi.innerRadius]
+  for (const radius of radii) {
+    if (radius === 0) continue
+    const circle = document.createElementNS(svg.namespaceURI, 'circle')
+    circle.setAttribute('cx', String(roi.x))
+    circle.setAttribute('cy', String(roi.y))
+    circle.setAttribute('r', String(radius))
+    svg.append(circle)
+  }
 }
 
 const canvasPoint = (
@@ -98,6 +127,22 @@ export const startFourDStemExplorer = (): void => {
   const parallaxStatus = requiredElement('stem-parallax-status', HTMLElement)
   const parallaxRun = requiredElement('stem-parallax-run', HTMLButtonElement)
   const loadFixture = requiredElement('stem-load-fixture', HTMLButtonElement)
+  const loadMerlin = requiredElement('stem-load-merlin', HTMLButtonElement)
+  const merlinControls = requiredElement('stem-merlin', HTMLElement)
+  const downloads = requiredElement('stem-downloads', HTMLElement)
+  const crystalGuide = requiredElement('stem-crystal-guide', HTMLElement)
+  const otherGuide = requiredElement('stem-other-guide', HTMLElement)
+  const session = requiredElement('stem-session', HTMLElement)
+  const ring = requiredElement('stem-ring', HTMLButtonElement)
+  const disk = requiredElement('stem-disk', HTMLButtonElement)
+  const views = requiredElement('stem-views', HTMLElement)
+  const exportsBar = requiredElement('stem-exports', HTMLElement)
+  const mapFrame = requiredElement('stem-map-frame', HTMLElement)
+  const detectorFrame = requiredElement('stem-detector-frame', HTMLElement)
+  const marker = requiredElement('stem-marker', HTMLElement)
+  const outline = requiredElement('stem-outline', SVGSVGElement)
+  const counts = requiredElement('stem-counts', HTMLOutputElement)
+  const detectorSummary = requiredElement('stem-detector-summary', HTMLElement)
   const mibInput = requiredElement('stem-mib-file', HTMLInputElement)
   const hdrInput = requiredElement('stem-hdr-file', HTMLInputElement)
   const openMib = requiredElement('stem-open-mib', HTMLButtonElement)
@@ -140,7 +185,12 @@ export const startFourDStemExplorer = (): void => {
   let parallaxSequence: number | undefined
   let scanSize: readonly [number, number] = Object.freeze([1, 1])
   let cursor: readonly [number, number] = Object.freeze([0, 0])
+  let requestedCursor = cursor
   let latestEvidence: FourDStemEvidenceSnapshot | undefined
+  let source: 'merlin' | 'practice' | 'local' = 'merlin'
+  let map: Float64Array | undefined
+  let applied: { roi: FourDStemWorkerRoi; reduction: 'sum' | 'mean' } | undefined
+  let pending: Extract<FourDStemRequestPayload, { type: 'detector-roi' }> | undefined
   let viewScale = 1
   let viewOffsetX = 0
   let viewOffsetY = 0
@@ -156,22 +206,111 @@ export const startFourDStemExplorer = (): void => {
     return sequence
   }
 
+  const showPosition = () => {
+    const [x, y] = cursor
+    const [width, height] = scanSize
+    cursorSummary.textContent =
+      source === 'merlin'
+        ? `Scan (${x}, ${y}) · original (${x + 35}, ${y + 76})`
+        : `Scan ${x + 1}, ${y + 1} (1-based)`
+    marker.hidden = false
+    marker.style.left = `${(100 * x) / width}%`
+    marker.style.top = `${(100 * y) / height}%`
+    marker.style.width = `${100 / width}%`
+    marker.style.height = `${100 / height}%`
+    const current = map?.[y * width + x]
+    const reference = map?.[0]
+    const label = applied?.reduction === 'mean' ? 'mean counts' : 'counts'
+    counts.value = current === undefined ? '' : `${current.toLocaleString()} ${label}`
+    if (source === 'merlin' && reference !== undefined) {
+      counts.value += `\nTop left · ${reference.toLocaleString()}`
+    }
+  }
+
+  function setRing(roi: Extract<FourDStemWorkerRoi, { kind: 'annulus' }>) {
+    detectorShape.value = 'annulus'
+    detectorReduction.value = 'sum'
+    detectorX.value = String(roi.x)
+    detectorY.value = String(roi.y)
+    detectorInner.value = String(roi.innerRadius)
+    detectorOuter.value = String(roi.outerRadius)
+  }
+
+  const showMap = (view: FourDStemRenderedView) => {
+    draw(navigation, view)
+    map = view.values
+    navigationRange.textContent = rangeText(view)
+    showPosition()
+    ring.setAttribute('aria-pressed', String(applied?.roi === merlinRing))
+    disk.setAttribute('aria-pressed', String(applied?.roi === merlinDisk))
+    if (applied) outlineDetector(outline, applied.roi)
+  }
+
   const send = (request: FourDStemRequestPayload): void => {
+    const opening =
+      request.type === 'open-merlin' ||
+      request.type === 'open-fixture' ||
+      request.type === 'open-mib'
+    if (views.inert && !opening && request.type !== 'close') return
     const message = { version: 1 as const, sequence: nextSequence(), ...request }
+    requestedCursor = request.type === 'cursor' ? [request.scanX, request.scanY] : cursor
+    pending = request.type === 'detector-roi' ? request : undefined
     if (parallaxSequence !== undefined && request.type !== 'parallax') {
       parallaxStatus.textContent = 'The preview was superseded. Run it again when ready.'
     }
     parallaxSequence = request.type === 'parallax' ? message.sequence : undefined
-    if (
-      request.type === 'open-fixture' ||
-      request.type === 'open-mib' ||
-      request.type === 'close'
-    ) {
+    if (opening || request.type === 'close') {
+      views.inert = true
+      exportsBar.inert = true
+      latestEvidence = undefined
+      applied = undefined
+      map = undefined
+      drag = undefined
+      marker.hidden = true
+      outline.replaceChildren()
+      counts.value = ''
+      cursorSummary.textContent = 'Scan'
+      detectorSummary.textContent = 'Native counts'
+      sourceSummary.textContent = ''
+      navigationRange.textContent = diffractionRange.textContent = '—'
+      for (const canvas of [navigation, diffraction]) {
+        canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
+      }
+      merlinControls.hidden = true
+      session.hidden = true
+      downloads.hidden = true
+      closeDataset.textContent = 'Cancel'
+      closeDataset.disabled = false
+      parallaxForm.reset()
       parallaxRun.disabled = true
       parallaxCanvas.hidden = true
       parallaxStatus.textContent = 'Enter the scan calibration to preview.'
+      if (opening) {
+        source =
+          request.type === 'open-merlin'
+            ? 'merlin'
+            : request.type === 'open-fixture'
+              ? 'practice'
+              : 'local'
+        const url = new URL(location.href)
+        if (source === 'local') url.searchParams.delete('sample')
+        else if (source === 'practice' || url.searchParams.has('sample'))
+          url.searchParams.set('sample', source)
+        if (url.href !== location.href) history.replaceState(history.state, '', url)
+        loadMerlin.setAttribute('aria-pressed', String(source === 'merlin'))
+        loadFixture.setAttribute('aria-pressed', String(source === 'practice'))
+        crystalGuide.hidden = source !== 'merlin'
+        otherGuide.hidden = source === 'merlin'
+        otherGuide.textContent =
+          source === 'practice'
+            ? 'This synthetic 7 × 5 scan uses a 17 × 15 detector. Move the cursor to follow the bright disks or try the parallax controls.'
+            : 'Your files stay in this tab. Choose a region on the detector to recalculate the map.'
+      }
     }
-    status.textContent = 'Working locally in the dedicated worker…'
+    status.textContent =
+      request.type === 'open-merlin'
+        ? 'Opening the SrTiO₃ scan (1.58 MB)…'
+        : 'Working locally in the dedicated worker…'
     worker.postMessage(message)
   }
 
@@ -180,9 +319,11 @@ export const startFourDStemExplorer = (): void => {
     evidenceCoverage.textContent = `${formatBytes(value.uniquePrimarySourceBytes)} unique MIB bytes of ${formatBytes(value.sourceBytes)} · ${value.logicalRanges.length} ranges · ${value.abortedReads} aborted reads`
     evidenceReads.textContent = `${value.logicalReads.toLocaleString()} reads · ${formatBytes(value.logicalBytes)}`
     evidenceTransfers.textContent =
-      value.physicalTransfers === 0
-        ? 'Local source · no network transfer'
-        : `${value.physicalTransfers.toLocaleString()} requests · ${formatBytes(value.transferredBytes)}`
+      source === 'merlin'
+        ? `Two demo files · ${formatBytes(merlinMibBytes + merlinHdrBytes)} before browser caching`
+        : value.physicalTransfers === 0
+          ? 'Local source · no network transfer'
+          : `${value.physicalTransfers.toLocaleString()} requests · ${formatBytes(value.transferredBytes)}`
     evidenceCache.textContent = `${value.cacheHits.toLocaleString()} hits · ${value.cacheMisses.toLocaleString()} misses · ${value.coalescedConsumers.toLocaleString()} joined · ${value.cacheEvictions.toLocaleString()} evicted · ${formatBytes(value.retainedCacheBytes)} retained`
     evidenceBlocks.textContent = value.decodedBlocks.toLocaleString()
     evidenceMemory.textContent = `${formatBytes(value.liveManagedBytes)} live · ${formatBytes(value.peakManagedBytes)} peak`
@@ -214,30 +355,51 @@ export const startFourDStemExplorer = (): void => {
     const response = event.data
     if (!isCurrentFourDStemWorkerResponseSequence(response.sequence, sequence)) return
     if (response.type === 'error') {
+      requestedCursor = cursor
       if (response.sequence === parallaxSequence) {
         parallaxStatus.textContent = response.message
         parallaxSequence = undefined
       }
-      status.textContent = response.message
+      status.textContent =
+        views.inert && source === 'merlin'
+          ? `${response.message} Select the crystal again to retry or choose Practice data.`
+          : response.message
       return
     }
     if (response.type === 'closed') {
-      navigation.getContext('2d')?.clearRect(0, 0, navigation.width, navigation.height)
-      diffraction.getContext('2d')?.clearRect(0, 0, diffraction.width, diffraction.height)
       sourceSummary.textContent =
         'Dataset closed. Worker resources and retained tiles were released.'
-      status.textContent = 'Closed. Load the fixture or a local MIB to continue.'
+      status.textContent = 'Closed. Choose a sample or a local MIB to continue.'
+      closeDataset.disabled = true
       return
     }
     if (response.type === 'opened') {
+      views.inert = false
+      exportsBar.inert = false
+      closeDataset.textContent = 'Close dataset'
+      merlinControls.hidden = source !== 'merlin'
+      session.hidden = false
+      downloads.hidden = source !== 'merlin'
+      scanShape.value = 'rectangle'
+      scanReduction.value = 'mean'
+      fitViews.click()
       parallaxRun.disabled = false
       scanSize = response.scanShape
       cursor = response.cursor
-      draw(navigation, response.navigation)
+      requestedCursor = cursor
+      const [width, height] = response.detectorShape
+      const roi =
+        source === 'merlin'
+          ? merlinRing
+          : source === 'practice'
+            ? practiceRing
+            : localRing(width, height)
+      setRing(roi)
+      applied = { roi, reduction: 'sum' }
+      outline.setAttribute('viewBox', `0 0 ${width} ${height}`)
+      showMap(response.navigation)
       draw(diffraction, response.diffraction)
       sourceSummary.textContent = `${response.name} · ${response.reader} · ${response.sampleType} · scan ${response.scanShape[0]} × ${response.scanShape[1]} (${response.roles.navigationX}, ${response.roles.navigationY}) · detector ${response.detectorShape[0]} × ${response.detectorShape[1]} (${response.roles.detectorX}, ${response.roles.detectorY})`
-      cursorSummary.textContent = `Scan ${cursor[0] + 1}, ${cursor[1] + 1}`
-      navigationRange.textContent = rangeText(response.navigation)
       diffractionRange.textContent = rangeText(response.diffraction)
       evidence(response.evidence)
       status.textContent =
@@ -255,13 +417,20 @@ export const startFourDStemExplorer = (): void => {
       return
     }
     if (response.type === 'rendered') {
-      const canvas = response.target === 'navigation' ? navigation : diffraction
-      draw(canvas, response.view)
-      if (response.target === 'navigation') navigationRange.textContent = rangeText(response.view)
-      else diffractionRange.textContent = rangeText(response.view)
+      if (response.target === 'navigation') {
+        applied = pending
+        if (applied?.roi === merlinRing || applied?.roi === merlinDisk) setRing(applied.roi)
+        showMap(response.view)
+      } else {
+        draw(diffraction, response.view)
+        diffractionRange.textContent = rangeText(response.view)
+        detectorSummary.textContent = response.cursor
+          ? 'Native counts'
+          : `Scan region · ${scanReduction.value}`
+      }
       if (response.cursor !== undefined) {
         cursor = response.cursor
-        cursorSummary.textContent = `Scan ${cursor[0] + 1}, ${cursor[1] + 1}`
+        showPosition()
       }
       evidence(response.evidence)
       status.textContent = 'Ready. The displayed result came from bounded worker reads and tiles.'
@@ -297,6 +466,15 @@ export const startFourDStemExplorer = (): void => {
   })
 
   loadFixture.addEventListener('click', () => send({ type: 'open-fixture' }))
+  loadMerlin.addEventListener('click', () => send({ type: 'open-merlin' }))
+  for (const [button, roi] of [
+    [ring, merlinRing],
+    [disk, merlinDisk],
+  ] as const) {
+    button.addEventListener('click', () => {
+      send({ type: 'detector-roi', roi, reduction: 'sum' })
+    })
+  }
   openMib.addEventListener('click', () => {
     const mib = mibInput.files?.[0]
     if (mib === undefined) {
@@ -339,7 +517,23 @@ export const startFourDStemExplorer = (): void => {
   })
 
   const downloadCanvas = (canvas: HTMLCanvasElement, name: string): void => {
-    canvas.toBlob((blob) => {
+    let output = canvas
+    if (source === 'merlin') {
+      // Keep credit legible even on a 12 × 12 map. The image itself uses nearest neighbors.
+      output = document.createElement('canvas')
+      output.width = 768
+      output.height = 804
+      const ctx = output.getContext('2d')
+      if (!ctx) throw new Error('Canvas 2D context is unavailable')
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(canvas, 0, 0, 768, 768)
+      ctx.fillStyle = '#101827'
+      ctx.fillRect(0, 768, 768, 36)
+      ctx.fillStyle = '#ffffff'
+      ctx.font = '15px sans-serif'
+      ctx.fillText(merlinCredit, 12, 792, 744)
+    }
+    output.toBlob((blob) => {
       if (blob === null) {
         status.textContent = 'The browser could not encode this canvas as PNG.'
         return
@@ -360,7 +554,20 @@ export const startFourDStemExplorer = (): void => {
   )
   exportEvidence.addEventListener('click', () => {
     if (latestEvidence === undefined) return
-    const blob = new Blob([`${JSON.stringify(latestEvidence, null, 2)}\n`], {
+    const record =
+      source === 'merlin'
+        ? {
+            ...latestEvidence,
+            credit: merlinCredit,
+            license: 'https://creativecommons.org/licenses/by/4.0/',
+            demoBytes: merlinMibBytes + merlinHdrBytes,
+            crop: { x: 35, y: 76, width: 12, height: 12 },
+            cursor,
+            detector: applied && { roi: applied.roi, reduction: applied.reduction },
+            value: map?.[cursor[1] * scanSize[0] + cursor[0]],
+          }
+        : latestEvidence
+    const blob = new Blob([`${JSON.stringify(record, null, 2)}\n`], {
       type: 'application/json',
     })
     const url = URL.createObjectURL(blob)
@@ -372,7 +579,7 @@ export const startFourDStemExplorer = (): void => {
   })
 
   const applyViewScale = (): void => {
-    for (const canvas of [navigation, diffraction]) {
+    for (const canvas of [mapFrame, detectorFrame]) {
       canvas.style.transform = `translate(${viewOffsetX}px, ${viewOffsetY}px) scale(${viewScale})`
       canvas.style.transformOrigin = 'center'
     }
@@ -412,8 +619,7 @@ export const startFourDStemExplorer = (): void => {
       const start = drag.start
       drag = undefined
       if (target === 'navigation' && Math.hypot(end[0] - start[0], end[1] - start[1]) < 0.75) {
-        cursor = Object.freeze([Math.floor(end[0]), Math.floor(end[1])])
-        send({ type: 'cursor', scanX: cursor[0], scanY: cursor[1] })
+        send({ type: 'cursor', scanX: Math.floor(end[0]), scanY: Math.floor(end[1]) })
         return
       }
       const kind = target === 'navigation' ? scanShape.value : detectorShape.value
@@ -437,6 +643,11 @@ export const startFourDStemExplorer = (): void => {
   navigation.addEventListener('pointerup', pointerUp('navigation', navigation))
   diffraction.addEventListener('pointerdown', pointerDown('diffraction', diffraction))
   diffraction.addEventListener('pointerup', pointerUp('diffraction', diffraction))
+  for (const canvas of [navigation, diffraction]) {
+    canvas.addEventListener('pointercancel', () => {
+      drag = undefined
+    })
+  }
 
   navigation.addEventListener('keydown', (event) => {
     if (event.shiftKey) {
@@ -449,18 +660,18 @@ export const startFourDStemExplorer = (): void => {
       applyViewScale()
       return
     }
-    let [x, y] = cursor
+    let [x, y] = requestedCursor
     if (event.key === 'ArrowLeft') x -= 1
     else if (event.key === 'ArrowRight') x += 1
     else if (event.key === 'ArrowUp') y -= 1
     else if (event.key === 'ArrowDown') y += 1
     else return
     event.preventDefault()
-    cursor = Object.freeze([
-      Math.max(0, Math.min(scanSize[0] - 1, x)),
-      Math.max(0, Math.min(scanSize[1] - 1, y)),
-    ])
-    send({ type: 'cursor', scanX: cursor[0], scanY: cursor[1] })
+    send({
+      type: 'cursor',
+      scanX: Math.max(0, Math.min(scanSize[0] - 1, x)),
+      scanY: Math.max(0, Math.min(scanSize[1] - 1, y)),
+    })
   })
 
   window.addEventListener('beforeunload', () => {
@@ -468,5 +679,6 @@ export const startFourDStemExplorer = (): void => {
     worker.terminate()
   })
 
-  send({ type: 'open-fixture' })
+  const practice = new URL(location.href).searchParams.get('sample') === 'practice'
+  send(practice ? { type: 'open-fixture' } : { type: 'open-merlin' })
 }

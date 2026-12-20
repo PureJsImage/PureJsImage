@@ -1,7 +1,49 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
-test('opens the deterministic MIB fixture and links scan and detector space', async ({ page }) => {
+test('reverses contrast with native Merlin counts and resets the practice detector', async ({
+  page,
+}) => {
   await page.goto('/4d-stem/')
+  const counts = page.locator('#stem-counts')
+  await expect(counts).toHaveText(/6,?460 counts\s+Top left · 3,?973/)
+  await expect(page.locator('#stem-cursor-summary')).toContainText('original (41, 82)')
+  const pattern = () =>
+    page.locator('#stem-diffraction').evaluate((canvas) => {
+      if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Missing diffraction canvas')
+      return canvas.toDataURL()
+    })
+  const center = await pattern()
+  // A detector change in the same turn supersedes a pending cursor move.
+  await page.locator('#stem-navigation').evaluate((canvas) => {
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    document.getElementById('stem-disk')?.click()
+  })
+  await expect(counts).toHaveText(/19,?085 counts\s+Top left · 25,?190/)
+  await expect(page.locator('#stem-cursor-summary')).toContainText('original (41, 82)')
+  expect(await pattern()).toBe(center)
+  const download = page.waitForEvent('download')
+  await page.locator('#stem-export-evidence').click()
+  const record: unknown = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect(record).toMatchObject({
+    cursor: [6, 6],
+    value: 19085,
+    detector: { roi: { innerRadius: 0, outerRadius: 15 }, reduction: 'sum' },
+    credit: expect.stringContaining('10.5281/zenodo.5113449'),
+  })
+  await page.locator('#stem-navigation').press('ArrowLeft')
+  await expect(counts).toContainText(/19,?102 counts/)
+  expect(await pattern()).not.toBe(center)
+  await page.locator('#stem-load-fixture').click()
+  await expect(page.locator('#stem-status')).toContainText('Ready')
+  await expect(page).toHaveURL(/sample=practice/)
+  await expect(page.locator('#stem-merlin')).toBeHidden()
+  await expect(page.locator('#stem-detector-outer')).toHaveValue('6')
+  await expect(counts).not.toContainText('Top left')
+})
+
+test('opens the deterministic MIB fixture and links scan and detector space', async ({ page }) => {
+  await page.goto('/4d-stem/?sample=practice')
   await expect(page.locator('#stem-status')).toContainText('Ready')
   await expect(page.locator('#stem-source-summary')).toContainText(
     'purejsimage/mib@1.0.0 · uint16 · scan 7 × 5',
@@ -24,7 +66,7 @@ test('opens the deterministic MIB fixture and links scan and detector space', as
 })
 
 test('moves the scan cursor with pointer and keyboard input', async ({ page }) => {
-  await page.goto('/4d-stem/')
+  await page.goto('/4d-stem/?sample=practice')
   await expect(page.locator('#stem-status')).toContainText('Ready')
   const canvas = page.locator('#stem-navigation')
   await canvas.click({ position: { x: 440, y: 120 } })
@@ -36,7 +78,7 @@ test('moves the scan cursor with pointer and keyboard input', async ({ page }) =
 })
 
 test('draws detector and scan ROIs through bounded worker reductions', async ({ page }) => {
-  await page.goto('/4d-stem/')
+  await page.goto('/4d-stem/?sample=practice')
   await expect(page.locator('#stem-status')).toContainText('Ready')
   const originalNavigationRange = await page.locator('#stem-navigation-range').textContent()
   const diffraction = page.locator('#stem-diffraction')
@@ -59,7 +101,7 @@ test('draws detector and scan ROIs through bounded worker reductions', async ({ 
 })
 
 test('cancels stale interaction work and leaves the latest request visible', async ({ page }) => {
-  await page.goto('/4d-stem/')
+  await page.goto('/4d-stem/?sample=practice')
   await expect(page.locator('#stem-status')).toContainText('Ready')
   await page.locator('#stem-navigation').evaluate((canvas) => {
     for (let index = 0; index < 5; index += 1) {
@@ -76,7 +118,7 @@ test('cancels stale interaction work and leaves the latest request visible', asy
 
 test('keeps the linked workspace inside a narrow viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/4d-stem/')
+  await page.goto('/4d-stem/?sample=practice')
   await expect(page.locator('#stem-status')).toContainText('Ready')
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
@@ -95,7 +137,7 @@ test('applies an explicit annulus, exports results, and releases worker state', 
       mutatingRequests.push(`${request.method()} ${request.url()}`)
     }
   })
-  await page.goto('/4d-stem/')
+  await page.goto('/4d-stem/?sample=practice')
   await expect(page.locator('#stem-status')).toContainText('Ready')
   await page.locator('#stem-detector-shape').selectOption('annulus')
   await page.locator('#stem-detector-x').fill('7.5')
@@ -121,7 +163,7 @@ test('applies an explicit annulus, exports results, and releases worker state', 
 test('runs the opt-in parallax phase preview without replacing the virtual detector map', async ({
   page,
 }) => {
-  await page.goto('/4d-stem/')
+  await page.goto('/4d-stem/?sample=practice')
   await expect(page.locator('#stem-status')).toContainText('Ready')
   await page.getByText('Experimental parallax phase preview', { exact: true }).click()
   for (const [field, value] of Object.entries({
