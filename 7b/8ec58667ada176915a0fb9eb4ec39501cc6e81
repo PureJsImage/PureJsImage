@@ -1,0 +1,41 @@
+docs-astro/src/scripts/measurements/lunar-data.ts
+  s_3ff65564f1c3bc::t_7cf28bc8bc02a6 4-70
+  s_3ff65564f1c3bc::t_d04ff508c49a5c 1-3,71-74
+docs-astro/src/scripts/measurements/lunar-worker.ts
+  s_3ff65564f1c3bc::t_7cf28bc8bc02a6 1,12-14,18,24-31
+  s_3ff65564f1c3bc::t_37c258bc91fe3e 2-11,15-17,19-23,32
+docs-astro/public/demo-data/scientific/lunar/SOURCES.md
+  s_3ff65564f1c3bc::t_cb8c1829e5b5bc 1-79
+browser-tests/site/measurement-raman.spec.ts
+  s_3ff65564f1c3bc::t_7cf28bc8bc02a6 342-347
+docs-astro/src/pages/scientific/eds.astro
+  s_3ff65564f1c3bc::t_37c258bc91fe3e 3,8-9,13-16
+docs-astro/src/components/LunarSpectrum.astro
+  s_3ff65564f1c3bc::t_37c258bc91fe3e 1-84
+scripts/real-demos/lunar.ts
+  s_3ff65564f1c3bc::t_7cf28bc8bc02a6 7-68
+  s_3ff65564f1c3bc::t_c861c83c50c6da 1-6,69-70
+docs-astro/src/scripts/measurements/lunar.ts
+  s_3ff65564f1c3bc::t_1426fe094d3d4c 63-66,146-147
+  s_3ff65564f1c3bc::t_7cf28bc8bc02a6 53,67,74-86,155,168
+  s_3ff65564f1c3bc::t_4db6c36d131b98 69
+  s_3ff65564f1c3bc::t_3670f7633c2b39 1-52,54-62,68,70-73,87-145,148-154,156-167,169-186
+docs/measurement-eds.md
+  s_3ff65564f1c3bc::t_7ede01eca33750 5,7-36,40-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7b8ec58667ada176915a0fb9eb4ec39501cc6e81",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
