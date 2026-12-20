@@ -2,7 +2,7 @@
 
 ## Quick Answer
 
-Move across the [wood sample](#sample-credit) to inspect a spectrum. Drag the four labels to measure different bands. The initial ratio at pixel (16, 21) is **1.371996**. Local WDF files stay in this tab.
+Move across the [wood sample](#sample-credit) to inspect a spectrum. Drag the four labels to measure different bands. The initial ratio at pixel (16, 21) is **1.371996**. For a full instrument file, [try the ceria map](#compare-a-ceria-map). Local WDF files stay in this tab.
 
 ## Check a single pixel
 
@@ -32,6 +32,48 @@ Choose **Four-channel control** or download [raman.wdf](/measurements/v1/raman.w
 **Run and verify** reopens the file and checks its entire content before and after execution. The worker checks the saved files and, if selected, repeats the calculation on embedded samples. **Open in verifier** lets you run [each check separately](/scientific/reproducibility/), including comparison with the original.
 
 Download the plan and use the command beside it with the [PureJsImage CLI](/cli/#install-from-npm). For a local input, put a copy named `input.wdf` beside `job.json`. Keep the file unchanged. The ZIP includes NumPy arrays in product, Y, X order. A zero in the matching mask means invalid, even if a value looks plausible. A PNG keeps only the rendering.
+
+## Compare a ceria map
+
+Download the [original ceria WDF (12 MB)](https://zenodo.org/records/21018471/files/CPGO3-mapping-50x50micron-100x-5p-60s.wdf?download=1) and choose **Open local WDF**. Each of the 51 × 51 pixels has 1,015 channels in descending order. Select **Ratio A / B** and enter these inclusive windows in cm⁻¹.
+
+| Peak | Peak window | Background window |
+| --- | --- | --- |
+| A | 450 to 475 | 390 to 405 |
+| B | 550 to 595 | 675 to 690 |
+
+Pin **(24, 10)** to see the highest ratio, **1.708858**. Swap X and Y to get **0.1604363** at (10, 24). The first point is at (−271, −15) µm on the stage. Both companion text maps, `Map3-Ratio` and `Map11-IF2gtoD550`, peak there too. Their values differ from this illustrative window ratio.
+
+To repeat the calculation in a POSIX shell, [install PureJsImage 0.28.0](/cli/#install-from-npm) and put the WDF in the same directory. Use a new output directory for each run.
+
+```sh
+file=CPGO3-mapping-50x50micron-100x-5p-60s.wdf
+cli=./node_modules/.bin/purejsimage
+cat > ceria.json <<'JSON'
+{
+  "schemaVersion": 1, "operation": "peak-ratio", "datasetId": "image",
+  "roi": {"x": 0, "y": 0, "width": 51, "height": 51},
+  "spectralAxis": "shift", "unit": "cm⁻¹",
+  "peakA": {"from": 450, "to": 475},
+  "backgroundA": {"from": 390, "to": 405},
+  "peakB": {"from": 550, "to": 595},
+  "backgroundB": {"from": 675, "to": 690}
+}
+JSON
+"$cli" plan --reader wdf --input "$file" \
+  --request ceria.json > ceria-plan.json
+"$cli" run --reader wdf --input "$file" \
+  --plan ceria-plan.json --output ceria-result --embed-subset
+"$cli" verify --bundle ceria-result --mode original \
+  --reader wdf --input "$file"
+"$cli" verify --bundle ceria-result --mode subset
+```
+
+Check for 2,601 valid ratios and 655,452 embedded sample bytes in `ceria-result/summary.json`. Both checks should return `"verified":true`.
+
+Zonghao Shen, Miguel Angel Morales-Zapata, Alodia Orera, Miguel Laguna-Bercero, Carmen Jiménez and Mónica Burriel published the [ceria dataset](https://doi.org/10.5281/zenodo.21018471) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) with their [Raman spectroscopy paper](https://doi.org/10.1039/D6TA05437D). The original WDF includes vendor scripts and local paths. This example reads the measurements locally and runs no embedded scripts.
+
+The original is 11,983,003 bytes. Its SHA-256 is `82bc5d28474876f8023202769f01421574aa047aa4df9539dee944ce504119be`.
 
 ## Supported inputs and limits
 
