@@ -98,6 +98,8 @@ try {
 
 **Open in verifier** starts with integrity. Replay the optional numeric subset to check masks, sums and [stitched predictions](/scientific/patches/). Choose the original files to check their identities and read the source samples again. Embedded spectra and patches may reveal private data. The combined subset is limited to 16 MiB. For a large slide use the streaming API and keep the originals separately.
 
+To exchange the same files in another app, import `writeMeasurementZip` and `readMeasurementZip` from `purejsimage/analysis/measurements/registered`. Pass the file map from `createRegisteredBundle` to the writer. The reader accepts the lab's uncompressed ZIP layout, up to 64 MiB including headers and 4,096 files. Keep the ZIP bytes unchanged while using the returned views. Pass the map to `verifyRegisteredMeasurement` before relying on a result.
+
 For a separate implementation, unpack the saved control ZIP into `registered-result`. From the [corpus checkout](https://github.com/PureJsImage/PureJsImage-corpus) with its oracle environment and generated controls ready, run the command below. It independently calculates the landmark fit, mask indices, individual samples, patch geometry, weights and summary. See [the CLI batch recipe](/cli/#repeat-a-region-on-three-acquisitions) for a changed origin and a refused input.
 
 ```sh

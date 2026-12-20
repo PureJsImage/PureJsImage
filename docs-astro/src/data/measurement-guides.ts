@@ -33,21 +33,24 @@ const guides = [
     title: 'Measure EDS counts on a microscope image',
     description:
       'Align two grids with landmarks, count detector pixels and see how the fit changes the spectrum. Try overlapping patches on a tiled image.',
-    keywords: 'registration registered-spectrum alignment EDS EDAX Bruker BCF ROI polygon landmark fit residuals masks sensitivity patches stitching',
+    keywords:
+      'registration registered-spectrum alignment EDS EDAX Bruker BCF ROI polygon landmark fit residuals masks sensitivity patches stitching',
   },
   {
     href: '/scientific/patches/',
     title: 'Predict on patches and stitch the result',
     description:
       'Stream typed patches from a scientific image. Choose spacing, overlap and padding. Put scores or labels back into the original image coordinates.',
-    keywords: 'planPatches readPatches predict tiled TIFF SVS stitching halo overlapping seam ownership HWC CHW whole slide',
+    keywords:
+      'planPatches readPatches predict tiled TIFF SVS stitching halo overlapping seam ownership HWC CHW whole slide',
   },
   {
     href: '/scientific/edax/',
     title: 'Read EDAX SPD counts and SPC spectra',
     description:
       'Choose an EDAX TEAM map, an SPC energy axis and IPR pixel spacing. Repeat a region measurement on a real Allende meteorite scan.',
-    keywords: 'EDAX Genesis EDS EDX XRF SPD IPR detector bins companions spectrum energy microscopy keV',
+    keywords:
+      'EDAX Genesis EDS EDX XRF SPD IPR detector bins companions spectrum energy microscopy keV',
   },
   {
     href: '/scientific/mla-xpoints/',

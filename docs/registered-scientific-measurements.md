@@ -117,7 +117,7 @@ This is a required deliverable. The primary repo has to demonstrate the complete
 
 Treat this as a consumer of the successful primary implementation. No releases are required anywhere. Do not hold the library or corpus PR open waiting for this integration. Do not rebuild the application.
 
-- [ ] **L01** Read LabViewer instructions, product and architecture docs. Target `apps/science`, its existing Materials Workbench, ROI flow, results and imaging worker. Leave Atlas, gallery, AI services, accounts and deployment alone. At planning time the viewer uses Node 24, pnpm 11 through Corepack, with PureJsImage 0.26.0 in `packages/imaging`, `packages/materials-analysis` and `packages/workspace`. Recheck the live manifests. Respect each repo's own Node version.
+- [x] **L01** Read LabViewer instructions, product and architecture docs. Target `apps/science`, its existing Materials Workbench, ROI flow, results and imaging worker. Leave Atlas, gallery, AI services, accounts and deployment alone. At planning time the viewer uses Node 24, pnpm 11 through Corepack, with PureJsImage 0.26.0 in `packages/imaging`, `packages/materials-analysis` and `packages/workspace`. Recheck the live manifests. Respect each repo's own Node version.
 - [ ] **L02** Provide a **single documented local command** from LabViewer, e.g. `corepack pnpm dev:science:local -- ../PureJsImage`, after the ordinary per-repo prerequisite installs and sibling build. Reuse an existing script if available. The default sibling path should work without configuration. No registry release, tag, merge, personal credentials, manually edited lockfile or global npm link. Make a missing build point to the exact next command.
 
 ### Preferred local consumer procedure
@@ -503,3 +503,18 @@ local Chromium runs with `--grep @smoke --reporter=json` gave median suite
 times of 5.43 and 7.30 s (+1.87 s). The longest test in each was the
 homepage-to-wood journey, median 3.36 and 3.40 s. No comparable hosted job
 duration is available. No CI time assertion or extra always-on job was added.
+
+### Viewer boundary
+
+LabViewer's three direct consumers still pin 0.26.0 on Node 24.16.0 and
+pnpm 11.21.0. The original `check:base` passed with 643 tests and three
+skips. The published viewer stays on those pins. The local build uses the
+same [bounded ZIP transport](measurement-registered.md#save-and-replay)
+as the Science site to exchange files. The library exposes it on the optional
+registered entry. Ordinary image imports remain separate.
+
+The guide and reader inventories now require all 14 unreleased guides and
+both new browser readers. Run `npm run bench:scientific:smoke -- --workload instrument-edax`
+and repeat with `instrument-mla-xpoints`. Each generated correctness workload
+emitted one block of two samples, (121, 8) at EDAX (2,1) and (256, 65535)
+at MLA observation 1. Neither row is a representative speed measurement.

@@ -1,6 +1,11 @@
 /** Optional cross-instrument analysis. No filesystem, display or inference dependencies. */
 
 export {
+  maxZipBytes as maxMeasurementZipBytes,
+  readZip as readMeasurementZip,
+  storeZip as writeMeasurementZip,
+} from '../measurements/archive.ts'
+export {
   createRegisteredBundle,
   isRegisteredMeasurement,
   openRegisteredBundle,

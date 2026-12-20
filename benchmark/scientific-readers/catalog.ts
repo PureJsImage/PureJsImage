@@ -79,27 +79,29 @@ const containerFixture = (
 })
 
 const definitions: readonly FixtureDefinition[] = [
-  ...instrumentCases.map(({ reader, name, generate, expectedOracle }): FixtureDefinition => {
-    const id = `instrument-${reader}`
-    const root = 'tests/fixtures/scientific-containers/'
-    return {
-      id,
-      ...(generate
-        ? { generatedKey: id, generatedRepresentative: false }
-        : {
-            realResources: [
-              resource('primary', root + name),
-              ...(reader === 'arina' ? [resource('data', `${root}arina_data.h5`)] : []),
-            ],
-            realRepresentative: false,
-          }),
-      provenance: generate
-        ? 'Synthetic data from tests/helpers/instrument-arrays.ts.'
-        : 'Synthetic data described in tests/fixtures/scientific-containers/README.md.',
-      supportBoundary: `Small ${reader} numeric selection.`,
-      expectedOracle,
-    }
-  }),
+  ...instrumentCases.map(
+    ({ reader, name, generate, expectedOracle, provenance }): FixtureDefinition => {
+      const id = `instrument-${reader}`
+      const root = 'tests/fixtures/scientific-containers/'
+      return {
+        id,
+        ...(generate
+          ? { generatedKey: id, generatedRepresentative: false }
+          : {
+              realResources: [
+                resource('primary', root + name),
+                ...(reader === 'arina' ? [resource('data', `${root}arina_data.h5`)] : []),
+              ],
+              realRepresentative: false,
+            }),
+        provenance: generate
+          ? (provenance ?? 'Synthetic data from tests/helpers/instrument-arrays.ts.')
+          : 'Synthetic data described in tests/fixtures/scientific-containers/README.md.',
+        supportBoundary: `Small ${reader} numeric selection.`,
+        expectedOracle,
+      }
+    },
+  ),
   {
     id: 'container-mirax',
     realResources: [

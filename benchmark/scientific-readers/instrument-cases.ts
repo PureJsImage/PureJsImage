@@ -1,3 +1,4 @@
+import { examplePair } from '../../examples/registered-measurements/sample.ts'
 import type { RasterSampleType } from '../../src/raster.ts'
 import {
   al3dFixture,
@@ -24,6 +25,7 @@ import {
   tvipsFixture,
   vkFixture,
 } from '../../tests/helpers/instrument-arrays.ts'
+import { mlaExample } from '../../tests/helpers/mla.ts'
 import type { ScientificSelection } from './types.ts'
 
 interface InstrumentCase {
@@ -32,11 +34,48 @@ interface InstrumentCase {
   readonly sampleType: RasterSampleType
   readonly expectedOracle: string
   readonly selection: ScientificSelection
+  readonly provenance?: string
   readonly generate?: () => Uint8Array
 }
 
 // Share the test inputs and keep their small, deterministic selections out of scaling profiles.
 export const instrumentCases: readonly InstrumentCase[] = [
+  {
+    reader: 'edax',
+    name: 'map.spd',
+    sampleType: 'uint16',
+    expectedOracle:
+      'Native spectrum at x=2, y=1 contains 121 and 8 counts, with no energy calibration.',
+    selection: {
+      kind: 'series',
+      datasetId: 'map',
+      axisId: 'energy',
+      start: 0,
+      length: 2,
+      fixedIndices: [
+        { axisId: 'x', index: 2 },
+        { axisId: 'y', index: 1 },
+      ],
+    },
+    generate: () => examplePair().spd,
+    provenance: 'Generated A from examples/registered-measurements/sample.ts, SPD only.',
+  },
+  {
+    reader: 'mla-xpoints',
+    name: 'points.xpoints',
+    sampleType: 'uint32',
+    expectedOracle: 'Second observation has 256 and 65535 counts with no third channel.',
+    selection: {
+      kind: 'series',
+      datasetId: 'spectra',
+      axisId: 'energy',
+      start: 0,
+      length: 2,
+      fixedIndices: [{ axisId: 'record', index: 1 }],
+    },
+    generate: () => mlaExample().xpoints,
+    provenance: 'Generated mixed-width records from tests/helpers/mla.ts, without JKF.',
+  },
   {
     reader: 'jobin-yvon',
     name: 'signal.xml',

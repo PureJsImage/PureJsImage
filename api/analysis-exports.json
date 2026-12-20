@@ -944,6 +944,10 @@
       },
       {
         "kind": "value",
+        "name": "maxMeasurementZipBytes"
+      },
+      {
+        "kind": "value",
         "name": "openRegisteredBundle"
       },
       {
@@ -1009,6 +1013,10 @@
       {
         "kind": "type",
         "name": "PredictionTile"
+      },
+      {
+        "kind": "value",
+        "name": "readMeasurementZip"
       },
       {
         "kind": "value",
@@ -1085,6 +1093,10 @@
       {
         "kind": "value",
         "name": "verifyRegisteredMeasurement"
+      },
+      {
+        "kind": "value",
+        "name": "writeMeasurementZip"
       }
     ],
     "purejsimage/analysis/measurements/node": [

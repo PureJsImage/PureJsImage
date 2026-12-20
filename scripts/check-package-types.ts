@@ -763,7 +763,7 @@ import type { AnalysisGraph, AnalysisProjectV1, NumericRasterGrid, RasterCoordin
 export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffractionReductionOperationId, virtualDetectorMapOperationId } from 'purejsimage/analysis/4d-stem'
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
-export { coordinateFrame, planRegisteredSpectrum, fitRegistration, planPatches, readPatches, collectPredictions } from 'purejsimage/analysis/measurements/registered'
+export { coordinateFrame, planRegisteredSpectrum, fitRegistration, planPatches, readPatches, collectPredictions, readMeasurementZip, writeMeasurementZip } from 'purejsimage/analysis/measurements/registered'
 export type { MeasurementPlan, MeasurementRequest, MeasurementSession } from 'purejsimage/analysis/measurements'
 export { openMeasurementFile, readMeasurementDirectory, writeMeasurementDirectory } from 'purejsimage/analysis/measurements/node'
 import { canonicalTileKey, createTileRuntime } from 'purejsimage/analysis/runtime'

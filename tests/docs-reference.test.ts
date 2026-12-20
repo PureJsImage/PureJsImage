@@ -59,7 +59,7 @@ describe('documentation index', () => {
     const { measurementGuides } = reference()
     if (!measurementGuides) throw new Error('Missing measurement guides')
     expect(reference(true)).not.toHaveProperty('measurementGuides')
-    expect(new Set(measurementGuides.map(({ href }) => href)).size).toBe(10)
+    expect(new Set(measurementGuides.map(({ href }) => href)).size).toBe(14)
     const search: unknown = await searchIndex().json()
     const llms = readFileSync('docs-astro/public/llms.txt', 'utf8')
     for (const { title, description, href, markdown, version } of measurementGuides) {
@@ -78,6 +78,8 @@ describe('documentation index', () => {
     for (const [reader, slug] of Object.entries({
       wdf: 'raman',
       bcf: 'eds',
+      edax: 'edax',
+      'mla-xpoints': 'mla-xpoints',
       envi: 'spectral-windows',
       hdf5: 'hdf5',
       hspy: 'hdf5',
