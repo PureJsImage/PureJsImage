@@ -1,0 +1,68 @@
+tests/four-d-stem-worker-protocol.test.ts
+  s_3ff65564f1c3bc::t_1f05bba89f2487 98-108
+  s_3ff65564f1c3bc::t_0471095834ef14 70
+  s_3ff65564f1c3bc::t_06f6d7e49a489d 86-97
+docs-astro/public/demo-data/scientific/merlin/SOURCES.md
+  s_3ff65564f1c3bc::t_46ec0279f8146f 3,15-17,19-25,101-102,105-109
+  s_3ff65564f1c3bc::t_24279d2890d07b 1
+  s_3ff65564f1c3bc::t_0dac01b1e17f16 2,4-14,18,26-100,103-104
+docs/four-d-stem-explorer.md
+  s_3ff65564f1c3bc::t_d0ca3e0e0388ae 144-147
+  s_3ff65564f1c3bc::t_24279d2890d07b 10,12-23,38,102,118
+docs-astro/src/scripts/four-d-stem-types.ts
+  s_3ff65564f1c3bc::t_5eb9212c37cec1 15-21,23-29,244-249,344-347,351
+  s_3ff65564f1c3bc::t_33309e8ee5747b 5-7,11-14,22,37,63,137-138,343
+  s_3ff65564f1c3bc::t_5cb27c31c62c4e 30-36
+  s_3ff65564f1c3bc::t_1f05bba89f2487 8-10,348-350
+docs-astro/src/pages/4d-stem.astro
+  s_3ff65564f1c3bc::t_754426842a9590 3,50,52-54,56,59-60,63-72,84,87-96,113-129,179
+  s_3ff65564f1c3bc::t_853432ce946e40 36-41,149
+  s_3ff65564f1c3bc::t_145216e95e7b2f 199-201,206,208-209,213-214,216-217,220-222,224,232-237,248,255-256
+  s_3ff65564f1c3bc::t_d0ca3e0e0388ae 133,229,231
+  s_3ff65564f1c3bc::t_46ec0279f8146f 75-76,99-100
+  s_3ff65564f1c3bc::t_9404897f7b445f 27-28,30-32,46,111-112,197,202-205,207,210,212,215,223,227,257-273
+  s_3ff65564f1c3bc::t_8c9dc03f7afb3a 130
+docs-astro/src/scripts/four-d-stem-explorer.ts
+  s_3ff65564f1c3bc::t_ddafe11390d0f8 132-135,280-281,302-303,373,381-382
+  s_3ff65564f1c3bc::t_1b59422a9e2d8b 10-16,51-72,130-131,136-145,190-193,209-211,216,219-248,254,257,262-279,282,284,288,295-296,300-301,308,372,377-380,383-385,390,397-400,420-421,423-426,430,433,469,474-477,582,682-683
+  s_3ff65564f1c3bc::t_7384c54d074c47 520-536,570,646,650
+  s_3ff65564f1c3bc::t_09e5a8778206d5 283
+  s_3ff65564f1c3bc::t_06f6d7e49a489d 304-307
+  s_3ff65564f1c3bc::t_d0ca3e0e0388ae 188,256,297-299,358,389,422,622,663,670-674
+  s_3ff65564f1c3bc::t_5eb9212c37cec1 212-215,217-218,250-253,289-294,310-313,322-326,363-366,391-396,427-429,470-473,557-569,647-649
+docs-astro/public/demo-data/scientific/merlin/sto.hdr
+  s_3ff65564f1c3bc::t_361165b0124c1e 7
+  s_3ff65564f1c3bc::t_1d8ce15b8c90b8 1-6
+docs-astro/src/scripts/four-d-stem-worker.ts
+  s_3ff65564f1c3bc::t_dc3618730c65ed 33,258,261-262,273,276-278,286,510,512,514,520-532,610-612,615-619,623,635,642
+  s_3ff65564f1c3bc::t_5eb9212c37cec1 43-45,47-48,50,52-54,259-260,263-272,511,515-517,519,602-606,636-641
+  s_3ff65564f1c3bc::t_19b48a1c45a78c 480-484,489-490,643,686-689
+  s_3ff65564f1c3bc::t_1f05bba89f2487 20,37,46,49,51,257,274-275,353-356,513,613-614
+browser-tests/four-d-stem.pw.ts
+  s_3ff65564f1c3bc::t_269543c0e5c579 11-15
+  s_3ff65564f1c3bc::t_125db57e97f9fe 46,69,81,104,121,140,166
+  s_3ff65564f1c3bc::t_19b48a1c45a78c 1,16-21,23-33,36
+  s_3ff65564f1c3bc::t_06f6d7e49a489d 4-6
+  s_3ff65564f1c3bc::t_bd57d43ae484c8 8-10,22,34-35,37-44
+  s_3ff65564f1c3bc::t_5e7dc2d26c5a00 45
+scripts/real-demos/merlin.ts
+  s_3ff65564f1c3bc::t_1f05bba89f2487 6,57-58
+  s_3ff65564f1c3bc::t_ed08f317b8af1b 1-5,7-53,55-56,59-64
+  s_3ff65564f1c3bc::t_405198ac017a24 54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d7bc360eb918bd323af7654bc1efb7adcf270f0",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
