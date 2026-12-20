@@ -36,6 +36,10 @@ Use the [CLI and local tarball](https://purejsimage.com/cli/index.md). These exa
 - [Inspect, plan and run a measurement](https://purejsimage.com/scientific/measurements/index.md) with `openMeasurement` from `purejsimage/analysis/measurements`. For Sentinel-2 NDVI use local SAFE files and check the masks. Budget both passes over the inputs for identity checks.
 - [Measure a Raman ratio in a Renishaw WDF map](https://purejsimage.com/scientific/raman/index.md) using two peaks and their background windows.
 - [Compare a Bruker BCF map with its EDS spectrum](https://purejsimage.com/scientific/eds/index.md). A stored spectrum alone cannot supply a spatial map.
+- [Align a microscope image and a count map](https://purejsimage.com/scientific/registered/index.md) with `purejsimage/analysis/measurements/registered`. Check landmark errors, native indices and saved results.
+- [Stream patches and stitch predictions](https://purejsimage.com/scientific/patches/index.md) with explicit spacing, validity and overlap.
+- [Read EDAX SPD, SPC and IPR](https://purejsimage.com/scientific/edax/index.md) and repeat a region measurement on an Allende scan.
+- [Read MLA xpoints and JKF](https://purejsimage.com/scientific/mla-xpoints/index.md) and preserve repeated observations.
 - [Choose calibrated spectral windows](https://purejsimage.com/scientific/spectral-windows/index.md) with `prepareSpectralWindows` from `purejsimage/scientific`. Compare ENVI BIP, BIL and BSQ layouts.
 - [Set the HDF5 chunk cache size](https://purejsimage.com/scientific/hdf5/index.md) and measure repeated reads.
 - [Preflight and write one calibrated multichannel CZYX stack](https://purejsimage.com/scientific/ome-zarr-writing/index.md) with `purejsimage/scientific/writers/ome-zarr`. The writer produces uncompressed NGFF 0.4 on Zarr v2. The OME-Zarr viewer remains read-only.

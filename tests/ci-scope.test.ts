@@ -64,6 +64,10 @@ describe('CI on pull requests and pushes', () => {
       ciPlan([
         demo,
         'browser-tests/site/measurement-conversion.spec.ts',
+        'docs-astro/src/components/RegisteredWorkbench.astro',
+        'docs-astro/src/pages/scientific/registered.astro',
+        'docs-astro/src/styles/registered.css',
+        'scripts/registered-site-samples.ts',
         'docs-astro/src/pages/measurements/v1/[sample].ts',
       ]),
     ).toMatchObject({

@@ -4,6 +4,8 @@
 applications. They do not depend on DOM, Canvas, SVG, React, or application state, and they do not
 read dataset pixels. The API is provisional while the package remains alpha.
 
+For a worked example across two frames, see [registered EDS spectra](measurement-registered.md). The same pixel boundaries define [patch ownership](measurement-patches.md).
+
 ## Coordinate semantics
 
 An ROI names exactly two ordered display axes: horizontal then vertical. Every other non-singleton

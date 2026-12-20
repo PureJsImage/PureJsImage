@@ -2743,5 +2743,5 @@ tracks the provisional additions. Preserve v1 projects, existing measurement
 bundles, explicit reader registration and the ordinary image entry points.
 
 - [x] Validate directed frames, landmarks and native detector membership.
-- [ ] Verify bounded patch extraction and reconstruction in base coordinates.
-- [ ] Reopen saved results through the public CLI and browser.
+- [x] Verify bounded patch extraction and reconstruction in base coordinates.
+- [x] Reopen saved results through the public CLI and browser.

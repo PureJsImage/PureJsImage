@@ -84,11 +84,44 @@ schema or unavailable replay returns an error. Keep the original bundle
 intact. See [Verify a measurement bundle](/scientific/reproducibility/)
 for an independent calculation.
 
+## Repeat a region on three acquisitions
+
+Download and unzip the [microscope examples](/measurements/v1/registered-example.zip) in the directory with the installed package. Use Node.js 26. Each folder has its own GSF, SPD, SPC, IPR and request. A uses landmarks. B has a different origin and its own matrix. They share the physical region and windows. C is unrelated.
+
+```sh
+node prepare.ts "three pairs"
+pji=./node_modules/.bin/purejsimage
+for id in A B C
+do
+  d="three pairs/$id"
+  set -- --registered --reader edax --input "$d/map.spd" --image "$d/image.gsf" --spc "$d/map.spc" --ipr "$d/field.ipr"
+  if "$pji" inspect "$@" > "$d/inspection.json" 2> "$d/diagnostics.jsonl" &&
+     "$pji" plan "$@" --request "$d/request.json" > "$d/plan.json" 2>> "$d/diagnostics.jsonl" &&
+     "$pji" run "$@" --plan "$d/plan.json" --output "$d/cli" --embed-subset > "$d/result.json" 2>> "$d/diagnostics.jsonl" &&
+     "$pji" verify --bundle "$d/cli" --mode subset > "$d/verified.json" 2>> "$d/diagnostics.jsonl"
+  then
+    cat "$d/result.json"
+  else
+    cat "$d/diagnostics.jsonl" >&2
+  fi
+done
+```
+
+Expected results are 704 and 44 for A, 708 and 44 for B. C stops during planning with `UNSUPPORTED_OPERATION` and `MISSING_ALIGNMENT` on stderr. Its redirected plan is empty. A and B keep their results. Check the JSON files under each folder. Use a new directory for another run.
+
+The TypeScript batch reads the shared `recipe.json` and writes separate `result` directories. It exits with code 1 after reporting C. Keep the two output streams separate.
+
+```sh
+node batch.ts "three pairs" > successes.jsonl 2> refusals.jsonl
+```
+
+For a single pair use the [registered spectrum walkthrough](/scientific/registered/). Supply `--registered` with `--reader edax` or `--reader bcf` for inspection, planning, running and original replay. Use `--image` for an external GSF, BMP, TIFF or SVS. Bruker files can supply an internal microscope plane. EDAX accepts `--spc` for energy and `--ipr` for pixel size. Use `--ipr-sha256` to check a known renamed companion. To inspect a sparse mineral analysis pair use [`inspect --reader mla-xpoints` with an optional JKF](/scientific/mla-xpoints/). A sparse table has no automatic map.
+
 ## Commands and flags
 
-Use `purejsimage COMMAND --help` for examples. A source requires
+Use `purejsimage COMMAND --help` for examples. A single-source ratio or NDVI job requires
 `--reader wdf`, `--reader bcf`, `--reader envi` or `--reader sentinel2` and
-`--input FILE`. The command never guesses the reader from an extension.
+`--input FILE`. The primary reader is always explicit.
 Quote paths with spaces. Relative paths start in the current directory.
 
 | Command | Arguments and output |
@@ -100,7 +133,9 @@ Quote paths with spaces. Relative paths start in the current directory.
 
 ## Request files
 
-Use UTF-8 JSON with `schemaVersion` set to 1. The `roi` object contains
+Use UTF-8 JSON with `schemaVersion` set to 1. A `registered-spectrum` request names `imageDataset`, `detectorDataset`, `alignment` with the current pair ID, `recipe` with a region and named windows and optional `patches`. See the [worked request](/scientific/registered/).
+
+For peak ratios and NDVI the `roi` object contains
 zero-based pixel indices `x`, `y` and positive integer `width`, `height`.
 Choose the dataset, axis and unit reported by `inspect`.
 

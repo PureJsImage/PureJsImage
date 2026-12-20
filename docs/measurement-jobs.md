@@ -11,6 +11,10 @@ Previews have no source identity. Use a full run to save a result.
 For calibrated multichannel image stacks, see
 [Write a calibrated OME-Zarr stack](ome-zarr-stack.md).
 
+## Link an image and a detector
+
+Use [registered spectra](measurement-registered.md) to measure native counts under a microscope region. The [patch guide](measurement-patches.md) shows how to return predictions to the image. Both workflows keep geometry with the saved job.
+
 ## Try the offline Raman example
 
 From this checkout, install the repository dependencies and run

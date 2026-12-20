@@ -10,6 +10,7 @@ Open the [Raman map](/scientific/raman/) and choose **Four-channel control**. Yo
 | --- | --- |
 | [Map a Raman spectrum](/scientific/raman/) | Two corrected peaks at (1, 0) in the control give 30 / 10 = 3. |
 | [Measure EDS counts](/scientific/eds/) | The complete BCF gives 0.6 at (0, 0). The partial file has no spatial measurement. |
+| [Count a particle](/scientific/registered/) | Four native pixels contribute 704 and 44 counts. Change the landmarks and inspect the mask. |
 | [Mask an NDVI region](#ndvi) | Four of 15 pixels survive the quality and data masks. |
 | [Measure ENVI wavelengths](#envi) | A header and a binary file give 33 valid ratios from 35 pixels. |
 | [Convert Leica LIF to OME-Zarr](/scientific/ome-zarr-writing/) | Reopen six chunks and check all 36 samples. Conversion has a separate writer and receipt. |
@@ -77,6 +78,7 @@ For a real sensor example, follow the acquisition notes for the [PlantCV Headwal
 | --- | --- |
 | Renishaw WDF | A calibrated XY map uses `peak-ratio` on `image`. A trace or unitless grid supports raw reads only. |
 | Bruker BCF | A complete spatial EDS map with keV calibration uses `peak-ratio` on `map/0`. Aggregate spectra alone cannot supply pixel values. |
+| EDAX SPD or complete Bruker BCF with an image | [Registered spectra](/scientific/registered/) require image-to-map alignment. An SPC can calibrate SPD bins. IPR supplies XY steps. |
 | Sentinel-2 SAFE | A supported Level-2A product uses `ndvi` on the 10 m B04 grid with B08 and optional screening. |
 | ENVI Standard | [Calibrated BIP, BIL and BSQ pairs](#envi) use `peak-ratio` on `raster`, axis `channel`, unit `nm`. |
 | HDF5 and NeXus | Read [regions and cached chunks](/scientific/hdf5/). There is no high-level measurement job for these files. |

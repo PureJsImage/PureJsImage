@@ -50,7 +50,7 @@ function mismatch(original: ReadonlyMap<string, Uint8Array>) {
   return files
 }
 
-export function measurementSiteSamples() {
+export function measurementSiteSamples(registered?: ReadonlyMap<string, Uint8Array>) {
   const files = new Map<string, Uint8Array>()
   const entries: {
     name: string
@@ -147,6 +147,13 @@ export function measurementSiteSamples() {
     'Independent NumPy recipe for the Raman example',
     true,
   )
+  if (registered)
+    for (const [name, bytes] of registered)
+      add(
+        name,
+        bytes,
+        'Generated microscope, EDAX and MLA controls, TypeScript examples and analyst landmarks for Allende 69-G. See examples/registered-measurements, scripts/registered-site-samples.ts and tests/helpers/mla.ts. No original instrument files.',
+      )
   const manifest = {
     schemaVersion: 1,
     status: 'unreleased',

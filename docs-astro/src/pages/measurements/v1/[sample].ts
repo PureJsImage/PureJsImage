@@ -1,7 +1,8 @@
 import { measurementSiteSamples } from '../../../../../scripts/measurement-site-samples.ts'
+import { registeredSiteSamples } from '../../../../../scripts/registered-site-samples.ts'
 
-export function getStaticPaths() {
-  return Array.from(measurementSiteSamples(), ([sample, bytes]) => ({
+export async function getStaticPaths() {
+  return Array.from(measurementSiteSamples(await registeredSiteSamples()), ([sample, bytes]) => ({
     params: { sample },
     props: { bytes },
   }))

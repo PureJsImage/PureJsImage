@@ -1625,6 +1625,9 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 [convert a Leica LIF stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/).
 The [measurement guide](https://purejsimage.com/scientific/measurements/) and
 [offline examples](docs/measurement-jobs.md) use the [CLI from a local tarball](https://purejsimage.com/cli/).
+[Align a microscope image with an EDS map](https://purejsimage.com/scientific/registered/),
+count native detector pixels and [stitch overlapping patches](docs/measurement-patches.md).
+Import these tools from `purejsimage/analysis/measurements/registered`.
 These APIs are unavailable in npm 0.27.0.
 
 **Astronomy processing.** [Stack seven TESS exposures](docs/astronomy-stack.md#stack-seven-tess-exposures),

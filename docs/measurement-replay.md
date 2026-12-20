@@ -9,6 +9,8 @@ original** to repeat the measurement against your own acquisition. Your
 files stay in this tab. Matching digests cannot tell you who created a
 result or whether the instrument was calibrated correctly.
 
+For a [microscope and detector result](/scientific/registered/), open the [example ZIP](/measurements/v1/registered-result.zip) and replay the four spectra and twelve patches. For original replay, unpack the [source ZIP](/measurements/v1/registered-example.zip). Select the GSF, SPD, SPC and IPR files in A together. The verifier checks each digest and repeats the fit, detector mask and count windows. It cannot establish whether two instruments were physically aligned.
+
 ## Try all three checks
 
 The [embedded example](/measurements/v1/raman-embedded.zip) opens with

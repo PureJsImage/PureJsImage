@@ -1,0 +1,41 @@
+# Read EDAX SPD counts and SPC spectra
+
+## Quick Answer
+
+An SPD map holds a spectrum at each position. An SPC file can provide an energy axis and a separate stored spectrum. An IPR file can supply the pixel spacing. Use the [linked measurement example](/scientific/registered/) to try the three together. An SPD alone supports counts by bin.
+
+## Choose the files explicitly
+
+Download and unzip the [generated examples](/measurements/v1/registered-example.zip). In the workbench choose **Open local files** and select `A/image.gsf`, `A/map.spd`, `A/map.spc` and `A/field.ipr` together. You should see `MISSING_ALIGNMENT`. Choose **Load request or ZIP** and open `A/request.json`. The four selected pixels contribute 748 counts.
+
+On the [development CLI](/cli/), compare the axes and permitted operations.
+
+```sh
+pji=./node_modules/.bin/purejsimage
+"$pji" inspect --registered --reader edax --input A/map.spd
+"$pji" inspect --registered --reader edax --input A/map.spc
+"$pji" inspect --registered --reader edax --input A/map.spd --spc A/map.spc --ipr A/field.ipr --image A/image.gsf
+```
+
+The optional `purejsimage/scientific/readers/edax` entry exports `edaxReader` and `createEdaxReader`. Name each companion explicitly and resolve its role from your selected resources. See `control.ts` for a runnable resolver. The reader never follows a path stored by the instrument. Only supply an SPC that belongs to this acquisition. A compatible number of channels cannot identify a spectrum. If an IPR was renamed, verify the association independently and supply the trusted SHA-256 using `--ipr-sha256`. A digest calculated from an unknown file cannot establish its provenance.
+
+## Understand the arrays
+
+- Supported SPD 1001 maps have a 1,068-byte header, one or two bytes per unsigned count and storage order Y, X, bin. The fast axis is `energy`. Request an XY plane at one bin or an energy series at fixed X and Y. Expect a dataset named `map`. The reader rejects mismatched lengths, unsupported widths and truncated maps.
+- SPC 0.61 and 0.70 give a starting energy and eV per channel. Use `startEnergy + bin × evPerChan / 1000` in keV. The separate `spectrum` has no spatial coordinates. Its sum can differ from the SPD sum. An SPC shorter than the SPD channel axis cannot calibrate it.
+- IPR 333 and 334 provide relative X and Y steps in µm. Without an IPR, use detector pixels. Without an SPC, use zero-based `bin` windows. If a selected sidecar fails validation, correct the selection or explicitly reopen without it. Replace the alignment after changing a file.
+
+In the [RosettaSciIO EDAX examples](https://github.com/hyperspy/rosettasciio/tree/bc254db14cd7d4d23169b11aeb622a0a7eac1fbe/rsciio/tests/data/edax), the spectrum at (3,2) sums to 388 for `spd_map` and 2,069 for `spc0_61-ipr333_xrf`. The first has 2,500 bins at 0.005 keV. The second has 2,000 at 0.01 keV. The reader checks the stored samples, without background correction or peak attribution.
+
+## Repeat on the Allende meteorite
+
+The [University of Illinois SEM collection](https://publish.illinois.edu/allendedata/sem-data/) describes its [backscatter and X-ray scans](https://publish.illinois.edu/allendedata/how-to-use-this-website/). Download the four [69-G originals](https://uofi.box.com/s/o4l6syakonhcxmjbx8rmdg6i40mp4mlh) into `69-G`. Keep the BMP, SPD, SPC and IPR extensions. The examples contain the analysis choices only. Check the data owner's terms before sharing originals.
+
+```sh
+node allende.ts 69-G allende-result
+./node_modules/.bin/purejsimage verify --mode subset --bundle allende-result
+```
+
+To try the same measurement in the browser, expand **Source files and calibration**. Set the identity limit to **1.5 GB** and enter the known IPR SHA-256 `53b453651fc572843d8ef98d5323f6a0b79b1f52541fd2ee30744a45eee2e69a`. Open all four files. Load `allende-request.json` from the examples. Each full identity pass reads 1,229,642,604 bytes. The count operation itself needs 469,500 bins.
+
+The BMP and detector are both 1024 × 800. A dark feature at image index (456,538) appears near detector index (452,577). Four manually chosen landmark pairs fit a similarity transform. Three other pairs have a root mean square error of 4.71 detector pixels. These are analyst choices without an instrument-certified alignment. The example polygon selects 313 centers and 94,393 counts. The 1.595 to 1.895 keV window has 24,298 counts. The 6.195 to 6.595 keV window has 1,368. Moving the first detector landmark by four pixels along each axis in separate refits gives ranges of 23,837 to 24,842 and 1,346 to 1,401. Use those ranges to judge sensitivity to that choice.

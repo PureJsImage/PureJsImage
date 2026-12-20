@@ -3,6 +3,7 @@ import {
   type BundleInput,
   type BundleView,
   isMemoryBundle,
+  type PairView,
   type VerifierReply,
   type VerifierRequest,
 } from './verifier-types.ts'
@@ -13,6 +14,7 @@ import {
   input,
   message,
   showChannels,
+  showPair,
   showPixel,
   showResult,
   status,
@@ -58,9 +60,13 @@ export function startVerifier() {
   ]
   const folderSupport = 'webkitdirectory' in directory
   button('folder').hidden = !folderSupport
-  let worker: Worker | undefined
+  let worker =
+    root.dataset.preload === 'true'
+      ? new Worker(new URL('./verifier-worker.ts', import.meta.url), { type: 'module' })
+      : undefined
   let choice: Choice | undefined
   let view: BundleView | undefined
+  let pair: PairView | undefined
   let preview: string | undefined
   let running = false
   let sourceName: string | undefined
@@ -68,9 +74,10 @@ export function startVerifier() {
 
   function busy(working: boolean) {
     running = working
-    const replay = view?.integrity.replay
+    const replay =
+      view?.integrity.replay ?? (pair?.integrity.replay.reason ? undefined : pair?.integrity.replay)
     const folder = view?.selection.kind === 'ndvi'
-    button('again').disabled = working || !view
+    button('again').disabled = working || !(view || pair)
     button('replay').disabled = working || replay?.subset !== 'available'
     button('original-open').disabled =
       working || replay?.original !== 'requires-source' || (folder && !folderSupport)
@@ -81,7 +88,7 @@ export function startVerifier() {
     button('envi-folder').disabled = working
     sourceButton.disabled = working || replay?.original !== 'requires-source'
     button('cancel').hidden = !working
-    button('retry').hidden = working || Boolean(view) || !choice
+    button('retry').hidden = working || Boolean(view || pair) || !choice
   }
 
   function close(keepIdleWorker = false) {
@@ -92,6 +99,11 @@ export function startVerifier() {
     view = undefined
     if (preview) URL.revokeObjectURL(preview)
     preview = undefined
+    pair = undefined
+    element('pair').hidden = true
+    element('pair-mask').removeAttribute('src')
+    element('pair-summary').replaceChildren()
+    element('pair-total').textContent = ''
     element('image').removeAttribute('src')
     element('result').hidden = true
     element('evidence').hidden = true
@@ -145,7 +157,31 @@ export function startVerifier() {
       }
       return
     }
-    if (reply.action === 'ready') {
+    if (reply.action === 'pair') {
+      pair = reply.view
+      preview = URL.createObjectURL(pair.preview)
+      showPair(pair, preview)
+      status('integrity', 'Verified')
+      message(
+        'The saved transform, detector mask and patch geometry match the project. Replay the numbers separately.',
+      )
+    } else if (reply.action === 'pair-verified') {
+      const { mode, verified, firstDifference: diff } = reply.report
+      status(mode, verified ? 'Verified' : 'Failed')
+      if (!diff)
+        message(
+          mode === 'subset'
+            ? 'Saved spectra, mask and any stitched predictions match the embedded samples.'
+            : 'Original inputs, coordinates and results match.',
+        )
+      else
+        message(
+          diff.field === 'source'
+            ? `Original source identity mismatch for ${diff.resource}. Restore the matching acquisition and calibration.`
+            : `First difference in ${diff.field} at index ${diff.index}. Saved ${diff.saved}, recomputed ${diff.recomputed}.`,
+          true,
+        )
+    } else if (reply.action === 'ready') {
       view = reply.view
       preview = URL.createObjectURL(view.preview)
       showResult(view, preview)
@@ -214,7 +250,7 @@ export function startVerifier() {
   }
 
   function select(files: FileList | null) {
-    if (files && files.length > 9) {
+    if (files && files.length > 10) {
       choice = undefined
       close()
       status('integrity', 'Failed')
@@ -353,7 +389,8 @@ export function startVerifier() {
   document.addEventListener('measurement-clear', () => {
     if (root.dataset.embedded !== 'true') return
     choice = undefined
-    close()
+    close(true)
+    root.hidden = true
   })
   window.addEventListener('pagehide', () => {
     choice = undefined
