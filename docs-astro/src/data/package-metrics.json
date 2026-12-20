@@ -175,7 +175,7 @@
   ],
   "package": {
     "name": "purejsimage",
-    "version": "0.27.0",
+    "version": "0.28.0",
     "unpackedPackageBytes": 15100875,
     "productionPackageCount": 1
   },
@@ -1707,13 +1707,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 143697,
+      "gzipBytes": 143696,
       "id": "analysis-measurements",
       "implementation": "package-core",
       "minifiedJsBytes": 478080,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 119383
+      "brotliBytes": 119336
     },
     {
       "category": "purejsimage-entry",
@@ -1728,7 +1728,7 @@
       "minifiedJsBytes": 291829,
       "name": "Registered spectra and patches",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 76290
+      "brotliBytes": 76326
     },
     {
       "category": "purejsimage-entry",

@@ -248,7 +248,7 @@
       "bytes": 15100875,
       "productionPackageCount": 1
     },
-    "packageVersion": "0.27.0",
+    "packageVersion": "0.28.0",
     "scientificPlatform": {
       "brotliBytes": 75865,
       "gzipBytes": 89158,
