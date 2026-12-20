@@ -113,7 +113,9 @@ export function startPatches() {
     }
     context.putImageData(frame, 0, 0)
     const corners = element('corners')
-    corners.hidden = !zoom || diff || !seams.checked
+    // Corner badges can cross the seam if the zoom is clipped by an image edge.
+    corners.hidden =
+      !zoom || diff || !seams.checked || center.x - left !== 84 || center.y - top !== 56
     if (center && !corners.hidden) {
       // Cores arrive in row order. At a crossing, the center belongs to the lower right.
       const right = mask.cores.indexOf(center)

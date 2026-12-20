@@ -21,7 +21,9 @@ const reader = createTiffReader({
 })
 
 async function sample() {
-  const response = await fetch('/demo-data/scientific/patches/image76.zip')
+  const response = await fetch('/demo-data/scientific/patches/image76.zip', {
+    integrity: 'sha256-38tBb0bWGBg2yTR4jNPgiL3dEx42PjJtgzZ9i8oe5hs=',
+  })
   if (!response.ok || !response.body) throw new Error('Could not download the TIFF pair.')
   const bytes = new Uint8Array(1_330_403)
   const stream = response.body.getReader()

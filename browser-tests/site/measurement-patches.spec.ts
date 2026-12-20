@@ -33,6 +33,7 @@ test('reconstruct local TIFF labels across four cores and at a clipped edge afte
   await control('files').setInputFiles([input(8), input(16)])
   await expect(control('credit')).toBeHidden()
   await expect(control('position')).toHaveText('(208, 208) · Signal 53456 → 53456 · ID 251 → 251')
+  await expect(control('corners')).toBeHidden()
   await expect(control('owners').locator('span')).toHaveText([
     'Core 1 · 3 px',
     'Core 2 · 2 px',
