@@ -54,6 +54,7 @@ export type ScientificDatasetKind =
   | 'surface'
   | 'pyramid'
   | 'orientation-map'
+  | 'point-table'
 
 export interface ScientificReaderCapability {
   readonly id: string
@@ -218,6 +219,7 @@ const datasetKinds: ReadonlySet<string> = new Set([
   'surface',
   'pyramid',
   'orientation-map',
+  'point-table',
 ])
 const isScientificResourceModel = (value: string): value is ScientificResourceModel =>
   value === 'single' ||
@@ -231,6 +233,7 @@ const isScientificDatasetKind = (value: string): value is ScientificDatasetKind 
   value === 'spectrum' ||
   value === 'surface' ||
   value === 'pyramid' ||
+  value === 'point-table' ||
   value === 'orientation-map'
 
 const scientificReaderCapability = (value: unknown): ScientificReaderCapability => {

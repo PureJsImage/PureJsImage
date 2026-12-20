@@ -946,6 +946,7 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/gaussian-cube',
       'purejsimage/scientific/readers/bcf',
       'purejsimage/scientific/readers/edax',
+      'purejsimage/scientific/readers/mla-xpoints',
       'purejsimage/scientific/readers/zspy',
       'purejsimage/scientific/readers/delmic',
       'purejsimage/scientific/readers/hspy',
@@ -1102,6 +1103,7 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('gaussianCubeReader')
     expect(allScientificReaders).toHaveProperty('bcfReader')
     expect(allScientificReaders).toHaveProperty('edaxReader')
+    expect(allScientificReaders).toHaveProperty('mlaXpointsReader')
     expect(allScientificReaders).toHaveProperty('zspyReader')
     expect(allScientificReaders).toHaveProperty('delmicReader')
     expect(allScientificReaders).toHaveProperty('hspyReader')
@@ -1414,6 +1416,7 @@ describe('package contract', () => {
       './scientific/readers/empad',
       './scientific/readers/gaussian-cube',
       './scientific/readers/edax',
+      './scientific/readers/mla-xpoints',
       './scientific/readers/bcf',
       './scientific/readers/zspy',
       './scientific/readers/delmic',

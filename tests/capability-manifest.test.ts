@@ -43,6 +43,7 @@ import { dvReaderDescriptor } from '../src/scientific/readers/dv.ts'
 import { ebsdTextReaderDescriptor } from '../src/scientific/readers/ebsd-text.ts'
 import { ebspReaderDescriptor } from '../src/scientific/readers/ebsp.ts'
 import { edaxReaderDescriptor } from '../src/scientific/readers/edax.ts'
+import { mlaXpointsReaderDescriptor } from '../src/scientific/readers/mla-xpoints.ts'
 import { edfReaderDescriptor } from '../src/scientific/readers/edf.ts'
 import { eerReaderDescriptor } from '../src/scientific/readers/eer.ts'
 import { eigerReaderDescriptor } from '../src/scientific/readers/eiger.ts'
@@ -268,6 +269,7 @@ const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
   gaussianCubeReaderDescriptor,
   bcfReaderDescriptor,
   edaxReaderDescriptor,
+  mlaXpointsReaderDescriptor,
   zspyReaderDescriptor,
   delmicReaderDescriptor,
   hspyReaderDescriptor,

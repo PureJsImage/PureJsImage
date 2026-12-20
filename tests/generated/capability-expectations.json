@@ -2402,6 +2402,19 @@
       "fixtures": ["tests/fixtures/scientific-containers/map.spd"]
     },
     {
+      "id": "purejsimage/mla-xpoints",
+      "version": "1.0.0",
+      "format": "FEI / Thermo MLA xpoints",
+      "packageExport": "purejsimage/scientific/readers/mla-xpoints",
+      "extensions": ["xpoints"],
+      "mediaTypes": ["application/x-mla-xpoints"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["spectrum", "point-table"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-mla-xpoints.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/points.xpoints"]
+    },
+    {
       "id": "purejsimage/bcf",
       "version": "1.0.0",
       "format": "Bruker BCF",

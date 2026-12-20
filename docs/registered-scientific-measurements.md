@@ -81,7 +81,7 @@ Pursue all four targets. Make EDAX the first new real reader because it directly
 
 - [x] **F01** EDAX TEAM / Genesis. Start with [RosettaSciIO EDAX](https://hyperspy.org/rosettasciio/supported_formats/edax.html). Read the supported SPD spatial count data, SPC spectrum and IPR image/calibration companions through explicit resolvers. Compare map orientation, native bins, byte width, axes, units and selected spectra. Remove, replace and mismatch each companion independently. Report which count, energy and distance operations remain justified. Do not infer co-registration from a matching basename.
 - [ ] **F02** Demonstrate an EDAX ROI spectrum and a second acquisition or variant if available. Connect it to the same public analysis and website path as BCF. Keep count-only operation usable without optional metadata. Include real multi-file browser selection and a directory/explicit-companion CLI example.
-- [ ] **F03** FEI / Thermo MLA xpoints and JKF. Investigate [reader documentation](https://hyperspy.org/rosettasciio/supported_formats/mla_xpoints.html) and the [Kindisch dataset](https://rodare.hzdr.de/record/4896). Identify record and companion variants before coding. Implement lazy access to supported variable-length records, points, spectra, frame and grain associations. Preserve repeated measurements. Build a bounded offset index keyed to exact source identity with explicit invalidation. Verify random records, frame joins, duplicates, calibration source and behavior when a companion is absent. Never silently rasterize sparse observations.
+- [x] **F03** FEI / Thermo MLA xpoints and JKF. Investigate [reader documentation](https://hyperspy.org/rosettasciio/supported_formats/mla_xpoints.html) and the [Kindisch dataset](https://rodare.hzdr.de/record/4896). Identify record and companion variants before coding. Implement lazy access to supported variable-length records, points, spectra, frame and grain associations. Preserve repeated measurements. Build a bounded offset index keyed to exact source identity with explicit invalidation. Verify random records, frame joins, duplicates, calibration source and behavior when a companion is absent. Never silently rasterize sparse observations.
 - [ ] **F04** Tofwerk fibTOF. Start with [RosettaSciIO Tofwerk](https://hyperspy.org/rosettasciio/supported_formats/tofwerk.html). Reuse HDF5 infrastructure to expose independently confirmed stored peak counts, axis order, physical coordinates and supported mass metadata. Compare a depth profile, calibrated mass window or explicit bin selection and a spatial slice across chunks. Check memory and decompression reuse. Label stored peaks accurately. Leave raw-event reconstruction out unless independently established.
 - [ ] **F05** Direct Electron DE5. Read `docs/scientific-roadmap-progress.md#why-de5-is-open` and follow original-source leads. Require an original camera file and independent values at asymmetric scan positions, detector orientation, scan order, coordinate shape, axis scales and units. Implement supported variants if evidenced. A generic HDF5 transpose or converted file is insufficient. If blocked, document specific sources checked, missing data and exact future acceptance procedure. Continue the rest.
 - [ ] **F06** For each verified implementation add detection and ambiguity tests, public entry point, inspection, bounded reads, resource limits, real-file evidence, tiny deterministic offline examples where justified, data and metadata comparisons, documented partial support and refusal behavior. Update generated reader catalog, capabilities, API docs, browser registry, format pages, examples and coverage via existing tools. Exercise clean Node and browser imports. Never count file extensions as separate capabilities.
@@ -231,3 +231,27 @@ IPR provides relative X and Y steps. Either can be absent. An explicitly selecte
 missing or mismatched sidecar fails that open. Reopen with the verified subset.
 Pin known digests to detect same-name replacements. A stored SPC spectrum can
 differ from the sum over the SPD map. It has no spatial assignment.
+
+## Sparse measurements
+
+In the Kindisch sample 3 X-Ray pair, all 2,981 observations matched a JKF
+offset, byte count, position, size and backscatter fields. The first scan
+builds a 135,168-byte index and hashes the content. A read then loads only
+the requested records. Close the document to invalidate that index. Reopen
+with the SHA-256 of each original to detect replacements. Files below 4 GiB,
+at most 1,048,576 observations, JKF v4 up to 64 MiB, and a 16 MiB per-particle
+decode ceiling bound this implementation.
+
+| Record | X, Y | Frame, particle, grain | Sum over 2,000 bins |
+| ---: | --- | --- | ---: |
+| 0 | 68, 363 | 151, 1, 2 | 3,057 |
+| 1 | 121, 364 | 151, 1, 6 | 3,033 |
+| 2111 | 295, 345 | 151, 8, 3 | 3,352 |
+| 2980 | 32, 499 | 151, 9, 214 | 3,372 |
+
+RosettaSciIO agrees on counts and joins. We leave bins and positions in
+index space because the reference reader supplies default calibration.
+The original sample contains uint8 records. Generated tests also cover
+mixed widths, repeated positions and short spectra. Missing trailing bins
+use the explicit uint32 no-data value 65,536. A missing JKF leaves the
+raw fields and spectra available without grain or particle assignments.

@@ -9880,6 +9880,20 @@
       "fixtures": ["tests/fixtures/scientific-containers/map.spd"]
     },
     {
+      "id": "purejsimage/mla-xpoints",
+      "version": "1.0.0",
+      "format": "FEI / Thermo MLA xpoints",
+      "packageExport": "purejsimage/scientific/readers/mla-xpoints",
+      "extensions": ["xpoints"],
+      "mediaTypes": ["application/x-mla-xpoints"],
+      "resourceModel": "companion-set",
+      "datasetKinds": ["spectrum", "point-table"],
+      "directRangeReads": false,
+      "boundary": "Scan xpoints 3.2 once to index up to 1,048,576 records below 4 GiB. Read individual uint8 and uint16 spectra and observation rows. Select a JKF v4 X-Ray companion up to 64 MiB for frame, particle and grain. Energy and stage calibration are unknown. Repeated positions stay separate.",
+      "evidence": ["tests/scientific-mla-xpoints.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/points.xpoints"]
+    },
+    {
       "id": "purejsimage/bcf",
       "version": "1.0.0",
       "format": "Bruker BCF",

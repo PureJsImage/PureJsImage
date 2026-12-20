@@ -212,7 +212,7 @@ const roundConstants = Uint32Array.of(
 const rotateRight = (value: number, bits: number): number =>
   (value >>> bits) | (value << (32 - bits))
 
-class IncrementalSha256 {
+export class IncrementalSha256 {
   readonly #state = Uint32Array.from(initialHash)
   readonly #words = new Uint32Array(64)
   readonly #tail = new Uint8Array(64)

@@ -322,6 +322,7 @@ try {
     'dist/scientific/readers/gaussian-cube.js',
     'dist/scientific/readers/bcf.js',
     'dist/scientific/readers/edax.js',
+    'dist/scientific/readers/mla-xpoints.js',
     'dist/scientific/readers/zspy.js',
     'dist/scientific/readers/delmic.js',
     'dist/scientific/readers/hspy.js',
@@ -675,6 +676,7 @@ export { empadReader } from 'purejsimage/scientific/readers/empad'
 export { gaussianCubeReader } from 'purejsimage/scientific/readers/gaussian-cube'
 export { bcfReader } from 'purejsimage/scientific/readers/bcf'
 export { edaxReader, createEdaxReader } from 'purejsimage/scientific/readers/edax'
+export { mlaXpointsReader, createMlaXpointsReader } from 'purejsimage/scientific/readers/mla-xpoints'
 export { createZspyReader, zspyReader } from 'purejsimage/scientific/readers/zspy'
 export { delmicReader } from 'purejsimage/scientific/readers/delmic'
 export { hspyReader } from 'purejsimage/scientific/readers/hspy'

@@ -34,6 +34,9 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [42,[42,73,68,69,78,84,73,70,73,67,65,84,73,79,78],["purejsimage/sdt"]],
   [0,[65,65,77,86,72,70,83,83],["purejsimage/bcf"]],
   [0,[77,65,80,83,80,69,67,84,82,65,95,68,65,84,65],["purejsimage/edax"]],
+  [0,[246,40,28,63],["purejsimage/edax"]],
+  [0,[51,51,51,63],["purejsimage/edax"]],
+  [2,[3,0,2,0],["purejsimage/mla-xpoints"]],
   [16,[78,68,50,32,70,73,76,69,32,83,73,71,78,65,84,85,82,69,32,67,72,85,78,75,32,78,65,77,69,48,49,33],["purejsimage/nd2"]],
   [13,[60,0,76,0,77,0,83,0,68,0,97,0],["purejsimage/lif"]],
   [0,[76,66,76,83,73,90,69,61],["purejsimage/vicar"]],
@@ -2105,6 +2108,25 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "boundary": "Read SPD 1001 little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification."
   },
   {
+    "id": "purejsimage/mla-xpoints",
+    "version": "1.0.0",
+    "format": "FEI / Thermo MLA xpoints",
+    "packageExport": "purejsimage/scientific/readers/mla-xpoints",
+    "extensions": [
+      "xpoints"
+    ],
+    "mediaTypes": [
+      "application/x-mla-xpoints"
+    ],
+    "resourceModel": "companion-set",
+    "datasetKinds": [
+      "spectrum",
+      "point-table"
+    ],
+    "directRangeReads": false,
+    "boundary": "Scan xpoints 3.2 once to index up to 1,048,576 records below 4 GiB. Read individual uint8 and uint16 spectra and observation rows. Select a JKF v4 X-Ray companion up to 64 MiB for frame, particle and grain. Energy and stage calibration are unknown. Repeated positions stay separate."
+  },
+  {
     "id": "purejsimage/bcf",
     "version": "1.0.0",
     "format": "Bruker BCF",
@@ -2852,6 +2874,7 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/empad": return import('./readers/empad.ts')
     case "purejsimage/gaussian-cube": return import('./readers/gaussian-cube.ts')
     case "purejsimage/edax": return import('./readers/edax.ts')
+    case "purejsimage/mla-xpoints": return import('./readers/mla-xpoints.ts')
     case "purejsimage/bcf": return import('./readers/bcf.ts')
     case "purejsimage/npy": return import('./readers/npy.ts')
     case "purejsimage/blockfile": return import('./readers/blockfile.ts')

@@ -301,3 +301,9 @@ The second uses a point forecast.
 `map.spd` is the 5 × 4 two-bin synthetic count grid in
 `examples/registered-measurements/sample.ts`. Each spectrum is two little-endian
 uint16 words. No acquisition or vendor metadata was copied.
+
+### MLA xpoints
+
+`points.xpoints` comes from `mlaExample()` in `tests/helpers/mla.ts`.
+It contains two generated records at one location. The helper also builds a
+matching JKF particle table. Neither file contains original instrument data.

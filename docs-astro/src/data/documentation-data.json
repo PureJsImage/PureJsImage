@@ -6,7 +6,7 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)"],
-    "scientificReaderCount": 136,
+    "scientificReaderCount": 137,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
@@ -53,6 +53,7 @@
           "purejsimage/empad",
           "purejsimage/bcf",
           "purejsimage/edax",
+          "purejsimage/mla-xpoints",
           "purejsimage/zspy",
           "purejsimage/delmic",
           "purejsimage/hspy",
@@ -213,19 +214,19 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 245827,
-      "gzipBytes": 304336,
-      "minifiedBytes": 983376
+      "brotliBytes": 245830,
+      "gzipBytes": 304394,
+      "minifiedBytes": 983503
     },
     "allReaders": {
-      "brotliBytes": 476647,
-      "gzipBytes": 605187,
-      "minifiedBytes": 1916778
+      "brotliBytes": 478358,
+      "gzipBytes": 607864,
+      "minifiedBytes": 1923559
     },
     "allStableCodecs": {
-      "brotliBytes": 523013,
-      "gzipBytes": 651180,
-      "minifiedBytes": 1809915
+      "brotliBytes": 522804,
+      "gzipBytes": 651226,
+      "minifiedBytes": 1810077
     },
     "commonWebCodecs": {
       "brotliBytes": 301221,
@@ -243,7 +244,7 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 14799571,
+      "bytes": 14818717,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
@@ -2547,6 +2548,25 @@
       "packageExport": "purejsimage/scientific/readers/edax",
       "resourceModel": "companion-set",
       "supportBoundary": "Read SPD 1001 little-endian uint16 X-ray counts and standalone SPC 0.61 or 0.70 uint32 spectra. Select an SPC for energy and an IPR 333 or 334 for relative spacing through createEdaxReader. Raw bins remain available without companions. Limit sidecars to 64 KiB and raster blocks to 64 MiB. No implicit image alignment, line scans or elemental quantification."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["spectrum", "point-table"],
+      "directRangeReads": false,
+      "extensions": ["xpoints"],
+      "family": "electron-microscopy",
+      "format": "FEI / Thermo MLA xpoints",
+      "id": "purejsimage/mla-xpoints",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/mla-xpoints",
+      "resourceModel": "companion-set",
+      "supportBoundary": "Scan xpoints 3.2 once to index up to 1,048,576 records below 4 GiB. Read individual uint8 and uint16 spectra and observation rows. Select a JKF v4 X-Ray companion up to 64 MiB for frame, particle and grain. Energy and stage calibration are unknown. Repeated positions stay separate."
     },
     {
       "benchmarkCoverage": {

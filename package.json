@@ -637,6 +637,11 @@
       "import": "./dist/scientific/readers/edax.js",
       "default": "./dist/scientific/readers/edax.js"
     },
+    "./scientific/readers/mla-xpoints": {
+      "types": "./dist/scientific/readers/mla-xpoints.d.ts",
+      "import": "./dist/scientific/readers/mla-xpoints.js",
+      "default": "./dist/scientific/readers/mla-xpoints.js"
+    },
     "./scientific/readers/bcf": {
       "types": "./dist/scientific/readers/bcf.d.ts",
       "import": "./dist/scientific/readers/bcf.js",
