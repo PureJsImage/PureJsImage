@@ -25,7 +25,7 @@ recipes against the installed release. Leave releases and deployment separate.
 - [x] F1–F6 Check registration evidence and preserve the local Allende workflow and practice controls.
 - [x] G1–G5 Review FITS, Raman, other spectral sources, native MIB and aligned acquisitions.
 - [ ] W1–W4 Check discovery, accessibility, state resets, errors, transfers and published recipes.
-- [ ] W5–W6 Review LabViewer and record three measured claims and a recommended first demo.
+- [x] W5–W6 Review LabViewer and record three measured claims and a recommended first demo.
 - [x] H1–H6 Check existing requests and prepare drafts outside the checkouts. Nothing submitted.
 - [ ] V1–V5 Review the built site on desktop and phone, test offline builds and package contents, validate both repositories and record the local handoff.
 
@@ -33,17 +33,17 @@ recipes against the installed release. Leave releases and deployment separate.
 
 | Sample | Intended route | First action | State |
 | --- | --- | --- | --- |
-| HeLa GSF | /scientific/ | Compare two heights | Verified locally, 7.81 nm apart |
-| Apple ENVI | /scientific/?sample=apple | Compare two spectra | Verified locally, band 0 at A is negative |
+| HeLa GSF | /scientific/ | Compare two heights | Shipped on branch, 7.81 nm apart |
+| Apple ENVI | /scientific/?sample=apple | Compare two spectra | Shipped on branch, band 0 at A is negative |
 | Project007 LIF | /scientific/ome-zarr-writing/ | Convert and reopen a stack | Shipped on branch, 112 chunks |
 | StarDist signal and mask | /scientific/patches/ | Check a nucleus across a seam | Shipped on branch, ID 14 spans four cores |
-| StarDist foreground | /scientific/?sample=nuclei | Compare two classes | Verified locally, two classes |
+| StarDist foreground | /scientific/?sample=nuclei | Compare two classes | Shipped on branch, two classes |
 | Kozlík SPD + SPC | /scientific/edax/ | Sum a detector window | Shipped on branch, compare two 8 × 8 regions |
 | Apollo 79221 BCF | /scientific/eds/ | Inspect the image and aggregate | Shipped on branch, image and stored spectrum only |
 | Jurassic BCF | /scientific/registered/ | Check for complete spatial spectra | Blocked, incomplete map and no checkpoints |
 | Ti–Nb/TiC and silica EMD | /scientific/registered/ | Check acquisition geometry | Blocked, image axes reversed and no registered EMD replay |
 | Allende 69-G | /scientific/registered/ | Run the local pair | External only, rights unresolved |
-| Pillars of Creation | /scientific/?sample=eagle | Inspect a native FITS pixel | Verified locally, cropped primary image |
+| Pillars of Creation | /scientific/?sample=eagle | Inspect a native FITS pixel | Shipped on branch, cropped primary image |
 | Wood Raman | /scientific/raman/ | Compare peak windows | Retained real derivative and practice control |
 | Ceria WDF | /scientific/raman/ | Verify a second ratio | External only, recipe on branch |
 | Halsvuori ENVI | /scientific/ | Compare bands | Deferred, original header refused |
@@ -51,12 +51,12 @@ recipes against the installed release. Leave releases and deployment separate.
 
 Start with the [explorer sources](../docs-astro/public/demo-data/scientific/SOURCES.md),
 [registered measurements](registered-scientific-measurements.md) and
-[local pair guide](measurement-registered.md). Next, check switching between
-local files and samples, then test discovery links and the clean build.
+[local pair guide](measurement-registered.md). Next, verify the isolated build
+against the digests and finish the browser reruns after the range and cursor fixes.
 
 ## Three examples to try
 
-Start with the cell. Both heights and the scale appear on the first screen
+Start with the cell. Both heights appear above the image
 and moving one pin changes the result immediately.
 
 | Action | Source | Result and limit |
@@ -91,6 +91,33 @@ combines [measurement](../scripts/measurement-site-samples.ts) and
 and the [wood recipe](../scripts/wood-raman-sample.ts) intact. The
 [site tests](../browser-tests/site/) check those downloads and browser replays.
 Use separate licensed inputs under [demo-data](../docs-astro/public/demo-data/scientific/).
+
+## Initial downloads on the branch
+
+The same Chrome check on a standalone build requested only these data files.
+Sizes count response bodies before HTTP compression. The LIF and MIB files
+use gzip containers. No page fetched the research archives.
+
+| Page | Initial science data in bytes | Other choices |
+| --- | ---: | --- |
+| /scientific/ | 360,324 | The ENVI tab loads 1,967,071 for the apple. FITS loads 1,232,640. Manual nuclei use 65,887. |
+| /scientific/ome-zarr-writing/ | 1,525,551 | `?sample=practice` keeps the six-chunk LIF example. |
+| /scientific/patches/ | 1,330,403 | A local TIFF pair or the registered practice example |
+| /scientific/registered/ | 39,550 | Unchanged generated pair and local workflow |
+| /scientific/edax/ | 373,412 | Choose local SPD and SPC for all 51,200 spectra. |
+| /scientific/eds/ | 540,115 | Includes the 111,432 bytes of practice files. `#workbench` skips the Apollo extract. |
+| /scientific/raman/ | 2,219,716 | Unchanged wood and practice WDF |
+| /4d-stem/ | 1,581,944 | `?sample=practice` generates patterns locally. |
+| /demo/ | 20,074 | Five rendered thumbnails. The actual data load after a click. |
+
+## LabViewer
+
+The [Science example](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/a9d1674f49400ec8f28a9242c3a81fda03197e6d/apps/science/public/examples/real/README.md#hela-cell-section-topography)
+uses the same GSF and a 32,369-byte grayscale preview. Search for **topography**
+in Examples. In Analysis choose the AFM/SPM surface workspace and use the whole
+plane with correction set to **None**. Plan and run it to get Rz = 141.6 nm.
+The result layer still says “leveled surface” with correction off.
+The existing 0.28.0 install suffices. No package or lockfile change is needed.
 
 ## Verification in progress
 
