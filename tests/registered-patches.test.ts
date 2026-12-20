@@ -196,6 +196,160 @@ it('matches a whole-image linear ramp under bilinear sampling, CHW scale, crop a
       expect(patch.data[143 + k]).toBeCloseTo(2 * (x + 17 * y) + 1, 5)
     }
 })
+it('honors a shifted native overview only when it covers the requested sample centers', async () => {
+  const { dataset } = source(14, 14, true)
+  const withOffset = (offset: number, point = false, step = 2): ScientificDataset => ({
+    ...dataset,
+    descriptor: normalizeScientificDatasetDescriptor({
+      ...dataset.descriptor,
+      axes: ['x', 'y'].map((id) => ({
+        id,
+        kind: 'space',
+        length: 14,
+        coordinates: { type: 'index' },
+      })),
+      levels: [0, 1].map((level) => ({
+        level,
+        axisLengths: ['x', 'y'].map((axisId) => ({ axisId, length: level === 0 ? 14 : 7 })),
+        spatialReference: {
+          crs: { kind: 'projected', authority: 'EPSG', code: 3857 },
+          pixelInterpretation: point ? 'pixel-is-point' : 'pixel-is-area',
+          pixelToModel: level === 0 ? [1, 0, 10, 0, -1, 20] : [step, 0, 10 + offset, 0, -2, 20],
+        },
+      })),
+    }),
+  })
+  const shifted = withOffset(4)
+  const input = { ...request, spacing: { x: 2, y: 2, unit: 'pixel' } }
+  expect((await planPatches(shifted, input)).request.level.resolutionLevel).toBe(0)
+  const crop = { ...input, extent: { x: 4, y: 0, width: 8, height: 4 } }
+  const plan = await planPatches(shifted, crop)
+  expect(plan.request.level.resolutionLevel).toBe(1)
+  expect(plan.levelToBase).toEqual([2, 0, 4, 0, 2, 0])
+  expect(plan.gridToLevel).toEqual([1, 0, 0, 0, 1, 0])
+  expect((await planPatches(withOffset(0), crop)).id).not.toBe(plan.id)
+  const result = await collectPredictions(plan, readPatches(shifted, plan), core)
+  expect([...result.data]).toEqual([1000, 1001, 1002, 1003, 1014, 1015, 1016, 1017])
+  const point = await planPatches(withOffset(4, true), {
+    ...input,
+    binding: { ...request.binding, displayAxes: ['y', 'x'] },
+    extent: { x: 0, y: 4, width: 4, height: 8 },
+  })
+  expect(point.levelToBase).toEqual([2, 0, -0.5, 0, 2, 3.5])
+  expect((await planPatches(withOffset(4, false, 0), crop)).request.level.resolutionLevel).toBe(0)
+})
+it('stays on the base plane if an overview also downsamples a fixed axis', async () => {
+  const { dataset } = source(17, 13, true)
+  const volume: ScientificDataset = {
+    ...dataset,
+    descriptor: normalizeScientificDatasetDescriptor({
+      ...dataset.descriptor,
+      axes: [
+        ...dataset.descriptor.axes,
+        { id: 'z', kind: 'space', length: 3, coordinates: { type: 'index' } },
+      ],
+      levels: dataset.descriptor.levels.map((l) => ({
+        ...l,
+        axisLengths: [...l.axisLengths, { axisId: 'z', length: l.level === 0 ? 3 : 1 }],
+      })),
+    }),
+  }
+  for (const index of [0, 2]) {
+    const plan = await planPatches(volume, {
+      ...request,
+      binding: { ...request.binding, fixedIndices: [{ axisId: 'z', index }] },
+      spacing: { x: 5, y: 6, unit: 'nm' },
+    })
+    expect(plan.request.level.resolutionLevel).toBe(0)
+  }
+})
+it('applies component-specific and shared missing markers in selected channel order', async () => {
+  const { dataset } = source(4, 1)
+  const marked = (scalar: boolean): ScientificDataset => ({
+    ...dataset,
+    descriptor: normalizeScientificDatasetDescriptor({
+      ...dataset.descriptor,
+      spatialReference: {
+        crs: { kind: 'unknown' },
+        pixelInterpretation: 'unspecified',
+        noData: scalar
+          ? { kind: 'scalar', value: 201 }
+          : { kind: 'components', values: [201, 202] },
+      },
+    }),
+  })
+  const single = {
+    ...request,
+    size: [4, 1] as const,
+    channels: [1],
+    halo: 0,
+    overlap: [0, 0] as const,
+  }
+  const bands = marked(false)
+  const plan = await planPatches(bands, single)
+  expect((await planPatches(dataset, single)).id).not.toBe(plan.id)
+  const out = await collectPredictions(plan, readPatches(bands, plan), core)
+  expect([...out.data]).toEqual([200, 201, 0, 203])
+  expect([...out.weights]).toEqual([1, 1, 0, 1])
+  const shared = marked(true)
+  const common = await planPatches(shared, single)
+  const result = await collectPredictions(common, readPatches(shared, common), core)
+  expect([...result.weights]).toEqual([1, 0, 1, 1])
+})
+it('pads the last partial cell from the last in-bounds sample and rejects a false valid prediction', async () => {
+  const { dataset } = source(10, 1)
+  const crop = {
+    ...request,
+    extent: { x: 2, y: 0, width: 5, height: 1 },
+    spacing: { x: 2, y: 1, unit: 'pixel' },
+    size: [5, 1] as const,
+    halo: 0,
+    overlap: [0, 0] as const,
+  }
+  const plan = await planPatches(dataset, crop)
+  const [patch] = await collectPatches(readPatches(dataset, plan))
+  if (!patch) throw new Error('No patch')
+  expect([...patch.data]).toEqual([3, 5, 5, 5, 5])
+  expect([...patch.valid]).toEqual([1, 1, 0, 0, 0])
+  expect(patch.reads.samples).toBe(6)
+  const result = await collectPredictions(plan, [patch], core)
+  expect([...result.weights]).toEqual([1, 1, 0])
+  patch.valid[2] = 1
+  await expect(collectPredictions(plan, [patch], core)).rejects.toThrow(/padding/)
+  await expect(
+    planPatches(dataset, { ...crop, spacing: { x: 10, y: 1, unit: 'pixel' } }),
+  ).rejects.toThrow(/centers/)
+})
+it('never pads an excluded ROI value into the predictor or maps a detection past a crop', async () => {
+  const { dataset } = source(10, 1)
+  const crop = {
+    ...request,
+    extent: { x: 1, y: 0, width: 5, height: 1 },
+    spacing: { x: 3, y: 1, unit: 'pixel' },
+    size: [5, 1] as const,
+    halo: 0,
+    overlap: [0, 0] as const,
+  }
+  const roi = {
+    schemaVersion: 1,
+    id: 'inside',
+    axisIds: ['x', 'y'],
+    fixedIndices: [],
+    coordinateSpace: 'pixel',
+    geometry: { kind: 'rectangle', x: 1, y: 0, width: 3, height: 1 },
+  }
+  const masked = await planPatches(dataset, { ...crop, roi })
+  const [patch] = await collectPatches(readPatches(dataset, masked))
+  if (!patch) throw new Error('No patch')
+  expect([...patch.data]).toEqual([2, 0, 0, 0, 0])
+  patch.valid[1] = 1
+  await expect(collectPredictions(masked, [patch], core)).rejects.toThrow(/masked/)
+  const plan = await planPatches(dataset, crop)
+  const [unmasked] = await collectPatches(readPatches(dataset, plan))
+  if (!unmasked) throw new Error('No patch')
+  expect(ownedPatchPoint(plan, 0, { x: 1.5, y: 0.5 }, unmasked.valid)).toEqual({ x: 5.5, y: 0.5 })
+  expect(ownedPatchPoint(plan, 0, { x: 1.9, y: 0.5 }, unmasked.valid)).toBeUndefined()
+})
 it('bounds a huge lazy plan, releases on break and stops on sink cancellation', async () => {
   const { dataset, stats } = source(100000, 100000)
   const options = { ...request, size: [256, 256] as const }

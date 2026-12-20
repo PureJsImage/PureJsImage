@@ -1,11 +1,13 @@
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificPlaneReadRequest,
   positiveInteger,
+  resolveScientificAxisAtResolutionLevel,
   type ScientificDataset,
+  type ScientificSpatialReference,
 } from '../../scientific/dataset.ts'
-import { hashCanonicalJson } from '../canonical-json.ts'
+import { canonicalJson, hashCanonicalJson } from '../canonical-json.ts'
 import type { RoiTileRegion } from '../roi-sampling.ts'
 import {
   type AffineMatrix,
@@ -59,7 +61,40 @@ function vector(value: Size, name: string, min: number): Size {
   return Object.freeze([value[0], value[1]])
 }
 
-function levelMapping(base: CoordinateFrame, level: CoordinateFrame): AffineMatrix {
+function levelMapping(
+  base: CoordinateFrame,
+  level: CoordinateFrame,
+  original: ScientificSpatialReference | undefined,
+  overview: ScientificSpatialReference | undefined,
+): AffineMatrix | undefined {
+  if (original?.pixelToModel || overview?.pixelToModel) {
+    // A native overview may have its own origin. Only separable maps in the same
+    // reference system can use the axis weight tables below.
+    if (
+      !original?.pixelToModel ||
+      !overview?.pixelToModel ||
+      original.pixelInterpretation !== overview.pixelInterpretation ||
+      canonicalJson(original.crs) !== canonicalJson(overview.crs) ||
+      !base.displayAxes.includes('x') ||
+      !base.displayAxes.includes('y')
+    )
+      return
+    let native: AffineMatrix
+    try {
+      native = thenAffine(overview.pixelToModel, inverseAffine(original.pixelToModel))
+    } catch (error) {
+      // A singular native map disqualifies this level, but the base pixels remain readable.
+      if (error instanceof ImageError && error.code === 'INVALID_INPUT') return
+      throw error
+    }
+    const [a, b, c, d, e, f] = native
+    if (b !== 0 || d !== 0) return
+    // A point grid stores its first sample at (0,0). Patches use pixel boundaries.
+    const center = original.pixelInterpretation === 'pixel-is-point' ? 0.5 : 0
+    const tx = c + center * (1 - a),
+      ty = f + center * (1 - e)
+    return base.displayAxes[0] === 'x' ? [a, 0, tx, 0, e, ty] : [e, 0, ty, 0, a, tx]
+  }
   // Calibrated origins refer to sample centers. Uncalibrated index pyramids share outer boundaries.
   const relation = (n: 0 | 1) => {
     const a = base.axes[n],
@@ -71,13 +106,18 @@ function levelMapping(base: CoordinateFrame, level: CoordinateFrame): AffineMatr
         (b.coordinates.origin - a.coordinates.origin) / a.coordinates.step + (1 - step) / 2,
       ] as const
     }
-    if (a.coordinates.type !== 'index' || b.coordinates.type !== 'index')
-      throw unsupportedOperation('Incompatible level calibration')
+    if (a.coordinates.type !== 'index' || b.coordinates.type !== 'index') return
     return [a.length / b.length, 0] as const
   }
-  const [sx, x] = relation(0),
-    [sy, y] = relation(1)
-  return [sx, 0, x, 0, sy, y]
+  const x = relation(0),
+    y = relation(1)
+  if (x && y) return [x[0], 0, x[1], 0, y[0], y[1]]
+}
+
+function covered(count: number, step: number, offset: number, length: number) {
+  const first = step * 0.5 + offset,
+    last = step * (count - 0.5) + offset
+  return first >= 0 && first < length && last >= 0 && last < length
 }
 
 function partition(length: number, size: number, halo: number, stride: number) {
@@ -187,23 +227,61 @@ export async function planPatches(
     height = Math.ceil(extent.height / dy)
   if (!Number.isSafeInteger(width * height) || width * height < 1)
     throw limitExceeded('Unsafe patch output grid')
+  // The last partial cell may have a center outside the half-open extent.
+  // Keep that cell in the output grid but never use it to supply edge padding.
+  const sampleWidth = width - Number((width - 0.5) * dx >= extent.width),
+    sampleHeight = height - Number((height - 0.5) * dy >= extent.height)
+  if (!sampleWidth || !sampleHeight)
+    throw invalidInput('Patch spacing leaves no sample centers inside the extent')
   const gridToBase: AffineMatrix = Object.freeze([dx, 0, extent.x, 0, dy, extent.y])
+  inverseAffine(gridToBase)
   let level = base
-  let levelToBase = levelMapping(base, base)
+  let levelToBase: AffineMatrix = [1, 0, 0, 0, 1, 0]
+  let gridToLevel = gridToBase
+  const original = descriptor.levels[0]?.spatialReference ?? descriptor.spatialReference
   let area = 1
   for (const l of descriptor.levels) {
     if (l.level === 0) continue
+    // A coarser Z, time or channel axis cannot address the selected base plane by index.
+    if (
+      descriptor.axes.some(({ id }) => {
+        if (base.displayAxes.includes(id)) return false
+        const a = resolveScientificAxisAtResolutionLevel(descriptor, id, 0)
+        const b = resolveScientificAxisAtResolutionLevel(descriptor, id, l.level)
+        return (
+          a.length !== b.length ||
+          (a.coordinates !== b.coordinates &&
+            canonicalJson(a.coordinates) !== canonicalJson(b.coordinates))
+        )
+      })
+    )
+      continue
+    if (
+      l.axisCoordinates?.some(
+        (a) =>
+          base.displayAxes.includes(a.axisId) &&
+          a.coordinates.type !== 'linear' &&
+          a.coordinates.type !== 'index',
+      )
+    )
+      continue
     const candidate = coordinateFrame(descriptor, { ...input.binding, resolutionLevel: l.level })
-    if (candidate.series?.length !== base.series?.length) continue
-    const m = levelMapping(base, candidate)
+    const m = levelMapping(base, candidate, original, l.spatialReference)
+    if (!m) continue
     const score = Math.abs(m[0] * m[4])
     if (Math.abs(m[0]) <= dx && Math.abs(m[4]) <= dy && score > area) {
+      const grid = thenAffine(gridToBase, inverseAffine(m))
+      if (
+        !covered(sampleWidth, grid[0], grid[2], candidate.width) ||
+        !covered(sampleHeight, grid[4], grid[5], candidate.height)
+      )
+        continue
       area = score
       level = candidate
       levelToBase = m
+      gridToLevel = grid
     }
   }
-  const gridToLevel = thenAffine(gridToBase, inverseAffine(levelToBase))
   const columns = partition(width, w, halo, stride[0]),
     rows = partition(height, h, halo, stride[1])
   const count = columns.count * rows.count
@@ -288,8 +366,16 @@ export async function planPatches(
     scale,
     outputType,
   })
+  const spatialNoData =
+    descriptor.levels.find((l) => l.level === level.resolutionLevel)?.spatialReference?.noData ??
+    descriptor.spatialReference?.noData
   const id = await hashCanonicalJson('purejsimage.patch-plan.v1', {
     ...request,
+    ...(level.resolutionLevel ? { levelToBase } : {}),
+    ...(spatialNoData ? { spatialNoData } : {}),
+    ...(descriptor.noDataValue === undefined
+      ? {}
+      : { noDataValue: String(descriptor.noDataValue) }),
     components: components.map(({ id, kind, unit }) => ({
       id,
       kind,
@@ -331,6 +417,8 @@ export async function planPatches(
     count,
     width,
     height,
+    sampleWidth,
+    sampleHeight,
     columns: columns.count,
     rows: rows.count,
     gridToBase,

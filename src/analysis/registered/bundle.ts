@@ -17,7 +17,12 @@ import { checkReads } from '../measurements/recorded-cost.ts'
 import { recordedImplementation, requireEqual } from '../measurements/replay.ts'
 import { maxSubsetBytes, measurementJson, measurementKeys } from '../measurements/request.ts'
 import { identityChunkBytes, savedLimits } from '../measurements/source.ts'
-import { prepareRegistered, type RegisteredPlan, recordedPlane } from './plan.ts'
+import {
+  type PreparedRegistration,
+  prepareRegistered,
+  type RegisteredPlan,
+  recordedPlane,
+} from './plan.ts'
 import { registeredProject } from './project.ts'
 import {
   patchShape,
@@ -26,6 +31,7 @@ import {
   replayRegisteredArrays,
 } from './result.ts'
 import type { RegisteredResult, RegisteredSession } from './session.ts'
+import { stitchWorkingBytes } from './stitch.ts'
 
 /** Dispatch only. Always verify before displaying saved fields or applying a job. */
 export function isRegisteredMeasurement(files: MeasurementFiles) {
@@ -107,7 +113,7 @@ function readArrays(job: RegisteredPlan, files: MeasurementFiles): RegisteredArr
   }
 }
 
-function checkCosts(job: RegisteredPlan, observed: unknown, embedded: boolean) {
+function checkCosts({ job, plan }: PreparedRegistration, observed: unknown, embedded: boolean) {
   const v = recordValue(observed, 'registered costs'),
     l = job.limits
   measurementKeys(
@@ -116,7 +122,16 @@ function checkCosts(job: RegisteredPlan, observed: unknown, embedded: boolean) {
     'registered costs',
   )
   checkReads(v.metadata, l.maxMetadataReads, l.maxMetadataBytes)
-  checkReads(v.execution, l.maxExecutionReads, l.maxExecutionBytes)
+  const execution = checkReads(v.execution, l.maxExecutionReads, l.maxExecutionBytes)
+  // Packed BCF events can be read during inspection. EDAX must read the selected
+  // spectra during execution, and a separate image can add reads in either case.
+  if (
+    job.costs.transferBytes &&
+    (execution.reads < job.costs.detectorCalls ||
+      execution.bytes < job.costs.transferBytes ||
+      execution.largestRead * job.costs.detectorCalls < job.costs.transferBytes)
+  )
+    throw invalidInput('Recorded reads omit required detector transfers')
   const resources = new Map<string, number>()
   for (const { id, identity } of [
     ...job.image.identity.resources,
@@ -153,16 +168,26 @@ function checkCosts(job: RegisteredPlan, observed: unknown, embedded: boolean) {
     },
     'Detector work differs',
   )
-  if (job.patches) {
+  if (plan && job.request.patches) {
     const patch = recordValue(work.patches, 'patch work')
     measurementKeys(patch, ['tiles', 'samples', 'bytes', 'stitchWorkingBytes'], 'patch work')
-    for (const key of ['tiles', 'samples', 'bytes', 'stitchWorkingBytes'])
-      positiveInteger(patch[key], key)
+    const tiles = positiveInteger(patch.tiles, 'tiles')
+    const samples = positiveInteger(patch.samples, 'samples')
+    const bytes = positiveInteger(patch.bytes, 'bytes')
+    const { sampleType, components } = plan.request
+    const sampleBytes = rasterSampleBytes(sampleType === 'float16' ? 'float32' : sampleType)
+    const stitchBytes =
+      plan.width * plan.height * 12 + stitchWorkingBytes(plan, job.request.patches.policy, 0)
     if (
-      positiveInteger(patch.stitchWorkingBytes, 'stitchWorkingBytes') +
-        job.costs.patchWorkingBytes >
-      l.maxWorkingBytes
+      tiles < plan.count ||
+      samples < tiles * components.length ||
+      samples % components.length !== 0 ||
+      bytes !== samples * sampleBytes ||
+      bytes > plan.count * plan.sourceBytes ||
+      patch.stitchWorkingBytes !== stitchBytes
     )
+      throw invalidInput('Recorded patch work disagrees with the patch plan')
+    if (stitchBytes + plan.workingBytes > l.maxWorkingBytes)
       throw invalidInput('Patch work exceeds budget')
   } else if (work.patches !== null) throw invalidInput('Unexpected patch costs')
 }
@@ -183,7 +208,7 @@ export async function openRegisteredBundle(input: MeasurementFiles, options: Abo
   requireEqual(saved.region, job.region, 'Detector region or selected centers differ')
   requireEqual(saved.patches, job.patches, 'Patch IDs or geometry differ')
   requireEqual(saved, job, 'Registered job differs from replay plan')
-  checkCosts(job, observed, files.has('samples.npy'))
+  checkCosts(prepared, observed, files.has('samples.npy'))
   const original = readJson(files, 'project.json')
   const created = recordValue(original.createdWith, 'measurement build')
   const project = await registeredProject(
@@ -216,13 +241,23 @@ export type RegisteredVerificationOptions = AbortOptions &
     | { readonly mode: 'original'; readonly source: RegisteredSession }
   )
 
-function compare(saved: RegisteredArrays, actual: RegisteredArrays) {
+function sample(value: number | undefined) {
+  if (value === undefined) return null
+  if (Object.is(value, -0)) return '-0'
+  return Number.isFinite(value) ? value : String(value)
+}
+
+function compare(saved: RegisteredArrays, actual: RegisteredArrays, mode: 'subset' | 'original') {
   for (const field of ['mask', 'spectrum', 'stitch', 'samples', 'patches'] as const) {
+    if (mode === 'subset' && (field === 'samples' || field === 'patches')) continue
     const a = saved[field],
       b = actual[field]
+    if (a?.constructor !== b?.constructor || a?.length !== b?.length)
+      throw invalidInput('Replayed array has a different type or shape')
     if (!a || !b) continue
     for (let i = 0; i < a.length; i++)
-      if (a[i] !== b[i]) return { field, index: i, saved: a[i] ?? null, recomputed: b[i] ?? null }
+      if (!Object.is(a[i], b[i]))
+        return { field, index: i, saved: sample(a[i]), recomputed: sample(b[i]) }
   }
   return null
 }
@@ -232,21 +267,24 @@ export async function verifyRegisteredMeasurement(
   files: MeasurementFiles,
   options: RegisteredVerificationOptions,
 ) {
-  const { mode } = options
+  const request = { ...options }
+  const { mode, signal } = request
+  const abort = signal ? { signal } : {}
   if (mode !== 'integrity' && mode !== 'subset' && mode !== 'original')
     throw invalidInput('Unknown registered verification mode')
   const { arrays, prepared, summary, producer, replayIssue } = await openRegisteredBundle(
     files,
-    options,
+    abort,
   )
   if (mode !== 'integrity' && replayIssue) throw unsupportedOperation(replayIssue)
   let difference: ReturnType<typeof compare> | { field: 'source'; resource: string } = null
   if (mode === 'subset') {
     if (!arrays.samples)
       throw unsupportedOperation('No numeric subset was embedded. Supply both originals.')
-    difference = compare(arrays, await replayRegisteredArrays(prepared, arrays, options))
-  } else if (options.mode === 'original') {
-    const { source } = options
+    difference = compare(arrays, await replayRegisteredArrays(prepared, arrays, abort), mode)
+  } else if (request.mode === 'original') {
+    const { source } = request
+    if (!source) throw invalidInput('Original verification requires an open source')
     const expected = [
       ...prepared.job.image.identity.resources,
       ...prepared.job.detector.identity.resources,
@@ -258,10 +296,11 @@ export async function verifyRegisteredMeasurement(
       ) ?? actual.find((r) => !expected.some((e) => e.id === r.id))
     if (mismatch) difference = { field: 'source', resource: mismatch.id }
     else {
-      const result = await source.run(prepared.job, { ...options, embedSubset: !!arrays.samples })
-      difference = compare(arrays, result.arrays)
+      const result = await source.run(prepared.job, { ...abort, embedSubset: !!arrays.samples })
+      difference = compare(arrays, result.arrays, request.mode)
     }
   }
+  throwIfAborted(signal)
   return {
     schemaVersion: 1,
     mode,
@@ -277,8 +316,8 @@ export async function verifyRegisteredMeasurement(
       physicalAlignment: 'unverified',
     },
     replay: {
-      subset: arrays.samples ? 'available' : 'missing-samples',
-      original: 'requires-source',
+      subset: replayIssue ? 'incompatible' : arrays.samples ? 'available' : 'missing-samples',
+      original: replayIssue ? 'incompatible' : 'requires-source',
       reason: replayIssue,
     },
     summary,

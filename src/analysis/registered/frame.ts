@@ -29,6 +29,8 @@ export interface CoordinateFrame extends PlaneBinding {
   readonly width: number
   readonly height: number
   readonly axes: readonly [ScientificAxisDescriptor, ScientificAxisDescriptor]
+  /** Lengths at this level, in the same order as fixedIndices. */
+  readonly fixedAxisLengths?: readonly number[]
   readonly series?: ScientificAxisDescriptor
 }
 
@@ -66,6 +68,11 @@ export function coordinateFrame(
   }
   const bcf = descriptor.metadata?.bcf
   const axes: CoordinateFrame['axes'] = [axis(displayAxes[0]), axis(displayAxes[1])]
+  const fixed = plane.fixedIndices.filter((v) => v.axisId !== seriesAxis)
+  const lengths = fixed.map(
+    ({ axisId }) =>
+      resolveScientificAxisAtResolutionLevel(descriptor, axisId, resolutionLevel).length,
+  )
   return Object.freeze({
     sourceId: requiredString(sourceId, 'sourceId'),
     datasetId: requiredString(datasetId, 'datasetId'),
@@ -76,7 +83,8 @@ export function coordinateFrame(
     resolutionLevel,
     axes: Object.freeze(axes),
     displayAxes: plane.displayAxes,
-    fixedIndices: Object.freeze(plane.fixedIndices.filter((v) => v.axisId !== seriesAxis)),
+    fixedIndices: Object.freeze(fixed),
+    ...(fixed.length ? { fixedAxisLengths: Object.freeze(lengths) } : {}),
     width: plane.width,
     height: plane.height,
     ...(seriesAxis === undefined ? {} : { seriesAxis, series: axis(seriesAxis) }),
@@ -206,10 +214,16 @@ function chain(from: CoordinateFrame, steps: Registration['steps']): Registratio
     footprint = clip(clip(footprint, 'x', 0, true), 'x', to.width, false)
     footprint = clip(clip(footprint, 'y', 0, true), 'y', to.height, false)
   }
-  const area = footprint.reduce((s, p, i) => {
-    const q = footprint[(i + 1) % footprint.length]
-    return q ? s + p.x * q.y - q.x * p.y : s
-  }, 0)
+  // Use local coordinates to retain the area of tiny footprints far from (0,0).
+  const origin = footprint[0]
+  let area = 0
+  if (origin) {
+    for (let i = 2; i < footprint.length; i++) {
+      const p = footprint[i - 1],
+        q = footprint[i]
+      if (p && q) area += (p.x - origin.x) * (q.y - origin.y) - (q.x - origin.x) * (p.y - origin.y)
+    }
+  }
   if (!Number.isFinite(area) || !area)
     throw invalidInput('Registration has no usable acquisition overlap')
   return Object.freeze({

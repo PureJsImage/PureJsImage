@@ -44,6 +44,16 @@ function positions(pairs: readonly Landmark[], side: 'from' | 'to') {
   return { x, y, scale }
 }
 
+// Fit diagnostics enter the saved job bytes. Math.hypot can round the
+// same arguments differently across engines. Scale before squaring.
+function norm2(x: number, y: number) {
+  const scale = Math.max(Math.abs(x), Math.abs(y))
+  if (!scale) return 0
+  const a = x / scale,
+    b = y / scale
+  return scale * Math.sqrt(a * a + b * b)
+}
+
 function residuals(pairs: readonly Landmark[], matrix: AffineMatrix, checkpoint: boolean) {
   let sum = 0,
     maximum = 0
@@ -53,7 +63,7 @@ function residuals(pairs: readonly Landmark[], matrix: AffineMatrix, checkpoint:
     const p = mapPoint(matrix, pair.from)
     const dx = p.x - pair.to.x,
       dy = p.y - pair.to.y
-    const distance = Math.hypot(dx, dy)
+    const distance = norm2(dx, dy)
     errors.push({ index, dx, dy, distance })
     maximum = Math.max(maximum, distance)
     sum += distance * distance
@@ -123,24 +133,29 @@ export function fitRegistration(from: CoordinateFrame, to: CoordinateFrame, fit:
     const swap = yy > xx
     const norm = swap ? yy : xx
     const projection = xy / norm
+    const alongU = (swap ? yu : xu) / norm,
+      alongV = (swap ? yv : xv) / norm
     let rr = 0,
       ru = 0,
       rv = 0
     for (const p of training) {
       const x = (p.from.x - origin.x) / origin.scale,
         y = (p.from.y - origin.y) / origin.scale
-      const r = swap ? x - y * projection : y - x * projection
+      const long = swap ? y : x
+      const r = (swap ? x : y) - long * projection
       rr += r * r
-      ru += r * ((p.to.x - target.x) / target.scale)
-      rv += r * ((p.to.y - target.y) / target.scale)
+      // Remove the long column from the responses too. Otherwise roundoff in
+      // its dot product with r is amplified by 1 / rr for thin point sets.
+      ru += r * ((p.to.x - target.x) / target.scale - long * alongU)
+      rv += r * ((p.to.y - target.y) / target.scale - long * alongV)
     }
-    condition = (xx + yy + Math.hypot(xx - yy, 2 * xy)) / (2 * Math.sqrt(norm * rr))
+    condition = (xx + yy + norm2(xx - yy, 2 * xy)) / (2 * Math.sqrt(norm * rr))
     if (!Number.isFinite(condition) || condition > 1e7)
       throw invalidInput('Collinear or ill-conditioned landmarks: spread them over both axes')
     const u = ru / rr,
       v = rv / rr
-    const s = (swap ? yu : xu) / norm - projection * u,
-      t = (swap ? yv : xv) / norm - projection * v
+    const s = alongU - projection * u,
+      t = alongV - projection * v
     a = swap ? u : s
     b = swap ? s : u
     d = swap ? v : t

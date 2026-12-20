@@ -4,6 +4,7 @@ import type { ScientificDocument } from '../src/scientific/reader.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { createMlaXpointsReader, mlaXpointsReader } from '../src/scientific/readers/mla-xpoints.ts'
 import { MemorySource } from '../src/source.ts'
+import { hashImageSource } from '../src/source-identity.ts'
 import { mlaExample } from './helpers/mla.ts'
 
 function pair() {
@@ -79,6 +80,8 @@ it('bounds indexing and rejects changed bytes on record reads and pinned reopens
   const doc = await reader.open(context)
   xpoints[80] = 44
   await expect(row(doc, 'spectra', 0)).rejects.toThrow(/changed/)
+  await expect(row(doc, 'points', 0)).rejects.toThrow(/Closed MLA index/)
+  await expect(row(doc, 'spectra', 1)).rejects.toThrow(/Closed MLA index/)
   await expect(reader.open(context)).rejects.toThrow(/identity/)
   await expect(
     createMlaXpointsReader({ jkf: { ...options.jkf, sha256: '0'.repeat(64) } }).open(context),
@@ -92,10 +95,42 @@ it('bounds indexing and rejects changed bytes on record reads and pinned reopens
     }),
   ).rejects.toThrow(/Truncated/)
 })
+it('keys spectra by indexed bytes and includes the JKF digest only on joined points', async () => {
+  const { context, xpoints, jkf } = pair()
+  const reader = createMlaXpointsReader(options)
+  const doc = await reader.open(context)
+  const original = { id: 'source', identity: await hashImageSource(context.primary.source) }
+  const links = { id: 'link', identity: await hashImageSource(new MemorySource(jkf)) }
+  expect(doc.datasets.map(({ identity }) => identity.resources)).toEqual([
+    [original],
+    [links, original],
+  ])
+  await doc.close?.()
+  // Keep the original MemorySource object and size. Its session identity is unchanged.
+  xpoints[80] = 44
+  const replacement = await reader.open(context)
+  const changed = { id: 'source', identity: await hashImageSource(context.primary.source) }
+  expect(changed).not.toEqual(original)
+  expect(replacement.datasets.map(({ identity }) => identity.resources)).toEqual([
+    [changed],
+    [links, changed],
+  ])
+  await replacement.close?.()
+})
 it('does not infer a valid measurement or a grain from a file name', async () => {
   const { context, xpoints } = pair()
   const reader = createMlaXpointsReader(options)
   await expect(reader.open({ primary: context.primary })).rejects.toThrow(/Missing/)
+  await expect(
+    createMlaXpointsReader({ jkf: { name: 'A/test.jkf' } }).open({
+      primary: context.primary,
+      companions: {
+        async resolve() {
+          return { ...(await context.companions.resolve()), name: 'B/test.jkf' }
+        },
+      },
+    }),
+  ).rejects.toThrow(/Missing selected JKF/)
   for (const i of [0, 16, 0x120 + 8, 0x120 + 1040 + 96 + 64 + 40, -128 - 2 + 20, -64 - 2 + 8]) {
     const sample = pair()
     const offset = i < 0 ? i + sample.jkf.length : i

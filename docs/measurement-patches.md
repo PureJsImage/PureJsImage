@@ -51,6 +51,10 @@ export async function predict(
 3. Iterate `readPatches` in order. For integer labels use `kind: 'labels'` and `policy: 'core'`. For scores, `mean` averages valid overlapping values outside the halos. Zero weight means no contributor. Do not interpret it as background. Output stride is one. Duplicate, missing, foreign and incorrectly shaped predictions fail.
 4. Feed `stitchPredictions` a sink that finishes writing before it resolves. Core mode emits owned rectangles. Mean mode holds a ring of rows and emits completed rows. The bounded `collectPredictions` helper keeps a full output for small comparisons. Map the output through `gridToBase` before passing a rectangle back to the [spectrometer](/scientific/registered/). A bounding rectangle includes gaps between separate objects.
 
+The planner uses the native offset and scale of an overview when its axes align with the base axes and it covers the requested centers. A shifted overview may suit a crop and miss part of the complete image. The planner skips incompatible levels.
+
+A sample is valid only if the selected channels have usable values. This includes per-channel missing markers. With edge padding, an incomplete last cell whose center lies beyond the selection repeats the nearest in-bounds sample and stays invalid. Reduce the spacing if the selection contains no centers.
+
 ## Check memory and the saved arrays
 
 Set `maxWorkingBytes` for the input plan and stitcher separately. Account for both at once, plus decoder work, model buffers and any tiles retained by your sink. `maxPatches` limits enumeration. Keep concurrency at one unless the added live inputs fit. The optional decoded tile cache uses a separate byte limit counted in the plan. A bounded `maxReorder` allows early results. Wait for completion before using the output. A missing input can fail after earlier tiles have been written.

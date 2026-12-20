@@ -6,7 +6,7 @@ Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
 ## Status and scope
 
-Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack and LabViewer integration passed. Stored fibTOF peaks now match the original acquisition. Next, integrate review fixes and repeat the end-to-end checks. See the
+Development only. The public control reproduces the expected mask and counts. The v1 project and CLI now support a pair and a bounded subset. The independent numerical checks pass. The paired read measurements are complete. Browser editing, independent replay and the installed CLI passed locally. The offline task pack and LabViewer integration passed. Stored fibTOF peaks now match the original acquisition. Review fixes are in place. Next, rerun both test tiers and verify the packed consumers against the final compiled tree. See the
 [previous milestone](verified-scientific-measurements.md) and
 [platform decisions](architecture/application-platform.md#registered-scientific-measurements).
 All three local branches are `codex/registered-scientific-measurements`.
@@ -143,7 +143,7 @@ Treat this as a consumer of the successful primary implementation. No releases a
 
 ## Final integration and handoff
 
-- [ ] **H01** Review the complete diff against all three bases. Remove unused abstractions, redundant tests, speculative flags, scaffolding, generated noise, stale TODOs, accidental dependency changes and dead examples. Review all new exports for portability and packed resolution. Check ordinary image imports do not pull in new scientific readers, CLI or viewer dependencies. Report measured size differences.
+- [x] **H01** Review the complete diff against all three bases. Remove unused abstractions, redundant tests, speculative flags, scaffolding, generated noise, stale TODOs, accidental dependency changes and dead examples. Review all new exports for portability and packed resolution. Check ordinary image imports do not pull in new scientific readers, CLI or viewer dependencies. Report measured size differences.
 - [ ] **H02** Run repository-required gates and focused benchmarks. For PureJsImage include `npm run check`, relevant browser/type lanes, package consumers, measurement build identity, real examples and the built-site suite. Run wider gates where required by touched shared code. For the corpus include `npm run check`, deterministic regeneration, the offline comparison and independent verification. For the viewer use its own applicable pnpm gates. Distinguish local, hosted, skipped and blocked results. Fix actual failures without weakening assertions.
 - [ ] **H03** From a clean consumer reproduce a complete public journey from fresh install or local tarball through inspection, registration, measurement, patch prediction, export, verification and expected refusal. Verify a website sample against the CLI and independent oracle. Verify the primary repo functions with neither sibling present. Check staged LabViewer mode independently with the same library revision.
 - [ ] **H04** Push the final implementation and pin the tested core revision in the corpus workflow where appropriate. Cross-link the draft PRs, include reproduction commands, honest limitations, numerical evidence, screenshots, sample credits and performance deltas. Check live CI on the actual heads and fix failures attributable to this work. Keep already passing implementations stable while other repos finish. Never mark unobserved checks as passed.
@@ -364,6 +364,9 @@ passes each read 1,229,642,604 bytes.
 
 The RosettaSciIO registry, [LiberTEM examples](https://libertem.github.io/LiberTEM/sample_datasets.html)
 and searches of Zenodo, Figshare and GitHub yielded no verified DE5 original.
+[Wei et al.](https://www.nature.com/articles/s41467-026-69095-8) recorded
+Celeritas-XS scans but list spreadsheets as source data. Public EMPIAR, OSF
+and Dryad metadata supplied no additional original. No author contact was made.
 The Illinois acquisition exposed the one-byte EDAX variant and renamed companion.
 
 ## Independent raw reads
@@ -508,7 +511,7 @@ keeps two valid outputs after an unsupported third input. See [EDAX](measurement
 | Browser editing | [A bad landmark](registered/fit.png) changes the held-out distance to 1.3125 px and window A from 704 to 453. Restore returns to 704. [Phone view](registered/phone.png) uses the same physical rectangle. |
 | [Tiled RGB control](registered/patches.png) | 12 storage tiles, 30 overlapping inputs. Point (20,20) is in four inputs and has one core owner. All 2,000 native locations agree with direct processing. |
 | Installed package | An offline npm install in a directory containing spaces added just the local tarball. The copied CLI snippets, TypeScript examples and strict consumer type check passed. A and B wrote success JSON. C left empty stdout and wrote `UNSUPPORTED_OPERATION` with `MISSING_ALIGNMENT` to stderr. |
-| `npm run test:measurement-site` | All 84 tests passed in Chromium, Firefox and WebKit. The 10 files from each browser for A matched the installed CLI byte for byte. CLI results opened and replayed in each browser. Python checked the three exports independently. Changed calibration, axis, direction, mask, ID and samples are also checked in the browser and bundle suites. |
+| `npm run test:measurement-site` | All 87 tests passed in Chromium, Firefox and WebKit. The 10 files from each browser for A matched the installed CLI byte for byte. CLI results opened and replayed in each browser. Python checked the three exports independently. Changed calibration, axis, direction, mask, ID and samples are also checked in the browser and bundle suites. |
 | Real input | Chrome with network disabled opened all four Illinois originals locally. The centered 256 × 256 image and 64 × 64 count previews kept their base coordinates. The 313 spectra and six image patches reproduced the Node result byte for byte. The separate Python check also passed for `69-G`. Original files and screenshots stay local. |
 | CI selection | `npm run test:measurement-site -- --project=chromium --grep @smoke` went from 4 tests in 5.8 s to 5 in 7.0 s locally. The selector tests cover demo-only changes, shared files, unrelated Markdown and codec-only changes. No new jobs, downloads or Python installs in core CI. |
 
@@ -527,9 +530,34 @@ stderr-only refusals passed the independent Python scorer. A changed selection
 with unchanged totals, swapped sample rows, a wrong seam owner and a correct
 diagnostic on stdout all failed as intended. The scorer and expected refusals
 live in the corpus under `oracles/score_registered_outcome.py` and
-`docs/ORACLES.md`. There is no authorized fresh-context runner here.
-Blind first attempts, silent failures by participants, interventions, time,
-tokens and repeat work remain unmeasured. No productivity claim follows.
+`docs/ORACLES.md`.
+
+Fourteen offline trials used fresh contexts, one per task and tool group.
+The two groups received the same 17,235 bytes of task text and 63,576 bytes
+of inputs. Each context saw one task without prior answers or the scorer.
+The library group used the public API and CLI on Node 26.15.0 with guide
+excerpts. One offline install of `97841b58` took 1.82 s. Its tarball SHA-256
+was `97b4f68874f1689ddec7fe266f6d4dddf3218000d9e3ca00de657ae956c4d72a`.
+The other group used an existing Python 3.12.13 environment with NumPy
+2.5.5 and RosettaSciIO 0.16.0. Both groups reused installed tools on a
+shared host. Work directories were separate. No solutions were carried over.
+
+| Task | First submission in both groups | Library seconds | Python seconds |
+| --- | --- | ---: | ---: |
+| A | Correct native arrays and seams | 90.3 | 92.1 |
+| Shifted B | Correct arrays with new alignment | 86.6 | 80.0 |
+| Swapped axes | Correct inverse and polygon membership | 91.4 | 97.4 |
+| Unrelated C | Missing alignment on stderr | 80.6 | 80.6 |
+| Bin windows | Correct counts without SPC | 110.8 | 68.1 |
+| Energy window | Missing calibration on stderr | 64.3 | 66.8 |
+| Partial BCF | Missing spatial counts on stderr | 100.8 | 101.7 |
+
+Each group passed 7 of 7 first submissions. No silent wrong answers, answer
+retries or interventions occurred. Every unused stream was empty. Total
+answer sizes were 3,105 and 4,677 bytes. These are staging-to-grading wall
+times, including operator delays, parallel work and a grader launch retry
+with unchanged files. Token counts and full environment setup times were
+unavailable. A single attempt on each task cannot establish a speed advantage.
 
 Isolated archives of `53ba0f49` and `67cf0f79` built without either sibling
 using `npm ci --offline --ignore-scripts --workspaces=false`, `npm run build`
@@ -566,13 +594,50 @@ at image position (3, 5). The saved outline leaves project ROIs alone.
 See the viewer's `docs/registered-scientific-measurements.md` for the limits.
 
 All three consumers resolved one installed entry. `corepack pnpm test:science:local`
-passed the 30 TypeScript tasks and three Chrome tests including cancellation,
-a swapped map, viewport drawing, undo, redo and verified ZIP reopening.
+passed the 30 TypeScript tasks and four Chrome tests including cancellation,
+a swapped map, viewport drawing, undo, redo, saved limits, renamed and changed
+IPR companions and verified ZIP reopening.
 All ten saved control files were byte-identical across Lab, the installed CLI
 and all three website browsers. Independent Python read the four indices,
 704 and 44 counts, 12 patches and 16 positive labels. The original files
 are local and the server was stopped. Plain `corepack pnpm check` passed
 645 tests with three skipped, 10 Science and 16 Atlas browser checks,
 build budgets and the three deployment dry runs. With the published package,
-the Science entry grew by 458 gzip bytes (257,160 to 257,618), the imaging
-worker by 196 (145,170 to 145,366). No pins or tracked lockfiles changed.
+the Science entry grew by 465 gzip bytes (257,160 to 257,625),
+`imaging-worker-entry.js` by 216 (179,146 to 179,362), and `worker-entry.js`
+by 196 (145,170 to 145,366). No pins or tracked lockfiles changed.
+
+## Local review
+
+Reviewed all three changes against the bases above. No dependency, lockfile,
+version or workflow file changes. Generated support surfaces come from the manifest.
+The sensor readers stay behind optional imports. The local Science integration
+uses one temporary installation, with no dependency change to normal builds.
+
+| Minified entry, KiB | Main | Local |
+| --- | ---: | ---: |
+| Core initial and execution | 28.2 / 99.7 | 28.2 / 99.7 |
+| Scientific and analysis | 265.4 / 304.5 | 265.5 / 304.5 |
+| Existing measurements and BCF | 466.4 / 54.0 | 466.9 / 54.0 |
+| Registered spectra and patches | absent | 284.4 |
+| EDAX, MLA and Tofwerk | absent | 45.5 / 48.1 / 182.7 |
+
+`npm run size` measures each entry separately. The new measurements entry
+compresses to 87.7 KiB gzip. These sizes include shared code, so adding
+them would overstate the cost of importing several together. With esbuild
+tree shaking off, the installed Node and browser roots resolved 47 and 43
+modules. Both JPEG and PNG resolved 38 and 35 modules respectively. None
+of these graphs included a scientific reader, registered code, a CLI or an
+external package. The old measurement and analysis entries did not load the
+new readers. The browser catalog shortlists fibTOF only at its verified
+512-byte HDF5 offset. Eiger stays within the original candidate limit.
+
+Review caught a loss of precision in a thin landmark configuration, a
+partial last cell that padded from the wrong sample, missing per-channel
+markers and a stale physical boundary after editing a window. The regression
+tests also cover conflicting BCF source identities, sample validity before
+thresholding, saved read limits, source changes during execution, mask
+membership outside the common footprint and deterministic fit diagnostics.
+The independent verifier reconstructs the two content identities, compares
+the pair ID, and checks the descriptors, array lengths and artifact list.
+The library validates the complete project and patch plan hash.

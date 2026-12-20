@@ -22,9 +22,9 @@ export function planeDescriptor(frame: CoordinateFrame): NormalizedScientificDat
     schemaVersion: 1,
     axes: [
       ...frame.axes,
-      ...frame.fixedIndices.map(({ axisId, index }) => ({
+      ...frame.fixedIndices.map(({ axisId, index }, i) => ({
         id: axisId,
-        length: index + 1,
+        length: frame.fixedAxisLengths?.[i] ?? index + 1,
         coordinates: { type: 'index' },
         kind: 'index',
       })),
@@ -88,6 +88,8 @@ export interface DetectorMask {
   readonly x: number
   readonly y: number
   readonly data: Uint8Array
+  /** Native centers inside the requested ROI but outside one of its acquisition domains. */
+  readonly outsideOverlap: number
 }
 
 export interface RegionLimits {
@@ -107,7 +109,8 @@ export function planRegisteredRegion(
   if (g.kind !== 'rectangle' && g.kind !== 'polygon') throw invalidInput('Expected area ROI')
   const points = g.kind === 'rectangle' ? corners(g.x, g.y, g.width, g.height) : g.points
   const physical = roi.coordinateSpace === 'physical' ? physicalAxes(from) : undefined
-  const toDetector = physical ? thenAffine(inverseAffine(physical), forward) : forward
+  const toImage = physical ? inverseAffine(physical) : undefined
+  const toDetector = toImage ? thenAffine(toImage, forward) : forward
   const toRegion = physical ? thenAffine(inverse, physical) : inverse
   const vertices = Object.freeze(points.map((p) => Object.freeze(mapPoint(toDetector, p))))
   const xs = vertices.map((p) => p.x),
@@ -134,30 +137,47 @@ export function planRegisteredRegion(
     frame = step.frame
     matrix = thenAffine(matrix, step.matrix)
   }
-  function contains(i: number, j: number) {
-    if (
-      !Number.isSafeInteger(i) ||
-      !Number.isSafeInteger(j) ||
-      i < x ||
-      j < y ||
-      i >= x + width ||
-      j >= y + height
-    )
-      return false
+  // Extents are convex, so an affine image of each ROI edge is in bounds
+  // exactly when both endpoints are. A vertex may lie on the upper boundary.
+  const clipped = points.some((point) => {
+    let p = toImage ? mapPoint(toImage, point) : point
+    if (p.x < 0 || p.y < 0 || p.x > from.width || p.y > from.height) return true
+    for (const step of registration.steps) {
+      p = mapPoint(step.matrix, p)
+      if (p.x < 0 || p.y < 0 || p.x > step.frame.width || p.y > step.frame.height) return true
+    }
+    return false
+  })
+  function classifyCenter(i: number, j: number) {
     const u = i + 0.5,
       v = j + 0.5
+    if (
+      !member(
+        roi,
+        toRegion[0] * u + toRegion[1] * v + toRegion[2],
+        toRegion[3] * u + toRegion[4] * v + toRegion[5],
+      )
+    )
+      return 0
     for (let n = 0; n < domains.length; n++) {
       const domain = domains[n]
       if (!domain) continue
       const m = domain.matrix
       const px = m[0] * u + m[1] * v + m[2],
         py = m[3] * u + m[4] * v + m[5]
-      if (px < 0 || py < 0 || px >= domain.width || py >= domain.height) return false
+      if (px < 0 || py < 0 || px >= domain.width || py >= domain.height) return -1
     }
-    return member(
-      roi,
-      toRegion[0] * u + toRegion[1] * v + toRegion[2],
-      toRegion[3] * u + toRegion[4] * v + toRegion[5],
+    return 1
+  }
+  function contains(i: number, j: number) {
+    return (
+      Number.isSafeInteger(i) &&
+      Number.isSafeInteger(j) &&
+      i >= x &&
+      j >= y &&
+      i < x + width &&
+      j < y + height &&
+      classifyCenter(i, j) === 1
     )
   }
   function* masks(signal?: AbortSignal): Generator<DetectorMask> {
@@ -166,12 +186,16 @@ export function planRegisteredRegion(
       for (let start = x; start < x + width; start += tileWidth) {
         throwIfAborted(signal)
         const data = new Uint8Array(Math.min(tileWidth, x + width - start))
-        for (let k = 0; k < data.length; k++) if (contains(start + k, j)) data[k] = 1
-        yield { x: start, y: j, data }
+        let outsideOverlap = 0
+        for (let k = 0; k < data.length; k++) {
+          const state = classifyCenter(start + k, j)
+          if (state === 1) data[k] = 1
+          else if (state < 0) outsideOverlap++
+        }
+        yield { x: start, y: j, data, outsideOverlap }
       }
     }
   }
-  const clipped = vertices.some((p) => p.x < 0 || p.y < 0 || p.x > to.width || p.y > to.height)
   return Object.freeze({
     registration,
     roi,

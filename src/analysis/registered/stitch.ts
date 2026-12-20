@@ -5,7 +5,7 @@ import type { RoiPoint } from '../roi.ts'
 import type { RoiTileRegion } from '../roi-sampling.ts'
 import { mapPoint } from './frame.ts'
 import type { PatchPlan } from './patch-plan.ts'
-import type { PatchData } from './patch-read.ts'
+import { isInsidePatchGrid, type PatchData } from './patch-read.ts'
 
 /** Exactly one value per input pixel, including padding. No implicit model scaling. */
 export interface PatchPrediction {
@@ -32,7 +32,8 @@ type Sink = (tile: PredictionTile) => void | Promise<void>
 
 function checked(plan: PatchPlan, p: PatchPrediction, labels: boolean) {
   const [w, h] = plan.request.size
-  if (p.id !== plan.geometry(p.index).id) throw invalidInput('Foreign patch ID')
+  const { id, x, y } = plan.geometry(p.index)
+  if (p.id !== id) throw invalidInput('Foreign patch ID')
   if (
     (p.outputStride !== undefined && p.outputStride !== 1) ||
     !ArrayBuffer.isView(p.data) ||
@@ -41,10 +42,15 @@ function checked(plan: PatchPlan, p: PatchPrediction, labels: boolean) {
     p.valid.length !== w * h
   )
     throw invalidInput('Prediction must match the full patch geometry at stride one')
-  for (let i = 0; i < w * h; i++) {
-    if (p.valid[i] !== 0 && p.valid[i] !== 1) throw invalidInput('Invalid prediction validity bit')
-    if (p.valid[i] && (!Number.isFinite(p.data[i]) || (labels && !Number.isSafeInteger(p.data[i]))))
-      throw invalidInput('Expected finite scores or safe integer labels')
+  for (let j = 0, k = 0; j < h; j++) {
+    for (let i = 0; i < w; i++, k++) {
+      if (p.valid[k] === 0) continue
+      if (p.valid[k] !== 1) throw invalidInput('Invalid prediction validity bit')
+      if (!isInsidePatchGrid(plan, x + i + 0.5, y + j + 0.5))
+        throw invalidInput('Prediction marks padding or masked pixels valid')
+      if (!Number.isFinite(p.data[k]) || (labels && !Number.isSafeInteger(p.data[k])))
+        throw invalidInput('Expected finite scores or safe integer labels')
+    }
   }
   // Borrowed prediction views can retain large model buffers. Copy only the compact samples.
   return {
@@ -58,6 +64,21 @@ function checked(plan: PatchPlan, p: PatchPrediction, labels: boolean) {
 function output(region: RoiTileRegion): PredictionTile {
   const n = region.width * region.height
   return { ...region, data: new Float64Array(n), weights: new Uint32Array(n) }
+}
+
+export function stitchWorkingBytes(
+  plan: PatchPlan,
+  policy: StitchOptions['policy'],
+  maxReorder: number,
+) {
+  const {
+    size: [w, h],
+    halo,
+  } = plan.request
+  const ringRows = Math.min(plan.height, h - 2 * halo)
+  return (
+    (maxReorder + 1) * w * h * 9 + (policy === 'core' ? w * h : plan.width * (ringRows + 1)) * 12
+  )
 }
 
 /** Sink writes are provisional until this resolves. Discard partial output on any error. */
@@ -84,8 +105,7 @@ export async function stitchPredictions(
     stride,
   } = plan.request
   const ringRows = Math.min(height, h - 2 * halo)
-  const bytes =
-    (maxReorder + 1) * w * h * 9 + (policy === 'core' ? w * h : width * (ringRows + 1)) * 12
+  const bytes = stitchWorkingBytes(plan, policy, maxReorder)
   if (
     !Number.isSafeInteger(bytes) ||
     bytes > positiveInteger(options.maxWorkingBytes ?? 67108864, 'maxWorkingBytes') ||
@@ -199,7 +219,7 @@ export function ownedPatchPoint(
   point: RoiPoint,
   valid: Uint8Array,
 ) {
-  const { core, toBase } = plan.geometry(index)
+  const { x, y, core, toBase } = plan.geometry(index)
   const [w, h] = plan.request.size
   if (valid.length !== w * h || !Number.isFinite(point.x) || !Number.isFinite(point.y))
     throw invalidInput('Invalid patch point or mask')
@@ -208,7 +228,8 @@ export function ownedPatchPoint(
     point.y < core.y ||
     point.x >= core.x + core.width ||
     point.y >= core.y + core.height ||
-    !valid[Math.floor(point.y) * w + Math.floor(point.x)]
+    valid[Math.floor(point.y) * w + Math.floor(point.x)] !== 1 ||
+    !isInsidePatchGrid(plan, x + point.x, y + point.y)
   )
     return undefined
   return mapPoint(toBase, point)

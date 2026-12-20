@@ -19,7 +19,7 @@ import {
   resolveMeasurementLimits,
 } from '../measurements/source.ts'
 import { coordinateFrame } from './frame.ts'
-import { prepareRegistered, registrationPairId } from './plan.ts'
+import { microscopeReaders, prepareRegistered, registrationPairId } from './plan.ts'
 import { registeredProject } from './project.ts'
 import { parseRegisteredRequest } from './request.ts'
 import { executeRegisteredArrays } from './result.ts'
@@ -70,18 +70,17 @@ function summaries(doc: ScientificDocument) {
 /** Inspect and hash the exact selected inputs. No automatic sidecar or alignment inference. */
 export async function openRegisteredMeasurement(
   input: RegisteredInput,
-  options: RegisteredOptions = {},
+  openOptions: RegisteredOptions = {},
 ) {
-  const { kind, source, image, spectrum, imageParameters } = input
+  // Open the same handles that we hash even if the caller reuses its input object.
+  const { kind, source, spectrum, image: imageInput, imageParameters: parameters } = input
+  const image = imageInput && { ...imageInput }
+  const imageParameters = parameters && { ...parameters }
+  const options = { ...openOptions }
   if (kind !== 'edax' && kind !== 'bcf') throw invalidInput('Choose EDAX or BCF')
   if (kind === 'bcf' && (spectrum || imageParameters))
     throw invalidInput('Only EDAX accepts SPC and IPR companions')
-  if (
-    image &&
-    !['purejsimage/bmp', 'purejsimage/gsf', 'purejsimage/tiff', 'purejsimage/aperio-svs'].includes(
-      image.reader.descriptor.id,
-    )
-  )
+  if (image && !microscopeReaders.includes(image.reader.descriptor.id))
     throw unsupportedOperation('Select a BMP, GSF, TIFF or Aperio SVS microscope image')
   const limits = resolveMeasurementLimits(options.limits)
   const resources: ScientificResource[] = [{ id: 'detector', source }]
@@ -273,28 +272,33 @@ export async function openRegisteredMeasurement(
     async function preview(value: unknown, request: RegisteredRunOptions = {}) {
       usable()
       if (busy) throw invalidInput('A registered run is already active')
+      const { signal, embedSubset } = request
+      const abort = signal ? { signal } : {}
+      const embed = embedSubset === true
       busy = true
       try {
-        const prepared = await prepare(value, request)
+        const prepared = await prepare(value, abort)
         const { job } = prepared
-        const embed = request.embedSubset === true
         if (embed && job.costs.subsetBytes > maxSubsetBytes)
           throw limitExceeded('Combined numeric subset exceeds 16 MiB')
         meter.beginExecution()
-        const { arrays, work } = await executeRegisteredArrays(prepared, embed, request)
+        const { arrays, work } = await executeRegisteredArrays(prepared, embed, abort)
         usable()
         return { verified: false as const, job, arrays, work, execution: meter.snapshot() }
       } finally {
         busy = false
       }
     }
-    async function run(value: unknown, request: RegisteredRunOptions = {}) {
+    async function run(value: unknown, runOptions: RegisteredRunOptions = {}) {
       usable()
       if (busy) throw invalidInput('A registered run is already active')
+      const request = { ...runOptions }
+      const abort = request.signal ? { signal: request.signal } : {}
+      const embed = request.embedSubset === true
       busy = true
       try {
         const saved = recordValue(JSON.parse(measurementJson(value)), 'saved plan')
-        const prepared = await prepare(saved.request, request)
+        const prepared = await prepare(saved.request, abort)
         const { job, counts } = prepared
         requireEqual(saved.image, job.image, 'Image identity, plane or calibration differs')
         requireEqual(
@@ -309,7 +313,6 @@ export async function openRegisteredMeasurement(
         )
         requireEqual(saved.patches, job.patches, 'Patch IDs or geometry differ from the plan')
         requireEqual(saved, job, 'Registered job differs from the selected acquisition or limits')
-        const embed = request.embedSubset === true
         if (embed && job.costs.subsetBytes > maxSubsetBytes)
           throw limitExceeded('Combined numeric subset exceeds 16 MiB')
         const project = await registeredProject(
@@ -320,7 +323,7 @@ export async function openRegisteredMeasurement(
           job,
         )
         meter.beginExecution()
-        const { arrays, work } = await executeRegisteredArrays(prepared, embed, request)
+        const { arrays, work } = await executeRegisteredArrays(prepared, embed, abort)
         const execution = meter.snapshot()
         const last = await identifyResources(resources, limits, request)
         requireEqual(

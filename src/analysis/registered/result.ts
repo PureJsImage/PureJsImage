@@ -56,6 +56,9 @@ async function predict(
         for (let j = 0; j < n; j++) {
           const v = replay[offset + n + j]
           if (v !== 0 && v !== 1) throw invalidInput('Invalid saved patch validity')
+          // Thresholding would otherwise turn a nonfinite input into a finite label.
+          if (v && !Number.isFinite(data[j]))
+            throw invalidInput('Expected a finite valid patch sample')
           valid[j] = v
         }
         yield prediction(i, data, valid)
@@ -157,6 +160,7 @@ export function registeredSummary(job: RegisteredPlan, arrays: RegisteredArrays)
   const { spectrum, mask, stitch } = arrays
   const { region, channels } = job
   const included = region.selected
+  const outsideOverlap = region.outsideOverlap ?? 0
   let total = 0
   for (const count of spectrum) {
     if (!Number.isSafeInteger(count) || count < 0)
@@ -203,7 +207,8 @@ export function registeredSummary(job: RegisteredPlan, arrays: RegisteredArrays)
     included,
     invalid: 0,
     missingCoverage: 0,
-    outsideRoi: mask.length - included,
+    outsideRoi: mask.length - included - outsideOverlap,
+    ...(outsideOverlap ? { outsideOverlap } : {}),
     bounds: region.bounds,
     physicalAlignment: job.alignment.physicalAlignment,
     patches: job.patches

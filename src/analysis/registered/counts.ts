@@ -201,9 +201,11 @@ export function planRegisteredSpectrum(
       included = 0,
       invalid = 0,
       missingCoverage = 0,
+      outsideOverlap = 0,
       calls = 0,
       decodedSamples = 0
     for (const tile of region.masks(signal)) {
+      outsideOverlap += tile.outsideOverlap
       for (let offset = 0; offset < tile.data.length; ) {
         if (!tile.data[offset]) {
           offset++
@@ -314,6 +316,8 @@ export function planRegisteredSpectrum(
       invalid,
       missingCoverage,
       excluded: region.candidates - selected,
+      outsideOverlap,
+      outsideRoi: region.candidates - selected - outsideOverlap,
       spectrum,
       totals,
       observed: {

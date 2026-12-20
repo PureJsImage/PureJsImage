@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -10,11 +11,18 @@ import {
   examplePair,
   particle,
 } from '../examples/registered-measurements/sample.ts'
-import { requireFile, sealMeasurement } from '../src/analysis/measurements/bundle.ts'
+import {
+  jsonFile,
+  readJson,
+  requireFile,
+  sealMeasurement,
+} from '../src/analysis/measurements/bundle.ts'
 import {
   readMeasurementDirectory,
   writeMeasurementDirectory,
 } from '../src/analysis/measurements/node.ts'
+import { encodeArray } from '../src/analysis/measurements/payload.ts'
+import { measurementJson } from '../src/analysis/measurements/request.ts'
 import {
   createRegisteredBundle,
   openRegisteredBundle,
@@ -22,6 +30,8 @@ import {
   type RegisteredSession,
   verifyRegisteredMeasurement,
 } from '../src/analysis/registered/index.ts'
+import { patchShape } from '../src/analysis/registered/result.ts'
+import { normalizeScientificDatasetDescriptor, recordValue } from '../src/scientific/dataset.ts'
 import { gsfReader } from '../src/scientific/readers/gsf.ts'
 import { MemorySource } from '../src/source.ts'
 import { sparseBcf, uncalibratedBcf } from './helpers/bcf.ts'
@@ -29,12 +39,12 @@ import { sparseBcf, uncalibratedBcf } from './helpers/bcf.ts'
 const { channels: _channels, kind: _kind, dtype: _dtype, ...fields } = controlPatches
 const patches = { ...fields, channel: 0, threshold: 128, policy: 'core' }
 const recipe = { roi: particle, windows: detectorWindows }
-function open({ image, spd, spc, ipr } = examplePair()) {
+function open({ image, spd, spc, ipr } = examplePair(), reader = gsfReader) {
   return openRegisteredMeasurement({
     kind: 'edax',
     source: new MemorySource(spd),
     spectrum: new MemorySource(spc),
-    image: { reader: gsfReader, source: new MemorySource(image) },
+    image: { reader, source: new MemorySource(image) },
     imageParameters: { name: 'field.ipr', source: new MemorySource(ipr) },
   })
 }
@@ -83,6 +93,7 @@ it('round trips native counts and stitched labels through a v1 project in all ve
     "'shape': (2,),",
   )
   expect(summary).toMatchObject({ total: 748, included: 4, patches: { positive: 16, covered: 80 } })
+  expect(summary).not.toHaveProperty('outsideOverlap')
   expect(new TextDecoder().decode(requireFile(files, 'measurement.json'))).not.toContain(
     'field.ipr',
   )
@@ -108,6 +119,99 @@ it('round trips native counts and stitched labels through a v1 project in all ve
     await session.close()
   }
   await expect(session.run(plan)).rejects.toThrow(/Closed/)
+})
+
+it('replays patch validity from the spatial missing marker without private metadata', async () => {
+  const session = await open(examplePair(), {
+    ...gsfReader,
+    async open(context) {
+      const document = await gsfReader.open(context)
+      return {
+        ...document,
+        async openDataset(id, options) {
+          const plane = await document.openDataset(id, options)
+          return {
+            ...plane,
+            descriptor: normalizeScientificDatasetDescriptor({
+              ...plane.descriptor,
+              spatialReference: {
+                crs: { kind: 'unknown' },
+                pixelInterpretation: 'pixel-is-area',
+                pixelToModel: [1, 0, 0, 0, 1, 0],
+                noData: { kind: 'scalar', value: 204 },
+                metadata: { notes: 'Private field name' },
+              },
+            }),
+          }
+        },
+      }
+    },
+  })
+  try {
+    const result = await session.run(await session.plan(request(session)), { embedSubset: true })
+    const { files, summary } = await createRegisteredBundle(result)
+    expect(summary.patches).toMatchObject({ positive: 15, covered: 79 })
+    expect(new TextDecoder().decode(requireFile(files, 'measurement.json'))).not.toContain(
+      'Private field name',
+    )
+    expect((await verifyRegisteredMeasurement(files, { mode: 'subset' })).verified).toBe(true)
+  } finally {
+    await session.close()
+  }
+})
+
+it('keeps the hashed inputs and subset opt-in fixed while an operation is pending', async () => {
+  const a = examplePair()
+  const image = { reader: gsfReader, source: new MemorySource(a.image) }
+  const imageParameters = { name: 'field.ipr', source: new MemorySource(a.ipr) }
+  const opening = openRegisteredMeasurement({
+    kind: 'edax',
+    source: new MemorySource(a.spd),
+    spectrum: new MemorySource(a.spc),
+    image,
+    imageParameters,
+  })
+  image.source = new MemorySource(examplePair('C').image)
+  imageParameters.source = new MemorySource(new Uint8Array(1))
+  const session = await opening
+  const req = request(session)
+  const options = { embedSubset: false }
+  const preview = session.preview(req, options)
+  options.embedSubset = true
+  expect((await preview).arrays.samples).toBeUndefined()
+  options.embedSubset = false
+  const saving = session.run(await session.plan(req), options)
+  options.embedSubset = true
+  const result = await saving
+  expect(result.arrays.patches).toBeUndefined()
+  const { summary } = await createRegisteredBundle(result)
+  expect(summary).toMatchObject({ subset: false, patches: { positive: 16 } })
+  await session.close()
+})
+
+it('separates native centers beyond image overlap from those outside the ROI', async () => {
+  const session = await open()
+  const req = request(session)
+  const roi = { ...particle, geometry: { ...particle.geometry, x: -2, y: 0 } }
+  const job = await session.plan({
+    ...req,
+    alignment: {
+      pairId: req.alignment.pairId,
+      kind: 'supplied',
+      direction: 'image-to-detector',
+      matrix: [0.5, 0, 1, 0, 0.5, 0],
+      reference: 'shifted detector',
+    },
+    recipe: { ...recipe, roi },
+  })
+  const result = await session.run(job, { embedSubset: true })
+  expect(result.arrays.mask).toEqual(Uint8Array.of(0, 1, 0, 1))
+  const { files } = await createRegisteredBundle(result)
+  expect(await verifyRegisteredMeasurement(files, { mode: 'subset' })).toMatchObject({
+    verified: true,
+    summary: { status: 'partial', included: 2, outsideRoi: 0, outsideOverlap: 2 },
+  })
+  await session.close()
 })
 
 it('reuses only the physical recipe, with new evidence for shifted B and no fit on C', async () => {
@@ -137,10 +241,16 @@ it('reuses only the physical recipe, with new evidence for shifted B and no fit 
   await expect(verifyRegisteredMeasurement(files, { mode: 'subset' })).rejects.toThrow(
     /No numeric subset/,
   )
-  expect(await verifyRegisteredMeasurement(files, { mode: 'original', source: a })).toMatchObject({
-    verified: false,
-    firstDifference: { field: 'source' },
-  })
+  for (const change of [{ mode: 'integrity' }, { source: b }]) {
+    const options = { mode: 'original' as const, source: a }
+    const verifying = verifyRegisteredMeasurement(files, options)
+    Object.assign(options, change)
+    expect(await verifying).toMatchObject({
+      mode: 'original',
+      verified: false,
+      firstDifference: { field: 'source' },
+    })
+  }
   const bytes = examplePair()
   const old = await open(bytes)
   const job = await old.plan(request(old))
@@ -198,6 +308,92 @@ it('checks a resealed job against geometry, masks, subset samples and prediction
   }
 })
 
+it('validates subset inputs before thresholding and reports serializable original mismatches', async () => {
+  const session = await open()
+  const job = await session.plan(request(session))
+  const result = await session.run(job, { embedSubset: true })
+  const { files } = await createRegisteredBundle(result)
+  // The first 6x6 patch starts at (-1,-1), followed by its 36 validity bits.
+  for (const [index, value, saved, message] of [
+    [7, Number.NaN, 'NaN', /finite/],
+    [36, 1, 1, /padding/],
+    [0, Number.NaN, 'NaN', null],
+    [7, -0, '-0', null],
+  ] as const) {
+    const changed = new Map(files)
+    const inputs = result.arrays.patches?.slice()
+    if (!inputs) throw new Error('expected embedded patches')
+    inputs[index] = value
+    // A second mismatch in the next patch's invalid top halo must not hide the first.
+    inputs[72] = Number.POSITIVE_INFINITY
+    changed.set('patches.npy', encodeArray(inputs, patchShape(job)))
+    await sealMeasurement(changed, job, result.observed, {})
+    const subset = verifyRegisteredMeasurement(changed, { mode: 'subset' })
+    if (message) await expect(subset).rejects.toThrow(message)
+    else expect((await subset).verified).toBe(true)
+    const original = await verifyRegisteredMeasurement(changed, {
+      mode: 'original',
+      source: session,
+    })
+    expect(JSON.parse(measurementJson(original))).toMatchObject({
+      verified: false,
+      firstDifference: { field: 'patches', index, saved, recomputed: 0 },
+    })
+  }
+  await session.close()
+})
+
+it('reports unavailable replay separately from bundle integrity', async () => {
+  const session = await open()
+  const job = await session.plan(request(session))
+  const { files } = await createRegisteredBundle(await session.run(job, { embedSubset: true }))
+  const receipt = readJson(files, 'measurement.json')
+  const implementation = recordValue(receipt.implementation, 'implementation')
+  const manifest = jsonFile({
+    ...receipt,
+    implementation: { ...implementation, implementationVersion: '2.0.0' },
+  })
+  files.set('measurement.json', manifest)
+  files.set(
+    'complete.json',
+    jsonFile({
+      schemaVersion: 1,
+      manifest: {
+        bytes: manifest.length,
+        sha256: createHash('sha256').update(manifest).digest('hex'),
+      },
+    }),
+  )
+  expect(await verifyRegisteredMeasurement(files, { mode: 'integrity' })).toMatchObject({
+    verified: true,
+    replay: { subset: 'incompatible', original: 'incompatible' },
+  })
+  await expect(verifyRegisteredMeasurement(files, { mode: 'subset' })).rejects.toThrow(
+    /implementation version/,
+  )
+  await session.close()
+})
+
+it('rejects impossible detector and patch work even with resealed file digests', async () => {
+  const session = await open()
+  const job = await session.plan(request(session))
+  const result = await session.run(job)
+  const { files } = await createRegisteredBundle(result)
+  const { observed } = result
+  const { work } = observed
+  for (const change of [
+    { execution: { reads: 0, bytes: 0, largestRead: 0 } },
+    { execution: { reads: 16, bytes: 16, largestRead: 1 } },
+    { work: { ...work, patches: { ...work.patches, bytes: 999999999 } } },
+    { work: { ...work, patches: { ...work.patches, stitchWorkingBytes: 1 } } },
+  ]) {
+    const changed = new Map(files)
+    await sealMeasurement(changed, job, { ...observed, ...change }, {})
+    await expect(openRegisteredBundle(changed)).rejects.toThrow(/detector transfers|patch work/)
+  }
+  await session.close()
+})
+
 it('keeps partial BCFs inspectable and requires bin windows without calibration', async () => {
   const bcf = readFileSync('tests/fixtures/scientific-containers/bcf-map.bcf')
   const session = (bytes: Uint8Array) =>
@@ -238,9 +434,19 @@ it('keeps partial BCFs inspectable and requires bin windows without calibration'
     expect(summary).toMatchObject({ total: 70198, windows: [{ counts: 38 }] })
     expect(result.observed.execution.bytes).toBe(0)
     expect((await verifyRegisteredMeasurement(files, { mode: 'subset' })).verified).toBe(true)
-    if (file !== bcf)
+    if (file === bcf) {
+      const job = { ...result.job, image: structuredClone(result.job.image) }
+      const identity = job.image.identity.resources[0]?.identity
+      if (identity?.kind !== 'content') throw new Error('Expected a BCF content identity')
+      Object.assign(identity, { digest: '0'.repeat(64) })
+      const changed = new Map(files)
+      await sealMeasurement(changed, job, result.observed, {})
+      await expect(openRegisteredBundle(changed)).rejects.toThrow(/share a source/)
+    } else
       await expect(b.plan({ ...raw, recipe: { roi, windows: detectorWindows } })).rejects.toThrow(
         /calibration/,
       )
+    await b.close()
   }
+  await partial.close()
 })

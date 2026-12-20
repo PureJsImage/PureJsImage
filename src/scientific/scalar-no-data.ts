@@ -15,6 +15,7 @@ export const scalarNoData = (
     'sampleType' | 'noDataValue' | 'levels' | 'spatialReference'
   >,
   level?: number,
+  component = 0,
 ): ScalarNoData => {
   const marker = (input: number | string | undefined) => {
     if (input === undefined || (typeof input === 'string' && !input.trim())) return Number.NaN
@@ -34,7 +35,7 @@ export const scalarNoData = (
         descriptor.spatialReference?.noData)
   return {
     sample: marker(descriptor.noDataValue),
-    spatial: marker(spatial?.kind === 'scalar' ? spatial.value : spatial?.values[0]),
+    spatial: marker(spatial?.kind === 'scalar' ? spatial.value : spatial?.values[component]),
   }
 }
 

@@ -71,6 +71,18 @@ it('detects the SPD signature and cross-checks independent SPC, IPR and count-on
     samples.push(...block.data)
   expect(samples).toEqual([0, 0, 13, 92, 0, 0, 0, 210])
 })
+it('preserves the exact hashes of selected sidecars in each dependent dataset identity', async () => {
+  const doc = await createEdaxReader({ spectrum, imageParameters }).open({ primary, companions })
+  const iprResource = {
+    id: imageParameters.name,
+    identity: await hashImageSource(new MemorySource(ipr)),
+  }
+  const spcResource = { id: spectrum.name, identity: await hashImageSource(new MemorySource(spc)) }
+  expect(doc.datasets.map(({ identity }) => identity.resources)).toEqual([
+    [iprResource, spcResource, expect.objectContaining({ id: primary.id })],
+    [spcResource],
+  ])
+})
 it('rejects replacements and incompatible calibration independently of the valid raw grid', async () => {
   const identity = await hashImageSource(new MemorySource(ipr))
   const pinned = { ...imageParameters, sha256: identity.digest }
@@ -86,6 +98,16 @@ it('rejects replacements and incompatible calibration independently of the valid
   }
   await expect(
     createEdaxReader({ imageParameters: { name: 'wrong.ipr' } }).open({ primary, companions }),
+  ).rejects.toThrow(/Wrong EDAX/)
+  await expect(
+    createEdaxReader({ spectrum: { name: 'A/map.spc' } }).open({
+      primary,
+      companions: {
+        async resolve() {
+          return resource('B/map.spc', spc)
+        },
+      },
+    }),
   ).rejects.toThrow(/Wrong EDAX/)
   await expect(
     edaxReader.open({ primary: resource('bad.spd', spd.subarray(0, 1070)) }),

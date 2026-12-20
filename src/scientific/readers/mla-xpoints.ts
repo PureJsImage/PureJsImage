@@ -3,13 +3,14 @@ import { crc32 } from '../../codecs/crc32.ts'
 import { decodePackBits } from '../../codecs/packbits.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
-import { IncrementalSha256 } from '../../source-identity.ts'
+import { IncrementalSha256, imageSourceIdentity } from '../../source-identity.ts'
 import { positiveInteger } from '../dataset.ts'
 import {
   arrayDocument,
   normalizeScientificRelativeName,
   type ScientificOpenContext,
   type ScientificReader,
+  type ScientificResource,
 } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { checkExtent, indexAxis, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
@@ -100,6 +101,26 @@ class RecordIndex {
   close() {
     this.closed = true
     this.pages.length = 0
+  }
+}
+
+// Bind the public dataset identity to the bytes scanned by this index. The
+// original resource can be a mutable memory view or a metadata-only file.
+function indexedResource({ id, source }: ScientificResource, digest: string): ScientificResource {
+  return {
+    id,
+    source: {
+      size: source.size,
+      read: source.read.bind(source),
+      [imageSourceIdentity]: () => ({
+        kind: 'content',
+        strength: 'strong',
+        stability: 'content-addressed',
+        algorithm: 'sha256',
+        digest,
+        size: source.size,
+      }),
+    },
   }
 }
 
@@ -276,8 +297,10 @@ function tableSource(
           for (let j = first; j < first + n; j++, p += 8) out.setFloat64(p, values[j] ?? Number.NaN)
         } else {
           const bytes = await readExactly(input, row[0] ?? 0, row[1] ?? 0, options)
-          if (index.closed || crc32(bytes) !== row[2])
+          if (index.closed || crc32(bytes) !== row[2]) {
+            index.close()
             throw invalidInput('MLA record changed. Reopen and rebuild the index.')
+          }
           const bins = row[7] ?? 0
           const view = viewOf(bytes)
           const wide = bytes.length - headerBytes === bins * 2
@@ -328,7 +351,8 @@ export function createMlaXpointsReader(options: MlaXpointsOptions = {}): Scienti
       const digest = await buildIndex(context, index, limit)
       if (options.sha256 !== undefined && digest !== options.sha256)
         throw invalidInput('MLA xpoints identity mismatch')
-      const resources = [primary]
+      const indexed = indexedResource(primary, digest)
+      const resources = [indexed]
       let jkf: string | null = null
       if (options.jkf) {
         const relativeName = normalizeScientificRelativeName(options.jkf.name)
@@ -336,9 +360,11 @@ export function createMlaXpointsReader(options: MlaXpointsOptions = {}): Scienti
           { kind: 'role', role: 'x-ray-index', relativeName },
           context,
         )
+        const name = resource?.name?.normalize('NFC')
         if (
           !resource ||
-          (resource.name && resource.name.split('/').at(-1) !== relativeName.split('/').at(-1))
+          (name !== undefined &&
+            (relativeName.includes('/') ? name : name.split('/').at(-1)) !== relativeName)
         )
           throw invalidInput('Missing selected JKF X-Ray companion')
         if (resource.source.size > 67108864) throw limitExceeded('JKF companion exceeds 64 MiB')
@@ -349,7 +375,7 @@ export function createMlaXpointsReader(options: MlaXpointsOptions = {}): Scienti
         if (options.jkf.sha256 !== undefined && jkf !== options.jkf.sha256)
           throw invalidInput('MLA JKF identity mismatch')
         joinJkf(data, index, context.signal)
-        resources.push(resource)
+        resources.push(indexedResource(resource, jkf))
       }
       const record = indexAxis('record', index.size)
       const labels = jkf ? [...fields, 'frame', 'particle', 'grain'] : fields
@@ -389,7 +415,7 @@ export function createMlaXpointsReader(options: MlaXpointsOptions = {}): Scienti
         context,
         mlaXpointsReaderDescriptor,
         [
-          { id: 'spectra', name: 'Counts by observation', dataset: spectra },
+          { id: 'spectra', name: 'Counts by observation', dataset: spectra, resources: [indexed] },
           { id: 'points', name: 'Observation table', dataset: points, resources },
         ],
         {

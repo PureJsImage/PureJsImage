@@ -169,10 +169,13 @@ const hdf5 = [
   'nexus',
   'hspy',
   'delmic',
-  'tofwerk',
   'mat',
 ]
-for (const offset of [0, 512, 1024]) add([137, 72, 68, 70, 13, 10, 26, 10], hdf5, offset)
+for (const offset of [0, 512, 1024]) {
+  // The verified TofDAQ layout requires a 512-byte user block before the HDF5 header.
+  const readers = offset === 512 ? [...hdf5, 'tofwerk'] : hdf5
+  add([137, 72, 68, 70, 13, 10, 26, 10], readers, offset)
+}
 
 add([0xa0, 0xc0], ['dv'], 96)
 add([0xc0, 0xa0], ['dv'], 96)

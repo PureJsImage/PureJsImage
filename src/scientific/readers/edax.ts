@@ -99,16 +99,20 @@ async function resolve(context: ScientificOpenContext, selection: EdaxCompanion,
   const relativeName = normalizeScientificRelativeName(selection.name)
   const resource = await context.companions?.resolve({ kind: 'role', role, relativeName }, context)
   if (!resource) throw invalidInput(`Missing selected EDAX ${role}`)
-  if (resource.name && resource.name.split('/').at(-1) !== relativeName.split('/').at(-1))
+  const name = resource.name?.normalize('NFC')
+  if (
+    name !== undefined &&
+    (relativeName.includes('/') ? name : name.split('/').at(-1)) !== relativeName
+  )
     throw invalidInput('Wrong EDAX companion returned by resolver')
   if (resource.source.size > 65536) throw limitExceeded('EDAX sidecar exceeds 64 KiB')
   const bytes = Uint8Array.from(
     await readExactly(resource.source, 0, resource.source.size, context),
   )
-  const source = new MemorySource(bytes)
-  const identity = await hashImageSource(source, context)
+  const identity = await hashImageSource(new MemorySource(bytes), context)
   if (selection.sha256 !== undefined && selection.sha256 !== identity.digest)
     throw invalidInput(`EDAX ${role} identity mismatch`)
+  const source = new MemorySource(bytes, { identity })
   return { resource: { ...resource, source }, bytes, digest: identity.digest }
 }
 

@@ -146,7 +146,15 @@ it('maps centers, retains shifted origins, checks path endpoints and clips inter
   expect(() => composeRegistration(forward, forward)).toThrow(/mismatch/)
   const crop = registerFrames(image, frame, [1, 0, 0, 0, 1, 0], supplied)
   const clipped = composeRegistration(crop, reverseRegistration(crop))
-  expect(planRegisteredRegion(clipped, roi).contains(5, 3)).toBe(false)
+  const region = planRegisteredRegion(clipped, roi)
+  expect(region.contains(5, 3)).toBe(false)
+  expect(region.clipped).toBe(true)
+  expect(
+    planRegisteredRegion(forward, {
+      ...roi,
+      geometry: { ...roi.geometry, x: 0, y: 0, width: 10, height: 8 },
+    }).clipped,
+  ).toBe(false)
   expect(() => registerFrames(image, frame, [1, 0, 5, 0, 1, 0], supplied)).toThrow(/overlap/)
   expect(() => inverseAffine([1, 2, 3, 2, 4, 5])).toThrow(/Singular/)
   expect(inverseAffine([1e-200, 0, 0, 0, 1e-200, 0])[0]).toBe(1e200)
@@ -158,6 +166,36 @@ it('maps centers, retains shifted origins, checks path endpoints and clips inter
       recipe,
     ),
   ).toThrow(/mismatch/)
+})
+it('requires the ROI to name a fixed non-singleton plane even when the selected index is zero', () => {
+  function volume(length: number) {
+    const base = grid(10, 8)
+    const descriptor = normalizeScientificDatasetDescriptor({
+      ...base,
+      levels: undefined,
+      axes: [...base.axes, { id: 'z', kind: 'space', length, coordinates: { type: 'index' } }],
+    })
+    return identityRegistration(
+      coordinateFrame(descriptor, { ...binding, fixedIndices: [{ axisId: 'z', index: 0 }] }),
+    )
+  }
+  const stack = volume(3)
+  expect(() => planRegisteredRegion(stack, roi)).toThrow(/Missing fixed index for axis z/)
+  const fixed = { ...roi, fixedIndices: [{ axisId: 'z', index: 0 }] }
+  expect(planRegisteredRegion(stack, fixed).contains(2, 2)).toBe(true)
+  expect(planRegisteredRegion(volume(1), roi).contains(2, 2)).toBe(true)
+})
+it('preserves a one-pixel footprint far from the destination origin', () => {
+  const single = coordinateFrame(grid(1, 1), binding)
+  const large = coordinateFrame(grid(2e9, 2e9), binding)
+  const local = registerFrames(single, large, [1, 0, 1e9, 0, 1, 1e9], supplied)
+  expect(local.footprint).toEqual([
+    { x: 1e9, y: 1e9 },
+    { x: 1e9 + 1, y: 1e9 },
+    { x: 1e9 + 1, y: 1e9 + 1 },
+    { x: 1e9, y: 1e9 + 1 },
+  ])
+  expect(() => registerFrames(single, large, [1, 0, 2e9, 0, 1, 1e9], supplied)).toThrow(/overlap/)
 })
 it('fits two explicit models with independent checkpoints and rejects reuse and weak geometry', () => {
   const checkpoint = { role: 'checkpoint', from: { x: 2, y: 2 }, to: { x: 3, y: 1 } } as const
@@ -179,6 +217,36 @@ it('fits two explicit models with independent checkpoints and rejects reuse and 
       pairs: [...pairs.slice(0, 2), { from: { x: 5, y: 1e-9 }, to: { x: 2.5, y: 0 } }],
     }),
   ).toThrow(/Collinear/)
+})
+it('keeps off-axis checkpoints accurate for thin but resolvable affine landmark sets', () => {
+  const plane = coordinateFrame(grid(2000, 2000), binding)
+  const points = [
+    { x: 0, y: 0 },
+    { x: 1000, y: 1000 },
+    { x: 250, y: 250.0005 },
+    { x: 580, y: 580.0002 },
+    { x: 100, y: 900, role: 'checkpoint' },
+  ] as const
+  for (const swap of [false, true]) {
+    for (const matrix of [
+      [1, 0, 0, 0, 1, 0],
+      [0.6, 0.8, 100, -0.8, 0.6, 900],
+      [1.25, -0.125, 50, 0.25, 0.875, 100],
+    ] as const) {
+      const result = fitRegistration(plane, plane, {
+        model: 'affine',
+        reflected: swap,
+        pairs: points.map(({ x, y, ...role }) => ({
+          from: swap ? { x: y, y: x } : { x, y },
+          to: mapPoint(matrix, { x, y }),
+          ...role,
+        })),
+      })
+      expect(result.condition).toBeGreaterThan(1e6)
+      expect(result.training.rms).toBeLessThan(1e-10)
+      expect(result.checkpoints.maximum).toBeLessThan(1e-6)
+    }
+  }
 })
 it('selects original half-open edges and inclusive polygon edges under reflection across every tile split', async () => {
   for (const tileWidth of [1, 2, 3, 50]) {
@@ -211,6 +279,24 @@ it('selects original half-open edges and inclusive polygon edges under reflectio
   const shifted = await landmarkSensitivity(image, target, recipe, fit, 0, 1.5)
   expect(shifted.trials.some((t) => t.added.count + t.removed.count > 0)).toBe(true)
 })
+it('separates clipping by the original image from a detector outside the ROI', async () => {
+  const shifted = registerFrames(image, frame, [0.5, 0, 1, 0, 0.5, 0], supplied)
+  const part = planRegisteredSpectrum(target, shifted, {
+    roi: { ...roi, geometry: { ...roi.geometry, x: -2, y: 0 } },
+    windows,
+  })
+  expect(part.region.clipped).toBe(true)
+  expect(indices(part.region)).toEqual([1, 6])
+  expect(await part.run()).toMatchObject({
+    status: 'partial',
+    selected: 2,
+    included: 2,
+    excluded: 2,
+    outsideOverlap: 2,
+    outsideRoi: 0,
+  })
+})
+
 it('separates empty overlap, missing coverage, no-data and uncalibrated bin counts', async () => {
   const empty = await planRegisteredSpectrum(target, forward, {
     roi: { ...roi, geometry: { ...roi.geometry, x: 20 } },

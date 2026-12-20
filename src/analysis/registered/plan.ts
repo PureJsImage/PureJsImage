@@ -4,6 +4,7 @@ import {
   normalizeScientificDatasetDescriptor,
   recordValue,
   type ScientificDataset,
+  type ScientificSpatialReference,
 } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
 import { hashCanonicalJson } from '../canonical-json.ts'
@@ -15,6 +16,14 @@ import { fitRegistration } from './fit.ts'
 import { coordinateFrame, registerFrames } from './frame.ts'
 import { planPatches } from './patch-plan.ts'
 import { parseRegisteredRequest } from './request.ts'
+import { stitchWorkingBytes } from './stitch.ts'
+
+export const microscopeReaders = [
+  'purejsimage/bmp',
+  'purejsimage/gsf',
+  'purejsimage/tiff',
+  'purejsimage/aperio-svs',
+]
 
 export interface BoundPlane {
   readonly dataset: ScientificDataset
@@ -28,9 +37,22 @@ export async function registrationPairId(
   return hashCanonicalJson('purejsimage.registered.pair.v1', { image, detector })
 }
 
+function spatial(reference: ScientificSpatialReference | undefined) {
+  if (!reference) return {}
+  const { crs, pixelInterpretation, pixelToModel, noData } = reference
+  return {
+    spatialReference: {
+      crs,
+      pixelInterpretation,
+      ...(pixelToModel && { pixelToModel }),
+      ...(noData && { noData }),
+    },
+  }
+}
+
 // Keep calibration and layout. Drop free-text microscopy metadata and channel names.
 function describe(plane: BoundPlane) {
-  const { axes, sampleType, components, levels, capabilities, noDataValue } =
+  const { axes, sampleType, components, levels, capabilities, noDataValue, spatialReference } =
     plane.dataset.descriptor
   return {
     identity: plane.identity,
@@ -43,7 +65,8 @@ function describe(plane: BoundPlane) {
         kind,
         ...(unit === undefined ? {} : { unit }),
       })),
-      levels: levels.map(({ spatialReference: _ref, ...level }) => level),
+      ...spatial(spatialReference),
+      levels: levels.map(({ spatialReference: ref, ...level }) => ({ ...level, ...spatial(ref) })),
       capabilities,
       ...(noDataValue === undefined ? {} : { noDataValue }),
     },
@@ -86,6 +109,28 @@ export async function prepareRegistered(
   const reader = detector.identity.reader.id
   if (reader !== 'purejsimage/bcf' && reader !== 'purejsimage/edax')
     throw unsupportedOperation('Expected EDAX or Bruker spatial counts')
+  const resources = detector.identity.resources
+  if (
+    resources[0]?.id !== 'detector' ||
+    resources
+      .slice(1)
+      .some(({ id }) => reader !== 'purejsimage/edax' || (id !== 'parameters' && id !== 'spectrum'))
+  )
+    throw invalidInput('Inconsistent detector resources')
+  if (image.identity.reader.id === 'purejsimage/bcf') {
+    // An internal image and the map must refer to the same original BCF.
+    if (
+      reader !== 'purejsimage/bcf' ||
+      detector.identity.reader.version !== image.identity.reader.version ||
+      measurementJson(image.identity.resources) !== measurementJson(resources)
+    )
+      throw invalidInput('The internal BCF image and map must share a source')
+  } else if (
+    !microscopeReaders.includes(image.identity.reader.id) ||
+    image.identity.resources.length !== 1 ||
+    image.identity.resources[0]?.id !== 'image'
+  )
+    throw invalidInput('Inconsistent microscope source')
   const pairId = await registrationPairId(image.identity, detector.identity)
   if (pairId !== alignment.pairId)
     throw invalidInput(
@@ -134,8 +179,10 @@ export async function prepareRegistered(
     ? region.tileWidth
     : Math.floor(Math.min(maxWorkingBytes - counts.channels * 12, 1048576) / spectrumBytes)
   let selected = 0,
+    outsideOverlap = 0,
     detectorCalls = 0
   for (const row of region.masks()) {
+    outsideOverlap += row.outsideOverlap
     mask.set(row.data, (row.y - region.bounds.y) * region.bounds.width + row.x - region.bounds.x)
     let run = 0
     for (let i = 0; i < row.data.length; i++) {
@@ -170,17 +217,16 @@ export async function prepareRegistered(
       )
     : null
   let patchBytes = 0
-  if (plan) {
+  if (plan && patches) {
     const [w, h] = plan.request.size
     patchBytes = plan.count * w * h * 16
-    const ring =
-      patches?.policy === 'mean'
-        ? plan.width * (Math.min(plan.height, h - 2 * plan.request.halo) + 1)
-        : w * h
+    // One predicted label per input position, plus the collected output and weights.
+    const outputBytes = w * h + plan.width * plan.height * 12
     if (
       plan.width * plan.height > maxPixels ||
       !Number.isSafeInteger(patchBytes) ||
-      plan.workingBytes + 12 * (plan.width * plan.height + ring) + 10 * w * h > maxWorkingBytes
+      plan.workingBytes + outputBytes + stitchWorkingBytes(plan, patches.policy, 0) >
+        maxWorkingBytes
     )
       throw limitExceeded('Reduce the saved patch extent or increase maxWorkingBytes')
   }
@@ -208,7 +254,13 @@ export async function prepareRegistered(
         : null,
       physicalAlignment: 'unverified',
     },
-    region: { bounds: region.bounds, vertices: region.vertices, clipped: region.clipped, selected },
+    region: {
+      bounds: region.bounds,
+      vertices: region.vertices,
+      clipped: region.clipped,
+      selected,
+      outsideOverlap,
+    },
     channels: counts.channels,
     windows: counts.windows,
     patches: plan

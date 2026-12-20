@@ -10,7 +10,7 @@ import {
   resolveNumericTileSourceReadPlan,
   validateNumericTile,
 } from '../../scientific/numeric-tile.ts'
-import { scalarNoData, usableScalar } from '../../scientific/scalar-no-data.ts'
+import { type ScalarNoData, scalarNoData, usableScalar } from '../../scientific/scalar-no-data.ts'
 import { coordinateFrame, requireFrame } from './frame.ts'
 import type { PatchGeometry, PatchPlan } from './patch-plan.ts'
 import { requirePatchSource } from './patch-plan.ts'
@@ -34,6 +34,22 @@ export interface ImagePatch extends PatchGeometry {
     readonly bytes: number
     readonly ownedArrayBytes: number
   }
+}
+
+/** Continuous coordinates in the global output grid. The selected level covers its in-bounds centers. */
+export function isInsidePatchGrid(plan: PatchPlan, gx: number, gy: number) {
+  const {
+    request: { extent, roi },
+    gridToBase: m,
+    gridToRoi: r,
+  } = plan
+  return (
+    gx >= 0 &&
+    gy >= 0 &&
+    gx * m[0] < extent.width &&
+    gy * m[4] < extent.height &&
+    (!roi || member(roi, gx * r[0] + r[2], gy * r[4] + r[5]))
+  )
 }
 
 function axisWeights(
@@ -72,6 +88,7 @@ function axisWeights(
 async function extract(
   source: NumericTileSource,
   plan: PatchPlan,
+  markers: readonly ScalarNoData[],
   index: number,
   signal: AbortSignal,
 ): Promise<ImagePatch> {
@@ -87,13 +104,12 @@ async function extract(
     outputType,
     scale,
     roi,
-    extent,
     padding,
   } = request
   const nc = channels.length,
     linear = sampling === 'bilinear'
-  const col = axisWeights(patch.x, w, m[0], m[2], level.width, plan.width, linear)
-  const row = axisWeights(patch.y, h, m[4], m[5], level.height, plan.height, linear)
+  const col = axisWeights(patch.x, w, m[0], m[2], level.width, plan.sampleWidth, linear)
+  const row = axisWeights(patch.y, h, m[4], m[5], level.height, plan.sampleHeight, linear)
   const width = col.length,
     height = row.length
   const read = { x: col.start, y: row.start, width, height }
@@ -107,7 +123,6 @@ async function extract(
     ownedArrayBytes: (w + h) * 24 + values.byteLength + seen.byteLength + plan.outputBytes,
   }
   const { series, displayAxes, resolutionLevel } = level
-  const missing = scalarNoData(source.descriptor, resolutionLevel)
   for (let pass = 0; pass < (series ? nc : 1); pass++) {
     seen.fill(0)
     const fixedIndices = series
@@ -149,6 +164,8 @@ async function extract(
             seen[i] = 1
           }
           for (let c = series ? pass : 0; c < (series ? pass + 1 : nc); c++) {
+            const missing = markers[c]
+            if (!missing) throw invalidInput('Missing channel selection')
             let k = j * tile.rowStrideElements + (series ? 0 : (channels[c] ?? 0) * plane)
             for (let i = begin; i < begin + tile.width; i++, k += step) {
               const sample = Number(tile.data[k])
@@ -169,28 +186,26 @@ async function extract(
   const fill = padding.mode === 'constant' ? padding.value : 0
   const xStep = layout === 'HWC' ? nc : 1,
     channelStep = layout === 'HWC' ? 1 : w * h
-  const grid = plan.gridToBase
   for (let j = 0; j < h; j++) {
     throwIfAborted(signal)
     const gy = patch.y + j + 0.5
     const y0 = (row.first[j] ?? 0) * width,
       y1 = (row.second[j] ?? 0) * width,
       fy = row.fraction[j] ?? 0
-    const line =
-      gy > 0 &&
-      gy * grid[4] < extent.height &&
-      gy * m[4] + m[5] >= 0 &&
-      gy * m[4] + m[5] < level.height
+    const line = gy > 0 && gy < plan.sampleHeight
+    const sampleY = Math.min(plan.sampleHeight - 0.5, Math.max(0.5, gy))
     for (let i = 0; i < w; i++) {
       const p = j * w + i,
         gx = patch.x + i + 0.5
-      const inside =
-        line &&
-        gx > 0 &&
-        gx * grid[0] < extent.width &&
-        gx * m[0] + m[2] >= 0 &&
-        gx * m[0] + m[2] < level.width
-      const selected = inside && (!roi || member(roi, gx * r[0] + r[2], gy * r[4] + r[5]))
+      const inside = line && gx > 0 && gx < plan.sampleWidth
+      // Edge padding can duplicate an ROI-excluded sample. Keep its fill value too.
+      const selected =
+        !roi ||
+        member(
+          roi,
+          Math.min(plan.sampleWidth - 0.5, Math.max(0.5, gx)) * r[0] + r[2],
+          sampleY * r[4] + r[5],
+        )
       const x0 = col.first[i] ?? 0,
         x1 = col.second[i] ?? 0,
         fx = col.fraction[i] ?? 0
@@ -210,10 +225,10 @@ async function extract(
           usable = false
         data[p * xStep + c * channelStep] = v
       }
-      if (!usable || (!selected && (inside || padding.mode === 'constant'))) {
+      if (!usable || !selected || (!inside && padding.mode === 'constant')) {
         for (let c = 0; c < nc; c++) data[p * xStep + c * channelStep] = fill
       }
-      if (usable && selected) valid[p] = 1
+      if (usable && inside && selected) valid[p] = 1
     }
   }
   return { ...patch, data, valid, reads }
@@ -236,6 +251,9 @@ export async function* readPatches(
   requireFrame(coordinateFrame(dataset.descriptor, base), base)
   requireFrame(coordinateFrame(dataset.descriptor, level), level)
   const source = resolveNumericTileSource(dataset)
+  const markers = plan.request.channels.map((c) =>
+    scalarNoData(source.descriptor, level.resolutionLevel, level.series ? 0 : c),
+  )
   const controller = new AbortController()
   const signal = options.signal
     ? AbortSignal.any([controller.signal, options.signal])
@@ -248,7 +266,7 @@ export async function* readPatches(
       throwIfAborted(signal)
       const batch = []
       for (let j = i; j < Math.min(plan.count, i + plan.concurrency); j++)
-        batch.push(extract(cache?.source ?? source, plan, j, signal))
+        batch.push(extract(cache?.source ?? source, plan, markers, j, signal))
       try {
         for (const patch of await Promise.all(batch)) {
           throwIfAborted(signal)
