@@ -1,0 +1,21 @@
+docs-astro/src/scripts/scientific-explorer.ts
+  s_3ff65564f1c3bc::t_b1dc0044bb0ca3 436-438
+docs-astro/src/data/measurement-guides.ts
+  s_3ff65564f1c3bc::t_afb446abffc7d4 82-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c653ed83c2a48ebe02f8a7d51e980d107c08bc37",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
