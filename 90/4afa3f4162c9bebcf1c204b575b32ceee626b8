@@ -1,0 +1,21 @@
+docs/real-scientific-demos.md
+  s_3ff65564f1c3bc::t_d630d966ed86ba 12,21,23-25,35-49,53,89-92,96-157
+scripts/real-demos/velox-points.ts
+  s_3ff65564f1c3bc::t_d630d966ed86ba 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "904afa3f4162c9bebcf1c204b575b32ceee626b8",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
