@@ -1,0 +1,35 @@
+benchmark/scientific/registered-tasks.ts
+  s_22743e60985eff::t_921a285b222404 68
+  s_22743e60985eff::t_757dd5d71fb8f2 1-67,69-73
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_41ae090bd31aff 9,113,139-140,142
+  s_22743e60985eff::t_f8b457b6e429a5 486-505
+benchmark/README.md
+  s_22743e60985eff::t_977791c2c9ac42 1255-1303
+benchmark/scientific/agent-eval.ts
+  s_22743e60985eff::t_41ae090bd31aff 206,227,229,232
+  s_22743e60985eff::t_12782021db49e1 9-11,54,72,75-76,80-83,89,128,139-143,185,188,190,255,269
+tests/helpers/registered-practice.ts
+  s_22743e60985eff::t_41634ceaf1b809 1-11,13-33,35,37-53,57-68,70-77,81-82,84-99,101-104,106-121
+  s_22743e60985eff::t_cad671b80f00c5 12,34,36,54-56,69,78-80,83,100,105
+benchmark/scientific/agent-tasks.ts
+  s_22743e60985eff::t_3dce4e00337294 4-9,112,121-122,134,138-140
+tests/measurement-eval.test.ts
+  s_22743e60985eff::t_33a5f23ffcb3ee 10-11,67-75,87-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8739ba9dcc651b494fffbea0c47e3452854a4f8a",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
