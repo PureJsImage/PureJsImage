@@ -190,7 +190,8 @@ export const startFourDStemExplorer = (): void => {
   let source: 'merlin' | 'practice' | 'local' = 'merlin'
   let map: Float64Array | undefined
   let applied: { roi: FourDStemWorkerRoi; reduction: 'sum' | 'mean' } | undefined
-  let pending: Extract<FourDStemRequestPayload, { type: 'detector-roi' }> | undefined
+  let pending: Extract<FourDStemRequestPayload, { type: 'detector-roi' | 'scan-roi' }> | undefined
+  let scanRegion: Extract<FourDStemRequestPayload, { type: 'scan-roi' }> | undefined
   let viewScale = 1
   let viewOffsetX = 0
   let viewOffsetY = 0
@@ -254,7 +255,7 @@ export const startFourDStemExplorer = (): void => {
     if (views.inert && !opening && request.type !== 'close') return
     const message = { version: 1 as const, sequence: nextSequence(), ...request }
     requestedCursor = request.type === 'cursor' ? [request.scanX, request.scanY] : cursor
-    pending = request.type === 'detector-roi' ? request : undefined
+    pending = request.type === 'detector-roi' || request.type === 'scan-roi' ? request : undefined
     if (parallaxSequence !== undefined && request.type !== 'parallax') {
       parallaxStatus.textContent = 'The preview was superseded. Run it again when ready.'
     }
@@ -264,6 +265,7 @@ export const startFourDStemExplorer = (): void => {
       exportsBar.inert = true
       latestEvidence = undefined
       applied = undefined
+      scanRegion = undefined
       map = undefined
       drag = undefined
       marker.hidden = true
@@ -418,15 +420,17 @@ export const startFourDStemExplorer = (): void => {
     }
     if (response.type === 'rendered') {
       if (response.target === 'navigation') {
+        if (pending?.type !== 'detector-roi') return
         applied = pending
         if (applied?.roi === merlinRing || applied?.roi === merlinDisk) setRing(applied.roi)
         showMap(response.view)
       } else {
         draw(diffraction, response.view)
         diffractionRange.textContent = rangeText(response.view)
-        detectorSummary.textContent = response.cursor
-          ? 'Native counts'
-          : `Scan region · ${scanReduction.value}`
+        scanRegion = pending?.type === 'scan-roi' ? pending : undefined
+        detectorSummary.textContent = scanRegion
+          ? `Scan region · ${scanRegion.reduction}`
+          : 'Native counts'
       }
       if (response.cursor !== undefined) {
         cursor = response.cursor
@@ -564,6 +568,7 @@ export const startFourDStemExplorer = (): void => {
             crop: { x: 35, y: 76, width: 12, height: 12 },
             cursor,
             detector: applied && { roi: applied.roi, reduction: applied.reduction },
+            scanRegion: scanRegion && { roi: scanRegion.roi, reduction: scanRegion.reduction },
             value: map?.[cursor[1] * scanSize[0] + cursor[0]],
           }
         : latestEvidence

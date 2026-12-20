@@ -90,14 +90,32 @@ test('draws detector and scan ROIs through bounded worker reductions', async ({ 
   await expect(page.locator('#stem-navigation-range')).not.toHaveText(originalNavigationRange ?? '')
   const originalDiffractionRange = await page.locator('#stem-diffraction-range').textContent()
   const navigation = page.locator('#stem-navigation')
-  await navigation.dragTo(navigation, {
+  // Change the next operation after the drag submits its mean, before the worker can reply.
+  await navigation.evaluate((canvas) => {
+    canvas.addEventListener(
+      'pointerup',
+      () => {
+        const control = document.getElementById('stem-scan-reduction')
+        if (control instanceof HTMLSelectElement) control.value = 'sum'
+      },
+      { once: true },
+    )
+  })
+  const region = {
     sourcePosition: { x: 100, y: 90 },
     targetPosition: { x: 420, y: 300 },
-  })
+  }
+  await navigation.dragTo(navigation, region)
   await expect(page.locator('#stem-status')).toContainText('bounded worker reads and tiles')
   await expect(page.locator('#stem-diffraction-range')).not.toHaveText(
     originalDiffractionRange ?? '',
   )
+  await expect(page.locator('#stem-scan-reduction')).toHaveValue('sum')
+  await expect(page.locator('#stem-detector-summary')).toHaveText('Scan region · mean')
+  const meanRange = await page.locator('#stem-diffraction-range').textContent()
+  await navigation.dragTo(navigation, region)
+  await expect(page.locator('#stem-detector-summary')).toHaveText('Scan region · sum')
+  await expect(page.locator('#stem-diffraction-range')).not.toHaveText(meanRange ?? '')
 })
 
 test('cancels stale interaction work and leaves the latest request visible', async ({ page }) => {
