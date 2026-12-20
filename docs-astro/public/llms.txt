@@ -34,11 +34,13 @@ Find a symptom or error in the [troubleshooting index](https://purejsimage.com/t
 Install `purejsimage@0.28.0` to use the [measurement CLI](https://purejsimage.com/cli/index.md). See `measurementGuides` in the [versioned JSON index](https://purejsimage.com/docs/v/0.28.0/index.json) for HTML and Markdown links.
 
 - [Inspect, plan and run a measurement](https://purejsimage.com/scientific/measurements/index.md) with `openMeasurement` from `purejsimage/analysis/measurements`. For Sentinel-2 NDVI use local SAFE files and check the masks. Budget both passes over the inputs for identity checks.
+- [Check a HeLa height difference or two apple spectra](https://purejsimage.com/demo-data/scientific/SOURCES.md). The GSF stores metres. The ENVI header omits wavelength units.
+- [Read original F656N pixel coordinates on a Hubble FITS cutout](https://purejsimage.com/demo-data/scientific/eagle/SOURCES.md) or [sum a Merlin detector ring](https://purejsimage.com/demo-data/scientific/merlin/SOURCES.md).
 - [Measure a Raman ratio in a Renishaw WDF map](https://purejsimage.com/scientific/raman/index.md) using two peaks and their background windows.
-- [Compare a Bruker BCF map with its EDS spectrum](https://purejsimage.com/scientific/eds/index.md). A stored spectrum alone cannot supply a spatial map.
+- [Inspect an Apollo 17 BCF image and its stored spectrum](https://purejsimage.com/scientific/eds/index.md). A stored spectrum alone cannot supply a spatial map.
 - [Align a microscope image and a count map](https://purejsimage.com/scientific/registered/index.md) with `purejsimage/analysis/measurements/registered`. Check landmark errors, native indices and saved results.
-- [Stream patches and stitch predictions](https://purejsimage.com/scientific/patches/index.md) with explicit spacing, validity and overlap.
-- [Read EDAX SPD, SPC and IPR](https://purejsimage.com/scientific/edax/index.md) and repeat a region measurement on an Allende scan.
+- [Reassemble manual nucleus labels across patches](https://purejsimage.com/scientific/patches/index.md) with explicit spacing, validity and overlap.
+- [Compare two alloy spectra](https://purejsimage.com/scientific/edax/index.md) on an EDAX detector grid. The separate Allende example uses local files for registration.
 - [Read MLA xpoints and JKF](https://purejsimage.com/scientific/mla-xpoints/index.md) and preserve repeated observations.
 - [Choose calibrated spectral windows](https://purejsimage.com/scientific/spectral-windows/index.md) with `prepareSpectralWindows` from `purejsimage/scientific`. Compare ENVI BIP, BIL and BSQ layouts.
 - [Read fibTOF peaks](https://purejsimage.com/scientific/tofwerk/index.md) and check a sputter depth profile at a single pixel.
