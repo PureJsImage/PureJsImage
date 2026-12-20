@@ -1,6 +1,9 @@
 import { isDedicatedWorkerMessage } from '../worker-message.ts'
 import {
   chunkLimit,
+  dendritesBytes,
+  dendritesCompressed,
+  dendritesFile,
   folderPayloadLimit,
   memoryPayloadLimit,
   type StackPhase,
@@ -21,9 +24,34 @@ const text = (key: string, value: string) => {
   control(key, HTMLElement).textContent = value
 }
 const number = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 8 })
+const position = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 5 })
 const integer = new Intl.NumberFormat('en-US')
 const bytes = (n: number) => `${integer.format(n)} B`
 const phases: StackPhase[] = ['identify', 'write', 'verify']
+type Example = 'leica' | 'practice'
+const initialExample = (): Example =>
+  new URL(location.href).searchParams.get('sample') === 'practice' ? 'practice' : 'leica'
+
+async function fetchExample(kind: Example, signal: AbortSignal) {
+  const leica = kind === 'leica'
+  const response = await fetch(leica ? dendritesFile : '/measurements/v1/channels.lif', { signal })
+  if (!response.ok || !response.body) throw new Error('Missing example.')
+  const data = new Uint8Array(leica ? dendritesCompressed : 2419)
+  const reader = response.body.getReader()
+  let length = 0
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    if (length + value.length > data.length) {
+      await reader.cancel()
+      throw new Error('Oversized example.')
+    }
+    data.set(value, length)
+    length += value.length
+  }
+  if (length !== data.length) throw new Error('Incomplete example.')
+  return new File([data], leica ? 'dendrites.lif.gz' : 'channels.lif')
+}
 
 function progress(phase: StackPhase, completed: number, total: number) {
   const bar = control(phase, HTMLProgressElement)
@@ -78,6 +106,7 @@ function supportsFolders(host: Window): host is Window & FolderPicker {
 export function startStackConversion() {
   const open = control('open', HTMLButtonElement)
   const example = control('example', HTMLButtonElement)
+  const dendrites = control('dendrites', HTMLButtonElement)
   const file = control('file', HTMLInputElement)
   const candidate = control('candidate', HTMLInputElement)
   const dataset = control('dataset', HTMLSelectElement)
@@ -97,6 +126,8 @@ export function startStackConversion() {
   const download = control('download', HTMLAnchorElement)
   const status = control('status', HTMLElement)
   const canvas = control('preview', HTMLCanvasElement)
+  const probe = control('probe', HTMLOutputElement)
+  const marker = control('marker', HTMLElement)
   const settings = control('settings', HTMLFieldSetElement)
   const selectors = control('source-controls', HTMLFieldSetElement)
   const canPick = supportsFolders(window)
@@ -106,7 +137,9 @@ export function startStackConversion() {
   let view: StackView | undefined
   let busy = false
   let paused = false
-  let sample: File | undefined
+  const samples = new Map<Example, File>()
+  let sample: Example | undefined
+  let cursor: { x: number; y: number } | undefined
   let fetching: AbortController | undefined
   let checking = false
   let pendingEdit = false
@@ -145,7 +178,7 @@ export function startStackConversion() {
       : 'ZIP limit of 12 MiB of chunks in a 16 MiB memory store.'
     text('budget', reason || limit)
     selectors.disabled = settings.disabled = busy || paused || !view
-    open.disabled = example.disabled = busy || paused
+    open.disabled = example.disabled = dendrites.disabled = busy || paused
     run.disabled = pause.disabled =
       busy || paused || !view?.allowed || pendingEdit || Boolean(reason)
     run.hidden = pause.hidden = busy || paused
@@ -163,15 +196,54 @@ export function startStackConversion() {
     text('max', range.max)
   }
 
+  function moveTo(x: number, y: number) {
+    const preview = view?.preview
+    if (!preview || !(preview.values instanceof Uint8Array)) return
+    const { width, height, values } = preview
+    x = Math.max(0, Math.min(width - 1, x))
+    y = Math.max(0, Math.min(height - 1, y))
+    cursor = { x, y }
+    const end = Math.min(width, x + 4)
+    const row = values.subarray(y * width + x, y * width + end)
+    marker.style.left = `${((x + 0.5) / width) * 100}%`
+    marker.style.top = `${((y + 0.5) / height) * 100}%`
+    probe.value = `x ${x}${row.length > 1 ? `–${end - 1}` : ''}, y ${y} · ${row.join(', ')}`
+  }
+
+  canvas.onclick = (event) => {
+    const box = canvas.getBoundingClientRect()
+    moveTo(
+      Math.floor(((event.clientX - box.left) * canvas.width) / box.width),
+      Math.floor(((event.clientY - box.top) * canvas.height) / box.height),
+    )
+  }
+  canvas.onkeydown = (event) => {
+    if (!cursor) return
+    const { x, y } = cursor
+    if (event.key === 'ArrowLeft') moveTo(x - 1, y)
+    else if (event.key === 'ArrowRight') moveTo(x + 1, y)
+    else if (event.key === 'ArrowUp') moveTo(x, y - 1)
+    else if (event.key === 'ArrowDown') moveTo(x, y + 1)
+    else if (event.key === 'Home')
+      moveTo(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2))
+    else return
+    event.preventDefault()
+  }
+
   function display(current: StackView) {
     const { plan, preview } = current
     dataset.replaceChildren(
       ...current.datasets.map(
         (item) =>
-          new Option(item.id === item.name ? item.id : `${item.id} · ${item.name}`, item.id),
+          new Option(
+            item.id === item.name || sample === 'leica' ? item.id : `${item.id} · ${item.name}`,
+            item.id,
+          ),
       ),
     )
     dataset.value = current.dataset
+    if (sample === 'leica')
+      text('source', `${current.datasets[0]?.name} · Extract · ${bytes(dendritesBytes)}`)
     text('shape', current.shape)
     showFields(current)
     channel.disabled = depth.disabled = !plan
@@ -196,41 +268,65 @@ export function startStackConversion() {
     width.valueAsNumber = plan.chunks[3]
     const [channels, planes, rows, cols] = plan.shape
     text('layout', `${plan.shape.join(' × ')} · ${plan.dtype} · uncompressed`)
-    const unit = lengthUnit(plan.spaceUnits[0])
     const z = plan.source.axes.find((a) => a.id === 'z')?.coordinates
     if (z?.type !== 'linear') throw new Error('Expected a calibrated Z axis.')
+    const unit = lengthUnit(plan.spaceUnits[0])
+    const micrometers = unit === 'm' && Math.abs(z.step) < 0.001
+    const zValue = (value: number) =>
+      micrometers ? `${position.format(value * 1e6)} µm` : `${number.format(value)} ${unit}`
     const channelAxis = plan.source.axes.find((a) => a.id === plan.channelAxis)
-    channel.replaceChildren(...plan.channels.map((item, i) => new Option(item.label, String(i))))
+    channel.replaceChildren(
+      ...plan.channels.map(
+        (item, i) =>
+          new Option(
+            sample === 'leica' ? item.label.replace(/^Leica\//u, '') : item.label,
+            String(i),
+          ),
+      ),
+    )
     channel.value = String(current.channel)
     depth.replaceChildren(
       ...Array.from(
         { length: planes },
-        (_, i) => new Option(`${i} · ${number.format(z.origin + i * z.step)} ${unit}`, String(i)),
+        (_, i) => new Option(`${i} · ${zValue(z.origin + i * z.step)}`, String(i)),
       ),
     )
     depth.value = String(current.depth)
     const out = plan.reverseZ ? planes - 1 - current.depth : current.depth
-    text(
-      'z-before',
-      `Plane ${current.depth} · ${number.format(z.origin + current.depth * z.step)} ${unit}`,
-    )
-    text(
-      'z-after',
-      `Plane ${out} · ${number.format(plan.translation[1] + out * plan.scale[1])} ${unit}`,
-    )
+    text('z-before', `Plane ${current.depth} · ${zValue(z.origin + current.depth * z.step)}`)
+    text('z-after', `Plane ${out} · ${zValue(plan.translation[1] + out * plan.scale[1])}`)
     text(
       'calibration',
       `Z origin ${number.format(z.origin)} → ${number.format(plan.translation[1])} ${unit}. Step ${number.format(z.step)} → ${number.format(plan.scale[1])} ${unit}. ${plan.reverseZ ? 'Planes reverse to preserve physical positions.' : 'Plane order is unchanged.'}`,
     )
     const valueUnit = channelAxis?.entries?.[current.channel]?.unit
-    const axes = `X (${lengthUnit(plan.spaceUnits[2])}) · Y (${lengthUnit(plan.spaceUnits[1])})`
+    const native = preview.values instanceof Uint8Array
+    const axes = native
+      ? `Channel ${current.channel} · Z ${current.depth}`
+      : `X (${lengthUnit(plan.spaceUnits[2])}) · Y (${lengthUnit(plan.spaceUnits[1])})`
     const name = plan.channels[current.channel]?.label
     text('values', `${axes} · ${name} · ${valueUnit ? `Values in ${valueUnit}` : 'Raw samples'}`)
     const crop = preview.width < cols || preview.height < rows ? 'Top-left crop' : 'Full plane'
-    text(
-      'grid-note',
-      `${crop} · ${preview.width} × ${preview.height} samples. Colors scale to this plane. Blank pixels have no finite value.`,
-    )
+    marker.hidden = probe.hidden = !native
+    if (native) {
+      control('figure', HTMLElement).style.setProperty(
+        '--ratio',
+        String(preview.width / preview.height),
+      )
+      canvas.tabIndex = 0
+      if (!cursor) moveTo(Math.floor(preview.width / 2), Math.floor(preview.height / 2))
+      else moveTo(cursor.x, cursor.y)
+      text(
+        'grid-note',
+        'Tap or use the arrow keys to read up to four samples starting at the ring. Home returns to the center. Square-root contrast affects only the preview.',
+      )
+    } else {
+      canvas.removeAttribute('tabindex')
+      text(
+        'grid-note',
+        `${crop} · ${preview.width} × ${preview.height} samples. Colors scale to this plane. Blank pixels have no finite value.`,
+      )
+    }
     paint()
     const raw =
       channels * planes * rows * cols * (plan.chunkBytes / (plan.chunks[2] * plan.chunks[3]))
@@ -246,8 +342,12 @@ export function startStackConversion() {
 
   function finished(reply: Extract<StackReply, { status: 'finished' }>) {
     const output = reply.archive ? 'ZIP ready.' : 'Saved in your folder.'
+    const compared =
+      view?.plan && reply.matches < view.plan.shape.reduce((a, b) => a * b, 1)
+        ? `${integer.format(reply.matches)} reopened samples matched the preview at channel ${view.channel}, Z ${view.depth}.`
+        : `${reply.matches} reopened samples matched.`
     notify(
-      `${reply.verified} chunks verified. ${reply.matches} reopened samples matched. ${bytes(reply.bytes)} in total. ${output}`,
+      `${reply.verified} chunks verified. ${compared} ${bytes(reply.bytes)} of Zarr data. ${output}`,
       'complete',
     )
     text(
@@ -268,6 +368,7 @@ export function startStackConversion() {
     busy = false
     paused = reply.status === 'stopped' && reply.checkpoint
     if (reply.status === 'inspected') {
+      if (view?.dataset !== reply.view.dataset) cursor = undefined
       view = reply.view
       pendingEdit = false
       display(view)
@@ -275,7 +376,10 @@ export function startStackConversion() {
       notify('')
     } else if (reply.status === 'finished') finished(reply)
     else {
-      if (checking && !view) text('source', 'No file open')
+      if (checking && !view) {
+        if (sample) samples.delete(sample)
+        text('source', sample ? 'No file open. Select the example again to retry.' : 'No file open')
+      }
       if (checking && view) {
         pendingEdit = false
         strict.checked = !view.report
@@ -295,7 +399,10 @@ export function startStackConversion() {
   function send(request: StackRequest) {
     if (!worker) return
     busy = true
-    checking = request.action === 'inspect' || request.action === 'open'
+    checking =
+      request.action === 'inspect' ||
+      request.action === 'open' ||
+      request.action === 'open-dendrites'
     controls()
     try {
       worker.postMessage(request)
@@ -308,8 +415,35 @@ export function startStackConversion() {
     }
   }
 
-  function showFile(input: File, isSample: boolean) {
+  function reset(kind?: Example) {
     worker?.terminate()
+    worker = undefined
+    sample = kind
+    const url = new URL(location.href)
+    if (kind) url.searchParams.set('sample', kind)
+    else url.searchParams.delete('sample')
+    history.replaceState(history.state, '', url)
+    view = undefined
+    pendingEdit = false
+    clearOutput()
+    strict.checked = true
+    folder.checked = false
+    channel.replaceChildren()
+    dataset.replaceChildren()
+    depth.replaceChildren()
+    height.value = width.value = ''
+    control('fields', HTMLElement).replaceChildren()
+    control('figure', HTMLElement).hidden = control('z', HTMLElement).hidden = true
+    for (const key of ['layout', 'shape', 'decision', 'total', 'grid-note', 'calibration'])
+      text(key, '')
+    clearCosts()
+    dendrites.setAttribute('aria-pressed', String(kind === 'leica'))
+    example.setAttribute('aria-pressed', String(kind === 'practice'))
+    control('credit', HTMLElement).hidden = kind !== 'leica'
+    download.download = kind === 'leica' ? 'dendrites.zarr.zip' : 'scan.zarr.zip'
+  }
+
+  function showFile(input: File) {
     const handle = new Worker(new URL('./conversion-worker.ts', import.meta.url), {
       type: 'module',
     })
@@ -328,47 +462,52 @@ export function startStackConversion() {
         message: 'The conversion worker stopped. Reopen the example or a compatible LIF.',
       })
     }
-    view = undefined
-    pendingEdit = false
-    clearOutput()
-    strict.checked = true
-    folder.checked = false
-    channel.replaceChildren()
-    dataset.replaceChildren()
-    depth.replaceChildren()
-    height.value = width.value = ''
-    control('fields', HTMLElement).replaceChildren()
-    control('figure', HTMLElement).hidden = control('z', HTMLElement).hidden = true
-    for (const key of ['layout', 'shape', 'decision', 'total', 'grid-note', 'calibration'])
-      text(key, '')
-    clearCosts()
-    text('source', `${isSample ? 'Synthetic example' : 'Local LIF'} · ${bytes(input.size)}`)
+    const real = sample === 'leica'
+    text(
+      'source',
+      real
+        ? 'Opening the single-series extract…'
+        : `${sample ? 'Synthetic example' : 'Local LIF'} · ${bytes(input.size)}`,
+    )
     notify('Inspecting the LIF header…')
-    send({ action: 'open', file: input })
+    send({ action: real ? 'open-dendrites' : 'open', file: input })
   }
 
-  async function loadExample() {
-    if (!sample) {
+  async function loadExample(kind: Example) {
+    reset(kind)
+    notify('')
+    let input = samples.get(kind)
+    if (!input) {
       busy = true
       controls()
-      fetching = new AbortController()
+      text('source', kind === 'leica' ? 'Loading dendrites · 1.53 MB…' : 'Loading practice data…')
+      const controller = new AbortController()
+      fetching = controller
       try {
-        const response = await fetch('/measurements/v1/channels.lif', { signal: fetching.signal })
-        if (!response.ok) throw new Error('Missing sample.')
-        const blob = await response.blob()
-        if (blob.size !== 2419) throw new Error('Unexpected LIF example size.')
-        sample = new File([blob], 'channels.lif')
+        input = await fetchExample(kind, controller.signal)
+        controller.signal.throwIfAborted()
+        samples.set(kind, input)
       } catch {
+        if (fetching !== controller) return
         busy = false
-        text('source', 'No file open')
-        notify('Cannot open the example. Retry or choose a local LIF.', 'error')
+        const cancelled = controller.signal.aborted
+        text(
+          'source',
+          cancelled ? 'Loading cancelled.' : 'Download failed. Select the example again to retry.',
+        )
+        notify(
+          cancelled
+            ? 'Loading cancelled. Choose an example or a local LIF.'
+            : 'Cannot open the example. Select it again to retry, or choose a local LIF.',
+          cancelled ? 'info' : 'error',
+        )
         controls()
         return
       } finally {
-        fetching = undefined
+        if (fetching === controller) fetching = undefined
       }
     }
-    showFile(sample, true)
+    showFile(input)
   }
 
   function selection(reset = false): StackSelection {
@@ -480,15 +619,20 @@ export function startStackConversion() {
   open.onclick = () => file.click()
   file.onchange = () => {
     const input = file.files?.item(0)
-    if (input) showFile(input, false)
+    if (input) {
+      reset()
+      showFile(input)
+    }
     file.value = ''
   }
-  example.onclick = () => void loadExample()
+  example.onclick = () => void loadExample('practice')
+  dendrites.onclick = () => void loadExample('leica')
   const resize = new ResizeObserver(paint)
   resize.observe(canvas)
   window.addEventListener('pagehide', () => {
     resize.disconnect()
     fetching?.abort()
+    fetching = undefined
     worker?.terminate()
     clearOutput()
   })
@@ -496,7 +640,7 @@ export function startStackConversion() {
     if (!event.persisted) return
     paused = false
     resize.observe(canvas)
-    void loadExample()
+    void loadExample(initialExample())
   })
-  void loadExample()
+  void loadExample(initialExample())
 }

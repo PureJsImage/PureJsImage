@@ -9,6 +9,7 @@ const stops = [
   [255, 229, 128],
 ]
 const colors = new Uint8ClampedArray(256 * 4)
+const byteColors = new Uint8ClampedArray(256 * 4)
 for (let i = 0; i < 256; i++) {
   const position = (i * (stops.length - 1)) / 255
   const index = Math.floor(position)
@@ -18,6 +19,22 @@ for (let i = 0; i < 256; i++) {
     colors[4 * i + k] = a + (b - a) * (position - index)
   }
   colors[4 * i + 3] = 255
+  // A fixed square-root stretch keeps dim branches visible across Z planes.
+  const value = Math.sqrt(i / 255)
+  byteColors[4 * i] = 5 + 250 * value ** 2
+  byteColors[4 * i + 1] = 13 + 242 * value
+  byteColors[4 * i + 2] = 26 + 215 * value
+  byteColors[4 * i + 3] = 255
+}
+
+// The card and the interactive canvas display the same channel samples.
+export function bytePlaneRgba(values: Uint8Array) {
+  const pixels = new Uint8ClampedArray(values.length * 4)
+  for (let i = 0; i < values.length; i++) {
+    const offset = 4 * (values[i] ?? 0)
+    for (let k = 0; k < 4; k++) pixels[4 * i + k] = byteColors[offset + k] ?? 0
+  }
+  return pixels
 }
 
 export const lengthUnit = (key: string) => {
@@ -49,6 +66,19 @@ function plotValue(n: number) {
 
 export function drawPlane(canvas: HTMLCanvasElement, plane: StackPreview, plan: OmeZarrStackPlan) {
   const { values, width, height } = plane
+  canvas.toggleAttribute('data-native', values instanceof Uint8Array)
+  if (values instanceof Uint8Array) {
+    canvas.width = width
+    canvas.height = height
+    const plot = canvas.getContext('2d')
+    if (!plot) throw new Error('A 2D canvas is required for the preview.')
+    plot.putImageData(new ImageData(bytePlaneRgba(values), width, height), 0, 0)
+    canvas.setAttribute(
+      'aria-label',
+      `Source XY plane, ${width} columns by ${height} rows. Use arrow keys to inspect samples. Home returns to the center.`,
+    )
+    return { min: '0', max: '255' }
+  }
   let min = Infinity
   let max = -Infinity
   for (const value of values) {

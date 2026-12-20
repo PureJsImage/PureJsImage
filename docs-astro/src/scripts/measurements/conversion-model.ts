@@ -10,6 +10,19 @@ export const memoryPayloadLimit = 12 * 1024 * 1024
 export const folderPayloadLimit = 512 * 1024 * 1024
 export const chunkLimit = 4090
 
+export const dendritesFile = '/demo-data/scientific/leica/dendrites.lif.gzip'
+export const dendritesBytes = 7_348_999
+export const dendritesCompressed = 1_525_551
+export const dendritesHash = '4c607c4d45d4cf10602bf78119bba5df1d133a6be568ebdbbe96cde0c9780d16'
+export const dendritesCredit = `© Peter Zentis, University of Cologne (2022).
+Leica lif-file which does not open well with bioformats. Zenodo.
+https://doi.org/10.5281/zenodo.6606445
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+PureJsImage extracted MemBlock_2642 from Project007.lif into a new LIF.
+The four channels and seven planes are unchanged. Other series, attachments,
+timestamps and project details were removed.
+`
+
 export interface StackSelection {
   readonly dataset: string
   readonly channel: number
@@ -18,7 +31,7 @@ export interface StackSelection {
 }
 
 export type StackRequest =
-  | { readonly action: 'open'; readonly file: File }
+  | { readonly action: 'open' | 'open-dendrites'; readonly file: File }
   | { readonly action: 'inspect'; readonly selection: StackSelection }
   | {
       readonly action: 'start'
@@ -32,7 +45,7 @@ export type StackRequest =
 export interface StackPreview {
   readonly width: number
   readonly height: number
-  readonly values: Float64Array
+  readonly values: Uint8Array | Float64Array
 }
 
 export interface StackView {

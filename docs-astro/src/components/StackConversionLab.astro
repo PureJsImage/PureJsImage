@@ -1,3 +1,6 @@
+---
+import { dendritesFile } from '../scripts/measurements/conversion-model.ts'
+---
 <section class="stack-lab" id="conversion-lab" aria-labelledby="stack-title">
   <header class="stack-toolbar">
     <div class="source-id">
@@ -9,11 +12,17 @@
       </svg>
       <div>
         <h2 id="stack-title">Leica LIF conversion lab</h2>
-        <p id="stack-source">Opening the synthetic example…</p>
+        <p id="stack-source">Opening the selected stack…</p>
+        <p id="stack-credit" class="note" hidden>
+          <a href="https://doi.org/10.5281/zenodo.6606445">© Peter Zentis, University of Cologne</a>
+          · <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>
+          · <a href="#project007-source">Source and changes</a>
+        </p>
       </div>
     </div>
     <div class="actions">
-      <button class="quiet" id="stack-example" type="button" disabled>Use example</button>
+      <button id="stack-dendrites" type="button" disabled>Dendrites (1.53&nbsp;MB)</button>
+      <button class="quiet" id="stack-example" type="button" disabled>Practice data</button>
       <button id="stack-open" type="button" disabled>Open local LIF</button>
       <input hidden type="file" id="stack-file" accept=".lif" aria-label="Local Leica file" />
     </div>
@@ -32,7 +41,11 @@
         </div>
       </fieldset>
       <figure class="plane" id="stack-figure" hidden>
-        <canvas id="stack-preview" role="img" aria-label="Loading XY plane"></canvas>
+        <output id="stack-probe" hidden></output>
+        <div class="image">
+          <canvas id="stack-preview" role="img" aria-label="Loading XY plane"></canvas>
+          <span id="stack-marker" aria-hidden="true" hidden></span>
+        </div>
         <figcaption>
           <div class="ramp"><span id="stack-min"></span><span class="scale"></span><span id="stack-max"></span></div>
           <div id="stack-values"></div>
@@ -112,7 +125,8 @@
   </details>
   <footer>
     <span>Your LIF stays in this browser. Reloading clears the checkpoint.</span>
-    <a href="/measurements/v1/channels.lif" download>Download sample LIF</a>
+    <a href={dendritesFile} download="dendrites.lif.gz">Dendrites LIF · gzip</a>
+    <a href="/measurements/v1/channels.lif" download>Practice LIF</a>
   </footer>
 </section>
 
@@ -178,14 +192,26 @@
   .stack-lab :focus-visible { scroll-margin-top: 5rem; }
   button, a.primary { display: inline-flex; align-items: center; justify-content: center; font-weight: 650; cursor: pointer; text-decoration: none; }
   .quiet { color: var(--accent); border-color: transparent; }
+  button[aria-pressed="true"] { background: var(--brand-soft); color: var(--accent); border-color: var(--accent); }
   button:not(:disabled):hover, .primary:hover { border-color: var(--accent); text-decoration: underline; }
   .stack-lab .primary { background: #5942d9; color: white; border-color: transparent; }
   button:disabled, .stack-lab button.primary:disabled { cursor: not-allowed; background: var(--surface-soft); color: var(--text-faint); border-color: var(--line); }
   .plane { padding: 16px; border-radius: 12px; background: #101629; color: #f0f4ff; }
-  .plane canvas { width: 100%; height: auto; display: block; aspect-ratio: 1.85; }
+  .image { position: relative; margin-inline: auto; }
+  .plane canvas { width: 100%; height: auto; display: block; }
+  .plane canvas:not([data-native]) { aspect-ratio: 1.85; }
+  .image:has([data-native]) { max-width: min(390px, calc(390px * var(--ratio, 1))); }
+  canvas[data-native] { cursor: crosshair; }
+  #stack-marker {
+    position: absolute; width: 15px; height: 15px; border: 1.5px solid #fff197;
+    border-radius: 50%; box-shadow: 0 0 0 1px #081127; transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  #stack-probe { display: block; margin-bottom: 10px; text-align: center; color: #fff197; font: 650 14px/1.4 var(--font-mono); }
   .plane figcaption { display: grid; gap: 6px; font-family: var(--font-mono); font-size: 12px; color: #d2dcee; text-align: center; margin-top: 10px; }
   .ramp { display: flex; align-items: center; gap: 10px; color: #f8fbff; }
   .scale { flex: 1; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #433293, #3263b6, #079896, #8bd670, #ffe580); }
+  .plane:has([data-native]) .scale { background: linear-gradient(90deg, #050d1a, #154a50 6.25%, #448685 25%, #92c2bb 56.25%, #fffff1); }
   .z-map { justify-content: space-between; gap: 12px; border-block: 1px solid var(--line); padding-block: 10px; }
   .z-map div { display: grid; gap: 3px; }
   .z-map span { color: var(--text-soft); font-size: 12px; }
@@ -223,6 +249,12 @@
     .stack-inspection { border-right: none; border-bottom: 1px solid var(--line); }
     .plane canvas { max-width: 540px; margin: auto; }
     .stack-toolbar, footer, details { padding-inline: 16px; }
+  }
+  @container (max-width: 660px) {
+    .stack-inspection .plane:has([data-native]) { grid-row: 1; }
+    .stack-toolbar .actions { width: 100%; display: grid; gap: 6px; grid-template-columns: 1.2fr 1fr 1fr; }
+    .stack-toolbar button { padding: 6px 4px; font-size: 13px; }
+    .source-id svg { display: none; }
   }
   @container (max-width: 440px) {
     .inputs:not(.tile) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
