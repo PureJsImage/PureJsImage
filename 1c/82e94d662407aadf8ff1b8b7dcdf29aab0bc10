@@ -1,0 +1,25 @@
+docs-astro/src/scripts/measurements/alloy.ts
+  s_3ff65564f1c3bc::t_1f50ff3ef2bc19 49
+docs-astro/src/scripts/measurements/alloy-data.ts
+  s_3ff65564f1c3bc::t_1f50ff3ef2bc19 37-40,49-50,58-65,70,125-132,136-143,158
+  s_3ff65564f1c3bc::t_fa9c01b65fe92f 133
+tests/alloy-demo.test.ts
+  s_3ff65564f1c3bc::t_a73c24aad90f10 3,39-50,55-56
+  s_3ff65564f1c3bc::t_ee456394822f92 20,32-38,51-54,57-62,81-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c82e94d662407aadf8ff1b8b7dcdf29aab0bc10",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
