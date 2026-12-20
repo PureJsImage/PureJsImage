@@ -1,0 +1,129 @@
+scripts/check-package-types.ts
+  s_22743e60985eff::t_2827ccb22416bc 328,683
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_7cfb3d860949b8 9,85,216-217,345-347,353-363,410-412,415-438,551-552,555-556
+benchmark/scientific-readers/registry.ts
+  s_22743e60985eff::t_453e88b7d04bd1 125
+  s_22743e60985eff::t_2827ccb22416bc 250
+examples/registered-measurements/peaks.ts
+  s_22743e60985eff::t_51225bb0e53b9c 1-3,6-9,13,15,17,20-27,29-34,36-47,49,52-55,57-59
+  s_22743e60985eff::t_b1000e13f063ee 4-5,10-12,14,16,18-19,28,35,48,50-51,56
+browser-tests/site/measurement-discovery.spec.ts
+  s_22743e60985eff::t_8fa2794ceb8620 11
+docs-astro/src/data/measurement-guides.ts
+  s_22743e60985eff::t_8fa2794ceb8620 63-68,128
+  s_22743e60985eff::t_560a086766a0b4 62
+browser-tests/scientific-spectral-windows.pw.ts
+  s_22743e60985eff::t_ce0f66deb434e0 29,114,129-130
+  s_22743e60985eff::t_ae871c3f32b89e 103-113,115-128,131-135
+  s_22743e60985eff::t_c246c956df4a26 136-137
+tests/scientific-tofwerk.test.ts
+  s_22743e60985eff::t_34efed6cda954c 93-94,130-133
+  s_22743e60985eff::t_32b815b3d55e54 1-2,7,18,24,34,38,46,59,69-70,92,97-100,102,109-111,120,123-124,135-136,140,149-150
+  s_22743e60985eff::t_453e88b7d04bd1 3-6,8-17,19-23,25-33,35-37,39-45,47-58,60-68,71-91,95-96,101,103-108,112-119,121-122,125-129,134,137-139,141-148
+docs-astro/src/pages/scientific/tofwerk.astro
+  s_22743e60985eff::t_e74a409735bb1e 1-4
+src/analysis/measurements/cli.ts
+  s_22743e60985eff::t_34efed6cda954c 29,162,164-166
+package.json
+  s_22743e60985eff::t_2827ccb22416bc 660-664
+src/scientific/readers/all.ts
+  s_22743e60985eff::t_2827ccb22416bc 19
+docs-astro/src/data/measurement-pages.ts
+  s_22743e60985eff::t_8fa2794ceb8620 14
+browser-tests/scientific.pw.ts
+  s_22743e60985eff::t_2827ccb22416bc 263
+docs-astro/src/pages/scientific.astro
+  s_22743e60985eff::t_8fa2794ceb8620 432
+docs/measurement-tofwerk.md
+  s_22743e60985eff::t_729a5077509d41 1-43
+tests/capability-manifest.test.ts
+  s_22743e60985eff::t_2827ccb22416bc 276
+  s_22743e60985eff::t_453e88b7d04bd1 94,145
+docs/measurement-cli.md
+  s_22743e60985eff::t_8fa2794ceb8620 120-121
+tests/measurement-cli.test.ts
+  s_22743e60985eff::t_34efed6cda954c 65,81,83-84
+  s_22743e60985eff::t_c0af0366230df5 66-80,82
+benchmark/scientific-readers/catalog.ts
+  s_22743e60985eff::t_453e88b7d04bd1 607-612
+tests/project-contract.test.ts
+  s_22743e60985eff::t_2827ccb22416bc 952,1110,1425
+benchmark/scientific-readers/workloads.ts
+  s_22743e60985eff::t_2827ccb22416bc 873-887
+  s_22743e60985eff::t_25cb2dbaf499cb 872
+scripts/measurement-site-samples.ts
+  s_22743e60985eff::t_8fa2794ceb8620 155
+docs-astro/src/data/format-overview.json
+  s_22743e60985eff::t_ae871c3f32b89e 280
+scripts/render-documentation.ts
+  s_22743e60985eff::t_8fa2794ceb8620 1015
+tests/generated/capability-expectations.json
+  s_22743e60985eff::t_ae871c3f32b89e 1509-1513
+  s_22743e60985eff::t_89d8efad8671a9 1499-1508,1514-1515
+tests/hdf5-dialect-probe.test.ts
+  s_22743e60985eff::t_37793aab7e6cdf 189-191,194-200
+  s_22743e60985eff::t_453e88b7d04bd1 192-193
+scripts/render-scientific-browser-reader-catalog.ts
+  s_22743e60985eff::t_2827ccb22416bc 172
+src/analysis/registered/node.ts
+  s_22743e60985eff::t_c0af0366230df5 79-90,109
+  s_22743e60985eff::t_34efed6cda954c 91
+benchmark/scientific/run-hdf5-windows.ts
+  s_22743e60985eff::t_a8ba397fe92b9a 48-49,52,56-70,153-158
+  s_22743e60985eff::t_792344fa064358 1,16,42-47,50-51,53-55,71,161,419-422,460
+tests/docs-reference.test.ts
+  s_22743e60985eff::t_2827ccb22416bc 62,87
+tests/fixtures/scientific-containers/README.md
+  s_22743e60985eff::t_37793aab7e6cdf 14
+tsconfig.json
+  s_22743e60985eff::t_8fa2794ceb8620 175
+scripts/bundle-size.ts
+  s_22743e60985eff::t_8fa2794ceb8620 755
+docs-astro/public/llms.txt
+  s_22743e60985eff::t_8fa2794ceb8620 44,935
+src/scientific/readers/tofwerk.ts
+  s_22743e60985eff::t_899f57f7893537 1-15,17-29,32-35,37-39,43-47,59-60,64-66,68-70,72-73,75-87,91-114,117-122,128-147,151-161,168-181,183-184,187-192,194-264,266-302,304
+  s_22743e60985eff::t_0a9dde8915428b 148-150
+  s_22743e60985eff::t_37793aab7e6cdf 50-51,55,57-58,61,67,74,127
+  s_22743e60985eff::t_34efed6cda954c 265
+  s_22743e60985eff::t_453e88b7d04bd1 52-54,56,62-63,123-126,162-167,193
+  s_22743e60985eff::t_137c2b20c1d3b5 16,30-31,36,40-42,48-49,71,88-90,115-116,182,185-186,303,305
+docs-astro/src/pages/api.astro
+  s_22743e60985eff::t_8fa2794ceb8620 476
+scripts/registered-site-samples.ts
+  s_22743e60985eff::t_8fa2794ceb8620 87,100
+capabilities/manifest.json
+  s_22743e60985eff::t_ce0f66deb434e0 879-883
+  s_22743e60985eff::t_2827ccb22416bc 869-878,884-885
+  s_22743e60985eff::t_bd1e1b5c3e6ef1 868
+docs-astro/public/capabilities.json
+  s_22743e60985eff::t_ae871c3f32b89e 8930-8934
+  s_22743e60985eff::t_0220b4ec4cf2e4 8919-8929,8935-8936
+README.md
+  s_22743e60985eff::t_4c834b61293012 19,82,95,1712,1870,1878,1897
+benchmark/generated/package-metrics.json
+  s_22743e60985eff::t_d27090afc1cd21 179,329,724-731,2453-2467,3870,3873,3876
+docs-astro/src/data/documentation-data.json
+  s_22743e60985eff::t_bba26c1d1b8d73 9,170,223-225,248,1440-1458
+docs-astro/src/data/package-metrics.json
+  s_22743e60985eff::t_d6eb1d2b3f08e2 179,329,724-731,2453-2467,3870,3873,3876
+src/scientific/browser-reader-catalog.generated.ts
+  s_22743e60985eff::t_627b0f9d29fded 83-85,992-1012,2840
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f071785987994de95ee83a509bb48132d212bbc1",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
