@@ -403,7 +403,10 @@ export async function scan(
   return (await scanInputs(files, options)).inventory
 }
 /** Use the lower middle index for a gallery, only when a single X/Y dataset is known. */
-export function thumbnailSelection(entry: InventoryEntry, width: number) {
+export function thumbnailSelection(
+  entry: Pick<Inspection, 'datasets' | 'datasetCount' | 'image' | 'status'>,
+  width: number,
+) {
   const dataset = entry.datasets[0]
   if (
     entry.status !== 'open' ||

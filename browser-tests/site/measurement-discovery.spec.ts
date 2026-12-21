@@ -148,3 +148,34 @@ test('serve every sample with the published length and digest', async ({ request
     })
   }
 })
+
+test('inspect a local height and recover a sample pair without silently fetching its data', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname
+    if (path.endsWith('square.bin') || path.endsWith('square.hdr')) requests.push(path)
+  })
+  await page.goto('/')
+  await page.locator('main a[href="/tools/image-inspector/"]').first().click()
+  await page
+    .locator('#pick-files')
+    .setInputFiles('docs-astro/public/demo-data/scientific/hela/hela-z.gsf')
+  await expect(page.locator('#difference')).toBeVisible()
+  await expect(page.locator('#credits')).toBeHidden()
+  await page.locator('#reset').click()
+  await page.locator('[data-sample="header"]').click()
+  await expect(page.locator('#recover')).toBeVisible()
+  expect(requests).toEqual(['/demo-data/scientific/apple/square.hdr'])
+  await page.locator('#recover').click()
+  await expect(page.locator('#native-0')).toHaveText('3.973908')
+  await expect(page.locator('#difference')).toBeHidden()
+  await page.locator('#index-channel').fill('35')
+  await page.locator('#index-channel').press('Tab')
+  await expect(page.locator('#native-0')).toHaveText('0.9046311')
+  await page.locator('[data-code=cli]').click()
+  await expect(page.locator('#snippet')).toContainText(
+    'extract square.hdr --at channel=35 --point 8,12',
+  )
+})

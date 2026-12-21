@@ -2753,5 +2753,7 @@ public entry points and checks. Keep the image executor, scientific registry
 and geographic readers separate. Persist only data and verified identities.
 
 - [x] Map Velox image rows and columns independently of detector streams.
-- [ ] Share portable inspection, display and native selections across the CLI and website.
+- [x] Share portable inspection, display and native selections across the CLI and website.
+      The packed consumers agree on the selected samples and decoded pixels for
+      Old Faithful, HeLa, the apple ENVI pair and the Leica LIF stack.
 - [ ] Check bounded inventories, companion binding and explicit local reopening in Science.
