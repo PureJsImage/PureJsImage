@@ -307,7 +307,8 @@ try {
         : measurementJson(result)
   process.stdout.write(`${json}\n`)
   if ('verified' in result && result.verified === false) process.exitCode = 1
-  if ('status' in result && result.status !== 'open') process.exitCode = 2
+  // A registered measurement may successfully report MISSING_ALIGNMENT.
+  if ('status' in result && 'code' in result && result.status !== 'open') process.exitCode = 2
 } catch (error) {
   const aborted = cancellation.signal.aborted
   const code = aborted ? 'ABORTED' : error instanceof ImageError ? error.code : 'IO_ERROR'

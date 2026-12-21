@@ -175,6 +175,10 @@ wavelength units = nm
       const path = join(directory, 'local.bcf')
       const args = ['--reader', 'bcf', '--input', path]
       const recipe = ['--request', 'examples/verified-measurements/eds.json']
+      await writeFile(path, data)
+      expect(success('inspect', ...args, '--registered')).toMatchObject({
+        status: 'MISSING_ALIGNMENT',
+      })
       await writeFile(path, sparseBcf(data))
       const reason = 'BCF maps require complete rows'
       expect(success('inspect', ...args)).toMatchObject({
