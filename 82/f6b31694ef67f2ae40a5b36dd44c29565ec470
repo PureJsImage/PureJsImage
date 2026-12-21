@@ -1,0 +1,31 @@
+docs/architecture/application-platform.md
+  s_04e387c976f880::t_7a107cb10b16e1 2759-2761
+docs/inspect-preview-scan.md
+  s_04e387c976f880::t_d1139031a2ac04 511,978,990,997,1004,1010,1025
+  s_04e387c976f880::t_e3d9d8e117f55f 437,445-449
+  s_04e387c976f880::t_90f8fa76e53d89 472-482
+  s_04e387c976f880::t_cac6c5fa835306 19-21,457-460
+  s_04e387c976f880::t_4efe0ccae5b550 944,952,958
+  s_04e387c976f880::t_7a107cb10b16e1 12-18,90-126
+  s_04e387c976f880::t_ba0a0f60ead774 378-436,438-444,450-456,461-470
+  s_04e387c976f880::t_7461ca96d82f3e 926,932,938
+  s_04e387c976f880::t_6e4b18a625c690 1033,1038,1045
+  s_04e387c976f880::t_bc8e96e8d8c284 1051
+  s_04e387c976f880::t_fa4500f6f6008f 127,471
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "82f6b31694ef67f2ae40a5b36dd44c29565ec470",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
