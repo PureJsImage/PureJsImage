@@ -3,10 +3,30 @@ import ToolLayout from '../../layouts/ToolLayout.astro'
 import '../../styles/image-inspector.css'
 
 const examples = [
-  { id:'photo', title:'Old Faithful', detail:'JPEG thumbnail', image:'/demo-data/old-faithful-preview.jpg' },
-  { id:'hela', title:'HeLa height map', detail:'GSF measurement', image:'/demo-data/scientific/hela/thumb.webp' },
-  { id:'header', title:'Apple spectrum', detail:'Missing ENVI data', image:'/demo-data/scientific/apple/thumb.webp' },
-  { id:'leica', title:'Dendrite stack', detail:'7 planes in a LIF', image:'/demo-data/scientific/leica/thumb.webp' },
+  {
+    id: 'photo',
+    title: 'Old Faithful',
+    detail: 'JPEG thumbnail',
+    image: '/demo-data/old-faithful-preview.jpg',
+  },
+  {
+    id: 'hela',
+    title: 'HeLa height map',
+    detail: 'GSF measurement',
+    image: '/demo-data/scientific/hela/thumb.webp',
+  },
+  {
+    id: 'header',
+    title: 'Apple spectrum',
+    detail: 'Missing ENVI data',
+    image: '/demo-data/scientific/apple/thumb.webp',
+  },
+  {
+    id: 'leica',
+    title: 'Dendrite stack',
+    detail: '7 planes in a LIF',
+    image: '/demo-data/scientific/leica/thumb.webp',
+  },
 ]
 ---
 <ToolLayout slug="image-inspector">
