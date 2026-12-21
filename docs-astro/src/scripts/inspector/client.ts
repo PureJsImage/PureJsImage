@@ -1,5 +1,15 @@
 import { isDedicatedWorkerMessage } from '../worker-message.ts'
-import { bytes, control, controls, dimensions, el, input, show, text } from './controls.ts'
+import {
+  bytes,
+  control,
+  controls,
+  dimensions,
+  el,
+  hasEdits,
+  input,
+  show,
+  text,
+} from './controls.ts'
 import { type Command, type LocalFile, pageSize, type Reply, type View } from './model.ts'
 import { type Language, snippet } from './snippets.ts'
 
@@ -58,10 +68,13 @@ export function startInspector() {
     const invalid = [...el('workbench').querySelectorAll('input:invalid')].some(
       (field) => !field.closest('[hidden]'),
     )
+    const pending = invalid || (current !== undefined && hasEdits(current))
+    el('workbench').toggleAttribute('data-unresolved', pending || !current?.preview)
     show('invalid-selection', invalid)
-    show('reproduce', !invalid)
-    show('jump', !invalid)
-    show('output', !invalid && !!current?.preview)
+    show('reproduce', !pending)
+    show('report', !pending)
+    show('jump', !pending)
+    show('output', !pending && !!current?.preview)
   }
   el('workbench').addEventListener('input', validateSelection)
   function reset() {

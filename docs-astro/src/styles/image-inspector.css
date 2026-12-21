@@ -292,8 +292,14 @@
 #image-box.pick {
   cursor: crosshair;
 }
-#result[aria-busy="true"] :is(#viewer, .codebox, #measure output, #difference) {
+#result[aria-busy="true"] #viewer,
+#workbench[data-unresolved] #viewer {
   opacity: 0.45;
+}
+#result[aria-busy="true"] :is(.codebox, #report, #output),
+:is(#result[aria-busy="true"], #workbench[data-unresolved])
+  :is(#measure output, #difference, #axes small, #endpoints, .pin) {
+  visibility: hidden;
 }
 #inspector .pin {
   pointer-events: none;

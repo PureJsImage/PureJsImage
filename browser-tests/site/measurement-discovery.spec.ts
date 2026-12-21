@@ -172,6 +172,8 @@ test('inspect a local height and recover a sample pair without silently fetching
   await expect(page.locator('#native-0')).toHaveText('3.973908')
   await expect(page.locator('#difference')).toBeHidden()
   await page.locator('#index-channel').fill('35')
+  await expect(page.locator('#native-0')).toBeHidden()
+  await expect(page.locator('#copy')).toBeHidden()
   await page.locator('#index-channel').press('Tab')
   await expect(page.locator('#native-0')).toHaveText('0.9046311')
   await page.locator('[data-code=cli]').click()

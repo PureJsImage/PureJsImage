@@ -48,7 +48,7 @@ export function snippet(view: View, language: Language) {
   const lines: string[] = []
   const binding = instructions(view, language, multiple)
   if (language === 'cli') {
-    const input = file ?? '"$INPUT"'
+    const input = file ?? '--input="$INPUT"'
     if (!settings || !options) lines.push(`purejsimage inspect ${input}`)
     else {
       const flags = [

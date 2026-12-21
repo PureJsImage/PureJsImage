@@ -78,6 +78,21 @@ function extent(dataset: InspectedDataset, settings: Settings, axis: string) {
   return level?.lengths[i] ?? dataset.axes[i]?.length ?? 1
 }
 
+/** Number fields and sliders change before the selection is committed on change. */
+export function hasEdits(view: View) {
+  const settings = view.settings
+  if (!settings) return false
+  if (view.inspection.image && input('edge').valueAsNumber !== settings.edge) return true
+  if (settings.frame !== undefined && input('index-frame').valueAsNumber !== settings.frame)
+    return true
+  for (const [axis, n] of Object.entries(settings.at))
+    if (input(`index-${axis}`).valueAsNumber !== n) return true
+  return settings.points.some(
+    (p, i) =>
+      input(`point-${i}-x`).valueAsNumber !== p.x || input(`point-${i}-y`).valueAsNumber !== p.y,
+  )
+}
+
 export function controls(change: (settings: Settings) => void) {
   let draft: Settings | undefined
   let chosen = 0
