@@ -1,0 +1,31 @@
+src/scientific/index.ts
+  s_6c6173a195d7fe::t_6ef9b1158eb004 177
+src/scientific/value.ts
+  s_6c6173a195d7fe::t_484b6296b5b379 1-109,112-113
+  s_6c6173a195d7fe::t_2adc970c49fd29 110-111
+tests/scientific-value.test.ts
+  s_6c6173a195d7fe::t_030175e1a2b8a4 1-13,15-22,24-28,30-183,189-309
+  s_6c6173a195d7fe::t_f5fc06e4b58ccc 14,23,29
+  s_6c6173a195d7fe::t_2adc970c49fd29 184-188
+CHANGELOG.md
+  s_6c6173a195d7fe::t_3a40b10de367eb 7-13
+browser-tests/scientific-value.pw.ts
+  s_6c6173a195d7fe::t_4aa45969d1e52d 1-32,36-70
+  s_6c6173a195d7fe::t_b264366b08228a 33-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fcf38a93479808cb7a43deda7e01d80f1fcb17e6",
+  "prompts": {},
+  "sessions": {
+    "s_6c6173a195d7fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bbd7e3a7-24f5-40e7-8533-1aee8ad45197",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
