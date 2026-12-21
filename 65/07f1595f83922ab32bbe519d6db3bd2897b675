@@ -1,0 +1,44 @@
+src/scientific/formats/flir-fff.ts
+  s_04e387c976f880::t_c4f9922b852997 111-115
+  s_04e387c976f880::t_798762927ec926 116
+docs-astro/public/capabilities.json
+  s_04e387c976f880::t_798762927ec926 9100
+src/inspect/inspect.ts
+  s_04e387c976f880::t_c4f9922b852997 58-60,63
+tests/scientific-flir.test.ts
+  s_04e387c976f880::t_2d6a87312ca87f 129-141
+docs-astro/src/scripts/inspector/client.ts
+  s_04e387c976f880::t_bda289ea093a1b 251-257
+  s_04e387c976f880::t_0728a7570612b9 260
+capabilities/manifest.json
+  s_04e387c976f880::t_c4f9922b852997 1041
+tests/inspect.test.ts
+  s_04e387c976f880::t_798762927ec926 140
+  s_04e387c976f880::t_2d6a87312ca87f 139
+CHANGELOG.md
+  s_04e387c976f880::t_ceb150296ccff1 25-26
+docs-astro/src/scripts/inspector/controls.ts
+  s_04e387c976f880::t_c4f9922b852997 167
+docs/image-inspector.md
+  s_04e387c976f880::t_d7966c19ab2b54 315
+docs/inspect-preview-scan.md
+  s_04e387c976f880::t_079ae390847a55 111-121
+src/scientific/browser-reader-catalog.generated.ts
+  s_04e387c976f880::t_f8b9b96697e580 1187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6507f1595f83922ab32bbe519d6db3bd2897b675",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
