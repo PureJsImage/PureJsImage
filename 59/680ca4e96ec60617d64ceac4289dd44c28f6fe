@@ -1,0 +1,98 @@
+src/inspect/discover.ts
+  s_04e387c976f880::t_9dda8dd6b42839 1-5,7-9,11-15,17-72,74-77,79-85,87-95,97,99-132,134-157,160-172,174-175,177-196,198-202,204-209,211-216,218-221,223-225,228-232,236-242,244-248,250-255,257-261,263-264
+  s_04e387c976f880::t_116c43163f4297 226,233-235
+  s_04e387c976f880::t_90ccbe74849af6 6,10,16,73,78,86,96,98,133,158-159,173,176,197,203,210,217,222,227,243,249,256,262,265-267
+src/scientific/formats/envi.ts
+  s_04e387c976f880::t_48d231fd2c6926 311,383,506,705,725
+src/inspect/types.ts
+  s_04e387c976f880::t_4c2bae2e63c039 1-6,8-10,12-76,78-124
+  s_04e387c976f880::t_26c681a05c34dc 7,11,77
+src/inspect/node-input.ts
+  s_04e387c976f880::t_f6da14c3099fb2 1-83,85-87
+  s_04e387c976f880::t_cf4aa1ec962a89 84
+tests/inspect.test.ts
+  s_04e387c976f880::t_b7aac6fdfdbf2c 1-18,20-26,28-34,36-39,41-50,52,55-61,64,66-71,73-74,76-81,83-85,87-102,104-109,111,113-130,132-134
+  s_04e387c976f880::t_bcf976f385112a 19,27,35,40,51,53-54,62-63,65,72,75,82,86,103,110,112,131
+scripts/check-browser-build.ts
+  s_04e387c976f880::t_6053cf3da2624e 143
+package.json
+  s_04e387c976f880::t_1fd18664ad696c 1185-1194
+tests/measurement-cli.test.ts
+  s_04e387c976f880::t_6053cf3da2624e 59,61-63
+  s_04e387c976f880::t_111b47b4a76dd4 60
+scripts/render-geo-capabilities.ts
+  s_04e387c976f880::t_1fd18664ad696c 196-205,207-209,211-228,230
+  s_04e387c976f880::t_367e668cb75012 3,9-11,206,210
+tests/gsf.test.ts
+  s_04e387c976f880::t_ab9a17102374da 82-88
+  s_04e387c976f880::t_48d231fd2c6926 70-81,89-95,97-100
+  s_04e387c976f880::t_77022f7f6e50f6 3,96
+tsconfig.browser.json
+  s_04e387c976f880::t_1fd18664ad696c 18,47
+tsconfig.json
+  s_04e387c976f880::t_1fd18664ad696c 96-97
+src/inspect/node.ts
+  s_04e387c976f880::t_f6da14c3099fb2 1-6,8-9,15-21
+  s_04e387c976f880::t_e3811605c758a6 7,10-14
+src/analysis/measurements/cli.ts
+  s_04e387c976f880::t_6053cf3da2624e 5,16-17,23-24,26,72,78,92,122,130-154,251-252
+  s_04e387c976f880::t_d060df0cd84b04 4,25
+CHANGELOG.md
+  s_04e387c976f880::t_42ccd1e1f186dc 9-12
+docs/inspect-preview-scan.md
+  s_04e387c976f880::t_d9dc7b253bc961 144,150,157,212,217,223,229,235,241,253,265,405
+  s_04e387c976f880::t_42ccd1e1f186dc 12-13,104-134
+  s_04e387c976f880::t_04e638b4c0cb99 135
+src/inspect/describe.ts
+  s_04e387c976f880::t_116c43163f4297 99
+  s_04e387c976f880::t_8a176959162628 1-21,23-41,43-62,64-91,94-97,100-106,108-110,115-124,127-144,146-149,152,154-172,174-186,188-194,196-201,203-214
+  s_04e387c976f880::t_9a7e73bb1357a0 22,42,63,92-93,98,107,111-114,125-126,145,150-151,153,173,187,195,202
+scripts/check-package-types.ts
+  s_04e387c976f880::t_6053cf3da2624e 401-403,430-431,772-773
+scripts/check-packed-browser.ts
+  s_04e387c976f880::t_6053cf3da2624e 62
+  s_04e387c976f880::t_92c2185c3c7acd 75
+src/inspect/source.ts
+  s_04e387c976f880::t_4c2bae2e63c039 1-65,67-115
+  s_04e387c976f880::t_74a866e0d03470 66
+src/inspect/index.ts
+  s_04e387c976f880::t_09dd3518ec1f6d 3-4,10
+  s_04e387c976f880::t_f02186db267992 1-2,5-9
+src/scientific/formats/gsf.ts
+  s_04e387c976f880::t_48d231fd2c6926 153,158-166,280-283,286,290-291,318
+  s_04e387c976f880::t_e200fdbbf89d51 5
+src/geo/readers/world-file-names.ts
+  s_04e387c976f880::t_48d231fd2c6926 1-31
+src/inspect/inspect.ts
+  s_04e387c976f880::t_116c43163f4297 159-166,168,178,182,200
+  s_04e387c976f880::t_2736918ae57f8a 96
+  s_04e387c976f880::t_09dd3518ec1f6d 1-3,5-6,8-12,14-25,27-53,55-77,79-95,97-105,107,109-137,139-145,147-154,156-158,167,169-177,179-181,183-199,201-237,239-240,242-246
+  s_04e387c976f880::t_ec1b22764a17af 4,7,13,26,54,78,106,108,138,146,155,238,241,247-259
+src/inspect/cli.ts
+  s_04e387c976f880::t_0397df85abf95e 1-24,26-30,32-46
+  s_04e387c976f880::t_d320cdab0fc29c 25,31
+src/analysis/measurements/build-id.generated.ts
+  s_04e387c976f880::t_c1245145d5d1e3 5
+src/geo/readers/world-file.ts
+  s_04e387c976f880::t_5f9575cb7a2615 33
+src/inspect/geo.generated.ts
+  s_04e387c976f880::t_4e45e85686346c 1-191
+src/scientific/readers/envi.ts
+  s_04e387c976f880::t_6a6e122dd433e2 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "59680ca4e96ec60617d64ceac4289dd44c28f6fe",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
