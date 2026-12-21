@@ -1,0 +1,37 @@
+tests/scientific-height-fields.test.ts
+  s_04e387c976f880::t_3c728e756383b5 58-86
+docs/image-inspector.md
+  s_04e387c976f880::t_e4304c806dc1f0 317
+capabilities/manifest.json
+  s_04e387c976f880::t_14b74469d0389a 2199
+src/scientific/readers/mi.ts
+  s_04e387c976f880::t_16ac9ee68bf9d5 35-40
+  s_04e387c976f880::t_2a10424b8e07fd 33
+  s_04e387c976f880::t_5ed2717e48bc81 1-2,4,11-14,16-19,21-32,34,41-47,51-52,54-56
+CHANGELOG.md
+  s_04e387c976f880::t_e4304c806dc1f0 25-26
+docs/inspect-preview-scan.md
+  s_04e387c976f880::t_e4304c806dc1f0 130-140
+docs-astro/public/capabilities.json
+  s_04e387c976f880::t_165e6d9c9e71a6 10258
+src/scientific/browser-reader-catalog.generated.ts
+  s_04e387c976f880::t_9fa1b12a6d746e 2574
+src/scientific/readers/surface-array.ts
+  s_04e387c976f880::t_975bf2ed145101 9-10,23,26-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dedc6b5f15514774cebc6accb9fbf2f96c4be10b",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
