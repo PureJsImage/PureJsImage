@@ -6,75 +6,135 @@
       <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-dark-1024.png">
       <source media="(prefers-reduced-motion: reduce)" srcset="https://purejsimage.com/assets/brand/purejsimage-accent-for-light-1024.png">
       <source media="(prefers-color-scheme: dark)" srcset="https://purejsimage.com/assets/readme/purejsimage-accent-for-dark-1024.gif">
-      <img src="https://purejsimage.com/assets/readme/purejsimage-accent-for-light-1024.gif" width="510" alt="PureJsImage">
+      <img src="https://purejsimage.com/assets/readme/purejsimage-accent-for-light-1024.gif" width="354" alt="PureJsImage">
     </picture>
   </a>
 </h1>
 
-<p><strong>Image processing for Node.js and browsers</strong> · Written in TypeScript</p>
-
-<!-- capabilities:readme-strip:start -->
-<p>
-  JPEG · PNG · WebP · AVIF · JPEG XL · GIF · BMP · TIFF · ICO · JPEG 2000 · Radiance HDR · QOI · Netpbm and PFM · TGA<br>
-  <a href="#supported-formats">138 scientific readers · 36 geographic raster readers</a>
-</p>
-<!-- capabilities:readme-strip:end -->
+<p><strong>Low-memory image processing in pure JavaScript</strong><br>
+Resize photos in Node.js, browsers and AWS Lambda without native binaries.<br>
+The same library reads microscopy, astronomy and satellite data in the browser.</p>
 
 <p>
   <a href="https://www.npmjs.com/package/purejsimage"><img alt="npm version" src="https://img.shields.io/npm/v/purejsimage?logo=npm&amp;logoColor=white&amp;color=d52677&amp;labelColor=262a3e"></a>
-  <a href="https://github.com/PureJsImage/PureJsImage/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/PureJsImage/PureJsImage/ci.yml?branch=main&amp;logo=githubactions&amp;logoColor=white&amp;label=CI&amp;labelColor=262a3e"></a>
   <a href="https://github.com/PureJsImage/PureJsImage/blob/main/package.json"><img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime_dependencies-0-0866cd?labelColor=262a3e"></a>
   <a href="https://github.com/PureJsImage/PureJsImage/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/purejsimage?color=6b57e8&amp;labelColor=262a3e"></a>
 </p>
 
 <p>
-  <a href="https://purejsimage.com/docs/"><strong>Get started</strong></a> ·
-  <a href="https://purejsimage.com/demo/"><strong>Try the demo</strong></a> ·
+  <a href="https://purejsimage.com/docs/"><strong>Docs</strong></a> ·
+  <a href="https://purejsimage.com/demo/"><strong>Demo</strong></a> ·
   <a href="https://purejsimage.com/docs/api/">API</a> ·
-  <a href="https://purejsimage.com/codecs/">Formats</a> ·
-  <a href="https://purejsimage.com/">Website</a> ·
-  <a href="https://www.youtube.com/playlist?list=PLBcQMC3bJffc">YouTube explainers</a> ·
-  <a href="#contributors">Contributors</a>
+  <a href="#supported-formats">Formats</a> ·
+  <a href="https://purejsimage.com/docs/agents.md">Agent guide</a>
 </p>
 
 <p align="center">
-  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="32%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
-  <a href="https://purejsimage.com/astronomy/#nebula"><img width="32%" src="https://purejsimage.com/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
-  <a href="https://purejsimage.com/geo/#satellite"><img width="32%" src="https://purejsimage.com/assets/readme/sentinel2-sf-bay.jpg" alt="Salt ponds at the south end of San Francisco Bay, read from a Sentinel-2 scene"></a>
+  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="29.5%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
+  <a href="https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab"><img width="20%" src="https://purejsimage.com/demo-data/scientific/leica/dendrites.webp" alt="Convert a Leica stack of dendrites to OME-Zarr"></a>
+  <a href="https://purejsimage.com/geo/#satellite"><img width="30%" src="https://purejsimage.com/assets/readme/sentinel2-sf-bay.jpg" alt="Read a window of a Sentinel-2 scene over San Francisco Bay"></a>
 </p>
 
-<p>Open the Hubble images in the <a href="https://purejsimage.com/astronomy/">FITS viewer</a> · <a href="https://purejsimage.com/geo/#satellite">Read the Sentinel-2 scene</a> · <a href="#space-and-satellite-images">Image credits</a></p>
+<p>PureJsImage rendered these previews from <a href="https://purejsimage.com/astronomy/#galaxy">Hubble FITS</a>, <a href="https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab">Leica LIF</a> and <a href="https://purejsimage.com/geo/#satellite">Sentinel-2 GeoTIFF</a> files.</p>
 
+<p><strong>We’re building one JavaScript library for every image format under the sun.</strong></p>
+
+<!-- capabilities:readme-strip:start -->
+<p>
+  <a href="https://purejsimage.com/codecs/">14 image codecs</a> ·
+  <a href="https://purejsimage.com/scientific-formats/">138&nbsp;scientific&nbsp;readers</a> ·
+  <a href="https://purejsimage.com/geo/">36&nbsp;geographic&nbsp;raster&nbsp;readers</a> ·
+  <a href="#space-and-satellite-images">Credits</a>
+</p>
+<!-- capabilities:readme-strip:end -->
 </div>
 
-## Installation
+<a id="installation"></a>
+
+## Make a JPEG thumbnail
 
 ```sh
 npm install purejsimage
 ```
 
-Use Node.js 22 or newer, or [run in the browser](https://purejsimage.com/compress-image-before-upload/).
-The core package has no runtime dependencies. [Find a package for your framework or build tool](#integrations).
+<a id="usage"></a>
 
-## Usage
-
-Save a [sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg)
-as `photo.jpg` next to `resize.mjs`, then run `node resize.mjs`. You should get a 480 × 296 pixel `thumb.jpg`.
+Download the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`. Save this as `resize.mjs`.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
 
 const images = createImageLibrary([jpegCodec])
-const photo = await images.open('photo.jpg')
+const photo = await images.open('galaxy.jpg')
 await photo.autoOrient()
   .resize({ width: 480, withoutEnlargement: true })
   .jpeg({ quality: 82 })
   .toFile('thumb.jpg')
 ```
 
-Handling uploads? [Set byte and pixel limits](https://purejsimage.com/resize-image-nodejs/) before decoding.
-In the browser, [open a File or Blob](https://purejsimage.com/compress-image-before-upload/) with `purejsimage/browser`.
+Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail. [Open the same galaxy as FITS](https://purejsimage.com/astronomy/#galaxy) to switch between Hubble’s three filters in your browser.
+
+<a id="measure-a-scientific-file"></a>
+
+## Measure heights in a scientific file
+
+In this atomic force microscope scan of a HeLa cell section, point `(144, 81)` is **7.81 nm**
+higher than `(81, 144)`. PureJsImage reads the heights in metres directly from the GSF file.
+[Move the two points on the scan](https://purejsimage.com/scientific/?sample=hela) or
+[read the GSF guide](https://purejsimage.com/scientific/gsf/#cell).
+
+<details>
+<summary>Run the measurement in Node.js 22.18 or newer</summary>
+
+Download the [HeLa height map](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf) as `hela-z.gsf`
+([Marxer et al.](https://doi.org/10.5281/zenodo.15789575), CC BY 4.0). Save this as `heights.mts`.
+
+```ts
+import { measureScientificPlane } from 'purejsimage/scientific'
+import { createScientificPathContext } from 'purejsimage/scientific/node'
+import { gsfReader } from 'purejsimage/scientific/readers/gsf'
+
+const file = await gsfReader.open(await createScientificPathContext('hela-z.gsf'))
+try {
+  const field = await file.openDataset('surface')
+  // A 1 × 1 region holds one pixel, so its mean is the height stored there.
+  async function height(x: number, y: number) {
+    const { mean } = await measureScientificPlane(field, {
+      plane: { displayAxes: ['x', 'y'], fixedIndices: [] },
+      x, y, width: 1, height: 1, statistics: { mean: true },
+    })
+    if (mean === undefined) throw new Error(`No height at (${x}, ${y})`)
+    return mean
+  }
+  const a = await height(144, 81)
+  const b = await height(81, 144)
+  console.log(a.toExponential(), b.toExponential(), 'm')
+  console.log(((a - b) * 1e9).toFixed(2), 'nm')
+} finally {
+  await file.close?.()
+}
+```
+
+Run `node heights.mts` to print the two heights in metres and their difference in nanometres.
+
+```text
+1.3661323237101897e-6 1.3583223790192278e-6 m
+7.81 nm
+```
+
+</details>
+
+<a id="find-a-working-example"></a>
+
+## More examples
+
+- **Web uploads** · [Fit a JPEG under 100 KB](https://purejsimage.com/compress-image-before-upload/#try) or [crop an avatar](https://purejsimage.com/resize-image-nodejs/#crop) in your app.
+- **Server thumbnails** · [Run a Lambda handler locally](https://purejsimage.com/recipes/lambda.md) or see [how a baseline JPEG resize can reuse memory](https://purejsimage.com/#memory-model).
+- **Large images** · [Zoom into a 2.12 GB slide](https://purejsimage.com/wsi/) or [read a window of a satellite image](https://purejsimage.com/geo/#satellite).
+- **Scientific data** · [Switch Hubble filters in a FITS file](https://purejsimage.com/astronomy/#galaxy) or [convert a Leica stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab).
+- **No build step** · [Compress a JPEG](https://purejsimage.com/recipes/html-jpeg.md), [measure GSF heights](https://purejsimage.com/recipes/html-gsf.md) or [read a FITS cube plane](https://purejsimage.com/recipes/html-fits.md) in one HTML file that loads PureJsImage from a CDN.
+- **Coding agents** · [Find a runnable recipe](https://purejsimage.com/llms.txt) or [check format support by operation](https://purejsimage.com/capabilities.json).
 
 ## Supported formats
 
@@ -179,87 +239,62 @@ Each [integration](https://purejsimage.com/integrations/) installs PureJsImage a
 
 ## Explore PureJsImage
 
-PureJsImage resizes, crops and converts images in Node.js and browsers. Use it when
-you need to shrink a photo before upload, ship a Lambda function without native
-binaries, or resize a large JPEG without keeping every decoded pixel in memory.
-[See how JPEG memory use depends on the file](https://purejsimage.com/#memory-model).
+[Website](https://purejsimage.com/) · [YouTube explainers](https://www.youtube.com/playlist?list=PLBcQMC3bJffc) · [Integrations](#integrations) · [0.28.0 API in JSON](https://purejsimage.com/docs/v/0.28.0/index.json) · [Full agent reference](https://purejsimage.com/llms.txt) · [Contributors](#contributors)
 
-### Space and satellite images
+| Your input | Working example |
+| --- | --- |
+| Browser upload | [Set a JPEG byte limit](https://purejsimage.com/recipes/upload.md) · [Sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg) · [Starter project](https://github.com/PureJsImage/PureJsImage/tree/main/examples/jpeg-upload) |
+| Photos and Canvas | [Fix EXIF orientation](https://purejsimage.com/exif-orientation-test/) · [Save Canvas pixels as PNG](https://purejsimage.com/raw-pixels/) |
+| React or server uploads | [React upload preview](https://purejsimage.com/guides/react-image-upload/) · [Express, Next.js and Workers endpoints](https://purejsimage.com/guides/image-endpoints/) |
+| Website images | [Set a JPEG byte limit in webpack](https://purejsimage.com/guides/webpack-jpeg-budget/) · [Resize images in Nifra](https://purejsimage.com/guides/nifra/) |
+| Server thumbnails | [Fit a photo inside 320 × 320](https://purejsimage.com/recipes/thumbnail.md) · [Set input limits](https://purejsimage.com/resize-image-nodejs/#buffer) · [Astro image service](https://purejsimage.com/guides/astro-image-service/) · [Deno and Supabase uploads](https://purejsimage.com/guides/deno-supabase/) |
+| Automation | [Import a Node-RED flow to fit a JPEG under 100 KB](https://purejsimage.com/guides/node-red/) |
+| Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0 to 0.22.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
 
-Switch filters on the [Whirlpool Galaxy](https://purejsimage.com/astronomy/#galaxy)
-or change the colors of the [Pillars of Creation](https://purejsimage.com/astronomy/#nebula).
-You can also [align three Hubble exposures](https://purejsimage.com/astronomy/hubble/)
+For ImageScript, see the [migration guide](docs/migrate-from-imagescript.md) and [watermark example](examples/migrations/imagescript.ts).
+
+See the [Jimp feature comparison](docs/jimp-parity.md) for version differences and missing operations, or check [when to keep Sharp or Jimp](#when-to-use-another-library).
+The [troubleshooting blog](https://purejsimage.com/blog/) includes a
+[Lambda ZIP example](https://purejsimage.com/blog/sharp-aws-lambda/) you can test locally.
+
+### Choose the API for your data
+
+| API | Example |
+| --- | --- |
+| [Image codecs and processing](#ordinary-image-pipeline) | [Convert a transparent PNG to JPEG](https://purejsimage.com/blog/transparent-png-to-jpeg/). Register the input and output codecs. |
+| [Scientific datasets](#scientific-datasets) | [Measure a 7.81 nm height difference](https://purejsimage.com/scientific/gsf/#cell) from the original GSF samples. A reader does not imply a writer. |
+| [Geographic rasters](#geographic-rasters) | [Read a window of a satellite image](https://purejsimage.com/geo/#satellite) using a GeoTIFF reader. |
+
+<a id="space-and-satellite-images"></a>
+
+### Image credits
+
+Change the colors of the [Pillars of Creation](https://purejsimage.com/astronomy/#nebula),
+[align three Hubble exposures](https://purejsimage.com/astronomy/hubble/)
 or [extract a spectrum from a FITS cube](docs/astronomy.md#try-a-fits-cube).
 
 Hubble images by NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
 and by Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped.
-[Sources and changes](benchmark/astronomy/samples/SOURCES.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+[Sources and changes](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The dendrites preview shows one plane from [Project007.lif](https://doi.org/10.5281/zenodo.6606445),
+© Peter Zentis, University of Cologne (2022), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+PureJsImage [extracted the first stack and adjusted the preview contrast](https://purejsimage.com/demo-data/scientific/leica/).
 
 The San Francisco Bay image is a 1,440 × 960 pixel window of Sentinel-2 scene
 `S2B_10SEG_20240627_0_L2A`, found with STAC and read over HTTP range requests.
-See [how to read a satellite window](docs/satellite-archives.md) and the
-[render script](scripts/render-sentinel2-showcase.ts). Contains modified
+See [how to read a satellite window](https://purejsimage.com/geo/#satellite) and the
+[render script](https://github.com/PureJsImage/PureJsImage/blob/main/scripts/render-sentinel2-showcase.ts). Contains modified
 Copernicus Sentinel data 2024.
 
 ### When to use another library
 
 - **Already using Sharp?** Keep it if native binaries work in your deployment and speed matters most.
   Sharp was fastest in our [12 MP JPEG test](https://purejsimage.com/blog/javascript-image-processing-benchmarks-2026/).
+  If you need a JavaScript build, [port a Sharp preview](https://purejsimage.com/guides/migrate-from-sharp/).
 - **Using Jimp?** If you only need WebP, [add a format plugin](https://purejsimage.com/guides/jimp-webp/).
   If large photos exhaust memory, try [moving the resize step](https://purejsimage.com/guides/migrate-from-jimp/).
   On the baseline JPEG in that test, PureJsImage used about half the peak process memory of Jimp.
-
-### Find a working example
-
-[Guide for AI agents](https://purejsimage.com/llms.txt) · [0.28.0 API in JSON](https://purejsimage.com/docs/v/0.28.0/index.json) · [Thumbnail example in Markdown](https://purejsimage.com/recipes/thumbnail.md) · [Format support in JSON](https://purejsimage.com/capabilities.json)
-
-| Your input | Working example |
-| --- | --- |
-| File path or Buffer | [Make a JPEG thumbnail in Node.js or AWS Lambda](https://purejsimage.com/resize-image-nodejs/) |
-| Browser File or uploaded photo | [Fit a JPEG into 500 KB](https://purejsimage.com/compress-image-before-upload/) · [Starter project](https://github.com/PureJsImage/PureJsImage/tree/main/examples/jpeg-upload) |
-| React or server uploads | [React upload preview](https://purejsimage.com/guides/react-image-upload/) · [Express, Next.js and Workers endpoints](https://purejsimage.com/guides/image-endpoints/) |
-| Sideways or mirrored thumbnails | [Download all eight EXIF orientation test images](https://purejsimage.com/exif-orientation-test/) |
-| RGBA bytes, Canvas or ImageData | [Resize pixels and save a PNG](https://purejsimage.com/raw-pixels/) |
-| Existing Jimp or Sharp code | [Add WebP to Jimp](https://purejsimage.com/guides/jimp-webp/) · [Move a Jimp avatar pipeline](https://purejsimage.com/guides/migrate-from-jimp/) · [Move a Sharp thumbnail pipeline](https://purejsimage.com/guides/migrate-from-sharp/) |
-| Website images | [Set a JPEG byte limit in webpack](https://purejsimage.com/guides/webpack-jpeg-budget/) · [Resize images in Nifra](https://purejsimage.com/guides/nifra/) |
-| Server thumbnails | [Astro image service](https://purejsimage.com/guides/astro-image-service/) · [Deno and Supabase uploads](https://purejsimage.com/guides/deno-supabase/) |
-| Automation | [Import a Node-RED flow to fit a JPEG under 100 KB](https://purejsimage.com/guides/node-red/) |
-| Older PureJsImage versions | [Upgrade a Cloudflare Worker from 0.17.0 to 0.22.0](https://purejsimage.com/guides/upgrade-from-0-17/) |
-
-For ImageScript, see the [migration guide](docs/migrate-from-imagescript.md) and [watermark example](examples/migrations/imagescript.ts).
-
-See the [Jimp feature comparison](docs/jimp-parity.md) for version differences and missing operations.
-The [troubleshooting blog](https://purejsimage.com/blog/) includes a
-[Lambda ZIP example](https://purejsimage.com/blog/sharp-aws-lambda/) you can test locally.
-
-## Choose the API for your data
-
-PureJsImage opens, inspects, transforms and writes images in Node.js and modern browsers.
-Its first-party TypeScript codecs have no runtime dependency tree, native addon or system executable.
-It is useful when the same image workflow needs to run in a browser and on a server, or when
-source-sized RGBA buffers make a JavaScript pipeline too expensive in AWS Lambda.
-
-- **Lower memory use:** process rows, strips, tiles or regions when the format allows it. Some
-  operations need a full image or saved coefficients; those limits are documented.
-- **Clear errors:** unsupported files and options fail with an explanation. Benchmarks check
-  that the output is correct before reporting speed.
-- **Optional acceleration:** add JPEG, PNG, WebP or resize WASM accelerators when they help your application.
-  You import and register them yourself; the default TypeScript path never loads them.
-
-| API | Use it for | What to know |
-| --- | --- | --- |
-| [Image codecs and processing](#ordinary-image-pipeline) | Open, orient, crop, resize, convert and encode | Read and write support vary by codec. Ordinary images can also have high-precision samples. |
-| [Scientific datasets](#scientific-datasets) | Original numeric samples, axes, channels, calibration, spectra, planes and volumes | A reader does not imply a writer or every instrument/container variant. You choose how numbers become display colors. |
-| [Geographic rasters](#geographic-rasters) | Spatial reference, georeferencing, dimensions, regions, overviews and supported reprojection | Uses the supported raster readers. Check the format’s region and projection support. |
-
-A TIFF can be an ordinary image, a scientific dataset or a geographic raster depending on its data
-and the API you use. These areas overlap; their format counts are not additive. JPEG XL's
-native-channel API does not register it as a scientific reader, and recognizing a container does
-not imply support for every schema it can hold.
-
-[Install](#installation) · [JPEG XL tools](#jpeg-xl) · [Format tables](#supported-formats) ·
-[Package size](#package-sizes) · [Benchmarks](#current-benchmark-snapshots) ·
-[Development](#development)
 
 ## Node.js and browser support
 
@@ -267,8 +302,22 @@ PureJsImage supports Node.js 22 and newer. We recommend **Node.js 26 LTS** for n
 and test on Node.js 22, 24 and 26. This repository uses Node.js 26.15.0 by default.
 Run `nvm use` in a checkout to select it.
 
-In modern browsers, import the core API from `purejsimage/browser`. We test in Chromium,
+In modern browsers, [open a File or Blob](https://purejsimage.com/docs/browser/) with `purejsimage/browser`. We test in Chromium,
 Firefox and WebKit. Public APIs are pre-1.0 and may still receive breaking refinements.
+
+The first-party TypeScript codecs have no runtime dependency tree, native addon or system executable.
+When the format and operation allow it, they process rows, strips, tiles or regions to avoid source-sized RGBA buffers.
+[A baseline JPEG resize can reuse rows](https://purejsimage.com/#memory-model).
+Progressive JPEGs retain coefficients between scans. Some operations need a full image.
+[Benchmarks](https://purejsimage.com/performance/) check that the output is correct before reporting speed.
+
+JPEG, PNG, WebP and resize WASM accelerators are optional.
+You import and register them yourself. The default TypeScript path never loads them.
+JPEG XL's native-channel API does not register it as a scientific reader.
+
+[Install](#installation) · [JPEG XL tools](#jpeg-xl) · [Format tables](#supported-formats) ·
+[Package size](#package-sizes) · [Benchmarks](#current-benchmark-snapshots) ·
+[Development](#development) · [CI status](https://github.com/PureJsImage/PureJsImage/actions/workflows/ci.yml)
 
 ## Ordinary image pipeline
 
@@ -1875,7 +1924,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Core API | 28.2 KiB | 10.6 KiB | 9.7 KiB |
 | Common web codecs | 935.9 KiB | 356.9 KiB | 294.2 KiB |
 | All stable codecs | 1767.7 KiB | 636.0 KiB | 510.6 KiB |
-| Scientific platform | 265.5 KiB | 87.1 KiB | 74.1 KiB |
+| Scientific platform | 267.1 KiB | 87.6 KiB | 74.5 KiB |
 | All scientific readers | 1884.8 KiB | 595.6 KiB | 469.2 KiB |
 | Geo raster platform | 152.0 KiB | 42.9 KiB | 36.7 KiB |
 | All Geo readers | 960.6 KiB | 297.3 KiB | 240.3 KiB |
@@ -1894,7 +1943,7 @@ Generated for purejsimage 0.28.0. Use these imports to select an entry point; th
 | Core API initial chunk | `purejsimage` | 28.2 KiB | 10.6 KiB | 9.7 KiB |
 | Core + common web codecs | `purejsimage/codecs/web` | 935.9 KiB | 356.9 KiB | 294.2 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1767.7 KiB | 636.0 KiB | 510.6 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 265.5 KiB | 87.1 KiB | 74.1 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 267.1 KiB | 87.6 KiB | 74.5 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1884.8 KiB | 595.6 KiB | 469.2 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1033.3 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

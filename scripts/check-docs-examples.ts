@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { PNG } from 'pngjs'
 import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
+import { gsfHeights, gsfHeightsBrowser, gsfHeightsOutput } from '../docs-astro/src/data/recipes.ts'
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
@@ -73,7 +74,7 @@ const temp = mkdtempSync(join(tmpdir(), 'purejsimage-docs-'))
 let count = 0
 let development = 0
 try {
-  const run = (label: string, code: string, unreleased = false) => {
+  const run = (label: string, code: string, unreleased = false, file = 'example.mjs') => {
     const cwd = join(temp, String(++count))
     if (unreleased) development++
     mkdirSync(join(cwd, 'node_modules'), { recursive: true })
@@ -83,9 +84,9 @@ try {
       'junction',
     )
     for (const [name, bytes] of inputs) writeFileSync(join(cwd, name), bytes)
-    writeFileSync(join(cwd, 'example.mjs'), code)
+    writeFileSync(join(cwd, file), code)
 
-    const result = spawnSync(process.execPath, ['example.mjs'], {
+    const result = spawnSync(process.execPath, [file], {
       cwd,
       encoding: 'utf8',
       timeout: 60_000,
@@ -93,18 +94,25 @@ try {
     if (result.error || result.status !== 0)
       throw new Error(`${label} failed\n${result.error?.message ?? result.stderr}`)
     const outputs = readdirSync(cwd).filter(
-      (name) => name !== 'node_modules' && name !== 'example.mjs' && !inputs.has(name),
+      (name) => name !== 'node_modules' && name !== file && !inputs.has(name),
     )
     if (!result.stdout.trim() && outputs.length === 0)
       throw new Error(`${label} produced no output`)
     for (const name of outputs)
       if (!statSync(join(cwd, name)).size) throw new Error(`${label} wrote an empty ${name}`)
-    return cwd
+    return { cwd, stdout: result.stdout }
   }
+  // The GSF examples, including the unreleased readScientificValue() page, read this scan.
+  inputs.set(
+    'hela-z.gsf',
+    readFileSync(join(root, 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf')),
+  )
   for (const { data, path } of pages) {
     if (data.runtime !== 'Node.js') continue
     if ('example' in data) {
-      run(path, data.example, data.unreleased)
+      const { stdout } = run(path, data.example, data.unreleased)
+      if (data.id === 'read-scientific-value' && stdout.trim() !== gsfHeightsOutput)
+        throw new Error(`${path} printed ${JSON.stringify(stdout)}`)
       continue
     }
     for (const { id, code } of data.sections) {
@@ -129,12 +137,28 @@ try {
     ['fixtures/astronomy/m51-f555w.fits', 384, 320],
   ] as const) {
     inputs.set('observation.fits', readFileSync(join(root, 'docs-astro/public', file)))
-    const cwd = run(`FITS preview of ${file}`, preview)
+    const { cwd } = run(`FITS preview of ${file}`, preview)
     const png = PNG.sync.read(readFileSync(join(cwd, 'preview.png')))
     if (png.width !== width || png.height !== height)
       throw new Error(`Wrong FITS preview dimensions for ${file}`)
   }
   if (!count) throw new Error('Missing Node.js examples')
+
+  // The README and the GSF page show gsfHeights. The homepage shows its browser form,
+  // run here with fetch reading the local file.
+  const gsfRuns = [
+    run('GSF heights', gsfHeights, false, 'heights.mts'),
+    run(
+      'GSF heights in the browser form',
+      `import { readFileSync } from 'node:fs'
+globalThis.fetch = async () => new Response(readFileSync('hela-z.gsf'))
+${gsfHeightsBrowser}`,
+    ),
+  ]
+  for (const { stdout } of gsfRuns)
+    if (stdout.trim() !== gsfHeightsOutput)
+      throw new Error(`GSF heights printed ${JSON.stringify(stdout)}`)
+  inputs.delete('hela-z.gsf')
 
   // Run each standalone editing recipe exactly as copied from the README.
   const readme = readFileSync(join(root, 'README.md'), 'utf8')

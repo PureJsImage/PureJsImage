@@ -15,10 +15,10 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
   },
   {
     topic: 'Uploads',
-    title: 'Compress an upload to 500 KB',
+    title: 'Fit a JPEG under 100 KB or 500 KB',
     href: '/compress-image-before-upload/',
     keywords:
-      'browser upload jpeg jpg target file size bytes reduce 500kb limit_exceeded images too large before uploading fit under shrink',
+      'browser upload jpeg jpg target file size bytes reduce compress 100kb 500kb limit_exceeded images too large before uploading fit under shrink',
   },
   {
     topic: 'Pixels',
@@ -41,16 +41,16 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
       'sharp linux x64 arm64 libvips serverless aws node.js jpeg without no native dependencies binaries could not load module using runtime',
   },
   {
-    topic: 'Pixels',
-    title: 'Add a text watermark',
-    href: '/guides/text-watermark/',
-    keywords: 'label draw print font composite jimp',
-  },
-  {
     topic: 'Photos',
     title: 'Convert JPEG, PNG or WebP in your browser',
     href: '/demo/',
     keywords: 'demo playground jpg images converter',
+  },
+  {
+    topic: 'Pixels',
+    title: 'Add a text watermark',
+    href: '/guides/text-watermark/',
+    keywords: 'label draw print font composite jimp',
   },
   {
     topic: 'Pixels',
@@ -245,6 +245,24 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
   },
   {
     topic: 'Science',
+    title: 'Measure two heights on a HeLa cell',
+    href: '/scientific/gsf/',
+    keywords: 'surface microscope microscopy GSF nanometres 7.81 nm gwyddion',
+  },
+  {
+    topic: 'Science',
+    title: 'Reassemble a nucleus across four tiles',
+    href: '/scientific/patches/#image76',
+    keywords: 'microscopy fluorescence image76 manual labels nuclei patches seams',
+  },
+  {
+    topic: 'Science',
+    title: 'Read a window of a Sentinel-2 image',
+    href: '/geo/#satellite',
+    keywords: 'geotiff satellite map stac region pixel range',
+  },
+  {
+    topic: 'Science',
     title: 'Open a whole-slide image',
     href: '/wsi/',
     keywords: 'pathology svs viewer pyramid microscopy',
@@ -266,5 +284,26 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
     title: 'Inspect an HDR image',
     href: '/hdr-surgery/',
     keywords: 'gain map radiance hdr viewer',
+  },
+  {
+    topic: 'Uploads',
+    title: 'Compress a JPEG in one HTML file',
+    href: '/compress-image-before-upload/#html',
+    keywords:
+      'no build step without bundler import map cdn unpkg esm.sh script type module single html file chat sandbox agent',
+  },
+  {
+    topic: 'Science',
+    title: 'Measure GSF heights in one HTML file',
+    href: '/scientific/gsf/#html',
+    keywords:
+      'no build step without bundler import map cdn unpkg single html file afm surface height nanometres agent',
+  },
+  {
+    topic: 'Science',
+    title: 'Read a FITS cube plane in one HTML file',
+    href: '/scientific/fits/#html',
+    keywords:
+      'no build step without bundler import map cdn unpkg single html file telescope cube bscale bzero min max mean agent',
   },
 ]

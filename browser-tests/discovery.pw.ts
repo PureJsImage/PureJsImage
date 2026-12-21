@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { blogPosts } from '../docs-astro/src/data/blog.ts'
+import { docsVersion } from '../docs-astro/src/data/docs/catalog.ts'
 import { integrations } from '../docs-astro/src/data/integrations.ts'
 
 test('the homepage loads the YouTube story only on request', async ({ page }) => {
@@ -83,6 +84,9 @@ const problems = [
   ['resize an image in JavaScript', '/resize-image-nodejs/'],
   ['Could not load the "sharp" module using the linux-x64 runtime', '/blog/sharp-aws-lambda/'],
   ['JPEG out of memory', '/#memory-model'],
+  ['HeLa', '/scientific/gsf/'],
+  ['nucleus', '/scientific/patches/#image76'],
+  ['satellite', '/geo/#satellite'],
 ] as const
 
 const integrationGuides = [
@@ -130,10 +134,14 @@ test('searches the full task list and opens a migration guide on a phone', async
     await search.fill(query)
     await expect(results).toHaveAttribute('href', '/compress-image-before-upload/')
   }
-  for (const query of ['100 KB', '100KB', 'Node-RED 100kb']) {
+  for (const query of ['100 KB', '100KB']) {
     await search.fill(query)
-    await expect(results).toHaveAttribute('href', '/guides/node-red/')
+    await expect(results).toHaveCount(2)
+    await expect(results.first()).toHaveAttribute('href', '/compress-image-before-upload/')
+    await expect(results.last()).toHaveAttribute('href', '/guides/node-red/')
   }
+  await search.fill('Node-RED 100kb')
+  await expect(results).toHaveAttribute('href', '/guides/node-red/')
   for (const [query, path] of [...integrationGuides, ...problems]) {
     await search.fill(query)
     await expect(results).toHaveAttribute('href', path)
@@ -366,15 +374,19 @@ test('each Markdown example is reachable from its guide and the agent index', as
 }) => {
   const index = await (await request.get('/llms.txt')).text()
   const search = await (await request.get('/search.json')).text()
+  const agents = await (await request.get('/docs/agents.md')).text()
+  expect(index.split('## ')[0]).toContain('https://purejsimage.com/docs/agents.md')
   for (const [task, guide, method] of [
     ['thumbnail', '/resize-image-nodejs/', 'thumbnail'],
     ['upload', '/compress-image-before-upload/', 'compressPhoto'],
     ['jimp', '/guides/migrate-from-jimp/', 'avatar'],
     ['sharp', '/guides/migrate-from-sharp/', 'preview'],
     ['lambda', '/blog/sharp-aws-lambda/', 'handler'],
+    ['gsf', '/scientific/gsf/'],
   ] as const) {
     const href = `/recipes/${task}.md`
     expect(index).toContain(`https://purejsimage.com${href}`)
+    expect(agents).toContain(`https://purejsimage.com${href}`)
     expect(search).toContain(`"markdown":"${href}"`)
     await page.goto(guide)
     await expect(page.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute(
@@ -389,9 +401,14 @@ test('each Markdown example is reachable from its guide and the agent index', as
     expect(response.ok(), href).toBe(true)
     const body = await response.text()
     expect(body).toMatch(/^# /)
-    expect(body).toContain('npm install purejsimage@')
-    expect(body).toContain(`export async function ${method}(`)
-    expect(body).toContain('https://purejsimage.com/assets/readme/whole-slide-viewer.jpg')
+    expect(body).toContain(`npm install purejsimage@${docsVersion}`)
+    if (task === 'gsf') {
+      expect(body).toContain('https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf')
+      expect(body).toContain(await page.locator('#gsf-heights').innerText())
+    } else {
+      expect(body).toContain(`export async function ${method}(`)
+      expect(body).toContain('https://purejsimage.com/assets/readme/whole-slide-viewer.jpg')
+    }
     expect(body).toContain(`https://purejsimage.com${guide}`)
   }
 })

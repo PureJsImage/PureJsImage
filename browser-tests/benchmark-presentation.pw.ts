@@ -137,18 +137,21 @@ test('uses the shared gallery contract on the homepage', async ({ page }) => {
   await expect(page.locator('#benchmark .benchmark-scope')).toContainText('JPEG')
   await expect(page.locator('#benchmark .benchmark-scope')).toContainText('AVIF')
   const { headline } = documentation.ordinary
-  const hero = page.locator('.hero-comparison')
-  await expect(hero).toContainText(
-    `used ${headline.memoryReductionPercent.toFixed(1)}% less peak memory`,
-  )
-  await expect(hero).toContainText(
-    `in JavaScript, ${Math.round(headline.wasmWallMilliseconds)} ms with optional WASM and ${Math.round(headline.sharpWallMilliseconds)} ms with Sharp`,
-  )
   const comparison = page.locator('#benchmark .proof-heading')
+  const version = documentation.ordinary.engineVersions.find(({ id }) => id === 'purejsimage')
+  if (!version) throw new Error('Benchmark lacks a PureJsImage version')
+  await expect(comparison).toContainText(version.version)
   await expect(comparison).toContainText('24 MP JPEG')
-  await expect(comparison).toContainText(
-    `took ${Math.round(headline.pureJsImageWallMilliseconds)} ms and peaked at ${(headline.pureJsImagePeakRssBytes / 1048576).toFixed(1)} MiB. With optional WASM, the same job took ${Math.round(headline.wasmWallMilliseconds)} ms and peaked at ${(headline.wasmPeakRssBytes / 1048576).toFixed(1)} MiB. See how we measured it.`,
-  )
+  for (const bytes of [headline.pureJsImagePeakRssBytes, headline.jimpPeakRssBytes]) {
+    await expect(comparison).toContainText(`${(bytes / 1048576).toFixed(1)} MiB`)
+  }
+  for (const ms of [
+    headline.pureJsImageWallMilliseconds,
+    headline.wasmWallMilliseconds,
+    headline.sharpWallMilliseconds,
+  ]) {
+    await expect(page.locator('#benchmark .benchmark-times')).toContainText(`${Math.round(ms)} ms`)
+  }
   await expect(comparison.getByRole('link')).toHaveAttribute(
     'href',
     '/performance/#common-web-codecs',

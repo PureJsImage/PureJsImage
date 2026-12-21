@@ -446,6 +446,12 @@ test('opens search on demand, follows an API result and restores focus on Escape
   await expect(page.getByRole('heading', { name: 'toBlob()', level: 1 })).toBeInViewport()
   await trigger.click()
   await input.fill('100kb')
+  await expect(dialog.getByRole('link').first()).toHaveAttribute(
+    'href',
+    '/compress-image-before-upload/',
+  )
+  await expect(dialog.locator('a[href="/guides/node-red/"]')).toBeVisible()
+  await input.fill('Node-RED 100kb')
   await expect(dialog.getByRole('link').first()).toHaveAttribute('href', '/guides/node-red/')
   await input.fill('zzzzzz')
   await expect(dialog.getByRole('status')).toContainText('No matches')

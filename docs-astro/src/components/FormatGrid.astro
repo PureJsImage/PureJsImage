@@ -4,7 +4,9 @@ import overview from '../data/format-overview.json'
 const codecs = overview.codecGroups.flatMap(({ label, codecs }) =>
   codecs.map((codec) => ({ ...codec, experimental: label === 'Experimental' })),
 )
-const stableCount = codecs.filter(({ experimental }) => !experimental).length
+const stable = codecs.filter(({ experimental }) => !experimental)
+const readCount = stable.filter(({ read }) => read).length
+const writeCount = stable.filter(({ write }) => write).length
 const readerCount = overview.scientificFamilies.reduce(
   (sum, { formats }) => sum + formats.length,
   0,
@@ -32,8 +34,9 @@ const readerRows = [
       <h2 id="formats-title">Which formats can it read and write?</h2>
     </div>
     <p>
-      <strong>{stableCount} image formats</strong>, <strong>{readerCount} scientific readers</strong> and{' '}
-      <strong>{geoCount} geographic raster readers</strong>. All are written in TypeScript. None needs a native binary.
+      The standard codecs read <strong>{readCount} image formats</strong> and write <strong>{writeCount}</strong>.
+      The <strong>{readerCount} scientific readers</strong> and <strong>{geoCount} geographic raster readers</strong>
+      cover some of the same formats.
     </p>
   </div>
 

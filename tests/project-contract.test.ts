@@ -16,6 +16,14 @@ import capabilityManifestJson from '../capabilities/manifest.json' with { type: 
 import { docsVersion } from '../docs-astro/src/data/docs/catalog.ts'
 import documentationData from '../docs-astro/src/data/documentation-data.json' with { type: 'json' }
 import packageMetrics from '../docs-astro/src/data/package-metrics.json' with { type: 'json' }
+import {
+  cdnBase,
+  gsfHeights,
+  gsfHeightsBrowser,
+  gsfHeightsExcerpt,
+  gsfHeightsOutput,
+  htmlGsf,
+} from '../docs-astro/src/data/recipes.ts'
 import { webCodecCharts } from '../docs-astro/src/data/web-codec-charts.ts'
 import packageJson from '../package.json' with { type: 'json' }
 import { browserFiles } from '../scripts/browser-files.ts'
@@ -152,23 +160,29 @@ describe('package contract', () => {
     expect(packageJson.description).toBe(
       'Portable image codecs and low-memory raster processing in strict TypeScript',
     )
-    expect(readme).toContain('## Choose the API for your data')
-    expect(readme).toContain('Node.js and modern browsers')
+    expect(readme).toContain('### Choose the API for your data')
+    expect(readme).toContain('purejsimage/browser')
     expect(readme).toContain('first-party TypeScript codecs')
     expect(readme).toContain('no runtime dependency tree, native addon or system executable')
     expect(readme).toContain('source-sized RGBA buffers')
     expect(readme).toContain('process rows, strips, tiles or regions')
     expect(readme).toContain('that the output is correct before reporting speed')
     expect(readme).toContain('You import and register them yourself')
-    expect(readme).toContain('the default TypeScript path never loads them')
+    expect(readme).toMatch(/[Tt]he default TypeScript path never loads them/u)
     expect(readme).toContain('[Image codecs and processing](#ordinary-image-pipeline)')
     expect(readme).toContain('[Scientific datasets](#scientific-datasets)')
     expect(readme).toContain('[Geographic rasters](#geographic-rasters)')
     expect(readme).toContain('A reader does not imply a writer')
     expect(readme).not.toMatch(/HUGE tested compatibility|Benchmaxxed/)
-    expect(docsHome).toContain('Free and open source · zero runtime dependencies')
-    expect(docsHome).toContain('Image processing in <span>JavaScript.')
-    expect(docsHome).toContain('scientific images in Node.js and browsers')
+    expect(docsHome).toMatch(/zero runtime dependencies/i)
+    expect(docsHome).toMatch(/<h1>.*[Ll]ow-memory.*JavaScript/u)
+    expect(docsHome).toMatch(/class="hero-lede".*Node\.js.*browsers.*Lambda/u)
+    const opening = readme.split('## Supported formats')[0]
+    expect(opening).toContain('https://purejsimage.com/docs/agents.md')
+    expect(opening).toContain('https://purejsimage.com/recipes/lambda.md')
+    expect(opening).toContain("images.open('galaxy.jpg')")
+    expect(opening).toContain("import { jpegCodec } from 'purejsimage/codecs/jpeg'")
+    expect(opening).toContain('node resize.mjs')
     expect(docsHome).not.toMatch(/first-party/i)
     expect(docsHome).toContain('headline.memoryReductionPercent')
     expect(docsHome).toContain('documentation.support.scientificReaderCount')
@@ -193,6 +207,92 @@ describe('package contract', () => {
       expect(document).not.toContain('Jimp alternative')
       expect(document).not.toContain('pure JavaScript image processing library')
     }
+  })
+
+  it('states the scientific reading second and shows a checked measurement', () => {
+    const readme = readFileSync('README.md', 'utf8').replaceAll('\r\n', '\n')
+    const docsHome = readFileSync('docs-astro/src/pages/index.astro', 'utf8')
+    const files = readFileSync('docs-astro/src/components/FileExamples.astro', 'utf8')
+    const measurement = readFileSync('docs-astro/src/components/HeightMeasurement.astro', 'utf8')
+    const science =
+      'The same library reads microscopy, astronomy and satellite data in the browser.'
+    expect(docsHome).toContain(
+      `<p class="hero-lede">Resize photos in Node.js, browsers and AWS Lambda without native binaries. ${science}</p>`,
+    )
+    expect(docsHome).toContain('href="#real-files">See the scientific examples')
+    expect(readme.split('</div>')[0]).toContain(science)
+    expect(docsHome).toMatch(/description="[^"]*scientific and geographic data/u)
+    expect(docsHome).toMatch(
+      /'What is PureJsImage\?',\s+answer:\s+'[^']*scientific and geographic/u,
+    )
+
+    // Visitors can search for a task before scrolling past the whole-slide demo.
+    const order = [
+      '<OldFaithful />',
+      '<FileExamples />',
+      '<HeightMeasurement />',
+      '<FeatureFinder />',
+      'class="section home-wsi-showcase"',
+    ].map((marker) => docsHome.indexOf(marker))
+    expect(order.every((position) => position > 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(files.match(/<em>[^<]+<\/em>/gu)).toHaveLength(3)
+    expect(files).not.toContain('7.81 nm')
+
+    // The homepage shows the browser form; check-docs-examples runs both forms.
+    expect(measurement).toContain('highlightTypeScript(gsfHeightsBrowser)')
+    expect(measurement).toContain('{gsfHeightsOutput}')
+    expect(gsfHeightsBrowser).toContain(
+      "import { createScientificFileContext } from 'purejsimage/scientific/browser'",
+    )
+    expect(gsfHeightsBrowser).toContain('gsfReader.open(createScientificFileContext(scan))')
+    expect(gsfHeightsBrowser).not.toMatch(/createScientificPathContext|: number/u)
+    expect(gsfHeightsOutput.split('\n').at(-1)).toBe('7.81 nm')
+
+    // The homepage folds the code to a short excerpt. Without JavaScript the full code shows,
+    // and Copy always copies the full code.
+    expect(measurement).toContain('/demo-data/scientific/hela/heights.webp')
+    expect(measurement).toContain('highlightTypeScript(gsfHeightsExcerpt)')
+    expect(measurement).toMatch(
+      /<pre id="measure-full"><code id="measure-code" set:html=\{code\}>/u,
+    )
+    expect(measurement).toContain('data-copy="measure-code"')
+    expect(measurement).toMatch(/<button id="measure-expand"[^>]+aria-expanded="false" hidden>/u)
+    expect(measurement).toContain('.hero-code:not([data-folded="true"]) #measure-excerpt')
+    const excerptLines = gsfHeightsExcerpt.split('\n')
+    expect(excerptLines).toHaveLength(8)
+    const browserLines = gsfHeightsBrowser.split('\n').map((line) => line.trim())
+    expect(excerptLines.filter((line) => !browserLines.includes(line))).toEqual([
+      '// height(x, y) reads one pixel with measureScientificPlane().',
+    ])
+    expect(gsfHeights).toContain('measureScientificPlane(field, {')
+    expect(gsfHeights).toContain('statistics: { mean: true }')
+    expect(Math.max(...gsfHeights.split('\n').map((line) => line.length))).toBeLessThanOrEqual(90)
+
+    // The one-file recipes reuse the tested browser code and the published docs version.
+    expect(cdnBase).toBe(`https://unpkg.com/purejsimage@${docsVersion}/`)
+    expect(htmlGsf).toContain(
+      gsfHeightsBrowser.split('\n').slice(5).join('\n').replaceAll('console.log(', 'show('),
+    )
+    const llms = readFileSync('docs-astro/public/llms.txt', 'utf8')
+    expect(llms.split('\n## ')[1]).toContain(cdnBase)
+    for (const task of ['html-jpeg', 'html-gsf', 'html-fits'])
+      expect(llms.split('\n## ')[1]).toContain(`https://purejsimage.com/recipes/${task}.md`)
+
+    // The README shows the Node.js form exactly.
+    const section = readme
+      .split('\n## Measure heights in a scientific file\n')[1]
+      ?.split('\n## ')[0]
+    expect(section).toBeDefined()
+    expect(section).toContain(`\`\`\`ts\n${gsfHeights}\n\`\`\``)
+    expect(section).toContain(`\`\`\`text\n${gsfHeightsOutput}\n\`\`\``)
+    expect(readme.indexOf('## Make a JPEG thumbnail')).toBeLessThan(
+      readme.indexOf('## Measure heights in a scientific file'),
+    )
+    expect(readme.indexOf('## Measure heights in a scientific file')).toBeLessThan(
+      readme.indexOf('## More examples'),
+    )
+    expect(readme).toContain('- **Scientific data** · ')
   })
 
   it('keeps bundle and deployment size reporting in the full check gate', () => {
@@ -533,11 +633,17 @@ describe('package contract', () => {
     const localImages = sources.filter(
       (source) => source.length > 0 && !/^https?:\/\//u.test(source),
     )
-    for (const image of ['galaxy', 'nebula']) {
-      const path = `assets/readme/hubble-${image}.jpg`
+    expect(readme).toContain('href="#space-and-satellite-images"')
+    expect(readme).toContain('<a id="space-and-satellite-images"></a>')
+    expect(readme).toContain('https://doi.org/10.5281/zenodo.6606445')
+    for (const path of [
+      'assets/readme/hubble-galaxy.jpg',
+      'demo-data/scientific/leica/dendrites.webp',
+      'assets/readme/sentinel2-sf-bay.jpg',
+    ]) {
       const url = `https://purejsimage.com/${path}`
-      expect(sources).toContain(url)
-      expect(readme.indexOf(url)).toBeLessThan(readme.indexOf('## Installation'))
+      expect(sources.filter((source) => source === url)).toHaveLength(1)
+      expect(readme.indexOf(url)).toBeLessThan(readme.indexOf('npm install purejsimage'))
       localImages.push(`docs-astro/public/${path}`)
     }
     expect(localImages.length).toBeGreaterThanOrEqual(4)
@@ -692,10 +798,10 @@ describe('package contract', () => {
     const wholeSlidePosition = docsHome.indexOf('class="section home-wsi-showcase"')
     const memoryModelPosition = docsHome.indexOf('id="memory-model"')
     const tiffComparisonPosition = docsHome.indexOf('id="tiff-library-comparison"')
-    expect(benchmarkPosition).toBeGreaterThanOrEqual(0)
+    expect(wholeSlidePosition).toBeGreaterThanOrEqual(0)
+    expect(wholeSlidePosition).toBeLessThan(benchmarkPosition)
     expect(benchmarkPosition).toBeLessThan(memoryModelPosition)
-    expect(memoryModelPosition).toBeLessThan(wholeSlidePosition)
-    expect(wholeSlidePosition).toBeLessThan(tiffComparisonPosition)
+    expect(memoryModelPosition).toBeLessThan(tiffComparisonPosition)
     expect(comparison).toContain('37 at or above 40 dB PSNR')
     expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')

@@ -4,6 +4,20 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Read one stored value from a scientific dataset with
+  `readScientificValue(dataset, { x, y })` from `purejsimage/scientific`.
+  A two-axis dataset needs no plane. Other datasets take the same `plane`
+  selection as `measureScientificPlane()`.
+
+### Documentation
+
+- Compress Old Faithful to fit a 100 KB or 50 KB limit in your browser and copy the JavaScript.
+  Make a Node.js thumbnail from the Whirlpool Galaxy JPEG or run a Lambda handler locally.
+  The [short agent guide](https://purejsimage.com/docs/agents.md) links to examples
+  for the documented npm version, including a height measurement from a GSF file.
+
 ## [0.28.0] - 2026-12-20
 
 ### Added

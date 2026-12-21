@@ -10,7 +10,8 @@ import {
 import overview from '../data/format-overview.json'
 import TableWrap from './TableWrap.astro'
 
-const { headline } = documentation.ordinary
+const { headline, engineVersions } = documentation.ordinary
+const benchmarkVersion = engineVersions.find(({ id }) => id === 'purejsimage')?.version
 const rows = overview.codecGroups.flatMap(({ label, codecs }) =>
   codecs.map((codec) => {
     const others = otherLibrarySupport[codec.id]
@@ -75,14 +76,15 @@ const nativeCells: readonly SupportCell[] = [
   <div class="compare-notes">
     <p class="caveat">
       <strong>Sharp is faster.</strong>{' '}
-      In our <a href="/performance/#common-web-codecs">24 MP JPEG test</a>, the resize took{' '}
+      In our <a href="#benchmark">24 MP JPEG test</a> with PureJsImage {benchmarkVersion}, the resize took{' '}
       {Math.round(headline.sharpWallMilliseconds)} ms with Sharp, {Math.round(headline.wasmWallMilliseconds)} ms with PureJsImage and optional WASM, and{' '}
       {Math.round(headline.pureJsImageWallMilliseconds)} ms with PureJsImage in JavaScript.
       Keep Sharp if native binaries work in your deployment and speed matters most.{' '}
       <a href="/guides/migrate-from-sharp/">Compare a Sharp thumbnail pipeline →</a>
     </p>
     <p class="sources">
-      Jimp adds WebP, AVIF, JPEG XL and JPEG 2000 through separate WASM plugins.
+      Keep Jimp if you rely on its plugins. You can <a href="/guides/jimp-webp/">add WebP</a>, AVIF, JPEG XL and JPEG 2000 through separate WASM plugins.
+      If photos exhaust memory, <a href="/guides/migrate-from-jimp/">try moving the resize step</a>.
       Canvas support depends on the browser.
       Sources:{' '}
       {comparisonSources.map(({ label, url }, index) => (

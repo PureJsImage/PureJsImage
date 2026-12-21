@@ -174,6 +174,7 @@ export {
   type VirtualOmeZarrOptions,
   type VirtualOmeZarrStore,
 } from './virtual-ome-zarr.ts'
+export { readScientificValue, type ScientificValueRequest } from './value.ts'
 export {
   readRegionSpectrum,
   type RegionSpectrum,

@@ -1,18 +1,22 @@
 # PureJsImage
 
-> Resize, crop, rotate and convert images in Node.js 22+ and modern browsers. PureJsImage uses JavaScript with no runtime dependencies. Choose it to share image code across runtimes or deploy without native binaries.
+Start with the [short agent guide](https://purejsimage.com/docs/agents.md). In an existing project run `npm ls purejsimage` first. The opening examples use [purejsimage 0.28.0](https://purejsimage.com/docs/v/0.28.0/index.json). Check the installed version before using code from main.
+
+## Short Markdown examples
+
+- [Make a JPEG thumbnail in Node.js](https://purejsimage.com/recipes/thumbnail.md)
+- [Fit a JPEG under 100 KB before upload](https://purejsimage.com/recipes/upload.md)
+- [Resize an image in AWS Lambda](https://purejsimage.com/recipes/lambda.md)
+- [Switch from Jimp](https://purejsimage.com/recipes/jimp.md)
+- [Switch from Sharp](https://purejsimage.com/recipes/sharp.md)
+- [Measure a 7.81 nm height difference in a HeLa GSF](https://purejsimage.com/recipes/gsf.md)
+- [Compress a JPEG in one HTML file with no npm or build step](https://purejsimage.com/recipes/html-jpeg.md)
+- [Measure GSF heights in one HTML file with no npm or build step](https://purejsimage.com/recipes/html-gsf.md)
+- [Read a FITS cube plane in one HTML file with no npm or build step](https://purejsimage.com/recipes/html-fits.md)
+
+Resize, crop and convert images in Node.js 22+ and modern browsers without native or runtime dependencies. In the browser, import `purejsimage/browser` in a bundled app. Without a bundler, use an import map, as in the HTML examples above. Point `purejsimage/` at `https://unpkg.com/purejsimage@0.28.0/` (`https://esm.sh/purejsimage@0.28.0/` also works). jsDelivr needs explicit `dist/` file paths. Check [format support](https://purejsimage.com/capabilities.json) for both input and output. An image reader may have no encoder.
 
 Keep Sharp if you need a specific libvips operation or your own benchmarks show it meets a speed target that PureJsImage misses. Keep Jimp if your code relies on its plugins or mutable bitmaps.
-
-The opening examples use [npm 0.28.0](https://www.npmjs.com/package/purejsimage). Run `npm ls purejsimage` in an existing project and check the reference for that version.
-
-## Find the right PureJsImage project
-
-The [PureJsImage organization](https://github.com/PureJsImage) maintains three projects. Use the [agent guide](https://purejsimage.com/docs/agents.md) to match an installed package to its documentation.
-
-- [PureJsImage](https://github.com/PureJsImage/PureJsImage) contains the TypeScript library for Node.js and browsers. Check the [versioned API](https://purejsimage.com/docs/agents/#versions) before using code from main.
-- [LabViewer](https://github.com/PureJsImage/PureJsImage-LabViewer) contains the browser applications. Try [Materials Workbench](https://lab.purejsimage.com/) for microscopy or [Atlas](https://geo.purejsimage.com/) for geospatial rasters.
-- [Image test corpus](https://github.com/PureJsImage/PureJsImage-corpus) contains test cases and [independent measurements](https://github.com/PureJsImage/PureJsImage-corpus/blob/main/docs/ORACLES.md). A file in the corpus can cover a format the library cannot read. Check [format support](https://purejsimage.com/capabilities.json) separately.
 
 ## Diagnose a problem
 
@@ -49,13 +53,13 @@ Install `purejsimage@0.28.0` to use the [measurement CLI](https://purejsimage.co
 - [Verify a measurement bundle](https://purejsimage.com/scientific/reproducibility/index.md) with `verifyMeasurement`. Distinguish integrity checks, replay on embedded samples and replay on the original input.
 - Check [benchmark conditions](https://purejsimage.com/scientific/benchmarks/index.md) and [pinned corpus cases, rights and limitations](https://purejsimage.com/scientific/corpus/index.md).
 
-## Short Markdown examples
+## Find the right PureJsImage project
 
-- [Make a JPEG thumbnail in Node.js](https://purejsimage.com/recipes/thumbnail.md)
-- [Compress a browser upload to a byte limit](https://purejsimage.com/recipes/upload.md)
-- [Resize an image in AWS Lambda](https://purejsimage.com/recipes/lambda.md)
-- [Switch from Jimp](https://purejsimage.com/recipes/jimp.md)
-- [Switch from Sharp](https://purejsimage.com/recipes/sharp.md)
+The [PureJsImage organization](https://github.com/PureJsImage) maintains three projects. Use the [agent guide](https://purejsimage.com/docs/agents.md) to match an installed package to its documentation.
+
+- [PureJsImage](https://github.com/PureJsImage/PureJsImage) contains the TypeScript library for Node.js and browsers. Check the [versioned API](https://purejsimage.com/docs/agents/#versions) before using code from main.
+- [LabViewer](https://github.com/PureJsImage/PureJsImage-LabViewer) contains the browser applications. Try [Materials Workbench](https://lab.purejsimage.com/) for microscopy or [Atlas](https://geo.purejsimage.com/) for geospatial rasters.
+- [Image test corpus](https://github.com/PureJsImage/PureJsImage-corpus) contains test cases and [independent measurements](https://github.com/PureJsImage/PureJsImage-corpus/blob/main/docs/ORACLES.md). A file in the corpus can cover a format the library cannot read. Check [format support](https://purejsimage.com/capabilities.json) separately.
 
 ## Integration packages
 
@@ -92,7 +96,7 @@ The sample produces a 320 × 197 JPEG. `autoOrient()` applies the camera orienta
 
 ## Compress a JPEG before uploading it in a browser
 
-Pass the selected `File` to `compressPhoto`. Use the browser entry with a bundler. JPEG quality alone cannot guarantee a file size.
+Pass the selected `File` to `compressPhoto`. To reproduce the numbers below, select the [upload guide’s sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg). Use the browser entry with a bundler. JPEG quality alone cannot guarantee a file size.
 
 ```js
 import { createImageLibrary } from 'purejsimage/browser'
@@ -101,21 +105,20 @@ import { encodeToSize } from 'purejsimage/encode-to-size'
 
 const images = createImageLibrary([jpegCodec])
 
-export async function compressPhoto(file) {
+export async function compressPhoto(file, maxBytes = 500_000) {
   const image = await images.open(file, {
     limits: { maxInputBytes: 12_000_000, maxPixels: 24_000_000 },
   })
   const photo = image.autoOrient().resize({
     width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true,
   })
-  const result = await encodeToSize(photo.jpeg({ quality: 90 }), {
-    maxBytes: 500_000, minQuality: 45, fallbackWidth: 640,
+  return encodeToSize(photo.jpeg({ quality: 90 }), {
+    maxBytes, minQuality: 45, fallbackWidth: 640,
   })
-  return result.data
 }
 ```
 
-Upload the returned `Uint8Array`. If no attempt fits 500,000 bytes, handle `LIMIT_EXCEEDED`. The input byte and pixel limits apply separately. For larger jobs, [use a Web Worker](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker) to keep the page responsive. See [upload handling](https://purejsimage.com/compress-image-before-upload/) and [React file input](https://purejsimage.com/guides/react-image-upload/).
+Use `const result = await compressPhoto(file, 100_000)`. The sample produces a 640 × 395 JPEG. Read `result.bytes` for its size (87,677 bytes) and `result.data` for the Uint8Array. [Put the bytes in FormData](https://purejsimage.com/recipes/upload.md). The 100 KB cap excludes multipart overhead. If the input exceeds its limits or no output fits, handle `LIMIT_EXCEEDED` and skip the upload. For larger jobs, [use a Web Worker](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker) to keep the page responsive. See [upload handling](https://purejsimage.com/compress-image-before-upload/) and [React file input](https://purejsimage.com/guides/react-image-upload/).
 
 ## Convert a transparent PNG to a JPEG
 

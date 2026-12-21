@@ -1,0 +1,108 @@
+---
+import { gsfHeightsBrowser, gsfHeightsExcerpt, gsfHeightsOutput } from '../data/recipes.ts'
+import { highlightTypeScript } from '../utils/highlight-typescript.ts'
+
+// scripts/check-docs-examples.ts runs this code and checks that it prints gsfHeightsOutput.
+const code = highlightTypeScript(gsfHeightsBrowser)
+// With JavaScript the block opens folded to these lines. Copy always copies the full code.
+const excerpt = highlightTypeScript(gsfHeightsExcerpt)
+const difference = gsfHeightsOutput.split('\n').at(-1)
+// The two pixels the code reads, as zero-based (x, y) on the 300 × 300 grid.
+const points = [
+  { label: 'a', x: 144, y: 81 },
+  { label: 'b', x: 81, y: 144 },
+] as const
+---
+
+<section class="container measurement-example" id="measure-heights" aria-labelledby="measure-title">
+  <div class="intro">
+    <p class="section-label">Atomic force microscopy · GSF</p>
+    <h2 id="measure-title">Measure the original values in a scientific file</h2>
+    <p>Scientific readers return the numbers stored in the file, with their units. You choose colors only when you display them.</p>
+    <p>This example reads two heights from an atomic force microscope scan of a HeLa cell section. The 300 × 300 grid covers 25 × 25 µm and stores each height in metres as a float32 value.</p>
+    <p><a href="/scientific/?sample=hela">Move the two points on the scan</a>, <a href="/scientific/gsf/#cell">run the Node.js version</a> or <a href="/scientific-formats/">find a reader for your file</a>.</p>
+  </div>
+  <figure class="scan">
+    <div class="scan-image">
+      <img src="/demo-data/scientific/hela/heights.webp" width="600" height="600" loading="lazy" decoding="async" alt="Height map of the HeLa cell section with point a at (144, 81) and point b at (81, 144) marked">
+      <svg viewBox="0 0 300 300" aria-hidden="true">
+        {points.map(({ label, x, y }) => (
+          <g transform={`translate(${x + 0.5} ${y + 0.5})`}>
+            <circle r="6" />
+            <text x="10" y="4">{label} ({x}, {y})</text>
+          </g>
+        ))}
+      </svg>
+    </div>
+    <figcaption>
+      <p class="result"><strong id="measure-difference">{difference}</strong><span>height of a minus height of b</span></p>
+      <p class="credit">Rendered from <code>hela-z.gsf</code> with viridis colors from the 1st to the 99th percentile and relief shading. Scan by <a href="https://doi.org/10.5281/zenodo.15789575">Marxer et al.</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    </figcaption>
+  </figure>
+  <div class="hero-code code-window">
+    <div class="window-bar"><img src="/assets/readme/brand-mark.svg" alt="" width="26" height="26" /><span class="window-title">heights.js</span></div>
+    <button class="code-copy" type="button" data-copy="measure-code" aria-label="Copy heights.js">Copy</button>
+    <pre id="measure-excerpt"><code set:html={excerpt}></code></pre>
+    <pre id="measure-full"><code id="measure-code" set:html={code}></code></pre>
+    <button id="measure-expand" type="button" aria-controls="measure-full" aria-expanded="false" hidden>Show full code</button>
+    <div class="output">
+      <p>Console output</p>
+      <pre><samp id="measure-output">{gsfHeightsOutput}</samp></pre>
+    </div>
+    <p class="sample-note"><a href="/demo-data/scientific/hela/hela-z.gsf" download="hela-z.gsf">Download hela-z.gsf</a> Put it in your bundled app’s public folder. No bundler? <a href="/recipes/html-gsf.md" type="text/markdown">Use one HTML file</a>.</p>
+  </div>
+</section>
+
+<script>
+  // Without JavaScript the full code shows and the excerpt stays hidden.
+  const block = document.querySelector<HTMLElement>('#measure-heights .hero-code')
+  const expand = document.querySelector<HTMLButtonElement>('#measure-expand')
+  if (block && expand) {
+    block.dataset.folded = 'true'
+    expand.hidden = false
+    expand.addEventListener('click', () => {
+      const open = expand.getAttribute('aria-expanded') !== 'true'
+      expand.setAttribute('aria-expanded', String(open))
+      expand.textContent = open ? 'Show less' : 'Show full code'
+      block.dataset.folded = String(!open)
+    })
+  }
+</script>
+
+<style>
+  [hidden] { display:none !important }
+  .measurement-example { display:grid; grid-template-columns:minmax(0,480px) minmax(0,1fr); grid-template-areas:"scan intro" "scan code"; grid-template-rows:auto 1fr; align-items:start; column-gap:clamp(2rem,4.5%,3.5rem); row-gap:1.6rem; padding-block:clamp(3rem,6vw,5rem); border-top:1px solid var(--line) }
+  .intro { grid-area:intro }
+  .scan { grid-area:scan; position:sticky; top:6rem }
+  .code-window { grid-area:code }
+  h2 { font-size:clamp(1.85rem,3vw,2.5rem); letter-spacing:-.04em }
+  .intro > p:not(.section-label) { color:var(--text-soft); margin:1.15rem 0 0; line-height:1.6 }
+  .intro a { font-weight:600 }
+  .scan { margin:0; border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--surface); overflow:hidden; box-shadow:0 18px 40px -28px #1a1f3a66 }
+  .scan-image { position:relative; aspect-ratio:1 }
+  .scan-image img, .scan-image svg { position:absolute; inset:0; width:100%; height:100% }
+  .scan-image circle { fill:none; stroke:#fff; stroke-width:2.5; filter:drop-shadow(0 0 1.5px #000) }
+  .scan-image text { fill:#fff; font:700 12px var(--font-mono); paint-order:stroke; stroke:#13182b; stroke-width:3px; stroke-linejoin:round }
+  figcaption { padding:1rem 1.2rem 1.1rem }
+  .result { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .8rem; margin:0 }
+  .result strong { color:var(--brand-strong); font-size:clamp(2rem,3.4vw,2.6rem); font-weight:750; letter-spacing:-.03em; line-height:1.1 }
+  .result span { color:var(--text); font-weight:600 }
+  .credit { margin:.5rem 0 0; color:var(--text-soft); font-size:.8rem; line-height:1.5 }
+  .credit code { font-size:.95em }
+  .hero-code > pre { min-height:0; font-size:12.5px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere }
+  .hero-code:not([data-folded="true"]) #measure-excerpt, .hero-code[data-folded="true"] #measure-full { display:none }
+  #measure-expand { display:block; min-height:44px; margin:-.4rem 0 .2rem; padding:.4rem 1.25rem; background:none; border:none; color:#f0f2ff; font-size:.9rem; font-weight:650; cursor:pointer }
+  #measure-expand::before { content:"▸"; margin-right:.45rem }
+  #measure-expand[aria-expanded="true"]::before { content:"▾" }
+  #measure-expand:focus-visible { outline:2px solid #c4b8ff; outline-offset:-2px }
+  .output { padding:.8rem 1.25rem 1rem; border-top:1px solid #ffffff26; background:#13182b }
+  .output p { margin:0 0 .35rem; color:#c4c9e0; font:700 10px var(--font-mono); letter-spacing:.06em; text-transform:uppercase }
+  .output pre { min-height:0; margin:0; padding:0; overflow-x:auto; background:none; color:#62f0d8; font-size:13px; line-height:1.6; white-space:pre }
+  @media (max-width:980px) {
+    .measurement-example { grid-template-columns:minmax(0,1fr); grid-template-areas:"intro" "scan" "code"; grid-template-rows:auto; max-width:700px; row-gap:2rem }
+    .scan { position:static; max-width:480px }
+  }
+  @media (max-width:520px) {
+    .output pre { white-space:pre-wrap; overflow-wrap:anywhere }
+  }
+</style>
