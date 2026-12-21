@@ -1,0 +1,63 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_121c4886c44c72 57-67
+README.md
+  s_2e5ebeda0985de::t_782343872bdbf0 1961-1964,1980-1981
+benchmark/generated/package-metrics.json
+  s_2e5ebeda0985de::t_e63dc9d7389621 179,1620,1623,1626,1650,1653,1656,1660,1665,1668,1671,1695,1698,1701,1710,1716,1725,1728,1731,1740,1743,1746,1785,1791,1815,1821,1911,2016,2085,2088,2091,2115,2121,2226,2241,2250,2256,2325,2331,2355,2361,2370,2376,2490,2496,2556,2595,2601,2691,2820,2826,2850,2856,2910,2916,2925,2931,2961,3000,3006,3060,3066,3105,3111,3165,3171,3180,3186,3225,3231,3270,3273,3276,3285,3291,3333,3336,3375,3381,3390,3396,3411,3426,3471,3480,3486,3510,3516,3525,3531,3606,3726,3741,3765,3771,3780,3786,3801,3846,3900,3903,3906
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_4846a704283c2e 218-220,223-225,243-245,248,253-255
+docs-astro/src/data/package-metrics.json
+  s_2e5ebeda0985de::t_6e1e79e9286f09 179,1620,1623,1626,1650,1653,1656,1660,1665,1668,1671,1695,1698,1701,1710,1716,1725,1728,1731,1740,1743,1746,1785,1791,1815,1821,1911,2016,2085,2088,2091,2115,2121,2226,2241,2250,2256,2325,2331,2355,2361,2370,2376,2490,2496,2556,2595,2601,2691,2820,2826,2850,2856,2910,2916,2925,2931,2961,3000,3006,3060,3066,3105,3111,3165,3171,3180,3186,3225,3231,3270,3273,3276,3285,3291,3333,3336,3375,3381,3390,3396,3411,3426,3471,3480,3486,3510,3516,3525,3531,3606,3726,3741,3765,3771,3780,3786,3801,3846,3900,3903,3906
+scripts/bundle-size-budgets.ts
+  s_2e5ebeda0985de::t_9124400efccacb 123
+src/analysis/four-d-stem.ts
+  s_2e5ebeda0985de::t_9f9171d7a4c5af 37,499-503,518,537,855,891,950,998
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_aeccd965b244db 5
+src/analysis/registered/plan.ts
+  s_2e5ebeda0985de::t_3d766c19a0b06b 10,72
+src/geo/readers/geotiff.ts
+  s_2e5ebeda0985de::t_273848d4d87603 478-480,485-488,490-495
+src/geo/scientific-adapter.ts
+  s_2e5ebeda0985de::t_7eb5f8cbcff83b 201-207
+src/scientific/dataset.ts
+  s_2e5ebeda0985de::t_daa188d0927678 5,1291-1304,1314
+src/scientific/readers/tiff.ts
+  s_2e5ebeda0985de::t_391c763392c166 58,665-666,674,678-692
+src/scientific/scalar-no-data.ts
+  s_2e5ebeda0985de::t_440d169b40e751 14-15,68-78
+src/scientific/spatial-reference.ts
+  s_2e5ebeda0985de::t_358553b1151eab 39-40,44-45,47-54,63-67,69-120,154-160,166-173
+src/scientific/volume.ts
+  s_2e5ebeda0985de::t_22ebfb3c0ac4aa 13,23,25,352,371,412-413,420-427,442-444,452,457,489,571,589,609,690-691
+tests/analysis-derived-datasets.test.ts
+  s_2e5ebeda0985de::t_032b9d8142d07a 12,433,490-525
+tests/four-d-stem-analysis.test.ts
+  s_2e5ebeda0985de::t_1277ad90a740ea 26,28,133-187,603-688
+tests/geo-contracts.test.ts
+  s_2e5ebeda0985de::t_20fba987d1539a 25,67,108,291-345
+tests/registered-bundle.test.ts
+  s_2e5ebeda0985de::t_661643658ec0d1 164-206
+tests/scientific-dataset.test.ts
+  s_2e5ebeda0985de::t_5e99a9b13f86f6 354-398
+tests/scientific-tiff-reader.test.ts
+  s_2e5ebeda0985de::t_467ed7d57ab94d 1476-1557
+tests/scientific-volume.test.ts
+  s_2e5ebeda0985de::t_3bb1b9552c216d 11,13,19,110,137,176-282
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8aacf474baf5667cabc1a9b431398d70f257a8d9",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
