@@ -2771,7 +2771,7 @@ The [blocks design](blocks.md) and the [convert recipe](convert.md) were approve
 2026. Keep the ordinary image pipeline and its memory behavior unchanged.
 
 - [x] Fix the five inspector problems, accept URLs and correct the two NDPI defects.
-- [ ] Build the connector: `open`, saved programs, `run`, `look`, `describeBlocks` and `defineBlock`.
+- [x] Build the connector: `open`, saved programs, `run`, `look`, `describeBlocks` and `defineBlock`.
       The four prototype files run through the public API with no special cases, and a 24 MP photo
       takes less than 3 seconds.
 - [ ] Write twenty agent tasks and one shared test that covers every block with every reader.

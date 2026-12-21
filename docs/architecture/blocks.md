@@ -1,7 +1,8 @@
 # Blocks: image operations that all fit together
 
-Status: approved, 21 December 2026. The API on this page does not exist yet. The measurements come
-from a throwaway prototype on `f0e0b883`, one local run each.
+Status: approved, 21 December 2026. The connector and six blocks are built and unreleased. See
+[What is built](#what-is-built). The measurements under "What the prototype showed" come from a
+throwaway prototype on `f0e0b883`, one local run each.
 
 ## Goal
 
@@ -136,6 +137,30 @@ other, so agents can build them at the same time.
 | Write | JPEG, PNG, WebP, AVIF, GIF, NPY | TIFF, JPEG XL, OME-Zarr, CSV, several files per run |
 
 FFT comes after this set.
+
+## What is built
+
+`purejsimage/blocks` and `purejsimage/blocks/node` have `open`, `run`, `defineBlock`,
+`describeBlocks` and the blocks `region`, `blur`, `threshold`, `objects`, `statistics` and
+`outline`. The [blocks guide](../blocks.md) describes them. The other blocks, the
+`purejsimage run` command and the MCP package on this page do not exist yet. Neither do
+`split()` and `threshold({ below: 'auto' })` from the first example.
+
+The four prototype files give the same counts through the public API with no special cases, and
+counting objects in a 24 MP JPEG takes 2.5 s with about 205 MiB of peak process memory. That meets
+the stage 1 target.
+
+These points differ from the design or are still open:
+
+- A program made only of photo steps also runs on the analysis graph. The three blocks that would
+  need the existing pipeline, `resize`, `rotate` and `flip`, are not built. Decide this again when
+  they are.
+- Blur is slow on large photos. At 24 MP it took 6.5 s with sigma 1 and about 60 s with sigma 20.
+- `look()` on a 24 MP photo takes about 8 s.
+- `maxBytes` lowers the quality but cannot make a picture smaller, because there is no `resize`.
+- Color images use the red component unless the step sets `component`. There is no gray conversion.
+- Tables give positions in pixels and in the physical unit of the file. They have no map
+  coordinate columns.
 
 ## When a block is accepted
 
