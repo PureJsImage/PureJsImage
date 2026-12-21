@@ -93,7 +93,7 @@ The sample produces a 320 × 197 JPEG. `autoOrient()` applies the camera orienta
 
 ## Compress a JPEG before uploading it in a browser
 
-Pass the selected `File` to `compressPhoto`. Use the browser entry with a bundler. JPEG quality alone cannot guarantee a file size.
+Pass the selected `File` to `compressPhoto`. To reproduce the numbers below, select the [upload guide’s sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg). Use the browser entry with a bundler. JPEG quality alone cannot guarantee a file size.
 
 ```js
 import { createImageLibrary } from 'purejsimage/browser'

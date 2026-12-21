@@ -70,6 +70,9 @@
     .satellites { transition:transform .45s ease-out }
     .illustration:hover .satellites { transform:translateY(-3px) }
   }
+  @media (prefers-reduced-motion:no-preference) and (max-width:720px) {
+    .field { background-image:url('/assets/brand/animated/purejsimage-height-field-128.png') }
+  }
   @media (max-width:720px) {
     .illustration { width:min(84%, 330px); margin-inline:auto }
   }

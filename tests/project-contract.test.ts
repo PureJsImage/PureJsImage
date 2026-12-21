@@ -152,8 +152,8 @@ describe('package contract', () => {
     expect(packageJson.description).toBe(
       'Portable image codecs and low-memory raster processing in strict TypeScript',
     )
-    expect(readme).toContain('## Choose the API for your data')
-    expect(readme).toContain('Node.js and modern browsers')
+    expect(readme).toContain('### Choose the API for your data')
+    expect(readme).toContain('purejsimage/browser')
     expect(readme).toContain('first-party TypeScript codecs')
     expect(readme).toContain('no runtime dependency tree, native addon or system executable')
     expect(readme).toContain('source-sized RGBA buffers')
@@ -166,12 +166,13 @@ describe('package contract', () => {
     expect(readme).toContain('[Geographic rasters](#geographic-rasters)')
     expect(readme).toContain('A reader does not imply a writer')
     expect(readme).not.toMatch(/HUGE tested compatibility|Benchmaxxed/)
-    expect(docsHome).toContain('Free and open source · zero runtime dependencies')
-    expect(docsHome).toMatch(/<h1>.*JavaScript.*without native dependencies/u)
-    expect(docsHome).toMatch(/class="hero-lede".*Node\.js and browsers/u)
+    expect(docsHome).toMatch(/zero runtime dependencies/i)
+    expect(docsHome).toMatch(/<h1>.*[Ll]ow-memory.*JavaScript/u)
+    expect(docsHome).toMatch(/class="hero-lede".*Node\.js.*browsers.*Lambda/u)
     const opening = readme.split('## Supported formats')[0]
     expect(opening).toContain('https://purejsimage.com/docs/agents.md')
-    expect(opening).toContain('https://purejsimage.com/recipes/thumbnail.md')
+    expect(opening).toContain('https://purejsimage.com/recipes/lambda.md')
+    expect(opening).toContain("images.open('galaxy.jpg')")
     expect(opening).toContain("import { jpegCodec } from 'purejsimage/codecs/jpeg'")
     expect(opening).toContain('node resize.mjs')
     expect(docsHome).not.toMatch(/first-party/i)
@@ -538,14 +539,13 @@ describe('package contract', () => {
     const localImages = sources.filter(
       (source) => source.length > 0 && !/^https?:\/\//u.test(source),
     )
-    const gallery = readme.indexOf('### Space and satellite images')
-    expect(gallery).toBeGreaterThan(readme.indexOf('node resize.mjs'))
+    expect(readme).toContain('href="#space-and-satellite-images"')
+    expect(readme).toContain('### Space and satellite images')
     for (const image of ['hubble-galaxy', 'hubble-nebula', 'sentinel2-sf-bay']) {
       const path = `assets/readme/${image}.jpg`
       const url = `https://purejsimage.com/${path}`
-      expect(sources).toContain(url)
-      expect(readme.indexOf(url)).toBeGreaterThan(gallery)
-      expect(readme.indexOf(url)).toBeLessThan(readme.indexOf('### When to use another library'))
+      expect(sources.filter((source) => source === url)).toHaveLength(1)
+      expect(readme.indexOf(url)).toBeLessThan(readme.indexOf('npm install purejsimage'))
       localImages.push(`docs-astro/public/${path}`)
     }
     expect(localImages.length).toBeGreaterThanOrEqual(4)

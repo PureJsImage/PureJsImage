@@ -36,17 +36,15 @@ describe('generated package metrics contract', () => {
     expect(start).toBeGreaterThan(0)
     expect(end).toBeGreaterThan(start)
     const quickStart = readme.slice(0, start)
-    expect(quickStart.match(/^## .+$/gm)).toEqual([
-      '## Installation',
-      '## Usage',
-      '## Choose the API for your data',
-      '## Supported formats',
-    ])
-    expect(quickStart).toContain('## Installation\n\n```sh\nnpm install purejsimage\n```')
+    expect(quickStart).toContain('<a id="installation"></a>')
+    expect(quickStart).toContain('<a id="usage"></a>')
     expect(readme.match(/^npm install purejsimage$/gm)).toHaveLength(1)
-    expect(quickStart).toContain(
-      'JPEG · PNG · WebP · AVIF · JPEG XL · GIF · BMP · TIFF · ICO · JPEG 2000 · Radiance HDR · QOI · Netpbm and PFM · TGA<br>',
+    expect(quickStart.indexOf('npm install purejsimage')).toBeLessThan(
+      quickStart.indexOf('node resize.mjs'),
     )
+    const counts = quickStart
+      .slice(0, quickStart.indexOf('npm install purejsimage'))
+      .replaceAll('&nbsp;', ' ')
     const table = readme.slice(start, end)
     const publicCodecs = manifest.codecs.filter(({ packageFormat }) => packageFormat !== undefined)
     const stableCodecs = publicCodecs.filter(({ experimental }) => !experimental)
@@ -58,6 +56,15 @@ describe('generated package metrics contract', () => {
     expect(table).toContain('| [Experimental](#image-codecs) | 1 | HEIF / HEIC |')
     // COG is a profile of the GeoTIFF reader.
     const geoFormats = geoManifestJson.formats.filter(({ id }) => id !== 'cog')
+    expect(counts).toContain(
+      `href="https://purejsimage.com/codecs/">${stableCodecs.length} image codecs</a>`,
+    )
+    expect(counts).toContain(
+      `href="https://purejsimage.com/scientific-formats/">${manifest.scientificReaders.length} scientific readers</a>`,
+    )
+    expect(counts).toContain(
+      `href="https://purejsimage.com/geo/">${geoFormats.length} geographic raster readers</a>`,
+    )
     expect(table).toContain(
       `| ${geoFormats.length} | ${geoFormats.map((f) => f.name).join(', ')} |`,
     )

@@ -32,21 +32,13 @@ const playbackTiff = async (): Promise<Buffer> => {
   return Buffer.from(sink.toUint8Array())
 }
 
-test('leads the homepage with portable codecs, memory comparison, and open-source status', async ({
-  page,
-}) => {
+test('links the homepage examples to recipes, task search and format support', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/homepage.html')
 
-  await expect(page.locator('.home-hero .eyebrow')).toHaveText(
-    'Free and open source · zero runtime dependencies',
-  )
-  await expect(page.locator('.home-hero h1')).toContainText(
-    /JavaScript.*without native dependencies/u,
-  )
-  await expect(page.locator('.home-hero .hero-lede')).toContainText('Node.js and browsers')
-  await expect(page.locator('.home-hero a[href="/docs/agents/"]')).toBeVisible()
-  await expect(page.locator('.home-hero a[href="demo/"]')).toBeVisible()
+  await expect(page.locator('.home-hero a[href="/docs/"]')).toBeVisible()
+  await expect(page.locator('.thumbnail-example a[href="/docs/agents.md"]')).toBeVisible()
+  await expect(page.locator('#real-files a[href="/demo/#demo-example-title"]')).toBeVisible()
   await expect(page.locator('.upload-example a[href="/recipes/upload.md"]')).toBeVisible()
   await expect(
     page.locator('.thumbnail-example a[href="/resize-image-nodejs/#file"]'),
@@ -61,7 +53,7 @@ test('leads the homepage with portable codecs, memory comparison, and open-sourc
   await expect(page.locator('main')).not.toContainText(/evidence/iu)
   await expect(page.locator('.metric-info')).toHaveCount(4)
   await expect(page.locator('.metric-info').nth(2)).toHaveAccessibleName(
-    'About the current Jimp memory comparison',
+    'About the 24 MP Jimp memory comparison',
   )
   await page.locator('.metric-info').nth(2).focus()
   await expect(page.locator('#metric-jimp-tooltip')).toContainText('24-megapixel JPEG resize')

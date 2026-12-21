@@ -6,7 +6,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Documentation
 
-- Try a 100 KB JPEG upload, make a Node.js thumbnail or run a Lambda handler locally.
+- Compress Old Faithful to fit a 100 KB or 50 KB limit in your browser and copy the JavaScript.
+  Make a Node.js thumbnail from the Whirlpool Galaxy JPEG or run a Lambda handler locally.
   The [short agent guide](https://purejsimage.com/docs/agents.md) links to examples
   for the documented npm version, including a height measurement from a GSF file.
 

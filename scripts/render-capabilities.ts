@@ -146,22 +146,19 @@ const formatOverview = (
   return `${JSON.stringify(overview, null, 2)}\n`
 }
 
-// One line of names under the README tagline.
 const readmeStrip = (
   stableCodecs: readonly CodecCapability[],
   readers: readonly ScientificReaderCapability[],
   geoReaders: GeoCapabilityManifest['formats'],
-): string => {
-  const names = [...webCodecs(stableCodecs), ...otherCodecs(stableCodecs)].map(
-    ({ name }) => name.split(' / ')[0],
-  )
-  return [
+): string =>
+  [
     '<p>',
-    `  ${names.join(' · ')}<br>`,
-    `  <a href="#supported-formats">${plural(readers.length, 'scientific reader')} · ${plural(geoReaders.length, 'geographic raster reader')}</a>`,
+    `  <a href="https://purejsimage.com/codecs/">${plural(stableCodecs.length, 'image codec')}</a> ·`,
+    `  <a href="https://purejsimage.com/scientific-formats/">${plural(readers.length, 'scientific reader').replaceAll(' ', '&nbsp;')}</a> ·`,
+    `  <a href="https://purejsimage.com/geo/">${plural(geoReaders.length, 'geographic raster reader').replaceAll(' ', '&nbsp;')}</a> ·`,
+    '  <a href="#space-and-satellite-images">Credits</a>',
     '</p>',
   ].join('\n')
-}
 
 const readmeBlock = (
   stableCodecs: readonly CodecCapability[],

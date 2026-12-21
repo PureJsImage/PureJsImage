@@ -1,49 +1,73 @@
-<section id="real-files" aria-labelledby="files-title">
-  <h2 id="files-title">Explore real files</h2>
-  <article>
-    <img src="/assets/readme/sentinel2-sf-bay.jpg" alt="Multicolored salt ponds at the south end of San Francisco Bay" width="720" height="480" loading="lazy" decoding="async" />
-    <div>
-      <h3><a href="/geo/#satellite">Read a window of a Sentinel-2 scene</a></h3>
-      <p>Read a 1,440 × 960 region from a 351 MB GeoTIFF with HTTP range requests.</p>
-      <small>Resized crop. Contains modified <a href="https://github.com/PureJsImage/PureJsImage/blob/main/scripts/render-sentinel2-showcase.ts">Copernicus Sentinel data 2024</a>.</small>
-    </div>
-  </article>
-  <article>
-    <img src="/demo-data/scientific/hela/thumb.webp" alt="Height map of a HeLa cell section with raised areas in yellow" width="116" height="116" loading="lazy" decoding="async" />
-    <div>
-      <h3><a href="/scientific/?sample=hela">Measure a 7.81 nm height difference</a></h3>
-      <p>Move two pins on a cell section or <a href="/scientific/gsf/#cell">read the heights in metres</a> from the GSF file.</p>
-      <small><a href="https://doi.org/10.5281/zenodo.15789575">Marxer et al.</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="/demo-data/scientific/#hela-section">Cropped preview and data</a></small>
-    </div>
-  </article>
-  <article>
-    <img src="/demo-data/scientific/patches/thumb.webp" alt="Fluorescent nuclei and their manual outlines at a tile boundary" width="116" height="116" loading="lazy" decoding="async" />
-    <div>
-      <h3><a href="/scientific/patches/#image76">Put a nucleus back together across four tiles</a></h3>
-      <p>Reassemble the supplied manual labels without changing them. Check every pixel at the seams.</p>
-      <small><a href="https://doi.org/10.5281/zenodo.7949940">Jukkala and Jacquemet</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="/demo-data/scientific/patches/">Cropped preview and data</a></small>
-    </div>
-  </article>
-  <p id="hubble-title">Explore the <a href="/astronomy/#galaxy">Whirlpool Galaxy</a> or <a href="/astronomy/#nebula">Pillars of Creation</a> with Hubble FITS files. <a href="/scientific/astronomy/">More astronomy examples</a></p>
-  <a class="text-link" href="/demo/#demo-example-title">Browse all samples →</a>
+---
+import { support } from '../data/documentation-data.json'
+import overview from '../data/format-overview.json'
+---
+
+<section class="container" id="real-files" aria-labelledby="files-title">
+  <h2 id="files-title">We’re building one JavaScript library for <span>every image format under the sun.</span></h2>
+  <div class="counts">
+    <a href="/codecs/"><strong>{support.stableCodecCount}</strong> image codecs</a>
+    <a href="/scientific-formats/"><strong>{support.scientificReaderCount}</strong> scientific readers</a>
+    <a href="/geo/"><strong>{overview.geographicReaders.length}</strong> geographic raster readers</a>
+  </div>
+  <div class="gallery" id="hubble-title">
+    <a href="/astronomy/#galaxy">
+      <img src="/assets/readme/hubble-galaxy.jpg" width="696" height="472" loading="lazy" decoding="async" fetchpriority="low" alt="A blue spiral galaxy and its smaller companion" />
+      <span><small>Hubble · FITS</small>Whirlpool Galaxy</span>
+    </a>
+    <a href="/geo/#satellite">
+      <img src="/assets/readme/sentinel2-sf-bay.jpg" width="720" height="480" loading="lazy" decoding="async" fetchpriority="low" alt="Multicolored salt ponds at the south end of San Francisco Bay" />
+      <span><small>Sentinel-2 · GeoTIFF</small>San Francisco Bay</span>
+    </a>
+    <a href="/scientific/ome-zarr-writing/?sample=leica#conversion-lab">
+      <img src="/demo-data/scientific/leica/dendrites.webp" width="512" height="512" loading="lazy" decoding="async" fetchpriority="low" alt="Fine branches of a neuron in turquoise on a dark background" />
+      <span><small>Microscopy · Leica LIF</small>Dendrites</span>
+    </a>
+  </div>
+  <p class="credits">
+    Cropped previews · <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA)</a> · Contains modified <a href="https://github.com/PureJsImage/PureJsImage/blob/main/scripts/render-sentinel2-showcase.ts">Copernicus Sentinel data 2024</a> · <a href="/demo-data/scientific/leica/">© Peter Zentis, University of Cologne</a>. Hubble and Leica images under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+  </p>
+  <p class="more">
+    Explore the <a href="/astronomy/#nebula">Pillars of Creation</a> or <a href="/scientific/patches/#image76">trace a nucleus across four tiles</a>.
+    On a <a href="/scientific/?sample=hela">HeLa cell section</a>, <a href="/scientific/gsf/#cell">measure a 7.81 nm height difference</a>.
+  </p>
+  <div class="links">
+    <a class="text-link" href="/demo/#demo-example-title">Browse all samples →</a>
+    <a class="text-link" href="#formats">Check read and write support →</a>
+  </div>
 </section>
 
 <style>
-  h2 { font-size:clamp(1.75rem,3vw,2.15rem); letter-spacing:-.04em; }
-  article { position:relative; display:grid; grid-template-columns:6.5rem 1fr; align-items:center; gap:1.1rem; padding-block:1.2rem; border-bottom:1px solid var(--line) }
-  img { width:100%; height:auto; aspect-ratio:1; object-fit:cover; border-radius:var(--radius-sm) }
-  h3 { font-size:1.125rem; line-height:1.3; letter-spacing:-.015em }
-  h3 a { color:var(--brand-strong); text-decoration:none }
-  h3 a::after { position:absolute; inset:0; content:"" }
-  h3 a:hover { text-decoration:underline }
-  article p, small { position:relative }
-  p { font-size:.95rem; color:var(--text-soft); line-height:1.5; margin:.45rem 0 }
-  small { font-size:.8rem; line-height:1.5; color:var(--text-soft) }
-  small a { color:inherit; text-underline-offset:2px }
-  #hubble-title { margin:1rem 0 .7rem }
-  @media(max-width:520px) {
-    article { grid-template-columns:4.5rem 1fr; align-items:start; gap:.9rem }
-    h3 { font-size:1rem }
-    p { font-size:.9rem }
+  section { padding-block:clamp(3rem,6vw,5.5rem); text-align:center }
+  h2 { margin-inline:auto; max-width:36ch; font-size:clamp(1.85rem,3.3vw,2.85rem); line-height:1.12; letter-spacing:-.045em; text-wrap:balance }
+  h2 span { color:var(--brand-strong) }
+  .counts, .links { display:flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:.55rem 2rem; margin-top:1.4rem }
+  .counts a { color:var(--text); font-weight:600; text-decoration:none }
+  .counts strong { color:var(--brand-strong); font-size:1.35em; font-weight:750; margin-right:.1em }
+  .counts a:hover { text-decoration:underline }
+  .gallery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin-top:2rem }
+  .gallery a { position:relative; display:grid; align-items:end; aspect-ratio:1.38; overflow:hidden; border-radius:var(--radius); text-align:left; background:#0d1020; color:#fff; text-decoration:none }
+  .gallery a:hover span { text-decoration:underline; text-underline-offset:4px }
+  .gallery img { position:absolute; width:100%; height:100%; object-fit:cover }
+  .gallery span { position:relative; display:block; padding:4rem 1.25rem 1.3rem; background:linear-gradient(transparent,#080d20bd 50%,#080d20f2); font-size:clamp(1rem,1.65vw,1.45rem); font-weight:720; letter-spacing:-.02em; line-height:1.25 }
+  .gallery span::after { content:"↗"; float:right }
+  .gallery small { display:block; margin-bottom:.25rem; font-size:.85rem; font-weight:500; letter-spacing:0 }
+  .credits { margin:.9rem auto 0; color:var(--text-soft); font-size:.8rem; text-wrap:balance }
+  .credits a { color:inherit }
+  .more { margin:1.75rem 0 0; text-wrap:balance; color:var(--text-soft) }
+  .more a { font-weight:600 }
+  .links { margin-top:.8rem }
+  @media (max-width:960px) {
+    .counts { gap:.4rem 1.1rem; font-size:.93rem }
+    .gallery { gap:.65rem }
+    .gallery span { padding:3rem .85rem .9rem }
+  }
+  @media (max-width:720px) {
+    section { max-width:520px }
+    .counts { margin-top:1rem }
+    .gallery { grid-template-columns:minmax(0,1fr); margin-top:1.3rem }
+    .gallery a { aspect-ratio:1.8 }
+    .gallery span { font-size:1.25rem; padding:3rem 1.1rem 1.05rem }
+    .links { gap:.4rem 1.1rem }
   }
 </style>

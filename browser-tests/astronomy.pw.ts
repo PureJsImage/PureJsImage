@@ -180,7 +180,7 @@ test('opens the chosen Hubble observation from the homepage and downloads no FIT
       files.push(request.url())
   })
   await page.goto('/homepage.html')
-  const gallery = page.getByRole('region', { name: 'Explore real files' })
+  const gallery = page.locator('#real-files')
   await gallery.scrollIntoViewIfNeeded()
   await expect
     .poll(() =>
@@ -190,7 +190,9 @@ test('opens the chosen Hubble observation from the homepage and downloads no FIT
           images.map((image) => image instanceof HTMLImageElement && image.naturalWidth),
         ),
     )
-    .toEqual([720, 116, 116])
+    .toEqual([696, 720, 512])
+  await expect(gallery.locator('a[href="/astronomy/#galaxy"] img')).toBeVisible()
+  await expect(gallery.locator('a[href*="sample=leica"] img')).toBeVisible()
   await expect(gallery.locator('a[href="/geo/#satellite"]')).toBeVisible()
   await expect(gallery.locator('a[href="/scientific/?sample=hela"]')).toBeVisible()
   await expect(gallery.locator('a[href="/scientific/patches/#image76"]')).toBeVisible()
