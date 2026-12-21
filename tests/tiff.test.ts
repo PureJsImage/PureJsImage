@@ -4231,23 +4231,23 @@ describe('OME-TIFF scientific semantics', () => {
 
   it('maps multidimensional TiffData planes and reduced-resolution SubIFDs', async () => {
     const xml = `<OME><Image><Pixels DimensionOrder="XYZCT" Type="uint8"
-      SizeX="1" SizeY="1" SizeZ="2" SizeC="2" SizeT="1">
+      SizeX="2" SizeY="1" SizeZ="2" SizeC="2" SizeT="1">
       <Channel ID="Channel:0" SamplesPerPixel="1"/>
       <Channel ID="Channel:1" SamplesPerPixel="1"/>
       <TiffData IFD="0" FirstZ="0" FirstC="0" FirstT="0" PlaneCount="4"/>
     </Pixels></Image></OME>`
     const input = tiffGraphFixture([
       {
-        width: 1,
+        width: 2,
         height: 1,
-        pixels: Uint8Array.of(10),
+        pixels: Uint8Array.of(10, 11),
         imageDescription: xml,
         subIfds: [4],
         next: 1,
       },
-      { width: 1, height: 1, pixels: Uint8Array.of(20), next: 2 },
-      { width: 1, height: 1, pixels: Uint8Array.of(30), next: 3 },
-      { width: 1, height: 1, pixels: Uint8Array.of(40) },
+      { width: 2, height: 1, pixels: Uint8Array.of(20, 21), next: 2 },
+      { width: 2, height: 1, pixels: Uint8Array.of(30, 31), next: 3 },
+      { width: 2, height: 1, pixels: Uint8Array.of(40, 41) },
       { width: 1, height: 1, pixels: Uint8Array.of(99), newSubfileType: 1 },
     ])
     const document = await openTiffDocument(new MemorySource(input))
@@ -4258,7 +4258,11 @@ describe('OME-TIFF scientific semantics', () => {
     for await (const block of dataset.readPlane({ z: 1, c: [1, 0], t: 0 })) {
       selected.push(block)
     }
-    expect(Array.from(selected[0]?.data ?? [])).toEqual([40, 20])
+    expect(Array.from(selected[0]?.data ?? [])).toEqual([40, 41, 20, 21])
+    const crop = { z: 1, c: [1, 0], t: 0, x: 1, width: 1 }
+    const blocks: RasterBlock[] = []
+    for await (const block of dataset.readPlane(crop)) blocks.push(block)
+    expect(blocks).toMatchObject([{ x: 1, y: 0, data: Uint8Array.of(41, 21) }])
 
     const reduced: RasterBlock[] = []
     for await (const block of dataset.readPlane({

@@ -137,6 +137,19 @@ describe('portable file inspection', () => {
 })
 
 describe('select, preview and extract', () => {
+  it('keeps the plane origin for crops across OME-TIFF files', async () => {
+    const primary = fixtures + 'a.ome.tif'
+    for (const z of [0, 1]) {
+      const point = await readPoint(primary, { at: { z }, x: 1, y: 1 })
+      expect(point.value).toBe(4 + z * 100)
+    }
+    const { npy } = await extract(primary, {
+      at: { z: 1 },
+      region: { x: 0, y: 1, width: 2, height: 1 },
+    })
+    expect([...npy.slice(-2)]).toEqual([103, 104])
+  })
+
   it('keeps signed, constant and invalid samples separate from palette choices', async () => {
     const surface = encodeGsf({
       width: 3,

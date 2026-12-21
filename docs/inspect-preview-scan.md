@@ -160,6 +160,14 @@ its own range unless the caller supplies one. The fixed-band Raman browser
 test used the installed archive and returned 25 at shift 575, X=1, Y=1.
 Both packed-browser and scientific-value Chromium tests passed.
 
+The two-file OME-TIFF fixture exposed a separate coordinate error. TIFF
+decoded the requested pixels but OME-TIFF returned block offsets from the
+crop, which failed an off-origin native read. The reader now adds the crop
+origin for both single and combined planes. At (1,1), tifffile and the
+inspector read 4 in the primary and 104 in the companion. The second
+plane's bottom row exported as [103, 104]. Both new checks failed before
+the fix. All 146 inspector and TIFF tests in three files then passed.
+
 The original baseline 6,000 × 4,000 Old Faithful JPEG used 66 execution reads
 and 17,082,697 bytes. Width 480 gave 480 × 320 and 34,854 bytes at quality 82.
 Pillow decoded that output and a 1,200 × 1,800 orientation-6 case. Mean
