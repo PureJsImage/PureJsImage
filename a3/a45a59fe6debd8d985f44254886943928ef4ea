@@ -1,0 +1,42 @@
+CHANGELOG.md
+  s_04e387c976f880::t_704cd5c77d9dec 25-26
+src/geo/envi-map.ts
+  s_04e387c976f880::t_90d9f3f706ecdb 1-58,62-73,75-76,78-80
+  s_04e387c976f880::t_5c5f9fa4eeb9fb 59-61,74,77
+tests/inspect.test.ts
+  s_04e387c976f880::t_ddc6840c7ae7ca 124-142,148-156
+  s_04e387c976f880::t_06736fcaf418cc 157-166
+src/inspect/limits.ts
+  s_04e387c976f880::t_2872e11507af78 9,16,18
+  s_04e387c976f880::t_6dcaf3b296ff22 10-15,17
+  s_04e387c976f880::t_5580e8c69d61b1 19-22
+src/inspect/preview.ts
+  s_04e387c976f880::t_f5db6879ad2253 19,229
+src/geo/readers/envi.ts
+  s_04e387c976f880::t_90d9f3f706ecdb 3
+  s_04e387c976f880::t_1e135b49cdac10 12,15
+docs/image-inspector.md
+  s_04e387c976f880::t_28c7242b6a8ad8 302-312
+src/inspect/describe.ts
+  s_04e387c976f880::t_0a412f822ecce1 3,10,196-201,206-221
+src/inspect/discover.ts
+  s_04e387c976f880::t_5a32f45b40d41f 210-212
+src/inspect/inspect.ts
+  s_04e387c976f880::t_afb2dc60ab0f21 40-57,76-79,85,221-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a3a45a59fe6debd8d985f44254886943928ef4ea",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
