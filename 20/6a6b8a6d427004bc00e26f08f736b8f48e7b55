@@ -1,56 +1,84 @@
-scripts/jpegxl-showcase-assets.ts
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 1,37,109-120
-docs-astro/src/pages/scientific-formats.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 15
-benchmark/results/tiff-competitor-conformance.md
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 5
-tests/project-contract.test.ts
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 341
-benchmark/results/tiff-competitor-conformance.json
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 10
-docs-astro/src/pages/performance.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 119
-docs-astro/src/pages/tiff-comparison.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 98
 .github/workflows/ci.yml
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 77-78
-docs-astro/src/pages/scientific/platform.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 9
+  s_22743e60985eff::t_a30f36acc6357f 77-78
 CHANGELOG.md
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 7-14
-docs-astro/src/pages/geo.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 76
-docs-astro/src/pages/ome-zarr.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 161
-scripts/compare-tiff-competitors.ts
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 560
-package.json
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 783
-docs-astro/src/layouts/SiteLayout.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 45-59,71,73-74,76-84,88
-playwright.viewers.config.ts
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 20-27
-docs-astro/src/pages/jpeg-xl/convert.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 5
-scripts/build-docs-site.ts
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 106,113-128
+  s_12656f06b09b8a::t_e5c857790526ef 7-14
+benchmark/results/tiff-competitor-conformance.json
+  s_22743e60985eff::t_388fb0a96fc68a 10
+benchmark/results/tiff-competitor-conformance.md
+  s_22743e60985eff::t_005c901c50f472 5
 docs-astro/src/data/library-comparison.ts
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 210
+  s_22743e60985eff::t_91f8f2ccf432d6 210
 docs-astro/src/pages/api.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 5
-docs-astro/src/pages/index.astro
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 117
-playwright.config.ts
-  s_fb44c3e6b9dfb0::t_2008b8a1943d74 29-36
+  s_22743e60985eff::t_fd26d00615290b 5
+docs-astro/src/pages/geo.astro
+  s_22743e60985eff::t_4958f786f22624 76
+docs-astro/src/pages/jpeg-xl/convert.astro
+  s_4946c2c8048f27::t_7445af3718a005 5
+docs-astro/src/pages/ome-zarr.astro
+  s_22743e60985eff::t_d097317111af7f 161
+docs-astro/src/pages/performance.astro
+  s_6f7488375f7bf5::t_0579a1bf0df8d4 119
+docs-astro/src/pages/scientific-formats.astro
+  s_22743e60985eff::t_c8c2b2d4a513dc 15
+docs-astro/src/pages/scientific/platform.astro
+  s_22743e60985eff::t_e165e367a66ff2 9
+docs-astro/src/pages/tiff-comparison.astro
+  s_22743e60985eff::t_953c16ae99cd08 98
 package-lock.json
-  s_fb44c3e6b9dfb0::t_4f9bb2a87e6f07 30,4371-4373,4377,11445-11447,11451,11461-11463
+  s_22743e60985eff::t_9b3c3690fa0c4f 30,4371-4373,4377,11445-11447,11451,11461-11463
+package.json
+  s_22743e60985eff::t_0c61b880b21866 783
+playwright.config.ts
+  s_22743e60985eff::t_00b719fff690b2 29-36
+playwright.viewers.config.ts
+  s_fb44c3e6b9dfb0::t_cfc9e10e206938 20-27
+scripts/build-docs-site.ts
+  s_6f7488375f7bf5::t_a346878c4ac1e4 106,113-128
+scripts/compare-tiff-competitors.ts
+  s_fb44c3e6b9dfb0::t_42a7dc567a9bee 560
+tests/project-contract.test.ts
+  s_12656f06b09b8a::t_8bf1976b9bdcaa 341
+docs-astro/src/pages/index.astro
+  s_12656f06b09b8a::t_fc6c5a1ff1ce3a 117
 ---
 {
   "schema_version": "authorship/3.0.0",
-  "git_ai_version": "1.7.5",
+  "git_ai_version": "1.7.8",
   "base_commit_sha": "206a6b8a6d427004bc00e26f08f736b8f48e7b55",
   "prompts": {},
   "sessions": {
+    "s_12656f06b09b8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a295e1-0375-7872-a459-f8e2ae9b002d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_4946c2c8048f27": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2807e-c814-7732-9c89-78c02a49a180",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_6f7488375f7bf5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a283cf-32f2-7363-8b55-bf15e288432e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
     "s_fb44c3e6b9dfb0": {
       "agent_id": {
         "tool": "claude",
