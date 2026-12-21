@@ -4,6 +4,7 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
 import type { ScientificCompanionResolver } from '../scientific/reader.ts'
+import { storeRoots } from './collection.ts'
 import { relativeName } from './source.ts'
 import type { InspectionOptions } from './types.ts'
 
@@ -41,6 +42,7 @@ export function pathResolver(directory: string, primary: string): ScientificComp
       if (name === primary) return
       const segments = name.split('/')
       let path = directory
+      let id = name
       for (const [index, part] of segments.entries()) {
         throwIfAborted(options?.signal)
         path = join(path, part)
@@ -48,14 +50,14 @@ export function pathResolver(directory: string, primary: string): ScientificComp
         if (!info) return
         if (info.isSymbolicLink())
           throw invalidInput('Symbolic links cannot supply companion files')
+        // A case-insensitive filesystem can resolve two spellings to one file.
+        if (index === segments.length - 1) id = `${info.dev}:${info.ino}`
         if (index < segments.length - 1 ? !info.isDirectory() : !info.isFile()) return
       }
-      return { id: `member:${name}`, name, source: await FileSource.open(path, options) }
+      return { id: `member:${id}`, name, source: await FileSource.open(path, options) }
     },
   }
 }
-
-export const storeRoots = ['.zgroup', '.zarray', 'zarr.json'] as const
 
 export async function localInput<T extends InspectionOptions>(input: ImageInput, options: T) {
   if (typeof input !== 'string') return { input, options }

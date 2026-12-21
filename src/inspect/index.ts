@@ -27,3 +27,13 @@ export async function preview(input: ImageInput, options: PreviewOptions = {}) {
   const { browserPlatform } = await import('../browser-platform.ts')
   return previewWithPlatform(input, options, browserPlatform)
 }
+export {
+  type Inventory,
+  type InventoryEntry,
+  type InventoryMember,
+  type ScanOptions,
+  type SkippedInput,
+  scan,
+  selectInput,
+  thumbnailSelection,
+} from './collection.ts'

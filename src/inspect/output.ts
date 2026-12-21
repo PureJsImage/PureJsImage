@@ -1,4 +1,4 @@
-import { link, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { link, mkdtemp, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
@@ -49,5 +49,36 @@ export async function writeNewFiles(files: readonly NewFile[], signal?: AbortSig
   } finally {
     for (const path of parts) if (await fileInfo(path)) await unlink(path)
     await rmdir(staging)
+  }
+}
+
+/** Replacement is reserved for validated files created by a previous scan. */
+export async function replaceManaged(
+  path: string,
+  data: Uint8Array | string,
+  signal?: AbortSignal,
+) {
+  const before = await fileInfo(path)
+  if (!before) return writeNewFiles([{ path, data }], signal)
+  if (!before.isFile() || before.nlink !== 1n)
+    throw invalidInput('Refusing to replace a link or special file')
+  await checkDirectory(dirname(path))
+  const dir = await mkdtemp(join(dirname(path), '.purejsimage-'))
+  const temp = join(dir, 'next')
+  try {
+    await writeFile(temp, data, { flag: 'wx', mode: 0o600, ...(signal ? { signal } : {}) })
+    const current = await fileInfo(path)
+    if (
+      current?.nlink !== 1n ||
+      before.dev !== current.dev ||
+      before.ino !== current.ino ||
+      before.mtimeNs !== current.mtimeNs
+    )
+      throw invalidInput('Destination changed during scan')
+    throwIfAborted(signal)
+    await rename(temp, path)
+  } finally {
+    if (await fileInfo(temp)) await unlink(temp)
+    await rmdir(dir)
   }
 }

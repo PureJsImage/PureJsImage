@@ -241,14 +241,18 @@ const companion = async (context: Readonly<ScientificOpenContext>) => {
   const { primary, companions } = context
   const name = normalizeScientificRelativeName(primary.name)
   if (!/\.imzml$/i.test(name)) throw invalidInput('Expected an imzML filename')
+  let match: ScientificResource | undefined
   for (const suffix of ['.ibd', '.IBD']) {
     const ibd = await companions?.resolve(
       { kind: 'relative-name', name: name.slice(0, -6) + suffix },
       context,
     )
     throwIfAborted(context.signal)
-    if (ibd && ibd.id !== primary.id) return ibd
+    if (!ibd || ibd.id === primary.id) continue
+    if (match && match.id !== ibd.id) throw invalidInput('Ambiguous imzML IBD companion')
+    match = ibd
   }
+  if (match) return match
   throw invalidInput('Missing imzML IBD companion')
 }
 

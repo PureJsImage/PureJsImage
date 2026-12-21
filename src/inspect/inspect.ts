@@ -1,10 +1,11 @@
 import { throwIfAborted } from '../abort.ts'
-import { ReadMeter, resolveMeasurementLimits } from '../analysis/measurements/source.ts'
+import { ReadMeter } from '../analysis/measurements/source.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import { bindImageSourceSignal, type ImageInput, withSourceSession } from '../source.ts'
 import { describeDataset, describeImage, nextStep, unitField } from './describe.ts'
 import { type Discovery, discover, failure, type Opened } from './discover.ts'
+import { inspectionLimits } from './limits.ts'
 import {
   companionSet,
   discoverySource,
@@ -100,7 +101,7 @@ export async function withInput<T>(
   options: InspectionOptions,
   execute: (session: Session) => Promise<T>,
 ): Promise<T> {
-  const limits = resolveMeasurementLimits({ maxMetadataBytes: 32 * 1024 * 1024, ...options.limits })
+  const limits = inspectionLimits(options.limits)
   const { signal, dataset, reader } = options
   throwIfAborted(signal)
   if (dataset !== undefined && (!Number.isSafeInteger(dataset) || dataset < 0))

@@ -20,7 +20,7 @@ function sameFile(left: BigIntStats, right: BigIntStats) {
   return left.dev === right.dev && left.ino === right.ino
 }
 
-async function readBounded(path: string, limit: number, options: AbortOptions) {
+export async function readBounded(path: string, limit: number, options: AbortOptions) {
   throwIfAborted(options.signal)
   const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
   const handle = await open(path, flags).catch((error: unknown) => {

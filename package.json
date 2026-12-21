@@ -1437,6 +1437,7 @@
     "docs:preview": "cd docs-astro && astro preview",
     "indexnow:prepare": "node scripts/indexnow.ts prepare",
     "indexnow:submit": "node scripts/indexnow.ts submit",
+    "demo:inspect": "node scripts/create-inspection-demo.ts",
     "demo:scientific:generate": "node scripts/generate-scientific-demo-data.ts",
     "dicom:dictionary:generate": "node scripts/dicom/generate-dictionary.ts",
     "dicom:dictionary:check": "node scripts/dicom/generate-dictionary.ts --check",

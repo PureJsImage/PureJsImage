@@ -2,6 +2,7 @@
 import { parseArgs } from 'node:util'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { inputArgument, inspectCommand } from '../../inspect/cli.ts'
+import { inspectionLimits } from '../../inspect/limits.ts'
 import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
 import { resolveMeasurementLimits, savedLimits } from './source.ts'
@@ -13,6 +14,18 @@ const exampleInput = '--reader wdf --input raman.wdf'
 const selectionFlags =
   '[--reader ID] [--dataset N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N] [--frame N] [--limits FILE]'
 const usage = {
+  scan: {
+    commands: [
+      'scan DIRECTORY [--strict] [--limits LIMITS.json]',
+      'scan DIRECTORY --output INVENTORY.json [--resume] [--thumbnails] [--contact-sheet OVERVIEW.png] [--width PIXELS] [--point X,Y --like RELATIVE_NAME] [--strict] [--limits LIMITS.json]',
+    ],
+    examples: [
+      'purejsimage scan ./experiment --output inventory.json',
+      'purejsimage scan ./experiment --output inventory.json --contact-sheet overview.png --resume',
+    ],
+    result:
+      'Return an inventory or write it outside the input folder and print counts. Mixed results exit 0. Fatal errors exit 1. Use --resume with the original output names.',
+  },
   preview: {
     commands: [
       `preview FILE --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
@@ -99,6 +112,7 @@ function help(action?: keyof typeof usage) {
     limits:
       'Use --limits for a JSON object of positive integers. Run and original replay restore the saved limits. To change them, plan again.',
     defaults: resolveMeasurementLimits(undefined),
+    inspectionDefaults: inspectionLimits(undefined),
     output:
       'Read one JSON result on stdout. Errors use JSON on stderr. A comparison that differs returns verified=false on stdout.',
     exitCodes: { success: 0, errorOrMismatch: 1, inspectionNeedsAttention: 2, cancelled: 130 },
@@ -142,6 +156,10 @@ function required(value: string | undefined, name: string) {
 
 async function command(args: string[], signal: AbortSignal) {
   const first = args[0]
+  if (first === 'scan') {
+    if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
+    return (await import('../../inspect/scan-cli.ts')).scanCommand(args.slice(1), signal)
+  }
   if (first === 'preview' || first === 'extract') {
     if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
     return (await import('../../inspect/action-cli.ts')).selectionCommand(
@@ -157,7 +175,7 @@ async function command(args: string[], signal: AbortSignal) {
     (positionals.length !== 1 && !(action === 'inspect' && positionals.length === 2)) ||
     (action !== 'inspect' && action !== 'plan' && action !== 'run' && action !== 'verify')
   )
-    throw invalidInput('Choose inspect, preview, extract, plan, run or verify. Use --help.')
+    throw invalidInput('Choose inspect, preview, extract, scan, plan, run or verify. Use --help.')
   if (values.help) {
     if (args.length !== 2) throw invalidInput('Use COMMAND --help without other flags.')
     return help(action)
@@ -281,7 +299,12 @@ process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
 try {
   const result = await command(process.argv.slice(2), cancellation.signal)
-  const json = 'commands' in result ? JSON.stringify(result, null, 2) : measurementJson(result)
+  const json =
+    'commands' in result
+      ? JSON.stringify(result, null, 2)
+      : 'entries' in result
+        ? JSON.stringify(result)
+        : measurementJson(result)
   process.stdout.write(`${json}\n`)
   if ('verified' in result && result.verified === false) process.exitCode = 1
   if ('status' in result && result.status !== 'open') process.exitCode = 2

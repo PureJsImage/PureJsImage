@@ -375,7 +375,11 @@ async function nativePreview(
         options,
         limit - grid.data.length,
       )
-      const panel = await fitPreview(image, grid.bounds)
+      const fitted =
+        request.width < grid.bounds.width && request.height < grid.bounds.height
+          ? image.resize({ ...grid.bounds, fit: 'inside', kernel: 'nearest' })
+          : fitPreview(image, grid.bounds)
+      const panel = await fitted
         .flatten({ background: '#ffffff' })
         .convertPixelFormat({ format: 'rgb8' })
         .toRaw({ ...(options.signal ? { signal: options.signal } : {}) })

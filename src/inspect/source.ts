@@ -21,7 +21,11 @@ const inputLimits = resolveLimits({ maxInputBytes: Number.MAX_SAFE_INTEGER })
 
 export function relativeName(name: string) {
   const normalized = normalizeScientificRelativeName(name)
-  if (normalized.length > 1024 || normalized.split('/').length > 64 || /[\p{Cc}]/u.test(normalized))
+  if (
+    normalized.length > 1024 ||
+    normalized.split('/').length > 64 ||
+    /[\p{Cc}:]/u.test(normalized)
+  )
     throw invalidInput('Expected a short, portable relative file name')
   return normalized
 }

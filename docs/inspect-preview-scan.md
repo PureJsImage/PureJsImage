@@ -10,7 +10,8 @@ companion, uncertain calibration or unsupported interpretation needs a clear rea
 The original file now passes the plane and series checks for
 [#109](https://github.com/PureJsImage/PureJsImage/issues/109).
 Inspection, previews and native export now share the same selection.
-Next, group collections and check batch recovery. Changes here
+Collection scans and checkpoint recovery pass locally. Next, connect the
+interactive inspector and cross-check the same files in the browser. Changes here
 are unreleased. Use a local archive until a release manager publishes a version
 that includes the new exports. Keep the existing 0.28.0 examples working.
 
@@ -143,12 +144,12 @@ grayscale`, Pillow read the 467 × 420 preview. All three channels of every
 pixel matched the rounded, clamped HDF5 values scaled by 255 / 50,000.
 The frame took four additional reads totaling 404,568 bytes.
 
-The real [HeLa surface](../docs-astro/public/demo-data/scientific/hela/SOURCES.md)
+The real [HeLa surface](../docs-astro/public/demo-data/scientific/SOURCES.md)
 gave 1.3661323237101897e-6 and 1.3583223790192278e-6 m. Independent
 little-endian float32 reads gave the same +7.809944690961856 nm difference.
 Each point took four bytes beyond inspection. NumPy matched the 3 × 2
 export at (143,81). Changing palettes does not change the stored values.
-The [apple extract](../docs-astro/public/demo-data/scientific/apple/SOURCES.md)
+The [apple extract](../docs-astro/public/demo-data/scientific/SOURCES.md)
 at band 78, X=8, Y=12 gave 3.9739084243774414. NumPy agreed. The header
 lists 793.3 for the band and does not declare a wavelength unit.
 
@@ -165,6 +166,69 @@ Pillow decoded that output and a 1,200 × 1,800 orientation-6 case. Mean
 absolute channel differences from independently oriented box thumbnails
 were 3.82 and 3.97 out of 255. A transparent 1 × 1 PNG retained zero alpha
 as PNG and gave white as JPEG.
+
+### Directory, recovery and repeated selection
+
+From this checkout, create an empty working directory and assemble a
+[local selection](../scripts/create-inspection-demo.ts). The script checks
+the sample digests. It writes only to a new folder outside the checkout.
+
+```sh
+work=$(mktemp -d)
+npm run demo:inspect -- "$work/experiment"
+# Use the locally installed CLI or this checkout after npm run build.
+cli="$PWD/dist/analysis/measurements/cli.js"
+cd "$work"
+node "$cli" scan experiment --output inventory.json
+node "$cli" scan experiment --output inventory.json --contact-sheet overview.png --resume
+node "$cli" scan experiment --output inventory.json --contact-sheet overview.png --thumbnails --like controls/a.gsf --point 2,1 --resume
+```
+
+| Selection | Physical files | Groups | Outcome |
+| --- | ---: | ---: | --- |
+| [Old Faithful](../docs-astro/public/demo-data/old-faithful.md) and an extensionless copy | 2 | 2 | Same JPEG dimensions |
+| [HeLa and apple](../docs-astro/public/demo-data/scientific/SOURCES.md), including a second header alone | 4 | 3 | Surface, complete cube, missing binary |
+| [Leica stack](../docs-astro/public/demo-data/scientific/leica/SOURCES.md) and [Eagle FITS](../docs-astro/public/demo-data/scientific/eagle/SOURCES.md) | 2 | 2 | Middle Z and channel, FITS image |
+| Synthetic imzML pair, PNG and world file, OME-Zarr | 10 | 3 | Matching UUID, affine, 3 planes |
+| Synthetic GSF controls | 3 | 3 | 5 V and 15 V at (2,1), different spacing skipped |
+| Truncated GSF and a text note | 2 | 2 | Malformed and unsupported |
+
+All 23 files have content digests. There are 15 groups and 13 reported
+datasets, including one header-only description. The second command reused
+12 open inspections and wrote a 648 × 648 sheet with 12 previews and three
+red crosses. Each product records its primary, zero-based cell and selected
+indices. Display ranges are independent. Small inputs use nearest-neighbor
+enlargement on the sheet. The batch point command reads fresh descriptors.
+Only matching scalar grids with linear calibrated axes and units qualify.
+
+[Scan tests](../tests/scan.test.ts) interrupted a four-group run after one
+thumbnail. Resume preserved its inode. A changed payload and a changed
+header each left three reusable thumbnails. Deleting a thumbnail rebuilt
+one. Changing width rebuilt four. Edited, linked and moved outputs were
+refused. A change during the run prevented the report from being written.
+The same tests checked a real pinned [IDR0001](../tests/fixtures/scientific-ome-zarr/README.md)
+store as one eight-file group and reopened the coarse level.
+
+Node walks one directory at a time, down to 16 levels, at most 16,384
+directory entries and 8,192 files. It skips links, special files and dot
+names apart from Zarr metadata. A 16 MiB cap applies to the inventory.
+Names are relative, NFC-normalized and sorted by code unit. Differences
+use the first open single dataset from the same reader as a reference.
+A difference alone says nothing about physical alignment.
+
+Place outputs in a separate existing folder. Keep the hidden checkpoint
+beside the report. The regular scan hashes files up to 8 MiB with a 128 MiB
+total budget. Use `--strict` to hash all selected bytes within the identity
+limit (512 MiB by default). Unhashed dependencies always require fresh work.
+Reuse checks membership, content, options, implementation and output hashes.
+No request loads a remote resource. A mixed scan exits 0 and includes
+individual issues. Fatal failures exit 1. Cancellation exits 130.
+
+A local Node 26 run copied the 112-byte control into 64 directories of
+64 files each. It read 4,096 groups in 1.71 s. Linux process RSS peaked at
+141 MiB from 94 MiB after setup. Sampling every 5 ms saw up to 19 descriptors
+including the process streams, from 18 initially. Cancellation after 100 ms
+returned an AbortError at 101 ms. This measures many small generated files.
 
 ## P. First commit and baseline
 
@@ -361,32 +425,32 @@ as PNG and gave white as JPEG.
 
 ## M12. Work through a directory
 
-- [ ] **S01** Add `purejsimage scan DIRECTORY` and a reusable collection API. Separate Node
+- [x] **S01** Add `purejsimage scan DIRECTORY` and a reusable collection API. Separate Node
   enumeration from portable grouping, inspection and reporting so a browser can supply a list
   of explicitly selected files. Default to read-only inspection. Generate previews, contact
   sheets and transformed outputs only when requested. No automatic upload or remote
   dereferencing.
-- [ ] **S02** Walk nested directories deterministically with bounded enumeration, open
+- [x] **S02** Walk nested directories deterministically with bounded enumeration, open
   descriptors and concurrency. Document hidden files and depth/count limits. Do not follow
   symlinks by default, escape the selected root, resolve absolute paths from untrusted headers,
   consume special files or recurse into generated outputs. Normalize portable relative paths
   without losing directory identity. Handle duplicate basenames, Unicode, unreadable entries,
   large directories and changes during a run. Avoid holding all file bytes, readers or previews
   in memory. Stream or cap the index where necessary and clearly report limits.
-- [ ] **S03** Group logical acquisitions using existing reader evidence. Cover ENVI
+- [x] **S03** Group logical acquisitions using existing reader evidence. Cover ENVI
   header/payload, one other true companion family such as imzML/ibd or EDAX, a georeferenced
   raster with a sidecar and a directory dataset such as OME-Zarr. Verify each actual supported
   pairing. Recognize a store before descending into thousands of chunks as standalone images.
   Do not guess a match from a basename across folders or group different experiments based only
   on equal image size. Preserve unresolved companions and ambiguities as useful records.
-- [ ] **S04** Write a versioned machine-readable inventory with stable relative identity,
+- [x] **S04** Write a versioned machine-readable inventory with stable relative identity,
   members and roles, status, reader evidence, dataset summary, dimensions, units, calibration,
   actionable limitations and optional paths to outputs. Include summary counts for physical
   files and logical datasets separately. Provide compact stdout for agents when writing a file.
   Keep timing and absolute machine paths out of deterministic content. A malformed file should
   not discard unrelated valid records. Specify CLI behavior for mixed results and a fatal
   failure.
-- [ ] **S05** Show meaningful differences within a collection. Flag inconsistent shapes,
+- [x] **S05** Show meaningful differences within a collection. Flag inconsistent shapes,
   missing bands, calibration differences and incomplete members relative to a declared
   expectation or defensible peer group. Report the reason. Avoid treating mixed valid formats
   as one incompatible experiment. Recover partial metadata when operations need more data.
@@ -395,25 +459,25 @@ as PNG and gave white as JPEG.
   Support paging or a documented cap. Provide a simple local browsing experience using the
   website's collection view or a lightweight static local index. Keep names and metadata inert
   and escaped. No server, database or second viewer framework.
-- [ ] **S07** Make batch work useful. Permit one bounded operation across compatible entries,
+- [x] **S07** Make batch work useful. Permit one bounded operation across compatible entries,
   at minimum generating thumbnails with deterministic, collision-safe output names. Also
   demonstrate reusing one existing quantitative recipe or native region selection across
   compatible acquisitions. Validate axes, units, shape and calibration before applying it.
   Include two successes and a third case correctly skipped with an actionable reason. Use
   existing job and replay facilities. No general workflow language.
-- [ ] **S08** Implement interrupt and resume for requested batch outputs. Reuse the inventory
+- [x] **S08** Implement interrupt and resume for requested batch outputs. Reuse the inventory
   or a simple checkpoint. Record the relevant input identity, companion identities, selection,
   operation parameters, schema and implementation identity. Invalidate stale results when any
   dependency or output changes. Write finished outputs atomically where supported. Treat
   checkpoint data as untrusted. Never silently label a size/mtime comparison as content
   verification. Avoid hashing every byte of huge files during routine inspection. Offer
   explicit strict verification for results that need it, or recompute if reuse is unsafe.
-- [ ] **S09** Show a deterministic interruption drill. Stop after some output, resume, prove
+- [x] **S09** Show a deterministic interruption drill. Stop after some output, resume, prove
   completed matching work was reused, then modify one sidecar, delete one thumbnail, change one
   option and rerun. Check invalidation and no duplicates. Verify a corrupt or relocated
   inventory cannot overwrite sources or write outside the intended output area. Prefer one
   small focused fixture plus a richer local comparison.
-- [ ] **S10** Build a reproducible mixed-directory walkthrough using a checked-in recipe or
+- [x] **S10** Build a reproducible mixed-directory walkthrough using a checked-in recipe or
   script that assembles allowed inputs outside Git. Include an ordinary image, GSF, FITS or
   another stack, a complete pair, an incomplete pair, a renamed input, a geo case, one
   unrelated file and one malformed control. Include nested same-name files and one directory
@@ -668,7 +732,7 @@ every checkbox.
   memory profiling, screenshot review and stress checks locally or through existing opt-in
   facilities. Never run a 138-reader sweep, bulk corpus sync or live-model evaluation on every
   PR.
-- [ ] **Q03** Avoid repeated subprocesses for CLI parsing tests. Exercise the shared functions
+- [x] **Q03** Avoid repeated subprocesses for CLI parsing tests. Exercise the shared functions
   directly and keep a small installed-binary smoke test for actual packaging and stdout. Use
   existing benchmark and corpus tooling. Preserve relevant path-based test selection. Do not
   change workflow triggers, reduce existing coverage, suppress failures or set fragile

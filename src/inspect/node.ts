@@ -43,3 +43,18 @@ export async function preview(input: ImageInput, options: PreviewOptions = {}) {
   const { nodePlatform } = await import('../node-platform.ts')
   return previewWithPlatform(local.input, local.options, nodePlatform)
 }
+export type { BatchOptions } from './batch.ts'
+export {
+  type Inventory,
+  type InventoryEntry,
+  type InventoryMember,
+  type ScanOptions,
+  type SkippedInput,
+  scan,
+  selectInput,
+  thumbnailSelection,
+} from './collection.ts'
+export { scanDirectory } from './directory.ts'
+export async function scanToFile(directory: string, options: import('./batch.ts').BatchOptions) {
+  return (await import('./batch.ts')).scanToFile(directory, options)
+}

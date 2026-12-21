@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 import { invalidInput } from '../errors.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
-import { indexArgument, inputArgument, inspectionOptions } from './cli.ts'
+import { indexArgument, inputArgument, inspectionOptions, pair } from './cli.ts'
 import { extract, InspectionError, preview, readPoint } from './node.ts'
 import { writeNewFiles } from './output.ts'
 import type { SelectionOptions } from './selection.ts'
@@ -36,13 +36,6 @@ function argumentsFor(args: string[]) {
   } catch {
     throw invalidInput('Invalid command-line flags. Use --help.')
   }
-}
-
-function pair(value: string, label: string) {
-  const [a, b, ...extra] = value.split(',')
-  if (!a?.trim() || !b?.trim() || extra.length)
-    throw invalidInput(`Use two comma-separated values for --${label}`)
-  return [a, b] as const
 }
 
 function region(value: string) {
