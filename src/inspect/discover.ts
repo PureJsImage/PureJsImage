@@ -165,8 +165,13 @@ async function openGeo(
   return { kind: 'native', document: await reader.open(context) }
 }
 
+// The scientific NetCDF reader opens NetCDF-4 only. MINC files also use the classic container, so
+// the geo reader gets a classic file only when no scientific reader confirms it.
+const isClassicNetCdf = (header: Uint8Array) =>
+  new TextDecoder().decode(header.subarray(0, 3)) === 'CDF'
+
 async function geoByHint(context: ScientificOpenContext, state: Discovery, extension: string) {
-  // The default scientific TIFF, ENVI and NetCDF paths already inspect these
+  // The default scientific TIFF, ENVI and NetCDF-4 paths already inspect these
   // containers. An extension does not establish georeferencing.
   const choices = geoCandidates.filter(
     (item) =>
@@ -379,7 +384,17 @@ export async function discover(
   })
   if (candidates.length > 20) throw limitExceeded('Narrow the reader selection')
   state.candidates.push(...candidates.map((item) => item.id))
-  const { reader, registry, codec } = await selectReader(context, candidates, format)
+  const selected = await selectReader(context, candidates, format).catch((error: unknown) => {
+    const unknown = error instanceof ImageError && error.code === 'UNSUPPORTED_FORMAT'
+    if (readerId || !unknown || !isClassicNetCdf(header)) throw error
+  })
+  if (!selected) {
+    const entry = geoCandidates.find((item) => item.id === 'purejsimage/geo/netcdf')
+    if (!entry) throw unsupportedFormat('Classic NetCDF has no reader')
+    state.candidates.push(entry.id)
+    return openGeo(await entry.load(), context, state)
+  }
+  const { reader, registry, codec } = selected
   state.selected = reader
   if (
     !readerId &&

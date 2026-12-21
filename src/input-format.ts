@@ -242,6 +242,8 @@ export const recognizeInputFormat = (data: Uint8Array): RecognizedInputFormat | 
   for (const [name, registeredFormat, signatures] of magicFormats) {
     if (!signatures.some((signature) => startsWith(data, signature))) continue
     if (name === 'WebP' && !startsWith(data, [87, 69, 66, 80], 8)) continue
+    // An uncompressed TGA starts like a cursor file that holds no cursors.
+    if (name === 'CUR' && !data[4] && !data[5] && tgaFormat(data)) continue
     return registeredFormat ? { name, registeredFormat } : { name }
   }
   return isobmffFormat(data) ?? prefixedJpeg(data) ?? tgaFormat(data) ?? svgFormat(data)
