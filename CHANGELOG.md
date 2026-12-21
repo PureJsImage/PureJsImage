@@ -6,6 +6,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Inspect files, companion pairs and Zarr directories with `purejsimage inspect FILE`.
+  Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
+  with local paths. Explicit measurement commands keep their existing JSON.
+
 - Read one stored value from a scientific dataset with
   `readScientificValue(dataset, { x, y })` from `purejsimage/scientific`.
   A two-axis dataset needs no plane. Other datasets take the same `plane`

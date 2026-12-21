@@ -15,6 +15,7 @@
     "types": [],
     "paths": {
       "purejsimage": ["./src/browser.ts"],
+      "purejsimage/inspect": ["./src/inspect/index.ts"],
       "purejsimage/scientific/browser": ["./src/scientific/browser.ts"],
       "purejsimage/scientific/readers/lif": ["./src/scientific/readers/lif.ts"],
       "purejsimage/scientific/readers/ome-zarr": ["./src/scientific/readers/ome-zarr.ts"],
@@ -43,6 +44,7 @@
     "src/encode-to-size.ts",
     "src/variants.ts",
     "src/text/index.ts",
+    "src/inspect/index.ts",
     "src/scientific/browser.ts",
     "src/scientific/readers/all.ts",
     "src/scientific/writers/asdf.ts",

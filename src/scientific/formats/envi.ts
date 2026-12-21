@@ -308,7 +308,7 @@ const dataType = (value: number): SupportedEnviDataType => {
   throw unsupportedOperation(`ENVI data type ${value} is unsupported`)
 }
 
-const sampleType = (value: SupportedEnviDataType): RasterSampleType => {
+export const enviSampleType = (value: SupportedEnviDataType): RasterSampleType => {
   if (value === 1) return 'uint8'
   if (value === 2) return 'int16'
   if (value === 3) return 'int32'
@@ -380,7 +380,7 @@ const parseEnviHeader = (text: string): ParsedEnviHeader => {
   }
 }
 
-const readHeader = async (
+export const readEnviHeader = async (
   source: ImageSource,
   maxHeaderBytes: number,
 ): Promise<ParsedEnviHeader> => {
@@ -503,7 +503,7 @@ class EnviRasterDataset implements EnviDataset {
     this.sizeX = header.samples
     this.sizeY = header.lines
     this.sizeC = header.bands
-    this.sampleType = sampleType(header.dataType)
+    this.sampleType = enviSampleType(header.dataType)
     this.dataType = header.dataType
     this.interleave = header.interleave
     this.byteOrder = header.byteOrder
@@ -702,7 +702,7 @@ export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<Envi
     ...limits,
     maxInputBytes: Math.min(limits.maxInputBytes, maxHeaderBytes),
   })
-  const header = await readHeader(headerSource, maxHeaderBytes)
+  const header = await readEnviHeader(headerSource, maxHeaderBytes)
   if (header.fileType === 'ENVI Standard') {
     validateImageDimensions(header.samples, header.lines, 1, limits)
   } else {
@@ -722,7 +722,7 @@ export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<Envi
   const source = await createImageSource(options.data, limits, {
     buffering: compression === '0' && header.bands > 1 ? 'none' : 'automatic',
   })
-  const bytesPerSample = BigInt(rasterSampleBytes(sampleType(header.dataType)))
+  const bytesPerSample = BigInt(rasterSampleBytes(enviSampleType(header.dataType)))
   const payloadBytes =
     BigInt(header.samples) * BigInt(header.lines) * BigInt(header.bands) * bytesPerSample
   const expectedBytes = BigInt(header.headerOffset) + payloadBytes

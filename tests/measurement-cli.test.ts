@@ -56,9 +56,11 @@ describe('measurement command line', () => {
     }
     expect(success('-h')).toEqual(usage)
     expect(failure('run', '--help', '--embed-subset')).toMatchObject({ code: 'INVALID_INPUT' })
-    expect(failure('inspect', '--input', 'raman.wdf')).toMatchObject({
-      code: 'INVALID_INPUT',
-      message: expect.stringMatching(/--reader/),
+    expect(
+      success('inspect', '--input', 'tests/fixtures/scientific-containers/raman.wdf'),
+    ).toMatchObject({
+      status: 'open',
+      reader: { id: 'purejsimage/wdf' },
     })
   }, 30_000)
 

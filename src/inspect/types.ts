@@ -1,0 +1,124 @@
+import type { AbortOptions } from '../abort.ts'
+import type { MeasurementLimits, MeasurementReads } from '../analysis/measurements/source.ts'
+import type { RasterSampleType } from '../raster.ts'
+import type {
+  ScientificAxisKind,
+  ScientificCalibrationEvidenceKind,
+  ScientificComponentKind,
+} from '../scientific/dataset.ts'
+import type {
+  ScientificCompanionResolver,
+  ScientificDocumentReaderInfo,
+} from '../scientific/reader.ts'
+import type { ImageInput } from '../source.ts'
+
+/** Names are relative to one selected root. A File supplies its own name. */
+export interface NamedInput {
+  readonly name: string
+  readonly input: ImageInput
+}
+
+export interface InspectionOptions extends AbortOptions {
+  readonly name?: string
+  readonly companions?: readonly (File | NamedInput)[] | ScientificCompanionResolver
+  /** A catalog ID such as gsf, purejsimage/gsf or geo/esri-ascii-grid. */
+  readonly reader?: string
+  /** Zero-based index. Inspection starts a page here. Other operations use this one dataset. */
+  readonly dataset?: number
+  readonly limits?: MeasurementLimits
+}
+
+export type InspectionStatus =
+  | 'open'
+  | 'recognized'
+  | 'partial'
+  | 'missing-companion'
+  | 'ambiguous'
+  | 'unsupported'
+  | 'malformed'
+  | 'limit-exceeded'
+  | 'unreadable'
+
+export type InspectionCode =
+  | 'METADATA_OPEN'
+  | 'SIGNATURE_ONLY'
+  | 'EXPLICIT_OPT_IN'
+  | 'MISSING_COMPANION'
+  | 'MULTIPLE_COMPANIONS'
+  | 'CHOOSE_READER'
+  | 'CHOOSE_DATASET'
+  | 'CHOOSE_PLANE'
+  | 'UNSUPPORTED_PROFILE'
+  | 'UNKNOWN_FORMAT'
+  | 'INVALID_INPUT'
+  | 'TRUNCATED_INPUT'
+  | 'LIMIT_EXCEEDED'
+  | 'READ_FAILED'
+
+export interface InspectedAxis {
+  readonly id: string
+  readonly length: number
+  readonly kind: ScientificAxisKind
+  readonly unit?: string
+  readonly calibration?: readonly ScientificCalibrationEvidenceKind[]
+  readonly coordinates:
+    | { readonly type: 'index' | 'labels' }
+    | { readonly type: 'linear'; readonly origin: number; readonly step: number }
+    | { readonly type: 'lookup'; readonly first: number; readonly last: number }
+}
+
+export interface InspectedDataset {
+  readonly index: number
+  readonly width?: number
+  readonly height?: number
+  readonly axes: readonly InspectedAxis[]
+  readonly sampleType?: RasterSampleType
+  readonly components?: readonly {
+    readonly kind: ScientificComponentKind
+    readonly unit?: string
+  }[]
+  readonly frames?: number
+  readonly channels?: number
+  readonly noData?: number | string | readonly (number | string)[]
+  readonly spatialReference?: {
+    readonly kind: string
+    readonly authority?: string
+    readonly code?: number | string
+    readonly pixelRegistration: string
+    readonly pixelToWorld?: readonly number[]
+  }
+  readonly levels?: readonly { readonly level: number; readonly lengths: readonly number[] }[]
+  readonly omitted?: { readonly axes: number; readonly components: number; readonly levels: number }
+  readonly operations: readonly ('preview' | 'point' | 'extract')[]
+}
+
+export interface Inspection {
+  readonly schemaVersion: 1
+  readonly status: InspectionStatus
+  readonly code: InspectionCode
+  readonly verified: 'none' | 'signature' | 'header' | 'metadata'
+  readonly format?: string
+  readonly reader?: ScientificDocumentReaderInfo
+  readonly candidates?: readonly string[]
+  readonly byteLength: number
+  readonly resources: readonly { readonly role: string; readonly byteLength: number }[]
+  readonly omittedResources?: number
+  readonly image?: {
+    readonly width: number
+    readonly height: number
+    readonly displayWidth: number
+    readonly displayHeight: number
+    readonly orientation?: number
+    readonly bitDepth?: number
+    readonly hasAlpha: boolean
+  }
+  readonly datasetCount: number
+  readonly datasets: readonly InspectedDataset[]
+  readonly nextDataset?: number
+  readonly message?: string
+  readonly required?: readonly string[]
+  /** Arguments for the installed CLI. Replace INPUT with the selected path. */
+  readonly next?: readonly string[]
+  readonly limits: Required<MeasurementLimits>
+  readonly reads?: MeasurementReads
+}

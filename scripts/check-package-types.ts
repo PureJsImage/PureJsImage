@@ -398,6 +398,9 @@ try {
     'dist/operations/index.js',
     'dist/analysis/index.js',
     'dist/analysis/four-d-stem.js',
+    'dist/inspect/index.js',
+    'dist/inspect/node.js',
+    'dist/inspect/geo.generated.js',
     'dist/analysis/measurements/index.js',
     'dist/analysis/registered/index.js',
     'dist/analysis/measurements/node.js',
@@ -424,6 +427,8 @@ try {
     throw new Error('Packed package must not include JPEG XL decision replay files')
   }
   for (const entry of [
+    './inspect',
+    './inspect/node',
     './analysis/measurements',
     './analysis/measurements/registered',
     './analysis/measurements/node',
@@ -764,6 +769,8 @@ import { analysisGaussianBlurOperationId, createAnalysisController, createBuiltI
 import type { AnalysisGraph, AnalysisProjectV1, NumericRasterGrid, RasterCoordinateTransformDescriptor, Roi } from 'purejsimage/analysis'
 export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffractionReductionOperationId, virtualDetectorMapOperationId } from 'purejsimage/analysis/4d-stem'
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
+export { inspect } from 'purejsimage/inspect'
+export { inspect as inspectPath } from 'purejsimage/inspect/node'
 export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
 export { coordinateFrame, planRegisteredSpectrum, fitRegistration, planPatches, readPatches, collectPredictions, readMeasurementZip, writeMeasurementZip } from 'purejsimage/analysis/measurements/registered'
 export type { MeasurementPlan, MeasurementRequest, MeasurementSession } from 'purejsimage/analysis/measurements'

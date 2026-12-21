@@ -140,6 +140,7 @@ const applicationPlatformResult = await build({
       export * from './src/geo/readers/netcdf.ts'
       export * from './src/operations/index.ts'
       export * from './src/analysis/index.ts'
+      export * as inspector from './src/inspect/index.ts'
       export * from './src/analysis/measurements/index.ts'
       export * from './src/analysis/registered/index.ts'
       export * from './src/analysis/project-entry.ts'

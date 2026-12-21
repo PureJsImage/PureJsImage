@@ -1182,6 +1182,16 @@
       "import": "./dist/analysis/four-d-stem.js",
       "default": "./dist/analysis/four-d-stem.js"
     },
+    "./inspect": {
+      "types": "./dist/inspect/index.d.ts",
+      "import": "./dist/inspect/index.js",
+      "default": "./dist/inspect/index.js"
+    },
+    "./inspect/node": {
+      "types": "./dist/inspect/node.d.ts",
+      "import": "./dist/inspect/node.js",
+      "default": "./dist/inspect/node.js"
+    },
     "./analysis/measurements": {
       "types": "./dist/analysis/measurements/index.d.ts",
       "import": "./dist/analysis/measurements/index.js",

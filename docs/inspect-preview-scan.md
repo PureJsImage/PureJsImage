@@ -9,7 +9,8 @@ companion, uncertain calibration or unsupported interpretation needs a clear rea
 
 The original file now passes the plane and series checks for
 [#109](https://github.com/PureJsImage/PureJsImage/issues/109).
-Next, check the corpus and the portable inspection API. Changes here
+The packed inspector opens the photo, surface and acquisition. Next, connect
+plane selection, display and native sample export. Changes here
 are unreleased. Use a local archive until a release manager publishes a version
 that includes the new exports. Keep the existing 0.28.0 examples working.
 
@@ -100,6 +101,38 @@ The TEM, FFT and DPC expectations now use direct HDF5 [row, column, frame]
 indices. Recheck saved image coordinates, crops and transforms from 0.28.0
 and earlier. Equal dimensions alone cannot establish physical registration.
 
+The corpus correction at `0b5236a` passed all nine `velox-coordinates`
+checks with the built library, the offline verifier and the independent Python
+oracles. A fresh HTTP 206 download at archive offset 41,737,203 fetched
+76,346,777 compressed bytes and matched the full member hash after extraction.
+The corpus retains the earlier comparison records.
+
+### Inspection
+
+Use `import { inspect } from 'purejsimage/inspect/node'` and
+`await inspect('hela-z.gsf')`. In a browser use
+`import { inspect } from 'purejsimage/inspect'` and
+`await inspect(file, { companions: otherFiles })`. No file is uploaded.
+The general inspector shares the 2,048-byte prefix across candidate probes
+and uses the existing scientific registry, image metadata and geo readers.
+The geo loader list comes from all 36 registered descriptors.
+
+A fresh install of the local archive passed all four inspection commands
+above. The automatic JPEG and GSF paths used 67,584 and 2,048 bytes
+respectively. Automatic WDF used 920 bytes. Opening the real Ti data
+required 552 reads and 28,707,360 bytes, covering 28,595,816 distinct bytes
+across 13 datasets. Inspection allows 32 MiB of metadata reads. The legacy
+measurement profile keeps its 16 MiB default. An explicit `--reader wdf
+--input` still returns the measurement envelope.
+
+The [inspection tests](../tests/inspect.test.ts) cover shared containers,
+metadata privacy, conflicts, abort, missing inputs and an opt-in refusal.
+A local check also distinguished Micro-Manager, ScanImage, FLIR, Imaris and
+NCEM, and opened the IDR0062 OME-Zarr directory. The rotated GeoTIFF
+fixture reported EPSG 32618. The plain TIFF supplied no CRS. The 1.9 MB
+Aperio region needed 4,825 bytes of metadata reads. A separate run of
+five focused files including the legacy CLI passed 78 tests.
+
 ## P. First commit and baseline
 
 - [x] **P01** Create `docs/inspect-preview-scan.md` in the library. Make it the single durable
@@ -108,20 +141,20 @@ and earlier. Equal dimensions alone cannot establish physical registration.
   `ROADMAP.md` and the prior scientific milestone. Include the base revisions, working
   branches, current status, next action, a small capability table and an evidence section. Make
   this your first local commit and keep going.
-- [ ] **P02** Update the checklist alongside the implementation throughout the run. Check an
+- [x] **P02** Update the checklist alongside the implementation throughout the run. Check an
   item only when you can point to working behavior and evidence. Use a short note for a partial
   item, exact limitation and next useful step. Keep lengthy logs, absolute machine paths,
   private data and generated test output out of Git. Avoid three copies of the milestone.
   Record final remote-only actions in the PR descriptions so checking a box never requires
   another CI run.
-- [ ] **P03** Read `docs/registered-scientific-measurements.md`, `docs/measurement-cli.md`,
+- [x] **P03** Read `docs/registered-scientific-measurements.md`, `docs/measurement-cli.md`,
   `docs/scientific-measurement-site.md`, `docs/scientific-roadmap-progress.md`, the current
   capability sources and the existing site demos. Read the corpus rules, `docs/ORACLES.md`,
   `docs/measurement-checks.md` and coverage. Check
   [issue #109](https://github.com/PureJsImage/PureJsImage/issues/109), its comments, the
   reader tests and the existing corpus cases. Verify which assumptions below still apply at
   HEAD.
-- [ ] **P04** Trace the shortest existing implementations before adding APIs. Look at
+- [x] **P04** Trace the shortest existing implementations before adding APIs. Look at
   `src/input-format.ts`,
   `src/scientific/{reader,library,browser-reader-catalog,browser,node,render,npy-export}.ts`,
   `src/geo/readers`, `src/geo/scientific-adapter.ts` and
@@ -176,36 +209,36 @@ and earlier. Equal dimensions alone cannot establish physical registration.
 
 ## M10. Inspect an unfamiliar file
 
-- [ ] **I01** Provide one simple, typed, optional public inspection API with tiny Node and
+- [x] **I01** Provide one simple, typed, optional public inspection API with tiny Node and
   browser examples. Prefer a short subpath such as `purejsimage/inspect` with platform-specific
   adapters if needed. Choose names that fit existing conventions. Use strict TypeScript, no
   `any`, no unchecked input assertions. One portable implementation supplies the CLI, website
   and viewer. Keep filesystem handling, Node globals and Node types out of the browser graph.
-- [ ] **I02** Accept the pertinent existing source types. Cover Node paths, bounded
+- [x] **I02** Accept the pertinent existing source types. Cover Node paths, bounded
   random-access sources, browser File/Blob, bytes and explicit sets of companion files.
   Preserve range and abort support. Avoid forcing a complete file read, full decode,
   full-source hash, unbounded directory enumeration or eager reader imports just to answer an
   inspection request. A remote source supplied through an existing adapter may be used. No
   implicit network lookup.
-- [ ] **I03** Integrate all three existing catalogs at the discovery level. Reuse ordinary
+- [x] **I03** Integrate all three existing catalogs at the discovery level. Reuse ordinary
   format recognition, the generated scientific signature index, candidate loaders, reader
   probes and geo descriptors. Load a small bounded candidate set, share header reads, then
   validate the contents. Preserve explicit selection for readers and layouts when evidence is
   insufficient. Keep ordinary image imports small and all optional scientific and geo code
   lazy. No eager import of all readers through a barrel or help command.
-- [ ] **I04** Exercise extensionless and misleading filenames, generic binary input, ambiguous
+- [x] **I04** Exercise extensionless and misleading filenames, generic binary input, ambiguous
   XML, JPEG with specialized metadata, plain TIFF, OME-TIFF, whole-slide TIFF, GeoTIFF, HDF5
   variants and a real companion pair. A generic container signature alone cannot justify a
   vendor, acquisition or CRS. If two interpretations are valid, return useful alternatives or a
   selection request. Prevent generic fallbacks from hiding a recognized corrupt or incomplete
   acquisition. Preserve useful partial reads.
-- [ ] **I05** Define a compact, deterministic, versioned JSON result with stable
+- [x] **I05** Define a compact, deterministic, versioned JSON result with stable
   machine-readable status and reason codes. Distinguish recognized, confirmed open, partial,
   missing companions, ambiguous, unsupported, malformed and exceeded limits. Distinguish what
   has been verified from what a reader might support. Opening metadata does not certify all
   pixel data. When a user must act, identify the exact missing input or choice and the valid
   next step.
-- [ ] **I06** Report the relevant reader, format, logical resources, dimensions, datasets, axes
+- [x] **I06** Report the relevant reader, format, logical resources, dimensions, datasets, axes
   in order, native sample type, channels/frames, units, scale and calibration evidence, spatial
   reference where known, no-data, levels, supported operations and limits. Include only fields
   that apply. Separate stored size from display size and pixel indices from physical
@@ -217,7 +250,7 @@ and earlier. Equal dimensions alone cannot establish physical registration.
   arrays with a human-facing rendering. Make the examples consumable directly. Never turn a
   filename or embedded metadata into executable code or an unescaped command. Keep JSON finite
   and precise for large offsets and native samples.
-- [ ] **I08** Extend the installed `purejsimage` executable. Support automatic `inspect FILE`
+- [x] **I08** Extend the installed `purejsimage` executable. Support automatic `inspect FILE`
   and `inspect --input FILE`. Make explicit `--reader gsf` work. Preserve released explicit
   measurement reader names, aliases, flags, help, exit semantics, machine-readable envelopes,
   limits, registered jobs, `plan`, `run` and `verify`. Test the 0.28 workflow. Avoid flag
@@ -229,7 +262,7 @@ and earlier. Equal dimensions alone cannot establish physical registration.
   unsupported input. Document discovery, inspection, preview and extraction separately for
   each. Enumerate coverage from actual registrations and tests. Avoid a hard-coded per-demo
   switch or a claim that every recognized format is readable.
-- [ ] **I10** Keep explicit opt-ins intact. In particular HEIF/HEIC must stay experimental and
+- [x] **I10** Keep explicit opt-ins intact. In particular HEIF/HEIC must stay experimental and
   must never auto-activate, be included in standard codec sets or be decoded by the default
   demo. Respect current resource and platform policies. Confirm a simple JPEG use case still
   works without importing scientific, geographic or CLI implementations.
@@ -369,7 +402,7 @@ acquisition.
   related records by checksum before adding anything. Rank coverage holes by the chance of a
   plausible wrong result. Start with the Velox file and all examples used in the website
   acceptance run.
-- [ ] **C02** Add or correct the external Velox reference for #109. Record exact source,
+- [x] **C02** Add or correct the external Velox reference for #109. Record exact source,
   archive member, measured sizes, digest, rights and independent method. Pin the dimensions,
   axis order, asymmetric point pair, a crop and a multi-frame check. If the same bytes are
   already present, extend the evidence without duplicating them. Keep registration claims

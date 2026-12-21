@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { encodeGsf, openGsf } from '../src/scientific/formats/gsf.ts'
 import type { RasterBlock } from '../src/raster.ts'
+import { encodeGsf, openGsf } from '../src/scientific/formats/gsf.ts'
 
 const collectValues = async (dataset: Awaited<ReturnType<typeof openGsf>>): Promise<number[]> => {
   const values: number[] = []
@@ -65,6 +65,37 @@ describe('Gwyddion Simple Field scientific rasters', () => {
     expect(dataset.originX).toEqual({ value: -0.875 })
     expect(dataset.originY).toEqual({ value: 0.75 })
     expect(dataset.metadata).not.toHaveProperty('XReal')
+  })
+
+  it('opens a surface with a short prefix and reads a point without readahead', async () => {
+    const bytes = encodeGsf({ width: 300, height: 300, values: new Float32Array(90000) })
+    const lengths: number[] = []
+    const dataset = await openGsf({
+      size: bytes.length,
+      async read(offset, length) {
+        lengths.push(length)
+        return bytes.slice(offset, offset + length)
+      },
+    })
+    expect(lengths).toEqual([2048])
+    for await (const block of dataset.readPlane({
+      z: 0,
+      c: 0,
+      t: 0,
+      x: 144,
+      y: 81,
+      width: 1,
+      height: 1,
+    }))
+      expect(block.data).toHaveLength(4)
+    expect(lengths).toEqual([2048, 4])
+    const longHeader = encodeGsf({
+      width: 1,
+      height: 1,
+      title: 'x'.repeat(4100),
+      values: new Float32Array([3]),
+    })
+    expect(await collectValues(await openGsf(longHeader))).toEqual([3])
   })
 
   it('reads only requested ROI rows and emits canonical big-endian float32 blocks', async () => {
