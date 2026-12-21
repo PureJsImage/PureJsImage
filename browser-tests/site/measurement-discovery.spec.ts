@@ -149,7 +149,7 @@ test('serve every sample with the published length and digest', async ({ request
   }
 })
 
-test('inspect a local height and recover a sample pair without silently fetching its data', async ({
+test('@smoke inspect a height and fetch the matching binary only after confirmation', async ({
   page,
 }) => {
   const requests: string[] = []
