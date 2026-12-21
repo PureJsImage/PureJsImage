@@ -1,0 +1,21 @@
+browser-tests/site/measurement-registered.spec.ts
+  s_04e387c976f880::t_feea01e8b8b0f6 182-185,318-323,328-333
+docs-astro/src/scripts/measurements/registered-scene.ts
+  s_04e387c976f880::t_feea01e8b8b0f6 70-84,263,280-284,291,359
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "edb62b99511de01dd64d3eb6b4ffb102f77c1628",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
