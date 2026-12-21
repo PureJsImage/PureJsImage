@@ -1,0 +1,37 @@
+benchmark/agent-tasks/README.md
+  s_2e5ebeda0985de::t_76254c5e3f5ade 1-195
+benchmark/agent-tasks/agent-tasks.test.ts
+  s_2e5ebeda0985de::t_86c73ba86bb220 1-161
+benchmark/agent-tasks/inputs.ts
+  s_2e5ebeda0985de::t_7943a518331f02 1-118
+benchmark/agent-tasks/inputs/libtiff.txt
+  s_2e5ebeda0985de::t_5181fda4d4c0d8 1-31
+benchmark/agent-tasks/page.ts
+  s_2e5ebeda0985de::t_50e5073a125cc4 1-270
+benchmark/agent-tasks/reference.ts
+  s_2e5ebeda0985de::t_b1382ce1e43da6 1-149
+benchmark/agent-tasks/run.ts
+  s_2e5ebeda0985de::t_2d39ed68945aae 1-52
+benchmark/agent-tasks/score.ts
+  s_2e5ebeda0985de::t_3b531878b21c9f 1-302
+benchmark/agent-tasks/tasks.ts
+  s_2e5ebeda0985de::t_b9b5732e81babb 1-157
+benchmark/agent-tasks/wrong.ts
+  s_2e5ebeda0985de::t_c1602dc3a8e7bc 1-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4d30adaed32f5609a884c9d529e74a8b8651194b",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
