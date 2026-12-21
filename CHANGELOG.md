@@ -4,6 +4,13 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Read one stored value from a scientific dataset with
+  `readScientificValue(dataset, { x, y })` from `purejsimage/scientific`.
+  A two-axis dataset needs no plane. Other datasets take the same `plane`
+  selection as `measureScientificPlane()`.
+
 ### Documentation
 
 - Compress Old Faithful to fit a 100 KB or 50 KB limit in your browser and copy the JavaScript.
