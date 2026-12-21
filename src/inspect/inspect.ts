@@ -137,7 +137,10 @@ async function prepare(
   throwIfAborted(signal)
   if (dataset !== undefined && (!Number.isSafeInteger(dataset) || dataset < 0))
     throw invalidInput('Use a zero-based dataset index')
-  if (reader !== undefined && !/^(?:purejsimage\/)?(?:geo\/)?[a-z0-9-]{1,64}$/u.test(reader))
+  if (
+    reader !== undefined &&
+    !/^(?:purejsimage\/)?(?:(?:geo|codecs)\/)?[a-z0-9-]{1,64}$/u.test(reader)
+  )
     throw invalidInput('Use a catalog reader ID')
   const inferred =
     input instanceof Blob && 'name' in input && typeof input.name === 'string'
@@ -219,7 +222,13 @@ async function prepare(
         verified: 'metadata',
         reads: meter.snapshot(),
         ...(first
-          ? nextStep(first, reports.datasetCount, state.selected?.id ?? '', limits.maxWorkingBytes)
+          ? nextStep(
+              first,
+              reports.datasetCount,
+              state.selected?.id ?? '',
+              limits.maxWorkingBytes,
+              reader,
+            )
           : {}),
         ...(Array.isArray(skipped) && skipped.length
           ? {

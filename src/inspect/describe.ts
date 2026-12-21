@@ -198,9 +198,11 @@ export function nextStep(
   count: number,
   reader: string,
   maxBytes: number,
+  explicitReader?: string,
 ) {
-  const args = count > 1 ? ['--dataset', String(dataset.index)] : []
   if (dataset.operations.includes('preview')) {
+    const args = explicitReader ? ['--reader', explicitReader] : []
+    if (count > 1) args.push('--dataset', String(dataset.index))
     const choices = dataset.axes.filter((axis) => axis.length > 1 && !/^[xy]$/iu.test(axis.id))
     for (const axis of choices) args.push('--at', `${axis.id}=0`)
     const { width, height, sampleType, components, levels } = dataset

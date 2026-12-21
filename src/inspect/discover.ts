@@ -129,6 +129,11 @@ export async function discover(
   if (recognized) state.recognized = recognized
   const format = recognized?.registeredFormat
   if (format === 'heif') throw unsupportedFormat('HEIF needs explicit opt-in outside inspection')
+  if (readerId?.startsWith('purejsimage/codecs/')) {
+    const codec = await imageCodec(readerId.slice('purejsimage/codecs/'.length))
+    if (!codec) throw unsupportedFormat('Unknown image codec')
+    return image(context, header, state, codec)
+  }
   if (readerId?.startsWith('purejsimage/geo/')) {
     const entry = geoCandidates.find((item) => item.id === readerId)
     if (!entry) throw unsupportedFormat('Unknown geo reader')

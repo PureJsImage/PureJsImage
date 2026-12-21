@@ -38,7 +38,10 @@ describe('portable file inspection', () => {
       datasets: [{ width: 100, height: 100, sampleType: 'float32' }],
     })
     expect(JSON.stringify(report)).not.toContain('private')
-    expect(await inspect(new Blob([Uint8Array.from(encoded)]), { reader: 'gsf' })).toEqual(report)
+    expect(await inspect(new Blob([Uint8Array.from(encoded)]), { reader: 'gsf' })).toEqual({
+      ...report,
+      next: ['preview', 'INPUT', '--reader', 'gsf', '--output', 'preview.png'],
+    })
     expect(await inspect(source, { limits: { maxMetadataBytes: 100 } })).toMatchObject({
       status: 'limit-exceeded',
     })
@@ -196,6 +199,10 @@ describe('portable file inspection', () => {
   })
 
   it('separates unknown bytes, broken data, and an explicit opt-in', async () => {
+    const pgm = text('P5\n1 1\n255\nA')
+    const reader = (await inspect(pgm)).reader?.id
+    if (!reader) throw new Error('No Netpbm reader')
+    expect((await preview(pgm, { reader })).width).toBe(1)
     for (const input of [new Uint8Array(48), text('<root><measurement/></root>')]) {
       const info = await inspect(input, { name: 'unknown.xml' })
       expect(info.status).toBe('unsupported')
