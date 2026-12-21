@@ -1,0 +1,81 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_2b0c0dc59976d4 12-16
+README.md
+  s_2e5ebeda0985de::t_cb4609f5787845 106-108,1966
+benchmark/generated/package-metrics.json
+  s_2e5ebeda0985de::t_70479993adc168 179,1695,1698,1701-1716,1725,1731,1740,1743,1746,1785,1788,1791
+browser-tests/blocks.pw.ts
+  s_2e5ebeda0985de::t_f63b25851845d1 1-115
+browser-tests/packed-browser.pw.ts
+  s_2e5ebeda0985de::t_0c6c0605ce72d3 12,73-74,88,104
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_8a2b2d0ad7f02b 248
+docs-astro/src/data/package-metrics.json
+  s_2e5ebeda0985de::t_723a59da0f010f 179,1695,1698,1701-1716,1725,1731,1740,1743,1746,1785,1788,1791
+docs/blocks.md
+  s_2e5ebeda0985de::t_b5b3ed4cc08a00 1-195
+package.json
+  s_2e5ebeda0985de::t_eb3ce89633bc40 1195-1204
+scripts/bundle-size-config.ts
+  s_2e5ebeda0985de::t_a8b5ef6c85b926 355-362
+scripts/check-browser-build.ts
+  s_2e5ebeda0985de::t_95dd82b986e35e 144
+scripts/check-package-types.ts
+  s_2e5ebeda0985de::t_b07c193ccebbd4 403-404,434-435,778-780,804-850
+scripts/check-packed-browser.ts
+  s_2e5ebeda0985de::t_7953195ed61f34 63,77
+src/analysis/connected-components.ts
+  s_2e5ebeda0985de::t_8181e7f4cebc52 324
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_996b025dae4c05 5
+src/analysis/tile-source.ts
+  s_2e5ebeda0985de::t_5c7e28bac16a2f 187-212,441-442
+src/blocks/chain.ts
+  s_2e5ebeda0985de::t_7f90fe23e68e99 1-250
+src/blocks/definitions.ts
+  s_2e5ebeda0985de::t_8c304e011f3726 1-540
+src/blocks/engine.ts
+  s_2e5ebeda0985de::t_807ce7e9415a13 1-416
+src/blocks/graph.ts
+  s_2e5ebeda0985de::t_8d63d8011eced0 1-265
+src/blocks/grid.ts
+  s_2e5ebeda0985de::t_3ab254e27de86a 1-446
+src/blocks/index.ts
+  s_2e5ebeda0985de::t_c87f2ce2dd4313 1-30
+src/blocks/look.ts
+  s_2e5ebeda0985de::t_4368ce4723ae1d 1-370
+src/blocks/node.ts
+  s_2e5ebeda0985de::t_6680f1d7db0527 1-30
+src/blocks/public.ts
+  s_2e5ebeda0985de::t_1456fedcb6fd05 1-19
+src/blocks/table.ts
+  s_2e5ebeda0985de::t_f61739e1e21148 1-70
+src/blocks/tiles.ts
+  s_2e5ebeda0985de::t_2ede7fedab2ea3 1-530
+tests/analysis-tile-copy.test.ts
+  s_2e5ebeda0985de::t_3850510d647f37 1-156
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_e18a6eb7613b8c 1-798
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_c32af65fe03680 1648-1649
+tsconfig.browser.json
+  s_2e5ebeda0985de::t_220018f81b4efc 19,49
+tsconfig.json
+  s_2e5ebeda0985de::t_c4bfcdad313ec3 98-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a21e792ceded430937d11bf5b6d8c00bfe1f6b1",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
