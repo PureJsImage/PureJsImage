@@ -1,5 +1,4 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
-import type { MeasurementLimits } from '../analysis/measurements/source.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import {
   normalizeScientificCompanionRequest,
@@ -7,13 +6,14 @@ import {
 } from '../scientific/reader.ts'
 import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
+import { previewLevel } from './describe.ts'
 import { inspect } from './inspect.ts'
 import { inspectionLimits } from './limits.ts'
 import { namedInput, relativeName, sourceFor } from './source.ts'
-import type { Inspection, NamedInput } from './types.ts'
+import type { Inspection, InspectionLimits, NamedInput } from './types.ts'
 
 export interface ScanOptions extends AbortOptions {
-  readonly limits?: MeasurementLimits
+  readonly limits?: InspectionLimits
   /** Require full content checks within maxIdentityBytes. */
   readonly strict?: boolean
 }
@@ -133,7 +133,7 @@ async function indexFiles(inputs: readonly (File | NamedInput)[], options: ScanO
   throwIfAborted(options.signal)
   const files = inputs.map(namedInput).sort((a, b) => compareNames(a.name, b.name))
   const { maxIdentityBytes } = inspectionLimits(options.limits)
-  let remaining = options.strict ? maxIdentityBytes : Math.min(maxIdentityBytes, 128 * 1024 * 1024)
+  let remaining = options.strict ? maxIdentityBytes : Math.min(maxIdentityBytes, 256 * 1024 * 1024)
   const problems: SkippedInput[] = []
   let previous: string | undefined
   for (const { name, input } of files) {
@@ -144,7 +144,7 @@ async function indexFiles(inputs: readonly (File | NamedInput)[], options: ScanO
     if (options.strict && source.size > remaining)
       throw limitExceeded('Strict content verification exceeds maxIdentityBytes')
     let sha256: string | undefined
-    if (source.size <= remaining && (options.strict || source.size <= 8 * 1024 * 1024)) {
+    if (source.size <= remaining && (options.strict || source.size <= 32 * 1024 * 1024)) {
       remaining -= source.size
       try {
         sha256 = (
@@ -427,10 +427,7 @@ export function thumbnailSelection(
   const x = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'x')
   const y = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'y')
   if (x < 0 || y < 0) return
-  // Request a reduced level only if it still has enough samples for the fitted preview.
-  const level = dataset.levels?.findLast(
-    ({ lengths }) => Math.max(lengths[x] ?? 0, lengths[y] ?? 0) >= width,
-  )
+  const level = previewLevel(dataset, x, y, width)
   const fixed: [string, number][] = []
   for (const [i, axis] of dataset.axes.entries()) {
     const n = level?.lengths[i] ?? axis.length

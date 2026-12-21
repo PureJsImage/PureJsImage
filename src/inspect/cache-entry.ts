@@ -40,10 +40,11 @@ function dataset(value: unknown) {
   if (
     !fields(
       value,
-      'index id axes width height channels frames operations sampleType noData components spatialReference levels omitted',
+      'index id axes width height channels frames regionReads operations sampleType noData components spatialReference levels omitted',
     ) ||
     !count(value.index) ||
     !optional(value.id, short) ||
+    !optional(value.regionReads, (v) => typeof v === 'boolean') ||
     !list(value.axes, 16, axis) ||
     ![value.width, value.height, value.channels, value.frames].every((n) => optional(n, count)) ||
     !list(value.operations, 3, (x) => oneOf(x, 'preview point extract')) ||
@@ -120,11 +121,23 @@ export function checkedEntry(
   const image = value.image
   if (
     image !== undefined &&
-    (!fields(image, 'width height displayWidth displayHeight hasAlpha orientation bitDepth') ||
+    (!fields(
+      image,
+      'width height displayWidth displayHeight hasAlpha orientation bitDepth animation',
+    ) ||
       ![image.width, image.height, image.displayWidth, image.displayHeight].every(count) ||
       typeof image.hasAlpha !== 'boolean' ||
       !optional(image.orientation, count) ||
-      !optional(image.bitDepth, count))
+      !optional(image.bitDepth, count) ||
+      !optional(
+        image.animation,
+        (a) =>
+          fields(a, 'ticksPerSecondNumerator ticksPerSecondDenominator loops haveTimecodes') &&
+          count(a.ticksPerSecondNumerator) &&
+          count(a.ticksPerSecondDenominator) &&
+          count(a.loops) &&
+          typeof a.haveTimecodes === 'boolean',
+      ))
   )
     return false
   if (

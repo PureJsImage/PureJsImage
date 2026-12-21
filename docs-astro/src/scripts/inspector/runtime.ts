@@ -47,8 +47,18 @@ function reason(error: unknown) {
   if (error instanceof InspectionError)
     return error.inspection.message ?? 'Check the selected files.'
   if (error && typeof error === 'object' && 'code' in error) {
-    if (error.code === 'LIMIT_EXCEEDED')
-      return 'This selection exceeds the read or memory limit. Try a smaller overview or a region in the CLI.'
+    if (error.code === 'LIMIT_EXCEEDED') {
+      const detail = error instanceof Error ? error.message : ''
+      if (detail.startsWith('Measurement execution')) {
+        const key = detail.includes('read count') ? 'maxExecutionReads' : 'maxExecutionBytes'
+        return `The reader exceeded ${key}. Use a smaller source or raise ${key} in the JavaScript limits option.`
+      }
+      if (/maxDecodedBytes|maxPixels|maxWorkingBytes/u.test(detail))
+        return 'The full image exceeds the preview memory limit. Use a smaller source or raise the working and decoded byte limits in JavaScript.'
+      if (detail.includes('--region'))
+        return 'This reader supports smaller selections. Try a --region in the CLI or a coarser level.'
+      return 'The reader reached its size or work limit. Check the format limits or use a smaller source.'
+    }
     if (error.code === 'UNSUPPORTED_OPERATION')
       return 'There is no supported preview for this selection. Check the dataset and axes.'
     if (error.code === 'INVALID_INPUT')

@@ -114,10 +114,11 @@ The JPEG metadata ranges covered 65,538 distinct bytes each. The scalar
 rows include a point read before preview, outside the preview counts.
 The Ti point took four reads totaling 404,568 bytes. The percentile range
 and the rendering pass each read the plane. The fixed-range test below
-started with a fresh source. Node loaded JPEG, FLIR and MIRAX candidates
-for the photo, GSF for the surface and NCEM and Velox for Ti. The ordinary
-worker had no discovery imports. The unpacked package grew from 15,108,147
-to 15,287,989 bytes.
+started with a fresh source. The initial photo path loaded JPEG, FLIR
+and MIRAX candidates. The follow-up keeps the radiometric check and skips
+the whole-slide candidate on a clear JPEG. Node loaded GSF for the surface
+and NCEM and Velox for Ti. The ordinary worker had no discovery imports.
+The unpacked package grew from 15,108,147 to 15,309,824 bytes.
 
 After eight warmup sessions, two batches of 100 sessions alternated JPEG
 and HeLa, cancelling half the previews and closing every session. Each
@@ -218,7 +219,7 @@ A fresh install of the local archive passed all four inspection commands
 above. The automatic JPEG and GSF paths used 67,584 and 2,048 bytes
 respectively. Automatic WDF used 920 bytes. Opening the real Ti data
 required 552 reads and 28,707,360 bytes, covering 28,595,816 distinct bytes
-across 13 datasets. Inspection allows 32 MiB of metadata reads. The legacy
+across 13 datasets. Inspection now allows 64 MiB of metadata reads. The legacy
 measurement profile keeps its 16 MiB default. An explicit `--reader wdf
 --input` still returns the measurement envelope.
 
@@ -330,7 +331,7 @@ use the first open single dataset from the same reader as a reference.
 A difference alone says nothing about physical alignment.
 
 Place outputs in a separate existing folder. Keep the hidden checkpoint
-beside the report. The regular scan hashes files up to 8 MiB with a 128 MiB
+beside the report. The regular scan hashes files up to 32 MiB with a 256 MiB
 total budget. Use `--strict` to hash all selected bytes within the identity
 limit (512 MiB by default). Unhashed dependencies always require fresh work.
 Reuse checks membership, content, options, implementation and output hashes.
@@ -347,7 +348,7 @@ returned an AbortError at 101 ms. This measures many small generated files.
 
 Run `npm run docs:dev -- --host 127.0.0.1 --port 4389` from the library
 checkout. Open `/tools/image-inspector/` or follow **Inspect your own
-files** on the homepage. The guide includes the packed setup and the
+image** on the homepage. The guide includes the packed setup and the
 files to compare with a browser download.
 
 Chrome and Firefox passed the development and production exercises.
@@ -361,17 +362,21 @@ cancellation and immediate replacement passed.
 
 | Built site | Repeated selection in the installed package |
 | --- | --- |
+| [Homepage](../docs-astro/public/assets/inspector/home.jpg) and [phone](../docs-astro/public/assets/inspector/home-mobile.jpg) | Open a local file, copy the inspection and run the code |
 | [Photo and copied Node code](../docs-astro/public/assets/inspector/photo.jpg) | 720 × 480, 71,548 bytes |
+| [JPEG XL animation](../docs-astro/public/assets/inspector/jpegxl.jpg) | Select frame 2 and copy its command |
 | [HeLa heights](../docs-astro/public/assets/inspector/surface.jpg) | Same two floats after switching to Magma |
 | [Mobile apple band](../docs-astro/public/assets/inspector/mobile.jpg) | Band 35, (8,12) gives 0.9046311378479004 |
 | [Mixed collection](../docs-astro/public/assets/inspector/collection.jpg) | Identical CLI and browser entries and summaries for six files, including the incomplete control |
 
 The screenshots include USGS and the CC BY 4.0 credits above. They show
-resized photos and false-color selections. Copied browser modules ran
-with an ordinary browser bundle and no Node shims. Node and CLI bytes
-matched for all four examples including Leica channel 1, Z=2. Browser PNG
-compression differed for HeLa and Leica. Pillow found zero differing RGBA
-samples across the four decoded previews. In the larger folder exercise,
+resized photos, a generated animation frame and false-color selections.
+The copied browser modules ran with a browser bundle and no Node shims.
+Complete HTML examples ran as native modules against a local installation.
+Node and CLI bytes matched on all six selections. These included Leica
+channel 1 at Z=2, JPEG XL frame 2 and Velox dataset 4 at frame 0. Browser
+PNG compression differed for HeLa, Leica and Velox. Pillow found zero
+differing RGBA samples across the six previews. In the larger folder exercise,
 WebKit supplied 20 of 23 files, omitting hidden Zarr metadata. The site
 warns about this. The CLI, Chrome and Firefox received all 23 files.
 
@@ -440,20 +445,21 @@ npm run browser:test -- browser-tests/packed-browser.pw.ts browser-tests/scienti
 npm run test:measurement-site -- --workers=2
 ```
 
-The fast check passed 7,928 tests with three skips, the generated file
+The fast check passed 7,931 tests with three skips, the generated file
 checks, package types, browser build and examples. The standalone docs
 build produced 243 pages. Both lane checks, both Chromium checks, 229
 slow tests and 108 site tests across the three browser engines passed.
 In the corpus, `npm run check` passed 100 tests and validated 127 sources,
 745 cases and 43 collections. The 16-group offline comparison and optional
 photo passed again against the installed CLI.
-Nine changed test files passed 173 tests each on Node 22.21.1 and 24.16.0.
-Ten focused fast files on Node 26.15.0 with three workers went from 100
+In the first review, nine changed test files passed 173 tests each on
+Node 22.21.1 and 24.16.0. Ten focused fast files on Node 26.15.0 with
+three workers went from 100
 tests in 12.74 s to 101 in 11.52 s. Adding the two new files to that final
 run gave 121 in 11.82 s. The observed difference for those two files was
 0.30 s. Timing varies between runs.
 
-The library adds 26 Node tests and one interaction to the existing site
+The library adds 29 Node tests and one interaction to the existing site
 suite. With the same built site and two workers, the Chrome `@smoke` run
 went from five tests in 7.5 s to six in 7.8 s. The new interaction checks
 local input, missing data, explicit recovery and the updated CLI snippet.
@@ -474,9 +480,9 @@ lists the unavailable, oversized, duplicate and unsuitable alternatives.
 All three upstream branches still matched their starting revisions at
 review. The original Lab checkout retained its unrelated local edit. A
 fresh staged install and the CLI package had the same compiled file
-digest as the library used for the comparisons. Only the four inspector
-screenshots and the Science screenshot added binary files. All five
-matched fresh captures. The three diffs passed `git diff --check`. The
+digest as the library used for the comparisons. Only the seven website
+screenshots and the Science screenshot added binary files. The three
+diffs passed `git diff --check`. The
 linked reviews record final revisions, package and compiled digests and
 hosted check results. Review the coordinate fix before the corpus changes.
 
@@ -1086,3 +1092,218 @@ extra commit just to mark a remote action complete.
   the packed library. Summarize the corpus delta, measured CI impact, sample licenses, real
   versus generated evidence and remaining limitations. Do not merge or publish a release. Stop
   once the requested PRs are ready and the checks have been handled.
+
+## Review follow-up
+
+These checks cover the second local review of the three open pull requests.
+Keep the viewer on its published dependency. Verify the updated package in
+a separate copy before pushing the batch.
+
+The [limits table](image-inspector.md#limits-and-large-files) lists the
+defaults and overrides. On the first PR build, a 3,840 × 2,160 RGB PNG
+encoded by PureJsImage opened and advertised a preview. The full preview
+and a 128 × 128 crop both failed in Node and plain browser modules. A
+32 MiB override worked. The same installed-package exercise now returns
+512 × 288 and 128 × 128 respectively with the defaults. An explicit
+16 MiB ceiling still stops both and suppresses the preview suggestion.
+
+The audit covered core, adapters, readers, CLI, browser and website
+limits. The shared input allowance covers 144 MB of raw RGB from a
+48 MP camera. JPEG XL uses the same input limit. Its packed canvas and
+internal coefficients or filter planes have separate checks. The JPEG
+path still uses reduced decoding and bounded rows. Preserving writer
+limits, stream buffering, job budgets and inventory limits keeps a
+larger source allowance from automatically increasing their memory use.
+The 64 MiB metadata allowance covered the 55,991,588 bytes needed to
+index the real Wetzker PTU. Selecting dataset 0 at (144,81) gave 274
+counts without an override.
+
+Small scientific planes keep the full input for range estimation.
+Above 4,194,304 pixels a region reader can sample rows directly. A row
+may occupy up to 8 MiB and the selected rows may span 67,108,864 source
+samples per component. A reader that needs a complete plane keeps a
+16,777,216 pixel cap. The separate read, pixel and buffer guards still
+apply. Increasing a limit does not reserve memory.
+
+### Packed image checks
+
+The general sweep opened 23 files across JPEG, PNG, WebP, BMP, GIF, ICO,
+AVIF, JPEG XL, HDR, Netpbm, QOI, TGA, TIFF and JP2. The last two use
+registered readers. HEIC still needs explicit opt-in. A second sweep
+over the 300 existing JPEG XL fixtures opened 299 headers. All 239
+recommended previews rendered, selecting the last displayed frame for
+animations. The rest needed an HDR choice (58), native channels (one)
+or an alpha selection (one). The invalid combined shift was rejected.
+Two VarDCT photos and one filtered Modular file also passed in a
+standalone browser. Limiting their decoders to 256 MiB suppressed all
+three suggestions and explained the required storage.
+
+Each of thirteen larger inputs ran in two fresh Node 26.15 processes.
+The warm process previewed once and ran garbage collection before
+repeating. Each decoded output had the same pixel hash in both
+processes. The table shows process peak RSS in MiB, including the warmup.
+These are local measurements, without a time or memory threshold in CI.
+
+| Input | Cold | Warm |
+| --- | ---: | ---: |
+| Generated 3,840 × 2,160 RGB PNG | 118.3 | 122.9 |
+| Tundra 12 MP JPEG | 108.6 | 114.2 |
+| Tundra 12 MP progressive JPEG | 112.4 | 115.1 |
+| Old Faithful 24 MP JPEG | 133.4 | 140.6 |
+| Generated 48 MP JPEG / PNG | 101.6 / 125.1 | 105.2 / 127.4 |
+| Generated 100 MP JPEG / PNG | 102.4 / 134.3 | 108.6 / 140.0 |
+
+The 100 MP PNG required a 512 MiB canvas override. The default message
+identified the 400,000,000 bytes required even with a crop. The other
+inputs, including 12 MP BMP, TIFF, RGBA PNG and both WebP modes, used
+defaults. The installed CLI produced and reused seven thumbnails with
+a contact sheet. The user-facing demo folder has 23 different inputs.
+
+### Website and test cost
+
+Inspection starts from one homepage link. The link top was 495 px at
+1,366 px wide and 438 px at 390 px wide. Opening the homepage fetched
+no inspector code. The browser journey covered 320, 390, 768, 1,366
+and 1,440 px widths, file selection, copying JSON and running the
+inspection-only code. Local files triggered no upload. The built site
+also previewed the 48 MP PNG and JPEG and the 100 MP JPEG.
+
+Cold Chromium, with the same Old Faithful file selected locally, gave
+these JavaScript totals. Gzip uses level 9 on each distinct file. Byte
+counts exclude source maps and non-JavaScript assets.
+
+| Step | Requests before / after | Raw bytes before / after | Gzip bytes before / after |
+| --- | ---: | ---: | ---: |
+| Open the inspector | 10 / 10 | 224,652 / 227,749 | 73,835 / 75,032 |
+| First JPEG preview, additional | 41 / 33 | 515,608 / 476,053 | 178,266 / 161,747 |
+
+JPEG and PNG loaded no JPEG XL scripts. The separate ordinary JPEG
+worker measured 232,344 bytes (84,121 gzip), up 24 bytes (11 gzip)
+after the default limit changes. Five new workers gave median startup
+18.9 ms and thumbnail time 94.7 ms. Each output was 35,236 bytes.
+
+The comparison starts at `c23c3d1e`. Four alternating pairs on the same
+four CPUs, after a warmup
+per build, gave a median of 3.84 s before and 4.41 s after for the
+inspection, scan, bomb and GSF suites together. One Vitest worker ran
+29 then 32 tests. CPU time went from 5.04 to 5.80 s. Three paired runs
+of the same three Chromium tests with one worker gave medians of 6.37
+and 6.74 s. These local estimates do not measure hosted runner minutes.
+
+### WebKit cursor
+
+The earlier corpus pin was `87484ecb`. At phone width the last keyboard
+step scrolled the image. WebKit delivered a primary pointer move about
+100 ms later at the unchanged screen position (350,461). The old handler
+replaced the cursor at X=9.5 with an outside position. Holding a pending
+pointer update also reproduced the stale coordinate seen on desktop.
+The hosted logs alone cannot establish the event order on that runner.
+
+The fix updates the keyboard coordinates before scrolling and keeps
+them until the pointer moves or a button is pressed.
+The regression checks the coordinates before and after a stationary
+event, another arrow key and an actual pointer move. The two affected
+tests passed 12 times in total with two WebKit workers on four CPUs.
+All six registered tests passed on each of three complete WebKit runs.
+The corpus uses its original two-worker command on all three engines.
+All 108 site tests passed locally in this configuration. Python reopened
+each browser's Raman and Leica downloads and checked the values and masks.
+
+### 1. Resource limits
+
+- [x] **R1.01** Reproduce the 4K PNG failure in the installed package and a browser.
+- [x] **R1.02** Give ordinary previews 256 MiB with consistent pixel and decode limits.
+- [x] **R1.03** Exercise 4K, 12 MP, 24 MP and larger images outside CI.
+- [x] **R1.04** Check library, browser, website, CLI and numerical reader defaults.
+- [x] **R1.05** Trace pixel, byte, read, file, dimension, collection and per-reader limits.
+- [x] **R1.06** Resolve conflicting defaults without increasing unrelated limits.
+- [x] **R1.07** Use levels or bounded reads on large scientific planes and stacks.
+- [x] **R1.08** Honor smaller caller budgets and preserve streamed paths.
+- [x] **R1.09** Keep allocation, decompression and malformed-input guards.
+- [x] **R1.10** Separate ordinary preview capacity from numerical and Lambda working sets.
+- [x] **R1.11** Avoid recommendations that exceed known limits.
+- [x] **R1.12** Explain the limiting resource and give a useful recovery.
+- [x] **R1.13** Document the defaults, rationale and overrides together.
+
+### 2. Ordinary formats
+
+- [x] **R2.01** Detect and preview JPEG XL.
+- [x] **R2.02** Cover both raw JPEG XL and containers.
+- [x] **R2.03** Use the existing first-party JPEG XL inspection and codec functions.
+- [x] **R2.04** Report dimensions, depth, orientation, channels, alpha, animation and operations.
+- [x] **R2.05** Check still images and available frame selection.
+- [x] **R2.06** Exercise browser, Node, CLI, scan, contact sheet and site paths.
+- [x] **R2.07** Keep JPEG XL lazy for ordinary JPEG and PNG.
+- [x] **R2.08** Connect an existing credited JPEG XL example.
+- [x] **R2.09** Compare the rest of the ordinary codec list with discovery and correct omissions.
+- [x] **R2.10** Keep HEIC experimental and explicit.
+- [x] **R2.11** Extend existing focused tests with small fixtures.
+
+### 3. Browser API and documentation
+
+- [x] **R3.01** Put the browser example after the first ordinary example.
+- [x] **R3.02** Use a heading that describes inspecting an unknown file.
+- [x] **R3.03** Keep the example short and run it.
+- [x] **R3.04** Handle file selection and cancellation.
+- [x] **R3.05** Explain automatic identification, metadata, dimensions, native datasets and local processing.
+- [x] **R3.06** Link the interactive inspector directly.
+- [x] **R3.07** Point to the Node and CLI equivalents.
+- [x] **R3.08** Explain the six inspection calls together.
+- [x] **R3.09** Update the agent guide and llms.txt.
+- [x] **R3.10** Keep the opening of the README and the examples from #111.
+- [x] **R3.11** Distinguish the local build from the published version.
+
+### 4. Homepage
+
+- [x] **R4.01** Add a clear inspector action near the top.
+- [x] **R4.02** Check its initial desktop and mobile placement.
+- [x] **R4.03** Choose a link or a drop area based on the rendered layout.
+- [x] **R4.04** Preserve Old Faithful, HeLa and the browser introduction.
+- [x] **R4.05** Keep one clear route into the inspector.
+- [x] **R4.06** State that files stay on the device.
+- [x] **R4.07** Verify lazy loading on the homepage.
+- [x] **R4.08** Open a local file from the homepage journey and run the copied JavaScript.
+- [x] **R4.09** Inspect and refine desktop and mobile screenshots.
+
+### 5. Inspector
+
+- [x] **R5.01** Show metadata and available operations near the preview.
+- [x] **R5.02** Copy the inspection JSON.
+- [x] **R5.03** Copy minimal inspection code separately.
+- [x] **R5.04** Exercise browser snippets with an actual file picker.
+- [x] **R5.05** Check copied selections after changing dataset, band and frame.
+- [x] **R5.06** Test large local files, unsupported data and missing companions.
+- [x] **R5.07** Measure cold JavaScript requests and bytes before and after.
+- [x] **R5.08** Recheck all five examples, credits, local requests, cancellation and responsiveness.
+
+### 6. CI and review
+
+- [x] **R6.01** Trace WebKit cursor changes under pointer, scroll and keyboard input.
+- [x] **R6.02** Fix the behavior or event synchronization in the companion site.
+- [ ] **R6.03** Pin the corpus to an immutable revision containing the correction.
+- [x] **R6.04** Keep the coordinate assertions and all three engines.
+- [x] **R6.05** Check branch rules, required checks, review threads and CodeQL.
+- [x] **R6.06** Check LabViewer CI and leave the green branch unchanged.
+
+### 7. CI cost
+
+- [x] **R7.01** Keep the existing jobs, matrices, dependencies and network inputs.
+- [x] **R7.02** Extend small tests in place.
+- [x] **R7.03** Keep heavy inputs and searches outside routine CI.
+- [x] **R7.04** Run large-image trials locally.
+- [x] **R7.05** Review new tests for duplication and complexity.
+- [x] **R7.06** Retain numerical, resource and regression checks.
+- [x] **R7.07** Measure the incremental test cost.
+- [ ] **R7.08** Review the local batch together before any further pushes.
+
+### 8. Final review
+
+- [x] **R8.01** Install the finished npm archive in a clean consumer.
+- [x] **R8.02** Recheck large PNG, photographs, JPEG XL and other ordinary formats there.
+- [x] **R8.03** Run the browser API in a standalone application.
+- [x] **R8.04** Recheck HeLa, apple, Leica and Velox values.
+- [ ] **R8.05** Run the affected repository checks.
+- [x] **R8.06** Review the rendered README and built site at two widths.
+- [x] **R8.07** Capture the revised homepage and inspector.
+- [ ] **R8.08** Update this review record and the related guides.
+- [ ] **R8.09** Inspect the final diffs and file lists against the three bases.

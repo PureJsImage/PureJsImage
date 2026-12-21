@@ -1,10 +1,11 @@
 import { display, heightMap, type Source, selection, type View } from './model.ts'
 
-export type Language = 'browser' | 'node' | 'cli'
+export type Language = 'browser' | 'html' | 'node' | 'cli'
 
 // Only these fixed names can appear in executable text. Local files are bindings.
 const paths: Partial<Record<Source, string>> = {
   photo: 'old-faithful.jpg',
+  jxl: 'jpegxl-animation.jxl',
   hela: 'hela-z.gsf',
   apple: 'square.hdr',
   header: 'square.hdr',
@@ -13,17 +14,20 @@ const paths: Partial<Record<Source, string>> = {
 }
 
 function instructions(view: View, language: Language, multiple: boolean) {
-  const browser = language === 'browser'
-  const setup = browser
-    ? `Use a browser module with a bundler. Choose the file${multiple ? 's together' : ''} in a file input with id="files" before running.`
-    : language === 'node'
-      ? `Save as example.mjs. Run node example.mjs${view.source === 'local' ? ' with the primary path as argument.' : ' beside the downloaded source.'}`
-      : 'Run beside the source with a fresh preview name. Use npx --no-install purejsimage for a local install.'
+  const browser = language === 'browser' || language === 'html'
+  const setup =
+    language === 'html'
+      ? 'Save as index.html beside node_modules in the local build example. Serve this directory on localhost and choose the source files.'
+      : browser
+        ? `Add <input id="files" type="file"${multiple ? ' multiple' : ''}> to your page. Run this module with a browser bundler, then choose the file${multiple ? 's together' : ''}.`
+        : language === 'node'
+          ? `Save as example.mjs. Run node example.mjs${view.source === 'local' ? ' with the primary path as argument.' : ' beside the downloaded source.'}`
+          : 'Run beside the source with a fresh preview name. Use npx --no-install purejsimage for a local install.'
   const notes = [setup]
   if (view.source === 'local') {
     if (browser && multiple)
       notes.push(
-        'Set the text field #primary to the exact relative name, including the selected folder.',
+        'Enter the primary file name in <input id="primary"> before choosing files. Include the root folder for a folder selection.',
       )
     if (language === 'cli') notes.push('Set INPUT to the local primary path.')
   }
@@ -36,9 +40,61 @@ function instructions(view: View, language: Language, multiple: boolean) {
   return notes.join(' ')
 }
 
-export function snippet(view: View, language: Language) {
+// Include the picker so the example can run before a file has been selected.
+function browserExample(
+  imports: string,
+  body: string[],
+  html: boolean,
+  multiple: boolean,
+  local: boolean,
+) {
+  const lines = [
+    imports,
+    '',
+    "const picker = document.querySelector('#files')",
+    "picker.addEventListener('change', async () => {",
+    '  if (!picker.files.length) return',
+  ]
+  if (!html) return [...lines, ...body.map((line) => line && `  ${line}`), '})'].join('\n')
+  const title = local && multiple ? '<label>Primary file name <input id="primary"></label>\n' : ''
+  return `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open a local image</title>
+${title}<label>Choose files <input type="file" id="files"${multiple ? ' multiple' : ''}></label>
+<div id="result"></div>
+<script type="importmap">
+{"imports":{"purejsimage/inspect":"./node_modules/purejsimage/dist/inspect/index.js"}}
+</script>
+<script type="module">
+${lines.join('\n')}
+  const output = document.querySelector('#result')
+  const old = output.querySelector('img')
+  if (old) URL.revokeObjectURL(old.src)
+  output.replaceChildren()
+  picker.disabled = true
+  try {
+${body.map((line) => line && `    ${line}`).join('\n')}
+  } catch (error) {
+    output.textContent = error.message
+  } finally {
+    picker.disabled = false
+  }
+})
+
+function show(...values) {
+  const row = document.createElement('pre')
+  row.textContent = values.map(v => JSON.stringify(v, null, 2)).join(' ')
+  document.querySelector('#result').append(row)
+}
+</script>
+</html>`
+}
+
+export function snippet(view: View, language: Language, inspectOnly = false) {
   const file = paths[view.source]
-  const settings = view.preview && view.settings
+  const settings = inspectOnly ? undefined : view.preview && view.settings
   const multiple = view.members > 1
   const native = settings ? selection(view, settings) : {}
   const options = settings ? display(settings) : undefined
@@ -47,9 +103,11 @@ export function snippet(view: View, language: Language) {
   const hasPoints = points.length > 0
   const lines: string[] = []
   const binding = instructions(view, language, multiple)
+  const start = view.inspection.datasets[0]?.index
   if (language === 'cli') {
     const input = file ?? '--input="$INPUT"'
-    if (!settings || !options) lines.push(`purejsimage inspect ${input}`)
+    if (!settings || !options)
+      lines.push(`purejsimage inspect ${input}${start ? ` --dataset ${start}` : ''}`)
     else {
       const flags = [
         native.dataset !== undefined ? ` --dataset ${native.dataset}` : '',
@@ -66,21 +124,22 @@ export function snippet(view: View, language: Language) {
     }
     return { code: lines.join('\n'), binding }
   }
-  const browser = language === 'browser'
+  const html = language === 'html'
+  const browser = language === 'browser' || html
+  const log = html ? 'show' : 'console.log'
   const funcs = options ? ['preview'] : ['inspect']
   if (hasPoints) funcs.push('readPoint')
   if (browser && multiple) funcs.push('selectInput')
   if (!browser && options) lines.push("import { writeFile } from 'node:fs/promises'")
-  lines.push(
-    `import { ${funcs.join(', ')} } from 'purejsimage/inspect${browser ? '' : '/node'}'`,
-    '',
-  )
+  const imports = `import { ${funcs.join(', ')} } from 'purejsimage/inspect${browser ? '' : '/node'}'`
+  if (!browser) lines.push(imports, '')
   if (browser) {
     if (multiple) {
-      lines.push("const files = [...document.querySelector('#files').files]")
+      lines.push('const files = [...picker.files]')
       if (file) {
         lines.push(
           `const primary = files.find(f => f.name === '${file}')`,
+          `if (!primary) throw new Error('Choose ${file} with its companions')`,
           'const { input, ...source } = selectInput(files, primary.webkitRelativePath || primary.name)',
         )
       } else {
@@ -89,10 +148,13 @@ export function snippet(view: View, language: Language) {
           'const { input, ...source } = selectInput(files, primary)',
         )
       }
-    } else lines.push("const [input] = document.querySelector('#files').files")
+    } else lines.push('const [input] = picker.files')
   } else lines.push(`const input = ${file ? `'${file}'` : 'process.argv[2]'}`)
   if (!options) {
-    lines.push(`console.log(await inspect(input${browser && multiple ? ', source' : ''}))`)
+    const fields = browser && multiple ? ['...source'] : []
+    if (start) fields.push(`dataset: ${start}`)
+    const opts = fields.length ? `, { ${fields.join(', ')} }` : ''
+    lines.push(`${log}(await inspect(input${opts}))`)
   } else {
     const shared: string[] = []
     if (browser && multiple) shared.push('...source')
@@ -111,7 +173,15 @@ export function snippet(view: View, language: Language) {
     args.push(`width: ${options.width}`, `height: ${options.height}`, `format: '${options.format}'`)
     if (options.palette) args.push(`palette: '${options.palette}'`)
     lines.push('const result = await preview(input, {', `  ${args.join(', ')}`, '})')
-    if (browser)
+    if (html)
+      lines.push(
+        "const img = document.createElement('img')",
+        "img.alt = 'Local preview'",
+        "img.style.maxWidth = '100%'",
+        'img.src = URL.createObjectURL(new Blob([result.bytes], { type: result.mimeType }))',
+        'output.append(img)',
+      )
+    else if (browser)
       lines.push(
         `const file = new File([result.bytes], 'preview.${ext}', { type: result.mimeType })`,
         'console.log(file, result.width, result.height)',
@@ -122,11 +192,14 @@ export function snippet(view: View, language: Language) {
       const name = i ? 'b' : 'a'
       lines.push(
         `const ${name} = await readPoint(input, { ${plane ? '...plane, ' : ''}x: ${x}, y: ${y} })`,
-        `console.log(${name}.value, ${name}.unit, ${name}.valid)`,
+        `${log}(${name}.value, ${name}.unit, ${name}.valid)`,
       )
     }
     if (heightMap(view) && points.length === 2)
-      lines.push("if (a.valid && b.valid) console.log((a.value - b.value) * 1e9, 'nm')")
+      lines.push(`if (a.valid && b.valid) ${log}((a.value - b.value) * 1e9, 'nm')`)
   }
-  return { code: lines.join('\n'), binding }
+  const code = browser
+    ? browserExample(imports, lines, html, multiple, view.source === 'local')
+    : lines.join('\n')
+  return { code, binding }
 }

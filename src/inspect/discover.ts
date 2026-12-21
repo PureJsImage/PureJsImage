@@ -4,10 +4,11 @@ import { ImageError, invalidInput, limitExceeded, unsupportedFormat } from '../e
 import type { GeoRasterDocument, GeoRasterReader } from '../geo/readers/index.ts'
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
 import { type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
-import { defaultImageLimits, validateInputSize } from '../limits.ts'
+import { resolveLimits, validateInputSize } from '../limits.ts'
 import {
   candidateScientificBrowserReaders,
   loadScientificBrowserReader,
+  type ScientificBrowserReaderCatalogEntry,
 } from '../scientific/browser-reader-catalog.ts'
 import {
   type ScientificDocument,
@@ -17,12 +18,21 @@ import {
 } from '../scientific/reader.ts'
 import type { ImageSource } from '../source.ts'
 import { geoCandidates } from './geo.generated.ts'
+import type { Inspection, InspectionLimits } from './types.ts'
+
+export interface PhotoMetadata extends ImageMetadata {
+  readonly animation?: NonNullable<Inspection['image']>['animation']
+  readonly decodedBytes?: number
+  readonly decoderBytes?: number
+  readonly unsupportedPreview?: string
+}
 
 export type Opened =
-  | { kind: 'image'; metadata: ImageMetadata; codec: ImageCodec; source: ImageSource }
+  | { kind: 'image'; metadata: PhotoMetadata; codec: ImageCodec; source: ImageSource }
   | { kind: 'native'; document: ScientificDocument | GeoRasterDocument }
 
 export interface Discovery {
+  limits: Required<InspectionLimits>
   recognized?: RecognizedInputFormat
   candidates: string[]
   selected?: Pick<ScientificReaderDescriptor, 'id' | 'format' | 'version'>
@@ -32,6 +42,8 @@ async function imageCodec(format: string): Promise<ImageCodec | undefined> {
   switch (format) {
     case 'jpeg':
       return (await import('../codec-entries/jpeg.ts')).jpegCodec
+    case 'jpegxl':
+      return (await import('../codec-entries/jpegxl.ts')).jpegxlCodec
     case 'png':
       return (await import('../codec-entries/png.ts')).pngCodec
     case 'bmp':
@@ -64,7 +76,8 @@ async function image(
   codec: ImageCodec,
 ): Promise<Opened> {
   const { source } = context.primary
-  validateInputSize(source.size, defaultImageLimits)
+  const limits = resolveLimits(state.limits)
+  validateInputSize(source.size, limits)
   if (header.length < codec.minimumBytes || !codec.detect(header))
     throw invalidInput('Invalid image signature')
   state.selected ??= {
@@ -72,12 +85,60 @@ async function image(
     format: state.recognized?.name ?? codec.format,
     version: '1',
   }
-  const metadata = await codec.metadata(
-    source,
-    defaultImageLimits,
-    context.signal ? { signal: context.signal } : {},
-  )
-  return { kind: 'image', source, codec, metadata }
+  const options = context.signal ? { signal: context.signal } : {}
+  if (codec.format === 'jpegxl') {
+    const { jpegXlMetadata } = await import('./jpegxl.ts')
+    const metadata = await jpegXlMetadata(source, { limits, ...options })
+    return { kind: 'image', source, codec, metadata }
+  }
+  const metadata = await codec.metadata(source, limits, options)
+  if (codec.format === 'png') {
+    // The validated IHDR distinguishes stored alpha from tRNS. Allow a filter byte per
+    // scanline, including up to four passes through a single row in Adam7.
+    const type = header[25]
+    const channels = type === 6 ? 4 : type === 2 ? 3 : type === 4 ? 2 : 1
+    const stride = Math.ceil((metadata.width * channels * (metadata.bitDepth ?? 8)) / 8)
+    const filters = header[28] === 1 ? Math.min(metadata.width, 4) : 1
+    const decodedBytes = (stride + filters) * metadata.height
+    return { kind: 'image', source, codec, metadata: { ...metadata, decodedBytes } }
+  }
+  // ICO entries are different icon sizes. Only the codec-selected entry is decodable.
+  const selected =
+    codec.selection?.frames || !metadata.frames ? metadata : { ...metadata, frames: 1 }
+  return { kind: 'image', source, codec, metadata: selected }
+}
+
+// The fallback readers wrap these same codecs. Avoid loading their scientific
+// adapters on a positive image signature, while still probing radiometric JPEG.
+async function selectReader(
+  context: ScientificOpenContext,
+  candidates: readonly ScientificBrowserReaderCatalogEntry[],
+  format: string | undefined,
+) {
+  const ordinary = candidates.find((entry) => entry.id === `purejsimage/${format}`)
+  if (ordinary && format && !context.readerId && ['jpeg', 'png', 'bmp', 'webp'].includes(format)) {
+    let direct = candidates.length === 1
+    if (
+      !direct &&
+      format === 'jpeg' &&
+      !context.primary.name?.toLowerCase().endsWith('.mrxs') &&
+      candidates.every(({ id }) =>
+        ['purejsimage/jpeg', 'purejsimage/flir', 'purejsimage/mirax'].includes(id),
+      )
+    ) {
+      const { probeFlir } = await import('../scientific/formats/flir-fff.ts')
+      direct = (await probeFlir(context)).confidence === 0
+    }
+    if (direct) {
+      const codec = await imageCodec(format)
+      if (codec) return { reader: ordinary, codec }
+    }
+  }
+  const readers = await Promise.all(candidates.map((item) => loadScientificBrowserReader(item.id)))
+  throwIfAborted(context.signal)
+  const registry = new ScientificReaderRegistry(readers)
+  const { reader } = await registry.detect(context)
+  return { reader, registry }
 }
 
 async function openGeo(
@@ -161,10 +222,7 @@ export async function discover(
   })
   if (candidates.length > 20) throw limitExceeded('Narrow the reader selection')
   state.candidates.push(...candidates.map((item) => item.id))
-  const readers = await Promise.all(candidates.map((item) => loadScientificBrowserReader(item.id)))
-  throwIfAborted(context.signal)
-  const registry = new ScientificReaderRegistry(readers)
-  const { reader } = await registry.detect(context)
+  const { reader, registry, codec } = await selectReader(context, candidates, format)
   state.selected = reader
   if (
     !readerId &&
@@ -186,10 +244,33 @@ export async function discover(
     }
   }
   // Avoid constructing a decoder (or opening every frame) for a metadata query.
-  const codec = await imageCodec(reader.id.replace(/^purejsimage\//u, ''))
   if (codec) return image(context, header, state, codec)
+  const fallback = await imageCodec(reader.id.replace(/^purejsimage\//u, ''))
+  if (fallback) return image(context, header, state, fallback)
   const document = await registry.open({ ...context, readerId: reader.id })
   return { kind: 'native', document }
+}
+
+// Reader messages can include filenames or arbitrary data. Report only known constraint names.
+function limitMessage(error: ImageError, state: Discovery) {
+  const field = error.message.match(/\b(maxInputBytes|maxPixels|maxDecodedBytes) is \d+$/u)?.[1]
+  if (field === 'maxInputBytes' || field === 'maxPixels' || field === 'maxDecodedBytes')
+    return `The image exceeds ${field} (${state.limits[field]}). Use a smaller source or raise ${field} in limits.`
+  if (
+    state.selected?.id === 'purejsimage/codecs/jpegxl' &&
+    error.message.includes('maxCodestreamBytes')
+  )
+    return 'The JPEG XL codestream exceeds 256 MiB. Use a smaller file or the JPEG XL API with an explicit maxCodestreamBytes.'
+  const fixed = error.message.match(/exceeds (maxWidth|maxHeight|maxFrames) (\d+)$/u)
+  if (fixed)
+    return `The image exceeds ${fixed[1]} (${fixed[2]}). Use a smaller source or a shorter animation.`
+  if (state.selected?.id === 'purejsimage/ptu')
+    return 'Opening PTU indexes every record. Review maxMetadataBytes and maxMetadataReads in --limits, or choose a smaller input.'
+  if (error.message.startsWith('Measurement metadata')) {
+    const key = error.message.includes('read count') ? 'maxMetadataReads' : 'maxMetadataBytes'
+    return `Reading the header exceeds ${key} (${state.limits[key]}). Specify a reader or raise ${key} in limits.`
+  }
+  return 'The reader reached its size or work limit. Try a smaller source or choose a reader explicitly.'
 }
 
 export function failure(error: unknown, state: Discovery) {
@@ -211,10 +292,7 @@ export function failure(error: unknown, state: Discovery) {
     return {
       status: 'limit-exceeded',
       code: error.code,
-      message:
-        state.selected?.id === 'purejsimage/ptu'
-          ? 'Opening PTU indexes every record. Review the file size and the metadata byte budget in --limits, or choose a smaller input.'
-          : 'A reader or read budget was exceeded. Try an explicit reader or a smaller selection.',
+      message: limitMessage(error, state),
     } as const
   if (/ambiguous|multiple .*companion/iu.test(error.message)) {
     if (/companion|sibling/iu.test(error.message))

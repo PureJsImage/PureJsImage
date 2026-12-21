@@ -36,6 +36,24 @@ purejsimage --help
 Use this directory for the examples below. Keep the original files
 unchanged. Choose new output names on a second run.
 
+## Choose an inspection function
+
+Use `purejsimage/inspect` in a browser. A `File` supplies both the name and the
+bytes. Nothing is uploaded. The Node entry point, `purejsimage/inspect/node`,
+also accepts a path and can resolve sibling files.
+
+| Call | What you get |
+| --- | --- |
+| `inspect(file)` | Automatic identification, dimensions, datasets and available operations. Check `status` before reading pixels. |
+| `preview(file, options)` | PNG or JPEG bytes and the selection, orientation or color mapping used for display. |
+| `readPoint(file, { x, y })` | One native scalar value, its validity, coordinates and unit when known. |
+| `extract(file, { region })` | Original samples in a NumPy array and a JSON sidecar. |
+| `scan(files)` | An inventory of related files, missing companions and differences between groups. Use `scanDirectory(path)` for a Node folder. |
+| `openInspection(file)` | A session that reuses metadata for previews and points. Await each read and call `close()` when finished. |
+
+The [interactive inspector](/tools/image-inspector/) shows the selected dataset
+and copies the same options into JavaScript or a CLI command.
+
 ## Open a file without an extension
 
 ```sh
@@ -178,8 +196,8 @@ Keep outputs outside the input directory. For `--resume`, keep the
 hidden `.inventory.json.scan` folder next to the report. Membership,
 hashes, processing options and the installed implementation determine
 reuse. Missing thumbnails can be rebuilt. Use a fresh output if you
-edited or moved a result. The regular scan hashes files up to 8 MiB
-each and 128 MiB total. Unverified inputs are read again. `--strict`
+edited or moved a result. The regular scan hashes files up to 32 MiB
+each and 256 MiB total. Unverified inputs are read again. `--strict`
 requires hashes within the identity budget, 512 MiB by default.
 
 The scanner skips links and hidden names except Zarr metadata. It stops
@@ -256,6 +274,7 @@ import { inspect, preview, selectInput } from 'purejsimage/inspect'
 const picker = document.querySelector('#files')
 picker.onchange = async () => {
   const files = [...picker.files]
+  if (!files.length) return
   const { input, ...source } = selectInput(files, 'square.hdr')
   const info = await inspect(input, source)
   if (info.status !== 'open') return console.log(info.code, info.message)
@@ -281,7 +300,7 @@ from the Node entry point for local folders. Pass an `AbortSignal` as
 | `recognized` | The signature has a name. Check the specific reader or opt-in requirement. |
 | `unsupported` | Use the format-specific documentation. Some profiles have no supported operation. |
 | `malformed`, `unreadable` | Check the file, its length and access. Keep other valid groups. |
-| `limit-exceeded` | Try a smaller region, a coarser overview or a smaller input. |
+| `limit-exceeded` | Read `message` for the limit. A crop cannot bypass a check on the entire source image. |
 
 The CLI exits 0 on success, including a completed mixed scan. An
 inspection that needs attention exits 2 and prints JSON to stdout.
@@ -289,21 +308,40 @@ A fatal error exits 1 with a diagnostic on stderr. Cancellation exits
 130. In JavaScript, `inspect` returns a report. Operations that need a
 choice can throw `InspectionError` with an `inspection` property.
 
-Use `--limits limits.json` or the `limits` option. For example,
-`{"maxMetadataBytes":1048576,"maxExecutionBytes":8388608}` limits
-inspection to 1 MiB and each execution to 8 MiB of requested data.
-Defaults are 32 MiB and 8,192 reads for metadata, 128 MiB and 65,536
-reads for execution and 16 MiB for numeric working buffers. Read counts
-are logical source requests. A shared header can satisfy later reads.
-Codec buffers, input data, runtime overhead and total process memory
-are separate. A small preview can still need a large source read.
-Output bounds are 4,096 per side and 4,194,304 pixels in total.
+## Limits and large files
 
-For a single-level plane that exceeds the working budget, check the
-`--region` in `next`. This example selects a central crop explicitly.
-For a 3,601 × 3,601 SRTM tile it uses `--region 1544,1544,512,512`.
-PTU needs a full record scan even for a point. For the 56 MB hazel
-example, set `{"maxMetadataBytes":67108864}` in the limits file.
+The local build previews a 4K screenshot or a 48 MP RGB photo with the
+defaults. A ceiling does not reserve memory. Decoder buffers, input,
+encoded output and runtime overhead also contribute to peak memory.
+
+| Option | Inspection default | What it limits |
+| --- | --- | --- |
+| `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Large scientific sources use read budgets. |
+| `maxPixels`, `maxDecodedBytes` | 268,435,456 pixels, 1 GiB | Ordinary source dimensions and decoded size. The streaming JPEG path keeps these limits. JPEG XL also checks its coefficient and filter storage against `maxDecodedBytes`. |
+| `maxWorkingBytes` | 256 MiB, up to 1 GiB | Other ordinary previews, including the JPEG XL display canvas, must fit this limit at a minimum of four bytes per pixel. That allows up to 67,108,864 pixels at four bytes each. Higher depths or PNG scanline filters can lower that number. This also bounds scientific display and extraction buffers. |
+| `maxMetadataBytes`, `maxMetadataReads` | 64 MiB, 16,384 reads | Opening a file and its companions. PTU indexes every record even for one point. |
+| `maxExecutionBytes`, `maxExecutionReads` | 512 MiB, 65,536 reads | One selection. Counts logical requests, including repeated reads outside the shared header. |
+| `maxIdentityBytes` | 512 MiB | Full content checks with `scan(files, { strict: true })`. |
+| `width`, `height` | 512 × 512, up to 4,096 per side | Output size. The source can be much larger. |
+
+Set `limits` on the JavaScript call or pass a JSON file with `--limits`.
+For a trusted 100 MP PNG, `{"maxWorkingBytes":536870912}` gives the
+decoder 512 MiB. A smaller crop still has to pass the full canvas check.
+To restrict a service, use lower limits such as
+`{"maxPixels":12000000,"maxInputBytes":16777216}`. Check
+`datasets[].operations` and `message` even when metadata opens successfully.
+
+Scientific previews prefer a suitable pyramid level. For large single-level
+planes with region reads, `display.sampling: "nearest"` means the preview
+uses a grid of pixel centers. A 512 × 512 view of a 3,601 × 3,601 SRTM
+tile reads 512 rows. The selection keeps the original extent. Point reads
+and NumPy exports still use the original samples. When a full view would
+exceed the work limit, `next` can suggest a central region. NumPy exports
+have a separate limit of 64 MiB and 1,048,576 rows.
+
+The saved [measurement jobs](/cli/) retain a 16 MiB numerical working
+budget. Stream adapters that retain compressed input in memory and the
+separate worker service keep their 32 MiB input defaults.
 
 ENVI inspection preserves the geographic transform for supported map
 information. It reports index coordinates when map information is
@@ -318,10 +356,22 @@ readers. A hint can shortlist a reader. Only a successful open confirms
 the profile. Consult the [format catalog](/scientific-formats/) for other
 layouts. The inspector never activates the experimental HEIC decoder.
 
+For ordinary files, try JPEG, PNG (including APNG), GIF, WebP, BMP, ICO,
+AVIF, JPEG XL, JPEG 2000 (JP2), TIFF, Radiance HDR, Netpbm (including PFM),
+QOI or TGA. Support depends on the [codec profile](/codecs/).
+TIFF and JP2 can also expose numerical planes. A multi-size icon uses the
+codec's chosen entry. Select an animation frame with `frame` or `--frame`.
+
+Both raw JPEG XL codestreams and containers expose dimensions, orientation,
+bit depth, alpha and channel count. For animations, see `image.animation`
+and `datasets[0].frames`. Use the [JPEG XL codec](/jpeg-xl/) to choose
+an HDR output or inspect extra channels when a display choice is required.
+
 | Input | Discovery | Inspection | Preview | Native selection |
 | --- | --- | --- | --- | --- |
 | Old Faithful without suffix | JPEG bytes | 1,680 × 1,120 | Oriented JPEG or PNG | Display only |
 | Transparent PNG, lossless WebP | Signatures | Dimensions and alpha | PNG or JPEG | Display only |
+| JPEG XL | Raw or container signature | Depth, channels and timing | Still or selected frame | Display only |
 | ImageJ TIFF | TIFF tags | Z, channel and time | Selected plane | Point and NPY |
 | Two linked OME-TIFFs | OME XML and UUID | Both files, two Z planes | Z=1 | 104 at (1,1) |
 | HeLa GSF | GSF header | Calibrated float32 | Height map | Metres and NPY |

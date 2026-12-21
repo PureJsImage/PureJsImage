@@ -69,6 +69,18 @@ const examples = [
             <span><strong>{title}</strong><small>{detail}</small></span>
           </button>
         ))}
+        <button type="button" data-sample="jxl">
+          <svg class="frames" viewBox="0 0 96 48" aria-hidden="true">
+            <rect width="96" height="48" fill="#171a2d"/>
+            {[6,14,22].map((x,i) => (
+              <g transform={`translate(${i * 32} 12)`}>
+                <rect x="1" width="30" height="24" rx="2" fill="#1e50a0"/>
+                <rect x={x-3} width="7" height="24" fill="#e66428"/>
+              </g>
+            ))}
+          </svg>
+          <span><strong>JPEG XL</strong><small>3 animation frames</small></span>
+        </button>
         <button type="button" data-sample="collection">
           <span class="mosaic">{examples.map(({image})=><img alt="" width="92" height="50" src={image}/>)}</span>
           <span><strong>Mixed collection</strong><small>6 files · 1 incomplete pair</small></span>
@@ -86,8 +98,8 @@ const examples = [
         <div>
           <button type="button" id="collection-back" hidden>← Collection</button>
           <h2 dir="auto" id="current-name" tabindex="-1"></h2>
-          <p id="original"></p>
         </div>
+        <p id="original"></p>
         <div class="actions"><a id="jump" href="#reproduce">View code ↓</a>
           <button type="button" class="tool-btn" id="reset">Start over</button></div>
       </div>
@@ -114,6 +126,27 @@ const examples = [
       </div>
 
       <div id="item" hidden>
+        <div class="inspection-tools">
+          <p id="operations" aria-label="Available operations"></p>
+          <div class="actions">
+            <button type="button" id="show-json" aria-controls="report" aria-expanded="false">View JSON</button>
+            <button type="button" id="copy-inspection">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2"/>
+              </svg>
+              Copy inspection JSON
+            </button>
+            <span role="status" id="json-status"></span>
+          </div>
+        </div>
+        <div id="report" hidden>
+          <h3>Inspection</h3>
+          <pre tabindex="0"><code id="details"></code></pre>
+          <div id="selection-report" hidden>
+            <h3>Preview and selection</h3>
+            <pre tabindex="0"><code id="selection-details"></code></pre>
+          </div>
+        </div>
         <div id="dataset-picker" class="tool-card" hidden>
           <label>Dataset index <input type="number" id="dataset" min="0" required/></label>
           <button type="button" class="tool-btn" id="use-dataset">Open dataset</button>
@@ -139,8 +172,8 @@ const examples = [
             <p id="context"></p>
             <div id="axes"></div>
             <div id="photo-panel" hidden>
-              <label class="row" for="edge">Longest side <span><input id="edge" type="number" min="1" max="2048" required/> px</span></label>
-              <input type="range" id="edge-range" min="1" max="2048" aria-label="Preview size in pixels"/>
+              <label class="row" for="edge">Longest side <span><input id="edge" type="number" min="1" max="4096" required/> px</span></label>
+              <input type="range" id="edge-range" min="1" max="4096" aria-label="Preview size in pixels"/>
               <label class="row">File format
                 <select id="file-type"><option value="jpeg">JPEG · quality 82</option><option value="png">PNG</option></select>
               </label>
@@ -170,6 +203,7 @@ const examples = [
           </section>
         </div>
         <div id="credits">
+          <p data-source="jxl">Three frames generated with PureJsImage. <a href="/demo-data/jpegxl-animation.jxl" download>Source JPEG XL</a> · <a href="/jpeg-xl/">Explore the JPEG XL codec</a></p>
           <p data-source="photo"><a href="https://commons.wikimedia.org/wiki/File:Old_Faithful_(121394).jpg">USGS</a> · US public domain. Resized and re-encoded. <a href="/demo-data/old-faithful.jpg" download>Source JPEG</a> · <a href="/demo-data/old-faithful.md">Processing notes</a></p>
           <p data-source="hela"><a href="https://doi.org/10.5281/zenodo.15789575">Florina Marxer et al.</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Colorized Z topography. <a href="/demo-data/scientific/hela/hela-z.gsf" download>Source GSF</a> · <a href="/scientific/gsf/#cell">How the height was measured</a></p>
           <p data-source="apple"><a href="https://doi.org/10.5281/zenodo.20719557">Maciej Jurewicz et al.</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Published apple sample only. Each band uses its own display range. <a href="/demo-data/scientific/apple/square.hdr" download>Header</a> · <a href="/demo-data/scientific/apple/square.bin" download>Data</a> · <a href="/scientific/envi/#apple">Read a spectrum</a></p>
@@ -180,19 +214,22 @@ const examples = [
           <div class="code-actions">
             <div id="languages" role="group" aria-label="Code platform">
               <button type="button" data-code="browser" aria-pressed="true">Browser</button>
+              <button type="button" data-code="html" aria-pressed="false">HTML</button>
               <button type="button" data-code="node" aria-pressed="false">Node.js</button>
               <button type="button" data-code="cli" aria-pressed="false">CLI</button>
             </div>
-            <button type="button" id="copy">Copy JavaScript</button>
+            <div class="actions">
+              <select id="example-kind" aria-label="Code example">
+                <option value="selection">This selection</option>
+                <option value="inspect">Inspect only</option>
+              </select>
+              <button type="button" id="copy">Copy JavaScript</button>
+            </div>
           </div>
           <pre tabindex="0"><code id="snippet"></code></pre>
           <p id="binding"></p>
           <p role="status" id="copied"></p>
         </section>
-        <details id="report">
-          <summary>Inspection and selection JSON</summary>
-          <pre tabindex="0"><code id="details"></code></pre>
-        </details>
       </div>
     </div>
     <p id="sample-credits" class="hint">

@@ -214,12 +214,15 @@ describe('package contract', () => {
     const docsHome = readFileSync('docs-astro/src/pages/index.astro', 'utf8')
     const files = readFileSync('docs-astro/src/components/FileExamples.astro', 'utf8')
     const measurement = readFileSync('docs-astro/src/components/HeightMeasurement.astro', 'utf8')
-    const science =
-      'The same library reads microscopy, astronomy and satellite data in the browser.'
+    const subjects = 'microscopy, astronomy and satellite data'
+    const science = `The same library reads ${subjects} in the browser.`
+    const scienceLink = `<a href="#real-files">${subjects}</a>`
     expect(docsHome).toContain(
-      `<p class="hero-lede">Resize photos in Node.js, browsers and AWS Lambda without native binaries. ${science}</p>`,
+      `<p class="hero-lede">Resize photos in Node.js, browsers and AWS Lambda without native binaries. ${science.replace(subjects, scienceLink)}</p>`,
     )
-    expect(docsHome).toContain('href="#real-files">See the scientific examples')
+    expect(docsHome).toContain('id="open-inspector" href="/tools/image-inspector/"')
+    expect(docsHome).toContain('Inspect your own image')
+    expect(docsHome).toContain('Files stay on your device')
     expect(readme.split('</div>')[0]).toContain(science)
     expect(docsHome).toMatch(/description="[^"]*scientific and geographic data/u)
     expect(docsHome).toMatch(

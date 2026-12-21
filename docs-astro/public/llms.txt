@@ -4,7 +4,6 @@ Start with the [short agent guide](https://purejsimage.com/docs/agents.md). In a
 
 ## Short Markdown examples
 
-- [Inspect, preview and scan images and scientific datasets with a local build (unreleased)](https://purejsimage.com/docs/image-inspector.md)
 - [Make a JPEG thumbnail in Node.js](https://purejsimage.com/recipes/thumbnail.md)
 - [Fit a JPEG under 100 KB before upload](https://purejsimage.com/recipes/upload.md)
 - [Resize an image in AWS Lambda](https://purejsimage.com/recipes/lambda.md)
@@ -18,6 +17,10 @@ Start with the [short agent guide](https://purejsimage.com/docs/agents.md). In a
 Resize, crop and convert images in Node.js 22+ and modern browsers without native or runtime dependencies. In the browser, import `purejsimage/browser` in a bundled app. Without a bundler, use an import map, as in the HTML examples above. Point `purejsimage/` at `https://unpkg.com/purejsimage@0.28.0/` (`https://esm.sh/purejsimage@0.28.0/` also works). jsDelivr needs explicit `dist/` file paths. Check [format support](https://purejsimage.com/capabilities.json) for both input and output. An image reader may have no encoder.
 
 Keep Sharp if you need a specific libvips operation or your own benchmarks show it meets a speed target that PureJsImage misses. Keep Jimp if your code relies on its plugins or mutable bitmaps.
+
+## Identify an unknown file
+
+The [interactive inspector](https://purejsimage.com/tools/image-inspector/) opens local files without uploading them. Its API requires an [unreleased local build](https://purejsimage.com/docs/image-inspector.md). Import `inspect` from `purejsimage/inspect` for a File or `purejsimage/inspect/node` for a path. Read `status`, `format` and `datasets[].operations`. Use `preview` for display, `readPoint` or `extract` for native values, `scan` for a collection and `openInspection` for repeated selections. In the CLI, start with `purejsimage inspect FILE`.
 
 ## Diagnose a problem
 

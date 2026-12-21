@@ -124,7 +124,13 @@ const expectedPixelFormat = (
 export const inspectJpegXl = async (
   input: ImageInput,
   options: Readonly<InspectJpegXlOptions> = {},
-): Promise<JpegXlInspection> => {
+): Promise<JpegXlInspection> => (await inspectJpegXlHeader(input, options)).info
+
+/** The universal inspector also checks decoder limits using the same parsed header. */
+export async function inspectJpegXlHeader(
+  input: ImageInput,
+  options: Readonly<InspectJpegXlOptions>,
+) {
   const imageLimits = resolveLimits(options.limits)
   const jpegXlLimits = resolveJpegXlLimits(options.limits)
   const source = await createImageSource(input, imageLimits, options)
@@ -178,7 +184,7 @@ export const inspectJpegXl = async (
   }
   const renderingIntent = metadata.colorSemantics?.renderingIntent
   if (!renderingIntent) throw invalidJpegXlInput('rendering intent metadata is missing')
-  return Object.freeze({
+  const info: JpegXlInspection = Object.freeze({
     kind: structure.kind,
     organization: structure.organization,
     containerVersion: structure.containerVersion,
@@ -246,4 +252,5 @@ export const inspectJpegXl = async (
       ...(reconstructionBox ? [] : ['exact JPEG reconstruction']),
     ]),
   })
+  return { info, header }
 }

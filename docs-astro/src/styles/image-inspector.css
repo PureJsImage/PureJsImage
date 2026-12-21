@@ -38,7 +38,7 @@
   cursor: default;
 }
 #inspector .actions,
-.inspector-head,
+.inspection-tools,
 .code-actions,
 #inspector .row,
 #dataset-picker {
@@ -111,6 +111,9 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
 }
+#inspector .samples {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
 #inspector .samples button,
 #groups button {
   display: flex;
@@ -133,6 +136,7 @@
   border-color: var(--brand);
 }
 #inspector .samples :where(button) > img,
+#inspector .samples .frames,
 #inspector .samples .mosaic {
   width: 100%;
   height: auto;
@@ -210,12 +214,15 @@
   font-weight: 600;
 }
 .inspector-head {
-  margin-bottom: 18px;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 10px;
 }
-.inspector-head > div:first-child {
-  min-width: 0;
-  flex: 1;
+#inspector .inspector-head .actions {
+  grid-column: 2;
+  grid-row: 1 / 3;
 }
 #inspector #current-name {
   font-size: 1.34rem;
@@ -223,8 +230,49 @@
   overflow-wrap: anywhere;
 }
 #inspector #original {
-  margin-top: 4px;
+  grid-row: 2;
   font-size: 0.94rem;
+}
+.inspection-tools {
+  justify-content: space-between;
+  padding-block: 7px;
+  margin-bottom: 9px;
+  border-top: 1px solid var(--line);
+  gap: 4px 14px;
+  font-size: 0.88rem;
+}
+#inspector #operations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#operations span {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+#inspector .inspection-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  color: var(--brand-strong);
+  font-weight: 600;
+  font-size: inherit;
+  padding: 6px 0;
+  border: 0;
+}
+#inspector .inspection-tools button:hover {
+  text-decoration: underline;
+}
+#json-status:empty {
+  display: none;
+}
+#json-status {
+  color: var(--mint);
 }
 #inspector #collection-back {
   color: var(--brand-strong);
@@ -507,6 +555,17 @@
   border-color: #586380;
   color: var(--ink);
 }
+#inspector #example-kind {
+  color: var(--ink);
+  background-color: #293149;
+  border: 1px solid #586380;
+  border-radius: 8px;
+  padding: 7px;
+  width: auto;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 550;
+}
 #inspector pre {
   padding: 18px 21px;
   font: 0.875rem / 1.6 var(--font-mono);
@@ -550,11 +609,9 @@
   margin-block: 16px;
   font-size: 0.93rem;
 }
-#report summary {
-  cursor: pointer;
-  font-weight: 580;
-  color: var(--brand-strong);
-  padding-block: 6px;
+#inspector #report h3 {
+  font-size: 1rem;
+  margin: 14px 0 8px;
 }
 #report pre {
   max-height: 380px;
@@ -615,6 +672,16 @@
   }
 }
 @media (max-width: 760px) {
+  #inspector .inspector-head .actions {
+    grid-row: 1;
+  }
+  #inspector #original {
+    grid-column: 1 / -1;
+    font-size: 0.87rem;
+  }
+  #inspector .inspection-tools .actions {
+    gap: 14px;
+  }
   #inspector .workbench {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -626,6 +693,10 @@
   }
   #inspector .code-actions {
     padding: 9px;
+  }
+  #inspector .code-actions :is(#languages, .actions) {
+    justify-content: space-between;
+    width: 100%;
   }
   #inspector .code-actions button {
     padding: 9px;
@@ -655,19 +726,6 @@
   #inspector .actions {
     gap: 8px;
   }
-  #inspector .samples button:last-child {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    text-align: left;
-    align-items: center;
-  }
-  #inspector .samples .mosaic {
-    aspect-ratio: 2.6;
-  }
-  #inspector #jump {
-    display: none;
-  }
   #point-inputs > div {
     gap: 7px;
   }
@@ -681,8 +739,22 @@
   #inspector :is(input[type="number"], select) {
     font-size: 1rem;
   }
+  #inspector #example-kind {
+    font-size: 0.84rem;
+  }
 }
 @media (max-width: 405px) {
+  #inspector #operations {
+    gap: 4px;
+  }
+  #operations span {
+    padding-inline: 6px;
+    font-size: 0.77rem;
+  }
+  #inspector #reset {
+    font-size: 0.83rem;
+    padding-inline: 10px;
+  }
   #inspector .settings {
     padding: 15px;
   }

@@ -163,7 +163,7 @@ export function resizeBitmap(image) {
               <button class="code-copy" type="button" data-copy={id+'-code'}>Copy</button>
               <pre><code id={id+'-code'}>{code}</code></pre>
             </div>
-            {id === 'jimp-bitmap' && <p>Check the input budget first. A 10,240 × 10,240 RGBA bitmap takes 400 MiB, above the default 128 MiB limit. If your process has room for the source and working memory, add <code>limits: &#123; maxInputBytes: 419_430_400 &#125;</code> to the raw options for this size. Keep a fixed upper bound for untrusted files.</p>}
+            {id === 'jimp-bitmap' && <p>Check the input budget first. A 10,240 × 10,240 RGBA bitmap takes 400 MiB, above the default input limit of 128 MiB in 0.28.0 and 256 MiB in the unreleased build. If your process has room for the source and working memory, add <code>limits: &#123; maxInputBytes: 419_430_400 &#125;</code> to the raw options for this size. Keep a fixed upper bound for untrusted files.</p>}
           </section>
         ))}
         <section id="buffers">

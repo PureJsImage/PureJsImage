@@ -15,11 +15,14 @@ export interface ImageLimits {
 
 export type ImageLimitOptions = Partial<ImageLimits>
 
+// Keep writer defaults independent of the source size accepted by the readers.
+export const defaultOutputBytes = 128 * 1024 * 1024
+
 const defaults = Object.freeze({
   maxWidth: 100_000,
   maxHeight: 100_000,
   maxPixels: 268_435_456,
-  maxInputBytes: 134_217_728,
+  maxInputBytes: 268_435_456,
   maxFrames: 1_000,
   maxWebpHuffmanBytes: 8 * 1024 * 1024,
   maxDecodedBytes: 1_073_741_824,

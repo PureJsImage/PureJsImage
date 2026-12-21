@@ -171,7 +171,13 @@ export function controls(change: (settings: Settings) => void) {
     show('measure', state.points.length > 0)
     text(
       'settings-title',
-      image ? 'Thumbnail' : heightMap(view) ? 'Surface height' : 'Display plane',
+      image
+        ? state.frame === undefined
+          ? 'Thumbnail'
+          : 'Frame preview'
+        : heightMap(view)
+          ? 'Surface height'
+          : 'Display plane',
     )
     text(
       'context',
@@ -337,7 +343,7 @@ export function controls(change: (settings: Settings) => void) {
       'photo-hint',
       inspection.image?.hasAlpha && settings.format === 'jpeg'
         ? 'Transparent areas use white in JPEG.'
-        : 'Fits inside this size without enlarging the file.',
+        : 'Fits inside this size without enlarging the image.',
     )
     for (let i = 0; i < 2; i++) {
       const point = points[i]

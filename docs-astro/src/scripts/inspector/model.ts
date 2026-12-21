@@ -8,7 +8,11 @@ import type {
   PreviewResult,
 } from 'purejsimage/inspect'
 
-export type Sample = 'photo' | 'hela' | 'header' | 'apple' | 'leica' | 'collection'
+const sampleNames = ['photo', 'hela', 'header', 'apple', 'leica', 'jxl', 'collection'] as const
+export type Sample = (typeof sampleNames)[number]
+export function isSample(value: unknown): value is Sample {
+  return sampleNames.some((name) => name === value)
+}
 export type Source = Sample | 'local' | 'control'
 export interface LocalFile {
   name: string

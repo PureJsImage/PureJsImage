@@ -1,6 +1,5 @@
 import { basename } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
-import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
 import { pngCodec } from '../codec-entries/png.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
@@ -14,6 +13,7 @@ import {
   thumbnailSelection,
 } from './collection.ts'
 import { enumerate } from './directory.ts'
+import { inspectionLimits } from './limits.ts'
 import { readPoint } from './native.ts'
 import { previewWithPlatform } from './preview.ts'
 import { type SheetCell, sheetGrid } from './sheet.ts'
@@ -96,7 +96,7 @@ export async function scanToFile(root: string, options: BatchOptions) {
   const products: Product[] = []
   const n = Math.min(entries.length, 16)
   const cols = Math.ceil(Math.sqrt(n))
-  const limit = resolveMeasurementLimits(options.limits).maxWorkingBytes
+  const limit = inspectionLimits(options.limits).maxWorkingBytes
   if (state.overview && !n) throw invalidInput('Select at least one file to create a sheet')
   const grid =
     state.overview && sheetGrid(n, cols * (width + 2), Math.ceil(n / cols) * (width + 2), limit)
@@ -145,7 +145,9 @@ export async function scanToFile(root: string, options: BatchOptions) {
       const settings = thumbnailSelection(entry, width)
       if (!settings) {
         product.previewIssue =
-          entry.status === 'open' ? 'Choose a dataset and display plane.' : entry.code
+          entry.status === 'open'
+            ? (entry.message ?? 'Choose a dataset and display plane.')
+            : entry.code
       } else {
         if ('level' in settings && settings.level !== undefined) product.level = settings.level
         if ('at' in settings && settings.at) product.at = settings.at

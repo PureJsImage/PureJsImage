@@ -1,4 +1,4 @@
-import type { Command, Pixel, Settings } from './model.ts'
+import { type Command, isSample, type Pixel, type Settings } from './model.ts'
 
 function object(value: unknown): Record<string, unknown> {
   if (typeof value === 'object' && value !== null && !Array.isArray(value))
@@ -54,15 +54,7 @@ export function request(input: unknown): { id: number; command: Command } {
   const id = index(data.id)
   switch (action) {
     case 'example':
-      if (
-        sample === 'header' ||
-        sample === 'apple' ||
-        sample === 'photo' ||
-        sample === 'hela' ||
-        sample === 'leica' ||
-        sample === 'collection'
-      )
-        return { id, command: { action, sample } }
+      if (isSample(sample)) return { id, command: { action, sample } }
       break
     case 'files':
       if (!Array.isArray(files) || files.length === 0 || files.length > 8192) break

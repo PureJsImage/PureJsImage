@@ -18,6 +18,15 @@ export interface NamedInput {
   readonly input: ImageInput
 }
 
+export interface InspectionLimits extends MeasurementLimits {
+  /** Preview canvas and scientific display buffers. Defaults to 256 MiB. */
+  readonly maxWorkingBytes?: number
+  /** Compressed input and decoded canvas guards for ordinary image codecs. */
+  readonly maxInputBytes?: number
+  readonly maxPixels?: number
+  readonly maxDecodedBytes?: number
+}
+
 export interface InspectionOptions extends AbortOptions {
   readonly name?: string
   readonly companions?: readonly (File | NamedInput)[] | ScientificCompanionResolver
@@ -25,7 +34,7 @@ export interface InspectionOptions extends AbortOptions {
   readonly reader?: string
   /** Zero-based index. Inspection starts a page here. Other operations use this one dataset. */
   readonly dataset?: number
-  readonly limits?: MeasurementLimits
+  readonly limits?: InspectionLimits
 }
 
 export type InspectionStatus =
@@ -81,6 +90,7 @@ export interface InspectedDataset {
   }[]
   readonly frames?: number
   readonly channels?: number
+  readonly regionReads?: boolean
   readonly noData?: number | string | readonly (number | string)[]
   readonly spatialReference?: {
     readonly kind: string
@@ -113,6 +123,12 @@ export interface Inspection {
     readonly orientation?: number
     readonly bitDepth?: number
     readonly hasAlpha: boolean
+    readonly animation?: {
+      readonly ticksPerSecondNumerator: number
+      readonly ticksPerSecondDenominator: number
+      readonly loops: number
+      readonly haveTimecodes: boolean
+    }
   }
   readonly datasetCount: number
   readonly datasets: readonly InspectedDataset[]
@@ -121,6 +137,6 @@ export interface Inspection {
   readonly required?: readonly string[]
   /** Arguments for the installed CLI. Replace INPUT with the selected path. */
   readonly next?: readonly string[]
-  readonly limits: Required<MeasurementLimits>
+  readonly limits: Required<InspectionLimits>
   readonly reads?: MeasurementReads
 }

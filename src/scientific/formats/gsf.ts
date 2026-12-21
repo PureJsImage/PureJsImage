@@ -1,6 +1,6 @@
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
-import { resolveLimits, validateImageDimensions } from '../../limits.ts'
+import { defaultOutputBytes, resolveLimits, validateImageDimensions } from '../../limits.ts'
 import type { RasterBlock } from '../../raster.ts'
 import {
   BufferedSource,
@@ -394,10 +394,9 @@ export const encodeGsf = (options: Readonly<GsfWriteOptions>): Uint8Array => {
   const header = new TextEncoder().encode(`${lines.join('\n')}\n`)
   const padding = 4 - (header.byteLength % 4)
   const totalBytes = BigInt(header.byteLength + padding) + payloadBytes
-  if (totalBytes > BigInt(limits.maxInputBytes)) {
-    throw limitExceeded(
-      `Encoded GSF is ${totalBytes} bytes; maxInputBytes is ${limits.maxInputBytes}`,
-    )
+  const maximum = options.maxInputBytes ?? defaultOutputBytes
+  if (totalBytes > BigInt(maximum)) {
+    throw limitExceeded(`Encoded GSF is ${totalBytes} bytes; maxInputBytes is ${maximum}`)
   }
   const output = new Uint8Array(Number(totalBytes))
   output.set(header)

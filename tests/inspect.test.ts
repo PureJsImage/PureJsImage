@@ -47,6 +47,8 @@ describe('portable file inspection', () => {
     })
     expect(ranges).toHaveLength(1)
     const session = await openInspection(source, { limits: { maxExecutionBytes: 4 } })
+    expect(session.inspection.next).toBeUndefined()
+    expect(session.inspection.message).toContain('maxExecutionBytes')
     const point = { x: 99, y: 99 }
     await expect(session.preview()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
     const pending = session.readPoint(point)
@@ -148,23 +150,117 @@ describe('portable file inspection', () => {
     })
   })
 
-  it('recommends a bounded region for a large single-level terrain tile', async () => {
+  it('samples rows of a large single-level terrain tile and keeps its original extent', async () => {
+    const name = 'S03E037.hgt'
+    const rows: number[] = []
     const source = {
       size: 3601 * 3601 * 2,
-      async read(_offset: number, length: number) {
-        expect(length).toBeLessThanOrEqual(2048)
-        return new Uint8Array(length)
+      async read(offset: number, length: number) {
+        if (length <= 2048) return new Uint8Array(length)
+        expect(length).toBe(7202)
+        const row = offset / 7202
+        rows.push(row)
+        const data = new DataView(new ArrayBuffer(length))
+        for (let x = 0; x < 3601; x++) data.setInt16(x * 2, row + x)
+        return new Uint8Array(data.buffer)
       },
     }
-    const result = await inspect(source, { name: 'S03E037.hgt' })
-    expect(result.next).toEqual([
+    expect((await inspect(source, { name })).next).toEqual([
       'preview',
       'INPUT',
-      '--region',
-      '1544,1544,512,512',
       '--output',
       'preview.png',
     ])
+    const limited = await inspect(source, { name, limits: { maxWorkingBytes: 4096 } })
+    expect(limited.next).toContain('--region')
+    const fewerRows = await inspect(source, { name, limits: { maxExecutionReads: 4 } })
+    expect(fewerRows.next).toBeUndefined()
+    expect(fewerRows.message).toContain('maxExecutionReads')
+    expect(rows).toEqual([])
+    const result = await preview(source, {
+      name,
+      width: 4,
+      height: 4,
+      limits: { maxExecutionReads: 4 },
+    })
+    expect(rows).toEqual([450, 1350, 2250, 3150])
+    expect(result).toMatchObject({
+      width: 4,
+      height: 4,
+      selection: { region: { x: 0, y: 0, width: 3601, height: 3601 } },
+      display: { sampling: 'nearest', samples: 16, min: 900, max: 6300, unit: 'm' },
+    })
+  })
+
+  it('reports the ordinary image budget and avoids suggesting a crop that cannot fit', async () => {
+    const png = await readFile('tests/fixtures/apng/valid/slow_animation.png')
+    const full = await inspect(png)
+    expect(full.limits.maxWorkingBytes).toBe(256 * 1024 * 1024)
+    expect(full.next?.[0]).toBe('preview')
+    // The 4 × 4 RGBA canvas fits in 64 bytes. Each row also has a filter byte.
+    const limits = { maxWorkingBytes: 64 }
+    const limited = await inspect(png, { limits })
+    expect(limited).toMatchObject({ status: 'open', datasets: [{ operations: [] }] })
+    expect(limited.next).toBeUndefined()
+    expect(limited.message).toContain('maxWorkingBytes')
+    await expect(
+      preview(png, { limits, region: { x: 0, y: 0, width: 1, height: 1 } }),
+    ).rejects.toThrow('maxWorkingBytes')
+    expect((await preview(png, { limits: { maxWorkingBytes: 68 } })).width).toBe(4)
+    for (const limit of [
+      { maxPixels: 15 },
+      { maxDecodedBytes: 63 },
+      { maxInputBytes: png.length - 1 },
+    ]) {
+      const result = await inspect(png, { limits: limit })
+      expect(result.status).toBe('limit-exceeded')
+      expect(result.next).toBeUndefined()
+      expect(result.message).toContain(Object.keys(limit)[0])
+    }
+  })
+
+  it('opens raw JPEG XL, selects container frames and keeps HDR output explicit', async () => {
+    const raw = await readFile('tests/fixtures/jpegxl/remediation/gray-alpha-12-8.jxl')
+    expect(await inspect(raw)).toMatchObject({
+      format: 'JPEG XL codestream',
+      reader: { id: 'purejsimage/codecs/jpegxl' },
+      image: { width: 5, height: 3, bitDepth: 12, hasAlpha: true, orientation: 1 },
+      datasets: [{ channels: 2, operations: ['preview'] }],
+    })
+    const { createImageLibrary } = await import('../src/index.ts')
+    const { pngCodec } = await import('../src/codec-entries/png.ts')
+    const read = async (bytes: Uint8Array) =>
+      (await (await createImageLibrary([pngCodec]).open(bytes)).toRaw()).data
+    const pixels = await read((await preview(raw)).bytes)
+    // The independent libjxl reference contains interleaved gray and alpha floats.
+    const reference = await readFile('tests/fixtures/jpegxl/remediation/gray-alpha-12-8.bin')
+    for (let i = 0; i < 15; i++) {
+      const gray = Math.round(reference.readFloatBE(8 * i) * 255)
+      const alpha = Math.round(reference.readFloatBE(8 * i + 4) * 255)
+      expect([...pixels.subarray(4 * i, 4 * i + 4)]).toEqual([gray, gray, gray, alpha])
+    }
+    const path = 'tests/fixtures/jpegxl/composed-native/gray16-add-animation.jxl'
+    expect(await inspectPath(path)).toMatchObject({
+      format: 'JPEG XL container',
+      image: { animation: { ticksPerSecondNumerator: 10, loops: 0 } },
+      datasets: [{ frames: 3 }],
+    })
+    const second = await preview(path, { frame: 1 })
+    expect(second.selection?.fixed).toEqual([{ axis: 'frame', index: 1 }])
+    expect(second.bytes).not.toEqual((await preview(path)).bytes)
+    await expect(preview(path, { frame: 3 })).rejects.toThrow('frame')
+    const hdr = await inspectPath('tests/fixtures/jpegxl/remediation/pq-12.jxl')
+    expect(hdr.next).toBeUndefined()
+    expect(hdr.message).toContain('hdrOutput')
+
+    // A VarDCT canvas can fit while the coefficient buffers need a larger decoder allowance.
+    const still = 'tests/fixtures/jpegxl/practical-progressive/sdr-rgba8.jxl'
+    expect((await preview(still, { limits: { maxWorkingBytes: 64 * 64 * 4 } })).width).toBe(64)
+    const limits = { maxDecodedBytes: 1024 * 1024 }
+    const blocked = await inspectPath(still, { limits })
+    expect(blocked.next).toBeUndefined()
+    expect(blocked.message).toContain('maxDecodedBytes')
+    await expect(preview(still, { limits })).rejects.toThrow('maxDecodedBytes')
   })
 
   it('verifies shared containers and nested stores, and never guesses a geographic reference', async () => {
@@ -196,6 +292,8 @@ describe('portable file inspection', () => {
     expect(slide.reads?.bytes).toBeLessThan(slide.byteLength / 2)
     const thermal = await inspectPath(`${fixtures}camera.flir.jpg`)
     expect(thermal.datasets.map((d) => d.id)).toEqual(['thermal', 'preview', 'visible'])
+    const icon = await inspectPath('benchmark/corpus/files/ico-mixed-16-32-256.ico')
+    expect(icon.datasets[0]).toMatchObject({ width: 256, height: 256, frames: 1 })
   })
 
   it('separates unknown bytes, broken data, and an explicit opt-in', async () => {

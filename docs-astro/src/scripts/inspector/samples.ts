@@ -1,14 +1,17 @@
 import { sampleBytes } from '../scientific-samples.ts'
 import type { LocalFile, Sample, Source } from './model.ts'
 
-async function photo(signal: AbortSignal) {
-  const response = await fetch('/demo-data/old-faithful.jpg', {
-    integrity: 'sha256-hpCxMFDXcL/sNMkxGD1aNsXeZWTbg6bPuufZdQEC07E=',
+async function photo(signal: AbortSignal, jxl = false) {
+  const name = jxl ? 'jpegxl-animation.jxl' : 'old-faithful.jpg'
+  const response = await fetch(`/demo-data/${name}`, {
+    integrity: jxl
+      ? 'sha256-gOipEOJ+fnHvLWmT3ge4BYxenCn5wqcNzwZvB6dpAMo='
+      : 'sha256-hpCxMFDXcL/sNMkxGD1aNsXeZWTbg6bPuufZdQEC07E=',
     credentials: 'omit',
     signal,
   })
   if (!response.ok) throw new Error('Could not open the photo.')
-  return new File([await response.arrayBuffer()], 'old-faithful.jpg')
+  return new File([await response.arrayBuffer()], name)
 }
 
 async function stack(signal: AbortSignal) {
@@ -24,6 +27,7 @@ export async function examples(kind: Sample, signal: AbortSignal): Promise<Local
   const data = async (file: string, name: string) =>
     new File([await sampleBytes(file, signal)], name)
   if (kind === 'photo' || collection) add(await photo(signal))
+  if (kind === 'jxl') add(await photo(signal, true))
   if (kind === 'hela' || collection) add(await data('hela/hela-z.gsf', 'hela-z.gsf'))
   if (kind === 'header' || kind === 'apple' || collection) {
     const prefix = collection ? 'apple/' : ''

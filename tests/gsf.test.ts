@@ -127,6 +127,9 @@ describe('Gwyddion Simple Field scientific rasters', () => {
 
   it('rejects malformed, truncated, trailing, and allocation-hostile files', async () => {
     const valid = encodeGsf({ width: 2, height: 1, values: new Float32Array([1, 2]) })
+    expect(() =>
+      encodeGsf({ width: 2, height: 1, values: [1, 2], maxInputBytes: valid.length - 1 }),
+    ).toThrow('maxInputBytes')
     await expect(
       openGsf(encodeGsf({ width: 2, height: 1, values: [1, 2], xReal: Number.MIN_VALUE })),
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' })

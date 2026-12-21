@@ -10,7 +10,7 @@ import {
 } from '../source.ts'
 import { describeDataset, describeImage, nextStep, unitField } from './describe.ts'
 import { type Discovery, discover, failure, type Opened } from './discover.ts'
-import { inspectionLimits } from './limits.ts'
+import { imageConstraint, inspectionLimits } from './limits.ts'
 import {
   companionSet,
   discoverySource,
@@ -55,11 +55,12 @@ async function enviGrid(fields: unknown) {
   }
 }
 
-async function describe(opened: Opened, options: InspectionOptions) {
+async function describe(opened: Opened, options: InspectionOptions, available: boolean) {
   const start = options.dataset ?? 0
   const count = opened.kind === 'native' ? opened.document.datasets.length : 1
   if (start >= count) throw invalidInput('Dataset index is outside the document')
-  if (opened.kind === 'image') return { datasetCount: 1, ...describeImage(opened.metadata) }
+  if (opened.kind === 'image')
+    return { datasetCount: 1, ...describeImage(opened.metadata, available) }
   const { document } = opened
   const datasets: InspectedDataset[] = []
   for (let index = start; index < Math.min(count, start + pageSize); index++) {
@@ -153,7 +154,7 @@ async function prepare(
   const readerId = reader?.replace(/^(?:purejsimage\/)?/u, 'purejsimage/')
   const meter = new ReadMeter(limits)
   const resources = new Map([['primary', { role: 'primary', byteLength: raw.size }]])
-  const state: Discovery = { candidates: [] }
+  const state: Discovery = { candidates: [], limits }
   const common = () => {
     const selected = state.selected
     const format = selected?.format ?? state.recognized?.name
@@ -211,7 +212,11 @@ async function prepare(
             : 'The document has no accessible numeric datasets.',
         })
       }
-      const reports = await describe(opened, options)
+      const issue =
+        opened.kind === 'image'
+          ? (opened.metadata.unsupportedPreview ?? imageConstraint(opened.metadata, limits))
+          : undefined
+      const reports = await describe(opened, options, !issue)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
       const first = reports.datasets[0]
       inspection = {
@@ -221,15 +226,11 @@ async function prepare(
         code: 'METADATA_OPEN',
         verified: 'metadata',
         reads: meter.snapshot(),
-        ...(first
-          ? nextStep(
-              first,
-              reports.datasetCount,
-              state.selected?.id ?? '',
-              limits.maxWorkingBytes,
-              reader,
-            )
-          : {}),
+        ...(issue
+          ? { message: issue }
+          : first
+            ? nextStep(first, reports.datasetCount, state.selected?.id ?? '', limits, reader)
+            : {}),
         ...(Array.isArray(skipped) && skipped.length
           ? {
               status: 'partial',

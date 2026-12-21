@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { defaultImageLimits } from '../../limits.ts'
+import { defaultOutputBytes } from '../../limits.ts'
 import { deflateBlock } from '../formats/deflate-block.ts'
 import { nativeLittleEndian } from '../numeric-tile.ts'
 
@@ -271,7 +271,7 @@ export const encodeXisf = async (options: XisfWriteOptions): Promise<Uint8Array<
   const { signal } = options
   throwIfAborted(signal)
   if (options.images.length > 256) throw limitExceeded('Too many XISF images')
-  const maximum = positive(options.maxOutputBytes ?? defaultImageLimits.maxInputBytes)
+  const maximum = positive(options.maxOutputBytes ?? defaultOutputBytes)
   const limit = positive(options.maxBlockBytes ?? 268435456)
   if (limit > 0x7fff_ffff || maximum > 0x7fff_ffff)
     throw limitExceeded('XISF limits cannot exceed 2147483647 bytes')

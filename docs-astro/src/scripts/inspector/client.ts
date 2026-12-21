@@ -10,7 +10,7 @@ import {
   show,
   text,
 } from './controls.ts'
-import { type Command, type LocalFile, pageSize, type Reply, type View } from './model.ts'
+import { type Command, isSample, type LocalFile, pageSize, type Reply, type View } from './model.ts'
 import { type Language, snippet } from './snippets.ts'
 
 const anchor = (id: string) => control(id, HTMLAnchorElement)
@@ -37,7 +37,7 @@ export function startInspector() {
   const urls = new Set<string>()
   const cards = new Map<string, HTMLButtonElement>()
   const image = control('rendered', HTMLImageElement)
-  const book = control('report', HTMLDetailsElement)
+  const kind = control('example-kind', HTMLSelectElement)
   const paint = controls((settings) => send({ action: 'change', settings }))
 
   function link(blob: Blob) {
@@ -60,9 +60,18 @@ export function startInspector() {
     el('result').setAttribute('aria-busy', String(wait))
     text('progress-text', updating ? 'Updating selection…' : 'Reading files on this device…')
     button('copy').disabled = wait
+    button('copy-inspection').disabled = wait
     anchor('download').hidden = wait
     if (wait && !updating) show('result', false)
-    if (wait) text('copied', '')
+    if (wait) {
+      text('copied', '')
+      text('json-status', '')
+    }
+  }
+  function showReport(visible: boolean) {
+    show('report', visible)
+    button('show-json').setAttribute('aria-expanded', String(visible))
+    text('show-json', visible ? 'Hide JSON' : 'View JSON')
   }
   function validateSelection() {
     const invalid = [...el('workbench').querySelectorAll('input:invalid')].some(
@@ -72,7 +81,7 @@ export function startInspector() {
     el('workbench').toggleAttribute('data-unresolved', pending || !current?.preview)
     show('invalid-selection', invalid)
     show('reproduce', !pending)
-    show('report', !pending)
+    show('selection-report', !pending && !!current?.preview)
     show('jump', !pending)
     show('output', !pending && !!current?.preview)
   }
@@ -86,11 +95,15 @@ export function startInspector() {
     current = undefined
     local = []
     page = 0
-    book.open = false
+    showReport(false)
+    kind.value = 'selection'
     for (const node of [
       'snippet',
       'binding',
       'details',
+      'operations',
+      'selection-details',
+      'json-status',
       'current-name',
       'original',
       'known',
@@ -126,13 +139,13 @@ export function startInspector() {
       worker.addEventListener('error', (event) => {
         event.preventDefault()
         if (event.currentTarget === worker)
-          fail('The inspector stopped. Try opening a smaller selection.')
+          fail('The inspector stopped. Try a smaller file or fewer files at once.')
       })
     }
     if (!worker) return
     if (command.action !== 'change') {
       current = undefined
-      book.open = false
+      showReport(false)
       show('chooser', false)
       show('sample-credits', false)
       release()
@@ -142,10 +155,18 @@ export function startInspector() {
   }
   function code() {
     if (!current) return
-    const result = snippet(current, language)
+    show('example-kind', !!current.preview)
+    const result = snippet(current, language, kind.value === 'inspect')
     text('snippet', result.code)
     text('binding', result.binding)
-    text('copy', language === 'cli' ? 'Copy CLI command' : 'Copy JavaScript')
+    text(
+      'copy',
+      language === 'cli'
+        ? 'Copy CLI command'
+        : language === 'html'
+          ? 'Copy HTML'
+          : 'Copy JavaScript',
+    )
     text('copied', '')
     for (const target of el('languages').querySelectorAll('button'))
       target.setAttribute('aria-pressed', String(target.dataset.code === language))
@@ -242,6 +263,11 @@ export function startInspector() {
     const facts = [
       inspection.format || inspection.reader?.id,
       dataset?.width && dataset.height ? dimensions(dataset.width, dataset.height) : '',
+      photo?.bitDepth ? `${photo.bitDepth}-bit` : dataset?.sampleType,
+      photo && dataset?.channels
+        ? `${dataset.channels} channel${dataset.channels === 1 ? '' : 's'}`
+        : '',
+      dataset?.frames && dataset.frames > 1 ? `${dataset.frames} frames` : '',
       photo?.orientation && photo.orientation > 4
         ? `displays at ${dimensions(photo.displayWidth, photo.displayHeight)}`
         : '',
@@ -249,6 +275,21 @@ export function startInspector() {
       bytes(view.size),
     ]
     text('original', facts.filter(Boolean).join(' · '))
+    const names = { preview: 'Preview', point: 'Read a point', extract: 'Extract NPY' }
+    const operations = dataset?.operations.map((item) => names[item]) ?? []
+    if (!operations.length)
+      text(
+        'operations',
+        !dataset && datasetCount > 1 ? 'Choose a dataset to see its operations' : 'Inspection only',
+      )
+    else
+      el('operations').replaceChildren(
+        ...['Inspect', ...operations].map((label) => {
+          const badge = document.createElement('span')
+          badge.textContent = label
+          return badge
+        }),
+      )
     for (const node of el('credits').querySelectorAll('[data-source]')) {
       if (node instanceof HTMLElement)
         node.hidden =
@@ -274,7 +315,7 @@ export function startInspector() {
       )
     }
     show('notice', !!view.notice || (!settings && (!multi || !!dataset || status !== 'open')))
-    text('issue-title', view.notice ? 'Preview unavailable' : titleFor[status])
+    text('issue-title', view.notice || photo ? 'Preview unavailable' : titleFor[status])
     text(
       'issue',
       view.notice ??
@@ -309,21 +350,19 @@ export function startInspector() {
       text('preview-size', `${dimensions(preview.width, preview.height)} · ${bytes(blob.size)}`)
       text(
         'saved',
-        photo && blob.size < view.size
-          ? `${((1 - blob.size / view.size) * 100).toFixed(1)}% smaller`
-          : '',
+        settings?.frame !== undefined
+          ? `Frame ${settings.frame} only`
+          : photo && blob.size < view.size
+            ? `${((1 - blob.size / view.size) * 100).toFixed(1)}% smaller`
+            : '',
       )
     }
+    text('details', JSON.stringify(inspection, null, 2))
     text(
-      'details',
-      JSON.stringify(
-        {
-          inspection,
-          ...(preview ? { preview, byteLength: blob?.size, points: view.points } : {}),
-        },
-        null,
-        2,
-      ),
+      'selection-details',
+      preview
+        ? JSON.stringify({ preview, byteLength: blob?.size, points: view.points }, null, 2)
+        : '',
     )
     validateSelection()
     code()
@@ -425,14 +464,7 @@ export function startInspector() {
   for (const example of drop.querySelectorAll('button[data-sample]')) {
     if (!(example instanceof HTMLButtonElement)) continue
     const sample = example.dataset.sample
-    if (
-      sample === 'photo' ||
-      sample === 'hela' ||
-      sample === 'leica' ||
-      sample === 'header' ||
-      sample === 'collection'
-    )
-      example.onclick = () => send({ action: 'example', sample })
+    if (isSample(sample)) example.onclick = () => send({ action: 'example', sample })
   }
   button('recover').onclick = () => send({ action: 'example', sample: 'apple' })
   button('reset').onclick = button('stop').onclick = () => {
@@ -449,27 +481,33 @@ export function startInspector() {
   }
   for (const option of el('languages').querySelectorAll('button')) {
     const key = option.dataset.code
-    if (key === 'cli' || key === 'browser' || key === 'node')
+    if (key === 'cli' || key === 'browser' || key === 'node' || key === 'html')
       option.onclick = () => {
         language = key
         code()
       }
   }
-  button('copy').onclick = async () => {
-    const value = el('snippet').textContent
+  kind.onchange = code
+  button('show-json').onclick = () => showReport(el('report').hasAttribute('hidden'))
+  button('copy').onclick = () => copyText('snippet', 'copied')
+  button('copy-inspection').onclick = () => copyText('details', 'json-status')
+  async function copyText(source: 'details' | 'snippet', status: string) {
+    const block = el(source)
+    const value = block.textContent
     if (!value) return
     const token = id
     try {
       await navigator.clipboard.writeText(value)
-      if (token === id && value === el('snippet').textContent) text('copied', 'Copied.')
+      if (token === id && value === block.textContent) text(status, 'Copied.')
     } catch {
-      if (token !== id || value !== el('snippet').textContent) return
+      if (token !== id || value !== block.textContent) return
+      if (source === 'details') showReport(true)
       const range = document.createRange()
-      range.selectNodeContents(el('snippet'))
+      range.selectNodeContents(block)
       const selection = window.getSelection()
       selection?.removeAllRanges()
       selection?.addRange(range)
-      text('copied', 'Select Copy in your browser to copy the highlighted code.')
+      text(status, 'Use Copy in your browser to copy the highlighted text.')
     }
   }
   window.addEventListener('pagehide', reset)

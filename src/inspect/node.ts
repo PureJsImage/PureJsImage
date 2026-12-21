@@ -13,6 +13,7 @@ export type {
   InspectedDataset,
   Inspection,
   InspectionCode,
+  InspectionLimits,
   InspectionOptions,
   InspectionStatus,
   NamedInput,

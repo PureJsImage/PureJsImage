@@ -18,6 +18,7 @@ import {
 import type { InspectionOptions, NamedInput } from './types.ts'
 
 const inputLimits = resolveLimits({ maxInputBytes: Number.MAX_SAFE_INTEGER })
+export const discoveryBytes = 2048
 
 export function relativeName(name: string) {
   const normalized = normalizeScientificRelativeName(name)
@@ -67,7 +68,7 @@ export function companionSet(files: InspectionOptions['companions']) {
 /** Share the discovery prefix with all probes, without read-ahead on later small regions. */
 export async function discoverySource(source: ImageSource, signal?: AbortSignal) {
   const header = Uint8Array.from(
-    await source.read(0, Math.min(2048, source.size), signal ? { signal } : {}),
+    await source.read(0, Math.min(discoveryBytes, source.size), signal ? { signal } : {}),
   )
   const shared: ImageSource = {
     size: source.size,

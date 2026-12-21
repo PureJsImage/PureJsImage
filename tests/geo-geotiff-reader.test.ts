@@ -344,7 +344,7 @@ describe('GeoTIFF geo reader', () => {
 
   it('accepts an explicit range-backed object-size limit for large COGs', async () => {
     const bytes = await fixture('classic-deflate-rgb-nodata.tif')
-    const advertisedSize = 128 * 1_024 * 1_024 + 1
+    const advertisedSize = 256 * 1_024 * 1_024 + 1
     const source: ImageSource = {
       size: advertisedSize,
       async read(offset, length) {

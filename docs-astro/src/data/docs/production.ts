@@ -98,7 +98,7 @@ console.log(format, width, height)`,
       {
         id: 'defaults',
         title: 'Choose limits for your service',
-        text: 'The library defaults allow 128 MiB of input, 268,435,456 pixels and 1 GiB of decoded bytes. `maxDecodedBytes` checks the size of the decoded pixels. Decoder tables, intermediate buffers and the output can use more memory. A small output resize still has to pass the source checks.',
+        text: 'PureJsImage 0.28.0 allows 128 MiB of input, 268,435,456 pixels and 1 GiB of decoded bytes by default. The unreleased build raises the input limit to 256 MiB. `maxDecodedBytes` checks the size of the decoded pixels. Decoder tables, intermediate buffers and the output can use more memory. A small output resize still has to pass the source checks.',
         links: [
           { href: '/api/#limits', label: 'Review all limit defaults' },
           { href: '/docs/memory/', label: 'Budget for a JPEG resize' },

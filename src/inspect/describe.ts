@@ -1,4 +1,3 @@
-import type { ImageMetadata } from '../codec.ts'
 import type { GeoRasterDescriptor } from '../geo/contracts.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
@@ -7,7 +6,9 @@ import {
   type ScientificNoData,
   supportsScientificPlaneRead,
 } from '../scientific/dataset.ts'
-import { fitsDisplayPlane } from './limits.ts'
+import type { PhotoMetadata } from './discover.ts'
+import { displayPlane } from './limits.ts'
+import { discoveryBytes } from './source.ts'
 import type { InspectedAxis, InspectedDataset, Inspection } from './types.ts'
 
 const maximum = 16
@@ -138,6 +139,7 @@ export function describeDataset(
     ...(width && height ? { width, height } : {}),
     axes: axes.slice(0, maximum).map(describeAxis),
     sampleType,
+    regionReads: descriptor.capabilities.regionReads,
     components: components
       .slice(0, maximum)
       .map(({ kind, unit }) => ({ kind, ...unitField(unit) })),
@@ -162,7 +164,10 @@ export function describeDataset(
   }
 }
 
-export function describeImage(metadata: ImageMetadata): Pick<Inspection, 'image' | 'datasets'> {
+export function describeImage(
+  metadata: PhotoMetadata,
+  available: boolean,
+): Pick<Inspection, 'image' | 'datasets'> {
   const { width, height, hasAlpha, orientation, bitDepth, frames } = metadata
   const swap = orientation !== undefined && orientation >= 5 && orientation <= 8
   const channels = metadata.channels ?? metadata.components
@@ -174,6 +179,7 @@ export function describeImage(metadata: ImageMetadata): Pick<Inspection, 'image'
       displayHeight: swap ? width : height,
       ...(orientation ? { orientation } : {}),
       ...(bitDepth ? { bitDepth } : {}),
+      ...(metadata.animation ? { animation: metadata.animation } : {}),
       hasAlpha,
     },
     datasets: [
@@ -187,30 +193,83 @@ export function describeImage(metadata: ImageMetadata): Pick<Inspection, 'image'
         ],
         ...(frames ? { frames } : {}),
         ...(channels ? { channels } : {}),
-        operations: ['preview'],
+        operations: available ? ['preview'] : [],
       },
     ],
   }
+}
+
+// Use the smallest overview that still supplies the requested side, independent of level order.
+export function previewLevel(dataset: InspectedDataset, x: number, y: number, side: number) {
+  let best: NonNullable<InspectedDataset['levels']>[number] | undefined
+  let area = Infinity
+  for (const level of dataset.levels ?? []) {
+    const w = level.lengths[x]
+    const h = level.lengths[y]
+    if (w && h && Math.max(w, h) >= side && w * h < area) {
+      best = level
+      area = w * h
+    }
+  }
+  return best
 }
 
 export function nextStep(
   dataset: InspectedDataset,
   count: number,
   reader: string,
-  maxBytes: number,
+  limits: Inspection['limits'],
   explicitReader?: string,
 ) {
   if (dataset.operations.includes('preview')) {
+    const maxBytes = limits.maxWorkingBytes
     const args = explicitReader ? ['--reader', explicitReader] : []
     if (count > 1) args.push('--dataset', String(dataset.index))
     const choices = dataset.axes.filter((axis) => axis.length > 1 && !/^[xy]$/iu.test(axis.id))
     for (const axis of choices) args.push('--at', `${axis.id}=0`)
-    const { width, height, sampleType, components, levels } = dataset
-    if (width && height && sampleType && components && !levels) {
+    const { width, height, sampleType, components } = dataset
+    if (width && height && sampleType && components) {
       const bytes = components.length * rasterSampleBytes(sampleType)
-      if (!fitsDisplayPlane(width, height, bytes, maxBytes)) {
+      const x = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'x')
+      const y = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'y')
+      const level = previewLevel(dataset, x, y, 512)
+      const size = displayPlane(
+        { width: level?.lengths[x] ?? width, height: level?.lengths[y] ?? height },
+        { width: 512, height: 512 },
+        bytes,
+        !!dataset.regionReads,
+        maxBytes,
+      )
+      // These uncompressed readers must fetch at least the selected rows outside
+      // the shared header. Decoded size is not a read estimate for compressed tiles.
+      if (
+        size &&
+        ['purejsimage/gsf', 'purejsimage/envi', 'purejsimage/geo/srtm-hgt'].includes(reader)
+      ) {
+        if (width * size.height * bytes - discoveryBytes > limits.maxExecutionBytes)
+          return {
+            message:
+              'The preview exceeds maxExecutionBytes. Choose a smaller --region or raise the read budget.',
+          }
+        if (
+          size.sampled &&
+          width * bytes > discoveryBytes &&
+          size.height > limits.maxExecutionReads
+        )
+          return {
+            message:
+              'The sampled rows exceed maxExecutionReads. Choose a smaller --height or raise the read budget.',
+          }
+      }
+      if (!size) {
+        if (!dataset.regionReads)
+          return {
+            message:
+              'The reader needs the full plane. Use a smaller source or increase maxWorkingBytes.',
+          }
         const edge = Math.min(512, Math.floor(Math.sqrt(maxBytes / (Math.max(4, bytes) + 4))))
-        if (!edge) return { message: 'The working budget cannot hold one display sample.' }
+        if (!edge)
+          return { message: 'Increase maxWorkingBytes to hold at least one display sample.' }
         const w = Math.min(edge, width)
         const h = Math.min(edge, height)
         const region = [Math.floor((width - w) / 2), Math.floor((height - h) / 2), w, h].join(',')
