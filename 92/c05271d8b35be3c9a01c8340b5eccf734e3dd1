@@ -1,0 +1,37 @@
+tests/inspect.test.ts
+  s_04e387c976f880::t_88cdcda4cd86bb 52-54,58-62
+  s_04e387c976f880::t_32cf3ae497aa1a 160
+  s_04e387c976f880::t_2a0e8d20f8702b 6,46-51,55-57,63-64
+docs/inspect-preview-scan.md
+  s_04e387c976f880::t_32cf3ae497aa1a 180-188
+src/inspect/inspect.ts
+  s_04e387c976f880::t_d7feb81e54ec4c 5-10,104,106,108,141-145,147-172,174-175,177-178,180-213,215-218,220,224-242
+  s_04e387c976f880::t_a27dcdcbf1717c 243-275,278
+src/inspect/session.ts
+  s_04e387c976f880::t_6da6120f37dbb3 1-73
+  s_04e387c976f880::t_e1e1d1399b45d6 74-76
+src/inspect/index.ts
+  s_04e387c976f880::t_b2c42b48dfd8a9 2,4-5,43-53
+src/inspect/native.ts
+  s_04e387c976f880::t_187c3748f19723 11,76-79,87-90,92-105
+src/inspect/node.ts
+  s_04e387c976f880::t_698eb0a70d6929 2,7,62-73
+src/inspect/preview.ts
+  s_04e387c976f880::t_76b95b5e0653d3 418-443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "92c05271d8b35be3c9a01c8340b5eccf734e3dd1",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
