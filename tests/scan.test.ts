@@ -4,10 +4,10 @@ import {
   cp,
   mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   rm,
-  stat,
   symlink,
   unlink,
   writeFile,
@@ -44,6 +44,16 @@ const surface = (n: number, scale = 3) =>
     values: Float32Array.from({ length: 6 }, (_, i) => n + i),
   })
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
+
+async function thumbnailInode(path: string) {
+  const file = await open(path, 'r')
+  try {
+    return (await file.stat({ bigint: true })).ino
+  } finally {
+    await file.close()
+  }
+}
+
 const paths: string[] = []
 async function folder() {
   const parent = await mkdtemp(join(tmpdir(), 'pji-scan-'))
@@ -237,16 +247,16 @@ describe('read-only discovery and explicitly requested scan outputs', () => {
       }),
     ).rejects.toMatchObject({ name: 'AbortError' })
     const thumb = join(thumbs, `${digest('a.gsf')}.png`)
-    const first = await stat(thumb, { bigint: true })
+    const first = await thumbnailInode(thumb)
     expect(await readdir(thumbs)).toHaveLength(2)
-    await expect(stat(output)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(output)).rejects.toMatchObject({ code: 'ENOENT' })
     const resume = { ...options, resume: true }
     expect(await scanToFile(root, resume)).toMatchObject({
       thumbnails: 4,
       reused: { inspections: 4, thumbnails: 1 },
       overview: { shown: 4 },
     })
-    expect((await stat(thumb, { bigint: true })).ino).toBe(first.ino)
+    expect(await thumbnailInode(thumb)).toBe(first)
     expect(await scanToFile(root, { ...resume, point })).toMatchObject({
       samples: 2,
       reused: { inspections: 0, thumbnails: 4 },
@@ -300,7 +310,7 @@ describe('read-only discovery and explicitly requested scan outputs', () => {
         },
       }),
     ).rejects.toThrow(/input changed/)
-    await expect(stat(output)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(output)).rejects.toMatchObject({ code: 'ENOENT' })
     expect((await scanToFile(root, { output, thumbnails: true, resume: true })).reused).toEqual({
       inspections: 0,
       thumbnails: 0,
