@@ -1,0 +1,92 @@
+browser-tests/upload-guide.pw.ts
+  s_12656f06b09b8a::t_52bb84bb5f9dab 45
+  s_12656f06b09b8a::t_eeb51bbfcd0175 15-20,36,41-44
+docs-astro/src/pages/compress-image-before-upload.astro
+  s_12656f06b09b8a::t_273637220b0aa6 9,75,83,99,101-102,135,137
+  s_12656f06b09b8a::t_52bb84bb5f9dab 5,12-13,100,110-112,115-117
+browser-tests/site-header.pw.ts
+  s_12656f06b09b8a::t_5cecd21b2ab793 449-454
+docs-astro/src/data/docs/catalog.ts
+  s_12656f06b09b8a::t_1bcf2c37ac78b2 76,79-80,83-85,89-90,94-97,110,114-124,126-129
+  s_12656f06b09b8a::t_c7b52e43081a99 81,111
+  s_12656f06b09b8a::t_b7ed7797c78ee4 91,93,112
+  s_12656f06b09b8a::t_2a998263750026 101-103,105-106
+  s_12656f06b09b8a::t_2217cf96286e48 113
+CHANGELOG.md
+  s_12656f06b09b8a::t_b7ed7797c78ee4 7-12
+docs-astro/src/data/docs/overview.ts
+  s_12656f06b09b8a::t_1bcf2c37ac78b2 32,34,101
+browser-tests/astronomy.pw.ts
+  s_12656f06b09b8a::t_763d292d3fbb8a 179-180
+  s_12656f06b09b8a::t_2a998263750026 183,193-196,199
+  s_12656f06b09b8a::t_eeb51bbfcd0175 197
+docs-astro/src/components/FileExamples.astro
+  s_12656f06b09b8a::t_58f7fd9361a51c 1-11,13-32,34-35,40-49
+  s_12656f06b09b8a::t_c7b52e43081a99 12,33,36-39
+docs-astro/src/components/FormatGrid.astro
+  s_12656f06b09b8a::t_b7ed7797c78ee4 7-9,37-39
+docs-astro/src/data/documentation-data.json
+  s_12656f06b09b8a::t_f14d9d29661511 248
+docs-astro/src/pages/index.astro
+  s_12656f06b09b8a::t_d6bd881ff8daf0 134,136,380,418-423,431,437-438
+  s_12656f06b09b8a::t_58f7fd9361a51c 8,64,106-108,118-119,130-133,135,138-140,142-143,149-151,153,232,381,383-396,401,417,424,427-428,430,432
+  s_12656f06b09b8a::t_2a998263750026 17-19,129,141,152,227,382,429,433,443-448
+  s_12656f06b09b8a::t_0e2c8acba205ba 137,425-426
+  s_12656f06b09b8a::t_142a413afd60f4 224-226,228-229,441-442
+docs-astro/src/pages/recipes/[task].md.ts
+  s_12656f06b09b8a::t_1bc6d7545e3bd5 7-8,12-13,76-77,97,116,118-122,124-125,132,145
+  s_12656f06b09b8a::t_5cecd21b2ab793 64,66,70,84-96
+  s_12656f06b09b8a::t_77bb455eb8ca53 123
+  s_12656f06b09b8a::t_c7b52e43081a99 98-104,117
+browser-tests/demo.pw.ts
+  s_12656f06b09b8a::t_eeb51bbfcd0175 47-50,54-55
+  s_12656f06b09b8a::t_763d292d3fbb8a 44-45,51-53
+browser-tests/discovery.pw.ts
+  s_12656f06b09b8a::t_2a998263750026 4,137,139-141,143-144,377-378,389,404-411
+  s_12656f06b09b8a::t_042711537301e7 87-89
+  s_12656f06b09b8a::t_c7b52e43081a99 385
+docs-astro/src/data/recipes.ts
+  s_12656f06b09b8a::t_1bc6d7545e3bd5 6,23-27,34-48,50-57,59-62
+  s_12656f06b09b8a::t_5cecd21b2ab793 49
+  s_12656f06b09b8a::t_77bb455eb8ca53 58
+tests/project-contract.test.ts
+  s_12656f06b09b8a::t_2a998263750026 170-176,543-544,548
+  s_12656f06b09b8a::t_5cecd21b2ab793 541-542,547
+  s_12656f06b09b8a::t_07ff3ccfbfaf47 163
+README.md
+  s_12656f06b09b8a::t_824951deadd4d9 17-18,30-32,62,215,219-220,241
+  s_12656f06b09b8a::t_204a36a33bb99e 9,14,16,20,46-61,63-78,183-198,202-206,240,242-252
+  s_12656f06b09b8a::t_fd2c8e48d36e8c 207,253
+docs-astro/src/data/tasks.ts
+  s_12656f06b09b8a::t_d6bd881ff8daf0 18,21,49-54,246-253,260-262
+  s_12656f06b09b8a::t_042711537301e7 254-259,263
+examples/jpeg-upload/package.json
+  s_12656f06b09b8a::t_1bc6d7545e3bd5 10
+docs-astro/src/pages/scientific/gsf.astro
+  s_12656f06b09b8a::t_77bb455eb8ca53 2-4,16-18
+tests/package-metrics.test.ts
+  s_12656f06b09b8a::t_ff3861fd810ff7 42
+docs-astro/public/llms.txt
+  s_12656f06b09b8a::t_52bb84bb5f9dab 3
+  s_12656f06b09b8a::t_1bcf2c37ac78b2 5,7-12,14,16,53,55-59,105,112-113,118
+benchmark/generated/package-metrics.json
+  s_12656f06b09b8a::t_ca20acbddadd2f 179
+docs-astro/src/data/package-metrics.json
+  s_12656f06b09b8a::t_01c50ed2c5c8bb 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eca06203df5e810c27cb8451a89e9533fd469cec",
+  "prompts": {},
+  "sessions": {
+    "s_12656f06b09b8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a295e1-0375-7872-a459-f8e2ae9b002d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
