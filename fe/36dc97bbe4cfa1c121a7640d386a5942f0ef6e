@@ -1,0 +1,38 @@
+CHANGELOG.md
+  s_04e387c976f880::t_d0970a4d5c2166 25
+tests/scientific-nexrad-level2.test.ts
+  s_04e387c976f880::t_79ca31ba045fcb 116-139,199-200
+capabilities/manifest.json
+  s_04e387c976f880::t_f0d0763b2e4089 1684
+docs/image-inspector.md
+  s_04e387c976f880::t_d0970a4d5c2166 153-157
+src/scientific/formats/nexrad-level2.ts
+  s_04e387c976f880::t_ebff89e9e36986 72,84-89,179
+docs-astro/public/capabilities.json
+  s_04e387c976f880::t_1c20c4bd6b5757 9743
+tests/inspect.test.ts
+  s_04e387c976f880::t_a2f63aaf5d5dab 80-83,85-96
+  s_04e387c976f880::t_4fd510c17458b8 84
+docs/inspect-preview-scan.md
+  s_04e387c976f880::t_d0970a4d5c2166 122-129
+src/inspect/describe.ts
+  s_04e387c976f880::t_2faa53289a8aeb 21
+src/scientific/browser-reader-catalog.generated.ts
+  s_04e387c976f880::t_673c85a9fc5259 1957
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe36dc97bbe4cfa1c121a7640d386a5942f0ef6e",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
