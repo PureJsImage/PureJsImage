@@ -12,6 +12,8 @@ All notable changes to PureJsImage are documented in this file.
 - Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
 - Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
   for the current selection. Use `openInspection` to reuse metadata across interactive reads.
+- Inspect a file by HTTP or HTTPS address. Pass a `URL` object, or put the address in the command.
+  Only the needed byte ranges are read.
 - Use `preview` for PNG or JPEG thumbnails and contact sheets. Read a point or
   save native samples with `extract`. The NumPy file has a JSON sidecar
   with the selected axes and coordinates.
