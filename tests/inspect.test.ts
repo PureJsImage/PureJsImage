@@ -195,8 +195,11 @@ describe('portable file inspection', () => {
   it('reports the ordinary image budget and avoids suggesting a crop that cannot fit', async () => {
     const png = await readFile('tests/fixtures/apng/valid/slow_animation.png')
     const full = await inspect(png)
-    expect(full.limits.maxWorkingBytes).toBe(256 * 1024 * 1024)
+    expect(full.limits.maxWorkingBytes).toBe(512 * 1024 * 1024)
     expect(full.next?.[0]).toBe('preview')
+    await expect(inspect(png, { limits: { maxWorkingBytes: 1024 ** 3 + 1 } })).rejects.toThrow(
+      'maxWorkingBytes cannot exceed 1 GiB',
+    )
     // The 4 × 4 RGBA canvas fits in 64 bytes. Each row also has a filter byte.
     const limits = { maxWorkingBytes: 64 }
     const limited = await inspect(png, { limits })

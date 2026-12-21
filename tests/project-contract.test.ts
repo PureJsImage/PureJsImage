@@ -223,7 +223,11 @@ describe('package contract', () => {
     expect(docsHome).toContain('id="open-inspector" href="/tools/image-inspector/"')
     expect(docsHome).toContain('Inspect your own image')
     expect(docsHome).toContain('Files stay on your device')
-    expect(readme.split('</div>')[0]).toContain(science)
+    const header = readme.split('</div>')[0]
+    expect(header).toContain(science)
+    expect(header).toContain(
+      '<a href="https://purejsimage.com/tools/image-inspector/">Inspector</a>',
+    )
     expect(docsHome).toMatch(/description="[^"]*scientific and geographic data/u)
     expect(docsHome).toMatch(
       /'What is PureJsImage\?',\s+answer:\s+'[^']*scientific and geographic/u,

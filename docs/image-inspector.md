@@ -318,15 +318,16 @@ encoded output and runtime overhead also contribute to peak memory.
 | --- | --- | --- |
 | `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Large scientific sources use read budgets. |
 | `maxPixels`, `maxDecodedBytes` | 268,435,456 pixels, 1 GiB | Ordinary source dimensions and decoded size. The streaming JPEG path keeps these limits. JPEG XL also checks its coefficient and filter storage against `maxDecodedBytes`. |
-| `maxWorkingBytes` | 256 MiB, up to 1 GiB | Other ordinary previews, including the JPEG XL display canvas, must fit this limit at a minimum of four bytes per pixel. That allows up to 67,108,864 pixels at four bytes each. Higher depths or PNG scanline filters can lower that number. This also bounds scientific display and extraction buffers. |
+| `maxWorkingBytes` | 512 MiB, up to 1 GiB | Other ordinary previews, including the JPEG XL display canvas, must fit this limit at a minimum of four bytes per pixel. That allows up to 134,217,728 pixels at four bytes each. Higher depths or PNG scanline filters can lower that number. This also bounds scientific display and extraction buffers. |
 | `maxMetadataBytes`, `maxMetadataReads` | 64 MiB, 16,384 reads | Opening a file and its companions. PTU indexes every record even for one point. |
 | `maxExecutionBytes`, `maxExecutionReads` | 512 MiB, 65,536 reads | One selection. Counts logical requests, including repeated reads outside the shared header. |
 | `maxIdentityBytes` | 512 MiB | Full content checks with `scan(files, { strict: true })`. |
 | `width`, `height` | 512 × 512, up to 4,096 per side | Output size. The source can be much larger. |
 
 Set `limits` on the JavaScript call or pass a JSON file with `--limits`.
-For a trusted 100 MP PNG, `{"maxWorkingBytes":536870912}` gives the
-decoder 512 MiB. A smaller crop still has to pass the full canvas check.
+An 8,192 × 8,192 8-bit RGBA PNG uses 256 MiB for the pixels plus one filter
+byte per row. It fits the default. Setting `{"maxWorkingBytes":268435456}`
+limits previews to 256 MiB, so even a crop of this PNG exceeds the limit.
 To restrict a service, use lower limits such as
 `{"maxPixels":12000000,"maxInputBytes":16777216}`. Check
 `datasets[].operations` and `message` even when metadata opens successfully.

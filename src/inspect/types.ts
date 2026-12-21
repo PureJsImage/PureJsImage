@@ -19,7 +19,7 @@ export interface NamedInput {
 }
 
 export interface InspectionLimits extends MeasurementLimits {
-  /** Preview canvas and scientific display buffers. Defaults to 256 MiB. */
+  /** Preview canvas and scientific display buffers. Defaults to 512 MiB. */
   readonly maxWorkingBytes?: number
   /** Compressed input and decoded canvas guards for ordinary image codecs. */
   readonly maxInputBytes?: number

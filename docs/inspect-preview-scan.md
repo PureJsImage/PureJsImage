@@ -118,7 +118,7 @@ started with a fresh source. The initial photo path loaded JPEG, FLIR
 and MIRAX candidates. The follow-up keeps the radiometric check and skips
 the whole-slide candidate on a clear JPEG. Node loaded GSF for the surface
 and NCEM and Velox for Ti. The ordinary worker had no discovery imports.
-The unpacked package grew from 15,108,147 to 15,309,824 bytes.
+The unpacked package grew from 15,108,147 to 15,309,900 bytes.
 
 After eight warmup sessions, two batches of 100 sessions alternated JPEG
 and HeLa, cancelling half the previews and closing every session. Each
@@ -1154,11 +1154,14 @@ These are local measurements, without a time or memory threshold in CI.
 | Generated 48 MP JPEG / PNG | 101.6 / 125.1 | 105.2 / 127.4 |
 | Generated 100 MP JPEG / PNG | 102.4 / 134.3 | 108.6 / 140.0 |
 
-The 100 MP PNG required a 512 MiB canvas override. The default message
-identified the 400,000,000 bytes required even with a crop. The other
-inputs, including 12 MP BMP, TIFF, RGBA PNG and both WebP modes, used
-defaults. The installed CLI produced and reused seven thumbnails with
-a contact sheet. The user-facing demo folder has 23 different inputs.
+The 100 MP PNG used a 512 MiB override for the measurements above.
+It now previews with the 512 MiB default. An 8,192 × 8,192 RGBA PNG
+also produced a 512 × 512 preview with defaults. Its 8-bit samples
+and row filters need 268,443,648 bytes. An explicit 256 MiB limit
+still rejects it, even for a crop. The other inputs, including 12 MP
+BMP, TIFF, RGBA PNG and both WebP modes, used defaults. The installed
+CLI produced and reused seven thumbnails with a contact sheet.
+The user-facing demo folder has 23 different inputs.
 
 To exercise the compressed input limit, a separate generated 8,000 ×
 6,000 RGB noise pattern occupied 144,000,017 bytes as PPM. The existing
@@ -1231,7 +1234,7 @@ Save the inventory as `inventory.json` for the Lab file picker.
 ### 1. Resource limits
 
 - [x] **R1.01** Reproduce the 4K PNG failure in the installed package and a browser.
-- [x] **R1.02** Give ordinary previews 256 MiB with consistent pixel and decode limits.
+- [x] **R1.02** Give ordinary previews 512 MiB with consistent pixel and decode limits.
 - [x] **R1.03** Exercise 4K, 12 MP, 24 MP and larger images outside CI.
 - [x] **R1.04** Check library, browser, website, CLI and numerical reader defaults.
 - [x] **R1.05** Trace pixel, byte, read, file, dimension, collection and per-reader limits.

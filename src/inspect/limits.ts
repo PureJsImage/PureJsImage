@@ -11,7 +11,7 @@ type Limits = Required<InspectionLimits>
 /** Keep inspection independent of the fixed budgets in saved numerical jobs. */
 export function inspectionLimits(value: unknown): Limits {
   const {
-    maxWorkingBytes = 256 * mib,
+    maxWorkingBytes = 512 * mib,
     maxInputBytes = defaultImageLimits.maxInputBytes,
     maxPixels = defaultImageLimits.maxPixels,
     maxDecodedBytes = defaultImageLimits.maxDecodedBytes,

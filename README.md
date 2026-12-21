@@ -24,6 +24,7 @@ The same library reads microscopy, astronomy and satellite data in the browser.<
 <p>
   <a href="https://purejsimage.com/docs/"><strong>Docs</strong></a> ·
   <a href="https://purejsimage.com/demo/"><strong>Demo</strong></a> ·
+  <a href="https://purejsimage.com/tools/image-inspector/">Inspector</a> ·
   <a href="https://purejsimage.com/docs/api/">API</a> ·
   <a href="#supported-formats">Formats</a> ·
   <a href="https://purejsimage.com/docs/agents.md">Agent guide</a>
