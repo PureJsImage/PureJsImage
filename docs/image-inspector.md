@@ -1,0 +1,339 @@
+# Inspect an image or a scientific dataset
+
+## Quick Answer
+
+Run `purejsimage inspect FILE` to find a reader, check dimensions and see
+the available operations. Run `purejsimage preview FILE --output view.png`
+for a picture. Use `extract` for original numbers and `scan` for a
+directory. Try the [image inspector](/tools/image-inspector/) to make a
+selection and copy the corresponding JavaScript or CLI commands.
+
+**Unreleased.** These commands and the `purejsimage/inspect` entry points
+need a local build. PureJsImage 0.28.0 still supports the
+[explicit measurement CLI](/cli/). Its `plan`, `run` and `verify` commands
+are useful when you need a record of the inputs and measurement.
+
+## Install the local build
+
+Start at the root of the PureJsImage checkout with Node.js 26 and a POSIX
+shell. The first install needs access to the development dependencies.
+The remaining steps run offline. The sample folder includes real files
+and small test controls.
+
+```sh
+npm ci
+npm run build
+work=$(mktemp -d)
+npm run demo:inspect -- "$work/experiment"
+cp tests/fixtures/scientific-containers/raman.wdf "$work/"
+archive=$(npm pack --offline --ignore-scripts --silent --pack-destination "$work")
+cd "$work"
+npm install --offline --ignore-scripts --no-audit --no-fund "./$archive"
+export PATH="$PWD/node_modules/.bin:$PATH"
+purejsimage --help
+```
+
+Use this directory for the examples below. Keep the original files
+unchanged. Choose new output names on a second run.
+
+## Open a file without an extension
+
+```sh
+purejsimage inspect experiment/renamed/no-suffix
+purejsimage preview experiment/old-faithful.jpg --width 480 --output thumb.jpg
+```
+
+The first command opens a 340,598-byte JPEG. Here are selected fields
+from the JSON result.
+
+```json
+{
+  "schemaVersion": 1,
+  "status": "open",
+  "code": "METADATA_OPEN",
+  "verified": "metadata",
+  "image": { "width": 1680, "height": 1120, "hasAlpha": false },
+  "next": ["preview", "INPUT", "--output", "preview.png"]
+}
+```
+
+The thumbnail is 480 × 320. For photos the preview applies the stored
+orientation after any crop. PNG preserves alpha. JPEG uses a white
+background. Width and height set a bounding box, 512 × 512 by default.
+The preview does not enlarge a small source.
+See a [720-pixel preview and the copied Node code](/assets/inspector/photo.jpg).
+
+`next` holds arguments. Replace `INPUT` with the actual path and pass
+the array to a process without a shell. Prefix a relative path starting
+with a dash with `./`. Check the exit code and parse stdout as JSON.
+
+## Read a height and change the display
+
+```sh
+purejsimage inspect --input experiment/hela-z.gsf
+purejsimage inspect --reader gsf --input experiment/hela-z.gsf
+purejsimage preview experiment/hela-z.gsf --palette magma --output surface.png
+purejsimage extract experiment/hela-z.gsf --point 144,81
+purejsimage extract experiment/hela-z.gsf --region 143,81,3,2 --output heights.npy
+```
+
+This 300 × 300 field has float32 heights in metres. The two points
+(144,81) and (81,144) differ by **+7.81 nm**.
+[See both points on the surface](/assets/inspector/surface.jpg). Coordinates start at zero.
+The rectangle is X, Y, width, height in samples. Keep `heights.npy.json`
+beside `heights.npy` for the shape, axis order, origin, steps, units and
+missing-value information. The sidecar may include labels from the source.
+
+The display normally uses the first and 99th percentiles of a bounded
+sample. Check `display` for the actual range, method and units. A constant
+field gets a wider range. Missing cells display as black. An entirely
+invalid selection has no useful preview. A point with `valid: false`
+must be excluded from calculations. Nonfinite values and 64-bit integers
+use strings in JSON. Color changes never change the native samples.
+
+## Repair a missing pair
+
+```sh
+purejsimage inspect experiment/missing/square.hdr
+```
+
+This command deliberately exits 2. Here are selected fields.
+
+```json
+{
+  "status": "missing-companion",
+  "code": "MISSING_COMPANION",
+  "verified": "header",
+  "datasets": [{ "width": 64, "height": 64, "channels": 120, "operations": [] }]
+}
+```
+
+The matching apple data is in the complete pair under `experiment/apple`.
+Choose one same-folder payload with the header stem and no extension or
+one of `.bin`, `.raw`, `.img` and `.dat`. Conflicting candidates need a
+choice. A matching size alone cannot authenticate the acquisition.
+
+```sh
+purejsimage inspect experiment/apple/square.hdr
+purejsimage preview experiment/apple/square.hdr --channel 78 --output apple.png
+purejsimage extract experiment/apple/square.hdr --channel 78 --point 8,12
+```
+
+The value is 3.9739084243774414. The header lists 793.3 at band 78
+without a wavelength unit. Keep that unit unknown.
+[See the recovered pair on a phone](/assets/inspector/mobile.jpg) with band 35 selected.
+
+## Choose a plane
+
+Read `datasets` in order. `--dataset N` chooses a dataset by index
+and starts an inspection page there. Follow `nextDataset` for more than
+eight datasets. Choose channels or spectral bands explicitly. A single
+dataset with clear X and Y can default to frame, time or Z index zero.
+Check `selection.defaults`, `selection.fixed` and `selection.region`.
+
+```sh
+purejsimage inspect raman.wdf
+purejsimage inspect --reader wdf --input raman.wdf
+purejsimage extract raman.wdf --at shift=2 --point 1,1
+purejsimage preview experiment/dendrites.lif --channel 1 --at z=2 --output plane.png
+purejsimage preview experiment/dendrites.lif --channel 1 --contact-sheet --axis z --count 4 --output planes.png
+```
+
+The second command uses the published measurement response. The tiny
+Raman test map gives 25 at shift 575. The Leica sheet shows Z indices
+0, 2, 4 and 6. Use `sheet.cells` to relate a cell to its source. Each
+panel uses its own display range unless you give a shared `--range LOW,HIGH`.
+A stack sheet can show up to 16 planes.
+
+Use `--axes x,y` to order two display axes where the reader allows it.
+Repeat `--at AXIS=INDEX` for other axes. A full preview can select a
+lower-resolution level first. A region or a point uses level 0 unless
+you specify `--level N`. Coordinates then refer to that level.
+
+## Collections
+
+```sh
+purejsimage scan experiment --output inventory.json
+purejsimage scan experiment --output inventory.json --contact-sheet overview.png --resume
+purejsimage scan experiment --output inventory.json --contact-sheet overview.png --thumbnails --like controls/a.gsf --point 2,1 --resume
+```
+
+The first scan finds 23 files in 15 groups. Twelve open. The header alone,
+a truncated surface and a text note need attention. The second command
+adds a sheet. Look up each cell in the inventory. The first 16 groups
+fit on the sheet. A red cross marks a missing preview. Thumbnails use
+middle indices and individual display ranges. For an even number of
+indices the lower of the middle two is used.
+
+The third command reads a fresh point on matching calibrated scalar
+grids. It finds 5 V and 15 V. A third control has different spacing.
+Equal dimensions alone cannot establish alignment.
+
+Keep outputs outside the input directory. For `--resume`, keep the
+hidden `.inventory.json.scan` folder next to the report. Membership,
+hashes, processing options and the installed implementation determine
+reuse. Missing thumbnails can be rebuilt. Use a fresh output if you
+edited or moved a result. The regular scan hashes files up to 8 MiB
+each and 128 MiB total. Unverified inputs are read again. `--strict`
+requires hashes within the identity budget, 512 MiB by default.
+
+The scanner skips links and hidden names except Zarr metadata. It stops
+at 8,192 files, 16,384 directory entries or 16 levels. A report can be
+up to 16 MiB. It includes relative names, hashes and selected values.
+Keep it private if these could identify people or experiments.
+
+To compare the [built-in browser collection](/assets/inspector/collection.jpg) with the CLI, start from the
+same demo directory. Download the inventory in the inspector and compare
+`entries` and `summary`.
+
+```sh
+mkdir collection
+cp experiment/old-faithful.jpg experiment/hela-z.gsf experiment/dendrites.lif collection/
+cp -R experiment/apple experiment/missing collection/
+purejsimage scan collection --output five-groups.json
+```
+
+To review a real folder, use the inspector's folder picker. If it is
+unavailable, select related files together. A flat multi-selection loses
+the folder names needed to distinguish duplicate filenames.
+Some pickers omit hidden Zarr metadata. WebKit returned 20 files on the
+demo instead of 23. If the inspector warns about a missing store root,
+use the CLI scan to include the metadata. The browser can only group
+the files it receives.
+
+## JavaScript cookbook
+
+Save this as `surface.mjs` beside `experiment` and run `node surface.mjs`.
+Keep a document open for repeated interactive reads of **unchanged** inputs.
+Await each read before starting another. Close and reopen on replacement.
+
+```js
+import { openInspection } from 'purejsimage/inspect/node'
+
+const surface = await openInspection('experiment/hela-z.gsf')
+try {
+  const a = await surface.readPoint({ x: 144, y: 81 })
+  const b = await surface.readPoint({ x: 81, y: 144 })
+  if (a.valid && b.valid && a.unit === 'm' && b.unit === 'm') {
+    console.log((a.value - b.value) * 1e9, 'nm')
+  }
+} finally {
+  await surface.close()
+}
+```
+
+For one selection use the standalone functions. Save this as `band.mjs`
+and run `node band.mjs` in the same directory.
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { inspect, preview, readPoint } from 'purejsimage/inspect/node'
+
+const input = 'experiment/apple/square.hdr'
+const info = await inspect(input)
+if (info.status !== 'open') throw new Error(info.message ?? info.code)
+const band = { channel: 35 }
+const image = await preview(input, { ...band, palette: 'viridis' })
+await writeFile('band.png', image.bytes, { flag: 'wx' })
+const point = await readPoint(input, { ...band, x: 8, y: 12 })
+console.log(point.value, point.valid, point.selection.fixed)
+```
+
+With a browser bundler, add `<input id="files" type="file" multiple>`.
+Use this module and select `square.hdr` and `square.bin` together.
+No path or upload is needed. A `Blob`, `Uint8Array`, `ArrayBuffer` or
+random-access `ImageSource` also works. Supply `name` and `companions`
+when bytes alone cannot identify related files.
+
+```js
+import { inspect, preview, selectInput } from 'purejsimage/inspect'
+
+const picker = document.querySelector('#files')
+picker.onchange = async () => {
+  const files = [...picker.files]
+  const { input, ...source } = selectInput(files, 'square.hdr')
+  const info = await inspect(input, source)
+  if (info.status !== 'open') return console.log(info.code, info.message)
+  const view = await preview(input, { ...source, channel: 35 })
+  const file = new File([view.bytes], 'band.png', { type: view.mimeType })
+  console.log(file, view.selection.fixed)
+}
+```
+
+Use `scan(files)` from the portable entry point to list groups first.
+Each entry has a `primary` for `selectInput`. Use `scanDirectory(path)`
+from the Node entry point for local folders. Pass an `AbortSignal` as
+`signal` to cancel. A worker keeps processing off the browser's UI thread.
+
+## What the result means
+
+| Status | Next step |
+| --- | --- |
+| `open` | Check `datasets[].operations`. Metadata opened. A later pixel read can still fail. |
+| `partial` | Read the available datasets and check the reason for omitted data. |
+| `missing-companion` | Supply the exact sibling or directory members. Check `required` when present. |
+| `ambiguous` | Follow `CHOOSE_READER`, `CHOOSE_DATASET` or `CHOOSE_PLANE`. Resolve conflicting companions first. |
+| `recognized` | The signature has a name. Check the specific reader or opt-in requirement. |
+| `unsupported` | Use the format-specific documentation. Some profiles have no supported operation. |
+| `malformed`, `unreadable` | Check the file, its length and access. Keep other valid groups. |
+| `limit-exceeded` | Try a smaller region, a coarser overview or a smaller input. |
+
+The CLI exits 0 on success, including a completed mixed scan. An
+inspection that needs attention exits 2 and prints JSON to stdout.
+A fatal error exits 1 with a diagnostic on stderr. Cancellation exits
+130. In JavaScript, `inspect` returns a report. Operations that need a
+choice can throw `InspectionError` with an `inspection` property.
+
+Use `--limits limits.json` or the `limits` option. For example,
+`{"maxMetadataBytes":1048576,"maxExecutionBytes":8388608}` limits
+inspection to 1 MiB and each execution to 8 MiB of requested data.
+Defaults are 32 MiB and 8,192 reads for metadata, 128 MiB and 65,536
+reads for execution and 16 MiB for numeric working buffers. Read counts
+are logical source requests. A shared header can satisfy later reads.
+Codec buffers, input data, runtime overhead and total process memory
+are separate. A small preview can still need a large source read.
+Output bounds are 4,096 per side and 4,194,304 pixels in total.
+
+## Tested selections
+
+These are examples checked on this branch. The discovery code considers
+ordinary signatures, 138 registered scientific readers and 36 geographic
+readers. A hint can shortlist a reader. Only a successful open confirms
+the profile. Consult the [format catalog](/scientific-formats/) for other
+layouts. The inspector never activates the experimental HEIC decoder.
+
+| Input | Discovery | Inspection | Preview | Native selection |
+| --- | --- | --- | --- | --- |
+| Old Faithful without suffix | JPEG bytes | 1,680 × 1,120 | Oriented JPEG or PNG | Display only |
+| Transparent PNG, lossless WebP | Signatures | Dimensions and alpha | PNG or JPEG | Display only |
+| ImageJ TIFF | TIFF tags | Z, channel and time | Selected plane | Point and NPY |
+| Two linked OME-TIFFs | OME XML and UUID | Both files, two Z planes | Z=1 | 104 at (1,1) |
+| HeLa GSF | GSF header | Calibrated float32 | Height map | Metres and NPY |
+| Raman WDF | WDF blocks | Map and shift axis | One shift | Point and NPY |
+| Eagle FITS | FITS cards | Image axes, unknown value unit | Scalar image | Float32 and NPY |
+| Leica LIF | LIF structure | Z and channel | Stack sheet | 41 at (256,256), Z=2, channel 1 |
+| Ti Velox EMD | HDF5 and Velox groups | 13 datasets | Dataset 4, frame 0 | 27,419 at (144,81) |
+| Apple ENVI | Header and sibling | 120 bands | Selected band | Point and NPY |
+| Apple header alone | Header | Dimensions only | Needs data | Needs data |
+| GeoTIFF, PNG with world file | Tags or affine sidecar | Transform, CRS only if known | Selected RGB level | NPY, all components |
+| OME-Zarr directory | Root and array metadata | 3 test planes | Selected Z | 14 at (1,1), Z=1 |
+| Aperio SVS | Slide tags | Pyramid | Small region | NPY, all components |
+| Text note or unrecognized XML | No confirmed reader | Reason code | None | None |
+
+The [sample credits](/demo-data/scientific/) cover the HeLa surface,
+apple extract, [Leica stack](/demo-data/scientific/leica/) and
+[Eagle crop](/demo-data/scientific/eagle/). The
+[Old Faithful photo](/demo-data/old-faithful.md) is a resized USGS image.
+The small Raman map, paired TIFFs, world-file grid, OME-Zarr directory,
+imzML pair and damaged files are test controls. The
+[Ti acquisition](https://doi.org/10.5281/zenodo.18155452) stays external.
+
+## Velox coordinates
+
+Earlier builds could swap the spatial axes in Velox image arrays. For
+saved work, reopen the original file, check the dataset ID and frame,
+then repeat the selection. The HAADF image in
+[issue 109](https://github.com/PureJsImage/PureJsImage/issues/109)
+stores rows, columns and frames in that order. Its public width is 467
+and height is 420. On frame 0 the point (81,144) gives 24,757. Keep the
+image and detector coordinates separate unless you know their registration.

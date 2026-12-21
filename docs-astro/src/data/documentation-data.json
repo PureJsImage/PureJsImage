@@ -215,14 +215,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 246052,
-      "gzipBytes": 304463,
-      "minifiedBytes": 983607
+      "brotliBytes": 245901,
+      "gzipBytes": 304471,
+      "minifiedBytes": 983629
     },
     "allReaders": {
-      "brotliBytes": 480488,
-      "gzipBytes": 609930,
-      "minifiedBytes": 1930046
+      "brotliBytes": 480392,
+      "gzipBytes": 610080,
+      "minifiedBytes": 1930380
     },
     "allStableCodecs": {
       "brotliBytes": 522804,
@@ -245,7 +245,7 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 15108147,
+      "bytes": 15280568,
       "productionPackageCount": 1
     },
     "packageVersion": "0.28.0",
@@ -1093,7 +1093,7 @@
       "oracle": "First image dataset exposes a readable plane. Complex dataset preserves two output components and a readable plane.",
       "packageExport": "purejsimage/scientific/readers/velox-emd",
       "resourceModel": "single",
-      "supportBoundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read an XY plane per energy bin, an energy by X plane per row or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames. Open ZIP archives starting with an EMD file. Use archiveMember to select a specific EMD path. The selected member is held in memory, up to 64 MiB."
+      "supportBoundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays in stored row, column, frame order. Public image axes are X, Y, frame. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read an XY plane per energy bin, an energy by X plane per row or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames. Open ZIP archives starting with an EMD file. Use archiveMember to select a specific EMD path. The selected member is held in memory, up to 64 MiB."
     },
     {
       "benchmarkCoverage": {

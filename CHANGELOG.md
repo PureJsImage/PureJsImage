@@ -9,7 +9,9 @@ All notable changes to PureJsImage are documented in this file.
 - Inspect files, companion pairs and Zarr directories with `purejsimage inspect FILE`.
   Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
   with local paths. Explicit measurement commands keep their existing JSON.
-
+- Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
+- Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
+  for the current selection. Use `openInspection` to reuse metadata across interactive reads.
 - Use `preview` for PNG or JPEG thumbnails and contact sheets. Read a point or
   save native samples with `extract`. The NumPy file has a JSON sidecar
   with the selected axes and coordinates.
@@ -20,6 +22,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Keep OME-TIFF plane coordinates when reading a crop away from the origin.
 - Correct the X and Y axes of Velox EMD images for plane and series reads
   ([#109](https://github.com/PureJsImage/PureJsImage/issues/109)). Recheck
   saved image coordinates, regions and transforms from 0.28.0 or earlier.

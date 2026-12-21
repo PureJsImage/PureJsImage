@@ -6,6 +6,10 @@ The `purejsimage` command inspects a local acquisition, plans a measurement
 and saves a result you can verify in another process. PureJsImage 0.28.0
 includes the CLI and the JavaScript measurement APIs.
 
+To find a reader automatically, make a preview, extract native values or
+scan a folder, follow the [image inspector guide](/docs/image-inspector/).
+Those commands require a local build. The examples below work with 0.28.0.
+
 ## Install from npm
 
 Use Node.js 22, 24 or 26 for the CLI. Use Node.js 26 for the downloadable

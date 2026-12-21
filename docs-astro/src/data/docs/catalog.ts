@@ -106,6 +106,10 @@ const agents: Chapter = {
       title: 'Read measurements or map regions',
       text: 'Use `purejsimage/scientific/readers/gsf` for height samples and `purejsimage/geo/readers/geotiff` for map regions.',
       links: [
+        {
+          href: '/docs/image-inspector.md',
+          label: 'Inspect, preview and scan files with a local build (unreleased)',
+        },
         { href: '/recipes/gsf.md', label: 'Measure 7.81 nm from GSF heights in metres' },
         { href: '/recipes/html-gsf.md', label: 'The same GSF heights in one HTML file' },
         {

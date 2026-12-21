@@ -10,8 +10,8 @@ companion, uncertain calibration or unsupported interpretation needs a clear rea
 The original file now passes the plane and series checks for
 [#109](https://github.com/PureJsImage/PureJsImage/issues/109).
 Inspection, previews and native export now share the same selection.
-Collection scans and checkpoint recovery pass locally. Next, connect the
-interactive inspector and cross-check the same files in the browser. Changes here
+Collection scans, checkpoint recovery and the interactive inspector pass
+locally. Next, expand independent cases and test the Science handoff. Changes here
 are unreleased. Use a local archive until a release manager publishes a version
 that includes the new exports. Keep the existing 0.28.0 examples working.
 
@@ -247,6 +247,38 @@ A local Node 26 run copied the 112-byte control into 64 directories of
 including the process streams, from 18 initially. Cancellation after 100 ms
 returned an AbortError at 101 ms. This measures many small generated files.
 
+### Website and copied commands
+
+Run `npm run docs:dev -- --host 127.0.0.1 --port 4389` from the library
+checkout. Open `/tools/image-inspector/` or follow **Inspect your own
+files** on the homepage. The guide includes the packed setup and the
+files to compare with a browser download.
+
+Chrome and Firefox passed the development and production exercises.
+WebKit passed on the built site. The discovery and conversion Playwright
+files passed 27 checks across the three engines. The original homepage
+photo comparison, HeLa result and code toggle still work. Local selection
+requested only same-origin static code and blob URLs. No sample payload
+request followed the incomplete apple header until **Add square.bin**.
+Selection changes, a long filename at 320 px, keyboard and touch input,
+cancellation and immediate replacement passed.
+
+| Built site | Repeated selection in the installed package |
+| --- | --- |
+| [Photo and copied Node code](../docs-astro/public/assets/inspector/photo.jpg) | 720 × 480, 71,548 bytes |
+| [HeLa heights](../docs-astro/public/assets/inspector/surface.jpg) | Same two floats after switching to Magma |
+| [Mobile apple band](../docs-astro/public/assets/inspector/mobile.jpg) | Band 35, (8,12) gives 0.9046311378479004 |
+| [Mixed collection](../docs-astro/public/assets/inspector/collection.jpg) | Identical CLI and browser entries and summaries for six files, including the incomplete control |
+
+The screenshots include USGS and the CC BY 4.0 credits above. They show
+resized photos and false-color selections. Copied browser modules ran
+with an ordinary browser bundle and no Node shims. Node and CLI bytes
+matched for all four examples including Leica channel 1, Z=2. Browser PNG
+compression differed for HeLa and Leica. Pillow found zero differing RGBA
+samples across the four decoded previews. In the larger folder exercise,
+WebKit supplied 20 of 23 files, omitting hidden Zarr metadata. The site
+warns about this. The CLI, Chrome and Firefox received all 23 files.
+
 ## P. First commit and baseline
 
 - [x] **P01** Create `docs/inspect-preview-scan.md` in the library. Make it the single durable
@@ -370,7 +402,7 @@ returned an AbortError at 101 ms. This measures many small generated files.
   limits, registered jobs, `plan`, `run` and `verify`. Test the 0.28 workflow. Avoid flag
   collisions. Add clear command-specific help, no interactive prompts, predictable exit codes,
   JSON on stdout and bounded diagnostics on stderr. Document partial-success behavior.
-- [ ] **I09** Show representative successes on JPEG, PNG, WebP, TIFF, GSF, WDF, FITS, a
+- [x] **I09** Show representative successes on JPEG, PNG, WebP, TIFF, GSF, WDF, FITS, a
   multi-plane microscopy file, Velox EMD, ENVI, a georeferenced raster and at least one
   directory-backed dataset. Exercise an incomplete ENVI pair and a genuinely ambiguous or
   unsupported input. Document discovery, inspection, preview and extraction separately for
@@ -435,7 +467,7 @@ returned an AbortError at 101 ms. This measures many small generated files.
   dimensions, close sources, release blocks, cancel stale work and clean incomplete outputs.
   Make repeated reads and changing selection safe. Keep all substantial pixel work off the
   website's main thread.
-- [ ] **V10** Exercise the packed CLI and a real browser on the same inputs. Compare selected
+- [x] **V10** Exercise the packed CLI and a real browser on the same inputs. Compare selected
   planes, reconstructed source coordinates, validity and native values. Compare decoded pixels
   under an appropriate tolerance for lossy or color-managed results. Do not require different
   encoders to produce byte-identical files.
@@ -471,7 +503,7 @@ returned an AbortError at 101 ms. This measures many small generated files.
   missing bands, calibration differences and incomplete members relative to a declared
   expectation or defensible peer group. Report the reason. Avoid treating mixed valid formats
   as one incompatible experiment. Recover partial metadata when operations need more data.
-- [ ] **S06** Build an optional navigable overview from the same thumbnail implementation as
+- [x] **S06** Build an optional navigable overview from the same thumbnail implementation as
   M11. Produce a portable contact sheet plus a mapping to individual inputs and selections.
   Support paging or a documented cap. Provide a simple local browsing experience using the
   website's collection view or a lightweight static local index. Keep names and metadata inert
@@ -589,56 +621,56 @@ The website is a primary deliverable. Build a tool someone will bookmark. Keep t
 positioning, the existing scientific visibility, Old Faithful and the HeLa feature. No homepage
 redesign or wholesale README rewrite.
 
-- [ ] **W01** Add a polished, discoverable local inspector in `docs-astro`. Prefer
+- [x] **W01** Add a polished, discoverable local inspector in `docs-astro`. Prefer
   `/tools/image-inspector/` unless an existing route can serve this purpose cleanly. Integrate
   it with Tools, the relevant demo and guides, CLI docs and site search. Add a restrained link
   near the existing homepage examples and in the appropriate README section. Keep heavy code
   and sample downloads off the initial homepage path.
-- [ ] **W02** Design the first view around a clear action such as **Open an image or dataset**.
+- [x] **W02** Design the first view around a clear action such as **Open an image or dataset**.
   Offer a real file picker, drop target, multiple-file selection and a short row of
   recognizable example thumbnails. Explain that local files stay on the device. Opening a real
   bundled example must use the same public inspection and preview pipeline as choosing those
   bytes locally. Avoid a wall of configuration, an empty dashboard or a JSON dump as the first
   view.
-- [ ] **W03** In the result view make the preview prominent. Show format, dimensions,
+- [x] **W03** In the result view make the preview prominent. Show format, dimensions,
   meaningful units, chosen dataset or frame, file size and what the user can do next. Offer
   only applicable controls. Include the original versus display distinction, a compact
   expandable JSON result, preview download and a clear way to start over. Preserve the last
   valid result on a recoverable error only if clearly labeled. Never let a stale worker
   response replace the current selection.
-- [ ] **W04** Build **Demo 1, Old Faithful**. Use
+- [x] **W04** Build **Demo 1, Old Faithful**. Use
   `docs-astro/public/demo-data/old-faithful.jpg`, the 1680 × 1120 derivative. Preserve the
   USGS credit and transformation notes. Detect it without an extension hint, display
   dimensions, let the user choose a thumbnail width or byte target, actually produce and decode
   the result, show dimensions and bytes, and download it. Reuse the existing Old Faithful
   implementation where sensible. Make the equivalent code short enough to copy into a web
   project.
-- [ ] **W05** Build **Demo 2, HeLa height map**. Use `scientific/hela/hela-z.gsf` under the
+- [x] **W05** Build **Demo 2, HeLa height map**. Use `scientific/hela/hela-z.gsf` under the
   same demo-data root. Detect the 300 × 300 surface, show the 25 × 25 µm field, let the user
   pick two points in the native grid and display the height difference. Start with the verified
   7.81 nm example. Supply keyboard or numeric-point controls. Changing the display range or
   palette must leave the measured result unchanged. Show the original credit and link to the
   existing deeper explanation.
-- [ ] **W06** Build **Demo 3, missing companion and recovery**. Use the real apple ENVI pair
+- [x] **W06** Build **Demo 3, missing companion and recovery**. Use the real apple ENVI pair
   `scientific/apple/square.hdr` and `square.bin`. Try the header by itself, show what can be
   learned and which file is required, then let the user add the payload without reloading.
   Confirm the logical acquisition and let them change a band, see the preview and inspect a
   native sample. Prove the demo does not silently fetch the missing file in the incomplete
   state. Never imply that the published sample is the complete study.
-- [ ] **W07** Build **Demo 4, browse a collection**. Offer a small on-demand mixed selection
+- [x] **W07** Build **Demo 4, browse a collection**. Offer a small on-demand mixed selection
   containing Old Faithful, HeLa, the ENVI pair and a suitable stack, FITS or geographic
   example. Add a deliberate incomplete or unsupported entry clearly labeled as a control. Show
   logical groups, thumbnails and useful skipped reasons. Let the user open an item, select a
   plane or band, download a compact inventory and compare the same inputs with the CLI. Support
   local multi-select and a folder picker where supported, with an ordinary picker fallback.
   Keep large demos opt-in.
-- [ ] **W08** Demonstrate one meaningful multi-plane or geographic operation beyond those four
+- [x] **W08** Demonstrate one meaningful multi-plane or geographic operation beyond those four
   paths. Reuse an existing cleared example such as the Leica stack, Eagle FITS or an existing
   approved geographic sample. Let the user choose a plane, overview or region and show the
   exact selection. The collection view can provide this interaction. Use existing verified
   decompression and labeling for packaged assets. A static rendered photograph cannot stand in
   for an instrument file.
-- [ ] **W09** Implement **Copy JavaScript** and **Copy CLI command** tied to the active input
+- [x] **W09** Implement **Copy JavaScript** and **Copy CLI command** tied to the active input
   and selection. Give Node and browser variants where appropriate. Use public exports, minimal
   imports and documented file bindings. Prefer plain runnable JavaScript. Include
   prerequisites, bytes or paths, companion selection, axis indices and cleanup. For user files
@@ -646,38 +678,38 @@ redesign or wholesale README rewrite.
   avoid interpolation of arbitrary metadata into executable code and never execute
   user-supplied text. Ensure copy, empty, error and success states work. Execute representative
   copied snippets in a clean packed consumer and a browser, including a changed selection.
-- [ ] **W10** Keep interactive work local, lazy and cancellable. Reuse the site worker
+- [x] **W10** Keep interactive work local, lazy and cancellable. Reuse the site worker
   patterns, selection logic and verified sample catalogs such as
   `docs-astro/src/scripts/scientific-samples.ts`. File contents, names, paths, dimensions,
   metadata and previews must not leak through telemetry, query strings, logs or third-party
   services. Sample fetches may use existing first-party assets on demand. Inspect network
   activity while opening a local file. Revoke object URLs, close sources and release buffers
   after replacement.
-- [ ] **W11** Verify the actual rights for every bundled sample and derived screenshot. Reuse
+- [x] **W11** Verify the actual rights for every bundled sample and derived screenshot. Reuse
   the existing demo-data sources, integrity entries, sample pages and attribution plumbing.
   Show appropriate credits, license links, modification notes and download links. Distinguish
   real files, selected crops, derived previews and deliberately generated controls. Do not
   attach a sample credit to a user's unrelated file. Keep site builds offline and independent
   of corpus and viewer checkouts.
-- [ ] **W12** Write a short Quick Answer guide, a working CLI walkthrough and a JavaScript
+- [x] **W12** Write a short Quick Answer guide, a working CLI walkthrough and a JavaScript
   cookbook for the new flow. Include successful and partial JSON, error codes, missing
   companions, memory limits, ambiguous inputs, native versus display values, scan and resume
   semantics and a practical support matrix. Keep existing measurement guides current. Offer an
   agent a short path from `--help` to a verified selection using the repo's existing
   Markdown/search/agent documentation surfaces. Update generated docs from their sources. Do
   not duplicate specs by hand or create hundreds of thin pages.
-- [ ] **W13** Distinguish published features from the branch. The website demos should exercise
+- [x] **W13** Distinguish published features from the branch. The website demos should exercise
   the checkout. Supply a tested local tarball route for unreleased features. Do not tell users
   that today's npm version already exports them, point a CDN at a nonexistent release or switch
   existing working stable examples to an unavailable version. Keep existing 0.28 examples
   runnable. Clearly record the minimal publication follow-up.
-- [ ] **W14** Test at actual desktop and narrow mobile widths in a real browser. Inspect
+- [x] **W14** Test at actual desktop and narrow mobile widths in a real browser. Inspect
   rendered screenshots. Check keyboard navigation, labeled controls, visible focus, touch
   selection, contrast, long filenames, horizontal overflow, loading feedback, repeated sample
   switches, cancellation and recovery. Use a built site as well as development mode. Check
   browser console errors and navigate to the tool from the homepage. Confirm the original Old
   Faithful and HeLa interactions still work.
-- [ ] **W15** Capture a small set of useful screenshots from the final running build. Show a
+- [x] **W15** Capture a small set of useful screenshots from the final running build. Show a
   desktop photo and copied code, the scientific measurement, companion recovery or a mixed
   directory, and one mobile view. Use only cleared samples. Crop or resize responsibly, retain
   credits, check legibility and include them in the final PR using an existing supported
