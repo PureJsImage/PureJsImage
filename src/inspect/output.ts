@@ -11,12 +11,13 @@ interface NewFile {
 
 /** Stage complete files next to their destinations. Link cannot replace an existing file. */
 export async function writeNewFiles(files: readonly NewFile[], signal?: AbortSignal) {
-  const first = files[0]
+  const targets = files.map((file) => resolve(file.path))
+  const first = targets[0]
   if (!first) throw invalidInput('Choose an output file')
-  const directory = dirname(resolve(first.path))
+  const directory = dirname(first)
   await checkDirectory(directory)
-  for (const file of files) {
-    if (dirname(resolve(file.path)) !== directory || (await fileInfo(file.path)))
+  for (const path of targets) {
+    if (dirname(path) !== directory || (await fileInfo(path)))
       throw invalidInput('Choose new output names in one existing directory')
   }
   throwIfAborted(signal)
@@ -32,10 +33,10 @@ export async function writeNewFiles(files: readonly NewFile[], signal?: AbortSig
     }
     for (const [index, path] of parts.entries()) {
       throwIfAborted(signal)
-      const file = files[index]
-      if (!file) throw invalidInput('Missing output')
-      await link(path, file.path)
-      linked.set(file.path, path)
+      const target = targets[index]
+      if (!target) throw invalidInput('Missing output')
+      await link(path, target)
+      linked.set(target, path)
     }
     throwIfAborted(signal)
   } catch (error) {

@@ -101,6 +101,14 @@ export async function checkpoint(root: string, names: readonly string[], options
   const owner = digest(
     JSON.stringify([1, resolve(root), String(rootInfo.dev), String(rootInfo.ino), output]),
   )
+  async function initialize(marker: string) {
+    throwIfAborted(options.signal)
+    // Finish the small ownership marker once mkdir succeeds. A cancellation
+    // between the two must not leave an unidentifiable directory on resume.
+    await mkdir(dirname(marker), { mode: 0o700 })
+    await writeNewFiles([{ path: marker, data: owner }])
+    throwIfAborted(options.signal)
+  }
   const existing = await fileInfo(state)
   if (existing) {
     if (!options.resume || !existing.isDirectory())
@@ -114,8 +122,7 @@ export async function checkpoint(root: string, names: readonly string[], options
       (options.thumbnails && (await fileInfo(thumbs)))
     )
       throw invalidInput('Scan output already exists. Choose new names.')
-    await mkdir(state, { mode: 0o700 })
-    await writeNewFiles([{ path: binding, data: owner }], options.signal)
+    await initialize(binding)
   }
 
   // Paths always come from the current options and fixed filenames. Never
@@ -168,8 +175,7 @@ export async function checkpoint(root: string, names: readonly string[], options
       if (!previous.isDirectory() || text.decode(await read(stamp, 128, options)) !== owner)
         throw invalidInput('The thumbnail directory belongs to a different scan')
     } else {
-      await mkdir(thumbs, { mode: 0o700 })
-      await writeNewFiles([{ path: stamp, data: owner }], options.signal)
+      await initialize(stamp)
     }
   }
   build ??= fingerprint()
