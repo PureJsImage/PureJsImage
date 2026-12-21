@@ -67,6 +67,21 @@ export function scene(
   let panning = false
   let moving: ((point: Point) => void) | undefined
   let frame = 0
+  // Scrolling a plane beneath a stationary mouse can dispatch pointermove.
+  // Keep keyboard ownership until the pointer actually moves or presses.
+  let keyboard = false
+  let pointerX: number | undefined
+  let pointerY: number | undefined
+  document.addEventListener(
+    'pointermove',
+    (event) => {
+      if (!event.isPrimary) return
+      if (event.clientX !== pointerX || event.clientY !== pointerY) keyboard = false
+      pointerX = event.clientX
+      pointerY = event.clientY
+    },
+    true,
+  )
   function cursorAt(side: Side) {
     if (!cursor) return
     if (side === cursor.side) return cursor.point
@@ -245,6 +260,7 @@ export function scene(
       const plane = state.data?.[side]
       if (!plane) return
       const current = cursorAt(side) ?? { x: 0.5, y: 0.5 }
+      keyboard = true
       cursor = {
         side,
         point: {
@@ -261,13 +277,18 @@ export function scene(
       for (const target of sides) {
         const layer = state.data?.[target]
         const point = cursorAt(target)
-        if (layer && point) reveal(canvas(target), layer, point)
+        if (layer && point) {
+          // Keyboard feedback must not wait for the next canvas paint.
+          label(`${target}-position`, location(layer.frame, point))
+          reveal(canvas(target), layer, point)
+        }
       }
       redraw()
     }
     view.onpointerdown = (e) => {
       const plane = state.data?.[side]
       if (!e.isPrimary || e.button !== 0 || !plane) return
+      keyboard = false
       if (panning) {
         const viewport = view.parentElement
         // Let touch devices use native scrolling, including momentum.
@@ -335,7 +356,7 @@ export function scene(
     }
     view.onpointermove = (e) => {
       const plane = state.data?.[side]
-      if (!e.isPrimary || !plane) return
+      if (!e.isPrimary || !plane || (keyboard && !e.buttons)) return
       if (panning) {
         if (view.hasPointerCapture(e.pointerId)) drag?.(e)
         return
