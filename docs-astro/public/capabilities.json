@@ -7782,6 +7782,10 @@
         },
         {
           "status": "supported",
+          "text": "Region decode. Every row up to the end of the file is still read, because each pixel depends on the ones before it."
+        },
+        {
+          "status": "supported",
           "text": "Deterministic RGB and RGBA output"
         },
         {

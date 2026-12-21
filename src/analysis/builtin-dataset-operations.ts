@@ -47,11 +47,20 @@ import type {
   NumericTileSource,
 } from '../scientific/numeric-tile.ts'
 import {
+  allocateNumericArray,
+  numericSampleBytes,
   numericTileSampleOffset,
   resolveNumericTileSource,
   validateNumericTile,
 } from '../scientific/numeric-tile.ts'
 import { writeRasterSample } from '../scientific/samples.ts'
+import {
+  jsonNoDataValue,
+  type SampleNoData,
+  sampleNoData,
+  usableSample,
+} from '../scientific/scalar-no-data.ts'
+import { type AxisRegrid, derivedSpatialReference } from '../scientific/spatial-reference.ts'
 import type { TileAddress, TileDatasetIdentity, TileRequest, TileSource } from './tile-runtime.ts'
 import {
   createDerivedTileDatasetIdentity,
@@ -326,7 +335,13 @@ export const scientificDatasetCharacteristics = (
   const descriptor = isScientificDataset(descriptorOrDataset)
     ? descriptorOrDataset.descriptor
     : descriptorOrDataset
-  return normalizeOperationJsonObject({ kind: 'scientific-dataset', descriptor })
+  return normalizeOperationJsonObject({
+    kind: 'scientific-dataset',
+    descriptor:
+      descriptor.noDataValue === undefined
+        ? descriptor
+        : { ...descriptor, noDataValue: jsonNoDataValue(descriptor.noDataValue) },
+  })
 }
 
 const datasetDescriptorFromCharacteristics = (
@@ -395,7 +410,8 @@ const coordinateSubset = (
   start: number,
   length: number,
 ): ScientificAxisCoordinates => {
-  if (coordinates.type === 'index') return coordinates
+  if (coordinates.type === 'index')
+    return start === 0 ? coordinates : Object.freeze({ type: 'linear', origin: start, step: 1 })
   if (coordinates.type === 'linear') {
     return Object.freeze({
       type: 'linear',
@@ -415,19 +431,41 @@ const coordinateSubset = (
   })
 }
 
+// An index axis numbers the source samples. Once samples move, those numbers become linear
+// coordinates. They are positions, not distances, so a unit or calibration would be false.
+const movedAxis = (
+  source: ScientificAxisDescriptor,
+  length: number,
+  coordinates: ScientificAxisCoordinates,
+  entries: ScientificAxisDescriptor['entries'],
+): ScientificAxisDescriptor => {
+  const { unit, calibration, entries: _entries, ...identity } = source
+  const calibrated = source.coordinates.type !== 'index' || coordinates.type === 'index'
+  return Object.freeze({
+    ...identity,
+    length,
+    coordinates,
+    ...(calibrated && unit !== undefined ? { unit } : {}),
+    ...(calibrated && calibration !== undefined ? { calibration } : {}),
+    ...(entries === undefined ? {} : { entries: Object.freeze(entries) }),
+  })
+}
+
 const croppedAxis = (
   source: ScientificAxisDescriptor,
   start: number,
   length: number,
 ): ScientificAxisDescriptor =>
-  Object.freeze({
-    ...source,
+  movedAxis(
+    source,
     length,
-    coordinates: coordinateSubset(source.coordinates, start, length),
-    ...(source.entries === undefined
-      ? {}
-      : { entries: Object.freeze(source.entries.slice(start, start + length)) }),
-  })
+    coordinateSubset(source.coordinates, start, length),
+    source.entries?.slice(start, start + length),
+  )
+
+const levelZero = (axes: readonly ScientificAxisDescriptor[]) => [
+  { level: 0, axisLengths: axes.map(({ id, length }) => ({ axisId: id, length })) },
+]
 
 interface CropParameters {
   readonly displayAxes: readonly [string, string]
@@ -469,27 +507,22 @@ const inferCropDescriptor = (
   ) {
     throw invalidInput('Crop region is outside the selected axes')
   }
+  const axes = source.axes.map((entry) => {
+    if (entry.id === horizontal.id) return croppedAxis(entry, parameters.x, parameters.width)
+    if (entry.id === vertical.id) return croppedAxis(entry, parameters.y, parameters.height)
+    return entry
+  })
   return normalizeScientificDatasetDescriptor({
     ...source,
-    axes: source.axes.map((entry) => {
-      if (entry.id === horizontal.id) return croppedAxis(entry, parameters.x, parameters.width)
-      if (entry.id === vertical.id) return croppedAxis(entry, parameters.y, parameters.height)
-      return entry
+    axes,
+    levels: levelZero(axes),
+    spatialReference: derivedSpatialReference(source, axes, {
+      keepNoData: true,
+      regrid: new Map([
+        [horizontal.id, { start: parameters.x, scale: 1 }],
+        [vertical.id, { start: parameters.y, scale: 1 }],
+      ]),
     }),
-    levels: [
-      {
-        level: 0,
-        axisLengths: source.axes.map((entry) => ({
-          axisId: entry.id,
-          length:
-            entry.id === horizontal.id
-              ? parameters.width
-              : entry.id === vertical.id
-                ? parameters.height
-                : entry.length,
-        })),
-      },
-    ],
     metadata: {
       ...(source.metadata ?? {}),
       analysisOperation: analysisCropOperationId,
@@ -517,6 +550,7 @@ const twoDimensionalDescriptor = (
   displayAxes: readonly [string, string],
   sampleType: RasterSampleType,
   operation: string,
+  keepNoData: boolean,
 ): NormalizedScientificDatasetDescriptor => {
   assertLevelZero(source)
   const axes = displayAxes.map((id) => axis(source, id))
@@ -525,10 +559,9 @@ const twoDimensionalDescriptor = (
     axes,
     sampleType,
     components: source.components,
-    levels: [
-      { level: 0, axisLengths: axes.map((entry) => ({ axisId: entry.id, length: entry.length })) },
-    ],
-    ...(source.noDataValue === undefined ? {} : { noDataValue: source.noDataValue }),
+    levels: levelZero(axes),
+    ...(keepNoData ? { noDataValue: source.noDataValue } : {}),
+    spatialReference: derivedSpatialReference(source, axes, { keepNoData }),
     metadata: { ...(source.metadata ?? {}), analysisOperation: operation },
     capabilities: {
       regionReads: true,
@@ -548,6 +581,7 @@ const inferSliceDescriptor = (
     parameters.displayAxes,
     source.sampleType,
     analysisSliceOperationId,
+    true,
   )
 }
 
@@ -687,41 +721,36 @@ const inferResampleDescriptor = (
   assertLevelZero(source)
   const parameters = resampleParameters(value, source)
   const [horizontalId, verticalId] = parameters.displayAxes
+  const regrid = new Map<string, AxisRegrid>()
   const axes = parameters.displayAxes.map((id, index) => {
     const entry = axis(source, id)
     const length = index === 0 ? parameters.width : parameters.height
     if (length === entry.length) return entry
-    return Object.freeze({
-      ...entry,
+    regrid.set(id, { start: 0, scale: entry.length / length })
+    return movedAxis(
+      entry,
       length,
-      coordinates: resampledCoordinates(entry, length, parameters.kernel),
-      ...(entry.entries === undefined
-        ? {}
-        : {
-            entries: Object.freeze(
-              Array.from({ length }, (_, index) => {
-                const sourceIndex = Math.min(
-                  entry.length - 1,
-                  Math.floor(((index + 0.5) * entry.length) / length),
-                )
-                return entry.entries?.[sourceIndex] ?? {}
-              }),
-            ),
-          }),
-    })
+      resampledCoordinates(entry, length, parameters.kernel),
+      entry.entries &&
+        Array.from({ length }, (_, index) => {
+          const sourceIndex = Math.min(
+            entry.length - 1,
+            Math.floor(((index + 0.5) * entry.length) / length),
+          )
+          return entry.entries?.[sourceIndex] ?? {}
+        }),
+    )
   })
+  const keepNoData = parameters.outputSampleType === 'preserve'
   const sampleType = outputRasterSampleType(source.sampleType, parameters.outputSampleType)
   return normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes,
     sampleType,
     components: source.components,
-    levels: [
-      { level: 0, axisLengths: axes.map((entry) => ({ axisId: entry.id, length: entry.length })) },
-    ],
-    ...(parameters.outputSampleType === 'preserve' && source.noDataValue !== undefined
-      ? { noDataValue: source.noDataValue }
-      : {}),
+    levels: levelZero(axes),
+    ...(keepNoData ? { noDataValue: source.noDataValue } : {}),
+    spatialReference: derivedSpatialReference(source, axes, { keepNoData, regrid }),
     metadata: {
       ...(source.metadata ?? {}),
       analysisOperation: analysisResampleOperationId,
@@ -789,15 +818,13 @@ const inferProjectionDescriptor = (
   value: OperationJsonValue,
 ): NormalizedScientificDatasetDescriptor => {
   const parameters = projectionParameters(value, source)
-  const sampleType = outputRasterSampleType(source.sampleType, parameters.outputSampleType)
-  const descriptor = twoDimensionalDescriptor(
+  return twoDimensionalDescriptor(
     source,
     parameters.displayAxes,
-    sampleType,
+    outputRasterSampleType(source.sampleType, parameters.outputSampleType),
     analysisProjectionOperationId,
+    parameters.outputSampleType === 'preserve',
   )
-  if (parameters.outputSampleType === 'preserve') return descriptor
-  return normalizeScientificDatasetDescriptor({ ...descriptor, noDataValue: undefined })
 }
 
 type ThresholdMode =
@@ -854,10 +881,16 @@ const thresholdParameters = (
     assertLevelZero(source)
     if (component >= source.components.length)
       throw invalidInput('Threshold component is unavailable')
-    if (source.sampleType === 'uint64') {
+    if (source.sampleType === 'uint64' || source.sampleType === 'int64') {
+      const unsigned = source.sampleType === 'uint64'
       for (const boundary of [threshold, minimum, maximum]) {
-        if (boundary !== undefined && (!Number.isSafeInteger(boundary) || boundary < 0)) {
-          throw invalidInput('uint64 threshold boundaries must be non-negative safe integers')
+        if (
+          boundary !== undefined &&
+          (!Number.isSafeInteger(boundary) || (unsigned && boundary < 0))
+        ) {
+          throw invalidInput(
+            `${source.sampleType} threshold boundaries must be ${unsigned ? 'non-negative ' : ''}safe integers`,
+          )
         }
       }
     }
@@ -879,6 +912,8 @@ const inferThresholdDescriptor = (
   thresholdParameters(value, source)
   return normalizeScientificDatasetDescriptor({
     ...source,
+    levels: levelZero(source.axes),
+    spatialReference: derivedSpatialReference(source, source.axes, { keepNoData: false }),
     sampleType: 'uint8',
     components: [{ id: 'mask', name: 'Threshold mask', kind: 'scalar' }],
     metadata: {
@@ -953,10 +988,10 @@ const inferGaussianBlurDescriptor = (
     parameters.displayAxes,
     'float32',
     analysisGaussianBlurOperationId,
+    false,
   )
   return normalizeScientificDatasetDescriptor({
     ...plane,
-    sampleType: 'float32',
     components: [
       {
         id: component.id,
@@ -966,10 +1001,8 @@ const inferGaussianBlurDescriptor = (
         ...(component.color === undefined ? {} : { color: component.color }),
       },
     ],
-    noDataValue: undefined,
     metadata: {
-      ...(source.metadata ?? {}),
-      analysisOperation: analysisGaussianBlurOperationId,
+      ...plane.metadata,
       gaussianSigmaPixels: parameters.sigma,
       gaussianRadiusPixels: parameters.radius,
       gaussianBoundary: parameters.boundary,
@@ -1166,17 +1199,8 @@ export const analysisDatasetOperationDefinitions: readonly OperationDefinition[]
 const numericSampleType = (sampleType: RasterSampleType): NumericSampleType =>
   sampleType === 'float16' ? 'float32' : sampleType
 
-const allocateNumericArray = (sampleType: NumericSampleType, length: number): NumericArray => {
-  if (sampleType === 'uint8') return new Uint8Array(length)
-  if (sampleType === 'uint16') return new Uint16Array(length)
-  if (sampleType === 'uint32') return new Uint32Array(length)
-  if (sampleType === 'uint64') return new BigUint64Array(length)
-  if (sampleType === 'int8') return new Int8Array(length)
-  if (sampleType === 'int16') return new Int16Array(length)
-  if (sampleType === 'int32') return new Int32Array(length)
-  if (sampleType === 'float32') return new Float32Array(length)
-  return new Float64Array(length)
-}
+const isBigIntArray = (data: NumericArray): data is BigUint64Array | BigInt64Array =>
+  data instanceof BigUint64Array || data instanceof BigInt64Array
 
 const numericValue = (
   tile: NumericTile,
@@ -1185,22 +1209,23 @@ const numericValue = (
   component: number,
 ): number | bigint => {
   const value = tile.data[numericTileSampleOffset(tile, x, y, component)]
-  return value ?? (tile.data instanceof BigUint64Array ? 0n : 0)
+  return value ?? (isBigIntArray(tile.data) ? 0n : 0)
+}
+
+const exactNumber = (value: bigint): number => {
+  const result = Number(value)
+  if (!Number.isSafeInteger(result))
+    throw invalidInput('64-bit value exceeds exact numeric conversion')
+  return result
 }
 
 const setNumericValue = (data: NumericArray, index: number, value: number | bigint): void => {
-  if (data instanceof BigUint64Array) {
-    if (typeof value !== 'bigint') throw invalidInput('Expected an exact uint64 value')
+  if (isBigIntArray(data)) {
+    if (typeof value !== 'bigint') throw invalidInput('Expected an exact 64-bit value')
     data[index] = value
     return
   }
-  if (typeof value !== 'number') {
-    if (value > BigInt(Number.MAX_SAFE_INTEGER))
-      throw invalidInput('uint64 value exceeds exact numeric conversion')
-    data[index] = Number(value)
-    return
-  }
-  data[index] = value
+  data[index] = typeof value === 'number' ? value : exactNumber(value)
 }
 
 const packedTile = (
@@ -1216,15 +1241,7 @@ const packedTile = (
 ): NumericTile => {
   const elements = request.width * request.height * components
   if (!Number.isSafeInteger(elements)) throw invalidInput('Numeric output tile is too large')
-  const bytesPerElement =
-    sampleType === 'uint8' || sampleType === 'int8'
-      ? 1
-      : sampleType === 'uint16' || sampleType === 'int16'
-        ? 2
-        : sampleType === 'uint64' || sampleType === 'float64'
-          ? 8
-          : 4
-  if (elements * bytesPerElement > maxTileBytes) {
+  if (elements * numericSampleBytes(sampleType) > maxTileBytes) {
     throw invalidInput('Analysis output tile exceeds maxTileBytes')
   }
   const data = allocateNumericArray(sampleType, elements)
@@ -1242,27 +1259,51 @@ const packedTile = (
   })
 }
 
+/** Derived datasets declare interleaved tiles. A reader or direct source may emit planar ones. */
+const interleavedTile = (tile: NumericTile, maxTileBytes: number): NumericTile => {
+  if (tile.layout === 'interleaved') return tile
+  if (tile.componentCount === 1) {
+    const { planeStrideElements: _planeStrideElements, ...plane } = tile
+    return Object.freeze({ ...plane, layout: 'interleaved' as const })
+  }
+  try {
+    const output = packedTile(tile, tile.sampleType, tile.componentCount, maxTileBytes)
+    let index = 0
+    for (let y = 0; y < tile.height; y += 1) {
+      for (let x = 0; x < tile.width; x += 1) {
+        for (let component = 0; component < tile.componentCount; component += 1) {
+          setNumericValue(output.data, index, numericValue(tile, x, y, component))
+          index += 1
+        }
+      }
+    }
+    return output
+  } finally {
+    tile.release()
+  }
+}
+
 const writeTileSample = (
   view: DataView,
   offset: number,
   sampleType: RasterSampleType,
   value: number | bigint,
 ): void => {
-  if (sampleType === 'uint64') {
-    if (typeof value !== 'bigint') {
-      if (!Number.isSafeInteger(value) || value < 0)
-        throw invalidInput('Invalid uint64 output sample')
-      view.setBigUint64(offset, BigInt(value), false)
-    } else view.setBigUint64(offset, value, false)
+  if (sampleType === 'uint64' || sampleType === 'int64') {
+    if (typeof value === 'number' && !Number.isSafeInteger(value))
+      throw invalidInput(`Invalid ${sampleType} output sample`)
+    const exact = BigInt(value)
+    if (sampleType === 'int64') view.setBigInt64(offset, exact, false)
+    else if (exact < 0n) throw invalidInput('Invalid uint64 output sample')
+    else view.setBigUint64(offset, exact, false)
     return
   }
-  if (typeof value !== 'number') {
-    if (value > BigInt(Number.MAX_SAFE_INTEGER))
-      throw invalidInput('uint64 output conversion is inexact')
-    writeRasterSample(view, offset, sampleType, Number(value))
-    return
-  }
-  writeRasterSample(view, offset, sampleType, value)
+  writeRasterSample(
+    view,
+    offset,
+    sampleType,
+    typeof value === 'number' ? value : exactNumber(value),
+  )
 }
 
 const tileToRasterBlock = (tile: NumericTile, sampleType: RasterSampleType): RasterBlock => {
@@ -1322,9 +1363,12 @@ const operationDataset = (
       layout: 'interleaved' as const,
       supportedTargetSampleTypes: Object.freeze([nativeType]),
     }),
-    async *readNumericTiles(input: Readonly<NumericTileReadRequest>): AsyncGenerator<NumericTile> {
-      const request = normalizeScientificPlaneReadRequest(descriptor, input)
-      if (input.targetSampleType !== undefined && input.targetSampleType !== nativeType) {
+    async *readNumericTiles({
+      targetSampleType,
+      ...plane
+    }: Readonly<NumericTileReadRequest>): AsyncGenerator<NumericTile> {
+      const request = normalizeScientificPlaneReadRequest(descriptor, plane)
+      if (targetSampleType !== undefined && targetSampleType !== nativeType) {
         throw invalidInput(`Derived dataset supports native ${nativeType} tiles only`)
       }
       for (let y = request.y; y < request.y + request.height; y += tileHeight) {
@@ -1611,7 +1655,11 @@ const cropDataset = (
         x: request.x + xOffset,
         y: request.y + yOffset,
       })
-      return rebaseTile(tile, request.x, request.y)
+      return rebaseTile(
+        interleavedTile(tile, context.runtime.limits.maxTileBytes),
+        request.x,
+        request.y,
+      )
     },
     context.tileWidth,
     context.tileHeight,
@@ -1630,7 +1678,13 @@ const sliceDataset = (
   return operationDataset(
     descriptor,
     async (request) =>
-      context.readSourceTile(source, { ...request, fixedIndices: parameters.fixedIndices }),
+      interleavedTile(
+        await context.readSourceTile(source, {
+          ...request,
+          fixedIndices: parameters.fixedIndices,
+        }),
+        context.runtime.limits.maxTileBytes,
+      ),
     context.tileWidth,
     context.tileHeight,
     identity,
@@ -1651,6 +1705,7 @@ const resampleDataset = (
   const sourceWidth = axis(source.descriptor, parameters.displayAxes[0]).length
   const sourceHeight = axis(source.descriptor, parameters.displayAxes[1]).length
   const targetType = numericSampleType(descriptor.sampleType)
+  const missing = componentMarkers(source.descriptor)
   return operationDataset(
     descriptor,
     async (request) => {
@@ -1701,12 +1756,13 @@ const resampleDataset = (
             const x1 = Math.max(0, Math.min(sourceWidth - 1, x0 + 1))
             const wx = Math.max(0, Math.min(1, positionX - Math.floor(positionX)))
             for (let component = 0; component < input.componentCount; component += 1) {
+              const marker = componentMarker(missing, component)
               let outputValue: number | bigint
               if (parameters.kernel === 'nearest') {
                 outputValue = numericValue(input, nearestX - sourceX, nearestY - sourceY, component)
                 if (
                   parameters.outputSampleType !== 'preserve' &&
-                  !usableValue(outputValue, source.descriptor.noDataValue)
+                  !usableSample(outputValue, marker)
                 ) {
                   outputValue = Number.NaN
                 }
@@ -1730,19 +1786,19 @@ const resampleDataset = (
                 let weighted = 0
                 let weight = 0
                 let invalid = false
-                if (usableValue(topLeft, source.descriptor.noDataValue)) {
+                if (usableSample(topLeft, marker)) {
                   weighted += topLeft * topLeftWeight
                   weight += topLeftWeight
                 } else invalid = true
-                if (usableValue(topRight, source.descriptor.noDataValue)) {
+                if (usableSample(topRight, marker)) {
                   weighted += topRight * topRightWeight
                   weight += topRightWeight
                 } else invalid = true
-                if (usableValue(bottomLeft, source.descriptor.noDataValue)) {
+                if (usableSample(bottomLeft, marker)) {
                   weighted += bottomLeft * bottomLeftWeight
                   weight += bottomLeftWeight
                 } else invalid = true
-                if (usableValue(bottomRight, source.descriptor.noDataValue)) {
+                if (usableSample(bottomRight, marker)) {
                   weighted += bottomRight * bottomRightWeight
                   weight += bottomRightWeight
                 } else invalid = true
@@ -1768,6 +1824,17 @@ const resampleDataset = (
     context.tileHeight,
     identity,
   )
+}
+
+const componentMarkers = (
+  descriptor: NormalizedScientificDatasetDescriptor,
+): readonly SampleNoData[] =>
+  descriptor.components.map((_, component) => sampleNoData(descriptor, component))
+
+const componentMarker = (missing: readonly SampleNoData[], component: number): SampleNoData => {
+  const marker = missing[component]
+  if (marker === undefined) throw invalidInput('Dataset component is unavailable')
+  return marker
 }
 
 const thresholdBoundary = (value: number | bigint, boundary: number): number | bigint =>
@@ -1826,6 +1893,7 @@ const thresholdTileKernel = (maxTileBytes: number): OperationTileKernel =>
     async execute(request: Readonly<OperationTileKernelRequest>): Promise<OperationOwnedOutput> {
       request.signal.throwIfAborted()
       const parameters = thresholdParameters(request.parameters, request.sourceDescriptor)
+      const marker = sampleNoData(request.sourceDescriptor, parameters.component)
       const output = packedTile(request.outputRegion, 'uint8', 1, maxTileBytes)
       if (!(output.data instanceof Uint8Array)) {
         throw invalidInput('Threshold output allocation must be uint8')
@@ -1835,7 +1903,7 @@ const thresholdTileKernel = (maxTileBytes: number): OperationTileKernel =>
         for (let x = 0; x < request.outputRegion.width; x += 1) {
           const index = y * request.outputRegion.width + x
           const sample = numericValue(request.sourceTile, x, y, parameters.component)
-          output.data[index] = usableValue(sample, request.sourceDescriptor.noDataValue)
+          output.data[index] = usableSample(sample, marker)
             ? thresholdMatches(sample, parameters)
               ? 1
               : 0
@@ -1933,6 +2001,7 @@ const gaussianBlurTileKernel = (maxTileBytes: number): OperationTileKernel =>
       const parameters = gaussianBlurParameters(request.parameters, request.sourceDescriptor)
       const sourceWidth = axis(request.sourceDescriptor, parameters.displayAxes[0]).length
       const sourceHeight = axis(request.sourceDescriptor, parameters.displayAxes[1]).length
+      const marker = sampleNoData(request.sourceDescriptor, parameters.component)
       const kernel = gaussianKernel(parameters.sigma, parameters.radius)
       const radius = parameters.radius
       const expandedHeight = request.outputRegion.height + radius * 2
@@ -1980,10 +2049,7 @@ const gaussianBlurTileKernel = (maxTileBytes: number): OperationTileKernel =>
                     mappedRow - request.sourceRegion.y,
                     parameters.component,
                   )
-            if (
-              typeof sample !== 'number' ||
-              !usableValue(sample, request.sourceDescriptor.noDataValue)
-            ) {
+            if (typeof sample !== 'number' || !usableSample(sample, marker)) {
               invalid = true
               continue
             }
@@ -2033,17 +2099,6 @@ const gaussianBlurTileKernel = (maxTileBytes: number): OperationTileKernel =>
     },
   })
 
-const usableValue = (value: number | bigint, noDataValue: number | undefined): boolean => {
-  if (typeof value === 'bigint') {
-    return (
-      noDataValue === undefined ||
-      !Number.isSafeInteger(noDataValue) ||
-      value !== BigInt(noDataValue)
-    )
-  }
-  return Number.isFinite(value) && (noDataValue === undefined || value !== noDataValue)
-}
-
 const integerOutputRange = (
   data: NumericArray,
 ): readonly [minimum: number, maximum: number] | null => {
@@ -2066,6 +2121,8 @@ const projectionDataset = (
   const descriptor = inferProjectionDescriptor(source.descriptor, value)
   const reductionLength = axis(source.descriptor, parameters.reductionAxis).length
   const targetType = numericSampleType(descriptor.sampleType)
+  const missing = componentMarkers(source.descriptor)
+  const outputMissing = componentMarkers(descriptor)
   return operationDataset(
     descriptor,
     async (request) => {
@@ -2086,7 +2143,7 @@ const projectionDataset = (
         sampleCount *
         (Uint32Array.BYTES_PER_ELEMENT +
           (parameters.invalidPolicy === 'propagate' ? Uint8Array.BYTES_PER_ELEMENT : 0) +
-          (output.data instanceof BigUint64Array ? 0 : Float64Array.BYTES_PER_ELEMENT))
+          (isBigIntArray(output.data) ? 0 : Float64Array.BYTES_PER_ELEMENT))
       return context.runtime.withOperationWorkingBytes(
         scratchBytes,
         {
@@ -2097,8 +2154,9 @@ const projectionDataset = (
           const counts = new Uint32Array(sampleCount)
           const invalid =
             parameters.invalidPolicy === 'propagate' ? new Uint8Array(sampleCount) : undefined
-          const numericAccumulator =
-            output.data instanceof BigUint64Array ? undefined : new Float64Array(sampleCount)
+          const numericAccumulator = isBigIntArray(output.data)
+            ? undefined
+            : new Float64Array(sampleCount)
           if (numericAccumulator !== undefined)
             numericAccumulator.fill(
               parameters.mode === 'min'
@@ -2126,13 +2184,13 @@ const projectionDataset = (
                   for (let component = 0; component < tile.componentCount; component += 1) {
                     const index = (y * request.width + x) * tile.componentCount + component
                     const sample = numericValue(tile, x, y, component)
-                    if (!usableValue(sample, source.descriptor.noDataValue)) {
+                    if (!usableSample(sample, componentMarker(missing, component))) {
                       if (invalid !== undefined) invalid[index] = 1
                       continue
                     }
-                    if (output.data instanceof BigUint64Array) {
+                    if (isBigIntArray(output.data)) {
                       if (typeof sample !== 'bigint')
-                        throw invalidInput('Projection changed uint64 semantics')
+                        throw invalidInput('Projection changed 64-bit semantics')
                       if (
                         counts[index] === 0 ||
                         (parameters.mode === 'min'
@@ -2162,33 +2220,31 @@ const projectionDataset = (
           }
           for (let index = 0; index < sampleCount; index += 1) {
             if (invalid?.[index] === 1 || counts[index] === 0) {
-              const missing = descriptor.noDataValue
-              if (output.data instanceof BigUint64Array) {
-                if (missing === undefined || !Number.isSafeInteger(missing) || missing < 0) {
+              const marker = componentMarker(outputMissing, index % outputMissing.length)
+              if (isBigIntArray(output.data)) {
+                const empty = marker.exactSample ?? marker.exactSpatial
+                if (empty === undefined || (output.data instanceof BigUint64Array && empty < 0n)) {
                   throw invalidInput(
                     'Integer projection needs an exactly representable noDataValue for empty output',
                   )
                 }
-                output.data[index] = BigInt(missing)
+                output.data[index] = empty
               } else {
+                const empty = Number.isNaN(marker.sample) ? marker.spatial : marker.sample
                 const range = integerOutputRange(output.data)
-                if (range !== null) {
-                  if (
-                    missing === undefined ||
-                    !Number.isSafeInteger(missing) ||
-                    missing < range[0] ||
-                    missing > range[1]
-                  ) {
-                    throw invalidInput(
-                      'Integer projection needs an exactly representable noDataValue for empty output',
-                    )
-                  }
-                  output.data[index] = missing
-                } else output.data[index] = missing ?? Number.NaN
+                if (
+                  range !== null &&
+                  (!Number.isSafeInteger(empty) || empty < range[0] || empty > range[1])
+                ) {
+                  throw invalidInput(
+                    'Integer projection needs an exactly representable noDataValue for empty output',
+                  )
+                }
+                output.data[index] = empty
               }
               continue
             }
-            if (output.data instanceof BigUint64Array) continue
+            if (isBigIntArray(output.data)) continue
             const accumulated = numericAccumulator?.[index] ?? Number.NaN
             output.data[index] =
               parameters.mode === 'mean' ? accumulated / (counts[index] ?? 1) : accumulated
@@ -2263,7 +2319,9 @@ const costEstimate = (
           sampleCount *
           (Uint32Array.BYTES_PER_ELEMENT +
             (parameters.invalidPolicy === 'propagate' ? Uint8Array.BYTES_PER_ELEMENT : 0) +
-            (outputDescriptor.sampleType === 'uint64' ? 0 : Float64Array.BYTES_PER_ELEMENT))
+            (outputDescriptor.sampleType === 'uint64' || outputDescriptor.sampleType === 'int64'
+              ? 0
+              : Float64Array.BYTES_PER_ELEMENT))
       }
     }
   } catch {

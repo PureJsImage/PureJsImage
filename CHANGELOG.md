@@ -39,6 +39,23 @@ All notable changes to PureJsImage are documented in this file.
   ([#109](https://github.com/PureJsImage/PureJsImage/issues/109)). Recheck
   saved image coordinates, regions and transforms from 0.28.0 or earlier.
   SpectrumStream detector coordinates stay the same.
+- Move the map transform and bounds when the analysis operations crop a GeoTIFF or another
+  map. Version 0.28.0 kept the origin of the full map. Recheck
+  map coordinates computed from crops.
+- Keep the map transform through slice, resample, projection, blur and connected-component
+  labels. It is dropped when a slice or projection removes a map axis.
+- Keep source sample numbers when cropping an axis without calibration. The cropped axis is
+  now `linear` with step 1 and has no unit.
+- Leave missing samples out of statistics, histograms, profiles, blur and labels when the
+  marker is in the map metadata, differs between components or is a decimal stored as float32.
+  Threshold masks no longer carry the source markers.
+- Run analysis operations on datasets that use NaN for missing data, such as GRIB2.
+- Merge signed 64-bit tiles, accept planar tiles in crop and slice, and measure
+  derived float64 datasets.
+- Give the same sampled percentiles for every tile size. Values change slightly when the
+  selection is larger than `percentileMaxSamples`.
+- Read HDR images as float32 with `createImageCodecScientificReader()`, and read regions
+  of QOI images.
 
 ### Documentation
 

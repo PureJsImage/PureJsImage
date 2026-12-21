@@ -16,6 +16,8 @@ This document defines the implemented boundary of the first-party QOI codec.
 - [x] `QOI_OP_RGB`
 - [x] `QOI_OP_RGBA`
 - [x] Sequential bounded-row output
+- [x] Region decode. Every row up to the end of the file is still read, because each pixel
+  depends on the ones before it.
 
 ## Encode
 

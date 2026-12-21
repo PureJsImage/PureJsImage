@@ -5,7 +5,7 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../limits.ts'
 import { resolveLimits, validateImageDimensions, validateInputSize } from '../limits.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
-import type { RasterBlock, RasterFormat } from '../raster.ts'
+import { type RasterBlock, type RasterFormat, rasterSampleBytes } from '../raster.ts'
 import {
   bindImageSourceSignal,
   type ImageSource,
@@ -62,7 +62,7 @@ interface FrameDescription {
 
 type CanonicalPixelFormat = Extract<
   PixelFormat,
-  'gray8' | 'rgb8' | 'rgba8' | 'gray16' | 'rgb16' | 'rgba16'
+  'gray8' | 'rgb8' | 'rgba8' | 'gray16' | 'rgb16' | 'rgba16' | 'grayf32' | 'rgbf32' | 'rgbaf32'
 >
 
 const grayComponents: readonly ScientificComponentDescriptor[] = Object.freeze([
@@ -77,7 +77,7 @@ const rgbaComponents: readonly ScientificComponentDescriptor[] = Object.freeze([
   ...rgbComponents,
   Object.freeze({ id: 'alpha', name: 'Alpha', kind: 'alpha' }),
 ])
-const rasterFormat = (channels: number, sampleType: 'uint8' | 'uint16'): RasterFormat =>
+const rasterFormat = (channels: number, sampleType: 'uint8' | 'uint16' | 'float32'): RasterFormat =>
   Object.freeze({ sampleType, channels, planar: false })
 const rasterFormats = Object.freeze({
   gray8: rasterFormat(1, 'uint8'),
@@ -86,10 +86,13 @@ const rasterFormats = Object.freeze({
   gray16: rasterFormat(1, 'uint16'),
   rgb16: rasterFormat(3, 'uint16'),
   rgba16: rasterFormat(4, 'uint16'),
+  grayf32: rasterFormat(1, 'float32'),
+  rgbf32: rasterFormat(3, 'float32'),
+  rgbaf32: rasterFormat(4, 'float32'),
 })
 
 const pixelBytesPerPixel = (format: CanonicalPixelFormat) =>
-  rasterFormats[format].channels * (format.endsWith('16') ? 2 : 1)
+  rasterFormats[format].channels * rasterSampleBytes(rasterFormats[format].sampleType)
 
 const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
   sourceSessionStart in source &&
@@ -97,12 +100,16 @@ const isSessionManagedSource = (source: ImageSource): source is SessionManagedSo
   sourceSessionEnd in source &&
   typeof source[sourceSessionEnd] === 'function'
 
+const isCanonicalPixelFormat = (format: PixelFormat): format is CanonicalPixelFormat =>
+  format in rasterFormats
+
+// Pixels and raster blocks both store big-endian samples, so every listed format needs no
+// conversion. Only PNG promises native 16-bit samples without display color conversion.
 const canonicalPixelFormat = (format: PixelFormat, codec: ImageCodec): CanonicalPixelFormat => {
-  if (codec.format === 'png' && (format === 'gray16' || format === 'rgb16' || format === 'rgba16'))
+  if (isCanonicalPixelFormat(format) && (codec.format === 'png' || !format.endsWith('16')))
     return format
-  if (format === 'gray8' || format === 'rgb8' || format === 'rgba8') return format
   throw unsupportedOperation(
-    `Scientific codec adapter ${codec.format} requires gray8, rgb8, or rgba8 decoder output; received ${format}`,
+    `Scientific codec adapter ${codec.format} cannot read ${format} pixels`,
   )
 }
 

@@ -1146,11 +1146,9 @@ const parseDescriptor = (
   }
 
   let noDataValue: number | undefined
-  if (input.noDataValue !== undefined) {
-    if (
-      typeof input.noDataValue !== 'number' ||
-      (!Number.isFinite(input.noDataValue) && !Number.isNaN(input.noDataValue))
-    ) {
+  if (input.noDataValue === 'NaN') noDataValue = Number.NaN
+  else if (input.noDataValue !== undefined) {
+    if (typeof input.noDataValue !== 'number' || Math.abs(input.noDataValue) === Infinity) {
       throw invalidInput('Scientific dataset noDataValue must be finite or NaN')
     }
     noDataValue = input.noDataValue
@@ -1185,7 +1183,10 @@ export const validateScientificDatasetDescriptor = (value: unknown): void => {
   parseDescriptor(value, 'validate')
 }
 
-/** Validate and copy the descriptor once into frozen, normalized plain data. */
+/**
+ * Validate and copy the descriptor once into frozen, normalized plain data. JSON has no NaN, so
+ * a serialized descriptor may spell a NaN `noDataValue` as the string `NaN`.
+ */
 export const normalizeScientificDatasetDescriptor = (
   value: unknown,
 ): NormalizedScientificDatasetDescriptor => parseDescriptor(value, 'normalize')

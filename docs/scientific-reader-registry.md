@@ -53,9 +53,10 @@ const science = createScientificLibrary({
 
 The base scientific entry also exports `createImageCodecScientificReader({ descriptor, codec,
 limits })` for applications that deliberately adapt another registered codec. The adapter exposes
-`gray8`, `rgb8`, and `rgba8` pixels as canonical uint8 raster blocks without copying their backing
-data. The PNG reader also preserves 16-bit grayscale, RGB and RGBA data. It skips display
-color conversion for these samples and returns big-endian uint16 values.
+`gray8`, `rgb8`, and `rgba8` pixels as canonical uint8 raster blocks, and `grayf32`, `rgbf32`, and
+`rgbaf32` pixels as float32, without copying their backing data. The PNG reader also preserves
+16-bit grayscale, RGB and RGBA data. It skips display color conversion for these samples and
+returns big-endian uint16 values.
 Selectable frames become separate `frame-N` datasets. Selectable resolution levels remain
 levels within each frame dataset. A codec's metadata-only frame count and decode-time scaling
 shortcuts do not create selectable scientific coordinates.

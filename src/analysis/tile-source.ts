@@ -20,6 +20,8 @@ import type {
   NumericTileSource,
 } from '../scientific/numeric-tile.ts'
 import {
+  allocateNumericArray,
+  numericSampleBytes,
   numericTileSourceDirectSupports,
   numericTileRetainedBytes,
   numericTileSampleOffset,
@@ -77,25 +79,11 @@ const normalizeScientificTileAddress = (
   })
 }
 
-const allocateNumericArray = (sampleType: NumericSampleType, length: number): NumericArray => {
-  if (sampleType === 'uint8') return new Uint8Array(length)
-  if (sampleType === 'uint16') return new Uint16Array(length)
-  if (sampleType === 'uint32') return new Uint32Array(length)
-  if (sampleType === 'uint64') return new BigUint64Array(length)
-  if (sampleType === 'int8') return new Int8Array(length)
-  if (sampleType === 'int16') return new Int16Array(length)
-  if (sampleType === 'int32') return new Int32Array(length)
-  if (sampleType === 'float32') return new Float32Array(length)
-  return new Float64Array(length)
-}
-
-const numericValue = (data: NumericArray, index: number): number | bigint => {
-  if (data instanceof BigUint64Array) return data[index] ?? 0n
-  return data[index] ?? 0
-}
+const numericValue = (data: NumericArray, index: number): number | bigint =>
+  data[index] ?? (data instanceof BigUint64Array || data instanceof BigInt64Array ? 0n : 0)
 
 const setNumericValue = (data: NumericArray, index: number, value: number | bigint): void => {
-  if (data instanceof BigUint64Array) {
+  if (data instanceof BigUint64Array || data instanceof BigInt64Array) {
     if (typeof value !== 'bigint') throw invalidInput('Numeric tile merge changed bigint semantics')
     data[index] = value
     return
@@ -138,15 +126,6 @@ const packedTile = (
   })
 }
 
-const sampleBytes = (sampleType: NumericSampleType): number =>
-  sampleType === 'uint8' || sampleType === 'int8'
-    ? 1
-    : sampleType === 'uint16' || sampleType === 'int16'
-      ? 2
-      : sampleType === 'uint64' || sampleType === 'float64'
-        ? 8
-        : 4
-
 const checkedProduct = (values: readonly number[], label: string): number => {
   let result = 1
   for (const value of values) {
@@ -171,7 +150,7 @@ const packedTileBytes = (
   componentCount: number,
 ): number => {
   return checkedProduct(
-    [address.width, address.height, componentCount, sampleBytes(sampleType)],
+    [address.width, address.height, componentCount, numericSampleBytes(sampleType)],
     'Tile byte estimate',
   )
 }
@@ -559,6 +538,7 @@ const isNumericArray = (value: unknown): value is NumericArray =>
   value instanceof Uint16Array ||
   value instanceof Uint32Array ||
   value instanceof BigUint64Array ||
+  value instanceof BigInt64Array ||
   value instanceof Int8Array ||
   value instanceof Int16Array ||
   value instanceof Int32Array ||
@@ -581,6 +561,7 @@ const isNumericTile = (value: unknown): value is NumericTile =>
     value.sampleType === 'uint16' ||
     value.sampleType === 'uint32' ||
     value.sampleType === 'uint64' ||
+    value.sampleType === 'int64' ||
     value.sampleType === 'int8' ||
     value.sampleType === 'int16' ||
     value.sampleType === 'int32' ||

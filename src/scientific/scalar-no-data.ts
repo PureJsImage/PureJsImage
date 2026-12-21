@@ -7,13 +7,32 @@ export interface ScalarNoData {
   readonly spatial: number
 }
 
+/** Markers for samples kept in native storage. 64-bit samples never compare as rounded numbers. */
+export interface SampleNoData extends ScalarNoData {
+  readonly exactSample?: bigint | undefined
+  readonly exactSpatial?: bigint | undefined
+}
+
+type NoDataDescriptor = Pick<
+  ScientificDatasetDescriptor,
+  'sampleType' | 'noDataValue' | 'levels' | 'spatialReference'
+>
+
+const spatialMarker = (
+  descriptor: NoDataDescriptor,
+  level: number,
+  component: number,
+): number | string | undefined => {
+  const noData =
+    descriptor.levels?.find((item) => item.level === level)?.spatialReference?.noData ??
+    descriptor.spatialReference?.noData
+  return noData?.kind === 'scalar' ? noData.value : noData?.values[component]
+}
+
 // A decimal header value must compare at the precision of the stored samples.
 // NaN never matches a finite sample when no marker is declared.
 export const scalarNoData = (
-  descriptor: Pick<
-    ScientificDatasetDescriptor,
-    'sampleType' | 'noDataValue' | 'levels' | 'spatialReference'
-  >,
+  descriptor: NoDataDescriptor,
   level?: number,
   component = 0,
 ): ScalarNoData => {
@@ -28,16 +47,33 @@ export const scalarNoData = (
     }
     return value
   }
-  const spatial =
-    level === undefined
-      ? undefined
-      : (descriptor.levels?.find((item) => item.level === level)?.spatialReference?.noData ??
-        descriptor.spatialReference?.noData)
   return {
     sample: marker(descriptor.noDataValue),
-    spatial: marker(spatial?.kind === 'scalar' ? spatial.value : spatial?.values[component]),
+    spatial: marker(level === undefined ? undefined : spatialMarker(descriptor, level, component)),
   }
 }
 
 export const usableScalar = (value: number, missing: ScalarNoData): boolean =>
   Number.isFinite(value) && value !== missing.sample && value !== missing.spatial
+
+const exactMarker = (input: number | string | undefined): bigint | undefined => {
+  if (typeof input === 'number') return Number.isSafeInteger(input) ? BigInt(input) : undefined
+  const digits = input?.trim()
+  return digits && /^[+-]?\d{1,20}$/u.test(digits) ? BigInt(digits) : undefined
+}
+
+/** Markers of one component at level zero, for operations that read native tiles. */
+export const sampleNoData = (descriptor: NoDataDescriptor, component: number): SampleNoData => ({
+  ...scalarNoData(descriptor, 0, component),
+  exactSample: exactMarker(descriptor.noDataValue),
+  exactSpatial: exactMarker(spatialMarker(descriptor, 0, component)),
+})
+
+export const usableSample = (value: number | bigint, missing: SampleNoData): boolean =>
+  typeof value === 'bigint'
+    ? value !== missing.exactSample && value !== missing.exactSpatial
+    : usableScalar(value, missing)
+
+/** JSON has no NaN. Descriptors read this spelling back as NaN. */
+export const jsonNoDataValue = (value: number | undefined): number | 'NaN' | undefined =>
+  Number.isNaN(value) ? 'NaN' : value
