@@ -2756,4 +2756,6 @@ and geographic readers separate. Persist only data and verified identities.
 - [x] Share portable inspection, display and native selections across the CLI and website.
       The packed consumers agree on the selected samples and decoded pixels for
       Old Faithful, HeLa, the apple ENVI pair and the Leica LIF stack.
-- [ ] Check bounded inventories, companion binding and explicit local reopening in Science.
+- [x] Check bounded inventories, companion binding and explicit local reopening in Science.
+      The published reader and the local package both reproduced the HeLa
+      and apple values. A mismatched file left the previous specimen open.

@@ -9,11 +9,16 @@ companion, uncertain calibration or unsupported interpretation needs a clear rea
 
 The original file now passes the plane and series checks for
 [#109](https://github.com/PureJsImage/PureJsImage/issues/109).
-Inspection, previews and native export now share the same selection.
-Collection scans, checkpoint recovery and the interactive inspector pass
-locally. The independent acquisitions and CLI replays also pass. Next, test
-the Science handoff. Changes here are unreleased. Use a local archive until a release manager publishes a version
-that includes the new exports. Keep the existing 0.28.0 examples working.
+Inspection, previews and native export share the same selection.
+Collection scans, checkpoint recovery, the website, independent numerical
+checks and the Science handoff pass locally. Start with the
+[packed example](image-inspector.md#install-the-local-build) and compare
+the apple band in all three consumers. Review and CI results belong on
+the three linked pull requests. These changes are unreleased. Keep using
+a local archive until a release includes the new exports.
+After publication, check the installed CLI and exports before replacing
+the local setup in examples. Update the Lab pin and lockfile separately
+after the same examples pass. No current build depends on that step.
 
 All three projects use `codex/inspect-preview-scan` from their own `main`.
 
@@ -81,6 +86,44 @@ worker with the ordinary browser entry and JPEG codec measured 232,320 bytes
 (84,110 gzip) with no scientific, geo or CLI modules. Five new workers on
 the same Chrome page had median startup 17.8 ms and thumbnail time 86.1 ms.
 Each output was 35,236 bytes. These single-machine observations are not CI thresholds.
+
+### Repeat measurements
+
+The same browser worker still used 232,320 bytes (84,110 gzip). Its median
+startup was 17.2 ms and thumbnail time was 86.6 ms. Node took 88 ms. Output
+size and read counts stayed the same. The direct scientific registry
+exercise still used 133,185 bytes for JPEG and 1,768 bytes for WDF. GSF
+fell to 4,122 bytes in three requests and one more four-byte read for a
+height. The new inspector can reuse its prefix, as shown below.
+
+Each row used `openInspection` in a fresh Node process with the installed
+archive. A file-backed source recorded calls, bytes returned and the union
+of byte ranges for each operation. The logical counts in the API agreed
+with the measured source requests. The OS may cache file reads. These
+numbers do not measure traffic to the disk. Peak RSS includes the Node
+runtime, import tracing and all operations in that row.
+
+| Input and output | Inspect reads / bytes | Preview reads / bytes | Distinct preview bytes | Peak RSS (KiB) |
+| --- | ---: | ---: | ---: | ---: |
+| 1,680 × 1,120 JPEG to 480 × 320 | 2 / 67,584 | 2 / 340,598 | 340,598 | 94,712 |
+| 6,000 × 4,000 JPEG to 480 × 320 | 9 / 67,668 | 66 / 17,082,697 | 17,082,697 | 125,692 |
+| HeLa to 300 × 300 | 1 / 2,048 | 20 / 720,000 | 360,000 | 94,184 |
+| Ti dataset 4, frame 0 to 467 × 420 | 552 / 28,707,360 | 2 / 784,560 | 392,280 | 176,284 |
+
+The JPEG metadata ranges covered 65,538 distinct bytes each. The scalar
+rows include a point read before preview, outside the preview counts.
+The Ti point took four reads totaling 404,568 bytes. The percentile range
+and the rendering pass each read the plane. The fixed-range test below
+started with a fresh source. Node loaded JPEG, FLIR and MIRAX candidates
+for the photo, GSF for the surface and NCEM and Velox for Ti. The ordinary
+worker had no discovery imports. The unpacked package grew from 15,108,147
+to 15,287,989 bytes.
+
+After eight warmup sessions, two batches of 100 sessions alternated JPEG
+and HeLa, cancelling half the previews and closing every session. Each
+batch ended with 21 file descriptors, the same as after warmup. With
+explicit GC after each batch, ArrayBuffer storage was 482,021 bytes both
+times. Process peak RSS reached 130 MiB.
 
 ### Velox image coordinates
 
@@ -332,6 +375,111 @@ samples across the four decoded previews. In the larger folder exercise,
 WebKit supplied 20 of 23 files, omitting hidden Zarr metadata. The site
 warns about this. The CLI, Chrome and Firefox received all 23 files.
 
+### Science handoff
+
+Use the [Lab instructions](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/3167b9468cd222b1ee48f5f1b0fd07d8917a3c2e/docs/IMAGING_WORKER.md#review-a-scan-inventory-in-science)
+and the folder recipe above. The viewer uses Node 24.16.0 and Corepack
+pnpm 11.21.0. For a normal checkout run `corepack pnpm install --frozen-lockfile`,
+`corepack pnpm check` and `corepack pnpm dev:science --host 127.0.0.1 --port 4413 --strictPort`.
+Choose **Open files**, select `inventory.json`, choose `apple/square.hdr`
+and supply the two local files. Lab checks inputs before changing specimens.
+The handoff accepts up to 1 MiB of JSON, 256 files and 128 MiB per group.
+Choose a listed native X/Y dataset with same-folder members and full hashes.
+Use the manual reader for other cases.
+
+The published pin passed 652 tests with three skips, 26 quick browser tests
+and the dry runs. All 21 reader and registered browser checks passed. In a
+fresh copy of Lab, imaging, materials-analysis and workspace resolved to
+the same archive as the CLI. The installed MI reader and inspection code
+matched byte for byte. All seven Chromium reader and registered checks,
+including linked EDS, passed on that copy.
+
+Chrome, Firefox and WebKit opened the CLI and website inventories with
+both packages. A missing binary, a same-size substitution and an invalid
+inventory gave actionable errors. Cancelling a 64 MiB control kept the
+previous specimen open. The 300 × 300 HeLa image showed 83.33 nm per pixel
+and the two heights above to display precision. The 64 × 64 apple cube
+has 120 bands. Lab slices 36 and 79 gave 0.90463 and 3.9739 at (8,12),
+matching zero-based bands 35 and 78. Only the packed reader opened
+`image_7.mi`, with the expected 256 × 256 shape and 0.80848 µm reading.
+
+### From a blank directory
+
+The [installation and command examples](image-inspector.md) ran from a
+clean source archive with no sibling checkout. The guide uses ten setup
+lines including the help check. It builds the library, prepares the files
+and installs one tarball outside the project. No global install or manual
+reader choice was needed for these exercises.
+
+| Task | Commands after setup | Observed result |
+| --- | ---: | --- |
+| Extensionless photo and thumbnail | 2 | 1,680 × 1,120, then a 480 × 320 JPEG |
+| Missing apple data and recovery | 4 | Exit 2 for the orphan header, then inspection, a band preview and a native value from the complete pair |
+| Folder and overview | 2 | 15 groups, 12 open, 3 needing attention. Resume reused 12 inspections. |
+
+The binary printed help and kept the legacy WDF fields. Fresh processes
+took 78 ms for the extensionless JPEG, 65 ms for automatic GSF, 62 ms for
+explicit GSF and 112 ms for explicit WDF, including process startup. A
+misspelled flag and an occupied output both returned exit 1 and a bounded
+JSON diagnostic on stderr. The package contained all 138 scientific and
+36 geographic import targets. It takes an explicit band choice to inspect
+the apple data quantitatively. Existing output names must change on
+repeat runs, except when resuming a scan. The guide calls out both steps.
+
+### Local checks and CI impact
+
+Run these from the library after `npm ci`. The browser checks require the
+existing Playwright browsers. The lane typecheck uses the two existing
+benchmark installs described in the [benchmark guide](../benchmark/README.md).
+
+```sh
+npm run check
+npm run test:slow -- --maxWorkers=3
+npm run typecheck:lanes
+npm run browser:test -- browser-tests/packed-browser.pw.ts browser-tests/scientific-value.pw.ts --project=chromium --workers=1
+npm run test:measurement-site -- --workers=2
+```
+
+The fast check passed 7,928 tests with three skips, the generated file
+checks, package types, browser build and examples. The standalone docs
+build produced 243 pages. Both lane checks, both Chromium checks, 229
+slow tests and 108 site tests across the three browser engines passed.
+In the corpus, `npm run check` passed 100 tests and validated 127 sources,
+745 cases and 43 collections. The 16-group offline comparison and optional
+photo passed again against the installed CLI.
+Nine changed test files passed 173 tests each on Node 22.21.1 and 24.16.0.
+Ten focused fast files on Node 26.15.0 with three workers went from 100
+tests in 12.74 s to 101 in 11.52 s. Adding the two new files to that final
+run gave 121 in 11.82 s. The observed difference for those two files was
+0.30 s. Timing varies between runs.
+
+The library adds 26 Node tests and one interaction to the existing site
+suite. With the same built site and two workers, the Chrome `@smoke` run
+went from five tests in 7.5 s to six in 7.8 s. The new interaction checks
+local input, missing data, explicit recovery and the updated CLI snippet.
+Lab adds one unit test and one browser scenario. The corpus adds
+one offline test. The library selector chose the existing full run for
+shared code, including the slow tier, integrations, measurement site and
+browser shards. No new workflow, job, matrix entry, browser install,
+service or dataset download is required. Full corpus checks, stress runs
+and the staged viewer remain local.
+
+**Open optional acquisition.** The rotated world-file test uses a generated
+map. No second real pair with a verified rotated transform and matching
+rights was established. The [corpus review](https://github.com/PureJsImage/PureJsImage-corpus/blob/0cce870446c7d760d81ae0239112904f465926ae/docs/inspection.md#other-candidates)
+lists the unavailable, oversized, duplicate and unsuitable alternatives.
+
+### Local review
+
+All three upstream branches still matched their starting revisions at
+review. The original Lab checkout retained its unrelated local edit. A
+fresh staged install and the CLI package had the same compiled file
+digest as the library used for the comparisons. Only the four inspector
+screenshots and the Science screenshot added binary files. All five
+matched fresh captures. The three diffs passed `git diff --check`. The
+linked reviews record final revisions, package and compiled digests and
+hosted check results. Review the coordinate fix before the corpus changes.
+
 ## P. First commit and baseline
 
 - [x] **P01** Create `docs/inspect-preview-scan.md` in the library. Make it the single durable
@@ -360,7 +508,7 @@ warns about this. The CLI, Chrome and Firefox received all 23 files.
   `src/analysis/measurements/{cli,inspect,node-input}.ts`. Find the existing detection, byte
   budgeting, companion resolution, rendering, measurement, worker and package export code.
   Reuse it. No second registry or parallel image pipeline.
-- [ ] **P05** Capture a small before/after baseline on the same machine. Use a clean packed
+- [x] **P05** Capture a small before/after baseline on the same machine. Use a clean packed
   consumer, relevant existing tests, ordinary browser import size, small JPEG preview,
   scientific range read, worker startup and CLI behavior. Record the test tier and CI selection
   for the affected files. Measure real results. Separate existing failures from regressions.
@@ -775,25 +923,25 @@ redesign or wholesale README rewrite.
 Keep this small. Scope it to the Science workbench. The other two projects must function well
 on their own. Leave Atlas changes, hosting and unrelated Cloudflare Geo issues alone.
 
-- [ ] **L01** Read the viewer's `AGENTS.md` and referenced product, architecture and quality
+- [x] **L01** Read the viewer's `AGENTS.md` and referenced product, architecture and quality
   guidance. Inspect current file opening, Supported formats, multi-file selection and the
   imaging worker. Build on these. Add one useful workflow for reviewing a mixed selection,
   seeing which files belong together and opening a selected compatible dataset in the existing
   workbench. Display missing companions, calibration limits and ambiguous choices in plain
   language. Keep the existing quick single-file path quick.
-- [ ] **L02** Prefer a small integration using the portable inventory produced by M12. Let a
+- [x] **L02** Prefer a small integration using the portable inventory produced by M12. Let a
   user open the inventory, review a bounded list and explicitly select the corresponding local
   files. Validate the schema, versions, limits, relative identities and available input
   evidence before binding. Treat the inventory as data. Never fetch a URL, read a path, run
   code or trust a measurement just because the file says to. Reopen with the existing worker,
   compare the live descriptor, flag mismatches and retain the existing manual reader choice.
-- [ ] **L03** Keep the normal viewer build working against its already published PureJsImage
+- [x] **L03** Keep the normal viewer build working against its already published PureJsImage
   dependency and tracked lockfile. The inventory handoff should give real value with that
   dependency. Use the package's public exports only. Put live reader objects in
   `packages/imaging` and its worker. Keep JSON contracts bounded. Do not copy discovery,
   grouping or numerical algorithms into the viewer, invent a second scanner or add a
   permanently duplicated compatibility layer.
-- [ ] **L04** Also test against the actual new library locally. From a clean built library run
+- [x] **L04** Also test against the actual new library locally. From a clean built library run
   `npm pack --offline --ignore-scripts --pack-destination TEMP_DIR` and use the returned
   archive path. Prefer an existing documented local override. Otherwise stage a disposable copy
   of the current viewer outside the tracked checkout and apply an override for every direct
@@ -801,13 +949,13 @@ on their own. Leave Atlas changes, hosting and unrelated Cloudflare Geo issues a
   archives, modified manifests and temporary lockfiles out of Git. Use a fresh artifact or
   staging directory when rebuilding. Confirm the worker uses the intended compiled
   implementation by behavior or build content, not just the version string.
-- [ ] **L05** Provide a short reproducible way to run the integration locally using the final
+- [x] **L05** Provide a short reproducible way to run the integration locally using the final
   packed core, including the real dev command, sample directory creation and what to click. No
   waiting for npm publication. If an optional new public import would break the published
   build, use the validated inventory handoff as the default and test the richer integration
   only in the staged consumer. No imports from private source paths, fake declarations or
   committed local dependency references.
-- [ ] **L06** Exercise a real selection, a wrong file, a missing companion and recovery, one
+- [x] **L06** Exercise a real selection, a wrong file, a missing companion and recovery, one
   invalid inventory, cancellation and replacement. Confirm that a selection opens at the same
   dimensions and values as the website and CLI for compatible readers. Recheck the existing
   linked EDS example. Capture one clear Science screenshot. Run the normal viewer checks with
@@ -827,7 +975,7 @@ every checkbox.
   entries. Remove redundant tests introduced during development. Avoid testing internal
   function layout, prose snapshots or every possible option combination. Preserve existing
   useful checks, tolerances and regression protection.
-- [ ] **Q02** Aim for no new required workflow, job, matrix entry, dependency install, browser
+- [x] **Q02** Aim for no new required workflow, job, matrix entry, dependency install, browser
   startup, network download or service. Keep added routine unit-test time to a few seconds or
   less where practical. Fold one short browser interaction into existing smoke coverage if it
   proves a new boundary. Run exhaustive browser cases, corpus comparisons, large file I/O,
@@ -839,27 +987,27 @@ every checkbox.
   existing benchmark and corpus tooling. Preserve relevant path-based test selection. Do not
   change workflow triggers, reduce existing coverage, suppress failures or set fragile
   wall-clock assertions to manufacture faster CI.
-- [ ] **Q04** Measure baseline and final relevant test duration on comparable runs. Report
+- [x] **Q04** Measure baseline and final relevant test duration on comparable runs. Report
   changed test counts, estimated added runtime and any CI job selection change. Record cold
   startup, ordinary bundle size, optional chunks loaded, source bytes and requests for
   inspection versus preview, dimensions and peak memory for representative inputs. Distinguish
   logical requests, physical bytes and measured process RSS. Check for resource leaks on
   repeated files and cancel. If a metric regresses materially, diagnose and simplify before
   handoff.
-- [ ] **Q05** Follow the actual library handoff gates. Run `npm run check`, a real browser
+- [x] **Q05** Follow the actual library handoff gates. Run `npm run check`, a real browser
   exercise for browser changes and the required benchmark lane typechecks for affected imports.
   Use `npm run check:full` or the additional slow tier when the repo requires it. Avoid
   needlessly running gates twice when one includes the other. Verify generated catalogs, docs
   build, examples, package types, exports, CLI executable and browser imports. Use the existing
   measurement-site smoke tools as appropriate. Run the corpus and viewer handoff gates,
   ordinarily `npm run check` and `corepack pnpm check` in their respective checkouts.
-- [ ] **Q06** Pack the final built library. Install that exact archive in a clean directory
+- [x] **Q06** Pack the final built library. Install that exact archive in a clean directory
   outside the monorepo. Exercise public Node APIs, CLI help and errors, explicit legacy
   measurements, automatic inspection, calibrated previews, numeric export, scan and resume.
   Confirm dynamic reader chunks are present in the tarball. Test a browser consumer without
   Node shims. Confirm core and docs work with no sibling checkout and default viewer works with
   its published pin.
-- [ ] **Q07** Run the following acceptance exercise from the documented setup as a new user.
+- [x] **Q07** Run the following acceptance exercise from the documented setup as a new user.
   Record actual commands, result summaries and limitations, not just green test counts. Check
   the same facts from independent references. Keep expensive evaluation out of normal CI.
 
@@ -874,7 +1022,7 @@ every checkbox.
 | Mixed directory | Files and logical groups agree with the expected inventory. Good entries survive bad ones. A contact sheet maps to originals. A resumed operation invalidates stale work. |
 | Three consumers | CLI, built website and Science workbench agree on a compatible real dataset. The normal viewer still starts without an unreleased package. |
 
-- [ ] **Q08** Do a short usability pass with only the public docs and installed package. Try
+- [x] **Q08** Do a short usability pass with only the public docs and installed package. Try
   one ordinary file, one unfamiliar scientific pair and one mixed folder from a blank
   directory. Count commands, manual reader choices, setup steps and obvious failure points.
   Improve the path where it is unnecessarily difficult. Record measured observations only. Do
@@ -882,25 +1030,25 @@ every checkbox.
 
 ## H. Finish locally before publishing anything
 
-- [ ] **H01** Review every changed file against its upstream base in all three repositories.
+- [x] **H01** Review every changed file against its upstream base in all three repositories.
   Remove dead code, redundant abstractions, debug output, accidental binary growth, unrelated
   generated churn, permissive fallbacks and tests that repeat the same proof. Review copied
   snippets, path handling, safe output writes, resource lifetimes, and generated data
   provenance. Keep focused local commits in a readable order.
-- [ ] **H02** Fetch the latest upstream default branches read-only. Reconcile new upstream work
+- [x] **H02** Fetch the latest upstream default branches read-only. Reconcile new upstream work
   locally without losing existing user changes. Rebuild and rerun affected checks after any
   integration changes. Ensure the tested archive corresponds to the actual final library code.
   Keep final hashes in PR descriptions where a self-reference would be impossible. If the
   corpus needs a new comparison pin, prefer its existing opt-in mechanism, pin the finished
   local library commit once and test against that exact build. No floating branch references or
   reciprocal dependency on an unpublished commit.
-- [ ] **H03** Finish the master checklist locally. Record commands that a reviewer can run, a
+- [x] **H03** Finish the master checklist locally. Record commands that a reviewer can run, a
   short evidence table, actual results, CI deltas, supported and unsupported profiles,
   companion checkout instructions, sample sources and any true external gaps. Check each ID
   against the diff. A blocked optional acquisition remains visibly open with its reason. Do not
   use an open item to disguise a skipped deliverable. Commit the final milestone state before
   the first push.
-- [ ] **H04** Perform one last cross-project readiness review. All required implementation,
+- [x] **H04** Perform one last cross-project readiness review. All required implementation,
   documentation, screenshots, corpus records, normal local validation, staged viewer validation
   and PR text should be ready. Check `git diff --check` against each base, final status, local
   commit lists, unexpected files and publication targets. Confirm no private files, downloaded
