@@ -495,12 +495,15 @@ The following remain deliberately deferred:
   setup, transfer, compute, readback, and memory cost rather than backend rank;
 - a permissioned Worker or iframe RPC host for untrusted extensions—the current registry is trusted
   in-process code and is not a sandbox;
-- FFT and frequency-domain transforms, registration, segmentation, crystallographic indexing,
+- FFT and frequency-domain transforms, crystallographic indexing,
   phase identification, and other materials-specific algorithms;
 - mutable dirty-region painting/editing and its generation/invalidation policy;
 - cloud storage, authentication, collaboration, comments, and server-side workspace services; and
 - a package-owned viewport policy or application persistence envelope unless multiple real clients
   demonstrate a reusable contract.
+
+Aligning two images and splitting touching objects are no longer deferred. They are part of the
+approved [blocks design](docs/architecture/blocks.md).
 
 ### Continuing codec and raster work
 
