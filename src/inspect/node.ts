@@ -1,9 +1,10 @@
 import type { ImageInput } from '../node-source.ts'
-import { inspect as inspectSource } from './inspect.ts'
+import { acquire, inspect as inspectSource } from './inspect.ts'
 import { extract as extractSource, type PointOptions, readPoint as pointSource } from './native.ts'
 import { localInput } from './node-input.ts'
 import type { PreviewOptions } from './preview.ts'
 import type { SelectionOptions } from './selection.ts'
+import { interactive } from './session.ts'
 import type { InspectionOptions } from './types.ts'
 
 export { InspectionError } from './inspect.ts'
@@ -57,4 +58,16 @@ export {
 export { scanDirectory } from './directory.ts'
 export async function scanToFile(directory: string, options: import('./batch.ts').BatchOptions) {
   return (await import('./batch.ts')).scanToFile(directory, options)
+}
+
+export type { InspectionSession } from './session.ts'
+
+/** Reuse metadata for a stable input. Call close() and reopen when any file changes. */
+export async function openInspection(input: ImageInput, options: InspectionOptions = {}) {
+  const local = await localInput(input, options)
+  return interactive(
+    await acquire(local.input, local.options),
+    async () => (await import('../node-platform.ts')).nodePlatform,
+    options.signal,
+  )
 }

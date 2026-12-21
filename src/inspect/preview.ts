@@ -415,23 +415,30 @@ export async function previewWithPlatform(
   platform: PreviewPlatform,
 ): Promise<PreviewResult> {
   const bounds = outputBounds(options)
-  return withInput(input, options, async (session) => {
-    const { inspection, opened } = session
-    const library = await previewLibrary(
-      platform,
-      options.format ?? 'png',
-      opened.kind === 'image' ? opened.codec : undefined,
-    )
-    const result =
-      opened.kind === 'image'
-        ? await ordinary(session, library, options, bounds)
-        : await nativePreview(session, library, options, bounds)
-    return {
-      schemaVersion: 1,
-      reader: inspection.reader?.id ?? '',
-      ...result,
-      reads: session.meter.snapshot(),
-      ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
-    }
-  })
+  return withInput(input, options, (session) => previewIn(session, options, platform, bounds))
+}
+
+export async function previewIn(
+  session: Session,
+  options: PreviewOptions,
+  platform: PreviewPlatform,
+  bounds = outputBounds(options),
+): Promise<PreviewResult> {
+  const { inspection, opened } = session
+  const library = await previewLibrary(
+    platform,
+    options.format ?? 'png',
+    opened.kind === 'image' ? opened.codec : undefined,
+  )
+  const result =
+    opened.kind === 'image'
+      ? await ordinary(session, library, options, bounds)
+      : await nativePreview(session, library, options, bounds)
+  return {
+    schemaVersion: 1,
+    reader: inspection.reader?.id ?? '',
+    ...result,
+    reads: session.meter.snapshot(),
+    ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
+  }
 }

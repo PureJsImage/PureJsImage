@@ -2,7 +2,12 @@ import { throwIfAborted } from '../abort.ts'
 import { ReadMeter } from '../analysis/measurements/source.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
-import { bindImageSourceSignal, type ImageInput, withSourceSession } from '../source.ts'
+import {
+  bindImageSourceSignal,
+  type ImageInput,
+  type ImageSource,
+  withSourceSession,
+} from '../source.ts'
 import { describeDataset, describeImage, nextStep, unitField } from './describe.ts'
 import { type Discovery, discover, failure, type Opened } from './discover.ts'
 import { inspectionLimits } from './limits.ts'
@@ -96,11 +101,11 @@ export interface Session {
   meter: ReadMeter
 }
 
-export async function withInput<T>(
+async function prepare(
   input: ImageInput,
+  raw: ImageSource,
   options: InspectionOptions,
-  execute: (session: Session) => Promise<T>,
-): Promise<T> {
+): Promise<Session> {
   const limits = inspectionLimits(options.limits)
   const { signal, dataset, reader } = options
   throwIfAborted(signal)
@@ -108,7 +113,6 @@ export async function withInput<T>(
     throw invalidInput('Use a zero-based dataset index')
   if (reader !== undefined && !/^(?:purejsimage\/)?(?:geo\/)?[a-z0-9-]{1,64}$/u.test(reader))
     throw invalidInput('Use a catalog reader ID')
-  const raw = await sourceFor(input, signal)
   const inferred =
     input instanceof Blob && 'name' in input && typeof input.name === 'string'
       ? ('webkitRelativePath' in input &&
@@ -134,121 +138,144 @@ export async function withInput<T>(
       ...(selected ? { reader: { id: selected.id, version: selected.version } } : {}),
     }
   }
-  return withSourceSession(raw, async () => {
-    let opened: Opened | undefined
-    let inspection: Inspection
-    let context: ScientificOpenContext | undefined
-    let enviHeader = false
+  let opened: Opened | undefined
+  let inspection: Inspection
+  let context: ScientificOpenContext | undefined
+  let enviHeader = false
+  try {
     try {
-      try {
-        const { header, shared } = await discoverySource(
-          meter.measure(bindImageSourceSignal(raw, signal)),
-          signal,
-        )
-        enviHeader = /^\s*ENVI[\r\n]/u.test(new TextDecoder().decode(header.subarray(0, 32)))
-        const { names, resolver } = companionSet(options.companions)
-        context = {
-          primary: {
-            id: 'primary',
-            source: shared,
-            ...(name !== undefined ? { name: relativeName(name) } : {}),
-          },
-          companions: meteredCompanions(resolver, meter, resources, signal),
-          ...(readerId ? { readerId } : {}),
-          ...(signal ? { signal } : {}),
-          probeLimits: {
-            maxReaders: 20,
-            maxTotalBytes: 262144,
-            maxTotalReads: 256,
-            maxReadBytes: 16384,
-          },
-        }
-        opened = await discover(context, header, names, state)
-        const count = opened.kind === 'image' ? 1 : opened.document.datasets.length
-        if (count === 0 || (dataset ?? 0) >= count) {
-          throw new InspectionError({
-            ...common(),
-            status: 'partial',
-            code: 'CHOOSE_DATASET',
-            verified: 'metadata',
-            datasetCount: count,
-            datasets: [],
-            reads: meter.snapshot(),
-            message: count
-              ? `Choose a dataset index from 0 through ${count - 1}.`
-              : 'The document has no accessible numeric datasets.',
-          })
-        }
-        const reports = await describe(opened, options)
-        const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
-        const first = reports.datasets[0]
-        inspection = {
-          ...common(),
-          ...reports,
-          status: 'open',
-          code: 'METADATA_OPEN',
-          verified: 'metadata',
-          reads: meter.snapshot(),
-          ...(first ? nextStep(first, reports.datasetCount, state.selected?.id ?? '') : {}),
-          ...(Array.isArray(skipped) && skipped.length
-            ? {
-                status: 'partial',
-                code: 'UNSUPPORTED_PROFILE',
-                message: `The reader omitted ${skipped.length} unsupported spectrum streams.`,
-              }
-            : {}),
-        }
-      } catch (error) {
-        throwIfAborted(signal)
-        if (error instanceof InspectionError) throw error
-        let issue = failure(error, state)
-        let partial: InspectedDataset | undefined
-        if (
-          context &&
-          enviHeader &&
-          (issue.code === 'MISSING_COMPANION' || issue.code === 'MULTIPLE_COMPANIONS')
-        ) {
-          try {
-            partial = await incompleteEnvi(context)
-            state.selected = (
-              await import('../scientific/readers/envi-descriptor.ts')
-            ).enviReaderDescriptor
-          } catch (problem) {
-            throwIfAborted(signal)
-            issue = failure(problem, state)
-          }
-        }
-        let reads: Inspection['reads']
-        try {
-          reads = meter.snapshot()
-        } catch (problem) {
-          issue = failure(problem, state)
-        }
+      const { header, shared } = await discoverySource(
+        meter.measure(bindImageSourceSignal(raw, signal)),
+        signal,
+      )
+      enviHeader = /^\s*ENVI[\r\n]/u.test(new TextDecoder().decode(header.subarray(0, 32)))
+      const { names, resolver } = companionSet(options.companions)
+      context = {
+        primary: {
+          id: 'primary',
+          source: shared,
+          ...(name !== undefined ? { name: relativeName(name) } : {}),
+        },
+        companions: meteredCompanions(resolver, meter, resources, signal),
+        ...(readerId ? { readerId } : {}),
+        ...(signal ? { signal } : {}),
+        probeLimits: {
+          maxReaders: 20,
+          maxTotalBytes: 262144,
+          maxTotalReads: 256,
+          maxReadBytes: 16384,
+        },
+      }
+      opened = await discover(context, header, names, state)
+      const count = opened.kind === 'image' ? 1 : opened.document.datasets.length
+      if (count === 0 || (dataset ?? 0) >= count) {
         throw new InspectionError({
           ...common(),
-          ...issue,
-          verified: partial ? 'header' : state.recognized ? 'signature' : 'none',
-          datasetCount: partial ? 1 : 0,
-          datasets: partial ? [partial] : [],
-          ...(reads ? { reads } : {}),
-          ...(state.candidates.length ? { candidates: state.candidates.slice(0, 20) } : {}),
-          ...(partial
-            ? {
-                required: ['same stem', 'same stem + .bin, .raw, .img or .dat'],
-                message:
-                  'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img or .dat.',
-              }
-            : {}),
+          status: 'partial',
+          code: 'CHOOSE_DATASET',
+          verified: 'metadata',
+          datasetCount: count,
+          datasets: [],
+          reads: meter.snapshot(),
+          message: count
+            ? `Choose a dataset index from 0 through ${count - 1}.`
+            : 'The document has no accessible numeric datasets.',
         })
       }
+      const reports = await describe(opened, options)
+      const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
+      const first = reports.datasets[0]
+      inspection = {
+        ...common(),
+        ...reports,
+        status: 'open',
+        code: 'METADATA_OPEN',
+        verified: 'metadata',
+        reads: meter.snapshot(),
+        ...(first ? nextStep(first, reports.datasetCount, state.selected?.id ?? '') : {}),
+        ...(Array.isArray(skipped) && skipped.length
+          ? {
+              status: 'partial',
+              code: 'UNSUPPORTED_PROFILE',
+              message: `The reader omitted ${skipped.length} unsupported spectrum streams.`,
+            }
+          : {}),
+      }
+    } catch (error) {
       throwIfAborted(signal)
-      meter.beginExecution()
-      const value = await execute({ opened, inspection, meter })
-      throwIfAborted(signal)
-      meter.snapshot()
+      if (error instanceof InspectionError) throw error
+      let issue = failure(error, state)
+      let partial: InspectedDataset | undefined
+      if (
+        context &&
+        enviHeader &&
+        (issue.code === 'MISSING_COMPANION' || issue.code === 'MULTIPLE_COMPANIONS')
+      ) {
+        try {
+          partial = await incompleteEnvi(context)
+          state.selected = (
+            await import('../scientific/readers/envi-descriptor.ts')
+          ).enviReaderDescriptor
+        } catch (problem) {
+          throwIfAborted(signal)
+          issue = failure(problem, state)
+        }
+      }
+      let reads: Inspection['reads']
+      try {
+        reads = meter.snapshot()
+      } catch (problem) {
+        issue = failure(problem, state)
+      }
+      throw new InspectionError({
+        ...common(),
+        ...issue,
+        verified: partial ? 'header' : state.recognized ? 'signature' : 'none',
+        datasetCount: partial ? 1 : 0,
+        datasets: partial ? [partial] : [],
+        ...(reads ? { reads } : {}),
+        ...(state.candidates.length ? { candidates: state.candidates.slice(0, 20) } : {}),
+        ...(partial
+          ? {
+              required: ['same stem', 'same stem + .bin, .raw, .img or .dat'],
+              message:
+                'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img or .dat.',
+            }
+          : {}),
+      })
+    }
+    throwIfAborted(signal)
+    return { opened, inspection, meter }
+  } catch (error) {
+    if (opened?.kind === 'native') await opened.document.close?.()
+    throw error
+  }
+}
+
+export async function acquire(input: ImageInput, options: InspectionOptions) {
+  throwIfAborted(options.signal)
+  const raw = await sourceFor(input, options.signal)
+  const session = await withSourceSession(raw, () => prepare(input, raw, options))
+  return { ...session, raw }
+}
+
+export async function withInput<T>(
+  input: ImageInput,
+  options: InspectionOptions,
+  execute: (session: Session) => Promise<T>,
+): Promise<T> {
+  throwIfAborted(options.signal)
+  const raw = await sourceFor(input, options.signal)
+  return withSourceSession(raw, async () => {
+    const session = await prepare(input, raw, options)
+    try {
+      session.meter.beginExecution()
+      const value = await execute(session)
+      throwIfAborted(options.signal)
+      session.meter.snapshot()
       return value
     } finally {
-      if (opened?.kind === 'native') await opened.document.close?.()
+      if (session.opened.kind === 'native') await session.opened.document.close?.()
     }
   })
 }

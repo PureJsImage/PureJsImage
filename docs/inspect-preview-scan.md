@@ -177,6 +177,15 @@ as PNG and gave white as JPEG.
 
 ### Directory, recovery and repeated selection
 
+Repeated interactive reads use `openInspection` with one fixed set of
+inputs. A session rejects overlapping requests, resets the read budget for
+each selection and must close on replacement. In Chrome on the local dev
+site, the 249 MiB Ti file took 6.93 s to inspect. Selecting dataset 4 went
+from 19.92 s to 336 ms and switching to frame 0 from 13.36 s to 194 ms.
+The two point changes went from 6.82 s each to 33 and 31 ms. These are
+single Playwright interactions including UI overhead. Both versions gave
+27,419 and 24,757. No local file was sent to a server.
+
 From this checkout, create an empty working directory and assemble a
 [local selection](../scripts/create-inspection-demo.ts). The script checks
 the sample digests. It writes only to a new folder outside the checkout.

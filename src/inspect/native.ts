@@ -8,7 +8,7 @@ import { scalarNoData, usableScalar } from '../scientific/scalar-no-data.ts'
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
 import { nativeNumber, unitField } from './describe.ts'
-import { withInput } from './inspect.ts'
+import { type Session, withInput } from './inspect.ts'
 import {
   type NativeSelection,
   type SelectedIndex,
@@ -73,6 +73,10 @@ async function sample({ dataset, request }: NativeSelection) {
 
 /** Read one scalar at zero-based coordinates without applying display settings. */
 export async function readPoint(input: ImageInput, options: PointOptions): Promise<PointResult> {
+  return withInput(input, options, (session) => pointIn(session, options))
+}
+
+export async function pointIn(session: Session, options: PointOptions): Promise<PointResult> {
   if (
     !Number.isSafeInteger(options.x) ||
     !Number.isSafeInteger(options.y) ||
@@ -80,27 +84,25 @@ export async function readPoint(input: ImageInput, options: PointOptions): Promi
     options.y < 0
   )
     throw invalidInput('Use nonnegative integer point coordinates')
-  return withInput(input, options, async (session) => {
-    const dataset = await selectedDataset(session, options)
-    const native = selectPlane(session, dataset, {
-      ...options,
-      region: { x: options.x, y: options.y, width: 1, height: 1 },
-    })
-    const { request, selection } = native
-    const { descriptor } = dataset
-    return {
-      schemaVersion: 1,
-      selection,
-      sampleType: descriptor.sampleType,
-      ...unitField(descriptor.components[0]?.unit),
-      position: [
-        selectedIndex(descriptor, request.displayAxes[0], options.x, request.resolutionLevel),
-        selectedIndex(descriptor, request.displayAxes[1], options.y, request.resolutionLevel),
-      ],
-      ...(await sample(native)),
-      reads: session.meter.snapshot(),
-    }
+  const dataset = await selectedDataset(session, options)
+  const native = selectPlane(session, dataset, {
+    ...options,
+    region: { x: options.x, y: options.y, width: 1, height: 1 },
   })
+  const { request, selection } = native
+  const { descriptor } = dataset
+  return {
+    schemaVersion: 1,
+    selection,
+    sampleType: descriptor.sampleType,
+    ...unitField(descriptor.components[0]?.unit),
+    position: [
+      selectedIndex(descriptor, request.displayAxes[0], options.x, request.resolutionLevel),
+      selectedIndex(descriptor, request.displayAxes[1], options.y, request.resolutionLevel),
+    ],
+    ...(await sample(native)),
+    reads: session.meter.snapshot(),
+  }
 }
 
 /** Keep original samples and their precision, including all components. */

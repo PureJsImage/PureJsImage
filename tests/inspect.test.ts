@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
-import { inspect } from '../src/inspect/index.ts'
+import { inspect, openInspection } from '../src/inspect/index.ts'
 import { extract, inspect as inspectPath, preview, readPoint } from '../src/inspect/node.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 
@@ -43,6 +43,25 @@ describe('portable file inspection', () => {
       status: 'limit-exceeded',
     })
     expect(ranges).toHaveLength(1)
+    const session = await openInspection(source, { limits: { maxExecutionBytes: 4 } })
+    const point = { x: 99, y: 99 }
+    await expect(session.preview()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    const pending = session.readPoint(point)
+    await expect(session.readPoint(point)).rejects.toThrow('busy')
+    expect((await pending).reads).toMatchObject({ bytes: 4, reads: 1 })
+    await expect(
+      session.readPoint({ ...point, signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect((await session.readPoint(point)).value).toBe(0)
+    expect(ranges.slice(1)).toEqual([
+      [0, 2048],
+      [encoded.length - 4, 4],
+      [encoded.length - 4, 4],
+    ])
+    await session.close()
+    await expect(session.readPoint(point)).rejects.toThrow('closed')
     const controller = new AbortController()
     await expect(
       inspect(
@@ -138,7 +157,7 @@ describe('portable file inspection', () => {
 
 describe('select, preview and extract', () => {
   it('keeps the plane origin for crops across OME-TIFF files', async () => {
-    const primary = fixtures + 'a.ome.tif'
+    const primary = `${fixtures}a.ome.tif`
     for (const z of [0, 1]) {
       const point = await readPoint(primary, { at: { z }, x: 1, y: 1 })
       expect(point.value).toBe(4 + z * 100)

@@ -1,5 +1,8 @@
 import type { ImageInput } from '../source.ts'
+import { acquire } from './inspect.ts'
 import type { PreviewOptions } from './preview.ts'
+import { interactive } from './session.ts'
+import type { InspectionOptions } from './types.ts'
 
 export { InspectionError, inspect } from './inspect.ts'
 export {
@@ -37,3 +40,14 @@ export {
   selectInput,
   thumbnailSelection,
 } from './collection.ts'
+
+export type { InspectionSession } from './session.ts'
+
+/** Reuse metadata for a stable input. Call close() and reopen when any file changes. */
+export async function openInspection(input: ImageInput, options: InspectionOptions = {}) {
+  return interactive(
+    await acquire(input, options),
+    async () => (await import('../browser-platform.ts')).browserPlatform,
+    options.signal,
+  )
+}
