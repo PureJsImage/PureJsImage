@@ -35,19 +35,21 @@ const integrity = new Map([
   ['eagle/pillars-f656n.fits', 'sha256-TkweC1kCExSzpHjoF0ZCMTGC2ExsuvCnZp5S9IOxnkM='],
 ])
 
+export async function sampleBytes(path: string, signal: AbortSignal) {
+  const response = await fetch(`/demo-data/scientific/${path}`, {
+    signal,
+    credentials: 'omit',
+    integrity: integrity.get(path) ?? '',
+  })
+  if (!response.ok)
+    throw new Error(
+      `Could not load the sample (HTTP ${response.status}). Try again or open a local file.`,
+    )
+  return response.arrayBuffer()
+}
+
 export async function openSample(id: Sample, target: Worker, signal: AbortSignal) {
-  const bytes = async (path: string) => {
-    const response = await fetch(`/demo-data/scientific/${path}`, {
-      signal,
-      credentials: 'omit',
-      integrity: integrity.get(path) ?? '',
-    })
-    if (!response.ok)
-      throw new Error(
-        `Could not load the sample (HTTP ${response.status}). Try again or open a local file.`,
-      )
-    return response.arrayBuffer()
-  }
+  const bytes = (path: string) => sampleBytes(path, signal)
   const filename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
   const sample = samples[id]
   // The static host requires an extension. The ENVI companion itself has none.

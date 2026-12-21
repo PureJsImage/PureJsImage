@@ -619,7 +619,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read an XY plane per energy bin, an energy by X plane per row or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames. Open ZIP archives starting with an EMD file. Use archiveMember to select a specific EMD path. The selected member is held in memory, up to 64 MiB."
+    "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays in stored row, column, frame order. Public image axes are X, Y, frame. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read an XY plane per energy bin, an energy by X plane per row or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames. Open ZIP archives starting with an EMD file. Use archiveMember to select a specific EMD path. The selected member is held in memory, up to 64 MiB."
   },
   {
     "id": "purejsimage/rpl",
@@ -1184,7 +1184,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": false,
-    "boundary": "Read raw or grayscale PNG16 detector counts from one FLIR FFF frame in JPEG APP1 segments. Open the JPEG preview and optional embedded visible JPEG separately. PNG word order follows the thermal record unless overridden. No temperature conversion or image registration."
+    "boundary": "Read raw or grayscale PNG16 detector counts from one FLIR FFF frame in JPEG APP1 segments. Supports FFF directories 100 and 101, including raw Vue Pro R data. Open the JPEG preview and optional embedded visible JPEG separately. PNG word order follows the thermal record unless overridden. No temperature conversion or image registration."
   },
   {
     "id": "purejsimage/edf",
@@ -1954,7 +1954,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Read the first complete message 31 reflectivity sweep in uncompressed or internally bzip2-framed AR2V0006 archives. Preserve azimuth and elevation angles, times, gate distances, dBZ calibration and distinct missing and range-folded codes. No legacy message 1, other moments, later sweeps or external gzip."
+    "boundary": "Read the first complete message 31 reflectivity sweep in uncompressed or internally bzip2-framed AR2V0006 archives with 44-byte or version 3 52-byte volume blocks. Preserve azimuth and elevation angles, times, gate distances, dBZ calibration and distinct missing and range-folded codes. No legacy message 1, other moments, later sweeps or external gzip."
   },
   {
     "id": "purejsimage/oir",
@@ -2571,7 +2571,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "surface"
     ],
     "directRangeReads": false,
-    "boundary": "First MI scan-up topography buffer in BINARY_32, calibrated in µm. Up to 32 MiB of input in memory."
+    "boundary": "Read the first MI topography buffer in BINARY or BINARY_32. Heights use µm. Scan-up files carry lateral spacing. Compact Keysight exports without field sizes or scan direction use index axes and bottom-up storage. Up to 32 MiB of input in memory."
   },
   {
     "id": "purejsimage/opd",

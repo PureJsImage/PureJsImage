@@ -278,6 +278,7 @@ class VeloxScientificDataset implements ScientificDataset {
   readonly #path: string
   readonly #layout: VeloxSampleLayout
   readonly #maxOutputBytes: number
+  readonly #storageAxes: readonly string[]
 
   constructor(
     file: Hdf5File,
@@ -285,12 +286,14 @@ class VeloxScientificDataset implements ScientificDataset {
     layout: VeloxSampleLayout,
     descriptor: NormalizedScientificDatasetDescriptor,
     maxOutputBytes: number,
+    storageAxes: readonly ['y', 'x', 'frame'] | readonly ['energy', 'series'],
   ) {
     this.#file = file
     this.#path = path
     this.#layout = layout
     this.descriptor = descriptor
     this.#maxOutputBytes = maxOutputBytes
+    this.#storageAxes = storageAxes
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
@@ -300,17 +303,17 @@ class VeloxScientificDataset implements ScientificDataset {
       this.#maxOutputBytes,
       'Velox EMD selected plane',
     )
-    const horizontal = this.descriptor.axes.findIndex(({ id }) => id === normalized.displayAxes[0])
-    const vertical = this.descriptor.axes.findIndex(({ id }) => id === normalized.displayAxes[1])
+    const horizontal = this.#storageAxes.indexOf(normalized.displayAxes[0])
+    const vertical = this.#storageAxes.indexOf(normalized.displayAxes[1])
     const fixed = new Map(normalized.fixedIndices.map(({ axisId, index }) => [axisId, index]))
-    const start = this.descriptor.axes.map((axis, index) =>
+    const start = this.#storageAxes.map((axisId, index) =>
       index === horizontal
         ? normalized.x
         : index === vertical
           ? normalized.y
-          : (fixed.get(axis.id) ?? 0),
+          : (fixed.get(axisId) ?? 0),
     )
-    const shape = this.descriptor.axes.map((_axis, index) =>
+    const shape = this.#storageAxes.map((_axis, index) =>
       index === horizontal ? normalized.width : index === vertical ? normalized.height : 1,
     )
     for await (const block of this.#file.readDataset(
@@ -346,17 +349,17 @@ class VeloxScientificDataset implements ScientificDataset {
     request: Readonly<ScientificSeriesReadRequest>,
   ): AsyncIterable<ScientificSeriesBlock> {
     const normalized = normalizeScientificSeriesReadRequest(this.descriptor, request)
-    const selected = this.descriptor.axes.findIndex(({ id }) => id === normalized.axisId)
+    const selected = this.#storageAxes.indexOf(normalized.axisId)
     checkedProduct(
       [normalized.length, this.#layout.elementBytes],
       this.#maxOutputBytes,
       'Velox EMD selected series',
     )
     const fixed = new Map(normalized.fixedIndices.map(({ axisId, index }) => [axisId, index]))
-    const start = this.descriptor.axes.map((axis, index) =>
-      index === selected ? normalized.start : (fixed.get(axis.id) ?? 0),
+    const start = this.#storageAxes.map((axisId, index) =>
+      index === selected ? normalized.start : (fixed.get(axisId) ?? 0),
     )
-    const shape = this.descriptor.axes.map((_axis, index) =>
+    const shape = this.#storageAxes.map((_axis, index) =>
       index === selected ? normalized.length : 1,
     )
     for await (const block of this.#file.readDataset(
@@ -564,9 +567,9 @@ const imageEntry = async (
     jsonBudget,
     context.signal,
   )
-  const width = dimensions[0]
-  const height = dimensions[1]
-  const frames = dimensions[2]
+  // Velox stores /Data/Image as [row, column, frame], including complex images.
+  // Keep the public order X, Y, frame and the corresponding PixelSize and Offset fields.
+  const [height, width, frames] = dimensions
   if (width === undefined || height === undefined || frames === undefined) {
     throw invalidInput(`Velox EMD image ${JSON.stringify(id)} has incomplete dimensions`)
   }
@@ -618,7 +621,11 @@ const imageEntry = async (
   return {
     id,
     name: detector ?? id,
-    dataset: new VeloxScientificDataset(file, dataPath, layout, descriptor, limits.maxOutputBytes),
+    dataset: new VeloxScientificDataset(file, dataPath, layout, descriptor, limits.maxOutputBytes, [
+      'y',
+      'x',
+      'frame',
+    ]),
   }
 }
 
@@ -689,6 +696,7 @@ const spectrumEntry = async (
       layout,
       descriptor,
       limits.maxOutputBytes,
+      ['energy', 'series'],
     ),
   }
 }

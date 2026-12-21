@@ -1,5 +1,14 @@
 export const tools = [
   {
+    slug: 'image-inspector',
+    title: 'Image inspector',
+    description:
+      'See what’s inside a file, make a preview and copy the JavaScript or CLI command for your selection.',
+    keywords:
+      'image inspector inspect file dataset metadata thumbnail preview scan folder inventory ENVI GSF LIF scientific native value',
+    next: 'jpeg-inspector',
+  },
+  {
     slug: 'image-memory-calculator',
     title: 'Image memory calculator',
     description:

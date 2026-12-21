@@ -102,6 +102,18 @@ const agents: Chapter = {
       ],
     },
     {
+      id: 'inspect',
+      title: 'Identify an unknown file with the local build',
+      text: 'The inspection entry points are unreleased. Import `inspect` from `purejsimage/inspect` for a browser File or `purejsimage/inspect/node` for a path. Check `status` and `datasets[].operations` before choosing `preview`, `readPoint` or `extract`. Use `scan` for related files and `openInspection` for repeated reads.',
+      links: [
+        { href: '/tools/image-inspector/', label: 'Open a local file and copy JavaScript' },
+        {
+          href: '/docs/image-inspector.md',
+          label: 'Build, install and use the inspection API and CLI',
+        },
+      ],
+    },
+    {
       id: 'samples',
       title: 'Read measurements or map regions',
       text: 'Use `purejsimage/scientific/readers/gsf` for height samples and `purejsimage/geo/readers/geotiff` for map regions.',

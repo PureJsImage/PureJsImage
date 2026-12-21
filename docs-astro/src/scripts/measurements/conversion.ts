@@ -2,8 +2,6 @@ import { isDedicatedWorkerMessage } from '../worker-message.ts'
 import {
   chunkLimit,
   dendritesBytes,
-  dendritesCompressed,
-  dendritesFile,
   folderPayloadLimit,
   memoryPayloadLimit,
   type StackPhase,
@@ -13,6 +11,7 @@ import {
   type StackView,
 } from './conversion-model.ts'
 import { drawPlane, lengthUnit } from './conversion-preview.ts'
+import { fetchExample } from './fetch-stack.ts'
 
 function control<T extends HTMLElement>(name: string, type: { new (): T }): T {
   const el = document.getElementById(`stack-${name}`)
@@ -31,27 +30,6 @@ const phases: StackPhase[] = ['identify', 'write', 'verify']
 type Example = 'leica' | 'practice'
 const initialExample = (): Example =>
   new URL(location.href).searchParams.get('sample') === 'practice' ? 'practice' : 'leica'
-
-async function fetchExample(kind: Example, signal: AbortSignal) {
-  const leica = kind === 'leica'
-  const response = await fetch(leica ? dendritesFile : '/measurements/v1/channels.lif', { signal })
-  if (!response.ok || !response.body) throw new Error('Missing example.')
-  const data = new Uint8Array(leica ? dendritesCompressed : 2419)
-  const reader = response.body.getReader()
-  let length = 0
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    if (length + value.length > data.length) {
-      await reader.cancel()
-      throw new Error('Oversized example.')
-    }
-    data.set(value, length)
-    length += value.length
-  }
-  if (length !== data.length) throw new Error('Incomplete example.')
-  return new File([data], leica ? 'dendrites.lif.gz' : 'channels.lif')
-}
 
 function progress(phase: StackPhase, completed: number, total: number) {
   const bar = control(phase, HTMLProgressElement)

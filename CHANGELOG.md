@@ -6,10 +6,34 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Inspect files, companion pairs and Zarr directories with `purejsimage inspect FILE`.
+  Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
+  with local paths. Explicit measurement commands keep their existing JSON.
+- Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
+- Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
+  for the current selection. Use `openInspection` to reuse metadata across interactive reads.
+- Use `preview` for PNG or JPEG thumbnails and contact sheets. Read a point or
+  save native samples with `extract`. The NumPy file has a JSON sidecar
+  with the selected axes and coordinates.
 - Read one stored value from a scientific dataset with
   `readScientificValue(dataset, { x, y })` from `purejsimage/scientific`.
   A two-axis dataset needs no plane. Other datasets take the same `plane`
   selection as `measureScientificPlane()`.
+
+### Fixed
+
+- Preserve ENVI map coordinates in inspection. Refuse a rotated map in the
+  geographic reader and keep scientific pixel access available.
+- Read compact Keysight MI images with 16-bit or 32-bit topography.
+  Report index coordinates when the header omits lateral calibration.
+- Read NEXRAD message 31 sweeps with the 52-byte version 3 volume block.
+- Read FLIR version 101 camera directories. The inspector distinguishes detector
+  counts from camera previews even when the two images have equal dimensions.
+- Keep OME-TIFF plane coordinates when reading a crop away from the origin.
+- Correct the X and Y axes of Velox EMD images for plane and series reads
+  ([#109](https://github.com/PureJsImage/PureJsImage/issues/109)). Recheck
+  saved image coordinates, regions and transforms from 0.28.0 or earlier.
+  SpectrumStream detector coordinates stay the same.
 
 ### Documentation
 

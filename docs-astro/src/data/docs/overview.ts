@@ -76,6 +76,10 @@ export const science: Chapter = {
       title: 'Find the right reader',
       text: 'Look up your file extension and check the required companion files. For example, an ENVI header describes the data, but you also need the file that holds the samples.',
       links: [
+        {
+          href: '/docs/image-inspector/',
+          label: 'Preview a file and read native values with a local build (unreleased)',
+        },
         { href: '/scientific-formats/', label: 'Find a format and copy its import' },
         { href: '/scientific/', label: 'Inspect a sample or open a local file' },
         { href: '/scientific/envi/', label: 'Read an ENVI header and its data' },

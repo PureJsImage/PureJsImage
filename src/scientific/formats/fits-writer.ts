@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { defaultImageLimits } from '../../limits.ts'
+import { defaultOutputBytes } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSink, sinkSignal } from '../../sink.ts'
 import { validateRasterBlock } from '../samples.ts'
@@ -395,10 +395,7 @@ const planFile = (
   if (options.checksum !== undefined && typeof options.checksum !== 'boolean') {
     throw invalidInput('FITS checksum must be a boolean')
   }
-  const maxBytes = positiveInteger(
-    options.maxOutputBytes ?? defaultImageLimits.maxInputBytes,
-    'maxOutputBytes',
-  )
+  const maxBytes = positiveInteger(options.maxOutputBytes ?? defaultOutputBytes, 'maxOutputBytes')
   const maxTileBandBytes = positiveInteger(
     options.maxTileBandBytes ?? 8 * 1024 * 1024,
     'maxTileBandBytes',

@@ -55,7 +55,7 @@ const resolvePair = async (context: Readonly<ScientificOpenContext>, primaryProb
         context.signal === undefined ? {} : { signal: context.signal },
       )
     let data = await resolve(base)
-    if (!data && base) {
+    if (base && (!data || data.name === base)) {
       // A .bin sibling can match an ENVI header. On its own .bin needs full reader discovery.
       for (const suffix of ['.raw', '.img', '.dat', '.bin']) {
         const candidate = await resolve(base + suffix)

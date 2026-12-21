@@ -24,6 +24,7 @@ The same library reads microscopy, astronomy and satellite data in the browser.<
 <p>
   <a href="https://purejsimage.com/docs/"><strong>Docs</strong></a> ·
   <a href="https://purejsimage.com/demo/"><strong>Demo</strong></a> ·
+  <a href="https://purejsimage.com/tools/image-inspector/">Inspector</a> ·
   <a href="https://purejsimage.com/docs/api/">API</a> ·
   <a href="#supported-formats">Formats</a> ·
   <a href="https://purejsimage.com/docs/agents.md">Agent guide</a>
@@ -74,6 +75,33 @@ await photo.autoOrient()
 ```
 
 Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail. [Open the same galaxy as FITS](https://purejsimage.com/astronomy/#galaxy) to switch between Hubble’s three filters in your browser.
+
+## Inspect an unknown image in the browser
+
+[Open the image inspector](https://purejsimage.com/tools/image-inspector/) to identify a file, see its
+dimensions and metadata, or read native values from a scientific dataset. Files stay on your device.
+
+**Unreleased.** Use a [local build](docs/image-inspector.md#install-the-local-build) for this example.
+Add `<input id="image" type="file">` to your page and run this module with a browser bundler.
+
+```js
+import { inspect, preview } from 'purejsimage/inspect'
+
+const picker = document.querySelector('#image')
+picker.onchange = async () => {
+  const [file] = picker.files
+  if (!file) return
+  const { format, image, datasets } = await inspect(file)
+  console.log(format, image, datasets)
+  if (image && datasets[0]?.operations.includes('preview')) {
+    const thumb = await preview(file, { width: 480 })
+    console.log(thumb.bytes)
+  }
+}
+```
+
+In Node.js, pass a path to `inspect` from `purejsimage/inspect/node` or run `purejsimage inspect FILE`
+in the [CLI](docs/image-inspector.md).
 
 <a id="measure-a-scientific-file"></a>
 
@@ -1669,6 +1697,9 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 ## Scientific datasets
 
+**Unreleased.** [Inspect an unfamiliar file, preview a plane or scan a folder](docs/image-inspector.md)
+with the local build. The guide includes a small directory of real examples and test controls.
+
 **Scientific measurements.** [Measure a Raman ratio](https://purejsimage.com/scientific/raman/),
 [verify the saved result](https://purejsimage.com/scientific/reproducibility/) or
 [convert a Leica LIF stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/).
@@ -1921,15 +1952,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 28.2 KiB | 10.6 KiB | 9.7 KiB |
-| Common web codecs | 935.9 KiB | 356.9 KiB | 294.2 KiB |
-| All stable codecs | 1767.7 KiB | 636.0 KiB | 510.6 KiB |
-| Scientific platform | 267.1 KiB | 87.6 KiB | 74.5 KiB |
-| All scientific readers | 1884.8 KiB | 595.6 KiB | 469.2 KiB |
+| Core API | 28.2 KiB | 10.6 KiB | 9.6 KiB |
+| Common web codecs | 935.9 KiB | 356.9 KiB | 294.0 KiB |
+| All stable codecs | 1767.5 KiB | 636.3 KiB | 510.9 KiB |
+| Scientific platform | 267.1 KiB | 87.6 KiB | 74.6 KiB |
+| All scientific readers | 1885.8 KiB | 596.1 KiB | 469.1 KiB |
 | Geo raster platform | 152.0 KiB | 42.9 KiB | 36.7 KiB |
-| All Geo readers | 960.6 KiB | 297.3 KiB | 240.3 KiB |
+| All Geo readers | 960.9 KiB | 297.5 KiB | 240.3 KiB |
 
-The extracted npm package is 14.4 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 14.6 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1940,11 +1971,11 @@ Generated for purejsimage 0.28.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 28.2 KiB | 10.6 KiB | 9.7 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 935.9 KiB | 356.9 KiB | 294.2 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1767.7 KiB | 636.0 KiB | 510.6 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 267.1 KiB | 87.6 KiB | 74.5 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1884.8 KiB | 595.6 KiB | 469.2 KiB |
+| Core API initial chunk | `purejsimage` | 28.2 KiB | 10.6 KiB | 9.6 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 935.9 KiB | 356.9 KiB | 294.0 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1767.5 KiB | 636.3 KiB | 510.9 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 267.1 KiB | 87.6 KiB | 74.6 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1885.8 KiB | 596.1 KiB | 469.1 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1033.3 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

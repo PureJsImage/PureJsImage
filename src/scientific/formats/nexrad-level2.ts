@@ -69,6 +69,7 @@ const radialHeader = (header: DataView, length: number, station: number) => {
     throw invalidInput('Truncated NEXRAD volume or reflectivity block')
   return {
     vol,
+    volumeSpan: header.getUint32(36) - vol,
     ref,
     next,
     status: header.getUint8(21),
@@ -80,8 +81,12 @@ const radialHeader = (header: DataView, length: number, station: number) => {
   }
 }
 
-const volume = (block: DataView) => {
-  if (block.getUint32(0) !== 0x52564f4c || block.getUint16(4) !== 44)
+const volume = (block: DataView, span: number) => {
+  // NOAA 2620002W, Table XVII-E. The extra bias estimate and spare bytes
+  // follow the 44-byte prefix. Only read the shared station and VCP fields.
+  const size = block.getUint16(4)
+  const extended = size === 52 && block.getUint8(6) === 3
+  if (block.getUint32(0) !== 0x52564f4c || size > span || (size !== 44 && !extended))
     throw invalidInput('Missing NEXRAD RVOL metadata')
   const lat = block.getFloat32(8)
   const lon = block.getFloat32(12)
@@ -171,7 +176,7 @@ export const readNexradSweep = async (source: ImageSource, options: AbortOptions
         number <= (rays.at(-1)?.number ?? 0)
       )
         throw invalidInput('Invalid NEXRAD sweep start, end or ray order')
-      const loc = volume(view(await readExactly(input, base + vol, 44, options)))
+      const loc = volume(view(await readExactly(input, base + vol, 44, options)), radial.volumeSpan)
       const grid = reflectivity(view(await readExactly(input, base + ref, 28, options)), next - ref)
       if (!geometry || !location) {
         location = loc

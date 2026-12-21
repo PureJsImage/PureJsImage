@@ -1,7 +1,12 @@
 import { throwIfAborted } from '../abort.ts'
 import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { type ImageLimitOptions, resolveLimits, validateImageDimensions } from '../limits.ts'
+import {
+  defaultOutputBytes,
+  type ImageLimitOptions,
+  resolveLimits,
+  validateImageDimensions,
+} from '../limits.ts'
 import { pixelBytesPerPixel } from '../pixel.ts'
 import { Uint8ArraySink } from '../sink.ts'
 import { MemorySource } from '../source.ts'
@@ -18,9 +23,9 @@ import {
   createJpegXlModularEncoder,
   encodeJpegXlAnimationImageHeader,
   JpegXlBitWriter,
-  jpegXlStreamingContainerPrefix,
   jpegXlBlendModeDistribution,
   jpegXlSectionSizeDistribution,
+  jpegXlStreamingContainerPrefix,
   writeU32,
 } from './jpegxl-modular-encode.ts'
 import { writeJpegXlNativeImageHeader } from './jpegxl-native-encode.ts'
@@ -171,7 +176,7 @@ export async function* encodeJpegXlAnimation(
 ): AsyncGenerator<Uint8Array> {
   const limits = resolveLimits(options.limits)
   validateImageDimensions(options.width, options.height, 1, limits)
-  const maximum = options.maxOutputBytes ?? limits.maxInputBytes
+  const maximum = options.maxOutputBytes ?? options.limits?.maxInputBytes ?? defaultOutputBytes
   const maxEncodedPixels = options.maxEncodedPixels ?? limits.maxPixels
   positive(maxEncodedPixels, 'maxEncodedPixels')
   positive(maximum, 'maxOutputBytes')

@@ -1,7 +1,12 @@
 import { throwIfAborted } from '../abort.ts'
 import { normalizePixelColorSemantics, type PixelColorSemantics } from '../color.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { type ImageLimitOptions, resolveLimits, validateImageDimensions } from '../limits.ts'
+import {
+  defaultOutputBytes,
+  type ImageLimitOptions,
+  resolveLimits,
+  validateImageDimensions,
+} from '../limits.ts'
 import { inspectIccProfile } from './icc.ts'
 import { acceptsJpegXlColorSemantics } from './jpegxl-color-semantics.ts'
 import { jpegXlContainerSignature } from './jpegxl-container.ts'
@@ -22,11 +27,11 @@ import {
   packSigned,
   writeColorEncoding,
   writeHybridUint,
+  writeJpegXlIccStream,
   writeModularHeader,
   writeModularTree,
   writePositiveF16,
   writePrefixCode,
-  writeJpegXlIccStream,
   writeU32,
   writeU64,
 } from './jpegxl-modular-encode.ts'
@@ -260,7 +265,7 @@ export const encodeJpegXlNative = async (
     totalPixels > 1_099_511_627_776n
   )
     throw limitExceeded('JPEG XL dimensions exceed codestream Level 10')
-  const maximum = options.maxOutputBytes ?? limits.maxInputBytes
+  const maximum = options.maxOutputBytes ?? options.limits?.maxInputBytes ?? defaultOutputBytes
   if (!Number.isSafeInteger(maximum) || maximum < 1)
     throw invalidInput('maxOutputBytes must be a positive safe integer')
   const extra = options.extraChannels ?? []

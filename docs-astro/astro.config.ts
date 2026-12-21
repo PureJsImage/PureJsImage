@@ -30,6 +30,7 @@ export default defineConfig({
         'purejsimage/scientific/writers/ome-zarr': fileURLToPath(
           new URL('../src/scientific/ome-zarr/index.ts', import.meta.url),
         ),
+        'purejsimage/inspect': fileURLToPath(new URL('../src/inspect/index.ts', import.meta.url)),
         'purejsimage/browser': fileURLToPath(new URL('../src/browser.ts', import.meta.url)),
         'purejsimage/similarity': fileURLToPath(new URL('../src/similarity.ts', import.meta.url)),
         'purejsimage/codecs/jpeg': fileURLToPath(

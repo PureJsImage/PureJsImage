@@ -6,8 +6,8 @@ import { indexAxis } from './microscopy-shared.ts'
 export function heightField(
   width: number,
   height: number,
-  stepX: number,
-  stepY: number,
+  stepX: number | undefined,
+  stepY: number | undefined,
   unit: string,
   data: Uint8Array | Float64Array,
   type: 'float32' | 'float64' | 'uint16' | 'uint32' | 'int32' | 'int16',
@@ -20,21 +20,16 @@ export function heightField(
     n * bytes > data.byteLength ||
     !Number.isFinite(scale) ||
     !scale ||
-    ![stepX, stepY].every((v) => Number.isFinite(v) && v > 0)
+    (stepX === undefined) !== (stepY === undefined)
   )
     throw invalidInput('Invalid height field geometry or scale')
-  const axes = [
-    {
-      ...indexAxis('x', width, 'space'),
-      unit,
-      coordinates: { type: 'linear' as const, origin: 0, step: stepX },
-    },
-    {
-      ...indexAxis('y', height, 'space'),
-      unit,
-      coordinates: { type: 'linear' as const, origin: 0, step: stepY },
-    },
-  ]
+  const axis = (id: string, length: number, step: number | undefined) => {
+    const base = indexAxis(id, length, 'space')
+    if (step === undefined) return base
+    if (!Number.isFinite(step) || step <= 0) throw invalidInput('Invalid height field step')
+    return { ...base, unit, coordinates: { type: 'linear' as const, origin: 0, step } }
+  }
+  const axes = [axis('x', width, stepX), axis('y', height, stepY)]
   const result = {
     axes,
     components: [{ id: 'height', kind: 'scalar' as const, unit }],

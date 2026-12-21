@@ -113,6 +113,30 @@ describe('NEXRAD Archive II reflectivity', () => {
     }
   })
 
+  it('keeps the gate offsets and site fields in message 31 with 52-byte RVOL blocks', async () => {
+    // NOAA 2620002W, Table XVII-E. Version 3 appends a bias estimate and six spare bytes.
+    const bytes = Buffer.alloc(24 + 4 * 214)
+    bytes.set(raw.subarray(0, 24))
+    for (let i = 0; i < 4; i++) {
+      const from = 24 + i * 206
+      const start = 24 + i * 214
+      bytes.set(raw.subarray(from, from + 140), start)
+      bytes.set(raw.subarray(from + 140, from + 206), start + 148)
+      bytes.writeUInt16BE(101, start + 12)
+      const base = start + 28
+      bytes.writeUInt16BE(186, base + 18)
+      for (const p of [36, 40, 44]) bytes.writeUInt32BE(bytes.readUInt32BE(base + p) + 8, base + p)
+      bytes.writeUInt16BE(52, base + 68 + 4)
+      bytes[base + 68 + 6] = 3
+      bytes.writeInt16BE(-7, base + 68 + 44)
+    }
+    const ds = await open(bytes)
+    expect(ds.descriptor.metadata?.nexrad).toMatchObject({ lat: 39.75, lon: -104.5, vcp: 12 })
+    expect(await read(ds, 1, 2, 3, 2)).toEqual([20, 30, 40, 0, 1, 10])
+    bytes[52 + 68 + 6] = 4
+    await expect(open(bytes)).rejects.toThrow('RVOL')
+  })
+
   it('reads exact gate spans in uncompressed archives and stops at the first sweep end', async () => {
     const bytes = Buffer.concat([raw, raw.subarray(24)])
     bytes[24 + 3 * 206 + 28 + 21] = 2
@@ -172,6 +196,8 @@ describe('NEXRAD Archive II reflectivity', () => {
     [52 + 22, 2, 'elevation 1'],
     [52 + 47, 112, 'block pointer'],
     [52 + 68, 0, 'RVOL'],
+    [52 + 68 + 5, 52, 'RVOL'],
+    [52 + 68 + 5, 40, 'RVOL'],
     [52 + 144, 0, 'DREF'],
     [52 + 144 + 9, 7, 'extent'],
     [52 + 144 + 19, 16, 'DREF'],

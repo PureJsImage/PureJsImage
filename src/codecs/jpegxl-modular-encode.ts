@@ -3,7 +3,12 @@ import { throwIfAborted } from '../abort.ts'
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
-import { defaultImageLimits, type ImageLimits, validateImageDimensions } from '../limits.ts'
+import {
+  defaultImageLimits,
+  defaultOutputBytes,
+  type ImageLimits,
+  validateImageDimensions,
+} from '../limits.ts'
 import { exifOrientation, normalizeExifOrientation } from '../metadata.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
@@ -52,7 +57,10 @@ export class JpegXlBitWriter {
   readonly memory: JpegXlEncoderMemory | undefined
   readonly #scope: JpegXlEncoderMemory['currentScope'] | undefined
   readonly outputLimit: number
-  constructor(memory?: JpegXlEncoderMemory, outputLimit = memory?.outputLimit ?? 134_217_728) {
+  constructor(
+    memory?: JpegXlEncoderMemory,
+    outputLimit = memory?.outputLimit ?? defaultOutputBytes,
+  ) {
     if (!Number.isSafeInteger(outputLimit) || outputLimit < 1)
       throw limitExceeded('JPEG XL encoded output exceeds maxOutputBytes')
     this.outputLimit = outputLimit
@@ -2882,7 +2890,7 @@ const encodeFastFrameSections = (
         const groupHeight = Math.min(groupDimension, height - originY)
         const writer = new JpegXlBitWriter(
           memory,
-          (memory?.outputLimit ?? 134_217_728) - sectionBytes,
+          (memory?.outputLimit ?? defaultOutputBytes) - sectionBytes,
         )
         writeModularHeader(writer, true)
         writeLeftResiduals(
@@ -3186,7 +3194,7 @@ const encodeChannelPrefixFrameSections = (
     }
     for (let index = 0; index < groups; ) {
       await checkpoint?.()
-      const limit = resolveJpegXlLimits().maxCodestreamBytes - jpegXlPartsByteLength(sections)
+      const limit = defaultOutputBytes - jpegXlPartsByteLength(sections)
       if (workers) {
         const batch = await workers.batch(
           pixels,
@@ -3243,7 +3251,7 @@ const encodeSingleGroupSection = (
   budgetBytes?: number,
 ): Promise<Uint8Array> => {
   return withJpegXlMemoryAsync(memory, async () => {
-    const candidateLimit = resolveJpegXlLimits().maxCodestreamBytes
+    const candidateLimit = defaultOutputBytes
     // The lossy exact-palette check only asks whether this stream fits its budget.
     // On the measured corpus a learned tree shrinks its fixed-context input by at
     // most 2.9 times, so a learned search starting above 4 times the budget cannot
@@ -4638,7 +4646,7 @@ const encodeAdaptiveFrameSections = (
             useRct: localColor ? rctType !== 0 : useRct && scalarSearch,
             rctType,
           }
-          const limit = resolveJpegXlLimits().maxCodestreamBytes - sectionBytes
+          const limit = defaultOutputBytes - sectionBytes
           const channelCount = planes.values.length
           let paletteCandidate: EncodedModularCandidate | undefined
           if (effort >= 5 && (channelCount === 3 || channelCount === 4)) {
@@ -4923,7 +4931,7 @@ const encodeFrameSections = (
           height,
           pixels,
           format,
-          resolveJpegXlLimits().maxCodestreamBytes,
+          defaultOutputBytes,
           memory,
           checkpoint,
           width,
@@ -6595,7 +6603,7 @@ const encodeCodestream = (
             options.workers,
           )
     const sectionBytes = jpegXlPartsByteLength(sections)
-    const remainingOutputBytes = (memory?.outputLimit ?? 134_217_728) - sectionBytes
+    const remainingOutputBytes = (memory?.outputLimit ?? defaultOutputBytes) - sectionBytes
     if (remainingOutputBytes < 1)
       throw limitExceeded('JPEG XL encoded output exceeds maxOutputBytes')
     const writer = new JpegXlBitWriter(memory, remainingOutputBytes)
@@ -6796,7 +6804,7 @@ export const resolveJpegXlEncodeOptions = (
     (typeof options.maxOutputBytes !== 'number' ||
       !Number.isSafeInteger(options.maxOutputBytes) ||
       options.maxOutputBytes < 1 ||
-      options.maxOutputBytes > resolveJpegXlLimits().maxCodestreamBytes)
+      options.maxOutputBytes > defaultOutputBytes)
   )
     throw invalidJpegXlInput('maxOutputBytes must be a positive integer at most 134217728')
   if (options.mode !== undefined && options.mode !== 'lossless' && options.mode !== 'lossy') {
@@ -7166,7 +7174,7 @@ class JpegXlModularEncoder implements ImageEncoder {
       (request.metadata?.exif ? request.metadata.exif.byteLength + 12 : 0) +
       (request.metadata?.xmp ? request.metadata.xmp.byteLength + 8 : 0) +
       (request.metadata?.jumbf ? request.metadata.jumbf.byteLength + 8 : 0)
-    const outputLimit = options.maxOutputBytes ?? resolveJpegXlLimits().maxCodestreamBytes
+    const outputLimit = options.maxOutputBytes ?? defaultOutputBytes
     const containerBytes = options.container ? (options.codestreamLevel === 10 ? 49 : 40) : 0
     const codestreamLimit = outputLimit - containerBytes - metadataBytes
     if (codestreamLimit < 1)
@@ -7276,10 +7284,10 @@ class JpegXlModularEncoder implements ImageEncoder {
       )
       const metadataBytes = jpegXlPartsByteLength(metadataBoxes)
       const outputBytes = codestream.byteLength + (prefix?.length ?? 0) + metadataBytes
-      const jpegXlLimits = resolveJpegXlLimits()
-      if (outputBytes > (this.#options.maxOutputBytes ?? jpegXlLimits.maxCodestreamBytes)) {
+      const outputLimit = this.#options.maxOutputBytes ?? defaultOutputBytes
+      if (outputBytes > outputLimit) {
         throw limitExceeded(
-          `JPEG XL output requires ${outputBytes} bytes; maxCodestreamBytes is ${jpegXlLimits.maxCodestreamBytes}`,
+          `JPEG XL output requires ${outputBytes} bytes. maxOutputBytes is ${outputLimit}`,
         )
       }
       this.#pixels = undefined

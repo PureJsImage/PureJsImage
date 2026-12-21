@@ -16,6 +16,12 @@ export const prerender = true
 export function GET(): Response {
   const entries: { title: string; href: string; keywords: string; markdown?: string }[] = [
     {
+      title: 'Inspect, preview, extract and scan files (unreleased)',
+      href: '/docs/image-inspector/',
+      markdown: '/docs/image-inspector.md',
+      keywords: 'CLI JavaScript local build native sample inventory resume missing companion',
+    },
+    {
       title: 'Brand assets',
       href: '/brand/',
       keywords: 'PureJsImage logo logos icon wordmark PNG SVG download',

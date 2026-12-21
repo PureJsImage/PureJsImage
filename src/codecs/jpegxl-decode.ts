@@ -4856,6 +4856,7 @@ export const readJpegXlSourceMetadata = async (
 }
 
 export interface JpegXlInspectionMetadata {
+  readonly frames: readonly JpegXlFrameStructure[]
   readonly needsFrameComposition: boolean
   readonly metadata: ImageMetadata
   readonly encoding: 'modular' | 'vardct'
@@ -4880,6 +4881,7 @@ export const readJpegXlSourceInspectionMetadata = async (
   const displayFrame = frames.at(-1)
   if (!displayFrame) throw invalidJpegXlInput('display frame is missing')
   return Object.freeze({
+    frames,
     needsFrameComposition: frames.some(
       (frame) =>
         !frame.isPreview &&

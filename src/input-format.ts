@@ -7,6 +7,7 @@ type RegisteredFormat =
   | 'ico'
   | 'jp2'
   | 'jpeg'
+  | 'jpegxl'
   | 'netpbm'
   | 'png'
   | 'qoi'
@@ -80,8 +81,8 @@ const magicFormats: readonly SignatureEntry[] = [
   ['PDF', undefined, [[37, 80, 68, 70, 45]]],
   ['ICO', 'ico', [[0, 0, 1, 0]]],
   ['CUR', undefined, [[0, 0, 2, 0]]],
-  ['JPEG XL codestream', undefined, [[0xff, 0x0a]]],
-  ['JPEG XL container', undefined, [[0, 0, 0, 12, 74, 88, 76, 32, 13, 10, 135, 10]]],
+  ['JPEG XL codestream', 'jpegxl', [[0xff, 0x0a]]],
+  ['JPEG XL container', 'jpegxl', [[0, 0, 0, 12, 74, 88, 76, 32, 13, 10, 135, 10]]],
   ['JPEG 2000 container', 'jp2', [[0, 0, 0, 12, 106, 80, 32, 32, 13, 10, 135, 10]]],
   ['JPEG 2000 codestream', undefined, [[0xff, 0x4f, 0xff, 0x51]]],
   ['WebP', 'webp', [[82, 73, 70, 70]]],

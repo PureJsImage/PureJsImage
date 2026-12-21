@@ -93,6 +93,8 @@
       "purejsimage/operations": ["./src/operations/index.ts"],
       "purejsimage/pathology": ["./src/pathology/index.ts"],
       "purejsimage/scientific": ["./src/scientific/index.ts"],
+      "purejsimage/inspect": ["./src/inspect/index.ts"],
+      "purejsimage/inspect/node": ["./src/inspect/node.ts"],
       "purejsimage/scientific/browser": ["./src/scientific/browser.ts"],
       "purejsimage/scientific/node": ["./src/scientific/node.ts"],
       "purejsimage/scientific/readers/all": ["./src/scientific/readers/all.ts"],

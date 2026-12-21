@@ -3,6 +3,18 @@ import { join } from 'node:path'
 import type { PixelColorSemantics } from '../src/color.ts'
 import { encodeJpegXlAnimation, encodeJpegXlNative } from '../src/jpegxl.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+
+const semantics: PixelColorSemantics = {
+  family: 'rgb',
+  primaries: 'srgb',
+  transfer: { kind: 'linear' },
+  matrix: 'identity',
+  range: 'full',
+  alpha: 'straight',
+  provenance: 'container-signaled',
+  renderingIntent: 'relative',
+}
+
 export async function writeJpegXlShowcaseAssets(directory: string): Promise<void> {
   const evidence = join(directory, 'jpeg-xl/evidence')
   await mkdir(evidence, { recursive: true })
@@ -155,16 +167,6 @@ export async function writeJpegXlShowcaseAssets(directory: string): Promise<void
   )
   const values = Float32Array.from({ length: count }, (_, i) => (i / (count - 1)) * 4),
     bits = new Uint32Array(values.buffer)
-  const semantics: PixelColorSemantics = {
-    family: 'rgb',
-    primaries: 'srgb',
-    transfer: { kind: 'linear' },
-    matrix: 'identity',
-    range: 'full',
-    alpha: 'straight',
-    provenance: 'container-signaled',
-    renderingIntent: 'relative',
-  }
   const plane = { data: bits, bitDepth: 32, sampleFormat: 'binary32' as const }
   await writeFile(
     join(target, 'jpegxl-native-float.jxl'),
@@ -176,6 +178,12 @@ export async function writeJpegXlShowcaseAssets(directory: string): Promise<void
       extraChannels: [{ type: 0, name: 'alpha', bitDepth: 16, data: gray }],
     }),
   )
+  await writeFile(join(target, 'jpegxl-animation.jxl'), await jpegXlAnimationExample())
+}
+
+export async function jpegXlAnimationExample() {
+  const width = 32
+  const height = 24
   async function* frames() {
     for (let f = 0; f < 3; f++) {
       const data = new Uint8Array(width * height * 4)
@@ -205,7 +213,7 @@ export async function writeJpegXlShowcaseAssets(directory: string): Promise<void
     encoding: { mode: 'lossless', effort: 1 },
   }))
     await sink.write(chunk)
-  await writeFile(join(target, 'jpegxl-animation.jxl'), sink.toUint8Array())
+  return sink.toUint8Array()
 }
 
 /** Split only JPEG XL entries so advanced code cannot enter unrelated tool bundles. */

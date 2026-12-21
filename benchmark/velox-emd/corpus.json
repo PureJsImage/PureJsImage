@@ -18,7 +18,7 @@
       "sampleType": "int16",
       "components": 1,
       "axisLengths": [3, 3, 2],
-      "expectedHex": "0000000600020008"
+      "expectedHex": "0000000200060008"
     },
     {
       "file": "fei_example_complex_fft.emd",
@@ -27,8 +27,8 @@
       "name": "BM-Ceta",
       "sampleType": "float32",
       "components": 2,
-      "axisLengths": [3, 4, 1],
-      "expectedHex": "4e804415c00000004a86cbbe4a99e77acac44c26ca56ed324a6a9dc04ac0cad4",
+      "axisLengths": [4, 3, 1],
+      "expectedHex": "4e804415c0000000cac44c26ca56ed324a86cbbe4a99e77a4a6a9dc04ac0cad4",
       "frequencyStorage": "half-even"
     },
     {
@@ -39,7 +39,7 @@
       "sampleType": "float32",
       "components": 2,
       "axisLengths": [2, 2, 1],
-      "expectedHex": "c20362fcc356cbf243814494c4a0dbb0c4b67d4bc4b9fda74426bc58c48f2fcc"
+      "expectedHex": "c20362fcc356cbf2c4b67d4bc4b9fda743814494c4a0dbb04426bc58c48f2fcc"
     }
   ],
   "spectrumFixtures": [

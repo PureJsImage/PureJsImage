@@ -114,6 +114,11 @@ export function reference(pinned = false) {
     measurementGuides,
     ...(!pinned && {
       unreleasedOptions: {},
+      imageInspector: {
+        version: 'unreleased',
+        href: '/docs/image-inspector/',
+        markdown: '/docs/image-inspector.md',
+      },
       versions: [
         {
           version: docsVersion,

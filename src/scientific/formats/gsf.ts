@@ -1,8 +1,14 @@
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
-import { resolveLimits, validateImageDimensions } from '../../limits.ts'
+import { defaultOutputBytes, resolveLimits, validateImageDimensions } from '../../limits.ts'
 import type { RasterBlock } from '../../raster.ts'
-import { createImageSource, readExactly, type ImageInput, type ImageSource } from '../../source.ts'
+import {
+  BufferedSource,
+  createImageSource,
+  type ImageInput,
+  type ImageSource,
+  readExactly,
+} from '../../source.ts'
 import type {
   MultidimensionalRasterDataset,
   PhysicalPixelSize,
@@ -12,6 +18,7 @@ import type {
 
 const magic = 'Gwyddion Simple Field 1.0\n'
 const magicBytes = new TextEncoder().encode(magic)
+const initialHeaderBytes = 2048
 const fieldNamePattern = /^[A-Za-z_][A-Za-z0-9_]*$/
 const reservedFields = new Set([
   'XRes',
@@ -150,12 +157,20 @@ const parseGsfHeader = async (
   maxHeaderBytes: number,
 ): Promise<ParsedGsfHeader> => {
   const amount = Math.min(source.size, maxHeaderBytes)
-  const prefix = await source.read(0, amount)
+  let prefix = await readExactly(source, 0, Math.min(amount, initialHeaderBytes))
   if (prefix.byteLength < magicBytes.byteLength) throw truncatedInput('GSF magic line is truncated')
   for (let index = 0; index < magicBytes.byteLength; index += 1) {
     if (prefix[index] !== magicBytes[index]) throw invalidInput('GSF magic line is missing')
   }
-  const nul = prefix.indexOf(0, magicBytes.byteLength)
+  let nul = prefix.indexOf(0, magicBytes.byteLength)
+  while (nul < 0 && prefix.byteLength < amount) {
+    const start = prefix.byteLength
+    const next = new Uint8Array(Math.min(start * 2, amount))
+    next.set(prefix)
+    next.set(await readExactly(source, start, next.length - start), start)
+    prefix = next
+    nul = prefix.indexOf(0, start)
+  }
   if (nul < 0) {
     if (source.size > amount) throw limitExceeded(`GSF header exceeds ${maxHeaderBytes} bytes`)
     throw truncatedInput('GSF header terminator is missing')
@@ -269,19 +284,18 @@ class GsfRasterDataset implements GsfDataset {
       const rowBytes = region.width * 4
       const output = new Uint8Array(rowBytes * blockHeight)
       const outputView = new DataView(output.buffer)
-      for (let row = 0; row < blockHeight; row += 1) {
+      // A contiguous strip is a single range. A narrow crop should not
+      // fetch the rest of the row, even on a remote source.
+      const rows = region.width === this.sizeX ? blockHeight : 1
+      for (let row = 0; row < blockHeight; row += rows) {
         const sourceOffset =
           this.dataOffset + ((region.y + localY + row) * this.sizeX + region.x) * 4
-        const input = await readExactly(this.#source, sourceOffset, rowBytes, {
+        const input = await readExactly(this.#source, sourceOffset, rowBytes * rows, {
           ...(request.signal === undefined ? {} : { signal: request.signal }),
         })
         const inputView = new DataView(input.buffer, input.byteOffset, input.byteLength)
-        for (let column = 0; column < region.width; column += 1) {
-          outputView.setFloat32(
-            (row * region.width + column) * 4,
-            inputView.getFloat32(column * 4, true),
-            false,
-          )
+        for (let offset = 0; offset < input.byteLength; offset += 4) {
+          outputView.setFloat32(row * rowBytes + offset, inputView.getFloat32(offset, true), false)
         }
       }
       yield {
@@ -308,7 +322,10 @@ export const openGsf = async (
     options.maxHeaderBytes ?? 1_048_576,
   )
   const rowsPerBlock = positiveIntegerOption('rowsPerBlock', options.rowsPerBlock ?? 32)
-  const source = await createImageSource(input, limits)
+  const raw = await createImageSource(input, limits, { buffering: 'none' })
+  // Only cache a file when the first header read already covers every sample.
+  const source =
+    raw.size <= Math.min(initialHeaderBytes, maxHeaderBytes) ? new BufferedSource(raw) : raw
   const header = await parseGsfHeader(source, maxHeaderBytes)
   validateImageDimensions(header.width, header.height, 1, limits)
   const payloadBytes = BigInt(header.width) * BigInt(header.height) * 4n
@@ -377,10 +394,9 @@ export const encodeGsf = (options: Readonly<GsfWriteOptions>): Uint8Array => {
   const header = new TextEncoder().encode(`${lines.join('\n')}\n`)
   const padding = 4 - (header.byteLength % 4)
   const totalBytes = BigInt(header.byteLength + padding) + payloadBytes
-  if (totalBytes > BigInt(limits.maxInputBytes)) {
-    throw limitExceeded(
-      `Encoded GSF is ${totalBytes} bytes; maxInputBytes is ${limits.maxInputBytes}`,
-    )
+  const maximum = options.maxInputBytes ?? defaultOutputBytes
+  if (totalBytes > BigInt(maximum)) {
+    throw limitExceeded(`Encoded GSF is ${totalBytes} bytes; maxInputBytes is ${maximum}`)
   }
   const output = new Uint8Array(Number(totalBytes))
   output.set(header)

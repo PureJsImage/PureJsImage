@@ -345,8 +345,8 @@ const combinedPlaneBlocks = async function* (
       block.release?.()
     }
     yield {
-      x: first.x,
-      y: first.y,
+      x: (request.x ?? 0) + first.x,
+      y: (request.y ?? 0) + first.y,
       width: first.width,
       height: first.height,
       stride: rowBytes,
@@ -482,7 +482,13 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
       }
       const selections = channels.map((channel) => channel % sourceChannels)
       for await (const block of decoder.decode(decodeRequest)) {
-        yield selectedBlock(block, selections, this.sampleType)
+        // TIFF decoders count from the crop. Scientific planes count from the level origin.
+        const selected = selectedBlock(block, selections, this.sampleType)
+        yield {
+          ...selected,
+          x: (options.x ?? 0) + selected.x,
+          y: (options.y ?? 0) + selected.y,
+        }
       }
       return
     }

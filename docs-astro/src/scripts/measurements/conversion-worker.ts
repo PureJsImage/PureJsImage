@@ -4,14 +4,12 @@ import {
 } from '../../../../examples/verified-measurements/memory-zarr.ts'
 import { createScientificFileContext } from '../../../../src/scientific/browser.ts'
 import type { ScientificDataset } from '../../../../src/scientific/dataset.ts'
-import { inflateBlock } from '../../../../src/scientific/formats/deflate-block.ts'
 import {
   type OmeZarrSink,
   type OmeZarrStackPlan,
   preflightOmeZarrStack,
   writeOmeZarrStack,
 } from '../../../../src/scientific/ome-zarr/index.ts'
-import { digest } from '../../../../src/scientific/ome-zarr/verify.ts'
 import { lifReader } from '../../../../src/scientific/readers/lif.ts'
 import { readRasterSample, validateRasterBlock } from '../../../../src/scientific/samples.ts'
 import { BufferedSource } from '../../../../src/source.ts'
@@ -20,10 +18,7 @@ import { storeZip } from './archive.ts'
 import { folderDestination, isStackChunk } from './conversion-folder.ts'
 import {
   chunkLimit,
-  dendritesBytes,
-  dendritesCompressed,
   dendritesCredit,
-  dendritesHash,
   folderPayloadLimit,
   memoryPayloadLimit,
   type StackPhase,
@@ -32,21 +27,12 @@ import {
   type StackRequest,
   type StackSelection,
 } from './conversion-model.ts'
+import { openDendrites } from './open-dendrites.ts'
 import { stackCommand } from './worker-commands.ts'
 
 function send(reply: StackReply) {
   const transfer = reply.status === 'finished' && reply.archive ? [reply.archive.buffer] : []
   globalThis.postMessage(reply, { transfer })
-}
-
-async function openDendrites(file: File, signal: AbortSignal) {
-  if (file.size !== dendritesCompressed) throw new Error('Unexpected Leica example size.')
-  const gzip = new Uint8Array(await file.arrayBuffer())
-  if ((await digest(gzip, { signal })) !== dendritesHash)
-    throw new Error('The Leica example has changed. Retry or use a local LIF.')
-  const bytes = new Uint8Array(dendritesBytes)
-  await inflateBlock('Leica example', gzip, bytes, signal, 'gzip')
-  return new File([bytes], 'dendrites.lif')
 }
 
 async function openSource(file: File, signal: AbortSignal, dendrites = false) {

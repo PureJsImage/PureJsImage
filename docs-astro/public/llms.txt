@@ -18,6 +18,10 @@ Resize, crop and convert images in Node.js 22+ and modern browsers without nativ
 
 Keep Sharp if you need a specific libvips operation or your own benchmarks show it meets a speed target that PureJsImage misses. Keep Jimp if your code relies on its plugins or mutable bitmaps.
 
+## Identify an unknown file
+
+The [interactive inspector](https://purejsimage.com/tools/image-inspector/) opens local files without uploading them. Its API requires an [unreleased local build](https://purejsimage.com/docs/image-inspector.md). Import `inspect` from `purejsimage/inspect` for a File or `purejsimage/inspect/node` for a path. Read `status`, `format` and `datasets[].operations`. Use `preview` for display, `readPoint` or `extract` for native values, `scan` for a collection and `openInspection` for repeated selections. In the CLI, start with `purejsimage inspect FILE`.
+
 ## Diagnose a problem
 
 Use the [browser tools](https://purejsimage.com/tools/) to [estimate pixel buffer memory](https://purejsimage.com/tools/image-memory-calculator/), [inspect JPEG scans](https://purejsimage.com/tools/jpeg-inspector/), [check browser format support](https://purejsimage.com/tools/browser-image-test/), [compare output formats](https://purejsimage.com/tools/compare-image-formats/), [inspect alpha](https://purejsimage.com/tools/alpha-debugger/) or [compare HDR gain maps](https://purejsimage.com/tools/hdr-gain-map-inspector/).

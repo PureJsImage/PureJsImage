@@ -36,6 +36,81 @@ const collectBytes = async (
 }
 
 describe('Velox EMD scientific reader', () => {
+  it('maps stored [row, column, frame] to calibrated planes and series (#109)', async () => {
+    const fixture = createGeneratedVeloxEmdFixture({ variant: 'rectangular' })
+    const source = new CountingSource(fixture.bytes)
+    const document = await createVeloxEmdReader().open({ primary: { id: 'scan', source } })
+    try {
+      const dataset = await document.openDataset(fixture.datasetId ?? '')
+      expect(dataset.descriptor.axes).toMatchObject([
+        { id: 'x', length: 4, coordinates: { origin: -1, step: 0.5 } },
+        { id: 'y', length: 3, coordinates: { origin: 2, step: 0.25 } },
+        { id: 'frame', length: 2, coordinates: { step: 0.125 } },
+      ])
+      // Reassemble by reported origin. A contiguous dataset can yield single pixels.
+      for (const reverse of [false, true]) {
+        const width = reverse ? 2 : 3
+        const height = reverse ? 3 : 2
+        const samples = new Uint16Array(width * height)
+        for await (const block of dataset.readPlane({
+          displayAxes: reverse ? ['y', 'x'] : ['x', 'y'],
+          fixedIndices: [{ axisId: 'frame', index: 1 }],
+          x: 1,
+          y: 1,
+          width,
+          height,
+        })) {
+          try {
+            const view = new DataView(
+              block.data.buffer,
+              block.data.byteOffset,
+              block.data.byteLength,
+            )
+            for (let y = 0; y < block.height; y++)
+              for (let x = 0; x < block.width; x++)
+                samples[(block.y + y - 1) * width + block.x + x - 1] = view.getUint16(
+                  y * block.stride + 2 * x,
+                )
+          } finally {
+            block.release?.()
+          }
+        }
+        expect([...samples]).toEqual(
+          reverse ? [111, 121, 112, 122, 113, 123] : [111, 112, 113, 121, 122, 123],
+        )
+      }
+      if (!dataset.readSeries) throw new Error('Missing frame series')
+      await expect(
+        collectBytes(
+          dataset.readSeries({
+            axisId: 'frame',
+            start: 0,
+            length: 2,
+            fixedIndices: [
+              { axisId: 'x', index: 3 },
+              { axisId: 'y', index: 1 },
+            ],
+          }),
+        ),
+      ).resolves.toEqual([0, 13, 0, 113])
+      await expect(
+        collectBytes(
+          dataset.readSeries({
+            axisId: 'x',
+            start: 1,
+            length: 3,
+            fixedIndices: [
+              { axisId: 'frame', index: 0 },
+              { axisId: 'y', index: 2 },
+            ],
+          }),
+        ),
+      ).resolves.toEqual([0, 21, 0, 22, 0, 23])
+    } finally {
+      await document.close?.()
+    }
+  })
+
   it('probes the HDF5 hierarchy and exposes calibrated detector frames without summing', async () => {
     const fixture = createGeneratedVeloxEmdFixture()
     const reader = createVeloxEmdReader()

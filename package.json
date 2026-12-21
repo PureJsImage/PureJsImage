@@ -1182,6 +1182,16 @@
       "import": "./dist/analysis/four-d-stem.js",
       "default": "./dist/analysis/four-d-stem.js"
     },
+    "./inspect": {
+      "types": "./dist/inspect/index.d.ts",
+      "import": "./dist/inspect/index.js",
+      "default": "./dist/inspect/index.js"
+    },
+    "./inspect/node": {
+      "types": "./dist/inspect/node.d.ts",
+      "import": "./dist/inspect/node.js",
+      "default": "./dist/inspect/node.js"
+    },
     "./analysis/measurements": {
       "types": "./dist/analysis/measurements/index.d.ts",
       "import": "./dist/analysis/measurements/index.js",
@@ -1427,6 +1437,7 @@
     "docs:preview": "cd docs-astro && astro preview",
     "indexnow:prepare": "node scripts/indexnow.ts prepare",
     "indexnow:submit": "node scripts/indexnow.ts submit",
+    "demo:inspect": "node scripts/create-inspection-demo.ts",
     "demo:scientific:generate": "node scripts/generate-scientific-demo-data.ts",
     "dicom:dictionary:generate": "node scripts/dicom/generate-dictionary.ts",
     "dicom:dictionary:check": "node scripts/dicom/generate-dictionary.ts --check",

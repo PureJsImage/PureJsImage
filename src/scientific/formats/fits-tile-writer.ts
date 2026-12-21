@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { defaultImageLimits } from '../../limits.ts'
+import { defaultOutputBytes } from '../../limits.ts'
 import { type ImageSink, sinkSignal } from '../../sink.ts'
 import type { FitsHeaderValue } from './fits.ts'
 import { encodeFitsRice, fitsDither } from './fits-compression.ts'
@@ -131,7 +131,7 @@ export const writeFitsGzip = async (
   sink: ImageSink,
 ): Promise<void> => {
   throwIfAborted(options.signal)
-  const limit = positive(options.maxGzipBytes ?? defaultImageLimits.maxInputBytes, 'maxGzipBytes')
+  const limit = positive(options.maxGzipBytes ?? defaultOutputBytes, 'maxGzipBytes')
   const stream = gzipStream()
   if (options.signal) sink[sinkSignal]?.(options.signal)
   const writer = stream.writable.getWriter()
@@ -327,7 +327,7 @@ export const createFitsCompressedExtension = async (
   const rowBytes = q ? 32 : 8
   const tableBytes = count * rowBytes
   const limit = Math.min(
-    positive(options.maxOutputBytes ?? defaultImageLimits.maxInputBytes, 'maxOutputBytes'),
+    positive(options.maxOutputBytes ?? defaultOutputBytes, 'maxOutputBytes'),
     0x7fff_ffff,
   )
   const body = new TileTable(tableBytes, limit)

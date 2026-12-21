@@ -148,3 +148,54 @@ test('serve every sample with the published length and digest', async ({ request
     })
   }
 })
+
+test('@smoke inspect a height and fetch the matching binary only after confirmation', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname
+    if (path.endsWith('square.bin') || path.endsWith('square.hdr')) requests.push(path)
+  })
+  await page.goto('/')
+  const inspector = page.getByRole('link', { name: 'Inspect your own image', exact: true })
+  await expect(inspector).toBeInViewport()
+  await inspector.click()
+  await page
+    .locator('#pick-files')
+    .setInputFiles('docs-astro/public/demo-data/scientific/hela/hela-z.gsf')
+  await expect(page.locator('#difference')).toBeVisible()
+  await expect(page.locator('#credits')).toBeHidden()
+  await expect(page.locator('#operations')).toContainText('Read a point')
+  await page.locator('#example-kind').selectOption('inspect')
+  await expect(page.locator('#snippet')).toContainText('await inspect(input)')
+  await expect(page.locator('#snippet')).not.toContainText('readPoint')
+  await page.locator('#show-json').click()
+  await expect(page.locator('#details')).toContainText('purejsimage/gsf')
+  await expect(page.locator('#copy-inspection')).toBeEnabled()
+  await page.locator('#reset').click()
+  await page.locator('[data-sample="header"]').click()
+  await expect(page.locator('#recover')).toBeVisible()
+  expect(requests).toEqual(['/demo-data/scientific/apple/square.hdr'])
+  await page.locator('#recover').click()
+  await expect(page.locator('#native-0')).toHaveText('3.973908')
+  await expect(page.locator('#difference')).toBeHidden()
+  await page.locator('#index-channel').fill('35')
+  await expect(page.locator('#native-0')).toBeHidden()
+  await expect(page.locator('#copy')).toBeHidden()
+  await page.locator('#index-channel').press('Tab')
+  await expect(page.locator('#native-0')).toHaveText('0.9046311')
+  await page.locator('[data-code=cli]').click()
+  await expect(page.locator('#snippet')).toContainText(
+    'extract square.hdr --at channel=35 --point 8,12',
+  )
+  await page.locator('#reset').click()
+  await page.locator('[data-sample="jxl"]').click()
+  await expect(page.locator('#original')).toContainText('3 frames')
+  await page.locator('#index-frame').fill('2')
+  await page.locator('#index-frame').press('Tab')
+  await expect(page.locator('#snippet')).toContainText('--frame 2')
+  await expect(page.locator('#saved')).toHaveText('Frame 2 only')
+  await page.locator('[data-code=browser]').click()
+  await expect(page.locator('#snippet')).toContainText('frame: 2')
+})

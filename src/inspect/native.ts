@@ -1,0 +1,145 @@
+import type { MeasurementReads } from '../analysis/measurements/source.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
+import { recordValue } from '../scientific/dataset.ts'
+import { copyNativePlane } from '../scientific/native-plane.ts'
+import { exportScientificNpy } from '../scientific/npy-export.ts'
+import { scalarNoData, usableScalar } from '../scientific/scalar-no-data.ts'
+import { readScientificValue } from '../scientific/value.ts'
+import type { ImageInput } from '../source.ts'
+import { nativeNumber, unitField } from './describe.ts'
+import { type Session, withInput } from './inspect.ts'
+import {
+  type NativeSelection,
+  type SelectedIndex,
+  type Selection,
+  type SelectionOptions,
+  selectedDataset,
+  selectedIndex,
+  selectPlane,
+} from './selection.ts'
+
+export interface PointOptions extends Omit<SelectionOptions, 'region'> {
+  readonly x: number
+  readonly y: number
+}
+
+interface NativeResult {
+  readonly schemaVersion: 1
+  readonly selection: Selection
+  readonly sampleType: RasterSampleType
+  readonly unit?: string
+  readonly reads: MeasurementReads
+}
+
+export interface PointResult extends NativeResult {
+  /** Nonfinite values and 64-bit integers are exact JSON strings. */
+  readonly value: number | string
+  readonly valid: boolean
+  readonly position: readonly [SelectedIndex, SelectedIndex]
+}
+
+export interface ExtractResult extends NativeResult {
+  readonly npy: Uint8Array<ArrayBuffer>
+  /** NPY axis order, calibration and selected native coordinates. May contain source labels. */
+  readonly sidecar: string
+}
+
+async function sample({ dataset, request }: NativeSelection) {
+  const { descriptor } = dataset
+  if (descriptor.components.length !== 1)
+    throw unsupportedOperation(
+      'A point requires one component. Export a 1 by 1 region to keep all components.',
+    )
+  if (descriptor.sampleType === 'uint64' || descriptor.sampleType === 'int64') {
+    const bytes = new Uint8Array(8)
+    await copyNativePlane(dataset, request, bytes, 1)
+    const view = new DataView(bytes.buffer)
+    const value = String(
+      descriptor.sampleType === 'uint64' ? view.getBigUint64(0) : view.getBigInt64(0),
+    )
+    const missing =
+      descriptor.levels.find((l) => l.level === request.resolutionLevel)?.spatialReference
+        ?.noData ?? descriptor.spatialReference?.noData
+    const marker = missing?.kind === 'scalar' ? missing.value : missing?.values[0]
+    return { value, valid: value !== String(descriptor.noDataValue) && value !== String(marker) }
+  }
+  const value = await readScientificValue(dataset, { x: request.x, y: request.y, plane: request })
+  return {
+    value: nativeNumber(value),
+    valid: usableScalar(value, scalarNoData(descriptor, request.resolutionLevel)),
+  }
+}
+
+/** Read one scalar at zero-based coordinates without applying display settings. */
+export async function readPoint(input: ImageInput, options: PointOptions): Promise<PointResult> {
+  return withInput(input, options, (session) => pointIn(session, options))
+}
+
+export async function pointIn(session: Session, options: PointOptions): Promise<PointResult> {
+  if (
+    !Number.isSafeInteger(options.x) ||
+    !Number.isSafeInteger(options.y) ||
+    options.x < 0 ||
+    options.y < 0
+  )
+    throw invalidInput('Use nonnegative integer point coordinates')
+  const dataset = await selectedDataset(session, options)
+  const native = selectPlane(session, dataset, {
+    ...options,
+    region: { x: options.x, y: options.y, width: 1, height: 1 },
+  })
+  const { request, selection } = native
+  const { descriptor } = dataset
+  return {
+    schemaVersion: 1,
+    selection,
+    sampleType: descriptor.sampleType,
+    ...unitField(descriptor.components[0]?.unit),
+    position: [
+      selectedIndex(descriptor, request.displayAxes[0], options.x, request.resolutionLevel),
+      selectedIndex(descriptor, request.displayAxes[1], options.y, request.resolutionLevel),
+    ],
+    ...(await sample(native)),
+    reads: session.meter.snapshot(),
+  }
+}
+
+/** Keep original samples and their precision, including all components. */
+export async function extract(
+  input: ImageInput,
+  options: SelectionOptions = {},
+): Promise<ExtractResult> {
+  return withInput(input, options, async (session) => {
+    const dataset = await selectedDataset(session, options)
+    const { request, selection } = selectPlane(session, dataset, options)
+    const { descriptor } = dataset
+    const bytes =
+      request.width *
+      request.height *
+      descriptor.components.length *
+      rasterSampleBytes(descriptor.sampleType)
+    if (
+      !Number.isSafeInteger(bytes) ||
+      bytes + 4 * request.height > session.inspection.limits.maxWorkingBytes
+    )
+      throw limitExceeded('The NPY selection exceeds maxWorkingBytes. Choose a smaller --region.')
+    const { npy, sidecar } = await exportScientificNpy(dataset, request)
+    return {
+      schemaVersion: 1,
+      selection,
+      sampleType: descriptor.sampleType,
+      ...(descriptor.components.length === 1 ? unitField(descriptor.components[0]?.unit) : {}),
+      npy,
+      sidecar: JSON.stringify({
+        ...recordValue(JSON.parse(sidecar), 'NPY sidecar'),
+        selection,
+        spatialNoData:
+          descriptor.levels.find((level) => level.level === request.resolutionLevel)
+            ?.spatialReference?.noData ?? descriptor.spatialReference?.noData,
+        validity: 'Exclude nonfinite values and declared no-data markers at the source precision.',
+      }),
+      reads: session.meter.snapshot(),
+    }
+  })
+}

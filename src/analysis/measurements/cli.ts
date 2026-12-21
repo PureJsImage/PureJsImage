@@ -1,34 +1,68 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
-import { isRegisteredMeasurement, verifyRegisteredMeasurement } from '../registered/bundle.ts'
-import { openMeasurementBundle } from './bundle.ts'
-import { readJobJson } from './directory.ts'
-import {
-  createMeasurementBundle,
-  type MeasurementSession,
-  measurementCosts,
-  parseMeasurementRequest,
-  verifyMeasurement,
-} from './index.ts'
-import { openMeasurementFile, readMeasurementDirectory, writeMeasurementDirectory } from './node.ts'
+import { inputArgument, inspectCommand } from '../../inspect/cli.ts'
+import { inspectionLimits } from '../../inspect/limits.ts'
+import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
 import { resolveMeasurementLimits, savedLimits } from './source.ts'
-import { verifyOpenedMeasurement } from './verify.ts'
 
 const sourceFlags = '--reader wdf|bcf|envi|sentinel2 --input FILE [--limits LIMITS.json]'
 const registeredFlags =
   '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
 const exampleInput = '--reader wdf --input raman.wdf'
+const selectionFlags =
+  '[--reader ID] [--dataset N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N] [--frame N] [--limits FILE]'
 const usage = {
+  scan: {
+    commands: [
+      'scan DIRECTORY [--strict] [--limits LIMITS.json]',
+      'scan DIRECTORY --output INVENTORY.json [--resume] [--thumbnails] [--contact-sheet OVERVIEW.png] [--width PIXELS] [--point X,Y --like RELATIVE_NAME] [--strict] [--limits LIMITS.json]',
+    ],
+    examples: [
+      'purejsimage scan ./experiment --output inventory.json',
+      'purejsimage scan ./experiment --output inventory.json --contact-sheet overview.png --resume',
+    ],
+    result:
+      'Return an inventory or write it outside the input folder and print counts. Mixed results exit 0. Fatal errors exit 1. Use --resume with the original output names.',
+  },
+  preview: {
+    commands: [
+      `preview FILE --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+    ],
+    examples: [
+      'purejsimage preview hela-z.gsf --output surface.png',
+      'purejsimage preview square.hdr --channel 35 --output band.png',
+      'purejsimage preview stack.ome.tif --contact-sheet --axis z --output planes.png',
+    ],
+    result:
+      'Fit inside 512 by 512 by default. Select axes by zero-based index. Use --input FILE in place of FILE. PNG displays are separate from native samples.',
+  },
+  extract: {
+    commands: [
+      `extract FILE --point X,Y ${selectionFlags}`,
+      `extract FILE --output NEW.npy [--region X,Y,W,H] ${selectionFlags}`,
+    ],
+    examples: [
+      'purejsimage extract hela-z.gsf --point 144,81',
+      'purejsimage extract square.hdr --channel 35 --region 2,3,4,5 --output band.npy',
+    ],
+    result:
+      'Read a zero-based scalar point or write a native NumPy array and .npy.json sidecar. Use --input FILE in place of FILE.',
+  },
   inspect: {
     commands: [
+      'inspect FILE [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
+      'inspect --input FILE [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
       `inspect ${sourceFlags} [--verbose]`,
       `inspect ${registeredFlags}`,
       'inspect --reader mla-xpoints --input FILE [--jkf FILE]',
       'inspect --reader tofwerk --input FILE',
     ],
-    examples: [`purejsimage inspect ${exampleInput} --verbose`],
+    examples: [
+      'purejsimage inspect old-faithful.jpg',
+      `purejsimage inspect ${exampleInput} --verbose`,
+    ],
     result: 'Check datasets, calibration, raw reads, missing companions and available operations.',
   },
   plan: {
@@ -74,13 +108,14 @@ function help(action?: keyof typeof usage) {
     examples: entries.flatMap((entry) => entry.examples),
     result: action ? usage[action].result : 'Use purejsimage COMMAND --help for details.',
     readers:
-      'Select the reader explicitly. Open an ENVI .hdr beside its data file or Sentinel-2 MTD_MSIL2A.xml with its SAFE companions.',
+      'Inspect uses automatic detection. Use --reader with --input for a measurement profile. Open an ENVI .hdr beside its data file or Sentinel-2 MTD_MSIL2A.xml with its SAFE companions.',
     limits:
       'Use --limits for a JSON object of positive integers. Run and original replay restore the saved limits. To change them, plan again.',
     defaults: resolveMeasurementLimits(undefined),
+    inspectionDefaults: inspectionLimits(undefined),
     output:
       'Read one JSON result on stdout. Errors use JSON on stderr. A comparison that differs returns verified=false on stdout.',
-    exitCodes: { success: 0, errorOrMismatch: 1, cancelled: 130 },
+    exitCodes: { success: 0, errorOrMismatch: 1, inspectionNeedsAttention: 2, cancelled: 130 },
   }
 }
 
@@ -94,6 +129,7 @@ const flags = {
   jkf: string,
   image: string,
   reader: string,
+  dataset: string,
   input: string,
   request: string,
   plan: string,
@@ -119,18 +155,56 @@ function required(value: string | undefined, name: string) {
 }
 
 async function command(args: string[], signal: AbortSignal) {
+  const first = args[0]
+  if (first === 'scan') {
+    if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
+    return (await import('../../inspect/scan-cli.ts')).scanCommand(args.slice(1), signal)
+  }
+  if (first === 'preview' || first === 'extract') {
+    if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
+    return (await import('../../inspect/action-cli.ts')).selectionCommand(
+      first,
+      args.slice(1),
+      signal,
+    )
+  }
   const { values, positionals, tokens } = argumentsFor(args)
   if (values.help && args.length === 1) return help()
   const [action] = positionals
   if (
-    positionals.length !== 1 ||
+    (positionals.length !== 1 && !(action === 'inspect' && positionals.length === 2)) ||
     (action !== 'inspect' && action !== 'plan' && action !== 'run' && action !== 'verify')
   )
-    throw invalidInput('Choose inspect, plan, run or verify. Use --help.')
+    throw invalidInput('Choose inspect, preview, extract, scan, plan, run or verify. Use --help.')
   if (values.help) {
     if (args.length !== 2) throw invalidInput('Use COMMAND --help without other flags.')
     return help(action)
   }
+  const measurementReader =
+    values.reader &&
+    ['wdf', 'bcf', 'envi', 'sentinel2', 'edax', 'mla-xpoints', 'tofwerk'].includes(values.reader)
+  if (
+    action === 'inspect' &&
+    (!measurementReader || positionals.length === 2 || values.dataset !== undefined)
+  ) {
+    const accepted = new Set(['input', 'reader', 'limits', 'dataset'])
+    for (const token of tokens) {
+      if (token.kind === 'option' && !accepted.delete(token.name))
+        throw invalidInput(`Unexpected or duplicate --${token.name}`)
+    }
+    return inspectCommand(inputArgument(positionals[1], values.input), values, signal)
+  }
+  const { isRegisteredMeasurement, verifyRegisteredMeasurement } = await import(
+    '../registered/bundle.ts'
+  )
+  const { openMeasurementBundle } = await import('./bundle.ts')
+  const { readJobJson } = await import('./directory.ts')
+  const { createMeasurementBundle, measurementCosts, parseMeasurementRequest, verifyMeasurement } =
+    await import('./index.ts')
+  const { openMeasurementFile, readMeasurementDirectory, writeMeasurementDirectory } = await import(
+    './node.ts'
+  )
+  const { verifyOpenedMeasurement } = await import('./verify.ts')
   const mode = values.mode
   if (action === 'verify' && mode !== 'integrity' && mode !== 'subset' && mode !== 'original')
     throw invalidInput('Choose --mode integrity, subset or original')
@@ -225,9 +299,16 @@ process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
 try {
   const result = await command(process.argv.slice(2), cancellation.signal)
-  const json = 'commands' in result ? JSON.stringify(result, null, 2) : measurementJson(result)
+  const json =
+    'commands' in result
+      ? JSON.stringify(result, null, 2)
+      : 'entries' in result
+        ? JSON.stringify(result)
+        : measurementJson(result)
   process.stdout.write(`${json}\n`)
-  if ('verified' in result && !result.verified) process.exitCode = 1
+  if ('verified' in result && result.verified === false) process.exitCode = 1
+  // A registered measurement may successfully report MISSING_ALIGNMENT.
+  if ('status' in result && 'code' in result && result.status !== 'open') process.exitCode = 2
 } catch (error) {
   const aborted = cancellation.signal.aborted
   const code = aborted ? 'ABORTED' : error instanceof ImageError ? error.code : 'IO_ERROR'
