@@ -55,6 +55,35 @@ describe('scientific height fields', () => {
     const bytes = miFixture()
     expect((await inspect(miReader, 'x.mi', bytes)).values).toEqual([0, -10, 0, 0, 0, 0])
   })
+  it.each(['BINARY', 'BINARY_32'])('keeps index axes for a compact MI %s header', async (kind) => {
+    const compact = (extra = '') => {
+      const header = text(
+        `fileType Image\nxPixels 3\nyPixels 2\nscanSpeed 10\n${extra}bufferLabel Topography\nbufferUnit um\nbufferRange 2\nbufferLabel Deflection\nbufferRange 10\nbufferUnit V\ndata ${kind}\n`,
+      )
+      const size = kind === 'BINARY' ? 2 : 4
+      const bytes = new Uint8Array(header.length + 12 * size)
+      bytes.set(header)
+      const view = new DataView(bytes.buffer, header.length)
+      if (size === 2) {
+        view.setInt16(0, 8192, true)
+        view.setInt16(8, -16384, true)
+      } else {
+        view.setInt32(0, 536870912, true)
+        view.setInt32(16, -1073741824, true)
+      }
+      return bytes
+    }
+    const bytes = compact()
+    const { axes, values, descriptor } = await inspect(miReader, 'x.mi', bytes)
+    expect(values).toEqual([0, -1, 0, 0.5, 0, 0])
+    expect(axes.map((axis) => axis.coordinates.type)).toEqual(['index', 'index'])
+    expect(axes[0]?.unit).toBeUndefined()
+    expect(descriptor.components[0]?.unit).toBe('µm')
+    await expect(inspect(miReader, 'x.mi', bytes.subarray(0, -1))).rejects.toThrow('MI')
+    for (const extra of ['scanUp FALSE\n', 'xLength 0.01\n']) {
+      await expect(inspect(miReader, 'x.mi', compact(extra))).rejects.toThrow('MI')
+    }
+  })
   it('reorders column-major OPD data with decreasing Y', async () => {
     const bytes = opdFixture()
     expect((await inspect(opdReader, 'x.opd', bytes)).values).toEqual([0.5, 1.5, 2.5, 0, 1, 2])

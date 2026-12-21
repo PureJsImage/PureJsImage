@@ -127,6 +127,17 @@ gates, with raw code 114 at gate 46, ray 118. The CLI agreed on the value
 and 13,625 m range. Its explicit `--axes range,azimuth` preview measured
 128 × 50. Three browser checks passed. The older 44-byte records still work.
 
+The [Keysight MI images](https://doi.org/10.5281/zenodo.60434) omit
+lateral extent and scan direction. The compact 16-bit and 32-bit tests
+failed on the old reader. For images 7, 9 and 12, NumPy read signed
+little-endian words. Reversing rows from the first buffer matched the
+author's previews with correlation above 0.999 after subtracting a
+Gaussian blur (sigma 8). SurfaceTopography needs the absent extents.
+With temporary extent and direction fields it agreed on height. This
+does not establish lateral scale. The CLI and all three browser engines
+agreed on 0.8084807832126679, −0.808838229962532 and 0.19217987060546876 µm
+at (144,81) respectively. The displayed coordinates remain indices.
+
 ### Inspection
 
 Use `import { inspect } from 'purejsimage/inspect/node'` and

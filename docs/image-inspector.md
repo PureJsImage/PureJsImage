@@ -314,6 +314,7 @@ layouts. The inspector never activates the experimental HEIC decoder.
 | ImageJ TIFF | TIFF tags | Z, channel and time | Selected plane | Point and NPY |
 | Two linked OME-TIFFs | OME XML and UUID | Both files, two Z planes | Z=1 | 104 at (1,1) |
 | HeLa GSF | GSF header | Calibrated float32 | Height map | Metres and NPY |
+| Compact Keysight MI | MI header and buffers | Index axes | First height map | Height in µm |
 | Raman WDF | WDF blocks | Map and shift axis | One shift | Point and NPY |
 | Eagle FITS | FITS cards | Image axes, unknown value unit | Scalar image | Float32 and NPY |
 | Leica LIF | LIF structure | Z and channel | Stack sheet | 41 at (256,256), Z=2, channel 1 |

@@ -2571,7 +2571,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "surface"
     ],
     "directRangeReads": false,
-    "boundary": "First MI scan-up topography buffer in BINARY_32, calibrated in µm. Up to 32 MiB of input in memory."
+    "boundary": "Read the first MI topography buffer in BINARY or BINARY_32. Heights use µm. Scan-up files carry lateral spacing. Compact Keysight exports without field sizes or scan direction use index axes and bottom-up storage. Up to 32 MiB of input in memory."
   },
   {
     "id": "purejsimage/opd",
