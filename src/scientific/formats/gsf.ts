@@ -2,7 +2,13 @@ import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import { resolveLimits, validateImageDimensions } from '../../limits.ts'
 import type { RasterBlock } from '../../raster.ts'
-import { createImageSource, type ImageInput, type ImageSource, readExactly } from '../../source.ts'
+import {
+  BufferedSource,
+  createImageSource,
+  type ImageInput,
+  type ImageSource,
+  readExactly,
+} from '../../source.ts'
 import type {
   MultidimensionalRasterDataset,
   PhysicalPixelSize,
@@ -12,6 +18,7 @@ import type {
 
 const magic = 'Gwyddion Simple Field 1.0\n'
 const magicBytes = new TextEncoder().encode(magic)
+const initialHeaderBytes = 2048
 const fieldNamePattern = /^[A-Za-z_][A-Za-z0-9_]*$/
 const reservedFields = new Set([
   'XRes',
@@ -150,7 +157,7 @@ const parseGsfHeader = async (
   maxHeaderBytes: number,
 ): Promise<ParsedGsfHeader> => {
   const amount = Math.min(source.size, maxHeaderBytes)
-  let prefix = await readExactly(source, 0, Math.min(amount, 2048))
+  let prefix = await readExactly(source, 0, Math.min(amount, initialHeaderBytes))
   if (prefix.byteLength < magicBytes.byteLength) throw truncatedInput('GSF magic line is truncated')
   for (let index = 0; index < magicBytes.byteLength; index += 1) {
     if (prefix[index] !== magicBytes[index]) throw invalidInput('GSF magic line is missing')
@@ -315,7 +322,10 @@ export const openGsf = async (
     options.maxHeaderBytes ?? 1_048_576,
   )
   const rowsPerBlock = positiveIntegerOption('rowsPerBlock', options.rowsPerBlock ?? 32)
-  const source = await createImageSource(input, limits, { buffering: 'none' })
+  const raw = await createImageSource(input, limits, { buffering: 'none' })
+  // Only cache a file when the first header read already covers every sample.
+  const source =
+    raw.size <= Math.min(initialHeaderBytes, maxHeaderBytes) ? new BufferedSource(raw) : raw
   const header = await parseGsfHeader(source, maxHeaderBytes)
   validateImageDimensions(header.width, header.height, 1, limits)
   const payloadBytes = BigInt(header.width) * BigInt(header.height) * 4n
