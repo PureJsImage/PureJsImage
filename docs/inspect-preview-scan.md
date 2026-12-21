@@ -7,8 +7,9 @@ companion, uncertain calibration or unsupported interpretation needs a clear rea
 
 ## Status
 
-Work has started locally. Next, reproduce [#109](https://github.com/PureJsImage/PureJsImage/issues/109)
-with the original file and capture the installed 0.28.0 baseline. Changes here
+The original file now passes the plane and series checks for
+[#109](https://github.com/PureJsImage/PureJsImage/issues/109).
+Next, check the corpus and the portable inspection API. Changes here
 are unreleased. Use a local archive until a release manager publishes a version
 that includes the new exports. Keep the existing 0.28.0 examples working.
 
@@ -53,6 +54,52 @@ missing overview. Keep the website examples on the same portable API.
   downloads, private information, test logs and generated comparison output local.
   No release, merge, version bump, tag, deployment or new dependency is part of this work.
 
+### Starting measurements
+
+On Node 26.15.0, ten focused fast files passed 100 tests in 12.74 s
+with three workers. The full PR changes shared code and public exports,
+so expect the full CI selection, including browser checks and both test tiers.
+No new CI jobs are needed.
+
+The installed 0.28.0 CLI and a clean archive of the starting revision both
+rejected positional JPEG, reader-free GSF and explicit GSF with exit 1.
+Explicit WDF opened in 0.10–0.11 s. A 2,048-byte prefix (920 bytes for WDF),
+candidate imports and the scientific registry opened all three. Observed
+calls and bytes returned by the supplied in-memory source include repeats.
+
+| File | Candidates | Reads | Bytes | Result |
+| --- | ---: | ---: | ---: | --- |
+| Old Faithful | 3 | 10 | 133,185 | 1,680 × 1,120 |
+| HeLa | 1 | 3 | 362,398 | 300 × 300, a further 262,144 bytes for one point |
+| Raman | 1 | 19 | 1,768 | 3 × 2 × 4 |
+
+A separate ordinary JPEG thumbnail at width 480 and quality 82 took
+90 ms in Node, with two reads totaling 340,598 bytes. A minified browser
+worker with the ordinary browser entry and JPEG codec measured 232,320 bytes
+(84,110 gzip) with no scientific, geo or CLI modules. Five new workers on
+the same Chrome page had median startup 17.8 ms and thumbnail time 86.1 ms.
+Each output was 35,236 bytes. These single-machine observations are not CI thresholds.
+
+### Velox image coordinates
+
+[Afonso et al.](https://zenodo.org/records/18155452) supply the 260,558,908-byte
+Ti acquisition in F01. The member digest matched. h5py 3.16.0 and RosettaSciIO
+0.16.0 agreed on all 77 HAADF frames. The 0.28.0 reader returned 420 × 467
+and reversed the two F02 values. On the same bytes the local archive gave
+467 × 420 and 27,419 and 24,757 respectively, through both plane and series
+reads. Frame 1 gave 27,574 and 24,646. The last sample of frame 76 was
+22,597. The 3 × 2 crop at (143,81) started with 27,632 on frame 0 and
+27,592 on frame 76. All four streams retained 467 × 420 points.
+
+The [asymmetric test](../tests/velox-emd-reader.test.ts) failed on the
+previous reader. It exercises reversed display axes, different X and Y steps,
+the edge column and fixed indices. The corrected reader passed 67 focused
+tests including NCEM and generic HDF5, `npm run fixtures:velox-emd` (three
+images and three detector files) and both Velox Chromium compatibility tests.
+The TEM, FFT and DPC expectations now use direct HDF5 [row, column, frame]
+indices. Recheck saved image coordinates, crops and transforms from 0.28.0
+and earlier. Equal dimensions alone cannot establish physical registration.
+
 ## P. First commit and baseline
 
 - [x] **P01** Create `docs/inspect-preview-scan.md` in the library. Make it the single durable
@@ -85,7 +132,7 @@ missing overview. Keep the website examples on the same portable API.
   consumer, relevant existing tests, ordinary browser import size, small JPEG preview,
   scientific range read, worker startup and CLI behavior. Record the test tier and CI selection
   for the affected files. Measure real results. Separate existing failures from regressions.
-- [ ] **P06** Reproduce the gap. On 0.28.0, the CLI rejects reader-free inspection of the
+- [x] **P06** Reproduce the gap. On 0.28.0, the CLI rejects reader-free inspection of the
   homepage JPEG and HeLa GSF, while the public candidate loader plus scientific registry can
   open both and the Raman WDF. Try these from the baseline, including the explicit WDF command.
   Inspect the actual files using their first 2,048 bytes for candidate selection where
@@ -94,26 +141,26 @@ missing overview. Keep the website examples on the same portable API.
 
 ## F. Fix Velox EMD issue #109 first
 
-- [ ] **F01** Reproduce the issue independently before changing the implementation. Use the
+- [x] **F01** Reproduce the issue independently before changing the implementation. Use the
   source and reproducer in #109. Check the corpus and local cache first. The reference is
   [Afonso et al., Zenodo 18155452](https://doi.org/10.5281/zenodo.18155452), member
   `Fig_8&9_STEM_TEM images/0049 - Ti42Nb05c 180 kx HAADF-BF.emd`. Expected member SHA-256 is
   `1b56287875befc9400da37bfb4c4122d7c945d511bf0fd4281bb936d3c1e4c25`. Verify it. Prefer
   bounded retrieval of the member where supported. Keep the large source external.
-- [ ] **F02** For dataset `d942b70566854ee898a16c2cb3fb3ab9`, verify the HDF5 path
+- [x] **F02** For dataset `d942b70566854ee898a16c2cb3fb3ab9`, verify the HDF5 path
   `/Data/Image/d942b70566854ee898a16c2cb3fb3ab9/Data` with h5py or an equivalent independent
   implementation. The reported stored shape is `(420, 467, 77)` indexed `[y, x, frame]`. The
   expected public image is 467 wide by 420 high with 77 frames. Frame 0 at zero-based
   `(144,81)` must return **27419** and `(81,144)` must return **24757**. Check an off-center
   rectangle and another frame too. Compare RosettaSciIO where available. Reconcile any
   disagreement before changing expectations.
-- [ ] **F03** Add a failing tiny asymmetric regression using the existing Velox fixture
+- [x] **F03** Add a failing tiny asymmetric regression using the existing Velox fixture
   machinery and `tests/velox-emd-reader.test.ts`. Encode the source in independently justified
   storage order. Use unequal axis lengths, distinct X/Y/frame contributions and a non-square
   crop. Verify descriptors, sample values, frame series and plane reads against hand-computable
   values. Include a boundary pixel where swapping coordinates fails. Avoid a fixture that
   repeats the reader's own assumption.
-- [ ] **F04** Fix the image storage-to-logical axis mapping at its source. Audit X/Y spacing,
+- [x] **F04** Fix the image storage-to-logical axis mapping at its source. Audit X/Y spacing,
   origin, stride, chunk selection, fixed axes and series, including reversed display axes where
   the API permits. Preserve bounded region reads. Audit other known layouts, spectra, FFTs and
   generic HDF5 users. The four SpectrumStream datasets already have the reported correct
@@ -542,7 +589,7 @@ Treat fast CI as a design requirement. Be ambitious in local verification and ec
 permanent CI. The milestone list describes outcomes, not a demand for a new test suite for
 every checkbox.
 
-- [ ] **Q01** Before adding tests, identify existing coverage, fixtures and affected CI
+- [x] **Q01** Before adding tests, identify existing coverage, fixtures and affected CI
   selectors. Extend the closest focused tests. Reuse tiny deterministic byte arrays, small
   asymmetric fixtures and table-driven cases. A single good test can cover many checklist
   entries. Remove redundant tests introduced during development. Avoid testing internal

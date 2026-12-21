@@ -2745,3 +2745,13 @@ bundles, explicit reader registration and the ordinary image entry points.
 - [x] Validate directed frames, landmarks and native detector membership.
 - [x] Verify bounded patch extraction and reconstruction in base coordinates.
 - [x] Reopen saved results through the public CLI and browser.
+
+### Inspect, preview and scan
+
+The [milestone checklist](../inspect-preview-scan.md) records the provisional
+public entry points and checks. Keep the image executor, scientific registry
+and geographic readers separate. Persist only data and verified identities.
+
+- [x] Map Velox image rows and columns independently of detector streams.
+- [ ] Share portable inspection, display and native selections across the CLI and website.
+- [ ] Check bounded inventories, companion binding and explicit local reopening in Science.

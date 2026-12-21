@@ -619,7 +619,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read an XY plane per energy bin, an energy by X plane per row or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames. Open ZIP archives starting with an EMD file. Use archiveMember to select a specific EMD path. The selected member is held in memory, up to 64 MiB."
+    "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays in stored row, column, frame order. Public image axes are X, Y, frame. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read an XY plane per energy bin, an energy by X plane per row or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames. Open ZIP archives starting with an EMD file. Use archiveMember to select a specific EMD path. The selected member is held in memory, up to 64 MiB."
   },
   {
     "id": "purejsimage/rpl",

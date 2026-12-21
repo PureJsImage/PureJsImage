@@ -11,6 +11,13 @@ All notable changes to PureJsImage are documented in this file.
   A two-axis dataset needs no plane. Other datasets take the same `plane`
   selection as `measureScientificPlane()`.
 
+### Fixed
+
+- Correct the X and Y axes of Velox EMD images for plane and series reads
+  ([#109](https://github.com/PureJsImage/PureJsImage/issues/109)). Recheck
+  saved image coordinates, regions and transforms from 0.28.0 or earlier.
+  SpectrumStream detector coordinates stay the same.
+
 ### Documentation
 
 - Compress Old Faithful to fit a 100 KB or 50 KB limit in your browser and copy the JavaScript.

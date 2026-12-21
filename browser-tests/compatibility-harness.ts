@@ -591,6 +591,8 @@ const hdf5VeloxEmd = async (): Promise<BrowserWorkflowResult> => {
   for await (const block of dataset.readPlane({
     displayAxes: ['x', 'y'],
     fixedIndices: [{ axisId: 'frame', index: 0 }],
+    x: 2,
+    y: 1,
     width: 1,
     height: 1,
   })) {
@@ -603,7 +605,7 @@ const hdf5VeloxEmd = async (): Promise<BrowserWorkflowResult> => {
     summary.descriptor.sampleType !== 'float32' ||
     summary.descriptor.components.length !== 2 ||
     !frequencyDomain ||
-    samples.join(',') !== '62,128,0,0,191,0,0,0'
+    samples.join(',') !== '65,36,0,0,193,40,0,0'
   ) {
     throw new Error('Browser Velox EMD scientific dataset did not match the fixture')
   }

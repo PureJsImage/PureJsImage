@@ -97,7 +97,8 @@ Start with the [explorer sources](../docs-astro/public/demo-data/scientific/SOUR
   The Merlin sample exercises a different camera format.
 - [PureJsImage #109](https://github.com/PureJsImage/PureJsImage/issues/109)
   tracks the reversed Velox image axes. The [manual check](#repeat-the-velox-check)
-  reproduces the problem on a rectangular image. The reader is unchanged.
+  reproduces the problem on a rectangular image in 0.28.0. See the
+  [corrected coordinates](inspect-preview-scan.md#velox-image-coordinates).
 
 ## Three examples to try
 
@@ -313,9 +314,9 @@ Afonso, Veselý, Minárik and Knapek, [Ti–Nb/TiC data](https://zenodo.org/reco
 archive extract `0049 - Ti42Nb05c 180 kx HAADF-BF.emd`. Its SHA-256 is
 `1b56287875befc9400da37bfb4c4122d7c945d511bf0fd4281bb936d3c1e4c25`.
 Run `node scripts/real-demos/velox-points.ts /path/to/file.emd` after building.
-In HAADF frame 0, (144,81) returns 24,757 and (81,144) returns 27,419.
+In 0.28.0 HAADF frame 0, (144,81) returned 24,757 and (81,144) returned 27,419.
 HDF5 `/Data/Image/d942b70566854ee898a16c2cb3fb3ab9/Data` indexed as
-`[y,x,frame]` and RosettaSciIO 0.16 give 27,419 and 24,757. The 512² scan
+`[y,x,frame]`, RosettaSciIO 0.16 and the corrected reader give 27,419 and 24,757. The 512² scan
 specifies x=[12,479) and y=[45,465).
 
 The native energy axis is −250 + 5i eV. Summing [4350,4650) and [2070,2280)
