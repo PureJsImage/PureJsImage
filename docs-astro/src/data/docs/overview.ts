@@ -29,7 +29,9 @@ await photo.autoOrient()
           label: 'Try this crop and move the focal point',
         },
         { href: '/docs/resize-and-crop/', label: 'Compare five resize modes' },
+        { href: '/resize-image-nodejs/#file', label: 'Keep the whole photo inside 320 × 320' },
         { href: '/docs/browser/', label: 'Use a browser File or Blob' },
+        { href: '/compress-image-before-upload/#try', label: 'Try a 100 KB upload limit' },
         { href: '/docs/input-limits/', label: 'Set limits for user uploads' },
       ],
     },
@@ -96,6 +98,7 @@ export const science: Chapter = {
       title: 'Measure the original samples',
       text: 'A rendered PNG can lose precision or map intensities to display colors. Read the numeric samples before rendering if you need a measurement. The scientific application APIs are in alpha.',
       links: [
+        { href: '/scientific/gsf/#cell', label: 'Compare two heights on a HeLa cell section' },
         { href: '/api/#entry-scientific-readers', label: 'Import a reader' },
         { href: '/api/#scientific', label: 'Read pixels and release blocks' },
         { href: '/scientific/platform/', label: 'Measure a region of interest' },

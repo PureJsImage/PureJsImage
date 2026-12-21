@@ -160,15 +160,20 @@ describe('package contract', () => {
     expect(readme).toContain('process rows, strips, tiles or regions')
     expect(readme).toContain('that the output is correct before reporting speed')
     expect(readme).toContain('You import and register them yourself')
-    expect(readme).toContain('the default TypeScript path never loads them')
+    expect(readme).toMatch(/[Tt]he default TypeScript path never loads them/u)
     expect(readme).toContain('[Image codecs and processing](#ordinary-image-pipeline)')
     expect(readme).toContain('[Scientific datasets](#scientific-datasets)')
     expect(readme).toContain('[Geographic rasters](#geographic-rasters)')
     expect(readme).toContain('A reader does not imply a writer')
     expect(readme).not.toMatch(/HUGE tested compatibility|Benchmaxxed/)
     expect(docsHome).toContain('Free and open source · zero runtime dependencies')
-    expect(docsHome).toContain('Image processing in <span>JavaScript.')
-    expect(docsHome).toContain('scientific images in Node.js and browsers')
+    expect(docsHome).toMatch(/<h1>.*JavaScript.*without native dependencies/u)
+    expect(docsHome).toMatch(/class="hero-lede".*Node\.js and browsers/u)
+    const opening = readme.split('## Supported formats')[0]
+    expect(opening).toContain('https://purejsimage.com/docs/agents.md')
+    expect(opening).toContain('https://purejsimage.com/recipes/thumbnail.md')
+    expect(opening).toContain("import { jpegCodec } from 'purejsimage/codecs/jpeg'")
+    expect(opening).toContain('node resize.mjs')
     expect(docsHome).not.toMatch(/first-party/i)
     expect(docsHome).toContain('headline.memoryReductionPercent')
     expect(docsHome).toContain('documentation.support.scientificReaderCount')
@@ -533,11 +538,14 @@ describe('package contract', () => {
     const localImages = sources.filter(
       (source) => source.length > 0 && !/^https?:\/\//u.test(source),
     )
-    for (const image of ['galaxy', 'nebula']) {
-      const path = `assets/readme/hubble-${image}.jpg`
+    const gallery = readme.indexOf('### Space and satellite images')
+    expect(gallery).toBeGreaterThan(readme.indexOf('node resize.mjs'))
+    for (const image of ['hubble-galaxy', 'hubble-nebula', 'sentinel2-sf-bay']) {
+      const path = `assets/readme/${image}.jpg`
       const url = `https://purejsimage.com/${path}`
       expect(sources).toContain(url)
-      expect(readme.indexOf(url)).toBeLessThan(readme.indexOf('## Installation'))
+      expect(readme.indexOf(url)).toBeGreaterThan(gallery)
+      expect(readme.indexOf(url)).toBeLessThan(readme.indexOf('### When to use another library'))
       localImages.push(`docs-astro/public/${path}`)
     }
     expect(localImages.length).toBeGreaterThanOrEqual(4)

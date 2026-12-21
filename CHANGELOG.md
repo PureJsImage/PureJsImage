@@ -4,6 +4,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+
+- Try a 100 KB JPEG upload, make a Node.js thumbnail or run a Lambda handler locally.
+  The [short agent guide](https://purejsimage.com/docs/agents.md) links to examples
+  for the documented npm version, including a height measurement from a GSF file.
+
 ## [0.28.0] - 2026-12-20
 
 ### Added

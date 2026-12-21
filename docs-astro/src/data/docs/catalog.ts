@@ -73,73 +73,60 @@ const agents: Chapter = {
   id: 'agents',
   title: 'Documentation for AI agents',
   summary:
-    'Start with the version installed in your project. Run `npm ls purejsimage`, then retrieve the smallest example that answers your question.',
+    'In an existing project, run `npm ls purejsimage` first. Match the installed version before copying code.',
   sections: [
-    {
-      id: 'find',
-      title: 'Find a page',
-      text: 'Every page under /docs/ has a Markdown link. For example, use `/docs/api/resize.md` for the resize method. Resolve paths against `https://purejsimage.com/`. The index includes links to tutorials, methods and their Markdown files.',
-      links: [
-        { href: '/troubleshooting/index.json', label: 'Troubleshooting by symptom (JSON)' },
-        { href: '/docs/index.md', label: 'Start here in Markdown' },
-        { href: '/docs/index.json', label: 'Documentation index (JSON)' },
-        {
-          href: '/scientific/measurements/index.md',
-          label: 'Measurement examples and the CLI (Markdown)',
-        },
-        { href: '/llms.txt', label: 'Implementation guide and format notes' },
-      ],
-    },
     {
       id: 'versions',
       title: 'Check the package version',
-      text: 'The versioned reference includes published methods only. Read the signature and parameter defaults, then check the format table for your input and output. Some formats can only be read.',
+      text: `These recipes use \`purejsimage@${docsVersion}\`. For older versions look for \`/docs/v/<version>/index.json\` or check the installed types. The versioned reference omits unreleased methods. Main can be ahead of npm.`,
       links: [
-        {
-          href: `${versionPath}index.json`,
-          label: `PureJsImage ${docsVersion} signatures and defaults (JSON)`,
-        },
-        {
-          href: `${versionPath}api.md`,
-          label: `PureJsImage ${docsVersion} method reference (Markdown)`,
-        },
-        {
-          href: '/docs/v/0.27.0/index.json',
-          label: 'Previous reference for PureJsImage 0.27.0 (JSON)',
-        },
-        { href: '/capabilities.json', label: 'Format support (JSON)' },
-      ],
-    },
-    {
-      id: 'projects',
-      title: 'Choose a PureJsImage repository',
-      text: 'Use the library for application code, LabViewer for browser workflows and the corpus to check image readers. The corpus also includes formats that the library cannot read yet.',
-      links: [
-        { href: 'https://github.com/PureJsImage', label: 'PureJsImage organization' },
-        {
-          href: 'https://github.com/PureJsImage/PureJsImage',
-          label: 'TypeScript library and examples',
-        },
-        {
-          href: 'https://github.com/PureJsImage/PureJsImage-LabViewer',
-          label: 'LabViewer microscopy and geospatial apps',
-        },
-        {
-          href: 'https://github.com/PureJsImage/PureJsImage-corpus',
-          label: 'Image test corpus and independent measurements',
-        },
+        { href: `${versionPath}index.json`, label: `${docsVersion} signatures and defaults` },
+        { href: `${versionPath}api.md`, label: `${docsVersion} methods (Markdown)` },
+        { href: '/docs/v/0.27.0/index.json', label: '0.27.0 reference' },
       ],
     },
     {
       id: 'run',
       title: 'Run one example',
-      text: 'Use Node.js paths or buffers on the server. In the browser, import the browser entry and pass files, blobs or bytes. Check the output dimensions and file size against the expected result. Set input limits before accepting uploads.',
+      text: 'Import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob in a bundle. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.',
       links: [
-        { href: '/recipes/thumbnail.md', label: 'Node.js thumbnail' },
-        { href: '/recipes/upload.md', label: 'Browser upload under 500 KB' },
-        { href: '/recipes/lambda.md', label: 'Local Lambda handler' },
-        { href: '/recipes/jimp.md', label: 'Jimp avatar' },
-        { href: '/recipes/sharp.md', label: 'Sharp preview' },
+        { href: '/recipes/thumbnail.md', label: 'Node.js JPEG inside 320 × 320, no enlargement' },
+        { href: '/recipes/upload.md', label: 'Browser JPEG to FormData, 100 KB file limit' },
+        { href: '/recipes/lambda.md', label: 'Lambda base64 thumbnail, test locally' },
+        { href: '/recipes/jimp.md', label: 'Jimp avatar crop to JPEG' },
+        { href: '/recipes/sharp.md', label: 'Sharp preview to Buffer and dimensions' },
+      ],
+    },
+    {
+      id: 'samples',
+      title: 'Read measurements or map regions',
+      text: 'Use `purejsimage/scientific/readers/gsf` for height samples and `purejsimage/geo/readers/geotiff` for map regions.',
+      links: [
+        { href: '/recipes/gsf.md', label: 'Measure 7.81 nm from GSF heights in metres' },
+        { href: '/geo/#satellite', label: 'Read a GeoTIFF window with readPixelRegion()' },
+      ],
+    },
+    {
+      id: 'find',
+      title: 'Find a page',
+      text: 'Check `read.status`, `write.status` and `boundary` separately. JPEG 2000 (JP2) is read-only. Keep Sharp for required libvips operations or Jimp for its plugins.',
+      links: [
+        { href: '/capabilities.json', label: 'Current format support' },
+        { href: '/troubleshooting/index.json', label: 'Troubleshooting by symptom' },
+        { href: '/docs/index.json', label: 'Topics and methods with Markdown links' },
+        { href: '/scientific/measurements/index.md', label: 'Measurements and CLI' },
+        { href: '/llms.txt', label: 'Full implementation guide' },
+      ],
+    },
+    {
+      id: 'projects',
+      title: 'Choose a PureJsImage repository',
+      text: 'The corpus includes files the library cannot read.',
+      links: [
+        { href: 'https://github.com/PureJsImage', label: 'Organization' },
+        { href: 'https://github.com/PureJsImage/PureJsImage', label: 'Library' },
+        { href: 'https://github.com/PureJsImage/PureJsImage-LabViewer', label: 'Browser apps' },
+        { href: 'https://github.com/PureJsImage/PureJsImage-corpus', label: 'Test corpus' },
       ],
     },
   ],

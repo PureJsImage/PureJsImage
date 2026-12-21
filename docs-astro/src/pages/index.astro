@@ -5,7 +5,7 @@ import BrandIllustration from '../components/BrandIllustration.astro'
 import FeatureFinder from '../components/FeatureFinder.astro'
 import FormatComparison from '../components/FormatComparison.astro'
 import FormatGrid from '../components/FormatGrid.astro'
-import HubbleGallery from '../components/HubbleGallery.astro'
+import FileExamples from '../components/FileExamples.astro'
 import JpegMemoryDiagram from '../components/JpegMemoryDiagram.astro'
 import ProjectStory from '../components/ProjectStory.astro'
 import { blogPosts } from '../data/blog.ts'
@@ -14,6 +14,9 @@ import { webCodecCharts } from '../data/web-codec-charts.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
 const { headline } = documentation.ordinary
+const benchmarkVersion = documentation.ordinary.engineVersions.find(
+  ({ id }) => id === 'purejsimage',
+)?.version
 const mib = (bytes: number): string => `${(bytes / 1024 / 1024).toFixed(1)} MiB`
 const benchmarkDate = documentation.ordinary.createdAt.slice(0, 10)
 const organization = {
@@ -58,7 +61,7 @@ const homepageFaq = [
   {
     question: 'What is PureJsImage?',
     answer:
-      'PureJsImage is a TypeScript library for reading, editing and saving images. You can resize a photo, crop a thumbnail or convert between formats without installing native dependencies.',
+      'PureJsImage is a JavaScript image processing library written in TypeScript. You can resize photos, compress uploads and convert images without installing native dependencies.',
   },
   {
     question: 'Does PureJsImage work in both Node.js and web browsers?',
@@ -100,7 +103,9 @@ const faqPage = JSON.stringify({
 })
 ---
 
-<SiteLayout title="PureJsImage | JavaScript image processing for Node.js and browsers" description="Resize, crop and convert images in Node.js and browsers with no native dependencies. Try the demo or follow tested examples for Jimp, Sharp and AWS Lambda." canonical="https://purejsimage.com/" bodyClass="home" home openGraph={{"title":"PureJsImage | JavaScript image processing for Node.js and browsers","description":"Resize images, compress uploads and read scientific data in Node.js and browsers. Try the demo or start with a JavaScript example.","url":"https://purejsimage.com/"}}>
+<SiteLayout title="PureJsImage | JavaScript image processing for Node.js and browsers"
+  description="Resize photos, compress uploads and convert images in Node.js and browsers without native dependencies. Try a 100 KB JPEG or explore scientific images."
+  canonical="https://purejsimage.com/" bodyClass="home" home>
 <script type="application/ld+json" set:html={JSON.stringify(organization)} />
 <script type="application/ld+json" set:html={JSON.stringify(website)} />
 <script type="application/ld+json" set:html={softwareSourceCode} />
@@ -110,8 +115,8 @@ const faqPage = JSON.stringify({
       <div class="container home-hero-grid">
         <div class="home-hero-copy">
           <p class="eyebrow">Free and open source · zero runtime dependencies</p>
-          <h1>Image processing in <span>JavaScript.</span></h1>
-          <p class="hero-lede">Resize photos, compress uploads and read scientific images in Node.js and browsers. Use the same code in a web app and a Lambda function without shipping native binaries.</p>
+          <h1><span>JavaScript</span> image processing without native dependencies</h1>
+          <p class="hero-lede">Resize photos, compress uploads and convert images in Node.js and browsers. Import the codecs you need.</p>
           <div class="hero-actions">
             <a class="button" href="demo/">Try the demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></a>
             <a class="button secondary" href="/docs/">Get started</a>
@@ -121,13 +126,31 @@ const faqPage = JSON.stringify({
             <button class="copy-inline" type="button" data-copy="install-command" aria-label="Copy install command">Copy</button>
           </div>
           <p class="switch-links"><a href="#formats">Supported formats</a> · <a href="#features">Browse tasks</a> · <a href="#memory-model">JPEG memory use</a> · <a href="/docs/agents/">For AI agents</a></p>
+          <p class="real-files">Explore <a href="/tiff/">TIFFs</a>, <a href="/geo/#satellite">satellite images</a> or <a href="/scientific/?sample=hela">microscope data</a>.</p>
         </div>
-        <BrandIllustration />
+        <div class="first-example">
+          <BrandIllustration />
+          <section class="upload-example" aria-labelledby="upload-title">
+            <h2 id="upload-title">Fit a JPEG under 100&nbsp;KB before upload</h2>
+            <dl>
+              <div><dt>Original · 1400 × 864</dt><dd>231,879 bytes</dd></div>
+              <div><dt>Result · 640 × 395</dt><dd>87,677 bytes</dd></div>
+            </dl>
+            <div class="example-links">
+              <a href="/compress-image-before-upload/#try">Try the sample →</a>
+              <a href="/recipes/upload.md" type="text/markdown">Browser code (.md)</a>
+            </div>
+          </section>
+        </div>
       </div>
     </section>
 
     <section class="container home-examples" aria-label="Image processing examples">
-        <HubbleGallery />
+      <div class="thumbnail-example">
+        <div class="example-links">
+          <a href="/resize-image-nodejs/#file">Node.js thumbnail →</a>
+          <a href="/recipes/lambda.md" type="text/markdown">Test Lambda locally →</a>
+        </div>
         <div class="hero-code code-window">
           <div class="window-bar"><img src="/assets/readme/brand-mark.svg" alt="" width="26" height="26" /><span class="window-title">Resize a JPEG</span></div>
           <fieldset class="code-tabset">
@@ -198,16 +221,17 @@ const faqPage = JSON.stringify({
             </div>
           </fieldset>
         </div>
-        <p class="hero-comparison">
-          In our <a href="/performance/#common-web-codecs">24 MP JPEG test</a>, PureJsImage running in JavaScript used <strong>{headline.memoryReductionPercent.toFixed(1)}% less peak memory</strong> than <a href="/guides/migrate-from-jimp/">Jimp</a>.
-          The resize took {Math.round(headline.pureJsImageWallMilliseconds)} ms in JavaScript, {Math.round(headline.wasmWallMilliseconds)} ms with optional WASM and {Math.round(headline.sharpWallMilliseconds)} ms with <a href="/guides/migrate-from-sharp/">Sharp</a>.
-        </p>
+      </div>
+      <FileExamples />
+      <p class="hero-comparison">
+        In our <a href="/performance/#common-web-codecs">24 MP JPEG test</a>, PureJsImage {benchmarkVersion} running in JavaScript used <strong>{headline.memoryReductionPercent.toFixed(1)}% less peak memory</strong> than <a href="/guides/migrate-from-jimp/">Jimp</a>.
+        The resize took {Math.round(headline.pureJsImageWallMilliseconds)} ms in JavaScript, {Math.round(headline.wasmWallMilliseconds)} ms with optional WASM and {Math.round(headline.sharpWallMilliseconds)} ms with <a href="/guides/migrate-from-sharp/">Sharp</a>.
+      </p>
     </section>
 
+    <FeatureFinder />
     <FormatGrid />
     <FormatComparison />
-
-    <FeatureFinder />
     <ProjectStory />
 
     <section class="reading container" aria-labelledby="reading-title">
@@ -353,11 +377,28 @@ const faqPage = JSON.stringify({
 </SiteLayout>
 
 <style is:global>
+  .home .home-hero h1 { font-size:clamp(2.2rem,4.8vw,3.95rem) }
+  .real-files { margin:1.25rem 0 0; color:var(--text-soft); font-size:.96rem; line-height:1.55 }
+  .real-files a { white-space:nowrap; font-weight:600; text-underline-offset:.15em }
+  .first-example { justify-self:center; width:min(100%,28rem) }
+  .first-example .illustration { max-width:22rem; margin:-1rem auto 0 }
+  .upload-example { padding:1.5rem; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-lg) }
+  .upload-example h2 { font-size:clamp(1.2rem,2vw,1.55rem); text-wrap:balance }
+  .upload-example dl { display:grid; gap:.7rem; margin:1.2rem 0 }
+  .upload-example dl div { display:grid; grid-template-columns:1fr auto; gap:.35rem; color:var(--text-soft); font-size:.875rem }
+  .upload-example dl div::after { content:""; grid-column:1/-1; height:.45rem; background:var(--line-strong); border-radius:1rem }
+  .upload-example dl div:last-child::after { width:calc(87677 / 231879 * 100%); background:var(--mint) }
+  .upload-example dd { margin:0; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums }
+  .upload-example dl div:last-child dd { color:var(--mint) }
+  .example-links { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem 1rem; font-size:.94rem; font-weight:650 }
+  .example-links a { text-decoration:none }
+  .example-links a:hover { text-decoration:underline }
+  .thumbnail-example .example-links { margin-bottom:1.1rem }
   .switch-links { margin:1.1rem 0 0; font-size:.87rem; color:var(--text-faint) }
   .switch-links a { font-weight:600; white-space:nowrap; text-decoration:none; margin-inline:.3em }
   .switch-links a:first-child { margin-left:0 }
   .switch-links a:hover { text-decoration:underline }
-  .home-examples { display:grid; grid-template-columns:minmax(0,1fr) minmax(480px,1.06fr); align-items:start; gap:2rem 4%; padding-block:2.5rem 3.5rem; border-top:1px solid var(--line) }
+  .home-examples { display:grid; grid-template-columns:minmax(480px,1.06fr) minmax(0,1fr); align-items:start; gap:2rem 4%; padding-block:2.5rem 3.5rem; border-top:1px solid var(--line) }
   .hero-comparison { grid-column:1/-1; margin:0; padding-left:1.2rem; border-left:3px solid var(--brand); color:var(--text-soft); font-size:.96rem; line-height:1.65 }
   .hero-comparison strong { color:var(--text) }
   .hero-comparison a { color:inherit; text-decoration:underline; text-underline-offset:.15em }
@@ -373,13 +414,36 @@ const faqPage = JSON.stringify({
     .reading { grid-template-columns:1fr }
     .reading h2 { max-width:none }
   }
+  @media (max-width:720px) {
+    .home .home-hero { padding-block:1.4rem }
+    .home .home-hero h1 { font-size:clamp(1.75rem,8.8vw,3rem) }
+    .home .home-hero .install-pill { margin-top:.8rem; font-size:clamp(.75rem,3.5vw,.875rem); gap:6px }
+    .home .home-hero .hero-lede { margin-top:.8rem; font-size:1rem; line-height:1.45 }
+    .home .home-hero .hero-actions { margin-top:1rem }
+    .home .home-hero .switch-links { margin-top:.8rem }
+    .first-example { position:relative; text-align:left }
+    .first-example .illustration { position:absolute; right:.45rem; top:1rem; width:5rem; margin:0 }
+    .upload-example { padding:1rem; box-shadow:var(--shadow-sm) }
+    .upload-example h2 { margin-right:4rem; font-size:1.125rem; line-height:1.25 }
+    .upload-example dl { margin:.95rem 0 }
+    .real-files { margin-top:.85rem; font-size:.875rem; text-wrap:balance }
+    .example-links { font-size:.875rem }
+    .upload-example dl div { font-size:.81rem }
+    .home-examples { padding-block:1.7rem; gap:2rem }
+  }
   @media (max-width:620px) {
     .posts { grid-template-columns:1fr; gap:1rem }
     .posts strong { font-size:1rem }
-    .home-hero .eyebrow { display:block; font-size:.68rem; letter-spacing:.04em; text-wrap:balance }
-    .home-hero .eyebrow::before { display:none }
-    .home-hero .hero-lede { font-size:1rem }
-    .home-hero .install-pill { font-size:clamp(.75rem,3.5vw,.875rem); gap:6px }
+    .home .home-hero .eyebrow { display:block; font-size:.68rem; letter-spacing:.04em; text-wrap:balance }
+    .home .home-hero .eyebrow::before { display:none }
     .switch-links { font-size:clamp(.72rem,3.45vw,.87rem) }
+  }
+  @media (max-width:520px) {
+    .home .hero-code pre { white-space:pre-wrap; padding-top:2.65rem }
+  }
+  @media (max-width:360px) {
+    .home .home-hero { padding-block:1rem }
+    .upload-example dl { gap:.45rem; margin:.65rem 0 }
+    .example-links { font-size:.82rem; gap:.5rem }
   }
 </style>

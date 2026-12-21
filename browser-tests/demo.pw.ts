@@ -41,10 +41,18 @@ test('leads the homepage with portable codecs, memory comparison, and open-sourc
   await expect(page.locator('.home-hero .eyebrow')).toHaveText(
     'Free and open source · zero runtime dependencies',
   )
-  await expect(page.locator('.home-hero h1')).toContainText('Image processing in JavaScript.')
-  await expect(page.locator('.home-hero .hero-lede')).toContainText(
-    'scientific images in Node.js and browsers',
+  await expect(page.locator('.home-hero h1')).toContainText(
+    /JavaScript.*without native dependencies/u,
   )
+  await expect(page.locator('.home-hero .hero-lede')).toContainText('Node.js and browsers')
+  await expect(page.locator('.home-hero a[href="/docs/agents/"]')).toBeVisible()
+  await expect(page.locator('.home-hero a[href="demo/"]')).toBeVisible()
+  await expect(page.locator('.upload-example a[href="/recipes/upload.md"]')).toBeVisible()
+  await expect(
+    page.locator('.thumbnail-example a[href="/resize-image-nodejs/#file"]'),
+  ).toBeVisible()
+  await expect(page.locator('.thumbnail-example a[href="/recipes/lambda.md"]')).toBeVisible()
+  await expect(page.locator('#features ~ #formats')).toBeVisible()
   await expect(page.locator('.headline-metrics')).toContainText('less peak RSS than Jimp')
   await expect(page.locator('.headline-metrics')).toContainText(
     'scientific benchmarks with stable timings',

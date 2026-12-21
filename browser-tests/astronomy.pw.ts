@@ -176,10 +176,11 @@ test('opens the chosen Hubble observation from the homepage and downloads no FIT
 }) => {
   const files: string[] = []
   page.on('request', (request) => {
-    if (request.url().endsWith('.fits')) files.push(request.url())
+    if (/\.(?:fits|gsf|zip|tiff?|wasm)$/u.test(new URL(request.url()).pathname))
+      files.push(request.url())
   })
   await page.goto('/homepage.html')
-  const gallery = page.getByRole('region', { name: 'Explore space and satellite images' })
+  const gallery = page.getByRole('region', { name: 'Explore real files' })
   await gallery.scrollIntoViewIfNeeded()
   await expect
     .poll(() =>
@@ -189,10 +190,13 @@ test('opens the chosen Hubble observation from the homepage and downloads no FIT
           images.map((image) => image instanceof HTMLImageElement && image.naturalWidth),
         ),
     )
-    // The Sentinel-2 card comes first, then the two Hubble images.
-    .toEqual([720, 696, 720])
+    .toEqual([720, 116, 116])
+  await expect(gallery.locator('a[href="/geo/#satellite"]')).toBeVisible()
+  await expect(gallery.locator('a[href="/scientific/?sample=hela"]')).toBeVisible()
+  await expect(gallery.locator('a[href="/scientific/patches/#image76"]')).toBeVisible()
+  expect(page.workers()).toHaveLength(0)
   expect(files).toEqual([])
-  await gallery.getByRole('link', { name: 'Explore the Pillars of Creation' }).click()
+  await gallery.getByRole('link', { name: 'Pillars of Creation' }).click()
   await expect(page.locator('#sky-values span')).toHaveText('1802')
   expect(files.map((url) => new URL(url).pathname)).toEqual(['/fixtures/astronomy/nebula.fits'])
   await page.locator('#sky-galaxy').click()

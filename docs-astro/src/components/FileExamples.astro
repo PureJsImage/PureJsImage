@@ -1,0 +1,49 @@
+<section id="real-files" aria-labelledby="files-title">
+  <h2 id="files-title">Explore real files</h2>
+  <article>
+    <img src="/assets/readme/sentinel2-sf-bay.jpg" alt="Multicolored salt ponds at the south end of San Francisco Bay" width="720" height="480" loading="lazy" decoding="async" />
+    <div>
+      <h3><a href="/geo/#satellite">Read a window of a Sentinel-2 scene</a></h3>
+      <p>Read a 1,440 × 960 region from a 351 MB GeoTIFF with HTTP range requests.</p>
+      <small>Resized crop. Contains modified <a href="https://github.com/PureJsImage/PureJsImage/blob/main/scripts/render-sentinel2-showcase.ts">Copernicus Sentinel data 2024</a>.</small>
+    </div>
+  </article>
+  <article>
+    <img src="/demo-data/scientific/hela/thumb.webp" alt="Height map of a HeLa cell section with raised areas in yellow" width="116" height="116" loading="lazy" decoding="async" />
+    <div>
+      <h3><a href="/scientific/?sample=hela">Measure a 7.81 nm height difference</a></h3>
+      <p>Move two pins on a cell section or <a href="/scientific/gsf/#cell">read the heights in metres</a> from the GSF file.</p>
+      <small><a href="https://doi.org/10.5281/zenodo.15789575">Marxer et al.</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="/demo-data/scientific/#hela-section">Cropped preview and data</a></small>
+    </div>
+  </article>
+  <article>
+    <img src="/demo-data/scientific/patches/thumb.webp" alt="Fluorescent nuclei and their manual outlines at a tile boundary" width="116" height="116" loading="lazy" decoding="async" />
+    <div>
+      <h3><a href="/scientific/patches/#image76">Put a nucleus back together across four tiles</a></h3>
+      <p>Reassemble the supplied manual labels without changing them. Check every pixel at the seams.</p>
+      <small><a href="https://doi.org/10.5281/zenodo.7949940">Jukkala and Jacquemet</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="/demo-data/scientific/patches/">Cropped preview and data</a></small>
+    </div>
+  </article>
+  <p id="hubble-title">Explore the <a href="/astronomy/#galaxy">Whirlpool Galaxy</a> or <a href="/astronomy/#nebula">Pillars of Creation</a> with Hubble FITS files. <a href="/scientific/astronomy/">More astronomy examples</a></p>
+  <a class="text-link" href="/demo/#demo-example-title">Browse all samples →</a>
+</section>
+
+<style>
+  h2 { font-size:clamp(1.75rem,3vw,2.15rem); letter-spacing:-.04em; }
+  article { position:relative; display:grid; grid-template-columns:6.5rem 1fr; align-items:center; gap:1.1rem; padding-block:1.2rem; border-bottom:1px solid var(--line) }
+  img { width:100%; height:auto; aspect-ratio:1; object-fit:cover; border-radius:var(--radius-sm) }
+  h3 { font-size:1.125rem; line-height:1.3; letter-spacing:-.015em }
+  h3 a { color:var(--brand-strong); text-decoration:none }
+  h3 a::after { position:absolute; inset:0; content:"" }
+  h3 a:hover { text-decoration:underline }
+  article p, small { position:relative }
+  p { font-size:.95rem; color:var(--text-soft); line-height:1.5; margin:.45rem 0 }
+  small { font-size:.8rem; line-height:1.5; color:var(--text-soft) }
+  small a { color:inherit; text-underline-offset:2px }
+  #hubble-title { margin:1rem 0 .7rem }
+  @media(max-width:520px) {
+    article { grid-template-columns:4.5rem 1fr; align-items:start; gap:.9rem }
+    h3 { font-size:1rem }
+    p { font-size:.9rem }
+  }
+</style>

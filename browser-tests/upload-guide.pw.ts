@@ -12,7 +12,12 @@ test('a JPEG fits the chosen limit and only the sample records a demo event', as
       },
     })
   })
-  await page.goto('/compress-image-before-upload/?private=do-not-log')
+  await page.goto('/homepage.html')
+  const sample = page.locator('.upload-example a[href="/compress-image-before-upload/#try"]')
+  const sizes = await page.locator('.upload-example dd').allTextContents()
+  await sample.press('Enter')
+  await expect(page).toHaveURL(/\/compress-image-before-upload\/#try$/u)
+  await page.evaluate(() => history.replaceState(null, '', '?private=do-not-log#try'))
   const run = page.locator('#upload-run')
   const save = page.locator('#upload-save')
   const events = page.locator('meta[name="recorded-event"]')
@@ -28,12 +33,16 @@ test('a JPEG fits the chosen limit and only the sample records a demo event', as
     return {
       size: blob.size,
       type: blob.type,
-      decoded: preview.naturalWidth > 0,
+      dimensions: [preview.naturalWidth, preview.naturalHeight],
       fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     }
   })
   expect(output.size).toBeLessThanOrEqual(100_000)
-  expect(output).toMatchObject({ type: 'image/jpeg', decoded: true, fits: true })
+  expect(output).toMatchObject({ type: 'image/jpeg', dimensions: [640, 395], fits: true })
+  expect(sizes).toEqual(['231,879 bytes', `${output.size.toLocaleString('en-US')} bytes`])
+  await expect(page.locator('.compressor a[href="/recipes/upload.md"]')).toBeVisible()
+  await expect(page.locator('.compressor a[href="#browser"]')).toBeVisible()
+  await expect(page.locator('#compress-handler')).toContainText('compressPhoto(file, 100_000)')
   await expect(events).toHaveAttribute(
     'content',
     JSON.stringify(['event', 'demo_success', { page_path: '/compress-image-before-upload/' }]),

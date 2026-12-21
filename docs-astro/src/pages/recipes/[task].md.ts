@@ -4,11 +4,13 @@ import thumbnail from '../../../../examples/jpeg-upload/thumbnail.ts?raw'
 import jimp from '../../../../examples/migrations/jimp.ts?raw'
 import lambda from '../../../../examples/migrations/lambda.ts?raw'
 import sharp from '../../../../examples/migrations/sharp.ts?raw'
-import { recipes } from '../../data/recipes.ts'
+import { docsUrl, docsVersion, sample as photo } from '../../data/docs/catalog.ts'
+import { gsfHeights, recipes } from '../../data/recipes.ts'
 
 export const prerender = true
 
-const sample = '[sample JPEG](https://purejsimage.com/assets/readme/whole-slide-viewer.jpg)'
+const sample = `[sample JPEG](${docsUrl(photo)})`
+const install = `npm install purejsimage@${docsVersion}`
 const examples = {
   thumbnail: {
     intro:
@@ -59,27 +61,47 @@ function codeBlock(language: string, source: string): string {
 }
 
 function browserExample(): string {
-  return `Compress a JPEG File or Blob before sending it. A fixed quality setting cannot guarantee a byte limit. This example tries quality levels from 90 down to 45 and allows a smaller width if necessary.
+  return `Pass a JPEG File or Blob to \`compressPhoto(file, 100_000)\`. It tries quality levels between 45 and 90 and allows a smaller width if necessary. The result includes the JPEG bytes in \`result.data\` and their count in \`result.bytes\`. Omitting the second argument uses the starter's 500 KB limit.
 
-Run \`npm install purejsimage@0.22.0\` in a browser project with a TypeScript bundler. Save this as upload.ts.
+Run \`${install}\` in a browser project with a TypeScript bundler. Save this as \`upload.ts\`.
 
 ${codeBlock('ts', upload)}
 
-Call it from your file selection handler. Pass the selected File to prepareUpload and send the returned FormData as the request body.
+In your app's entry module, prepare a multipart form from a selected File.
 
 ${codeBlock(
   'ts',
   `import { compressPhoto } from './upload'
 
-export async function prepareUpload(file: File) {
-  const result = await compressPhoto(file)
+export async function prepareUpload(file: File, maxBytes = 100_000) {
+  const result = await compressPhoto(file, maxBytes)
   const form = new FormData()
   form.append('photo', new Blob([Uint8Array.from(result.data)], { type: 'image/jpeg' }), 'photo.jpg')
   return form
 }`,
 )}
 
-Try the ${sample}. The photo field should contain a JPEG of at most 500,000 bytes. The input limit is 12,000,000 bytes and 24 million pixels. If the file exceeds a limit or no output fits, handle LIMIT_EXCEEDED and ask for a smaller photo. Check the upload again on the server. [Use a worker](https://purejsimage.com/compress-image-before-upload/#worker) for large photos. [See encodeToSize options](https://purejsimage.com/api/#encode-to-size).`
+To test without uploading, serve the ${sample} as \`/photo.jpg\` and add this below the function.
+
+${codeBlock(
+  'ts',
+  `const response = await fetch('/photo.jpg')
+if (!response.ok) throw new Error('Missing photo.jpg')
+const file = new File([await response.blob()], 'photo.jpg', { type: 'image/jpeg' })
+const form = await prepareUpload(file)
+const photo = form.get('photo')
+if (photo instanceof File) console.log(file.size, photo.size, photo.type)`,
+)}
+
+Expect \`231879 87677 image/jpeg\`. The output is 640 × 395. The 100,000-byte cap applies to the JPEG alone. A multipart request adds overhead. To upload, send the returned FormData as the POST body and check the file again on the server.
+
+Try \`await prepareUpload(file, 1)\`. Expect \`LIMIT_EXCEEDED\` and skip the upload. Ask for a smaller photo or raise the output limit. The input limits are separate (12,000,000 bytes and 24 million pixels).
+
+## Fit a browser upload into 500 KB
+
+Use \`await prepareUpload(file, 500_000)\` to match the starter. The sample grows to 318,616 bytes on the first attempt. If the original already fits and needs no edits, you can keep it.
+
+[Try it locally](https://purejsimage.com/compress-image-before-upload/#try) · [Worker](https://purejsimage.com/compress-image-before-upload/#worker) · [encodeToSize options](https://purejsimage.com/docs/api/encode-to-size.md).`
 }
 
 export function getStaticPaths() {
@@ -91,13 +113,23 @@ export function GET({ props }: { props: (typeof recipes)[number] }): Response {
   let content: string
   if (task === 'upload') {
     content = browserExample()
+  } else if (task === 'gsf') {
+    content = `Save the [original GSF](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf) as \`hela-z.gsf\` and the code below as \`heights.mts\` in the same folder. With Node.js 26, run \`${install}\` and \`node heights.mts\`.
+
+Read two single pixels at zero-based (x, y) coordinates. The file stores metres. Subtract the second height from the first and multiply by 10⁹ to get nanometres.
+
+${codeBlock('ts', gsfHeights)}
+
+Expect \`1.3661323237101897e-6 1.3583223790192278e-6 m\` and \`7.81 nm\`.
+
+[Marxer et al.](https://doi.org/10.5281/zenodo.15789575) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Unchanged file, shorter name](https://purejsimage.com/demo-data/scientific/SOURCES.md#hela-section) · [Move the pins](https://purejsimage.com/scientific/?sample=hela)`
   } else {
     const { intro, code, run, result } = examples[task]
     content = `${intro}
 
 To run the TypeScript file directly, use Node.js 24.16 or newer in an empty folder. Save the ${sample} as photo.jpg.
 
-${codeBlock('sh', 'npm init -y\nnpm pkg set type=module\nnpm install purejsimage@0.22.0')}
+${codeBlock('sh', `npm init -y\nnpm pkg set type=module\n${install}`)}
 
 Save as ${task}.ts.
 
@@ -110,7 +142,7 @@ ${result}
 The script keeps existing output files. If you get EEXIST, choose a new output path.${task === 'lambda' ? '' : ' Inputs over 12,000,000 bytes or 24 million pixels exceed the [configured limits](https://purejsimage.com/api/#limits).'}`
   }
   return new Response(
-    `# ${title}\n\n${content}\n\n[Full guide](https://purejsimage.com${page}) · [API errors](https://purejsimage.com/api/#errors) · [More examples](https://purejsimage.com/llms.txt)\n`,
+    `# ${title}\n\n${content}\n\n[Full guide](${docsUrl(page)}) · [API errors](https://purejsimage.com/api/#errors) · [More examples](https://purejsimage.com/docs/agents.md)\n`,
     {
       headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
     },

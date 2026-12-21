@@ -39,6 +39,7 @@ describe('generated package metrics contract', () => {
     expect(quickStart.match(/^## .+$/gm)).toEqual([
       '## Installation',
       '## Usage',
+      '## Choose the API for your data',
       '## Supported formats',
     ])
     expect(quickStart).toContain('## Installation\n\n```sh\nnpm install purejsimage\n```')
