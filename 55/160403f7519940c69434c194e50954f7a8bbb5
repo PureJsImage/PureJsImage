@@ -1,0 +1,25 @@
+src/inspect/discover.ts
+  s_04e387c976f880::t_b9a1b9b449be15 132-136
+src/inspect/inspect.ts
+  s_04e387c976f880::t_c838cb2a60cacf 140-143,225-231
+tests/inspect.test.ts
+  s_04e387c976f880::t_2725999769a293 41-44,202-205
+src/inspect/describe.ts
+  s_04e387c976f880::t_b9a1b9b449be15 201,204-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "55160403f7519940c69434c194e50954f7a8bbb5",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
