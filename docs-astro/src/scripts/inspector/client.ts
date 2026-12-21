@@ -248,9 +248,16 @@ export function startInspector() {
       const field = input('dataset')
       field.max = String(datasetCount - 1)
       field.value = String(dataset?.index ?? 0)
+      const choices = inspection.datasets
+        .map((d) =>
+          [String(d.index), d.id, d.axes.map((a) => `${a.id} ${a.length}`).join(' × ')]
+            .filter(Boolean)
+            .join(' · '),
+        )
+        .join(' / ')
       text(
         'dataset-options',
-        `${datasetCount} datasets. Choose index 0–${datasetCount - 1}. ${inspection.datasets.map((d) => `${d.index} · ${d.axes.map((a) => `${a.id} ${a.length}`).join(' × ')}`).join(' / ')}`,
+        `${datasetCount} datasets. Choose index 0–${datasetCount - 1}. ${choices}`,
       )
     }
     show('notice', !!view.notice || (!settings && (!multi || !!dataset || status !== 'open')))

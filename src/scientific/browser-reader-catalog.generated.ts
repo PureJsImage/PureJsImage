@@ -1184,7 +1184,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": false,
-    "boundary": "Read raw or grayscale PNG16 detector counts from one FLIR FFF frame in JPEG APP1 segments. Open the JPEG preview and optional embedded visible JPEG separately. PNG word order follows the thermal record unless overridden. No temperature conversion or image registration."
+    "boundary": "Read raw or grayscale PNG16 detector counts from one FLIR FFF frame in JPEG APP1 segments. Supports FFF directories 100 and 101, including raw Vue Pro R data. Open the JPEG preview and optional embedded visible JPEG separately. PNG word order follows the thermal record unless overridden. No temperature conversion or image registration."
   },
   {
     "id": "purejsimage/edf",

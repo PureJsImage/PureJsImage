@@ -136,6 +136,8 @@ describe('portable file inspection', () => {
     const slide = await inspectPath('tests/fixtures/aperio-cmu-1-small-region.svs')
     expect(slide.reader?.id).toBe('purejsimage/aperio-svs')
     expect(slide.reads?.bytes).toBeLessThan(slide.byteLength / 2)
+    const thermal = await inspectPath(`${fixtures}camera.flir.jpg`)
+    expect(thermal.datasets.map((d) => d.id)).toEqual(['thermal', 'preview', 'visible'])
   })
 
   it('separates unknown bytes, broken data, and an explicit opt-in', async () => {

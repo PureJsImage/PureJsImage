@@ -22,6 +22,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Read FLIR version 101 camera directories. The inspector distinguishes detector
+  counts from camera previews even when the two images have equal dimensions.
 - Keep OME-TIFF plane coordinates when reading a crop away from the origin.
 - Correct the X and Y axes of Velox EMD images for plane and series reads
   ([#109](https://github.com/PureJsImage/PureJsImage/issues/109)). Recheck

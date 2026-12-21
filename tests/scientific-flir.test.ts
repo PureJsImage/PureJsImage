@@ -126,6 +126,19 @@ describe('FLIR radiometric JPEG', () => {
     expect(await crop(thermal)).toEqual([17011, 17012, 17021, 17022])
   })
 
+  it('reads a version 101 directory with little-endian detector counts', async () => {
+    // Vue Pro R on Kanderfirn, Zenodo 7692542. Only the directory version
+    // changes in this tiny fixture. Keep unsupported versions explicit.
+    const { frame } = unpack(camera)
+    frame.writeUInt32BE(101, 20)
+    const doc = await registry.open(input(pack(frame)))
+    expect(await crop(await doc.openDataset('thermal'))).toEqual([17011, 17012, 17021, 17022])
+    frame.writeUInt32BE(102, 20)
+    await expect(registry.open(input(pack(frame)))).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+  })
+
   it('unpacks split PNG16 words, with an explicit override for standard network byte order', async () => {
     const doc = await registry.open(input(png))
     expect(doc.datasets.map((d) => d.id)).toEqual(['thermal', 'preview'])

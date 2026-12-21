@@ -108,9 +108,12 @@ interface RecordEntry extends Part {
 const directory = async (frame: ImageSource, context: ScientificOpenContext) => {
   const header = view(await readExactly(frame, 0, 64, context))
   if (header.getUint32(0) !== 0x46464600) throw unsupportedOperation('Expected FLIR FFF header')
-  const little = header.getUint32(20, true) === 100
-  if (header.getUint32(20, little) !== 100)
-    throw unsupportedOperation('Unsupported FLIR FFF version')
+  // FFF 101 (Vue Pro R) keeps the 32-byte entries. Detector words can
+  // still use the other byte order, as declared in their own record.
+  const versionLE = header.getUint32(20, true)
+  const little = versionLE === 100 || versionLE === 101
+  const version = header.getUint32(20, little)
+  if (version !== 100 && version !== 101) throw unsupportedOperation('Unsupported FLIR FFF version')
   const start = header.getUint32(24, little)
   const count = header.getUint32(28, little)
   if (count > 1024) throw limitExceeded('FLIR FFF exceeds 1024 records')

@@ -55,9 +55,12 @@ async function describe(opened: Opened, options: InspectionOptions) {
     } else {
       const opaque =
         document.reader.id === 'purejsimage/velox-emd' && /^[0-9a-f]{32}$/iu.test(item.id)
+      const cameraRole =
+        document.reader.id === 'purejsimage/flir' &&
+        ['thermal', 'preview', 'visible'].includes(item.id)
       datasets.push({
         ...describeDataset(item.descriptor, index),
-        ...(opaque ? { id: item.id } : {}),
+        ...(opaque || cameraRole ? { id: item.id } : {}),
       })
     }
   }

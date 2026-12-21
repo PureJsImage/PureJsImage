@@ -312,6 +312,7 @@ layouts. The inspector never activates the experimental HEIC decoder.
 | Raman WDF | WDF blocks | Map and shift axis | One shift | Point and NPY |
 | Eagle FITS | FITS cards | Image axes, unknown value unit | Scalar image | Float32 and NPY |
 | Leica LIF | LIF structure | Z and channel | Stack sheet | 41 at (256,256), Z=2, channel 1 |
+| FLIR Vue Pro R | JPEG with FLIR records | Thermal and preview, both 640 × 512 | Choose the dataset | 2,811 detector counts at (414,151) |
 | Ti Velox EMD | HDF5 and Velox groups | 13 datasets | Dataset 4, frame 0 | 27,419 at (144,81) |
 | Apple ENVI | Header and sibling | 120 bands | Selected band | Point and NPY |
 | Apple header alone | Header | Dimensions only | Needs data | Needs data |

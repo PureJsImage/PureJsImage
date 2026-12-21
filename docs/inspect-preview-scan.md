@@ -108,6 +108,17 @@ oracles. A fresh HTTP 206 download at archive offset 41,737,203 fetched
 76,346,777 compressed bytes and matched the full member hash after extraction.
 The corpus retains the earlier comparison records.
 
+### Independent acquisitions
+
+A [glacier flight](https://doi.org/10.5281/zenodo.7692542) exposed a FLIR
+Vue Pro R camera directory with version 101. The regression failed before
+the reader change. Both images are 640 × 512. Pillow isolated the FLIR APP1
+segments. NumPy read 2,811 detector counts at (414,151) and 2,873 at
+(151,414) from the little-endian plane at offset 544. The reader needed
+one two-byte read after inspection. Both datasets produced 160 × 128
+previews. The version 102 test still refuses the file. Six FLIR browser
+checks passed. No temperature or registration is inferred.
+
 ### Inspection
 
 Use `import { inspect } from 'purejsimage/inspect/node'` and

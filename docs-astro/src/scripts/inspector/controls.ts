@@ -164,6 +164,7 @@ export function controls(change: (settings: Settings) => void) {
         ? `${image.hasAlpha ? 'Alpha channel' : 'Opaque'} · ${image.orientation && image.orientation !== 1 ? 'Orientation applied' : 'Original aspect ratio'}`
         : [
             field(dataset),
+            dataset.id === 'thermal' ? 'Detector counts' : '',
             dataset.sampleType,
             dataset.channels
               ? `${dataset.channels} ${view.inspection.reader?.id === 'purejsimage/envi' ? 'bands' : 'channels'}`
