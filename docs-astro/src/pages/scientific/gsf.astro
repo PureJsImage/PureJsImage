@@ -9,7 +9,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 <main id="main"><header class="page-hero"><div class="container"><p class="eyebrow">Scientific raster format</p><h1>Read GSF AFM surface files in JavaScript</h1><p class="page-lede">Gwyddion Simple Field (GSF) stores a two-dimensional grid of float32 measurements. An atomic force microscope can use this grid to record surface heights.</p></div></header><div class="container docs-layout"><article class="content">
 <section class="quick-answer" aria-labelledby="quick-answer-title">
 <h2 id="quick-answer-title">Quick Answer</h2>
-<p>Register <code>gsfReader</code> and open the <code>.gsf</code> file. Use <code>readPlane()</code> for the measured values or <code>renderScientificPlane()</code> for a shaded preview.</p>
+<p>Register <code>gsfReader</code> and open the <code>.gsf</code> file. Use <code>readPlane()</code> for the measured values, <code>measureScientificPlane()</code> for statistics over a region or <code>renderScientificPlane()</code> for a shaded preview.</p>
 </section>
 <h2 id="cell">Compare two heights on a cell section</h2>
 <p><a href="/scientific/?sample=hela">Open the HeLa scan</a> from <a href="https://doi.org/10.5281/zenodo.15789575">Marxer et al.</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). The 300 × 300 grid covers 25 × 25 µm. The two pins at (144, 81) and (81, 144) start 7.81 nm apart in height. Click the image to move them. The relief and percentile stretch only change the display.</p>
@@ -47,6 +47,7 @@ const dataset = await source.openDataset(first.id)
 for await (const block of dataset.readPlane(&#123; displayAxes: ['x', 'y'], fixedIndices: [] &#125;)) &#123;
   console.log(block.width, block.height, block.data)
 &#125;</code></pre>
+<p id="html">Can’t run npm or a bundler? <a href="/recipes/html-gsf.md" type="text/markdown">Measure the two heights in one HTML file</a> that loads PureJsImage from a CDN with an import map.</p>
 <h2>Supported features</h2><table><thead><tr><th>Feature</th><th>Support</th></tr></thead><tbody><tr><td>Gwyddion Simple Field 1.0</td><td>Read and write</td></tr><tr><td>Samples</td><td>Little-endian float32</td></tr><tr><td>Physical metadata</td><td>X/Y extent, offsets, units, title</td></tr><tr><td>Unknown header fields</td><td>Retained</td></tr><tr><td>Regions</td><td>Bounded row reads</td></tr></tbody></table>
 <h2>Dataset mapping</h2><p><code>XRes</code> and <code>YRes</code> become labeled spatial axes <code>x</code> and <code>y</code>. <code>XReal / XRes</code> and <code>YReal / YRes</code> become their physical steps. <code>ZUnits</code> becomes the scalar component unit. Samples remain float32.</p>
 <h2>Bounded reads</h2><p>The small text header is read first. Region reads calculate each selected row offset and return bounded <code>RasterBlock</code> values. The writer accepts the complete sample array because writing requires the complete output.</p>

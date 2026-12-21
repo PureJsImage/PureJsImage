@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { gsfHeightsBrowser, gsfHeightsExcerpt } from '../docs-astro/src/data/recipes.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
@@ -58,6 +59,69 @@ test('links the homepage examples to recipes, task search and format support', a
   await page.locator('.metric-info').nth(2).focus()
   await expect(page.locator('#metric-jimp-tooltip')).toContainText('24-megapixel JPEG resize')
   await expect(page.locator('#metric-jimp-tooltip')).toHaveCSS('opacity', '1')
+  await expect(page.locator('.home-hero .hero-lede')).toContainText(
+    'The same library reads microscopy, astronomy and satellite data in the browser.',
+  )
+  await expect(page.locator('.home-hero a[href="#real-files"]')).toBeVisible()
+  expect(
+    await page
+      .locator('main > section')
+      .evaluateAll((sections) =>
+        sections.slice(1, 6).map((section) => section.id || section.className),
+      ),
+  ).toEqual([
+    'old-faithful',
+    'real-files',
+    'measure-heights',
+    'section home-wsi-showcase',
+    'features',
+  ])
+  await expect(page.locator('#real-files .gallery em')).toHaveText([
+    'Switch between three Hubble filters and read pixel values.',
+    'Read a window of a 351 MB scene with HTTP range requests.',
+    'Convert the Leica stack to OME-Zarr and verify it.',
+  ])
+  await expect(page.locator('#measure-difference')).toHaveText('7.81 nm')
+  await expect(page.locator('#measure-output')).toHaveText(
+    '1.3661323237101897e-6 1.3583223790192278e-6 m\n7.81 nm',
+  )
+  await expect(page.locator('#measure-code')).toContainText(
+    'gsfReader.open(createScientificFileContext(scan))',
+  )
+  // The scan shows the two pixels the code reads.
+  const scan = page.locator('#measure-heights .scan img')
+  await scan.scrollIntoViewIfNeeded()
+  expect(
+    await scan.evaluate((image) =>
+      image instanceof HTMLImageElement
+        ? image.decode().then(() => [image.naturalWidth, image.naturalHeight])
+        : [],
+    ),
+  ).toEqual([600, 600])
+  await expect(page.locator('#measure-heights .scan svg text')).toHaveText([
+    'a (144, 81)',
+    'b (81, 144)',
+  ])
+  // The code opens folded to the excerpt. Copy always takes the full code.
+  const excerpt = page.locator('#measure-excerpt')
+  const fullCode = page.locator('#measure-code')
+  const expandCode = page.locator('#measure-expand')
+  await expect(excerpt).toBeVisible()
+  expect(await excerpt.textContent()).toBe(gsfHeightsExcerpt)
+  await expect(fullCode).toBeHidden()
+  expect(await fullCode.textContent()).toBe(gsfHeightsBrowser)
+  await expect(page.locator('#measure-heights [data-copy="measure-code"]')).toBeVisible()
+  await expect(expandCode).toHaveText('Show full code')
+  await expect(expandCode).toHaveAttribute('aria-expanded', 'false')
+  await expandCode.click()
+  await expect(fullCode).toBeVisible()
+  await expect(excerpt).toBeHidden()
+  await expect(expandCode).toHaveText('Show less')
+  await expect(expandCode).toHaveAttribute('aria-expanded', 'true')
+  await expandCode.click()
+  await expect(excerpt).toBeVisible()
+  await expect(fullCode).toBeHidden()
+  await expect(expandCode).toHaveText('Show full code')
   await expect(page.locator('.home-wsi-showcase')).toContainText('Whole-slide microscopy')
   await expect(page.locator('.home-wsi-image img')).toHaveAttribute(
     'src',
@@ -75,6 +139,26 @@ test('links the homepage examples to recipes, task search and format support', a
   for (let index = 1; index < metricBoxes.length; index += 1) {
     expect(metricBoxes[index]?.top ?? 0).toBeGreaterThanOrEqual(metricBoxes[index - 1]?.bottom ?? 0)
   }
+  // On a phone the excerpt fits the screen and the toggle still opens the full code.
+  await expandCode.scrollIntoViewIfNeeded()
+  expect(await excerpt.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(
+    true,
+  )
+  await expandCode.click()
+  await expect(fullCode).toBeVisible()
+  await expect(excerpt).toBeHidden()
+})
+
+test.describe('homepage without JavaScript', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('shows the full measurement code and no toggle', async ({ page }) => {
+    await page.goto('/homepage.html')
+    await expect(page.locator('#measure-code')).toBeVisible()
+    expect(await page.locator('#measure-code').textContent()).toBe(gsfHeightsBrowser)
+    await expect(page.locator('#measure-excerpt')).toBeHidden()
+    await expect(page.locator('#measure-expand')).toBeHidden()
+  })
 })
 
 test('aligns the performance section heading with its methodology copy', async ({ page }) => {

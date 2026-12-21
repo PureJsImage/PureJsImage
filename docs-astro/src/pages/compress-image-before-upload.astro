@@ -113,6 +113,7 @@ export function makeUploader(maxBytes: number) {
           <RecipeCode id="compress-browser" label="browser.ts" code={browser} />
           <RecipeCode id="compress-input" label="index.html" code={html} />
           <RecipeCode id="compress-handler" label="main.ts" code={demoPicker} />
+          <p id="html">Can’t run npm or a bundler? <a href="/recipes/html-jpeg.md" type="text/markdown">Compress the sample in one HTML file</a> that loads PureJsImage from a CDN with an import map.</p>
           <p><code>result.data</code> holds the JPEG bytes. The file picker prepares a multipart form. Send <code>body</code> to your upload endpoint and check the file again on your server.</p>
           <p>The starter on <a href="https://stackblitz.com/fork/github/PureJsImage/PureJsImage/tree/main/examples/jpeg-upload">StackBlitz</a> and <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/jpeg-upload">GitHub</a> uses 500 KB. Change the second argument of <code>compressPhoto</code> in <code>main.ts</code> to <code>100_000</code> to match this example. For React, try the <a href="/guides/react-image-upload/">upload preview in a Web Worker</a> to keep the page responsive.</p>
         </section>

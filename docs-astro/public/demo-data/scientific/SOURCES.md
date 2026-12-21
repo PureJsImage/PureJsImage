@@ -123,6 +123,16 @@ For port 4321, run `node scripts/real-demos/previews.ts http://127.0.0.1:4321`.
 It uses the installed Chrome. Browser, font and image encoder versions can
 change preview bytes. Review new renderings before updating these digests.
 
+The [homepage height example](/#measure-heights) shows
+[hela/heights.webp](hela/heights.webp), 29,564 bytes, SHA-256
+`3a8d744fb9fbbe856711309fcc85838649c8a4d2c23cc92228cab9ae9d1d6e87`.
+`node scripts/render-hela-heights.ts` reads the unchanged `hela-z.gsf` with
+PureJsImage. It uses viridis colors from the 1st to the 99th percentile and
+relief shading (azimuth 315°, elevation 45°, strength 0.5), then resizes the
+300 × 300 grid to 600 × 600 with Lanczos. The page draws the two measured
+points over the image. Scan by Marxer et al. under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Practice data
 
 The synthetic fixtures below do not contain or derive from third-party measurements.

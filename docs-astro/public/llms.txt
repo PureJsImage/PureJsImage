@@ -10,8 +10,11 @@ Start with the [short agent guide](https://purejsimage.com/docs/agents.md). In a
 - [Switch from Jimp](https://purejsimage.com/recipes/jimp.md)
 - [Switch from Sharp](https://purejsimage.com/recipes/sharp.md)
 - [Measure a 7.81 nm height difference in a HeLa GSF](https://purejsimage.com/recipes/gsf.md)
+- [Compress a JPEG in one HTML file with no npm or build step](https://purejsimage.com/recipes/html-jpeg.md)
+- [Measure GSF heights in one HTML file with no npm or build step](https://purejsimage.com/recipes/html-gsf.md)
+- [Read a FITS cube plane in one HTML file with no npm or build step](https://purejsimage.com/recipes/html-fits.md)
 
-Resize, crop and convert images in Node.js 22+ and modern browsers without native or runtime dependencies. Use the browser entry in a bundle. Check [format support](https://purejsimage.com/capabilities.json) for both input and output. An image reader may have no encoder.
+Resize, crop and convert images in Node.js 22+ and modern browsers without native or runtime dependencies. In the browser, import `purejsimage/browser` in a bundled app. Without a bundler, use an import map, as in the HTML examples above. Point `purejsimage/` at `https://unpkg.com/purejsimage@0.28.0/` (`https://esm.sh/purejsimage@0.28.0/` also works). jsDelivr needs explicit `dist/` file paths. Check [format support](https://purejsimage.com/capabilities.json) for both input and output. An image reader may have no encoder.
 
 Keep Sharp if you need a specific libvips operation or your own benchmarks show it meets a speed target that PureJsImage misses. Keep Jimp if your code relies on its plugins or mutable bitmaps.
 

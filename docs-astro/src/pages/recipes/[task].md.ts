@@ -5,7 +5,17 @@ import jimp from '../../../../examples/migrations/jimp.ts?raw'
 import lambda from '../../../../examples/migrations/lambda.ts?raw'
 import sharp from '../../../../examples/migrations/sharp.ts?raw'
 import { docsUrl, docsVersion, sample as photo } from '../../data/docs/catalog.ts'
-import { gsfHeights, recipes } from '../../data/recipes.ts'
+import {
+  gsfHeights,
+  gsfHeightsOutput,
+  htmlFits,
+  htmlFitsOutput,
+  htmlGsf,
+  htmlJpeg,
+  htmlJpegOutput,
+  htmlSamples,
+  recipes,
+} from '../../data/recipes.ts'
 
 export const prerender = true
 
@@ -55,6 +65,46 @@ JS`,
       'Expect a 320 × 197 thumb.jpg. The local test makes no AWS calls. Pass standard base64 without a data URL prefix. The handler accepts at most 3,000,000 decoded file bytes and 12 million pixels. [Bundle the handler for Lambda](https://purejsimage.com/blog/sharp-aws-lambda/#zip) after testing.',
   },
 }
+
+// Shared by the one-file HTML recipes. Checked in Chromium against the published package.
+const htmlNote = `The import map sends every \`purejsimage/...\` import to unpkg, which serves the files that \`npm install purejsimage@${docsVersion}\` installs. \`https://esm.sh/purejsimage@${docsVersion}/\` also works in the same import map.
+
+jsDelivr does not read the package \`exports\` field, so \`https://cdn.jsdelivr.net/npm/purejsimage@${docsVersion}/browser\` returns 404. On jsDelivr, map each import to its file under \`dist/\`, for example \`purejsimage/codecs/jpeg\` to \`dist/codec-entries/jpeg.js\`. Avoid jsDelivr \`/+esm\` URLs. They bundle each import separately, so errors from the decoder are not \`instanceof ImageError\`. Their \`name\` and \`code\` are still set.
+
+We ran this page with purejsimage ${docsVersion} in Chromium. We have not tested it in Firefox or Safari. The page loads 50 to 62 small module files from the CDN, 170 to 215 KB compressed in our runs. For a production app, [install the package and use a bundler](https://purejsimage.com/docs/browser/).`
+
+const htmlExamples = {
+  'html-jpeg': {
+    intro:
+      'Resize a JPEG to fit inside 1600 × 1600 and compress it under 100,000 bytes in the browser. Use this when you can write one HTML file but cannot run npm or a build step, for example in a chat sandbox.',
+    file: 'compress.html',
+    html: htmlJpeg,
+    sample: `The page fetches the [sample JPEG](${htmlSamples.jpeg}) (231,879 bytes). To use your own photo, pass a File from \`<input type="file">\` to \`images.open()\`.`,
+    output: htmlJpegOutput,
+    result:
+      'The page also shows the compressed photo. If no attempt fits the byte limit, it prints `ImageError LIMIT_EXCEEDED` and the message.',
+  },
+  'html-gsf': {
+    intro:
+      'Read two heights from an atomic force microscope scan of a HeLa cell section and print their difference. The GSF reader returns the float32 values stored in the file, in metres.',
+    file: 'heights.html',
+    html: htmlGsf,
+    sample: `The page fetches [hela-z.gsf](${htmlSamples.gsf}) (360,324 bytes) by [Marxer et al.](https://doi.org/10.5281/zenodo.15789575) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). \`createScientificFileContext\` accepts a File, so the page wraps the fetched bytes in one. A File from \`<input type="file">\` works the same way.`,
+    output: gsfHeightsOutput,
+    result:
+      'Coordinates start at zero. The second line is the first height minus the second, multiplied by 10⁹ to get nanometres.',
+  },
+  'html-fits': {
+    intro:
+      'Read one plane of a three-plane FITS cube and print its minimum, maximum and mean. The FITS reader applies BSCALE and BZERO, so you get physical values instead of the stored integers.',
+    file: 'fits-plane.html',
+    html: htmlFits,
+    sample: `The page fetches [synthetic-cube.fits](${htmlSamples.fits}) (77,760 bytes), a 128 × 96 × 3 cube of int16 samples with \`BSCALE = 0.25\` and \`BZERO = 100\`. It has one dataset, \`hdu-0\`, with axes \`x\`, \`y\` and \`axis-3\`. Select a plane with \`fixedIndices\` on \`axis-3\`. \`readPlane()\` returns strips of rows, so step through each tile with \`rowStrideElements\`.`,
+    output: htmlFitsOutput,
+    result:
+      'Change `index` to 0 or 2 for the other planes. For your own file, check `file.datasets` and each `descriptor.axes` first.',
+  },
+} as const
 
 function codeBlock(language: string, source: string): string {
   return [`\`\`\`${language}`, source.trim(), '```'].join('\n')
@@ -123,6 +173,23 @@ ${codeBlock('ts', gsfHeights)}
 Expect \`1.3661323237101897e-6 1.3583223790192278e-6 m\` and \`7.81 nm\`.
 
 [Marxer et al.](https://doi.org/10.5281/zenodo.15789575) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Unchanged file, shorter name](https://purejsimage.com/demo-data/scientific/SOURCES.md#hela-section) · [Move the pins](https://purejsimage.com/scientific/?sample=hela)`
+  } else if (task === 'html-jpeg' || task === 'html-gsf' || task === 'html-fits') {
+    const { intro, file, html, sample, output, result } = htmlExamples[task]
+    content = `${intro}
+
+Save this as \`${file}\` and open it in a browser. It needs no install and no build step.
+
+${codeBlock('html', html)}
+
+${sample}
+
+The page prints:
+
+${codeBlock('text', output)}
+
+${result}
+
+${htmlNote}`
   } else {
     const { intro, code, run, result } = examples[task]
     content = `${intro}

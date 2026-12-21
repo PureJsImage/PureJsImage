@@ -12,7 +12,8 @@
 </h1>
 
 <p><strong>Low-memory image processing in pure JavaScript</strong><br>
-Resize photos in Node.js, browsers and AWS Lambda without native binaries.</p>
+Resize photos in Node.js, browsers and AWS Lambda without native binaries.<br>
+The same library reads microscopy, astronomy and satellite data in the browser.</p>
 
 <p>
   <a href="https://www.npmjs.com/package/purejsimage"><img alt="npm version" src="https://img.shields.io/npm/v/purejsimage?logo=npm&amp;logoColor=white&amp;color=d52677&amp;labelColor=262a3e"></a>
@@ -33,6 +34,8 @@ Resize photos in Node.js, browsers and AWS Lambda without native binaries.</p>
   <a href="https://purejsimage.com/astronomy/#nebula"><img width="25%" src="https://purejsimage.com/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
   <a href="https://purejsimage.com/geo/#satellite"><img width="25%" src="https://purejsimage.com/assets/readme/sentinel2-sf-bay.jpg" alt="Salt ponds at the south end of San Francisco Bay, read from a Sentinel-2 scene"></a>
 </p>
+
+<p>PureJsImage read the Whirlpool Galaxy and Pillars of Creation from Hubble FITS files and San Francisco Bay from a Sentinel-2 scene · <a href="https://purejsimage.com/astronomy/">Open the FITS viewer</a> · <a href="https://purejsimage.com/geo/#satellite">Read the Sentinel-2 scene</a></p>
 
 <p><strong>We’re building one JavaScript library for every image format under the sun.</strong></p>
 
@@ -72,6 +75,51 @@ await photo.autoOrient()
 
 Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail. [Open the same galaxy as FITS](https://purejsimage.com/astronomy/#galaxy) to switch between Hubble’s three filters in your browser.
 
+<a id="measure-a-scientific-file"></a>
+
+## Measure heights in a scientific file
+
+Scientific readers return the values stored in the file, with their units. This example reads two
+heights from an atomic force microscope scan of a HeLa cell section.
+
+Download the [HeLa height map](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf) as `hela-z.gsf`
+([Marxer et al.](https://doi.org/10.5281/zenodo.15789575), CC BY 4.0). Save this as `heights.mts`.
+
+```ts
+import { measureScientificPlane } from 'purejsimage/scientific'
+import { createScientificPathContext } from 'purejsimage/scientific/node'
+import { gsfReader } from 'purejsimage/scientific/readers/gsf'
+
+const file = await gsfReader.open(await createScientificPathContext('hela-z.gsf'))
+try {
+  const field = await file.openDataset('surface')
+  // A 1 × 1 region holds one pixel, so its mean is the height stored there.
+  async function height(x: number, y: number) {
+    const { mean } = await measureScientificPlane(field, {
+      plane: { displayAxes: ['x', 'y'], fixedIndices: [] },
+      x, y, width: 1, height: 1, statistics: { mean: true },
+    })
+    if (mean === undefined) throw new Error(`No height at (${x}, ${y})`)
+    return mean
+  }
+  const a = await height(144, 81)
+  const b = await height(81, 144)
+  console.log(a.toExponential(), b.toExponential(), 'm')
+  console.log(((a - b) * 1e9).toFixed(2), 'nm')
+} finally {
+  await file.close?.()
+}
+```
+
+Run `node heights.mts` with Node.js 22.18 or newer. It prints the two heights in metres and their difference:
+
+```text
+1.3661323237101897e-6 1.3583223790192278e-6 m
+7.81 nm
+```
+
+[Move the two points on the scan](https://purejsimage.com/scientific/?sample=hela) in your browser or [read the GSF guide](https://purejsimage.com/scientific/gsf/#cell).
+
 <a id="find-a-working-example"></a>
 
 ## More examples
@@ -79,6 +127,8 @@ Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail
 - **Web uploads** · [Fit a JPEG under 100 KB](https://purejsimage.com/compress-image-before-upload/#try) or [crop an avatar](https://purejsimage.com/resize-image-nodejs/#crop) in your app.
 - **Server thumbnails** · [Run a Lambda handler locally](https://purejsimage.com/recipes/lambda.md) or see [how a baseline JPEG resize can reuse memory](https://purejsimage.com/#memory-model).
 - **Large images** · [Zoom into a 2.12 GB slide](https://purejsimage.com/wsi/) or [read a window of a satellite image](https://purejsimage.com/geo/#satellite).
+- **Scientific data** · [Switch Hubble filters in a FITS file](https://purejsimage.com/astronomy/#galaxy) or [convert a Leica stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab).
+- **No build step** · [Compress a JPEG](https://purejsimage.com/recipes/html-jpeg.md), [measure GSF heights](https://purejsimage.com/recipes/html-gsf.md) or [read a FITS cube plane](https://purejsimage.com/recipes/html-fits.md) in one HTML file that loads PureJsImage from a CDN.
 - **Coding agents** · [Find a runnable recipe](https://purejsimage.com/llms.txt) or [check format support by operation](https://purejsimage.com/capabilities.json).
 
 ## Supported formats
@@ -1863,7 +1913,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Core API | 28.2 KiB | 10.6 KiB | 9.7 KiB |
 | Common web codecs | 935.9 KiB | 356.9 KiB | 294.2 KiB |
 | All stable codecs | 1767.7 KiB | 636.0 KiB | 510.6 KiB |
-| Scientific platform | 265.5 KiB | 87.1 KiB | 74.1 KiB |
+| Scientific platform | 267.1 KiB | 87.6 KiB | 74.5 KiB |
 | All scientific readers | 1884.8 KiB | 595.6 KiB | 469.2 KiB |
 | Geo raster platform | 152.0 KiB | 42.9 KiB | 36.7 KiB |
 | All Geo readers | 960.6 KiB | 297.3 KiB | 240.3 KiB |
@@ -1882,7 +1932,7 @@ Generated for purejsimage 0.28.0. Use these imports to select an entry point; th
 | Core API initial chunk | `purejsimage` | 28.2 KiB | 10.6 KiB | 9.7 KiB |
 | Core + common web codecs | `purejsimage/codecs/web` | 935.9 KiB | 356.9 KiB | 294.2 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1767.7 KiB | 636.0 KiB | 510.6 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 265.5 KiB | 87.1 KiB | 74.1 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 267.1 KiB | 87.6 KiB | 74.5 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1884.8 KiB | 595.6 KiB | 469.2 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1033.3 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.

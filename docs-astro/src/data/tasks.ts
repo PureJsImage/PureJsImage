@@ -285,4 +285,25 @@ export const imageTasks = (codecNames: readonly string[]): Task[] => [
     href: '/hdr-surgery/',
     keywords: 'gain map radiance hdr viewer',
   },
+  {
+    topic: 'Uploads',
+    title: 'Compress a JPEG in one HTML file',
+    href: '/compress-image-before-upload/#html',
+    keywords:
+      'no build step without bundler import map cdn unpkg esm.sh script type module single html file chat sandbox agent',
+  },
+  {
+    topic: 'Science',
+    title: 'Measure GSF heights in one HTML file',
+    href: '/scientific/gsf/#html',
+    keywords:
+      'no build step without bundler import map cdn unpkg single html file afm surface height nanometres agent',
+  },
+  {
+    topic: 'Science',
+    title: 'Read a FITS cube plane in one HTML file',
+    href: '/scientific/fits/#html',
+    keywords:
+      'no build step without bundler import map cdn unpkg single html file telescope cube bscale bzero min max mean agent',
+  },
 ]

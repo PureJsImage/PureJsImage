@@ -6,6 +6,7 @@ import FeatureFinder from '../components/FeatureFinder.astro'
 import FileExamples from '../components/FileExamples.astro'
 import FormatComparison from '../components/FormatComparison.astro'
 import FormatGrid from '../components/FormatGrid.astro'
+import HeightMeasurement from '../components/HeightMeasurement.astro'
 import JpegMemoryDiagram from '../components/JpegMemoryDiagram.astro'
 import OldFaithful from '../components/OldFaithful.astro'
 import ProjectStory from '../components/ProjectStory.astro'
@@ -62,7 +63,7 @@ const homepageFaq = [
   {
     question: 'What is PureJsImage?',
     answer:
-      'PureJsImage is a JavaScript image processing library written in TypeScript. You can resize photos, compress uploads and convert images without installing native dependencies.',
+      'PureJsImage is a JavaScript image processing library written in TypeScript. You can resize photos, compress uploads and convert images without installing native dependencies. It also reads scientific and geographic data, such as microscopy, astronomy and satellite images, and returns the values stored in the file.',
   },
   {
     question: 'Does PureJsImage work in both Node.js and web browsers?',
@@ -105,7 +106,7 @@ const faqPage = JSON.stringify({
 ---
 
 <SiteLayout title="PureJsImage | JavaScript image processing for Node.js and browsers"
-  description="Low-memory image processing in pure JavaScript. Resize photos in Node.js, browsers and AWS Lambda without native binaries. Try a 100 KB JPEG in your browser."
+  description="Low-memory image processing in pure JavaScript. Resize photos in Node.js, browsers and AWS Lambda. Read scientific and geographic data without native binaries."
   canonical="https://purejsimage.com/" bodyClass="home" home>
 <script type="application/ld+json" set:html={JSON.stringify(organization)} />
 <script type="application/ld+json" set:html={JSON.stringify(website)} />
@@ -117,7 +118,7 @@ const faqPage = JSON.stringify({
         <div class="home-hero-copy">
           <p class="eyebrow">MIT · Zero runtime dependencies in core</p>
           <h1>Low-memory image processing in <span>pure JavaScript</span></h1>
-          <p class="hero-lede">Resize photos in Node.js, browsers and AWS Lambda without native binaries.</p>
+          <p class="hero-lede">Resize photos in Node.js, browsers and AWS Lambda without native binaries. The same library reads microscopy, astronomy and satellite data in the browser.</p>
           <div class="hero-actions">
             <a class="button" id="try-faithful" href="#old-faithful"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg>Try Old Faithful</a>
             <a class="button secondary" href="/docs/">Get started</a>
@@ -126,6 +127,7 @@ const faqPage = JSON.stringify({
               <button class="copy-inline" type="button" data-copy="install-command" aria-label="Copy install command">Copy</button>
             </div>
           </div>
+          <p class="hero-science"><a class="text-link" href="#real-files">See the scientific examples ↓</a></p>
         </div>
         <BrandIllustration />
       </div>
@@ -133,6 +135,31 @@ const faqPage = JSON.stringify({
 
     <OldFaithful />
     <FileExamples />
+    <HeightMeasurement />
+    <section class="section home-wsi-showcase" aria-labelledby="home-wsi-title">
+      <div class="container">
+        <div class="section-heading home-wsi-heading">
+          <div>
+            <p class="section-label">Whole-slide microscopy</p>
+            <h2 id="home-wsi-title">Explore a 2.12 GB pathology slide</h2>
+            <p>Zoom in to see how the viewer reads only the tiles it needs from the original Aperio SVS file.</p>
+          </div>
+          <a class="text-link" href="wsi/">Open the live demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></a>
+        </div>
+        <figure class="home-wsi-card">
+          <div class="home-wsi-image">
+            <img src="assets/whole-slide-viewer-showcase.jpg" width="1800" height="1111" loading="lazy" decoding="async" alt="PureJsImage whole-slide viewer showing a pathology tissue section beside live measurements for a 2.12 GB Aperio SVS slide">
+          </div>
+          <figcaption>
+            <div><strong>Original pyramid tiles in the browser</strong><span>We downloaded 11.4 MiB (0.562% of the file) while panning and zooming in this session.</span></div>
+            <div class="home-wsi-facts"><span>HTTP Range</span><span>Web Worker</span><span>No tile server</span><span>No sidecar index</span></div>
+          </figcaption>
+        </figure>
+        <p class="science-links"><a href="/astronomy/#nebula">Explore the Pillars of Creation</a>, <a href="/scientific/patches/#image76">trace a nucleus across four tiles</a> or <a href="/scientific/registered/">measure a particle</a>. Explore a <a href="/scientific/raman/">Raman map</a> or <a href="/scientific/measurements/">repeat a measurement</a>. In the small WDF example, corrected peaks of 30 and 10 give a ratio of 3.</p>
+        <p class="science-links">Working with electron microscopy data? <a href="https://lab.purejsimage.com/">Open PureJsImage Lab</a> or <a href="/scientific-formats/">check the supported formats</a>.</p>
+      </div>
+    </section>
+
     <FeatureFinder />
 
     <section class="container thumbnail-example" aria-labelledby="thumbnail-title">
@@ -174,7 +201,7 @@ const faqPage = JSON.stringify({
   .<span class="tok-method">resize</span>(&#123; width: <span class="tok-number">480</span>, withoutEnlargement: <span class="tok-key">true</span> &#125;)
   .<span class="tok-method">jpeg</span>(&#123; quality: <span class="tok-number">82</span> &#125;)
   .<span class="tok-method">toBlob</span>()</code></pre>
-              <p class="sample-note"><a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">Download photo.jpg</a> Put it in your bundled app’s public folder. You’ll get a 480 × 296 JPEG Blob. <a href="/compress-image-before-upload/#browser">Set an upload limit</a>.</p>
+              <p class="sample-note"><a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">Download photo.jpg</a> Put it in your bundled app’s public folder. You’ll get a 480 × 296 JPEG Blob. No bundler? <a href="/recipes/html-jpeg.md" type="text/markdown">Use one HTML file</a>. <a href="/compress-image-before-upload/#browser">Set an upload limit</a>.</p>
             </div>
             <div class="code-tab-panel" data-runtime="node">
               <button class="code-copy" type="button" data-copy="node-hero-code">Copy</button>
@@ -301,30 +328,6 @@ const faqPage = JSON.stringify({
       </div>
     </section>
 
-    <section class="section home-wsi-showcase" aria-labelledby="home-wsi-title">
-      <div class="container">
-        <div class="section-heading home-wsi-heading">
-          <div>
-            <p class="section-label">Whole-slide microscopy</p>
-            <h2 id="home-wsi-title">Explore a 2.12 GB pathology slide</h2>
-            <p>Zoom in to see how the viewer reads only the tiles it needs from the original Aperio SVS file.</p>
-          </div>
-          <a class="text-link" href="wsi/">Open the live demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></a>
-        </div>
-        <figure class="home-wsi-card">
-          <div class="home-wsi-image">
-            <img src="assets/whole-slide-viewer-showcase.jpg" width="1800" height="1111" loading="lazy" decoding="async" alt="PureJsImage whole-slide viewer showing a pathology tissue section beside live measurements for a 2.12 GB Aperio SVS slide">
-          </div>
-          <figcaption>
-            <div><strong>Original pyramid tiles in the browser</strong><span>We downloaded 11.4 MiB (0.562% of the file) while panning and zooming in this session.</span></div>
-            <div class="home-wsi-facts"><span>HTTP Range</span><span>Web Worker</span><span>No tile server</span><span>No sidecar index</span></div>
-          </figcaption>
-        </figure>
-        <p class="science-links"><a href="/scientific/registered/">Measure a particle</a>, explore a <a href="/scientific/raman/">Raman map</a> or <a href="/scientific/measurements/">repeat a measurement</a>. In the small WDF example, corrected peaks of 30 and 10 give a ratio of 3.</p>
-        <p class="science-links">Working with electron microscopy data? <a href="https://lab.purejsimage.com/">Open PureJsImage Lab</a> or <a href="/scientific-formats/">check the supported formats</a>.</p>
-      </div>
-    </section>
-
     <!-- library-comparison:index:start -->
     <section class="section tint comparison-section" id="tiff-library-comparison">
       <div class="container">
@@ -375,6 +378,7 @@ const faqPage = JSON.stringify({
   .home .home-hero .hero-lede { text-wrap:balance }
   .home .home-hero .hero-actions { align-items:center }
   .home .home-hero .install-pill { margin:0; font-size:.81rem; gap:.5rem }
+  .home .home-hero .hero-science { margin:1.1rem 0 0 }
   .thumbnail-example { display:grid; grid-template-columns:minmax(0,.85fr) minmax(480px,1fr); align-items:center; gap:6%; padding-block:clamp(3rem,6vw,5rem); border-bottom:1px solid var(--line) }
   .thumbnail-intro h2 { font-size:clamp(1.85rem,3vw,2.5rem); letter-spacing:-.04em }
   .thumbnail-intro p:not(.section-label) { color:var(--text-soft); margin:1.15rem 0 0; line-height:1.6 }
@@ -404,6 +408,7 @@ const faqPage = JSON.stringify({
     .home .home-hero .install-pill { font-size:clamp(.75rem,3.5vw,.875rem); gap:6px }
     .home .home-hero .hero-lede { margin-top:.8rem; font-size:1rem; line-height:1.45 }
     .home .home-hero .hero-actions { margin-top:1rem }
+    .home .home-hero .hero-science { margin-top:.55rem }
   }
   @media (max-width:620px) {
     .posts { grid-template-columns:1fr; gap:1rem }

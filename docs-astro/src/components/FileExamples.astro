@@ -13,23 +13,19 @@ import overview from '../data/format-overview.json'
   <div class="gallery" id="hubble-title">
     <a href="/astronomy/#galaxy">
       <img src="/assets/readme/hubble-galaxy.jpg" width="696" height="472" loading="lazy" decoding="async" fetchpriority="low" alt="A blue spiral galaxy and its smaller companion" />
-      <span><small>Hubble · FITS</small>Whirlpool Galaxy</span>
+      <span><small>Hubble · FITS</small>Whirlpool Galaxy<em>Switch between three Hubble filters and read pixel values.</em></span>
     </a>
     <a href="/geo/#satellite">
       <img src="/assets/readme/sentinel2-sf-bay.jpg" width="720" height="480" loading="lazy" decoding="async" fetchpriority="low" alt="Multicolored salt ponds at the south end of San Francisco Bay" />
-      <span><small>Sentinel-2 · GeoTIFF</small>San Francisco Bay</span>
+      <span><small>Sentinel-2 · GeoTIFF</small>San Francisco Bay<em>Read a window of a 351 MB scene with HTTP range requests.</em></span>
     </a>
     <a href="/scientific/ome-zarr-writing/?sample=leica#conversion-lab">
       <img src="/demo-data/scientific/leica/dendrites.webp" width="512" height="512" loading="lazy" decoding="async" fetchpriority="low" alt="Fine branches of a neuron in turquoise on a dark background" />
-      <span><small>Microscopy · Leica LIF</small>Dendrites</span>
+      <span><small>Microscopy · Leica LIF</small>Dendrites<em>Convert the Leica stack to OME-Zarr and verify it.</em></span>
     </a>
   </div>
   <p class="credits">
     Cropped previews · <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md">NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA)</a> · Contains modified <a href="https://github.com/PureJsImage/PureJsImage/blob/main/scripts/render-sentinel2-showcase.ts">Copernicus Sentinel data 2024</a> · <a href="/demo-data/scientific/leica/">© Peter Zentis, University of Cologne</a>. Hubble and Leica images under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
-  </p>
-  <p class="more">
-    Explore the <a href="/astronomy/#nebula">Pillars of Creation</a> or <a href="/scientific/patches/#image76">trace a nucleus across four tiles</a>.
-    On a <a href="/scientific/?sample=hela">HeLa cell section</a>, <a href="/scientific/gsf/#cell">measure a 7.81 nm height difference</a>.
   </p>
   <div class="links">
     <a class="text-link" href="/demo/#demo-example-title">Browse all samples →</a>
@@ -54,9 +50,8 @@ import overview from '../data/format-overview.json'
   .gallery small { display:block; margin-bottom:.25rem; font-size:.85rem; font-weight:500; letter-spacing:0 }
   .credits { margin:.9rem auto 0; color:var(--text-soft); font-size:.8rem; text-wrap:balance }
   .credits a { color:inherit }
-  .more { margin:1.75rem 0 0; text-wrap:balance; color:var(--text-soft) }
-  .more a { font-weight:600 }
-  .links { margin-top:.8rem }
+  .gallery em { display:block; margin-top:.4rem; max-width:30ch; color:#dfe3f5; font-size:clamp(.85rem,1vw,.95rem); font-style:normal; font-weight:500; letter-spacing:0; line-height:1.4 }
+  .links { margin-top:1.4rem }
   @media (max-width:960px) {
     .counts { gap:.4rem 1.1rem; font-size:.93rem }
     .gallery { gap:.65rem }

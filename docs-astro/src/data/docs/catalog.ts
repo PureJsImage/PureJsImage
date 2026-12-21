@@ -9,6 +9,7 @@ import { io } from './io.ts'
 import { introduction, science } from './overview.ts'
 import { pixels } from './pixels.ts'
 import { production } from './production.ts'
+import { scientific } from './scientific.ts'
 import type { Chapter, Method } from './types.ts'
 import { workflows } from './workflows.ts'
 
@@ -30,6 +31,8 @@ export const methodGroups = [
   { label: 'Output', items: io.filter((item) => item.id.startsWith('to-')) },
   { label: 'Image helpers', items: helpers },
   { label: 'Editing and output', items: editing },
+  // Source-only methods. Move each one to its group when it ships in a release.
+  { label: 'Unreleased', items: scientific },
 ]
 export const methods = methodGroups.flatMap((group) => group.items)
 export function methodById(id: string): Method {
@@ -88,13 +91,14 @@ const agents: Chapter = {
     {
       id: 'run',
       title: 'Run one example',
-      text: 'Import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob in a bundle. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.',
+      text: 'Import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob. In the browser, use a bundler, or an import map that points `purejsimage/` at unpkg when you can only write one HTML file. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.',
       links: [
         { href: '/recipes/thumbnail.md', label: 'Node.js JPEG inside 320 × 320, no enlargement' },
         { href: '/recipes/upload.md', label: 'Browser JPEG to FormData, 100 KB file limit' },
         { href: '/recipes/lambda.md', label: 'Lambda base64 thumbnail, test locally' },
         { href: '/recipes/jimp.md', label: 'Jimp avatar crop to JPEG' },
         { href: '/recipes/sharp.md', label: 'Sharp preview to Buffer and dimensions' },
+        { href: '/recipes/html-jpeg.md', label: 'One HTML file, no build step: JPEG under 100 KB' },
       ],
     },
     {
@@ -103,6 +107,11 @@ const agents: Chapter = {
       text: 'Use `purejsimage/scientific/readers/gsf` for height samples and `purejsimage/geo/readers/geotiff` for map regions.',
       links: [
         { href: '/recipes/gsf.md', label: 'Measure 7.81 nm from GSF heights in metres' },
+        { href: '/recipes/html-gsf.md', label: 'The same GSF heights in one HTML file' },
+        {
+          href: '/recipes/html-fits.md',
+          label: 'FITS cube plane min, max and mean in one HTML file',
+        },
         { href: '/geo/#satellite', label: 'Read a GeoTIFF window with readPixelRegion()' },
       ],
     },
