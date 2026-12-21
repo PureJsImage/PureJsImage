@@ -11,8 +11,8 @@ The original file now passes the plane and series checks for
 [#109](https://github.com/PureJsImage/PureJsImage/issues/109).
 Inspection, previews and native export now share the same selection.
 Collection scans, checkpoint recovery and the interactive inspector pass
-locally. Next, expand independent cases and test the Science handoff. Changes here
-are unreleased. Use a local archive until a release manager publishes a version
+locally. The independent acquisitions and CLI replays also pass. Next, test
+the Science handoff. Changes here are unreleased. Use a local archive until a release manager publishes a version
 that includes the new exports. Keep the existing 0.28.0 examples working.
 
 All three projects use `codex/inspect-preview-scan` from their own `main`.
@@ -137,6 +137,29 @@ With temporary extent and direction fields it agreed on height. This
 does not establish lateral scale. The CLI and all three browser engines
 agreed on 0.8084807832126679, −0.808838229962532 and 0.19217987060546876 µm
 at (144,81) respectively. The displayed coordinates remain indices.
+
+The corpus review in `docs/inspection.md` adds one Ti stack, seven other
+acquisitions across six families, one geoid model and three evidence images.
+The 745 cases include 667 numerical cases. Families with only one numerical
+case fell from 57 to 50. Fixture storage in Git stayed at 2,965,063 bytes.
+The full local comparison passed 744 with the same unsupported GDAL GSC
+control as before. Nothing was missing. The 12 offline controls produced
+16 groups, nine thumbnails and seven exact native arrays. For the optional
+EXIF 6 photograph, Pillow measured 1.127 mean absolute RGB error (p99 7).
+The 29 measurements, 16 registered cases and 15 export experiments passed.
+Those experiments caught a CLI exit status regression for missing alignment.
+Registered inspection again exits 0 when it describes that condition.
+
+Run in the corpus checkout with the pinned Python tools, a populated
+cache and this library built in a sibling directory.
+
+```sh
+npm run check
+npm run corpus -- sync --collection inspection-smoke --offline
+.cache/oracles/bin/python -B oracles/check_inspection.py --cli ../PureJsImage/dist/analysis/measurements/cli.js
+npm run report:purejsimage -- --library ../PureJsImage --collection inspection-acquisitions --offline
+npm run check:measurements -- --library ../PureJsImage --full --registered
+```
 
 ### Inspection
 
@@ -572,7 +595,7 @@ families in `numericalCasesByFamily` having one numerical case and 112 having at
 Recompute these numbers on the actual starting revision. A case is not necessarily a separate
 acquisition.
 
-- [ ] **C01** Read `generated/coverage.md`, the prior single-case review in
+- [x] **C01** Read `generated/coverage.md`, the prior single-case review in
   `docs/measurement-checks.md`, `docs/ORACLES.md` and the existing `acquisition-variants`,
   `real-scientific-demos`, `registered-measurements` and numerical smoke collections. Locate
   related records by checksum before adding anything. Rank coverage holes by the chance of a
@@ -583,13 +606,13 @@ acquisition.
   axis order, asymmetric point pair, a crop and a multi-frame check. If the same bytes are
   already present, extend the evidence without duplicating them. Keep registration claims
   separate. Document any disagreement between existing expectations and independent tools.
-- [ ] **C03** Investigate at least ten currently thin families. Aim for **six or more
+- [x] **C03** Investigate at least ten currently thin families. Aim for **six or more
   materially different real acquisitions across six families** in addition to the #109
   correction, with genuine independent numerical checks. Try several sources when one fails. A
   second crop of the same image, a re-encoding or a synthetic mutation does not count as a
   second acquisition. For unreachable candidates substitute another high-value family and
   record the concrete outcome. Never lower the provenance bar to hit a number.
-- [ ] **C04** Use this starting queue and adjust it against current coverage. Search existing
+- [x] **C04** Use this starting queue and adjust it against current coverage. Search existing
   source records, pinned upstream reference projects and authoritative public archives. These
   are research leads. Establish actual availability, file-specific rights and independent
   reference values for every accepted case.
@@ -607,37 +630,37 @@ acquisition.
 | Image with world file | Half-pixel origin, rotated axes or a missing sidecar | An independently computed affine check and GDAL |
 | Tofwerk fibTOF or MLA xpoints | Different acquisition shape, stored spectra or an absent companion | Raw stored indices or records and a domain reference reader |
 
-- [ ] **C05** Broaden actual support wherever the new files expose a tractable gap. Spend most
+- [x] **C05** Broaden actual support wherever the new files expose a tractable gap. Spend most
   of this effort on independent variants and the rest on missing discovery, companion or
   preview paths. Prefer useful real variants with an independent oracle. Keep genuine
   unsupported profiles clearly identified. Avoid adding a speculative vendor reader just to
   increase a count.
-- [ ] **C06** Create a small focused discovery/preview/collection comparison set using existing
+- [x] **C06** Create a small focused discovery/preview/collection comparison set using existing
   cases wherever possible. Pin expected logical grouping, candidate versus confirmed format,
   native dimensions and values, orientation, selection, companion roles, what can still be
   done, and the correct refusal. Include shared containers, misleading names, missing files,
   wrong siblings and bounded invalid inputs. Use recipes for renames or removals instead of
   copying bytes. Keep a tiny offline selection separate from larger opt-in inputs.
-- [ ] **C07** Build independent oracles with tools appropriate to the data. Compare source
+- [x] **C07** Build independent oracles with tools appropriate to the data. Compare source
   arrays, selected coordinates, masks and decoded preview properties. Establish explicit
   tolerances for lossy data. Reuse existing Python and TypeScript harnesses. Where a reader and
   oracle disagree, isolate the stored bytes and convention, record the decision, retain
   contrary evidence and correct the responsible implementation. PureJsImage cannot be its own
   sole reference.
-- [ ] **C08** Follow the corpus canonical data model. Measure SHA-256 and byte counts. Pin
+- [x] **C08** Follow the corpus canonical data model. Measure SHA-256 and byte counts. Pin
   immutable revisions, source and asset-specific license evidence, attribution, required
   modifications notices, permitted redistribution and privacy review. Keep unclear, sensitive,
   medical, identifying, restricted and large bytes external as policy requires. Never assume a
   code license covers data. No large binaries or network-dependent tests in library or website
   CI. No unreviewed human-derived data or vendor files in screenshots. Keep downloads bounded,
   verified, opt-in and outside the worktree.
-- [ ] **C09** Regenerate derived views with `npm run corpus -- build-index`. Edit canonical
+- [x] **C09** Regenerate derived views with `npm run corpus -- build-index`. Edit canonical
   records and `README.template.md` where necessary. Preserve old pinned comparisons and
   segregate PureJsImage-specific downstream results. Keep detailed metadata reports local.
   Provide the exact acquisition and verification commands, a concise before/after coverage
   table, family and unique-acquisition deltas, vendored bytes, unavailable inputs and what
   could not be checked.
-- [ ] **C10** Run corpus `npm run check`, verify the focused collection offline and compare
+- [x] **C10** Run corpus `npm run check`, verify the focused collection offline and compare
   against the local built library using
   `npm run report:purejsimage -- --library ../PureJsImage --collection NAME --offline` with the
   actual path and collection. Use the existing measurement and numerical checks for affected

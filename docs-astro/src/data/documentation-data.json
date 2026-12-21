@@ -215,14 +215,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 245901,
-      "gzipBytes": 304471,
-      "minifiedBytes": 983629
+      "brotliBytes": 246174,
+      "gzipBytes": 304589,
+      "minifiedBytes": 983909
     },
     "allReaders": {
-      "brotliBytes": 480392,
-      "gzipBytes": 610080,
-      "minifiedBytes": 1930380
+      "brotliBytes": 480720,
+      "gzipBytes": 610387,
+      "minifiedBytes": 1931034
     },
     "allStableCodecs": {
       "brotliBytes": 522804,
@@ -245,7 +245,7 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 15280768,
+      "bytes": 15287304,
       "productionPackageCount": 1
     },
     "packageVersion": "0.28.0",
@@ -1625,7 +1625,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/flir",
       "resourceModel": "single",
-      "supportBoundary": "Read raw or grayscale PNG16 detector counts from one FLIR FFF frame in JPEG APP1 segments. Open the JPEG preview and optional embedded visible JPEG separately. PNG word order follows the thermal record unless overridden. No temperature conversion or image registration."
+      "supportBoundary": "Read raw or grayscale PNG16 detector counts from one FLIR FFF frame in JPEG APP1 segments. Supports FFF directories 100 and 101, including raw Vue Pro R data. Open the JPEG preview and optional embedded visible JPEG separately. PNG word order follows the thermal record unless overridden. No temperature conversion or image registration."
     },
     {
       "benchmarkCoverage": {
@@ -2396,7 +2396,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/nexrad-level2",
       "resourceModel": "single",
-      "supportBoundary": "Read the first complete message 31 reflectivity sweep in uncompressed or internally bzip2-framed AR2V0006 archives. Preserve azimuth and elevation angles, times, gate distances, dBZ calibration and distinct missing and range-folded codes. No legacy message 1, other moments, later sweeps or external gzip."
+      "supportBoundary": "Read the first complete message 31 reflectivity sweep in uncompressed or internally bzip2-framed AR2V0006 archives with 44-byte or version 3 52-byte volume blocks. Preserve azimuth and elevation angles, times, gate distances, dBZ calibration and distinct missing and range-folded codes. No legacy message 1, other moments, later sweeps or external gzip."
     },
     {
       "benchmarkCoverage": {
@@ -3023,7 +3023,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/mi",
       "resourceModel": "single",
-      "supportBoundary": "First MI scan-up topography buffer in BINARY_32, calibrated in µm. Up to 32 MiB of input in memory."
+      "supportBoundary": "Read the first MI topography buffer in BINARY or BINARY_32. Heights use µm. Scan-up files carry lateral spacing. Compact Keysight exports without field sizes or scan direction use index axes and bottom-up storage. Up to 32 MiB of input in memory."
     },
     {
       "benchmarkCoverage": {
