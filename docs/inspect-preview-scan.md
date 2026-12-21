@@ -1,0 +1,661 @@
+# Inspect, preview and scan images and scientific datasets
+
+Milestones 10, 11 and 12 build on [registered scientific measurements](registered-scientific-measurements.md).
+The goal is to open an unfamiliar file, explain what can be read, make a preview
+and reproduce an exact native selection from JavaScript or the CLI. A missing
+companion, uncertain calibration or unsupported interpretation needs a clear reason.
+
+## Status
+
+Work has started locally. Next, reproduce [#109](https://github.com/PureJsImage/PureJsImage/issues/109)
+with the original file and capture the installed 0.28.0 baseline. Changes here
+are unreleased. Use a local archive until a release manager publishes a version
+that includes the new exports. Keep the existing 0.28.0 examples working.
+
+All three projects use `codex/inspect-preview-scan` from their own `main`.
+
+| Project | Starting revision | Scope |
+| --- | --- | --- |
+| PureJsImage | `6ce9b5eda5daf73b0de0b189a8ee6e6a2efcadc8` | Library, CLI, website and this checklist |
+| PureJsImage-corpus | `54e2e380781e398ed9c01d2d9c93ce9ed826d935` | Independent measurements and comparisons |
+| PureJsImage-LabViewer | `5270e37b1c77bd065c159a436c0dc4bcde24a12e` | Inventory review in Science |
+
+## Workflows
+
+| Input | Inspect | Preview | Native result |
+| --- | --- | --- | --- |
+| Photo | Dimensions and orientation | Bounded thumbnail | Original stays intact |
+| Surface or stack | Ordered axes and calibration | Selected plane or sheet | Point or numeric crop |
+| Companion files | Members and missing roles | Chosen band | Stored sample |
+| Directory | Logical groups and evidence | Optional thumbnails | Reusable inventory |
+
+```sh
+purejsimage inspect old-faithful.jpg
+purejsimage inspect --input hela-z.gsf
+purejsimage inspect --reader gsf --input hela-z.gsf
+purejsimage inspect --reader wdf --input raman.wdf
+purejsimage preview hela-z.gsf --output surface.png
+purejsimage preview acquisition.ome.tif --output planes.png --contact-sheet
+purejsimage scan ./experiment --output inventory.json
+purejsimage scan ./experiment --output inventory.json --contact-sheet overview.png --resume
+```
+
+Running both scan commands in sequence should reuse matching work and add the
+missing overview. Keep the website examples on the same portable API.
+
+## Evidence
+
+- Initial inspection found all three feature branches merged upstream.
+  The viewer work uses a separate worktree to preserve an unrelated local edit.
+- [Issue #109](https://github.com/PureJsImage/PureJsImage/issues/109) is open.
+  It reports reversed axes on one real HAADF image and has no comments at baseline.
+- The local review covers all projects before the first push. Keep dataset
+  downloads, private information, test logs and generated comparison output local.
+  No release, merge, version bump, tag, deployment or new dependency is part of this work.
+
+## P. First commit and baseline
+
+- [x] **P01** Create `docs/inspect-preview-scan.md` in the library. Make it the single durable
+  milestone document. Copy the substantive acceptance criteria and every stable checkbox ID
+  below, including the publication conditions. Use real Markdown checkboxes. Link it from
+  `ROADMAP.md` and the prior scientific milestone. Include the base revisions, working
+  branches, current status, next action, a small capability table and an evidence section. Make
+  this your first local commit and keep going.
+- [ ] **P02** Update the checklist alongside the implementation throughout the run. Check an
+  item only when you can point to working behavior and evidence. Use a short note for a partial
+  item, exact limitation and next useful step. Keep lengthy logs, absolute machine paths,
+  private data and generated test output out of Git. Avoid three copies of the milestone.
+  Record final remote-only actions in the PR descriptions so checking a box never requires
+  another CI run.
+- [ ] **P03** Read `docs/registered-scientific-measurements.md`, `docs/measurement-cli.md`,
+  `docs/scientific-measurement-site.md`, `docs/scientific-roadmap-progress.md`, the current
+  capability sources and the existing site demos. Read the corpus rules, `docs/ORACLES.md`,
+  `docs/measurement-checks.md` and coverage. Check
+  [issue #109](https://github.com/PureJsImage/PureJsImage/issues/109), its comments, the
+  reader tests and the existing corpus cases. Verify which assumptions below still apply at
+  HEAD.
+- [ ] **P04** Trace the shortest existing implementations before adding APIs. Look at
+  `src/input-format.ts`,
+  `src/scientific/{reader,library,browser-reader-catalog,browser,node,render,npy-export}.ts`,
+  `src/geo/readers`, `src/geo/scientific-adapter.ts` and
+  `src/analysis/measurements/{cli,inspect,node-input}.ts`. Find the existing detection, byte
+  budgeting, companion resolution, rendering, measurement, worker and package export code.
+  Reuse it. No second registry or parallel image pipeline.
+- [ ] **P05** Capture a small before/after baseline on the same machine. Use a clean packed
+  consumer, relevant existing tests, ordinary browser import size, small JPEG preview,
+  scientific range read, worker startup and CLI behavior. Record the test tier and CI selection
+  for the affected files. Measure real results. Separate existing failures from regressions.
+- [ ] **P06** Reproduce the gap. On 0.28.0, the CLI rejects reader-free inspection of the
+  homepage JPEG and HeLa GSF, while the public candidate loader plus scientific registry can
+  open both and the Raman WDF. Try these from the baseline, including the explicit WDF command.
+  Inspect the actual files using their first 2,048 bytes for candidate selection where
+  appropriate. A candidate is a hint. Preserve final reader validation. Get one useful
+  end-to-end path working early, then broaden it.
+
+## F. Fix Velox EMD issue #109 first
+
+- [ ] **F01** Reproduce the issue independently before changing the implementation. Use the
+  source and reproducer in #109. Check the corpus and local cache first. The reference is
+  [Afonso et al., Zenodo 18155452](https://doi.org/10.5281/zenodo.18155452), member
+  `Fig_8&9_STEM_TEM images/0049 - Ti42Nb05c 180 kx HAADF-BF.emd`. Expected member SHA-256 is
+  `1b56287875befc9400da37bfb4c4122d7c945d511bf0fd4281bb936d3c1e4c25`. Verify it. Prefer
+  bounded retrieval of the member where supported. Keep the large source external.
+- [ ] **F02** For dataset `d942b70566854ee898a16c2cb3fb3ab9`, verify the HDF5 path
+  `/Data/Image/d942b70566854ee898a16c2cb3fb3ab9/Data` with h5py or an equivalent independent
+  implementation. The reported stored shape is `(420, 467, 77)` indexed `[y, x, frame]`. The
+  expected public image is 467 wide by 420 high with 77 frames. Frame 0 at zero-based
+  `(144,81)` must return **27419** and `(81,144)` must return **24757**. Check an off-center
+  rectangle and another frame too. Compare RosettaSciIO where available. Reconcile any
+  disagreement before changing expectations.
+- [ ] **F03** Add a failing tiny asymmetric regression using the existing Velox fixture
+  machinery and `tests/velox-emd-reader.test.ts`. Encode the source in independently justified
+  storage order. Use unequal axis lengths, distinct X/Y/frame contributions and a non-square
+  crop. Verify descriptors, sample values, frame series and plane reads against hand-computable
+  values. Include a boundary pixel where swapping coordinates fails. Avoid a fixture that
+  repeats the reader's own assumption.
+- [ ] **F04** Fix the image storage-to-logical axis mapping at its source. Audit X/Y spacing,
+  origin, stride, chunk selection, fixed axes and series, including reversed display axes where
+  the API permits. Preserve bounded region reads. Audit other known layouts, spectra, FFTs and
+  generic HDF5 users. The four SpectrumStream datasets already have the reported correct
+  dimensions. Do not transpose every EMD dataset or infer physical co-registration from equal
+  shapes.
+- [ ] **F05** Check the existing Velox corpus results against independent raw indices.
+  Investigate any expectations that followed the old bug. Preserve historical comparison
+  records. Put corrected evidence, source revision and reasoning in the corpus. Add a short
+  compatibility note for anyone using the old coordinates in saved work. Verify the fix again
+  through the new inspector and preview path. If the original file is inaccessible, retain the
+  independently constructed regression and be explicit about what was actually verified. Never
+  claim a real-file rerun you could not perform.
+
+## M10. Inspect an unfamiliar file
+
+- [ ] **I01** Provide one simple, typed, optional public inspection API with tiny Node and
+  browser examples. Prefer a short subpath such as `purejsimage/inspect` with platform-specific
+  adapters if needed. Choose names that fit existing conventions. Use strict TypeScript, no
+  `any`, no unchecked input assertions. One portable implementation supplies the CLI, website
+  and viewer. Keep filesystem handling, Node globals and Node types out of the browser graph.
+- [ ] **I02** Accept the pertinent existing source types. Cover Node paths, bounded
+  random-access sources, browser File/Blob, bytes and explicit sets of companion files.
+  Preserve range and abort support. Avoid forcing a complete file read, full decode,
+  full-source hash, unbounded directory enumeration or eager reader imports just to answer an
+  inspection request. A remote source supplied through an existing adapter may be used. No
+  implicit network lookup.
+- [ ] **I03** Integrate all three existing catalogs at the discovery level. Reuse ordinary
+  format recognition, the generated scientific signature index, candidate loaders, reader
+  probes and geo descriptors. Load a small bounded candidate set, share header reads, then
+  validate the contents. Preserve explicit selection for readers and layouts when evidence is
+  insufficient. Keep ordinary image imports small and all optional scientific and geo code
+  lazy. No eager import of all readers through a barrel or help command.
+- [ ] **I04** Exercise extensionless and misleading filenames, generic binary input, ambiguous
+  XML, JPEG with specialized metadata, plain TIFF, OME-TIFF, whole-slide TIFF, GeoTIFF, HDF5
+  variants and a real companion pair. A generic container signature alone cannot justify a
+  vendor, acquisition or CRS. If two interpretations are valid, return useful alternatives or a
+  selection request. Prevent generic fallbacks from hiding a recognized corrupt or incomplete
+  acquisition. Preserve useful partial reads.
+- [ ] **I05** Define a compact, deterministic, versioned JSON result with stable
+  machine-readable status and reason codes. Distinguish recognized, confirmed open, partial,
+  missing companions, ambiguous, unsupported, malformed and exceeded limits. Distinguish what
+  has been verified from what a reader might support. Opening metadata does not certify all
+  pixel data. When a user must act, identify the exact missing input or choice and the valid
+  next step.
+- [ ] **I06** Report the relevant reader, format, logical resources, dimensions, datasets, axes
+  in order, native sample type, channels/frames, units, scale and calibration evidence, spatial
+  reference where known, no-data, levels, supported operations and limits. Include only fields
+  that apply. Separate stored size from display size and pixel indices from physical
+  coordinates. Keep missing calibration unknown. Bound arrays, strings, metadata and dataset
+  lists, indicate omissions and provide a way to choose a dataset beyond the first page. Do not
+  dump raw patient, device, path, GPS or XML metadata by default.
+- [ ] **I07** Give an agent a short actionable route from each supported result to a preview, a
+  native selection or an existing measurement command. Prefer structured options or argument
+  arrays with a human-facing rendering. Make the examples consumable directly. Never turn a
+  filename or embedded metadata into executable code or an unescaped command. Keep JSON finite
+  and precise for large offsets and native samples.
+- [ ] **I08** Extend the installed `purejsimage` executable. Support automatic `inspect FILE`
+  and `inspect --input FILE`. Make explicit `--reader gsf` work. Preserve released explicit
+  measurement reader names, aliases, flags, help, exit semantics, machine-readable envelopes,
+  limits, registered jobs, `plan`, `run` and `verify`. Test the 0.28 workflow. Avoid flag
+  collisions. Add clear command-specific help, no interactive prompts, predictable exit codes,
+  JSON on stdout and bounded diagnostics on stderr. Document partial-success behavior.
+- [ ] **I09** Show representative successes on JPEG, PNG, WebP, TIFF, GSF, WDF, FITS, a
+  multi-plane microscopy file, Velox EMD, ENVI, a georeferenced raster and at least one
+  directory-backed dataset. Exercise an incomplete ENVI pair and a genuinely ambiguous or
+  unsupported input. Document discovery, inspection, preview and extraction separately for
+  each. Enumerate coverage from actual registrations and tests. Avoid a hard-coded per-demo
+  switch or a claim that every recognized format is readable.
+- [ ] **I10** Keep explicit opt-ins intact. In particular HEIF/HEIC must stay experimental and
+  must never auto-activate, be included in standard codec sets or be decoded by the default
+  demo. Respect current resource and platform policies. Confirm a simple JPEG use case still
+  works without importing scientific, geographic or CLI implementations.
+
+## M11. Preview, select and extract
+
+- [ ] **V01** Expose a small optional preview API and `purejsimage preview` using the same
+  resolved inputs as inspection. Accept a caller-selected dataset, level, region, fixed axes,
+  channel/frame and output bounds. Define deterministic defaults when a safe choice is clear
+  and report every implicit choice. For incompatible datasets or unknown axes, ask for a
+  selection in the result. Avoid silent first-channel or first-dataset mistakes.
+- [ ] **V02** Render everyday images with the existing orientation, decode-scale, resize,
+  alpha, color and encoding paths. Provide a small preview PNG by default and a common photo
+  output such as JPEG using existing codecs. Make a source with transparency behave
+  predictably. A 6000 × 4000 baseline JPEG thumbnail must use the existing low-memory path.
+  Verify decoded dimensions, orientation and representative output pixels with an independent
+  tool.
+- [ ] **V03** Render native scalar, signed, floating-point and high-bit-depth data with
+  existing scientific rendering code. Use a bounded, reproducible display range or percentile
+  sample, record the selected range, method and units, and handle constant arrays, non-finite
+  data, masks, negative values and all-no-data planes deliberately. Never alter the source
+  values for display. Keep colorized pixels, native sample values and physical measurements
+  clearly distinct.
+- [ ] **V04** Use existing pyramids, overviews, tiles, slabs, streaming decoders and range
+  reads where available. Select appropriate resolution before reading. Cap requests, bytes,
+  output pixels, scratch space, decompression, work and open handles using existing limits. A
+  resized output alone does not establish bounded input work. If the reader cannot stay within
+  the stated budget, return an honest refusal with a smaller valid alternative where possible.
+  Cover a large tiled image and a scientific dataset with measured reads.
+- [ ] **V05** Implement at least one real use of each relevant family. Show a calibrated
+  surface, astronomical FITS image, microscopy stack and geographic raster. For a Raman or
+  hyperspectral cube let the user select a real band or documented projection and expose the
+  corresponding native spectral coordinate. Show a spectrum or table when a 2D rendering would
+  misrepresent the data, or offer an accurate inspection-only result. Never invent a dense map
+  from sparse measurements.
+- [ ] **V06** Make bounded contact sheets for a stack, time series or selected channels. Use
+  deterministic sampling and record exact plane identifiers, labels, order, extent and display
+  policy. Include a mapping from cells to source selections. Make known missing planes or
+  unreadable inputs visible. Use a shared scale where comparisons require it and explicitly
+  identify independently normalized panels.
+- [ ] **V07** Make a useful quantitative operation available without building a new analysis
+  engine. Connect the inspection result to reading a native point and extracting a selected
+  numeric region or plane. Reuse `readScientificValue`, the existing NPY exporter, public
+  measurement APIs and existing calibrated export workflows where applicable. Provide a
+  straightforward runnable JS example and a CLI route for a bounded native selection. Use a
+  small `extract` command only if existing commands cannot do this simply. Record axis order,
+  origin, units, precision, masks and any essential sidecar metadata. A PNG preview is never a
+  quantitative export.
+- [ ] **V08** Prove native values survive a display change. On `hela-z.gsf` the difference
+  between zero-based (144,81) and (81,144) is approximately **+7.81 nm** after converting
+  metres to nanometres. Compare unrounded samples with independently read float values. On the
+  Velox file the same coordinates have different units and expected integers from F02. Verify
+  each in its own coordinate system. Check a native export with an independent reader.
+- [ ] **V09** Return concise preview metadata, source selection and any limitations with the
+  output path or browser bytes. Protect original files, reject collisions and invalid output
+  dimensions, close sources, release blocks, cancel stale work and clean incomplete outputs.
+  Make repeated reads and changing selection safe. Keep all substantial pixel work off the
+  website's main thread.
+- [ ] **V10** Exercise the packed CLI and a real browser on the same inputs. Compare selected
+  planes, reconstructed source coordinates, validity and native values. Compare decoded pixels
+  under an appropriate tolerance for lossy or color-managed results. Do not require different
+  encoders to produce byte-identical files.
+
+## M12. Work through a directory
+
+- [ ] **S01** Add `purejsimage scan DIRECTORY` and a reusable collection API. Separate Node
+  enumeration from portable grouping, inspection and reporting so a browser can supply a list
+  of explicitly selected files. Default to read-only inspection. Generate previews, contact
+  sheets and transformed outputs only when requested. No automatic upload or remote
+  dereferencing.
+- [ ] **S02** Walk nested directories deterministically with bounded enumeration, open
+  descriptors and concurrency. Document hidden files and depth/count limits. Do not follow
+  symlinks by default, escape the selected root, resolve absolute paths from untrusted headers,
+  consume special files or recurse into generated outputs. Normalize portable relative paths
+  without losing directory identity. Handle duplicate basenames, Unicode, unreadable entries,
+  large directories and changes during a run. Avoid holding all file bytes, readers or previews
+  in memory. Stream or cap the index where necessary and clearly report limits.
+- [ ] **S03** Group logical acquisitions using existing reader evidence. Cover ENVI
+  header/payload, one other true companion family such as imzML/ibd or EDAX, a georeferenced
+  raster with a sidecar and a directory dataset such as OME-Zarr. Verify each actual supported
+  pairing. Recognize a store before descending into thousands of chunks as standalone images.
+  Do not guess a match from a basename across folders or group different experiments based only
+  on equal image size. Preserve unresolved companions and ambiguities as useful records.
+- [ ] **S04** Write a versioned machine-readable inventory with stable relative identity,
+  members and roles, status, reader evidence, dataset summary, dimensions, units, calibration,
+  actionable limitations and optional paths to outputs. Include summary counts for physical
+  files and logical datasets separately. Provide compact stdout for agents when writing a file.
+  Keep timing and absolute machine paths out of deterministic content. A malformed file should
+  not discard unrelated valid records. Specify CLI behavior for mixed results and a fatal
+  failure.
+- [ ] **S05** Show meaningful differences within a collection. Flag inconsistent shapes,
+  missing bands, calibration differences and incomplete members relative to a declared
+  expectation or defensible peer group. Report the reason. Avoid treating mixed valid formats
+  as one incompatible experiment. Recover partial metadata when operations need more data.
+- [ ] **S06** Build an optional navigable overview from the same thumbnail implementation as
+  M11. Produce a portable contact sheet plus a mapping to individual inputs and selections.
+  Support paging or a documented cap. Provide a simple local browsing experience using the
+  website's collection view or a lightweight static local index. Keep names and metadata inert
+  and escaped. No server, database or second viewer framework.
+- [ ] **S07** Make batch work useful. Permit one bounded operation across compatible entries,
+  at minimum generating thumbnails with deterministic, collision-safe output names. Also
+  demonstrate reusing one existing quantitative recipe or native region selection across
+  compatible acquisitions. Validate axes, units, shape and calibration before applying it.
+  Include two successes and a third case correctly skipped with an actionable reason. Use
+  existing job and replay facilities. No general workflow language.
+- [ ] **S08** Implement interrupt and resume for requested batch outputs. Reuse the inventory
+  or a simple checkpoint. Record the relevant input identity, companion identities, selection,
+  operation parameters, schema and implementation identity. Invalidate stale results when any
+  dependency or output changes. Write finished outputs atomically where supported. Treat
+  checkpoint data as untrusted. Never silently label a size/mtime comparison as content
+  verification. Avoid hashing every byte of huge files during routine inspection. Offer
+  explicit strict verification for results that need it, or recompute if reuse is unsafe.
+- [ ] **S09** Show a deterministic interruption drill. Stop after some output, resume, prove
+  completed matching work was reused, then modify one sidecar, delete one thumbnail, change one
+  option and rerun. Check invalidation and no duplicates. Verify a corrupt or relocated
+  inventory cannot overwrite sources or write outside the intended output area. Prefer one
+  small focused fixture plus a richer local comparison.
+- [ ] **S10** Build a reproducible mixed-directory walkthrough using a checked-in recipe or
+  script that assembles allowed inputs outside Git. Include an ordinary image, GSF, FITS or
+  another stack, a complete pair, an incomplete pair, a renamed input, a geo case, one
+  unrelated file and one malformed control. Include nested same-name files and one directory
+  store. Document expected grouping and counts for the exact selection. Demonstrate a
+  nontrivial local larger run using cached files or a generated file list with measured work,
+  memory and cancellation. Label any stress data honestly.
+
+## C. Corpus work in parallel with the library
+
+The corpus is an independent record of the data and the correct result. Source quality matters
+more than the number of files. At planning time the corpus showed 736 cases, with 57 of 172
+families in `numericalCasesByFamily` having one numerical case and 112 having at most two.
+Recompute these numbers on the actual starting revision. A case is not necessarily a separate
+acquisition.
+
+- [ ] **C01** Read `generated/coverage.md`, the prior single-case review in
+  `docs/measurement-checks.md`, `docs/ORACLES.md` and the existing `acquisition-variants`,
+  `real-scientific-demos`, `registered-measurements` and numerical smoke collections. Locate
+  related records by checksum before adding anything. Rank coverage holes by the chance of a
+  plausible wrong result. Start with the Velox file and all examples used in the website
+  acceptance run.
+- [ ] **C02** Add or correct the external Velox reference for #109. Record exact source,
+  archive member, measured sizes, digest, rights and independent method. Pin the dimensions,
+  axis order, asymmetric point pair, a crop and a multi-frame check. If the same bytes are
+  already present, extend the evidence without duplicating them. Keep registration claims
+  separate. Document any disagreement between existing expectations and independent tools.
+- [ ] **C03** Investigate at least ten currently thin families. Aim for **six or more
+  materially different real acquisitions across six families** in addition to the #109
+  correction, with genuine independent numerical checks. Try several sources when one fails. A
+  second crop of the same image, a re-encoding or a synthetic mutation does not count as a
+  second acquisition. For unreachable candidates substitute another high-value family and
+  record the concrete outcome. Never lower the provenance bar to hit a number.
+- [ ] **C04** Use this starting queue and adjust it against current coverage. Search existing
+  source records, pinned upstream reference projects and authoritative public archives. These
+  are research leads. Establish actual availability, file-specific rights and independent
+  reference values for every accepted case.
+
+| Candidate | What a second acquisition should test | Independent evidence to seek |
+| --- | --- | --- |
+| FITS | Another HDU layout, scaling, blank values, axes or an actual cube | Astropy and raw header/cards plus selected values |
+| GeoTIFF | Non-square tiles, overview levels, nodata, transform or axis sign | GDAL or rasterio, corners, interior cell and mask |
+| Micro-Manager | Multi-position, channels, time order or a companion set | Project sample data, tifffile or Bio-Formats and acquisition metadata |
+| ScanImage | A different acquisition with interleaved frames or channels | ScanImage metadata, independent TIFF page mapping |
+| Aperio SVS | A second instrument or pyramid, level dimensions and a nonzero tile | OpenSlide's test data after explicit rights and privacy review |
+| FLIR | Embedded visible JPEG versus native thermal values | Independently extracted raw samples and metadata, no inferred temperature |
+| Imaris IMS | Chunked multi-resolution C/T/Z selection | HDF5 dataset indices, level dimensions and native samples |
+| NCEM EMD or another HDF5 family | Container discrimination, distinct dimension conventions and units | h5py plus a second reader where feasible |
+| Image with world file | Half-pixel origin, rotated axes or a missing sidecar | An independently computed affine check and GDAL |
+| Tofwerk fibTOF or MLA xpoints | Different acquisition shape, stored spectra or an absent companion | Raw stored indices or records and a domain reference reader |
+
+- [ ] **C05** Broaden actual support wherever the new files expose a tractable gap. Spend most
+  of this effort on independent variants and the rest on missing discovery, companion or
+  preview paths. Prefer useful real variants with an independent oracle. Keep genuine
+  unsupported profiles clearly identified. Avoid adding a speculative vendor reader just to
+  increase a count.
+- [ ] **C06** Create a small focused discovery/preview/collection comparison set using existing
+  cases wherever possible. Pin expected logical grouping, candidate versus confirmed format,
+  native dimensions and values, orientation, selection, companion roles, what can still be
+  done, and the correct refusal. Include shared containers, misleading names, missing files,
+  wrong siblings and bounded invalid inputs. Use recipes for renames or removals instead of
+  copying bytes. Keep a tiny offline selection separate from larger opt-in inputs.
+- [ ] **C07** Build independent oracles with tools appropriate to the data. Compare source
+  arrays, selected coordinates, masks and decoded preview properties. Establish explicit
+  tolerances for lossy data. Reuse existing Python and TypeScript harnesses. Where a reader and
+  oracle disagree, isolate the stored bytes and convention, record the decision, retain
+  contrary evidence and correct the responsible implementation. PureJsImage cannot be its own
+  sole reference.
+- [ ] **C08** Follow the corpus canonical data model. Measure SHA-256 and byte counts. Pin
+  immutable revisions, source and asset-specific license evidence, attribution, required
+  modifications notices, permitted redistribution and privacy review. Keep unclear, sensitive,
+  medical, identifying, restricted and large bytes external as policy requires. Never assume a
+  code license covers data. No large binaries or network-dependent tests in library or website
+  CI. No unreviewed human-derived data or vendor files in screenshots. Keep downloads bounded,
+  verified, opt-in and outside the worktree.
+- [ ] **C09** Regenerate derived views with `npm run corpus -- build-index`. Edit canonical
+  records and `README.template.md` where necessary. Preserve old pinned comparisons and
+  segregate PureJsImage-specific downstream results. Keep detailed metadata reports local.
+  Provide the exact acquisition and verification commands, a concise before/after coverage
+  table, family and unique-acquisition deltas, vendored bytes, unavailable inputs and what
+  could not be checked.
+- [ ] **C10** Run corpus `npm run check`, verify the focused collection offline and compare
+  against the local built library using
+  `npm run report:purejsimage -- --library ../PureJsImage --collection NAME --offline` with the
+  actual path and collection. Use the existing measurement and numerical checks for affected
+  cases. Run the broader cached comparison locally and account for mismatches, unavailable and
+  unsupported cases separately. A clean checkout of either repo must still pass its normal
+  checks without its sibling or any unpushed SHA.
+
+## W. Website, live demos and documentation in PureJsImage
+
+The website is a primary deliverable. Build a tool someone will bookmark. Keep the web-first
+positioning, the existing scientific visibility, Old Faithful and the HeLa feature. No homepage
+redesign or wholesale README rewrite.
+
+- [ ] **W01** Add a polished, discoverable local inspector in `docs-astro`. Prefer
+  `/tools/image-inspector/` unless an existing route can serve this purpose cleanly. Integrate
+  it with Tools, the relevant demo and guides, CLI docs and site search. Add a restrained link
+  near the existing homepage examples and in the appropriate README section. Keep heavy code
+  and sample downloads off the initial homepage path.
+- [ ] **W02** Design the first view around a clear action such as **Open an image or dataset**.
+  Offer a real file picker, drop target, multiple-file selection and a short row of
+  recognizable example thumbnails. Explain that local files stay on the device. Opening a real
+  bundled example must use the same public inspection and preview pipeline as choosing those
+  bytes locally. Avoid a wall of configuration, an empty dashboard or a JSON dump as the first
+  view.
+- [ ] **W03** In the result view make the preview prominent. Show format, dimensions,
+  meaningful units, chosen dataset or frame, file size and what the user can do next. Offer
+  only applicable controls. Include the original versus display distinction, a compact
+  expandable JSON result, preview download and a clear way to start over. Preserve the last
+  valid result on a recoverable error only if clearly labeled. Never let a stale worker
+  response replace the current selection.
+- [ ] **W04** Build **Demo 1, Old Faithful**. Use
+  `docs-astro/public/demo-data/old-faithful.jpg`, the 1680 × 1120 derivative. Preserve the
+  USGS credit and transformation notes. Detect it without an extension hint, display
+  dimensions, let the user choose a thumbnail width or byte target, actually produce and decode
+  the result, show dimensions and bytes, and download it. Reuse the existing Old Faithful
+  implementation where sensible. Make the equivalent code short enough to copy into a web
+  project.
+- [ ] **W05** Build **Demo 2, HeLa height map**. Use `scientific/hela/hela-z.gsf` under the
+  same demo-data root. Detect the 300 × 300 surface, show the 25 × 25 µm field, let the user
+  pick two points in the native grid and display the height difference. Start with the verified
+  7.81 nm example. Supply keyboard or numeric-point controls. Changing the display range or
+  palette must leave the measured result unchanged. Show the original credit and link to the
+  existing deeper explanation.
+- [ ] **W06** Build **Demo 3, missing companion and recovery**. Use the real apple ENVI pair
+  `scientific/apple/square.hdr` and `square.bin`. Try the header by itself, show what can be
+  learned and which file is required, then let the user add the payload without reloading.
+  Confirm the logical acquisition and let them change a band, see the preview and inspect a
+  native sample. Prove the demo does not silently fetch the missing file in the incomplete
+  state. Never imply that the published sample is the complete study.
+- [ ] **W07** Build **Demo 4, browse a collection**. Offer a small on-demand mixed selection
+  containing Old Faithful, HeLa, the ENVI pair and a suitable stack, FITS or geographic
+  example. Add a deliberate incomplete or unsupported entry clearly labeled as a control. Show
+  logical groups, thumbnails and useful skipped reasons. Let the user open an item, select a
+  plane or band, download a compact inventory and compare the same inputs with the CLI. Support
+  local multi-select and a folder picker where supported, with an ordinary picker fallback.
+  Keep large demos opt-in.
+- [ ] **W08** Demonstrate one meaningful multi-plane or geographic operation beyond those four
+  paths. Reuse an existing cleared example such as the Leica stack, Eagle FITS or an existing
+  approved geographic sample. Let the user choose a plane, overview or region and show the
+  exact selection. The collection view can provide this interaction. Use existing verified
+  decompression and labeling for packaged assets. A static rendered photograph cannot stand in
+  for an instrument file.
+- [ ] **W09** Implement **Copy JavaScript** and **Copy CLI command** tied to the active input
+  and selection. Give Node and browser variants where appropriate. Use public exports, minimal
+  imports and documented file bindings. Prefer plain runnable JavaScript. Include
+  prerequisites, bytes or paths, companion selection, axis indices and cleanup. For user files
+  use safe relative placeholders or file inputs, never guessed absolute paths. Escape names,
+  avoid interpolation of arbitrary metadata into executable code and never execute
+  user-supplied text. Ensure copy, empty, error and success states work. Execute representative
+  copied snippets in a clean packed consumer and a browser, including a changed selection.
+- [ ] **W10** Keep interactive work local, lazy and cancellable. Reuse the site worker
+  patterns, selection logic and verified sample catalogs such as
+  `docs-astro/src/scripts/scientific-samples.ts`. File contents, names, paths, dimensions,
+  metadata and previews must not leak through telemetry, query strings, logs or third-party
+  services. Sample fetches may use existing first-party assets on demand. Inspect network
+  activity while opening a local file. Revoke object URLs, close sources and release buffers
+  after replacement.
+- [ ] **W11** Verify the actual rights for every bundled sample and derived screenshot. Reuse
+  the existing demo-data sources, integrity entries, sample pages and attribution plumbing.
+  Show appropriate credits, license links, modification notes and download links. Distinguish
+  real files, selected crops, derived previews and deliberately generated controls. Do not
+  attach a sample credit to a user's unrelated file. Keep site builds offline and independent
+  of corpus and viewer checkouts.
+- [ ] **W12** Write a short Quick Answer guide, a working CLI walkthrough and a JavaScript
+  cookbook for the new flow. Include successful and partial JSON, error codes, missing
+  companions, memory limits, ambiguous inputs, native versus display values, scan and resume
+  semantics and a practical support matrix. Keep existing measurement guides current. Offer an
+  agent a short path from `--help` to a verified selection using the repo's existing
+  Markdown/search/agent documentation surfaces. Update generated docs from their sources. Do
+  not duplicate specs by hand or create hundreds of thin pages.
+- [ ] **W13** Distinguish published features from the branch. The website demos should exercise
+  the checkout. Supply a tested local tarball route for unreleased features. Do not tell users
+  that today's npm version already exports them, point a CDN at a nonexistent release or switch
+  existing working stable examples to an unavailable version. Keep existing 0.28 examples
+  runnable. Clearly record the minimal publication follow-up.
+- [ ] **W14** Test at actual desktop and narrow mobile widths in a real browser. Inspect
+  rendered screenshots. Check keyboard navigation, labeled controls, visible focus, touch
+  selection, contrast, long filenames, horizontal overflow, loading feedback, repeated sample
+  switches, cancellation and recovery. Use a built site as well as development mode. Check
+  browser console errors and navigate to the tool from the homepage. Confirm the original Old
+  Faithful and HeLa interactions still work.
+- [ ] **W15** Capture a small set of useful screenshots from the final running build. Show a
+  desktop photo and copied code, the scientific measurement, companion recovery or a mixed
+  directory, and one mobile view. Use only cleared samples. Crop or resize responsibly, retain
+  credits, check legibility and include them in the final PR using an existing supported
+  mechanism. Prefer attachments where available or small useful documentation images referenced
+  by the guide. No screenshot-only branch, enormous binaries, base64 PR bodies or fake
+  screenshots.
+
+## L. Focused LabViewer integration
+
+Keep this small. Scope it to the Science workbench. The other two projects must function well
+on their own. Leave Atlas changes, hosting and unrelated Cloudflare Geo issues alone.
+
+- [ ] **L01** Read the viewer's `AGENTS.md` and referenced product, architecture and quality
+  guidance. Inspect current file opening, Supported formats, multi-file selection and the
+  imaging worker. Build on these. Add one useful workflow for reviewing a mixed selection,
+  seeing which files belong together and opening a selected compatible dataset in the existing
+  workbench. Display missing companions, calibration limits and ambiguous choices in plain
+  language. Keep the existing quick single-file path quick.
+- [ ] **L02** Prefer a small integration using the portable inventory produced by M12. Let a
+  user open the inventory, review a bounded list and explicitly select the corresponding local
+  files. Validate the schema, versions, limits, relative identities and available input
+  evidence before binding. Treat the inventory as data. Never fetch a URL, read a path, run
+  code or trust a measurement just because the file says to. Reopen with the existing worker,
+  compare the live descriptor, flag mismatches and retain the existing manual reader choice.
+- [ ] **L03** Keep the normal viewer build working against its already published PureJsImage
+  dependency and tracked lockfile. The inventory handoff should give real value with that
+  dependency. Use the package's public exports only. Put live reader objects in
+  `packages/imaging` and its worker. Keep JSON contracts bounded. Do not copy discovery,
+  grouping or numerical algorithms into the viewer, invent a second scanner or add a
+  permanently duplicated compatibility layer.
+- [ ] **L04** Also test against the actual new library locally. From a clean built library run
+  `npm pack --offline --ignore-scripts --pack-destination TEMP_DIR` and use the returned
+  archive path. Prefer an existing documented local override. Otherwise stage a disposable copy
+  of the current viewer outside the tracked checkout and apply an override for every direct
+  PureJsImage consumer in that copy only. Use its pinned Node and Corepack pnpm versions. Keep
+  archives, modified manifests and temporary lockfiles out of Git. Use a fresh artifact or
+  staging directory when rebuilding. Confirm the worker uses the intended compiled
+  implementation by behavior or build content, not just the version string.
+- [ ] **L05** Provide a short reproducible way to run the integration locally using the final
+  packed core, including the real dev command, sample directory creation and what to click. No
+  waiting for npm publication. If an optional new public import would break the published
+  build, use the validated inventory handoff as the default and test the richer integration
+  only in the staged consumer. No imports from private source paths, fake declarations or
+  committed local dependency references.
+- [ ] **L06** Exercise a real selection, a wrong file, a missing companion and recovery, one
+  invalid inventory, cancellation and replacement. Confirm that a selection opens at the same
+  dimensions and values as the website and CLI for compatible readers. Recheck the existing
+  linked EDS example. Capture one clear Science screenshot. Run the normal viewer checks with
+  its published dependency and a focused browser check with the local archive. Separate
+  unrelated preexisting Cloudflare Geo failures in the report. Do not change infrastructure or
+  weaken tests to hide them.
+
+## Q. Evidence and fast CI
+
+Treat fast CI as a design requirement. Be ambitious in local verification and economical in
+permanent CI. The milestone list describes outcomes, not a demand for a new test suite for
+every checkbox.
+
+- [ ] **Q01** Before adding tests, identify existing coverage, fixtures and affected CI
+  selectors. Extend the closest focused tests. Reuse tiny deterministic byte arrays, small
+  asymmetric fixtures and table-driven cases. A single good test can cover many checklist
+  entries. Remove redundant tests introduced during development. Avoid testing internal
+  function layout, prose snapshots or every possible option combination. Preserve existing
+  useful checks, tolerances and regression protection.
+- [ ] **Q02** Aim for no new required workflow, job, matrix entry, dependency install, browser
+  startup, network download or service. Keep added routine unit-test time to a few seconds or
+  less where practical. Fold one short browser interaction into existing smoke coverage if it
+  proves a new boundary. Run exhaustive browser cases, corpus comparisons, large file I/O,
+  memory profiling, screenshot review and stress checks locally or through existing opt-in
+  facilities. Never run a 138-reader sweep, bulk corpus sync or live-model evaluation on every
+  PR.
+- [ ] **Q03** Avoid repeated subprocesses for CLI parsing tests. Exercise the shared functions
+  directly and keep a small installed-binary smoke test for actual packaging and stdout. Use
+  existing benchmark and corpus tooling. Preserve relevant path-based test selection. Do not
+  change workflow triggers, reduce existing coverage, suppress failures or set fragile
+  wall-clock assertions to manufacture faster CI.
+- [ ] **Q04** Measure baseline and final relevant test duration on comparable runs. Report
+  changed test counts, estimated added runtime and any CI job selection change. Record cold
+  startup, ordinary bundle size, optional chunks loaded, source bytes and requests for
+  inspection versus preview, dimensions and peak memory for representative inputs. Distinguish
+  logical requests, physical bytes and measured process RSS. Check for resource leaks on
+  repeated files and cancel. If a metric regresses materially, diagnose and simplify before
+  handoff.
+- [ ] **Q05** Follow the actual library handoff gates. Run `npm run check`, a real browser
+  exercise for browser changes and the required benchmark lane typechecks for affected imports.
+  Use `npm run check:full` or the additional slow tier when the repo requires it. Avoid
+  needlessly running gates twice when one includes the other. Verify generated catalogs, docs
+  build, examples, package types, exports, CLI executable and browser imports. Use the existing
+  measurement-site smoke tools as appropriate. Run the corpus and viewer handoff gates,
+  ordinarily `npm run check` and `corepack pnpm check` in their respective checkouts.
+- [ ] **Q06** Pack the final built library. Install that exact archive in a clean directory
+  outside the monorepo. Exercise public Node APIs, CLI help and errors, explicit legacy
+  measurements, automatic inspection, calibrated previews, numeric export, scan and resume.
+  Confirm dynamic reader chunks are present in the tarball. Test a browser consumer without
+  Node shims. Confirm core and docs work with no sibling checkout and default viewer works with
+  its published pin.
+- [ ] **Q07** Run the following acceptance exercise from the documented setup as a new user.
+  Record actual commands, result summaries and limitations, not just green test counts. Check
+  the same facts from independent references. Keep expensive evaluation out of normal CI.
+
+| Task | Evidence required |
+| --- | --- |
+| Unknown photo | Extensionless Old Faithful opens at 1680 × 1120. A new thumbnail decodes at the requested size. Copied code reproduces it. |
+| Scientific surface | HeLa has a calibrated 300 × 300 grid. Two native values give +7.81 nm. Palette changes leave those values unchanged. |
+| Rectangular microscope | F02 dimensions and both asymmetric values agree in plane and series access. The preview has the right orientation. State the exact source tested. |
+| Ambiguous container | A generic HDF5 or TIFF header cannot silently select the wrong vendor. A valid specific file still resolves. |
+| Missing companion | The ENVI header alone explains what to add. Supplying the correct bytes enables a verified native sample. A conflicting sibling cannot be silently accepted. |
+| Stack or map | A changed plane, band, level or region yields independently checked values. A large input uses bounded reads or explains its budget refusal. |
+| Mixed directory | Files and logical groups agree with the expected inventory. Good entries survive bad ones. A contact sheet maps to originals. A resumed operation invalidates stale work. |
+| Three consumers | CLI, built website and Science workbench agree on a compatible real dataset. The normal viewer still starts without an unreleased package. |
+
+- [ ] **Q08** Do a short usability pass with only the public docs and installed package. Try
+  one ordinary file, one unfamiliar scientific pair and one mixed folder from a blank
+  directory. Count commands, manual reader choices, setup steps and obvious failure points.
+  Improve the path where it is unnecessarily difficult. Record measured observations only. Do
+  not invent token savings, adoption numbers or comparative performance claims.
+
+## H. Finish locally before publishing anything
+
+- [ ] **H01** Review every changed file against its upstream base in all three repositories.
+  Remove dead code, redundant abstractions, debug output, accidental binary growth, unrelated
+  generated churn, permissive fallbacks and tests that repeat the same proof. Review copied
+  snippets, path handling, safe output writes, resource lifetimes, and generated data
+  provenance. Keep focused local commits in a readable order.
+- [ ] **H02** Fetch the latest upstream default branches read-only. Reconcile new upstream work
+  locally without losing existing user changes. Rebuild and rerun affected checks after any
+  integration changes. Ensure the tested archive corresponds to the actual final library code.
+  Keep final hashes in PR descriptions where a self-reference would be impossible. If the
+  corpus needs a new comparison pin, prefer its existing opt-in mechanism, pin the finished
+  local library commit once and test against that exact build. No floating branch references or
+  reciprocal dependency on an unpublished commit.
+- [ ] **H03** Finish the master checklist locally. Record commands that a reviewer can run, a
+  short evidence table, actual results, CI deltas, supported and unsupported profiles,
+  companion checkout instructions, sample sources and any true external gaps. Check each ID
+  against the diff. A blocked optional acquisition remains visibly open with its reason. Do not
+  use an open item to disguise a skipped deliverable. Commit the final milestone state before
+  the first push.
+- [ ] **H04** Perform one last cross-project readiness review. All required implementation,
+  documentation, screenshots, corpus records, normal local validation, staged viewer validation
+  and PR text should be ready. Check `git diff --check` against each base, final status, local
+  commit lists, unexpected files and publication targets. Confirm no private files, downloaded
+  vendor datasets, tokens, machine-specific paths, tarballs, caches or accidental lockfile
+  edits are staged. Mark this local gate complete only after the review succeeds.
+
+## Publication after local review
+
+These are final remote actions. Track their result in the PRs and final response. Do not add an
+extra commit just to mark a remote action complete.
+
+1. **Only after H04 across all three projects**, push each finished branch once, starting with
+  the library so any immutable reference resolves, then the corpus, then the viewer. Check
+  whether a PR already exists for that exact head. Open one consolidated ready-for-review PR
+  per project against its correct default branch. Reuse the PR if resuming after a partial
+  publication. Never push a draft to get started.
+2. Give each PR a short explanation, the smallest useful reproduction, a summary of changes,
+  local and independent verification, known boundaries, CI impact and relevant screenshots or
+  evidence. Include `Fixes #109` in the library PR when the fix is substantiated. Describe the
+  actual evidence. Use clear project-specific titles such as **Inspect, preview and scan images
+  and scientific datasets**, **Verify file discovery and native values across real
+  acquisitions**, and **Review dataset inventories and open matching files in Lab**.
+3. Once the PR URLs exist, cross-link all three by editing their descriptions. Include the
+  exact tested revisions, any recommended merge order and any future release-only step. Keep
+  the library and website usable independently. Avoid opening issues, posting unrelated
+  comments or changing repository settings.
+4. Inspect live CI on the actual final PR heads. Fix attributable failures locally, rerun
+  focused checks and batch only necessary corrections onto the same branches and PRs. If a
+  correction changes a cross-project result, revalidate the affected consumers. No repeated
+  speculative pushes, no bypassing required checks and no replacement PRs. Ignore the known
+  unrelated LabViewer Cloudflare Geo problem. Report any genuine service blockage or pending
+  checks accurately.
+5. Return the three PR links, exact final commits, concise status of #109, what to try first,
+  exact local website and viewer startup instructions and how to reproduce the folder demo with
+  the packed library. Summarize the corpus delta, measured CI impact, sample licenses, real
+  versus generated evidence and remaining limitations. Do not merge or publish a release. Stop
+  once the requested PRs are ready and the checks have been handled.

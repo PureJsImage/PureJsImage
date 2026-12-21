@@ -4,6 +4,9 @@ Measure native detector counts under a microscope region and put patch predictio
 back in acquisition coordinates. A result needs a directed relationship with evidence.
 Shared dimensions, names and pixel sizes alone cannot establish alignment.
 
+Next, [inspect, preview and scan](inspect-preview-scan.md) covers unknown files,
+native selections and collections.
+
 ## Status and scope
 
 **75 of 76 items complete.** PureJsImage 0.28.0 includes the

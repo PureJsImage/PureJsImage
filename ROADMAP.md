@@ -198,6 +198,9 @@ saved region and writing a calibrated stack.
 The [registered measurements milestone](docs/registered-scientific-measurements.md)
 tracks cross-instrument regions, native counts and overlapping patches.
 
+The [inspect, preview and scan milestones](docs/inspect-preview-scan.md)
+track file identification, bounded previews and directory inventories.
+
 ### 4. Make the reference engine fast and measurable
 
 - Prefer TypedArrays, monomorphic kernels, reusable scratch buffers, and
