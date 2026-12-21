@@ -37,11 +37,25 @@ export const datxReader: ScientificReader = Object.freeze({
       const [height, width] = dataspace.dimensions
       if (!width || !height || dataspace.rank !== 2 || hdf5SampleType(datatype) !== 'float64')
         throw unsupportedOperation('Expected a double precision DATX height map')
+      // Heights that were not measured hold this value, usually the largest double. It is stored
+      // as a list with one number.
+      const attributes = await file.attributes(path, ['No Data'], options)
+      const missing = attributes?.find(({ name }) => name === 'No Data')
+      const noDataValue =
+        missing?.dataspace.elementCount === 1 &&
+        missing.datatype.kind === 'float' &&
+        missing.datatype.format === 'binary64'
+          ? new DataView(missing.data.buffer, missing.data.byteOffset, 8).getFloat64(
+              0,
+              missing.datatype.byteOrder === 'little-endian',
+            )
+          : undefined
       const descriptor = normalizeScientificDatasetDescriptor({
         schemaVersion: 1,
         axes: [indexAxis('y', height, 'space'), indexAxis('x', width, 'space')],
         sampleType: 'float64',
         components: [{ id: 'height', kind: 'scalar' }],
+        ...(noDataValue === undefined ? {} : { noDataValue }),
         metadata: {},
         capabilities: {
           regionReads: true,

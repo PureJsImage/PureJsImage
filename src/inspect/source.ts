@@ -1,5 +1,5 @@
-import { combineAbortSignals, throwIfAborted } from '../abort.ts'
-import type { ReadMeter } from '../analysis/measurements/source.ts'
+import { type AbortOptions, combineAbortSignals, throwIfAborted } from '../abort.ts'
+import { ReadMeter } from '../analysis/measurements/source.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { resolveLimits } from '../limits.ts'
 import {
@@ -232,6 +232,22 @@ export async function discoverySource(source: ImageSource, signal?: AbortSignal)
     },
   }
   return { header, shared }
+}
+
+/** The read meter of one session. It can also tell which bytes each read asks for. */
+export class SessionMeter extends ReadMeter {
+  observe: ((source: ImageSource, offset: number, length: number) => void) | undefined
+
+  override measure(source: ImageSource): ImageSource {
+    const measured = super.measure(source)
+    return Object.freeze({
+      size: measured.size,
+      read: (offset: number, length: number, options?: AbortOptions) => {
+        this.observe?.(source, offset, length)
+        return measured.read(offset, length, options)
+      },
+    })
+  }
 }
 
 /** Share a single read budget across the primary and all discovered members. */

@@ -5,7 +5,7 @@ import type { GeoRasterDocument } from '../../src/geo/readers/index.ts'
 import { loadScientificBrowserReader } from '../../src/scientific/browser-reader-catalog.ts'
 import type { ScientificDataset } from '../../src/scientific/dataset.ts'
 import { createImageCodecScientificReader } from '../../src/scientific/image-codec-reader.ts'
-import type { ScientificDocument } from '../../src/scientific/reader.ts'
+import type { ScientificDocument, ScientificOpenContext } from '../../src/scientific/reader.ts'
 import {
   photo,
   photoPixels,
@@ -19,12 +19,15 @@ import { geoInputs, type MissingPixel } from './geo-inputs.ts'
 export interface FormatSample {
   id: string
   pixels: readonly number[]
+  input(): Promise<ScientificOpenContext>
   open(): Promise<OpenedSample>
 }
 
 export interface OpenedSample {
   missing?: MissingPixel
   dataset: ScientificDataset
+  /** Position of this dataset in the file. */
+  index: number
   displayAxes: readonly [string, string] | undefined
   fixedIndices: readonly { axisId: string; index: number }[]
   x: number
@@ -68,6 +71,7 @@ async function select(
       }))
     return {
       dataset,
+      index: doc.datasets.findIndex((item) => item.id === id),
       displayAxes,
       fixedIndices,
       x,
@@ -86,6 +90,7 @@ export const everyFormat: readonly FormatSample[] = [
   ...Object.entries(scientificPixels).map(([name, pixels]) => ({
     id: `purejsimage/${name}`,
     pixels,
+    input: () => scientificInput(name),
     async open() {
       const reader = await loadScientificBrowserReader(this.id)
       const selection = workload(name).selection
@@ -93,7 +98,7 @@ export const everyFormat: readonly FormatSample[] = [
       const axes = name === 'ncem-emd' ? (['dim2', 'dim1'] as const) : plane?.displayAxes
       const x = photoPixels[name] && name !== 'jp2' ? 7 : plane?.region?.x
       return select(
-        await reader.open(await scientificInput(name)),
+        await reader.open(await this.input()),
         selection.datasetId,
         axes,
         plane?.fixedIndices,
@@ -105,11 +110,12 @@ export const everyFormat: readonly FormatSample[] = [
   ...Object.entries(geoInputs).map(([name, input]) => ({
     id: `purejsimage/geo/${name}`,
     pixels: input.pixels,
+    input: async () => input.input(),
     async open() {
       const reader = geoReaders.find((r) => r.descriptor.id === this.id)
       if (!reader) throw Error(this.id)
       const selected = await select(
-        await reader.open(await input.input()),
+        await reader.open(await this.input()),
         input.datasetId,
         undefined,
         [],
@@ -122,6 +128,7 @@ export const everyFormat: readonly FormatSample[] = [
   ...Object.entries(photoPixels).map(([name, pixels]) => ({
     id: `purejsimage/codecs/${name}`,
     pixels,
+    input: async () => single(`photo.${name}`, await photo(name)),
     async open() {
       const codec =
         name === 'heif'

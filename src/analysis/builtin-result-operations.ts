@@ -8,8 +8,8 @@ import type {
   ParameterSchema,
 } from '../operations/descriptor.ts'
 import type {
-  OperationExecutionRequest,
   OperationCostEstimate,
+  OperationExecutionRequest,
   OperationImplementation,
   OperationOwnedOutput,
   OperationPlanningRequest,
@@ -883,20 +883,18 @@ const statisticsResult = async (
     throw invalidInput('Statistics selection contains no finite samples')
   const unit = dataset.descriptor.components[parameters.component]?.unit
   const empty = state.finiteCount === 0
+  const deviation = Math.sqrt(state.sumSquaredDifferences / state.finiteCount)
+  // Without samples there is no value. A sum of huge samples may not fit in a double.
+  const known = (value: number) =>
+    scalar(!empty && Number.isFinite(value) ? value : Number.NaN, unit)
   const entries: ResultCollectionEntry[] = [
     Object.freeze({ name: 'count', result: scalar(state.count) }),
     Object.freeze({ name: 'finiteCount', result: scalar(state.finiteCount) }),
     Object.freeze({ name: 'invalidCount', result: scalar(state.invalidCount) }),
-    Object.freeze({ name: 'minimum', result: scalar(empty ? Number.NaN : state.minimum, unit) }),
-    Object.freeze({ name: 'maximum', result: scalar(empty ? Number.NaN : state.maximum, unit) }),
-    Object.freeze({ name: 'mean', result: scalar(empty ? Number.NaN : state.mean, unit) }),
-    Object.freeze({
-      name: 'populationStandardDeviation',
-      result: scalar(
-        empty ? Number.NaN : Math.sqrt(state.sumSquaredDifferences / state.finiteCount),
-        unit,
-      ),
-    }),
+    Object.freeze({ name: 'minimum', result: known(state.minimum) }),
+    Object.freeze({ name: 'maximum', result: known(state.maximum) }),
+    Object.freeze({ name: 'mean', result: known(state.mean) }),
+    Object.freeze({ name: 'populationStandardDeviation', result: known(deviation) }),
   ]
   if (parameters.percentiles.length > 0) {
     const sorted = state.samples?.sorted() ?? new Float64Array()

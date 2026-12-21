@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { open } from '../src/blocks/index.ts'
 import {
   al3dReader,
   bcrfReader,
@@ -130,6 +131,44 @@ describe('scientific height fields', () => {
     const doc = await datxReader.open(resource('surface.datx', instrumentFile('surface.datx')))
     const ds = await doc.openDataset('height')
     expect(await planeValues(ds, ['x', 'y'])).toEqual([-1, 2, 4, 8, 13, 33])
+    expect(ds.descriptor.noDataValue).toBeUndefined()
     await doc.close?.()
+  })
+
+  it('uses the No Data value of a Zygo DATX surface', async () => {
+    const data = Uint8Array.from(instrumentFile('surface.datx'))
+    const view = new DataView(data.buffer)
+    // Put an attribute in the unused 120 byte message at the end of the surface header.
+    const message = 0x3b0
+    expect([view.getUint16(message, true), view.getUint16(message + 2, true)]).toEqual([0, 120])
+    view.setUint16(0x322, 6, true)
+    view.setUint16(message, 12, true)
+    view.setUint16(message + 2, 64, true)
+    const at = message + 8
+    data[at] = 1
+    view.setUint16(at + 2, 8, true)
+    view.setUint16(at + 4, 20, true)
+    view.setUint16(at + 6, 16, true)
+    data.set(new TextEncoder().encode('No Data'), at + 8)
+    data.copyWithin(at + 16, 0x368, 0x368 + 20)
+    // A list with one number, as the instrument software writes it.
+    data.set([1, 1], at + 40)
+    view.setUint32(at + 48, 1, true)
+    view.setFloat64(at + 56, Number.MAX_VALUE, true)
+    view.setUint16(at + 64 + 2, 48, true)
+    // The first and the last height were not measured.
+    view.setFloat64(0x800, Number.MAX_VALUE, true)
+    view.setFloat64(0x828, Number.MAX_VALUE, true)
+
+    const image = await open(data, { name: 'surface.datx' })
+    expect((await image.statistics().table()).row(0)).toMatchObject({
+      count: 6,
+      finiteCount: 4,
+      minimum: 2,
+      maximum: 13,
+      mean: 6.75,
+    })
+    const empty = image.region({ x: 0, y: 0, width: 1, height: 1 }).statistics()
+    expect((await empty.table()).row(0)).toMatchObject({ finiteCount: 0, mean: Number.NaN })
   })
 })

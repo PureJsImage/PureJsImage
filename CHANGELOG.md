@@ -65,6 +65,8 @@ All notable changes to PureJsImage are documented in this file.
 - Read longitude as X when a geographic dataset stores `lat` before `lon`.
 - Run analysis operations and registered measurements on datasets that use NaN for missing data,
   such as GRIB2.
+- Treat unmeasured heights in Zygo DATX files as missing. Statistics no longer
+  count the marker as a height.
 - Merge signed 64-bit tiles, accept planar tiles in crop and slice, and measure
   derived float64 datasets.
 - Give the same sampled percentiles for every tile size. Values change slightly when the

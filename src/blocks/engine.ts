@@ -1,6 +1,6 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import type { ImageCodec } from '../codec.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
 import { InspectionError, type Session, withInput } from '../inspect/inspect.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
@@ -349,6 +349,11 @@ async function outputCodec(format: 'png' | 'jpeg' | 'webp') {
   return (await import('../codec-entries/webp.ts')).webpCodec
 }
 
+const tooLarge = (reason: string, others: string) =>
+  limitExceeded(
+    `${reason} Raise maxBytes${others ? `, choose a smaller region or use ${others}` : ' or choose a smaller region'}.`,
+  )
+
 async function encode(
   evaluation: Evaluation,
   { format = 'png', quality = 82, maxBytes }: FileOptions,
@@ -383,8 +388,9 @@ async function encode(
   if (format === 'png') {
     const bytes = await picture.png().toBuffer(options)
     if (maxBytes !== undefined && bytes.length > maxBytes)
-      throw limitExceeded(
-        `The PNG has ${bytes.length} bytes and maxBytes is ${maxBytes}. Use webp or jpeg, or choose a smaller region.`,
+      throw tooLarge(
+        `The PNG has ${bytes.length} bytes and maxBytes is ${maxBytes}.`,
+        'webp or jpeg',
       )
     return { bytes, mimeType: 'image/png', width, height }
   }
@@ -396,7 +402,10 @@ async function encode(
   if (maxBytes === undefined)
     return { bytes: await encoded.toBuffer(options), mimeType, width, height, quality }
   const { encodeToSize } = await import('../encode-to-size.ts')
-  const result = await encodeToSize(encoded, { maxBytes, ...options })
+  const result = await encodeToSize(encoded, { maxBytes, ...options }).catch((error: unknown) => {
+    if (!(error instanceof ImageError) || !error.message.startsWith('No output fit')) throw error
+    throw tooLarge(`${error.message}.`, format === 'jpeg' ? 'webp' : '')
+  })
   return { bytes: result.data, mimeType, width, height, quality: result.quality }
 }
 

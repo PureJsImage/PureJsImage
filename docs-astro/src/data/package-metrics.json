@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.28.0",
-    "unpackedPackageBytes": 15492169,
+    "unpackedPackageBytes": 15505633,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1692,13 +1692,13 @@
         "packageExports": ["purejsimage/analysis"],
         "sourceEntries": ["./src/analysis/index.ts"]
       },
-      "gzipBytes": 87587,
+      "gzipBytes": 87603,
       "id": "analysis",
       "implementation": "package-core",
-      "minifiedJsBytes": 316163,
+      "minifiedJsBytes": 316150,
       "name": "Analysis application API",
       "recordedBaselineMinifiedBytes": 270789,
-      "brotliBytes": 71691
+      "brotliBytes": 71756
     },
     {
       "category": "purejsimage-entry",
@@ -1707,13 +1707,13 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 1882,
+      "gzipBytes": 1884,
       "id": "blocks",
       "implementation": "package-core",
-      "minifiedJsBytes": 4352,
+      "minifiedJsBytes": 4357,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 1638
+      "brotliBytes": 1648
     },
     {
       "category": "purejsimage-entry",
@@ -1722,13 +1722,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 145449,
+      "gzipBytes": 145456,
       "id": "analysis-measurements",
       "implementation": "package-core",
       "minifiedJsBytes": 481887,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 120747
+      "brotliBytes": 120808
     },
     {
       "category": "purejsimage-entry",
@@ -1737,13 +1737,13 @@
         "packageExports": ["purejsimage/analysis/measurements/registered"],
         "sourceEntries": ["./src/analysis/registered/index.ts"]
       },
-      "gzipBytes": 91846,
+      "gzipBytes": 91853,
       "id": "analysis-registered",
       "implementation": "package-core",
       "minifiedJsBytes": 295795,
       "name": "Registered spectra and patches",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 77735
+      "brotliBytes": 77674
     },
     {
       "category": "purejsimage-entry",
@@ -3852,13 +3852,13 @@
         "packageExports": ["purejsimage/scientific/readers/datx"],
         "sourceEntries": ["./src/scientific/readers/datx.ts"]
       },
-      "gzipBytes": 50535,
+      "gzipBytes": 50652,
       "id": "scientific-reader-datx",
       "implementation": "package-core",
-      "minifiedJsBytes": 181666,
+      "minifiedJsBytes": 181973,
       "name": "Scientific reader: Zygo DATX",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 42795
+      "brotliBytes": 42873
     },
     {
       "category": "purejsimage-entry",
@@ -3897,13 +3897,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 610903,
+      "gzipBytes": 610977,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1932385,
+      "minifiedJsBytes": 1932690,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 480809
+      "brotliBytes": 481455
     },
     {
       "category": "purejsimage-entry",

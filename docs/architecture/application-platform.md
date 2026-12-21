@@ -2774,6 +2774,6 @@ The [blocks design](blocks.md) and the [convert recipe](convert.md) were approve
 - [x] Build the connector: `open`, saved programs, `run`, `look`, `describeBlocks` and `defineBlock`.
       The four prototype files run through the public API with no special cases, and a 24 MP photo
       takes less than 3 seconds.
-- [ ] Write twenty agent tasks and one shared test that covers every block with every reader.
+- [x] Write twenty agent tasks and one shared test that covers every block with every reader.
 - [ ] Run the tasks with and without PureJsImage and record the results.
 - [ ] Add `convert`, wrappers for the existing operations and the new blocks.

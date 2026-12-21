@@ -29,6 +29,7 @@ import {
   type ScientificDataset,
 } from '../scientific/dataset.ts'
 import { namedReads } from './definitions.ts'
+import { pieceReader } from './pieces.ts'
 
 /** Values shown as black and white. */
 export type Range = readonly [black: number, white: number]
@@ -61,10 +62,13 @@ export interface Source {
 /** Every buffer outside the tile runtime is reserved here first. */
 export class Budget {
   available: number
+  /** Give back memory that is only held to save time. */
+  release = () => {}
   constructor(bytes: number) {
     this.available = bytes
   }
   reserve(bytes: number) {
+    if (bytes > this.available) this.release()
     if (!Number.isSafeInteger(bytes) || bytes > this.available)
       throw limitExceeded(
         `This needs ${bytes.toLocaleString('en-US')} more bytes and ${this.available.toLocaleString('en-US')} are left within maxWorkingBytes.`,
@@ -88,6 +92,10 @@ export interface SourceSettings {
   /** Rows that all steps together read above and below a tile. */
   readonly margin: number
 }
+
+// Some pictures cannot be read once from top to bottom: turned photos, and files whose reader
+// decodes a large part for every tile. Hold this much and decode once more for each further part.
+const windowBytes = 64 * 1024 * 1024
 
 const capabilities = (axes: readonly [string, string]) =>
   ({
@@ -152,7 +160,9 @@ export async function openSource(
   settings: SourceSettings,
 ): Promise<Source> {
   const photo = usesCodec(session, select)
-  return photo ? photoSource(session, photo, select, settings) : nativeSource(session, select)
+  return photo
+    ? photoSource(session, photo, select, settings)
+    : nativeSource(session, select, settings.budget)
 }
 
 /**
@@ -183,10 +193,14 @@ async function* packed(blocks: AsyncIterable<RasterBlock>, limit: number) {
   }
 }
 
-async function nativeSource(session: Session, select: SelectionOptions): Promise<Source> {
+async function nativeSource(
+  session: Session,
+  select: SelectionOptions,
+  budget: Budget,
+): Promise<Source> {
   const dataset = await selectedDataset(session, select)
   const { request } = selectPlane(session, dataset, select)
-  const { displayAxes: axes, fixedIndices, resolutionLevel } = request
+  const { displayAxes: axes, resolutionLevel } = request
   const { descriptor: source } = dataset
   const [horizontal, vertical] = axes
   const axis = (id: string, level = resolutionLevel) =>
@@ -215,6 +229,8 @@ async function nativeSource(session: Session, select: SelectionOptions): Promise
     ...(reference ? { spatialReference } : {}),
   })
   const pixelBytes = rasterSampleBytes(source.sampleType) * source.components.length
+  const plane = { ...request, x: 0, y: 0, width, height }
+  const read = pieceReader(dataset, plane, session.meter, budget, windowBytes)
   // Colors have a fixed scale. Measured samples get one from their own values when shown.
   const white = source.sampleType === 'uint8' ? 255 : 65535
   const color =
@@ -224,9 +240,12 @@ async function nativeSource(session: Session, select: SelectionOptions): Promise
       dataset: {
         descriptor,
         readPlane(input) {
-          const { width, height } = normalizeScientificPlaneReadRequest(descriptor, input)
-          const request = { ...input, displayAxes: axes, resolutionLevel, fixedIndices }
-          return reading(packed(dataset.readPlane(request), width * height * pixelBytes))
+          const { x, y, width, height, signal } = normalizeScientificPlaneReadRequest(
+            descriptor,
+            input,
+          )
+          const area = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
+          return reading(packed(read(area), width * height * pixelBytes))
         },
       },
       axes,
@@ -263,10 +282,6 @@ function photoRanges(decoder: ImageDecoder, storage: PixelStorageDescriptor): re
     return [0, 2 ** bits - 1]
   })
 }
-
-// A turned or upside-down photo cannot be read top to bottom in one pass. Hold this much of the
-// displayed picture and decode once more for each further part.
-const windowBytes = 64 * 1024 * 1024
 
 /**
  * Read a photo forward once and keep only a band of rows. An upright photo needs one decode for

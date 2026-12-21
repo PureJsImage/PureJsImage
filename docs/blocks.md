@@ -65,6 +65,11 @@ const cells = await open('stack.lif', { dataset: 0, at: { z: 3 }, channel: 1 })
 | `statistics` | Measure one component: sample counts, minimum, maximum, mean and population standard deviation. The table has one row. | `component` = 0 |
 | `outline` | Draw the edges of the found objects in green on the source picture or on a named earlier image. Use it after objects. | `on` = source, `width` = 1 |
 
+An area without valid samples gives a `statistics` row with `finiteCount` 0 and
+`NaN` for the minimum, maximum, mean and deviation. The mean or deviation is
+also `NaN` when the samples are too large to add up. JSON has no `NaN`, so
+`JSON.stringify(table)` writes `null`.
+
 `threshold` needs exactly one of `above` or `below`. `component` selects one
 value of each pixel, such as red (0), green (1) or blue (2).
 
@@ -77,7 +82,7 @@ from it.
 | Call | What you get |
 | --- | --- |
 | `table()` | The rows of `objects` or `statistics`, with units for each column. |
-| `file({ format, quality, maxBytes })` | A PNG, JPEG or WebP. `maxBytes` lowers the JPEG or WebP quality until the file fits. |
+| `file({ format, quality, maxBytes })` | A PNG, JPEG or WebP. `maxBytes` lowers the JPEG or WebP quality until the file fits, and fails when it cannot. |
 | `pixels()` | The exact samples in one typed array. |
 | `look({ panelSize })` | One PNG with a small labelled picture of every step. |
 
@@ -186,7 +191,12 @@ allocates, and the message says which limit to raise.
 - An upright photo is decoded once from top to bottom for each pass. Only a
   band of rows is kept. A rotated or upside-down photo keeps up to 64 MiB of
   rows and is decoded again for each further part.
-- A tiled scientific file reads the tiles it needs.
+- A tiled or uncompressed scientific file reads the parts it needs.
+- Some scientific files store the complete image as one compressed part, or as
+  a few large ones. Their reader decodes a whole part for every tile. When the
+  same bytes are read again for the next tile, larger areas are read at once
+  and up to 64 MiB of them are kept. An image larger than that is decoded again
+  for each further area, so it takes longer.
 - `pixels()`, and `file()` with `maxBytes`, hold the complete result.
 - The process uses more than this limit. Decoders, the encoder and JavaScript
   itself also need memory.

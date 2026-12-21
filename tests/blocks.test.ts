@@ -101,14 +101,72 @@ const boxes = (table: Table) =>
 function counted(data: Uint8Array) {
   const source = {
     bytes: 0,
+    offsets: [0],
     size: data.length,
     async read(offset: number, length: number) {
       const part = data.slice(offset, offset + length)
       source.bytes += part.length
+      source.offsets.push(offset)
       return part
     },
-  } satisfies ImageSource & { bytes: number }
+  } satisfies ImageSource & { bytes: number; offsets: number[] }
   return source
+}
+
+/** An uncompressed 16-bit TIFF in one strip, or in square tiles with this side. */
+function tiff(width: number, height: number, values: ArrayLike<number>, side?: number) {
+  const across = side ?? width
+  const down = side ?? height
+  const columns = Math.ceil(width / across)
+  const parts = columns * Math.ceil(height / down)
+  const bytes = across * down * 2
+  const tags: [number, number, number, number][] = [
+    [256, 4, 1, width],
+    [257, 4, 1, height],
+    [258, 3, 1, 16],
+    [259, 3, 1, 1],
+    [262, 3, 1, 1],
+    ...(side ? [] : [[273, 4, 1, 0] satisfies [number, number, number, number]]),
+    [277, 3, 1, 1],
+    ...(side
+      ? ([
+          [322, 4, 1, side],
+          [323, 4, 1, side],
+          [324, 4, parts, 0],
+          [325, 4, parts, 0],
+        ] satisfies [number, number, number, number][])
+      : ([
+          [278, 4, 1, height],
+          [279, 4, 1, bytes],
+        ] satisfies [number, number, number, number][])),
+  ]
+  const lists = 8 + 2 + tags.length * 12 + 4
+  const start = lists + 8 * parts
+  const data = new Uint8Array(start + parts * bytes)
+  const view = new DataView(data.buffer)
+  view.setUint32(0, 0x49492a00)
+  view.setUint32(4, 8, true)
+  view.setUint16(8, tags.length, true)
+  for (const [i, [tag, type, count, value]] of tags.entries()) {
+    const at = 10 + i * 12
+    view.setUint16(at, tag, true)
+    view.setUint16(at + 2, type, true)
+    view.setUint32(at + 4, count, true)
+    const list = tag === 325 ? lists + 4 * parts : tag === 324 ? lists : start
+    const offset = tag === 273 || tag === 324 || (tag === 325 && parts > 1)
+    view.setUint32(at + 8, offset ? (parts > 1 ? list : start) : tag === 325 ? bytes : value, true)
+  }
+  for (let i = 0; i < parts; i++) {
+    view.setUint32(lists + 4 * i, start + i * bytes, true)
+    view.setUint32(lists + 4 * (parts + i), bytes, true)
+  }
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const part = Math.floor(y / down) * columns + Math.floor(x / across)
+      const at = (y % down) * across + (x % across)
+      view.setUint16(start + part * bytes + 2 * at, Math.round(values[y * width + x] ?? 0), true)
+    }
+  return data
 }
 
 /** A color picture. Red holds the hills, green the column and blue the row. */
@@ -274,6 +332,113 @@ describe('chains', () => {
     expect(smooth.toJSON().steps).toHaveLength(1)
     expect(a.toJSON().steps).toHaveLength(2)
     expect(await b.table()).toMatchObject({ rowCount: 1 })
+  })
+})
+
+describe('files that store large parts', () => {
+  const [width, height] = [2000, 1700]
+  const values = hills(width, height).map(Math.round)
+  const summary = {
+    count: width * height,
+    finiteCount: width * height,
+    minimum: values.reduce((a, b) => Math.min(a, b)),
+    maximum: values.reduce((a, b) => Math.max(a, b)),
+    mean: expect.closeTo(values.reduce((a, b) => a + b, 0) / values.length, 6),
+  }
+  // The reader takes a complete strip or tile for any pixel in it, and a strip twice.
+  it.each<[string, number | undefined, number]>([
+    ['one strip', undefined, 32],
+    ['tiles of 1024 pixels', 1024, 10],
+  ])('reads %s a few times, not once for every 256 pixels', async (_name, side, most) => {
+    const data = tiff(width, height, values, side)
+    const source = counted(data)
+    const image = await open(source)
+    source.bytes = 0
+    expect((await image.statistics().table()).row(0)).toMatchObject(summary)
+    expect(source.bytes / data.length).toBeLessThan(most)
+
+    // Neighbours, a crop and scattered samples give the values of a plain file.
+    const area = { x: 301, y: 211, width: 1200, height: 900 }
+    const same = await open(gsf(width, height, values))
+    const steps = (chain: Chain) =>
+      chain.region(area).blur({ sigma: 2 }).threshold({ above: 130 }).objects()
+    source.bytes = 0
+    const table = await steps(image).table()
+    expect(source.bytes / data.length).toBeLessThan(most)
+    expect(table.rowCount).toBeGreaterThan(20)
+    expect(boxes(table)).toEqual(boxes(await steps(same).table()))
+    source.bytes = 0
+    const picture = await steps(image).outline().file()
+    expect(source.bytes / data.length).toBeLessThan(1.5 * most)
+    expect(picture.bytes).toEqual((await steps(same).outline().file()).bytes)
+  })
+
+  it('reads a small area of a tiled file without its other tiles', async () => {
+    const data = tiff(width, height, values, 512)
+    const source = counted(data)
+    const image = await open(source)
+    source.bytes = 0
+    const area = { x: 1100, y: 1100, width: 380, height: 300 }
+    expect((await image.region(area).pixels()).data).toHaveLength(380 * 300)
+    expect(source.bytes).toBeLessThan(4.1 * 512 * 512 * 2)
+  })
+
+  it('reads an uncompressed file and a file with small tiles exactly once', async () => {
+    for (const data of [gsf(width, height, values), tiff(width, height, values, 256)]) {
+      const source = counted(data)
+      const image = await open(source)
+      source.bytes = 0
+      expect((await image.statistics().table()).row(0)).toMatchObject(summary)
+      expect(source.bytes / data.length).toBeLessThan(1.01)
+    }
+  })
+
+  it('does not take overlapping margins for a file with large parts', async () => {
+    const source = counted(tiff(width, height, values, 256))
+    const image = await open(source)
+    const area = { x: 300, y: 300, width: 700, height: 700 }
+    source.bytes = 0
+    await image.region(area).blur({ sigma: 1 }).statistics().table()
+    // Only the tiles under the region and its margin: columns and rows 1 to 3.
+    const touched = new Set(source.offsets.map((offset) => Math.floor(offset / (256 * 256 * 2))))
+    expect(touched.size).toBeLessThanOrEqual(10)
+  })
+
+  it('gives its memory back when a step needs it', async () => {
+    const block = defineBlock({
+      name: 'test.copy',
+      neighbours: 8,
+      parameters: {},
+      run(input, output, _values, { width, height, start, stride }) {
+        for (let y = 0; y < height; y++)
+          for (let x = 0; x < width; x++)
+            output[y * width + x] = input[start + y * stride + x] ?? Number.NaN
+      },
+    })
+    const data = tiff(900, 700, hills(900, 700))
+    const read = async (maxWorkingBytes: number) =>
+      (await open(data, { limits: { maxWorkingBytes } })).use(block).statistics().table()
+    const small = await read(4 * 1024 * 1024)
+    const large = await read(512 * 1024 * 1024)
+    expect(small.row(0).finiteCount).toBe(900 * 700)
+    expect(small.row(0).mean).toBeCloseTo(large.row(0).mean ?? Number.NaN, 8)
+  })
+
+  it('still reads the good tiles of a damaged file', async () => {
+    const data = tiff(width, height, values, 1024)
+    // The last tile is missing.
+    const limit = data.length - 1024 * 1024 * 2
+    const source = {
+      size: data.length,
+      async read(offset: number, length: number) {
+        if (offset + length > limit) throw new Error('The disk failed')
+        return data.slice(offset, offset + length)
+      },
+    }
+    const image = await open(source)
+    const area = { x: 0, y: 0, width: 1000, height }
+    expect((await image.region(area).statistics().table()).row(0).count).toBe(1000 * height)
+    await expect(image.statistics().table()).rejects.toThrow('The disk failed')
   })
 })
 
@@ -488,7 +653,19 @@ describe('outlines, files and look', () => {
     expect(small.bytes.length).toBeLessThanOrEqual(20_000)
     expect(small.quality).toBeLessThan(90)
     expect(await chain.file({ format: 'webp' })).toMatchObject({ mimeType: 'image/webp', width })
-    await expect(chain.file({ maxBytes: 100 })).rejects.toThrow('Use webp or jpeg')
+    // The message says what helps, and raising the memory limit does not.
+    for (const [format, advice] of [
+      ['png', 'Raise maxBytes, choose a smaller region or use webp or jpeg.'],
+      ['jpeg', 'Raise maxBytes, choose a smaller region or use webp.'],
+      ['webp', 'Raise maxBytes or choose a smaller region.'],
+    ] as const) {
+      const error = await chain.file({ format, maxBytes: 100 }).catch((reason: unknown) => reason)
+      expect(error).toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+        message: expect.stringContaining(advice),
+      })
+      expect(String(error)).not.toContain('maxWorkingBytes')
+    }
     await expect(chain.file({ quality: 80 })).rejects.toThrow('PNG has no quality')
     // @ts-expect-error Only three formats are written.
     await expect(chain.file({ format: 'gif' })).rejects.toThrow('Choose png, jpeg or webp')
@@ -529,6 +706,53 @@ describe('outlines, files and look', () => {
     const statistics = await image.statistics().look({ panelSize: 100 })
     expect(statistics.panels[1]?.caption).toContain('statistics')
     expect(statistics.width).toBeLessThan(250)
+  })
+})
+
+describe('statistics without usable samples', () => {
+  const missing = {
+    minimum: Number.NaN,
+    maximum: Number.NaN,
+    mean: Number.NaN,
+    populationStandardDeviation: Number.NaN,
+  }
+
+  it('gives a row for an area with no valid samples', async () => {
+    const values = hills(300, 200)
+    for (let y = 0; y < 100; y++) values.fill(Number.NaN, y * 300, y * 300 + 100)
+    const image = await open(gsf(300, 200, values))
+    const area = { x: 0, y: 0, width: 100, height: 100 }
+    const table = await image.region(area).statistics().table()
+    const counts = { ...area, count: 10_000, finiteCount: 0, invalidCount: 10_000 }
+    expect(table.row(0)).toEqual({ ...counts, ...missing })
+    // JSON has no NaN. Missing numbers are null there.
+    const [row] = JSON.parse(JSON.stringify(table)).rows
+    expect(row).toEqual({
+      ...counts,
+      minimum: null,
+      maximum: null,
+      mean: null,
+      populationStandardDeviation: null,
+    })
+  })
+
+  it('gives the other numbers when a result does not fit in a double', async () => {
+    const huge = Number.MAX_VALUE
+    const values = new Float64Array([huge, 1, 2, 3])
+    const header = "{'descr': '<f8', 'fortran_order': False, 'shape': (2, 2), }".padEnd(117)
+    const start = new TextEncoder().encode(`\u0000NUMPY\u0001\u0000v\u0000${header}\n`)
+    start[0] = 0x93
+    const data = new Uint8Array(start.length + values.byteLength)
+    data.set(start)
+    data.set(new Uint8Array(values.buffer), start.length)
+    const image = await open(data, { name: 'huge.npy', axes: ['axis1', 'axis0'] })
+    expect((await image.statistics().table()).row(0)).toMatchObject({
+      count: 4,
+      finiteCount: 4,
+      minimum: 1,
+      maximum: huge,
+      populationStandardDeviation: Number.NaN,
+    })
   })
 })
 

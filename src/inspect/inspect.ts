@@ -1,5 +1,4 @@
 import { throwIfAborted } from '../abort.ts'
-import { ReadMeter } from '../analysis/measurements/source.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
@@ -16,6 +15,7 @@ import {
   discoverySource,
   meteredCompanions,
   relativeName,
+  SessionMeter,
   sourceFor,
 } from './source.ts'
 import type { InspectedDataset, Inspection, InspectionOptions } from './types.ts'
@@ -128,7 +128,7 @@ async function incompleteEnvi(context: ScientificOpenContext): Promise<Inspected
 export interface Session {
   opened: Opened
   inspection: Inspection
-  meter: ReadMeter
+  meter: SessionMeter
 }
 
 async function prepare(
@@ -155,7 +155,7 @@ async function prepare(
       : undefined
   const name = options.name ?? inferred
   const readerId = reader?.replace(/^(?:purejsimage\/)?/u, 'purejsimage/')
-  const meter = new ReadMeter(limits)
+  const meter = new SessionMeter(limits)
   const resources = new Map([['primary', { role: 'primary', byteLength: raw.size }]])
   const state: Discovery = { candidates: [], limits }
   const common = () => {
