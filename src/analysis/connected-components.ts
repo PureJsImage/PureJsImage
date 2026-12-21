@@ -321,6 +321,7 @@ const localFind = (parents: Uint32Array, label: number): number => {
 }
 
 const localUnion = (parents: Uint32Array, left: number, right: number): number => {
+  if (left === right) return left
   const leftRoot = localFind(parents, left)
   const rightRoot = localFind(parents, right)
   if (leftRoot === rightRoot) return leftRoot

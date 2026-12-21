@@ -353,6 +353,14 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     sourceEntries: ['./src/analysis/index.ts'],
   }),
   sourceTarget({
+    id: 'blocks',
+    implementation: 'package-core',
+    name: 'Blocks API initial chunk',
+    packageExport: 'purejsimage/blocks',
+    sourceEntries: ['./src/blocks/index.ts'],
+    splitOutput: 'entry',
+  }),
+  sourceTarget({
     id: 'analysis-measurements',
     implementation: 'package-core',
     name: 'Verified scientific measurements',

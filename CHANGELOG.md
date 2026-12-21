@@ -9,6 +9,11 @@ All notable changes to PureJsImage are documented in this file.
 - Inspect files, companion pairs and Zarr directories with `purejsimage inspect FILE`.
   Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
   with local paths. Explicit measurement commands keep their existing JSON.
+- Find, measure and draw objects in any file that `inspect` opens with `open`
+  from `purejsimage/blocks` or `purejsimage/blocks/node`. Chain `region`,
+  `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
+  then ask for a table, a file, the pixels or a picture of every step. A chain
+  saves as JSON for `run`. See the [blocks guide](docs/blocks.md).
 - Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
 - Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
   for the current selection. Use `openInspection` to reuse metadata across interactive reads.

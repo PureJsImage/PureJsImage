@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.28.0",
-    "unpackedPackageBytes": 15353711,
+    "unpackedPackageBytes": 15488641,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1692,13 +1692,28 @@
         "packageExports": ["purejsimage/analysis"],
         "sourceEntries": ["./src/analysis/index.ts"]
       },
-      "gzipBytes": 87221,
+      "gzipBytes": 87391,
       "id": "analysis",
       "implementation": "package-core",
-      "minifiedJsBytes": 315292,
+      "minifiedJsBytes": 315822,
       "name": "Analysis application API",
       "recordedBaselineMinifiedBytes": 270789,
-      "brotliBytes": 71493
+      "brotliBytes": 71641
+    },
+    {
+      "category": "purejsimage-entry",
+      "configuredCeilingMinifiedBytes": null,
+      "entry": {
+        "packageExports": ["purejsimage/blocks"],
+        "sourceEntries": ["./src/blocks/index.ts"]
+      },
+      "gzipBytes": 1879,
+      "id": "blocks",
+      "implementation": "package-core",
+      "minifiedJsBytes": 4352,
+      "name": "Blocks API initial chunk",
+      "recordedBaselineMinifiedBytes": null,
+      "brotliBytes": 1636
     },
     {
       "category": "purejsimage-entry",
@@ -1707,13 +1722,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 145147,
+      "gzipBytes": 145146,
       "id": "analysis-measurements",
       "implementation": "package-core",
       "minifiedJsBytes": 481561,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 120537
+      "brotliBytes": 120541
     },
     {
       "category": "purejsimage-entry",
@@ -1722,13 +1737,13 @@
         "packageExports": ["purejsimage/analysis/measurements/registered"],
         "sourceEntries": ["./src/analysis/registered/index.ts"]
       },
-      "gzipBytes": 91480,
+      "gzipBytes": 91660,
       "id": "analysis-registered",
       "implementation": "package-core",
-      "minifiedJsBytes": 294961,
+      "minifiedJsBytes": 295475,
       "name": "Registered spectra and patches",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 77388
+      "brotliBytes": 77508
     },
     {
       "category": "purejsimage-entry",
@@ -1767,13 +1782,13 @@
         "packageExports": ["purejsimage/analysis/runtime"],
         "sourceEntries": ["./src/analysis/runtime.ts"]
       },
-      "gzipBytes": 17192,
+      "gzipBytes": 17425,
       "id": "analysis-runtime",
       "implementation": "package-core",
-      "minifiedJsBytes": 59405,
+      "minifiedJsBytes": 59919,
       "name": "Analysis tile runtime",
       "recordedBaselineMinifiedBytes": 57784,
-      "brotliBytes": 15120
+      "brotliBytes": 15250
     },
     {
       "category": "purejsimage-entry",

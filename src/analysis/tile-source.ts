@@ -184,6 +184,32 @@ const copyTile = (source: NumericTile, destination: NumericTile, coverage: Uint8
   ) {
     throw invalidInput('Numeric tile source emitted incompatible or out-of-region storage')
   }
+  if (source.layout === 'interleaved' && destination.layout === 'interleaved') {
+    // Both tiles store one typed-array class, so whole rows move as bytes.
+    const { data, componentCount, rowStrideElements } = source
+    const bytes = data.BYTES_PER_ELEMENT
+    const from = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+    const to = new Uint8Array(
+      destination.data.buffer,
+      destination.data.byteOffset,
+      destination.data.byteLength,
+    )
+    const left = source.x - destination.x
+    const rowBytes = source.width * componentCount * bytes
+    for (let y = 0; y < source.height; y += 1) {
+      const row = source.y - destination.y + y
+      const covered = row * destination.width + left
+      if (coverage.subarray(covered, covered + source.width).includes(1))
+        throw invalidInput('Numeric tile source overlaps output pixels')
+      coverage.fill(1, covered, covered + source.width)
+      const start = y * rowStrideElements * bytes
+      to.set(
+        from.subarray(start, start + rowBytes),
+        (row * destination.rowStrideElements + left * componentCount) * bytes,
+      )
+    }
+    return
+  }
   for (let y = 0; y < source.height; y += 1) {
     for (let x = 0; x < source.width; x += 1) {
       const destinationX = source.x - destination.x + x
@@ -412,9 +438,8 @@ class NumericTileSourceAdapter implements TileSource {
       request.signal.throwIfAborted()
       if (output === undefined || coverage === undefined)
         throw invalidInput('Numeric tile source returned no tiles')
-      for (const covered of coverage) {
-        if (covered === 0) throw invalidInput('Numeric tile source left uncovered output pixels')
-      }
+      if (coverage.includes(0))
+        throw invalidInput('Numeric tile source left uncovered output pixels')
       if (cleanupFailure !== undefined) await cleanup()
       return Object.freeze({ tile: output, accounting: Object.freeze({ decodedInputBytes }) })
     } catch (error) {

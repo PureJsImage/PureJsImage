@@ -103,6 +103,9 @@ picker.onchange = async () => {
 In Node.js, pass a path to `inspect` from `purejsimage/inspect/node` or run `purejsimage inspect FILE`
 in the [CLI](docs/image-inspector.md).
 
+To count or measure objects in the same files, chain steps with `open` from `purejsimage/blocks/node`.
+The [blocks guide](docs/blocks.md) counts four bright spots in the galaxy photo.
+
 <a id="measure-a-scientific-file"></a>
 
 ## Measure heights in a scientific file
@@ -1960,7 +1963,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Geo raster platform | 152.2 KiB | 43.0 KiB | 36.8 KiB |
 | All Geo readers | 961.2 KiB | 297.6 KiB | 240.2 KiB |
 
-The extracted npm package is 14.6 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 14.8 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
