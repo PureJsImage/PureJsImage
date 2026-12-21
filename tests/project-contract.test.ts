@@ -226,13 +226,13 @@ describe('package contract', () => {
       /'What is PureJsImage\?',\s+answer:\s+'[^']*scientific and geographic/u,
     )
 
-    // One science block follows Old Faithful, before task search.
+    // Visitors can search for a task before scrolling past the whole-slide demo.
     const order = [
       '<OldFaithful />',
       '<FileExamples />',
       '<HeightMeasurement />',
-      'class="section home-wsi-showcase"',
       '<FeatureFinder />',
+      'class="section home-wsi-showcase"',
     ].map((marker) => docsHome.indexOf(marker))
     expect(order.every((position) => position > 0)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
@@ -634,9 +634,13 @@ describe('package contract', () => {
       (source) => source.length > 0 && !/^https?:\/\//u.test(source),
     )
     expect(readme).toContain('href="#space-and-satellite-images"')
-    expect(readme).toContain('### Space and satellite images')
-    for (const image of ['hubble-galaxy', 'hubble-nebula', 'sentinel2-sf-bay']) {
-      const path = `assets/readme/${image}.jpg`
+    expect(readme).toContain('<a id="space-and-satellite-images"></a>')
+    expect(readme).toContain('https://doi.org/10.5281/zenodo.6606445')
+    for (const path of [
+      'assets/readme/hubble-galaxy.jpg',
+      'demo-data/scientific/leica/dendrites.webp',
+      'assets/readme/sentinel2-sf-bay.jpg',
+    ]) {
       const url = `https://purejsimage.com/${path}`
       expect(sources.filter((source) => source === url)).toHaveLength(1)
       expect(readme.indexOf(url)).toBeLessThan(readme.indexOf('npm install purejsimage'))

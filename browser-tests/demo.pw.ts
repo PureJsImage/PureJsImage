@@ -73,8 +73,8 @@ test('links the homepage examples to recipes, task search and format support', a
     'old-faithful',
     'real-files',
     'measure-heights',
-    'section home-wsi-showcase',
     'features',
+    'section home-wsi-showcase',
   ])
   await expect(page.locator('#real-files .gallery em')).toHaveText([
     'Switch between three Hubble filters and read pixel values.',

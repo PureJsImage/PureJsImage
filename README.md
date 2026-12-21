@@ -30,12 +30,12 @@ The same library reads microscopy, astronomy and satellite data in the browser.<
 </p>
 
 <p align="center">
-  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="25%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
-  <a href="https://purejsimage.com/astronomy/#nebula"><img width="25%" src="https://purejsimage.com/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
-  <a href="https://purejsimage.com/geo/#satellite"><img width="25%" src="https://purejsimage.com/assets/readme/sentinel2-sf-bay.jpg" alt="Salt ponds at the south end of San Francisco Bay, read from a Sentinel-2 scene"></a>
+  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="29.5%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
+  <a href="https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab"><img width="20%" src="https://purejsimage.com/demo-data/scientific/leica/dendrites.webp" alt="Convert a Leica stack of dendrites to OME-Zarr"></a>
+  <a href="https://purejsimage.com/geo/#satellite"><img width="30%" src="https://purejsimage.com/assets/readme/sentinel2-sf-bay.jpg" alt="Read a window of a Sentinel-2 scene over San Francisco Bay"></a>
 </p>
 
-<p>PureJsImage read the Whirlpool Galaxy and Pillars of Creation from Hubble FITS files and San Francisco Bay from a Sentinel-2 scene · <a href="https://purejsimage.com/astronomy/">Open the FITS viewer</a> · <a href="https://purejsimage.com/geo/#satellite">Read the Sentinel-2 scene</a></p>
+<p>PureJsImage rendered these previews from <a href="https://purejsimage.com/astronomy/#galaxy">Hubble FITS</a>, <a href="https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab">Leica LIF</a> and <a href="https://purejsimage.com/geo/#satellite">Sentinel-2 GeoTIFF</a> files.</p>
 
 <p><strong>We’re building one JavaScript library for every image format under the sun.</strong></p>
 
@@ -79,8 +79,13 @@ Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail
 
 ## Measure heights in a scientific file
 
-Scientific readers return the values stored in the file, with their units. This example reads two
-heights from an atomic force microscope scan of a HeLa cell section.
+In this atomic force microscope scan of a HeLa cell section, point `(144, 81)` is **7.81 nm**
+higher than `(81, 144)`. PureJsImage reads the heights in metres directly from the GSF file.
+[Move the two points on the scan](https://purejsimage.com/scientific/?sample=hela) or
+[read the GSF guide](https://purejsimage.com/scientific/gsf/#cell).
+
+<details>
+<summary>Run the measurement in Node.js 22.18 or newer</summary>
 
 Download the [HeLa height map](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf) as `hela-z.gsf`
 ([Marxer et al.](https://doi.org/10.5281/zenodo.15789575), CC BY 4.0). Save this as `heights.mts`.
@@ -111,14 +116,14 @@ try {
 }
 ```
 
-Run `node heights.mts` with Node.js 22.18 or newer. It prints the two heights in metres and their difference:
+Run `node heights.mts` to print the two heights in metres and their difference in nanometres.
 
 ```text
 1.3661323237101897e-6 1.3583223790192278e-6 m
 7.81 nm
 ```
 
-[Move the two points on the scan](https://purejsimage.com/scientific/?sample=hela) in your browser or [read the GSF guide](https://purejsimage.com/scientific/gsf/#cell).
+</details>
 
 <a id="find-a-working-example"></a>
 
@@ -260,7 +265,9 @@ The [troubleshooting blog](https://purejsimage.com/blog/) includes a
 | [Scientific datasets](#scientific-datasets) | [Measure a 7.81 nm height difference](https://purejsimage.com/scientific/gsf/#cell) from the original GSF samples. A reader does not imply a writer. |
 | [Geographic rasters](#geographic-rasters) | [Read a window of a satellite image](https://purejsimage.com/geo/#satellite) using a GeoTIFF reader. |
 
-### Space and satellite images
+<a id="space-and-satellite-images"></a>
+
+### Image credits
 
 Change the colors of the [Pillars of Creation](https://purejsimage.com/astronomy/#nebula),
 [align three Hubble exposures](https://purejsimage.com/astronomy/hubble/)
@@ -269,6 +276,10 @@ or [extract a spectrum from a FITS cube](docs/astronomy.md#try-a-fits-cube).
 Hubble images by NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
 and by Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped.
 [Sources and changes](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/astronomy/samples/SOURCES.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The dendrites preview shows one plane from [Project007.lif](https://doi.org/10.5281/zenodo.6606445),
+© Peter Zentis, University of Cologne (2022), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+PureJsImage [extracted the first stack and adjusted the preview contrast](https://purejsimage.com/demo-data/scientific/leica/).
 
 The San Francisco Bay image is a 1,440 × 960 pixel window of Sentinel-2 scene
 `S2B_10SEG_20240627_0_L2A`, found with STAC and read over HTTP range requests.
