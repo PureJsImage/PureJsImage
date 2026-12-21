@@ -10,6 +10,9 @@ All notable changes to PureJsImage are documented in this file.
   Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
   with local paths. Explicit measurement commands keep their existing JSON.
 
+- Use `preview` for PNG or JPEG thumbnails and contact sheets. Read a point or
+  save native samples with `extract`. The NumPy file has a JSON sidecar
+  with the selected axes and coordinates.
 - Read one stored value from a scientific dataset with
   `readScientificValue(dataset, { x, y })` from `purejsimage/scientific`.
   A two-axis dataset needs no plane. Other datasets take the same `plane`

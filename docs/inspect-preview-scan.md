@@ -9,8 +9,8 @@ companion, uncertain calibration or unsupported interpretation needs a clear rea
 
 The original file now passes the plane and series checks for
 [#109](https://github.com/PureJsImage/PureJsImage/issues/109).
-The packed inspector opens the photo, surface and acquisition. Next, connect
-plane selection, display and native sample export. Changes here
+Inspection, previews and native export now share the same selection.
+Next, group collections and check batch recovery. Changes here
 are unreleased. Use a local archive until a release manager publishes a version
 that includes the new exports. Keep the existing 0.28.0 examples working.
 
@@ -133,6 +133,39 @@ fixture reported EPSG 32618. The plain TIFF supplied no CRS. The 1.9 MB
 Aperio region needed 4,825 bytes of metadata reads. A separate run of
 five focused files including the legacy CLI passed 78 tests.
 
+### Preview and native samples
+
+The HAADF dataset in F02 has index 4. Index 0 has the same dimensions and
+a different signal. `extract ti.emd --dataset 4 --frame 0 --point 144,81`
+and the reversed point returned 27,419 and 24,757. NumPy matched all six
+values of the frame 76 export against h5py. With `--range 0,50000 --palette
+grayscale`, Pillow read the 467 × 420 preview. All three channels of every
+pixel matched the rounded, clamped HDF5 values scaled by 255 / 50,000.
+The frame took four additional reads totaling 404,568 bytes.
+
+The real [HeLa surface](../docs-astro/public/demo-data/scientific/hela/SOURCES.md)
+gave 1.3661323237101897e-6 and 1.3583223790192278e-6 m. Independent
+little-endian float32 reads gave the same +7.809944690961856 nm difference.
+Each point took four bytes beyond inspection. NumPy matched the 3 × 2
+export at (143,81). Changing palettes does not change the stored values.
+The [apple extract](../docs-astro/public/demo-data/scientific/apple/SOURCES.md)
+at band 78, X=8, Y=12 gave 3.9739084243774414. NumPy agreed. The header
+lists 793.3 for the band and does not declare a wavelength unit.
+
+The [Leica extract](../docs-astro/public/demo-data/scientific/leica/SOURCES.md)
+at channel 1 and (256,256) gave 41 and 85 at Z=2 and Z=3. A four-cell
+sheet for Z=0,2,4,6 used 2,097,152 bytes in 128 reads. Each panel has
+its own range unless the caller supplies one. The fixed-band Raman browser
+test used the installed archive and returned 25 at shift 575, X=1, Y=1.
+Both packed-browser and scientific-value Chromium tests passed.
+
+The original baseline 6,000 × 4,000 Old Faithful JPEG used 66 execution reads
+and 17,082,697 bytes. Width 480 gave 480 × 320 and 34,854 bytes at quality 82.
+Pillow decoded that output and a 1,200 × 1,800 orientation-6 case. Mean
+absolute channel differences from independently oriented box thumbnails
+were 3.82 and 3.97 out of 255. A transparent 1 × 1 PNG retained zero alpha
+as PNG and gave white as JPEG.
+
 ## P. First commit and baseline
 
 - [x] **P01** Create `docs/inspect-preview-scan.md` in the library. Make it the single durable
@@ -199,7 +232,7 @@ five focused files including the legacy CLI passed 78 tests.
   generic HDF5 users. The four SpectrumStream datasets already have the reported correct
   dimensions. Do not transpose every EMD dataset or infer physical co-registration from equal
   shapes.
-- [ ] **F05** Check the existing Velox corpus results against independent raw indices.
+- [x] **F05** Check the existing Velox corpus results against independent raw indices.
   Investigate any expectations that followed the old bug. Preserve historical comparison
   records. Put corrected evidence, source revision and reasoning in the corpus. Add a short
   compatibility note for anyone using the old coordinates in saved work. Verify the fix again
@@ -245,7 +278,7 @@ five focused files including the legacy CLI passed 78 tests.
   coordinates. Keep missing calibration unknown. Bound arrays, strings, metadata and dataset
   lists, indicate omissions and provide a way to choose a dataset beyond the first page. Do not
   dump raw patient, device, path, GPS or XML metadata by default.
-- [ ] **I07** Give an agent a short actionable route from each supported result to a preview, a
+- [x] **I07** Give an agent a short actionable route from each supported result to a preview, a
   native selection or an existing measurement command. Prefer structured options or argument
   arrays with a human-facing rendering. Make the examples consumable directly. Never turn a
   filename or embedded metadata into executable code or an unescaped command. Keep JSON finite
@@ -269,41 +302,41 @@ five focused files including the legacy CLI passed 78 tests.
 
 ## M11. Preview, select and extract
 
-- [ ] **V01** Expose a small optional preview API and `purejsimage preview` using the same
+- [x] **V01** Expose a small optional preview API and `purejsimage preview` using the same
   resolved inputs as inspection. Accept a caller-selected dataset, level, region, fixed axes,
   channel/frame and output bounds. Define deterministic defaults when a safe choice is clear
   and report every implicit choice. For incompatible datasets or unknown axes, ask for a
   selection in the result. Avoid silent first-channel or first-dataset mistakes.
-- [ ] **V02** Render everyday images with the existing orientation, decode-scale, resize,
+- [x] **V02** Render everyday images with the existing orientation, decode-scale, resize,
   alpha, color and encoding paths. Provide a small preview PNG by default and a common photo
   output such as JPEG using existing codecs. Make a source with transparency behave
   predictably. A 6000 × 4000 baseline JPEG thumbnail must use the existing low-memory path.
   Verify decoded dimensions, orientation and representative output pixels with an independent
   tool.
-- [ ] **V03** Render native scalar, signed, floating-point and high-bit-depth data with
+- [x] **V03** Render native scalar, signed, floating-point and high-bit-depth data with
   existing scientific rendering code. Use a bounded, reproducible display range or percentile
   sample, record the selected range, method and units, and handle constant arrays, non-finite
   data, masks, negative values and all-no-data planes deliberately. Never alter the source
   values for display. Keep colorized pixels, native sample values and physical measurements
   clearly distinct.
-- [ ] **V04** Use existing pyramids, overviews, tiles, slabs, streaming decoders and range
+- [x] **V04** Use existing pyramids, overviews, tiles, slabs, streaming decoders and range
   reads where available. Select appropriate resolution before reading. Cap requests, bytes,
   output pixels, scratch space, decompression, work and open handles using existing limits. A
   resized output alone does not establish bounded input work. If the reader cannot stay within
   the stated budget, return an honest refusal with a smaller valid alternative where possible.
   Cover a large tiled image and a scientific dataset with measured reads.
-- [ ] **V05** Implement at least one real use of each relevant family. Show a calibrated
+- [x] **V05** Implement at least one real use of each relevant family. Show a calibrated
   surface, astronomical FITS image, microscopy stack and geographic raster. For a Raman or
   hyperspectral cube let the user select a real band or documented projection and expose the
   corresponding native spectral coordinate. Show a spectrum or table when a 2D rendering would
   misrepresent the data, or offer an accurate inspection-only result. Never invent a dense map
   from sparse measurements.
-- [ ] **V06** Make bounded contact sheets for a stack, time series or selected channels. Use
+- [x] **V06** Make bounded contact sheets for a stack, time series or selected channels. Use
   deterministic sampling and record exact plane identifiers, labels, order, extent and display
   policy. Include a mapping from cells to source selections. Make known missing planes or
   unreadable inputs visible. Use a shared scale where comparisons require it and explicitly
   identify independently normalized panels.
-- [ ] **V07** Make a useful quantitative operation available without building a new analysis
+- [x] **V07** Make a useful quantitative operation available without building a new analysis
   engine. Connect the inspection result to reading a native point and extracting a selected
   numeric region or plane. Reuse `readScientificValue`, the existing NPY exporter, public
   measurement APIs and existing calibrated export workflows where applicable. Provide a
@@ -311,12 +344,12 @@ five focused files including the legacy CLI passed 78 tests.
   small `extract` command only if existing commands cannot do this simply. Record axis order,
   origin, units, precision, masks and any essential sidecar metadata. A PNG preview is never a
   quantitative export.
-- [ ] **V08** Prove native values survive a display change. On `hela-z.gsf` the difference
+- [x] **V08** Prove native values survive a display change. On `hela-z.gsf` the difference
   between zero-based (144,81) and (81,144) is approximately **+7.81 nm** after converting
   metres to nanometres. Compare unrounded samples with independently read float values. On the
   Velox file the same coordinates have different units and expected integers from F02. Verify
   each in its own coordinate system. Check a native export with an independent reader.
-- [ ] **V09** Return concise preview metadata, source selection and any limitations with the
+- [x] **V09** Return concise preview metadata, source selection and any limitations with the
   output path or browser bytes. Protect original files, reject collisions and invalid output
   dimensions, close sources, release blocks, cancel stale work and clean incomplete outputs.
   Make repeated reads and changing selection safe. Keep all substantial pixel work off the

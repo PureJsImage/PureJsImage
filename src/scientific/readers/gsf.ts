@@ -59,13 +59,13 @@ export const gsfReader: ScientificReader = Object.freeze({
       toScientificDataset(legacy, {
         calibrationEvidence: {
           x: {
-            kind: 'derived',
+            kind: legacy.metadata.XReal === undefined ? 'format-default' : 'derived',
             resourceId: context.primary.id,
             locator: 'gsf:header:XReal,XRes,XOffset,XYUnits',
             formula: 'gsf-pixel-center-v2',
           },
           y: {
-            kind: 'derived',
+            kind: legacy.metadata.YReal === undefined ? 'format-default' : 'derived',
             resourceId: context.primary.id,
             locator: 'gsf:header:YReal,YRes,YOffset,XYUnits',
             formula: 'gsf-pixel-center-v2',

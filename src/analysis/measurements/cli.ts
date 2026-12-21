@@ -10,7 +10,33 @@ const sourceFlags = '--reader wdf|bcf|envi|sentinel2 --input FILE [--limits LIMI
 const registeredFlags =
   '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
 const exampleInput = '--reader wdf --input raman.wdf'
+const selectionFlags =
+  '[--reader ID] [--dataset N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N] [--frame N] [--limits FILE]'
 const usage = {
+  preview: {
+    commands: [
+      `preview FILE --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+    ],
+    examples: [
+      'purejsimage preview hela-z.gsf --output surface.png',
+      'purejsimage preview square.hdr --channel 35 --output band.png',
+      'purejsimage preview stack.ome.tif --contact-sheet --axis z --output planes.png',
+    ],
+    result:
+      'Fit inside 512 by 512 by default. Select axes by zero-based index. Use --input FILE in place of FILE. PNG displays are separate from native samples.',
+  },
+  extract: {
+    commands: [
+      `extract FILE --point X,Y ${selectionFlags}`,
+      `extract FILE --output NEW.npy [--region X,Y,W,H] ${selectionFlags}`,
+    ],
+    examples: [
+      'purejsimage extract hela-z.gsf --point 144,81',
+      'purejsimage extract square.hdr --channel 35 --region 2,3,4,5 --output band.npy',
+    ],
+    result:
+      'Read a zero-based scalar point or write a native NumPy array and .npy.json sidecar. Use --input FILE in place of FILE.',
+  },
   inspect: {
     commands: [
       'inspect FILE [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
@@ -115,6 +141,15 @@ function required(value: string | undefined, name: string) {
 }
 
 async function command(args: string[], signal: AbortSignal) {
+  const first = args[0]
+  if (first === 'preview' || first === 'extract') {
+    if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
+    return (await import('../../inspect/action-cli.ts')).selectionCommand(
+      first,
+      args.slice(1),
+      signal,
+    )
+  }
   const { values, positionals, tokens } = argumentsFor(args)
   if (values.help && args.length === 1) return help()
   const [action] = positionals
@@ -122,7 +157,7 @@ async function command(args: string[], signal: AbortSignal) {
     (positionals.length !== 1 && !(action === 'inspect' && positionals.length === 2)) ||
     (action !== 'inspect' && action !== 'plan' && action !== 'run' && action !== 'verify')
   )
-    throw invalidInput('Choose inspect, plan, run or verify. Use --help.')
+    throw invalidInput('Choose inspect, preview, extract, plan, run or verify. Use --help.')
   if (values.help) {
     if (args.length !== 2) throw invalidInput('Use COMMAND --help without other flags.')
     return help(action)

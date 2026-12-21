@@ -18,7 +18,7 @@ export function unitField(value: string | undefined) {
 }
 
 export function axisKey(axis: ScientificAxisDescriptor, index: number) {
-  return /^(?:x|y|z|c|t|time|frame|channel|energy|series|wavelength|band|depth|row|column|axis\d+|dim\d+)$/iu.test(
+  return /^(?:x|y|z|c|t|time|frame|channel|energy|shift|series|wavelength|mz|band|depth|row|column|axis\d+|dim\d+)$/iu.test(
     axis.id,
   )
     ? axis.id
@@ -122,8 +122,10 @@ export function describeDataset(
     if (
       xy &&
       (components.length === 1 ||
-        components.map((c) => c.kind).join() === 'red,green,blue' ||
-        components.map((c) => c.kind).join() === 'red,green,blue,alpha')
+        (['uint8', 'uint16'].includes(sampleType) &&
+          ['red,green,blue', 'red,green,blue,alpha'].includes(
+            components.map((c) => c.kind).join(),
+          )))
     )
       operations.push('preview')
     if (components.length === 1) operations.push('point')

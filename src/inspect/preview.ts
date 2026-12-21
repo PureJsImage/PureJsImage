@@ -1,0 +1,433 @@
+import { throwIfAborted } from '../abort.ts'
+import type { MeasurementReads } from '../analysis/measurements/source.ts'
+import type { ImageCodec } from '../codec.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import {
+  createImageLibraryForPlatform,
+  type Image,
+  type ImageLibrary,
+  type ImagePlatform,
+} from '../image-core.ts'
+import { rasterSampleBytes } from '../raster.ts'
+import { swapSampleBytes } from '../sample-bytes.ts'
+import { copyNativePlane } from '../scientific/native-plane.ts'
+import type { ScientificPalette } from '../scientific/palettes.ts'
+import { renderScientificPlane } from '../scientific/render.ts'
+import type { ImageInput } from '../source.ts'
+import { axisKey, unitField } from './describe.ts'
+import { InspectionError, type Session, withInput } from './inspect.ts'
+import {
+  checkedRegion,
+  choose,
+  fixedChoices,
+  type NativeSelection,
+  planeAxes,
+  type Selection,
+  type SelectionOptions,
+  selectedDataset,
+  selectPlane,
+} from './selection.ts'
+import { type SheetCell, sheetGrid } from './sheet.ts'
+
+export interface PreviewOptions extends SelectionOptions {
+  /** Fit inside these bounds without enlarging. Defaults to 512 by 512. */
+  readonly width?: number
+  readonly height?: number
+  readonly format?: 'jpeg' | 'png'
+  readonly quality?: number
+  readonly palette?: ScientificPalette
+  /** Explicit scalar display endpoints. Otherwise sample percentiles 1 and 99. */
+  readonly range?: readonly [number, number]
+  readonly contactSheet?: boolean | { readonly axis?: string; readonly count?: number }
+}
+
+export type DisplayPolicy =
+  | { readonly method: 'image'; readonly orientation: number; readonly alpha: 'preserve' | 'white' }
+  | { readonly method: 'rgb'; readonly alpha: 'preserve' | 'white' }
+  | {
+      readonly method: 'percentile' | 'explicit'
+      readonly min: number
+      readonly max: number
+      readonly palette: ScientificPalette
+      readonly unit?: string
+      readonly missing: 'black'
+      readonly low?: number
+      readonly high?: number
+      readonly samples?: number
+      readonly finite?: number
+    }
+
+export interface PreviewPanel extends SheetCell {
+  readonly label: string
+  readonly selection: Selection
+  readonly display?: DisplayPolicy
+  readonly missing?: 'NO_VALID_SAMPLES' | 'UNREADABLE_PLANE'
+}
+
+export interface PreviewResult {
+  readonly schemaVersion: 1
+  readonly width: number
+  readonly height: number
+  readonly bytes: Uint8Array
+  readonly mimeType: 'image/jpeg' | 'image/png'
+  readonly reader: string
+  readonly selection?: Selection
+  readonly display?: DisplayPolicy
+  readonly sheet?: {
+    readonly normalization: 'independent' | 'shared'
+    readonly cells: readonly PreviewPanel[]
+  }
+  readonly reads: MeasurementReads
+  readonly metadataReads?: MeasurementReads
+}
+
+export type PreviewPlatform = ImagePlatform<ImageInput, Uint8Array>
+type Library = ImageLibrary<ImageInput, Uint8Array>
+type DisplayImage = Image<ImageInput, Uint8Array>
+interface Bounds {
+  width: number
+  height: number
+}
+
+function outputBounds(options: PreviewOptions) {
+  const width = options.width ?? 512
+  const height = options.height ?? 512
+  if (
+    ![width, height].every((n) => Number.isSafeInteger(n) && n > 0 && n <= 4096) ||
+    width * height > 4194304
+  )
+    throw invalidInput(
+      'Preview bounds must be positive integers up to 4096 per side and 4194304 pixels',
+    )
+  if (options.format !== undefined && options.format !== 'png' && options.format !== 'jpeg')
+    throw invalidInput('Choose png or jpeg')
+  if (
+    options.quality !== undefined &&
+    (options.format !== 'jpeg' ||
+      !Number.isInteger(options.quality) ||
+      options.quality < 1 ||
+      options.quality > 100)
+  )
+    throw invalidInput('JPEG quality must be an integer from 1 to 100')
+  if (
+    options.range !== undefined &&
+    (!Array.isArray(options.range) ||
+      options.range.length !== 2 ||
+      !options.range.every(Number.isFinite) ||
+      options.range[0] >= options.range[1])
+  )
+    throw invalidInput('Select two increasing finite display endpoints')
+  return { width, height }
+}
+
+export async function previewLibrary(
+  platform: PreviewPlatform,
+  format: 'png' | 'jpeg',
+  input?: ImageCodec,
+) {
+  const codec =
+    format === 'jpeg'
+      ? (await import('../codec-entries/jpeg.ts')).jpegCodec
+      : (await import('../codec-entries/png.ts')).pngCodec
+  return createImageLibraryForPlatform(
+    input && input !== codec ? [input, codec] : [codec],
+    platform,
+  )
+}
+
+const fitPreview = (image: DisplayImage, bounds: Bounds) =>
+  image.resize({ ...bounds, fit: 'inside', withoutEnlargement: true })
+
+async function encode(image: DisplayImage, options: PreviewOptions) {
+  const jpeg = options.format === 'jpeg'
+  const output = jpeg
+    ? image.flatten({ background: '#ffffff' }).jpeg({ quality: options.quality ?? 82 })
+    : image.png()
+  const { data, info } = await output.toBuffer({
+    resolveWithObject: true,
+    ...(options.signal ? { signal: options.signal } : {}),
+  })
+  return {
+    width: info.width,
+    height: info.height,
+    bytes: data,
+    mimeType: jpeg ? ('image/jpeg' as const) : ('image/png' as const),
+  }
+}
+
+function alpha(options: PreviewOptions) {
+  return options.format === 'jpeg' || options.contactSheet
+    ? ('white' as const)
+    : ('preserve' as const)
+}
+
+async function ordinary(
+  session: Session,
+  library: Library,
+  options: PreviewOptions,
+  bounds: Bounds,
+) {
+  const { opened } = session
+  if (opened.kind !== 'image') throw invalidInput('Expected a still image')
+  if (
+    options.at ||
+    options.axes ||
+    options.channel !== undefined ||
+    options.level !== undefined ||
+    options.range ||
+    options.palette ||
+    options.contactSheet
+  )
+    throw invalidInput('Use a frame and an optional crop for an ordinary image')
+  const { width, height, orientation = 1, frames = 1 } = opened.metadata
+  const frame = options.frame ?? 0
+  if (!Number.isSafeInteger(frame) || frame < 0 || frame >= frames)
+    throw invalidInput('Choose a frame listed by inspect')
+  const region = checkedRegion(options.region) ?? { x: 0, y: 0, width, height }
+  if (region.x + region.width > width || region.y + region.height > height)
+    throw invalidInput('Crop is outside the stored image')
+  // Preserve the streaming JPEG path. Bound full-frame codec fallbacks separately.
+  const working = session.inspection.limits.maxWorkingBytes
+  if (width * height > 33554432 || (opened.codec.format !== 'jpeg' && width * height * 4 > working))
+    throw limitExceeded(
+      'Image exceeds the preview decode budget. Use the codec directly with explicit limits.',
+    )
+  let image = await library.open(opened.source, {
+    limits: { maxPixels: 33554432, maxDecodedBytes: 134217728 },
+    colorOutput: 'srgb',
+    ...(frames > 1 ? { frame } : {}),
+    ...(options.signal ? { signal: options.signal } : {}),
+  })
+  if (options.region) image = image.crop(region)
+  const selection: Selection = {
+    dataset: 0,
+    level: 0,
+    axes: ['x', 'y'],
+    region,
+    fixed: frames > 1 ? [{ axis: 'frame', index: frame }] : [],
+    defaults: [
+      ...(!options.region ? ['region'] : []),
+      ...(frames > 1 && options.frame === undefined ? ['frame'] : []),
+    ],
+  }
+  const display: DisplayPolicy = { method: 'image', orientation, alpha: alpha(options) }
+  return { ...(await encode(fitPreview(image.autoOrient(), bounds), options)), selection, display }
+}
+
+async function scientificImage(
+  library: Library,
+  native: NativeSelection,
+  options: PreviewOptions,
+  maxBytes: number,
+) {
+  const { dataset, request } = native
+  const { width, height, x, y } = request
+  const { components, sampleType } = dataset.descriptor
+  const pixelBytes = components.length * rasterSampleBytes(sampleType)
+  const pixels = width * height
+  if (
+    !Number.isSafeInteger(pixels) ||
+    pixels > 4194304 ||
+    Math.max(4, pixelBytes) * pixels + height * 4 > maxBytes
+  )
+    throw limitExceeded(
+      'The selected plane exceeds the preview budget. Choose a smaller --region or an overview with --level.',
+    )
+  if (components.length === 1) {
+    const palette = options.palette ?? 'viridis'
+    const range = options.range
+    const rendered = await renderScientificPlane(dataset, {
+      plane: request,
+      x,
+      y,
+      width,
+      height,
+      palette,
+      range: range
+        ? { mode: 'explicit', min: range[0], max: range[1] }
+        : {
+            mode: 'percentile',
+            low: 1,
+            high: 99,
+            maxSamples: Math.max(2, Math.min(65536, Math.floor(maxBytes / 8))),
+          },
+    })
+    const data = new Uint8Array(pixels * 3)
+    let row = 0
+    for await (const block of rendered.pixels) {
+      try {
+        throwIfAborted(options.signal)
+        if (
+          block.format !== 'rgb8' ||
+          block.width !== width ||
+          block.y !== y + row ||
+          block.x !== x ||
+          block.height !== 1
+        )
+          throw invalidInput('Incomplete scientific display row')
+        data.set(block.data.subarray(0, width * 3), row * width * 3)
+        row++
+      } finally {
+        block.release?.()
+      }
+    }
+    if (row !== height) throw invalidInput('Incomplete scientific display')
+    const display: DisplayPolicy = {
+      method: range ? 'explicit' : 'percentile',
+      ...rendered.range,
+      palette,
+      missing: 'black',
+      ...unitField(components[0]?.unit),
+      ...(!range
+        ? { low: 1, high: 99, finite: rendered.finiteSamples, samples: rendered.sampledValues }
+        : {}),
+    }
+    return {
+      image: library.fromRaw(data, { width, height, format: 'rgb8', ownership: 'borrow' }),
+      display,
+    }
+  }
+  if (options.palette || options.range)
+    throw invalidInput('Apply a palette or range only to scalar samples')
+  if (
+    !['red,green,blue', 'red,green,blue,alpha'].includes(components.map((c) => c.kind).join()) ||
+    !['uint8', 'uint16'].includes(sampleType)
+  )
+    throw unsupportedOperation(
+      'Export the native components. Their display colors are not defined.',
+    )
+  const data = new Uint8Array(pixels * pixelBytes)
+  await copyNativePlane(dataset, request, data, width)
+  const deep = sampleType === 'uint16'
+  if (deep) swapSampleBytes(data, 2)
+  const format = components.length === 4 ? (deep ? 'rgba16' : 'rgba8') : deep ? 'rgb16' : 'rgb8'
+  const image = library.fromRaw(deep ? new Uint16Array(data.buffer) : data, {
+    width,
+    height,
+    format,
+    ownership: 'borrow',
+    ...(components.length === 4 ? { alpha: 'straight' } : {}),
+  })
+  const display: DisplayPolicy = { method: 'rgb', alpha: alpha(options) }
+  return { image, display }
+}
+
+async function nativePreview(
+  session: Session,
+  library: Library,
+  options: PreviewOptions,
+  bounds: Bounds,
+) {
+  const dataset = await selectedDataset(session, options)
+  const limit = session.inspection.limits.maxWorkingBytes
+  if (!options.contactSheet) {
+    const native = selectPlane(session, dataset, options, bounds)
+    const { image, display } = await scientificImage(library, native, options, limit)
+    return {
+      ...(await encode(fitPreview(image, bounds), options)),
+      selection: native.selection,
+      display,
+    }
+  }
+  const sheet = options.contactSheet === true ? {} : options.contactSheet
+  const axes = planeAxes(session, dataset.descriptor, options)
+  const { fixed, available } = fixedChoices(dataset.descriptor, axes, options)
+  const varying = available.filter((axis) => axis.length > 1 && !fixed.has(axis.id))
+  const key = (axis: (typeof varying)[number]) =>
+    axisKey(axis, dataset.descriptor.axes.indexOf(axis))
+  const selected =
+    sheet.axis === undefined
+      ? varying.length === 1
+        ? varying[0]
+        : undefined
+      : varying.find((axis) => key(axis) === sheet.axis)
+  if (!selected)
+    choose(
+      session,
+      'CHOOSE_PLANE',
+      'Choose one varying --axis for the sheet. Fix the other axes with --at.',
+    )
+  const desired = sheet.count ?? 9
+  if (!Number.isSafeInteger(desired) || desired < 2 || desired > 16)
+    throw invalidInput('Choose 2 through 16 panels')
+  const count = Math.min(selected.length, desired)
+  const grid = sheetGrid(count, bounds.width, bounds.height, limit)
+  const cells: PreviewPanel[] = []
+  let work = 0
+  for (let cell = 0; cell < count; cell++) {
+    throwIfAborted(options.signal)
+    const index = Math.round((cell * (selected.length - 1)) / (count - 1))
+    const label = `${key(selected)}=${index}`
+    const native = selectPlane(
+      session,
+      dataset,
+      { ...options, at: { ...options.at, [key(selected)]: index } },
+      grid.bounds,
+    )
+    const { selection, request } = native
+    work += request.width * request.height
+    if (work > 16777216)
+      throw limitExceeded('Reduce the number of planes or choose a smaller region')
+    try {
+      const { image, display } = await scientificImage(
+        library,
+        native,
+        options,
+        limit - grid.data.length,
+      )
+      const panel = await fitPreview(image, grid.bounds)
+        .flatten({ background: '#ffffff' })
+        .convertPixelFormat({ format: 'rgb8' })
+        .toRaw({ ...(options.signal ? { signal: options.signal } : {}) })
+      cells.push({ ...grid.place(cell, panel), label, selection, display })
+    } catch (error) {
+      throwIfAborted(options.signal)
+      if (
+        !(error instanceof ImageError) ||
+        error.code === 'LIMIT_EXCEEDED' ||
+        error instanceof InspectionError
+      )
+        throw error
+      cells.push({
+        ...grid.place(cell),
+        label,
+        selection,
+        missing: error.message.includes('no finite') ? 'NO_VALID_SAMPLES' : 'UNREADABLE_PLANE',
+      })
+    }
+  }
+  if (!cells.some((cell) => cell.display))
+    throw unsupportedOperation('No selected plane could be displayed')
+  const image = library.fromRaw(grid.data, { ...bounds, format: 'rgb8', ownership: 'borrow' })
+  return {
+    ...(await encode(image, options)),
+    sheet: { normalization: options.range ? ('shared' as const) : ('independent' as const), cells },
+  }
+}
+
+export async function previewWithPlatform(
+  input: ImageInput,
+  options: PreviewOptions,
+  platform: PreviewPlatform,
+): Promise<PreviewResult> {
+  const bounds = outputBounds(options)
+  return withInput(input, options, async (session) => {
+    const { inspection, opened } = session
+    const library = await previewLibrary(
+      platform,
+      options.format ?? 'png',
+      opened.kind === 'image' ? opened.codec : undefined,
+    )
+    const result =
+      opened.kind === 'image'
+        ? await ordinary(session, library, options, bounds)
+        : await nativePreview(session, library, options, bounds)
+    return {
+      schemaVersion: 1,
+      reader: inspection.reader?.id ?? '',
+      ...result,
+      reads: session.meter.snapshot(),
+      ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
+    }
+  })
+}

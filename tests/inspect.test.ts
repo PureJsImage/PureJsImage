@@ -1,7 +1,10 @@
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { inspect } from '../src/inspect/index.ts'
-import { inspect as inspectPath } from '../src/inspect/node.ts'
+import { extract, inspect as inspectPath, preview, readPoint } from '../src/inspect/node.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 
 const fixtures = 'tests/fixtures/scientific-containers/'
@@ -130,5 +133,115 @@ describe('portable file inspection', () => {
       code: 'EXPLICIT_OPT_IN',
       datasets: [],
     })
+  })
+})
+
+describe('select, preview and extract', () => {
+  it('keeps signed, constant and invalid samples separate from palette choices', async () => {
+    const surface = encodeGsf({
+      width: 3,
+      height: 2,
+      values: [-9, 0, 1, 8, Number.NaN, 8],
+      valueUnit: 'm',
+    })
+    const a = await preview(surface, { palette: 'grayscale' })
+    const point = await readPoint(surface, { x: 0, y: 0 })
+    const b = await preview(surface, { palette: 'viridis', range: [-10, 10] })
+    expect(a.display).toMatchObject({ method: 'percentile', finite: 5, min: -9, max: 8, unit: 'm' })
+    expect(b.bytes).not.toEqual(a.bytes)
+    expect(point).toMatchObject({ value: -9, valid: true, unit: 'm' })
+    expect(await readPoint(surface, { x: 0, y: 0 })).toEqual(point)
+    expect(await readPoint(surface, { x: 1, y: 1 })).toMatchObject({ value: 'NaN', valid: false })
+    expect((await inspect(surface)).datasets[0]?.axes[0]?.calibration).toEqual(['format-default'])
+    await expect(preview(surface, { region: { x: 1, y: 1, width: 1, height: 1 } })).rejects.toThrow(
+      'no finite',
+    )
+    expect(
+      (await preview(surface, { region: { x: 2, y: 1, width: 1, height: 1 } })).display,
+    ).toMatchObject({ min: 4, max: 12 })
+    const { npy, sidecar } = await extract(surface, { region: { x: 0, y: 1, width: 3, height: 1 } })
+    expect(JSON.parse(sidecar)).toMatchObject({
+      shape: [1, 3],
+      axes: [
+        { id: 'y', start: 1 },
+        { id: 'x', start: 0 },
+      ],
+      dtype: '>f4',
+    })
+    const view = new DataView(npy.buffer, npy.byteOffset + npy.length - 12)
+    expect([view.getFloat32(0), view.getFloat32(4), view.getFloat32(8)]).toEqual([8, Number.NaN, 8])
+  })
+
+  it('asks before picking a band, returns the native coordinate and maps the sheet', async () => {
+    const path = `${fixtures}raman.wdf`
+    await expect(preview(path)).rejects.toMatchObject({ inspection: { code: 'CHOOSE_PLANE' } })
+    const point = await readPoint(path, { channel: 2, x: 1, y: 1 })
+    expect(point).toMatchObject({
+      value: 25,
+      unit: 'counts',
+      selection: { fixed: [{ axis: 'shift', index: 2, coordinate: 575 }] },
+    })
+    const sheet = await preview(path, {
+      width: 60,
+      height: 40,
+      contactSheet: { count: 3 },
+      range: [0, 40],
+    })
+    expect(sheet.sheet?.normalization).toBe('shared')
+    expect(sheet.sheet?.cells.map((cell) => cell.label)).toEqual(['shift=0', 'shift=2', 'shift=3'])
+    expect(sheet.sheet?.cells[1]?.selection.fixed).toEqual(point.selection.fixed)
+    const stack = `${fixtures}channels.lif`
+    expect(await readPoint(stack, { x: 2, y: 1, at: { z: 1 }, channel: 2 })).toMatchObject({
+      value: 112.25,
+    })
+    await expect(preview(`${fixtures}positions.ome.tif`)).rejects.toMatchObject({
+      inspection: { code: 'CHOOSE_DATASET' },
+    })
+  })
+
+  it('chooses a matching overview, keeps crop coordinates and checks limits before reading a plane', async () => {
+    const path = 'tests/fixtures/cog/subifd-deflate-rotated.tif'
+    const small = await preview(path, { width: 12, height: 12 })
+    expect(small.selection?.level).toBe(1)
+    const crop = await preview(path, {
+      width: 10,
+      height: 10,
+      region: { x: 12, y: 3, width: 4, height: 3 },
+    })
+    expect(crop).toMatchObject({
+      width: 4,
+      height: 3,
+      selection: { level: 0, region: { x: 12, y: 3 } },
+    })
+    await expect(preview(path, { limits: { maxWorkingBytes: 32 } })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    await expect(preview(path, { height: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
+  it('publishes complete outputs without replacing originals or existing sidecars', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'inspect-'))
+    try {
+      const signal = new AbortController().signal
+      const source = join(dir, 'source.gsf')
+      const encoded = encodeGsf({ width: 2, height: 1, values: [1, 2] })
+      await writeFile(source, encoded)
+      const target = join(dir, 'crop.npy')
+      const select = (...args: string[]) => selectionCommand('extract', [source, ...args], signal)
+      await expect(select('--point', '1,0', '--point', '0,0')).rejects.toThrow('duplicate')
+      expect(await select('--point', '1,0')).toMatchObject({ value: 2 })
+      await symlink(source, `${target}.json`)
+      await expect(select('--output', target)).rejects.toThrow('new output')
+      const png = join(dir, 'image.png')
+      await selectionCommand('preview', ['--input', source, '--output', png], signal)
+      expect((await inspectPath(png)).image?.width).toBe(2)
+      await expect(selectionCommand('preview', [source, '--output', png], signal)).rejects.toThrow(
+        'new output',
+      )
+      expect((await readdir(dir)).sort()).toEqual(['crop.npy.json', 'image.png', 'source.gsf'])
+      expect(Uint8Array.from(await readFile(source))).toEqual(encoded)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

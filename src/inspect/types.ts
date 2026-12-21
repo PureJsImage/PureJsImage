@@ -68,6 +68,8 @@ export interface InspectedAxis {
 }
 
 export interface InspectedDataset {
+  /** Suitable short identifiers from formats that provide opaque dataset keys. */
+  readonly id?: string
   readonly index: number
   readonly width?: number
   readonly height?: number

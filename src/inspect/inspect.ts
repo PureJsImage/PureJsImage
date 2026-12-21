@@ -46,7 +46,14 @@ async function describe(opened: Opened, options: InspectionOptions) {
       const geo = await document.openDataset(item.id, options)
       if (!('scientificDataset' in geo)) throw invalidInput('Expected a geo dataset')
       datasets.push(describeDataset(geo.scientificDataset.descriptor, index, item.descriptor))
-    } else datasets.push(describeDataset(item.descriptor, index))
+    } else {
+      const opaque =
+        document.reader.id === 'purejsimage/velox-emd' && /^[0-9a-f]{32}$/iu.test(item.id)
+      datasets.push({
+        ...describeDataset(item.descriptor, index),
+        ...(opaque ? { id: item.id } : {}),
+      })
+    }
   }
   return {
     datasetCount: count,

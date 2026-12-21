@@ -1,6 +1,9 @@
 import type { ImageInput } from '../node-source.ts'
 import { inspect as inspectSource } from './inspect.ts'
+import { extract as extractSource, type PointOptions, readPoint as pointSource } from './native.ts'
 import { localInput } from './node-input.ts'
+import type { PreviewOptions } from './preview.ts'
+import type { SelectionOptions } from './selection.ts'
 import type { InspectionOptions } from './types.ts'
 
 export { InspectionError } from './inspect.ts'
@@ -18,4 +21,25 @@ export type {
 export async function inspect(input: ImageInput, options: InspectionOptions = {}) {
   const local = await localInput(input, options)
   return inspectSource(local.input, local.options)
+}
+
+export type { ExtractResult, PointOptions, PointResult } from './native.ts'
+export type { SelectedIndex, Selection, SelectionOptions } from './selection.ts'
+
+export async function readPoint(input: ImageInput, options: PointOptions) {
+  const local = await localInput(input, options)
+  return pointSource(local.input, local.options)
+}
+
+export async function extract(input: ImageInput, options: SelectionOptions = {}) {
+  const local = await localInput(input, options)
+  return extractSource(local.input, local.options)
+}
+
+export type { DisplayPolicy, PreviewOptions, PreviewPanel, PreviewResult } from './preview.ts'
+export async function preview(input: ImageInput, options: PreviewOptions = {}) {
+  const local = await localInput(input, options)
+  const { previewWithPlatform } = await import('./preview.ts')
+  const { nodePlatform } = await import('../node-platform.ts')
+  return previewWithPlatform(local.input, local.options, nodePlatform)
 }
