@@ -123,7 +123,7 @@ export async function extract(
       !Number.isSafeInteger(bytes) ||
       bytes + 4 * request.height > session.inspection.limits.maxWorkingBytes
     )
-      throw limitExceeded('The NPY selection exceeds maxWorkingBytes. Choose a smaller --region.')
+      throw limitExceeded('The NPY selection exceeds maxWorkingBytes. Choose a smaller "region".')
     const { npy, sidecar } = await exportScientificNpy(dataset, request)
     return {
       schemaVersion: 1,

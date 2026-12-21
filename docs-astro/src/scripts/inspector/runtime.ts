@@ -143,7 +143,7 @@ function initial(item: Item): Settings | undefined {
     format: inspection.image && !inspection.image.hasAlpha ? 'jpeg' : 'png',
     at,
     points,
-    ...(dataset.components?.length === 1 ? { palette: 'viridis' } : {}),
+    ...(!inspection.image && dataset.components?.length === 1 ? { palette: 'grayscale' } : {}),
     ...(level === undefined ? {} : { level }),
     ...('frame' in defaults && defaults.frame !== undefined ? { frame: defaults.frame } : {}),
   }

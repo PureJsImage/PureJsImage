@@ -160,7 +160,7 @@ It expands only the requested chunks.
 | CZI | For multiple scenes, choose a dataset such as `scene-0`. For a single scene, use `image`. Choose a level with `resolutionLevel`. At overlapping pixels the tile with the highest M index wins. | Single-file Gray8, Gray16 or Gray32Float. Raw, Zstd0 and Zstd1 tiles are supported. Compressed tiles and their decoded contents must each fit in 64 MiB. No JPEG, JPEG XR or gaps in the mosaic. |
 | ND2 | Use the recorded time, position, Z and channel axes when present. Ambiguous sequences keep a frame index. Z spacing is relative to the first slice. Time uses the first acquisition at each time point or the recorded period. | Versions 2.1 and 3.0 with unsigned 8-bit or 16-bit samples. Uncompressed files support direct reads. Lossless zlib needs `DecompressionStream` and caches the selected frame. Both compressed and decoded frames must fit in 64 MiB. |
 | LIF | Channels with the same sample type follow XML order, even when stored out of order. For mixed types, select `<memory-id>/channel/<index>`. | Byte-aligned uint8, uint16, uint32, float32 and float64. Planar and interleaved storage may include padding. No bit packing or tile stitching. |
-| NDPI | Select a focus plane and level, then request an XY region. The reader follows 64-bit offsets and reads the intersecting strips or indexed JPEG restart intervals. | Images must use top-left orientation and decrease in size within each focus plane. Separate JPEG strips need valid 16-bit JPEG dimensions. Oversized images need a baseline 4:4:4 restart index aligned to MCU rows. Indexed headers are limited to 1 MiB and spans to 16 MiB. JPEG limits apply per strip or span. |
+| NDPI | Select a focus plane and level, then request an XY region. The reader follows 64-bit offsets and reads the intersecting strips or indexed JPEG restart intervals. Each level uses its own XResolution and YResolution. The reader converts positive values in pixels per inch or centimetre to µm per pixel. An axis without a valid resolution and unit keeps pixel indices. | Images must use top-left orientation and decrease in size within each focus plane. Separate JPEG strips need valid 16-bit JPEG dimensions. Oversized images need a baseline 4:4:4 restart index aligned to MCU rows. Indexed headers are limited to 1 MiB and spans to 16 MiB. JPEG limits apply per strip or span. |
 
 The [Leica LIF example](https://purejsimage.com/scientific/ome-zarr-writing/)
 uses the unreleased stack writer. It checks channel types, spatial calibration
@@ -729,6 +729,11 @@ A native one-dimensional spectrum or profile keeps only its real axis, advertise
 other non-singleton axis, and may select a bounded `start` and `length`. Existing plane readers can
 opt into the explicit `readScientificSeriesFromPlane()` row/column adapter when that is their native
 storage boundary; applications must not add a fake singleton display axis.
+
+Use `resolveScientificAxisAtResolutionLevel(descriptor, axisId, level)` to get the
+selected level's length, coordinates, unit and calibration evidence. A level can
+supply its own `unit` and `calibration` in `axisCoordinates`. An explicit switch
+to index coordinates clears inherited physical units and evidence.
 
 Physical coordinates and `unit` remain the normalized numeric calibration. An axis may also expose
 `calibration` with a `kind`, contributing `resourceId`, stable machine-readable `locator`, and an

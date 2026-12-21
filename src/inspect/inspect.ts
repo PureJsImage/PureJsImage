@@ -60,7 +60,10 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
   const count = opened.kind === 'native' ? opened.document.datasets.length : 1
   if (start >= count) throw invalidInput('Dataset index is outside the document')
   if (opened.kind === 'image')
-    return { datasetCount: 1, ...describeImage(opened.metadata, available) }
+    return {
+      datasetCount: 1,
+      ...describeImage(opened.metadata, available, opened.native?.components),
+    }
   const { document } = opened
   const datasets: InspectedDataset[] = []
   for (let index = start; index < Math.min(count, start + pageSize); index++) {
@@ -137,12 +140,12 @@ async function prepare(
   const { signal, dataset, reader } = options
   throwIfAborted(signal)
   if (dataset !== undefined && (!Number.isSafeInteger(dataset) || dataset < 0))
-    throw invalidInput('Use a zero-based dataset index')
+    throw invalidInput('Use a zero-based index for "dataset"')
   if (
     reader !== undefined &&
     !/^(?:purejsimage\/)?(?:(?:geo|codecs)\/)?[a-z0-9-]{1,64}$/u.test(reader)
   )
-    throw invalidInput('Use a catalog reader ID')
+    throw invalidInput('Set "reader" to a catalog reader ID')
   const inferred =
     input instanceof Blob && 'name' in input && typeof input.name === 'string'
       ? ('webkitRelativePath' in input &&
@@ -208,7 +211,7 @@ async function prepare(
           datasets: [],
           reads: meter.snapshot(),
           message: count
-            ? `Choose a dataset index from 0 through ${count - 1}.`
+            ? `This file has ${count} dataset${count === 1 ? '' : 's'}. Set "dataset" to an index from 0 through ${count - 1}.`
             : 'The document has no accessible numeric datasets.',
         })
       }

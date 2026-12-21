@@ -2490,7 +2490,8 @@ const createBandRenderer = (
       ? createColorRenderPlan(jpeg, region, blockSize)
       : createRenderPlan(jpeg, region, blockSize)
   const recycled: Uint8Array[] = []
-  const bytes = region.width * (nativeChannels ?? 3) * jpeg.maximumVerticalSampling * blockSize
+  const rows = Math.min(region.height, jpeg.maximumVerticalSampling * blockSize)
+  const bytes = region.width * (nativeChannels ?? 3) * rows
   let pending: Uint8Array[] | undefined
   let pendingRow = -1
   const renderer = {

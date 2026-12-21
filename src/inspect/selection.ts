@@ -1,14 +1,18 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import type { CropOptions } from '../pipeline.ts'
+import { resolveLimits } from '../limits.ts'
+import { type CropOptions, calculateResizeDimensions } from '../pipeline.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
   type NormalizedScientificPlaneReadRequest,
+  normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
   type ScientificAxisDescriptor,
   type ScientificDataset,
 } from '../scientific/dataset.ts'
-import { axisKey, unitField, xyAxes } from './describe.ts'
+import { copyNativePlane } from '../scientific/native-plane.ts'
+import { getScientificDatasetIdentity, identifyScientificDataset } from '../scientific/reader.ts'
+import { axisKey, photoGeometry, unitField, xyAxes } from './describe.ts'
 import { InspectionError, type Session } from './inspect.ts'
 import type { InspectionOptions } from './types.ts'
 
@@ -18,7 +22,7 @@ export interface SelectionOptions extends InspectionOptions {
   readonly level?: number
   readonly frame?: number
   readonly channel?: number
-  /** Zero-based rectangle in the selected level before display transforms. */
+  /** Zero-based pixels of the displayed photo or full-resolution plane, or of an explicit level. */
   readonly region?: Readonly<CropOptions>
 }
 
@@ -34,7 +38,10 @@ export interface Selection {
   readonly level: number
   readonly axes: readonly [string, string]
   readonly fixed: readonly SelectedIndex[]
+  /** Rectangle actually read, in pixels of the reported level. */
   readonly region: Readonly<CropOptions>
+  /** Original crop when preview mapped full-resolution pixels to an overview. */
+  readonly fullResolutionRegion?: Readonly<CropOptions>
   readonly defaults: readonly string[]
 }
 
@@ -42,6 +49,7 @@ export interface NativeSelection {
   readonly dataset: ScientificDataset
   readonly request: NormalizedScientificPlaneReadRequest
   readonly selection: Selection
+  readonly previewSize?: Readonly<{ width: number; height: number }>
 }
 
 export function choose(
@@ -54,17 +62,95 @@ export function choose(
 
 export async function selectedDataset(session: Session, options: SelectionOptions) {
   const { opened } = session
-  if (opened.kind !== 'native')
+  const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
+  if (!document)
     throw unsupportedOperation(
       'Use preview for ordinary images. A numeric operation needs a native dataset.',
     )
-  const { document } = opened
   if (document.datasets.length !== 1 && options.dataset === undefined)
-    choose(session, 'CHOOSE_DATASET', 'Choose a zero-based dataset index with --dataset.')
+    choose(
+      session,
+      'CHOOSE_DATASET',
+      `This file has ${document.datasets.length} datasets. Set "dataset" to a zero-based index from 0 through ${document.datasets.length - 1}.`,
+    )
   const entry = document.datasets[options.dataset ?? 0]
   if (!entry) throw invalidInput('Dataset index is outside the document')
   const result = await document.openDataset(entry.id, options)
-  return 'scientificDataset' in result ? result.scientificDataset : result
+  const dataset = 'scientificDataset' in result ? result.scientificDataset : result
+  if (opened.kind !== 'image' || opened.codec.format !== 'tiff') return dataset
+  const frame = options.frame ?? options.at?.frame ?? 0
+  const metadata =
+    frame === 0
+      ? opened.metadata
+      : await opened.codec.metadata(opened.source, resolveLimits(), {
+          frame,
+          ...(options.signal ? { signal: options.signal } : {}),
+        })
+  if (!metadata.orientation || metadata.orientation === 1) return dataset
+  return orientedTiff(dataset, photoGeometry(metadata), session.inspection.limits.maxWorkingBytes)
+}
+
+// Expose the same displayed X/Y indices to point reads, NPY and scalar previews.
+// The native reader still decodes only the corresponding stored rectangle.
+function orientedTiff(
+  dataset: ScientificDataset,
+  geometry: ReturnType<typeof photoGeometry>,
+  budget: number,
+) {
+  const { swap, flipX, flipY } = geometry
+  const descriptor = normalizeScientificDatasetDescriptor({
+    ...dataset.descriptor,
+    levels: undefined,
+    axes: dataset.descriptor.axes.map((axis) =>
+      axis.id === 'x' || axis.id === 'y'
+        ? {
+            id: axis.id,
+            kind: 'space',
+            length: axis.id === 'x' ? geometry.width : geometry.height,
+            coordinates: { type: 'index' },
+          }
+        : axis,
+    ),
+  })
+  const channels = descriptor.components.length
+  const oriented: ScientificDataset = {
+    descriptor,
+    async *readPlane(request) {
+      const region = normalizeScientificPlaneReadRequest(descriptor, request)
+      const { x, y, width, height } = region
+      const stored = { ...region, ...geometry.stored(region) }
+      if (width === 1 && height === 1) {
+        for await (const block of dataset.readPlane(stored)) yield { ...block, x, y }
+        return
+      }
+      const stride = width * channels
+      const bytes = stride * height
+      if (2 * bytes + stride + 4 * (height + stored.height) > budget)
+        throw limitExceeded(
+          'The oriented TIFF region exceeds maxWorkingBytes. Choose a smaller region.',
+        )
+      const data = new Uint8Array(bytes)
+      await copyNativePlane(dataset, stored, data, stored.width)
+      const stepX = (swap ? stored.width : 1) * channels * (flipX ? -1 : 1)
+      const stepY = (swap ? 1 : stored.width) * channels * (flipY ? -1 : 1)
+      const first = (flipX ? (1 - width) * stepX : 0) + (flipY ? (1 - height) * stepY : 0)
+      const format = { sampleType: descriptor.sampleType, channels, planar: false }
+      for (let j = 0; j < height; j++) {
+        // Consumers may keep a block after asking for the next one.
+        const row = new Uint8Array(stride)
+        let from = first + j * stepY
+        for (let i = 0, to = 0; i < width; i++, from += stepX) {
+          for (let c = 0; c < channels; c++) row[to++] = data[from + c] ?? 0
+        }
+        yield { x, y: y + j, width, height: 1, stride, format, data: row }
+      }
+    },
+  }
+  const parent = getScientificDatasetIdentity(dataset)
+  if (!parent) return oriented
+  // Displayed and stored indices name different pixels, so caches must not mix them.
+  const datasetId = `${parent.datasetId}#orientation=${geometry.orientation}`
+  return identifyScientificDataset(oriented, Object.freeze({ ...parent, datasetId }))
 }
 
 function publicKey(descriptor: Descriptor, id: string) {
@@ -115,7 +201,7 @@ export function planeAxes(session: Session, descriptor: Descriptor, options: Sel
     choose(
       session,
       'CHOOSE_PLANE',
-      'There is no unambiguous X/Y image. Select an ordered pair with --axes or use a measurement reader.',
+      'There is no unambiguous X/Y image. Select an ordered pair with "axes" or use a measurement reader.',
     )
   return axes
 }
@@ -156,7 +242,7 @@ export function fixedChoices(
     )
   if (options.frame !== undefined)
     set(
-      available.filter((axis) => axis.id === 'frame' || axis.kind === 'time'),
+      available.filter((axis) => axis.id === 'frame' || axis.id === 'page' || axis.kind === 'time'),
       options.frame,
     )
   return { fixed, available }
@@ -164,21 +250,41 @@ export function fixedChoices(
 
 function overview(
   descriptor: Descriptor,
-  axes: readonly [string, string],
+  source: NormalizedScientificPlaneReadRequest,
   bounds: Readonly<{ width: number; height: number }>,
 ) {
-  let best = 0
-  let bestSize = Infinity
+  const { displayAxes, fixedIndices } = source
+  const baseWidth = resolveScientificAxisAtResolutionLevel(descriptor, displayAxes[0], 0).length
+  const baseHeight = resolveScientificAxisAtResolutionLevel(descriptor, displayAxes[1], 0).length
+  const target = calculateResizeDimensions(source.width, source.height, {
+    ...bounds,
+    fit: 'inside',
+    withoutEnlargement: true,
+  })
+  if (target.width === source.width && target.height === source.height) return
+  let bestSize = baseWidth * baseHeight
+  let best: (CropOptions & { resolutionLevel: number }) | undefined
   for (const { level, axisLengths } of descriptor.levels) {
-    const width = axisLengths.find((item) => item.axisId === axes[0])?.length
-    const height = axisLengths.find((item) => item.axisId === axes[1])?.length
-    if (!width || !height) continue
-    if ((width >= bounds.width || height >= bounds.height) && width * height < bestSize) {
-      best = level
-      bestSize = width * height
-    }
+    const length = (id: string) => axisLengths.find((item) => item.axisId === id)?.length ?? 0
+    const width = length(displayAxes[0])
+    const height = length(displayAxes[1])
+    if (
+      width * height >= bestSize ||
+      fixedIndices.some(({ axisId, index }) => index >= length(axisId))
+    )
+      continue
+    // Round both axes outwards. Test the actual pixel count after rounding.
+    const x = Math.floor((source.x * width) / baseWidth)
+    const y = Math.floor((source.y * height) / baseHeight)
+    const right = Math.ceil(((source.x + source.width) * width) / baseWidth)
+    const bottom = Math.ceil(((source.y + source.height) * height) / baseHeight)
+    if (right - x < target.width || bottom - y < target.height) continue
+    best = { resolutionLevel: level, x, y, width: right - x, height: bottom - y }
+    bestSize = width * height
   }
-  return best
+  if (!best) return
+  const request = normalizeScientificPlaneReadRequest(descriptor, { ...source, ...best })
+  return { request, target }
 }
 
 export function checkedRegion(region: SelectionOptions['region']) {
@@ -209,9 +315,6 @@ export function selectPlane(
   if (!options.axes) defaults.push('axes')
   if (options.level === undefined) defaults.push('level')
   if (!options.region) defaults.push('region')
-  // A crop always uses source indices unless the caller names a level.
-  const level =
-    options.level ?? (bounds && !options.region ? overview(descriptor, displayAxes, bounds) : 0)
   for (const axis of available) {
     if (fixed.has(axis.id)) continue
     const key = publicKey(descriptor, axis.id)
@@ -223,22 +326,29 @@ export function selectPlane(
       choose(
         session,
         'CHOOSE_PLANE',
-        `Select ${key} with --at ${key}=INDEX (0 to ${axis.length - 1}).`,
+        `Set "at.${key}" to an index from 0 through ${axis.length - 1}.`,
       )
     fixed.set(axis.id, 0)
     defaults.push(key)
   }
-  const request = normalizeScientificPlaneReadRequest(descriptor, {
+  const region = checkedRegion(options.region)
+  const source = normalizeScientificPlaneReadRequest(descriptor, {
     displayAxes,
     fixedIndices: Array.from(fixed, ([axisId, index]) => ({ axisId, index })),
-    resolutionLevel: level,
-    ...checkedRegion(options.region),
+    resolutionLevel: options.level ?? 0,
+    ...region,
     ...(options.signal ? { signal: options.signal } : {}),
   })
-  const { x, y, width, height } = request
+  const reduced =
+    bounds && options.level === undefined && descriptor.levels.length > 1
+      ? overview(descriptor, source, bounds)
+      : undefined
+  const request = reduced?.request ?? source
+  const { x, y, width, height, resolutionLevel: level } = request
   return {
     dataset,
     request,
+    ...(reduced && region ? { previewSize: reduced.target } : {}),
     selection: {
       dataset: options.dataset ?? 0,
       level,
@@ -247,6 +357,7 @@ export function selectPlane(
         selectedIndex(descriptor, axisId, index, level),
       ),
       region: { x, y, width, height },
+      ...(reduced && region ? { fullResolutionRegion: region } : {}),
       defaults,
     },
   }

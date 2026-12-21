@@ -1,8 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { resolveScientificAxisAtResolutionLevel } from '../src/scientific/dataset.ts'
+import {
+  numericTileRetainedBytes,
+  resolveNumericTileSource,
+  resolveNumericTileSourceReadPlan,
+} from '../src/scientific/numeric-tile.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { createNdpiReader, ndpiReader } from '../src/scientific/readers/ndpi.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
+import { ndpiPyramid } from './fixtures/ndpi.ts'
 
 const sample = (name: string) =>
   Uint8Array.from(readFileSync(`tests/fixtures/scientific-containers/${name}.ndpi`))
@@ -40,9 +47,11 @@ const pixels = async (
   return [...output]
 }
 
-const field = (bytes: Uint8Array, tag: number) => {
+const field = (bytes: Uint8Array, tag: number, ifd = 0) => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const dir = Number(view.getBigUint64(4, true))
+  let dir = Number(view.getBigUint64(4, true))
+  for (let i = 0; i < ifd; i++)
+    dir = Number(view.getBigUint64(dir + 2 + 12 * view.getUint16(dir, true), true))
   const count = view.getUint16(dir, true)
   for (let i = 0; i < count; i++) {
     const start = dir + 2 + 12 * i
@@ -53,6 +62,114 @@ const field = (bytes: Uint8Array, tag: number) => {
 }
 
 describe('Hamamatsu NDPI', () => {
+  it.each(['indexed', 'strips'])(
+    'bounds short numeric reads across %s JPEG bands',
+    async (name) => {
+      const doc = await ndpiReader.open(input(new MemorySource(sample(name))))
+      const source = resolveNumericTileSource(await doc.openDataset('image'))
+      for (const height of [1, 3, 6]) {
+        const request = {
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          x: 2,
+          y: 6,
+          width: 4,
+          height,
+        } as const
+        const plan = resolveNumericTileSourceReadPlan(source, request)
+        expect(plan.maximumEmittedTileRetainedBytes).toBe(4 * height * 3)
+        const values: number[] = []
+        for await (const tile of source.readNumericTiles(request)) {
+          try {
+            expect(numericTileRetainedBytes(tile)).toBeLessThanOrEqual(
+              plan.maximumEmittedTileRetainedBytes,
+            )
+            for (let row = 0; row < tile.height; row++)
+              values.push(Number(tile.data[row * tile.rowStrideElements]))
+          } finally {
+            tile.release()
+          }
+        }
+        const lower = name === 'indexed' ? 160 : 224
+        expect(values).toEqual([32, 32, lower, lower, lower, lower].slice(0, height))
+      }
+    },
+  )
+
+  it('keeps resolution, units and evidence with each directory after sorting levels', async () => {
+    const doc = await ndpiReader.open(input(new MemorySource(ndpiPyramid())))
+    const { descriptor } = await doc.openDataset('image')
+    for (const [id, tag, base, reduced] of [
+      ['x', 282, 10000 / 43429, (25400 * 2) / 100000],
+      ['y', 283, 10000 / 43422, 25400 / 40000],
+    ] as const) {
+      const axis = descriptor.axes.find((axis) => axis.id === id)
+      expect(axis).toMatchObject({
+        unit: 'µm',
+        coordinates: { type: 'linear', origin: 0, step: base },
+        calibration: { kind: 'derived', resourceId: 'slide', locator: `tiff:ifd:1/tag:${tag},296` },
+      })
+      expect(resolveScientificAxisAtResolutionLevel(descriptor, id, 0)).toEqual(axis)
+      expect(resolveScientificAxisAtResolutionLevel(descriptor, id, 1)).toMatchObject({
+        unit: 'µm',
+        coordinates: { type: 'linear', origin: 0, step: reduced },
+        calibration: { kind: 'derived', resourceId: 'slide', locator: `tiff:ifd:0/tag:${tag},296` },
+      })
+    }
+  })
+
+  it('reads a rational above 4 GiB and rejects a truncated value', async () => {
+    const data = ndpiPyramid()
+    const { view, entry, high } = field(data, 282, 1)
+    const offset = view.getUint32(entry + 8, true)
+    const rational = data.slice(offset, offset + 8)
+    view.setUint32(high, 1, true)
+    view.setUint32(offset, 0, true)
+    const address = 2 ** 32 + offset
+    const source: ImageSource = {
+      size: address + 8,
+      async read(start, length) {
+        if (start === address && length === 8) return rational
+        return data.subarray(start, start + length)
+      },
+    }
+    const doc = await ndpiReader.open(input(source))
+    const { descriptor } = await doc.openDataset('image')
+    expect(descriptor.axes[0]?.coordinates).toMatchObject({ step: 10000 / 43429 })
+    await expect(ndpiReader.open(input({ ...source, size: address + 7 }))).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+  })
+
+  it.each(['missing', 'zero', 'zero denominator', 'no unit', 'unitless'])(
+    'keeps %s resolution uncalibrated without borrowing another axis or level',
+    async (reason) => {
+      const data = ndpiPyramid()
+      const { view, entry } = field(data, 282)
+      const pointer = view.getUint32(entry + 8, true)
+      const unit = field(data, 296)
+      if (reason === 'missing') view.setUint16(entry, 999, true)
+      if (reason === 'zero') view.setUint32(pointer, 0, true)
+      if (reason === 'zero denominator') view.setUint32(pointer + 4, 0, true)
+      if (reason === 'no unit') view.setUint16(unit.entry, 999, true)
+      if (reason === 'unitless') view.setUint16(unit.entry + 8, 1, true)
+      // The base level lacks Y, but the reduced level may supply its own Y.
+      view.setUint16(field(data, 283, 1).entry, 999, true)
+      const doc = await ndpiReader.open(input(new MemorySource(data)))
+      const { descriptor } = await doc.openDataset('image')
+      const axis = (id: string, level: number) =>
+        resolveScientificAxisAtResolutionLevel(descriptor, id, level)
+      for (const uncalibrated of [axis('x', 1), axis('y', 0)]) {
+        expect(uncalibrated.coordinates).toEqual({ type: 'index' })
+        expect(uncalibrated.unit).toBeUndefined()
+        expect(uncalibrated.calibration).toBeUndefined()
+      }
+      expect(axis('x', 0).unit).toBe('µm')
+      if (reason === 'no unit' || reason === 'unitless') expect(axis('y', 1).unit).toBeUndefined()
+      else expect(axis('y', 1)).toMatchObject({ unit: 'µm', coordinates: { step: 0.635 } })
+    },
+  )
+
   it('crops across JPEG strips and decodes only the selected strip', async () => {
     const data = sample('strips')
     expect(await pixels(new MemorySource(data), 3, 7, 2, 3)).toEqual([32, 32, 224, 224, 224, 224])

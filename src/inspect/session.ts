@@ -38,7 +38,9 @@ export function interactive(
       dataset !== undefined &&
       (!Number.isSafeInteger(dataset) || dataset < 0 || dataset >= active.inspection.datasetCount)
     )
-      throw invalidInput('Choose an available dataset index')
+      throw invalidInput(
+        `This file has ${active.inspection.datasetCount} dataset${active.inspection.datasetCount === 1 ? '' : 's'}. Set "dataset" to an index from 0 through ${active.inspection.datasetCount - 1}.`,
+      )
     busy = true
     const session = active
     try {

@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
 import { invalidInput } from '../errors.ts'
-import { indexArgument, inputArgument, inspectionOptions, pair } from './cli.ts'
+import { cliReport, indexArgument, inputArgument, inspectionOptions, pair } from './cli.ts'
 import { scanDirectory, scanToFile } from './node.ts'
 
 const string = { type: 'string' } as const
@@ -39,7 +39,8 @@ export async function scanCommand(args: string[], signal: AbortSignal) {
   if (!values.output) {
     if ([...seen].some((name) => !['input', 'limits', 'strict'].includes(name)))
       throw invalidInput('Use --output FILE.json to save scan results')
-    return scanDirectory(directory, common)
+    const inventory = await scanDirectory(directory, common)
+    return { ...inventory, entries: inventory.entries.map(cliReport) }
   }
   if (values.width !== undefined && !values.thumbnails && !values['contact-sheet'])
     throw invalidInput('Use --width with --thumbnails or --contact-sheet')

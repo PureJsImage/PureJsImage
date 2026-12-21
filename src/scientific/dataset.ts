@@ -87,10 +87,12 @@ export interface ScientificResolutionAxisLength {
   readonly length: number
 }
 
-/** Optional calibrated coordinates that replace one base axis at a resolution level. */
+/** Level coordinates inherit the base axis calibration unless replaced or reset to indices. */
 export interface ScientificResolutionAxisCoordinates {
   readonly axisId: string
   readonly coordinates: ScientificAxisCoordinates
+  readonly unit?: string
+  readonly calibration?: ScientificCalibrationEvidenceSet
 }
 
 /** Six-parameter two-dimensional affine: x' = a*x + b*y + c, y' = d*x + e*y + f. */
@@ -560,6 +562,25 @@ const normalizeCalibrationEvidenceSet = (
   return Object.freeze(contributors)
 }
 
+const normalizeAxisCoordinates = (
+  input: UnknownRecord,
+  length: number,
+  mode: ParseMode,
+  label: string,
+) => {
+  const unit = optionalString(input.unit, `${label}.unit`)
+  const coordinates = normalizeCoordinates(input.coordinates, length, mode, `${label}.coordinates`)
+  const calibration =
+    input.calibration === undefined
+      ? undefined
+      : normalizeCalibrationEvidenceSet(input.calibration, `${label}.calibration`)
+  return {
+    coordinates,
+    ...(unit === undefined ? {} : { unit }),
+    ...(calibration === undefined ? {} : { calibration }),
+  }
+}
+
 const normalizeAxis = (
   value: unknown,
   index: number,
@@ -576,12 +597,7 @@ const normalizeAxis = (
   const name = optionalString(input.name, `${label}.name`)
   const kind = enumValue(input.kind, axisKinds, `${label}.kind`)
   const length = positiveInteger(input.length, `${label}.length`)
-  const unit = optionalString(input.unit, `${label}.unit`)
-  const coordinates = normalizeCoordinates(input.coordinates, length, mode, `${label}.coordinates`)
-  const calibration =
-    input.calibration === undefined
-      ? undefined
-      : normalizeCalibrationEvidenceSet(input.calibration, `${label}.calibration`)
+  const { coordinates, ...calibration } = normalizeAxisCoordinates(input, length, mode, label)
   const entries =
     input.entries === undefined
       ? undefined
@@ -592,8 +608,7 @@ const normalizeAxis = (
     length,
     coordinates,
     ...(name === undefined ? {} : { name }),
-    ...(unit === undefined ? {} : { unit }),
-    ...(calibration === undefined ? {} : { calibration }),
+    ...calibration,
     ...(entries === undefined ? {} : { entries }),
   })
 }
@@ -890,7 +905,7 @@ const normalizeLevels = (
     let axisCoordinates: readonly ScientificResolutionAxisCoordinates[] | undefined
     if (levelInput.axisCoordinates !== undefined) {
       const coordinateInputs = arrayValue(levelInput.axisCoordinates, `${label}.axisCoordinates`)
-      const coordinatesByAxis = new Map<string, ScientificAxisCoordinates>()
+      const coordinatesByAxis = new Map<string, ScientificResolutionAxisCoordinates>()
       for (
         let coordinateIndex = 0;
         coordinateIndex < coordinateInputs.length;
@@ -898,7 +913,7 @@ const normalizeLevels = (
       ) {
         const coordinateLabel = `${label}.axisCoordinates[${coordinateIndex}]`
         const coordinateInput = recordValue(coordinateInputs[coordinateIndex], coordinateLabel)
-        onlyKeys(coordinateInput, ['axisId', 'coordinates'], coordinateLabel)
+        onlyKeys(coordinateInput, ['axisId', 'coordinates', 'unit', 'calibration'], coordinateLabel)
         const axisId = requiredString(coordinateInput.axisId, `${coordinateLabel}.axisId`)
         if (!axisById.has(axisId))
           throw invalidInput(`${coordinateLabel} names unknown axis ${axisId}`)
@@ -908,20 +923,13 @@ const normalizeLevels = (
         if (length === undefined) throw invalidInput(`${label} is missing axis ${axisId}`)
         coordinatesByAxis.set(
           axisId,
-          normalizeCoordinates(
-            coordinateInput.coordinates,
-            length,
-            mode,
-            `${coordinateLabel}.coordinates`,
-          ),
+          Object.freeze({
+            axisId,
+            ...normalizeAxisCoordinates(coordinateInput, length, mode, coordinateLabel),
+          }),
         )
       }
-      axisCoordinates = Object.freeze(
-        axes.flatMap((axis) => {
-          const coordinates = coordinatesByAxis.get(axis.id)
-          return coordinates === undefined ? [] : [Object.freeze({ axisId: axis.id, coordinates })]
-        }),
-      )
+      axisCoordinates = Object.freeze(axes.flatMap((axis) => coordinatesByAxis.get(axis.id) ?? []))
     }
     for (const axis of axes) {
       const length = lengths.get(axis.id)
@@ -1239,9 +1247,8 @@ export const resolveScientificAxisAtResolutionLevel = (
   const length = selected.axisLengths.find((axis) => axis.axisId === axisId)?.length
   if (length === undefined)
     throw invalidInput(`Scientific resolution level ${level} omits axis ${axisId}`)
-  const coordinates =
-    selected.axisCoordinates?.find((axis) => axis.axisId === axisId)?.coordinates ??
-    base.coordinates
+  const override = selected.axisCoordinates?.find((axis) => axis.axisId === axisId)
+  const coordinates = override?.coordinates ?? base.coordinates
   if (
     coordinates.type !== 'index' &&
     coordinates.type !== 'linear' &&
@@ -1251,11 +1258,21 @@ export const resolveScientificAxisAtResolutionLevel = (
       `Scientific resolution level ${level} coordinates do not match axis ${axisId}`,
     )
   }
-  const { entries, ...baseWithoutEntries } = base
+  const { entries, unit, calibration, ...identity } = base
+  // A level with its own unit, or without the base calibration, must not inherit the base scale.
+  const inherited =
+    override?.unit === undefined &&
+    (coordinates.type !== 'index' || base.coordinates.type === 'index')
+      ? { unit, calibration }
+      : undefined
+  const levelUnit = override?.unit ?? inherited?.unit
+  const levelCalibration = override?.calibration ?? inherited?.calibration
   return Object.freeze({
-    ...baseWithoutEntries,
+    ...identity,
     length,
     coordinates,
+    ...(levelUnit === undefined ? {} : { unit: levelUnit }),
+    ...(levelCalibration === undefined ? {} : { calibration: levelCalibration }),
     ...(entries === undefined || entries.length !== length ? {} : { entries }),
   })
 }

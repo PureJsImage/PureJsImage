@@ -22,6 +22,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Read short JPEG regions within the planned tile memory limit, including
+  Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
+  pixel spacing in µm when the TIFF resolution tags specify a physical unit.
 - Preserve ENVI map coordinates in inspection. Refuse a rotated map in the
   geographic reader and keep scientific pixel access available.
 - Read compact Keysight MI images with 16-bit or 32-bit topography.

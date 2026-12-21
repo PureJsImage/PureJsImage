@@ -924,7 +924,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "pyramid"
     ],
     "directRangeReads": false,
-    "boundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Images must use top-left orientation and decrease in size within each focus plane. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB."
+    "boundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Each level reports X and Y spacing in µm for axes with a positive TIFF resolution in pixels per inch or centimetre. Other axes use pixel indices. Images must use top-left orientation and decrease in size within each focus plane. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB."
   },
   {
     "id": "purejsimage/bdv",

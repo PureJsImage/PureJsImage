@@ -1,7 +1,14 @@
 import { parseArgs } from 'node:util'
 import { invalidInput } from '../errors.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
-import { indexArgument, inputArgument, inspectionOptions, pair } from './cli.ts'
+import {
+  cliReport,
+  commandInput,
+  indexArgument,
+  inputArgument,
+  inspectionOptions,
+  pair,
+} from './cli.ts'
 import { extract, InspectionError, preview, readPoint } from './node.ts'
 import { writeNewFiles } from './output.ts'
 import type { SelectionOptions } from './selection.ts'
@@ -86,7 +93,7 @@ export async function selectionCommand(
 ) {
   const { positionals, tokens, values } = argumentsFor(args)
   if (positionals.length > 1) throw invalidInput('Supply one input')
-  const path = inputArgument(positionals[0], values.input)
+  const input = commandInput(inputArgument(positionals[0], values.input))
   const accepted = new Set([
     'input',
     'output',
@@ -129,7 +136,7 @@ export async function selectionCommand(
       if (output !== undefined || values.region !== undefined)
         throw invalidInput('Use --point without --output or --region')
       const [x, y] = pair(values.point, 'point')
-      return await readPoint(path, {
+      return await readPoint(input, {
         ...selection,
         x: indexArgument(x, '--point'),
         y: indexArgument(y, '--point'),
@@ -138,7 +145,7 @@ export async function selectionCommand(
     if (!output || output.length > 1024) throw invalidInput('Supply a short --output path')
     if (action === 'extract') {
       if (!/\.npy$/iu.test(output)) throw invalidInput('Choose a new .npy file')
-      const { npy, sidecar, ...result } = await extract(path, selection)
+      const { npy, sidecar, ...result } = await extract(input, selection)
       const json = `${output}.json`
       await writeNewFiles(
         [
@@ -150,7 +157,7 @@ export async function selectionCommand(
       return { ...result, output, sidecar: json, byteLength: npy.length }
     }
     if (!/\.(?:png|jpe?g)$/iu.test(output)) throw invalidInput('Choose a new .png or .jpg file')
-    const { bytes, ...result } = await preview(path, {
+    const { bytes, ...result } = await preview(input, {
       ...selection,
       format: /\.png$/iu.test(output) ? 'png' : 'jpeg',
       ...(values.width !== undefined ? { width: indexArgument(values.width, '--width') } : {}),
@@ -174,7 +181,7 @@ export async function selectionCommand(
     await writeNewFiles([{ path: output, data: bytes }], signal)
     return { ...result, output, byteLength: bytes.length }
   } catch (error) {
-    if (error instanceof InspectionError) return error.inspection
+    if (error instanceof InspectionError) return cliReport(error.inspection)
     throw error
   }
 }

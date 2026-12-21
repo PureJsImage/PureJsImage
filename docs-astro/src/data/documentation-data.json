@@ -215,24 +215,24 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 246017,
-      "gzipBytes": 304593,
-      "minifiedBytes": 983929
+      "brotliBytes": 246178,
+      "gzipBytes": 304677,
+      "minifiedBytes": 984218
     },
     "allReaders": {
-      "brotliBytes": 480377,
-      "gzipBytes": 610403,
-      "minifiedBytes": 1931050
+      "brotliBytes": 480897,
+      "gzipBytes": 610671,
+      "minifiedBytes": 1931834
     },
     "allStableCodecs": {
-      "brotliBytes": 523181,
-      "gzipBytes": 651521,
-      "minifiedBytes": 1809876
+      "brotliBytes": 523583,
+      "gzipBytes": 651528,
+      "minifiedBytes": 1809899
     },
     "commonWebCodecs": {
-      "brotliBytes": 301015,
-      "gzipBytes": 365445,
-      "minifiedBytes": 958395
+      "brotliBytes": 301208,
+      "gzipBytes": 365453,
+      "minifiedBytes": 958418
     },
     "core": {
       "brotliBytes": 9863,
@@ -240,19 +240,19 @@
       "minifiedBytes": 28834
     },
     "geoPlatform": {
-      "brotliBytes": 37535,
-      "gzipBytes": 43912,
-      "minifiedBytes": 155625
+      "brotliBytes": 37590,
+      "gzipBytes": 43988,
+      "minifiedBytes": 155891
     },
     "installedPackage": {
-      "bytes": 15309900,
+      "bytes": 15342335,
       "productionPackageCount": 1
     },
     "packageVersion": "0.28.0",
     "scientificPlatform": {
-      "brotliBytes": 76341,
-      "gzipBytes": 89687,
-      "minifiedBytes": 273489
+      "brotliBytes": 76439,
+      "gzipBytes": 89792,
+      "minifiedBytes": 273755
     }
   },
   "ordinary": {
@@ -1378,7 +1378,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/ndpi",
       "resourceModel": "single",
-      "supportBoundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Images must use top-left orientation and decrease in size within each focus plane. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB."
+      "supportBoundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Each level reports X and Y spacing in µm for axes with a positive TIFF resolution in pixels per inch or centimetre. Other axes use pixel indices. Images must use top-left orientation and decrease in size within each focus plane. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB."
     },
     {
       "benchmarkCoverage": {

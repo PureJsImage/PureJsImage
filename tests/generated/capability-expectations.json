@@ -1440,7 +1440,8 @@
       "evidence": [
         "tests/scientific-containers.test.ts",
         "browser-tests/scientific.pw.ts",
-        "tests/scientific-ndpi.test.ts"
+        "tests/scientific-ndpi.test.ts",
+        "browser-tests/scientific-ndpi.pw.ts"
       ],
       "fixtures": [
         "tests/fixtures/scientific-containers/slide.ndpi",

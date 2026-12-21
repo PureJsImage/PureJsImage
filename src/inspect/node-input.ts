@@ -5,7 +5,7 @@ import { invalidInput } from '../errors.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
 import type { ScientificCompanionResolver } from '../scientific/reader.ts'
 import { storeRoots } from './collection.ts'
-import { relativeName } from './source.ts'
+import { inspectionInput, relativeName } from './source.ts'
 import type { InspectionOptions } from './types.ts'
 
 export function missing(error: unknown) {
@@ -59,9 +59,11 @@ export function pathResolver(directory: string, primary: string): ScientificComp
   }
 }
 
-export async function localInput<T extends InspectionOptions>(input: ImageInput, options: T) {
-  if (typeof input !== 'string') return { input, options }
+export async function localInput<T extends InspectionOptions>(input: ImageInput | URL, options: T) {
+  if (typeof input !== 'string') return inspectionInput(input, options)
   throwIfAborted(options.signal)
+  if (/^https?:\/\//iu.test(input))
+    throw invalidInput('Strings are file paths. Pass new URL(...) to inspect an HTTP or HTTPS URL.')
   if (!input) throw invalidInput('Select an input file')
   let path = resolve(input)
   await checkDirectory(dirname(path))

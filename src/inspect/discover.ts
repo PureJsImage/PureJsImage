@@ -16,7 +16,8 @@ import {
   type ScientificReaderDescriptor,
   ScientificReaderRegistry,
 } from '../scientific/reader.ts'
-import type { ImageSource } from '../source.ts'
+import { type ImageSource, readExactly } from '../source.ts'
+import type { TiffDirectory } from '../tiff/types.ts'
 import { geoCandidates } from './geo.generated.ts'
 import type { Inspection, InspectionLimits } from './types.ts'
 
@@ -27,9 +28,15 @@ export interface PhotoMetadata extends ImageMetadata {
   readonly unsupportedPreview?: string
 }
 
-export type Opened =
-  | { kind: 'image'; metadata: PhotoMetadata; codec: ImageCodec; source: ImageSource }
-  | { kind: 'native'; document: ScientificDocument | GeoRasterDocument }
+interface Photo {
+  kind: 'image'
+  metadata: PhotoMetadata
+  codec: ImageCodec
+  source: ImageSource
+  native?: { reader: string; components: number; open: () => Promise<ScientificDocument> }
+}
+
+export type Opened = Photo | { kind: 'native'; document: ScientificDocument | GeoRasterDocument }
 
 export interface Discovery {
   limits: Required<InspectionLimits>
@@ -42,6 +49,10 @@ async function imageCodec(format: string): Promise<ImageCodec | undefined> {
   switch (format) {
     case 'jpeg':
       return (await import('../codec-entries/jpeg.ts')).jpegCodec
+    case 'tiff':
+      return (await import('../codec-entries/tiff.ts')).tiffCodec
+    case 'jp2':
+      return (await import('../codec-entries/jpeg2000.ts')).jpeg2000Codec
     case 'jpegxl':
       return (await import('../codec-entries/jpegxl.ts')).jpegxlCodec
     case 'png':
@@ -74,17 +85,21 @@ async function image(
   header: Uint8Array,
   state: Discovery,
   codec: ImageCodec,
-): Promise<Opened> {
+): Promise<Photo> {
   const { source } = context.primary
-  const limits = resolveLimits(state.limits)
+  // For dual-purpose files the canvas limits apply to preview. They must
+  // not prevent a native point or region read from the same document.
+  const dual = codec.format === 'tiff' || codec.format === 'jp2'
+  const limits = resolveLimits(dual ? { maxInputBytes: state.limits.maxInputBytes } : state.limits)
   validateInputSize(source.size, limits)
   if (header.length < codec.minimumBytes || !codec.detect(header))
     throw invalidInput('Invalid image signature')
-  state.selected ??= {
-    id: `purejsimage/codecs/${codec.format}`,
-    format: state.recognized?.name ?? codec.format,
-    version: '1',
-  }
+  if (!state.selected || dual)
+    state.selected = {
+      id: `purejsimage/codecs/${codec.format}`,
+      format: state.recognized?.name ?? codec.format,
+      version: '1',
+    }
   const options = context.signal ? { signal: context.signal } : {}
   if (codec.format === 'jpegxl') {
     const { jpegXlMetadata } = await import('./jpegxl.ts')
@@ -177,6 +192,148 @@ async function geoByHint(context: ScientificOpenContext, state: Discovery, exten
   if (best) return openGeo(best, context, state)
 }
 
+function picturePage(page: TiffDirectory) {
+  const { photometric, samplesPerPixel, bitsPerSample, sampleFormats } = page
+  // Retain the scientific scale for byte gray and RGB(A). For indexed,
+  // packed and other color models, plain scan DPI need not block display.
+  const scaled =
+    bitsPerSample[0] === 8 &&
+    ((photometric <= 1 && samplesPerPixel === 1) || photometric === 2) &&
+    (page.getTagInfo?.(282) || page.getTagInfo?.(283))
+  return (
+    !scaled &&
+    !page.subIfds.length &&
+    bitsPerSample.every((bits) => bits < 16) &&
+    sampleFormats.every((format) => format === 1) &&
+    ((photometric <= 1 && samplesPerPixel <= 2) ||
+      (photometric === 2 && (samplesPerPixel === 3 || samplesPerPixel === 4)) ||
+      (photometric === 3 && samplesPerPixel === 1) ||
+      (photometric === 5 && samplesPerPixel === 4) ||
+      ((photometric === 6 || photometric === 8) && samplesPerPixel === 3)) &&
+    ![286, 287, 33550, 33922, 34264, 34735, 34736, 34737, 42112, 42113, 50844].some((tag) =>
+      page.getTagInfo?.(tag),
+    )
+  )
+}
+
+async function tiffPicture(
+  context: ScientificOpenContext,
+  header: Uint8Array,
+  state: Discovery,
+  open: () => Promise<ScientificDocument>,
+): Promise<Opened> {
+  const { tiffCodec, openTiffDocument, createTiffProfileRegistry, defaultTiffCalibrationProfiles } =
+    await import('../codec-entries/tiff.ts')
+  let document: ScientificDocument
+  try {
+    document = await open()
+  } catch (error) {
+    // The raster reader cannot represent packed samples. Check the directories
+    // before falling back so a failed stack or map never becomes a plain photo.
+    if (!(error instanceof ImageError) || error.code !== 'UNSUPPORTED_OPERATION') throw error
+    const tiff = await openTiffDocument(
+      context.primary.source,
+      context.signal ? { signal: context.signal } : {},
+    )
+    if (!tiff.topLevelDirectories.every(picturePage)) throw error
+    const profiles = createTiffProfileRegistry(defaultTiffCalibrationProfiles)
+    const { matches, failures } = await profiles.detect(tiff)
+    if (failures.length || matches.some(({ id }) => id !== 'standard-tiff-calibration')) throw error
+    return image(context, header, state, tiffCodec)
+  }
+  const { getTiffScientificDocumentBridge } = await import('../scientific/readers/tiff-bridge.ts')
+  const pages = getTiffScientificDocumentBridge(document)?.document.topLevelDirectories
+  const descriptor = document.datasets[0]?.descriptor
+  if (
+    document.datasets.length !== 1 ||
+    !descriptor ||
+    !pages?.every(picturePage) ||
+    descriptor.levels.length !== 1 ||
+    descriptor.spatialReference ||
+    descriptor.axes.some((axis) => !['x', 'y', 'page'].includes(axis.id)) ||
+    (document.metadata.calibrationProfile &&
+      document.metadata.calibrationProfile !== 'standard-tiff-calibration') ||
+    document.metadata.calibrationWarning ||
+    document.metadata.calibrationDetectionFailures ||
+    (pages[0]?.photometric !== 5 &&
+      [2, 4].includes(descriptor.components.length) &&
+      descriptor.components.at(-1)?.kind !== 'alpha')
+  )
+    return { kind: 'native', document }
+  const reader = state.selected
+  let photo: Photo
+  try {
+    photo = await image(context, header, state, tiffCodec)
+  } catch (error) {
+    // Color metadata (for example a missing palette) can be unreadable
+    // even when the native samples are intact.
+    throwIfAborted(context.signal)
+    if (!(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED') throw error
+    if (reader) state.selected = reader
+    return { kind: 'native', document }
+  }
+  for (const page of pages) {
+    // JPEG decoders expand chroma. In byte strips or tiles, the raster
+    // reader requires a complete YCbCr triple per pixel (TIFF defaults to 2x2).
+    if (page.photometric !== 6 || [6, 7, 33003, 33005].includes(page.compression)) continue
+    const sampling = await page.getTag(530, { maxBytes: 8 })
+    if (sampling?.kind !== 'numbers' || sampling.values[0] !== 1 || sampling.values[1] !== 1)
+      return photo
+  }
+  photo.native = {
+    reader: document.reader.id,
+    components: descriptor.components.length,
+    open: async () => document,
+  }
+  return photo
+}
+
+const geoJp2Id = [
+  0xb1, 0x4b, 0xf8, 0xbd, 0x08, 0x3d, 0x4b, 0x43, 0xa5, 0xae, 0x8c, 0xd7, 0xd5, 0xa6, 0xce, 0x03,
+]
+
+async function jp2Picture(context: ScientificOpenContext) {
+  const { source, name } = context.primary
+  const { describeContainer } = await import('../codecs/jpeg2000-metadata.ts')
+  const container = await describeContainer(source, resolveLimits())
+  if (
+    container.captureResolution ||
+    container.signed.some(Boolean) ||
+    container.bitDepths.some((bits) => bits > 8) ||
+    (!container.palette && container.colorSpace === 'sycc')
+  )
+    return false
+  if (name && /\.jp2$/iu.test(name)) {
+    for (const suffix of ['.j2w', '.jp2w', '.wld']) {
+      const member = await context.companions?.resolve(
+        { kind: 'relative-name', name: name.slice(0, -4) + suffix },
+        context.signal ? { signal: context.signal } : {},
+      )
+      if (member) return false
+    }
+  }
+  // GeoJP2 and GMLJP2 carry map information outside the image header.
+  const { createIsobmffReader } = await import('../codecs/isobmff.ts')
+  const reader = createIsobmffReader(source, 'JP2')
+  for (const box of await reader.boxes(0, source.size)) {
+    if (box.type === 'uuid') {
+      const id = await readExactly(source, box.contentStart - 16, 16)
+      if (id.every((v, i) => geoJp2Id[i] === v)) return false
+    }
+    if (box.type === 'asoc') {
+      for (const child of await reader.boxes(box.contentStart, box.end)) {
+        if (
+          child.type === 'lbl ' &&
+          child.end - child.contentStart >= 8 &&
+          new TextDecoder().decode(await readExactly(source, child.contentStart, 8)) === 'gml.data'
+        )
+          return false
+      }
+    }
+  }
+  return true
+}
+
 export async function discover(
   context: ScientificOpenContext,
   header: Uint8Array,
@@ -245,10 +402,23 @@ export async function discover(
   }
   // Avoid constructing a decoder (or opening every frame) for a metadata query.
   if (codec) return image(context, header, state, codec)
-  const fallback = await imageCodec(reader.id.replace(/^purejsimage\//u, ''))
-  if (fallback) return image(context, header, state, fallback)
-  const document = await registry.open({ ...context, readerId: reader.id })
-  return { kind: 'native', document }
+  const open = () => registry.open({ ...context, readerId: reader.id })
+  if (reader.id === 'purejsimage/tiff') {
+    if (!readerId) return tiffPicture(context, header, state, open)
+  } else if (reader.id === 'purejsimage/jp2') {
+    // Opening the scientific adapter reads the entire codestream. Defer
+    // that work until an operation actually requests native samples.
+    if (!readerId && (await jp2Picture(context))) {
+      const { jpeg2000Codec } = await import('../codec-entries/jpeg2000.ts')
+      const photo = await image(context, header, state, jpeg2000Codec)
+      photo.native = { reader: reader.id, components: photo.metadata.channels ?? 1, open }
+      return photo
+    }
+  } else {
+    const fallback = await imageCodec(reader.id.replace(/^purejsimage\//u, ''))
+    if (fallback) return image(context, header, state, fallback)
+  }
+  return { kind: 'native', document: await open() }
 }
 
 // Reader messages can include filenames or arbitrary data. Report only known constraint names.
@@ -265,7 +435,7 @@ function limitMessage(error: ImageError, state: Discovery) {
   if (fixed)
     return `The image exceeds ${fixed[1]} (${fixed[2]}). Use a smaller source or a shorter animation.`
   if (state.selected?.id === 'purejsimage/ptu')
-    return 'Opening PTU indexes every record. Review maxMetadataBytes and maxMetadataReads in --limits, or choose a smaller input.'
+    return 'Opening PTU indexes every record. Review maxMetadataBytes and maxMetadataReads in "limits", or choose a smaller input.'
   if (error.message.startsWith('Measurement metadata')) {
     const key = error.message.includes('read count') ? 'maxMetadataReads' : 'maxMetadataBytes'
     return `Reading the header exceeds ${key} (${state.limits[key]}). Specify a reader or raise ${key} in limits.`
@@ -304,7 +474,7 @@ export function failure(error: unknown, state: Discovery) {
     return {
       status: 'ambiguous',
       code: 'CHOOSE_READER',
-      message: 'Choose one of the candidate readers explicitly with --reader.',
+      message: 'Choose one of the candidate readers explicitly with "reader".',
     } as const
   }
   if (
