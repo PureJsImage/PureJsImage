@@ -22,6 +22,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Preserve ENVI map coordinates in inspection. Refuse a rotated map in the
+  geographic reader and keep scientific pixel access available.
 - Read compact Keysight MI images with 16-bit or 32-bit topography.
   Report index coordinates when the header omits lateral calibration.
 - Read NEXRAD message 31 sweeps with the 52-byte version 3 volume block.

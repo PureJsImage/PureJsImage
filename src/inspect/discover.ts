@@ -207,7 +207,9 @@ export function failure(error: unknown, state: Discovery) {
       status: 'limit-exceeded',
       code: error.code,
       message:
-        'A reader or read budget was exceeded. Try an explicit reader or a smaller selection.',
+        state.selected?.id === 'purejsimage/ptu'
+          ? 'Opening PTU indexes every record. Review the file size and the metadata byte budget in --limits, or choose a smaller input.'
+          : 'A reader or read budget was exceeded. Try an explicit reader or a smaller selection.',
     } as const
   if (/ambiguous|multiple .*companion/iu.test(error.message)) {
     if (/companion|sibling/iu.test(error.message))

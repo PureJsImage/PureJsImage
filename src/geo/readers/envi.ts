@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedFormat } from '../../errors.ts'
+import { invalidInput } from '../../errors.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import type {
   ScientificDocument,
@@ -9,14 +9,10 @@ import type {
   ScientificResource,
 } from '../../scientific/reader.ts'
 import { enviReader } from '../../scientific/readers/envi.ts'
-import type {
-  GeoAffineTransform,
-  GeoBandDescriptor,
-  GeoMetadataObject,
-  GeoSpatialReference,
-} from '../contracts.ts'
+import type { GeoBandDescriptor, GeoMetadataObject, GeoSpatialReference } from '../contracts.ts'
 import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contracts.ts'
 import { geoCoordinateSystemTypeFromWkt } from '../crs.ts'
+import { coordinateType, type EnviMapInfo, list, parseMapInfo } from '../envi-map.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
 
@@ -34,75 +30,6 @@ export const geoEnviReaderDescriptor: ScientificReaderDescriptor = Object.freeze
   }),
 })
 
-interface EnviMapInfo {
-  readonly projection: string
-  readonly referenceX: number
-  readonly referenceY: number
-  readonly mapX: number
-  readonly mapY: number
-  readonly pixelX: number
-  readonly pixelY: number
-  readonly extras: readonly string[]
-  readonly pixelToWorld: GeoAffineTransform
-}
-
-const list = (value: string): readonly string[] =>
-  Object.freeze(
-    value
-      .replace(/^\s*\{/u, '')
-      .replace(/\}\s*$/u, '')
-      .split(',')
-      .map((entry) => entry.trim()),
-  )
-
-const finite = (value: string | undefined, label: string): number => {
-  const result = Number(value)
-  if (value === undefined || value.length === 0 || !Number.isFinite(result)) {
-    throw invalidInput(`ENVI map info ${label} must be finite`)
-  }
-  return result
-}
-
-const parseMapInfo = (value: string | undefined): EnviMapInfo => {
-  if (value === undefined) throw unsupportedFormat('ENVI header has no map info georeferencing')
-  const values = list(value)
-  if (values.length < 7) throw invalidInput('ENVI map info requires at least seven values')
-  const projection = values[0]
-  if (projection === undefined || projection.length === 0) {
-    throw invalidInput('ENVI map info projection name is empty')
-  }
-  const referenceX = finite(values[1], 'reference pixel X')
-  const referenceY = finite(values[2], 'reference pixel Y')
-  const mapX = finite(values[3], 'map X')
-  const mapY = finite(values[4], 'map Y')
-  const pixelX = finite(values[5], 'pixel size X')
-  const pixelY = finite(values[6], 'pixel size Y')
-  if (referenceX <= 0 || referenceY <= 0 || pixelX <= 0 || pixelY <= 0) {
-    throw invalidInput('ENVI map info reference pixels and pixel sizes must be positive')
-  }
-  // ENVI map info (1, 1) is the upper-left corner of the first pixel.
-  const column = referenceX - 1
-  const row = referenceY - 1
-  return Object.freeze({
-    projection,
-    referenceX,
-    referenceY,
-    mapX,
-    mapY,
-    pixelX,
-    pixelY,
-    extras: Object.freeze(values.slice(7)),
-    pixelToWorld: Object.freeze([
-      pixelX,
-      0,
-      mapX - column * pixelX,
-      0,
-      -pixelY,
-      mapY + row * pixelY,
-    ] as const),
-  })
-}
-
 const extraValue = (map: EnviMapInfo, name: string): string | undefined => {
   const prefix = `${name.toLowerCase()}=`
   return map.extras
@@ -110,13 +37,6 @@ const extraValue = (map: EnviMapInfo, name: string): string | undefined => {
     ?.slice(prefix.length)
     .trim()
 }
-
-const coordinateType = (projection: string): GeoSpatialReference['coordinateSystemType'] =>
-  /geographic|lat\s*\/?\s*lon|longitude/u.test(projection.toLowerCase())
-    ? 'geographic'
-    : /utm|projection|state plane/u.test(projection.toLowerCase())
-      ? 'projected'
-      : 'unknown'
 
 const wktAuthority = (wkt: string | undefined): readonly [string, string] | undefined => {
   if (wkt === undefined) return undefined

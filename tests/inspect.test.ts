@@ -121,9 +121,47 @@ describe('portable file inspection', () => {
       last: 600,
     })
     expect(ready.datasets[0]?.axes[2]?.unit).toBeUndefined()
+    expect(ready.datasets[0]?.spatialReference).toBeUndefined()
+    const mapped = (extra: string) =>
+      new File(
+        [header, `map info = {Geographic Lat/Lon, 1, 1, -120, 45, 0.01, 0.01, WGS-84${extra}}\n`],
+        header.name,
+      )
+    const geo = await inspect(mapped(''), { companions: [payload] })
+    expect(geo.datasets[0]?.spatialReference).toEqual({
+      kind: 'geographic',
+      pixelRegistration: 'pixel-is-area',
+      pixelToWorld: [0.01, 0, -120, 0, -0.01, 45],
+    })
+    const rotated = mapped(', rotation = 30')
+    const pixels = await inspect(rotated, { companions: [payload] })
+    expect(pixels.datasets[0]?.spatialReference).toBeUndefined()
+    expect(pixels.datasets[0]?.width).toBe(3)
+    expect(await inspect(rotated, { companions: [payload], reader: 'geo/envi' })).toMatchObject({
+      status: 'unsupported',
+    })
     expect(await inspect(header, { companions: [new File(['x'], 'pair.bin')] })).toMatchObject({
       status: 'malformed',
     })
+  })
+
+  it('recommends a bounded region for a large single-level terrain tile', async () => {
+    const source = {
+      size: 3601 * 3601 * 2,
+      async read(_offset: number, length: number) {
+        expect(length).toBeLessThanOrEqual(2048)
+        return new Uint8Array(length)
+      },
+    }
+    const result = await inspect(source, { name: 'S03E037.hgt' })
+    expect(result.next).toEqual([
+      'preview',
+      'INPUT',
+      '--region',
+      '1544,1544,512,512',
+      '--output',
+      'preview.png',
+    ])
   })
 
   it('verifies shared containers and nested stores, and never guesses a geographic reference', async () => {

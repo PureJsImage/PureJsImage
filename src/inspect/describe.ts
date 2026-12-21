@@ -1,11 +1,13 @@
 import type { ImageMetadata } from '../codec.ts'
 import type { GeoRasterDescriptor } from '../geo/contracts.ts'
+import { rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
   type ScientificAxisDescriptor,
   type ScientificNoData,
   supportsScientificPlaneRead,
 } from '../scientific/dataset.ts'
+import { fitsDisplayPlane } from './limits.ts'
 import type { InspectedAxis, InspectedDataset, Inspection } from './types.ts'
 
 const maximum = 16
@@ -191,11 +193,32 @@ export function describeImage(metadata: ImageMetadata): Pick<Inspection, 'image'
   }
 }
 
-export function nextStep(dataset: InspectedDataset, count: number, reader: string) {
+export function nextStep(
+  dataset: InspectedDataset,
+  count: number,
+  reader: string,
+  maxBytes: number,
+) {
   const args = count > 1 ? ['--dataset', String(dataset.index)] : []
   if (dataset.operations.includes('preview')) {
     const choices = dataset.axes.filter((axis) => axis.length > 1 && !/^[xy]$/iu.test(axis.id))
     for (const axis of choices) args.push('--at', `${axis.id}=0`)
+    const { width, height, sampleType, components, levels } = dataset
+    if (width && height && sampleType && components && !levels) {
+      const bytes = components.length * rasterSampleBytes(sampleType)
+      if (!fitsDisplayPlane(width, height, bytes, maxBytes)) {
+        const edge = Math.min(512, Math.floor(Math.sqrt(maxBytes / (Math.max(4, bytes) + 4))))
+        if (!edge) return { message: 'The working budget cannot hold one display sample.' }
+        const w = Math.min(edge, width)
+        const h = Math.min(edge, height)
+        const region = [Math.floor((width - w) / 2), Math.floor((height - h) / 2), w, h].join(',')
+        return {
+          next: ['preview', 'INPUT', ...args, '--region', region, '--output', 'preview.png'],
+          message:
+            'The full plane exceeds the preview budget. The example selects a central region in source pixels.',
+        }
+      }
+    }
     return {
       next: ['preview', 'INPUT', ...args, '--output', 'preview.png'],
       ...(choices.length || count > 1

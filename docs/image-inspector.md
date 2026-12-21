@@ -299,6 +299,17 @@ Codec buffers, input data, runtime overhead and total process memory
 are separate. A small preview can still need a large source read.
 Output bounds are 4,096 per side and 4,194,304 pixels in total.
 
+For a single-level plane that exceeds the working budget, check the
+`--region` in `next`. This example selects a central crop explicitly.
+For a 3,601 × 3,601 SRTM tile it uses `--region 1544,1544,512,512`.
+PTU needs a full record scan even for a point. For the 56 MB hazel
+example, set `{"maxMetadataBytes":67108864}` in the limits file.
+
+ENVI inspection preserves the geographic transform for supported map
+information. It reports index coordinates when map information is
+missing or uses an unsupported rotation. Use `--reader geo/envi` to
+require a geographic interpretation.
+
 ## Tested selections
 
 These are examples checked on this branch. The discovery code considers

@@ -37,6 +37,24 @@ export class InspectionError extends ImageError {
 
 const pageSize = 8
 
+async function enviGrid(fields: unknown) {
+  if (!fields || typeof fields !== 'object' || !('map info' in fields)) return
+  const value = fields['map info']
+  if (typeof value !== 'string') return
+  const { parseMapInfo, coordinateType } = await import('../geo/envi-map.ts')
+  try {
+    const map = parseMapInfo(value)
+    return {
+      kind: coordinateType(map.projection),
+      pixelRegistration: 'pixel-is-area',
+      pixelToWorld: map.pixelToWorld,
+    }
+  } catch (error) {
+    // Keep the scientific image available even when its map cannot be interpreted.
+    if (!(error instanceof ImageError)) throw error
+  }
+}
+
 async function describe(opened: Opened, options: InspectionOptions) {
   const start = options.dataset ?? 0
   const count = opened.kind === 'native' ? opened.document.datasets.length : 1
@@ -55,11 +73,16 @@ async function describe(opened: Opened, options: InspectionOptions) {
     } else {
       const opaque =
         document.reader.id === 'purejsimage/velox-emd' && /^[0-9a-f]{32}$/iu.test(item.id)
+      const grid =
+        document.reader.id === 'purejsimage/envi'
+          ? await enviGrid(document.metadata.fields)
+          : undefined
       const cameraRole =
         document.reader.id === 'purejsimage/flir' &&
         ['thermal', 'preview', 'visible'].includes(item.id)
       datasets.push({
         ...describeDataset(item.descriptor, index),
+        ...(grid ? { spatialReference: grid } : {}),
         ...(opaque || cameraRole ? { id: item.id } : {}),
       })
     }
@@ -195,7 +218,9 @@ async function prepare(
         code: 'METADATA_OPEN',
         verified: 'metadata',
         reads: meter.snapshot(),
-        ...(first ? nextStep(first, reports.datasetCount, state.selected?.id ?? '') : {}),
+        ...(first
+          ? nextStep(first, reports.datasetCount, state.selected?.id ?? '', limits.maxWorkingBytes)
+          : {}),
         ...(Array.isArray(skipped) && skipped.length
           ? {
               status: 'partial',

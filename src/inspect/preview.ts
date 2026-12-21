@@ -16,6 +16,7 @@ import { renderScientificPlane } from '../scientific/render.ts'
 import type { ImageInput } from '../source.ts'
 import { axisKey, unitField } from './describe.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
+import { fitsDisplayPlane } from './limits.ts'
 import {
   checkedRegion,
   choose,
@@ -225,11 +226,7 @@ async function scientificImage(
   const { components, sampleType } = dataset.descriptor
   const pixelBytes = components.length * rasterSampleBytes(sampleType)
   const pixels = width * height
-  if (
-    !Number.isSafeInteger(pixels) ||
-    pixels > 4194304 ||
-    Math.max(4, pixelBytes) * pixels + height * 4 > maxBytes
-  )
+  if (!fitsDisplayPlane(width, height, pixelBytes, maxBytes))
     throw limitExceeded(
       'The selected plane exceeds the preview budget. Choose a smaller --region or an overview with --level.',
     )
