@@ -452,10 +452,11 @@ slow tests and 108 site tests across the three browser engines passed.
 In the corpus, `npm run check` passed 100 tests and validated 127 sources,
 745 cases and 43 collections. The 16-group offline comparison and optional
 photo passed again against the installed CLI.
-In the first review, nine changed test files passed 173 tests each on
-Node 22.21.1 and 24.16.0. Ten focused fast files on Node 26.15.0 with
-three workers went from 100
-tests in 12.74 s to 101 in 11.52 s. Adding the two new files to that final
+The twelve changed test files and the JPEG XL inspection suite passed
+249 tests with one optional skip on each of Node 22.21.1 and 24.16.0.
+In the first review, ten focused fast files on Node 26.15.0 with three
+workers went from 100 tests in 12.74 s to 101 in 11.52 s.
+Adding the two new files to that final
 run gave 121 in 11.82 s. The observed difference for those two files was
 0.30 s. Timing varies between runs.
 
@@ -1159,6 +1160,16 @@ inputs, including 12 MP BMP, TIFF, RGBA PNG and both WebP modes, used
 defaults. The installed CLI produced and reused seven thumbnails with
 a contact sheet. The user-facing demo folder has 23 different inputs.
 
+To exercise the compressed input limit, a separate generated 8,000 ×
+6,000 RGB noise pattern occupied 144,000,017 bytes as PPM. The existing
+libjxl 0.12 development tool encoded it as 161,388,188 bytes with
+`cjxl --distance=0 --effort=1 --modular=1 --num_threads=0`. The packed
+Node and plain browser APIs previewed both files at 480 × 360. Both
+rejected an explicit 128 MiB input limit. Node returned the 768 original
+bytes in the 16 × 16 RGB crop at (144,81) for both formats. The largest
+read in either full preview was 262,144 bytes. These disposable inputs
+and the independent encoder stay out of the package and CI.
+
 ### Website and test cost
 
 Inspection starts from one homepage link. The link top was 495 px at
@@ -1183,9 +1194,9 @@ after the default limit changes. Five new workers gave median startup
 18.9 ms and thumbnail time 94.7 ms. Each output was 35,236 bytes.
 
 The comparison starts at `c23c3d1e`. Four alternating pairs on the same
-four CPUs, after a warmup
-per build, gave a median of 3.84 s before and 4.41 s after for the
-inspection, scan, bomb and GSF suites together. One Vitest worker ran
+four CPUs, after a warmup per build, gave a median of 3.84 s before
+and 4.41 s after for the inspection, scan, bomb and GSF suites together.
+One Vitest worker ran
 29 then 32 tests. CPU time went from 5.04 to 5.80 s. Three paired runs
 of the same three Chromium tests with one worker gave medians of 6.37
 and 6.74 s. These local estimates do not measure hosted runner minutes.
@@ -1208,6 +1219,14 @@ All six registered tests passed on each of three complete WebKit runs.
 The corpus uses its original two-worker command on all three engines.
 All 108 site tests passed locally in this configuration. Python reopened
 each browser's Raman and Leica downloads and checked the values and masks.
+
+The pinned comparison passed 65 Python tests, four evaluation tests,
+eight offline cases, 29 full cases, 16 registered cases and 15 export
+experiments. The library and Python agreed on the measurements. All
+three Lab consumers resolved to the CLI's compiled tree in a temporary
+copy. A 64 MiB file stayed review-only without its full checksum. After
+`scan --strict`, cancelling that file preserved the open specimen.
+Save the inventory as `inventory.json` for the Lab file picker.
 
 ### 1. Resource limits
 
@@ -1280,7 +1299,7 @@ each browser's Raman and Leica downloads and checked the values and masks.
 
 - [x] **R6.01** Trace WebKit cursor changes under pointer, scroll and keyboard input.
 - [x] **R6.02** Fix the behavior or event synchronization in the companion site.
-- [ ] **R6.03** Pin the corpus to an immutable revision containing the correction.
+- [x] **R6.03** Pin the corpus to an immutable revision containing the correction.
 - [x] **R6.04** Keep the coordinate assertions and all three engines.
 - [x] **R6.05** Check branch rules, required checks, review threads and CodeQL.
 - [x] **R6.06** Check LabViewer CI and leave the green branch unchanged.
@@ -1294,7 +1313,7 @@ each browser's Raman and Leica downloads and checked the values and masks.
 - [x] **R7.05** Review new tests for duplication and complexity.
 - [x] **R7.06** Retain numerical, resource and regression checks.
 - [x] **R7.07** Measure the incremental test cost.
-- [ ] **R7.08** Review the local batch together before any further pushes.
+- [x] **R7.08** Review the local batch together before any further pushes.
 
 ### 8. Final review
 
@@ -1302,8 +1321,8 @@ each browser's Raman and Leica downloads and checked the values and masks.
 - [x] **R8.02** Recheck large PNG, photographs, JPEG XL and other ordinary formats there.
 - [x] **R8.03** Run the browser API in a standalone application.
 - [x] **R8.04** Recheck HeLa, apple, Leica and Velox values.
-- [ ] **R8.05** Run the affected repository checks.
+- [x] **R8.05** Run the affected repository checks.
 - [x] **R8.06** Review the rendered README and built site at two widths.
 - [x] **R8.07** Capture the revised homepage and inspector.
-- [ ] **R8.08** Update this review record and the related guides.
-- [ ] **R8.09** Inspect the final diffs and file lists against the three bases.
+- [x] **R8.08** Update this review record and the related guides.
+- [x] **R8.09** Inspect the final diffs and file lists against the three bases.
