@@ -1,0 +1,65 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_a343b8b8c6147a 68-69
+README.md
+  s_2e5ebeda0985de::t_926abba55c2a86 1962,1981
+benchmark/generated/package-metrics.json
+  s_8ba110c7209eae::t_aca497bf1e7f6f 179,1695,1698,1701,1710,1713,1716,1725,1731,1740,1746,3855,3858,3861,3900,3903,3906
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_c3474986180c10 223-225,248
+docs-astro/src/data/package-metrics.json
+  s_8ba110c7209eae::t_a7138c269fff27 179,1695,1698,1701,1710,1713,1716,1725,1731,1740,1746,3855,3858,3861,3900,3903,3906
+docs/architecture/application-platform.md
+  s_2e5ebeda0985de::t_76b673ca5d2fdc 2777
+docs/blocks.md
+  s_2e5ebeda0985de::t_b6856db3ee9641 68-72,85,194-199
+src/analysis/builtin-result-operations.ts
+  s_2e5ebeda0985de::t_99ad04414d8685 12,886-889,894-897
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_04bb57cd41a29f 5
+src/blocks/definitions.ts
+  s_2e5ebeda0985de::t_03c8a38679584a 427-429
+src/blocks/engine.ts
+  s_2e5ebeda0985de::t_a2f26e896a2bed 3,352-356,391-393,405-408
+src/blocks/grid.ts
+  s_2e5ebeda0985de::t_b03f8e970ee10b 32,65-66,71,96-99,163-165,196-200,203,232-233,243-248
+src/blocks/pieces.ts
+  s_2e5ebeda0985de::t_4a499450d6dc24 1-270
+src/inspect/inspect.ts
+  s_2e5ebeda0985de::t_4d730db2fb173c 18,131,158
+src/inspect/source.ts
+  s_2e5ebeda0985de::t_00fc66d44133bc 1-2,237-252
+src/scientific/readers/datx.ts
+  s_2e5ebeda0985de::t_e9f27ea56eaf4f 40-52,58
+tests/blocks-every-format.test.ts
+  s_2e5ebeda0985de::t_80fd2231fe2831 1-206
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_df89328252d178 104,109,112,116-171,338-444,656-668,712-758
+tests/scientific-height-fields.test.ts
+  s_2e5ebeda0985de::t_1944360cd19715 2,134,137-173
+tests/support/every-format.ts
+  s_2e5ebeda0985de::t_31513718ae1ffc 8,22,29-30,74,93,101,113,118,131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "70a29a4f7294b5ac2fa70dd80a42d59a4c7f9535",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_8ba110c7209eae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29937-f16e-7a82-a138-089ccc14edcd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
