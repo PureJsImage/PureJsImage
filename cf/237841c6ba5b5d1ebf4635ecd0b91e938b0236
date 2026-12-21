@@ -1,0 +1,77 @@
+docs-astro/src/components/OldFaithful.astro
+  s_12656f06b09b8a::t_cfe29520350094 52,59,62,87-88,91,93,102,108,117-125,127-136,140-142,148,152,154
+  s_12656f06b09b8a::t_628a67949e2ac4 14-15,18-21
+  s_12656f06b09b8a::t_06b823efe9555b 1-13,16-17,22-23,25,27-38,40-47,49-50,54-58,60-61,68-86,89-90,92,94-97,99,103-107,109-111,113-116,126,137-139,143-147,149-150,153,155-158
+  s_12656f06b09b8a::t_979fd4521706c3 64-65
+  s_12656f06b09b8a::t_1b8ed88af5ece1 24,26,39,48,51,53,63,66-67,98,100-101,112,151
+docs-astro/src/scripts/old-faithful-worker.ts
+  s_12656f06b09b8a::t_9bd6faa9e48957 1-25
+tests/package-metrics.test.ts
+  s_12656f06b09b8a::t_7ec0b04cc1ef8c 46
+  s_12656f06b09b8a::t_01df8c8a6acff5 39-40,42-43,45,47,59-67
+browser-tests/benchmark-presentation.pw.ts
+  s_12656f06b09b8a::t_01df8c8a6acff5 141-143,145-154
+docs-astro/src/pages/index.astro
+  s_12656f06b09b8a::t_7ef21790759a3f 6,10,390
+  s_12656f06b09b8a::t_979fd4521706c3 243,270
+  s_12656f06b09b8a::t_2eed567b588f23 84,108,119-120,122,128,130,134-144,146-162,177-181,194-198,212,214-215,241-242,244,259,269,271-273,296,375,378-382,394,400,402-403,414,416-419
+  s_12656f06b09b8a::t_cfe29520350094 118,145,374,392,399,401
+  s_12656f06b09b8a::t_1b8ed88af5ece1 362
+  s_12656f06b09b8a::t_45ad5983674d89 124-126,281,376-377,391,404
+README.md
+  s_12656f06b09b8a::t_7ef21790759a3f 191,201
+  s_12656f06b09b8a::t_0c07bd5c69ba1b 9,14-37,39-47,49,51,57,59,66,73,75,77,79-82,192,195,205,207-213,215-216,233,244,259
+scripts/render-capabilities.ts
+  s_12656f06b09b8a::t_8bb6f350a275b0 153-154,156-159
+docs-astro/public/demo-data/old-faithful.md
+  s_12656f06b09b8a::t_6a9269e4500e76 1-28
+browser-tests/upload-guide.pw.ts
+  s_12656f06b09b8a::t_01df8c8a6acff5 15-16,18-40,64
+CHANGELOG.md
+  s_12656f06b09b8a::t_30d06760360e73 9-10
+tests/project-contract.test.ts
+  s_12656f06b09b8a::t_01df8c8a6acff5 155-156,169-171,174-175,542-543,547-548
+docs-astro/src/components/BenchmarkGallery.astro
+  s_12656f06b09b8a::t_45ad5983674d89 20,23,77,79
+docs-astro/src/scripts/old-faithful.ts
+  s_12656f06b09b8a::t_9bd6faa9e48957 1-27,29-32,34-47,67,78-95,97-100,104-140,142-163
+  s_12656f06b09b8a::t_cfe29520350094 28,68-77,141
+  s_12656f06b09b8a::t_b75d0ad0c8d976 48-66
+  s_12656f06b09b8a::t_1b8ed88af5ece1 33,96,101-103
+docs-astro/src/components/FileExamples.astro
+  s_12656f06b09b8a::t_1b8ed88af5ece1 15-32
+  s_12656f06b09b8a::t_4a0fcf69a0d3d3 1-14,33-37,41-71
+docs-astro/src/components/FormatComparison.astro
+  s_12656f06b09b8a::t_cfe29520350094 87
+  s_12656f06b09b8a::t_7ef21790759a3f 13-14,79,86
+docs-astro/public/llms.txt
+  s_12656f06b09b8a::t_30d06760360e73 96
+browser-tests/demo.pw.ts
+  s_12656f06b09b8a::t_01df8c8a6acff5 35,39-41,56
+browser-tests/astronomy.pw.ts
+  s_12656f06b09b8a::t_01df8c8a6acff5 183,193-195
+benchmark/generated/package-metrics.json
+  s_12656f06b09b8a::t_300edac3fd6d16 179
+docs-astro/src/components/BrandIllustration.astro
+  s_12656f06b09b8a::t_b5185fd2c41b1e 73-75
+docs-astro/src/data/documentation-data.json
+  s_12656f06b09b8a::t_049eeb04329e14 248
+docs-astro/src/data/package-metrics.json
+  s_12656f06b09b8a::t_10cc8d1ebbe64f 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf237841c6ba5b5d1ebf4635ecd0b91e938b0236",
+  "prompts": {},
+  "sessions": {
+    "s_12656f06b09b8a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a295e1-0375-7872-a459-f8e2ae9b002d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
