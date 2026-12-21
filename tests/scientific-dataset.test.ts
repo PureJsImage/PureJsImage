@@ -351,6 +351,51 @@ describe('ScientificDataset descriptors', () => {
     expect(Object.isFrozen(descriptor.spatialReference?.metadata?.geotiff)).toBe(true)
   })
 
+  it.each([
+    // Four source samples become one. A point is centered on them. An area keeps its corner.
+    { pixelInterpretation: 'pixel-is-area' as const, origin: [100, 200] },
+    { pixelInterpretation: 'pixel-is-point' as const, origin: [115, 195] },
+  ])(
+    'moves the full-resolution transform to a level that declares none on a $pixelInterpretation grid',
+    ({ pixelInterpretation, origin }) => {
+      const spatialReference = {
+        crs: { kind: 'projected' as const, authority: 'EPSG', code: 32618 },
+        pixelInterpretation,
+        pixelToModel: [10, 0, 100, 0, -10, 200] as const,
+        modelToPixel: [0.1, 0, -10, 0, -0.1, 20] as const,
+        bounds: { minX: 100, minY: 140, maxX: 180, maxY: 200 },
+        noData: { kind: 'scalar' as const, value: -9999 },
+      }
+      const lengths = (y: number, x: number) => [
+        { axisId: 'latitude', length: y },
+        { axisId: 'longitude', length: x },
+      ]
+      const descriptor = normalizeScientificDatasetDescriptor(
+        descriptorInput([axis('latitude', 'space', 6), axis('longitude', 'space', 8)], {
+          spatialReference,
+          capabilities: {
+            regionReads: true,
+            resolutionLevels: true,
+            planeReads: { kind: 'any-axis-pair' },
+          },
+          levels: [
+            { level: 0, axisLengths: lengths(6, 8) },
+            { level: 1, axisLengths: lengths(3, 2) },
+          ],
+        }),
+      )
+      expect(resolveScientificDescriptorAtResolutionLevel(descriptor, 0).spatialReference).toEqual(
+        spatialReference,
+      )
+      const [x = 0, y = 0] = origin
+      expect(resolveScientificDescriptorAtResolutionLevel(descriptor, 1).spatialReference).toEqual({
+        ...spatialReference,
+        pixelToModel: [40, 0, x, 0, -20, y],
+        modelToPixel: [0.025, 0, -x / 40, 0, -0.05, y / 20],
+      })
+    },
+  )
+
   it('rejects unusable or contradictory one-dimensional capabilities', () => {
     const base = {
       schemaVersion: 1,

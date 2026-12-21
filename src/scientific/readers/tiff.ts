@@ -41,7 +41,6 @@ import type {
   ScientificNoData,
   ScientificPlaneReadRequest,
   ScientificResolutionLevel,
-  ScientificSpatialBounds,
   ScientificSpatialReference,
 } from '../dataset.ts'
 import {
@@ -56,6 +55,7 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { affineBounds, regridSpatialReference } from '../spatial-reference.ts'
 import { resourceHasHint } from './shared.ts'
 import {
   setTiffScientificDocumentBridge,
@@ -559,28 +559,6 @@ const inverseAffine = (
   ] as const)
 }
 
-const affineBounds = (
-  affine: ScientificAffineTransform,
-  width: number,
-  height: number,
-): ScientificSpatialBounds => {
-  const [a, b, c, d, e, f] = affine
-  const corners = [
-    [c, f],
-    [a * width + c, d * width + f],
-    [b * height + c, e * height + f],
-    [a * width + b * height + c, d * width + e * height + f],
-  ]
-  const xs = corners.map(([x]) => x ?? 0)
-  const ys = corners.map(([, y]) => y ?? 0)
-  return Object.freeze({
-    minX: Math.min(...xs),
-    minY: Math.min(...ys),
-    maxX: Math.max(...xs),
-    maxY: Math.max(...ys),
-  })
-}
-
 const scientificNoData = (
   profile: GeoTiffProfile,
   componentCount: number,
@@ -684,6 +662,8 @@ const inspectSpatialReference = async (
   }
 }
 
+// An overview covers the same ground as its base, so its scale is the ratio of the sizes even when
+// they do not divide evenly.
 const deriveOverviewSpatialReference = (
   base: ScientificSpatialReference,
   baseWidth: number,
@@ -691,35 +671,25 @@ const deriveOverviewSpatialReference = (
   width: number,
   height: number,
 ): ScientificSpatialReference => {
-  const source = base.pixelToModel
-  if (source === undefined) return base
+  if (base.pixelToModel === undefined) return base
   const scaleX = baseWidth / width
   const scaleY = baseHeight / height
-  const affine = Object.freeze([
-    source[0] * scaleX,
-    source[1] * scaleY,
-    source[2],
-    source[3] * scaleX,
-    source[4] * scaleY,
-    source[5],
-  ] as const)
-  const inverse = inverseAffine(affine)
-  const derivedMetadata: ScientificMetadataObject = {
-    ...(base.metadata ?? {}),
-    'purejsimage:overview-georeferencing': {
-      derivedFromLevel: 0,
-      scaleX,
-      scaleY,
-    },
-  }
   return Object.freeze({
-    crs: base.crs,
-    pixelInterpretation: base.pixelInterpretation,
-    pixelToModel: affine,
-    ...(inverse === undefined ? {} : { modelToPixel: inverse }),
-    bounds: affineBounds(affine, width, height),
-    ...(base.noData === undefined ? {} : { noData: base.noData }),
-    metadata: normalizeScientificMetadataObject(derivedMetadata),
+    ...regridSpatialReference(
+      base,
+      [baseWidth, baseHeight],
+      [width, height],
+      { start: 0, scale: scaleX },
+      { start: 0, scale: scaleY },
+    ),
+    metadata: normalizeScientificMetadataObject({
+      ...(base.metadata ?? {}),
+      'purejsimage:overview-georeferencing': {
+        derivedFromLevel: 0,
+        scaleX,
+        scaleY,
+      },
+    }),
   })
 }
 

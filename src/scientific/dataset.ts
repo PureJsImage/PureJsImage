@@ -2,6 +2,7 @@ import type { AbortOptions } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import type { RasterBlock, RasterFormat, RasterSampleType } from '../raster.ts'
 import { rasterSampleBytes } from '../raster.ts'
+import { derivedSpatialReference } from './spatial-reference.ts'
 
 export type ScientificAxisKind =
   | 'space'
@@ -1287,6 +1288,20 @@ export const resolveScientificDescriptorAtResolutionLevel = (
   const axes = descriptor.axes.map((axis) =>
     resolveScientificAxisAtResolutionLevel(descriptor, axis.id, level),
   )
+  // A level that declares no position covers the same ground as the full-resolution grid.
+  const spatialReference =
+    selected.spatialReference ??
+    (selected.level === 0
+      ? descriptor.spatialReference
+      : derivedSpatialReference(descriptor, axes, {
+          keepNoData: true,
+          regrid: new Map(
+            descriptor.axes.map((axis, index) => [
+              axis.id,
+              { start: 0, scale: axis.length / (axes[index]?.length ?? axis.length) },
+            ]),
+          ),
+        }))
   return normalizeScientificDatasetDescriptor({
     ...descriptor,
     axes,
@@ -1296,9 +1311,7 @@ export const resolveScientificDescriptorAtResolutionLevel = (
         axisLengths: axes.map((axis) => ({ axisId: axis.id, length: axis.length })),
       },
     ],
-    ...(selected.spatialReference === undefined
-      ? {}
-      : { spatialReference: selected.spatialReference }),
+    spatialReference,
     capabilities: { ...descriptor.capabilities, resolutionLevels: false },
   })
 }

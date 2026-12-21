@@ -36,13 +36,22 @@ export interface AxisRegrid {
 
 const sameGrid: AxisRegrid = Object.freeze({ start: 0, scale: 1 })
 
-const affineBounds = (
+/** Bounds of a grid that starts at pixel coordinate `left`, `top`. */
+export const affineBounds = (
   [a, b, c, d, e, f]: ScientificAffineTransform,
   width: number,
   height: number,
+  left = 0,
+  top = 0,
 ): ScientificSpatialBounds => {
-  const xs = [c, a * width + c, b * height + c, a * width + b * height + c]
-  const ys = [f, d * width + f, e * height + f, d * width + e * height + f]
+  const corners = [
+    [left, top],
+    [left + width, top],
+    [left, top + height],
+    [left + width, top + height],
+  ] as const
+  const xs = corners.map(([x, y]) => a * x + b * y + c)
+  const ys = corners.map(([x, y]) => d * x + e * y + f)
   return {
     minX: Math.min(...xs),
     minY: Math.min(...ys),
@@ -51,15 +60,64 @@ const affineBounds = (
   }
 }
 
-const closeBounds = (left: ScientificSpatialBounds, right: ScientificSpatialBounds): boolean => {
-  const close = (a: number, b: number) =>
-    Math.abs(a - b) <= Math.max(1, Math.abs(a), Math.abs(b)) * 1e-12
-  return (
-    close(left.minX, right.minX) &&
-    close(left.minY, right.minY) &&
-    close(left.maxX, right.maxX) &&
-    close(left.maxY, right.maxY)
+const closeBounds = (left: ScientificSpatialBounds, right: ScientificSpatialBounds): boolean =>
+  (['minX', 'minY', 'maxX', 'maxY'] as const).every(
+    (side) =>
+      Math.abs(left[side] - right[side]) <=
+      Math.max(1, Math.abs(left[side]), Math.abs(right[side])) * 1e-12,
   )
+
+/**
+ * Move the transform, its inverse and the bounds to a new grid. Sizes are columns then rows.
+ * Without a transform the bounds go too, because alone they do not locate the new samples.
+ */
+export const regridSpatialReference = (
+  reference: ScientificSpatialReference,
+  [sourceWidth, sourceHeight]: readonly [number, number],
+  [width, height]: readonly [number, number],
+  x: AxisRegrid,
+  y: AxisRegrid,
+): ScientificSpatialReference => {
+  const { pixelToModel, modelToPixel, bounds, ...rest } = reference
+  if (pixelToModel === undefined) return rest
+  // Integer coordinates are pixel edges on an area grid and sample centers on a point grid.
+  // The center of `scale` samples is half of `scale - 1` past the first one.
+  const point = reference.pixelInterpretation === 'pixel-is-point'
+  const dx = x.start + (point ? (x.scale - 1) / 2 : 0)
+  const dy = y.start + (point ? (y.scale - 1) / 2 : 0)
+  const [a, b, c, d, e, f] = pixelToModel
+  const transform: ScientificAffineTransform = [
+    a * x.scale,
+    b * y.scale,
+    c + a * dx + b * dy,
+    d * x.scale,
+    e * y.scale,
+    f + d * dx + e * dy,
+  ]
+  const inverse: ScientificAffineTransform | undefined = modelToPixel && [
+    modelToPixel[0] / x.scale,
+    modelToPixel[1] / x.scale,
+    (modelToPixel[2] - dx) / x.scale,
+    modelToPixel[3] / y.scale,
+    modelToPixel[4] / y.scale,
+    (modelToPixel[5] - dy) / y.scale,
+  ]
+  // Point bounds may join the outer samples or include their cells. Keep the source's choice.
+  // Cells keep covering the same ground when their size changes, so their edge moves.
+  const joined =
+    point &&
+    bounds !== undefined &&
+    !closeBounds(bounds, affineBounds(pixelToModel, sourceWidth, sourceHeight))
+  const edge = (scale: number) => (point && !joined ? (1 / scale - 1) / 2 : 0)
+  const inset = joined ? 1 : 0
+  return {
+    ...rest,
+    pixelToModel: transform,
+    ...(inverse && { modelToPixel: inverse }),
+    ...(bounds && {
+      bounds: affineBounds(transform, width - inset, height - inset, edge(x.scale), edge(y.scale)),
+    }),
+  }
 }
 
 /**
@@ -93,54 +151,24 @@ export const derivedSpatialReference = (
 
   const x = options.regrid?.get(column.id) ?? sameGrid
   const y = options.regrid?.get(row.id) ?? sameGrid
+  const kept: ScientificSpatialReference = {
+    ...identity,
+    ...marker,
+    ...(pixelToModel && { pixelToModel }),
+    ...(modelToPixel && { modelToPixel }),
+    ...(bounds && { bounds }),
+  }
   if (
     column.length === axes[0].length &&
     row.length === axes[1].length &&
     [x, y].every(({ start, scale }) => start === 0 && scale === 1)
   )
-    return {
-      ...identity,
-      ...(pixelToModel && { pixelToModel }),
-      ...(modelToPixel && { modelToPixel }),
-      ...(bounds && { bounds }),
-      ...marker,
-    }
-  // Bounds alone do not locate the samples of a new grid.
-  if (pixelToModel === undefined) return { ...identity, ...marker }
-
-  // Integer coordinates are pixel edges on an area grid and sample centers on a point grid.
-  const point = reference.pixelInterpretation === 'pixel-is-point'
-  const dx = x.start + (point ? (x.scale - 1) / 2 : 0)
-  const dy = y.start + (point ? (y.scale - 1) / 2 : 0)
-  const [a, b, c, d, e, f] = pixelToModel
-  const transform: ScientificAffineTransform = [
-    a * x.scale,
-    b * y.scale,
-    c + a * dx + b * dy,
-    d * x.scale,
-    e * y.scale,
-    f + d * dx + e * dy,
-  ]
-  const inverse: ScientificAffineTransform | undefined = modelToPixel && [
-    modelToPixel[0] / x.scale,
-    modelToPixel[1] / x.scale,
-    (modelToPixel[2] - dx) / x.scale,
-    modelToPixel[3] / y.scale,
-    modelToPixel[4] / y.scale,
-    (modelToPixel[5] - dy) / y.scale,
-  ]
-  // Point bounds may join the outer samples or include their cells. Keep the source's choice.
-  const inset =
-    point &&
-    bounds !== undefined &&
-    !closeBounds(bounds, affineBounds(pixelToModel, axes[0].length, axes[1].length))
-      ? 1
-      : 0
-  return {
-    ...identity,
-    pixelToModel: transform,
-    ...(inverse && { modelToPixel: inverse }),
-    ...(bounds && { bounds: affineBounds(transform, column.length - inset, row.length - inset) }),
-    ...marker,
-  }
+    return kept
+  return regridSpatialReference(
+    kept,
+    [axes[0].length, axes[1].length],
+    [column.length, row.length],
+    x,
+    y,
+  )
 }

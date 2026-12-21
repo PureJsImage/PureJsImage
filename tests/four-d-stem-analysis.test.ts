@@ -23,7 +23,9 @@ import type {
   NumericTile,
   NumericTileReadRequest,
   ScientificDataset,
+  ScientificDatasetDescriptor,
   ScientificResource,
+  ScientificSpatialReference,
 } from '../src/scientific/index.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -127,6 +129,61 @@ const uint64Dataset = (samples: readonly bigint[]): DirectNumericTileDataset => 
     },
   })
 }
+
+/** One detector row at each of two scan positions. */
+const markedDataset = (
+  sampleType: 'float32' | 'uint64',
+  rows: readonly [readonly (number | bigint)[], readonly (number | bigint)[]],
+  markers: Pick<ScientificDatasetDescriptor, 'noDataValue' | 'spatialReference'>,
+): ScientificDataset => {
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: [
+      { id: 'kx', kind: 'reciprocal-space', length: 3, coordinates: { type: 'index' } },
+      { id: 'ky', kind: 'reciprocal-space', length: 1, coordinates: { type: 'index' } },
+      { id: 'scanX', kind: 'space', length: 2, coordinates: { type: 'index' } },
+      { id: 'scanY', kind: 'space', length: 1, coordinates: { type: 'index' } },
+    ],
+    sampleType,
+    components: [{ id: 'intensity', kind: 'intensity', unit: 'counts' }],
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['kx', 'ky']] },
+    },
+    ...markers,
+  })
+  return {
+    descriptor,
+    async *readPlane(request) {
+      const plane = normalizeScientificPlaneReadRequest(descriptor, request)
+      const scanX = plane.fixedIndices.find(({ axisId }) => axisId === 'scanX')?.index ?? 0
+      const bytes = sampleType === 'uint64' ? 8 : 4
+      const data = new Uint8Array(plane.width * bytes)
+      const view = new DataView(data.buffer)
+      for (let x = 0; x < plane.width; x += 1) {
+        const value = rows[scanX]?.[plane.x + x] ?? 0
+        if (typeof value === 'bigint') view.setBigUint64(x * bytes, value)
+        else view.setFloat32(x * bytes, value)
+      }
+      yield {
+        x: plane.x,
+        y: 0,
+        width: plane.width,
+        height: 1,
+        stride: data.byteLength,
+        format: { sampleType, channels: 1, planar: false },
+        data,
+      }
+    },
+  }
+}
+
+const mapMarker = (
+  noData: NonNullable<ScientificSpatialReference['noData']>,
+): Pick<ScientificDatasetDescriptor, 'spatialReference'> => ({
+  spatialReference: { crs: { kind: 'unknown' }, pixelInterpretation: 'unspecified', noData },
+})
 
 const largeNavigationCoordinateDataset = (): {
   readonly dataset: DirectNumericTileDataset
@@ -541,6 +598,92 @@ describe('explicit 4D-STEM analysis bundle', () => {
       await unsafe.release()
       unsafe.clear()
     }
+  })
+
+  it.each([
+    { name: 'a dataset marker', marker: 9, markers: { noDataValue: 9 } },
+    { name: 'a decimal float32 marker', marker: -9999.1, markers: { noDataValue: -9999.1 } },
+    {
+      name: 'a marker in the map metadata',
+      marker: 9,
+      markers: mapMarker({ kind: 'scalar', value: '9' }),
+    },
+    {
+      name: 'a component marker',
+      marker: 9,
+      markers: mapMarker({ kind: 'components', values: [9] }),
+    },
+    { name: 'a NaN dataset marker', marker: Number.NaN, markers: { noDataValue: Number.NaN } },
+    {
+      name: 'a NaN marker in the map metadata',
+      marker: Number.NaN,
+      markers: mapMarker({ kind: 'scalar', value: 'nan' }),
+    },
+  ])('leaves samples equal to $name out of both reductions', async ({ marker, markers }) => {
+    const source = markedDataset(
+      'float32',
+      [
+        [1, marker, 3],
+        [marker, marker, 5],
+      ],
+      markers,
+    )
+    const detector = { kind: 'rectangle', x: 0, y: 0, width: 3, height: 1 } as const
+    const virtual = await execute(source, virtualDetectorMapOperationId, detector, 'mean')
+    const scan = { kind: 'rectangle', x: 0, y: 0, width: 2, height: 1 } as const
+    const pattern = await execute(source, scanDiffractionReductionOperationId, scan, 'mean')
+    try {
+      expect(await values(virtual.dataset)).toEqual([2, 5])
+      expect(await values(pattern.dataset)).toEqual([1, Number.NaN, 4])
+    } finally {
+      await virtual.release()
+      await pattern.release()
+      virtual.clear()
+      pattern.clear()
+    }
+  })
+
+  it('still propagates NaN samples when the marker is another value', async () => {
+    const source = markedDataset(
+      'float32',
+      [
+        [1, Number.NaN, 9],
+        [2, 4, 9],
+      ],
+      { noDataValue: 9 },
+    )
+    const roi = { kind: 'rectangle', x: 0, y: 0, width: 3, height: 1 } as const
+    const result = await execute(source, virtualDetectorMapOperationId, roi, 'sum')
+    try {
+      expect(await values(result.dataset)).toEqual([Number.NaN, 6])
+    } finally {
+      await result.release()
+      result.clear()
+    }
+  })
+
+  it('compares 64-bit samples with a marker that is not an exact number', async () => {
+    const marker = 18_446_744_073_709_551_615n
+    const source = markedDataset(
+      'uint64',
+      [
+        [7n, marker, 3n],
+        [8n, 9n, 5n],
+      ],
+      { noDataValue: Number(marker), ...mapMarker({ kind: 'scalar', value: String(marker) }) },
+    )
+    const read = async (x: number) => {
+      const roi = { kind: 'point', x, y: 0 } as const
+      const result = await execute(source, virtualDetectorMapOperationId, roi, 'sum')
+      try {
+        return await values(result.dataset)
+      } finally {
+        await result.release()
+        result.clear()
+      }
+    }
+    expect(await read(0)).toEqual([7, 8])
+    expect(await read(1)).toEqual([Number.NaN, 9])
   })
 
   it('preserves safe navigation coordinates above the uint32 range', async () => {

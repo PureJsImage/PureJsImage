@@ -11,6 +11,8 @@ export interface ScalarNoData {
 export interface SampleNoData extends ScalarNoData {
   readonly exactSample?: bigint | undefined
   readonly exactSpatial?: bigint | undefined
+  /** NaN itself is a declared marker. Otherwise a NaN marker above means none is declared. */
+  readonly nan: boolean
 }
 
 type NoDataDescriptor = Pick<
@@ -63,11 +65,17 @@ const exactMarker = (input: number | string | undefined): bigint | undefined => 
 }
 
 /** Markers of one component at level zero, for operations that read native tiles. */
-export const sampleNoData = (descriptor: NoDataDescriptor, component: number): SampleNoData => ({
-  ...scalarNoData(descriptor, 0, component),
-  exactSample: exactMarker(descriptor.noDataValue),
-  exactSpatial: exactMarker(spatialMarker(descriptor, 0, component)),
-})
+export const sampleNoData = (descriptor: NoDataDescriptor, component: number): SampleNoData => {
+  const spatial = spatialMarker(descriptor, 0, component)
+  return {
+    ...scalarNoData(descriptor, 0, component),
+    exactSample: exactMarker(descriptor.noDataValue),
+    exactSpatial: exactMarker(spatial),
+    nan: [descriptor.noDataValue, spatial].some(
+      (marker) => String(marker).trim().toLowerCase() === 'nan',
+    ),
+  }
+}
 
 export const usableSample = (value: number | bigint, missing: SampleNoData): boolean =>
   typeof value === 'bigint'

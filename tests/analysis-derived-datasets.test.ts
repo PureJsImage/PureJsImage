@@ -9,6 +9,7 @@ import {
   analysisLineProfileOperationId,
   analysisProjectionOperationId,
   analysisResampleOperationId,
+  analysisSelectResolutionLevelOperationId,
   analysisSliceOperationId,
   analysisStatisticsOperationId,
   analysisThresholdOperationId,
@@ -429,8 +430,7 @@ describe('map coordinates of derived datasets', () => {
         id === 'x' ? (index + 0.5) * (6 / 4) - 0.5 : (index + 0.5) * (4 / 8) - 0.5,
       )
       // A resample covers the same ground, whatever the size of its pixels.
-      if (pixelInterpretation !== 'pixel-is-point')
-        expect(descriptor.spatialReference?.bounds).toEqual(cornerBounds(rotated, 6, 4))
+      expect(descriptor.spatialReference?.bounds).toEqual(cornerBounds(rotated, 6, 4))
     },
   )
 
@@ -486,6 +486,42 @@ describe('map coordinates of derived datasets', () => {
     expect(descriptor.axes.map(({ id }) => id)).toEqual(['y', 'x'])
     expect(descriptor.spatialReference).toEqual(marker ? { ...geometry, noData } : geometry)
   })
+
+  it.each(['pixel-is-area', 'pixel-is-point', 'unspecified'] as const)(
+    'scales the %s transform for a selected level that declares none',
+    async (pixelInterpretation) => {
+      const base = mapSource(pixelInterpretation)
+      const source: ScientificDataset = {
+        ...base,
+        descriptor: normalizeScientificDatasetDescriptor({
+          ...base.descriptor,
+          levels: [
+            [0, 6, 4],
+            [1, 2, 2],
+          ].map(([level, x, y]) => ({
+            level,
+            axisLengths: [
+              { axisId: 'x', length: x },
+              { axisId: 'y', length: y },
+              { axisId: 'z', length: 3 },
+            ],
+          })),
+          capabilities: { ...base.descriptor.capabilities, resolutionLevels: true },
+        }),
+      }
+      const descriptor = await describeOutput(source, {
+        operation: analysisSelectResolutionLevelOperationId,
+        parameters: { level: 1 },
+      })
+      expect(descriptor.axes.map(({ length }) => length)).toEqual([2, 2, 3])
+      expectSamplePositions(
+        descriptor,
+        pixelInterpretation,
+        (id, index) => (index + 0.5) * (id === 'x' ? 3 : 2) - 0.5,
+      )
+      expect(descriptor.spatialReference?.noData).toEqual({ kind: 'scalar', value: 255 })
+    },
+  )
 
   it('drops the transform when a slice or projection removes a map axis', async () => {
     const source = mapSource('pixel-is-area')

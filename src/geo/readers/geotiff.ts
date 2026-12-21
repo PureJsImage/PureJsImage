@@ -475,17 +475,24 @@ const overviewDiagnostics = (
   const page = bridge.pages[0]
   const base = descriptor.levels[0]
   if (page === undefined || base === undefined) return Object.freeze([])
+  const [a, b, c, d, e, f] = base.geometry.pixelToWorld
+  // The first overview sample of a point raster sits at the center of the samples it averages.
+  const center = base.geometry.pixelRegistration === 'pixel-is-point' ? 0.5 : 0
   return Object.freeze(
     descriptor.levels.flatMap((level, index) => {
       const source = page.levels[index]
       if (index === 0 || source?.georeferencing !== 'explicit') return []
+      const scaleX = base.width / level.width
+      const scaleY = base.height / level.height
+      const dx = center * (scaleX - 1)
+      const dy = center * (scaleY - 1)
       const expected = [
-        base.geometry.pixelToWorld[0] * (base.width / level.width),
-        base.geometry.pixelToWorld[1] * (base.height / level.height),
-        base.geometry.pixelToWorld[2],
-        base.geometry.pixelToWorld[3] * (base.width / level.width),
-        base.geometry.pixelToWorld[4] * (base.height / level.height),
-        base.geometry.pixelToWorld[5],
+        a * scaleX,
+        b * scaleY,
+        c + a * dx + b * dy,
+        d * scaleX,
+        e * scaleY,
+        f + d * dx + e * dy,
       ]
       return affineClose(level.geometry.pixelToWorld, expected)
         ? []

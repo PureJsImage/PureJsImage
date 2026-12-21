@@ -198,8 +198,13 @@ const findSpatialAxes = (
     const y = byId(options.yAxisId)
     return x?.kind === 'space' && y?.kind === 'space' && x.id !== y.id ? [x, y] : undefined
   }
-  const x = descriptor.axes.find(({ id, kind }) => kind === 'space' && id.toLowerCase() === 'x')
-  const y = descriptor.axes.find(({ id, kind }) => kind === 'space' && id.toLowerCase() === 'y')
+  // Names decide before storage or display order. CF grids store latitude before longitude.
+  const named = (...names: readonly string[]) =>
+    names.flatMap((name) =>
+      descriptor.axes.filter(({ id, kind }) => kind === 'space' && id.toLowerCase() === name),
+    )[0]
+  const x = named('x', 'lon', 'longitude')
+  const y = named('y', 'lat', 'latitude')
   if (x !== undefined && y !== undefined) return [x, y]
   const ordered = orderedSpatialPair(descriptor)
   if (ordered !== undefined) {

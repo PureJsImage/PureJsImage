@@ -54,7 +54,17 @@ All notable changes to PureJsImage are documented in this file.
 - Leave missing samples out of statistics, histograms, profiles, blur and labels when the
   marker is in the map metadata, differs between components or is a decimal stored as float32.
   Threshold masks no longer carry the source markers.
-- Run analysis operations on datasets that use NaN for missing data, such as GRIB2.
+- Place the overviews of point GeoTIFFs, such as Landsat, at the center of the pixels they cover.
+  Version 0.28.0 kept the full-resolution origin, which was half a pixel off at the first
+  overview and about 31 pixels off at the seventh level. Recheck map coordinates read from
+  overviews. An overview's own map tags still win, and correct tags no longer cause a warning.
+- Scale the map transform for a reduced level that has none of its own.
+- Leave missing samples out of volume projections and 4D-STEM reductions when the marker is in
+  the map metadata, differs between components, is NaN or is a decimal stored as float32.
+  Slices and projections of a volume now keep the map transform, and slices keep the marker.
+- Read longitude as X when a geographic dataset stores `lat` before `lon`.
+- Run analysis operations and registered measurements on datasets that use NaN for missing data,
+  such as GRIB2.
 - Merge signed 64-bit tiles, accept planar tiles in crop and slice, and measure
   derived float64 datasets.
 - Give the same sampled percentiles for every tile size. Values change slightly when the

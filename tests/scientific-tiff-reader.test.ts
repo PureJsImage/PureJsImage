@@ -1473,6 +1473,88 @@ describe('ordinary TIFF scientific reader', () => {
     expect(Array.from((await collect(dataset, [], 1))[0]?.data ?? [])).toEqual([20, 21, 22, 23])
   })
 
+  it('centers each overview sample of a point raster on the samples it averages', async () => {
+    // Sample 0 sits on (100, 200) and samples are 10 apart. The first overview sample averages
+    // columns 0 and 1, whose centers are 100 and 110, and rows 0 to 3 at 200, 190, 180 and 170.
+    const input = geoTiffFixture({
+      width: 4,
+      height: 8,
+      pixels: Uint8Array.from({ length: 32 }, (_value, index) => index),
+      extraEntries: [
+        { tag: 33_550, type: 12, values: [10, 10, 0] },
+        { tag: 33_922, type: 12, values: [0, 0, 0, 100, 200, 0] },
+        ...geoKeyEntry(2, { kind: 'projected', code: 32_618, name: 'WGS 84 / UTM zone 18N' }),
+      ],
+      overview: { width: 2, height: 2, pixels: Uint8Array.of(20, 21, 22, 23) },
+    })
+    const levels = (await (await open(input)).openDataset('series-0')).descriptor.levels
+    const base = levels[0]?.spatialReference
+    const overview = levels[1]?.spatialReference
+    expect(overview).toMatchObject({
+      pixelInterpretation: 'pixel-is-point',
+      pixelToModel: [20, 0, 105, 0, -40, 185],
+    })
+    expect(overview?.modelToPixel?.map((value) => Number(value.toFixed(12)))).toEqual([
+      0.05, 0, -5.25, 0, -0.025, 4.625,
+    ])
+    // Both levels cover the same ground.
+    expect(overview?.bounds).toEqual(base?.bounds)
+
+    const geo = await (
+      await geoTiffReader.open({
+        primary: { id: 'point-overview', source: new MemorySource(input) },
+      })
+    ).openDataset('series-0')
+    expect(geo.descriptor.levels[1]?.geometry).toMatchObject({
+      pixelRegistration: 'pixel-is-point',
+      pixelToWorld: [20, 0, 105, 0, -40, 185],
+      worldBounds: { minX: 105, minY: 145, maxX: 125, maxY: 185 },
+    })
+  })
+
+  it.each([
+    { origin: [105, 195], consistent: true },
+    { origin: [100, 200], consistent: false },
+  ])(
+    'keeps the point overview tags at $origin and compares them with the averaged centers',
+    async ({ origin: [x = 0, y = 0], consistent }) => {
+      const keys = geoKeyEntry(2, {
+        kind: 'projected',
+        code: 32_618,
+        name: 'WGS 84 / UTM zone 18N',
+      })
+      const tags = (step: number, left: number, top: number) => [
+        { tag: 33_550, type: 12 as const, values: [step, step, 0] },
+        { tag: 33_922, type: 12 as const, values: [0, 0, 0, left, top, 0] },
+        ...keys,
+      ]
+      const document = await geoTiffReader.open({
+        primary: {
+          id: 'explicit-point-overview',
+          source: new MemorySource(
+            geoTiffFixture({
+              width: 4,
+              height: 4,
+              pixels: new Uint8Array(16),
+              extraEntries: tags(10, 100, 200),
+              overview: {
+                width: 2,
+                height: 2,
+                pixels: new Uint8Array(4),
+                extraEntries: tags(20, x, y),
+              },
+            }),
+          ),
+        },
+      })
+      const { descriptor } = await document.openDataset('series-0')
+      expect(descriptor.levels[1]?.geometry.pixelToWorld).toEqual([20, 0, x, 0, -20, y])
+      expect(
+        descriptor.diagnostics.some(({ code }) => code === 'geotiff-inconsistent-overview'),
+      ).toBe(!consistent)
+    },
+  )
+
   it('prefers explicit overview georeferencing and reports inconsistent geometry in geo', async () => {
     const keys = geoKeyEntry(1, {
       kind: 'projected',

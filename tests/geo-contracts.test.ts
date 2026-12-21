@@ -22,6 +22,7 @@ import type {
   NumericTile,
   NumericTileReadRequest,
   ScientificAxisDescriptor,
+  ScientificDatasetDescriptor,
   ScientificDocument,
   ScientificPlaneReadRequest,
   ScientificResolutionLevel,
@@ -63,6 +64,7 @@ interface SyntheticDatasetOptions {
   readonly spatialReference?: ScientificSpatialReference
   readonly levels?: readonly ScientificResolutionLevel[]
   readonly sampleType?: 'uint8' | 'uint16' | 'float32'
+  readonly planeReads?: ScientificDatasetDescriptor['capabilities']['planeReads']
 }
 
 interface SyntheticDatasetResult {
@@ -103,7 +105,7 @@ const syntheticDataset = (
     capabilities: {
       regionReads: true,
       resolutionLevels: (options.levels?.length ?? 1) > 1,
-      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+      planeReads: options.planeReads ?? { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
   const reads: NumericTileReadRequest[] = []
@@ -284,6 +286,61 @@ describe('scientific Geo adapter', () => {
       overview.pixelToModel,
     )
     expect(result.dataset.descriptor.levels[1]?.downsample).toEqual({ x: 1.5, y: 4 / 3 })
+  })
+
+  it.each([
+    ['lat', 'lon'],
+    ['latitude', 'longitude'],
+    ['LAT', 'LON'],
+    ['lon', 'lat'],
+  ] as const)('reads %s and %s axes with longitude as X in any storage order', (...ids) => {
+    const [x, y] = ids[0].toLowerCase().startsWith('lon') ? ids : [ids[1], ids[0]]
+    const length = (id: string) => (id === x ? 4 : 3)
+    const source = syntheticDataset({
+      axes: ids.map((id) => ({ ...xAxis(length(id)), id, name: id })),
+      spatialReference: geoReference([2, 0, 10, 0, -1, 50], 'pixel-is-point'),
+      planeReads: { kind: 'any-axis-pair' },
+    })
+    const result = adaptScientificDatasetToGeo(source.dataset, { datasetId: 'grid' })
+    if (!result.ok) throw new Error(result.diagnostics[0]?.message)
+    expect(result.dataset.descriptor.spatialDimensions).toMatchObject({
+      x: { id: x },
+      y: { id: y },
+    })
+    // Four longitudes from 10 to 16 and three latitudes from 50 to 48.
+    expect(result.dataset.descriptor.grid).toMatchObject({
+      width: 4,
+      height: 3,
+      worldBounds: { minX: 10, minY: 48, maxX: 16, maxY: 50 },
+    })
+    // Explicit axis choices still win.
+    const chosen = adaptScientificDatasetToGeo(source.dataset, {
+      datasetId: 'grid',
+      xAxisId: y,
+      yAxisId: x,
+    })
+    expect(chosen.ok && chosen.dataset.descriptor.spatialDimensions.x.id).toBe(y)
+  })
+
+  it('scales the affine for a level that has no spatial reference of its own', () => {
+    const lengths = (y: number, x: number) => [
+      { axisId: 'y', length: y },
+      { axisId: 'x', length: x },
+    ]
+    const source = syntheticDataset({
+      axes: [yAxis(4), xAxis(6)],
+      spatialReference: geoReference([10, 0, 100, 0, -10, 200]),
+      levels: [
+        { level: 0, axisLengths: lengths(4, 6) },
+        { level: 1, axisLengths: lengths(2, 2) },
+      ],
+    })
+    const result = adaptScientificDatasetToGeo(source.dataset, { datasetId: 'pyramid' })
+    if (!result.ok) throw new Error(result.diagnostics[0]?.message)
+    expect(result.dataset.descriptor.levels[1]?.geometry).toMatchObject({
+      pixelToWorld: [30, 0, 100, 0, -20, 200],
+      worldBounds: { minX: 100, minY: 160, maxX: 160, maxY: 200 },
+    })
   })
 
   it('preserves time/Y/X dimensions, native tiles, cancellation, and release ownership', async () => {
