@@ -22,6 +22,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Read NEXRAD message 31 sweeps with the 52-byte version 3 volume block.
 - Read FLIR version 101 camera directories. The inspector distinguishes detector
   counts from camera previews even when the two images have equal dimensions.
 - Keep OME-TIFF plane coordinates when reading a crop away from the origin.

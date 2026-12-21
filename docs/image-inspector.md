@@ -150,6 +150,11 @@ Repeat `--at AXIS=INDEX` for other axes. A full preview can select a
 lower-resolution level first. A region or a point uses level 0 unless
 you specify `--level N`. Coordinates then refer to that level.
 
+For NEXRAD reflectivity, request `--axes range,azimuth`. The columns are
+range gates and the rows are rays in acquisition order. The preview shows
+raw codes on this grid. It has no map projection. To read a gate use
+`purejsimage extract VOLUME --axes range,azimuth --point 46,118`.
+
 ## Collections
 
 ```sh

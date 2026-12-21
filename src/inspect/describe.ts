@@ -18,7 +18,7 @@ export function unitField(value: string | undefined) {
 }
 
 export function axisKey(axis: ScientificAxisDescriptor, index: number) {
-  return /^(?:x|y|z|c|t|time|frame|channel|energy|shift|series|wavelength|mz|band|depth|row|column|axis\d+|dim\d+)$/iu.test(
+  return /^(?:x|y|z|c|t|time|frame|channel|energy|shift|series|wavelength|mz|band|depth|azimuth|range|row|column|axis\d+|dim\d+)$/iu.test(
     axis.id,
   )
     ? axis.id

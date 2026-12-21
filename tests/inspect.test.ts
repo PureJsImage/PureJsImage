@@ -77,6 +77,23 @@ describe('portable file inspection', () => {
     ).rejects.toMatchObject({ name: 'AbortError' })
   })
 
+  it('keeps polar gates and rays explicit in inspection, previews and native selections', async () => {
+    const file = join(fixtures, 'radar.ar2v')
+    const result = await inspectPath(file)
+    expect(result.datasets[0]?.axes.map((a) => a.id)).toEqual(['azimuth', 'range'])
+    await expect(preview(file)).rejects.toMatchObject({ inspection: { code: 'CHOOSE_PLANE' } })
+    const axes = ['range', 'azimuth'] as const
+    const thumb = await preview(file, { axes })
+    expect(thumb).toMatchObject({ width: 6, height: 4, selection: { axes } })
+    expect(await readPoint(file, { x: 2, y: 1, axes })).toMatchObject({
+      position: [
+        { axis: 'range', coordinate: 2625, unit: 'm' },
+        { axis: 'azimuth', coordinate: 0.5, unit: 'degree' },
+      ],
+      value: 90,
+    })
+  })
+
   it('exposes a verified ENVI header, requires a unique companion, and keeps units unknown', async () => {
     const header = new File(
       [

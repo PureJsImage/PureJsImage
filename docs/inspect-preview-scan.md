@@ -119,6 +119,14 @@ one two-byte read after inspection. Both datasets produced 160 × 128
 previews. The version 102 test still refuses the file. Six FLIR browser
 checks passed. No temperature or registration is inferred.
 
+The May 21, 2024 KDMX NEXRAD volume has a 52-byte version 3 block.
+The new regression failed before the fix. The common fields match
+[NOAA Table XVII-E](https://www.roc.noaa.gov/public-documents/icds/2620002W.pdf#page=95).
+Python bz2 and direct big-endian message reads found 720 rays by 1,832
+gates, with raw code 114 at gate 46, ray 118. The CLI agreed on the value
+and 13,625 m range. Its explicit `--axes range,azimuth` preview measured
+128 × 50. Three browser checks passed. The older 44-byte records still work.
+
 ### Inspection
 
 Use `import { inspect } from 'purejsimage/inspect/node'` and
