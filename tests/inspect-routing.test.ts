@@ -41,7 +41,7 @@ function makeTiff({
   height?: number
   orientation?: number
   dpi?: boolean
-  description?: string
+  description?: string | Uint8Array
   position?: boolean
   alpha?: boolean
   subsampled?: boolean
@@ -69,7 +69,8 @@ function makeTiff({
     tag(259, 1)
     tag(262, photometric)
     if (description) {
-      const data = new TextEncoder().encode(`${description}\0`)
+      const data =
+        typeof description === 'string' ? new TextEncoder().encode(`${description}\0`) : description
       tag(270, 2090, data.length, 2)
       bytes.set(data, 2090)
     }
@@ -207,6 +208,12 @@ describe('picture and data inspection', () => {
       expect(datasets[0]?.axes.map((axis) => axis.unit)).toEqual(['\u00b5m', '\u00b5m'])
     },
   )
+
+  it('reads a description with one byte for each character', async () => {
+    const description = Buffer.from('ImageJ=1.38x\nunit=\u00b5m\n\0', 'latin1')
+    const { datasets } = await inspect(makeTiff({ dpi: true, description, pages: [[1, 2]] }))
+    expect(datasets[0]?.axes.map((axis) => axis.unit)).toEqual(['\u00b5m', '\u00b5m'])
+  })
 
   it.each([
     { name: 'CMYK', photometric: 5, samples: [0, 0, 0, 0, 255, 0, 0, 0] },
