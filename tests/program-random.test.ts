@@ -16,7 +16,7 @@ for (const engine of [blocksEngine(customBlocks)])
       const random = seeded(seedOf(file.id, seed))
       const { failures, refused } = await tryRandomProgram(engine, file, {
         random,
-        side: 160,
+        side: 96,
         ...(block ? { block } : {}),
       })
       expect(failures.map((failure) => JSON.stringify(failure))).toEqual([])

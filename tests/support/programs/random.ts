@@ -340,6 +340,7 @@ async function judge(
 /** What a value may depend on. */
 interface Draft {
   readonly random: Random
+  readonly rules: Engine['rules']
   readonly file: RandomFile
   /** The widest range for a parameter. */
   readonly largest: number
@@ -362,6 +363,9 @@ async function quantile({ random, samples }: Draft, { component }: Json) {
   return values[Math.floor((0.02 + 0.96 * random()) * values.length)] ?? 0
 }
 
+const level = async (draft: Draft, values: Json) =>
+  draft.rules === 'programs' && draft.random() < 0.25 ? 'otsu' : quantile(draft, values)
+
 /**
  * Values that a range cannot describe, by parameter name. A new block needs an entry here only
  * when its parameter has no range, no list, no default and no value in the example.
@@ -374,8 +378,8 @@ const special: Readonly<
     if (components === 1 || (components > 2 && file.color && random() < 0.6)) return undefined
     return whole(random, 0, components - 1)
   },
-  above: quantile,
-  below: quantile,
+  above: level,
+  below: level,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
 }
 
@@ -495,6 +499,7 @@ async function randomCase(
       }
       const step = await randomStep(description, {
         random,
+        rules: engine.rules,
         file,
         largest: Math.ceil(side / 8),
         area: left,
