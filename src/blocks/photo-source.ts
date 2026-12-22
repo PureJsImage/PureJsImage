@@ -203,7 +203,12 @@ export async function photoSource(
       ranges: white
         ? [[0, white]]
         : gray?.reduced && metadata.bitDepth
-          ? [[0, storage.sampleType === 'floating-point' ? 1 : 2 ** metadata.bitDepth - 1]]
+          ? [
+              gray.range ?? [
+                0,
+                storage.sampleType === 'floating-point' ? 1 : 2 ** metadata.bitDepth - 1,
+              ],
+            ]
           : photoRanges(decoder, storage),
     },
     {

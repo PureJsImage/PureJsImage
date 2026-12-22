@@ -2855,7 +2855,19 @@ export const createAvifDecoder = async (
     inspection = selected.inspection
     reference = selected.reference
   } else {
-    const layout = await describeAvifItems(source, meta)
+    let layout = await describeAvifItems(source, meta)
+    const { nclx } = layout.info
+    // Let the window map luma to black and white. Expanding limited range here would
+    // clip samples below black or above white before they can be measured.
+    if (
+      options.displayWindow &&
+      metadata.chromaSubsampling === '400' &&
+      nclx &&
+      !nclx.fullRange &&
+      !isHdrTransfer(nclx.transferCharacteristics) &&
+      !layout.info.gainMap
+    )
+      layout = { ...layout, info: { ...layout.info, nclx: { ...nclx, fullRange: true } } }
     if (layout.info.grid && !layout.info.gainMap && !prepareGrid)
       return createGridRegionDecoder(source, meta, layout, metadata, limits, options)
     inspection = await readAvifItems(source, meta, layout, undefined, options.signal)

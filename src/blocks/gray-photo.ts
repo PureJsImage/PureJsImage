@@ -2,12 +2,14 @@ import type { ImageDecoder, ImageMetadata } from '../codec.ts'
 import {
   isSrgbGamma,
   linearToSrgb,
+  nclxToLinear,
   parseGrayIccTransform,
   parseGrayIccTransform16,
 } from '../codecs/icc.ts'
 import type { Tile } from '../engine/types.ts'
 import type { ImageLimits } from '../limits.ts'
 import { pixelStorage } from '../pixel.ts'
+import { grayAvifProfile } from './photo.ts'
 import { short } from './shared/words.ts'
 import type { usesCodec } from './source.ts'
 
@@ -81,7 +83,7 @@ function grayDecoder(
 /** A gray file keeps its numbers. Only pictures use the curve that it states. */
 function grayDisplay(
   { expandedGrayMax: white = 255, colorSemantics, pixelFormat }: ImageDecoder,
-  { colorProfile }: ImageMetadata,
+  metadata: ImageMetadata,
 ) {
   const notes: string[] = []
   if (white < 255)
@@ -89,22 +91,37 @@ function grayDisplay(
       `The file stores numbers from 0 to ${white}. They were multiplied by ${short(255 / white)}, so white is 255.`,
     )
   const transfer = colorSemantics?.transfer
+  const avif = grayAvifProfile(metadata)
+  const code = avif?.transferCharacteristics
   const gamma =
-    transfer?.kind === 'linear' ||
-    (colorProfile?.kind === 'nclx' && colorProfile.transferCharacteristics === 8)
+    transfer?.kind === 'linear' || code === 8
       ? 1
       : transfer?.kind === 'gamma'
         ? transfer.exponent
         : undefined
-  if (!gamma || isSrgbGamma(1 / gamma)) return { notes, grayCurve: undefined }
+  const last = pixelFormat === 'gray8' ? 255 : 65535
+  const unit = 2 ** ((metadata.bitDepth ?? 8) - 8)
+  const range = avif && !avif.fullRange ? ([16 * unit, 235 * unit] as const) : undefined
+  if (code && avif?.primaries !== 2 && [1, 6, 14, 15].includes(code)) {
+    notes.push(
+      `Measurements use the stored samples. Pictures apply transfer characteristic ${code}.`,
+    )
+    return {
+      notes,
+      range,
+      grayCurve: Uint8Array.from({ length: last + 1 }, (_, i) =>
+        Math.round(255 * linearToSrgb(nclxToLinear(code, i / last))),
+      ),
+    }
+  }
+  if (!gamma || isSrgbGamma(1 / gamma)) return { notes, range, grayCurve: undefined }
   notes.push(
     `Measurements use the stored samples. Pictures apply the file's gamma of ${short(gamma)}.`,
   )
-  const last = pixelFormat === 'gray8' ? 255 : 65535
   const grayCurve = Uint8Array.from({ length: last + 1 }, (_, i) =>
     Math.round(255 * linearToSrgb((i / last) ** gamma)),
   )
-  return { notes, grayCurve }
+  return { notes, range, grayCurve }
 }
 
 export async function grayPhoto(
@@ -133,6 +150,7 @@ export async function grayPhoto(
         reduced,
         white,
         restore,
+        range: undefined,
         notes: [...display.notes, 'Only pictures apply the gray profile.'],
         grayCurve,
       }

@@ -28,6 +28,22 @@ function isOneChannel({
   )
 }
 
+// HDR, gain maps and animation have their own display paths.
+export function grayAvifProfile({
+  format,
+  frames = 1,
+  auxiliaryImages,
+  colorProfile,
+}: Photo['metadata']) {
+  return format === 'avif' &&
+    frames === 1 &&
+    !auxiliaryImages &&
+    colorProfile?.kind === 'nclx' &&
+    ![16, 18].includes(colorProfile.transferCharacteristics)
+    ? colorProfile
+    : undefined
+}
+
 export async function photoPlane(
   { inspection }: Session,
   { codec, source, metadata }: Photo,
@@ -45,12 +61,7 @@ export async function photoPlane(
   const decoder: DecoderOptions = {
     colorOutput:
       codec.format === 'avif' || (codec.format === 'jpegxl' && oneChannel) ? 'preserve' : 'srgb',
-    ...(codec.format === 'avif' &&
-    oneChannel &&
-    metadata.colorProfile?.kind === 'nclx' &&
-    metadata.colorProfile.transferCharacteristics === 8
-      ? { preserveIcc: true }
-      : {}),
+    ...(oneChannel && grayAvifProfile(metadata) ? { preserveIcc: true, displayWindow: true } : {}),
     ...(codec.format === 'png' && oneChannel ? { displayWindow: true } : {}),
     ...(codec.format === 'jpegxl' && metadata.hasAlpha ? { alphaOutput: 'straight' } : {}),
     ...(frames > 1 || metadata.animation ? { frame } : {}),
