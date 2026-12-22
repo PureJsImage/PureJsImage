@@ -198,6 +198,16 @@ describe('picture and data inspection', () => {
     expect((await inspect(stack)).code).toBe('UNSUPPORTED_PROFILE')
   })
 
+  // ImageJ writes the micro sign as a Java escape.
+  it.each(['\\u00B5m', 'um', 'micron', '\u00b5m', '\u03bcm'])(
+    'reads the ImageJ unit %s as micrometers',
+    async (unit) => {
+      const description = `ImageJ=1.54f\nunit=${unit}\n`
+      const { datasets } = await inspect(makeTiff({ dpi: true, description, pages: [[1, 2]] }))
+      expect(datasets[0]?.axes.map((axis) => axis.unit)).toEqual(['\u00b5m', '\u00b5m'])
+    },
+  )
+
   it.each([
     { name: 'CMYK', photometric: 5, samples: [0, 0, 0, 0, 255, 0, 0, 0] },
     { name: 'Lab', photometric: 8, samples: [128, 0, 0, 255, 0, 0] },

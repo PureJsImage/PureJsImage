@@ -1,4 +1,5 @@
 import type { WrittenImage } from '../programs/writer.ts'
+import { plainUnit } from '../units.ts'
 
 interface Unit {
   /** Meters or seconds. */
@@ -34,14 +35,8 @@ const times: readonly Unit[] = [
   unit(86400, 'd', 'day'),
 ]
 
-// The micro sign and the Greek letter mu look the same.
 const plain = (text: string) =>
-  text
-    .trim()
-    .replace('μ', 'µ')
-    .replace(/^microns?$/iu, 'µm')
-    .replace(/^u(?=[ms]$)/u, 'µ')
-    .replace(/metre/iu, 'meter')
+  plainUnit(text.trim()).replace(/^us$/u, 'µs').replace(/metre/iu, 'meter')
 
 const find = (units: readonly Unit[], text: string | undefined) => {
   if (text === undefined) return undefined
