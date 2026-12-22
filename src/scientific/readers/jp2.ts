@@ -1,10 +1,11 @@
 import { jpeg2000Codec } from '../../codecs/jpeg2000.ts'
-import { createImageCodecScientificReader } from '../image-codec-reader.ts'
+import { jp2Map } from '../formats/jp2-map.ts'
+import { imageCodecReader } from '../image-codec-reader.ts'
 import type { ScientificReaderDescriptor } from '../reader.ts'
 
 export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/jp2',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'JPEG 2000 / JP2',
   extensions: Object.freeze(['jp2']),
   mediaTypes: Object.freeze(['image/jp2']),
@@ -17,7 +18,10 @@ export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   }),
 })
 
-export const jp2Reader = createImageCodecScientificReader({
-  descriptor: jp2ReaderDescriptor,
-  codec: jpeg2000Codec,
-})
+export const jp2Reader = imageCodecReader(
+  {
+    descriptor: jp2ReaderDescriptor,
+    codec: jpeg2000Codec,
+  },
+  jp2Map,
+)

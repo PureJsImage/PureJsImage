@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import {
   normalizeScientificDatasetDescriptor,
   type ScientificDataset,
@@ -12,8 +13,10 @@ import type {
   ScientificResource,
 } from '../reader.ts'
 import { arrayDocument, resourceHasHint } from '../readers/shared.ts'
+import { storedMissing } from '../scalar-no-data.ts'
 import { probeHdf5Signature } from './hdf5.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
+import { packingFor, text } from './hdf5-cf.ts'
 import { openHdf5FileWithCache } from './hdf5-chunk-cache.ts'
 import type { Hdf5DatasetObject, Hdf5File } from './hdf5-file.ts'
 import { Hdf5ScientificDataset, hdf5SampleType, packedHdf5Samples } from './hdf5-raster.ts'
@@ -31,6 +34,8 @@ export const imageDataset = (
   levels: readonly Level[],
   metadata: ScientificMetadataObject = {},
   volume = false,
+  meaning: ReturnType<typeof storedUnit> = {},
+  missing: ReturnType<typeof storedMissing> = {},
 ) => {
   const base = levels[0]
   if (!base) throw invalidInput('Missing HDF5 base level')
@@ -49,7 +54,8 @@ export const imageDataset = (
     schemaVersion: 1,
     axes,
     sampleType: type,
-    components: packed?.components ?? [{ id: 'value', kind: 'scalar' }],
+    ...missing,
+    components: packed?.components ?? [{ id: 'value', kind: 'scalar', ...meaning }],
     metadata: { hdf5: { paths, shape: base.shape, ...metadata } },
     levels: levels.map(({ object, shape }, level) => {
       const dt = object.metadata.datatype
@@ -104,7 +110,12 @@ const imsLength = (attr: Hdf5Attribute | undefined, max: number) => {
   return n
 }
 
-export const hdf5NumericArrays = async (file: Hdf5File, kind: Container, options: AbortOptions) => {
+export const hdf5NumericArrays = async (
+  file: Hdf5File,
+  kind: Container,
+  options: AbortOptions,
+  describe = true,
+) => {
   const entries: ReturnType<typeof imageDataset>[] = []
   const pyramids = new Map<string, Map<number, Level>>()
   const seen = new Set<bigint>()
@@ -224,7 +235,53 @@ export const hdf5NumericArrays = async (file: Hdf5File, kind: Container, options
           if (attr) metadata[key] = hdf5StringAttributeValue(attr)
         }
       }
-      entries.push(imageDataset(file, path, [{ object, shape: dataspace.dimensions }], metadata))
+      let meaning = {}
+      let missing = {}
+      if (
+        describe &&
+        (kind === 'hdf5' || kind === 'netcdf4') &&
+        (datatype.kind === 'integer' || datatype.kind === 'float')
+      ) {
+        try {
+          const attrs = await attributeMap(
+            file,
+            path,
+            [
+              'units',
+              'scale_factor',
+              'add_offset',
+              '_FillValue',
+              'missing_value',
+              'valid_range',
+              'valid_min',
+              'valid_max',
+            ],
+            options,
+          )
+          const type = hdf5SampleType(datatype)
+          const packing = packingFor(attrs, type, type)
+          missing = storedMissing(packing?.marker, packing?.mask, packing?.lower, packing?.upper)
+          meaning = storedUnit(text(attrs, 'units'), packing?.scale, packing?.offset)
+        } catch (error) {
+          // Generic HDF5 arrays can use these names for unrelated attributes.
+          if (
+            !(error instanceof ImageError) ||
+            !['INVALID_INPUT', 'UNSUPPORTED_OPERATION'].includes(error.code)
+          )
+            throw error
+        }
+      }
+      entries.push(
+        imageDataset(
+          file,
+          path,
+          [{ object, shape: dataspace.dimensions }],
+          metadata,
+          false,
+          meaning,
+          missing,
+        ),
+      )
     }
   }
   for (const [id, map] of pyramids) {

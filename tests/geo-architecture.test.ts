@@ -97,6 +97,8 @@ describe('geo architecture boundaries', () => {
       // Counters and shapes for the public ScientificDataset.storage.
       'scientific/plane-storage.ts',
       'scientific/reader.ts',
+      // The missing markers of a file as the fields of a descriptor.
+      'scientific/scalar-no-data.ts',
       'scientific/readers/tiff.ts',
       'scientific/readers/tiff-bridge.ts',
       'scientific/readers/netcdf4-bridge.ts',

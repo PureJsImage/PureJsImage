@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import {
@@ -167,7 +168,9 @@ export function gridReader(
 ): GeoRasterReader {
   const descriptor: ScientificReaderDescriptor = Object.freeze({
     id: `purejsimage/geo/${id}`,
-    version: '1.0.0',
+    version: ['terragen', 'leveller', 'byn', 'lcp', 'dted', 'isg', 'jdem', 'ntv2'].includes(id)
+      ? '1.1.0'
+      : '1.0.0',
     format,
     extensions: Object.freeze(extensions),
     mediaTypes: Object.freeze([]),
@@ -223,7 +226,8 @@ export function gridReader(
           { id: 'x', kind: 'space', length: width, coordinates: { type: 'index' } },
           { id: 'y', kind: 'space', length: height, coordinates: { type: 'index' } },
         ],
-        components: bands.map((_, i) => ({
+        components: bands.map((band, i) => ({
+          ...storedUnit(band.unit, band.scale, band.offset),
           id: channels === 1 ? 'value' : `band${i}`,
           kind: 'scalar',
         })),

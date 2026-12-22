@@ -72,6 +72,8 @@ export interface InspectedAxis {
   readonly length: number
   readonly kind: ScientificAxisKind
   readonly unit?: string
+  /** Units of up to 16 channels in file order. A null entry has no stated unit. */
+  readonly channelUnits?: readonly (string | null)[]
   /** Larger coordinates lie further north or east. */
   readonly direction?: 'north' | 'east'
   readonly calibration?: readonly ScientificCalibrationEvidenceKind[]
@@ -95,6 +97,9 @@ export interface InspectedDataset {
   readonly sampleType?: RasterSampleType
   readonly components?: readonly {
     readonly kind: ScientificComponentKind
+    /** The radar quantity and the code for a return below the detection limit. */
+    readonly quantity?: string
+    readonly undetect?: number
     readonly unit?: string
     /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
     readonly conversion?: ScientificConversion
@@ -123,7 +128,7 @@ export interface InspectedDataset {
     readonly pixelRegistration: string
     /** Position of a pixel in the units of the axes: x = a*column + b*row + c, y = d*column + e*row + f. */
     readonly pixelToWorld?: readonly number[]
-    /** CF grid mapping, with the names and numbers of the file. */
+    /** Projection method and numeric parameters, when recognized. */
     readonly projection?: CfProjection
   }
   readonly levels?: readonly { readonly level: number; readonly lengths: readonly number[] }[]
