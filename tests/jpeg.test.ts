@@ -539,10 +539,10 @@ describe('JPEG pixel pipeline', () => {
       const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
       if (!decoder) throw new Error('JPEG decoder is unavailable')
       for (const [scaleDenominator, x, y, width, height, digest] of [
-        [1, 1, 3, 33, 13, 'ea2b79f1ac27a2809989eefbe68384013b7e94b6fa99af043b5a01ddaa15d57d'],
-        [2, 0, 0, 18, 10, '7073f014e21ed6822e25cb2a6fbf91ca674562efcfddb4b52a6cc13381e6e828'],
-        [2, 1, 1, 17, 9, '10383e012660049b189166254d79fa591cb4ca8c4672862b15dc0744082d4697'],
-        [2, 17, 2, 1, 8, 'ca96b888c084c1a659477ef5aa9afc96cf20a60f21ff55366ebff98e7a06da24'],
+        [1, 1, 3, 33, 13, '3bef932b3271163de1039e0fb74f943830454ef406123c074453ddaf1ac65233'],
+        [2, 0, 0, 18, 10, '5fa61eb90fc89884aa3b173e2e8dfee7d333e5a709a178a740013077361401ce'],
+        [2, 1, 1, 17, 9, '7e0d480f15e564c3f2d9481715078c787f10fdc40145bf2e834af18f24e5b8fb'],
+        [2, 17, 2, 1, 8, '9bc482e402ca725c9ae0b45eea007853047de64c7ba3e30914a5eb662d2c367d'],
       ] as const) {
         const rgb = await collectRgb(
           decoder.decode({ x, y, width, height, scaleDenominator }),
@@ -573,9 +573,9 @@ describe('JPEG pixel pipeline', () => {
       const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
       if (!decoder) throw new Error('JPEG decoder is unavailable')
       for (const [x, y, width, height, digest] of [
-        [0, 0, 65, 49, '39602ea127efe41724f5adfa3aaf62474a8dea7e74833ba020e760eb8a8213c5'],
-        [1, 3, 63, 45, 'c6ec67966b517d373a299495b307efd6f197750ce976d8fc4f74dcab6dd942e9'],
-        [64, 1, 1, 47, '3eedab15b15b5dfe281a8219c709773826afd1cb4cba9453bb0630cf1520803a'],
+        [0, 0, 65, 49, '921d2a3b979cb8a17676ecbc74437aafdacc282f6c694c6b72cf8deba8a87f67'],
+        [1, 3, 63, 45, '21452113a80811702fdba8181a4992c418433489e8ebcb87c0eb5032296b16c3'],
+        [64, 1, 1, 47, '7a83e5445706b59683cc2dd08c529552f993b4d815bd1872d9ddfc0eb18f53d9'],
       ] as const) {
         const rgb = await collectRgb(decoder.decode({ x, y, width, height }), width, height)
         expect(createHash('sha256').update(rgb).digest('hex')).toBe(digest)
@@ -599,9 +599,9 @@ describe('JPEG pixel pipeline', () => {
   })
 
   it.each([
-    [1, 1, 15, 11, 'f9ba164f70bdca6022d8f5cc4bbb341ff62ee98db3673a65f367e5837f691402'],
-    [2, 0, 13, 12, '6906f87d4d40a8ae4f4a17cd4f2cfc306f8c835402f3f113d55ddeeaede8538d'],
-    [16, 1, 1, 12, '32e5d29d3ca50100e6e2b04fb24ae4eb5ce7db5fc5a352f49b37c9090879d0c3'],
+    [1, 1, 15, 11, '1838ee8b7de59f97b8948c07a0a3109003a57837ac3600bca2fa5d20b6ab6a2c'],
+    [2, 0, 13, 12, '1d287bc0e26fd7ae77018f5fe40522c160c3095cb2b8c0944262643429ffc679'],
+    [16, 1, 1, 12, '5edc4a6cc49a884f3779f2adbced37576845ad22978d60258c88231f63404579'],
   ] as const)(
     'preserves full-resolution baseline 4:2:0 pixels at crop (%i, %i, %i, %i)',
     async (x, y, width, height, digest) => {
@@ -616,9 +616,9 @@ describe('JPEG pixel pipeline', () => {
   )
 
   it.each([
-    [1, 1, 15, 11, 'e7089d5221711df567f2ddb3eda9147e753d49cf249ba68f50d5e214516f42d0'],
-    [2, 0, 13, 12, 'd10834eab25eea2f2b3072400012d5123762aa33175d8f36e6ec0664f3ac272c'],
-    [15, 0, 1, 12, '5fee51c5120c8a98c4317f17bb78d58730b16a6e5fe328099187b5c4aa4c93a5'],
+    [1, 1, 15, 11, 'a6cf7743397a911370f396e1b64d5be8043cf68a828280de7396301b416776af'],
+    [2, 0, 13, 12, '73455d16dfbe397a3f4ec1d072e8769b10027323643cf828ffb0c12905aecdb5'],
+    [15, 0, 1, 12, '2f4112858fe873c5250282f11d00c29a53e7b1c9a15800f5ad05055027dad32d'],
   ] as const)(
     'preserves scaled progressive 4:2:0 chroma at crop (%i, %i, %i, %i)',
     async (x, y, width, height, digest) => {
@@ -637,18 +637,18 @@ describe('JPEG pixel pipeline', () => {
   )
 
   it.each([
-    ['4:4:4', 2, '508bac9254b17a71bf88b948322db31f8bb16ffa3ee2cc1e88d3472fb8dce87f'],
-    ['4:4:4', 4, '1e88786d62aecd443fbd310702b05fc31b1b6020de85cf3e1b95d8b03d366dbb'],
-    ['4:4:4', 8, '69c102af2f7bf77c897bc05c4e1869b0ef5372978260d2de62a2b02884251e74'],
-    ['4:2:0', 2, 'b3c96a35d83ff7952d4d8103f5ec048534b98a81ad81adb24b6e9ea82ff4610c'],
-    ['4:2:0', 4, 'a5ba15f43eaf5430a646d7c0b41b1de683818ab28a847260189fb2e2544f2d1a'],
-    ['4:2:0', 8, '8454019aef8ff4514461e66c9bbf15970ba074afffd2accf94375978e6bcbfbb'],
+    ['4:4:4', 2, '0ab62284b96d1e8fdaa0f1e7ae146b9fbdc1d6cf2b93d47f3d053f529780d508'],
+    ['4:4:4', 4, 'ec414ed13040046e20ac8eb112461241a4d92a2901b3d21d8560ca4e02c2e718'],
+    ['4:4:4', 8, 'b292786ab33f921f23c529f9303949f61c663ea30a8dbedb1bc7093dcad7bdbe'],
+    ['4:2:0', 2, '222da081f707eeed276111594dfb5fb691e26557c6c7d7c57fd2064254983e99'],
+    ['4:2:0', 4, '2f11d3210107f1f884419d0c9838fed43ed7c0f3ef08510aa1f064c53b2a2402'],
+    ['4:2:0', 8, '21b5387f6207d8442a1ee16f5c8d401d5414d2ace422af34e57412888b361015'],
     ['grayscale', 2, '69f289ee964e49d837ac958bced16e49c788c8f2090f0d22960b4082164e8af2'],
     ['grayscale', 4, '3b63f3913b72f3c795334bbd87406596a373de998bb79177ec7866bae95b2b13'],
     ['grayscale', 8, '2f2a12ed1381e2d26ad8e359bb21263d03b02f1db0d84190dc6702aef334d9c8'],
-    ['restart', 2, '5ff790b68e76eb2ef2b0b3f6babac12b499de3d434e62fbcb40902578e6bb7f1'],
-    ['restart', 4, 'deda7b669655613c912783266e82147d60970285292569ec9483f74fd05f3bdb'],
-    ['restart', 8, '230ef65cd29a8979be3896827f0fa7de112615ae11d3f601da965500877dfb26'],
+    ['restart', 2, '99e79b4bd03a15ab784374886435dadf4528918934c39e8f05d5bb8b505e973a'],
+    ['restart', 4, '4ceb9473fac403daf7ffa41d2f516bcd7297d2a857978d47484624c792fbd0a7'],
+    ['restart', 8, 'd51d4a9fd0e3db2c1218e9460a44fc3d8acfcd7e74b4df8b4d21e0aa7c95ed14'],
   ] as const)(
     'keeps exact scaled %s 1/%i pixels after unused-AC skip',
     async (name, scaleDenominator, digest) => {

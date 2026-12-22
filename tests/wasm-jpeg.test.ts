@@ -18,6 +18,7 @@ import type { PixelFormat } from '../src/pixel.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
+import { baselineJpegFixtures } from './jpeg-compatibility-fixtures.ts'
 
 const artifactUrl = new URL('../src/accelerator-entries/jpeg-decoder.wasm', import.meta.url)
 const simdDecoderArtifactUrl = new URL(
@@ -275,6 +276,26 @@ describe('Rust/WASM JPEG accelerator', () => {
       await expect(decodeFile(accelerated, url)).resolves.toEqual(await decodeFile(jpegCodec, url))
     },
   )
+
+  it('matches the TypeScript decoder when 4:2:2 has two block rows per MCU', async () => {
+    const input = Buffer.from(baselineJpegFixtures['4:2:2 from FFmpeg'], 'base64')
+    for (const [key, url] of [
+      ['decoder', artifactUrl],
+      ['simdDecoder', simdDecoderArtifactUrl],
+    ] as const) {
+      const instance = await instantiateArtifact(url)
+      const codec = createWasmJpegAcceleratorWithLoaders(
+        { [key]: async () => instance },
+        { minimumPixels: 1 },
+      ).accelerate(jpegCodec)
+      for (const scaleDenominator of [1, 2, 4] as const) {
+        expect(await decodeInput(codec, input, { scaleDenominator })).toEqual(
+          await decodeInput(jpegCodec, input, { scaleDenominator }),
+        )
+        expect(numberExport(instance, 'jpeg_decoder_next')()).toBe(1)
+      }
+    }
+  })
 
   it('matches full-resolution progressive reconstruction exactly', async () => {
     const accelerator = createWasmJpegAcceleratorWithLoader(instantiate, { minimumPixels: 1 })
@@ -1011,21 +1032,11 @@ describe('Rust/WASM JPEG accelerator', () => {
     expect(call('next')).toBe(2)
     expect(call('refill', coefficientBytes, 0)).toBe(0)
     expect(call('next')).toBe(0)
-    // Binary32 gives identical half ties where the reference rounds to both
-    // 128 and 129. For example, the 4x4 value at (1, 3) is 128.49999999999994.
+    // Every bright sample is exactly 128.5. libjpeg-turbo rounds all of them up to 129.
     const luma =
       size === 4
-        ? [0, 129, 129, 0, 129, 0, 0, 128, 129, 0, 0, 129, 0, 128, 129, 0]
-        : [
-            [0, 129, 129, 0, 0, 128, 128, 0],
-            [129, 0, 0, 128, 129, 0, 0, 128],
-            [129, 0, 0, 129, 129, 0, 0, 128],
-            [0, 128, 129, 0, 0, 128, 128, 0],
-            [0, 129, 129, 0, 0, 128, 128, 0],
-            [128, 0, 0, 128, 128, 0, 0, 128],
-            [128, 0, 0, 128, 128, 0, 0, 128],
-            [0, 128, 128, 0, 0, 128, 128, 0],
-          ].flat()
+        ? [0, 129, 129, 0, 129, 0, 0, 129, 129, 0, 0, 129, 0, 129, 129, 0]
+        : Array.from({ length: 64 }, (_, i) => ((((i >> 3) + 1) ^ ((i & 7) + 1)) & 2 ? 129 : 0))
     expect([...new Uint8Array(memory.buffer, output, outputBytes)]).toEqual(
       luma.flatMap((y) => [y, y, y]),
     )
