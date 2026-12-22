@@ -18,20 +18,33 @@ const contributorFields = new Set([
   'workspaces',
 ])
 
+/** The package.json that npm packs. */
+export async function packedManifest(): Promise<string> {
+  const fields: unknown = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  if (typeof fields !== 'object' || fields === null) throw new Error('Invalid package.json')
+  const kept = Object.entries(fields).filter(([name]) => !contributorFields.has(name))
+  return `${JSON.stringify(Object.fromEntries(kept), null, 2)}\n`
+}
+
+/** Each packed text file and its source. */
+export const packedFiles: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    ['README.md', 'LICENSE', ...packageJson.files]
+      .filter((path) => path !== 'dist')
+      .map((path) => [path, path]),
+  ),
+  // The AGENTS.md and CLAUDE.md in the repository root are rules for its contributors.
+  'AGENTS.md': 'npm/AGENTS.md',
+  'CLAUDE.md': 'npm/AGENTS.md',
+}
+
 /** Collect the built library, its guides and a short package.json. Run `npm run build` first. */
 export async function stagePackage(): Promise<string> {
   await rm(stagedPackage, { recursive: true, force: true })
   await mkdir(stagedPackage, { recursive: true })
-  for (const path of ['README.md', 'LICENSE', ...packageJson.files]) {
-    await cp(join(root, path), join(stagedPackage, path), { recursive: true })
-  }
-  const fields: unknown = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  if (typeof fields !== 'object' || fields === null) throw new Error('Invalid package.json')
-  const kept = Object.entries(fields).filter(([name]) => !contributorFields.has(name))
-  await writeFile(
-    join(stagedPackage, 'package.json'),
-    `${JSON.stringify(Object.fromEntries(kept), null, 2)}\n`,
-  )
+  for (const [name, source] of Object.entries({ ...packedFiles, dist: 'dist' }))
+    await cp(join(root, source), join(stagedPackage, name), { recursive: true })
+  await writeFile(join(stagedPackage, 'package.json'), await packedManifest())
   return stagedPackage
 }
 
