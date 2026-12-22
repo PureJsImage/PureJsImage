@@ -97,9 +97,10 @@ only one format.
 
 The gain map of an HDR photo and the second picture of a phone photo are left out without a code.
 
-`recipe` holds every setting that was used. Run it on the same file, version and
-runtime to get the same bytes. A PNG made in a browser and in Node.js holds the same pixels in
-different bytes.
+`recipe` holds every setting that was used. Run it on the same file, version and runtime to get the
+same picture again. JPEG, WebP, AVIF and GIF files are the same byte for byte. A PNG holds the same
+pixels, but Node.js can split its data into chunks in another way, so the file can differ by a few
+bytes.
 
 ## More than one output
 
