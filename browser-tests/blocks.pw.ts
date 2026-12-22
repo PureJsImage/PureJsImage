@@ -204,8 +204,8 @@ test('draws labeled panels with a calibrated scale bar', async ({ page }) => {
     width,
     height,
     values: new Float32Array(width * height).fill(1),
-    xReal: 80,
-    yReal: 40,
+    xReal: 20000,
+    yReal: 10000,
     xyUnit: 'm',
   })
   const result = await page.evaluate(
@@ -233,5 +233,5 @@ test('draws labeled panels with a calibrated scale bar', async ({ page }) => {
   )
   expect(result.width).toBe(324)
   expect(result.pixel).toEqual([128, 0, 128])
-  expect(result.report).toContain('20 m across 40 pixels')
+  expect(result.report).toContain('5 km across 40 pixels')
 })
