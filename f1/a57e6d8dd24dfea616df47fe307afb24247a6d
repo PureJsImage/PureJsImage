@@ -1,0 +1,131 @@
+scripts/program-checks/combine.py
+  s_2e5ebeda0985de::t_eb9e633b19a93f 1-112
+scripts/program-checks/make.py
+  s_2e5ebeda0985de::t_651f9ff1b72d50 302
+scripts/program-checks/shapes.py
+  s_2e5ebeda0985de::t_4c31a89a5e5e27 1-109
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_fb3085214a794a 5
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_19d401b1cc0325 6-41,43,45-51,60-63,75-76
+src/blocks/calculate/block.ts
+  s_2e5ebeda0985de::t_e96b78af04247c 1-16
+src/blocks/calculate/kernel.ts
+  s_2e5ebeda0985de::t_a8fce990a65687 1-267
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_c916cf1d0efe1b 8-14,16,20,22,38-39,53-54,57-78,80-84,86-111,114-122,126-127,129-137,140,143-156,158,163-175,183,199-209,214,216-218,222-224
+src/blocks/connect.ts
+  s_2e5ebeda0985de::t_280937b4d77fdc 1-172
+src/blocks/definitions.ts
+  s_2e5ebeda0985de::t_94a962cfca0b01 446-463,465-470,494-495
+src/blocks/median/block.ts
+  s_2e5ebeda0985de::t_58083df1c0b9f3 1-23
+src/blocks/median/kernel.ts
+  s_2e5ebeda0985de::t_0c515f39d293f4 1-485
+src/blocks/nested.ts
+  s_2e5ebeda0985de::t_528d08ff74d8b6 1-67
+src/blocks/objects/kernel.ts
+  s_2e5ebeda0985de::t_4d233ac7ecc347 2-3,75-78,168,171-176,178,180-181
+src/blocks/other.ts
+  s_2e5ebeda0985de::t_a365f2926904f8 1-144
+src/blocks/resize/block.ts
+  s_2e5ebeda0985de::t_f9474ef79f5a23 22
+src/blocks/resize/kernel.ts
+  s_2e5ebeda0985de::t_6dea60372feb95 33,335-336
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_bd7af455d06235 7,9,13-14,28-29,115-119,127,134-135,137,139,142-143,145-149,155,209,248,275,280-281
+src/blocks/shared/align.ts
+  s_2e5ebeda0985de::t_0902f39369495c 1-93
+src/blocks/shared/drawn.ts
+  s_2e5ebeda0985de::t_ccede5a7126ab4 1-93
+src/blocks/shared/histogram.ts
+  s_2e5ebeda0985de::t_b46a7839ea03c7 7,112,117,141,175
+src/blocks/shared/levels.ts
+  s_2e5ebeda0985de::t_f192e3ca9cfb97 1-221
+src/blocks/shared/reach.ts
+  s_2e5ebeda0985de::t_f9fb93da992037 1-14
+src/blocks/shared/runs.ts
+  s_2e5ebeda0985de::t_0ae59a3f8592b5 6-7,9,15-28,35-36,41,52-53,76-77,80,82,84,86,99,102-116,126,129,138-139,141,146-147,149,159-161,173,196,199,201,203,205-206,220
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_f818b94e5e7774 18,27,31,53,56-90,100-104,108-113,115-117,156,161,170-184,186,203-204,206,208-210,235-251,253-256,259-283,286-291,294-295,305-308,332-333,335-341,344-345,347-389,391-423,428-429,449-450,543,546-547,575,586-602,604-605
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_d6247476c38d44 1-262
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_c119be634d933f 19-20,61-62,78-81,89-92,117-120,123-126,138,141,146,153,160,164,183,191,201-206,276-288,291-292,387
+src/blocks/threshold/block.ts
+  s_2e5ebeda0985de::t_aaa840364a7a42 4-17,21,23-30,33,35-37,40
+src/blocks/threshold/kernel.ts
+  s_2e5ebeda0985de::t_8976dee7e82bfb 2-4,10,12,17-19,23-26,34-36,41,45-53,57-76,87,90-93,98
+src/engine/engine.ts
+  s_2e5ebeda0985de::t_a89187c0bacb80 17,385
+src/engine/memory.ts
+  s_2e5ebeda0985de::t_794407912ac27c 104-105,107,109
+src/engine/turn.ts
+  s_2e5ebeda0985de::t_87df71995f5eff 1-11
+src/inspect/selection.ts
+  s_2e5ebeda0985de::t_a217c1d65ae3f6 138
+tests/blocks-engine.test.ts
+  s_2e5ebeda0985de::t_58f9cf07d849c7 166-174,409-410,417,420-421,423-442,444,496-497
+tests/blocks-second-image.test.ts
+  s_2e5ebeda0985de::t_b502feb753b32c 1-86
+tests/blocks-shapes.test.ts
+  s_2e5ebeda0985de::t_47d176c83ad774 1-121
+tests/fixtures/program-checks/median-hela-z.check.json
+  s_2e5ebeda0985de::t_1dfdd5ba6dc1e8 1-52
+tests/fixtures/program-checks/median-holes.check.json
+  s_2e5ebeda0985de::t_fed3e244b9775c 1-89
+tests/fixtures/program-checks/median-levels.check.json
+  s_2e5ebeda0985de::t_273103856c3d40 1-89
+tests/fixtures/program-checks/median-m51-f814w.check.json
+  s_2e5ebeda0985de::t_c606d786121b81 1-52
+tests/fixtures/program-checks/second-colors.check.json
+  s_2e5ebeda0985de::t_5c4194316f217c 1-74
+tests/fixtures/program-checks/second-holes.check.json
+  s_2e5ebeda0985de::t_3385a690413b51 1-89
+tests/fixtures/program-checks/threshold-hela-z.check.json
+  s_2e5ebeda0985de::t_0459facc67ba65 1-52
+tests/fixtures/program-checks/threshold-holes.check.json
+  s_2e5ebeda0985de::t_ecfa775d6f5701 1-89
+tests/fixtures/program-checks/threshold-levels.check.json
+  s_2e5ebeda0985de::t_c77411e96b94a7 1-70
+tests/fixtures/program-checks/threshold-m51-f814w.check.json
+  s_2e5ebeda0985de::t_0a791fcf0f5702 1-52
+tests/fixtures/program-checks/two-dates.check.json
+  s_2e5ebeda0985de::t_fc1501d3a9ecab 1-150
+tests/helpers/second-image.ts
+  s_2e5ebeda0985de::t_fbbb33d2dda098 1-68
+tests/helpers/small-tiff.ts
+  s_2e5ebeda0985de::t_b4ed1be1f39928 16-17,34,71
+tests/image-engine.test.ts
+  s_2e5ebeda0985de::t_9ae590ff998bd1 146
+tests/program-second-image.test.ts
+  s_2e5ebeda0985de::t_5618d331da90cc 1-22
+tests/second-image.test.ts
+  s_2e5ebeda0985de::t_e0b198601b347f 1-209
+tests/support/blocks-run.ts
+  s_2e5ebeda0985de::t_a4503d751d1a8c 1-80
+tests/support/programs/checks.ts
+  s_2e5ebeda0985de::t_00a26c6e7a9f19 4,27-28,129,137-146,269,271,273-277,281-283
+tests/support/programs/engine.ts
+  s_2e5ebeda0985de::t_b7376883c5e9f1 25-26
+tests/support/programs/programs-engine.ts
+  s_2e5ebeda0985de::t_8f755628eadc66 11,14,16-26,29,44-45,50-53,92,104-116,121,123-127
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_1f5cdb406782fe 201-202,375-379,386,394-400,402-419,472-474,481
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f1a57e6d8dd24dfea616df47fe307afb24247a6d",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
