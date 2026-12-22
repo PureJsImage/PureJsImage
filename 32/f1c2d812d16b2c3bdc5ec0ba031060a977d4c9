@@ -1,0 +1,29 @@
+src/pathology/aperio-svs.ts
+  s_2e5ebeda0985de::t_1a6df6ec15ba4d 246-249,274,314-317,425-429,453,470
+src/pathology/whole-slide.ts
+  s_2e5ebeda0985de::t_9a22977f4aecd6 3-4,31-32,42,50,61-62
+src/scientific/readers/philips-tiff.ts
+  s_2e5ebeda0985de::t_57bb2799d0bca6 7,14,23,29,85,135,202,205-211,216,237-239,242-245,250-254,260
+src/scientific/readers/scn.ts
+  s_2e5ebeda0985de::t_73ab09a1465f4e 12,15,137-146,149-154,160,170
+src/scientific/readers/ventana.ts
+  s_2e5ebeda0985de::t_bf4f31007eb1cb 12,14,91-92,95-103,122-124
+src/scientific/whole-slide-bridge.ts
+  s_2e5ebeda0985de::t_0278b062adf04f 20,27,238-242,264,302-306,325
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "32f1c2d812d16b2c3bdc5ec0ba031060a977d4c9",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
