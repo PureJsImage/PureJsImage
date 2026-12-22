@@ -60,7 +60,7 @@ Once the file opens, check `status` for problems reading its contents.
 | `format`, `reader.id` | The format in words and the reader that opened it |
 | `image` | Width, height, displayed size, bit depth and alpha of an ordinary image |
 | `datasets` | Size, axes with units, sample type, channels and `operations`, up to eight per call |
-| `datasetCount`, `nextDataset` | The total, and where the next page of datasets starts |
+| `datasetCount`, `nextDataset` | The total, and the `dataset` to give for the next page |
 
 An `open` status covers the header only. Damaged pixel data shows up when it is read.
 

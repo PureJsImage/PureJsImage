@@ -3,6 +3,7 @@ import { discover } from './discover.ts'
 import { acquire, inspect as inspectSource } from './inspect.ts'
 import type { PointOptions } from './native.ts'
 import { localInput } from './node-input.ts'
+import { checkOptions } from './options.ts'
 import type { PreviewOptions } from './preview.ts'
 import type { SelectionOptions } from './selection.ts'
 import type { InspectionSession } from './session.ts'
@@ -23,6 +24,7 @@ export type {
 
 /** Inspect an HTTP(S) URL or a local file or Zarr root. Only local paths resolve siblings. */
 export async function inspect(input: ImageInput | URL, options: InspectionOptions = {}) {
+  checkOptions('inspect', options)
   const local = await localInput(input, options)
   return inspectSource(local.input, local.options, discover)
 }
@@ -31,12 +33,14 @@ export type { ExtractResult, PointOptions, PointResult } from './native.ts'
 export type { SelectedIndex, Selection, SelectionOptions } from './selection.ts'
 
 export async function readPoint(input: ImageInput | URL, options: PointOptions) {
+  checkOptions('readPoint', options)
   const local = await localInput(input, options)
   const native = await import('./native.ts')
   return native.readPoint(local.input, local.options)
 }
 
 export async function extract(input: ImageInput | URL, options: SelectionOptions = {}) {
+  checkOptions('extract', options)
   const local = await localInput(input, options)
   const native = await import('./native.ts')
   return native.extract(local.input, local.options)
@@ -44,6 +48,7 @@ export async function extract(input: ImageInput | URL, options: SelectionOptions
 
 export type { DisplayPolicy, PreviewOptions, PreviewPanel, PreviewResult } from './preview.ts'
 export async function preview(input: ImageInput | URL, options: PreviewOptions = {}) {
+  checkOptions('preview', options)
   const local = await localInput(input, options)
   const { previewWithPlatform } = await import('./preview.ts')
   const { nodePlatform } = await import('../node-platform.ts')
@@ -72,6 +77,7 @@ export async function openInspection(
   input: ImageInput | URL,
   options: InspectionOptions = {},
 ): Promise<InspectionSession> {
+  checkOptions('openInspection', options)
   if (input instanceof URL) return openUrlSession(input, options, openInspection)
   const local = await localInput(input, options)
   const { interactive } = await import('./session.ts')

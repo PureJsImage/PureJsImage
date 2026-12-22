@@ -83,7 +83,7 @@ describe('createTools', () => {
     const { data } = await more.openImage(file, { stored: true }).pixels()
     expect(data[0]).toBe(-600)
     const [row] = (await image.statistics().table()).rows()
-    expect(row?.maximum).toBeGreaterThan(287)
+    expect(row?.max).toBeGreaterThan(287)
     const recipe = { format: 'npy' } as const
     expect(await more.convert(file, recipe)).toEqual(await convert(file, recipe))
   })

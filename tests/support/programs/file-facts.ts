@@ -150,7 +150,7 @@ export function fileFacts() {
     const image = openImage(Buffer.from(encoded, 'base64'))
     const samples = Array.from({ length: 4 }, () => row).flat()
     expect(Array.from((await image.pixels()).data, Number)).toEqual(samples)
-    expect((await image.statistics().table()).row(0)).toMatchObject({ maximum: 4095, mean: 1280 })
+    expect((await image.statistics().table()).row(0)).toMatchObject({ max: 4095, mean: 1280 })
     const { bytes } = await image.file({ format: 'tiff' })
     if (!bytes) throw Error('Missing TIFF')
     expect(Array.from(readTiff(bytes).data, Number)).toEqual(samples)

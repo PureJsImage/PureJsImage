@@ -3,8 +3,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
-import { inspect, openInspection } from '../src/inspect/index.ts'
-import { extract, inspect as inspectPath, preview, readPoint } from '../src/inspect/node.ts'
+import {
+  inspect,
+  openInspection,
+  preview as previewBytes,
+  readPoint as readBytes,
+} from '../src/inspect/index.ts'
+import {
+  extract,
+  inspect as inspectPath,
+  openInspection as openPath,
+  preview,
+  readPoint,
+} from '../src/inspect/node.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 
 const fixtures = 'tests/fixtures/scientific-containers/'
@@ -416,10 +427,40 @@ describe('select, preview and extract', () => {
     const region = { x: 0, y: 1, width: 3, height: 1 }
     const misspelled = Object.assign({ region }, { chanel: 1 })
     await expect(extract(surface, misspelled)).rejects.toThrow(
-      'Unknown extract option "chanel". Use channel, at, axes',
+      'Unknown extract option "chanel". Use channel, region, at,',
     )
     const output = Object.assign({ region }, { output: 'a.npy' })
     await expect(extract(surface, output)).rejects.toThrow('extract returns the file as "npy"')
+  })
+
+  it.each([
+    ['Node.js', inspectPath, openPath, preview, readPoint],
+    ['browsers', inspect, openInspection, previewBytes, readBytes],
+  ])('refuses options that it does not know in %s', async (_, look, open, picture, point) => {
+    const bytes = encodeGsf({ width: 2, height: 1, values: new Float32Array([1, 2]) })
+    const named = { name: 'a.gsf' }
+    const limits = Object.assign({ maxPixels: 9 }, { maxPixel: 5 })
+    const reader = Object.assign({ dataset: 0 }, { reader: 'gsf' })
+    // Without the message, a loop over the pages gets the first page for ever.
+    await expect(look(bytes, Object.assign({ datasetStart: 8 }, named))).rejects.toThrow(
+      'For the next datasets, give "nextDataset" of the last answer as "dataset".',
+    )
+    await expect(open(bytes, Object.assign({ readers: 'gsf' }, named))).rejects.toThrow(
+      'Unknown openInspection option "readers". Use reader,',
+    )
+    await expect(picture(bytes, Object.assign({ colormap: 'viridis' }, named))).rejects.toThrow(
+      'Unknown preview option "colormap"',
+    )
+    await expect(point(bytes, Object.assign({ x: 0, y: 0, z: 1 }, named))).rejects.toThrow(
+      'Unknown readPoint option "z"',
+    )
+    await expect(look(bytes, { ...named, limits })).rejects.toThrow(
+      'Unknown limit "maxPixel". Valid limits: maxPixels,',
+    )
+    const session = await open(bytes, named)
+    await expect(session.extract(reader)).rejects.toThrow('Give it to openInspection.')
+    expect(await session.readPoint({ x: 1, y: 0 })).toMatchObject({ value: 2 })
+    await session.close()
   })
 
   it('asks before picking a band, returns the native coordinate and maps the sheet', async () => {

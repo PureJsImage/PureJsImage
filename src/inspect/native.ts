@@ -1,6 +1,5 @@
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { validNames } from '../input-keys.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import {
   resolveScientificPlaneComponents,
@@ -121,47 +120,18 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
   }
 }
 
-const extractOptions: Readonly<Record<keyof SelectionOptions, true>> = {
-  at: true,
-  axes: true,
-  channel: true,
-  companions: true,
-  dataset: true,
-  frame: true,
-  level: true,
-  limits: true,
-  name: true,
-  reader: true,
-  region: true,
-  signal: true,
-}
-
 /** Keep original samples and their precision, including all components. */
 export async function extract(
   input: ImageInput,
   options: SelectionOptions = {},
 ): Promise<ExtractResult> {
-  checkExtract(options)
   return withInput(input, options, (session) => extractIn(session, options), discover)
-}
-
-function checkExtract(options: SelectionOptions) {
-  for (const key of Object.keys(options)) {
-    if (Object.hasOwn(extractOptions, key)) continue
-    const hint = /^(?:output|path|file)$/iu.test(key)
-      ? 'extract returns the file as "npy". Save those bytes. '
-      : ''
-    throw invalidInput(
-      `Unknown extract option "${key.slice(0, 64)}". ${hint}Use ${validNames(key, Object.keys(extractOptions))}.`,
-    )
-  }
 }
 
 export async function extractIn(
   session: Session,
   options: SelectionOptions,
 ): Promise<ExtractResult> {
-  checkExtract(options)
   const dataset = await selectedDataset(session, options)
   const { request, selection } = selectPlane(session, dataset, options)
   const { descriptor } = dataset

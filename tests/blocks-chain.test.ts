@@ -363,7 +363,7 @@ describe('files with several images', () => {
     if (!(error instanceof OpenChoiceError)) throw error
     expect(error).toMatchObject({ code: 'CHOOSE_DATASET', message, choices })
     expect(error.suggested).toMatchObject({ open: { dataset: right.dataset } })
-    expect((await run(file, error.suggested).table()).row(0).maximum).toBe(right.maximum)
+    expect((await run(file, error.suggested).table()).row(0).max).toBe(right.maximum)
 
     const asked: unknown = await convert(file, { format: 'npy' }).catch((reason: unknown) => reason)
     if (!(asked instanceof ChoiceError) || !asked.suggested) throw asked
