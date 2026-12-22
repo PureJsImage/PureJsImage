@@ -206,12 +206,17 @@ const rules = {
       ['flip', 'rotate', 'text', 'scaleBar', 'merge', 'overlay'].includes(blockName(step)),
     )
     const flip = { flip: { direction: 'horizontal' } }
-    const upward =
-      flips &&
-      difference(
-        await one({ open, steps: [{ region: { ...covered } }, flip, flip], want: 'pixels' }),
-        await one({ open, steps: [{ region: { ...covered } }], want: 'pixels' }),
-      ) !== ''
+    let upward = false
+    if (flips) {
+      const region = { region: { ...covered } }
+      const stored = await one({ open, steps: [region], want: 'pixels' })
+      const north = await one({ open, steps: [region, flip, flip], want: 'pixels' })
+      // The axis still changes direction when every row has the same values.
+      upward =
+        stored.result.kind === 'pixels' &&
+        north.result.kind === 'pixels' &&
+        (stored.result.backwards !== north.result.backwards || difference(north, stored) !== '')
+    }
     const [fx, fy, fw, fh] = test.part
     const width = Math.max(1, Math.ceil(fw * covered.width))
     const height = Math.max(1, Math.ceil(fh * covered.height))
