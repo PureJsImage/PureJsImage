@@ -1,0 +1,37 @@
+browser-tests/image-app.pw.ts
+  s_2e5ebeda0985de::t_b484985c1e34f3 43-48,53-54,85-106,122,127,155,243,247,250-252,305-412
+docs-astro/src/components/app/ImageApp.astro
+  s_2e5ebeda0985de::t_665c17a13f0b3f 34-35,139-140,171-172,178,205,241,250-251,270-283
+docs-astro/src/pages/docs/blocks.astro
+  s_2e5ebeda0985de::t_9209995356a7f9 12-18,22-23,25-26
+docs-astro/src/scripts/app/facts.ts
+  s_2e5ebeda0985de::t_6ef09a01c69b8a 108
+docs-astro/src/scripts/app/histogram.ts
+  s_2e5ebeda0985de::t_661112eb319aea 27-29,127
+docs-astro/src/scripts/app/main.ts
+  s_2e5ebeda0985de::t_c6619f0b5b2909 526-528,530,532,649-656,658-660,1326-1333,1344-1347,1381
+docs-astro/src/scripts/app/picture.ts
+  s_2e5ebeda0985de::t_d03bfdb4247be8 74,461-467
+docs-astro/src/scripts/app/samples.ts
+  s_2e5ebeda0985de::t_e34c48d18b3acd 90,94-95
+docs-astro/src/styles/image-app.css
+  s_2e5ebeda0985de::t_da8e47939ac959 457-468
+tests/image-app.test.ts
+  s_2e5ebeda0985de::t_1179f4e815b611 12,323-329
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "79ce99f38ca3cc911484096829ed83d3e5e0c8c6",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
