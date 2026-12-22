@@ -402,6 +402,7 @@ const special: Readonly<
 /** A second image for the parameter `with` of each block. It covers at least the working area. */
 const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
   match: ({ random, names }) => pick(random, ['source', ...names]),
+  compare: () => 'source',
   calculate({ random, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }

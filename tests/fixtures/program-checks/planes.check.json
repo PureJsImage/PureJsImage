@@ -151,6 +151,26 @@
         ]
       },
       "tolerance": { "value": 1e-8, "mean": 1e-8, "share": 0 }
+    },
+    {
+      "name": "objects-against-drawn-ones",
+      "rules": "programs",
+      "open": { "at": { "channel": 0, "z": "all" } },
+      "inputs": { "drawn": "tests/fixtures/program-checks/cells.tif" },
+      "steps": [
+        { "project": { "axis": "z", "method": "maximum" } },
+        { "blur": { "sigma": 1 } },
+        { "threshold": { "above": 4823.323623438799 } },
+        { "objects": {} },
+        { "match": { "with": { "open": { "file": "drawn", "kind": "labels" } } } },
+        { "compare": { "with": { "open": { "file": "drawn", "kind": "labels" } } } }
+      ],
+      "expect": {
+        "rowCount": 1,
+        "columns": ["objects", "matched", "missed", "extra", "f1"],
+        "rows": [[5.0, 4.0, 1.0, 1.0, 0.8]]
+      },
+      "tolerance": { "value": 1e-15, "mean": 1e-15, "share": 0 }
     }
   ]
 }

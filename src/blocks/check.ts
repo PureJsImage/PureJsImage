@@ -8,6 +8,7 @@ import {
 import type { BlockDefinition, ImageParameter, ImagesParameter, Parameter } from './block.ts'
 import { blur } from './blur/block.ts'
 import { calculate } from './calculate/block.ts'
+import { compare } from './compare/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { gray } from './gray/block.ts'
 import { mask } from './mask/block.ts'
@@ -35,6 +36,7 @@ export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
     mask,
     match,
     project,
+    compare,
   }),
 )
 
