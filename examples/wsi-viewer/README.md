@@ -2,8 +2,8 @@
 
 The deployed example is <https://purejsimage.com/wsi/>. Its plain TypeScript worker opens an
 original Aperio SVS through `HttpRangeSource`, `openTiffDocument`, and `openAperioSvs`; decodes
-native pyramid tiles; and transfers finished `ImageBitmap`s to a 2D canvas. There is no runtime
-package dependency, tile server, proxy, sidecar index, or format conversion.
+native pyramid tiles; and sends their pixels to the page, which draws them on a 2D canvas. There is
+no runtime package dependency, tile server, proxy, sidecar index, or format conversion.
 
 ## Point it at another slide
 

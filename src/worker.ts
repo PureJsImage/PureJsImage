@@ -431,7 +431,9 @@ export const serveImageWorker = (
   // it. The last copy answers, because codecs that load later belong to it.
   const token = {}
   Reflect.set(globalThis, serving, token)
-  globalThis.addEventListener('message', async ({ data }: MessageEvent<unknown>) => {
+  globalThis.addEventListener('message', async ({ data, origin }: MessageEvent<unknown>) => {
+    // Messages of the page that made this worker have no origin.
+    if (origin && origin !== globalThis.origin) return
     if (Reflect.get(globalThis, serving) !== token) return
     if (!record(data) || typeof data.id !== 'number') return
     const { id, input } = data

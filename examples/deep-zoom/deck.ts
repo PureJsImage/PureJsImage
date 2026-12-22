@@ -12,8 +12,7 @@
 //     initialViewState: { target, zoom: 1 - view.levels.length },
 //     layers: [new TileLayer({ id: 'image', ...deckTiles(view, BitmapLayer) })],
 //   })
-import type { WorkerView } from './client.ts'
-import type { BitmapTile } from './worker.ts'
+import type { BitmapTile, WorkerView } from './client.ts'
 
 interface TileIndex {
   readonly index: { readonly x: number; readonly y: number; readonly z: number }

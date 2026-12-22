@@ -6,6 +6,19 @@ export interface CallOptions<K extends Name> {
   readonly part?: (part: Calls[K]['part']) => void
 }
 
+/** Make the bitmaps of an answer from the pixels or the file that the worker sent. */
+async function makeBitmaps(answer: unknown) {
+  if (typeof answer !== 'object' || answer === null) return
+  for (const holder of [answer, 'picture' in answer ? answer.picture : undefined]) {
+    if (typeof holder !== 'object' || holder === null) continue
+    for (const key of ['bitmap', 'small']) {
+      const sent: unknown = Reflect.get(holder, key)
+      if (sent instanceof ImageData || sent instanceof Blob)
+        Reflect.set(holder, key, await createImageBitmap(sent))
+    }
+  }
+}
+
 export class Client {
   readonly #worker: Worker
   readonly #waiting = new Map<
@@ -13,21 +26,34 @@ export class Client {
     { part?: (part: never) => void; resolve(value: never): void; reject(reason: unknown): void }
   >()
   #last = 0
+  /** Answers arrive in order, also when one of them needs time for its bitmaps. */
+  #received: Promise<void> = Promise.resolve()
 
   constructor() {
     this.#worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     this.#worker.addEventListener('message', ({ data }: MessageEvent<Reply>) => {
-      const waiting = this.#waiting.get(data.id)
-      if (!waiting) return
-      if (data.part !== undefined) return waiting.part?.(data.part as never)
-      this.#waiting.delete(data.id)
-      if (data.error === undefined) waiting.resolve(data.give as never)
-      else waiting.reject(new Error(data.error))
+      this.#received = this.#received.then(() => this.#receive(data)).catch(reportError)
     })
     this.#worker.addEventListener('error', (event) => {
       event.preventDefault()
       this.#fail(new Error('The image worker stopped. Try a smaller file, or reload the page.'))
     })
+  }
+
+  async #receive({ id, part, give, error }: Reply) {
+    if (!this.#waiting.has(id)) return
+    let problem = error
+    try {
+      await makeBitmaps(part ?? give)
+    } catch (cause) {
+      problem = String(cause)
+    }
+    const waiting = this.#waiting.get(id)
+    if (!waiting) return
+    if (part !== undefined && problem === undefined) return waiting.part?.(part as never)
+    this.#waiting.delete(id)
+    if (problem === undefined) waiting.resolve(give as never)
+    else waiting.reject(new Error(problem))
   }
 
   #fail(reason: Error) {

@@ -58,7 +58,7 @@ export function publicPaths(exports: PackageExports, files: ReadonlySet<string>)
     const [start = '', end = ''] = file.split('*')
     for (const candidate of files) {
       if (!candidate.startsWith(start) || !candidate.endsWith(end)) continue
-      const path = key.replace('*', candidate.slice(start.length, candidate.length - end.length))
+      const path = key.replaceAll('*', candidate.slice(start.length, candidate.length - end.length))
       if (files.has(resolveExport(exports, path) ?? '')) found.add(path)
     }
   }

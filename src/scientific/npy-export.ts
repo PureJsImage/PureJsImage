@@ -21,7 +21,7 @@ export interface ScientificNpyExport {
 }
 
 const littleEndianDtype = (sampleType: RasterSampleType) =>
-  numpyDtypes[sampleType].replace('>', '<')
+  numpyDtypes[sampleType].replaceAll('>', '<')
 
 /** Reverse the bytes of every sample in place. */
 const reverseSamples = (bytes: Uint8Array<ArrayBuffer>, sampleBytes: number): void => {

@@ -375,7 +375,7 @@ console.<span class="tok-method">log</span>(&#123;
         <section id="whole-slide-recipe">
           <h2>Build a whole-slide viewer from remote SVS tiles</h2>
           <p>An Aperio SVS file is a tiled, multi-resolution TIFF. A viewer does not need to download or decode the complete slide. Open the remote file through <code>HttpRangeSource</code>, inspect its pyramid with <code>openAperioSvs()</code>, and decode only the tiles that intersect the canvas viewport.</p>
-          <p>Keep file access and tile decoding in a Web Worker. The main thread chooses a pyramid level, requests visible tile coordinates, and draws transferred <code>ImageBitmap</code> objects. The following worker-side core opens a slide and converts one native RGB tile into a canvas-ready bitmap.</p>
+          <p>Keep file access and tile decoding in a Web Worker. The main thread chooses a pyramid level, requests visible tile coordinates, and draws the tiles. The following worker-side core opens a slide and converts one native RGB tile into RGBA pixels.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">slide-worker.ts</span></div><button class="code-copy" type="button" data-copy="wsi-worker-code" aria-label="Copy slide-worker.ts">Copy</button><pre><code id="wsi-worker-code"><span class="tok-key">import type</span> &#123; PixelBlock &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage'</span>
 <span class="tok-key">import</span> &#123; openAperioSvs &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/pathology'</span>
 <span class="tok-key">import type</span> &#123; WholeSlideLevel &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/pathology'</span>
@@ -424,12 +424,12 @@ console.<span class="tok-method">log</span>(&#123;
   &#125;
 &#125;
 
-<span class="tok-key">const</span> tileToBitmap = <span class="tok-key">async</span> (
+<span class="tok-key">const</span> tileToPixels = <span class="tok-key">async</span> (
   level: WholeSlideLevel,
   column: number,
   row: number,
   signal: AbortSignal,
-): Promise&lt;ImageBitmap&gt; => &#123;
+): Promise&lt;ImageData&gt; => &#123;
   <span class="tok-key">if</span> (level.tileWidth === undefined || level.tileHeight === undefined) &#123;
     <span class="tok-key">throw new</span> Error(<span class="tok-string">'The selected pyramid level is not tiled'</span>)
   &#125;
@@ -444,14 +444,15 @@ console.<span class="tok-method">log</span>(&#123;
       block.release?.()
     &#125;
   &#125;
-  <span class="tok-key">return</span> <span class="tok-method">createImageBitmap</span>(<span class="tok-key">new</span> ImageData(rgba, width, height))
+  <span class="tok-key">return new</span> ImageData(rgba, width, height)
 &#125;</code></pre></div>
+          <p>Send the <code>ImageData</code> to the page and call <code>createImageBitmap()</code> there. WebKit can crash or show a wrong tile when a worker sends many <code>ImageBitmap</code> objects.</p>
           <p>On the main thread, update the view when the user pans or zooms.</p>
           <ol>
             <li>Choose the largest <code>downsample</code> no greater than <code>1 / zoom</code>. Use full resolution if none qualify.</li>
             <li>Convert the viewport bounds to level coordinates, divide by <code>tileWidth</code> and <code>tileHeight</code>, and request only the intersecting rows and columns.</li>
             <li>Create one <code>AbortController</code> per tile. Abort work as soon as its key leaves the visible set.</li>
-            <li>Keep a bounded LRU of transferred bitmaps. Draw cached coarse-level tiles first so the previous view remains visible while sharper tiles arrive, and call <code>bitmap.close()</code> on eviction.</li>
+            <li>Keep a bounded LRU of bitmaps. Draw cached coarse-level tiles first so the previous view remains visible while sharper tiles arrive, and call <code>bitmap.close()</code> on eviction.</li>
           </ol>
           <div class="callout"><strong>Range and CORS requirements.</strong> The slide server must answer byte requests with <code>206 Partial Content</code> and an accurate <code>Content-Range</code>. Cross-origin browser use must allow your origin and expose <code>Content-Range</code>. If the storage service cannot provide those headers, place a range-preserving endpoint on your own origin.</div>
           <p>The <a href="../wsi/">live whole-slide demo</a> adds a four-request decode queue, stale-request cancellation, a 192-tile LRU, lower-resolution placeholders, pan and zoom math, and live transfer statistics. Read the complete <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs-astro/src/scripts/wsi-worker.ts">worker implementation</a> and <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs-astro/src/scripts/wsi-viewer.ts">canvas implementation</a> for production-ready bounds checks and message handling.</p>

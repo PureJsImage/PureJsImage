@@ -29,6 +29,7 @@ import type {
   Place,
   Placed,
   Saved,
+  Sent,
   Show,
   StepResult,
 } from './protocol.ts'
@@ -37,8 +38,8 @@ type Answers = {
   readonly [K in Name]: (
     ask: Calls[K]['ask'],
     signal: AbortSignal,
-    part: (part: Calls[K]['part']) => void,
-  ) => Promise<Calls[K]['give']>
+    part: (part: Sent<Calls[K]['part']>) => void,
+  ) => Promise<Sent<Calls[K]['give']>>
 }
 
 /** Finished work that stays, so that a new last step runs alone. */
@@ -112,7 +113,7 @@ const upTo = (program: Saved, step: number): Saved => ({
 })
 
 /** The steps that can run, and why the next one cannot. */
-function startOf(program: Saved): { chain: Chain; refused?: StepResult } {
+function startOf(program: Saved): { chain: Chain; refused?: Sent<StepResult> } {
   try {
     return { chain: chainOf(program) }
   } catch (error) {
@@ -147,38 +148,36 @@ function paint(
 }
 
 type Made = Pick<NonNullable<StepReport['result']>, 'rgba' | 'width' | 'height' | 'range'>
-function bitmapOf({ rgba, width, height, range }: Made, show: Show, small = false) {
+function pixelsOf({ rgba, width, height, range }: Made, show: Show) {
   if (range) paint(rgba, show, range)
-  const scale = Math.min(1, 104 / width, 78 / height)
-  const options = small
-    ? {
-        resizeWidth: Math.max(1, Math.round(width * scale)),
-        resizeHeight: Math.max(1, Math.round(height * scale)),
-      }
-    : undefined
-  return createImageBitmap(new ImageData(rgba, width, height), options)
+  return new ImageData(rgba, width, height)
+}
+async function smallOf(made: Made, show: Show) {
+  const scale = Math.min(1, 104 / made.width, 78 / made.height)
+  const width = Math.max(1, Math.round(made.width * scale))
+  const height = Math.max(1, Math.round(made.height * scale))
+  const pixels = pixelsOf({ ...made, rgba: made.rgba.slice() }, show)
+  const bitmap = await createImageBitmap(pixels, { resizeWidth: width, resizeHeight: height })
+  const context = new OffscreenCanvas(width, height).getContext('2d')
+  if (!context) throw new Error('This browser has no 2D canvas in a worker.')
+  context.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  return context.getImageData(0, 0, width, height)
 }
 
 async function resultOf(
   { step, block, used, found, notes, histogram, result, error }: StepReport,
   { shown, small, show }: Pick<Calls['trace']['ask'], 'shown' | 'small' | 'show'>,
-): Promise<StepResult> {
+): Promise<Sent<StepResult>> {
   const facts = { step, block, found, notes, ...(isValues(used) ? { used } : { used: {} }) }
   // Only values have a palette. A mask stays black and white.
   const own = result?.kind === 'values' ? show : {}
   const { range: _range, ...palette } = own
-  const little =
-    result && small
-      ? await bitmapOf(
-          { ...result, rgba: result.rgba.slice() },
-          step === shown ? own : palette,
-          true,
-        )
-      : undefined
-  let picture: Picture | undefined
+  const little = result && small ? await smallOf(result, step === shown ? own : palette) : undefined
+  let picture: Sent<Picture> | undefined
   if (result && step === shown) {
     const { scale, exact, kind, range } = result
-    const bitmap = await bitmapOf(result, own)
+    const bitmap = pixelsOf(result, own)
     picture = { bitmap, ...placedIn(result), scale, exact, kind, ...(range ? { range } : {}) }
   }
   return {
@@ -228,7 +227,7 @@ export const answers: Answers = {
       selection: made,
     } = await preview(input, { ...options, ...selection, signal })
     const text = made?.fixed.map(({ axis, index }) => `${axis} ${index}`).join(', ') ?? ''
-    return { bitmap: await createImageBitmap(blobOf({ bytes, mimeType })), text }
+    return { bitmap: blobOf({ bytes, mimeType }), text }
   },
 
   async open(ask, signal) {
@@ -332,8 +331,7 @@ export const answers: Answers = {
       table ? chainOf(program).table({ signal }) : undefined,
       picture.file({ format: 'png', ...show, signal }),
     ])
-    const bitmap = await createImageBitmap(blobOf(made))
-    const whole: Placed = { area: { x: 0, y: 0, width: bitmap.width, height: bitmap.height } }
+    const whole: Placed = { area: { x: 0, y: 0, width: made.width, height: made.height } }
     const { area, swapped } = placed ?? whole
     const facts = measured ?? made
     const [output] = Object.values(made.program.outputs ?? {})
@@ -357,10 +355,10 @@ export const answers: Answers = {
       report: lines.join('\n'),
       changes: (measured?.changes ?? []).map(({ code, message }) => ({ code, message })),
       picture: {
-        bitmap,
+        bitmap: blobOf(made),
         kind: 'color',
         ...(placed ?? whole),
-        scale: (swapped ? area.height : area.width) / bitmap.width,
+        scale: (swapped ? area.height : area.width) / made.width,
         exact: true,
         ...(Array.isArray(range) ? { range: [range[0], range[1]] as const } : {}),
       },
@@ -407,7 +405,7 @@ export const answers: Answers = {
     if (!view) throw new Error('This picture has no tiles.')
     const { tiles, show } = view
     const tile = await tiles.tile({ level, x, y, signal })
-    return { bitmap: await bitmapOf(tile, tiles.kind === 'values' ? show : {}) }
+    return { bitmap: pixelsOf(tile, tiles.kind === 'values' ? show : {}) }
   },
 
   async value({ x, y }, signal) {

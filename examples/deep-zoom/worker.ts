@@ -1,5 +1,11 @@
 // Runs one view in a worker, so that decoding never blocks the page.
-import { type ImageView, type OpenOptions, type Program, run } from 'purejsimage/blocks'
+import {
+  type ImageView,
+  type OpenOptions,
+  type Program,
+  run,
+  type ViewTile,
+} from 'purejsimage/blocks'
 
 export interface ViewRequest {
   readonly input: File | string
@@ -15,14 +21,9 @@ export type Message =
   | { readonly id: number; readonly close: true }
 
 export type ViewFacts = Omit<ImageView, 'tile' | 'close'>
-export interface BitmapTile {
-  readonly width: number
-  readonly height: number
-  readonly bitmap: ImageBitmap
-}
 interface Answer {
   readonly facts?: ViewFacts
-  readonly tile?: BitmapTile
+  readonly tile?: Pick<ViewTile, 'width' | 'height' | 'rgba'>
 }
 export interface Reply extends Answer {
   readonly id: number
@@ -44,21 +45,23 @@ async function answer(message: Message, signal: AbortSignal): Promise<Answer> {
   }
   if ('tile' in message && view) {
     const { rgba, width, height } = await view.tile({ ...message.tile, signal })
-    const bitmap = await createImageBitmap(new ImageData(rgba, width, height))
-    return { tile: { width, height, bitmap } }
+    // The page makes the bitmap. WebKit can crash or mix up bitmaps that a worker sends.
+    return { tile: { width, height, rgba } }
   }
   if ('close' in message) await view?.close()
   return {}
 }
 
-addEventListener('message', async ({ data }: MessageEvent<Message>) => {
+addEventListener('message', async ({ data, origin }: MessageEvent<Message>) => {
+  // Messages of the page that made this worker have no origin.
+  if (origin && origin !== globalThis.origin) return
   const { id } = data
   if ('stop' in data) return running.get(id)?.abort()
   const controller = new AbortController()
   running.set(id, controller)
   try {
     const value = await answer(data, controller.signal)
-    postMessage({ id, ...value }, { transfer: value.tile ? [value.tile.bitmap] : [] })
+    postMessage({ id, ...value }, { transfer: value.tile ? [value.tile.rgba.buffer] : [] })
   } catch (error) {
     postMessage({ id, error: error instanceof Error ? error.message : String(error) })
   } finally {

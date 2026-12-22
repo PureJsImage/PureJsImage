@@ -6,15 +6,7 @@ const running = new Map<number, AbortController>()
 
 const textOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** Bitmaps move to the page. Everything else is copied. */
-function bitmapsIn(value: unknown, depth = 0): ImageBitmap[] {
-  if (value instanceof ImageBitmap) return [value]
-  if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value) || depth > 1)
-    return []
-  return Object.values(value).flatMap((item) => bitmapsIn(item, depth + 1))
-}
-const send = (reply: Reply) =>
-  globalThis.postMessage(reply, { transfer: bitmapsIn(reply.part ?? reply.give) })
+const send = (reply: Reply) => globalThis.postMessage(reply)
 
 /** Resolves when the last file is open. Other calls wait for it. */
 let ready: Promise<unknown> = Promise.resolve()

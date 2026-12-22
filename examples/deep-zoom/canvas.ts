@@ -2,8 +2,7 @@
 //
 //   const view = await openView(worker, { input: file })
 //   showView(canvas, view)
-import type { WorkerView } from './client.ts'
-import type { BitmapTile } from './worker.ts'
+import type { BitmapTile, WorkerView } from './client.ts'
 
 interface Held {
   tile?: BitmapTile

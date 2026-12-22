@@ -1,11 +1,16 @@
 // The page side of worker.ts. It has the same `tile` as a view, and gives bitmaps.
-import type { BitmapTile, Reply, ViewFacts, ViewRequest } from './worker.ts'
+import type { Reply, ViewFacts, ViewRequest } from './worker.ts'
 
 export interface Place {
   readonly level: number
   readonly x: number
   readonly y: number
   readonly signal?: AbortSignal
+}
+export interface BitmapTile {
+  readonly width: number
+  readonly height: number
+  readonly bitmap: ImageBitmap
 }
 export interface WorkerView extends ViewFacts {
   tile(place: Place): Promise<BitmapTile>
@@ -50,7 +55,9 @@ export async function openView(worker: Worker, request: ViewRequest): Promise<Wo
     async tile({ signal, level, x, y }) {
       const { tile } = await ask({ tile: { level, x, y } }, signal)
       if (!tile) throw new Error('The worker made no tile.')
-      return tile
+      const { rgba, width, height } = tile
+      const bitmap = await createImageBitmap(new ImageData(rgba, width, height))
+      return { width, height, bitmap }
     },
     async close() {
       await ask({ close: true })

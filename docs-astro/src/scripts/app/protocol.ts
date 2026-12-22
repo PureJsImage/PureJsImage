@@ -200,6 +200,18 @@ export interface Calls {
 }
 export type Name = keyof Calls
 
+/**
+ * What the worker sends: pixels or a file for every bitmap. WebKit can crash or mix up bitmaps that
+ * a worker sends, so the page makes them.
+ */
+export type Sent<T> = {
+  [K in keyof T]: K extends 'bitmap' | 'small'
+    ? ImageData | Blob
+    : K extends 'picture'
+      ? Sent<T[K]>
+      : T[K]
+}
+
 export type Message =
   | { [K in Name]: { readonly id: number; readonly name: K; readonly ask: Calls[K]['ask'] } }[Name]
   | { readonly id: number; readonly stop: true }
