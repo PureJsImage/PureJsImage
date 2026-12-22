@@ -1,0 +1,107 @@
+benchmark/generated/package-metrics.json
+  s_1fa78b4529b428::t_7bc5622eb88984 179,1485,1491,1620,1623,1626,1665,1668,1671,1716,1731,1740,1743,1746,1755,1761,2025,2028,2031,2040,2043,2046,2055,2058,2061,2070,2073,2085,2088,2091,2100,2103,2106,2115,2118,2121,2130,2133,2136,2145,2148,2151,2310,2313,2316,2580,2583,2586,2595,2598,2640,2643,2646,2700,2703,2706,2730,2733,2736,3150,3153,3156,3165,3168,3171,3270,3273,3276,3285,3288,3291,3300,3303,3306,3885,3888,3891,3915,3918,3921,3990,3993,4035,4038,4041,4187,4190,4193,4232,4235,4238
+benchmark/jpeg2000/verify-corpus.ts
+  s_1fa78b4529b428::t_a736bb513f60d8 108-109
+browser-tests/blocks.pw.ts
+  s_1fa78b4529b428::t_e2b98c0dc80780 296-324
+capabilities/manifest.json
+  s_1fa78b4529b428::t_a807b51bee9c6e 302,310,312,350,358,360,371,379,381,4031
+docs-astro/public/capabilities.json
+  s_1fa78b4529b428::t_0207f856d2bad6 3217,8434,8442,8444,8482,8490,8492,8503,8511,8513
+docs-astro/src/data/documentation-data.json
+  s_1fa78b4529b428::t_d316f089c798aa 218-220,223-225,228-230,238-239,248,253-255,925,963,982
+docs-astro/src/data/package-metrics.json
+  s_1fa78b4529b428::t_50c6494aa676cd 179,1485,1491,1620,1623,1626,1665,1668,1671,1716,1731,1740,1743,1746,1755,1761,2025,2028,2031,2040,2043,2046,2055,2058,2061,2070,2073,2085,2088,2091,2100,2103,2106,2115,2118,2121,2130,2133,2136,2145,2148,2151,2310,2313,2316,2580,2583,2586,2595,2598,2640,2643,2646,2700,2703,2706,2730,2733,2736,3150,3153,3156,3165,3168,3171,3270,3273,3276,3285,3288,3291,3300,3303,3306,3885,3888,3891,3915,3918,3921,3990,3993,4035,4038,4041,4187,4190,4193,4232,4235,4238
+docs/performance-and-size.md
+  s_1fa78b4529b428::t_1ac699f73913c1 72-74,76,91-93
+src/analysis/measurements/build-id.generated.ts
+  s_1fa78b4529b428::t_8620a93b4f3b60 5
+src/blocks/native-source.ts
+  s_1fa78b4529b428::t_f7e4c51e704b26 1,16,254,256-257,276,311,328-333,360-364,370,382,430
+src/blocks/results/picture.ts
+  s_1fa78b4529b428::t_99f8c371112d4b 40,42,47-53
+src/codecs/jpeg2000-decode.ts
+  s_1fa78b4529b428::t_2bfac8605ff980 103,105-106,134,283
+src/codecs/jpeg2000-metadata.ts
+  s_1fa78b4529b428::t_1cac0f96376179 1172,1212
+src/codecs/tiff-read.ts
+  s_1fa78b4529b428::t_08b6592fbae32a 194,375,470,488,497,587-594,1758,1955
+src/geotiff.ts
+  s_1fa78b4529b428::t_18c403e2c72c37 468-476
+src/inspect/discover.ts
+  s_1fa78b4529b428::t_c2d320c9b51da0 241-244
+src/inspect/preview.ts
+  s_1fa78b4529b428::t_47500e83e73db9 18,22,255-256,264,286,370-385,389-391,397,428
+src/scientific/browser-reader-catalog.generated.ts
+  s_1fa78b4529b428::t_f7d92278a2d726 327,341,367,384,388,406
+src/scientific/browser-reader-index.generated.ts
+  s_1fa78b4529b428::t_bd484bdaa878f5 24,26-27
+src/scientific/formats/jp2-colors.ts
+  s_1fa78b4529b428::t_caac3b79ce887b 1-19
+src/scientific/formats/jp2-map.ts
+  s_1fa78b4529b428::t_0c33455f50bd98 2,4,14,139-161
+src/scientific/formats/jp2-rows.ts
+  s_1fa78b4529b428::t_39259eaae3fa01 1-103
+src/scientific/formats/ome-zarr.ts
+  s_1fa78b4529b428::t_abdbf2a4821db6 6-7,27,38-49,57,59,1630-1635,1638-1639,1644
+src/scientific/formats/zarr-coordinates.ts
+  s_1fa78b4529b428::t_7ea319284862f2 3,14,153
+src/scientific/formats/zarr-values.ts
+  s_1fa78b4529b428::t_3e6aaa6bc81fe2 1-40
+src/scientific/image-codec-reader.ts
+  s_1fa78b4529b428::t_6f40a248206205 548
+src/scientific/ome-tiff.ts
+  s_1fa78b4529b428::t_765608d95b21ea 6,10,31-32,35,110,116-117,124-125,128-135,140-141,144,146,148,150-155,157-159,161,163,166,171,173,382-384,401-402,439-442,570,626-627,720
+src/scientific/readers/jp2.ts
+  s_1fa78b4529b428::t_c0466170f6aab0 1-16,18-22,26,34-35,39-186,188-195,197
+src/scientific/readers/ome-tiff.ts
+  s_1fa78b4529b428::t_17500b926403ee 6-7,9,11,34,288-314,316-327,329-336
+src/scientific/readers/ome-zarr.ts
+  s_1fa78b4529b428::t_6c4351d22aa00e 101
+src/scientific/readers/tiff.ts
+  s_1fa78b4529b428::t_fd40f13afedd5e 63,1144-1147
+src/scientific/sample-display.ts
+  s_1fa78b4529b428::t_b9400260191152 1-10
+src/tiff/gdal-values.ts
+  s_1fa78b4529b428::t_cfed7de85428d6 4,26
+src/writers/ome-zarr-metadata.ts
+  s_1fa78b4529b428::t_2711fe4bb48714 72,77,134-135
+tests/described-values.test.ts
+  s_1fa78b4529b428::t_0534fb2b97491c 31-49,158-170,200-213
+tests/fixtures/analysis-formats.txt
+  s_1fa78b4529b428::t_b4c844c6c2f9da 55,92,103,132,157,160,164-165,184,188
+tests/generated/capability-expectations.json
+  s_1fa78b4529b428::t_989f4b0664a02d 243,974,983,1020,1029,1040,1049
+tests/inspect-routing.test.ts
+  s_1fa78b4529b428::t_e70d8443a39653 2,110-111,115,124,132-156
+tests/ome-outputs.test.ts
+  s_1fa78b4529b428::t_0bf1559e7d84e2 173-182,193,221,235
+tests/scientific-image-codec-reader.test.ts
+  s_1fa78b4529b428::t_53c86d8e3a8dcc 5,33,179-190
+tests/scientific-ome-zarr.test.ts
+  s_1fa78b4529b428::t_9108c0d50562e4 120,125-138
+tests/support/analysis-operations.ts
+  s_1fa78b4529b428::t_85cae4bace0b88 203-213
+tests/support/programs/file-facts.ts
+  s_1fa78b4529b428::t_ec516635947235 163-173,179-186
+tests/tiff.test.ts
+  s_1fa78b4529b428::t_795b9efb64802e 4264
+tests/writers-oracle/expected.json
+  s_1fa78b4529b428::t_0d8fbfbc39d2f0 249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b77e9bea3a192756a2a4eb3c09d2a993c359ec04",
+  "prompts": {},
+  "sessions": {
+    "s_1fa78b4529b428": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e4b-6080-7110-9261-eaf2840ba477",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
