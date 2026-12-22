@@ -46,6 +46,8 @@ interface NativeResult {
 export interface PointResult extends NativeResult {
   /** Nonfinite values and 64-bit integers are exact JSON strings. */
   readonly value: number | string
+  /** The value that the stored number stands for, by `conversion`. */
+  readonly described?: number
   readonly valid: boolean
   readonly position: readonly [SelectedIndex, SelectedIndex]
 }
@@ -97,16 +99,22 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
   })
   const { request, selection } = native
   const { descriptor } = dataset
+  const [component] = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
+  const { conversion } = component ?? {}
+  const found = await sample(native)
   return {
     schemaVersion: 1,
     selection,
     sampleType: descriptor.sampleType,
-    ...componentUnit(resolveScientificPlaneComponents(descriptor, request.fixedIndices)[0]),
+    ...componentUnit(component),
     position: [
       selectedIndex(descriptor, request.displayAxes[0], options.x, request.resolutionLevel),
       selectedIndex(descriptor, request.displayAxes[1], options.y, request.resolutionLevel),
     ],
-    ...(await sample(native)),
+    ...found,
+    ...(conversion && found.valid
+      ? { described: Number(found.value) * conversion.scale + conversion.offset }
+      : {}),
     reads: session.meter.snapshot(),
   }
 }

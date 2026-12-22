@@ -187,7 +187,9 @@ function rehearse(
       scratch += needed.width * needed.height * (image.scratch ?? 0)
       return read(input, needed)
     })
-    const bytes = area.width * area.height * pixelBytes(image)
+    const pixels = area.width * area.height
+    if (!inputs.length) scratch = pixels * (image.scratch ?? 0)
+    const bytes = pixels * pixelBytes(image)
     memory.reserve(bytes + scratch)
     work.add(image, area)
     memory.release(scratch)

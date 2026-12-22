@@ -76,7 +76,7 @@ export interface EngineImage extends ImageShape {
   readonly forward?: boolean
   /** Tiles that such a decoder also decodes below the last one it gives. */
   readonly ahead?: number
-  /** Bytes that `compute` allocates for each input pixel, besides its result. */
+  /** Bytes that `compute` allocates for each input pixel, besides its result. A source has none, so its own pixels count. */
   readonly scratch?: number
   readonly inputs: readonly EngineImage[]
   /** Must be finished before the first tile. */

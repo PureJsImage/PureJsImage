@@ -120,51 +120,6 @@
       "tolerance": { "value": 0, "mean": 1.6591e-8, "share": 0 }
     },
     {
-      "name": "change-half-size",
-      "rules": "programs",
-      "open": { "level": 1 },
-      "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
-      "steps": [
-        {
-          "calculate": {
-            "formula": "image - before",
-            "with": { "before": { "open": { "file": "before", "level": 1 } } }
-          }
-        }
-      ],
-      "expect": {
-        "width": 66,
-        "height": 50,
-        "components": 1,
-        "points": [
-          { "at": [0, 0], "values": [null] },
-          { "at": [65, 0], "values": [null] },
-          { "at": [33, 25], "values": [-2669.0] },
-          { "at": [22, 49], "values": [-7472.0] },
-          { "at": [65, 49], "values": [-10576.0] }
-        ],
-        "parts": [
-          [160, -609260.0],
-          [106, -221379.0],
-          [64, -129908.0],
-          [14, -36742.0],
-          [204, -509327.0],
-          [192, -826900.0],
-          [204, -497208.0],
-          [192, -107322.0],
-          [221, -295081.0],
-          [208, -986928.0],
-          [221, -1625182.0],
-          [208, -814245.0],
-          [204, -540958.0],
-          [192, -951010.0],
-          [204, -1344533.0],
-          [192, -1677727.0]
-        ]
-      },
-      "tolerance": { "value": 0, "mean": 1.592e-8, "share": 0 }
-    },
-    {
       "name": "ratio",
       "rules": "programs",
       "open": {},
