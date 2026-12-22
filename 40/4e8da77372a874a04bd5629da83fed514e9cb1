@@ -1,0 +1,65 @@
+browser-tests/view.pw.ts
+  s_2e5ebeda0985de::t_279a8b520c162c 8,267-305
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_fcb36d2919daa8 932-975,1411
+src/blocks/connect.ts
+  s_2e5ebeda0985de::t_99717d943daed3 59,78,174
+src/blocks/gray-photo.ts
+  s_2e5ebeda0985de::t_dab4a69547107f 91
+src/blocks/montage/kernel.ts
+  s_2e5ebeda0985de::t_ccbb6fa8480565 15,19-20,22,46,49-52,76-78,83,148-158
+src/blocks/native-source.ts
+  s_2e5ebeda0985de::t_e139ef34733d5a 275-291,375
+src/blocks/resize/average.ts
+  s_2e5ebeda0985de::t_a3af3db549490a 2,112-113,182-183,307
+src/blocks/scaleBar/kernel.ts
+  s_2e5ebeda0985de::t_83f356ebb4a939 34-35,37,45,48
+src/blocks/shared/markers.ts
+  s_2e5ebeda0985de::t_a2fb8bd90d3166 1-79
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_103c13fcd20fcd 177-178
+src/blocks/text/annotate.ts
+  s_2e5ebeda0985de::t_51041eafba1f2c 20-22,24,31
+src/scientific/formats/ndpi-restart.ts
+  s_2e5ebeda0985de::t_0e32e23e379177 3,254,282-287,290,292
+src/view/copies.ts
+  s_2e5ebeda0985de::t_d787272948c3d1 326
+src/view/halve.ts
+  s_2e5ebeda0985de::t_00a93a4e068c95 1,87-88,109,149,202,316-323,329,338-342
+src/view/levels.ts
+  s_2e5ebeda0985de::t_b7af79def7078e 13,309,339-348,355,367,370-372
+src/view/trace.ts
+  s_2e5ebeda0985de::t_20333518580656 247-250
+src/view/view.ts
+  s_2e5ebeda0985de::t_0e7666bc86f5fd 14,108,111,116,118,129,133-136,141-157,161-164,199,205-207,224-225,238-239,458,479-483,499,577
+src/writers/levels.ts
+  s_2e5ebeda0985de::t_48edf80e4149e4 1-2,123-125,128,132-137,165,200-204,248-287,295,318
+src/writers/view-store.ts
+  s_2e5ebeda0985de::t_f37190c10597a7 2,63,68-94,124-125,140
+tests/scientific-ndpi.test.ts
+  s_2e5ebeda0985de::t_bcd1c00df08f9f 442-476
+tests/tiff.test.ts
+  s_2e5ebeda0985de::t_9532a71f87296f 1289-1311
+tests/view-store.test.ts
+  s_2e5ebeda0985de::t_e7b5ab6912d584 68-69,72-73,83-163
+tests/view.test.ts
+  s_2e5ebeda0985de::t_19f99253e8de62 23,715-1031
+tests/writers.test.ts
+  s_2e5ebeda0985de::t_5163490fcd46e4 527-577
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "404e8da77372a874a04bd5629da83fed514e9cb1",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
