@@ -2,21 +2,50 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import {
+  type NormalizedScientificPlaneReadRequest,
   normalizeScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
-  type NormalizedScientificPlaneReadRequest,
+  resolveScientificPlaneComponents,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
 } from './dataset.ts'
-import { getScientificDatasetIdentity } from './reader.ts'
 import { copyNativePlane, numpyDtypes } from './native-plane.ts'
-import { jsonNoDataValue } from './scalar-no-data.ts'
+import { getScientificDatasetIdentity } from './reader.ts'
+import { jsonNoDataValue, noDataFields } from './scalar-no-data.ts'
 
 export interface ScientificNpyExport {
-  /** Complete NumPy v1.0 file, in row-major order. */
+  /** Complete NumPy v1.0 file, little-endian and in row-major order. */
   readonly npy: Uint8Array<ArrayBuffer>
   /** Coordinates and provenance for the exported selection, encoded as JSON. */
   readonly sidecar: string
+}
+
+const littleEndianDtype = (sampleType: RasterSampleType) =>
+  numpyDtypes[sampleType].replaceAll('>', '<')
+
+/** Reverse the bytes of every sample in place. */
+const reverseSamples = (bytes: Uint8Array<ArrayBuffer>, sampleBytes: number): void => {
+  const { buffer, byteOffset, byteLength } = bytes
+  if (sampleBytes === 2) {
+    const samples = new Uint16Array(buffer, byteOffset, byteLength / 2)
+    for (let i = 0; i < samples.length; i++) {
+      const value = samples[i] ?? 0
+      samples[i] = (value << 8) | (value >>> 8)
+    }
+    return
+  }
+  if (sampleBytes === 1) return
+  const words = new Uint32Array(buffer, byteOffset, byteLength / 4)
+  for (let i = 0; i < words.length; i++) {
+    const value = words[i] ?? 0
+    words[i] = (value << 24) | ((value & 0xff00) << 8) | ((value >>> 8) & 0xff00) | (value >>> 24)
+  }
+  if (sampleBytes === 4) return
+  for (let i = 0; i < words.length; i += 2) {
+    const first = words[i] ?? 0
+    words[i] = words[i + 1] ?? 0
+    words[i + 1] = first
+  }
 }
 
 const describe = (
@@ -67,10 +96,11 @@ const describe = (
     },
     resolutionLevel,
     shape,
-    dtype: numpyDtypes[descriptor.sampleType],
+    dtype: littleEndianDtype(descriptor.sampleType),
     axes: [axis(displayAxes[1], y, height), axis(displayAxes[0], x, width)],
     fixedAxes: fixedIndices.map(({ axisId, index }) => axis(axisId, index, 1)),
-    components: descriptor.components,
+    components: resolveScientificPlaneComponents(descriptor, fixedIndices),
+    ...noDataFields(descriptor),
     noDataValue: jsonNoDataValue(descriptor.noDataValue),
     omitted: ['source metadata', 'spatial transforms', 'display settings'],
   })
@@ -80,10 +110,15 @@ const describe = (
 
 /** Internal NumPy v1 encoder for row-major planes and measurement stacks.
  * Pass zero payload bytes to obtain just the exact header for validation. */
-export function allocateNpy(sampleType: RasterSampleType, shape: readonly number[], bytes: number) {
+export function allocateNpy(
+  sampleType: RasterSampleType,
+  shape: readonly number[],
+  bytes: number,
+  dtype: string = numpyDtypes[sampleType],
+) {
   // Python parses (n) as an integer. A vector needs a one-element tuple.
   const dimensions = shape.length === 1 ? `${shape[0]},` : shape.join(', ')
-  const header = `{'descr': '${numpyDtypes[sampleType]}', 'fortran_order': False, 'shape': (${dimensions}), }`
+  const header = `{'descr': '${dtype}', 'fortran_order': False, 'shape': (${dimensions}), }`
   const offset = Math.ceil((10 + header.length + 1) / 64) * 64
   const npy = new Uint8Array(offset + bytes)
   npy.set([147, 78, 85, 77, 80, 89, 1, 0])
@@ -93,7 +128,7 @@ export function allocateNpy(sampleType: RasterSampleType, shape: readonly number
 }
 
 /**
- * Export a native numeric crop. The shape is [height, width] with a trailing
+ * Export a native numeric crop as little-endian samples. The shape is [height, width] with a trailing
  * component dimension for multi-component datasets. The payload limit is 64 MiB.
  */
 export const exportScientificNpy = async (
@@ -113,7 +148,10 @@ export const exportScientificNpy = async (
   }
   const shape = channels === 1 ? [height, width] : [height, width, channels]
   const sidecar = describe(dataset, selection, shape)
-  const { npy, offset } = allocateNpy(descriptor.sampleType, shape, bytes)
-  await copyNativePlane(dataset, selection, npy.subarray(offset), width)
+  const { sampleType } = descriptor
+  const { npy, offset } = allocateNpy(sampleType, shape, bytes, littleEndianDtype(sampleType))
+  const samples = npy.subarray(offset)
+  await copyNativePlane(dataset, selection, samples, width)
+  reverseSamples(samples, sampleBytes)
   return { npy, sidecar }
 }

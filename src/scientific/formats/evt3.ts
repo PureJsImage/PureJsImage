@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { NormalizedScientificPlaneReadRequest } from '../dataset.ts'
 import type { ScientificOpenContext } from '../reader.ts'
@@ -34,7 +34,7 @@ const header = (bytes: Uint8Array) => {
     const end = bytes.indexOf(10, offset + 2)
     if (end >= headerLimit || (end < 0 && bytes.length >= headerLimit))
       throw limitExceeded('EVT3 RAW header exceeds 16 KiB')
-    if (end < 0) throw invalidInput('Unterminated EVT3 RAW header')
+    if (end < 0) throw truncatedInput('The EVT3 file is cut off in its header')
     const line = decoder.decode(bytes.subarray(offset + 2, end)).replace(/\r$/, '')
     offset = end + 1
     if (line === 'end') break
@@ -222,7 +222,8 @@ export const indexEvt3 = async (context: Readonly<ScientificOpenContext>, maxEve
   const { offset, width, height } = header(prefix)
   const words = (source.size - offset) / 2
   if (words > wordLimit) throw limitExceeded('EVT3 recording exceeds 512 MiB of event data')
-  if (!words || !Number.isSafeInteger(words)) throw invalidInput('Incomplete EVT3 recording')
+  if (!words || !Number.isSafeInteger(words))
+    throw truncatedInput('The EVT3 file is cut off. Its last event is incomplete')
   const blocks: Block[] = []
   const state: DecoderState = {
     high: -1,

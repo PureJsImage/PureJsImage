@@ -5,7 +5,12 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../limits.ts'
 import { resolveLimits, validateImageDimensions, validateInputSize } from '../limits.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
-import { type RasterBlock, type RasterFormat, rasterSampleBytes } from '../raster.ts'
+import {
+  type RasterBlock,
+  type RasterFormat,
+  type RasterSampleType,
+  rasterSampleBytes,
+} from '../raster.ts'
 import {
   bindImageSourceSignal,
   type ImageSource,
@@ -18,13 +23,17 @@ import type {
   ScientificDataset,
   ScientificMetadataObject,
   ScientificPlaneReadRequest,
+  ScientificPlaneStorage,
   ScientificResolutionLevel,
+  ScientificStorage,
 } from './dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from './dataset.ts'
+import { ForwardRows } from './forward-rows.ts'
+import { storageCounter } from './plane-storage.ts'
 import type {
   ScientificDatasetSummary,
   ScientificDocument,
@@ -51,6 +60,7 @@ interface LevelDescription {
   readonly level: number
   readonly width: number
   readonly height: number
+  readonly storage: ScientificPlaneStorage | undefined
 }
 
 interface FrameDescription {
@@ -62,7 +72,17 @@ interface FrameDescription {
 
 type CanonicalPixelFormat = Extract<
   PixelFormat,
-  'gray8' | 'rgb8' | 'rgba8' | 'gray16' | 'rgb16' | 'rgba16' | 'grayf32' | 'rgbf32' | 'rgbaf32'
+  | 'gray8'
+  | 'rgb8'
+  | 'rgba8'
+  | 'gray16'
+  | 'rgb16'
+  | 'rgba16'
+  | 'grayi8'
+  | 'grayi16'
+  | 'grayf32'
+  | 'rgbf32'
+  | 'rgbaf32'
 >
 
 const grayComponents: readonly ScientificComponentDescriptor[] = Object.freeze([
@@ -77,7 +97,7 @@ const rgbaComponents: readonly ScientificComponentDescriptor[] = Object.freeze([
   ...rgbComponents,
   Object.freeze({ id: 'alpha', name: 'Alpha', kind: 'alpha' }),
 ])
-const rasterFormat = (channels: number, sampleType: 'uint8' | 'uint16' | 'float32'): RasterFormat =>
+const rasterFormat = (channels: number, sampleType: RasterSampleType): RasterFormat =>
   Object.freeze({ sampleType, channels, planar: false })
 const rasterFormats = Object.freeze({
   gray8: rasterFormat(1, 'uint8'),
@@ -86,6 +106,8 @@ const rasterFormats = Object.freeze({
   gray16: rasterFormat(1, 'uint16'),
   rgb16: rasterFormat(3, 'uint16'),
   rgba16: rasterFormat(4, 'uint16'),
+  grayi8: rasterFormat(1, 'int8'),
+  grayi16: rasterFormat(1, 'int16'),
   grayf32: rasterFormat(1, 'float32'),
   rgbf32: rasterFormat(3, 'float32'),
   rgbaf32: rasterFormat(4, 'float32'),
@@ -104,10 +126,11 @@ const isCanonicalPixelFormat = (format: PixelFormat): format is CanonicalPixelFo
   format in rasterFormats
 
 // Pixels and raster blocks both store big-endian samples, so every listed format needs no
-// conversion. Only PNG promises native 16-bit samples without display color conversion.
+// conversion. Only PNG and the JP2 reader promise native 16-bit samples without display color
+// conversion.
 const canonicalPixelFormat = (format: PixelFormat, codec: ImageCodec): CanonicalPixelFormat => {
-  if (isCanonicalPixelFormat(format) && (codec.format === 'png' || !format.endsWith('16')))
-    return format
+  const deep = codec.format === 'png' || codec.format === 'jp2'
+  if (isCanonicalPixelFormat(format) && (deep || !format.endsWith('16'))) return format
   throw unsupportedOperation(
     `Scientific codec adapter ${codec.format} cannot read ${format} pixels`,
   )
@@ -195,7 +218,8 @@ const describeFrames = async (
         )
       }
       pixelFormat = selectedFormat
-      levels.push(Object.freeze({ level, width: decoder.width, height: decoder.height }))
+      const { width, height, storage } = decoder
+      levels.push(Object.freeze({ level, width, height, storage }))
     }
     if (pixelFormat === undefined) throw invalidInput(`${codec.format} exposes no decodable levels`)
     frames.push(
@@ -296,6 +320,12 @@ class ImageCodecScientificDataset implements ScientificDataset {
   readonly #frame: FrameDescription
   readonly #limits: ImageLimits
   readonly #source: ImageSource
+  readonly #counts = storageCounter()
+  readonly #rows = new ForwardRows<PixelBlock>()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async ({ resolutionLevel = 0 }) => this.#frame.levels[resolutionLevel]?.storage,
+  }
 
   constructor(options: {
     readonly codec: ImageCodec
@@ -309,6 +339,41 @@ class ImageCodecScientificDataset implements ScientificDataset {
     this.#frame = options.frame
     this.#limits = options.limits
     this.#source = options.source
+  }
+
+  async #decoder(source: ImageSource, level: number, signal: AbortSignal | undefined) {
+    const createDecoder = this.#codec.createDecoder
+    if (createDecoder === undefined) {
+      throw unsupportedOperation(`Codec ${this.#codec.format} does not expose a pixel decoder`)
+    }
+    return createDecoder(
+      source,
+      this.#limits,
+      decoderOptions(this.#codec, this.#frame.frame, level, signal),
+    )
+  }
+
+  async *#rowsBelow(
+    level: LevelDescription,
+    y: number,
+    signal: AbortSignal,
+  ): AsyncGenerator<PixelBlock> {
+    const source = bindImageSourceSignal(this.#source, signal)
+    const decoder = await this.#decoder(source, level.level, signal)
+    this.#check(decoder, level)
+    const { width } = level
+    const height = level.height - y
+    yield* decoder.decode({ x: 0, y, width, height, signal, counter: this.#counts })
+  }
+
+  #check(decoder: ImageDecoder, level: LevelDescription): void {
+    if (
+      decoder.width !== level.width ||
+      decoder.height !== level.height ||
+      inspectDecoder(decoder, this.#codec, this.#limits) !== this.#frame.pixelFormat
+    ) {
+      throw invalidInput('Scientific codec decoder selection changed after document opening')
+    }
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
@@ -338,43 +403,30 @@ class ImageCodecScientificDataset implements ScientificDataset {
     }
     if (managed) source[sourceSessionStart]()
     try {
-      const createDecoder = this.#codec.createDecoder
-      if (createDecoder === undefined) {
-        throw unsupportedOperation(`Codec ${this.#codec.format} does not expose a pixel decoder`)
+      const { x, y, width, height, signal } = normalized
+      let blocks: AsyncIterable<PixelBlock>
+      let top = y
+      if (width === level.width && level.storage?.forward) {
+        top = 0
+        blocks = this.#rows.read(String(level.level), normalized, level.height, (y, signal) =>
+          this.#rowsBelow(level, y, signal),
+        )
+      } else {
+        const decoder = await this.#decoder(source, level.level, signal)
+        throwIfAborted(signal)
+        this.#check(decoder, level)
+        const counter = this.#counts
+        blocks = decoder.decode({ x, y, width, height, counter, ...(signal ? { signal } : {}) })
       }
-      const decoder = await createDecoder(
-        source,
-        this.#limits,
-        decoderOptions(
-          this.#codec,
-          this.#frame.frame,
-          normalized.resolutionLevel,
-          normalized.signal,
-        ),
-      )
-      throwIfAborted(normalized.signal)
-      const format = inspectDecoder(decoder, this.#codec, this.#limits)
-      if (
-        decoder.width !== level.width ||
-        decoder.height !== level.height ||
-        format !== this.#frame.pixelFormat
-      ) {
-        throw invalidInput('Scientific codec decoder selection changed after document opening')
-      }
-      for await (const block of decoder.decode({
-        x: normalized.x,
-        y: normalized.y,
-        width: normalized.width,
-        height: normalized.height,
-        ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
-      })) {
+      for await (const block of blocks) {
         let transferred = false
         try {
           throwIfAborted(normalized.signal)
-          validatePixelBlock(block, this.#frame.pixelFormat, normalized)
+          const row = top + block.y
+          validatePixelBlock({ ...block, y: row - y }, this.#frame.pixelFormat, normalized)
           const rasterBlock = Object.freeze({
-            x: normalized.x + block.x,
-            y: normalized.y + block.y,
+            x: x + block.x,
+            y: row,
             width: block.width,
             height: block.height,
             stride: block.stride,

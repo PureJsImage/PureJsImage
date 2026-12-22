@@ -111,7 +111,7 @@ it('rejects replacements and incompatible calibration independently of the valid
   ).rejects.toThrow(/Wrong EDAX/)
   await expect(
     edaxReader.open({ primary: resource('bad.spd', spd.subarray(0, 1070)) }),
-  ).rejects.toThrow(/extent/)
+  ).rejects.toThrow(/cut off/)
   const other = spd.slice()
   other[36] = 4
   await expect(edaxReader.open({ primary: resource('bad.spd', other) })).rejects.toThrow(/uint16/)

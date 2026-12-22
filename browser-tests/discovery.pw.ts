@@ -335,8 +335,9 @@ test('finds solutions from symptoms, method names and limit options on a guide',
   await page.goto('/guides/')
   await page.getByRole('button', { name: 'Search documentation' }).click()
   const dialog = page.getByRole('dialog', { name: 'Search documentation' })
-  // The task finder lists guides. Site search also finds individual fixes.
+  // The task finder lists guides. Site search also finds individual fixes and docs chapters.
   const fixes = new Map([
+    ['satellite', '/docs/maps/'],
     ['Jimp out of memory', '/troubleshooting/jimp-out-of-memory/'],
     ['sharp lambda linux-x64', '/troubleshooting/sharp-lambda-linux/'],
     [

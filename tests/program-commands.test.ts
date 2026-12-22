@@ -1,0 +1,259 @@
+import { spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { blocksCommand } from '../src/blocks/cli/blocks.ts'
+import { lookCommand } from '../src/blocks/cli/look.ts'
+import { runCommand } from '../src/blocks/cli/run.ts'
+import { compareCommand } from '../src/blocks/compare/cli.ts'
+import { commandArguments, nearest } from '../src/cli/arguments.ts'
+import { commandHelp, commandList, commandOf, runsProgram } from '../src/cli/help.ts'
+import { convertCommand } from '../src/convert/cli.ts'
+import { selectionCommand } from '../src/inspect/action-cli.ts'
+import { scanCommand } from '../src/inspect/scan-cli.ts'
+import { pixels } from './helpers/second-image.ts'
+
+const { signal } = new AbortController()
+const [width, height] = [24, 16]
+/** `count` bright squares of 2 by 3 pixels on black, as bytes without a header. */
+function squares(count: number) {
+  const data = new Uint8Array(width * height)
+  for (let square = 0; square < count; square++)
+    for (let row = 4; row < 7; row++)
+      data.fill(200, row * width + 2 * square + 1, row * width + 2 * square + 2)
+  return data
+}
+const pgm = (count: number) =>
+  Buffer.concat([Buffer.from(`P5\n${width} ${height}\n255\n`), squares(count)])
+
+const start = (...args: string[]) =>
+  spawnSync(process.execPath, ['src/analysis/measurements/cli.ts', ...args], {
+    encoding: 'utf8',
+    timeout: 15_000,
+  })
+
+describe('commands for programs', () => {
+  let folder = ''
+  const at = (name: string) => join(folder, name)
+  const run = (program: string, ...args: string[]) => runCommand([at(program), ...args], signal)
+  beforeAll(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'purejsimage-program-'))
+    await mkdir(at('plates'))
+    const program = (steps: readonly unknown[], more = {}) =>
+      JSON.stringify({ version: 1, ...more, steps })
+    const cells = [{ threshold: { above: 100 }, name: 'marks' }, { objects: {} }]
+    const envi = `ENVI\nsamples = ${width}\nlines = ${height}\nbands = 2\nheader offset = 0\nfile type = ENVI Standard\ndata type = 1\ninterleave = bsq\nbyte order = 0\n`
+    await Promise.all(
+      Object.entries({
+        'cells.json': program(cells, { outputs: { cells: { from: 'marks', format: 'webp' } } }),
+        'few.json': program([...cells, { expect: { rows: { max: 3 } } }]),
+        'gray.json': program([{ blur: { sigma: 1 } }]),
+        'broken.json': '{"version": 1,, }',
+        'two.pgm': pgm(2),
+        'twelve.pgm': pgm(12),
+        'plates/a.pgm': pgm(3),
+        'plates/b.pgm': pgm(4),
+        'plates/bad.pgm': pgm(4).subarray(0, 90),
+        'bands.hdr': envi,
+        'bands.img': Buffer.concat([squares(1), squares(5)]),
+      }).map(([name, data]) => writeFile(at(name), data)),
+    )
+  })
+  afterAll(() => rm(folder, { recursive: true, force: true }))
+
+  it('writes the named outputs from one read', async () => {
+    const [table, marks, cells] = [at('t.csv'), at('m.png'), at('c.webp')]
+    const outputs = [
+      '--out',
+      `table=${table}`,
+      '--out',
+      `marks=${marks}`,
+      '--out',
+      `cells=${cells}`,
+    ]
+    const result = await run('cells.json', at('two.pgm'), ...outputs)
+    expect(result).toMatchObject({
+      exact: true,
+      report: expect.stringMatching(/2 objects: 2 found.*\nWrote image\/png, 24 x 16/su),
+      outputs: { table: { file: table }, marks: { file: marks, width }, cells: { height } },
+      program: { steps: [{}, {}], outputs: { table: {}, marks: {}, cells: {} } },
+    })
+    expect((await readFile(table, 'utf8')).split('\r\n')).toHaveLength(4)
+    expect((await readFile(marks)).subarray(1, 4).toString()).toBe('PNG')
+    expect((await readFile(cells)).subarray(8, 12).toString()).toBe('WEBP')
+    await expect(run('cells.json', at('two.pgm'), ...outputs)).rejects.toThrow('exists already')
+  })
+
+  it('prints the first rows without an output', async () => {
+    const result = await run('cells.json', at('twelve.pgm'))
+    expect(result).toMatchObject({ rowCount: 12, more: expect.stringContaining('--out table=') })
+    expect('rows' in result && result.rows).toHaveLength(10)
+    await expect(run('gray.json', at('two.pgm'))).rejects.toThrow('Add --out picture=NEW.png')
+  })
+
+  it('makes one table of a folder and lists what failed', async () => {
+    const all = at('all.csv')
+    const result = await run('cells.json', at('plates'), '--out', `table=${all}`)
+    expect(result).toMatchObject({ rowCount: 7, exitCode: 0, failed: [{ file: 'bad.pgm' }] })
+    expect((await readFile(all, 'utf8')).split('\r\n')[7]).toMatch(/^b\.pgm,4,/u)
+    const files = [at('two.pgm'), at('plates/a.pgm'), at('plates/b.pgm')]
+    const few = await run('few.json', ...files)
+    expect(few).toMatchObject({ rowCount: 5, exitCode: 3, failed: [{ code: 'EXPECT_FAILED' }] })
+    expect(await run('cells.json', at('plates/bad.pgm'), at('none.pgm'))).toMatchObject({
+      failed: [{}, { message: expect.stringContaining('There is no file') }],
+      exitCode: 1,
+    })
+    await expect(run('cells.json', ...files, '--out', 'marks=a.png')).rejects.toThrow('one table')
+  })
+
+  it('gives the choices of a file with a program that runs', async () => {
+    const choice = await run('cells.json', at('bands.hdr'))
+    expect(choice).toMatchObject({ status: 'choice-needed', suggested: { steps: [{}, {}] } })
+    if (!('suggested' in choice)) throw Error('Expected a choice')
+    await writeFile(at('chosen.json'), JSON.stringify(choice.suggested))
+    expect(await run('chosen.json', at('bands.hdr'))).toMatchObject({ rowCount: 1 })
+    expect(await run('cells.json', at('bands.hdr'), '--channel', '1')).toMatchObject({
+      rowCount: 5,
+      program: { open: { channel: 1 } },
+    })
+    const each = await run('cells.json', at('bands.hdr'), '--each', 'channel', '--channel', '0')
+    expect(each).toMatchObject({ rowCount: 6 })
+  })
+
+  it('draws every step', async () => {
+    const output = at('look.png')
+    const look = (...args: string[]) =>
+      lookCommand([at('cells.json'), at('two.pgm'), ...args], signal)
+    const { panels, report, ...result } = await look(output).then((made) => {
+      if (!('panels' in made)) throw Error('Expected a picture')
+      return made
+    })
+    expect(panels.map(({ block }) => block)).toEqual(['open', 'threshold', 'objects'])
+    expect(report).toContain('2 objects: 2 found')
+    const bytes = await readFile(output)
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([result.width, result.height])
+    expect(await look(at('one.png'), '--step', 'marks')).toMatchObject({ panels: [{ step: 1 }] })
+    await expect(look(at('one.jpg'))).rejects.toThrow('in .png')
+  })
+
+  it('describes the blocks', async () => {
+    const list = await blocksCommand([])
+    expect('commands' in list && list.commands).toContain('region: Keep a rectangle.')
+    expect(await blocksCommand(['split'])).toMatchObject({ name: 'split', parameters: {} })
+    expect(await blocksCommand(['erode'])).toMatchObject({
+      name: 'morphology',
+      note: expect.stringContaining('"operation":"erode"'),
+    })
+    await expect(blocksCommand(['treshold'])).rejects.toThrow('Did you mean threshold?')
+  })
+
+  it('names a wrong flag of every command and the nearest one', async () => {
+    const wrong = async (made: Promise<unknown>, message: string) =>
+      expect(made).rejects.toThrow(message)
+    const files = [at('two.pgm'), at('new.jpg')]
+    await wrong(
+      convertCommand([...files, '--widht', '3'], signal),
+      'Unknown flag --widht. Did you mean --width?',
+    )
+    await wrong(convertCommand([...files, '--width'], signal), '--width needs a value.')
+    await wrong(convertCommand([...files, '--width', '--fit', 'cover'], signal), '--width needs')
+    await wrong(convertCommand([...files, '--lossless=1'], signal), '--lossless takes no value.')
+    await wrong(compareCommand([...files, '--outptu', 'a.png'], signal), 'mean --output?')
+    await wrong(scanCommand([folder, '--resum'], signal), 'Did you mean --resume?')
+    await wrong(selectionCommand('preview', [...files, '--pallete', 'a'], signal), '--palette?')
+    await wrong(selectionCommand('extract', [...files, '--widht', '3'], signal), 'extract --help')
+    await wrong(selectionCommand('extract', [...files, '--width', '3'], signal), 'does not take')
+    const hint = 'Use --out NAME=FILE, such as --out'
+    for (const [flag, name, example] of [
+      ['--ouput', 'x.csv', 'table=x.csv'],
+      ['--output', 'x.webp', 'picture=x.webp'],
+      ['--output', '', 'table=cells.csv'],
+    ] as const)
+      await wrong(
+        run('cells.json', at('two.pgm'), flag, name),
+        `Unknown flag ${flag}. ${hint} ${example}.`,
+      )
+    await wrong(run('cells.json', at('two.pgm'), '--output=x.json'), `${hint} table=x.json.`)
+    await wrong(run('cells.json', at('two.pgm'), '--inptu', 'a=b.tif'), 'Did you mean --input?')
+    await wrong(lookCommand([...files, '--panelsize', '9'], signal), 'mean --panel-size?')
+    await wrong(run('broken.json', at('two.pgm')), 'is not a program. It has to be JSON. Expected')
+    await wrong(run('two.pgm', at('cells.json')), 'Put the program before the image.')
+    const out = ['--out', 'tabel=a.csv']
+    await wrong(run('cells.json', at('two.pgm'), ...out), 'Use cells, marks, table, picture.')
+    expect(() => commandOf('convrt')).toThrow('Did you mean convert?')
+    expect(() => commandArguments('inspect', ['--fast'], {})).toThrow('purejsimage inspect --help')
+    expect(nearest('threads', ['width', 'height'])).toBeUndefined()
+  })
+
+  it('lists the commands in short lines, and the flags of one command', () => {
+    const { commands } = commandList()
+    const first = ['inspect', 'look', 'convert', 'run', 'compare', 'blocks']
+    expect(commands.slice(0, 6).map((line) => line.split(' ')[0])).toEqual(first)
+    for (const line of commands) expect(line.length).toBeLessThan(90)
+    expect(commandHelp('run').commands.filter((line) => line.includes('--plan'))).toHaveLength(2)
+    expect(commandHelp('run').commands[0]).toMatch(/^run PROGRAM\.json/u)
+  })
+
+  it('tells a program from a measurement plan', () => {
+    expect(runsProgram(['cells.json', 'a.tif', '--out', 'table=a.csv'])).toBe(true)
+    expect(runsProgram(['--reader', 'wdf', '--input', 'a.wdf', '--plan', 'job.json'])).toBe(false)
+    expect(() => runsProgram(['--out', 'table=a.csv', 'cells.json', 'a.tif'])).toThrow(
+      'Put the program first',
+    )
+  })
+
+  it('ends with 3 when an expect step fails', () => {
+    const { status, stdout, stderr } = start('run', at('few.json'), at('twelve.pgm'))
+    expect([status, stdout]).toEqual([3, ''])
+    expect(stderr).toContain('EXPECT_FAILED')
+  })
+})
+
+describe('compare command', () => {
+  const [before, after] = ['page-before.png', 'page-after.png'].map((name) =>
+    join('tests/fixtures/program-checks', name),
+  )
+  if (!before || !after) throw Error('There are no pages')
+  let folder = ''
+  beforeAll(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'purejsimage-compare-'))
+  })
+  afterAll(() => rm(folder, { recursive: true, force: true }))
+  const run = (...args: string[]) => compareCommand(args, new AbortController().signal)
+
+  it('prints the numbers and writes one picture', async () => {
+    const output = join(folder, 'difference.png')
+    const { status, stdout, stderr } = start('compare', before, after, '--output', output)
+    expect([status, stderr]).toEqual([0, ''])
+    expect(JSON.parse(stdout)).toMatchObject({
+      different: 718 / (96 * 72),
+      report: expect.stringContaining('1 compare with before: 10.4% of the pixels differ'),
+      changes: [
+        { x: 10, y: 8, width: 30, height: 12, different: 1 },
+        { x: 60, y: 40, width: 21, height: 17 },
+        { x: 90, y: 5, width: 1, height: 1 },
+      ],
+      output,
+    })
+    const picture = await pixels({ data: new Uint8Array(await readFile(output)), steps: [] })
+    expect([picture.width, picture.height]).toEqual([304, 72])
+    await expect(run(before, after, '--output', output)).rejects.toThrow('exists already')
+    expect(await readdir(folder)).toEqual(['difference.png'])
+  })
+
+  it('compares one selected part, and gives no rectangles for equal images', async () => {
+    const equal = { different: 0, mean: 0, largest: 0, similarity: 1, notes: [] }
+    const facts = await run(before, after, '--region', '0,30,50,42')
+    expect(facts).toMatchObject({ x: 0, y: 30, width: 50, height: 42, ...equal })
+    expect(facts).not.toHaveProperty('changes')
+  })
+
+  it('says what it needs', async () => {
+    await expect(run(before)).rejects.toThrow('Use purejsimage compare BEFORE AFTER')
+    await expect(run(before, after, '--output', 'a.jpg')).rejects.toThrow('new .png name')
+    await expect(run(before, after, '--channel', '0', '--channel', '1')).rejects.toThrow(
+      'Duplicate --channel',
+    )
+  })
+})

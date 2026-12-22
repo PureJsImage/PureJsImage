@@ -7,6 +7,7 @@ export type {
   ImageResizeAccelerator,
 } from './accelerator.ts'
 export type { CompositeBlend } from './blend.ts'
+export { openImage, run, runMany } from './blocks/open-node.ts'
 export type {
   BuiltInFormat,
   ChromaSubsampling,
@@ -35,6 +36,16 @@ export type {
   PixelRange,
   PixelTransferFunction,
 } from './color.ts'
+export type {
+  Change,
+  ChangeCode,
+  ConvertFacts,
+  ConvertInput,
+  ConvertOptions,
+  ConvertPlan,
+  ConvertRecipe,
+  ConvertResult,
+} from './convert/public.ts'
 export type { ImageErrorCode } from './errors.ts'
 export { ImageError } from './errors.ts'
 export type {
@@ -55,8 +66,10 @@ export type {
   ImageWriteOptions,
   RawOutputOptions,
 } from './image-core.ts'
+export type { Inspection, InspectionOptions } from './inspect/types.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
 export { defaultImageLimits } from './limits.ts'
+export { convert, convertMany, explainConvert, inspect } from './node-functions.ts'
 export { BufferSink, FileSink } from './node-sink.ts'
 export type { ImageInput } from './node-source.ts'
 export { FileSource } from './node-source.ts'

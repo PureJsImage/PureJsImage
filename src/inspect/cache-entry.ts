@@ -14,15 +14,18 @@ const short = (s: unknown) => typeof s === 'string' && s.length <= 256 && !/[\p{
 const oneOf = (s: unknown, words: string) => typeof s === 'string' && words.split(' ').includes(s)
 const optional = (value: unknown, check: (val: unknown) => boolean) =>
   value === undefined || check(value)
+const range = (x: unknown) => Array.isArray(x) && x.length === 2 && x.every(number) && x[0] <= x[1]
 const marker = (v: unknown) => number(v) || short(v)
 
 function axis(value: unknown) {
   if (
-    !fields(value, 'id length kind unit calibration coordinates') ||
+    !fields(value, 'id length kind unit channelUnits direction calibration coordinates') ||
     !short(value.id) ||
     !count(value.length) ||
     !oneOf(value.kind, 'space time channel spectral reciprocal-space angle index other') ||
     !optional(value.unit, short) ||
+    !optional(value.channelUnits, (v) => list(v, 16, (u) => u === null || short(u))) ||
+    !optional(value.direction, (v) => oneOf(v, 'north east')) ||
     !optional(value.calibration, (v) =>
       list(v, 4, (k) => oneOf(k, 'embedded sidecar derived format-default')),
     )
@@ -40,18 +43,24 @@ function dataset(value: unknown) {
   if (
     !fields(
       value,
-      'index id axes width height channels frames regionReads operations sampleType noData components spatialReference levels omitted',
+      'index id role orientation axes plane width height channels frames regionReads operations sampleType noData noDataRange otherNoData validRange components spatialReference levels omitted',
     ) ||
     !count(value.index) ||
     !optional(value.id, short) ||
+    !optional(value.role, (v) => oneOf(v, 'main label overview thumbnail')) ||
+    !optional(value.orientation, count) ||
     !optional(value.regionReads, (v) => typeof v === 'boolean') ||
     !list(value.axes, 16, axis) ||
+    !optional(value.plane, (v) => list(v, 2, short)) ||
     ![value.width, value.height, value.channels, value.frames].every((n) => optional(n, count)) ||
     !list(value.operations, 3, (x) => oneOf(x, 'preview point extract')) ||
     !optional(value.sampleType, (t) =>
       oneOf(t, 'int8 uint8 int16 uint16 int32 uint32 int64 uint64 float16 float32 float64'),
     ) ||
-    !optional(value.noData, (x) => marker(x) || list(x, 16, marker))
+    !optional(value.noData, (x) => marker(x) || list(x, 16, marker)) ||
+    !optional(value.noDataRange, range) ||
+    !optional(value.otherNoData, (x) => list(x, 16, marker)) ||
+    !optional(value.validRange, range)
   )
     return false
   return (
@@ -60,20 +69,43 @@ function dataset(value: unknown) {
         v,
         16,
         (c) =>
-          fields(c, 'kind unit') &&
+          fields(c, 'kind unit conversion valueTable whiteIsZero quantity undetect') &&
           oneOf(c.kind, 'scalar intensity red green blue alpha vector other') &&
-          optional(c.unit, short),
+          optional(c.quantity, short) &&
+          optional(c.undetect, number) &&
+          optional(c.unit, short) &&
+          optional(c.valueTable, (v) => v === 'not-applied') &&
+          optional(c.whiteIsZero, (v) => v === true) &&
+          optional(
+            c.conversion,
+            (v) =>
+              fields(v, 'scale offset unit') &&
+              number(v.scale) &&
+              number(v.offset) &&
+              optional(v.unit, short),
+          ),
       ),
     ) &&
     optional(
       value.spatialReference,
       (r) =>
-        fields(r, 'kind pixelRegistration code authority pixelToWorld') &&
+        fields(r, 'kind pixelRegistration code authority pixelToWorld projection') &&
         short(r.kind) &&
         short(r.pixelRegistration) &&
         optional(r.code, marker) &&
         optional(r.authority, short) &&
-        optional(r.pixelToWorld, (w) => list(w, 6, number)),
+        optional(r.pixelToWorld, (w) => list(w, 6, number)) &&
+        optional(
+          r.projection,
+          (p) =>
+            fields(p, 'name parameters') &&
+            short(p.name) &&
+            typeof p.parameters === 'object' &&
+            p.parameters !== null &&
+            Object.entries(p.parameters).every(
+              ([key, v]) => short(key) && (marker(v) || list(v, 2, number)),
+            ),
+        ),
     ) &&
     optional(value.levels, (v) =>
       list(

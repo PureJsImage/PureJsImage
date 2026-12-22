@@ -4,5 +4,9 @@ export const descriptor = Object.freeze({
   format: 'Sentinel-2 Level-2A SAFE',
   extensions: Object.freeze(['xml']),
   mediaTypes: Object.freeze([]),
-  capabilities: Object.freeze({ resources: 'companion-set', regionReads: true }),
+  capabilities: Object.freeze({
+    resources: 'companion-set',
+    regionReads: true,
+    resolutionLevels: true,
+  }),
 })

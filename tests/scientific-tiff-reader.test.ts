@@ -1,13 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { openImage } from '../src/blocks/index.ts'
 import { encodeTiffDocument, openTiffDocument } from '../src/codecs/tiff.ts'
 import { geoTiffReader } from '../src/geo/readers/geotiff.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import type { RasterBlock } from '../src/raster.ts'
-import { resolveScientificAxisAtResolutionLevel } from '../src/scientific/dataset.ts'
 import {
-  toScientificDataset,
+  resolveScientificAxisAtResolutionLevel,
+  type ScientificDataset,
+} from '../src/scientific/dataset.ts'
+import {
   toMultidimensionalRasterDataset,
+  toScientificDataset,
 } from '../src/scientific/dataset-adapters.ts'
 import { openOmeTiff } from '../src/scientific/ome-tiff.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
@@ -612,7 +616,7 @@ describe('ordinary TIFF scientific reader', () => {
     expect(farTileReads[0]?.length).toBe(tileBytes)
   })
 
-  it('reads only the TileOffsets entries needed for a selected window', async () => {
+  it('reads one part of a large TileOffsets table for a selected window', async () => {
     const tileWidth = 8
     const tileHeight = 8
     const width = 256
@@ -680,8 +684,62 @@ describe('ordinary TIFF scientific reader', () => {
           ({ offset }) =>
             offset >= tileOffsetsOffset && offset < tileOffsetsOffset + tileOffsetBytes,
         )
-        .every(({ length }) => length <= 16),
+        .every(({ length }) => length <= 1024),
     ).toBe(true)
+
+    // The tiles beside need no table read of their own. The last offset is damaged, and nobody asks.
+    view.setUint32(tileOffsetsOffset + 255 * 4, 0xffffffff, true)
+    const again = await new ScientificReaderRegistry([tiffReader]).open({
+      primary: { id: 'sparse-table', name: 'sparse-table.tiff', source: new MemorySource(input) },
+    })
+    const tiles = async (dataset: ScientificDataset, y: number) => {
+      const area = { displayAxes: ['x', 'y'], fixedIndices: [], x: 0, y, width, height: 8 } as const
+      for await (const block of dataset.readPlane(area)) block.release?.()
+    }
+    source.ranges.splice(0)
+    for (const y of [0, 8, 16]) await tiles(dataset, y)
+    const table = ({ offset }: { offset: number }) => offset < tileOffsetsOffset + tileOffsetBytes
+    expect(
+      source.ranges.filter((range) => range.offset >= tileOffsetsOffset && table(range)),
+    ).toEqual([])
+    const damaged = await again.openDataset('series-0')
+    await tiles(damaged, 0)
+    await expect(tiles(damaged, 56)).rejects.toThrow('segment 255')
+  })
+
+  it('reads the tables of a whole tiled image in a browser in few parts', async () => {
+    const [size, tile, across] = [512, 8, 64]
+    const file = tiffFixture({
+      width: size,
+      height: size,
+      bitsPerSample: [8],
+      sampleFormats: [1],
+      photometric: 1,
+      segments: Array.from({ length: across ** 2 }, (_, i) =>
+        new Uint8Array(tile ** 2).fill(i % 9),
+      ),
+      tiled: true,
+      tileWidth: tile,
+      tileHeight: tile,
+    })
+    const view = new DataView(file.buffer, file.byteOffset, file.byteLength)
+    const ifd = view.getUint32(4, true)
+    const tables = Array.from({ length: view.getUint16(ifd, true) }, (_, i) => ifd + 2 + 12 * i)
+      .filter((entry) => [324, 325].includes(view.getUint16(entry, true)))
+      .map((entry) => view.getUint32(entry + 8, true))
+    const slices = vi.spyOn(Blob.prototype, 'slice')
+    try {
+      const image = openImage(new File([Buffer.from(file)], 'tiles.tif'), { dataset: 0 })
+      const { columns } = await image.statistics().table()
+      expect(columns.length).toBeGreaterThan(0)
+      const parts = slices.mock.calls.filter(([start = 0]) =>
+        tables.some((table) => start >= table && start < table + 4 * across ** 2),
+      )
+      // Every row of tiles read its own few numbers before, in 256 parts.
+      expect(parts.length).toBeLessThanOrEqual(2 * 16)
+    } finally {
+      slices.mockRestore()
+    }
   })
 
   it('applies standard TIFF physical resolution and position with embedded evidence', async () => {
@@ -1225,6 +1283,42 @@ describe('ordinary TIFF scientific reader', () => {
     })
   })
 
+  it('uses GDAL sample roles even when the item names differ', async () => {
+    const xml =
+      '<GDALMetadata><Item name="a" role="scale" sample="0">0.5</Item><Item name="b" role="offset" sample="0">7</Item><Item name="c" role="unittype" sample="0">m</Item></GDALMetadata>'
+    const doc = await open(
+      geoTiffFixture({
+        width: 2,
+        height: 1,
+        pixels: Uint8Array.of(1, 2),
+        extraEntries: [geoAsciiEntry(42112, xml)],
+      }),
+    )
+    const ds = await doc.openDataset('series-0')
+    expect(ds.descriptor.components[0]?.conversion).toEqual({ scale: 0.5, offset: 7, unit: 'm' })
+  })
+
+  it.each([
+    ['MOD13Q1', 0.0001],
+    ['MYD13A1', 0.0001],
+    ['OTHER', 10000],
+  ] as const)('uses the vegetation scale for %s', async (product, scale) => {
+    const xml =
+      '<GDALMetadata><Item name="SHORTNAME">' +
+      product +
+      '</Item><Item name="SCALE" sample="0">10000</Item><Item name="UNITTYPE" sample="0">NDVI</Item></GDALMetadata>'
+    const doc = await open(
+      geoTiffFixture({
+        width: 2,
+        height: 1,
+        pixels: Uint8Array.of(1, 2),
+        extraEntries: [geoAsciiEntry(42_112, xml)],
+      }),
+    )
+    const ds = await doc.openDataset('series-0')
+    expect(ds.descriptor.components[0]?.conversion).toEqual({ scale, offset: 0, unit: 'NDVI' })
+    expect(ds.descriptor.metadata?.modisVegetation === true).toBe(scale === 0.0001)
+  })
   it('exposes north-up GeoTIFF affine, inverse, bounds, CRS, metadata, and scalar nodata', async () => {
     const input = geoTiffFixture({
       width: 4,
@@ -1371,6 +1465,45 @@ describe('ordinary TIFF scientific reader', () => {
     expect(singular.descriptor.spatialReference?.pixelToModel).toEqual([1, 2, 5, 2, 4, 6])
     expect(singular.descriptor.spatialReference?.modelToPixel).toBeUndefined()
     expect(singular.descriptor.spatialReference?.crs).toEqual({ kind: 'unknown' })
+  })
+
+  it('keeps the map position and no-data value when long text fills the metadata budget', async () => {
+    const position = (step: number): GeoTiffEntryFixture[] => [
+      { tag: 33_550, type: 12, values: [step, step, 0] },
+      { tag: 33_922, type: 12, values: [0, 0, 0, 10, 20, 0] },
+      geoAsciiEntry(42_113, '-3000'),
+      ...geoKeyEntry(1, { kind: 'geographic', code: 4_326, name: 'WGS 84' }),
+    ]
+    const map = async (gdalBytes: number) => {
+      const input = geoTiffFixture({
+        width: 2,
+        height: 2,
+        pixels: Uint8Array.of(1, 2, 3, 4),
+        extraEntries: [
+          geoAsciiEntry(270, 'a'.repeat(12_000)),
+          geoAsciiEntry(305, 'b'.repeat(12_000)),
+          geoAsciiEntry(42_112, '<GDALMetadata></GDALMetadata>'.padEnd(gdalBytes)),
+          ...position(1),
+        ],
+        overview: { width: 1, height: 1, pixels: Uint8Array.of(1), extraEntries: position(2) },
+      })
+      const document = await open(input)
+      const { descriptor } = await document.openDataset('series-0')
+      expect(descriptor.spatialReference).toMatchObject({
+        crs: { kind: 'geographic', code: 4_326 },
+        pixelToModel: [1, 0, 10, 0, -1, 20],
+        noData: { value: -3000 },
+      })
+      expect(descriptor.levels[1]?.spatialReference?.pixelToModel).toEqual([2, 0, 10, 0, -2, 20])
+      return JSON.stringify(document.datasets[0]?.metadata)
+    }
+    expect(await map(2_000)).not.toContain('42112 was not read')
+    expect(await map(13_244)).toContain(
+      '42112 was not read. It exceeds TIFF reader maxMetadataBytes',
+    )
+    expect(await map(20_000)).toContain(
+      '42112 was not read. It exceeds TIFF reader maxMetadataTagBytes',
+    )
   })
 
   it('charges GeoTIFF tags against per-tag and aggregate optional metadata limits', async () => {

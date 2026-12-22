@@ -1,20 +1,21 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import {
-  rasterSampleBytes,
   type RasterBlock,
   type RasterDecoder,
   type RasterSampleType,
+  rasterSampleBytes,
 } from '../raster.ts'
 import type { TiffProfile, TiffProfileContext } from '../tiff/profiles.ts'
 import type { TiffDirectory, TiffDocument } from '../tiff/types.ts'
-import { parseXmlDocument, xmlChild, xmlChildren, xmlLocalName, type XmlElement } from '../xml.ts'
-import type { ScientificAxisCoordinates } from './dataset.ts'
+import { parseXmlDocument, type XmlElement, xmlChild, xmlChildren, xmlLocalName } from '../xml.ts'
+import type { ScientificAxisCoordinates, ScientificPlaneStorage } from './dataset.ts'
 import type {
   MultidimensionalRasterDataset,
   PhysicalPixelSize,
   RasterChannelInfo,
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
+import { TiffRows } from './tiff-rows.ts'
 
 const imageDescriptionTag = 270
 const validDimensionOrders = new Set(['XYZCT', 'XYZTC', 'XYCZT', 'XYCTZ', 'XYTCZ', 'XYTZC'])
@@ -27,10 +28,11 @@ export interface OmeTiffResolutionLevel {
 
 export interface OmeTiffDataset extends MultidimensionalRasterDataset {
   readonly resolutionLevels: readonly OmeTiffResolutionLevel[]
-  readonly timeAxis?: OmeTimeAxis
+  readonly zAxis?: OmePlaneAxis
+  readonly timeAxis?: OmePlaneAxis
 }
 
-interface OmeTimeAxis {
+interface OmePlaneAxis {
   readonly unit: string
   readonly coordinates: Extract<ScientificAxisCoordinates, { type: 'linear' | 'lookup' }>
 }
@@ -105,64 +107,70 @@ const secondsPerUnit = new Map([
   ['d', 86400],
 ])
 
-const timeValue = (element: XmlElement, key: 'TimeIncrement' | 'DeltaT') => {
+const planeValue = (element: XmlElement, key: 'TimeIncrement' | 'DeltaT' | 'PositionZ') => {
   const raw = requiredAttribute(element, key).trim()
   const value = Number(raw)
   if (!Number.isFinite(value) || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) {
     throw invalidInput(`OME ${key} must be a finite number`)
   }
+  if (key === 'PositionZ')
+    return { value, unit: element.attributes.PositionZUnit ?? 'reference frame', seconds: 1 }
   const unit = element.attributes[`${key}Unit`] ?? 's'
   const seconds = secondsPerUnit.get(unit)
   if (seconds === undefined) throw unsupportedOperation(`Unsupported OME ${key}Unit ${unit}`)
   return { value, unit, seconds }
 }
 
-const omeTimeAxis = (
+const omePlaneAxis = (
+  key: 'PositionZ' | 'DeltaT',
   pixels: XmlElement,
   sizes: Readonly<Record<OmeAxis, number>>,
-): OmeTimeAxis | undefined => {
-  const planes = xmlChildren(pixels, 'Plane').filter(
-    (plane) => plane.attributes.DeltaT !== undefined,
-  )
-  const firstUnit = planes[0]?.attributes.DeltaTUnit ?? 's'
-  const mixedUnits = planes.some((plane) => (plane.attributes.DeltaTUnit ?? 's') !== firstUnit)
+): OmePlaneAxis | undefined => {
+  const depth = key === 'PositionZ'
+  const planes = xmlChildren(pixels, 'Plane').filter((p) => p.attributes[key] !== undefined)
+  const unitOf = (p: XmlElement) => p.attributes[`${key}Unit`] ?? (depth ? 'reference frame' : 's')
+  const firstUnit = planes[0] ? unitOf(planes[0]) : ''
+  const mixedUnits = planes.some((p) => unitOf(p) !== firstUnit)
+  if (depth && mixedUnits) return undefined
+  const length = depth ? sizes.Z : sizes.T
   const values: number[] = []
   let count = 0
   let consistent = true
   for (const plane of planes) {
-    const t = nonNegativeIntegerAttribute(plane, 'TheT', -1)
+    const t = nonNegativeIntegerAttribute(plane, 'TheT', depth ? 0 : -1)
+    const z = nonNegativeIntegerAttribute(plane, 'TheZ', depth ? -1 : 0)
     if (
       t < 0 ||
+      z < 0 ||
       t >= sizes.T ||
-      nonNegativeIntegerAttribute(plane, 'TheZ', 0) >= sizes.Z ||
+      z >= sizes.Z ||
       nonNegativeIntegerAttribute(plane, 'TheC', 0) >= sizes.C
-    ) {
+    )
       throw invalidInput('OME Plane coordinates are outside Pixels dimensions')
-    }
-    const { value, seconds } = timeValue(plane, 'DeltaT')
-    const time = mixedUnits ? value * seconds : value
-    if (!Number.isFinite(time)) throw invalidInput('OME DeltaT conversion is out of range')
-    const previous = values[t]
-    // Sequential Z slices or channels can have different acquisition times at the same T.
-    // In that case none of those plane timestamps represents the entire time point.
+    const index = depth ? z : t
+    const { value, seconds } = planeValue(plane, key)
+    const position = mixedUnits ? value * seconds : value
+    if (!Number.isFinite(position)) throw invalidInput(`OME ${key} conversion is out of range`)
+    const previous = values[index]
+    // Different positions at the same index cannot describe a single axis.
     if (previous === undefined) {
-      values[t] = time
-      count += 1
-    } else if (previous !== time) {
+      values[index] = position
+      count++
+    } else {
       const tolerance = mixedUnits
-        ? 2 * Number.EPSILON * Math.max(Math.abs(previous), Math.abs(time))
+        ? 2 * Number.EPSILON * Math.max(Math.abs(previous), Math.abs(position))
         : 0
-      if (Math.abs(previous - time) > tolerance) consistent = false
+      if (Math.abs(previous - position) > tolerance) consistent = false
     }
   }
-  if (consistent && count === sizes.T) {
+  if (consistent && count === length)
     return {
       unit: mixedUnits ? 's' : firstUnit,
       coordinates: { type: 'lookup', values: Object.freeze(values) },
     }
-  }
+  if (depth) return undefined
   if (pixels.attributes.TimeIncrement === undefined) return undefined
-  const { value, unit } = timeValue(pixels, 'TimeIncrement')
+  const { value, unit } = planeValue(pixels, 'TimeIncrement')
   if (value < 0) throw invalidInput('OME TimeIncrement must be non-negative')
   if (value === 0) return undefined
   return { unit, coordinates: { type: 'linear', origin: 0, step: value } }
@@ -357,6 +365,8 @@ const combinedPlaneBlocks = async function* (
   }
 }
 
+type OmePlane = Readonly<Pick<RasterPlaneRequest, 'z' | 'c' | 't' | 'resolutionLevel'>>
+
 class OmeTiffRasterDataset implements OmeTiffDataset {
   readonly sizeX: number
   readonly sizeY: number
@@ -369,9 +379,12 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
   readonly physicalSizeX?: PhysicalPixelSize
   readonly physicalSizeY?: PhysicalPixelSize
   readonly physicalSizeZ?: PhysicalPixelSize
-  readonly timeAxis?: OmeTimeAxis
+  readonly zAxis?: OmePlaneAxis
+  readonly firstPlane: TiffDirectory
+  readonly timeAxis?: OmePlaneAxis
   readonly resolutionLevels: readonly OmeTiffResolutionLevel[]
   readonly #planes: ReadonlyMap<string, TiffDirectory>
+  readonly #rows = new TiffRows()
 
   constructor(options: {
     readonly sizeX: number
@@ -385,7 +398,8 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
     readonly physicalSizeX?: PhysicalPixelSize
     readonly physicalSizeY?: PhysicalPixelSize
     readonly physicalSizeZ?: PhysicalPixelSize
-    readonly timeAxis: OmeTimeAxis | undefined
+    readonly zAxis: OmePlaneAxis | undefined
+    readonly timeAxis: OmePlaneAxis | undefined
     readonly planes: ReadonlyMap<string, TiffDirectory>
   }) {
     this.sizeX = options.sizeX
@@ -422,7 +436,30 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
     if (options.physicalSizeY !== undefined) this.physicalSizeY = options.physicalSizeY
     if (options.physicalSizeZ !== undefined) this.physicalSizeZ = options.physicalSizeZ
     if (options.timeAxis) this.timeAxis = Object.freeze(options.timeAxis)
+    const first = options.planes.get(coordinateKey(0, 0, 0))
+    if (!first) throw invalidInput('OME image has no first plane')
+    this.firstPlane = first
+    if (options.zAxis) this.zAxis = Object.freeze(options.zAxis)
     this.#planes = options.planes
+  }
+
+  #directories(channels: readonly number[], { z, t, resolutionLevel = 0 }: OmePlane) {
+    return channels.map((channel) => {
+      const directory = this.#planes.get(coordinateKey(z, channel, t))
+      if (!directory) throw invalidInput('OME plane mapping is incomplete')
+      const selected = directoryLevel(directory, resolutionLevel)
+      if (!selected) throw invalidInput(`OME resolutionLevel ${resolutionLevel} is unavailable`)
+      return selected
+    })
+  }
+
+  /** Not known for a plane that is put together from several TIFF images. */
+  async storage(plane: OmePlane): Promise<ScientificPlaneStorage | undefined> {
+    const channels = typeof plane.c === 'object' ? plane.c : [plane.c ?? 0]
+    const [directory, other] = new Set(this.#directories(channels, plane))
+    if (!directory || other || (plane.c === undefined && this.sizeC > directory.samplesPerPixel))
+      return undefined
+    return (await directory.createRasterDecoder()).storage
   }
 
   async *readPlane(options: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
@@ -455,21 +492,8 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
     if (!Number.isSafeInteger(level) || level < 0) {
       throw invalidInput('OME resolutionLevel must be a non-negative safe integer')
     }
-    const directories = channels.map((channel) => {
-      const directory = this.#planes.get(coordinateKey(options.z, channel, options.t))
-      if (!directory) throw invalidInput('OME plane mapping is incomplete')
-      const selected = directoryLevel(directory, level)
-      if (!selected) throw invalidInput(`OME resolutionLevel ${level} is unavailable`)
-      return selected
-    })
+    const directories = this.#directories(channels, options)
     const unique = new Set(directories)
-    const decodeRequest = {
-      ...(options.x === undefined ? {} : { x: options.x }),
-      ...(options.y === undefined ? {} : { y: options.y }),
-      ...(options.width === undefined ? {} : { width: options.width }),
-      ...(options.height === undefined ? {} : { height: options.height }),
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-    }
     if (unique.size === 1) {
       const directory = directories[0]
       if (!directory) throw invalidInput('OME plane directory is missing')
@@ -481,15 +505,10 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
         throw unsupportedOperation('OME TIFF decoder changed the number of channel samples')
       }
       const selections = channels.map((channel) => channel % sourceChannels)
-      for await (const block of decoder.decode(decodeRequest)) {
-        // TIFF decoders count from the crop. Scientific planes count from the level origin.
-        const selected = selectedBlock(block, selections, this.sampleType)
-        yield {
-          ...selected,
-          x: (options.x ?? 0) + selected.x,
-          y: (options.y ?? 0) + selected.y,
-        }
-      }
+      const { x = 0, y = 0, width = decoder.width - x, height = decoder.height - y } = options
+      const area = { x, y, width, height, ...(options.signal ? { signal: options.signal } : {}) }
+      for await (const block of this.#rows.read(directory, decoder, area, options.counter))
+        yield selectedBlock(block, selections, this.sampleType)
       return
     }
     if (unique.size !== directories.length) {
@@ -548,7 +567,7 @@ export const openOmeTiffImage = async (
   metadata: OmeMetadata,
   imageIndex: number,
   resolveFile?: (name: string, uuid: string) => Promise<TiffDocument>,
-): Promise<OmeTiffDataset> => {
+): Promise<OmeTiffDataset & { readonly firstPlane: TiffDirectory }> => {
   const image = metadata.images[imageIndex]
   if (!image) throw invalidInput(`OME Image index ${imageIndex} is unavailable`)
   const pixels = xmlChild(image, 'Pixels')
@@ -604,7 +623,8 @@ export const openOmeTiffImage = async (
   }
   // A TIFF directory advances one logical channel, including all its RGB samples.
   const sizes = { Z: sizeZ, C: channels.length, T: sizeT }
-  const timeAxis = omeTimeAxis(pixels, sizes)
+  const timeAxis = omePlaneAxis('DeltaT', pixels, sizes)
+  const zAxis = omePlaneAxis('PositionZ', pixels, sizes)
   const planes = new Map<string, TiffDirectory>()
   const fileNames = new Map<string, string>()
   const tiffData = xmlChildren(pixels, 'TiffData')
@@ -697,6 +717,7 @@ export const openOmeTiffImage = async (
     dimensionOrder,
     channels,
     timeAxis,
+    zAxis,
     ...(physicalSizeX === undefined ? {} : { physicalSizeX }),
     ...(physicalSizeY === undefined ? {} : { physicalSizeY }),
     ...(physicalSizeZ === undefined ? {} : { physicalSizeZ }),

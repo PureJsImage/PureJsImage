@@ -1,9 +1,6 @@
 import { compressPhoto } from '../../../examples/jpeg-upload/browser.ts'
-import { isDedicatedWorkerMessage } from './worker-message.ts'
 
-self.addEventListener('message', async (event: MessageEvent<unknown>) => {
-  if (!isDedicatedWorkerMessage(event)) return
-  const request = event.data
+export async function receive(request: unknown): Promise<void> {
   if (
     !request ||
     typeof request !== 'object' ||
@@ -22,4 +19,4 @@ self.addEventListener('message', async (event: MessageEvent<unknown>) => {
   } catch {
     self.postMessage(null)
   }
-})
+}

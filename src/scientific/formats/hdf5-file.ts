@@ -2,6 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted, waitForPromise } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { EvidenceContext } from '../../evidence.ts'
+import type { DecodeCounter } from '../../raster.ts'
 import {
   type ImageSource,
   isSessionManagedSource,
@@ -100,6 +101,11 @@ export interface Hdf5OpenOptions extends AbortOptions {
   readonly reads?: Readonly<Hdf5DatasetReadLimits>
 }
 
+export interface Hdf5DatasetReadOptions extends AbortOptions {
+  /** Raised for every decoded chunk, and for every row that is read without chunks. */
+  readonly counter?: DecodeCounter
+}
+
 export interface Hdf5File {
   get(path: string, options?: Readonly<AbortOptions>): Promise<Hdf5Object | undefined>
   list(path: string, options?: Readonly<AbortOptions>): Promise<readonly Hdf5Link[]>
@@ -115,7 +121,7 @@ export interface Hdf5File {
   readDataset(
     path: string,
     selection: Readonly<Hdf5Selection>,
-    options?: Readonly<AbortOptions>,
+    options?: Readonly<Hdf5DatasetReadOptions>,
   ): AsyncIterable<Hdf5Block>
   close(): void
 }
@@ -292,18 +298,24 @@ const selectedChunkBytes = (
   outputBytes: number,
 ): Uint8Array<ArrayBuffer> => {
   const output = new Uint8Array(outputBytes)
-  const rank = chunkDimensions.length
-  const rowElements = selectionShape[rank - 1] ?? 0
-  const rowBytes = rowElements * elementBytes
-  const outerShape = selectionShape.slice(0, -1)
+  // Axes at the end that are selected completely lie in one piece.
+  let last = chunkDimensions.length - 1
+  while (last > 0 && selectionShape[last] === chunkDimensions[last]) last -= 1
+  const outerShape = selectionShape.slice(0, Math.max(0, last))
+  const rowBytes =
+    elementBytes *
+    safeProduct(selectionShape.slice(outerShape.length), outputBytes, 'HDF5 selected chunk row')
   const rows = safeProduct(outerShape, Number.MAX_SAFE_INTEGER, 'HDF5 selected chunk rows')
   const rowCoordinates = new Array<number>(outerShape.length).fill(0)
   for (let row = 0; row < rows; row += 1) {
-    const sourceCoordinates = selectionStart.map(
-      (start, axis) => start + (rowCoordinates[axis] ?? 0),
-    )
-    const sourceElement = rowMajorOffset(sourceCoordinates, chunkDimensions)
-    const sourceByte = sourceElement * elementBytes
+    // The chunk is in memory, so its offsets are small numbers.
+    let element = 0
+    for (let axis = 0; axis < chunkDimensions.length; axis += 1)
+      element =
+        element * (chunkDimensions[axis] ?? 0) +
+        (selectionStart[axis] ?? 0) +
+        (axis < outerShape.length ? (rowCoordinates[axis] ?? 0) : 0)
+    const sourceByte = element * elementBytes
     output.set(decoded.subarray(sourceByte, sourceByte + rowBytes), row * rowBytes)
     incrementCoordinates(rowCoordinates, outerShape)
   }
@@ -462,7 +474,7 @@ class Hdf5FileImplementation implements Hdf5File {
   async *readDataset(
     path: string,
     requestedSelection: Readonly<Hdf5Selection>,
-    options: Readonly<AbortOptions> = {},
+    options: Readonly<Hdf5DatasetReadOptions> = {},
   ): AsyncIterable<Hdf5Block> {
     this.#assertOpen()
     throwIfAborted(options.signal)
@@ -476,10 +488,10 @@ class Hdf5FileImplementation implements Hdf5File {
     const selection = normalizeSelection(metadata, requestedSelection)
     if (selection.shape.some((value) => value === 0)) return
     if (metadata.layout.kind === 'chunked') {
-      yield* this.#readChunked(object, selection, options.signal)
+      yield* this.#readChunked(object, selection, options)
       return
     }
-    yield* this.#readLinear(object, selection, options.signal)
+    yield* this.#readLinear(object, selection, options)
   }
 
   close(): void {
@@ -558,8 +570,9 @@ class Hdf5FileImplementation implements Hdf5File {
   async *#readLinear(
     object: Hdf5DatasetObject,
     selection: Hdf5Selection,
-    signal: AbortSignal | undefined,
+    options: Readonly<Hdf5DatasetReadOptions>,
   ): AsyncIterable<Hdf5Block> {
+    const { signal, counter } = options
     const { metadata } = object
     const rank = metadata.dataspace.rank
     if (rank === 0) {
@@ -578,7 +591,7 @@ class Hdf5FileImplementation implements Hdf5File {
     }
     const dimensions = metadata.dataspace.dimensions
     if (rank === 2) {
-      yield* this.#readRankTwoLinear(object, selection, signal)
+      yield* this.#readRankTwoLinear(object, selection, options)
       return
     }
     let contiguousAxis = rank - 1
@@ -638,6 +651,7 @@ class Hdf5FileImplementation implements Hdf5File {
           { offset: elementOffset, count: blockElements },
           readOptions,
         )
+        if (counter) counter.tiles += blockElements / (blockShape[rank - 1] ?? blockElements)
         yield Object.freeze({ start: Object.freeze(start), shape: Object.freeze(blockShape), data })
         incrementCoordinates(prefixCoordinates, prefixShape)
       }
@@ -654,7 +668,7 @@ class Hdf5FileImplementation implements Hdf5File {
   async *#readRankTwoLinear(
     object: Hdf5DatasetObject,
     selection: Hdf5Selection,
-    signal: AbortSignal | undefined,
+    { signal, counter }: Readonly<Hdf5DatasetReadOptions>,
   ): AsyncIterable<Hdf5Block> {
     const { metadata } = object
     const columns = metadata.dataspace.dimensions[1]
@@ -707,6 +721,7 @@ class Hdf5FileImplementation implements Hdf5File {
           ...(signal === undefined ? {} : { signal }),
         },
       )
+      if (counter) counter.tiles += rows
       const rowBytes = selectedColumns * elementBytes
       const sourceRowBytes = columns * elementBytes
       const data =
@@ -728,7 +743,7 @@ class Hdf5FileImplementation implements Hdf5File {
   async *#readChunked(
     object: Hdf5DatasetObject,
     selection: Hdf5Selection,
-    signal: AbortSignal | undefined,
+    { signal, counter }: Readonly<Hdf5DatasetReadOptions>,
   ): AsyncIterable<Hdf5Block> {
     if (object.metadata.layout.kind !== 'chunked') {
       throw invalidInput('HDF5 chunked reader received a non-chunked dataset')
@@ -743,6 +758,7 @@ class Hdf5FileImplementation implements Hdf5File {
       maxSelectedChunks: selectedChunkLimit,
       objectPath: object.path,
       ...(this.#evidence ? { evidence: this.#evidence } : {}),
+      ...(counter === undefined ? {} : { counter }),
       ...(signal === undefined ? {} : { signal }),
     }
     // The planner checks both operation limits before the first chunk read.

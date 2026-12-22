@@ -1,10 +1,11 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../../scientific/dataset.ts'
+import { oneTileShape } from '../../scientific/plane-storage.ts'
 import { arrayDocument } from '../../scientific/reader.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
@@ -59,6 +60,7 @@ function header(v: DataView, size: number) {
   if (width < 1 || height < 1) throw invalidInput('Invalid IRIS dimensions')
   if (width > 1048576 || height > 1048576 || width * height > 2147483647 - headerBytes)
     throw limitExceeded('IRIS grid exceeds the dimension or product size limit')
+  checkFileEnd(headerBytes + width * height, size)
   if (v.getInt32(4, true) !== size || size !== headerBytes + width * height)
     throw invalidInput('IRIS product length does not match the plane')
 
@@ -144,8 +146,10 @@ function reflectivity(source: ImageSource, cols: number, rows: number): Scientif
     },
   })
   const format = Object.freeze({ sampleType: 'float32' as const, channels: 1, planar: false })
+  const storage = oneTileShape(cols, 1)
   return {
     descriptor,
+    storage,
     async *readPlane(request) {
       const { x, y, width, height } = normalizeScientificPlaneReadRequest(descriptor, request)
       const stride = width * 4
@@ -167,6 +171,7 @@ function reflectivity(source: ImageSource, cols: number, rows: number): Scientif
             out.setFloat32(pos, code === 0 || code === 255 ? missing : (code - 64) * 0.5)
           }
         }
+        storage.counts.tiles += count
         yield { x, y: top, width, height: count, stride, format, data }
       }
     },

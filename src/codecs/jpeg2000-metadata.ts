@@ -4,7 +4,8 @@ import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
-import { signature, isJp2 } from './jpeg2000-signature.ts'
+import { isJp2, signature } from './jpeg2000-signature.ts'
+
 const maximumBoxes = 4096
 const maximumComponents = 16
 const maximumTiles = 65_536
@@ -894,13 +895,28 @@ export const parseRoiShift = (
 export interface Jp2DisplayLayout {
   readonly alphaChannel?: number
   readonly colorChannels: readonly number[]
-  readonly format: 'gray8' | 'gray16' | 'grayi8' | 'grayi16' | 'rgb8' | 'rgba8'
+  readonly format: 'gray8' | 'gray16' | 'grayi8' | 'grayi16' | 'rgb8' | 'rgba8' | 'rgb16' | 'rgba16'
   readonly nativeGrayBytes?: 1 | 2
+  /** Largest number of a color or an opacity. */
+  readonly white: 255 | 65535
+  readonly centerCb?: number
+  readonly centerCr?: number
+  readonly expandedGrayMax?: number
   readonly outputChannels: 1 | 3 | 4
   readonly premultiplied: boolean
 }
 
-export const displayLayout = (container: Jp2Header, displayWindow = false): Jp2DisplayLayout => {
+/**
+ * `display` gives bytes, and `deep` gives 16 bits when the file has more than 8. `window` gives one
+ * gray channel as the file stores it. `native` does so for gray with more than 8 bits or with a
+ * sign, and is `deep` for other pictures.
+ */
+export type Jp2Samples = 'display' | 'deep' | 'window' | 'native'
+
+export const displayLayout = (
+  container: Jp2Header,
+  samples: Jp2Samples = 'display',
+): Jp2DisplayLayout => {
   const colorCount = container.colorSpace === 'gray' ? 1 : 3
   const colorChannels = Array.from({ length: colorCount }, () => -1)
   let alphaChannel: number | undefined
@@ -926,29 +942,61 @@ export const displayLayout = (container: Jp2Header, displayWindow = false): Jp2D
   if (colorChannels.some((channel) => channel < 0)) {
     throw invalidInput('JP2 color channel definitions are incomplete')
   }
-  if (alphaChannel !== undefined) {
-    return { alphaChannel, colorChannels, format: 'rgba8', outputChannels: 4, premultiplied }
-  }
-  if (displayWindow && colorCount === 1) {
-    const mapping = container.channelMappings[colorChannels[0] ?? 0]
-    if (!mapping) throw invalidInput('JP2 gray channel mapping is missing')
+  const stored = (channel: number) => {
+    const mapping = container.channelMappings[channel]
+    if (!mapping) throw invalidInput(`JP2 channel mapping ${channel} is missing`)
+    const { component, paletteColumn } = mapping
     const column =
-      mapping.paletteColumn === undefined
-        ? undefined
-        : container.palette?.columns[mapping.paletteColumn]
-    const signed = column?.signed ?? container.signed[mapping.component]
-    const high = (column?.bitDepth ?? container.bitDepths[mapping.component] ?? 8) > 8
+      paletteColumn === undefined ? undefined : container.palette?.columns[paletteColumn]
     return {
-      colorChannels,
-      outputChannels: 1,
-      premultiplied,
-      format: signed ? (high ? 'grayi16' : 'grayi8') : high ? 'gray16' : 'gray8',
-      nativeGrayBytes: high ? 2 : 1,
+      signed: column?.signed ?? container.signed[component] ?? false,
+      bits: column?.bitDepth ?? container.bitDepths[component] ?? 8,
     }
   }
-  return container.colorSpace === 'gray'
-    ? { colorChannels, format: 'gray8', outputChannels: 1, premultiplied }
-    : { colorChannels, format: 'rgb8', outputChannels: 3, premultiplied }
+  const [gray = 0] = colorChannels
+  if (colorCount === 1 && alphaChannel === undefined) {
+    const { signed, bits } = stored(gray)
+    const high = bits > 8
+    if (samples === 'window' || (samples === 'native' && (signed || high)))
+      return {
+        colorChannels,
+        outputChannels: 1,
+        premultiplied,
+        format: signed ? (high ? 'grayi16' : 'grayi8') : high ? 'gray16' : 'gray8',
+        nativeGrayBytes: high ? 2 : 1,
+        white: 255,
+      }
+  }
+  const deep =
+    (samples === 'native' || samples === 'deep') &&
+    (colorChannels.some((channel) => stored(channel).bits > 8) ||
+      (alphaChannel !== undefined && stored(alphaChannel).bits > 8))
+  const white = deep ? 65535 : 255
+  const center = (channel: number) => {
+    const { bits } = stored(channel)
+    return (2 ** (bits - 1) * white) / (2 ** bits - 1)
+  }
+  const common = {
+    colorChannels,
+    premultiplied,
+    white,
+    ...(deep && container.colorSpace === 'sycc'
+      ? {
+          centerCb: center(colorChannels[1] ?? 1),
+          centerCr: center(colorChannels[2] ?? 2),
+        }
+      : {}),
+  } as const
+  if (alphaChannel !== undefined)
+    return { ...common, alphaChannel, format: deep ? 'rgba16' : 'rgba8', outputChannels: 4 }
+  if (colorCount === 3) return { ...common, format: deep ? 'rgb16' : 'rgb8', outputChannels: 3 }
+  const { bits } = stored(gray)
+  return {
+    ...common,
+    format: deep ? 'gray16' : 'gray8',
+    outputChannels: 1,
+    ...(bits < 8 ? { expandedGrayMax: 2 ** bits - 1 } : {}),
+  }
 }
 
 interface Jpeg2000Inspection {
@@ -1121,7 +1169,7 @@ export const inspectJpeg2000 = async (
   return inspectCodestreamHeader(source, container, limits, maxHeaderBytes)
 }
 
-const metadataFor = (inspection: Jpeg2000Inspection): ImageMetadata => {
+export const jpeg2000MetadataFor = (inspection: Jpeg2000Inspection): ImageMetadata => {
   const layout = displayLayout(inspection.container)
   return {
     width: inspection.container.width,
@@ -1161,4 +1209,4 @@ export const preservedJpeg2000Metadata = async (
 export const readJpeg2000Metadata = async (
   source: ImageSource,
   limits: ImageLimits,
-): Promise<ImageMetadata> => metadataFor(await inspectJpeg2000(source, limits))
+): Promise<ImageMetadata> => jpeg2000MetadataFor(await inspectJpeg2000(source, limits))

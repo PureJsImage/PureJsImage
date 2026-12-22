@@ -215,44 +215,44 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 246671,
-      "gzipBytes": 305319,
-      "minifiedBytes": 985946
+      "brotliBytes": 257138,
+      "gzipBytes": 318350,
+      "minifiedBytes": 1013827
     },
     "allReaders": {
-      "brotliBytes": 481455,
-      "gzipBytes": 610977,
-      "minifiedBytes": 1932690
+      "brotliBytes": 503025,
+      "gzipBytes": 640214,
+      "minifiedBytes": 1998186
     },
     "allStableCodecs": {
-      "brotliBytes": 523189,
-      "gzipBytes": 651674,
-      "minifiedBytes": 1810088
+      "brotliBytes": 527597,
+      "gzipBytes": 657027,
+      "minifiedBytes": 1822473
     },
     "commonWebCodecs": {
-      "brotliBytes": 301236,
-      "gzipBytes": 365464,
-      "minifiedBytes": 958453
+      "brotliBytes": 303541,
+      "gzipBytes": 367826,
+      "minifiedBytes": 964462
     },
     "core": {
-      "brotliBytes": 9852,
-      "gzipBytes": 10903,
-      "minifiedBytes": 28869
+      "brotliBytes": 22098,
+      "gzipBytes": 24517,
+      "minifiedBytes": 68718
     },
     "geoPlatform": {
-      "brotliBytes": 38366,
-      "gzipBytes": 44910,
-      "minifiedBytes": 157981
+      "brotliBytes": 39424,
+      "gzipBytes": 46017,
+      "minifiedBytes": 160756
     },
     "installedPackage": {
-      "bytes": 15516447,
+      "bytes": 20767133,
       "productionPackageCount": 1
     },
     "packageVersion": "0.28.0",
     "scientificPlatform": {
-      "brotliBytes": 77353,
-      "gzipBytes": 90853,
-      "minifiedBytes": 276023
+      "brotliBytes": 81138,
+      "gzipBytes": 95680,
+      "minifiedBytes": 286316
     }
   },
   "ordinary": {
@@ -922,7 +922,7 @@
       "oracle": "Image codec adapter exposes a uint8 plane after canonical decode.",
       "packageExport": "purejsimage/scientific/readers/jp2",
       "resourceModel": "single",
-      "supportBoundary": "Low-confidence codec adapter exposing canonical uint8 image datasets within the first-party JP2 decoder subset."
+      "supportBoundary": "Read components in codestream order after the inverse component transform, including regions and wavelet levels. Unsigned samples up to 8 bits use 0 to 255. Higher precision and signed samples keep their values."
     },
     {
       "benchmarkCoverage": {
@@ -960,7 +960,7 @@
       "oracle": "OME metadata selects the OME reader and exposes x/y/z/channel/time axes.",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "resourceModel": "companion-set",
-      "supportBoundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. Each logical plane in an image needs its own IFD. Omitted physical size units default to micrometers. Pyramid calibration assumes a common field of view. The time axis uses complete, consistent Plane DeltaT values, then a positive Pixels TimeIncrement, otherwise frame indices. Omitted time units default to seconds. Unresolved references, non-TIFF pixel storage and mixed samples per channel are rejected."
+      "supportBoundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. Each logical plane in an image needs its own IFD. Omitted physical size units default to micrometers. Pyramid calibration assumes a common field of view. The depth axis uses complete, consistent Plane PositionZ values in one unit. The first mapped page gives GDAL scale, offset, unit and missing value. The time axis uses complete, consistent Plane DeltaT values, then a positive Pixels TimeIncrement, otherwise frame indices. Omitted time units default to seconds. Unresolved references, non-TIFF pixel storage and mixed samples per channel are rejected."
     },
     {
       "benchmarkCoverage": {
@@ -979,7 +979,7 @@
       "oracle": "The image dataset exposes calibrated x/y axes and a readable 2x2 plane.",
       "packageExport": "purejsimage/scientific/readers/ome-zarr",
       "resourceModel": "directory-like",
-      "supportBoundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer in the development build exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2."
+      "supportBoundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. The base array can specify scale_factor, add_offset, units and _FillValue. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer in the development build exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2."
     },
     {
       "benchmarkCoverage": {
@@ -1150,7 +1150,7 @@
       "oracle": "2x2 raw NRRD plane is readable. 2x2 gzip NRRD plane is readable.",
       "packageExport": "purejsimage/scientific/readers/nrrd",
       "resourceModel": "companion-pair",
-      "supportBoundary": "NRRD0001 through NRRD0005 scalar numeric arrays with attached or one-file detached raw data, bounded gzip data, endian conversion, linear spacing or direction-vector calibration, origin, units, labels, kinds, and key/value metadata; ASCII, bzip2, and multi-file sequences are rejected."
+      "supportBoundary": "Read planes of NRRD0001 through NRRD0005 numeric arrays. A leading RGB-color, RGBA-color, 3-color or 4-color axis gives the components of each pixel. Read attached or one-file detached raw or bounded gzip data with endian conversion, spacing or direction vectors, origin, units, labels, kinds and key/value metadata. ASCII, bzip2 and multi-file sequences are rejected."
     },
     {
       "benchmarkCoverage": {
@@ -1207,7 +1207,7 @@
       "oracle": "Stored samples and millimeter X/Y spacing are readable.",
       "packageExport": "purejsimage/scientific/readers/dicom",
       "resourceModel": "single",
-      "supportBoundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, homogeneous multi-frame selection, Pixel Spacing, linear rescale slope/intercept metadata, and Window Center/Width presets. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Explicit createDicomSeriesReader assembles consistent single-frame native monochrome CT or MR slices by patient position. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation, JPEG-LS or HTJ2K. Not validated for diagnostic use."
+      "supportBoundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation, JPEG-LS or HTJ2K. Not validated for diagnostic use."
     },
     {
       "benchmarkCoverage": {
@@ -1264,7 +1264,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/ims",
       "resourceModel": "single",
-      "supportBoundary": "Read Imaris HDF5 DataSet pyramids with one Z/Y/X dataset per time point and channel. ImageSize attributes exclude storage padding. Requires consecutive levels with matching scalar types."
+      "supportBoundary": "Read Imaris HDF5 DataSet pyramids with one Z/Y/X dataset per time point and channel. ImageSize attributes exclude storage padding. ExtMin and ExtMax give the pixel size and position, in µm unless Unit says otherwise. Requires consecutive levels with matching scalar types."
     },
     {
       "benchmarkCoverage": {
@@ -1340,7 +1340,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/netcdf4",
       "resourceModel": "single",
-      "supportBoundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. No calendar conversion, projection, auxiliary coordinates, _Unsigned reinterpretation or packed 64-bit integers."
+      "supportBoundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. Integers with _Unsigned become unsigned. Set coordinates instead to keep stored samples with their coordinates, units, fill marker and map position. No calendar conversion, projection, auxiliary coordinates or packed 64-bit integers."
     },
     {
       "benchmarkCoverage": {
@@ -2290,7 +2290,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/zarr",
       "resourceModel": "directory-like",
-      "supportBoundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. No inferred physical calibration or group listing. Shares the Zarr chunk and shard decoders."
+      "supportBoundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group, or arrayPaths: 'listed' for the numeric arrays that a group lists. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. Set coordinates for the coordinate arrays, units, missing value and CF grid mapping of the group. No other calibration. Shares the Zarr chunk and shard decoders."
     },
     {
       "benchmarkCoverage": {
@@ -3194,7 +3194,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/datx",
       "resourceModel": "single",
-      "supportBoundary": "Read a single double precision Zygo DATX surface in /Data/Surface. Return stored values, including any invalid-value sentinel, with indexed axes. No unit conversion or mask."
+      "supportBoundary": "Read a single double precision Zygo DATX surface in /Data/Surface. Return stored heights in the unit of the file. The No Data value marks heights that were not measured. Lateral Resolution gives the pixel size in meters."
     },
     {
       "benchmarkCoverage": {

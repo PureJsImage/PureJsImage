@@ -417,6 +417,7 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
             For browser downloads, compare gzip or Brotli sizes. For a server deployment, check
             installed size after npm unpacks the package. We used the same esbuild settings for
             all minified JavaScript. Native and WASM payloads are separate from JavaScript wrappers.
+            Core counts <code>openImage()</code> and <code>run()</code>, but not the code that they, <code>inspect()</code> and <code>convert()</code> load on use. The other entries leave out <code>openImage()</code> and <code>run()</code>, because a bundler drops them when an app does not call them.
           </p>
         </div>
         <h3>How much code does each import add?</h3>

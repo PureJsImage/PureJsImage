@@ -2,8 +2,16 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { withSourceSession } from '../source.ts'
 import type { acquire, Session } from './inspect.ts'
-import { type PointOptions, type PointResult, pointIn } from './native.ts'
+import {
+  type ExtractResult,
+  extractIn,
+  type PointOptions,
+  type PointResult,
+  pointIn,
+} from './native.ts'
+import { checkOptions } from './options.ts'
 import type { PreviewOptions, PreviewPlatform, PreviewResult } from './preview.ts'
+import type { SelectionOptions } from './selection.ts'
 import type { Inspection } from './types.ts'
 
 type Selection<T> = Omit<T, 'name' | 'companions' | 'reader' | 'limits'>
@@ -13,6 +21,7 @@ export interface InspectionSession {
   readonly inspection: Inspection
   preview(options?: Selection<PreviewOptions>): Promise<PreviewResult>
   readPoint(options: Selection<PointOptions>): Promise<PointResult>
+  extract(options?: Selection<SelectionOptions>): Promise<ExtractResult>
   close(): Promise<void>
 }
 
@@ -57,14 +66,20 @@ export function interactive(
 
   const session: InspectionSession = {
     inspection: Object.freeze(initial.inspection),
-    preview(options = {}) {
+    async preview(options = {}) {
+      checkOptions('preview', options, true)
       return run(options, async (current) => {
         const { previewIn } = await import('./preview.ts')
         return previewIn(current, options, await platform())
       })
     },
-    readPoint(options) {
+    async readPoint(options) {
+      checkOptions('readPoint', options, true)
       return run(options, (current) => pointIn(current, options))
+    },
+    async extract(options = {}) {
+      checkOptions('extract', options, true)
+      return run(options, (current) => extractIn(current, options))
     },
     async close() {
       if (!active) return

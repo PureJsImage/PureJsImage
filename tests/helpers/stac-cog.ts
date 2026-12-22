@@ -13,29 +13,32 @@ export interface CogOptions {
   readonly transform: readonly [number, 0, number, 0, number, number]
   readonly epsg: number
   readonly noData?: number
-  readonly sample: (x: number, y: number) => number
+  /** Three gives an RGB picture. */
+  readonly channels?: 1 | 3
+  readonly sample: (x: number, y: number, channel: number) => number
 }
 
 export function tiledGeoTiff(o: CogOptions): Uint8Array {
   const across = Math.ceil(o.width / o.tile),
     count = across * Math.ceil(o.height / o.tile)
+  const channels = o.channels ?? 1
   const sampleBytes = o.bits / 8,
-    tileBytes = o.tile * o.tile * sampleBytes
+    tileBytes = o.tile * o.tile * sampleBytes * channels
   const [dx, , x0, , dy, y0] = o.transform
   const offsets = new Array<number>(count).fill(0)
   const entries: [number, TagType, number[]][] = [
     [256, 3, [o.width]],
     [257, 3, [o.height]],
-    [258, 3, [o.bits]],
+    [258, 3, new Array<number>(channels).fill(o.bits)],
     [259, 3, [1]],
-    [262, 3, [1]],
-    [277, 3, [1]],
+    [262, 3, [channels === 3 ? 2 : 1]],
+    [277, 3, [channels]],
     [284, 3, [1]],
     [322, 3, [o.tile]],
     [323, 3, [o.tile]],
     [324, 4, offsets],
     [325, 4, new Array<number>(count).fill(tileBytes)],
-    [339, 3, [1]],
+    [339, 3, new Array<number>(channels).fill(1)],
     [33550, 12, [dx, -dy, 0]],
     [33922, 12, [0, 0, 0, x0, y0, 0]],
     // Projected, pixel-is-area, EPSG code.
@@ -81,9 +84,11 @@ export function tiledGeoTiff(o: CogOptions): Uint8Array {
         const x = left + c,
           y = top + r
         if (x >= o.width || y >= o.height) continue
-        const offset = (offsets[t] ?? 0) + (r * o.tile + c) * sampleBytes
-        if (o.bits === 8) v.setUint8(offset, o.sample(x, y))
-        else v.setUint16(offset, o.sample(x, y), true)
+        for (let channel = 0; channel < channels; channel++) {
+          const offset = (offsets[t] ?? 0) + ((r * o.tile + c) * channels + channel) * sampleBytes
+          if (o.bits === 8) v.setUint8(offset, o.sample(x, y, channel))
+          else v.setUint16(offset, o.sample(x, y, channel), true)
+        }
       }
   }
   return bytes

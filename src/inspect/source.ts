@@ -3,20 +3,28 @@ import { ReadMeter } from '../analysis/measurements/source.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { resolveLimits } from '../limits.ts'
 import {
+  foldersIn,
   normalizeScientificCompanionRequest,
   normalizeScientificRelativeName,
-  type ScientificCompanionResolver,
-  type ScientificResource,
-} from '../scientific/reader.ts'
+  storeContentOf,
+} from '../scientific/names.ts'
+import type { ScientificCompanionResolver, ScientificResource } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
   createImageSource,
   type ImageInput,
   type ImageSource,
   readLength,
+  sameSourceBuffers,
 } from '../source.ts'
 import type { InspectionSession } from './session.ts'
 import type { InspectionOptions, NamedInput } from './types.ts'
+
+// Only a local path can suggest a different file after discovery fails.
+export const mainFileHint = Symbol('mainFileHint')
+export interface LocalCompanions extends ScientificCompanionResolver {
+  [mainFileHint]?(missingData: boolean): Promise<string | undefined>
+}
 
 const inputLimits = resolveLimits({ maxInputBytes: Number.MAX_SAFE_INTEGER })
 export const discoveryBytes = 2048
@@ -32,7 +40,9 @@ function urlName(url: URL) {
   }
 }
 
-class ChangedSource extends ImageError {}
+class ChangedSource extends ImageError {
+  override name = 'ChangedSource'
+}
 
 // Fetch errors and their causes can include the request URL. Only forward known diagnostics.
 function httpError(error: unknown, size?: number) {
@@ -93,6 +103,7 @@ async function httpInput<T extends InspectionOptions>(input: URL, options: T) {
     const failed = new AbortController()
     const signal = combineAbortSignals(failed.signal, lifetime)
     const source: ImageSource = {
+      ...sameSourceBuffers(remote),
       size: remote.size,
       async read(offset, length, readOptions) {
         try {
@@ -160,6 +171,9 @@ export async function openUrlSession(
     readPoint(options) {
       return run(options.signal, (current) => current.readPoint(options))
     },
+    extract(options) {
+      return run(options?.signal, (current) => current.extract(options))
+    },
     async close() {
       if (!active) return
       if (busy) throw invalidInput('Inspection is busy')
@@ -188,6 +202,9 @@ export function namedInput(file: File | NamedInput): NamedInput {
 }
 
 export function sourceFor(input: ImageInput, signal?: AbortSignal) {
+  // Both runtimes share one set of types, so a path can get here without a type error.
+  if (typeof input === 'string')
+    throw invalidInput('A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.')
   return createImageSource(input, inputLimits, {
     buffering: 'none',
     ...(signal ? { signal } : {}),
@@ -212,6 +229,8 @@ export function companionSet(files: InspectionOptions['companions']) {
       const input = byName.get(name)
       if (input) return { name, id: name, source: await sourceFor(input, options?.signal) }
     },
+    storeContent: async () => storeContentOf(names, 'not-supplied'),
+    folders: async (path) => foldersIn(names, path),
   }
   return { names, resolver }
 }
@@ -222,6 +241,7 @@ export async function discoverySource(source: ImageSource, signal?: AbortSignal)
     await source.read(0, Math.min(discoveryBytes, source.size), signal ? { signal } : {}),
   )
   const shared: ImageSource = {
+    ...sameSourceBuffers(source),
     size: source.size,
     async read(offset, length, options) {
       throwIfAborted(options?.signal)
@@ -241,6 +261,7 @@ export class SessionMeter extends ReadMeter {
   override measure(source: ImageSource): ImageSource {
     const measured = super.measure(source)
     return Object.freeze({
+      ...sameSourceBuffers(source),
       size: measured.size,
       read: (offset: number, length: number, options?: AbortOptions) => {
         this.observe?.(source, offset, length)
@@ -260,6 +281,8 @@ export function meteredCompanions(
   const resolved = new Map<string, ScientificResource | undefined>()
   let resolutions = 0
   return {
+    storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
+    ...(resolver.folders && { folders: resolver.folders.bind(resolver) }),
     async resolve(raw, options) {
       throwIfAborted(signal)
       const request = normalizeScientificCompanionRequest(raw)

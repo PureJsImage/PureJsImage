@@ -10,8 +10,12 @@ import {
   jpegWorkingFrame,
   plannedDecodeScale,
 } from './decode-scale.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
-import { imageExecutionPlanInput } from './execution-plan-contract.ts'
+import { invalidInput, limitExceeded, missingEncoder, unsupportedOperation } from './errors.ts'
+import {
+  imageExecutionPlanInput,
+  observeVariant,
+  type VariantObserver,
+} from './execution-plan-contract.ts'
 import {
   abortableSink,
   type DecodeScaleDenominator,
@@ -77,6 +81,8 @@ export interface VariantOptions extends AbortOptions {
   readonly maxBatchBytes?: number
   /** Conservative managed buffer limit for reference JPEG thumbnails. */
   readonly maxWorkingBytes?: number
+  /** @internal */
+  readonly [observeVariant]?: VariantObserver
 }
 
 export interface VariantPass {
@@ -144,8 +150,7 @@ const prepare = (
     }
     const encode = encoderOperation(request)
     const binding = context.registry.getPixelOutput(format)
-    if (!binding?.codec.createEncoder)
-      throw unsupportedOperation(`${format} encoding is not implemented`)
+    if (!binding?.codec.createEncoder) throw missingEncoder(format, binding)
     const create = binding.encoder(binding.codec.createEncoder).bind(binding.codec)
     const operation = createResizeOperation(resize)
     if (operation.type !== 'resize') throw invalidInput('Invalid resize operation')
@@ -239,6 +244,9 @@ const planVariant = (
     let pixels = sourceFormat
     for (const stage of stages) {
       if (stage.type === 'resize') {
+        // Filtering at the same size would only clear the color of transparent pixels.
+        const { width, height, fit, colorSpace } = stage
+        if (width === w && height === h && fit === 'fill' && !colorSpace) continue
         const resize = createResizeTransform(
           w,
           h,
@@ -511,7 +519,7 @@ const writeBatch = async <Output extends Uint8Array>(
   batch: Batch,
   results: Record<string, Output | undefined>,
   metadata: PreservedMetadata | undefined,
-  signal?: AbortSignal,
+  { signal, [observeVariant]: observe }: VariantOptions,
 ) => {
   const { threads, limits, runtime } = context
   const active = new Map<string, ImageEncoder>()
@@ -536,7 +544,7 @@ const writeBatch = async <Output extends Uint8Array>(
         ...(signal && { signal }),
         ...(metadata && { metadata }),
       })
-      active.set(item.name, encoder)
+      active.set(item.name, observe ? observe(item.name, encoder, item.encoding) : encoder)
     }
     await render(decoder, batch.items, active, signal)
     for (const encoder of active.values()) {
@@ -717,7 +725,7 @@ const run = async <Input, Output extends Uint8Array>(
       if (web && index === nativePasses) decoder = web
       else if (index > 0 && !layout)
         decoder = await open(index > nativePasses ? webFormat : undefined)
-      await writeBatch(context, decoder, pass, results, metadata, signal)
+      await writeBatch(context, decoder, pass, results, metadata, options)
     }
     throwIfAborted(signal)
     return { plan, results }

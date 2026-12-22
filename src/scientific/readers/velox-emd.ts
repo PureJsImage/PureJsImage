@@ -7,7 +7,6 @@ import {
   type NormalizedScientificDatasetDescriptor,
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificMetadataObject,
@@ -34,6 +33,7 @@ import type {
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export interface VeloxEmdReaderLimits {
@@ -388,7 +388,7 @@ class VeloxScientificDataset implements ScientificDataset {
 
 export const veloxEmdReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/velox-emd',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'FEI/Thermo Velox EMD',
   extensions: Object.freeze(['emd']),
   mediaTypes: Object.freeze(['application/x-hdf5']),

@@ -1,5 +1,6 @@
 import { invalidInput } from '../errors.ts'
 import { inspectionLimits } from './limits.ts'
+import type { SelectionOptions } from './selection.ts'
 import type { InspectionOptions } from './types.ts'
 
 export function indexArgument(value: string, label: string): number {
@@ -13,6 +14,30 @@ export function pair(value: string, label: string) {
   if (!a?.trim() || !b?.trim() || extra.length)
     throw invalidInput(`Use two comma-separated values for --${label}`)
   return [a, b] as const
+}
+
+export function regionArgument(value: string) {
+  const [x, y, width, height, ...rest] = value.split(',').map((n) => indexArgument(n, '--region'))
+  if (x === undefined || y === undefined || !width || !height || rest.length)
+    throw invalidInput('Use --region X,Y,WIDTH,HEIGHT')
+  return { x, y, width, height }
+}
+
+export function atArgument(values: readonly string[]) {
+  const entries = new Map<string, number>()
+  for (const value of values) {
+    const [axis, index, ...rest] = value.split('=')
+    if (
+      !axis ||
+      index === undefined ||
+      entries.has(axis) ||
+      rest.length ||
+      !/^[a-z][a-z0-9-]{0,63}$/iu.test(axis)
+    )
+      throw invalidInput('Use --at AXIS=INDEX once per fixed axis')
+    entries.set(axis, indexArgument(index, '--at'))
+  }
+  return Object.fromEntries(entries)
 }
 
 export function inputArgument(positional: string | undefined, input: string | undefined) {
@@ -70,6 +95,32 @@ export async function inspectionOptions(
       ? { dataset: indexArgument(values.dataset, '--dataset') }
       : {}),
     ...(limits === undefined ? {} : { limits: inspectionLimits(limits) }),
+  }
+}
+
+interface SelectionFlags extends SourceFlags {
+  axes?: string | undefined
+  at?: string[] | undefined
+  level?: string | undefined
+  frame?: string | undefined
+  channel?: string | undefined
+  region?: string | undefined
+}
+
+export async function selectionOptions(
+  values: SelectionFlags,
+  signal: AbortSignal,
+): Promise<SelectionOptions> {
+  return {
+    ...(await inspectionOptions(values, signal)),
+    ...(values.axes !== undefined ? { axes: pair(values.axes, 'axes') } : {}),
+    ...(values.at ? { at: atArgument(values.at) } : {}),
+    ...(values.level !== undefined ? { level: indexArgument(values.level, '--level') } : {}),
+    ...(values.frame !== undefined ? { frame: indexArgument(values.frame, '--frame') } : {}),
+    ...(values.channel !== undefined
+      ? { channel: indexArgument(values.channel, '--channel') }
+      : {}),
+    ...(values.region !== undefined ? { region: regionArgument(values.region) } : {}),
   }
 }
 

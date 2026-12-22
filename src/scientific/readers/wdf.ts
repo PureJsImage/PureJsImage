@@ -5,7 +5,6 @@ import { type ImageSource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
@@ -13,9 +12,10 @@ import {
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { spectralStorage } from '../spectra-source.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
-import { checkExtent, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
+import { checkFileExtent, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
 import { singleDatasetDocument } from './shared.ts'
 
 import { wdfReaderDescriptor } from './wdf-descriptor.ts'
@@ -41,12 +41,12 @@ const mapBlocks = async (context: ScientificOpenContext) => {
   while (offset < source.size) {
     throwIfAborted(context.signal)
     if (++count > 4096) throw limitExceeded('WDF exceeds 4096 blocks')
-    checkExtent(offset, 16, source.size)
+    checkFileExtent(offset, 16, source.size)
     const header = await readExactly(source, offset, 16, context)
     const name = text.decode(header.subarray(0, 4))
     const length = uint64(viewOf(header), 8)
     if (length < 16) throw invalidInput('WDF block is shorter than its header')
-    checkExtent(offset, length, source.size)
+    checkFileExtent(offset, length, source.size)
     if (name === 'WDF1') throw unsupportedOperation('Multiple WDF headers are unsupported')
     if (name === 'DATA' || name === 'WMAP' || name === 'XLST' || name === 'ORGN') {
       if (blocks.has(name)) throw invalidInput(`Duplicate WDF ${name} block`)

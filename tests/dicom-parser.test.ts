@@ -34,8 +34,8 @@ import {
   writeRawPart10Bytes,
   writeRawPart10Preamble,
   writeSequenceDelimitation,
-  writeUndefinedLengthUn,
   writeUidBytes,
+  writeUndefinedLengthUn,
 } from './dicom/raw-part10.ts'
 import { rangesOverlap, TrackingSource } from './dicom/tracking-source.ts'
 
@@ -70,6 +70,7 @@ describe('DICOM Part 10 parser', () => {
     expect(parsed.fileMeta.endOffset).toBeGreaterThan(132)
     const firstDataset = parsed.dataset.elements[0]
     expect(firstDataset?.tag).toBe(dicomTag.sopClassUid)
+    expect(source.reads).toContainEqual({ offset: firstDataset?.headerOffset, length: 8 })
     expect(parsed.fileMeta.endOffset).toBe(firstDataset?.headerOffset)
     expect(
       decodeDicomUid(
@@ -348,7 +349,7 @@ describe('DICOM Part 10 parser', () => {
       ],
     })
     await expect(parse(truncated)).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
+      code: 'TRUNCATED_INPUT',
       message: expect.stringContaining('truncated'),
     })
   })

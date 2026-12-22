@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -8,6 +8,7 @@ import {
   type ScientificDataset,
   type ScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { microscopyLimits, viewOf } from './microscopy-shared.ts'
@@ -60,6 +61,7 @@ const geometry = async (context: ScientificOpenContext) => {
   const phase = rectangle(header, 64)
   const intensityBytes = header.getUint32(60)
   const phaseBytes = header.getUint32(72)
+  checkFileEnd(headerBytes + intensityBytes + phaseBytes, source.size)
   if (
     intensityBytes !== intensity.width * intensity.height * 2 ||
     phaseBytes !== phase.width * phase.height * 4 ||
@@ -124,8 +126,10 @@ const heights = (
     components: [{ id: 'height', kind: 'scalar', unit: 'm' }],
     metadata: { metropro: { ...info, quantity: 'height' } },
   })
+  const storage = oneTileShape(info.phase.width, 1)
   return Object.freeze({
     descriptor,
+    storage,
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       const { x, y, width, height, signal } = normalizeScientificPlaneReadRequest(
         descriptor,
@@ -155,6 +159,7 @@ const heights = (
             )
           }
         }
+        storage.counts.tiles += rows
         let released = false
         yield {
           x,

@@ -1,0 +1,298 @@
+// Generated from capabilities/manifest.json and package.json.
+// Run npm run scientific:reader-catalog:generate. Do not edit directly.
+
+import type { ReaderIndexEntry } from './browser-reader-index.ts'
+
+// ID, version, extensions and media types.
+const rows = `
+purejsimage/gsf 1.0.0 gsf application/x-gwyddion-spm
+purejsimage/nanonis-sxm 1.0.0 sxm application/x-nanonis-sxm
+purejsimage/igor-binary-wave 1.1.0 ibw application/x-igor-binary-wave
+purejsimage/digital-surf 1.1.0 sur,pro application/x-digitalsurf-sur
+purejsimage/x3p 1.0.0 x3p application/x-x3p
+purejsimage/envi 1.1.0 hdr,img,dat,raw application/x-envi
+purejsimage/fits 1.1.0 fits,fit,fts,fz,gz application/fits,image/fits
+purejsimage/asdf 1.0.0 asdf application/x-asdf
+purejsimage/xisf 1.0.0 xisf application/x-xisf
+purejsimage/astro-zarr 1.0.0 zarr application/x-zarr
+purejsimage/mrc 1.0.0 mrc,map,ccp4 application/x-mrc,application/x-ccp4
+purejsimage/cbf 1.0.0 cbf application/x-cbf
+purejsimage/png 1.0.0 png image/png
+purejsimage/jpeg 1.1.0 jpg,jpeg,jpe image/jpeg
+purejsimage/webp 1.0.0 webp image/webp
+purejsimage/bmp 1.0.0 bmp,dib image/bmp,image/x-ms-bmp
+purejsimage/jp2 1.2.0 jp2 image/jp2
+purejsimage/tiff 1.2.0 tif,tiff image/tiff,image/x-tiff
+purejsimage/ome-tiff 1.2.0 tif,tiff image/tiff,image/x-tiff
+purejsimage/ome-zarr 1.2.0 zarr,ozx application/vnd.ome.zarr,application/x-zarr
+purejsimage/aperio-svs 1.1.0 svs image/tiff,image/x-tiff
+purejsimage/digital-micrograph 1.1.0 dm3,dm4 application/x-gatan-dm3,application/x-gatan-dm4,application/x-digital-micrograph
+purejsimage/tia-ser 1.0.0 ser application/x-fei-ser,application/x-thermo-tia-ser,application/x-tia-ser
+purejsimage/tia-emi 1.0.0 emi application/x-fei-emi,application/x-thermo-tia-emi,application/x-tia-emi
+purejsimage/ncem-emd 1.0.0 emd application/x-hdf5
+purejsimage/velox-emd 1.1.0 emd application/x-hdf5
+purejsimage/rpl 1.0.0 rpl,raw application/x-rpl,application/x-lispix-raw
+purejsimage/emsa 1.0.0 msa,emsa application/x-emsa-mas
+purejsimage/nrrd 1.1.0 nrrd,nhdr application/x-nrrd
+purejsimage/meta-image 1.0.0 mhd,mha application/x-metaimage
+purejsimage/nifti 1.0.0 nii,gz application/x-nifti
+purejsimage/dicom 1.1.0 dcm,dicom application/dicom
+purejsimage/hdf5 1.1.0 h5,hdf5,hdf,he5 application/x-hdf5,application/x-hdf
+purejsimage/npz 1.0.0 npz application/x-npz
+purejsimage/ims 1.1.0 ims application/x-imaris
+purejsimage/lif 1.0.0 lif application/x-leica-lif
+purejsimage/nd2 1.0.0 nd2 application/x-nd2
+purejsimage/czi 1.1.0 czi application/x-czi
+purejsimage/netcdf4 1.1.0 nc,nc4,netcdf application/x-netcdf
+purejsimage/nexus 1.0.0 nxs,nx5,nexus application/x-nexus
+purejsimage/ndpi 1.1.0 ndpi image/x-ndpi
+purejsimage/bdv 1.0.0 bdv,h5,xml application/x-bdv
+purejsimage/mat 1.0.0 mat application/x-matlab-data
+purejsimage/delmic 1.0.0 h5,hdf5 application/x-hdf5
+purejsimage/tofwerk 1.0.0 h5,hdf5 application/x-hdf5
+purejsimage/hspy 1.0.0 hspy application/x-hspy
+purejsimage/zspy 1.0.0 zspy application/x-zspy
+purejsimage/imzml 1.0.0 imzml application/x-imzml+xml
+purejsimage/nanonis-3ds 1.0.0 3ds application/x-nanonis-3ds
+purejsimage/lsm 1.0.0 lsm image/x-zeiss-lsm
+purejsimage/scn 1.1.0 scn image/x-scn
+purejsimage/pds4 1.1.0 xml application/x-pds4+xml
+purejsimage/eiger 1.0.0 h5,hdf5,nxs application/x-hdf5,application/x-nexus
+purejsimage/flir 1.1.0 jpg,jpeg image/jpeg
+purejsimage/edf 1.0.0 edf application/x-esrf-edf
+purejsimage/smv 1.0.0 img,smv application/x-adsc-smv
+purejsimage/sdt 1.0.0 sdt application/x-becker-hickl-sdt
+purejsimage/scanimage 1.0.0 tif,tiff image/tiff,image/x-tiff
+purejsimage/h5oina 1.0.0 h5oina application/x-hdf5
+purejsimage/philips-tiff 1.1.0 tif,tiff image/tiff,image/x-tiff
+purejsimage/mgh 1.0.0 mgh,mgz application/x-mgh,application/x-mgz
+purejsimage/spe 1.0.0 spe application/x-princeton-spe
+purejsimage/ptu 1.0.0 ptu application/x-picoquant-ptu
+purejsimage/odim-h5 1.1.0 h5,hdf5 application/x-hdf5
+purejsimage/mat5 1.0.0 mat application/x-matlab-data
+purejsimage/sif 1.0.0 sif application/x-andor-sif
+purejsimage/afni 1.0.0 head application/x-afni-head
+purejsimage/minc2 1.0.0 mnc,mnc2 application/x-minc
+purejsimage/chgcar 1.0.0 chgcar chemical/x-vasp-chgcar
+purejsimage/xsf 1.0.0 xsf chemical/x-xsf
+purejsimage/opendx 1.0.0 dx application/x-opendx
+purejsimage/vti 1.0.0 vti application/x-vtk-image-data
+purejsimage/par-rec 1.0.0 par application/x-philips-par
+purejsimage/ebsp 1.0.0 ebsp application/x-oxford-ebsp
+purejsimage/gwy 1.0.0 gwy application/x-gwyddion
+purejsimage/nanoscope 1.1.0 spm application/x-bruker-nanoscope
+purejsimage/micro-manager 1.0.0 tif,tiff image/tiff,image/x-tiff
+purejsimage/segy 1.0.0 segy,sgy application/x-segy
+purejsimage/n5 1.0.0 n5 application/x-n5
+purejsimage/neuroglancer 1.0.0 precomputed application/x-neuroglancer-precomputed
+purejsimage/dv 1.0.0 dv,r3d image/x-deltavision
+purejsimage/evt3 1.0.0 raw,evt3 application/x-prophesee-evt3
+purejsimage/pds3 1.1.0 img,lbl application/x-pds3
+purejsimage/grib2 1.0.0 grib2,grb2,grib,grb application/x-grib2
+purejsimage/vicar 1.0.0 vic,vicar,img application/x-vicar
+purejsimage/dsn6 1.0.0 dsn6,brix,omap application/x-dsn6,application/x-brix
+purejsimage/nid 1.1.0 nid application/x-nanosurf-nid
+purejsimage/jpk 1.0.0 jpk image/x-jpk
+purejsimage/zarr 1.0.0 zarr application/x-zarr
+purejsimage/metropro 1.0.0 dat application/x-zygo-metropro
+purejsimage/mar345 1.0.0 mar345,mar1200,mar1600,mar1800,mar2000,mar2300,mar2400,mar2560,mar3000,mar3450 application/x-mar345
+purejsimage/sfrm 1.0.0 sfrm application/x-bruker-sfrm
+purejsimage/isis3 1.1.0 cub,lbl application/x-isis3
+purejsimage/nexrad-level2 1.0.0 ar2v application/x-nexrad-level2
+purejsimage/oir 1.0.0 oir image/x-olympus-oir
+purejsimage/eer 1.0.0 eer application/x-eer
+purejsimage/sentinel1 1.0.0 safe,xml application/x-sentinel-1-safe
+purejsimage/ventana 1.1.0 bif image/x-ventana-bif
+purejsimage/mirax 1.1.0 mrxs application/x-mirax
+purejsimage/wdf 1.0.0 wdf application/x-renishaw-wdf
+purejsimage/empad 1.0.0 xml application/x-empad+xml
+purejsimage/gaussian-cube 1.0.0 cube,cub chemical/x-gaussian-cube
+purejsimage/edax 1.0.0 spd,spc application/x-edax-spd,application/x-edax-spc
+purejsimage/mla-xpoints 1.0.0 xpoints application/x-mla-xpoints
+purejsimage/bcf 1.0.0 bcf application/x-bruker-bcf
+purejsimage/npy 1.0.0 npy application/x-npy
+purejsimage/blockfile 1.0.0 blo application/x-nanomegas-blo
+purejsimage/mib 1.0.0 mib application/x-merlin-mib
+purejsimage/ebsd-text 1.0.0 ang,ctf application/x-ebsd-ang,application/x-ebsd-ctf
+purejsimage/jobin-yvon 1.0.0 xml application/x-jobin-yvon
+purejsimage/trivista 1.0.0 tvf application/x-trivista
+purejsimage/spx 1.0.0 spx application/x-spx
+purejsimage/elid 1.0.0 elid application/x-elid
+purejsimage/semper 1.0.0 unf application/x-semper
+purejsimage/tvips 1.0.0 tvips application/x-tvips
+purejsimage/hamamatsu-img 1.1.0 img application/x-hamamatsu-img
+purejsimage/kcd 1.0.0 kcd application/x-kcd
+purejsimage/ge-detector 1.0.0 ge application/x-ge-detector
+purejsimage/fit2d 1.0.0 f2d application/x-fit2d
+purejsimage/fit2d-mask 1.0.0 msk application/x-fit2d-mask
+purejsimage/mpa 1.0.0 mpa application/x-mpa
+purejsimage/panta-rhei 1.0.0 prz application/x-panta-rhei
+purejsimage/al3d 1.0.0 al3d application/x-al3d
+purejsimage/bcrf 1.0.0 bcrf application/x-bcrf
+purejsimage/frt 1.1.0 frt application/x-frt
+purejsimage/mdt 1.0.0 mdt application/x-mdt
+purejsimage/mi 1.0.0 mi application/x-mi
+purejsimage/opd 1.1.0 opd application/x-opd
+purejsimage/plu 1.0.0 plu application/x-plu
+purejsimage/plux 1.0.0 plux application/x-plux
+purejsimage/vk 1.0.0 vk3,vk4,vk6 application/x-vk
+purejsimage/sdf 1.0.0 sdf application/x-sdf
+purejsimage/minc1 1.0.0 mnc,mnc1 application/x-minc1
+purejsimage/arina 1.0.0 h5,hdf5 application/x-hdf5
+purejsimage/grib1 1.0.0 grb,grib,grb1,grib1 application/x-grib1
+purejsimage/datx 1.1.0 datx application/x-datx
+purejsimage/lext 1.0.0 lext application/x-lext
+purejsimage/opdx 1.0.0 opdx application/x-opdx
+`
+
+const list = (text = '') => Object.freeze(text ? text.split(',') : [])
+export const readerIndex: readonly ReaderIndexEntry[] = Object.freeze(
+  rows.trim().split('\n').map((row) => {
+    const [id = '', version = '', extensions, mediaTypes] = row.split(' ')
+    return Object.freeze({ id, version, extensions: list(extensions), mediaTypes: list(mediaTypes) })
+  }),
+)
+
+export const importReader = (id: string): Promise<unknown> => {
+  switch (id) {
+    case "purejsimage/gsf": return import('./readers/gsf.ts')
+    case "purejsimage/nanonis-sxm": return import('./readers/nanonis-sxm.ts')
+    case "purejsimage/igor-binary-wave": return import('./readers/igor-binary-wave.ts')
+    case "purejsimage/digital-surf": return import('./readers/digital-surf.ts')
+    case "purejsimage/x3p": return import('./readers/x3p.ts')
+    case "purejsimage/envi": return import('./readers/envi.ts')
+    case "purejsimage/fits": return import('./readers/fits.ts')
+    case "purejsimage/asdf": return import('./readers/asdf.ts')
+    case "purejsimage/xisf": return import('./readers/xisf.ts')
+    case "purejsimage/astro-zarr": return import('./readers/astro-zarr.ts')
+    case "purejsimage/mrc": return import('./readers/mrc.ts')
+    case "purejsimage/cbf": return import('./readers/cbf.ts')
+    case "purejsimage/png": return import('./readers/png.ts')
+    case "purejsimage/jpeg": return import('./readers/jpeg.ts')
+    case "purejsimage/webp": return import('./readers/webp.ts')
+    case "purejsimage/bmp": return import('./readers/bmp.ts')
+    case "purejsimage/jp2": return import('./readers/jp2.ts')
+    case "purejsimage/tiff": return import('./readers/tiff.ts')
+    case "purejsimage/ome-tiff": return import('./readers/ome-tiff.ts')
+    case "purejsimage/ome-zarr": return import('./readers/ome-zarr.ts')
+    case "purejsimage/aperio-svs": return import('./readers/aperio-svs.ts')
+    case "purejsimage/digital-micrograph": return import('./readers/digital-micrograph.ts')
+    case "purejsimage/tia-ser": return import('./readers/tia-ser.ts')
+    case "purejsimage/tia-emi": return import('./readers/tia-emi.ts')
+    case "purejsimage/ncem-emd": return import('./readers/ncem-emd.ts')
+    case "purejsimage/velox-emd": return import('./readers/velox-emd.ts')
+    case "purejsimage/rpl": return import('./readers/rpl.ts')
+    case "purejsimage/emsa": return import('./readers/emsa.ts')
+    case "purejsimage/nrrd": return import('./readers/nrrd.ts')
+    case "purejsimage/meta-image": return import('./readers/meta-image.ts')
+    case "purejsimage/nifti": return import('./readers/nifti.ts')
+    case "purejsimage/dicom": return import('./readers/dicom.ts')
+    case "purejsimage/hdf5": return import('./readers/hdf5.ts')
+    case "purejsimage/npz": return import('./readers/npz.ts')
+    case "purejsimage/ims": return import('./readers/ims.ts')
+    case "purejsimage/lif": return import('./readers/lif.ts')
+    case "purejsimage/nd2": return import('./readers/nd2.ts')
+    case "purejsimage/czi": return import('./readers/czi.ts')
+    case "purejsimage/netcdf4": return import('./readers/netcdf4.ts')
+    case "purejsimage/nexus": return import('./readers/nexus.ts')
+    case "purejsimage/ndpi": return import('./readers/ndpi.ts')
+    case "purejsimage/bdv": return import('./readers/bdv.ts')
+    case "purejsimage/mat": return import('./readers/mat.ts')
+    case "purejsimage/delmic": return import('./readers/delmic.ts')
+    case "purejsimage/tofwerk": return import('./readers/tofwerk.ts')
+    case "purejsimage/hspy": return import('./readers/hspy.ts')
+    case "purejsimage/zspy": return import('./readers/zspy.ts')
+    case "purejsimage/imzml": return import('./readers/imzml.ts')
+    case "purejsimage/nanonis-3ds": return import('./readers/nanonis-3ds.ts')
+    case "purejsimage/lsm": return import('./readers/lsm.ts')
+    case "purejsimage/scn": return import('./readers/scn.ts')
+    case "purejsimage/pds4": return import('./readers/pds4.ts')
+    case "purejsimage/eiger": return import('./readers/eiger.ts')
+    case "purejsimage/flir": return import('./readers/flir.ts')
+    case "purejsimage/edf": return import('./readers/edf.ts')
+    case "purejsimage/smv": return import('./readers/smv.ts')
+    case "purejsimage/sdt": return import('./readers/sdt.ts')
+    case "purejsimage/scanimage": return import('./readers/scanimage.ts')
+    case "purejsimage/h5oina": return import('./readers/h5oina.ts')
+    case "purejsimage/philips-tiff": return import('./readers/philips-tiff.ts')
+    case "purejsimage/mgh": return import('./readers/mgh.ts')
+    case "purejsimage/spe": return import('./readers/spe.ts')
+    case "purejsimage/ptu": return import('./readers/ptu.ts')
+    case "purejsimage/odim-h5": return import('./readers/odim-h5.ts')
+    case "purejsimage/mat5": return import('./readers/mat5.ts')
+    case "purejsimage/sif": return import('./readers/sif.ts')
+    case "purejsimage/afni": return import('./readers/afni.ts')
+    case "purejsimage/minc2": return import('./readers/minc2.ts')
+    case "purejsimage/chgcar": return import('./readers/chgcar.ts')
+    case "purejsimage/xsf": return import('./readers/xsf.ts')
+    case "purejsimage/opendx": return import('./readers/opendx.ts')
+    case "purejsimage/vti": return import('./readers/vti.ts')
+    case "purejsimage/par-rec": return import('./readers/par-rec.ts')
+    case "purejsimage/ebsp": return import('./readers/ebsp.ts')
+    case "purejsimage/gwy": return import('./readers/gwy.ts')
+    case "purejsimage/nanoscope": return import('./readers/nanoscope.ts')
+    case "purejsimage/micro-manager": return import('./readers/micro-manager.ts')
+    case "purejsimage/segy": return import('./readers/segy.ts')
+    case "purejsimage/n5": return import('./readers/n5.ts')
+    case "purejsimage/neuroglancer": return import('./readers/neuroglancer.ts')
+    case "purejsimage/dv": return import('./readers/dv.ts')
+    case "purejsimage/evt3": return import('./readers/evt3.ts')
+    case "purejsimage/pds3": return import('./readers/pds3.ts')
+    case "purejsimage/grib2": return import('./readers/grib2.ts')
+    case "purejsimage/vicar": return import('./readers/vicar.ts')
+    case "purejsimage/dsn6": return import('./readers/dsn6.ts')
+    case "purejsimage/nid": return import('./readers/nid.ts')
+    case "purejsimage/jpk": return import('./readers/jpk.ts')
+    case "purejsimage/zarr": return import('./readers/zarr.ts')
+    case "purejsimage/metropro": return import('./readers/metropro.ts')
+    case "purejsimage/mar345": return import('./readers/mar345.ts')
+    case "purejsimage/sfrm": return import('./readers/sfrm.ts')
+    case "purejsimage/isis3": return import('./readers/isis3.ts')
+    case "purejsimage/nexrad-level2": return import('./readers/nexrad-level2.ts')
+    case "purejsimage/oir": return import('./readers/oir.ts')
+    case "purejsimage/eer": return import('./readers/eer.ts')
+    case "purejsimage/sentinel1": return import('./readers/sentinel1.ts')
+    case "purejsimage/ventana": return import('./readers/ventana.ts')
+    case "purejsimage/mirax": return import('./readers/mirax.ts')
+    case "purejsimage/wdf": return import('./readers/wdf.ts')
+    case "purejsimage/empad": return import('./readers/empad.ts')
+    case "purejsimage/gaussian-cube": return import('./readers/gaussian-cube.ts')
+    case "purejsimage/edax": return import('./readers/edax.ts')
+    case "purejsimage/mla-xpoints": return import('./readers/mla-xpoints.ts')
+    case "purejsimage/bcf": return import('./readers/bcf.ts')
+    case "purejsimage/npy": return import('./readers/npy.ts')
+    case "purejsimage/blockfile": return import('./readers/blockfile.ts')
+    case "purejsimage/mib": return import('./readers/mib.ts')
+    case "purejsimage/ebsd-text": return import('./readers/ebsd-text.ts')
+    case "purejsimage/jobin-yvon": return import('./readers/jobin-yvon.ts')
+    case "purejsimage/trivista": return import('./readers/trivista.ts')
+    case "purejsimage/spx": return import('./readers/spx.ts')
+    case "purejsimage/elid": return import('./readers/elid.ts')
+    case "purejsimage/semper": return import('./readers/semper.ts')
+    case "purejsimage/tvips": return import('./readers/tvips.ts')
+    case "purejsimage/hamamatsu-img": return import('./readers/hamamatsu-img.ts')
+    case "purejsimage/kcd": return import('./readers/kcd.ts')
+    case "purejsimage/ge-detector": return import('./readers/ge-detector.ts')
+    case "purejsimage/fit2d": return import('./readers/fit2d.ts')
+    case "purejsimage/fit2d-mask": return import('./readers/fit2d-mask.ts')
+    case "purejsimage/mpa": return import('./readers/mpa.ts')
+    case "purejsimage/panta-rhei": return import('./readers/panta-rhei.ts')
+    case "purejsimage/al3d": return import('./readers/al3d.ts')
+    case "purejsimage/bcrf": return import('./readers/bcrf.ts')
+    case "purejsimage/frt": return import('./readers/frt.ts')
+    case "purejsimage/mdt": return import('./readers/mdt.ts')
+    case "purejsimage/mi": return import('./readers/mi.ts')
+    case "purejsimage/opd": return import('./readers/opd.ts')
+    case "purejsimage/plu": return import('./readers/plu.ts')
+    case "purejsimage/plux": return import('./readers/plux.ts')
+    case "purejsimage/vk": return import('./readers/vk.ts')
+    case "purejsimage/sdf": return import('./readers/sdf.ts')
+    case "purejsimage/minc1": return import('./readers/minc1.ts')
+    case "purejsimage/arina": return import('./readers/arina.ts')
+    case "purejsimage/grib1": return import('./readers/grib1.ts')
+    case "purejsimage/datx": return import('./readers/datx.ts')
+    case "purejsimage/lext": return import('./readers/lext.ts')
+    case "purejsimage/opdx": return import('./readers/opdx.ts')
+    default: return Promise.reject(new Error(`Unknown generated scientific reader ${id}`))
+  }
+}

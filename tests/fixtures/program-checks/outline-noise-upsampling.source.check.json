@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/jpegxl/m8-static/noise-upsampling.source.png",
+    "bytes": 1932,
+    "sha256": "990635b12ac546f3ad90e0f0505bc4dba426074dddddc35b5810fb234857e1a6"
+  },
+  "answeredBy": {
+    "reader": "Pillow 13.0.0",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "colors",
+      "open": {},
+      "steps": [
+        { "threshold": { "above": "li" } },
+        { "objects": {} },
+        { "outline": { "color": "#ff8000", "fill": 0.3, "width": 2 } }
+      ],
+      "expect": {
+        "width": 32,
+        "height": 24,
+        "components": 3,
+        "points": [
+          { "at": [0, 0], "values": [2.0, 4.0, 0.0] },
+          { "at": [31, 0], "values": [65.0, 100.0, 190.0] },
+          { "at": [16, 12], "values": [114.0, 183.0, 48.0] },
+          { "at": [10, 23], "values": [220.0, 73.0, 104.0] },
+          { "at": [31, 23], "values": [255.0, 128.0, 0.0] }
+        ],
+        "parts": [
+          [144, 7030.0],
+          [144, 17883.0],
+          [144, 13955.0],
+          [144, 18662.0],
+          [144, 14187.0],
+          [144, 19779.0],
+          [144, 18704.0],
+          [144, 21443.0],
+          [144, 19454.0],
+          [144, 20022.0],
+          [144, 17072.0],
+          [144, 15709.0],
+          [144, 16718.0],
+          [144, 14764.0],
+          [144, 16253.0],
+          [144, 15776.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

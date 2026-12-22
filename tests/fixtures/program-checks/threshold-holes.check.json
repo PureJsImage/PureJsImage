@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/holes.tif",
+    "bytes": 63177,
+    "sha256": "3e7cb22469eb2d0395680ad2d284303c57d51afa98ad4395fa68e67214e81819"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "holes-li-below",
+      "open": {},
+      "steps": [{ "threshold": { "below": "li" } }],
+      "expect": {
+        "width": 240,
+        "height": 180,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [0.0] },
+          { "at": [239, 0], "values": [0.0] },
+          { "at": [120, 90], "values": [1.0] },
+          { "at": [80, 179], "values": [0.0] },
+          { "at": [239, 179], "values": [0.0] }
+        ],
+        "parts": [
+          [2700, 1373.0],
+          [2700, 1545.0],
+          [2700, 554.0],
+          [2700, 142.0],
+          [2700, 2454.0],
+          [2700, 917.0],
+          [2700, 431.0],
+          [2700, 324.0],
+          [2700, 782.0],
+          [2700, 2099.0],
+          [2700, 636.0],
+          [2700, 17.0],
+          [2700, 2672.0],
+          [2700, 630.0],
+          [2700, 857.0],
+          [2700, 645.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    },
+    {
+      "name": "holes-deviations",
+      "open": {},
+      "steps": [{ "threshold": { "above": { "deviations": 1 } } }],
+      "expect": {
+        "width": 240,
+        "height": 180,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [0.0] },
+          { "at": [239, 0], "values": [0.0] },
+          { "at": [120, 90], "values": [0.0] },
+          { "at": [80, 179], "values": [0.0] },
+          { "at": [239, 179], "values": [0.0] }
+        ],
+        "parts": [
+          [2700, 3.0],
+          [2700, 61.0],
+          [2700, 396.0],
+          [2700, 792.0],
+          [2700, 0.0],
+          [2700, 366.0],
+          [2700, 142.0],
+          [2700, 579.0],
+          [2700, 5.0],
+          [2700, 0.0],
+          [2700, 715.0],
+          [2700, 1094.0],
+          [2700, 0.0],
+          [2700, 547.0],
+          [2700, 159.0],
+          [2700, 672.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

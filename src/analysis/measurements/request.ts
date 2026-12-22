@@ -1,10 +1,11 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { validNames } from '../../input-keys.ts'
 import {
   finiteNumber,
   positiveInteger,
   recordValue,
   requiredString,
-} from '../../scientific/dataset.ts'
+} from '../../scientific/input-values.ts'
 import { canonicalJson } from '../canonical-json.ts'
 
 export interface MeasurementRoi {
@@ -59,7 +60,10 @@ export function measurementKeys(
   label: string,
 ) {
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw invalidInput(`Unknown property in ${label}`)
+    if (!allowed.includes(key))
+      throw invalidInput(
+        `Unknown property in ${label}. Use ${validNames(/^[a-z]+$/i.test(key) ? key : '', allowed)}.`,
+      )
   }
 }
 

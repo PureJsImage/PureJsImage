@@ -1,12 +1,15 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import {
+  foldersIn,
   normalizeScientificCompanionRequest,
-  type ScientificCompanionResolver,
-} from '../scientific/reader.ts'
+  storeContentOf,
+} from '../scientific/names.ts'
+import type { ScientificCompanionResolver } from '../scientific/reader.ts'
 import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
-import { previewLevel } from './describe.ts'
+import { planeIndices, previewLevel } from './describe.ts'
+import { discover } from './discover.ts'
 import { inspect } from './inspect.ts'
 import { inspectionLimits } from './limits.ts'
 import { namedInput, relativeName, sourceFor } from './source.ts'
@@ -185,6 +188,11 @@ export function collectionInput(
       used?.add(path)
       return { id: `member:${path}`, source: entry.source, name }
     },
+    async storeContent() {
+      const names = [...sources.keys()].filter((path) => path !== primary && path.startsWith(base))
+      return storeContentOf(names, 'metadata-only')
+    },
+    folders: async (path) => foldersIn(sources.keys(), (base + path).replace(/\/$/u, '')),
   }
   return { input: file.source, name: leafOf(primary), companions }
 }
@@ -217,12 +225,9 @@ async function inspectGroup(
 ) {
   const used = new Set<string>()
   const { input, name, companions } = collectionInput(primary, sources, used)
-  const report = await inspect(input, {
-    name,
-    companions,
-    ...(options.signal ? { signal: options.signal } : {}),
-    ...(options.limits ? { limits: options.limits } : {}),
-  })
+  const { signal, limits } = options
+  const settings = { name, companions, ...(signal && { signal }), ...(limits && { limits }) }
+  const report = await inspect(input, settings, discover)
   const {
     reader,
     status,
@@ -236,10 +241,18 @@ async function inspectGroup(
     image,
     nextDataset,
   } = report
-  const store =
-    isStoreMarker(primary) && (reader?.id.includes('zarr') || reader?.id === 'purejsimage/zspy')
   const base = folderOf(primary)
-  if (store) {
+  const family = reader?.id.includes('zarr') || reader?.id === 'purejsimage/zspy'
+  // A group that did not open can still hold images that open one by one.
+  const nested =
+    reader?.id === 'purejsimage/zarr' &&
+    !datasetCount &&
+    [...sources.keys()].some(
+      (path) => path !== primary && path.startsWith(base) && isStoreMarker(path),
+    )
+  const store = isStoreMarker(primary) && family && !nested
+  if (nested) used.clear()
+  else if (store) {
     // One acquisition, even for stores containing thousands of individual chunks.
     for (const path of sources.keys()) if (path.startsWith(base)) used.add(path)
   } else if (!reader && status !== 'ambiguous') used.clear()
@@ -277,6 +290,16 @@ async function inspectGroup(
   } satisfies InventoryEntry
 }
 
+const meaning = (dataset: InventoryEntry['datasets'][number]) =>
+  JSON.stringify([
+    dataset.components,
+    dataset.spatialReference,
+    dataset.noData,
+    dataset.otherNoData,
+    dataset.validRange,
+    dataset.noDataRange,
+  ])
+
 /** Compare single datasets from the same reader, without implying physical registration. */
 export function differences(reference: InventoryEntry, entry: InventoryEntry): Difference[] {
   if (entry.status !== 'open') return ['incomplete']
@@ -304,8 +327,7 @@ export function differences(reference: InventoryEntry, entry: InventoryEntry): D
     result.push('shape')
   if (left.sampleType !== right.sampleType) result.push('sample-type')
   if (
-    JSON.stringify([left.components, left.spatialReference, left.noData]) !==
-      JSON.stringify([right.components, right.spatialReference, right.noData]) ||
+    meaning(left) !== meaning(right) ||
     left.axes.some((axis, index) => {
       const b = right.axes[index]
       return (
@@ -402,15 +424,17 @@ export async function scan(
 ): Promise<Inventory> {
   return (await scanInputs(files, options)).inventory
 }
-/** Use the lower middle index for a gallery, only when a single X/Y dataset is known. */
+/** Use the lower middle index for a gallery, only when a single X/Y dataset or main picture is known. */
 export function thumbnailSelection(
   entry: Pick<Inspection, 'datasets' | 'datasetCount' | 'image' | 'status'>,
   width: number,
 ) {
-  const dataset = entry.datasets[0]
+  // Compare roles only when the entry lists every dataset of the file.
+  const complete = entry.datasets.length === entry.datasetCount
+  const mains = complete ? entry.datasets.filter(({ role }) => role === 'main') : []
+  const dataset = entry.datasetCount === 1 ? entry.datasets[0] : mains[1] ? undefined : mains[0]
   if (
     entry.status !== 'open' ||
-    entry.datasetCount !== 1 ||
     !dataset?.width ||
     !dataset.height ||
     !dataset.operations.includes('preview')
@@ -424,10 +448,9 @@ export function thumbnailSelection(
       ...(dataset.frames && dataset.frames > 1 ? { frame: middle(dataset.frames) } : {}),
     }
   }
-  const x = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'x')
-  const y = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'y')
+  const [x, y] = planeIndices(dataset)
   if (x < 0 || y < 0) return
-  const level = previewLevel(dataset, x, y, width)
+  const level = previewLevel(dataset, width)
   const fixed: [string, number][] = []
   for (const [i, axis] of dataset.axes.entries()) {
     const n = level?.lengths[i] ?? axis.length

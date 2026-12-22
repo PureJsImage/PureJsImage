@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { openImage } from '../src/blocks/index.ts'
 import { resolveScientificAxisAtResolutionLevel } from '../src/scientific/dataset.ts'
 import {
   numericTileRetainedBytes,
@@ -8,8 +9,8 @@ import {
 } from '../src/scientific/numeric-tile.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { createNdpiReader, ndpiReader } from '../src/scientific/readers/ndpi.ts'
-import { type ImageSource, MemorySource } from '../src/source.ts'
-import { ndpiPyramid } from './fixtures/ndpi.ts'
+import { type ImageSource, MemorySource, stableSourceBuffers } from '../src/source.ts'
+import { ndpiBlocks, ndpiPyramid } from './fixtures/ndpi.ts'
 
 const sample = (name: string) =>
   Uint8Array.from(readFileSync(`tests/fixtures/scientific-containers/${name}.ndpi`))
@@ -137,7 +138,7 @@ describe('Hamamatsu NDPI', () => {
     const { descriptor } = await doc.openDataset('image')
     expect(descriptor.axes[0]?.coordinates).toMatchObject({ step: 10000 / 43429 })
     await expect(ndpiReader.open(input({ ...source, size: address + 7 }))).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
+      code: 'TRUNCATED_INPUT',
     })
   })
 
@@ -319,7 +320,7 @@ describe('Hamamatsu NDPI', () => {
     rows.view.setUint32(rows.entry + 8, 8, true)
     const sizes = field(data, 279)
     sizes.view.setUint32(sizes.view.getUint32(sizes.entry + 8, true) + 4, 9999, true)
-    await expect(ndpiReader.open(input(new MemorySource(data)))).rejects.toThrow(/range/)
+    await expect(ndpiReader.open(input(new MemorySource(data)))).rejects.toThrow(/cut off/)
   })
 
   it('rejects mismatched indexes, bad restart markers and unsupported interval geometry', async () => {
@@ -375,4 +376,101 @@ it('detects a slide with its first directory above 4 GiB alongside OME-TIFF', as
     input(source),
   )
   expect(result.reader.id).toBe('purejsimage/ndpi')
+})
+
+it.each([false, true])('reads two restart rows once (stable buffers: %s)', async (stable) => {
+  const data = sample('indexed')
+  const buffer = new Uint8Array(data.length)
+  let reads = 0
+  const source: ImageSource = {
+    size: data.length,
+    async read(offset, length) {
+      reads++
+      await Promise.resolve()
+      const part = data.subarray(offset, offset + length)
+      if (stable) return part.slice()
+      // This source fills the same buffer for every read.
+      buffer.set(part)
+      return buffer.subarray(0, part.length)
+    },
+  }
+  const document = await ndpiReader.open(
+    input(stable ? ({ ...source, [stableSourceBuffers]: true } as ImageSource) : source),
+  )
+  const image = await document.openDataset('image')
+  const column = async (x: number) => {
+    const rows: number[] = []
+    const area = {
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x,
+      y: 0,
+      width: 8,
+      height: 16,
+    } as const
+    for await (const block of image.readPlane(area))
+      for (let row = 0; row < block.height; row++)
+        rows[block.y + row] = block.data[row * block.stride] ?? 0
+    return rows
+  }
+  await column(0)
+  reads = 0
+  expect(await column(0)).toEqual(Array.from({ length: 16 }, (_, y) => (y < 8 ? 32 : 160)))
+  expect(await column(8)).toEqual(Array.from({ length: 16 }, (_, y) => (y < 8 ? 96 : 224)))
+  expect(reads).toBe(0)
+})
+
+it('reads a whole slide in a browser with few reads', async () => {
+  const [columns, rows] = [1000, 64]
+  // Two white blocks in every second row and column of a coarse grid.
+  const slide = ndpiBlocks(columns, rows, (x, y) => x % 100 === 50 && y % 32 === 16)
+  const slices = vi.spyOn(Blob.prototype, 'slice')
+  try {
+    const image = openImage(new File([slide], 'slide.ndpi'))
+    await image
+    slices.mockClear()
+    const table = await image.blur({ sigma: 1 }).threshold({ above: 128 }).objects().table()
+    expect(table.rowCount).toBe(20)
+    const read = slices.mock.calls.map(([start = 0, end = 0]) => end - start)
+    // It was read in 2,175 parts with 8 MB before. Now each part of the file is read once.
+    expect(read.length).toBe(10)
+    expect(read.reduce((sum, bytes) => sum + bytes)).toBeLessThan(1.01 * slide.length)
+  } finally {
+    slices.mockRestore()
+  }
+})
+
+it('stops before requesting another JPEG row after cancellation', async () => {
+  const jpeg = await import('../src/codecs/jpeg-baseline.ts')
+  const decode = jpeg.decodeBaselineJpeg
+  let decoded = 0
+  const spy = vi.spyOn(jpeg, 'decodeBaselineJpeg').mockImplementation(async function* (...args) {
+    for await (const block of decode(...args)) {
+      decoded++
+      yield block
+    }
+  })
+  try {
+    const doc = await ndpiReader.open(input(new MemorySource(ndpiBlocks(4, 16, () => false))))
+    const image = await doc.openDataset('image')
+    const stop = new AbortController()
+    const stream = image
+      .readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        x: 0,
+        y: 0,
+        width: 8,
+        height: 128,
+        signal: stop.signal,
+      })
+      [Symbol.asyncIterator]()
+    expect((await stream.next()).done).toBe(false)
+    expect(decoded).toBe(1)
+    stop.abort(new Error('gone'))
+    await expect(stream.next()).rejects.toThrow()
+    expect(decoded).toBe(1)
+  } finally {
+    spy.mockRestore()
+  }
 })

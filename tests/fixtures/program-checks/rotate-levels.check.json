@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/levels.tif",
+    "bytes": 133168,
+    "sha256": "e6b25fa7b2acfb06b86e79d71a4438edb04514edceb50d2829109e7061960c63"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "Pillow 13.0.0, NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/figures.py"
+  },
+  "checks": [
+    {
+      "name": "objects-90",
+      "open": { "level": 1 },
+      "steps": [
+        { "threshold": { "above": 1200 } },
+        { "rotate": { "degrees": 90 } },
+        { "objects": {} }
+      ],
+      "expect": {
+        "rowCount": 55,
+        "totalArea": 68748.0,
+        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
+        "rows": [
+          [118, 254, 124, 120, 6436.0, 175.43008079552516, 306.61218147917964],
+          [436, 268, 102, 108, 5228.0, 494.0818668706963, 318.14919663351185],
+          [40, 408, 148, 50, 4684.0, 110.93680614859095, 435.3825789923143],
+          [56, 38, 86, 64, 3480.0, 97.80919540229885, 68.53103448275863]
+        ]
+      },
+      "tolerance": { "value": 1e-6, "mean": 1e-6, "share": 0 }
+    }
+  ]
+}

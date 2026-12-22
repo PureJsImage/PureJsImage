@@ -1,0 +1,305 @@
+{
+  "tiff-uint8": {
+    "sha256": "b6ec66b5163e8e5a170e535a9fc12be4f959cfe9c6ede66de2f8cd7e6fc748e8",
+    "shape": [21, 37, 1],
+    "dtype": "|u1",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-int8": {
+    "sha256": "d6375b61ceb2f3ea444c50854c2de00efaacb44650543eaadc7a1bd118e6532c",
+    "shape": [21, 37, 1],
+    "dtype": "|i1",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-uint16": {
+    "sha256": "643b29f18e243fe96bb194d07d4f7633d57101124819013fa7b208010c2c0d1e",
+    "shape": [21, 37, 1],
+    "dtype": "<u2",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-int32": {
+    "sha256": "6b4f8f33c46448f9f862d7bb6cf023344c9d40c9322748dc87d6aeb8fa4bc541",
+    "shape": [21, 37, 1],
+    "dtype": "<i4",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-uint64": {
+    "sha256": "ac9b6a4aa90cde11807a021413825fcd4f0419f4d2be04b176108885c5da3e43",
+    "shape": [21, 37, 1],
+    "dtype": "<u8",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-int64": {
+    "sha256": "0a0f6686ab02a6ad4096b6942aeb439e7ed44e1cc68757fd385550bfb2b22db9",
+    "shape": [21, 37, 1],
+    "dtype": "<i8",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-float64": {
+    "sha256": "d62b67b334c81fd4819c04521addfe4a5b65369700e2fa47083c4af8b35dece2",
+    "shape": [21, 37, 1],
+    "dtype": "<f8",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-rgb": {
+    "sha256": "6fd819192f3890259c640bca5c3e58521296aa37756c0d676e9f5e0160dfc0da",
+    "shape": [33, 50, 3],
+    "dtype": "|u1",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-rgba16": {
+    "sha256": "bc84b6c725554d91d02ac98337b6ca75ffa404e1fe742eed30d88faafd8c4a92",
+    "shape": [50, 33, 4],
+    "dtype": "<u2",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-two-values": {
+    "sha256": "49ac1b9852c58c6c4c3f0cb73c7116f7d3dd8bc1426a7871b4b2acbe93505721",
+    "shape": [18, 19, 2],
+    "dtype": "<f4",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-utm-missing": {
+    "sha256": "63371e85a5aef4f957527703975dac482c584749169ff0c878fb28813fd789d3",
+    "shape": [67, 101, 1],
+    "dtype": "<i2",
+    "transform": [30.0, 0.0, 399960.0, 0.0, -30.0, 5300040.0],
+    "epsg": 32633,
+    "nodata": -9999.0
+  },
+  "tiff-degrees-row": {
+    "sha256": "f00de7aaf78a0bde187e9a3267b0a3ee1dfd8cb6826eae7be579c45bf76a75cb",
+    "shape": [1, 80, 1],
+    "dtype": "<f4",
+    "transform": [0.1, 0.0, -180.0, 0.0, -0.1, 90.0],
+    "epsg": 4326,
+    "nodata": "NaN"
+  },
+  "tiff-wkt-column": {
+    "sha256": "eadb88e5145dab956fa2402e3d01dae43a98c5041bf94c1ef01b98482f272225",
+    "shape": [45, 1, 1],
+    "dtype": "<u4",
+    "transform": [231.65635826, 0.0, -1.5, 0.0, -231.65635826, 2250000.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-wkt2-moon": {
+    "sha256": "e50c13c271317296c5c27fa48d866fcb0627b473d47d0b03bcf19c85f5f0cc31",
+    "shape": [12, 24, 1],
+    "dtype": "<i2",
+    "transform": [15.0, 0.0, -180.0, 0.0, -15.0, 90.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-heights-south-up": {
+    "sha256": "c755b90f595684d325b23046a6bc92df6d848511aba650fca0b3402137a170be",
+    "shape": [20, 20, 1],
+    "dtype": "<f4",
+    "transform": [0.01, 0.0, -100.0, 0.0, 0.01, 30.0],
+    "epsg": 4269,
+    "nodata": -3.4028234663852886e38
+  },
+  "tiff-micrometers": {
+    "sha256": "92682e8639d38aec25aae8d19ff10f48b35d105c418b8280e8909a225f3837b3",
+    "shape": [10, 40, 1],
+    "dtype": "<u2",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null,
+    "micrometers": [0.181, 0.25]
+  },
+  "tiff-plain": {
+    "sha256": "d588d9c97b2aa3c28bbf06b9fe6f9fbc25e8c973850cd9ab17d594ec476054da",
+    "shape": [40, 40, 2],
+    "dtype": "<f8",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "tiff-pages": {
+    "sha256": "c92450c16dab8a21d6cd86adcc757110f07ad76466401ddd0acf3bd5e0962ef3",
+    "shape": [9, 20, 1],
+    "dtype": "<u2",
+    "transform": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    "epsg": null,
+    "nodata": null
+  },
+  "cog-utm-missing": {
+    "sha256": "478991a33ba6090196ccdec013d14ebbaeb689f96e1633a3012ab32f01f1d4f7",
+    "shape": [187, 301, 1],
+    "dtype": "<i2",
+    "transform": [30.0, 0.0, 399960.0, 0.0, -30.0, 5300040.0],
+    "epsg": 32633,
+    "nodata": -9999.0,
+    "overviews": [[94, 151], [47, 76], [24, 38], [12, 19]]
+  },
+  "cog-float-missing": {
+    "sha256": "03a269e0a1ffc6a14ae209b2ed30c57fd4440a92e24bc4d72c3fa4a7871b973d",
+    "shape": [130, 97, 1],
+    "dtype": "<f4",
+    "transform": [30.0, 0.0, 399960.0, 0.0, -30.0, 5300040.0],
+    "epsg": 32633,
+    "nodata": "NaN",
+    "overviews": [[65, 49], [33, 25], [17, 13]]
+  },
+  "cog-zero-missing": {
+    "sha256": "dae89b1309286f343226bcebc5be8aacd808ef1053bcb46a291fb2edc55f0ddd",
+    "shape": [50, 70, 1],
+    "dtype": "|u1",
+    "transform": [30.0, 0.0, 399960.0, 0.0, -30.0, 5300040.0],
+    "epsg": 32633,
+    "nodata": 0.0,
+    "overviews": [[25, 35], [13, 18], [7, 9]]
+  },
+  "cog-rgba": {
+    "sha256": "676d6697523b6b2313cb70af6448a28717404f39811296c79275d5c3e90b23f1",
+    "shape": [60, 75, 4],
+    "dtype": "|u1",
+    "transform": [30.0, 0.0, 399960.0, 0.0, -30.0, 5300040.0],
+    "epsg": 32633,
+    "nodata": null,
+    "overviews": [[30, 38], [15, 19], [8, 10]]
+  },
+  "cog-labels": {
+    "sha256": "b96268ea8bbbbdafa364ed552d3027302a8fb5f8331d270337af50a54ca60c09",
+    "shape": [60, 75, 1],
+    "dtype": "<u4",
+    "transform": [30.0, 0.0, 399960.0, 0.0, -30.0, 5300040.0],
+    "epsg": 32633,
+    "nodata": null,
+    "overviews": [[30, 38], [15, 19], [8, 10]]
+  },
+  "cog-row": {
+    "sha256": "b8d93f56c230b9ba2d1e25490af376cb6373b34cab1cc18e7831efdce3be5bfe",
+    "shape": [1, 200, 1],
+    "dtype": "<f8",
+    "transform": [30.0, 0.0, 399960.0, 0.0, -30.0, 5300040.0],
+    "epsg": 32633,
+    "nodata": null,
+    "overviews": [[1, 100], [1, 50], [1, 25], [1, 13]]
+  },
+  "cog-column": {
+    "sha256": "e33571a6db7f1e6c83c294a08a5baf08134227b47fb2420c29f0bde83b43e6b7",
+    "shape": [200, 1, 1],
+    "dtype": "<u2",
+    "transform": [30.0, 0.0, 399960.0, 0.0, -30.0, 5300040.0],
+    "epsg": 32633,
+    "nodata": null,
+    "overviews": [[100, 1], [50, 1], [25, 1], [13, 1]]
+  },
+  "cog-small": {
+    "sha256": "c4bb11c90ccc3c31e7ca99622d4bd1b7ea4eb8937062d5616fcf25f831074a20",
+    "shape": [7, 9, 1],
+    "dtype": "<i8",
+    "transform": [30.0, 0.0, 399960.0, 0.0, -30.0, 5300040.0],
+    "epsg": 32633,
+    "nodata": null,
+    "overviews": []
+  },
+  "ome-tiff-tcz": {
+    "sha256": "5859c58bdf895aa674b5ecdccf2920ea5eb086b69907d8bcc7330f0a30a8f18b",
+    "axes": "TCZYX",
+    "shape": [2, 2, 3, 23, 35],
+    "dtype": "<u2",
+    "sizes": [0.181, 0.25, 0.5]
+  },
+  "ome-tiff-zc": {
+    "sha256": "5c72fa90f5bf519b2c2333662e102f8e5305a8e8401e57af457f3119cc3d5ca4",
+    "axes": "ZCYX",
+    "shape": [3, 2, 5, 18],
+    "dtype": "<f4",
+    "sizes": [65.0, 65.0, null]
+  },
+  "ome-tiff-rgb": {
+    "sha256": "3b587ef70100f73c48b850efb286c4c930a642ea73835546de686cd19d422710",
+    "axes": "YXS",
+    "shape": [40, 18, 3],
+    "dtype": "|u1",
+    "sizes": [null, null, null]
+  },
+  "ome-zarr-tcz": {
+    "sha256": "a794314f630a5628c6819803cd973a367a6de3d2eea5150791bea369d9d879b2",
+    "axes": ["t", "c", "z", "y", "x"],
+    "shapes": [[2, 2, 3, 45, 71], [2, 2, 3, 23, 36], [2, 2, 3, 12, 18]],
+    "dtype": "<u2",
+    "units": ["second", null, "micrometer", "micrometer", "micrometer"],
+    "scale": [1.5, 1, 0.5, 0.25, 0.181]
+  },
+  "ome-zarr-zc": {
+    "sha256": "ce79519893ebaa416e9a58b5f508fcbde45abe7d293373bbf579c948bd918772",
+    "axes": ["c", "z", "y", "x"],
+    "shapes": [[2, 3, 33, 40], [2, 3, 17, 20]],
+    "dtype": "<f4",
+    "units": [null, null, null, null],
+    "scale": [1, 1, 1, 1]
+  },
+  "ome-zarr-rgb": {
+    "sha256": "9938109352f8f42f99f184597be1242e648aecfef30dde1af914b284ee570bde",
+    "axes": ["c", "y", "x"],
+    "shapes": [[3, 65, 33], [3, 33, 17], [3, 17, 9]],
+    "dtype": "|u1",
+    "units": [null, null, null],
+    "scale": [1, 1, 1]
+  },
+  "ome-zarr-ct-pixels": {
+    "sha256": "bfa4881a71efb8ed071dd8b1e5af25d17d340451b509190cbc8b0f26fc03eeec",
+    "axes": ["t", "c", "y", "x"],
+    "shapes": [[2, 4, 18, 21], [2, 4, 9, 11]],
+    "dtype": "<f4",
+    "units": [null, null, null, null],
+    "scale": [1, 1, 1, 1]
+  },
+  "ome-zarr-labels": {
+    "sha256": "b38c4624b0df28278fc3f670e094ad9f78c7fa24738628fccfc391e77d324634",
+    "axes": ["y", "x"],
+    "shapes": [[1, 50], [1, 25], [1, 13]],
+    "dtype": "<u4",
+    "units": [null, null],
+    "scale": [1, 1]
+  },
+  "npy-stack": {
+    "sha256": "d7c7db0238ce773ca2978fce3a3098139f982937dd54312518ebc6889b6d44ef",
+    "shape": [2, 2, 18, 35, 3],
+    "dtype": "<f4"
+  },
+  "npy-uint8": {
+    "sha256": "c24dd6a99952fd9e793306cf0ef65331f16ff1db8329356abab47a4389dee614",
+    "shape": [33, 17],
+    "dtype": "|u1"
+  },
+  "npy-int16": {
+    "sha256": "a54d40479c1cef282daa3925df0e6bc3e1066f4f80063ba33a10e06c95f251eb",
+    "shape": [33, 17],
+    "dtype": "<i2"
+  },
+  "npy-uint64": {
+    "sha256": "746d5de669de28cb69720600029087333b2ed5c6053d2c72dfc47e2dcbb88837",
+    "shape": [33, 17],
+    "dtype": "<u8"
+  },
+  "npy-float64": {
+    "sha256": "90a160886a9d4afa95e16bde1c83fdfb1e95adf4ba64764dfd2097b4095c61b0",
+    "shape": [33, 17],
+    "dtype": "<f8"
+  }
+}

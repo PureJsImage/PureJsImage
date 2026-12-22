@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/levels.tif",
+    "bytes": 133168,
+    "sha256": "e6b25fa7b2acfb06b86e79d71a4438edb04514edceb50d2829109e7061960c63"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "spots-7-level-1",
+      "open": { "level": 1 },
+      "steps": [{ "median": { "radius": 7 } }],
+      "expect": {
+        "width": 320,
+        "height": 240,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [896.0] },
+          { "at": [319, 0], "values": [896.0] },
+          { "at": [160, 120], "values": [896.0] },
+          { "at": [106, 239], "values": [7440.0] },
+          { "at": [319, 239], "values": [896.0] }
+        ],
+        "parts": [
+          [4800, 9753070.0],
+          [4800, 10135390.0],
+          [4800, 4829964.0],
+          [4800, 5026050.0],
+          [4800, 8884392.0],
+          [4800, 7838108.0],
+          [4800, 6644548.0],
+          [4800, 8294956.0],
+          [4800, 6208426.0],
+          [4800, 8998776.0],
+          [4800, 6049792.0],
+          [4800, 10165636.0],
+          [4800, 9889342.0],
+          [4800, 10630516.0],
+          [4800, 7710274.0],
+          [4800, 6118722.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

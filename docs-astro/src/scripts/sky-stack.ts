@@ -157,7 +157,7 @@ export function startSkyStack() {
       return
     stop.hidden = false
     try {
-      const current = new Worker(new URL('./sky-stack-worker.ts', import.meta.url), {
+      const current = new Worker(new URL('./sky-stack-worker-entry.ts', import.meta.url), {
         type: 'module',
       })
       worker = current

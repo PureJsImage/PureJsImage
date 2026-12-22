@@ -117,11 +117,25 @@ const arrayMeta = (
     fill_value: extras.fill_value === undefined ? 0 : extras.fill_value,
     codecs,
     ...(names === undefined ? {} : { dimension_names: names }),
-    attributes: {},
+    attributes: extras.attributes ?? {},
   })
 }
 
 const bytesCodec = [{ name: 'bytes', configuration: { endian: 'little' } }]
+it('distinguishes the xarray fill marker from an unwritten zero chunk', async () => {
+  const { context } = trackingContext({
+    'zarr.json': groupMeta([{ path: '0', scale: [1, 1] }]),
+    '0/zarr.json': arrayMeta([4, 5], [4, 5], bytesCodec, {
+      attributes: { _FillValue: 'AAAAAADgb0A=', units: 'K' },
+    }),
+  })
+  const doc = await omeZarrReader.open(context)
+  expect(doc.datasets[0]?.descriptor).toMatchObject({
+    noDataValue: 255,
+    components: [{ unit: 'K' }],
+  })
+})
+
 const validOmeroWindow = { min: 0, max: 255, start: 0, end: 255 }
 
 const raster = (height: number, width: number): Uint8Array => {
@@ -339,7 +353,7 @@ describe('OME-Zarr 0.5 reader', () => {
     expect(dataset.descriptor.axes.map((axis) => axis.id)).toEqual(['y', 'x'])
     expect(dataset.descriptor.capabilities.resolutionLevels).toBe(true)
     const x = dataset.descriptor.axes.find((axis) => axis.id === 'x')
-    expect(x?.unit).toBe('micrometer')
+    expect(x?.unit).toBe('µm')
     expect(x?.coordinates).toEqual({ type: 'linear', origin: 0, step: 0.5 })
     expect(x?.calibration).toMatchObject({
       kind: 'embedded',

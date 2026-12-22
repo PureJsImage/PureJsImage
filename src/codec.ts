@@ -6,7 +6,9 @@ import type { encodedGainMap, GainMapPayload } from './gain-map-pipeline.ts'
 import { ftypProbeLength, recognizeInputFormat } from './input-format.ts'
 import type { ImageLimits } from './limits.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
+import type { DecodeCounter } from './raster.ts'
 import type { ImageRuntime } from './runtime.ts'
+import type { ScientificPlaneStorage } from './scientific/dataset.ts'
 import type { ImageSink } from './sink.ts'
 import type { ImageSource } from './source.ts'
 
@@ -65,7 +67,11 @@ export interface ImageMetadata {
   sampleFormat?: 'unsigned-integer' | 'signed-integer' | 'floating-point'
   chromaSubsampling?: ChromaSubsampling
   codecProfile?: number
+  /** Pictures or animation frames in the file. */
   frames?: number
+  /** Other pictures in the file that the `frame` option cannot select: the smaller sizes of an
+   * icon, the pictures that a JPEG lists after the main one, or an AVIF or JPEG XL gain map. */
+  auxiliaryImages?: number
   components?: number
   channels?: number
   channelBitDepths?: readonly number[]
@@ -96,6 +102,7 @@ export interface DecoderCapabilities {
 }
 
 export interface DecodeRequest extends AbortOptions {
+  readonly counter?: DecodeCounter
   readonly runtime?: ImageRuntime
   readonly x?: number
   readonly y?: number
@@ -130,6 +137,11 @@ export interface ImageDecoder {
    * any lossy conversion. Leave unset for rows already in source units.
    */
   readonly expandedGrayMax?: number
+  /**
+   * The file says that gray 0 is white. `inverted` gray8 or gray16 rows were turned round, so their
+   * largest number is white. `stored` rows have the numbers of the file.
+   */
+  readonly whiteIsZero?: 'inverted' | 'stored'
   /** All emitted RGBA8 samples have alpha 255, including cropped requests. */
   readonly opaqueRgba8?: boolean
   readonly execution?: DecoderExecutionDescription
@@ -138,6 +150,8 @@ export interface ImageDecoder {
   readonly pixelFormat: PixelFormat
   readonly colorSemantics?: PixelColorSemantics
   readonly capabilities: DecoderCapabilities
+  /** How the file stores the pixels. A decoder that states it also raises `counter`. */
+  readonly storage?: ScientificPlaneStorage
   decode(request?: DecodeRequest): AsyncIterable<PixelBlock>
 }
 
@@ -237,6 +251,25 @@ export interface EncodeRequest extends AbortOptions {
   readonly limits?: Readonly<ImageLimits>
 }
 
+/** Key of `ImageCodec` for what `inspect` and `convert` ask about a file, beyond `metadata`. */
+export const sourceFacts: unique symbol = Symbol('sourceFacts')
+
+/** @internal */
+export interface SourceFacts {
+  /** The header of a picture with its animation and with what decoding it needs. */
+  readonly picture?: (
+    source: ImageSource,
+    limits: ImageLimits,
+    options: Readonly<AbortOptions>,
+  ) => Promise<import('./inspect/discover.ts').PhotoMetadata>
+  /** The metadata blocks of one frame. */
+  readonly held?: (
+    source: ImageSource,
+    frame: number,
+    options: Readonly<AbortOptions>,
+  ) => Promise<import('./convert/metadata.ts').Held>
+}
+
 export interface ImageCodec {
   readonly format: string
   readonly mimeTypes: readonly string[]
@@ -272,6 +305,8 @@ export interface ImageCodec {
     options?: Readonly<DecoderOptions>,
   ): Promise<ImageDecoder>
   createEncoder?(sink: ImageSink, request: EncodeRequest): Promise<ImageEncoder>
+  /** @internal */
+  readonly [sourceFacts]?: SourceFacts
   /** Optional frame selection for animated inputs. */
   readonly animationOptions?: typeof import('./animation-options.ts').animationOptions
   createAnimationDecoder?(

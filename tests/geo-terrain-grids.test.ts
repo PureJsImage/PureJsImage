@@ -86,9 +86,21 @@ describe('terrain grids', () => {
         }
         expect(samples).toEqual([32, 12, 33, 13, 35, 15, 24, 4])
       }
+      if (id === 'dted') expect(ds.scientificDataset?.descriptor.components[0]?.unit).toBe('m')
       if (id === 'dted') expect(bands[0]).toMatchObject({ noData: -32767, unit: 'm' })
       if (id === 'isg') expect(bands[0]).toMatchObject({ noData: -9999, unit: 'm' })
+      if (id === 'leveller')
+        expect(ds.scientificDataset?.descriptor.components[0]?.conversion).toEqual({
+          scale: 4,
+          offset: 0,
+        })
       if (id === 'leveller') expect(bands[0]).toMatchObject({ scale: 4, offset: 0 })
+      if (id === 'terragen')
+        expect(ds.scientificDataset?.descriptor.components[0]?.conversion).toEqual({
+          scale: 1 / 128,
+          offset: -6,
+          unit: 'm',
+        })
       if (id === 'terragen')
         expect(bands[0]).toMatchObject({ scale: 1 / 128, offset: -6, unit: 'm' })
       if (name === 'v7.grd') expect(grid.noData).toEqual({ kind: 'scalar', value: 999 })
@@ -171,7 +183,7 @@ describe('terrain grids', () => {
     ['sparse.dt0', 3433, 121, 'profile index'],
     ['v7.grd', 83, 63, 'unrotated'],
     ['mesh.mem', 1019, 50, 'row number'],
-    ['square.ter', 20, 30, 'dimensions'],
+    ['square.ter', 20, 30, 'cut off'],
     ['height.ter', 5, 255, 'tag length'],
   ])('rejects corrupt %s at byte %i', async (name, offset, value, reason) => {
     const example = terrainExamples.find((e) => e.name === name)

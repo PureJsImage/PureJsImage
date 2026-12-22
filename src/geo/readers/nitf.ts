@@ -17,7 +17,7 @@ import { type TiledRaster, tileDataset, tiledRasterDocument } from './tiled-rast
 
 const descriptor = Object.freeze({
   id: 'purejsimage/geo/nitf',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'National Imagery Transmission Format',
   extensions: Object.freeze(['ntf', 'nitf']),
   mediaTypes: Object.freeze(['image/nitf']),
@@ -38,6 +38,8 @@ function tiles(context: ScientificOpenContext, segment: Segment): TiledRaster {
     little: false,
     type: 'uint8',
     transform,
+    // The supported NITF 2.1 geographic corners use WGS 84.
+    ...(transform ? { epsg: 4326 } : {}),
     noData: undefined,
     compression,
     metadata: normalizeScientificMetadataObject({ compression, mode }),

@@ -13,7 +13,7 @@ import {
   openTiffDocument,
   tiffCodec,
 } from '../src/codecs/tiff.ts'
-import { TiffEncodedCacheSource } from '../src/codecs/tiff-read.ts'
+import { decodeTiffLzw, TiffEncodedCacheSource } from '../src/codecs/tiff-read.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import { geoTiffProfile } from '../src/geotiff.ts'
 import { defaultImageLimits } from '../src/limits.ts'
@@ -1286,6 +1286,29 @@ describe('TIFF codec', () => {
     })
   })
 
+  it('reports one-bit white is zero without reversing the stored meaning', async () => {
+    const { openImage } = await import('../src/blocks/node.ts')
+    const bytes = tiffFixture({
+      width: 2,
+      height: 1,
+      bitsPerSample: [1],
+      compression: 1,
+      photometric: 0,
+      strips: [Uint8Array.of(0x40)],
+    })
+    const image = openImage(bytes)
+    const { data, report } = await image.pixels()
+    expect([...data]).toEqual([0, 255])
+    expect(report).toContain('0 is white')
+    expect(report).not.toContain('white is 255')
+    const view = await image.view()
+    expect([...(await view.tile({ level: 0, x: 0, y: 0 })).rgba]).toEqual([
+      255, 255, 255, 255, 0, 0, 0, 255,
+    ])
+    await view.close()
+    await image.close()
+  })
+
   it('decodes packed grayscale and palette sample depths', async () => {
     const grayscale = tiffFixture({
       width: 4,
@@ -1700,6 +1723,44 @@ describe('TIFF codec', () => {
     }
   })
 
+  it.each([3, 5, 7, 9, 11, 13, 15])(
+    'reads %i-bit gray across byte boundaries and row padding',
+    async (bits) => {
+      const maximum = 2 ** bits - 1
+      const values = [0, 1, maximum >> 1, maximum, 2, maximum - 1, 3, maximum, 1]
+      for (const photometric of [0, 1]) {
+        const rows = [values, values.slice().reverse()]
+        const predictor = photometric === 0 ? 1 : 2
+        const input = tiffFixture({
+          width: values.length,
+          height: rows.length,
+          bitsPerSample: [bits],
+          compression: 1,
+          photometric,
+          predictor,
+          strips: [
+            packSampleRows(
+              predictor === 1 ? rows : rows.map((row) => predictorDifferences(row, 1, bits)),
+              bits,
+            ),
+          ],
+        })
+        const direct = await decodeDirect(input)
+        expect(direct.format).toBe(bits > 8 ? 'gray16' : 'gray8')
+        const white = bits > 8 ? 65535 : 255
+        const samples = rows
+          .flat()
+          .map((_, i) => (bits > 8 ? uint16BigEndian(direct.data, 2 * i) : direct.data[i]))
+        expect(samples).toEqual(
+          rows.flat().map((value) => {
+            const gray = bits > 8 ? scaleTo16(value, bits) : Math.floor((value * white) / maximum)
+            return photometric === 0 ? white - gray : gray
+          }),
+        )
+      }
+    },
+  )
+
   it('preserves packed 10/12/14-bit grayscale and RGB samples in bounded 16-bit blocks', async () => {
     const grayscale = [4_095, 0, 2_048] as const
     for (const littleEndian of [true, false]) {
@@ -1993,7 +2054,27 @@ describe('TIFF codec', () => {
 
     const decoded = await decodeDirect(input)
     expect(decoded.format).toBe('rgb8')
-    expect(decoded.data).toEqual(Uint8Array.of(0, 255, 0, 170, 204, 238, 255, 0, 0))
+    expect(decoded.data).toEqual(Uint8Array.of(0, 255, 0, 171, 205, 239, 255, 0, 0))
+  })
+
+  it('takes the high byte of 16-bit palette colors, as libtiff does', async () => {
+    const steps = Array.from({ length: 256 }, (_, index) => index)
+    const input = tiffFixture({
+      width: 256,
+      height: 1,
+      bitsPerSample: [8],
+      compression: 1,
+      photometric: 3,
+      // Writers make 16-bit colors from 8 bits as v * 257 or v * 256. Others use all 16 bits.
+      colorMap: [
+        ...steps.map((value) => value * 257),
+        ...steps.map((value) => value * 256),
+        ...steps.map((value) => value * 256 + 255 - value),
+      ],
+      strips: [Uint8Array.from(steps)],
+    })
+    const { data } = await decodeDirect(input)
+    expect([...data]).toEqual(steps.flatMap((value) => [value, value, value]))
   })
 
   it('preserves unsigned 24-bit and 32-bit RGB with native Predictor 2 reversal', async () => {
@@ -2507,6 +2588,20 @@ describe('TIFF codec', () => {
     await expect(Image.open(input).then((image) => image.png().toBuffer())).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     })
+  })
+
+  it('copies LZW strings, including the next code, and forgets them after clear', () => {
+    const encoded = packNineBitCodes([256, 65, 66, 258, 260, 256, 67, 258, 257])
+    expect(decodeTiffLzw(encoded, 10)).toEqual(new TextEncoder().encode('ABABABACCC'))
+    const repeated = packNineBitCodes([
+      256,
+      65,
+      ...Array.from({ length: 16 }, (_, i) => 258 + i),
+      257,
+    ])
+    expect(decodeTiffLzw(repeated, 153)).toEqual(new Uint8Array(153).fill(65))
+    expect(() => decodeTiffLzw(encoded, 9)).toThrow('maximum strip size')
+    expect(() => decodeTiffLzw(packNineBitCodes([256, 65, 66, 256, 258]), 4)).toThrow('invalid')
   })
 
   it('decodes legacy LSB-packed TIFF LZW through its late code-width transition', async () => {
@@ -4203,7 +4298,7 @@ describe('OME-TIFF scientific semantics', () => {
     expect(second.datasets.map(({ id }) => id)).toEqual(['image-0', 'image-1'])
     expect(first.datasets[1]?.identity).toMatchObject({
       kind: 'scientific-dataset',
-      reader: { id: 'purejsimage/ome-tiff', version: '1.0.0' },
+      reader: { id: 'purejsimage/ome-tiff', version: '1.2.0' },
       datasetId: 'image-1',
       resources: [{ id: 'ome', identity: { size: input.byteLength } }],
     })

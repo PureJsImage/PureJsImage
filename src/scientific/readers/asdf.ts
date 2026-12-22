@@ -28,7 +28,7 @@ const defaults: AsdfReaderLimits & AsdfBlockLimits = {
   maxBlocks: 1024,
   maxArrays: 256,
   maxDimensions: 8,
-  maxElements: 1_000_000_000,
+  maxElements: Number.MAX_SAFE_INTEGER,
   maxRegionBytes: 67_108_864,
   maxReadOperations: 1_048_576,
   rowsPerBlock: 32,
@@ -93,6 +93,7 @@ export const createAsdfReader = (options: Readonly<AsdfReaderOptions> = {}): Sci
           })
           const dataset = createContiguousArrayDataset({
             source: data,
+            decodesOnRead: block.compression !== 'raw',
             dataOffset: entry.offset,
             ...(entry.strides
               ? {
@@ -104,6 +105,7 @@ export const createAsdfReader = (options: Readonly<AsdfReaderOptions> = {}): Sci
             sourceSampleType: entry.datatype,
             sourceLittleEndian: entry.byteorder === 'little',
             axes: axesFor(entry.shape),
+            planePairs: 'any',
             components: [{ id: 'value', name: 'Value', kind: 'scalar' }],
             metadata: normalizeScientificMetadataObject({
               ...entry,

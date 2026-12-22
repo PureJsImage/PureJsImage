@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis } from './microscopy-shared.ts'
 export const fit2dReaderDescriptor = instrument('fit2d', 'FIT2D array', ['f2d'])
@@ -15,7 +15,7 @@ export const fit2dReader = arrayReader(
       const blocks = parseInt(header[2] ?? '', 16)
       const value = header[3] ?? ''
       offset += 512
-      if (offset + 512 * blocks > bytes.length) throw invalidInput('Truncated FIT2D data')
+      checkFileEnd(offset + 512 * blocks, bytes.length)
       if (header[1] === '$BIG_ENDIAN') {
         if (value.startsWith('s00000005FALSE')) little = true
         else if (value.startsWith('s00000004TRUE')) little = false

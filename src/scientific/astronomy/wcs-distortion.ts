@@ -4,6 +4,7 @@ import { finite, type WcsCards } from './wcs-header.ts'
 export class WcsConvergenceError extends ImageError {
   constructor(message: string) {
     super('INVALID_INPUT', message)
+    this.name = 'WcsConvergenceError'
   }
 }
 

@@ -11,6 +11,7 @@ import {
   normalizeScientificDatasetDescriptor,
   resolveScientificDescriptorAtResolutionLevel,
 } from '../../scientific/dataset.ts'
+import { sameStorage } from '../../scientific/plane-storage.ts'
 import { getScientificDatasetIdentity, identifyScientificDataset } from '../../scientific/reader.ts'
 import type {
   GeoAffineTransform,
@@ -19,8 +20,8 @@ import type {
   GeoDiagnostic,
   GeoMetadataObject,
   GeoNoData,
-  GeoPixelRegistration,
   GeoPixelRegion,
+  GeoPixelRegistration,
   GeoRasterDataset,
   GeoRasterDescriptor,
   GeoRasterLevel,
@@ -48,7 +49,7 @@ export interface GeoScientificDatasetOptions {
   readonly sourceFormat: GeoSourceFormat
   readonly formatEvidence?: GeoMetadataObject
   readonly diagnostics?: readonly GeoDiagnostic[]
-  readonly storage?: GeoRasterLevel['storage']
+  readonly storage?: GeoRasterLevel['storage'] | ((level: number) => GeoRasterLevel['storage'])
 }
 
 const scientificNoData = (value: GeoNoData | undefined): ScientificNoData | undefined => {
@@ -90,11 +91,20 @@ const levelAffine = (
   ])
 }
 
+/** The text that defines a coordinate system without a code. */
+const definition = ({ wkt2, evidence }: GeoScientificDatasetOptions['spatialReference']) => {
+  if (wkt2 !== undefined) return wkt2
+  for (const { metadata } of evidence ?? [])
+    if (typeof metadata?.originalWkt === 'string') return metadata.originalWkt
+  return
+}
+
 const scientificReference = (
   options: Readonly<GeoScientificDatasetOptions>,
   affine: GeoAffineTransform,
 ): ScientificSpatialReference => {
   const noData = scientificNoData(options.noData)
+  const wkt = definition(options.spatialReference)
   return Object.freeze({
     crs: Object.freeze({
       kind: scientificCrsKind(options.spatialReference.coordinateSystemType),
@@ -114,6 +124,7 @@ const scientificReference = (
     metadata: Object.freeze({
       adapter: 'purejsimage/geo/readers',
       sourceFormat: options.sourceFormat.id,
+      ...(wkt === undefined ? {} : { wkt }),
     }),
   })
 }
@@ -159,6 +170,7 @@ const decorateScientificDataset = (
   const readSeries = source.readSeries
   const decorated: ScientificDataset = Object.freeze({
     descriptor,
+    ...sameStorage(source),
     readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       return source.readPlane(request)
     },
@@ -245,7 +257,11 @@ export const createGeoDatasetFromScientific = (
           ? adapted.dataset.descriptor.levels
           : Object.freeze(
               adapted.dataset.descriptor.levels.map((level) =>
-                Object.freeze({ ...level, storage }),
+                Object.freeze({
+                  ...level,
+                  storage:
+                    typeof storage === 'function' ? storage(level.sourceResolutionLevel) : storage,
+                }),
               ),
             ),
       grid: adapted.dataset.descriptor.grid,

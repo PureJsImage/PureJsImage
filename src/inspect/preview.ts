@@ -2,6 +2,7 @@ import { throwIfAborted } from '../abort.ts'
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import type { ImageCodec } from '../codec.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { halfFloat } from '../float16.ts'
 import {
   createImageLibraryForPlatform,
   type Image,
@@ -10,14 +11,20 @@ import {
 } from '../image-core.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
+import { resolveScientificPlaneComponents } from '../scientific/dataset.ts'
+import { stretchColor16 } from '../scientific/formats/jp2-colors.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
+import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
+import { sampleDisplay } from '../scientific/sample-display.ts'
+import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
-import { axisKey, photoGeometry, unitField } from './describe.ts'
+import { axisKey, unitField } from './describe.ts'
+import { discover } from './discover.ts'
+import { checkedRegion, fixedPhotoAxes, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
 import {
-  checkedRegion,
   choose,
   fixedChoices,
   type NativeSelection,
@@ -36,17 +43,28 @@ export interface PreviewOptions extends SelectionOptions {
   readonly format?: 'jpeg' | 'png'
   readonly quality?: number
   readonly palette?: ScientificPalette
-  /** Explicit scalar display endpoints. Otherwise sample percentiles 1 and 99. */
+  /** Values of black and white, in the unit of the data. Otherwise sample percentiles 1 and 99. */
   readonly range?: readonly [number, number]
   readonly contactSheet?: boolean | { readonly axis?: string; readonly count?: number }
 }
 
 export type DisplayPolicy =
   | { readonly method: 'image'; readonly orientation: number; readonly alpha: 'preserve' | 'white' }
-  | { readonly method: 'rgb'; readonly alpha: 'preserve' | 'white'; readonly sampling?: 'nearest' }
+  | {
+      readonly method: 'rgb'
+      readonly alpha: 'preserve' | 'white'
+      readonly sampling?: 'nearest'
+      readonly flipY?: true
+    }
   | {
       readonly method: 'percentile' | 'explicit'
       readonly sampling?: 'nearest'
+      /**
+       * The file stores its southern row first, so the picture shows the last row at the top.
+       * Regions and points still count rows in file order.
+       */
+      readonly flipY?: true
+      /** The values of the first and the last color, in `unit`. */
       readonly min: number
       readonly max: number
       readonly palette: ScientificPalette
@@ -173,9 +191,9 @@ async function ordinary(
       ...(await nativePreview(session, library, options, bounds)),
     }
   }
+  if (options.axes) throw fixedPhotoAxes()
   if (
     options.at ||
-    options.axes ||
     options.channel !== undefined ||
     options.level !== undefined ||
     options.range ||
@@ -230,10 +248,16 @@ async function ordinary(
 
 function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) {
   const { components, sampleType, capabilities } = native.dataset.descriptor
+  const ranges = sampleDisplay.get(native.dataset.descriptor)?.ranges
+  const signed = ranges && (sampleType === 'int16' || sampleType === 'int32')
   if (
     components.length !== 1 &&
+    !(
+      hasAssociatedAlpha(components) &&
+      ['uint8', 'uint16', 'float16', 'float32', 'float64'].includes(sampleType)
+    ) &&
     (!['red,green,blue', 'red,green,blue,alpha'].includes(components.map((c) => c.kind).join()) ||
-      !['uint8', 'uint16'].includes(sampleType))
+      (!signed && !['uint8', 'uint16'].includes(sampleType)))
   )
     throw unsupportedOperation(
       'Export the native components. Their display colors are not defined.',
@@ -242,7 +266,9 @@ function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) 
   const size = displayPlane(
     native.request,
     bounds,
-    pixelBytes,
+    hasAssociatedAlpha(components)
+      ? pixelBytes + 4 + (sampleType === 'float16' ? 2 * pixelBytes : 0)
+      : pixelBytes,
     capabilities.regionReads,
     maxBytes,
     native.previewSize,
@@ -253,7 +279,7 @@ function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) 
         ? 'The selected plane exceeds the preview row or working limit. Choose a smaller "region" or a coarser "level".'
         : 'This reader requires the entire plane. Choose a smaller source or a coarser "level".',
     )
-  return { ...size, pixelBytes, maxBytes }
+  return { ...size, pixelBytes, maxBytes, ranges }
 }
 
 async function scientificImage(
@@ -273,10 +299,19 @@ async function scientificImage(
   const { dataset, request } = sampled ?? native
   const { x, y } = request
   const pixels = width * height
+  const flipY = storesSouthFirst(dataset.descriptor, request.displayAxes, request.resolutionLevel)
   if (components.length === 1) {
     const { renderScientificPlane } = await import('../scientific/render.ts')
     const palette = options.palette ?? 'grayscale'
-    const range = options.range
+    const { range } = options
+    const component = resolveScientificPlaneComponents(dataset.descriptor, request.fixedIndices)[0]
+    // The renderer counts in stored numbers. A scale of 0 says nothing about them.
+    const { scale, offset, unit } = component?.conversion?.scale
+      ? component.conversion
+      : { scale: 1, offset: 0, unit: component?.unit }
+    const [min = 0, max = 0] = (range ?? [])
+      .map((value) => (value - offset) / scale)
+      .sort((a, b) => a - b)
     const rendered = await renderScientificPlane(dataset, {
       plane: request,
       x,
@@ -285,7 +320,7 @@ async function scientificImage(
       height,
       palette,
       range: range
-        ? { mode: 'explicit', min: range[0], max: range[1] }
+        ? { mode: 'explicit', min, max }
         : {
             mode: 'percentile',
             low: 1,
@@ -306,20 +341,26 @@ async function scientificImage(
           block.height !== 1
         )
           throw invalidInput('Incomplete scientific display row')
-        data.set(block.data.subarray(0, width * 3), row * width * 3)
+        const line = flipY ? height - 1 - row : row
+        data.set(block.data.subarray(0, width * 3), line * width * 3)
         row++
       } finally {
         block.release?.()
       }
     }
     if (row !== height) throw invalidInput('Incomplete scientific display')
+    const ends = [rendered.range.min, rendered.range.max]
+      .map((count) => count * scale + offset)
+      .sort((a, b) => a - b)
     const display: DisplayPolicy = {
       method: range ? 'explicit' : 'percentile',
       ...(sampled ? { sampling: 'nearest' } : {}),
-      ...rendered.range,
+      ...(flipY ? { flipY } : {}),
+      min: range?.[0] ?? ends[0] ?? 0,
+      max: range?.[1] ?? ends[1] ?? 0,
       palette,
       missing: 'black',
-      ...unitField(components[0]?.unit),
+      ...unitField(unit),
       ...(!range
         ? { low: 1, high: 99, finite: rendered.finiteSamples, samples: rendered.sampledValues }
         : {}),
@@ -331,10 +372,66 @@ async function scientificImage(
   }
   const data = sampled?.data ?? new Uint8Array(pixels * pixelBytes)
   if (!sampled) await copyNativePlane(dataset, request, data, width)
-  const deep = sampleType === 'uint16'
-  if (deep) swapSampleBytes(data, 2)
+  if (flipY) reverseRows(data, width * pixelBytes)
+  const deep = sampleType === 'uint16' || sampleType === 'int16' || sampleType === 'int32'
+  const colors = deep
+    ? new Uint16Array(data.buffer, data.byteOffset, pixels * components.length)
+    : undefined
+  if (colors) {
+    swapSampleBytes(data, rasterSampleBytes(sampleType))
+    if (layout.ranges) {
+      const samples =
+        sampleType === 'int16'
+          ? new Int16Array(data.buffer, data.byteOffset, colors.length)
+          : sampleType === 'int32'
+            ? new Int32Array(data.buffer, data.byteOffset, colors.length)
+            : colors
+      stretchColor16(colors, components.length, Float64Array.from(layout.ranges.flat()), samples)
+    }
+  }
+  if (hasAssociatedAlpha(components)) {
+    const float = sampleType.startsWith('float')
+    if (float) swapSampleBytes(data, rasterSampleBytes(sampleType))
+    const samples =
+      colors ??
+      (sampleType === 'float16'
+        ? Float32Array.from(new Uint16Array(data.buffer), halfFloat)
+        : sampleType === 'float32'
+          ? new Float32Array(data.buffer)
+          : sampleType === 'float64'
+            ? new Float64Array(data.buffer)
+            : data)
+    const n = components.length
+    straighten(samples, n)
+    if (n === 2 || float) {
+      const rgba = new Uint8ClampedArray(pixels * 4)
+      const scale = float ? 255 : deep ? 1 / 257 : 1
+      for (let i = 0, at = 0; i < samples.length; i += n, at += 4) {
+        const first = (samples[i] ?? 0) * scale
+        rgba[at] = n === 2 && components[0]?.whiteIsZero ? 255 - first : first
+        rgba[at + 1] = n === 2 ? (rgba[at] ?? 0) : (samples[i + 1] ?? 0) * scale
+        rgba[at + 2] = n === 2 ? (rgba[at] ?? 0) : (samples[i + 2] ?? 0) * scale
+        rgba[at + 3] = (samples[i + n - 1] ?? 0) * scale
+      }
+      return {
+        image: library.fromRaw(new Uint8Array(rgba.buffer), {
+          width,
+          height,
+          format: 'rgba8',
+          alpha: 'straight',
+          ownership: 'borrow',
+        }),
+        display: {
+          method: 'rgb',
+          alpha: alpha(options),
+          ...(sampled ? { sampling: 'nearest' } : {}),
+          ...(flipY ? { flipY } : {}),
+        } satisfies DisplayPolicy,
+      }
+    }
+  }
   const format = components.length === 4 ? (deep ? 'rgba16' : 'rgba8') : deep ? 'rgb16' : 'rgb8'
-  const image = library.fromRaw(deep ? new Uint16Array(data.buffer) : data, {
+  const image = library.fromRaw(colors ?? data, {
     width,
     height,
     format,
@@ -345,6 +442,7 @@ async function scientificImage(
     method: 'rgb',
     alpha: alpha(options),
     ...(sampled ? { sampling: 'nearest' } : {}),
+    ...(flipY ? { flipY } : {}),
   }
   return { image, display }
 }
@@ -449,7 +547,8 @@ export async function previewWithPlatform(
   platform: PreviewPlatform,
 ): Promise<PreviewResult> {
   const bounds = outputBounds(options)
-  return withInput(input, options, (session) => previewIn(session, options, platform, bounds))
+  const execute = (session: Session) => previewIn(session, options, platform, bounds)
+  return withInput(input, options, execute, discover)
 }
 
 export async function previewIn(

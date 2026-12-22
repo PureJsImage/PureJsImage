@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
-import { ImageError, invalidInput } from '../errors.ts'
+import { invalidInput } from '../errors.ts'
+import { mainDatasetIndex } from '../scientific/names.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
@@ -7,12 +8,17 @@ import {
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import { describeDataset, describeImage, nextStep, unitField } from './describe.ts'
-import { type Discovery, discover, failure, type Opened } from './discover.ts'
+import { describeImage, nextStep } from './describe.ts'
+import type { Discovery, Opened } from './discover.ts'
+import { InspectionError } from './error.ts'
+import { failure } from './failure.ts'
+import type { Discover } from './formats.ts'
 import { imageConstraint, inspectionLimits } from './limits.ts'
 import {
   companionSet,
   discoverySource,
+  type LocalCompanions,
+  mainFileHint,
   meteredCompanions,
   relativeName,
   SessionMeter,
@@ -20,40 +26,9 @@ import {
 } from './source.ts'
 import type { InspectedDataset, Inspection, InspectionOptions } from './types.ts'
 
-export class InspectionError extends ImageError {
-  readonly inspection: Inspection
-  constructor(inspection: Inspection) {
-    super(
-      inspection.status === 'limit-exceeded'
-        ? 'LIMIT_EXCEEDED'
-        : inspection.status === 'unsupported'
-          ? 'UNSUPPORTED_FORMAT'
-          : 'INVALID_INPUT',
-      inspection.message ?? 'Cannot open the selected input',
-    )
-    this.inspection = inspection
-  }
-}
+export { InspectionError }
 
 const pageSize = 8
-
-async function enviGrid(fields: unknown) {
-  if (!fields || typeof fields !== 'object' || !('map info' in fields)) return
-  const value = fields['map info']
-  if (typeof value !== 'string') return
-  const { parseMapInfo, coordinateType } = await import('../geo/envi-map.ts')
-  try {
-    const map = parseMapInfo(value)
-    return {
-      kind: coordinateType(map.projection),
-      pixelRegistration: 'pixel-is-area',
-      pixelToWorld: map.pixelToWorld,
-    }
-  } catch (error) {
-    // Keep the scientific image available even when its map cannot be interpreted.
-    if (!(error instanceof ImageError)) throw error
-  }
-}
 
 async function describe(opened: Opened, options: InspectionOptions, available: boolean) {
   const start = options.dataset ?? 0
@@ -65,6 +40,7 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
       ...describeImage(opened.metadata, available, opened.native?.components),
     }
   const { document } = opened
+  const { describeDataset, orientedDescriptor } = await import('./describe-dataset.ts')
   const datasets: InspectedDataset[] = []
   for (let index = start; index < Math.min(count, start + pageSize); index++) {
     throwIfAborted(options.signal)
@@ -73,20 +49,21 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
     if ('diagnostics' in item) {
       const geo = await document.openDataset(item.id, options)
       if (!('scientificDataset' in geo)) throw invalidInput('Expected a geo dataset')
-      datasets.push(describeDataset(geo.scientificDataset.descriptor, index, item.descriptor))
+      datasets.push(await describeDataset(geo.scientificDataset.descriptor, index, item.descriptor))
     } else {
       const opaque =
         document.reader.id === 'purejsimage/velox-emd' && /^[0-9a-f]{32}$/iu.test(item.id)
-      const grid =
-        document.reader.id === 'purejsimage/envi'
-          ? await enviGrid(document.metadata.fields)
-          : undefined
       const cameraRole =
         document.reader.id === 'purejsimage/flir' &&
         ['thermal', 'preview', 'visible'].includes(item.id)
+      const orientation = opened.orientations?.get(item.id)
       datasets.push({
-        ...describeDataset(item.descriptor, index),
-        ...(grid ? { spatialReference: grid } : {}),
+        ...(await describeDataset(
+          orientation ? orientedDescriptor(item.descriptor, orientation) : item.descriptor,
+          index,
+        )),
+        ...(orientation ? { orientation } : {}),
+        ...('role' in item && item.role ? { role: item.role } : {}),
         ...(opaque || cameraRole ? { id: item.id } : {}),
       })
     }
@@ -98,43 +75,19 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
   }
 }
 
-async function incompleteEnvi(context: ScientificOpenContext): Promise<InspectedDataset> {
-  const { readEnviHeader, enviSampleType } = await import('../scientific/formats/envi.ts')
-  const header = await readEnviHeader(context.primary.source, 4_194_304)
-  const { samples, lines, bands, wavelength, wavelengthUnit } = header
-  return {
-    index: 0,
-    width: samples,
-    height: lines,
-    channels: bands,
-    sampleType: enviSampleType(header.dataType),
-    axes: [
-      { id: 'x', kind: 'space', length: samples, coordinates: { type: 'index' } },
-      { id: 'y', kind: 'space', length: lines, coordinates: { type: 'index' } },
-      {
-        id: 'channel',
-        kind: wavelength ? 'spectral' : 'channel',
-        length: bands,
-        ...unitField(wavelengthUnit),
-        coordinates: wavelength
-          ? { type: 'lookup', first: wavelength[0] ?? 0, last: wavelength.at(-1) ?? 0 }
-          : { type: 'index' },
-      },
-    ],
-    operations: [],
-  }
-}
-
 export interface Session {
   opened: Opened
   inspection: Inspection
   meter: SessionMeter
+  /** The only dataset that holds an image, when the reader does not say so. Found on demand. */
+  main?: number
 }
 
 async function prepare(
   input: ImageInput,
   raw: ImageSource,
   options: InspectionOptions,
+  discover: Discover,
 ): Promise<Session> {
   const limits = inspectionLimits(options.limits)
   const { signal, dataset, reader } = options
@@ -181,7 +134,8 @@ async function prepare(
         meter.measure(bindImageSourceSignal(raw, signal)),
         signal,
       )
-      enviHeader = /^\s*ENVI[\r\n]/u.test(new TextDecoder().decode(header.subarray(0, 32)))
+      const prefix = new TextDecoder().decode(header.subarray(0, 32))
+      enviHeader = /^\s*ENVI[\r\n]/u.test(prefix)
       const { names, resolver } = companionSet(options.companions)
       context = {
         primary: {
@@ -212,7 +166,7 @@ async function prepare(
           reads: meter.snapshot(),
           message: count
             ? `This file has ${count} dataset${count === 1 ? '' : 's'}. Set "dataset" to an index from 0 through ${count - 1}.`
-            : 'The document has no accessible numeric datasets.',
+            : 'The reader opened this file and found no array of samples that it can read.',
         })
       }
       const issue =
@@ -221,7 +175,34 @@ async function prepare(
           : undefined
       const reports = await describe(opened, options, !issue)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
-      const first = reports.datasets[0]
+      const main =
+        opened.kind === 'native' && dataset === undefined
+          ? mainDatasetIndex(opened.document.datasets)
+          : undefined
+      // Several main pictures leave the choice open. The example still skips a thumbnail.
+      const first =
+        reports.datasets.find(({ index, role }) =>
+          main === undefined ? dataset === undefined && role === 'main' : index === main,
+        ) ??
+        reports.datasets.find(({ operations }) => operations.includes('preview')) ??
+        reports.datasets[0]
+      const id = state.selected?.id ?? ''
+      const content =
+        storeReader.test(id) && /^\s*\{/u.test(prefix)
+          ? await context.companions?.storeContent?.()
+          : 'data'
+      // An unwritten Zarr chunk has the declared fill value. N5 and Neuroglancer declare none.
+      const unwritten = content === 'metadata-only' && id.endsWith('zarr')
+      const incomplete = content !== 'data' && !unwritten
+      const step: Pick<Inspection, 'next' | 'message'> =
+        first && !incomplete
+          ? nextStep(first, reports.datasetCount, id, limits, reader, first.index === main)
+          : {}
+      const notes = [
+        ...(state.note ? [state.note] : []),
+        ...(unwritten ? ['This store holds no chunks. Every sample has the fill value.'] : []),
+        ...(step.message ? [step.message] : []),
+      ]
       inspection = {
         ...common(),
         ...reports,
@@ -231,14 +212,20 @@ async function prepare(
         reads: meter.snapshot(),
         ...(issue
           ? { message: issue }
-          : first
-            ? nextStep(first, reports.datasetCount, state.selected?.id ?? '', limits, reader)
-            : {}),
+          : { ...step, ...(notes.length ? { message: notes.join(' ') } : {}) }),
         ...(Array.isArray(skipped) && skipped.length
           ? {
               status: 'partial',
               code: 'UNSUPPORTED_PROFILE',
               message: `The reader omitted ${skipped.length} unsupported spectrum streams.`,
+            }
+          : {}),
+        ...(incomplete
+          ? {
+              status: 'partial',
+              code: 'MISSING_COMPANION',
+              message:
+                'Only the metadata of this store was supplied. Select the folder that holds its chunks.',
             }
           : {}),
       }
@@ -250,13 +237,13 @@ async function prepare(
       if (
         context &&
         enviHeader &&
+        state.headerOnly &&
         (issue.code === 'MISSING_COMPANION' || issue.code === 'MULTIPLE_COMPANIONS')
       ) {
         try {
-          partial = await incompleteEnvi(context)
-          state.selected = (
-            await import('../scientific/readers/envi-descriptor.ts')
-          ).enviReaderDescriptor
+          const known = await state.headerOnly(context)
+          partial = known.dataset
+          state.selected = known.reader
         } catch (problem) {
           throwIfAborted(signal)
           issue = failure(problem, state)
@@ -268,6 +255,18 @@ async function prepare(
       } catch (problem) {
         issue = failure(problem, state)
       }
+      const companions = options.companions
+      let hint: string | undefined
+      if (
+        !reader &&
+        companions &&
+        'resolve' in companions &&
+        (issue.code === 'UNKNOWN_FORMAT' || (partial && issue.code === 'MISSING_COMPANION'))
+      ) {
+        const local: LocalCompanions = companions
+        hint = await local[mainFileHint]?.(!!partial)
+        throwIfAborted(signal)
+      }
       throw new InspectionError({
         ...common(),
         ...issue,
@@ -278,11 +277,12 @@ async function prepare(
         ...(state.candidates.length ? { candidates: state.candidates.slice(0, 20) } : {}),
         ...(partial
           ? {
-              required: ['same stem', 'same stem + .bin, .raw, .img or .dat'],
+              required: ['same stem', 'same stem + .bin, .raw, .img, .dat, .bsq, .bil or .bip'],
               message:
-                'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img or .dat.',
+                'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img, .dat, .bsq, .bil or .bip.',
             }
           : {}),
+        ...(hint ? { message: hint } : {}),
       })
     }
     throwIfAborted(signal)
@@ -293,10 +293,13 @@ async function prepare(
   }
 }
 
-export async function acquire(input: ImageInput, options: InspectionOptions) {
+// Arrays whose samples are in other files than their JSON metadata.
+const storeReader = /^purejsimage\/(?:n5|neuroglancer|zspy|(?:geo\/geo|ome-|astro-)?zarr)$/u
+
+export async function acquire(input: ImageInput, options: InspectionOptions, discover: Discover) {
   throwIfAborted(options.signal)
   const raw = await sourceFor(input, options.signal)
-  const session = await withSourceSession(raw, () => prepare(input, raw, options))
+  const session = await withSourceSession(raw, () => prepare(input, raw, options, discover))
   return { ...session, raw }
 }
 
@@ -304,11 +307,12 @@ export async function withInput<T>(
   input: ImageInput,
   options: InspectionOptions,
   execute: (session: Session) => Promise<T>,
+  discover: Discover,
 ): Promise<T> {
   throwIfAborted(options.signal)
   const raw = await sourceFor(input, options.signal)
   return withSourceSession(raw, async () => {
-    const session = await prepare(input, raw, options)
+    const session = await prepare(input, raw, options, discover)
     try {
       session.meter.beginExecution()
       const value = await execute(session)
@@ -324,10 +328,11 @@ export async function withInput<T>(
 /** Inspect headers and dataset descriptions. This does not verify every pixel. */
 export async function inspect(
   input: ImageInput,
-  options: InspectionOptions = {},
+  options: InspectionOptions,
+  discover: Discover,
 ): Promise<Inspection> {
   try {
-    return await withInput(input, options, async (session) => session.inspection)
+    return await withInput(input, options, async (session) => session.inspection, discover)
   } catch (error) {
     if (error instanceof InspectionError) return error.inspection
     throw error

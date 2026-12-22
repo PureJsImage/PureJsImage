@@ -15,7 +15,6 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type {
   ScientificDocument,
@@ -24,6 +23,7 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { resourceHasHint } from './shared.ts'
 
 const fixedHeaderBytes = 512
@@ -673,7 +673,15 @@ class DigitalSurfDataset implements ScientificDataset {
                     entries: (colors.length === 4
                       ? ['Height', 'Red', 'Green', 'Blue']
                       : ['Red', 'Green', 'Blue']
-                    ).map((name) => ({ id: name.toLowerCase(), name })),
+                    ).map((name) => ({
+                      id: name.toLowerCase(),
+                      name,
+                      ...(name === 'Height'
+                        ? object.zUnit
+                          ? { unit: object.zUnit }
+                          : {}
+                        : { unit: 'counts' }),
+                    })),
                   },
                 ]
               : object.layers === 1
@@ -818,7 +826,7 @@ class DigitalSurfDataset implements ScientificDataset {
 
 export const digitalSurfReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/digital-surf',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Digital Surf SUR/PRO',
   extensions: Object.freeze(['sur', 'pro']),
   mediaTypes: Object.freeze(['application/x-digitalsurf-sur']),

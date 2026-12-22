@@ -1,30 +1,20 @@
-import { inspectionInput } from '../inspect/source.ts'
-import type { ImageInput } from '../source.ts'
-import {
-  type Chain,
-  createEntry,
-  type OpenOptions,
-  type Program,
-  type RunOptions,
-} from './chain.ts'
+import type { OutputDirectory } from '../writers/directory.ts'
+import type { EntrySink } from '../writers/entries.ts'
 
+export * from './open-browser.ts'
 export * from './public.ts'
 
-const entry = createEntry<ImageInput>(
-  inspectionInput,
-  async () => (await import('../browser-platform.ts')).browserPlatform,
-)
-
-/** Choose one image in any file that `inspect` opens. Reads the headers, not the pixels. */
-export function open(input: ImageInput | URL, options?: OpenOptions): Promise<Chain> {
-  return entry.open(input, options)
-}
-
-/** Check a saved program, open its input and return the chain. */
-export function run(
-  input: ImageInput | URL,
-  program: Program,
-  options?: RunOptions,
-): Promise<Chain> {
-  return entry.run(input, program, options)
+/** An empty folder that a person chose, for an `ome-zarr` output. Pass it as `sink`. */
+export function folderSink(folder: OutputDirectory): EntrySink {
+  let made: Promise<EntrySink> | undefined
+  // The first page of an app does not need this code.
+  const load = () => {
+    made ??= import('../writers/directory.ts').then((module) => module.directoryEntries(folder))
+    return made
+  }
+  return {
+    put: async (name, bytes) => (await load()).put(name, bytes),
+    close: async () => (await load()).close(),
+    abort: async (reason) => (await load()).abort(reason),
+  }
 }

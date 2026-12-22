@@ -1,221 +1,251 @@
 # Find, measure and draw objects in any image
 
-## Quick Answer
-
-Import `open` from `purejsimage/blocks/node` for a path or from
-`purejsimage/blocks` in a browser. It opens every file that
-[`inspect`](image-inspector.md) opens. Add steps such as `blur`, `threshold`
-and `objects`, then ask for a table, a file, the pixels or a picture of every
-step. The chain saves as JSON.
-
-**Unreleased.** The `purejsimage/blocks` entry points need a
-[local build](image-inspector.md#install-the-local-build).
-
-## Count bright spots in a photo
-
-Download the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg)
-as `galaxy.jpg`. Save this as `spots.mjs` and run `node spots.mjs`.
+`openImage` opens the files [`inspect`](inspect.md) reads. Chain steps to get a table, pixels or
+a file. Save the chain as JSON. These calls need a version after 0.28.0.
 
 ```js
 import { writeFile } from 'node:fs/promises'
-import { open } from 'purejsimage/blocks/node'
+import { openImage } from 'purejsimage'
 
-const image = await open('galaxy.jpg')
-const spots = image.blur({ sigma: 1 }).threshold({ above: 200 }).objects()
+const image = openImage('galaxy.jpg')
+const bright = image.blur({ sigma: 1 }).threshold({ above: 200 }).objects()
+const spots = bright.keep({ area: { min: 20 } })
 
-const table = await spots.table()
-console.log(table.rowCount) // 8
-console.log(table.row(0)) // { label: 1, x: 580, y: 134, width: 23, height: 24, ... }
-
-const picture = await spots.outline().file({ format: 'jpeg', quality: 85 })
+const [table, picture, steps] = await Promise.all([
+  spots.table(),
+  spots.outline().file({ format: 'jpeg', quality: 85 }),
+  spots.outline().look(),
+])
+console.log(table.rowCount) // 2
+console.log(table.row(0)) // { label: 1, x: 580, y: 134, width: 28, height: 25, ... }
+console.log(table.report)
 await writeFile('spots.jpg', picture.bytes)
-
-const steps = await spots.outline().look()
 await writeFile('steps.png', steps.bytes)
 ```
 
-`steps.png` shows every step side by side. Look at it before you trust a count.
+Download the [galaxy photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg).
+The two objects are the cores of its two galaxies. `steps.png` has a picture of every step, where a
+wrong threshold is easy to see. In a browser, pass a `File`, `Blob`, `Uint8Array` or `URL`.
 
-A chain never changes. Each call returns a new chain and reads no pixels, so
-`image` above can start several chains. Changing an options object or the result
-of `toJSON()` later does not change the chain. The file is opened again for each
-result and closed before the result is returned.
+## Read the file once
+
+Ask for results together to share reads. Separate awaits read the file again.
+A chain never changes, so you can reuse `image`.
+
+An unknown option, block or parameter throws at once. A missing file or a wrong selection is reported
+by the first result. To find that out earlier, write `await openImage(file)`. It opens the file and
+gives a chain.
+
+If one result needs more memory than allowed, the others still arrive. `close()` stops all work
+that still runs for the image.
 
 ## Choose what to open
 
-`open` takes the same fields as `preview`: `reader`, `dataset`, `axes`, `at`,
-`channel`, `frame`, `level` and `region`. Choose the plane once. The steps that
-follow work on that plane. With an explicit `level`, the `region` in `open`
-counts pixels of that level, as it does in `preview`. The `region` step always
-counts full-resolution pixels.
+`openImage` takes the same fields as `preview`: `reader`, `dataset`, `axes`, `at`, `channel`,
+`frame`, `level` and `region`. In `openImage` and the `region` step, use full-resolution pixels
+at every level. At half size, a 120 x 90 region starting at (100, 80) gives 60 x 45 samples
+starting at (50, 40). [`preview`](inspect.md#preview) uses the selected level's pixels.
 
-```js
-const cells = await open('stack.lif', { dataset: 0, at: { z: 3 }, channel: 1 })
+```js continued
+const band = openImage('raman.wdf', { at: { shift: 2 } })
+console.log((await band.statistics().table()).row(0).mean) // 23.5
 ```
+
+`kind` says what the samples are when the file does not: `color`, `values`, `mask` or `labels`.
+Use `labels` for a file of object numbers or classes. Its objects need no threshold.
+
+Some files store numbers with a scale, an offset and a unit. Steps use the values, so
+`threshold({ above: 240 })` can mean 240 K. `stored: true` keeps the numbers. Samples that the file
+marks as missing or invalid are left out.
+
+When a file holds several images and none is chosen, the first result fails. The error lists them in
+`choices` with name, size and unit, and `suggested` is a program that runs.
 
 ## Blocks
 
-<!-- Checked against describeBlocks() by tests/blocks.test.ts. -->
-
-| Block | What it does | Parameters |
-| --- | --- | --- |
-| `region` | Keep a rectangle. Positions count from the top left of the source image at full resolution, also after an earlier region. | `x`, `y`, `width`, `height` |
-| `gray` | Turn colors into one gray component with Rec. 709 weights, as grayscale() does. Alpha is left out. A gray image stays as it is. |  |
-| `blur` | Smooth one component with a Gaussian. The result has that one component. Pixels near missing samples become missing. | `sigma`, `component` |
-| `threshold` | Mark pixels strictly above or strictly below a value. The result is 1 where the test passes and 0 elsewhere, including missing samples. | `above`, `below`, `component` |
-| `objects` | Find groups of touching nonzero pixels and measure each one. Use threshold first. The table has one row per object. | `connectivity` = 8, `component` |
-| `statistics` | Measure one component: sample counts, minimum, maximum, mean and population standard deviation. The table has one row. | `component` |
-| `outline` | Draw the edges of the found objects in green on the source picture or on a named earlier image. Use it after objects. | `on` = source, `width` = 1 |
-
-An area without valid samples gives a `statistics` row with `finiteCount` 0 and
-`NaN` for the minimum, maximum, mean and deviation. The mean or deviation is
-also `NaN` when the samples are too large to add up. JSON has no `NaN`, so
-`JSON.stringify(table)` writes `null`.
-
-`threshold` needs exactly one of `above` or `below`.
-
-`describeBlocks()` returns the same facts as JSON, with a JSON Schema and an
-example for each block. Pass it to a coding agent or build tool definitions
-from it.
-
-## Colors and other values per pixel
-
-`component` is optional and selects one value of each pixel.
-
-| Image | Without `component` |
+| Job | Blocks |
 | --- | --- |
-| Gray, or one measured value | That value is used. |
-| Red, green and blue | Gray is used, with the Rec. 709 weights of `grayscale()`. Alpha is left out. |
-| Several other values, such as elevation and uncertainty | The step fails and lists the values to choose from. |
+| Choose a part | `region`, `component`, `resize`, `flip`, `rotate`, `project` |
+| Clean | `gray`, `blur`, `median`, `sharpen`, `subtractBackground` |
+| Combine two images | `calculate`, `match`, `matchColor`, `mask` |
+| Find objects | `threshold`, `morphology`, `fillHoles`, `split` |
+| Measure | `objects`, `keep`, `statistics` |
+| [Draw](block-reference.md#figures) | `outline`, `merge`, `overlay`, `montage`, `text`, `scaleBar` |
+| Check | `compare`, `expect` |
 
-The choice changes the result. In the galaxy photo above, gray gives 8 spots,
-red (0) gives 4, green (1) gives 8 and blue (2) gives 20. `look()` writes the
-choice next to the step. Set `component`, or add `gray()` first, to make it
-visible in the saved program too.
+See the [reference](block-reference.md#blocks) or [write a block](block-reference.md#write-your-own-block).
+`describeBlocks()` from `purejsimage/blocks` gives JSON Schema and examples.
+
+Blocks that work on one value per pixel use the gray of a color image, unless `component` picks one.
+The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
+[blue gives 20](block-reference.md#colors-and-other-values-per-pixel).
 
 ## Results
 
 | Call | What you get |
 | --- | --- |
-| `table()` | The rows of `objects` or `statistics`, with units for each column. |
-| `file({ format, quality, maxBytes })` | A PNG, JPEG or WebP. `maxBytes` lowers the JPEG or WebP quality until the file fits, and fails when it cannot. |
-| `pixels()` | The exact samples in one typed array. |
-| `look({ panelSize })` | One PNG with a small labelled picture of every step. |
+| `table()` | Measurements with units. `rows()`, `column(name)` for its values, `columns` with the units, `toCSV()` and `toJSON()`. |
+| `file({ format, quality, maxBytes })` | A picture. PNG unless `format` or `accept` says otherwise. `maxBytes` lowers the JPEG or WebP quality until the file fits, or fails. With `sink`, the file goes there and the result has no `bytes`. |
+| `pixels()` | The exact samples in one typed array, or [numbers for a model](block-reference.md#numbers-for-a-model). |
+| `look()` | One PNG with a small labelled picture of every step. |
+| `results({ name: { from, format } })` | Several files from one read, by name. Tables are written as `csv` or `json`. |
+| `explain()` | What will be read, how often and with how much memory. Reads the headers only. |
 
-Colors keep their channels in `file()` and `look()`. Any other image shows its
-first component in gray. Measured samples have no fixed black and white, so
-percentiles 1 and 99 of a spread of samples set the range. Use `pixels()` for
-exact values.
+Each result has these fields:
+
+- `report` is plain text that says what each step found.
+- `program` is the program with every automatic number filled in. It gives the same result again.
+- `exact` is `false` when a smaller copy was measured, so counts and areas are estimates.
+- `changes` lists what the output no longer holds, such as units or alpha.
+
+Each call takes a `signal` that stops this result. The others go on.
+
+```js continued
+const { objects, outlined } = await spots
+  .as('spots')
+  .outline()
+  .results({
+    objects: { from: 'spots', format: 'csv' },
+    outlined: { format: 'webp', maxBytes: 100_000 },
+  })
+await writeFile('spots.csv', objects.bytes)
+await writeFile('spots.webp', outlined.bytes)
+```
+
+Colors keep their channels in `file()` and `look()`. Any other image shows its first component in
+gray. Measured samples have no fixed black and white, so percentiles 1 and 99 set the range, unless
+you pass `range: [black, white]`.
+
+## Check a result
+
+Read the report before you trust a count. Without `keep`:
+
+```js continued
+console.log((await bright.table()).report)
+```
+
+```text printed
+Input 696 x 472 color image. Read at full size.
+1 blur sigma 1
+2 threshold above 200: 0.5% marked
+3 objects: 7 found. Median 5 px. The largest holds 74.6% of the marked area.
+Step 1 (blur) read the colors as gray. Set "component" to use red (0), green (1) or blue (2).
+CHECK 57.1% of the objects are under 10 px. This is usually noise. Blur first, or use keep.
+CHECK One object holds 74.6% of the marked area. It may be background or several touching objects.
+```
+
+[`CHECK`](block-reference.md#check-lines) names a likely mistake. `keep` removes the noise. The
+large object is right: it is the core of a galaxy.
+
+`look()` numbers up to 60 objects with their `label` in the table. No side is longer than 1,568
+pixels, which models read without shrinking. For a closer view, show one step, one place or both:
+
+```js continued
+const { x, y } = table.row(0)
+const close = await spots
+  .outline()
+  .look({ step: 5, region: { x: x - 20, y: y - 20, width: 64, height: 64 } })
+await writeFile('close.png', close.bytes)
+```
 
 ## Positions and units
 
-`x`, `y`, `width` and `height` in a table are whole pixels of the source image
-at full resolution. That stays true after a crop and on a smaller `level`, so
-pass a row to `region` to look at one object.
+`x`, `y`, `width`, `height` and `area` in a table count pixels of the source image at full
+resolution, also after a crop and on a smaller `level`. So `image.region(table.row(0))` is the first
+object.
 
-```js
-const row = table.row(0)
-const closeUp = await image.region(row).file()
-```
-
-Areas and positions also come in the unit of the file when both axes have the
-same one. A HeLa height map in metres has `physicalArea` in m².
-On a smaller `level`, `sigma` and the outline width count pixels of that level.
+With matching axis units you also get `physicalArea`, such as m².
+At every stored level, `sigma`, filter sizes and outline width use full-resolution pixels.
+After a `resize` step, filters use resized pixels.
 
 ## Save a chain and run it again
 
-```js
-import { run } from 'purejsimage/blocks/node'
+```js continued
+import { run } from 'purejsimage'
 
 const text = JSON.stringify(spots)
-const again = await run('galaxy.jpg', JSON.parse(text))
-console.log((await again.table()).rowCount) // 8
+await writeFile('spots.json', text)
+console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 2
 ```
 
-The program holds the plane from `open` and the steps.
+The program holds the choices from `openImage`, the steps and the library version:
 
 ```json
 {
   "version": 1,
-  "open": {},
-  "steps": [{ "blur": { "sigma": 1 } }, { "threshold": { "above": 200 } }, { "objects": {} }]
+  "library": "0.28.0",
+  "steps": [
+    { "blur": { "sigma": 1 } },
+    { "threshold": { "above": 200 } },
+    { "objects": {} },
+    { "keep": { "area": { "min": 20 } } }
+  ]
 }
 ```
 
-`run` checks every block, parameter and name before it opens the file. File
-names, companions and limits are not saved. Pass them to `run`.
+`outputs` in a program are what `results()` takes. `run(file, program).results()` makes them.
 
-Name a step with `.as('smooth')` to use its image later. The program stores
-the name in the step, and `outline({ on: 'smooth' })` draws on that image.
+`run` checks the whole program before it opens the file. File names, companions and limits are not
+saved. Pass them to `run`.
 
-## Write your own block
+Name a step with `.as('smooth')` to use its image later. `outline({ on: 'smooth' })` draws on it.
 
-Write one loop over a typed array. It runs on each component of each tile.
+The saved file also runs from a shell:
 
-```js
-import { defineBlock, open } from 'purejsimage/blocks/node'
-
-const localContrast = defineBlock({
-  name: 'my.local-contrast',
-  purpose: 'Subtract the mean of the square around each pixel.',
-  neighbours: 8,
-  parameters: { radius: { type: 'integer', minimum: 1, maximum: 8, default: 4 } },
-  run(input, output, { radius }, { width, height, start, stride }) {
-    const count = (2 * radius + 1) ** 2
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++) {
-        const at = start + y * stride + x
-        let sum = 0
-        for (let dy = -radius; dy <= radius; dy++)
-          for (let dx = -radius; dx <= radius; dx++) sum += input[at + dy * stride + dx]
-        output[y * width + x] = input[at] - sum / count
-      }
-  },
-})
-
-const image = await open('galaxy.jpg')
-const chain = image.use(localContrast, { radius: 6 }).threshold({ above: 20 }).objects()
+```sh
+npx purejsimage run spots.json galaxy.jpg --out table=again.csv
+npx purejsimage look spots.json galaxy.jpg check.png
 ```
 
-- `neighbours` is how far the loop reads from each pixel, from 0 to 192.
-  Outside the image the edge pixel repeats. Missing samples are `NaN`.
-- The first tile runs twice with different values beyond `neighbours`. A loop
-  that reads too far fails with a message. Later tiles read `NaN` there.
-- Alpha is copied. The output has 64-bit floating point samples.
-- A saved program stores the block by name. Supply the block again with
-  `run(file, program, { blocks: [localContrast] })`.
-- The loop is code that you trust. A saved program from someone else can only
-  name blocks. It cannot carry code.
+## Measure many files
+
+`runMany` takes a folder, a list of files or the `File` objects of a page. It gives one table, with
+the file in the first column.
+
+```js continued
+import { runMany } from 'purejsimage'
+
+const all = await runMany('scans', spots)
+console.log(all.rowCount, all.failed.length) // 2 0
+await writeFile('all.csv', all.toCSV())
+```
+
+A bad file does not stop the run. `failed` has its name, `code` and `message`. It also runs along
+[one axis](block-reference.md#many-files-or-one-axis) of a stack. In a shell, give `run` a folder.
+
+## Use a second image
+
+`calculate`, `match`, `matchColor`, `mask`, `compare` and `objects({ measure })` take another chain, also from
+another file. This measures what JPEG compression changed:
+
+```js
+import { convert, openImage } from 'purejsimage'
+
+const { bytes } = await convert('galaxy.jpg', { format: 'jpeg', quality: 30 })
+const before = openImage('galaxy.jpg').gray()
+const formula = 'abs(image - before)'
+const change = openImage(bytes).gray().calculate({ formula, with: { before } })
+console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.16
+```
+
+Map coordinates or a pixel size decide which pixels belong together. When one image has neither, the
+sizes must be equal, and the report says so.
+
+The file name is the parameter (`with`, `measure`) or formula name (`before`). Pass it to
+`run(file, program, { inputs: { before: 'galaxy.jpg' } })`.
 
 ## Errors
 
-A failed step names itself, gives the reason and suggests a fix.
+A failed step names itself, the reason and a fix.
 
 ```text
 Step 2 (threshold) failed. Unknown parameter "value". Valid parameters: above, below, component.
 ```
 
-The error is a `StepError` with `step` and `block`. Step 0 is the file itself.
+The error is a `StepError` with `step` and `block`. Step 0 is the file.
 
 ## Memory
 
-`limits.maxWorkingBytes` defaults to 512 MiB and can go up to 1 GiB. Half of it
-is for the operations and their tiles. The other half is for decoded rows,
-custom blocks, outlines and output. A step that needs more fails before it
-allocates, and the message says which limit to raise.
-
-- An upright photo is decoded once from top to bottom for each pass. Only a
-  band of rows is kept. A rotated or upside-down photo keeps up to 64 MiB of
-  rows and is decoded again for each further part.
-- A tiled or uncompressed scientific file reads the parts it needs.
-- Some scientific files store the complete image as one compressed part, or as
-  a few large ones. Their reader decodes a whole part for every tile. When the
-  same bytes are read again for the next tile, larger areas are read at once
-  and up to 64 MiB of them are kept. An image larger than that is decoded again
-  for each further area, so it takes longer.
-- `pixels()`, and `file()` with `maxBytes`, hold the complete result.
-- The process uses more than this limit. Decoders, the encoder and JavaScript
-  itself also need memory.
-
-Counting objects in a 24 MP color JPEG took 2.8 seconds and about 210 MiB of peak process
-memory on a desktop with Node.js 26.
+`limits.maxWorkingBytes` defaults to 512 MiB (maximum 1 GiB). Oversized results fail before
+decoding. The error gives the size needed. `explain()` shows the plan.
+[What uses memory](block-reference.md#what-uses-memory) has the details.

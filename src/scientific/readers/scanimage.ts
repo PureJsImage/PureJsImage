@@ -10,7 +10,7 @@ import { probeTiffTags } from '../formats/slide-tiff-probe.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import {
-  checkExtent,
+  checkFileExtent,
   indexAxis,
   indexedPlaneSource,
   microscopyLimits,
@@ -103,7 +103,7 @@ const frameOffset = async (page: TiffDirectory, size: number) => {
   const start = offsets[0] ?? 0
   if (start < 16) throw invalidInput('Invalid ScanImage strip offset')
   const rowBytes = 2 * page.width
-  checkExtent(start, rowBytes * page.height, size)
+  checkFileExtent(start, rowBytes * page.height, size)
   for (let i = 0; i < count; i++) {
     if (lengths[i] !== rowBytes * Math.min(rows, page.height - i * rows))
       throw invalidInput('Invalid ScanImage strip length')

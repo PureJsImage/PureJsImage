@@ -26,7 +26,7 @@ npm run build
 work=$(mktemp -d)
 npm run demo:inspect -- "$work/experiment"
 cp tests/fixtures/scientific-containers/raman.wdf "$work/"
-archive=$(npm pack --offline --ignore-scripts --silent --pack-destination "$work")
+archive=$(npm pack ./.tmp/package --offline --ignore-scripts --silent --pack-destination "$work")
 cd "$work"
 npm install --offline --ignore-scripts --no-audit --no-fund "./$archive"
 export PATH="$PWD/node_modules/.bin:$PATH"
@@ -38,18 +38,18 @@ unchanged. Choose new output names on a second run.
 
 ## Choose an inspection function
 
-Use `purejsimage/inspect` in a browser. A `File` supplies both the name and the
-bytes. Nothing is uploaded. The Node entry point, `purejsimage/inspect/node`,
-also accepts a path and can resolve sibling files.
+Import from `purejsimage/inspect` in Node.js and in browsers. In a browser, a `File`
+supplies both the name and the bytes. Nothing is uploaded. In Node.js the same
+import also accepts a path and can find sibling files.
 
 | Call | What you get |
 | --- | --- |
 | `inspect(file)` | Automatic identification, dimensions, datasets and available operations. Check `status` before reading pixels. |
 | `preview(file, options)` | PNG or JPEG bytes and the selection, orientation or color mapping used for display. |
-| `readPoint(file, { x, y })` | One native scalar value, its validity, coordinates and unit when known. |
+| `readPoint(file, { x, y })` | One native scalar value, its validity, coordinates and unit when known. For stored counts, `conversion` gives the scale, offset and unit, and `described` is the value after them. |
 | `extract(file, { region })` | Original samples in a NumPy array and a JSON sidecar. |
 | `scan(files)` | An inventory of related files, missing companions and differences between groups. Use `scanDirectory(path)` for a Node folder. |
-| `openInspection(file)` | A session that reuses metadata for previews and points. Await each read and call `close()` when finished. |
+| `openInspection(file)` | A session that reuses metadata. It has `preview`, `readPoint` and `extract`. Await each read and call `close()` when finished. |
 
 The [interactive inspector](/tools/image-inspector/) shows the selected dataset
 and copies the same options into JavaScript or a CLI command.
@@ -128,7 +128,10 @@ The display normally uses the first and 99th percentiles of a bounded
 sample. Check `display` for the actual range, method and units. A constant
 field gets a wider range. Missing cells display as black. An entirely
 invalid selection has no useful preview. A point with `valid: false`
-must be excluded from calculations. Nonfinite values and 64-bit integers
+must be excluded from calculations. A dataset can state several missing
+values: `noData`, more of them in `otherNoData`, and `validRange` with the
+smallest and largest valid sample. All are stored numbers, before the
+`conversion`. Nonfinite values and 64-bit integers
 use strings in JSON. Color changes never change the native samples.
 
 ## Repair a missing pair
@@ -150,7 +153,7 @@ This command deliberately exits 2. Here are selected fields.
 
 The matching apple data is in the complete pair under `experiment/apple`.
 Choose one same-folder payload with the header stem and no extension or
-one of `.bin`, `.raw`, `.img` and `.dat`. Conflicting candidates need a
+one of `.bin`, `.raw`, `.img`, `.dat`, `.bsq`, `.bil` and `.bip`. Conflicting candidates need a
 choice. A matching size alone cannot authenticate the acquisition.
 
 ```sh
@@ -167,7 +170,12 @@ without a wavelength unit. Keep that unit unknown.
 
 Read `datasets` in order. `--dataset N` chooses a dataset by index
 and starts an inspection page there. Follow `nextDataset` for more than
-eight datasets. Choose channels or spectral bands explicitly. A single
+eight datasets. Slide files and DM3 or DM4 files store smaller pictures
+beside the main one. Their datasets have a `role`: `main`, `label`,
+`overview` or `thumbnail`. The only `main` dataset is the default, and the
+message names it. Choose channels or spectral bands explicitly.
+A TIFF with an Orientation tag is read as the turned picture, with `orientation`
+in the dataset. Add `--reader tiff` to read its samples as stored. A single
 dataset with clear X and Y can default to frame, time or Z index zero.
 Check `selection.defaults`, `selection.fixed` and `selection.region`.
 
@@ -253,7 +261,7 @@ Keep a document open for repeated interactive reads of **unchanged** inputs.
 Await each read before starting another. Close and reopen on replacement.
 
 ```js
-import { openInspection } from 'purejsimage/inspect/node'
+import { openInspection } from 'purejsimage/inspect'
 
 const surface = await openInspection('experiment/hela-z.gsf')
 try {
@@ -272,7 +280,7 @@ and run `node band.mjs` in the same directory.
 
 ```js
 import { writeFile } from 'node:fs/promises'
-import { inspect, preview, readPoint } from 'purejsimage/inspect/node'
+import { inspect, preview, readPoint } from 'purejsimage/inspect'
 
 const input = 'experiment/apple/square.hdr'
 const info = await inspect(input)
@@ -320,9 +328,13 @@ from the Node entry point for local folders. Pass an `AbortSignal` as
 | `missing-companion` | Supply the exact sibling or directory members. Check `required` when present. |
 | `ambiguous` | Follow `CHOOSE_READER`, `CHOOSE_DATASET` or `CHOOSE_PLANE`. Resolve conflicting companions first. |
 | `recognized` | The signature has a name. Check the specific reader or opt-in requirement. |
-| `unsupported` | Use the format-specific documentation. Some profiles have no supported operation. |
-| `malformed`, `unreadable` | Check the file, its length and access. Keep other valid groups. |
+| `unsupported` | Read the reason at the end of `message`. Use the format-specific documentation. Some profiles have no supported operation. |
+| `malformed`, `unreadable` | Read the reason at the end of `message`. Check the file, its length and access. Keep other valid groups. |
 | `limit-exceeded` | Read `message` for the limit. A crop cannot bypass a check on the entire source image. |
+
+For `unsupported` and `malformed` files, `message` ends with the words of the reader. For example,
+`Reason: ENVI header requires file type.` A reason can quote a few words from the file. It has at
+most 240 characters and no control characters.
 
 The CLI exits 0 on success, including a completed mixed scan. An
 inspection that needs attention exits 2 and prints JSON to stdout.
@@ -338,7 +350,7 @@ encoded output and runtime overhead also contribute to peak memory.
 
 | Option | Inspection default | What it limits |
 | --- | --- | --- |
-| `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Large scientific sources use read budgets. |
+| `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Scientific arrays are read by region and use read budgets, whatever the size of the file. A larger gray or RGB TIFF is read in the same way. |
 | `maxPixels`, `maxDecodedBytes` | 268,435,456 pixels, 1 GiB | Ordinary source dimensions and decoded size. The streaming JPEG path keeps these limits. JPEG XL also checks its coefficient and filter storage against `maxDecodedBytes`. |
 | `maxWorkingBytes` | 512 MiB, up to 1 GiB | Other ordinary previews, including the JPEG XL display canvas, must fit this limit at a minimum of four bytes per pixel. That allows up to 134,217,728 pixels at four bytes each. Higher depths or PNG scanline filters can lower that number. This also bounds scientific display and extraction buffers. |
 | `maxMetadataBytes`, `maxMetadataReads` | 64 MiB, 16,384 reads | Opening a file and its companions. PTU indexes every record even for one point. |

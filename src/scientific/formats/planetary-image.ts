@@ -1,6 +1,7 @@
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { ScientificDataset, ScientificPlaneReadRequest } from '../dataset.ts'
+import { sameStorage } from '../plane-storage.ts'
 import { indexAxis } from '../readers/microscopy-shared.ts'
 
 export const imageAxes = (width: number, height: number, bands: number) => {
@@ -34,7 +35,7 @@ export const imageRecords = (
   const end = offset + records * stride
   if (!Number.isSafeInteger(end))
     throw limitExceeded('Planetary image extent exceeds safe integers')
-  if (end > source.size) throw invalidInput('Truncated planetary image records')
+  checkFileEnd(end, source.size)
   if (stride === payload) return { source, dataOffset: offset }
   const size = records * payload
   const packed: ImageSource = {
@@ -74,6 +75,7 @@ export const scaleImage = (
   maximum = Infinity,
 ): ScientificDataset => ({
   descriptor: dataset.descriptor,
+  ...sameStorage(dataset),
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
     for await (const block of dataset.readPlane(request)) {
       const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)

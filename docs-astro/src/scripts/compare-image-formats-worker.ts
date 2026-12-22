@@ -2,7 +2,6 @@ import { createImageLibrary, ImageError } from '../../../src/browser.ts'
 import { jpegCodec } from '../../../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../../../src/codec-entries/png.ts'
 import { webpCodec } from '../../../src/codec-entries/webp.ts'
-import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 const images = createImageLibrary([pngCodec, jpegCodec, webpCodec])
 const limits = {
@@ -132,10 +131,8 @@ async function encode(file: File | null, quality: number) {
   })
 }
 
-self.addEventListener('message', (event: MessageEvent<unknown>) => {
-  const data = event.data
+export function receive(data: unknown): void {
   if (
-    !isDedicatedWorkerMessage(event) ||
     !data ||
     typeof data !== 'object' ||
     !('file' in data) ||
@@ -155,4 +152,4 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
           : 'Could not compare this image. Try another still JPEG, PNG or WebP.',
     } satisfies ComparisonResult)
   })
-})
+}

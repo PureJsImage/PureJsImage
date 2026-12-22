@@ -7,6 +7,7 @@ import {
   type ScientificPlaneReadRequest,
 } from '../dataset.ts'
 import { openFlirFrame, probeFlir } from '../formats/flir-fff.ts'
+import { sameStorage } from '../plane-storage.ts'
 import type {
   ScientificOpenContext,
   ScientificReader,
@@ -20,7 +21,7 @@ import { arrayDocument, descriptorWithFormatMetadata } from './shared.ts'
 
 export const flirReaderDescriptor = Object.freeze({
   id: 'purejsimage/flir',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'FLIR radiometric JPEG',
   extensions: Object.freeze(['jpg', 'jpeg']),
   mediaTypes: Object.freeze(['image/jpeg']),
@@ -90,6 +91,7 @@ const detector = async (
       components: counts,
       metadata,
     }),
+    ...sameStorage(dataset),
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       for await (const block of dataset.readPlane(request)) {
         // Some cameras feed little-endian detector words to the PNG compressor.

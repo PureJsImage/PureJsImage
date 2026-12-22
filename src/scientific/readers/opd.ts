@@ -2,7 +2,7 @@ import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
-export const opdReaderDescriptor = instrument('opd', 'Wyko OPD', ['opd'])
+export const opdReaderDescriptor = instrument('opd', 'Wyko OPD', ['opd'], '1.1.0')
 export const opdReader = arrayReader(
   opdReaderDescriptor,
   (b) => new TextDecoder().decode(b.subarray(2, 12)) === 'Directory\0',
@@ -36,7 +36,9 @@ export const opdReader = arrayReader(
     if (raw.getUint16(4, true) !== 4 || raw.byteLength !== 6 + 4 * sampleCount(w, h))
       throw unsupportedOperation('Expected float32 OPD Raw data')
     const step = number('Pixel_size')
-    return heightField(
+    // OPD writes 2^127 for a bad float pixel. Compare after the same unit conversion.
+    const scale = number('Wavelength') * 1e-6
+    const field = heightField(
       w,
       h,
       step,
@@ -44,8 +46,9 @@ export const opdReader = arrayReader(
       'mm',
       new Uint8Array(raw.buffer, raw.byteOffset + 6, raw.byteLength - 6),
       'float32',
-      number('Wavelength') * 1e-6,
+      scale,
       'columns-down',
     )
+    return { ...field, noDataValue: 2 ** 127 * scale }
   },
 )

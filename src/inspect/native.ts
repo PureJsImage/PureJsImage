@@ -1,13 +1,23 @@
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
-import { recordValue } from '../scientific/dataset.ts'
+import {
+  resolveScientificPlaneComponents,
+  type ScientificConversion,
+} from '../scientific/dataset.ts'
+import { recordValue } from '../scientific/input-values.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { exportScientificNpy } from '../scientific/npy-export.ts'
-import { scalarNoData, usableScalar } from '../scientific/scalar-no-data.ts'
+import {
+  sampleNoData,
+  scalarNoData,
+  usableSample,
+  usableScalar,
+} from '../scientific/scalar-no-data.ts'
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
-import { nativeNumber, unitField } from './describe.ts'
+import { componentUnit, nativeNumber } from './describe.ts'
+import { discover } from './discover.ts'
 import { type Session, withInput } from './inspect.ts'
 import {
   type NativeSelection,
@@ -29,12 +39,16 @@ interface NativeResult {
   readonly selection: Selection
   readonly sampleType: RasterSampleType
   readonly unit?: string
+  /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
+  readonly conversion?: ScientificConversion
   readonly reads: MeasurementReads
 }
 
 export interface PointResult extends NativeResult {
   /** Nonfinite values and 64-bit integers are exact JSON strings. */
   readonly value: number | string
+  /** The value that the stored number stands for, by `conversion`. */
+  readonly described?: number
   readonly valid: boolean
   readonly position: readonly [SelectedIndex, SelectedIndex]
 }
@@ -55,14 +69,9 @@ async function sample({ dataset, request }: NativeSelection) {
     const bytes = new Uint8Array(8)
     await copyNativePlane(dataset, request, bytes, 1)
     const view = new DataView(bytes.buffer)
-    const value = String(
-      descriptor.sampleType === 'uint64' ? view.getBigUint64(0) : view.getBigInt64(0),
-    )
-    const missing =
-      descriptor.levels.find((l) => l.level === request.resolutionLevel)?.spatialReference
-        ?.noData ?? descriptor.spatialReference?.noData
-    const marker = missing?.kind === 'scalar' ? missing.value : missing?.values[0]
-    return { value, valid: value !== String(descriptor.noDataValue) && value !== String(marker) }
+    const value = descriptor.sampleType === 'uint64' ? view.getBigUint64(0) : view.getBigInt64(0)
+    const missing = sampleNoData(descriptor, 0, request.resolutionLevel)
+    return { value: String(value), valid: usableSample(value, missing) }
   }
   const value = await readScientificValue(dataset, { x: request.x, y: request.y, plane: request })
   return {
@@ -73,7 +82,7 @@ async function sample({ dataset, request }: NativeSelection) {
 
 /** Read one scalar at zero-based coordinates without applying display settings. */
 export async function readPoint(input: ImageInput, options: PointOptions): Promise<PointResult> {
-  return withInput(input, options, (session) => pointIn(session, options))
+  return withInput(input, options, (session) => pointIn(session, options), discover)
 }
 
 export async function pointIn(session: Session, options: PointOptions): Promise<PointResult> {
@@ -91,16 +100,22 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
   })
   const { request, selection } = native
   const { descriptor } = dataset
+  const [component] = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
+  const { conversion } = component ?? {}
+  const found = await sample(native)
   return {
     schemaVersion: 1,
     selection,
     sampleType: descriptor.sampleType,
-    ...unitField(descriptor.components[0]?.unit),
+    ...componentUnit(component),
     position: [
       selectedIndex(descriptor, request.displayAxes[0], options.x, request.resolutionLevel),
       selectedIndex(descriptor, request.displayAxes[1], options.y, request.resolutionLevel),
     ],
-    ...(await sample(native)),
+    ...found,
+    ...(conversion && found.valid
+      ? { described: Number(found.value) * conversion.scale + conversion.offset }
+      : {}),
     reads: session.meter.snapshot(),
   }
 }
@@ -110,36 +125,43 @@ export async function extract(
   input: ImageInput,
   options: SelectionOptions = {},
 ): Promise<ExtractResult> {
-  return withInput(input, options, async (session) => {
-    const dataset = await selectedDataset(session, options)
-    const { request, selection } = selectPlane(session, dataset, options)
-    const { descriptor } = dataset
-    const bytes =
-      request.width *
-      request.height *
-      descriptor.components.length *
-      rasterSampleBytes(descriptor.sampleType)
-    if (
-      !Number.isSafeInteger(bytes) ||
-      bytes + 4 * request.height > session.inspection.limits.maxWorkingBytes
-    )
-      throw limitExceeded('The NPY selection exceeds maxWorkingBytes. Choose a smaller "region".')
-    const { npy, sidecar } = await exportScientificNpy(dataset, request)
-    return {
-      schemaVersion: 1,
+  return withInput(input, options, (session) => extractIn(session, options), discover)
+}
+
+export async function extractIn(
+  session: Session,
+  options: SelectionOptions,
+): Promise<ExtractResult> {
+  const dataset = await selectedDataset(session, options)
+  const { request, selection } = selectPlane(session, dataset, options)
+  const { descriptor } = dataset
+  const components = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
+  const bytes =
+    request.width *
+    request.height *
+    descriptor.components.length *
+    rasterSampleBytes(descriptor.sampleType)
+  if (
+    !Number.isSafeInteger(bytes) ||
+    bytes + 4 * request.height > session.inspection.limits.maxWorkingBytes
+  )
+    throw limitExceeded('The NPY selection exceeds maxWorkingBytes. Choose a smaller "region".')
+  const { npy, sidecar } = await exportScientificNpy(dataset, request)
+  return {
+    schemaVersion: 1,
+    selection,
+    sampleType: descriptor.sampleType,
+    ...(components.length === 1 ? componentUnit(components[0]) : {}),
+    npy,
+    sidecar: JSON.stringify({
+      ...recordValue(JSON.parse(sidecar), 'NPY sidecar'),
       selection,
-      sampleType: descriptor.sampleType,
-      ...(descriptor.components.length === 1 ? unitField(descriptor.components[0]?.unit) : {}),
-      npy,
-      sidecar: JSON.stringify({
-        ...recordValue(JSON.parse(sidecar), 'NPY sidecar'),
-        selection,
-        spatialNoData:
-          descriptor.levels.find((level) => level.level === request.resolutionLevel)
-            ?.spatialReference?.noData ?? descriptor.spatialReference?.noData,
-        validity: 'Exclude nonfinite values and declared no-data markers at the source precision.',
-      }),
-      reads: session.meter.snapshot(),
-    }
-  })
+      spatialNoData:
+        descriptor.levels.find((level) => level.level === request.resolutionLevel)?.spatialReference
+          ?.noData ?? descriptor.spatialReference?.noData,
+      validity:
+        'Exclude nonfinite values and declared no-data markers at the source precision, values outside validRange and values inside noDataRange.',
+    }),
+    reads: session.meter.snapshot(),
+  }
 }

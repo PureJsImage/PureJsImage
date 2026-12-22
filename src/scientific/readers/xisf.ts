@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { type ImageLimitOptions, resolveLimits } from '../../limits.ts'
+import { type ImageLimitOptions, resolveDeclaredLimits, resolveLimits } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { createImageSource, type ImageInput, type ImageSource, readExactly } from '../../source.ts'
 import {
@@ -20,6 +20,7 @@ import {
 } from '../dataset.ts'
 import { loadXisfBlock, parseXisfBlock, type XisfBlock, xisfLength } from '../formats/xisf-block.ts'
 import { type NumericArray, nativeLittleEndian } from '../numeric-tile.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import {
   createScientificDatasetIdentity,
   identifyScientificDataset,
@@ -225,8 +226,12 @@ const imageDataset = (
   const format = Object.freeze({ sampleType: type, channels, planar })
   const planes = planar ? channels : 1
   const pixelBytes = bytes * (planar ? 1 : channels)
+  // A compressed or checked block is loaded completely for every read.
+  const whole = Boolean(block.compression ?? block.checksum)
+  const stored = oneTileShape(width, whole ? height : 1)
   return Object.freeze({
     descriptor,
+    storage: stored,
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
       const selection = normalizeScientificPlaneReadRequest(descriptor, request)
       const { signal, x, y } = selection
@@ -236,6 +241,7 @@ const imageDataset = (
       if (rows < 1) throw limitExceeded('XISF requested row exceeds 8 MiB')
       const options = signal === undefined ? {} : { signal }
       const full = await loadXisfBlock(source, block, signal)
+      if (whole) stored.counts.tiles++
       let reusable: Uint8Array | undefined
       for (let row = 0; row < selection.height; row += rows) {
         throwIfAborted(signal)
@@ -258,6 +264,7 @@ const imageDataset = (
             }
           }
         }
+        if (!whole) stored.counts.tiles += count
         // A late release must not authorize reuse of a newer block.
         let released = false
         yield {
@@ -418,7 +425,8 @@ export const readXisfProperty = async (
     throw invalidInput('Invalid XISF property selection')
   const limits = resolveLimits(options)
   const maximum = Math.min(limits.maxDecodedBytes, maxPropertyBytes)
-  const source = await createImageSource(input, limits, { ...options, buffering: 'none' })
+  const declared = resolveDeclaredLimits(options)
+  const source = await createImageSource(input, declared, { ...options, buffering: 'none' })
   const { root, images, headerEnd } = await header(source, signal)
   const owner = image === undefined ? xmlChildren(root, 'Metadata') : [images[image]]
   const matches = owner

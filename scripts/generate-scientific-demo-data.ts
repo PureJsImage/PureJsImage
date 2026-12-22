@@ -1,6 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { dicomTag, explicitVrLittleEndianUid } from '../src/scientific/formats/dicom/constants.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import {
+  dicomInt16Bytes,
+  dicomMonochromePixelElements,
+  dicomTextBytes,
+  writeDicomPart10,
+} from '../tests/dicom/part10-writer.ts'
 
 const outputDirectory = resolve('docs-astro/public/demo-data/scientific')
 await mkdir(outputDirectory, { recursive: true })
@@ -165,6 +172,60 @@ for (let z = 0; z < fitsDepth; z += 1) {
   }
 }
 await writeFile(resolve(outputDirectory, 'synthetic-cube.fits'), fits)
+
+// A CT slice of a water cylinder in air with a bone, a fat and an air insert. No patient data.
+const ctSize = 128
+const inserts = [
+  { x: 84, y: 64, radius: 10, hounsfield: 1000 },
+  { x: 44, y: 64, radius: 10, hounsfield: -100 },
+  { x: 64, y: 88, radius: 6, hounsfield: -1000 },
+]
+const ctStored: number[] = []
+for (let y = 0; y < ctSize; y += 1) {
+  for (let x = 0; x < ctSize; x += 1) {
+    const insert = inserts.find((item) => Math.hypot(x - item.x, y - item.y) <= item.radius)
+    const inside = Math.hypot(x - 64, y - 64) <= 50
+    // Rescale Slope 1 and Rescale Intercept -1024 turn stored numbers into Hounsfield units.
+    ctStored.push((insert?.hounsfield ?? (inside ? 0 : -1000)) + 1024)
+  }
+}
+const text = (tag: number, vr: 'CS' | 'DS' | 'LO' | 'SH' | 'UI', value: string) => ({
+  tag,
+  vr,
+  value: dicomTextBytes(value),
+})
+const ctImageStorage = '1.2.840.10008.5.1.4.1.1.2'
+const ctInstance = '1.2.826.0.1.3680043.10.850.2.1'
+const ct = writeDicomPart10({
+  transferSyntax: 'explicit-vr-le',
+  fileMeta: [
+    { tag: dicomTag.fileMetaInformationVersion, vr: 'OB', value: Uint8Array.of(0, 1) },
+    text(dicomTag.mediaStorageSopClassUid, 'UI', ctImageStorage),
+    text(dicomTag.mediaStorageSopInstanceUid, 'UI', ctInstance),
+    text(dicomTag.transferSyntaxUid, 'UI', explicitVrLittleEndianUid),
+    text(dicomTag.implementationClassUid, 'UI', '1.2.826.0.1.3680043.10.850.1'),
+    text(dicomTag.implementationVersionName, 'SH', 'PUREJSIMAGE_DEMO'),
+  ],
+  dataset: [
+    text(dicomTag.sopClassUid, 'UI', ctImageStorage),
+    text(dicomTag.sopInstanceUid, 'UI', ctInstance),
+    text(dicomTag.modality, 'CS', 'CT'),
+    ...dicomMonochromePixelElements({
+      rows: ctSize,
+      columns: ctSize,
+      bitsAllocated: 16,
+      signed: true,
+    }),
+    text(dicomTag.pixelSpacing, 'DS', '2\\2'),
+    text(dicomTag.windowCenter, 'DS', '40'),
+    text(dicomTag.windowWidth, 'DS', '400'),
+    text(dicomTag.rescaleIntercept, 'DS', '-1024'),
+    text(dicomTag.rescaleSlope, 'DS', '1'),
+    text(dicomTag.rescaleType, 'LO', 'HU'),
+    { tag: dicomTag.pixelData, vr: 'OW', value: dicomInt16Bytes(...ctStored) },
+  ],
+})
+await writeFile(resolve(outputDirectory, 'ct-phantom.dcm'), ct)
 
 console.log(
   `Generated ${gsf.byteLength} byte GSF, ${cube.byteLength} byte ENVI cube, ${classification.byteLength} byte ENVI classification, and ${fits.byteLength} byte FITS cube.`,

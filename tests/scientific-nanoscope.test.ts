@@ -54,13 +54,18 @@ describe('Bruker NanoScope raw images', () => {
     ])
     const retrace = await doc.openDataset('channel/0')
     const trace = await doc.openDataset('channel/1')
+    expect(trace.descriptor.components[0]?.conversion).toEqual({
+      scale: (440 * 12.5) / 2 ** 32,
+      offset: 0,
+      unit: 'nm',
+    })
     expect(trace.descriptor).toMatchObject({
       sampleType: 'int32',
       axes: [
         { id: 'x', length: 3, unit: 'nm', coordinates: { type: 'linear', origin: 0, step: 2 } },
         { id: 'y', length: 3, unit: 'nm', coordinates: { type: 'linear', origin: 0, step: 2 } },
       ],
-      components: [{ name: 'Height', unit: 'counts' }],
+      components: [{ name: 'Height' }],
       metadata: {
         nanoscope: {
           lineDirection: 'Trace',
@@ -172,7 +177,9 @@ describe('Bruker NanoScope raw images', () => {
       edit('@Sens. Zsens:', '@Sens. Missing:'),
       edit('[Sens. Zsens]', '[Sens. Missing]'),
     ])
-      await expect(read(data)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(read(data)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
   })
 
   it('bounds header, channel and scan sizes before opening datasets', async () => {

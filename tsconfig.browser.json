@@ -16,7 +16,9 @@
     "paths": {
       "purejsimage": ["./src/browser.ts"],
       "purejsimage/inspect": ["./src/inspect/index.ts"],
+      "purejsimage/convert": ["./src/convert/index.ts"],
       "purejsimage/blocks": ["./src/blocks/index.ts"],
+      "purejsimage/tools": ["./src/tools.ts"],
       "purejsimage/scientific/browser": ["./src/scientific/browser.ts"],
       "purejsimage/scientific/readers/lif": ["./src/scientific/readers/lif.ts"],
       "purejsimage/scientific/readers/ome-zarr": ["./src/scientific/readers/ome-zarr.ts"],
@@ -24,7 +26,7 @@
     },
     "verbatimModuleSyntax": true
   },
-  "include": ["docs-astro/src/scripts/measurements/**/*.ts"],
+  "include": ["docs-astro/src/scripts/app/**/*.ts", "docs-astro/src/scripts/measurements/**/*.ts"],
   "files": [
     "src/browser.ts",
     "src/worker.ts",
@@ -47,12 +49,16 @@
     "src/text/index.ts",
     "src/inspect/index.ts",
     "src/blocks/index.ts",
+    "src/tools.ts",
+    "src/convert/index.ts",
     "src/scientific/browser.ts",
     "src/scientific/readers/all.ts",
     "src/scientific/writers/asdf.ts",
     "src/scientific/writers/xisf.ts",
     "src/scientific/writers/fits.ts",
     "src/scientific/ome-zarr/index.ts",
+    "src/writers/index.ts",
+    "src/writers/entries.ts",
     "src/scientific/astronomy/index.ts",
     "src/scientific/fits-tan.ts",
     "src/geo/index.ts",
@@ -85,6 +91,7 @@
     "docs-astro/src/scripts/scientific-worker.ts",
     "docs-astro/src/scripts/four-d-stem-explorer.ts",
     "docs-astro/src/scripts/four-d-stem-worker.ts",
+    "docs-astro/src/scripts/four-d-stem-worker-entry.ts",
     "docs-astro/src/scripts/geo-showcase.ts",
     "docs-astro/src/scripts/geo-showcase-worker.ts",
     "docs-astro/src/scripts/geo-showcase-types.ts"

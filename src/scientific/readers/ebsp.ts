@@ -1,11 +1,12 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
@@ -43,8 +44,8 @@ const indexPatterns = async (context: Readonly<ScientificOpenContext>) => {
       cursor += 8
       if (offset === 0) missingPatterns.push(offsets.length)
       else {
-        if (offset < cursor || offset > source.size - 16)
-          throw invalidInput('EBSP offset outside record area')
+        if (offset < cursor) throw invalidInput('EBSP offset outside record area')
+        checkFileEnd(offset + 16, source.size)
         first = Math.min(first, offset)
       }
       offsets.push(offset)
@@ -64,6 +65,7 @@ const indexPatterns = async (context: Readonly<ScientificOpenContext>) => {
   const sampleType: 'uint8' | 'uint16' = bytes === width * height ? 'uint8' : 'uint16'
   // Each stored record has a 16-byte header and an 18-byte X/Y position footer.
   const stride = 16 + bytes + 18
+  checkFileEnd(first + count * stride, source.size)
   if (source.size - first !== count * stride)
     throw invalidInput('Expected contiguous EBSP records with beam positions')
   const slotByRecord = new Int32Array(count).fill(-1)
@@ -135,8 +137,10 @@ export const ebspReader: ScientificReader = Object.freeze({
         planeReads: { kind: 'ordered-axis-pairs', pairs: [['patternX', 'patternY']] },
       },
     })
+    const storage = oneTileShape(width, 1)
     const dataset: ScientificDataset = {
       descriptor,
+      storage,
       async *readPlane(request) {
         const selected = normalizeScientificPlaneReadRequest(descriptor, request)
         const slot = selected.fixedIndices[0]?.index
@@ -151,6 +155,7 @@ export const ebspReader: ScientificReader = Object.freeze({
           axes,
           components: descriptor.components,
           limits: microscopyLimits,
+          counter: storage.counts,
         })
         yield* plane.readPlane({ ...selected, fixedIndices: [] })
       },

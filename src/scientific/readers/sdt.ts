@@ -5,7 +5,6 @@ import { readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
   type ScientificSeriesBlock,
@@ -13,7 +12,8 @@ import {
 } from '../dataset.ts'
 import { delayAxis, type PhotonTimeGate, selectTimeGate, timeGate } from '../formats/tcspc.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
-import { checkExtent, indexAxis, viewOf } from './microscopy-shared.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
+import { checkFileExtent, indexAxis, viewOf } from './microscopy-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 export const sdtReaderDescriptor = Object.freeze({
@@ -65,7 +65,7 @@ const readScan = async (context: Readonly<ScientificOpenContext>) => {
     measurement + 203 > block
   )
     throw invalidInput('Overlapping SDT header sections')
-  checkExtent(block, 22, source.size)
+  checkFileExtent(block, 22, source.size)
   const description = await readExactly(source, measurement, 203, context)
   if (new TextDecoder().decode(description.subarray(117, 124)) !== 'SPC-730')
     throw unsupportedOperation('SDT requires an SPC-730 measurement')
@@ -98,6 +98,7 @@ const readScan = async (context: Readonly<ScientificOpenContext>) => {
   if (record.getUint16(10, true) !== 0x0010)
     throw unsupportedOperation('SDT requires an uncompressed uint16 page block')
   const offset = record.getUint32(2, true)
+  checkFileExtent(offset, payloadSize, source.size)
   if (
     record.getUint16(12, true) !== 0 ||
     offset !== block + 22 ||

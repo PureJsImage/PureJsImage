@@ -7,7 +7,11 @@ import { build } from 'esbuild'
 import packageJson from '../package.json' with { type: 'json' }
 import { checkJpegXlPackageBoundary } from './check-jpegxl-package-boundary.ts'
 import { installAndCheckMeasurementCli } from './check-measurement-cli.ts'
+import { checkOneImport, checkPackageExports } from './check-package-exports.ts'
+import { checkPackageGuides } from './check-package-guides.ts'
 import { assertPortableInputs, checkBrowserExports } from './check-packed-browser.ts'
+import { isPublic, publicPaths } from './package-exports.ts'
+import { stagedPackage } from './stage-package.ts'
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const fixtureRoot = join(repositoryRoot, 'test-fixtures/packed-package-consumer')
@@ -146,7 +150,7 @@ try {
   }
   const packReport = run(
     'npm',
-    ['pack', '--json', '--ignore-scripts', '--pack-destination', temporaryDirectory],
+    ['pack', stagedPackage, '--json', '--ignore-scripts', '--pack-destination', temporaryDirectory],
     repositoryRoot,
     environment,
   )
@@ -402,6 +406,9 @@ try {
     'dist/inspect/node.js',
     'dist/blocks/index.js',
     'dist/blocks/node.js',
+    'dist/convert/index.js',
+    'dist/convert/node.js',
+    'dist/tools.js',
     'dist/inspect/geo.generated.js',
     'dist/analysis/measurements/index.js',
     'dist/analysis/registered/index.js',
@@ -433,6 +440,8 @@ try {
     './inspect/node',
     './blocks',
     './blocks/node',
+    './tools',
+    './convert',
     './analysis/measurements',
     './analysis/measurements/registered',
     './analysis/measurements/node',
@@ -463,7 +472,7 @@ try {
     './geo/readers/geotiff',
     './geo/readers/geozarr',
   ]) {
-    if (!(entry in packageJson.exports)) throw new Error(`Package exports omit ${entry}`)
+    if (!isPublic(packageJson.exports, entry)) throw new Error(`Package exports omit ${entry}`)
   }
   for (const internal of [
     './tiff/types',
@@ -471,7 +480,7 @@ try {
     './geo/readers/geotiff/parser',
     './geo/conventions/geozarr/proj',
   ]) {
-    if (internal in packageJson.exports) {
+    if (isPublic(packageJson.exports, internal)) {
       throw new Error(`Package exports expose internal implementation ${internal}`)
     }
   }
@@ -775,9 +784,13 @@ export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffra
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { inspect } from 'purejsimage/inspect'
 export { inspect as inspectPath } from 'purejsimage/inspect/node'
-import { defineBlock, describeBlocks, open, run, StepError } from 'purejsimage/blocks'
-import type { Chain, FileResult, Program, Step, Table, TableRow } from 'purejsimage/blocks'
-export { open as openBlocksPath, run as runBlocksPath } from 'purejsimage/blocks/node'
+import { defineBlock, describeBlocks, openImage, run, StepError } from 'purejsimage/blocks'
+import type { Chain, FileResult, Opening, Program, ProgramPlan, Step, Table, TableRow } from 'purejsimage/blocks'
+export { openImage as openBlocksPath, run as runBlocksPath } from 'purejsimage/blocks/node'
+export { openImage as openRootImage, run as runRootProgram } from 'purejsimage'
+import { ChoiceError, convert, convertMany, explainConvert } from 'purejsimage/convert'
+import type { ConvertFacts, ConvertPlan, ConvertRecipe, ConvertResult } from 'purejsimage/convert'
+import { createTools } from 'purejsimage/tools'
 export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
 export { coordinateFrame, planRegisteredSpectrum, fitRegistration, planPatches, readPatches, collectPredictions, readMeasurementZip, writeMeasurementZip } from 'purejsimage/analysis/measurements/registered'
 export type { MeasurementPlan, MeasurementRequest, MeasurementSession } from 'purejsimage/analysis/measurements'
@@ -824,28 +837,47 @@ const blockSteps: readonly Step[] = [
 export const blockProgram: Program = { version: 1, open: { channel: 1, at: { z: 3 } }, steps: blockSteps }
 export const blockNames: readonly string[] = describeBlocks([localContrast]).map(({ name }) => name)
 export const findCells = async (file: File): Promise<Table> => {
-  const cells: Chain = (await open(file, { channel: 1 })).use(localContrast, { gain: 2 }).threshold({ below: 60 }).objects()
+  const image: Opening = openImage(file, { channel: 1 })
+  const cells: Chain = image.use(localContrast, { gain: 2 }).threshold({ below: 60 }).objects().keep({ area: { min: 40 }, meanIntensity: { max: 9 } })
   const table = await cells.table()
   const row: TableRow = table.row(0)
-  await (await open(file)).region(row).look()
-  return table
+  const area: number = row.area ?? 0
+  await (await openImage(file)).region(row).look({ step: 1 })
+  await openImage(file).calculate({ formula: 'image - ground', with: { ground: openImage(file, { channel: 2 }) } }).statistics().table()
+  const plan: ProgramPlan = await cells.explain()
+  return area > 0 && plan.runs.length ? table : cells.table()
 }
+const tools = createTools({ codecs: [pngCodec], readers: [gsfReader] })
+export const drawMap = async (file: File): Promise<ConvertResult> =>
+  tools.convert(tools.openImage(file).resize({ width: 200 }), { format: 'png' })
 export const drawCells = async (file: File): Promise<FileResult> =>
-  (await run(file, blockProgram, { blocks: [localContrast] })).file({ format: 'jpeg', maxBytes: 100_000 })
+  run(file, blockProgram, { blocks: [localContrast] }).file({ format: 'jpeg', maxBytes: 100_000 })
 export const wrongBlockUse = async (file: File) => {
-  const chain = await open(file)
+  const chain = await openImage(file)
   // @ts-expect-error A custom parameter without a default is required.
   chain.use(localContrast, { radius: 1 })
-  // @ts-expect-error A threshold needs one side.
+  // @ts-expect-error A threshold needs one side or both.
   chain.threshold({})
-  // @ts-expect-error A threshold takes one side only.
-  chain.threshold({ above: 1, below: 2 })
+  // @ts-expect-error Limits of a column have min and max.
+  chain.keep({ area: { minimum: 1 } })
   // @ts-expect-error Objects touch along 4 or 8 neighbours.
   chain.objects({ connectivity: 6 })
   // @ts-expect-error There is no such block.
-  const step: Step = { sharpen: { sigma: 1 } }
+  const step: Step = { crop: { x: 0, y: 0, width: 1, height: 1 } }
   return step
 }
+export const smallPhoto: ConvertRecipe = { accept: ['png', 'jpeg'], width: 1024, maxBytes: 100_000 }
+export const convertPhotos = async (file: File) => {
+  const one: ConvertResult = await convert(file, smallPhoto)
+  const plan: ConvertPlan = await explainConvert(file, smallPhoto)
+  const { small } = await convertMany(file, { small: { format: 'webp', width: 200 } })
+  // @ts-expect-error There is no such format.
+  await convert(file, { format: 'jpg' })
+  return [one.bytes, plan.recipe, small.changes] as const
+}
+export const nextRecipe = (error: unknown): ConvertRecipe | undefined =>
+  error instanceof ChoiceError ? error.suggested : undefined
+export const sameFacts = (facts: ConvertFacts) => facts.recipe
 export const failedStep = (error: unknown) => (error instanceof StepError ? error.step : undefined)
 
 const nodeOptions: NodeImageLibraryOptions = { temporaryFiles: true }
@@ -1360,7 +1392,16 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
       join(consumerDirectory, file),
     )
   await checkJpegXlPackageBoundary(join(consumerDirectory, 'node_modules/purejsimage/dist/codecs'))
-  await checkBrowserExports(consumerDirectory, Object.keys(packageJson.exports))
+  await checkPackageExports(consumerDirectory)
+  await checkOneImport(
+    consumerDirectory,
+    join(repositoryRoot, 'tests/fixtures/aperio-33003-first-tile-openslide.png'),
+  )
+  await checkPackageGuides(consumerDirectory)
+  await checkBrowserExports(
+    consumerDirectory,
+    publicPaths(packageJson.exports, new Set(files.map((path) => `./${path}`))),
+  )
   // A dedicated worker has OffscreenCanvas but no document or HTML elements.
   await writeFile(
     join(consumerDirectory, 'tsconfig.worker.json'),
@@ -1380,7 +1421,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
         types: ['node'],
         typeRoots: [join(repositoryRoot, 'node_modules/@types')],
       },
-      include: ['measurement/*.ts'],
+      include: ['measurement/*.ts', 'one-import.ts'],
     }),
   )
   for (const project of [

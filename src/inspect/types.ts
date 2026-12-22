@@ -1,13 +1,16 @@
 import type { AbortOptions } from '../abort.ts'
 import type { MeasurementLimits, MeasurementReads } from '../analysis/measurements/source.ts'
+import type { CfProjection } from '../netcdf/cf.ts'
 import type { RasterSampleType } from '../raster.ts'
 import type {
   ScientificAxisKind,
   ScientificCalibrationEvidenceKind,
   ScientificComponentKind,
+  ScientificConversion,
 } from '../scientific/dataset.ts'
 import type {
   ScientificCompanionResolver,
+  ScientificDatasetRole,
   ScientificDocumentReaderInfo,
 } from '../scientific/reader.ts'
 import type { ImageInput } from '../source.ts'
@@ -69,6 +72,10 @@ export interface InspectedAxis {
   readonly length: number
   readonly kind: ScientificAxisKind
   readonly unit?: string
+  /** Units of up to 16 channels in file order. A null entry has no stated unit. */
+  readonly channelUnits?: readonly (string | null)[]
+  /** Larger coordinates lie further north or east. */
+  readonly direction?: 'north' | 'east'
   readonly calibration?: readonly ScientificCalibrationEvidenceKind[]
   readonly coordinates:
     | { readonly type: 'index' | 'labels' }
@@ -80,24 +87,49 @@ export interface InspectedDataset {
   /** Suitable short identifiers from formats that provide opaque dataset keys. */
   readonly id?: string
   readonly index: number
+  /** What the picture is for. Operations use the only `main` dataset when `dataset` is not set. */
+  readonly role?: ScientificDatasetRole
   readonly width?: number
   readonly height?: number
+  /** Horizontal and vertical axis of the picture that preview draws without `axes`. */
+  readonly plane?: readonly [horizontal: string, vertical: string]
   readonly axes: readonly InspectedAxis[]
   readonly sampleType?: RasterSampleType
   readonly components?: readonly {
     readonly kind: ScientificComponentKind
+    /** The radar quantity and the code for a return below the detection limit. */
+    readonly quantity?: string
+    readonly undetect?: number
     readonly unit?: string
+    /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
+    readonly conversion?: ScientificConversion
+    /** The file has a table for the values of its samples. It is not applied. */
+    readonly valueTable?: 'not-applied'
+    /** 0 is white in this file. Pictures show larger samples darker. */
+    readonly whiteIsZero?: true
   }[]
   readonly frames?: number
   readonly channels?: number
   readonly regionReads?: boolean
+  /** TIFF Orientation tag. The width, height, axes and pixels are already those of the turned picture. */
+  readonly orientation?: number
+  /** A stored marker for all components or one per component. */
   readonly noData?: number | string | readonly (number | string)[]
+  /** A stored sample inside this range, including either end, is missing. */
+  readonly noDataRange?: readonly [low: number, high: number]
+  /** Further values of missing samples, besides `noData`. */
+  readonly otherNoData?: readonly (number | string)[]
+  /** A stored sample outside this range is missing. */
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly spatialReference?: {
     readonly kind: string
     readonly authority?: string
     readonly code?: number | string
     readonly pixelRegistration: string
+    /** Position of a pixel in the units of the axes: x = a*column + b*row + c, y = d*column + e*row + f. */
     readonly pixelToWorld?: readonly number[]
+    /** Projection method and numeric parameters, when recognized. */
+    readonly projection?: CfProjection
   }
   readonly levels?: readonly { readonly level: number; readonly lengths: readonly number[] }[]
   readonly omitted?: { readonly axes: number; readonly components: number; readonly levels: number }

@@ -8,9 +8,13 @@ export interface BundleSizeBudget {
 /**
  * Size budgets are keyed by stable target IDs only. The target inventory itself
  * is built from capabilities/manifest.json and package.json exports.
+ *
+ * The raises marked 2026-12-22 belong to the image-programs pull request.
  */
 export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
-  core: { maxMinifiedBytes: 64 * 1024 },
+  // 2026-12-22, owner approved: chains check the five new figure blocks and
+  // suggest valid keys immediately. Their kernels still load on first use.
+  core: { maxMinifiedBytes: 69_000 },
   // 2026-11-24: raised from 73 KiB to 74 KiB, owner approved, for the opaque RGBA resize path
   // that filters RGB only when the decoder reports every pixel is opaque.
   // 2026-11-24: raised from 74 KiB to 76 KiB, owner approved. A single-file bundle inlines the
@@ -32,7 +36,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved another 1,000 bytes for the AVIF grid worker adapter.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
   // 2026-12-18: allow 1,000 more bytes for bounded local HDF5 pages in the Node file adapter.
-  'core-execution': { maxMinifiedBytes: 103_000 },
+  // 2026-12-22, owner approved: raised by 1,000 bytes for the faster PNG resize and sinks
+  // that can replace earlier bytes.
+  'core-execution': { maxMinifiedBytes: 104_000 },
   // 2026-12-02: raised from 680,000 to 682,000 bytes, owner approved. HDR Surgery bundles the AVIF
   // codec, whose encoder now writes lossy AVIF (about 44 KB), and the `text()` hook in core.
   // 2026-12-16: owner approved 2,000 more bytes for the shared AV1 prediction and filtering code.
@@ -73,7 +79,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved 2,000 more bytes for shared AVIF and JPEG XL XMP preservation.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
   // Include gain map edits, parallel Modular and VarDCT groups and the fast color model.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 718_000 },
+  // 2026-12-22, owner approved: raised by 4,000 bytes for resize, sinks, short root functions
+  // and JPEG XL metadata. The single file includes the metadata code loaded on demand.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 722_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
@@ -120,11 +128,18 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Satellite product metadata and selective JPEG 2000 tile reads.
   // Additional TM and ETM+ metadata and spectral role validation.
   // Selected GeoZarr group pyramids and CF latitude/longitude coordinate validation.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 988_000 },
+  // 2026-12-22, owner approved: raised by 26,000 bytes for ENVI map coordinates, PNG chunks,
+  // uncompressed TIFF rows, map coordinates of derived grids, CF scale and offset, swapped plane
+  // axes, missing values, JPEG 2000 metadata and decoders that continue at the next row.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_014_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
-  'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
+  // 2026-12-22, owner approved: the reader checks the coordinate system in
+  // the ENVI header and uses it to interpret map positions.
+  'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 78_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.
-  'scientific-reader-fits': { baselineMinifiedBytes: 44_278, maxMinifiedBytes: 80_000 },
+  // 2026-12-22, owner approved: raised by 3,000 bytes for repeated keywords,
+  // sky coordinates, joined row reads and checks for missing values and associated alpha.
+  'scientific-reader-fits': { baselineMinifiedBytes: 44_278, maxMinifiedBytes: 83_000 },
   'scientific-reader-asdf': { maxMinifiedBytes: 60_000 },
   'scientific-reader-xisf': { maxMinifiedBytes: 80_000 },
   'scientific-reader-astro-zarr': { maxMinifiedBytes: 120_000 },
@@ -137,11 +152,15 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-x3p': { maxMinifiedBytes: 120_000 },
   'scientific-reader-tia-ser': { maxMinifiedBytes: 100_000 },
   'scientific-reader-tia-emi': { maxMinifiedBytes: 150_000 },
-  'scientific-reader-ncem-emd': { maxMinifiedBytes: 195_000 },
+  // 2026-12-22, owner approved: raised by 4,000 bytes for HDF5 chunks, series of
+  // planes and validation of sample conversions and missing ranges.
+  'scientific-reader-ncem-emd': { maxMinifiedBytes: 199_000 },
   // 2026-12-17: owner approved 10,000 bytes for bounded ZIP extraction and EMD stream planes.
   // The shared HDF5 dense attribute reader adds a further 2,000 bytes of headroom under the owner-approved format budget policy.
   // 2026-12-18: allow 1,000 more bytes for strided HDF5 session reuse and cleanup.
-  'scientific-reader-velox-emd': { maxMinifiedBytes: 213_000 },
+  // 2026-12-22, owner approved: raised by 3,000 bytes for HDF5 series reads
+  // and validation of missing values and valid ranges.
+  'scientific-reader-velox-emd': { maxMinifiedBytes: 216_000 },
   'scientific-reader-tiff': { baselineMinifiedBytes: 262_942, maxMinifiedBytes: 341_825 },
   'scientific-reader-ome-tiff': { baselineMinifiedBytes: 267_489, maxMinifiedBytes: 350_000 },
   'scientific-reader-ome-zarr': { maxMinifiedBytes: 220_000 },
@@ -152,7 +171,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // to an eight-byte table after 256 KiB.
   // 2026-11-27: raised from 92,000 to 93,000 bytes, owner approved, for the PNG encoder passing
   // its filtered block size to deflate.
-  'scientific-reader-png': { baselineMinifiedBytes: 67_385, maxMinifiedBytes: 93_000 },
+  // 2026-12-22, owner approved: raised by 6,000 bytes for skipping chunk headers,
+  // continuing at the next row and checking sample conversions and missing ranges.
+  'scientific-reader-png': { baselineMinifiedBytes: 67_385, maxMinifiedBytes: 99_000 },
   'scientific-reader-jpeg': { baselineMinifiedBytes: 104_815, maxMinifiedBytes: 136_260 },
   // 2026-11-26: raised from 138,213 to 145,000 bytes, owner approved, for VP8 intra mode
   // selection in the lossy encoder and bilinear chroma upsampling in the decoder.
@@ -208,7 +229,11 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // The single-file measurement build includes the lazy ENVI reader, pair
   // resolution and replay. Measured 481,563 bytes after derived datasets kept map
   // coordinates and operations read every kind of missing-value marker.
-  'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 483_000 },
+  // 2026-12-22, owner approved: raised by 12,000 bytes for ENVI and derived map coordinates,
+  // swapped plane axes, larger joined reads, sample conversions and missing ranges.
+  // 2026-12-22, owner approved: raised by another 1,000 bytes for the smaller copies in
+  // Sentinel-2 products, which make a preview 50 times faster.
+  'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 496_000 },
   'analysis-results': { baselineMinifiedBytes: 55_713, maxMinifiedBytes: 72_427 },
   'analysis-roi': { baselineMinifiedBytes: 32_622, maxMinifiedBytes: 42_409 },
   'analysis-runtime': { baselineMinifiedBytes: 57_784, maxMinifiedBytes: 75_120 },

@@ -200,7 +200,17 @@ function checkGeometry(name: Name, input: Plane, result: ScientificDataset) {
     }
   }
   if (name !== 'threshold' && name !== 'components') {
-    const units = dataset.descriptor.components.map((c) => c.unit)
+    // A channel can have a unit of its own. It moves to the samples when the result drops the axis,
+    // unless a projection joins channels of different units.
+    const { axes, components } = dataset.descriptor
+    const [channel] = input.fixedIndices.flatMap(({ axisId, index }) => {
+      const axis = axes.find(({ id }) => id === axisId)
+      const kept = result.descriptor.axes.some(({ id }) => id === axisId)
+      return axis?.kind === 'channel' && !kept && name !== 'projection'
+        ? [axis.entries?.[index]?.unit]
+        : []
+    })
+    const units = components.map((c) => c.unit ?? channel)
     assert.deepEqual(
       result.descriptor.components.map((c) => c.unit),
       name === 'blur' ? units.slice(0, 1) : units,

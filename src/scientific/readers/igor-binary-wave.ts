@@ -14,6 +14,8 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
+import { rawRows } from '../raw-rows.ts'
 import type {
   ScientificOpenContext,
   ScientificReader,
@@ -272,11 +274,18 @@ class IbwDataset implements ScientificDataset {
   readonly #source: ImageSource
   readonly #header: IbwHeader
   readonly #rowsPerBlock: number
+  readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(source: ImageSource, header: IbwHeader, resourceId: string, rowsPerBlock: number) {
     this.#source = source
     this.#header = header
     this.#rowsPerBlock = rowsPerBlock
+    this.storage = oneTileShape(header.dimensions[0] ?? 0, 1)
+    // Asylum waves can mix heights in metres with other signals in one wave.
+    const afm =
+      !header.dataUnit &&
+      /^ScanSize:/mu.test(header.note) &&
+      /^Channel1DataType:/mu.test(header.note)
     const axes: ScientificAxisDescriptor[] = header.dimensions.map((length, index) => {
       const labels = header.labels[index] ?? []
       const elementLabels = labels.length === length + 1 ? labels.slice(1) : []
@@ -303,7 +312,13 @@ class IbwDataset implements ScientificDataset {
           : {
               entries: Object.freeze(
                 elementLabels.map((name, entry) =>
-                  Object.freeze({ id: `${axisId(index)}-${entry}`, name }),
+                  Object.freeze({
+                    id: `${axisId(index)}-${entry}`,
+                    name,
+                    ...(afm && index === 2 && /^(?:Height|ZSensor)(?:Re)?Trace$/iu.test(name)
+                      ? { unit: 'm' }
+                      : {}),
+                  }),
                 ),
               ),
             }),
@@ -351,19 +366,25 @@ class IbwDataset implements ScientificDataset {
       stride *= this.#header.dimensions[dimension] ?? 1
     }
     const rowBytes = selected.width * this.#header.bytesPerSample
+    const width = this.#header.dimensions[0] ?? 0
+    const rows = rawRows(
+      this.#source,
+      {
+        offset:
+          dataOffset + (plane + selected.y * width + selected.x) * this.#header.bytesPerSample,
+        rowBytes,
+        step: width * this.#header.bytesPerSample,
+        rows: selected.height,
+        maxBytes: Math.max(rowBytes, 1_048_576),
+      },
+      selected.signal === undefined ? {} : { signal: selected.signal },
+    )
     for (let localY = 0; localY < selected.height; localY += this.#rowsPerBlock) {
       throwIfAborted(selected.signal)
       const height = Math.min(this.#rowsPerBlock, selected.height - localY)
       const output = new Uint8Array(rowBytes * height)
       for (let row = 0; row < height; row += 1) {
-        const sample =
-          plane + (selected.y + localY + row) * (this.#header.dimensions[0] ?? 0) + selected.x
-        const input = await readExactly(
-          this.#source,
-          dataOffset + sample * this.#header.bytesPerSample,
-          rowBytes,
-          selected.signal === undefined ? {} : { signal: selected.signal },
-        )
+        const input = await rows.read(localY + row, 1)
         if (!this.#header.littleEndian || this.#header.bytesPerSample === 1)
           output.set(input, row * rowBytes)
         else
@@ -374,6 +395,7 @@ class IbwDataset implements ScientificDataset {
                 input[index + this.#header.bytesPerSample - byte - 1] ?? 0
           }
       }
+      this.storage.counts.tiles += height
       yield {
         x: selected.x,
         y: selected.y + localY,
@@ -389,7 +411,7 @@ class IbwDataset implements ScientificDataset {
 
 export const igorBinaryWaveReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/igor-binary-wave',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Igor Binary Wave v5',
   extensions: Object.freeze(['ibw']),
   mediaTypes: Object.freeze(['application/x-igor-binary-wave']),

@@ -2,6 +2,12 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedFormat } from '../../errors.ts'
 import {
+  cfGridMappings as cfMappings,
+  cfPixelToModel,
+  cfProjection,
+  storedUnit,
+} from '../../netcdf/cf.ts'
+import {
   type NetCdfAttribute,
   type NetCdfClassicFile,
   type NetCdfDimension,
@@ -12,6 +18,7 @@ import {
   readNetCdfVariableSection,
   readNetCdfVariableValues,
 } from '../../netcdf/classic.ts'
+import { defaultFill, fitsStoredSample, unsignedNumber } from '../../netcdf/samples.ts'
 import type { RasterBlock } from '../../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
@@ -19,18 +26,22 @@ import type {
   ScientificDataset,
   ScientificMetadataObject,
   ScientificPlaneReadRequest,
+  ScientificStorage,
 } from '../../scientific/dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../../scientific/dataset.ts'
+import { storageCounter } from '../../scientific/plane-storage.ts'
 import type { ScientificOpenContext, ScientificReaderDescriptor } from '../../scientific/reader.ts'
 import {
   arrayDocument,
   createScientificDatasetIdentity,
   identifyScientificDataset,
 } from '../../scientific/reader.ts'
+import { storedMissing } from '../../scientific/scalar-no-data.ts'
+import { wktAuthority } from '../../wkt.ts'
 import type {
   GeoAffineTransform,
   GeoAxisKind,
@@ -72,47 +83,11 @@ export interface CfGridMappingDefinition {
   readonly requiresCoordinateTransformer: boolean
 }
 
-export const cfGridMappings: readonly CfGridMappingDefinition[] = Object.freeze([
-  Object.freeze({
-    name: 'latitude_longitude',
-    coordinateSystemType: 'geographic',
-    requiresCoordinateTransformer: false,
-  }),
-  Object.freeze({
-    name: 'transverse_mercator',
-    coordinateSystemType: 'projected',
-    requiresCoordinateTransformer: true,
-  }),
-  Object.freeze({
-    name: 'lambert_conformal_conic',
-    coordinateSystemType: 'projected',
-    requiresCoordinateTransformer: true,
-  }),
-  Object.freeze({
-    name: 'polar_stereographic',
-    coordinateSystemType: 'projected',
-    requiresCoordinateTransformer: true,
-  }),
-  Object.freeze({
-    name: 'mercator',
-    coordinateSystemType: 'projected',
-    requiresCoordinateTransformer: true,
-  }),
-  Object.freeze({
-    name: 'albers_conical_equal_area',
-    coordinateSystemType: 'projected',
-    requiresCoordinateTransformer: true,
-  }),
-  Object.freeze({
-    name: 'rotated_latitude_longitude',
-    coordinateSystemType: 'geographic',
-    requiresCoordinateTransformer: true,
-  }),
-])
+export const cfGridMappings: readonly CfGridMappingDefinition[] = cfMappings
 
 export const geoNetCdfReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/netcdf',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Classic NetCDF with CF rectilinear grids',
   extensions: Object.freeze(['nc', 'cdf', 'netcdf']),
   mediaTypes: Object.freeze(['application/x-netcdf']),
@@ -206,32 +181,42 @@ const attributeMetadata = (attributes: readonly NetCdfAttribute[]): GeoMetadataO
     ),
   )
 
+const finiteScalar = (values: readonly number[] | undefined): number | undefined =>
+  values?.length === 1 && Number.isFinite(values[0]) ? values[0] : undefined
+
 const scalarAttribute = (
   attributes: readonly NetCdfAttribute[],
   name: string,
-): number | undefined => {
-  const values = netCdfAttributeNumbers(attributes, name)
-  return values?.length === 1 && Number.isFinite(values[0]) ? values[0] : undefined
+): number | undefined => finiteScalar(netCdfAttributeNumbers(attributes, name))
+
+// Markers and range limits use the stored type, also when `_Unsigned` changes the type of the samples.
+const reinterpreted = ({ type, sampleType }: NetCdfVariable) =>
+  sampleType?.startsWith('uint') && !type.startsWith('u') ? sampleType : undefined
+
+const sampleNumbers = (variable: NetCdfVariable, name: string): readonly number[] | undefined => {
+  const values = netCdfAttributeNumbers(variable.attributes, name)
+  const unsigned = reinterpreted(variable)
+  const samples = unsigned ? values?.map((value) => unsignedNumber(value, unsigned)) : values
+  const type = variable.sampleType
+  return type && samples?.some((v) => !fitsStoredSample(v, type)) ? undefined : samples
 }
 
-const validRange = (
-  attributes: readonly NetCdfAttribute[],
-): readonly [number, number] | undefined => {
-  const declared = netCdfAttributeNumbers(attributes, 'valid_range')
+const validRange = (variable: NetCdfVariable): readonly [number, number] | undefined => {
+  const declared = sampleNumbers(variable, 'valid_range')
   if (declared?.length === 2 && declared.every(Number.isFinite)) {
     return Object.freeze([declared[0] ?? 0, declared[1] ?? 0])
   }
-  const minimum = scalarAttribute(attributes, 'valid_min')
-  const maximum = scalarAttribute(attributes, 'valid_max')
-  return minimum === undefined || maximum === undefined
-    ? undefined
-    : Object.freeze([minimum, maximum])
+  const minimum = finiteScalar(sampleNumbers(variable, 'valid_min'))
+  const maximum = finiteScalar(sampleNumbers(variable, 'valid_max'))
+  return storedMissing(undefined, undefined, minimum, maximum).validRange
 }
 
 const noDataValue = (variable: NetCdfVariable): GeoNoDataValue | undefined => {
-  const fill = netCdfAttributeNumbers(variable.attributes, '_FillValue')
-  const missing = netCdfAttributeNumbers(variable.attributes, 'missing_value')
-  const value = fill?.length === 1 ? fill[0] : missing?.find(Number.isFinite)
+  const fill = sampleNumbers(variable, '_FillValue')
+  const missing = sampleNumbers(variable, 'missing_value')
+  const { sampleType } = variable
+  let value = fill?.length === 1 ? fill[0] : missing?.find(Number.isFinite)
+  if (!fill && !missing && sampleType && !reinterpreted(variable)) value = defaultFill[sampleType]
   if (value === undefined) return undefined
   if (Number.isNaN(value)) return 'NaN'
   return Number.isFinite(value) ? value : undefined
@@ -317,21 +302,17 @@ const wktType = (wkt: string): GeoSpatialReference['coordinateSystemType'] | und
   return type === 'unknown' ? undefined : type
 }
 
-const wktAuthority = (wkt: string): readonly [string, string] | undefined => {
-  const matches = [
-    ...wkt.matchAll(/(?:ID|AUTHORITY)\s*\[\s*["']([^"']+)["']\s*,\s*["']?(\d+)["']?/giu),
-  ]
-  const match = matches.at(-1)
-  return match?.[1] === undefined || match[2] === undefined
-    ? undefined
-    : Object.freeze([match[1], match[2]])
-}
-
 const spatialReference = (
   xCoordinate: NetCdfVariable,
   yCoordinate: NetCdfVariable,
   mappingVariable: NetCdfVariable | undefined,
-): { readonly reference: GeoSpatialReference; readonly diagnostics: readonly GeoDiagnostic[] } => {
+  x: { readonly origin: number; readonly step: number },
+  y: { readonly origin: number; readonly step: number },
+): {
+  readonly reference: GeoSpatialReference
+  readonly diagnostics: readonly GeoDiagnostic[]
+  readonly pixelToWorld: GeoAffineTransform
+} => {
   const mappingName =
     mappingVariable === undefined
       ? undefined
@@ -341,7 +322,9 @@ const spatialReference = (
     mappingVariable === undefined
       ? undefined
       : (netCdfAttributeString(mappingVariable.attributes, 'crs_wkt') ??
-        netCdfAttributeString(mappingVariable.attributes, 'spatial_ref'))
+        netCdfAttributeString(mappingVariable.attributes, 'spatial_ref') ??
+        netCdfAttributeString(mappingVariable.attributes, 'proj4') ??
+        netCdfAttributeString(mappingVariable.attributes, 'proj4text'))
   const coordinateType =
     wkt === undefined
       ? (definition?.coordinateSystemType ??
@@ -362,6 +345,15 @@ const spatialReference = (
         }),
       ]
     : []
+  const grid = cfPixelToModel(
+    [{ type: 'linear', ...x }, netCdfAttributeString(xCoordinate.attributes, 'units')],
+    [{ type: 'linear', ...y }, netCdfAttributeString(yCoordinate.attributes, 'units')],
+    cfProjection(
+      (name) => mappingVariable?.attributes.find((attribute) => attribute.name === name)?.values,
+    ),
+    { kind: coordinateType === 'projected' ? coordinateType : 'unknown' },
+    wkt,
+  )
   const evidenceMetadata = normalizeScientificMetadataObject({
     xCoordinate: xCoordinate.name,
     yCoordinate: yCoordinate.name,
@@ -380,6 +372,7 @@ const spatialReference = (
     ...(wkt !== undefined && /^\s*(?:PROJCRS|GEOGCRS|GEODCRS|COMPOUNDCRS|VERTCRS)\s*\[/iu.test(wkt)
       ? { wkt2: wkt }
       : {}),
+    ...(coordinateType === 'projected' && grid.unit ? { horizontalUnit: { name: grid.unit } } : {}),
     formalAxes: [],
     applicationAxes: {
       x: { name: netCdfAttributeString(xCoordinate.attributes, 'long_name') ?? xCoordinate.name },
@@ -411,7 +404,11 @@ const spatialReference = (
       ...diagnostics,
     ],
   })
-  return Object.freeze({ reference, diagnostics: Object.freeze(diagnostics) })
+  return Object.freeze({
+    reference,
+    diagnostics: Object.freeze(diagnostics),
+    pixelToWorld: grid.pixelToModel,
+  })
 }
 
 const calendarDiagnostic = (coordinate: NetCdfVariable): GeoDiagnostic | undefined => {
@@ -445,6 +442,15 @@ class NetCdfScientificDataset implements ScientificDataset {
   readonly #xDimension: NetCdfDimension
   readonly #yDimension: NetCdfDimension
   readonly #limits: ResolvedReaderLimits
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    // Samples of a row touch each other only when X is the last dimension.
+    plane: async () =>
+      this.#variable.dimensions.at(-1)?.id === this.#xDimension.id
+        ? { tile: [this.#xDimension.length, 1], forward: false }
+        : undefined,
+  }
 
   constructor(options: {
     readonly descriptor: NormalizedScientificDatasetDescriptor
@@ -492,6 +498,7 @@ class NetCdfScientificDataset implements ScientificDataset {
       },
       ...(selected.signal === undefined ? {} : { signal: selected.signal }),
     })
+    this.#counts.tiles += selected.height
     yield Object.freeze({
       x: selected.x,
       y: selected.y,
@@ -569,7 +576,12 @@ const createReaderDocument = async (
         maxReadOperations: readerLimits.maxReadOperations,
       },
       context.signal,
-    )
+    ).then((stored) => {
+      // CF packs coordinate vectors with the same two attributes as data.
+      const scale = scalarAttribute(variable.attributes, 'scale_factor') ?? 1
+      const offset = scalarAttribute(variable.attributes, 'add_offset') ?? 0
+      return scale === 1 && offset === 0 ? stored : stored.map((value) => value * scale + offset)
+    })
     coordinateCache.set(variable.name, values)
     return values
   }
@@ -842,6 +854,9 @@ const createReaderDocument = async (
               : (netCdfAttributeString(coordinate.attributes, 'long_name') ?? coordinate.name),
           kind: axisKind(role, coordinate),
           length: dimension.length,
+          ...(coordinate !== undefined && (role === 'x' || role === 'y')
+            ? { direction: role === 'x' ? ('east' as const) : ('north' as const) }
+            : {}),
           ...(unit === undefined ? {} : { unit }),
           coordinates,
         }),
@@ -856,7 +871,11 @@ const createReaderDocument = async (
         if (calendar !== undefined) diagnostics.push(calendar)
       }
     }
+    const range = validRange(variable)
     const noData = noDataValue(variable)
+    const unit = netCdfAttributeString(variable.attributes, 'units')
+    const scale = scalarAttribute(variable.attributes, 'scale_factor')
+    const offset = scalarAttribute(variable.attributes, 'add_offset')
     const descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: scientificAxes,
@@ -869,12 +888,15 @@ const createReaderDocument = async (
             netCdfAttributeString(variable.attributes, 'standard_name') ??
             variable.name,
           kind: 'scalar',
-          ...(netCdfAttributeString(variable.attributes, 'units') === undefined
-            ? {}
-            : { unit: netCdfAttributeString(variable.attributes, 'units') }),
+          ...storedUnit(unit, scale, offset),
         },
       ],
-      ...(typeof noData !== 'number' ? {} : { noDataValue: noData }),
+      ...storedMissing(
+        noData === undefined ? undefined : Number(noData),
+        sampleNumbers(variable, 'missing_value'),
+        range?.[0],
+        range?.[1],
+      ),
       metadata: normalizeScientificMetadataObject({
         'purejsimage:netcdf': variableMetadata(variable),
         ...(grid ? { 'purejsimage:curvilinear': grid } : {}),
@@ -899,7 +921,7 @@ const createReaderDocument = async (
     }
     const mappingName = netCdfAttributeString(variable.attributes, 'grid_mapping')
     const mappingVariable = mappingName === undefined ? undefined : byName.get(mappingName)
-    const reference = spatialReference(xCoordinate, yCoordinate, mappingVariable)
+    const reference = spatialReference(xCoordinate, yCoordinate, mappingVariable, xAxis, yAxis)
     diagnostics.unshift(...reference.diagnostics)
     identifyScientificDataset(
       scientific,
@@ -909,11 +931,7 @@ const createReaderDocument = async (
         resources: [context.primary],
       }),
     )
-    const scale = scalarAttribute(variable.attributes, 'scale_factor')
-    const offset = scalarAttribute(variable.attributes, 'add_offset')
-    const range = validRange(variable.attributes)
     const standardName = netCdfAttributeString(variable.attributes, 'standard_name')
-    const unit = netCdfAttributeString(variable.attributes, 'units')
     const band: GeoBandDescriptor = Object.freeze({
       sourceComponentIndex: 0,
       name:
@@ -932,20 +950,12 @@ const createReaderDocument = async (
       dataType: variable.sampleType,
       categorical: false,
     })
-    const affine: GeoAffineTransform = Object.freeze([
-      xAxis.step,
-      0,
-      xAxis.origin,
-      0,
-      yAxis.step,
-      yAxis.origin,
-    ])
     const dataset = createGeoDatasetFromScientific(scientific, {
       id: variable.name,
       title: netCdfAttributeString(variable.attributes, 'long_name') ?? variable.name,
       xAxisId: xDimension.name,
       yAxisId: yDimension.name,
-      pixelToWorld: affine,
+      pixelToWorld: reference.pixelToWorld,
       pixelRegistration: 'pixel-is-point',
       spatialReference: reference.reference,
       ...(noData === undefined ? {} : { noData: { kind: 'scalar', value: noData } }),

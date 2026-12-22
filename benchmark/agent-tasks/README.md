@@ -3,7 +3,11 @@
 Use this benchmark to compare fresh agents with and without PureJsImage.
 Ten requests come from the conversion prototype. Ten ask for several operations
 on one file. Fourteen require a working offline page. The other six allow local
-tools. These are tasks and scripted checks. There are no agent results here.
+tools. These are tasks and scripted checks.
+
+Agents ran 40 other, harder tasks. See the
+[results](../../docs/architecture/image-programs-evidence.md#agent-test-with-40-tasks) and
+[every attempt](results/2026-12-22.json).
 
 ## Rehearse and score
 

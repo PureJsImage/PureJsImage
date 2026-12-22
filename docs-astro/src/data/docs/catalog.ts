@@ -1,4 +1,5 @@
 import { basics } from './basics.ts'
+import { maps, medical } from './domains.ts'
 import { editing } from './editing.ts'
 import { encoders } from './encoders.ts'
 import { formats } from './formats.ts'
@@ -8,6 +9,7 @@ import { integrations } from './integrations.ts'
 import { io } from './io.ts'
 import { introduction, science } from './overview.ts'
 import { pixels } from './pixels.ts'
+import { methodPrograms, playgroundLink } from './playground.ts'
 import { production } from './production.ts'
 import { scientific } from './scientific.ts'
 import type { Chapter, Method } from './types.ts'
@@ -104,7 +106,7 @@ const agents: Chapter = {
     {
       id: 'inspect',
       title: 'Identify an unknown file with the local build',
-      text: 'The inspection entry points are unreleased. Import `inspect` from `purejsimage/inspect` for a browser File or `purejsimage/inspect/node` for a path. Check `status` and `datasets[].operations` before choosing `preview`, `readPoint` or `extract`. Use `scan` for related files and `openInspection` for repeated reads.',
+      text: 'The inspection entry points are unreleased. Import `inspect` from `purejsimage/inspect`. It takes a File in a browser and also a path in Node.js. Check `status` and `datasets[].operations` before choosing `preview`, `readPoint` or `extract`. Use `scan` for related files and `openInspection` for repeated reads.',
       links: [
         { href: '/tools/image-inspector/', label: 'Open a local file and copy JavaScript' },
         {
@@ -115,16 +117,18 @@ const agents: Chapter = {
     },
     {
       id: 'samples',
-      title: 'Read measurements or map regions',
-      text: 'Use `purejsimage/scientific/readers/gsf` for height samples and `purejsimage/geo/readers/geotiff` for map regions.',
+      title: 'Read measurements, medical images or maps',
+      text: 'An image codec gives colors for display. A scientific or geographic reader gives the original numbers with their units and positions. Each format has a reader of its own.',
       links: [
+        { href: '/docs/science.md', label: 'Read numbers from a scientific file, by format' },
+        { href: '/docs/medical-images.md', label: 'DICOM and NIfTI: Hounsfield units and windows' },
+        { href: '/docs/maps.md', label: 'GeoTIFF: read a window and calculate NDVI' },
         { href: '/recipes/gsf.md', label: 'Measure 7.81 nm from GSF heights in metres' },
         { href: '/recipes/html-gsf.md', label: 'The same GSF heights in one HTML file' },
         {
           href: '/recipes/html-fits.md',
           label: 'FITS cube plane min, max and mean in one HTML file',
         },
-        { href: '/geo/#satellite', label: 'Read a GeoTIFF window with readPixelRegion()' },
       ],
     },
     {
@@ -136,7 +140,7 @@ const agents: Chapter = {
         { href: '/troubleshooting/index.json', label: 'Troubleshooting by symptom' },
         { href: '/docs/index.json', label: 'Topics and methods with Markdown links' },
         { href: '/scientific/measurements/index.md', label: 'Measurements and CLI' },
-        { href: '/llms.txt', label: 'Full implementation guide' },
+        { href: '/llms-full.txt', label: 'Full implementation guide' },
       ],
     },
     {
@@ -159,7 +163,7 @@ export const chapterGroups = [
   { label: 'Working with images', items: workflows },
   { label: 'Production', items: production },
   { label: 'Integrations and migration', items: integrations },
-  { label: 'Scientific imaging', items: [science] },
+  { label: 'Scientific imaging', items: [science, medical, maps] },
 ]
 export const chapters: readonly Chapter[] = [
   ...chapterGroups.flatMap((group) => group.items),
@@ -207,12 +211,9 @@ export function linksFor(data: Method | Chapter) {
     }
   })
   if ('signature' in data) {
-    if (['resize', 'crop', 'jpeg', 'png', 'auto-orient', 'to-blob'].includes(data.id)) {
-      links.push({
-        href: data.id === 'png' ? '/playground/#format=png' : '/playground/',
-        label: 'Try the image playground',
-      })
-    }
+    const program = methodPrograms[data.id]
+    if (program)
+      links.push({ href: playgroundLink(program), label: 'Open this example in the playground' })
     if (data.guide) links.push(data.guide)
     links.push({ href: `/api/#${data.id}`, label: 'Full API reference' })
   }

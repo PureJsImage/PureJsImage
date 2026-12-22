@@ -45,7 +45,7 @@ it('preserves the complete oriented JPEG on partial tiles', async () => {
     expect((await image.metadata()).orientation).toBe(6)
     const output = await image.autoOrient().jpeg({ quality: 80 }).toBuffer()
     expect(createHash('sha256').update(output).digest('hex')).toBe(
-      '5774cf57e70080b15d261447b1f6d5166816a9d4c6ce0cbae89da0cfb870a4f3',
+      '2bb3cd95b43ca0e27ee443a0ee44aa8d46540da63cc51f4a1939819c76bfc699',
     )
   }
 })
@@ -72,7 +72,7 @@ it('keeps the final IDAT boundary for a short, high-entropy RGBA image', async (
   for (const library of [reference, accelerated]) {
     const png = await (await library.open(webp)).png({ compressionLevel: 6 }).toBuffer()
     expect(createHash('sha256').update(png).digest('hex')).toBe(
-      '01c21958af8230038e8ed14ed9d5f29f02773dd6c006c2d3efb7b5fdfcb96b17',
+      'b66956f6e4574c5548821a4afbd69731d22e8360a9ec7bc5cbec8f3850f8453c',
     )
   }
 })

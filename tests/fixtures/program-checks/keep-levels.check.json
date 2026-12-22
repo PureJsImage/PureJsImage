@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/levels.tif",
+    "bytes": 133168,
+    "sha256": "e6b25fa7b2acfb06b86e79d71a4438edb04514edceb50d2829109e7061960c63"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "spots-inside",
+      "open": {},
+      "steps": [
+        { "threshold": { "above": 1200 } },
+        { "objects": {} },
+        { "keep": { "touchingEdge": false, "width": { "max": 20 } } }
+      ],
+      "expect": {
+        "rowCount": 9,
+        "totalArea": 1715.0,
+        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
+        "rows": [
+          [32, 83, 18, 18, 259.0, 41.229729729729726, 92.22972972972973],
+          [562, 86, 17, 18, 246.0, 570.3943089430894, 95.0],
+          [124, 196, 16, 16, 200.0, 132.3, 204.09],
+          [134, 454, 15, 16, 189.0, 141.62698412698413, 461.96031746031747]
+        ]
+      },
+      "tolerance": { "value": 1e-6, "mean": 1e-6, "share": 0 }
+    },
+    {
+      "name": "spots-edge-level-1",
+      "open": { "level": 1 },
+      "steps": [
+        { "threshold": { "above": 1200 } },
+        { "objects": {} },
+        { "keep": { "touchingEdge": true } }
+      ],
+      "expect": {
+        "rowCount": 12,
+        "totalArea": 15480.0,
+        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
+        "rows": [
+          [182, 0, 74, 58, 2604.0, 218.91397849462365, 29.45468509984639],
+          [580, 202, 60, 48, 2320.0, 610.548275862069, 225.44137931034481],
+          [448, 438, 56, 42, 1580.0, 477.4151898734177, 458.9037974683544],
+          [0, 26, 36, 50, 1576.0, 16.304568527918782, 51.0]
+        ]
+      },
+      "tolerance": { "value": 1e-6, "mean": 1e-6, "share": 0 }
+    },
+    {
+      "name": "spots-numbers-level-1",
+      "open": { "level": 1 },
+      "steps": [
+        { "threshold": { "above": 1200 } },
+        { "objects": {} },
+        { "keep": { "area": { "min": 200 } } },
+        { "threshold": { "above": 40 } }
+      ],
+      "expect": {
+        "width": 320,
+        "height": 240,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [0.0] },
+          { "at": [319, 0], "values": [0.0] },
+          { "at": [160, 120], "values": [0.0] },
+          { "at": [106, 239], "values": [1.0] },
+          { "at": [319, 239], "values": [0.0] }
+        ],
+        "parts": [
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 0.0],
+          [4800, 1651.0],
+          [4800, 1455.0],
+          [4800, 823.0],
+          [4800, 317.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

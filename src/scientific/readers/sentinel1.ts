@@ -14,12 +14,14 @@ import {
   readSafeManifest,
   utcMicros,
 } from '../formats/sentinel1.ts'
+import { sameStorage } from '../plane-storage.ts'
 import {
   normalizeScientificRelativeName,
   type ScientificOpenContext,
   type ScientificReader,
   type ScientificResource,
 } from '../reader.ts'
+import { noDataFields } from '../scalar-no-data.ts'
 import { arrayDocument } from './shared.ts'
 import { createTiffReader } from './tiff.ts'
 import { getTiffScientificDocumentBridge } from './tiff-bridge.ts'
@@ -122,7 +124,7 @@ const openMeasurement = async (
   if (page.width !== header.width || page.height !== header.height)
     throw invalidInput('Sentinel-1 measurement dimensions differ from the annotation')
   const image = await doc.openDataset(summary.id)
-  const { spatialReference, noDataValue } = image.descriptor
+  const { spatialReference } = image.descriptor
   // Overviews may be resampled. Expose only the full-resolution detector
   // values and use the original GeoTIFF model separately from sample spacing.
   const iw = calibration ? await iwState(header, calibration, context) : undefined
@@ -145,7 +147,7 @@ const openMeasurement = async (
       ? image.descriptor.components
       : [{ id: 'dn', kind: 'intensity', name: 'Raw digital number', unit: 'DN' }],
     ...(spatialReference ? { spatialReference } : {}),
-    ...(noDataValue === undefined ? {} : { noDataValue }),
+    ...noDataFields(image.descriptor),
     metadata: {
       ...header,
       ...names,
@@ -165,6 +167,7 @@ const openMeasurement = async (
   })
   const dataset: ScientificDataset = {
     descriptor,
+    ...sameStorage(image),
     readPlane(request) {
       return image.readPlane(normalizeScientificPlaneReadRequest(descriptor, request))
     },

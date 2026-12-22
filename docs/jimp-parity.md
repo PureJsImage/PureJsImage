@@ -69,7 +69,7 @@ returns a new pipeline and the pixels are processed on output.
 | `Jimp.fromBitmap`, `new Jimp({ data, width, height })` | Built in | `images.fromRaw(data, { width, height, format: 'rgba8' })` copies by default. Pass the actual byte view. Use `ownership: 'borrow'` only while the bytes stay valid and unchanged through execution. Unpack arrays of integer colors first. |
 | `new Jimp({ width, height, color })`, `background` | Recipe | Pass a filled RGBA byte array to `fromRaw`. A new zero-filled array gives transparent black. Choose padding and flattening colors on the individual operations. |
 | `width`, `height`, `mime` | Built in | `await image.metadata()` reports planned dimensions, `format` and `mimeType`. Read the original pipeline for input metadata. |
-| `clone` | Built in | Branch from one pipeline. Repeated outputs may read the source again. For several sizes, see [variants](../README.md#make-several-sizes-from-one-upload). |
+| `clone` | Built in | Branch from one pipeline. Repeated outputs may read the source again. For several sizes, see [variants](image-pipeline.md#make-several-sizes-from-one-upload). |
 | `getBuffer`, `write` | Built in | Select an encoder such as `.png()`, then `.toUint8Array()`, `.toBuffer()`, `.toBlob()` or Node `.toFile(path)`. Select the format explicitly, even for a filename with an extension. |
 | `getBase64` | Recipe | In Node, prefix `Buffer.from(bytes).toString('base64')` with the correct data URL header, such as `data:image/png;base64,`. In a browser, use `FileReader.readAsDataURL` on the output Blob. |
 | `formats`, `JimpMime`, `defaultFormats` | Built in | `images.formats()` lists registered format IDs. Use codec exports and the encoder methods below in place of MIME-based dispatch. |
@@ -110,7 +110,7 @@ The equivalent depends on the file.
 - For geometry changes across an existing GIF, APNG or animated WebP, use
   `{ animated: true }` and a compatible encoder. Crop, resize, rotate, flip
   and flop can run on each frame. Version 0.24.0 also supports
-  [row filters, text, overlays and ranges](../README.md#edit-a-range-of-animation-frames)
+  [row filters, text, overlays and ranges](image-pipeline.md#edit-a-range-of-animation-frames)
   for compatible 8-bit frames.
   See [animation tests](../tests/gif-encode.test.ts).
 
@@ -243,7 +243,7 @@ and [PNG quantization](../tests/png-quantize.test.ts).
 
 See [Jimp 1.7 bitmap printing](https://github.com/jimp-dev/jimp/blob/v1.7.0/plugins/plugin-print/src/index.ts),
 [PureJsImage font tests](../tests/text.test.ts) and the
-[compositing example](../README.md#row-filters-and-watermarks).
+[compositing example](image-pipeline.md#row-filters-and-watermarks).
 Compositing retains the encoded overlay and the visible decoded rectangle.
 Budget for that rectangle when the overlay covers most of the base image.
 
@@ -356,20 +356,20 @@ transparent.
 
 ## Layers, drawing and streams in 0.24.0
 
-In 0.24.0, use the [drawing example](../README.md#draw-a-badge-and-place-several-overlays)
+In 0.24.0, use the [drawing example](image-pipeline.md#draw-a-badge-and-place-several-overlays)
 for a stack of shapes, repeated watermarks, Porter-Duff masks, shadows and
 joining channels. Use `cssColor` to convert named colors and RGB or HSL strings.
-The [text helper](../README.md#add-text) reads XML and ASCII BMFont descriptors
+The [text helper](image-pipeline.md#add-text) reads XML and ASCII BMFont descriptors
 with caller-supplied pages. Check application-specific spacing, line wrapping
 and fallback glyphs when replacing Jimp's `print`.
-The [stream adapters](../README.md#resize-without-enlarging-small-uploads-and-write-a-stream)
+The [stream adapters](image-pipeline.md#resize-without-enlarging-small-uploads-and-write-a-stream)
 can read upload streams within a byte limit.
 
 ## Canvases and output in 0.24.0
 
 These helpers are available in 0.24.0.
-See the [canvas example](../README.md#create-a-canvas-and-add-a-border) and
-[trim and channel example](../README.md#trim-a-background-and-export-a-channel).
+See the [canvas example](image-pipeline.md#create-a-canvas-and-add-a-border) and
+[trim and channel example](image-pipeline.md#trim-a-background-and-export-a-channel).
 
 | Jimp workflow | PureJsImage |
 | --- | --- |
@@ -395,7 +395,7 @@ const result = photo.warp(displace(map, { x: 4, background: 'extend' }))
 Check your canvas, translation and sampling on a small fixture before switching.
 The displacement map describes where to read each output pixel. A positive horizontal
 shift reads to the left, and a positive vertical shift reads above. Jimp uses a different
-map convention. Lens strength also needs tuning. See [warp options and memory limits](../README.md#warp-an-image)
+map convention. Lens strength also needs tuning. See [warp options and memory limits](image-pipeline.md#warp-an-image)
 and the [pixel and storage tests](../tests/geometry.test.ts).
 
 ## Filters in 0.24.0
@@ -430,12 +430,12 @@ const closed = maskImage.filter(dilate()).filter(erode())
 
 The [filter tests](../tests/filters.test.ts) compare selected convolution results
 with Jimp and Sharp, plus median and binary morphology results with Sharp.
-See the [filter options and limits](../README.md#clean-up-a-scan-or-mask).
+See the [filter options and limits](image-pipeline.md#clean-up-a-scan-or-mask).
 
 ## Statistics and color in 0.24.0
 
 The examples below use PureJsImage 0.24.0. Use
-[`purejsimage/statistics`](../README.md#measure-an-image-and-choose-a-threshold)
+[`purejsimage/statistics`](image-pipeline.md#measure-an-image-and-choose-a-threshold)
 to measure the current pipeline, including any crop, resize or filter.
 
 | Jimp operation | PureJsImage equivalent | Check during migration |
@@ -447,7 +447,7 @@ to measure the current pipeline, including any crop, resize or filter.
 | `contrast`, `invert`, `posterize` | `photo.filter(adjust({ contrast: 0.2, invert: true, posterize: 4 }))` | Contrast uses Jimp 1.7's pivot and truncation. Posterization rounds to the nearest level. Jimp 1.7 rounds down. |
 | `opacity`, `fade`, `opaque` | `photo.filter(opacity(0.5))`, `photo.filter(fade(0.5))`, `photo.filter(opaque())` | Use RGBA. Opacity and fade truncate fractional alpha bytes. Setting full opacity reveals any hidden RGB. |
 
-Import [color helpers](../README.md#adjust-color-and-opacity) from `purejsimage/filters`.
+Import [color helpers](image-pipeline.md#adjust-color-and-opacity) from `purejsimage/filters`.
 The [adjustment tests](../tests/adjustments.test.ts) compare contrast, inversion
 and opacity with Jimp 1.7. The [statistics tests](../tests/statistics.test.ts)
 compare channel measurements and grayscale entropy and sharpness with Sharp.
@@ -464,7 +464,7 @@ these additional migration paths.
 | Rotate inside a fixed canvas | `.warp(rotateFixed(-angle))` from `purejsimage/geometry`. Check the rotation direction and background. |
 | Keep selected edges | `await trim(image, { preserve: ['left', 'bottom'] })` from `purejsimage/smart-crop`. |
 | Apply vibrance, grain or dithering | Use `.filter(vibrance(0.25))`, `.filter(grain({ seed: 5 }))` or `.filter(orderedDither(4))` from `purejsimage/filters`. Check the appearance with representative images. |
-| Draw paths, gradients and outlines | [Drawing helpers](../README.md#draw-a-badge-and-place-several-overlays) share gradient coordinates with text. Check joins, caps and winding rules. |
+| Draw paths, gradients and outlines | [Drawing helpers](image-pipeline.md#draw-a-badge-and-place-several-overlays) share gradient coordinates with text. Check joins, caps and winding rules. |
 | Flood fill or compare colors | `floodFill` and `colorDiff` from `purejsimage/rgba` use packed colors. Flood fill mutates a straight RGBA8 buffer. |
 | Decode a BlurHash | `decodeBlurHash(hash, width, height)` from `purejsimage/placeholder` returns RGBA8 pixels. |
 

@@ -7,6 +7,7 @@ import type {
   ScientificAxisDescriptor,
   ScientificDataset,
   ScientificPlaneReadRequest,
+  ScientificStorage,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -16,6 +17,7 @@ import { toScientificDataset } from '../dataset-adapters.ts'
 import type { FitsDocument, FitsHdu, FitsOpenOptions } from '../formats/fits.ts'
 import { openFits } from '../formats/fits.ts'
 import { probeFitsGzip } from '../formats/fits-compression.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -23,6 +25,7 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { noDataFields } from '../scalar-no-data.ts'
 import { resourceHasHint } from './shared.ts'
 
 export type {
@@ -48,7 +51,7 @@ const fitsCardBytes = 80
 
 export const fitsReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/fits',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'FITS',
   extensions: Object.freeze(['fits', 'fit', 'fts', 'fz', 'gz']),
   mediaTypes: Object.freeze(['application/fits', 'image/fits']),
@@ -94,6 +97,9 @@ const fitsAxisKind = (name: string | undefined, index: number) => {
   return index < 2 ? ('space' as const) : ('other' as const)
 }
 
+// Longitudes and latitudes of FITS WCS paper II.
+const skyAxis = /^(?:RA--|DEC-|.LON|.LAT|..LN|..LT)-/u
+
 // Only independent linear axes can be represented in the ranked descriptor.
 // Parse their scale factors once, leaving full sky projections to astronomy.
 const linearAxes = (hdu: FitsHdu) => {
@@ -115,12 +121,48 @@ const linearAxes = (hdu: FitsHdu) => {
       if (/^(?:CD|PC)(?:\d+_\d+|\d{6})$/u.test(keyword)) return
       if (!/^(?:(?:CRVAL|CRPIX|CDELT|CROTA)\d+|WCSAXES)$/u.test(keyword)) continue
     }
-    if (values.has(keyword)) return
-    values.set(keyword, typeof value === 'number' ? value : Number.NaN)
+    const number = typeof value === 'number' ? value : Number.NaN
+    if (values.has(keyword) && values.get(keyword) !== number) return
+    values.set(keyword, number)
   }
   const axes = values.get('WCSAXES') ?? 999
   if (!Number.isInteger(axes) || axes > 999) return
+
+  /**
+   * The size of a pixel on the sky is the length of its column in the matrix. The image can be
+   * turned, so the coordinate is the distance from the reference pixel and no right ascension.
+   */
+  const pixelScale = (pixelAxis: number) => {
+    const keys: string[] = []
+    const units = new Set<string>()
+    let sum = 0
+    for (let axis = 1; axis <= Math.min(axes, hdu.dimensions.length); axis++) {
+      const element = `${matrix ?? 'PC'}${axis}_${pixelAxis}`
+      const delta = `CDELT${axis}`
+      const factor = values.get(element) ?? (matrix !== 'CD' && axis === pixelAxis ? 1 : 0)
+      const scale = factor * (matrix === 'CD' ? 1 : (values.get(delta) ?? 1))
+      if (scale === 0) continue
+      if (!skyAxis.test(cardString(hdu, `CTYPE${axis}`) ?? '')) return
+      units.add(cardString(hdu, `CUNIT${axis}`) ?? 'deg')
+      keys.push(...[matrix === 'CD' ? '' : delta, element].filter((key) => values.has(key)))
+      sum += scale * scale
+    }
+    const step = Math.sqrt(sum)
+    const [unit, ...others] = units
+    if (!keys.length || !unit || others.length || !Number.isFinite(step) || step === 0) return
+    const origin = (1 - (values.get(`CRPIX${pixelAxis}`) ?? 1)) * step
+    if (!Number.isFinite(origin)) return
+    return {
+      coordinates: { type: 'linear' as const, origin, step },
+      unit,
+      name: pixelAxis === 1 ? 'X offset' : pixelAxis === 2 ? 'Y offset' : `Offset ${pixelAxis}`,
+      formula: 'fits-pixel-scale-v1',
+      keys: [`CRPIX${pixelAxis}`, ...keys].filter((key) => values.has(key)),
+    }
+  }
+
   return (axis: number, name: string) => {
+    if (skyAxis.test(name)) return pixelScale(axis)
     if (axis > axes || coupled.has(axis) || values.has(`CROTA${axis}`) || /^....-/u.test(name))
       return
     const reference = values.get(`CRVAL${axis}`)
@@ -134,7 +176,14 @@ const linearAxes = (hdu: FitsHdu) => {
     const step = keys.reduce((scale, key) => scale * (values.get(key) ?? 1), 1)
     const origin = reference + (1 - referencePixel) * step
     if (!Number.isFinite(origin) || !Number.isFinite(step) || step === 0) return
-    return { coordinates: { type: 'linear' as const, origin, step }, keys }
+    const unit = cardString(hdu, `CUNIT${axis}`)
+    return {
+      coordinates: { type: 'linear' as const, origin, step },
+      ...(unit === undefined ? {} : { unit }),
+      name,
+      formula: 'fits-linear-wcs-v1',
+      keys: [`CRVAL${axis}`, `CRPIX${axis}`, ...keys, `CUNIT${axis}`],
+    }
   }
 }
 
@@ -149,22 +198,22 @@ const fitsAxis = (
   const id = index === 0 ? 'x' : index === 1 ? 'y' : `axis-${sourceAxis}`
   const fallbackName = index === 0 ? 'X' : index === 1 ? 'Y' : `Axis ${sourceAxis}`
   const name = cardString(hdu, `CTYPE${sourceAxis}`) ?? fallbackName
-  const unit = cardString(hdu, `CUNIT${sourceAxis}`)
   const linear = calibrate?.(sourceAxis, name)
   return {
     id,
-    name,
+    name: linear?.name ?? name,
     kind: fitsAxisKind(name, index),
     length,
     coordinates: linear?.coordinates ?? { type: 'index' },
-    ...(unit === undefined ? {} : { unit }),
+    // A unit without a step would say that a pixel is one unit wide.
     ...(linear
       ? {
+          ...(linear.unit === undefined ? {} : { unit: linear.unit }),
           calibration: {
             kind: 'derived',
             resourceId,
-            locator: `fits:hdu:${hdu.index}/header:CRVAL${sourceAxis},CRPIX${sourceAxis},${[...linear.keys, `CUNIT${sourceAxis}`].join(',')}`,
-            formula: 'fits-linear-wcs-v1',
+            locator: `fits:hdu:${hdu.index}/header:${linear.keys.join(',')}`,
+            formula: linear.formula,
           } as const,
         }
       : {}),
@@ -175,6 +224,19 @@ class FitsRankedDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #document: FitsDocument
   readonly #hdu: FitsHdu
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async ({ fixedIndices = [] }) => {
+      const higher = this.#hdu.dimensions
+        .slice(2)
+        .map((_, i) => fixedIndices.find(({ axisId }) => axisId === `axis-${i + 3}`)?.index ?? 0)
+      return (await this.#document.openImageSlice(this.#hdu.index, higher)).storage?.({
+        z: 0,
+        t: 0,
+      })
+    },
+  }
 
   private constructor(
     document: FitsDocument,
@@ -203,9 +265,7 @@ class FitsRankedDataset implements ScientificDataset {
       axes,
       sampleType: slice.descriptor.sampleType,
       components: slice.descriptor.components,
-      ...(slice.descriptor.noDataValue === undefined
-        ? {}
-        : { noDataValue: slice.descriptor.noDataValue }),
+      ...noDataFields(slice.descriptor),
       metadata: { ...slice.descriptor.metadata, 'purejsimage:fits': hduMetadata(hdu) },
       capabilities: {
         regionReads: true,
@@ -220,10 +280,18 @@ class FitsRankedDataset implements ScientificDataset {
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
     // Normalization enforces XY and orders the remaining indices by descriptor axis.
     const higherIndices = normalized.fixedIndices.map(({ index }) => index)
-    const slice = toScientificDataset(
-      await this.#document.openImageSlice(this.#hdu.index, higherIndices),
-    )
-    yield* slice.readPlane({ ...normalized, fixedIndices: [] })
+    const slice = await this.#document.openImageSlice(this.#hdu.index, higherIndices)
+    const { x, y, width, height, signal } = normalized
+    yield* slice.readPlane({
+      z: 0,
+      t: 0,
+      x,
+      y,
+      width,
+      height,
+      counter: this.#counts,
+      ...(signal ? { signal } : {}),
+    })
   }
 }
 

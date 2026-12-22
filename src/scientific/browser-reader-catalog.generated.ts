@@ -3,90 +3,6 @@
 
 import type { ScientificBrowserReaderCatalogEntry } from './browser-reader-catalog.ts'
 
-export const generatedScientificSignatures: readonly [number, number[], string[]][] = [
-  [0,[147,78,85,77,80,89],["purejsimage/npy"]],
-  [0,[137,80,78,71,13,10,26,10],["purejsimage/png"]],
-  [0,[255,216,255],["purejsimage/jpeg","purejsimage/flir","purejsimage/mirax"]],
-  [0,[0,0,0,12,106,80,32,32],["purejsimage/jp2"]],
-  [8,[87,69,66,80],["purejsimage/webp"]],
-  [0,[66,77],["purejsimage/bmp"]],
-  [0,[90,73,83,82,65,87,70,73,76,69],["purejsimage/czi"]],
-  [0,[37,32],["purejsimage/evt3"]],
-  [0,[65,82,50,86,48,48,48,54],["purejsimage/nexrad-level2"]],
-  [0,[70,79,82,77,65,84,32,58],["purejsimage/sfrm"]],
-  [0,[79,98,106,101,99,116,32,61,32,73,115,105,115,67,117,98,101],["purejsimage/isis3"]],
-  [0,[136,27,3,111],["purejsimage/metropro"]],
-  [0,[71,82,73,66],["purejsimage/grib1","purejsimage/grib2"]],
-  [0,[67,68,70],["purejsimage/minc1"]],
-  [0,[86,67,65,32,68,65,84,65],["purejsimage/opdx"]],
-  [0,[80,68,83,95,86,69,82,83,73,79,78,95,73,68],["purejsimage/pds3"]],
-  [0,[79,68,76,95,86,69,82,83,73,79,78,95,73,68],["purejsimage/pds3"]],
-  [0,[79,76,89,77,80,85,83,82,65,87,70,79,82,77,65,84],["purejsimage/oir"]],
-  [0,[87,68,70,49],["purejsimage/wdf"]],
-  [0,[65,110,100,111,114,32,84,101,99,104,110,111,108,111,103,121,32,77,117,108,116,105,45,67,104,97,110,110,101,108,32,70,105,108,101],["purejsimage/sif"]],
-  [0,[77,65,84,76,65,66,32,53,46,48,32,77,65,84,45,102,105,108,101],["purejsimage/mat5"]],
-  [0,[80,81,84,84,84,82,0,0],["purejsimage/ptu"]],
-  [0,[0,0,0,1],["purejsimage/mgh"]],
-  [0,[73,73,151,1],["purejsimage/tia-ser"]],
-  [0,[74,75,0,2,0,0,0,0],["purejsimage/tia-emi"]],
-  [1992,[0,0,64,64],["purejsimage/spe"]],
-  [0,[71,114,105,100,32,100,105,109,61],["purejsimage/nanonis-3ds"]],
-  [42,[42,73,68,69,78,84,73,70,73,67,65,84,73,79,78],["purejsimage/sdt"]],
-  [0,[65,65,77,86,72,70,83,83],["purejsimage/bcf"]],
-  [0,[77,65,80,83,80,69,67,84,82,65,95,68,65,84,65],["purejsimage/edax"]],
-  [0,[246,40,28,63],["purejsimage/edax"]],
-  [0,[51,51,51,63],["purejsimage/edax"]],
-  [2,[3,0,2,0],["purejsimage/mla-xpoints"]],
-  [16,[78,68,50,32,70,73,76,69,32,83,73,71,78,65,84,85,82,69,32,67,72,85,78,75,32,78,65,77,69,48,49,33],["purejsimage/nd2"]],
-  [13,[60,0,76,0,77,0,83,0,68,0,97,0],["purejsimage/lif"]],
-  [0,[76,66,76,83,73,90,69,61],["purejsimage/vicar"]],
-  [0,[58,45,41],["purejsimage/dsn6"]],
-  [64,[109,97,114,32,114,101,115,101,97,114,99,104],["purejsimage/mar345"]],
-  [128,[109,97,114,32,114,101,115,101,97,114,99,104],["purejsimage/mar345"]],
-  [0,[91,68,97,116,97,83,101,116,93],["purejsimage/nid"]],
-  [0,[71,87,89,80],["purejsimage/gwy"]],
-  [0,[92,42,70,105,108,101,32,108,105,115,116],["purejsimage/nanoscope"]],
-  [0,[71,119,121,100,100,105,111,110,32,83,105,109,112,108,101,32,70,105,101,108,100,32,49,46,48],["purejsimage/gsf"]],
-  [0,[58,78,65,78,79,78,73,83,95,86,69,82,83,73,79,78,58],["purejsimage/nanonis-sxm"]],
-  [0,[68,73,71,73,84,65,76,32,83,85,82,70],["purejsimage/digital-surf"]],
-  [0,[68,83,67,79,77,80,82,69,83,83,69,68],["purejsimage/digital-surf"]],
-  [0,[73,77,71,66,76,79],["purejsimage/blockfile"]],
-  [0,[65,68,69,80,84],["purejsimage/ge-detector"]],
-  [0,[92,36,70,70,70,95,83,84,65,82,84,58],["purejsimage/fit2d"]],
-  [0,[77,0,0,0,65,0,0,0,83,0,0,0,75,0,0,0],["purejsimage/fit2d-mask"]],
-  [0,[65,108,105,99,111,110,97,73,109,97,103,105,110,103],["purejsimage/al3d"]],
-  [0,[102,0,105,0,108,0,101,0,102,0,111,0,114,0,109,0,97,0,116,0],["purejsimage/bcrf"]],
-  [0,[70,82,84,77,95,71,76,73,68,69,82,86,49,46,48,48],["purejsimage/frt"]],
-  [0,[1,176,147,255],["purejsimage/mdt"]],
-  [0,[1,0,68,105,114,101,99,116,111,114,121],["purejsimage/opd"]],
-  [0,[102,105,108,101,84,121,112,101,32,32,32,32,32,32,73,109,97,103,101],["purejsimage/mi"]],
-  [0,[86,75,51,95],["purejsimage/vk"]],
-  [0,[86,75,52,95],["purejsimage/vk"]],
-  [0,[86,75,54],["purejsimage/vk"]],
-  [0,[97,73,83,79,45,49,46,48],["purejsimage/sdf"]],
-  [0,[98,73,83,79,45,49,46,48],["purejsimage/sdf"]],
-  [0,[77,81,49,44],["purejsimage/mib"]],
-  [0,[88,73,83,70,48,49,48,48],["purejsimage/xisf"]],
-  [0,[35,65,83,68,70,32],["purejsimage/asdf"]],
-  [0,[83,73,77,80,76,69,32,32,61],["purejsimage/fits"]],
-  [0,[78,82,82,68,48,48,48],["purejsimage/nrrd"]],
-  [128,[68,73,67,77],["purejsimage/dicom"]],
-  [208,[77,65,80,32],["purejsimage/mrc"]],
-  [344,[110,43,49],["purejsimage/nifti"]],
-  [4,[110,43,50],["purejsimage/nifti"]],
-  [0,[31,139,8],["purejsimage/nifti","purejsimage/fits","purejsimage/mgh"]],
-  [0,[80,75,3,4],["purejsimage/npz","purejsimage/x3p","purejsimage/ome-zarr","purejsimage/zspy","purejsimage/velox-emd","purejsimage/panta-rhei","purejsimage/plux"]],
-  [0,[73,73,42,0],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[77,77,0,42],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[73,73,43,0],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[77,77,0,43],["purejsimage/lext","purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
-  [0,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
-  [512,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat","purejsimage/tofwerk"]],
-  [1024,[137,72,68,70,13,10,26,10],["purejsimage/arina","purejsimage/datx","purejsimage/minc2","purejsimage/odim-h5","purejsimage/h5oina","purejsimage/eiger","purejsimage/hdf5","purejsimage/bdv","purejsimage/ncem-emd","purejsimage/velox-emd","purejsimage/ims","purejsimage/netcdf4","purejsimage/nexus","purejsimage/hspy","purejsimage/delmic","purejsimage/mat"]],
-  [96,[160,192],["purejsimage/dv"]],
-  [96,[192,160],["purejsimage/dv"]],
-]
-
 const entries: readonly ScientificBrowserReaderCatalogEntry[] =
 [
   {
@@ -127,7 +43,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/igor-binary-wave",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Igor Binary Wave v5",
     "packageExport": "purejsimage/scientific/readers/igor-binary-wave",
     "extensions": [
@@ -147,7 +63,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/digital-surf",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Digital Surf SUR/PRO",
     "packageExport": "purejsimage/scientific/readers/digital-surf",
     "extensions": [
@@ -187,7 +103,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/envi",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "ENVI",
     "packageExport": "purejsimage/scientific/readers/envi",
     "extensions": [
@@ -210,7 +126,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/fits",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "FITS",
     "packageExport": "purejsimage/scientific/readers/fits",
     "extensions": [
@@ -350,7 +266,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/jpeg",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "JPEG",
     "packageExport": "purejsimage/scientific/readers/jpeg",
     "extensions": [
@@ -408,7 +324,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/jp2",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "format": "JPEG 2000 / JP2",
     "packageExport": "purejsimage/scientific/readers/jp2",
     "extensions": [
@@ -422,11 +338,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": false,
-    "boundary": "Low-confidence codec adapter exposing canonical uint8 image datasets within the first-party JP2 decoder subset."
+    "boundary": "Read components in codestream order after the inverse component transform, including regions and wavelet levels. Unsigned samples up to 8 bits use 0 to 255. Higher precision and signed samples keep their values."
   },
   {
     "id": "purejsimage/tiff",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "TIFF",
     "packageExport": "purejsimage/scientific/readers/tiff",
     "extensions": [
@@ -448,7 +364,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ome-tiff",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "format": "OME-TIFF",
     "packageExport": "purejsimage/scientific/readers/ome-tiff",
     "extensions": [
@@ -465,11 +381,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": true,
-    "boundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. Each logical plane in an image needs its own IFD. Omitted physical size units default to micrometers. Pyramid calibration assumes a common field of view. The time axis uses complete, consistent Plane DeltaT values, then a positive Pixels TimeIncrement, otherwise frame indices. Omitted time units default to seconds. Unresolved references, non-TIFF pixel storage and mixed samples per channel are rejected."
+    "boundary": "Read implicit and explicit IFD mappings, RGB stacks and named companion files with matching OME UUIDs. Each logical plane in an image needs its own IFD. Omitted physical size units default to micrometers. Pyramid calibration assumes a common field of view. The depth axis uses complete, consistent Plane PositionZ values in one unit. The first mapped page gives GDAL scale, offset, unit and missing value. The time axis uses complete, consistent Plane DeltaT values, then a positive Pixels TimeIncrement, otherwise frame indices. Omitted time units default to seconds. Unresolved references, non-TIFF pixel storage and mixed samples per channel are rejected."
   },
   {
     "id": "purejsimage/ome-zarr",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "OME-Zarr",
     "packageExport": "purejsimage/scientific/readers/ome-zarr",
     "extensions": [
@@ -487,11 +403,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "pyramid"
     ],
     "directRangeReads": true,
-    "boundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer in the development build exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2."
+    "boundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. The base array can specify scale_factor, add_offset, units and _FillValue. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer in the development build exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2."
   },
   {
     "id": "purejsimage/aperio-svs",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Aperio SVS",
     "packageExport": "purejsimage/scientific/readers/aperio-svs",
     "extensions": [
@@ -511,7 +427,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/digital-micrograph",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Gatan DigitalMicrograph",
     "packageExport": "purejsimage/scientific/readers/digital-micrograph",
     "extensions": [
@@ -602,7 +518,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/velox-emd",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "FEI/Thermo Velox EMD",
     "packageExport": "purejsimage/scientific/readers/velox-emd",
     "extensions": [
@@ -663,7 +579,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nrrd",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NRRD",
     "packageExport": "purejsimage/scientific/readers/nrrd",
     "extensions": [
@@ -679,7 +595,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": false,
-    "boundary": "NRRD0001 through NRRD0005 scalar numeric arrays with attached or one-file detached raw data, bounded gzip data, endian conversion, linear spacing or direction-vector calibration, origin, units, labels, kinds, and key/value metadata; ASCII, bzip2, and multi-file sequences are rejected."
+    "boundary": "Read planes of NRRD0001 through NRRD0005 numeric arrays. A leading RGB-color, RGBA-color, 3-color or 4-color axis gives the components of each pixel. Read attached or one-file detached raw or bounded gzip data with endian conversion, spacing or direction vectors, origin, units, labels, kinds and key/value metadata. ASCII, bzip2 and multi-file sequences are rejected."
   },
   {
     "id": "purejsimage/meta-image",
@@ -723,7 +639,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/dicom",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "DICOM Part 10 Image",
     "packageExport": "purejsimage/scientific/readers/dicom",
     "extensions": [
@@ -739,11 +655,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": true,
-    "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, homogeneous multi-frame selection, Pixel Spacing, linear rescale slope/intercept metadata, and Window Center/Width presets. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Explicit createDicomSeriesReader assembles consistent single-frame native monochrome CT or MR slices by patient position. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation, JPEG-LS or HTJ2K. Not validated for diagnostic use."
+    "boundary": "Local DICOM Part 10 image instances using Implicit or Explicit VR Little Endian native uncompressed MONOCHROME1/2 pixels, Encapsulated Uncompressed Explicit VR Little Endian, RLE Lossless, JPEG Baseline 8-bit, JPEG Lossless Process 14 Selection Value 1, JPEG 2000 Lossless, and JPEG 2000, with 8-bit or 16-bit allocation as the transfer syntax permits, signed or unsigned stored values, 12-bit-in-16 normalization, frame selection, Pixel Spacing and Window Center/Width presets. The descriptor gives the linear rescale rule for each frame, marks pixel padding as missing and flags MONOCHROME1 for white at the low end. It reports Modality LUTs and real world value mappings without applying them. A single native unsigned 8-bit PALETTE COLOR frame exposes stored indices without palette lookup. Stored samples are not rescaled, windowed, or inverted. Selected encapsulated frames read only their offset table and fragments. Encapsulated Uncompressed and RLE require one fragment per frame. JPEG families may split a frame across fragments only with a valid Basic Offset Table. Empty offset tables with ambiguous multi-fragment frame boundaries remain unsupported; the reader does not scan for JPEG EOI markers to guess frames. For a TILED_FULL VL Whole Slide Microscopy VOLUME instance, read native RGB or baseline JPEG YBR_FULL_422 tiles by optical path and focal plane. No sparse slides, concatenations or pyramid assembly. Call createDicomSeriesReader with matching single-frame native monochrome CT, MR or PET slices. It orders them by patient position. When rescale rules vary by slice, only XY planes are available. No automatic series discovery, DICOMweb, LUT presentation, private-tag interpretation, JPEG-LS or HTJ2K. Not validated for diagnostic use."
   },
   {
     "id": "purejsimage/hdf5",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "HDF5",
     "packageExport": "purejsimage/scientific/readers/hdf5",
     "extensions": [
@@ -787,7 +703,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ims",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Imaris IMS",
     "packageExport": "purejsimage/scientific/readers/ims",
     "extensions": [
@@ -803,7 +719,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "pyramid"
     ],
     "directRangeReads": true,
-    "boundary": "Read Imaris HDF5 DataSet pyramids with one Z/Y/X dataset per time point and channel. ImageSize attributes exclude storage padding. Requires consecutive levels with matching scalar types."
+    "boundary": "Read Imaris HDF5 DataSet pyramids with one Z/Y/X dataset per time point and channel. ImageSize attributes exclude storage padding. ExtMin and ExtMax give the pixel size and position, in µm unless Unit says otherwise. Requires consecutive levels with matching scalar types."
   },
   {
     "id": "purejsimage/lif",
@@ -845,7 +761,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/czi",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Zeiss CZI",
     "packageExport": "purejsimage/scientific/readers/czi",
     "extensions": [
@@ -865,7 +781,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/netcdf4",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NetCDF-4",
     "packageExport": "purejsimage/scientific/readers/netcdf4",
     "extensions": [
@@ -883,7 +799,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. No calendar conversion, projection, auxiliary coordinates, _Unsigned reinterpretation or packed 64-bit integers."
+    "boundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. Integers with _Unsigned become unsigned. Set coordinates instead to keep stored samples with their coordinates, units, fill marker and map position. No calendar conversion, projection, auxiliary coordinates or packed 64-bit integers."
   },
   {
     "id": "purejsimage/nexus",
@@ -909,7 +825,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ndpi",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Hamamatsu NDPI",
     "packageExport": "purejsimage/scientific/readers/ndpi",
     "extensions": [
@@ -1110,7 +1026,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/scn",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Leica SCN",
     "packageExport": "purejsimage/scientific/readers/scn",
     "extensions": [
@@ -1129,7 +1045,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/pds4",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NASA PDS4",
     "packageExport": "purejsimage/scientific/readers/pds4",
     "extensions": [
@@ -1169,7 +1085,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/flir",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "FLIR radiometric JPEG",
     "packageExport": "purejsimage/scientific/readers/flir",
     "extensions": [
@@ -1284,7 +1200,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/philips-tiff",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Philips TIFF",
     "packageExport": "purejsimage/scientific/readers/philips-tiff",
     "extensions": [
@@ -1363,7 +1279,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/odim-h5",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "ODIM_H5 radar",
     "packageExport": "purejsimage/scientific/readers/odim-h5",
     "extensions": [
@@ -1586,7 +1502,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nanoscope",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Bruker NanoScope raw images",
     "packageExport": "purejsimage/scientific/readers/nanoscope",
     "extensions": [
@@ -1721,7 +1637,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/pds3",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NASA PDS3",
     "packageExport": "purejsimage/scientific/readers/pds3",
     "extensions": [
@@ -1802,7 +1718,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nid",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Nanosurf NID",
     "packageExport": "purejsimage/scientific/readers/nid",
     "extensions": [
@@ -1854,7 +1770,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. No inferred physical calibration or group listing. Shares the Zarr chunk and shard decoders."
+    "boundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group, or arrayPaths: 'listed' for the numeric arrays that a group lists. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. Set coordinates for the coordinate arrays, units, missing value and CF grid mapping of the group. No other calibration. Shares the Zarr chunk and shard decoders."
   },
   {
     "id": "purejsimage/metropro",
@@ -1921,7 +1837,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/isis3",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "USGS ISIS3",
     "packageExport": "purejsimage/scientific/readers/isis3",
     "extensions": [
@@ -2015,7 +1931,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ventana",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Ventana BIF",
     "packageExport": "purejsimage/scientific/readers/ventana",
     "extensions": [
@@ -2034,7 +1950,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/mirax",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "MIRAX MRXS",
     "packageExport": "purejsimage/scientific/readers/mirax",
     "extensions": [
@@ -2358,7 +2274,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/hamamatsu-img",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Hamamatsu streak camera IMG",
     "packageExport": "purejsimage/scientific/readers/hamamatsu-img",
     "extensions": [
@@ -2521,7 +2437,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/frt",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "FRT MicroProf",
     "packageExport": "purejsimage/scientific/readers/frt",
     "extensions": [
@@ -2575,7 +2491,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/opd",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Wyko OPD",
     "packageExport": "purejsimage/scientific/readers/opd",
     "extensions": [
@@ -2728,7 +2644,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/datx",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Zygo DATX",
     "packageExport": "purejsimage/scientific/readers/datx",
     "extensions": [
@@ -2742,7 +2658,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "surface"
     ],
     "directRangeReads": true,
-    "boundary": "Read a single double precision Zygo DATX surface in /Data/Surface. Return stored values, including any invalid-value sentinel, with indexed axes. No unit conversion or mask."
+    "boundary": "Read a single double precision Zygo DATX surface in /Data/Surface. Return stored heights in the unit of the file. The No Data value marks heights that were not measured. Lateral Resolution gives the pixel size in meters."
   },
   {
     "id": "purejsimage/lext",
@@ -2790,147 +2706,3 @@ export const generatedScientificBrowserReaderCatalog = Object.freeze(
     datasetKinds: Object.freeze(entry.datasetKinds),
   })),
 )
-
-export const importGeneratedScientificReaderModule = (id: string): Promise<unknown> => {
-  switch (id) {
-    case "purejsimage/gsf": return import('./readers/gsf.ts')
-    case "purejsimage/nanonis-sxm": return import('./readers/nanonis-sxm.ts')
-    case "purejsimage/igor-binary-wave": return import('./readers/igor-binary-wave.ts')
-    case "purejsimage/digital-surf": return import('./readers/digital-surf.ts')
-    case "purejsimage/x3p": return import('./readers/x3p.ts')
-    case "purejsimage/envi": return import('./readers/envi.ts')
-    case "purejsimage/fits": return import('./readers/fits.ts')
-    case "purejsimage/asdf": return import('./readers/asdf.ts')
-    case "purejsimage/xisf": return import('./readers/xisf.ts')
-    case "purejsimage/astro-zarr": return import('./readers/astro-zarr.ts')
-    case "purejsimage/mrc": return import('./readers/mrc.ts')
-    case "purejsimage/cbf": return import('./readers/cbf.ts')
-    case "purejsimage/png": return import('./readers/png.ts')
-    case "purejsimage/jpeg": return import('./readers/jpeg.ts')
-    case "purejsimage/webp": return import('./readers/webp.ts')
-    case "purejsimage/bmp": return import('./readers/bmp.ts')
-    case "purejsimage/jp2": return import('./readers/jp2.ts')
-    case "purejsimage/tiff": return import('./readers/tiff.ts')
-    case "purejsimage/ome-tiff": return import('./readers/ome-tiff.ts')
-    case "purejsimage/ome-zarr": return import('./readers/ome-zarr.ts')
-    case "purejsimage/aperio-svs": return import('./readers/aperio-svs.ts')
-    case "purejsimage/digital-micrograph": return import('./readers/digital-micrograph.ts')
-    case "purejsimage/tia-ser": return import('./readers/tia-ser.ts')
-    case "purejsimage/tia-emi": return import('./readers/tia-emi.ts')
-    case "purejsimage/ncem-emd": return import('./readers/ncem-emd.ts')
-    case "purejsimage/velox-emd": return import('./readers/velox-emd.ts')
-    case "purejsimage/rpl": return import('./readers/rpl.ts')
-    case "purejsimage/emsa": return import('./readers/emsa.ts')
-    case "purejsimage/nrrd": return import('./readers/nrrd.ts')
-    case "purejsimage/meta-image": return import('./readers/meta-image.ts')
-    case "purejsimage/nifti": return import('./readers/nifti.ts')
-    case "purejsimage/dicom": return import('./readers/dicom.ts')
-    case "purejsimage/hdf5": return import('./readers/hdf5.ts')
-    case "purejsimage/npz": return import('./readers/npz.ts')
-    case "purejsimage/ims": return import('./readers/ims.ts')
-    case "purejsimage/lif": return import('./readers/lif.ts')
-    case "purejsimage/nd2": return import('./readers/nd2.ts')
-    case "purejsimage/czi": return import('./readers/czi.ts')
-    case "purejsimage/netcdf4": return import('./readers/netcdf4.ts')
-    case "purejsimage/nexus": return import('./readers/nexus.ts')
-    case "purejsimage/ndpi": return import('./readers/ndpi.ts')
-    case "purejsimage/bdv": return import('./readers/bdv.ts')
-    case "purejsimage/mat": return import('./readers/mat.ts')
-    case "purejsimage/delmic": return import('./readers/delmic.ts')
-    case "purejsimage/tofwerk": return import('./readers/tofwerk.ts')
-    case "purejsimage/hspy": return import('./readers/hspy.ts')
-    case "purejsimage/zspy": return import('./readers/zspy.ts')
-    case "purejsimage/imzml": return import('./readers/imzml.ts')
-    case "purejsimage/nanonis-3ds": return import('./readers/nanonis-3ds.ts')
-    case "purejsimage/lsm": return import('./readers/lsm.ts')
-    case "purejsimage/scn": return import('./readers/scn.ts')
-    case "purejsimage/pds4": return import('./readers/pds4.ts')
-    case "purejsimage/eiger": return import('./readers/eiger.ts')
-    case "purejsimage/flir": return import('./readers/flir.ts')
-    case "purejsimage/edf": return import('./readers/edf.ts')
-    case "purejsimage/smv": return import('./readers/smv.ts')
-    case "purejsimage/sdt": return import('./readers/sdt.ts')
-    case "purejsimage/scanimage": return import('./readers/scanimage.ts')
-    case "purejsimage/h5oina": return import('./readers/h5oina.ts')
-    case "purejsimage/philips-tiff": return import('./readers/philips-tiff.ts')
-    case "purejsimage/mgh": return import('./readers/mgh.ts')
-    case "purejsimage/spe": return import('./readers/spe.ts')
-    case "purejsimage/ptu": return import('./readers/ptu.ts')
-    case "purejsimage/odim-h5": return import('./readers/odim-h5.ts')
-    case "purejsimage/mat5": return import('./readers/mat5.ts')
-    case "purejsimage/sif": return import('./readers/sif.ts')
-    case "purejsimage/afni": return import('./readers/afni.ts')
-    case "purejsimage/minc2": return import('./readers/minc2.ts')
-    case "purejsimage/chgcar": return import('./readers/chgcar.ts')
-    case "purejsimage/xsf": return import('./readers/xsf.ts')
-    case "purejsimage/opendx": return import('./readers/opendx.ts')
-    case "purejsimage/vti": return import('./readers/vti.ts')
-    case "purejsimage/par-rec": return import('./readers/par-rec.ts')
-    case "purejsimage/ebsp": return import('./readers/ebsp.ts')
-    case "purejsimage/gwy": return import('./readers/gwy.ts')
-    case "purejsimage/nanoscope": return import('./readers/nanoscope.ts')
-    case "purejsimage/micro-manager": return import('./readers/micro-manager.ts')
-    case "purejsimage/segy": return import('./readers/segy.ts')
-    case "purejsimage/n5": return import('./readers/n5.ts')
-    case "purejsimage/neuroglancer": return import('./readers/neuroglancer.ts')
-    case "purejsimage/dv": return import('./readers/dv.ts')
-    case "purejsimage/evt3": return import('./readers/evt3.ts')
-    case "purejsimage/pds3": return import('./readers/pds3.ts')
-    case "purejsimage/grib2": return import('./readers/grib2.ts')
-    case "purejsimage/vicar": return import('./readers/vicar.ts')
-    case "purejsimage/dsn6": return import('./readers/dsn6.ts')
-    case "purejsimage/nid": return import('./readers/nid.ts')
-    case "purejsimage/jpk": return import('./readers/jpk.ts')
-    case "purejsimage/zarr": return import('./readers/zarr.ts')
-    case "purejsimage/metropro": return import('./readers/metropro.ts')
-    case "purejsimage/mar345": return import('./readers/mar345.ts')
-    case "purejsimage/sfrm": return import('./readers/sfrm.ts')
-    case "purejsimage/isis3": return import('./readers/isis3.ts')
-    case "purejsimage/nexrad-level2": return import('./readers/nexrad-level2.ts')
-    case "purejsimage/oir": return import('./readers/oir.ts')
-    case "purejsimage/eer": return import('./readers/eer.ts')
-    case "purejsimage/sentinel1": return import('./readers/sentinel1.ts')
-    case "purejsimage/ventana": return import('./readers/ventana.ts')
-    case "purejsimage/mirax": return import('./readers/mirax.ts')
-    case "purejsimage/wdf": return import('./readers/wdf.ts')
-    case "purejsimage/empad": return import('./readers/empad.ts')
-    case "purejsimage/gaussian-cube": return import('./readers/gaussian-cube.ts')
-    case "purejsimage/edax": return import('./readers/edax.ts')
-    case "purejsimage/mla-xpoints": return import('./readers/mla-xpoints.ts')
-    case "purejsimage/bcf": return import('./readers/bcf.ts')
-    case "purejsimage/npy": return import('./readers/npy.ts')
-    case "purejsimage/blockfile": return import('./readers/blockfile.ts')
-    case "purejsimage/mib": return import('./readers/mib.ts')
-    case "purejsimage/ebsd-text": return import('./readers/ebsd-text.ts')
-    case "purejsimage/jobin-yvon": return import('./readers/jobin-yvon.ts')
-    case "purejsimage/trivista": return import('./readers/trivista.ts')
-    case "purejsimage/spx": return import('./readers/spx.ts')
-    case "purejsimage/elid": return import('./readers/elid.ts')
-    case "purejsimage/semper": return import('./readers/semper.ts')
-    case "purejsimage/tvips": return import('./readers/tvips.ts')
-    case "purejsimage/hamamatsu-img": return import('./readers/hamamatsu-img.ts')
-    case "purejsimage/kcd": return import('./readers/kcd.ts')
-    case "purejsimage/ge-detector": return import('./readers/ge-detector.ts')
-    case "purejsimage/fit2d": return import('./readers/fit2d.ts')
-    case "purejsimage/fit2d-mask": return import('./readers/fit2d-mask.ts')
-    case "purejsimage/mpa": return import('./readers/mpa.ts')
-    case "purejsimage/panta-rhei": return import('./readers/panta-rhei.ts')
-    case "purejsimage/al3d": return import('./readers/al3d.ts')
-    case "purejsimage/bcrf": return import('./readers/bcrf.ts')
-    case "purejsimage/frt": return import('./readers/frt.ts')
-    case "purejsimage/mdt": return import('./readers/mdt.ts')
-    case "purejsimage/mi": return import('./readers/mi.ts')
-    case "purejsimage/opd": return import('./readers/opd.ts')
-    case "purejsimage/plu": return import('./readers/plu.ts')
-    case "purejsimage/plux": return import('./readers/plux.ts')
-    case "purejsimage/vk": return import('./readers/vk.ts')
-    case "purejsimage/sdf": return import('./readers/sdf.ts')
-    case "purejsimage/minc1": return import('./readers/minc1.ts')
-    case "purejsimage/arina": return import('./readers/arina.ts')
-    case "purejsimage/grib1": return import('./readers/grib1.ts')
-    case "purejsimage/datx": return import('./readers/datx.ts')
-    case "purejsimage/lext": return import('./readers/lext.ts')
-    case "purejsimage/opdx": return import('./readers/opdx.ts')
-    default: return Promise.reject(new Error(`Unknown generated scientific reader ${id}`))
-  }
-}

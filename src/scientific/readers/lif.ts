@@ -9,9 +9,17 @@ import {
   type ScientificAxisDescriptor,
   type ScientificDataset,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
-import { checkExtent, indexAxis, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
+import {
+  checkExtent,
+  checkFileExtent,
+  indexAxis,
+  microscopyLimits,
+  uint64,
+  viewOf,
+} from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
 
 export const lifReaderDescriptor = Object.freeze({
@@ -188,8 +196,13 @@ const lifDataset = (
   const format = { sampleType: type, channels: 1, planar: false }
   const dx = strides[0] ?? 0
   const dy = strides[1] ?? 0
+  const tile = [axes[0]?.length ?? 0, 1] as const
+  const counts = storageCounter()
+  // Otherwise the samples of one row lie between those of other rows.
+  const separate = dy >= (tile[0] - 1) * dx + bytes
   return {
     descriptor,
+    storage: { counts, plane: async () => (separate ? { tile, forward: false } : undefined) },
     async *readPlane(request) {
       const { x, y, width, height, fixedIndices, signal } = normalizeScientificPlaneReadRequest(
         descriptor,
@@ -227,6 +240,7 @@ const lifDataset = (
             for (let k = 1; k <= bytes; k++) data[target++] = input[end - k] ?? 0
           }
         }
+        counts.tiles += count
         yield { x, y: y + row, width, height: count, stride, format, data }
       }
     },
@@ -278,7 +292,7 @@ export const lifReader: ScientificReader = Object.freeze({
       const id = decode(await readExactly(source, position + fields.length, bytes, context))
       if (!id || blocks.has(id)) throw invalidInput('Invalid or duplicate LIF memory identifier')
       const offset = position + fields.length + bytes
-      checkExtent(offset, size, source.size)
+      checkFileExtent(offset, size, source.size)
       blocks.set(id, { offset, size })
       position = offset + size
     }

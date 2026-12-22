@@ -1,4 +1,4 @@
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { ScientificOpenContext } from '../../scientific/reader.ts'
 import { readExactly } from '../../source.ts'
 import type { GeoAffineTransform } from '../contracts.ts'
@@ -199,6 +199,7 @@ export async function nitfImages(context: ScientificOpenContext) {
   const size = prefix.integer(12),
     header = prefix.integer(6),
     count = prefix.integer(3)
+  checkFileEnd(size, source.size)
   if (size !== source.size || header < 363 || header > size)
     throw invalidInput('Invalid NITF file extent')
   if (!count || count > 64) throw unsupportedOperation('Expected one to 64 NITF images')

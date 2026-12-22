@@ -546,10 +546,10 @@ test('converts the supported primary image from an MPF JPEG', async ({ page }) =
   await expect(page.locator('#demo-source-badges')).toContainText('2 images')
   await expect(page.locator('#demo-controls')).toBeEnabled()
   await expect(page.locator('#demo-operation-status')).toContainText(
-    'conversion uses its supported primary image',
+    'more than one picture. Conversion uses the main one.',
   )
   await expect(page.locator('#demo-log-list')).toContainText(
-    'auxiliary images and gain maps are not preserved',
+    'JPEG holds 1 more picture, such as a gain map or a smaller size. Conversion uses the main one.',
   )
 
   await page.locator('#demo-output-format').selectOption('bmp')

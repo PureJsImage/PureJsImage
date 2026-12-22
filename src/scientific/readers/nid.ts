@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { bindImageSourceSignal, SourceReader } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -9,7 +9,7 @@ import { arrayDocument } from './shared.ts'
 
 export const nidReaderDescriptor = Object.freeze({
   id: 'purejsimage/nid',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Nanosurf NID',
   extensions: Object.freeze(['nid']),
   mediaTypes: Object.freeze(['application/x-nanosurf-nid']),
@@ -194,6 +194,7 @@ export const nidReader: ScientificReader = Object.freeze({
     if (width > 65536 || height > 65536) throw limitExceeded('NID dimensions exceed 65536')
     const ids = layout(root, sections)
     const planeBytes = width * height * 4
+    checkFileEnd(offset + planeBytes * ids.length * 2, source.size)
     if (offset + planeBytes * ids.length * 2 !== source.size)
       throw invalidInput('Invalid NID payload size')
     const datasets = []
@@ -233,7 +234,18 @@ export const nidReader: ScientificReader = Object.freeze({
           sourceSampleType: 'int32',
           sourceLittleEndian: true,
           axes: [axis(frame, 0, width, resourceId, name), axis(frame, 1, height, resourceId, name)],
-          components: [{ id: 'counts', kind: 'scalar', unit: 'counts', name: calibration.signal }],
+          components: [
+            {
+              id: 'counts',
+              kind: 'scalar',
+              conversion: {
+                scale: calibration.range / 2 ** 32,
+                offset: calibration.min + calibration.range / 2,
+                unit: calibration.unit,
+              },
+              name: calibration.signal,
+            },
+          ],
           metadata: {
             nid: {
               channel: id,

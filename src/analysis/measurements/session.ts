@@ -13,6 +13,7 @@ import { type ImageSource, withSourceSession } from '../../source.ts'
 import { AnalysisNodeExecutionError } from '../executor.ts'
 import type { AnalysisProjectV1 } from '../project.ts'
 import { dryRunMeasurement, executeMeasurement } from './graph.ts'
+import { identifyResources } from './identify.ts'
 import { inspectDocument } from './inspect.ts'
 import type { MeasurementArrays, MeasurementInspection, MeasurementPlan } from './model.ts'
 import {
@@ -22,7 +23,6 @@ import {
   parseMeasurementRequest,
 } from './request.ts'
 import {
-  identifyResources,
   type MeasurementLimits,
   type MeasurementReads,
   type MeasurementResource,

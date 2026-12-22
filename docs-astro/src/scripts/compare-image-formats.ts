@@ -138,9 +138,12 @@ export function startComparison() {
       const fail = () =>
         finish({ error: 'The comparison could not run. Try a smaller image or reload this page.' })
       try {
-        const task = new Worker(new URL('./compare-image-formats-worker.ts', import.meta.url), {
-          type: 'module',
-        })
+        const task = new Worker(
+          new URL('./compare-image-formats-worker-entry.ts', import.meta.url),
+          {
+            type: 'module',
+          },
+        )
         worker = task
         task.onmessage = (event: MessageEvent<ComparisonResult>) => {
           if (task === worker && isDedicatedWorkerMessage(event)) finish(event.data)

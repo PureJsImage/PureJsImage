@@ -1,7 +1,7 @@
 ---
-import { docsVersion, methodById, versionPath } from '../data/docs/catalog.ts'
 import ApiMethod from '../components/ApiMethod.astro'
 import RecipeCode from '../components/RecipeCode.astro'
+import { docsVersion, methodById, versionPath } from '../data/docs/catalog.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
 const thumbnail = `import { createImageLibrary } from 'purejsimage'
@@ -753,8 +753,9 @@ try {
   chromaSubsampling?: <span class="tok-string">'400'</span> | <span class="tok-string">'411'</span> | <span class="tok-string">'420'</span> | <span class="tok-string">'422'</span> | <span class="tok-string">'440'</span> | <span class="tok-string">'444'</span>
   codecProfile?: number
   frames?: number
+  auxiliaryImages?: number
 &#125;</code></pre></div>
-              <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset.</p>
+              <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset. A JPEG or ICO file always has one frame. <code>auxiliaryImages</code> counts the pictures that <code>frame</code> cannot select: the extra pictures of a JPEG, the gain map of an AVIF or JPEG XL file, or the smaller sizes of an icon. Use <a href="#entry-hdr"><code>purejsimage/hdr</code></a> to read a gain map.</p>
             </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="auto-orient">autoOrient()</ApiMethod>
@@ -1131,13 +1132,20 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
   | <span class="tok-string">'LIMIT_EXCEEDED'</span>
   | <span class="tok-string">'TRUNCATED_INPUT'</span>
   | <span class="tok-string">'UNSUPPORTED_FORMAT'</span>
-  | <span class="tok-string">'UNSUPPORTED_OPERATION'</span></code></pre></div>
+  | <span class="tok-string">'UNSUPPORTED_OPERATION'</span>
+  | <span class="tok-string">'CHOOSE_DATASET'</span>
+  | <span class="tok-string">'CHOOSE_PLANE'</span>
+  | <span class="tok-string">'CHOOSE_COMPONENT'</span>
+  | <span class="tok-string">'CHOOSE_READER'</span>
+  | <span class="tok-string">'NOT_AN_IMAGE'</span></code></pre></div>
           <div class="table-wrap"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
             <tr><td><code>INVALID_INPUT</code></td><td>Malformed image structure, invalid options, dimensions, or source contract.</td></tr>
             <tr><td><code>LIMIT_EXCEEDED</code></td><td>A configured input, dimension, frame, decoded-byte, or temporary-storage budget was exceeded.</td></tr>
             <tr><td><code>TRUNCATED_INPUT</code></td><td>The source ended before the codec could read required bytes or pixels.</td></tr>
             <tr><td><code>UNSUPPORTED_FORMAT</code></td><td>The format is unknown or its codec was not registered.</td></tr>
             <tr><td><code>UNSUPPORTED_OPERATION</code></td><td>The format is recognized, but the requested coding feature, decode subset, or encoder is not implemented.</td></tr>
+            <tr><td><code>CHOOSE_DATASET</code>, <code>CHOOSE_PLANE</code>, <code>CHOOSE_COMPONENT</code>, <code>CHOOSE_READER</code></td><td>Unreleased. <code>convert</code> found several images. The error lists the choices and suggests a recipe.</td></tr>
+            <tr><td><code>NOT_AN_IMAGE</code></td><td>Unreleased. <code>convert</code> opened the file, but it holds no image, such as a single spectrum.</td></tr>
           </tbody></table></div>
         </section>
 

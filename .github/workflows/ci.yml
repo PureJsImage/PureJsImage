@@ -53,6 +53,7 @@ jobs:
       smoke: ${{ steps.plan.outputs.smoke }}
       slow: ${{ steps.plan.outputs.slow }}
       slowShards: ${{ steps.plan.outputs.slowShards }}
+      slowTests: ${{ steps.plan.outputs.slowTests }}
       reused: ${{ steps.plan.outputs.reused }}
     steps:
       - uses: actions/checkout@v7
@@ -90,8 +91,8 @@ jobs:
         run: |
           # Catch stale package sizes without building and packing the library.
           if git diff --quiet "$BASE_SHA" HEAD -- benchmark/generated/package-metrics.json &&
-            [[ "$(git cat-file -s "$BASE_SHA:README.md")" != "$(git cat-file -s HEAD:README.md)" ]]; then
-            echo "::error::README size changed. Run npm run size and npm run documentation:write, then commit the generated files."
+            [[ "$(node scripts/ci-scope.ts --guide-bytes "$BASE_SHA")" != "$(node scripts/ci-scope.ts --guide-bytes HEAD)" ]]; then
+            echo "::error::The size of a packed guide changed. Run npm run size and npm run documentation:write, then commit the generated files."
             exit 1
           fi
           npm run capabilities:check
@@ -319,7 +320,12 @@ jobs:
         run: npm ci --workspaces=false
 
       - name: Run slow test tier
-        run: npm run test:slow -- --shard=${{ matrix.shard }} --maxWorkers=3
+        env:
+          TEST_FILES: ${{ needs.changes.outputs.slowTests }}
+        run: |
+          # Without names the whole tier runs.
+          read -ra files <<< "$TEST_FILES"
+          npm run test:slow -- --shard=${{ matrix.shard }} --maxWorkers=3 "${files[@]}"
 
   benchmark-lane-types:
     needs: changes

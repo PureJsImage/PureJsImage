@@ -1,13 +1,14 @@
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject, OperationValidationIssue } from '../operations/descriptor.ts'
 import { normalizeOperationJsonObject } from '../operations/descriptor.ts'
-import { createValueTypeDefinition, createValueTypeRegistry } from '../operations/registry.ts'
 import type { ValueTypeDefinition, ValueTypeRegistry } from '../operations/registry.ts'
+import { createValueTypeDefinition, createValueTypeRegistry } from '../operations/registry.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
   ScientificAxisIndex,
 } from '../scientific/dataset.ts'
+import { plainUnit } from '../units.ts'
 import { canonicalJson } from './canonical-json.ts'
 
 export const roiSchemaVersion = 1
@@ -136,6 +137,7 @@ const isRecord = (value: unknown): value is UnknownRecord =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
 class RoiValidationFailure extends Error {
+  override name = 'RoiValidationFailure'
   readonly code: OperationValidationIssue['code']
   readonly path: string
 
@@ -490,7 +492,7 @@ const parseRoi = (
     if (unit !== null && typeof unit !== 'string') {
       fail('invalid-type', `${path}/units/${index}`, 'Unit must be a string or null')
     }
-    if (unit !== expectedUnits[index]) {
+    if ((unit && plainUnit(unit)) !== expectedUnits[index]) {
       fail('invalid-value', `${path}/units/${index}`, 'ROI unit does not match axis calibration')
     }
   }
@@ -705,7 +707,7 @@ export const physicalToPixelPoint = (
   units: readonly [string | null, string | null],
 ): RoiPoint => {
   const expected = axisUnits(descriptor, axisIds)
-  if (units[0] !== expected[0] || units[1] !== expected[1]) {
+  if (units.some((unit, index) => (unit && plainUnit(unit)) !== expected[index])) {
     throw invalidInput('Physical ROI units do not exactly match axis units')
   }
   return Object.freeze({

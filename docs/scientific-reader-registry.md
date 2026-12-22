@@ -116,6 +116,20 @@ data files through the caller's companion resolver.
 Use the `ims`, `netcdf4` or `nexus` reader for Imaris pyramids, raw NetCDF-4 variables
 or named NXdata signals. The NeXus reader uses array indices for coordinates.
 
+### NetCDF-4 coordinates
+
+`createNetcdf4Reader({ coordinates: true })` keeps the stored samples and adds the
+coordinates, units and fill marker that the file declares. An axis whose
+coordinates cannot be used keeps its indices. `inspect` and `preview` use this
+option.
+
+For a packed variable, the component has `conversion: { scale, offset, unit }` in place
+of `unit`. The value is `sample * scale + offset`. For example, a stored 3383 in a GOES-16
+channel 13 file is 3383 * 0.06145332 + 89.62 = 297.5 K. Integers with
+`_Unsigned = "true"` have the unsigned sample type. A variable that names a CF grid
+mapping has a `spatialReference` in the unit of its coordinate system, which is meters for
+most projected maps.
+
 ### NetCDF-4 packed values
 
 The default `netcdf4Reader` preserves raw samples, including fill values.
@@ -134,7 +148,8 @@ The reader checks `_FillValue`, `missing_value`, `valid_range`, `valid_min` and
 `valid_max` before applying `raw * scale_factor + add_offset`. It returns decoded
 samples as float64 with NaN for masked values. For example, a raw value of 10 with
 scale 0.5 and offset 273.15 becomes 278.15 K. A declared fill value stays missing.
-Packed 64-bit integers, `_Unsigned` conversion, auxiliary coordinates, projections
+With `_Unsigned = "true"`, samples, markers and limits are read as unsigned numbers.
+Packed 64-bit integers, auxiliary coordinates, projections
 and calendar conversion are outside this mode.
 
 ### MATLAB and BigDataViewer
@@ -180,10 +195,10 @@ Read a spot spectrum with `readSeries`. For the temporal spectrum in
 `odemis.h5`, display `['wavelength', 'time']` and fix X and Y. At X = 1, Y = 0,
 the three wavelengths starting at index 1 give 17, 29 and 41 at time index 1.
 
-Wavelengths use metres and times use seconds. An angle scale with missing
+Wavelengths use meters and times use seconds. An angle scale with missing
 values uses detector indices for the whole axis. Ordinary image pixels also use
 indices. For angle-resolved scans the reader groups detector images by
-polarization, then orders the stage positions in metres by increasing X and
+polarization, then orders the stage positions in meters by increasing X and
 decreasing Y. Each polarization must form a complete rectangular grid with
 one image per position. Read the detector plane with `['angle-a', 'angle-b']`.
 
@@ -373,10 +388,22 @@ one byte per selected detector pixel, up to 16,777,216 pixels.
 Select a folder in **All package readers** to retain chunk paths. For an N5
 dataset choose the folder containing `attributes.json`. For Neuroglancer
 precomputed choose the folder containing `info`. Both examples in the fixture
-directory have a clipped chunk on the right edge. An absent N5 block gives zero.
+directory have a clipped chunk on the right edge. An N5 block that is absent from its
+store gives zero.
 An absent raw Neuroglancer chunk fails the read.
 
+Metadata without its chunks is an error, not an empty picture. The message names
+the first chunk that is missing. An absent Zarr chunk has the declared fill value
+when its folder is there. A custom companion resolver can report what it holds with
+`storeContent()`. Without that method, readers treat an absent chunk as unwritten.
+
 For a generic Zarr array, choose the folder with `zarr.json` or `.zarray`.
+`inspect`, `preview` and `convert` also open a group and list its numeric arrays. In code, use
+`createZarrReader({ arrayPaths: 'listed', coordinates: true })`. The arrays come from the
+consolidated metadata, or from the folders of a local store. `coordinates` adds the coordinate
+arrays, units, missing value and CF grid mapping of the group. Arrays that are listed but have no
+metadata in the store are named in `metadata.missingArrays`. A single value, such as `crs`, is
+no image and is left out.
 Select two display axes and fix the other indices. WebKit may leave hidden
 files out of a folder selection. If the primary file list shows only chunks,
 use **Add hidden Zarr v2 files** to supply `.zarray` and any `.zattrs` together
@@ -755,6 +782,11 @@ console.log(status, axis.coordinates, axis.unit, axis.calibration?.locator)
 Reader-opened datasets also carry a `ScientificDatasetIdentity` containing the reader ID/version,
 stable dataset ID, and every resource identity. The planner recognizes it automatically. Synthetic
 or application-created datasets still require an explicit semantic identity.
+
+The version of a reader goes up when a file that the last release opened now gives other samples,
+components, coordinates, no-data values or another place under the same dataset ID. Stored results
+then no longer match, and should be computed again. A new kind of file, another error or another
+spelling of a unit does not raise it.
 
 See [ScientificDataset in 0.10](migration/0.10-scientific.md) for ordinary
 X/Y, OME axes, arbitrary-rank FITS, EELS, and 4D-STEM mappings.

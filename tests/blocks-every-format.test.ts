@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest'
-import { open, type Program, run } from '../src/blocks/index.ts'
+import { describe, expect, it } from 'vitest'
+import { openImage, type Program, run } from '../src/blocks/index.ts'
 import { inspect } from '../src/inspect/index.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../src/raster.ts'
 import { everyFormat, type OpenedSample } from './support/every-format.ts'
+import { fileFacts } from './support/programs/file-facts.ts'
 
 // tests/analysis-every-format.test.ts checks that this list has every reader and codec.
 // A new one must give an image here, or have its reason below.
@@ -29,6 +30,9 @@ const noImage: Readonly<Record<string, { reason: string; message: string }>> = {
 async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
   if (!displayAxes) throw Error('The sample has no plane')
   const { axes, components, sampleType, noDataValue, spatialReference } = dataset.descriptor
+  const { otherNoDataValues = [], validRange, noDataRange } = dataset.descriptor
+  const [lowest, highest] = validRange ?? [-Infinity, Infinity]
+  const [from, through] = noDataRange ?? [Infinity, -Infinity]
   const { noData } = spatialReference ?? {}
   const [width = 0, height = 0] = displayAxes.map((id) => axes.find((a) => a.id === id)?.length)
   const channels = components.length
@@ -36,7 +40,11 @@ async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
   const valid = values.map(() => false)
   const bytes = rasterSampleBytes(sampleType)
   const missing = components.map((_, c) =>
-    [noDataValue, noData?.kind === 'scalar' ? noData.value : noData?.values[c]]
+    [
+      noDataValue,
+      noData?.kind === 'scalar' ? noData.value : noData?.values[c],
+      ...otherNoDataValues,
+    ]
       .filter((marker) => marker !== undefined)
       .map((marker) => (sampleType === 'float32' ? Math.fround(Number(marker)) : Number(marker))),
   )
@@ -52,7 +60,12 @@ async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
           const value = sample(view, at, sampleType)
           const to = ((block.y + y) * width + block.x + x) * channels + c
           values[to] = value
-          valid[to] = Number.isFinite(value) && !missing[c]?.includes(value)
+          valid[to] =
+            Number.isFinite(value) &&
+            !missing[c]?.includes(value) &&
+            value >= lowest &&
+            value <= highest &&
+            !(value >= from && value <= through)
         }
     block.release?.()
   }
@@ -129,7 +142,9 @@ it.each(everyFormat)('$id', async (item) => {
   }
   const exception = noImage[item.id]
   if (exception) {
-    await expect(open(primary.source, files), exception.reason).rejects.toThrow(exception.message)
+    await expect(openImage(primary.source, files), exception.reason).rejects.toThrow(
+      exception.message,
+    )
     return
   }
 
@@ -149,15 +164,35 @@ it.each(everyFormat)('$id', async (item) => {
     const [across, down] = direct.displayAxes ?? ['', '']
     const others = direct.fixedIndices.map(({ axisId, index }) => [name(axisId), index] as const)
     const picture = shown?.operations.every((operation) => operation === 'preview')
-    const image = await open(primary.source, {
+    const choice = {
       ...files,
       ...(picture
         ? {}
         : {
             dataset: direct.index,
-            axes: [name(across), name(down)],
+            axes: [name(across), name(down)] as const,
             ...(others.length ? { at: Object.fromEntries(others) } : {}),
           }),
+    }
+    // Without `stored`, a file with a scale gives the values that its numbers stand for.
+    const { components, sampleType } = direct.dataset.descriptor
+    const scaled = components.some(
+      ({ conversion: { scale, offset } = { scale: 1, offset: 0 } }) => scale !== 1 || offset !== 0,
+    )
+    if (scaled) {
+      const described = await openImage(primary.source, choice).pixels()
+      const narrow = /^(?:u?int(?:8|16)|float(?:16|32))$/u.test(sampleType)
+      expect(described.sampleType).toBe(narrow ? 'float32' : 'float64')
+      const expected = values.map((value, i) => {
+        const { scale = 1, offset = 0 } = components[i % channels]?.conversion ?? {}
+        const made = valid[i] ? value * scale + offset : Number.NaN
+        return narrow ? Math.fround(made) : made
+      })
+      expect(Array.from(described.data, Number)).toEqual(expected)
+    }
+    const image = await openImage(primary.source, {
+      ...choice,
+      ...(scaled ? { stored: true } : {}),
     })
     const pixels = await image.pixels()
     expect(pixels).toMatchObject({ width, height })
@@ -173,7 +208,7 @@ it.each(everyFormat)('$id', async (item) => {
     if (!color && !single)
       await expect(image.statistics().table()).rejects.toThrow('Set "component" to one of: 0 (')
     const component = color || single ? 0 : channels - 1
-    const choice = color || single ? {} : { component }
+    const channel = color || single ? {} : { component }
     const samples = Array.from({ length: width * height }, (_, i) => {
       const at = i * channels
       const [first, green, blue] = [0, 1, 2].map((c) => values[at + component + c] ?? Number.NaN)
@@ -188,13 +223,13 @@ it.each(everyFormat)('$id', async (item) => {
     const maximum = usable.reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY)
     const mean = usable.reduce((a, b) => a + b, 0) / usable.length
     const squares = usable.reduce((a, b) => a + (b - mean) ** 2, 0) / usable.length
-    const row = (await image.statistics(choice).table()).row(0)
+    const row = (await image.statistics(channel).table()).row(0)
     expect(row).toMatchObject({
       count: width * height,
       finiteCount: usable.length,
       invalidCount: width * height - usable.length,
-      minimum,
-      maximum,
+      min: minimum,
+      max: maximum,
     })
     const near = Math.max(1e-12, Math.abs(maximum), Math.abs(minimum)) * 1e-9
     expect(Math.abs((row.mean ?? Number.NaN) - mean)).toBeLessThan(near)
@@ -204,9 +239,9 @@ it.each(everyFormat)('$id', async (item) => {
 
     const middle = minimum / 2 + maximum / 2
     const mask = samples.map((value) => value > middle)
-    const chain = image.threshold({ above: middle, ...choice }).objects()
+    const chain = image.threshold({ above: middle, ...channel }).objects()
     const table = await chain.table()
-    const found = table.rows().map((o) => [o.x, o.y, o.width, o.height, o.pixelCount].join())
+    const found = table.rows().map((o) => [o.x, o.y, o.width, o.height, o.area].join())
     expect(found.sort()).toEqual(groups(mask, width, height))
 
     const program: Program = JSON.parse(JSON.stringify(chain))
@@ -217,3 +252,6 @@ it.each(everyFormat)('$id', async (item) => {
     await direct.close()
   }
 })
+
+// Reuse the codecs loaded for the format checks.
+describe('measurements and pictures', fileFacts)

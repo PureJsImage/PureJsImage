@@ -1,8 +1,12 @@
 # Blocks: image operations that all fit together
 
-Status: approved, 21 December 2026. The connector and six blocks are built and unreleased. See
+Status: approved, 21 December 2026. The connector and its blocks are built and unreleased. See
 [What is built](#what-is-built). The measurements under "What the prototype showed" come from a
 throwaway prototype on `f0e0b883`, one local run each.
+
+The approved [next cycle](image-programs.md) builds on this page and lists the points it changes.
+Two of them are done. Blocks run on an engine of their own instead of the analysis graph, and
+`open` is now `openImage`.
 
 ## Goal
 
@@ -11,11 +15,11 @@ without writing glue. `inspect` says what a file is. [`convert`](convert.md) han
 conversions. Blocks cover everything else.
 
 ```js
-import { open } from 'purejsimage/blocks'
+import { openImage } from 'purejsimage'
 
-const cells = (await open(file))
+const cells = openImage(file)
   .region({ x: 136000, y: 52000, width: 1536, height: 1024 })
-  .threshold({ below: 'auto' })
+  .threshold({ below: 'otsu' })
   .split()
   .objects()
 
@@ -53,7 +57,7 @@ operations we already have.
 | Photos and scientific files open as different types. A JPEG is refused: "A numeric operation needs a native dataset" | One image type for every file |
 | JPEG, PNG, WebP, TIFF and JP2 have an adapter to the scientific type. GIF, AVIF and JPEG XL do not | Every codec gets one |
 | A 24 MP JPEG takes 20 s. One decode takes 0.9 s, but the photo is decoded again for each of 384 tiles | Read formats without random access once, in order |
-| Every step repeats `displayAxes` and `fixedIndices`, and they change after a slice | Choose the plane once, in `open` |
+| Every step repeats `displayAxes` and `fixedIndices`, and they change after a slice | Choose the plane once, in `openImage` |
 | Pixel positions after a crop count from the crop, so they cannot be used as the next `region` | Positions always count from the source image |
 | No operation draws a result. Outlines took about 25 lines by hand | Drawing results is a block |
 | The error says "node s4 failed" and hides the cause | Errors name the step, the cause and a fix |
@@ -140,29 +144,25 @@ FFT comes after this set.
 
 ## What is built
 
-`purejsimage/blocks` and `purejsimage/blocks/node` have `open`, `run`, `defineBlock`,
-`describeBlocks` and the blocks `region`, `gray`, `blur`, `threshold`, `objects`, `statistics` and
-`outline`. The [blocks guide](../blocks.md) describes them. The other blocks, the
-`purejsimage run` command and the MCP package on this page do not exist yet. Neither do
-`split()` and `threshold({ below: 'auto' })` from the first example.
+`openImage` and `run` come from `purejsimage` and `purejsimage/blocks`. `purejsimage/blocks` also has
+`defineBlock` and `describeBlocks`. The [block reference](../block-reference.md) lists the blocks. The
+`purejsimage run` command and the MCP package on this page do not exist yet.
 
-The four prototype files give the same counts through the public API with no special cases. The
-prototype measured the red component, so the two color files need `component: 0` for that. Counting
-objects in a 24 MP color JPEG takes 2.8 s with about 210 MiB of peak process memory. That meets the
-stage 1 target.
+`src/engine/` plans a job before it reads pixels, and then runs it. It knows no block and no file
+format. `src/blocks/` holds the blocks, one folder each, and opens the files. The analysis graph in
+`src/analysis/` stays for its other users.
+
+- Results that are asked for together share their steps and their passes over the file.
+- The memory of a job is known before it starts. A result that does not fit is refused then. The
+  others run, in several groups when they do not fit together.
+- Tests compare the tiles that a plan names with the tiles that the reader decodes, on random
+  programs and every format.
 
 These points differ from the design or are still open:
 
-- A program made only of photo steps also runs on the analysis graph. The three blocks that would
-  need the existing pipeline, `resize`, `rotate` and `flip`, are not built. Decide this again when
-  they are.
-- Blur is slow on large photos. At 24 MP it took 6.5 s with sigma 1 and about 60 s with sigma 20.
-- `look()` on a 24 MP photo takes about 8 s.
-- `maxBytes` lowers the quality but cannot make a picture smaller, because there is no `resize`.
-- Without `component`, color images are measured in gray. Images with several other values per pixel
-  need a choice, and `look()` names the one that was used.
-- Each result opens the file again. One call that returns the table, the outline and the picture
-  together would save that work on large files.
+- `maxBytes` lowers the quality of a file. It never makes the picture smaller. Add `resize` for that.
+- Without `component`, color images are measured in gray, and the report says so. Images with
+  several other values per pixel need a choice.
 - Tables give positions in pixels and in the physical unit of the file. They have no map
   coordinate columns.
 
@@ -213,10 +213,10 @@ the 24 MP photo takes less than 3 seconds.
 
 ## Approved decisions
 
-1. **One engine for blocks.** Blocks run on the analysis graph, and a program made only of photo
-   steps uses the existing pipeline. This replaces the rule in the
-   [platform plan](application-platform.md) that saved analysis graphs cannot run image pipeline
-   stages.
+1. **One engine for blocks.** Approved as "blocks run on the analysis graph". The
+   [next cycle](image-programs.md) replaced it: every block runs on the engine in `src/engine/`.
+   Saved analysis graphs still cannot run image pipeline stages, as the
+   [platform plan](application-platform.md) says.
 2. **Alignment and splitting objects are no longer deferred.** `ROADMAP.md` had deferred
    registration and segmentation. The prototype could not count touching cells without splitting.
 3. **Test tasks before the full set.** The connector and the tasks come first, and the results

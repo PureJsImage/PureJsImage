@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/colors.tif",
+    "bytes": 32822,
+    "sha256": "a3a8287c73704fc2d62759589bde5e7a10f6b36acf88ca5966556a0b3b70c39a"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "SciPy 1.18.1, scikit-image 0.26.0, astropy 8.0.3",
+    "script": "scripts/program-checks/make.py"
+  },
+  "checks": [
+    {
+      "name": "gray",
+      "open": {},
+      "steps": [{ "gray": {} }],
+      "expect": {
+        "width": 90,
+        "height": 70,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [46581.0] },
+          { "at": [89, 0], "values": [33734.0] },
+          { "at": [45, 35], "values": [29733.0] },
+          { "at": [30, 69], "values": [22210.0] },
+          { "at": [89, 69], "values": [25797.0] }
+        ],
+        "parts": [
+          [414, 15850570.0],
+          [396, 12165703.0],
+          [414, 8815866.0],
+          [396, 11594370.0],
+          [391, 7663530.0],
+          [374, 10644524.0],
+          [391, 15514310.0],
+          [374, 14159523.0],
+          [414, 16139404.0],
+          [396, 12803478.0],
+          [414, 9450707.0],
+          [396, 8467264.0],
+          [391, 6549331.0],
+          [374, 10445819.0],
+          [391, 16740450.0],
+          [374, 12269404.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    },
+    {
+      "name": "green-measure",
+      "open": {},
+      "steps": [
+        { "region": { "x": 13, "y": 8, "width": 51, "height": 40 } },
+        { "statistics": { "component": 1 } }
+      ],
+      "expect": {
+        "rowCount": 1,
+        "columns": ["count", "finiteCount", "min", "max", "mean", "populationStandardDeviation"],
+        "rows": [[2040.0, 2040.0, 4891.0, 55205.0, 30114.258823529413, 12221.777635725828]]
+      },
+      "tolerance": { "value": 5.5688000000000006e-5, "mean": 5.5688000000000006e-5, "share": 0 }
+    },
+    {
+      "name": "gray-count",
+      "open": {},
+      "steps": [{ "threshold": { "above": 35401.5 } }, { "objects": {} }],
+      "expect": {
+        "rowCount": 4,
+        "totalArea": 1915.0,
+        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
+        "rows": [
+          [43, 13, 45, 19, 683.0, 66.12664714494876, 23.03001464128843],
+          [40, 55, 40, 15, 511.0, 58.989236790606654, 63.38649706457926],
+          [0, 37, 31, 16, 391.0, 13.630434782608695, 44.088235294117645],
+          [0, 0, 32, 11, 330.0, 15.593939393939394, 5.221212121212122]
+        ]
+      },
+      "tolerance": { "value": 1e-6, "mean": 1e-6, "share": 0 }
+    }
+  ]
+}

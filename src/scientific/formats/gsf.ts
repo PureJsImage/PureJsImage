@@ -1,6 +1,11 @@
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
-import { defaultOutputBytes, resolveLimits, validateImageDimensions } from '../../limits.ts'
+import {
+  defaultOutputBytes,
+  resolveDeclaredLimits,
+  resolveLimits,
+  validateImageDimensions,
+} from '../../limits.ts'
 import type { RasterBlock } from '../../raster.ts'
 import {
   BufferedSource,
@@ -9,6 +14,7 @@ import {
   type ImageSource,
   readExactly,
 } from '../../source.ts'
+import type { ScientificPlaneStorage } from '../dataset.ts'
 import type {
   MultidimensionalRasterDataset,
   PhysicalPixelSize,
@@ -277,6 +283,10 @@ class GsfRasterDataset implements GsfDataset {
     this.originY = physical(y, header.xyUnit)
   }
 
+  async storage(): Promise<ScientificPlaneStorage> {
+    return { tile: [this.sizeX, 1], forward: false }
+  }
+
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
     const region = validatePlaneRequest(request, this.sizeX, this.sizeY)
     for (let localY = 0; localY < region.height; localY += this.#rowsPerBlock) {
@@ -298,6 +308,7 @@ class GsfRasterDataset implements GsfDataset {
           outputView.setFloat32(row * rowBytes + offset, inputView.getFloat32(offset, true), false)
         }
       }
+      if (request.counter) request.counter.tiles += blockHeight
       yield {
         x: region.x,
         y: region.y + localY,
@@ -316,7 +327,7 @@ export const openGsf = async (
   input: ImageInput,
   options: Readonly<GsfOpenOptions> = {},
 ): Promise<GsfDataset> => {
-  const limits = resolveLimits(options)
+  const limits = resolveDeclaredLimits(options)
   const maxHeaderBytes = positiveIntegerOption(
     'maxHeaderBytes',
     options.maxHeaderBytes ?? 1_048_576,

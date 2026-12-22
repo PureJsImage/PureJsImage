@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { verifiedMerge } from '../scripts/ci-reuse.ts'
 import { changedFiles, ciPlan } from '../scripts/ci-scope.ts'
+import { slowTests } from '../vitest.config.ts'
 
 describe('CI on pull requests and pushes', () => {
   it('runs just the edited Vitest files, even with a changelog and a slow test', () => {
@@ -224,7 +225,7 @@ describe('CI on pull requests and pushes', () => {
       docsOnly: false,
       formats: ['webp', 'tiff'],
       wasmFormats: ['webp'],
-      slow: false,
+      slow: true,
       smoke: false,
     })
     expect(plan.matrix).toEqual(ciPlan(['docs-astro/src/demo.ts']).matrix)
@@ -238,7 +239,14 @@ describe('CI on pull requests and pushes', () => {
     expect(png.formats).toEqual(ciPlan([]).formats)
     expect(png.wasmFormats).toEqual(['png'])
     expect(png.matrix).toHaveLength(6)
-    expect(png.slow).toBe(false)
+    expect(png.slow).toBe(true)
+    // Only the tests that read and write every format, without the JPEG XL searches.
+    expect(png.slowTests.split(' ')).toEqual([
+      'tests/conversions-all.test.ts',
+      'tests/program-random-all.test.ts',
+    ])
+    expect(png.slowTests.split(' ').every((path) => slowTests.includes(path))).toBe(true)
+    expect(ciPlan(['docs-astro/src/demo.ts'])).toMatchObject({ slow: false, slowTests: '' })
   })
 
   it('retains JPEG XL searches on related changes and falls back for shared code', () => {
@@ -249,6 +257,7 @@ describe('CI on pull requests and pushes', () => {
     ]) {
       const plan = ciPlan(['src/codecs/bmp.ts', path])
       expect(plan.slow, path).toBe(true)
+      expect(plan.slowTests, path).toBe('')
       expect(plan.smoke, path).toBe(true)
       expect(plan.matrix).toHaveLength(9)
     }
@@ -378,9 +387,10 @@ describe('CI on pull requests and pushes', () => {
       write(
         'package.json',
         JSON.stringify({
-          exports: { './codecs/tiff': { import: './dist/codec-entries/tiff.js' } },
+          exports: { './codecs/*': './dist/codec-entries/*.js' },
         }),
       )
+      write('src/codec-entries/tiff.ts', 'codec')
       config({})
       const base = commit()
       write('examples/recipes/tiff-page-recipe.ts', 'recipe')
@@ -452,7 +462,7 @@ describe('CI on pull requests and pushes', () => {
     }
   })
 
-  it('only treats exact README byte changes in all three records as documentation', () => {
+  it('only treats exact guide byte changes in all three records as documentation', () => {
     const { cwd, commit, write } = repository()
     const revision = (readme: string, bytes: number, version = '1') => {
       write('README.md', readme)
@@ -476,6 +486,13 @@ describe('CI on pull requests and pushes', () => {
           matrix: [],
         })
       }
+      // AGENTS.md is packed twice, also as CLAUDE.md.
+      write('npm/AGENTS.md', 'four')
+      const agents = revision('aé', 11_147_927)
+      expect(ciPlan(changedFiles(docs, cwd, 'push'))).toMatchObject({ docsOnly: true, docs: true })
+      write('docs/index.md', 'four')
+      revision('aé', 11_147_935)
+      expect(ciPlan(changedFiles(agents, cwd, 'push')).scope).toBe('full')
       const wrong = revision('abcde', 11_147_920)
       expect(ciPlan(changedFiles(docs, cwd, 'push')).scope).toBe('full')
       revision('abcdef', 11_147_921, '2')

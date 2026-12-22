@@ -1,11 +1,10 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
@@ -13,6 +12,7 @@ import {
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
 
@@ -116,6 +116,7 @@ const layout = async (context: ScientificOpenContext) => {
   if (count !== parameters.length || bytes !== channels.length * points * 4)
     throw invalidInput('Nanonis 3DS record size disagrees with its parameters or channels')
   const stride = count * 4 + bytes
+  checkFileEnd(offset + width * height * stride, context.primary.source.size)
   if (offset + width * height * stride !== context.primary.source.size)
     throw invalidInput('Nanonis 3DS payload size disagrees with the declared grid')
   const settings = (fields.get('Grid settings') ?? '').split(';').map(setting)

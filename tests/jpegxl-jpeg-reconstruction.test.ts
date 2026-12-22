@@ -4,10 +4,9 @@ import { describe, expect, it } from 'vitest'
 import manifest from '../benchmark/jpegxl/jpeg-reconstruction-manifest.json' with { type: 'json' }
 import { encodeBrotli, encodeUncompressedBrotli } from '../src/codecs/brotli.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
-import { inspectJpegExactTranscodeDisplaySemantics } from '../src/codecs/jpeg-display-semantics.ts'
 import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
+import { inspectJpegExactTranscodeDisplaySemantics } from '../src/codecs/jpeg-display-semantics.ts'
 import { jpegxlCodec } from '../src/codecs/jpegxl.ts'
-import { pipeDecoderToJpegXlEncoder } from '../src/codecs/jpegxl-jpeg-transcode.ts'
 import { inspectJpegXlSource } from '../src/codecs/jpegxl-container.ts'
 import { parseJpegReconstructionData } from '../src/codecs/jpegxl-jpeg-data.ts'
 import { reconstructJpegFromCoefficientImage } from '../src/codecs/jpegxl-jpeg-reconstruct.ts'
@@ -17,6 +16,7 @@ import {
   encodeJpegXlJpegReconstruction,
   parseJpegXlJpegReconstructionHeader,
 } from '../src/codecs/jpegxl-jpeg-reconstruction.ts'
+import { pipeDecoderToJpegXlEncoder } from '../src/codecs/jpegxl-jpeg-transcode.ts'
 import { resolveJpegXlLimits } from '../src/codecs/jpegxl-limits.ts'
 import { createEvidenceSession } from '../src/evidence.ts'
 import { createPureJsImageSrgbIcc } from '../src/hdr/srgb-icc.ts'
@@ -683,6 +683,37 @@ describe('JPEG XL JPEG reconstruction metadata', () => {
     expect(decoded.decodedBytes).toBe(17)
   })
 
+  it('reconstructs the original JPEG with a Brotli compressed Exif box', async () => {
+    const structure = await inspectJpegXlSource(new MemorySource(fixture), resolveJpegXlLimits())
+    const box = structure.metadataBoxes.find(({ type }) => type === 'Exif')
+    if (!box) throw new Error('Missing Exif fixture')
+    const end = box.offset + box.length
+    const payload = encodeUncompressedBrotli(fixture.subarray(end - box.payloadBytes, end))
+    const header = new Uint8Array(12)
+    new DataView(header.buffer).setUint32(0, 12 + payload.length)
+    header.set(new TextEncoder().encode('brobExif'), 4)
+    const compressed = concatenate(
+      fixture.subarray(0, box.offset),
+      header,
+      payload,
+      fixture.subarray(end),
+    )
+    expect(sha256(await reconstructJpegFromJpegXl(compressed))).toBe(primaryEntry.sourceSha256)
+    // A single-block Brotli stream that requests a literal context mode.
+    const unsupported = Uint8Array.of(0x1b, 0x33, 0, 0, 4)
+    new DataView(header.buffer).setUint32(0, 12 + unsupported.length)
+    await expect(
+      reconstructJpegFromJpegXl(
+        concatenate(fixture.subarray(0, box.offset), header, unsupported, fixture.subarray(end)),
+      ),
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      message: expect.stringContaining(
+        'Cannot decompress JPEG XL Exif metadata. Brotli literal context modes',
+      ),
+    })
+  })
+
   it('reconstructs the pinned JPEG exactly from format-neutral source coefficients', async () => {
     const payload = await readJbrd()
     const limits = resolveJpegXlLimits()
@@ -1157,6 +1188,15 @@ describe('JPEG XL JPEG reconstruction metadata', () => {
       exifBox.payloadBytes,
     )
 
+    expect(() =>
+      reconstructJpegFromCoefficientImage(
+        { ...header, appMarkers: header.appMarkers.map((marker) => ({ ...marker, type: 'icc' })) },
+        blobs,
+        coefficients,
+        {},
+        limits.maxReconstructedJpegBytes,
+      ),
+    ).toThrow('Cannot restore the original JPEG because its ICC profile needs to be rebuilt')
     expect(() =>
       reconstructJpegFromCoefficientImage(header, blobs, coefficients, {}, 16 * 1_024 * 1_024),
     ).toThrowError(expect.objectContaining({ code: 'INVALID_INPUT' }))

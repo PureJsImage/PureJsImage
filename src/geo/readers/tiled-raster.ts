@@ -4,9 +4,11 @@ import { rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
+  type ScientificConversion,
   type ScientificDataset,
   type ScientificMetadataObject,
 } from '../../scientific/dataset.ts'
+import { storageCounter } from '../../scientific/plane-storage.ts'
 import {
   arrayDocument,
   type ScientificOpenContext,
@@ -35,16 +37,54 @@ export interface TiledRaster {
   readonly transform: GeoAffineTransform | undefined
   readonly noData: number | undefined
   readonly unit?: string
+  readonly epsg?: number
   readonly compression: string
   /** Omit for samples with no byte order. */
   readonly little?: boolean
   readonly metadata: ScientificMetadataObject
+  readonly conversion?: ScientificConversion
+  /** Each level halves the width and height, rounding up. */
+  readonly resolutionLevels?: number
   // Return only the logical rectangle of an edge tile, in canonical byte order.
-  readTile(index: number, width: number, height: number, options: AbortOptions): Promise<Uint8Array>
+  readTile(
+    index: number,
+    width: number,
+    height: number,
+    options: AbortOptions,
+    scale: number,
+  ): Promise<Uint8Array>
+}
+
+// A tile boundary between reduced pixels can make the tile sizes uneven.
+export function levelTileShape(
+  {
+    width,
+    height,
+    tileWidth,
+    tileHeight,
+  }: Pick<TiledRaster, 'width' | 'height' | 'tileWidth' | 'tileHeight'>,
+  level: number,
+) {
+  const scale = 2 ** level
+  if ((tileWidth % scale && tileWidth < width) || (tileHeight % scale && tileHeight < height))
+    return
+  return [Math.ceil(tileWidth / scale), Math.ceil(tileHeight / scale)] as const
 }
 
 export function tileDataset(grid: TiledRaster, band?: number): ScientificDataset {
   const { width, height, type, noData, bands, tileWidth: tw, tileHeight: th } = grid
+  const levels = []
+  for (let level = 0; level < (grid.resolutionLevels ?? 1); level++) {
+    const scale = 2 ** level
+    levels.push({
+      level,
+      axisLengths: [
+        { axisId: 'x', length: Math.ceil(width / scale) },
+        { axisId: 'y', length: Math.ceil(height / scale) },
+      ],
+    })
+    if (scale >= width && scale >= height) break
+  }
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: [
@@ -56,41 +96,63 @@ export function tileDataset(grid: TiledRaster, band?: number): ScientificDataset
       .map((color, i) => {
         // One band on its own is a measurement, also when the file calls it red.
         const shown = band === undefined && /^(?:red|green|blue|alpha)$/u.test(color)
-        return { id: grid.bandNames?.[i] ?? color, kind: shown ? color : 'scalar' }
+        return {
+          id: grid.bandNames?.[i] ?? color,
+          kind: shown ? color : 'scalar',
+          ...(grid.conversion ? { conversion: grid.conversion } : {}),
+        }
       })
       .filter((_, i) => band === undefined || band === i),
     ...(noData === undefined ? {} : { noDataValue: noData }),
     metadata: grid.metadata,
+    levels,
     capabilities: {
       regionReads: true,
-      resolutionLevels: false,
+      resolutionLevels: levels.length > 1,
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
   const bytes = rasterSampleBytes(type)
   const channels = descriptor.components.length
   const format = Object.freeze({ sampleType: type, channels, planar: false })
+  const counts = storageCounter()
   return {
     descriptor,
+    storage: {
+      counts,
+      async plane({ resolutionLevel = 0 }) {
+        const tile = levelTileShape(grid, resolutionLevel)
+        if (tile) return { tile, forward: false }
+      },
+    },
     async *readPlane(request) {
-      const { x, y, width: w, height: h } = normalizeScientificPlaneReadRequest(descriptor, request)
+      const {
+        x,
+        y,
+        width: w,
+        height: h,
+        resolutionLevel,
+      } = normalizeScientificPlaneReadRequest(descriptor, request)
+      const scale = 2 ** resolutionLevel
       const xEnd = x + w,
         yEnd = y + h
-      const startX = Math.floor(x / tw),
-        startY = Math.floor(y / th)
-      const lastX = Math.floor((xEnd - 1) / tw),
-        lastY = Math.floor((yEnd - 1) / th)
+      const startX = Math.floor((x * scale) / tw),
+        startY = Math.floor((y * scale) / th)
+      const lastX = Math.floor(((xEnd - 1) * scale) / tw),
+        lastY = Math.floor(((yEnd - 1) * scale) / th)
       if ((lastX - startX + 1) * (lastY - startY + 1) > 1_048_576)
         throw limitExceeded('Too many raster tiles in one region')
       const cols = Math.ceil(width / tw)
       for (let ty = startY; ty <= lastY; ty++)
         for (let tx = startX; tx <= lastX; tx++) {
           throwIfAborted(request.signal)
-          const left = tx * tw,
-            top = ty * th
-          const tileWidth = Math.min(tw, width - left),
-            tileHeight = Math.min(th, height - top)
-          const data = await grid.readTile(ty * cols + tx, tileWidth, tileHeight, request)
+          const left = Math.ceil((tx * tw) / scale),
+            top = Math.ceil((ty * th) / scale)
+          const tileWidth = Math.ceil(Math.min((tx + 1) * tw, width) / scale) - left,
+            tileHeight = Math.ceil(Math.min((ty + 1) * th, height) / scale) - top
+          if (!tileWidth || !tileHeight) continue
+          const data = await grid.readTile(ty * cols + tx, tileWidth, tileHeight, request, scale)
+          counts.tiles++
           throwIfAborted(request.signal)
           const pixelBytes = bands.length * bytes
           if (data.byteLength !== tileWidth * tileHeight * pixelBytes)
@@ -161,20 +223,24 @@ export async function tiledRasterDocument(
     pixelToWorld: transform,
     spatialReference: normalizeGeoSpatialReference({
       schemaVersion: geoRasterSchemaVersion,
-      coordinateSystemType: 'unknown',
+      coordinateSystemType: grid.epsg === 4326 ? 'geographic' : grid.epsg ? 'projected' : 'unknown',
+      ...(grid.epsg ? { authority: 'EPSG', code: grid.epsg } : {}),
       formalAxes: [],
       applicationAxes: { x: { name: 'X' }, y: { name: 'Y' } },
       evidence: [{ kind: 'embedded', sourceId: context.primary.id, locator: id, metadata }],
-      state: 'unknown',
-      confidence: 0,
-      diagnostics: [
-        {
-          severity: 'warning',
-          code: 'unknown-crs',
-          message: 'The raster has an affine but the coordinate reference has not been resolved.',
-          path: 'header',
-        },
-      ],
+      state: grid.epsg ? 'complete' : 'unknown',
+      confidence: grid.epsg ? 1 : 0,
+      diagnostics: grid.epsg
+        ? []
+        : [
+            {
+              severity: 'warning',
+              code: 'unknown-crs',
+              message:
+                'The raster has an affine but the coordinate reference has not been resolved.',
+              path: 'header',
+            },
+          ],
     }),
     ...(noData === undefined ? {} : { noData: { kind: 'scalar', value: noData } }),
     bands: bands.map((colorInterpretation, sourceComponentIndex) => ({

@@ -364,6 +364,10 @@ const createDeflateEncoder = (
     async finish() {
       if (finished) throw deflateFinished()
       finished = true
+      // zlib splits its output differently when end() comes before the last input starts. An empty
+      // write waits for that input, so the same image always gives the same file.
+      if (!deflater.destroyed && deflater.writableLength > 0)
+        await new Promise<unknown>((resolve) => deflater.write(new Uint8Array(), resolve))
       if (!deflater.destroyed) deflater.end()
       await completion
     },
@@ -454,7 +458,16 @@ export const createNodeRuntime = (options: Readonly<NodeRuntimeOptions> = {}): I
         : undefined
     },
     async deflate(data: Uint8Array, options: DeflateOptions): Promise<Uint8Array> {
-      return Uint8Array.from(deflateSync(data, zlibOptions(options)))
+      // Small buffers are shared with other code, and level 0 cuts its blocks by output space.
+      if (options.level === 0 || data.length < Buffer.poolSize)
+        return Uint8Array.from(deflateSync(data, zlibOptions(options)))
+      const chunkSize = data.length + 1024
+      const output = deflateSync(data, { ...zlibOptions(options), chunkSize })
+      const result = Uint8Array.from(output)
+      // Free the large buffer now. Thousands of tiles would otherwise wait for a full collection.
+      if (output.buffer instanceof ArrayBuffer && output.buffer.byteLength === chunkSize)
+        output.buffer.transfer(0)
+      return result
     },
   })
 

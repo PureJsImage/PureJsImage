@@ -1,22 +1,37 @@
 import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
 import { limitExceeded } from '../errors.ts'
+import { checkKeys } from '../input-keys.ts'
 import { defaultImageLimits, resolveLimits } from '../limits.ts'
-import { positiveInteger, recordValue } from '../scientific/dataset.ts'
+import { positiveInteger, recordValue } from '../scientific/input-values.ts'
 import type { PhotoMetadata } from './discover.ts'
 import type { InspectionLimits } from './types.ts'
 
 const mib = 1024 * 1024
 type Limits = Required<InspectionLimits>
 
+const names = [
+  'maxWorkingBytes',
+  'maxInputBytes',
+  'maxPixels',
+  'maxDecodedBytes',
+  'maxMetadataBytes',
+  'maxMetadataReads',
+  'maxExecutionBytes',
+  'maxExecutionReads',
+  'maxIdentityBytes',
+] as const satisfies readonly (keyof Limits)[]
+
 /** Keep inspection independent of the fixed budgets in saved numerical jobs. */
 export function inspectionLimits(value: unknown): Limits {
+  const given = recordValue(value === undefined ? {} : value, 'Inspection limits')
+  checkKeys(given, names, 'limit')
   const {
     maxWorkingBytes = 512 * mib,
     maxInputBytes = defaultImageLimits.maxInputBytes,
     maxPixels = defaultImageLimits.maxPixels,
     maxDecodedBytes = defaultImageLimits.maxDecodedBytes,
     ...reads
-  } = recordValue(value === undefined ? {} : value, 'Inspection limits')
+  } = given
   const working = positiveInteger(maxWorkingBytes, 'maxWorkingBytes')
   if (working > 1024 * mib) throw limitExceeded('maxWorkingBytes cannot exceed 1 GiB')
   return Object.freeze({

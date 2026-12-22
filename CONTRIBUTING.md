@@ -179,8 +179,9 @@ runs documentation checks and focused tests. It skips the package build, browser
 suites and Pages deployment. CodeQL skips verified Markdown-only changes and
 still runs weekly.
 
-The README ships in the npm package. If its byte count changes, run `npm run size`
-and then `npm run documentation:write`. Include the generated files in your commit.
+The README, `npm/AGENTS.md` and five pages (`docs/index.md`, `docs/inspect.md`,
+`docs/convert.md`, `docs/blocks.md` and `docs/block-reference.md`) ship in the npm package. If the byte count of one
+changes, run `npm run size` and then `npm run documentation:write`. Include the generated files in your commit.
 The same focused checks apply when only the recorded byte counts change and the
 size displayed on the website stays the same.
 
@@ -251,9 +252,14 @@ old and new values for that tag in `scripts/compare-release.ts`.
 
 For releases, run `npm run check:full` once for a given checkout. This includes `npm run check`.
 Follow the other validation steps in the release skill, including fuzzing and the full browser
-suite where applicable. Both `npm pack --dry-run --json` and `npm pack` rebuild the package without
-running the tests again. Publishing from a directory still runs `npm run check`. Publishing a
-verified tarball uses the bytes already tested.
+suite where applicable. `npm run build` collects the published files in `.tmp/package`, with a short
+`package.json`. Pack that folder with `npm pack ./.tmp/package` and publish the tarball you tested.
+The repository root is marked `private`, so npm refuses to publish it.
+
+`package.json` lists its import paths as patterns. A new file beside the scientific or geographic
+readers becomes public. If it is a helper, add a line such as
+`"./geo/readers/shared": null` to `exports`. `tests/package-exports.test.ts` names the paths that
+need one.
 
 Add or update a focused test for every behavior change. Run the narrowest relevant fixture verifier
 or benchmark in addition to the full check. Keep benchmark inputs pinned and comparisons equivalent
@@ -276,9 +282,9 @@ npm run capabilities:generate
 npm run capabilities:check
 ```
 
-Do not edit generated README support tables, codec support pages,
+Do not edit the generated tables in the README and `docs/formats.md`, codec support pages,
 `docs-astro/public/capabilities.json`, the capability map inside
-`docs-astro/public/llms.txt`, website capability tables, or generated test expectations
+`docs-astro/public/llms-full.txt`, `docs/index.md`, website capability tables, or generated test expectations
 directly. `npm run check` fails when these outputs are stale or when published decoder/encoder
 support disagrees with the registered codec objects.
 

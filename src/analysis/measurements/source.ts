@@ -1,10 +1,8 @@
-import { type AbortOptions, throwIfAborted } from '../../abort.ts'
+import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { EvidenceContext, EvidenceSession } from '../../evidence.ts'
-import { positiveInteger, recordValue } from '../../scientific/dataset.ts'
-import type { ScientificDatasetResourceIdentity } from '../../scientific/reader.ts'
-import { type ImageSource, readLength } from '../../source.ts'
-import { hashImageSource } from '../../source-identity.ts'
+import { positiveInteger, recordValue } from '../../scientific/input-values.ts'
+import { type ImageSource, readLength, sameSourceBuffers } from '../../source.ts'
 import { maxChannels, maxPixels, maxSubsetBytes, measurementKeys } from './request.ts'
 
 export interface MeasurementLimits {
@@ -188,42 +186,6 @@ export class ReadMeter {
         throw truncatedInput('Measurement source returned a short read')
       return data
     }
-    return Object.freeze({ size, read })
+    return Object.freeze({ ...sameSourceBuffers(source), size, read })
   }
-}
-
-export async function identifyResources(
-  resources: readonly MeasurementResource[],
-  limits: Required<MeasurementLimits>,
-  options: AbortOptions & { readonly onIdentityProgress?: (read: number, total: number) => void },
-) {
-  const bytes = resourceBytes(resources)
-  if (bytes > limits.maxIdentityBytes)
-    throw limitExceeded(`Source identity exceeds ${limits.maxIdentityBytes} bytes`)
-  const identities: ScientificDatasetResourceIdentity[] = []
-  let reads = 0
-  let largestRead = 0
-  let observed = 0
-  for (const { id, source } of resources) {
-    throwIfAborted(options.signal)
-    let previous = 0
-    const identity = await hashImageSource(source, {
-      ...options,
-      chunkBytes: identityChunkBytes,
-      maxBytes: limits.maxIdentityBytes - observed,
-      onProgress({ bytesRead }) {
-        const amount = bytesRead - previous
-        if (amount > 0) reads++
-        largestRead = Math.max(largestRead, amount)
-        previous = bytesRead
-        observed += amount
-        options.onIdentityProgress?.(observed, bytes)
-      },
-    })
-    identities.push(Object.freeze({ id, identity }))
-  }
-  return Object.freeze({
-    identities: Object.freeze(identities),
-    observed: Object.freeze({ reads, bytes: observed, largestRead }),
-  })
 }

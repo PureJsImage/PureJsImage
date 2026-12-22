@@ -4,6 +4,7 @@ import { matchesGlob } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { browserFiles, chromiumOnly } from './browser-files.ts'
 import { canReuseChecks, record } from './ci-reuse.ts'
+import { isExports, resolveExport } from './package-exports.ts'
 import { slowShardCount } from './test-schedule.ts'
 
 const browsers = ['chromium', 'firefox', 'webkit']
@@ -25,8 +26,13 @@ const full = {
   formats,
   wasmFormats,
   slow: true,
+  slowTests: '',
   smoke: true,
 }
+
+// The slow tests that read and write every format. A codec change needs them, but only JPEG and
+// JPEG XL need the encoder searches in the rest of the slow tier.
+const everyFormatTests = 'tests/conversions-all.test.ts tests/program-random-all.test.ts'
 
 // Only examples with known consumers get focused checks. The rest get full CI.
 const exampleTests: Record<string, string[]> = {
@@ -133,7 +139,7 @@ export const ciPlan = (paths: readonly string[]) => {
         integrations = true
     } else if (
       path === '.agents/skills/release-purejsimage/SKILL.md' ||
-      /^(README|CONTRIBUTING|docs\/.+|examples\/.+\/README)\.md$/u.test(path)
+      /^(README|CONTRIBUTING|docs\/.+|npm\/AGENTS|examples\/.+\/README)\.md$/u.test(path)
     ) {
       docs = true
     } else return full
@@ -154,7 +160,7 @@ export const ciPlan = (paths: readonly string[]) => {
   if (demoFiles === paths.length) return { ...selected, scope: 'measurement-site', matrix: [] }
   if (site || codecs.size) {
     if (site && tests.size) return full
-    const slow =
+    const searches =
       codecs.has('jpegxl') ||
       codecs.has('jpeg') ||
       [...tests].some((path) => path.startsWith('tests/jpegxl'))
@@ -162,7 +168,7 @@ export const ciPlan = (paths: readonly string[]) => {
     for (const suite of ['pipeline', 'photos']) {
       const { testMatch } = browserFiles(suite)
       if (
-        slow ||
+        searches ||
         (suite === 'pipeline' && codecs.has('png')) ||
         specs.some((spec) => testMatch.some((glob) => matchesGlob(spec, glob)))
       )
@@ -175,8 +181,9 @@ export const ciPlan = (paths: readonly string[]) => {
       matrix: matrix(suites),
       formats: formats.filter((name) => codecs.has('png') || codecs.has(name)),
       wasmFormats: wasmFormats.filter((name) => codecs.has(name)),
-      slow,
-      smoke: smoke || slow,
+      slow: searches || codecs.size > 0,
+      slowTests: codecs.size && !searches ? everyFormatTests : '',
+      smoke: smoke || searches,
     }
   }
 
@@ -185,7 +192,10 @@ export const ciPlan = (paths: readonly string[]) => {
     tests.add('tests/project-contract.test.ts')
     tests.add('tests/docs-reference.test.ts')
   }
-  if (paths.includes('README.md')) tests.add('tests/package-metrics.test.ts')
+  if (paths.some((path) => path in guides)) {
+    tests.add('tests/package-metrics.test.ts')
+    tests.add('tests/package-guides.test.ts')
+  }
   const crossBrowser = specs.some((spec) => !chromiumOnly.some((glob) => matchesGlob(spec, glob)))
   return {
     ...selected,
@@ -203,12 +213,17 @@ export const ciPlan = (paths: readonly string[]) => {
 
 // A recipe may need a new TypeScript alias for an existing public codec.
 // Compare the entire remaining configuration, including every previous alias.
-const addsCodecAliases = (before: unknown, after: unknown, pkg: unknown): boolean => {
+const addsCodecAliases = (
+  before: unknown,
+  after: unknown,
+  pkg: unknown,
+  exists: (path: string) => boolean,
+): boolean => {
   if (
     !record(before) ||
     !record(after) ||
     !record(pkg) ||
-    !record(pkg.exports) ||
+    !isExports(pkg.exports) ||
     !record(before.compilerOptions) ||
     !record(after.compilerOptions)
   )
@@ -219,11 +234,11 @@ const addsCodecAliases = (before: unknown, after: unknown, pkg: unknown): boolea
   const additions = Object.keys(next).filter((key) => !Object.hasOwn(previous, key))
   for (const key of additions) {
     const id = /^purejsimage\/codecs\/([a-z0-9]+)$/u.exec(key)?.[1]
-    const entry = pkg.exports[`./codecs/${id}`]
     if (
       !id ||
-      !record(entry) ||
-      entry.import !== `./dist/codec-entries/${id}.js` ||
+      resolveExport(pkg.exports, `./codecs/${id}`, ['import']) !==
+        `./dist/codec-entries/${id}.js` ||
+      !exists(`src/codec-entries/${id}.ts`) ||
       !isDeepStrictEqual(next[key], [`./src/codec-entries/${id}.ts`])
     )
       return false
@@ -232,7 +247,30 @@ const addsCodecAliases = (before: unknown, after: unknown, pkg: unknown): boolea
   return additions.length > 0 && isDeepStrictEqual(before, after)
 }
 
-// The README ships in the npm package. A text edit changes the same byte count
+// These guides ship in the npm package. npm/AGENTS.md ships twice, also as CLAUDE.md.
+const guides: Readonly<Record<string, number>> = {
+  'README.md': 1,
+  'docs/block-reference.md': 1,
+  'docs/blocks.md': 1,
+  'docs/convert.md': 1,
+  'docs/index.md': 1,
+  'docs/inspect.md': 1,
+  'npm/AGENTS.md': 2,
+}
+
+/** The bytes that the guides add to the package at a revision. */
+const guideBytes = (revision: string, cwd: string): number => {
+  const args = ['ls-tree', '--format=%(objectsize) %(path)', revision, '--', ...Object.keys(guides)]
+  const listed = execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+  let bytes = 0
+  for (const line of listed ? listed.split('\n') : []) {
+    const [size, path = ''] = line.split(' ')
+    bytes += Number(size) * (guides[path] ?? 0)
+  }
+  return bytes
+}
+
+// A text edit in a packed guide changes the same byte count
 // in three generated files. Only discount that exact change, and only while the
 // rounded size shown on the performance page stays the same.
 const metrics = [
@@ -330,14 +368,14 @@ export const changedFiles = (
         JSON.parse(git('show', `${base}:tsconfig.json`)),
         JSON.parse(git('show', 'HEAD:tsconfig.json')),
         JSON.parse(git('show', `${base}:package.json`)),
+        (path) => git('ls-tree', '--name-only', base, path).trim() === path,
       )
     )
       return []
     paths.splice(paths.indexOf('tsconfig.json'), 1)
   }
-  if (paths.includes('README.md') && metrics.every((path) => paths.includes(path))) {
-    const size = (rev: string) => Number(git('cat-file', '-s', `${rev}:README.md`))
-    const delta = size('HEAD') - size(base)
+  if (paths.some((path) => path in guides) && metrics.every((path) => paths.includes(path))) {
+    const delta = guideBytes('HEAD', cwd) - guideBytes(base, cwd)
     for (const path of metrics) {
       const before: unknown = JSON.parse(git('show', `${base}:${path}`))
       const after: unknown = JSON.parse(git('show', `HEAD:${path}`))
@@ -377,7 +415,9 @@ export function browserShards(
   })
 }
 
-if (import.meta.main) {
+if (import.meta.main && process.argv[2] === '--guide-bytes') {
+  console.log(guideBytes(process.argv[3] ?? 'HEAD', process.cwd()))
+} else if (import.meta.main) {
   let paths: string[] = []
   try {
     paths = changedFiles(
@@ -394,7 +434,9 @@ if (import.meta.main) {
     ...selected,
     reused,
     matrix: browserShards(selected.matrix, process.env.PUREJSIMAGE_JPEGXL_EXHAUSTIVE === '1'),
-    slowShards: Array.from({ length: slowShardCount }, (_, i) => `${i + 1}/${slowShardCount}`),
+    slowShards: selected.slowTests
+      ? ['1/1']
+      : Array.from({ length: slowShardCount }, (_, i) => `${i + 1}/${slowShardCount}`),
   }
   console.log(plan)
   if (process.env.GITHUB_OUTPUT) {

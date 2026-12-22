@@ -55,9 +55,9 @@ current support.
 
 | Order | ID | Work | Effort | First result to measure |
 | ---: | ---: | --- | --- | --- |
-| 1 | 1 | [Shared decoding](#1-multiple-outputs-from-one-upload) | High | [Six files from one photo](README.md#make-several-sizes-from-one-upload) |
-| 2 | 2 | [File-size targeting](#2-file-size-targets) | Medium | [A photo under 500,000 bytes](README.md#fit-a-file-under-a-byte-limit) |
-| 3 | 3 | [Working memory limits](#3-working-memory-limits) | High | [JPEG thumbnails under a 64 MiB buffer limit](README.md#limit-jpeg-working-memory) |
+| 1 | 1 | [Shared decoding](#1-multiple-outputs-from-one-upload) | High | [Six files from one photo](docs/image-pipeline.md#make-several-sizes-from-one-upload) |
+| 2 | 2 | [File-size targeting](#2-file-size-targets) | Medium | [A photo under 500,000 bytes](docs/image-pipeline.md#fit-a-file-under-a-byte-limit) |
+| 3 | 3 | [Working memory limits](#3-working-memory-limits) | High | [JPEG thumbnails under a 64 MiB buffer limit](docs/image-pipeline.md#limit-jpeg-working-memory) |
 | 4 | 4 | [Smart cropping](#4-smart-cropping-and-focal-points) | Medium | Keep the subject in square and wide crops |
 | 5 | 5 | [PNG optimization](#5-png-quantization-and-compression) | Medium to high | Smaller screenshots and graphics with alpha |
 | 6 | 9 | [Raw pixels and Canvas](#9-raw-pixels-and-canvas) | Medium | Pass pixels between tools without an encode step |
@@ -535,7 +535,7 @@ workers and accelerators separately.
 
 ### 1. Multiple outputs from one upload
 
-**Implemented** in [`purejsimage/variants`](README.md#make-several-sizes-from-one-upload)
+**Implemented** in [`purejsimage/variants`](docs/image-pipeline.md#make-several-sizes-from-one-upload)
 for still images. Use `variants(image, requests)` to collect bytes or write to
 separate sinks. The explicit import keeps the new planner out of the default
 bundle. `explainVariants` reports which outputs share a pass and a resize.
@@ -556,7 +556,7 @@ controls which outputs run together. Item 3 adds a working memory limit for JPEG
 
 ### 2. File-size targets
 
-**Implemented** in [`purejsimage/encode-to-size`](README.md#fit-a-file-under-a-byte-limit)
+**Implemented** in [`purejsimage/encode-to-size`](docs/image-pipeline.md#fit-a-file-under-a-byte-limit)
 for still JPEG and lossy WebP. The search returns the highest tested quality
 that fits. It counts the entire file and reports dimensions, quality, bytes
 and attempts. It can reuse up to 8 MiB of resized samples by default.
@@ -574,7 +574,7 @@ the 1600 × 1200 tundra photo took 498,631 bytes as JPEG and 498,918 as WebP.
 
 ### 3. Working memory limits
 
-**Implemented** for [JPEG thumbnails and multiple JPEG outputs](README.md#limit-jpeg-working-memory).
+**Implemented** for [JPEG thumbnails and multiple JPEG outputs](docs/image-pipeline.md#limit-jpeg-working-memory).
 `explainImage` and `explainVariants` list the managed buffers and which outputs
 share them. `encodeWithBudget` and `variants` enforce `maxWorkingBytes`.
 The planner can split passes. It keeps quality and dimensions unchanged and
@@ -592,7 +592,7 @@ writes and early rejection before allocating progressive coefficients.
 
 ### 4. Smart cropping and focal points
 
-**Implemented** in [resize and smart crop](README.md#pick-a-crop-or-trim-transparent-borders).
+**Implemented** in [resize and smart crop](docs/image-pipeline.md#pick-a-crop-or-trim-transparent-borders).
 Cover resizing accepts nine positions and normalized focal points. Contain
 supports the same gravity choices. The separate `smartCrop` helper scores an
 oriented preview, maps the rectangle to source coordinates and requests
@@ -609,7 +609,7 @@ and the enclosure on the wide banners and requires a second source pass.
 
 ### 5. PNG quantization and compression
 
-**Implemented** in [PNG options](README.md#compare-png-filters-or-reduce-colors).
+**Implemented** in [PNG options](docs/image-pipeline.md#compare-png-filters-or-reduce-colors).
 Lossless still output can compare filter strategies. Opt-in 8-bit indexed
 PNG and APNG use a shared palette with adjustable error diffusion, partial
 alpha and a 64 MiB default quantizer budget.
@@ -648,7 +648,7 @@ AV1 decoders and check that peak memory stays within the existing bounds.
 
 ### 7. WebP speed and compression quality
 
-The [lossy effort 6 option](README.md#control-lossy-webp-size-and-memory)
+The [lossy effort 6 option](docs/image-pipeline.md#control-lossy-webp-size-and-memory)
 reduced estimated bytes at SSIMULACRA2 70 by 6.8% on Tundra and about 9%
 on each of two other photos. The [size and speed comparisons](benchmark/ordinary/README.md#webp-quality)
 include the remaining gap on the transparent logo.
@@ -697,7 +697,7 @@ Firefox and WebKit. Verify output parity and cleanup after each failure.
 
 ### 9. Raw pixels and Canvas
 
-Implemented in the [ordinary pipeline](README.md#convert-raw-rgba-bytes-to-png).
+Implemented in the [ordinary pipeline](docs/image-pipeline.md#convert-raw-rgba-bytes-to-png).
 `fromRaw()` and `toRaw()` handle 8-bit, 16-bit and float32 gray, RGB and RGBA.
 The browser entry adds `fromImageData()`, `fromCanvas()` and `toImageData()`.
 See the [pixel tests](tests/raw-pixels.test.ts), [browser tests](browser-tests/canvas.pw.ts)
@@ -725,7 +725,7 @@ against small hand-computed fixtures and compare results across runtimes.
 
 ### 11. Static SVG rasterization
 
-The development build adds [static SVG rasterization](README.md#convert-a-static-svg-icon-to-png)
+The development build adds [static SVG rasterization](docs/image-pipeline.md#convert-a-static-svg-icon-to-png)
 as a separate import. It supports basic shapes, a subset of path commands,
 transforms, solid fills, opacity and simple labels with a supplied font.
 Strokes, gradients and clipping remain open. Keep scripts and external
@@ -739,7 +739,7 @@ input produces an error without running code or fetching resources.
 
 ### 12. Animation editing
 
-The development build adds [APNG assembly](README.md#assemble-an-apng-from-pixels)
+The development build adds [APNG assembly](docs/image-pipeline.md#assemble-an-apng-from-pixels)
 from full RGBA8 frames with known frame counts. Continue with trimming and
 per-frame text or watermarks for GIF, WebP and APNG. Add frame-rate conversion, reversal and
 sprite sheets. Measure the cost of retaining encoded WebP frames. Make the

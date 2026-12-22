@@ -148,6 +148,11 @@ describe('classic NetCDF CF geo reader', () => {
       globalAttributes: { title: 'Rectilinear fixture' },
     })
     const dataset = await document.openDataset('temperature')
+    expect(dataset.scientificDataset?.descriptor).toMatchObject({
+      noDataValue: -9999,
+      otherNoDataValues: [-8888],
+      validRange: [-500, 1000],
+    })
     expect(dataset.descriptor.grid).toMatchObject({
       pixelRegistration: 'pixel-is-point',
       pixelToWorld: [1, 0, -123, 0, -1, 50],
@@ -311,7 +316,7 @@ describe('classic NetCDF CF geo reader', () => {
   })
 
   it.each([1, 2] as const)(
-    'reads CDF-%s index planes without assigning a grid or converting signed bytes',
+    'reads CDF-%s index planes without a grid and signed bytes as the unsigned samples they hold',
     async (version) => {
       const doc = await openFixture({
         version,
@@ -341,8 +346,8 @@ describe('classic NetCDF CF geo reader', () => {
       const ds = await doc.pixelSpace?.openDataset('Band1')
       if (!ds) throw Error('Missing indexed dataset')
       expect(ds.descriptor).toMatchObject({
-        sampleType: 'int8',
-        noDataValue: -16,
+        sampleType: 'uint8',
+        noDataValue: 240,
         axes: [
           { id: 'y', coordinates: { type: 'index' } },
           { id: 'x', coordinates: { type: 'index' } },
@@ -360,9 +365,10 @@ describe('classic NetCDF CF geo reader', () => {
         width: 2,
         height: 2,
       })) {
-        data.push(...new Int8Array(block.data.buffer, block.data.byteOffset, block.data.byteLength))
+        data.push(...block.data)
       }
-      expect(data).toEqual([126, 127, -128, -16])
+      // GDAL 3.12.2 reports uint8 with the same no-data value for this kind of file.
+      expect(data).toEqual([126, 127, 128, 240])
     },
   )
 

@@ -1,4 +1,4 @@
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import { parseXmlDocument } from '../../xml.ts'
 import type { ScientificOpenContext } from '../reader.ts'
@@ -26,8 +26,8 @@ const openDirectory = async (context: Readonly<ScientificOpenContext>) => {
   const stride = header.getUint32(296, true)
   const capacity = stride - 32
   const chunks = header.getUint32(328, true)
-  if (stride < 1024 || stride > 1_048_576 || chunks > Math.floor((source.size - 280) / stride))
-    throw invalidInput('Invalid BCF chunk geometry')
+  if (stride < 1024 || stride > 1_048_576) throw invalidInput('Invalid BCF chunk geometry')
+  checkFileEnd(280 + chunks * stride, source.size)
   const entries = header.getUint32(324, true)
   const perChunk = Math.floor(capacity / 512)
   const pages = header.getUint32(316, true)

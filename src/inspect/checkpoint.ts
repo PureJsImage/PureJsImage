@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { throwIfAborted } from '../abort.ts'
 import { readBounded } from '../analysis/measurements/directory.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
-import { recordValue } from '../scientific/dataset.ts'
+import { recordValue } from '../scientific/input-values.ts'
 import { checkedEntry } from './cache-entry.ts'
 import {
   type InventoryEntry,
@@ -13,7 +13,7 @@ import {
   type ScanHooks,
   type ScanOptions,
 } from './collection.ts'
-import { checkDirectory, fileInfo } from './node-input.ts'
+import { fileInfo, namedPath } from './node-input.ts'
 import { replaceManaged, writeNewFiles } from './output.ts'
 import { relativeName } from './source.ts'
 
@@ -70,17 +70,23 @@ export interface ReportOptions extends ScanOptions {
   readonly width?: number
 }
 
-export async function checkpoint(root: string, names: readonly string[], options: ReportOptions) {
-  const output = resolve(options.output)
-  const directory = dirname(output)
-  const name = relativeName(basename(output))
-  const rel = relative(resolve(root), directory)
+export async function checkpoint(folder: string, names: readonly string[], options: ReportOptions) {
+  const root = await namedPath(folder, 'folder')
+  const directory = await namedPath(dirname(resolve(options.output)), 'folder')
+  const name = relativeName(basename(options.output))
+  const output = join(directory, name)
+  const rel = relative(root, directory)
   if (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`))
     throw invalidInput('Place scan outputs outside the input directory')
   if (!/\.json$/iu.test(name) || name.length > 128)
     throw invalidInput('Choose a short inventory .json file name')
-  await checkDirectory(directory)
-  const sheet = options.contactSheet === undefined ? undefined : resolve(options.contactSheet)
+  const sheet =
+    options.contactSheet === undefined
+      ? undefined
+      : join(
+          await namedPath(dirname(resolve(options.contactSheet)), 'folder'),
+          basename(options.contactSheet),
+        )
   if (
     sheet &&
     (dirname(sheet) !== directory ||
@@ -90,16 +96,16 @@ export async function checkpoint(root: string, names: readonly string[], options
     throw invalidInput('Choose a contact sheet .png next to the inventory')
   const state = join(directory, `.${name}.scan`)
   const thumbs = join(directory, `${name}.thumbs`)
-  for (const folder of [state, thumbs]) {
-    const source = relative(folder, resolve(root))
+  for (const created of [state, thumbs]) {
+    const source = relative(created, root)
     if (!isAbsolute(source) && source !== '..' && !source.startsWith(`..${sep}`))
       throw invalidInput('Scan outputs must be separate from the input folder')
   }
   const binding = join(state, 'owner')
-  const rootInfo = await fileInfo(resolve(root))
+  const rootInfo = await fileInfo(root)
   if (!rootInfo?.isDirectory()) throw invalidInput('Input directory is unavailable')
   const owner = digest(
-    JSON.stringify([1, resolve(root), String(rootInfo.dev), String(rootInfo.ino), output]),
+    JSON.stringify([1, root, String(rootInfo.dev), String(rootInfo.ino), output]),
   )
   async function initialize(marker: string) {
     throwIfAborted(options.signal)

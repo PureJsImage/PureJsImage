@@ -8,7 +8,7 @@ import type {
   ScientificDataset,
   ScientificPlaneReadRequest,
 } from './dataset.ts'
-import { normalizeScientificPlaneReadRequest } from './dataset.ts'
+import { normalizeScientificPlaneReadRequest, resolveScientificPlaneComponents } from './dataset.ts'
 import { isScientificDataset } from './dataset-adapters.ts'
 import type { MultidimensionalRasterDataset, RasterPlaneRequest } from './legacy-dataset.ts'
 import { type ScientificPalette, scientificPaletteTable } from './palettes.ts'
@@ -643,6 +643,14 @@ const reliefFactor = (
   return 1 - relief.strength + relief.strength * lit
 }
 
+/** The same colors from last to first. Missing pixels keep their black background. */
+const reversed = (table: Uint8Array): Uint8Array => {
+  const output = new Uint8Array(table.length)
+  for (let color = 0; color < table.length; color += 3)
+    output.set(table.subarray(color, color + 3), table.length - 3 - color)
+  return output
+}
+
 const renderRows = async function* (
   plane: ResolvedScalarPlane,
   range: ScientificRenderRange,
@@ -799,6 +807,8 @@ export function measureScientificPlane(
  * percentile ranges measure the selected plane before the returned iterator
  * reads it again for rendering. Call `measureScientificPlane()` and pass its
  * result as an explicit range when an application needs to reuse that scan.
+ * Grayscale draws small values bright when the file says that 0 is white.
+ * `range` counts in stored numbers. A component with a negative scale is drawn from high to low.
  * Display transfer and relief affect display pixels only; relief is hillshading
  * in sample coordinates and does not use physical X/Y spacing.
  */
@@ -827,7 +837,16 @@ export async function renderScientificPlane(
     plane = resolveLegacyPlane(dataset, options)
   }
   const measured = await measureResolvedPlane(plane, options)
-  const palette = scientificPaletteTable(options.palette ?? 'grayscale')
+  const name = options.palette ?? 'grayscale'
+  const table = scientificPaletteTable(name)
+  const component =
+    isScientificDataset(dataset) && isScientificPlaneOptions(options)
+      ? resolveScientificPlaneComponents(dataset.descriptor, options.plane.fixedIndices)[0]
+      : undefined
+  const whiteIsZero = name === 'grayscale' && component?.whiteIsZero === true
+  // With a negative scale, a larger stored number is a smaller value.
+  const falling = (component?.conversion?.scale ?? 1) < 0
+  const palette = whiteIsZero === falling ? table : reversed(table)
   const scale = options.scale ?? 'linear'
   if (scale !== 'linear' && scale !== 'log' && scale !== 'sqrt' && scale !== 'asinh') {
     throw invalidInput(`Unknown scientific display scale ${scale}`)

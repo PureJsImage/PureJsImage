@@ -4,13 +4,14 @@ import { openTiffDocument } from '../../codecs/tiff.ts'
 import { readTiffTilePresence } from '../../codecs/tiff-read.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
-import type { RasterBlock } from '../../raster.ts'
+import type { DecodeCounter, RasterBlock } from '../../raster.ts'
 import {
   type NormalizedScientificPlaneReadRequest,
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
+  type ScientificStoragePlane,
 } from '../dataset.ts'
 import {
   hasPhilipsSignature,
@@ -19,17 +20,20 @@ import {
   philipsRegionPixels,
   readPhilipsSlide,
 } from '../formats/philips-tiff.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type {
+  ArrayDocumentEntry,
   ScientificOpenContext,
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
+import { TiffRows } from '../tiff-rows.ts'
 import { indexAxis } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const philipsTiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/philips-tiff',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Philips TIFF',
   extensions: Object.freeze(['tif', 'tiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),
@@ -79,6 +83,7 @@ const opaque = (block: RasterBlock, x: number, y: number): RasterBlock => {
 async function* readRegion(
   level: PhilipsLevel,
   request: NormalizedScientificPlaneReadRequest,
+  counter: DecodeCounter,
 ): AsyncGenerator<RasterBlock> {
   throwIfAborted(request.signal)
   if (request.width * request.height > philipsRegionPixels)
@@ -106,6 +111,7 @@ async function* readRegion(
       const x = Math.max(request.x, (first + start) * tileWidth)
       const width = Math.min(right, (first + index) * tileWidth) - x
       if (!present[start]) {
+        counter.tiles += index - start
         const stride = width * 4
         for (let y = top; y < end; y += 32) {
           throwIfAborted(request.signal)
@@ -128,6 +134,7 @@ async function* readRegion(
         y: top,
         width,
         height: end - top,
+        counter,
       })) {
         try {
           yield opaque(block, x, top)
@@ -194,13 +201,21 @@ const pyramid = (
     },
     capabilities: { regionReads: true, resolutionLevels: levels.length > 1, planeReads },
   })
+  const counts = storageCounter()
   return Object.freeze({
     descriptor,
+    storage: {
+      counts,
+      async plane({ resolutionLevel = 0 }: Readonly<ScientificStoragePlane>) {
+        const level = levels[resolutionLevel]
+        return level && { tile: [level.tileWidth, level.tileHeight] as const, forward: false }
+      },
+    },
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       const selected = normalizeScientificPlaneReadRequest(descriptor, request)
       const level = levels[selected.resolutionLevel]
       if (!level) throw invalidInput('Missing Philips pyramid level')
-      yield* readRegion(level, selected)
+      yield* readRegion(level, selected, counts)
     },
   })
 }
@@ -221,21 +236,30 @@ const associatedDataset = (id: string, source: PhilipsAssociatedImage): Scientif
     },
     capabilities: { regionReads: true, resolutionLevels: false, planeReads },
   })
+  const { kind, image } = source
+  const counts = storageCounter()
+  const rows = new TiffRows()
   return Object.freeze({
     descriptor,
+    // Images inside the XML are small and are decoded from their start on every read.
+    ...(kind === 'directory' && {
+      storage: { counts, plane: async () => (await image.createRasterDecoder()).storage },
+    }),
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       const selected = normalizeScientificPlaneReadRequest(descriptor, request)
       throwIfAborted(selected.signal)
       const blocks =
-        source.kind === 'directory'
-          ? (await source.image.createRasterDecoder(selected)).decode(selected)
-          : decodeBaselineJpeg(source.image, selected)
+        kind === 'directory'
+          ? rows.read(image, await image.createRasterDecoder(selected), selected, counts)
+          : decodeBaselineJpeg(image, selected)
+      const x = kind === 'directory' ? 0 : selected.x
+      const y = kind === 'directory' ? 0 : selected.y
       for await (const block of blocks) {
         if (selected.signal?.aborted) {
           block.release?.()
           throwIfAborted(selected.signal)
         }
-        yield { ...block, x: selected.x + block.x, y: selected.y + block.y, format: rgbFormat }
+        yield { ...block, x: x + block.x, y: y + block.y, format: rgbFormat }
       }
     },
   })
@@ -267,8 +291,13 @@ export const philipsTiffReader: ScientificReader = Object.freeze({
       ...(context.signal === undefined ? {} : { signal: context.signal }),
     })
     const { levels, spacing, associated, software } = await readPhilipsSlide(document, context)
-    const datasets = [
-      { id: 'pyramid', name: 'Whole slide', dataset: pyramid(context.primary.id, levels, spacing) },
+    const datasets: ArrayDocumentEntry[] = [
+      {
+        id: 'pyramid',
+        name: 'Whole slide',
+        role: 'main',
+        dataset: pyramid(context.primary.id, levels, spacing),
+      },
     ]
     for (const id of ['macro', 'label']) {
       const source = associated.get(id)
@@ -276,6 +305,7 @@ export const philipsTiffReader: ScientificReader = Object.freeze({
         datasets.push({
           id,
           name: id === 'macro' ? 'Macro' : 'Label',
+          role: id === 'macro' ? 'overview' : 'label',
           dataset: associatedDataset(id, source),
         })
     }

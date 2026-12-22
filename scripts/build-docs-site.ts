@@ -127,7 +127,8 @@ for (const page of await builtIndexPages(outputDirectory)) {
     throw new Error(`Generated page ${route} description is missing or longer than 160 characters`)
   }
 }
-if (sitemap.includes('/llms.txt')) throw new Error('Generated sitemap includes non-HTML llms.txt')
+if (/\/llms(?:-full)?\.txt/u.test(sitemap))
+  throw new Error('Generated sitemap includes a non-HTML guide')
 
 const hdrPage = await readFile(join(outputDirectory, 'hdr-surgery', 'index.html'), 'utf8')
 for (const required of [
@@ -189,6 +190,7 @@ for (const type of ['WebApplication', 'TechArticle', 'BreadcrumbList']) {
   }
 }
 const llms = await readFile(join(outputDirectory, 'llms.txt'), 'utf8')
+const llmsFull = await readFile(join(outputDirectory, 'llms-full.txt'), 'utf8')
 for (const required of [
   '/hdr-surgery/',
   'docs/hdr-surgery.md',
@@ -199,7 +201,7 @@ for (const required of [
   'docs/jpeg-xl.md',
   'transcodeJpegToJpegXl',
 ]) {
-  if (!llms.includes(required)) throw new Error(`Generated llms.txt omits ${required}`)
+  if (!llmsFull.includes(required)) throw new Error(`Generated llms-full.txt omits ${required}`)
 }
 
 const homePage = await readFile(join(outputDirectory, 'index.html'), 'utf8')
@@ -393,6 +395,31 @@ await copyFile(resolve('src/accelerator-entries/png-codec.wasm'), outputPngWasm)
 await copyFile(resolve('src/accelerator-entries/png-codec-simd.wasm'), outputSimdPngWasm)
 await copyFile(resolve('src/accelerator-entries/webp-codec.wasm'), outputWebpWasm)
 await copyFile(resolve('src/accelerator-entries/webp-codec-simd.wasm'), outputSimdWebpWasm)
+
+// WebKit runs a worker again when another file imports from it. Such a worker needs an entry file.
+for (const folder of ['_astro', 'assets']) {
+  const names = (await readdir(join(outputDirectory, folder))).filter((name) =>
+    name.endsWith('.js'),
+  )
+  const texts = await Promise.all(
+    names.map((name) => readFile(join(outputDirectory, folder, name), 'utf8')),
+  )
+  const workers = texts.flatMap((text) =>
+    [...text.matchAll(/new Worker\(\s*new URL\([^)]*?([\w.-]+\.js)["'`]/gu)].map(
+      ([, name]) => name,
+    ),
+  )
+  if (folder === '_astro' && workers.length === 0) throw new Error('No worker found in the site')
+  const imported = new Set(
+    texts.flatMap((text) =>
+      [...text.matchAll(/(?:from|import)\s*\(?\s*["'`]\.\/([\w.-]+\.js)["'`]/gu)].map(
+        ([, name]) => name,
+      ),
+    ),
+  )
+  const twice = [...new Set(workers)].filter((name) => imported.has(name))
+  if (twice.length) throw new Error(`WebKit runs ${twice.join(', ')} twice. Use startWorker().`)
+}
 
 const demoHtml = await readFile(join(outputDirectory, 'demo/index.html'), 'utf8')
 if (!demoHtml.includes('assets/demo-app.js')) {

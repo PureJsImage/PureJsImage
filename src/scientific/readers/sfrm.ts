@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
 import {
@@ -7,6 +7,7 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 import { singleDatasetDocument } from './shared.ts'
@@ -32,7 +33,8 @@ const readHeader = async (context: ScientificOpenContext) => {
   if (!blocks || !Number(blocks[1])) throw invalidInput('Invalid SFRM HDRBLKS')
   const headerBytes = Number(blocks[1]) * 512
   if (headerBytes > 262144) throw limitExceeded('SFRM header exceeds 256 KiB')
-  if (headerBytes % 80 || headerBytes > source.size) throw invalidInput('Invalid SFRM header size')
+  if (headerBytes % 80) throw invalidInput('Invalid SFRM header size')
+  checkFileEnd(headerBytes, source.size)
   const body = start + text.decode(await readExactly(source, 240, headerBytes - 240, context))
   const fields = new Map<string, string>()
   // Only fields affecting this frame are needed. Other fields, including
@@ -105,6 +107,7 @@ const readHeader = async (context: ScientificOpenContext) => {
   const start16 = padded(underflows * underBytes)
   const start32 = start16 + padded(over16 * 2)
   const tableBytes = start32 + padded(over32 * 4)
+  checkFileEnd(tableStart + tableBytes, source.size)
   if (source.size !== tableStart + tableBytes)
     throw invalidInput('Invalid SFRM payload or table size')
   return {
@@ -225,6 +228,7 @@ export const sfrmReader: ScientificReader = Object.freeze({
         planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
       },
     })
+    const storage = oneTileShape(width, 1)
     return singleDatasetDocument({
       context,
       reader: sfrmReaderDescriptor,
@@ -233,6 +237,7 @@ export const sfrmReader: ScientificReader = Object.freeze({
       datasetName: 'Detector image',
       dataset: Object.freeze({
         descriptor,
+        storage,
         async *readPlane(
           request: Readonly<ScientificPlaneReadRequest>,
         ): AsyncIterable<RasterBlock> {
@@ -245,6 +250,7 @@ export const sfrmReader: ScientificReader = Object.freeze({
               await readExactly(source, headerBytes + start * bytes, plane.width * bytes, plane),
             )
             throwIfAborted(plane.signal)
+            storage.counts.tiles++
             const data = new Uint8Array(plane.width * 4)
             const out = viewOf(data)
             for (let i = 0; i < plane.width; i++) {

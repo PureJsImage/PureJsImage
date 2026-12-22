@@ -887,6 +887,95 @@ custom laboratory field = retained
     })
   })
 
+  /** The descriptor of a small image with these lines in its header. */
+  const placed = async (extraHeader: string) => {
+    const size = { samples: 2, lines: 2, bands: 1, dataType: 1, byteOrder: 0 } as const
+    const { header, data } = fixture({ ...size, interleave: 'bsq', extraHeader })
+    const document = await enviReader.open({
+      primary: { id: 'header', name: 'map.hdr', source: new MemorySource(header) },
+      companions: {
+        resolve: async () => ({ id: 'data', name: 'map', source: new MemorySource(data) }),
+      },
+    })
+    return (await document.openDataset('raster')).descriptor
+  }
+
+  // Transforms and codes are those of GDAL 3.12.2 for the same headers.
+  it.each([
+    [
+      'Geographic Lat/Lon, 1, 1, -83.7, 42.3, 0.01, 0.01, WGS-84',
+      [0.01, 0, -83.7, 0, -0.01, 42.3],
+      4326,
+    ],
+    [
+      'Geographic Lat/Lon, 1, 1, -83.7, 42.3, 0.01, 0.01, North America 1927',
+      [0.01, 0, -83.7, 0, -0.01, 42.3],
+      4267,
+    ],
+    [
+      'UTM, 1, 1, 440720, 3751320, 60, 60, 11, North, North America 1927',
+      [60, 0, 440720, 0, -60, 3751320],
+      26711,
+    ],
+    [
+      'UTM, 1, 1, 440720, 3751320, 60, 60, 17, North, North America 1983',
+      [60, 0, 440720, 0, -60, 3751320],
+      26917,
+    ],
+    [
+      'UTM, 1.5, 1.5, 440720, 3751320, 60, 30, 33, South, WGS-84, units=Meters',
+      [60, 0, 440690, 0, -30, 3751335],
+      32733,
+    ],
+    [
+      'UTM, 1, 1, 440720, 3751320, 60, 60, 17, North, European 1950',
+      [60, 0, 440720, 0, -60, 3751320],
+      undefined,
+    ],
+    ['ETRS89, 1, 1, 10, 20, 1, 1, units=Degrees', [1, 0, 10, 0, -1, 20], 4258],
+    [
+      'Geographic Lat/Lon, 1, 1, 10, 20, 1, 1, WGS84, units=Radians',
+      [1, 0, 10, 0, -1, 20],
+      undefined,
+    ],
+    ['Arbitrary, 1, 1, 10, 20, 1, 1', [1, 0, 10, 0, -1, 20], undefined],
+  ] as const)('places the pixels of an image with map info %s', async (map, pixelToModel, code) => {
+    const { spatialReference } = await placed(`map info = { ${map} }\n`)
+    expect(spatialReference).toMatchObject({ pixelInterpretation: 'pixel-is-area', pixelToModel })
+    expect(spatialReference?.crs.code).toBe(code)
+  })
+
+  it.each([
+    ['GEOGCS["GCS_WGS_1984"]', 4326],
+    ['GEOGCS["GCS_WGS_1984",PRIMEM["Paris",2.3372]]', undefined],
+    ['PROJCS["WGS_1984_UTM_Zone_10N",PROJECTION["Albers"]]', undefined],
+    ['GEOGCS["GCS_North_American_1983"]', 4269],
+    ['GEOGCS["GCS_North_American_1927"]', 4267],
+    ['GEOGCS["GCS_ETRS_1989"]', 4258],
+    ['PROJCS["WGS_1984_Web_Mercator_Auxiliary_Sphere"]', 3857],
+    ['PROJCS["NAD_1983_UTM_Zone_17N"]', 26917],
+    ['+proj=utm +zone=33 +south +datum=WGS84 +units=m', 32733],
+    ['+proj=longlat +datum=NAD27', 4267],
+    ['+proj=merc +a=6378137 +b=6378137 +units=m', 3857],
+    ['+proj=utm +datum=WGS84 +zone=61', undefined],
+    ['+proj=utm +datum=NAD83 +zone=15 +units=ft', undefined],
+    ['PROJCS["Local",GEOGCS["GCS_WGS_1984"]]', undefined],
+    ['PROJCS["WGS_1984_UTM_Zone_10N",PARAMETER["central_meridian",40]]', undefined],
+  ] as const)('recognizes only the whole definition of %s', async (wkt, expected) => {
+    const { spatialReference: ref } = await placed(
+      `map info = { Arbitrary, 1, 1, 0, 0, 1, 1 }\ncoordinate system string = {${wkt}}\n`,
+    )
+    expect(ref?.crs.code === undefined ? undefined : Number(ref.crs.code)).toBe(expected)
+    expect(ref?.metadata?.wkt).toBe(wkt)
+  })
+  it('takes the coordinate system from the text when map info names another one', async () => {
+    const map = 'map info = { UTM, 1, 1, 440720, 3751320, 60, 60, 11, North, WGS-84 }\n'
+    const wkt = 'PROJCS["WGS_1984_UTM_Zone_12N",GEOGCS["GCS_WGS_1984"],UNIT["Meter",1.0]]'
+    const { spatialReference } = await placed(`${map}coordinate system string = {${wkt}}\n`)
+    expect(spatialReference).toMatchObject({ crs: { kind: 'projected' }, metadata: { wkt } })
+    expect(Number(spatialReference?.crs.code)).toBe(32612)
+  })
+
   it('resolves header-primary and data-primary ENVI pairs without filesystem assumptions', async () => {
     const input = fixture({
       samples: 2,
@@ -919,7 +1008,7 @@ map info = { Geographic Lat/Lon, 1, 1, -83.7, 42.3, 0.01, 0.01, WGS-84 }
     expect(headerPrimary.datasets).toHaveLength(1)
     expect(headerPrimary.datasets[0]?.identity).toMatchObject({
       kind: 'scientific-dataset',
-      reader: { id: 'purejsimage/envi', version: '1.0.0' },
+      reader: { id: 'purejsimage/envi', version: '1.1.0' },
       datasetId: 'raster',
       resources: [
         { id: 'data', identity: { kind: 'session', size: input.data.byteLength } },

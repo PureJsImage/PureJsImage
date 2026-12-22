@@ -168,7 +168,7 @@ describe('NEXRAD Archive II reflectivity', () => {
 
   it('validates bzip2 record lengths, completeness, capacity and CRC', async () => {
     await expect(open(compressed.subarray(0, 251))).rejects.toThrow('Missing end')
-    await expect(open(compressed.subarray(0, -1))).rejects.toThrow('length')
+    await expect(open(compressed.subarray(0, -1))).rejects.toThrow('cut off')
     const bad = Buffer.from(compressed)
     bad[38] = 255 - (bad[38] ?? 0)
     await expect(open(bad)).rejects.toThrow('CRC')

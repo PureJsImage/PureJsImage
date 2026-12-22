@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 
@@ -6,6 +6,7 @@ export const hamamatsuImgReaderDescriptor = instrument(
   'hamamatsu-img',
   'Hamamatsu streak camera IMG',
   ['img'],
+  '1.1.0',
 )
 export const hamamatsuImgReader = arrayReader(
   hamamatsuImgReaderDescriptor,
@@ -19,7 +20,7 @@ export const hamamatsuImgReader = arrayReader(
     const size = sampleCount(w, h)
     const stride = view.getUint16(12, true) === 2 ? 2 : 4
     const end = start + size * stride
-    if (end > bytes.length) throw invalidInput('Truncated Hamamatsu frame')
+    checkFileEnd(end, bytes.length)
     const header = new TextDecoder('latin1').decode(bytes.subarray(64, start))
     function axis(name: string, length: number, horizontal: boolean) {
       const file = new RegExp(`${name}ScalingFile="([^"]+)"`, 'u').exec(header)?.[1]
@@ -64,6 +65,11 @@ export const hamamatsuImgReader = arrayReader(
       const at = start + stride * (reverse ? i + w - 1 - 2 * (i % w) : i)
       data[i] = BigInt(stride === 2 ? view.getUint16(at, true) : view.getUint32(at, true))
     }
-    return { axes: [horizontal, y], data, type: 'int64' }
+    return {
+      axes: [horizontal, y],
+      data,
+      type: 'int64',
+      components: [{ id: 'value', kind: 'intensity', unit: 'counts' }],
+    }
   },
 )

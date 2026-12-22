@@ -1,30 +1,13 @@
-import { localInput } from '../inspect/node-input.ts'
-import type { ImageInput } from '../node-source.ts'
-import {
-  type Chain,
-  createEntry,
-  type OpenOptions,
-  type Program,
-  type RunOptions,
-} from './chain.ts'
+import { directoryEntries, type OutputDirectory } from '../writers/directory.ts'
+import type { EntrySink } from '../writers/entries.ts'
+import { folderEntries } from '../writers/folder.ts'
 
+export * from './open-node.ts'
 export * from './public.ts'
 
-const entry = createEntry<ImageInput>(
-  localInput,
-  async () => (await import('../node-platform.ts')).nodePlatform,
-)
-
-/** Choose one image in a local file, Zarr root, URL or bytes. Reads the headers, not the pixels. */
-export function open(input: ImageInput | URL, options?: OpenOptions): Promise<Chain> {
-  return entry.open(input, options)
-}
-
-/** Check a saved program, open its input and return the chain. */
-export function run(
-  input: ImageInput | URL,
-  program: Program,
-  options?: RunOptions,
-): Promise<Chain> {
-  return entry.run(input, program, options)
-}
+/**
+ * A new folder for an `ome-zarr` output: a path, or an empty folder that a person chose in a
+ * browser. Pass it as `sink`.
+ */
+export const folderSink = (folder: string | OutputDirectory): EntrySink =>
+  typeof folder === 'string' ? folderEntries(folder) : directoryEntries(folder)

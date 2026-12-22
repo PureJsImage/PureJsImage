@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { PixelColorSemantics } from '../src/color.ts'
 import { encodeJpegXlAnimation, encodeJpegXlNative } from '../src/jpegxl.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { leaveOutLoadedOnUse } from './loads-on-use.ts'
 
 const semantics: PixelColorSemantics = {
   family: 'rgb',
@@ -226,6 +227,7 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
       'jpegxl-tools': 'docs-astro/src/scripts/jpegxl-tools.ts',
       'jpegxl-progressive-workbench': 'docs-astro/src/scripts/jpegxl-progressive-workbench.ts',
     },
+    plugins: [leaveOutLoadedOnUse],
     outdir: join(directory, 'assets'),
     entryNames: '[name]',
     // Keep the prefix short. Each shared import repeats the filename.
@@ -248,7 +250,9 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
   // Include the independent decode and lossy encode workers and gain map edits.
   // Owner approved scientific format growth in the shared TIFF reader.
-  const budgetBytes = 1_240_000
+  // 2026-12-22, owner approved: raised by 4,000 bytes for JPEG XL metadata,
+  // deflate without CompressionStream and the new PNG and TIFF reads.
+  const budgetBytes = 1_244_000
   if (total > budgetBytes)
     throw new Error(`JPEG XL tool assets exceed ${budgetBytes} bytes: ${total}`)
   await writeFile(

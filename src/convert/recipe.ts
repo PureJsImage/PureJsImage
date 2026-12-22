@@ -1,0 +1,377 @@
+import { type ImageError, invalidInput } from '../errors.ts'
+import type { CropOptions } from '../pipeline.ts'
+import { holdsPlanes } from '../programs/planes.ts'
+import type {
+  Output,
+  OutputFormat,
+  OutputOptions,
+  PictureFormat,
+  Program,
+} from '../programs/types.ts'
+
+export type ConvertFit = 'inside' | 'cover' | 'contain' | 'fill'
+
+/** One flat object with a fixed order: select, turn upright, crop, resize, show as colors, write. */
+export interface ConvertRecipe extends OutputOptions {
+  readonly version?: 1
+  /** Zero-based index of the image in the file, as `inspect` lists it. */
+  readonly dataset?: number
+  /** The axes that run across and down. */
+  readonly axes?: readonly [string, string]
+  /** One index for each other axis. `all` for the colors, or for every plane of an OME file. */
+  readonly at?: Readonly<Record<string, number | 'all'>>
+  /** The positions along one axis are red, green and blue, and perhaps opacity. */
+  readonly kind?: 'color'
+  /** Use the numbers that the file stores, not the values that they stand for. */
+  readonly stored?: boolean
+  readonly channel?: number
+  /** One value of a pixel that holds several, such as the real part of a complex number. */
+  readonly component?: number
+  readonly frame?: number
+  /** Upright, full-resolution pixels. */
+  readonly region?: Readonly<CropOptions>
+  /** The largest output size. Nothing is enlarged. */
+  readonly width?: number
+  readonly height?: number
+  readonly maxPixels?: number
+  /** Applies when both sides are set. `cover` crops from the center. Default `inside`. */
+  readonly fit?: ConvertFit
+  /** `suggested` takes the suggested image when the file needs a choice, and reports it. */
+  readonly choose?: 'ask' | 'suggested'
+}
+
+type Field = keyof ConvertRecipe
+
+const pictures = ['jpeg', 'png', 'webp', 'avif', 'gif'] as const
+const values = ['npy', 'tiff', 'cog', 'ome-tiff', 'ome-zarr'] as const
+const formats: readonly OutputFormat[] = [...pictures, ...values]
+const fits = ['inside', 'cover', 'contain', 'fill'] as const
+const palettes = ['grayscale', 'viridis', 'magma', 'plasma', 'inferno'] as const
+
+export const isPictureFormat = (format: OutputFormat): format is PictureFormat =>
+  pictures.some((name) => name === format)
+
+/** Encoders that take a quality, with the quality they use when none is given. */
+export const defaultQuality: Readonly<Partial<Record<OutputFormat, number>>> = {
+  jpeg: 80,
+  webp: 80,
+  avif: 72,
+}
+const canBeLossless = (format: OutputFormat) =>
+  format === 'png' || format === 'webp' || format === 'avif'
+
+// Names that people try first, with the field that does the job.
+const otherNames: Readonly<Record<string, string>> = {
+  type: 'format',
+  mimeType: 'format',
+  output: 'format',
+  outputFormat: 'format',
+  to: 'format',
+  formats: 'accept',
+  accepts: 'accept',
+  maxWidth: 'width',
+  w: 'width',
+  maxHeight: 'height',
+  h: 'height',
+  resize: 'width" and "height',
+  size: 'width", "height" or "maxBytes',
+  mode: 'fit',
+  crop: 'region',
+  roi: 'region',
+  rect: 'region',
+  bbox: 'region',
+  extract: 'region',
+  page: 'frame',
+  index: 'dataset',
+  image: 'dataset',
+  z: 'at',
+  t: 'at',
+  time: 'at',
+  slice: 'at',
+  raw: 'stored',
+  plane: 'at',
+  band: 'channel',
+  colormap: 'palette',
+  colorMap: 'palette',
+  cmap: 'palette',
+  lut: 'palette',
+  window: 'range',
+  contrast: 'range',
+  min: 'range',
+  max: 'range',
+  backgroundColor: 'background',
+  bg: 'background',
+  fill: 'background',
+  q: 'quality',
+  maxSize: 'maxBytes',
+  maxFileSize: 'maxBytes',
+  fileSize: 'maxBytes',
+  targetSize: 'maxBytes',
+  base64: 'maxBase64Bytes',
+}
+const explained: Readonly<Record<string, string>> = {
+  level: 'There is no "level". The stored copy is chosen from the output size and reported.',
+  as: 'There is no "as". Pictures are shown as stored. Set "range" to show a file as measured values.',
+  rotate: 'There is no "rotate". Photos are turned upright from their metadata.',
+  autoOrient: 'There is no "autoOrient". Photos are always turned upright.',
+  withoutEnlargement: 'There is no "withoutEnlargement". Nothing is enlarged.',
+}
+const optionNames = ['name', 'companions', 'reader', 'limits', 'signal', 'codecs', 'sink']
+
+const quoted = (names: readonly string[]) => names.map((name) => `"${name}"`).join(', ')
+const show = (value: unknown) => {
+  const text = typeof value === 'string' ? `"${value}"` : String(value)
+  return text.length > 40 ? `${text.slice(0, 40)}...` : text
+}
+
+function wholeNumber(field: string, value: unknown, minimum: number, maximum?: number) {
+  if (
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    value < minimum ||
+    (maximum !== undefined && value > maximum)
+  )
+    throw invalidInput(
+      `"${field}" is ${show(value)}. Use a whole number ${
+        maximum === undefined ? `of at least ${minimum}` : `from ${minimum} to ${maximum}`
+      }.`,
+    )
+}
+
+function oneOf(field: string, value: unknown, allowed: readonly string[]) {
+  if (typeof value === 'string' && allowed.includes(value)) return
+  const plain =
+    typeof value === 'string'
+      ? value
+          .toLowerCase()
+          .replace(/^(?:image\/|\.)/u, '')
+          .replace(/^jpe?g$/u, 'jpeg')
+          .replace(/^tif$/u, 'tiff')
+          .replace(/^ome[ ._-]?tiff?$/u, 'ome-tiff')
+          .replace(/^(?:ome[ ._-]?)?zarr$/u, 'ome-zarr')
+          .replace(/^gr[ae]y$/u, 'grayscale')
+      : ''
+  throw invalidInput(
+    allowed.includes(plain)
+      ? `"${field}" is ${show(value)}. Use "${plain}".`
+      : `"${field}" is ${show(value)}. Use one of ${quoted(allowed)}.`,
+  )
+}
+
+const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const checks: Readonly<Record<Field, (value: unknown) => void>> = {
+  version(value) {
+    if (value !== 1) throw invalidInput(`Recipe version ${show(value)} is not supported. Use 1.`)
+  },
+  dataset: (value) => wholeNumber('dataset', value, 0),
+  axes(value) {
+    if (
+      !Array.isArray(value) ||
+      value.length !== 2 ||
+      !value.every((axis) => typeof axis === 'string' && axis) ||
+      value[0] === value[1]
+    )
+      throw invalidInput('Set "axes" to two different axis names, such as ["x", "y"].')
+  },
+  at(value) {
+    if (!isObject(value))
+      throw invalidInput('Set "at" to an index for each axis, such as { "z": 3 }.')
+    for (const [axis, index] of Object.entries(value))
+      if (index !== 'all') wholeNumber(`at.${axis}`, index, 0)
+  },
+  kind: (value) => oneOf('kind', value, ['color']),
+  stored(value) {
+    if (typeof value !== 'boolean') throw invalidInput('Set "stored" to true or false.')
+  },
+  channel: (value) => wholeNumber('channel', value, 0),
+  component: (value) => wholeNumber('component', value, 0),
+  frame: (value) => wholeNumber('frame', value, 0),
+  region(value) {
+    if (!isObject(value) || Object.keys(value).sort().join() !== 'height,width,x,y')
+      throw invalidInput('Set "region" to { "x", "y", "width", "height" } in upright pixels.')
+    wholeNumber('region.x', value.x, 0)
+    wholeNumber('region.y', value.y, 0)
+    wholeNumber('region.width', value.width, 1)
+    wholeNumber('region.height', value.height, 1)
+  },
+  width: (value) => wholeNumber('width', value, 1),
+  height: (value) => wholeNumber('height', value, 1),
+  maxPixels: (value) => wholeNumber('maxPixels', value, 1),
+  fit: (value) => oneOf('fit', value, fits),
+  range(value) {
+    if (value === 'auto') return
+    if (
+      !Array.isArray(value) ||
+      value.length !== 2 ||
+      !value.every(Number.isFinite) ||
+      value[0] >= value[1]
+    )
+      throw invalidInput(
+        'Set "range" to "auto" or to the values shown as black and white, [0, 850].',
+      )
+  },
+  palette: (value) => oneOf('palette', value, palettes),
+  background(value) {
+    if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/iu.test(value))
+      throw invalidInput(`"background" is ${show(value)}. Use a color such as "#ffffff".`)
+  },
+  format: (value) => oneOf('format', value, formats),
+  accept(value) {
+    if (!Array.isArray(value) || !value.length || new Set(value).size !== value.length)
+      throw invalidInput('Set "accept" to a list of different formats, such as ["png", "jpeg"].')
+    for (const format of value) oneOf('accept', format, pictures)
+  },
+  quality: (value) => wholeNumber('quality', value, 1, 100),
+  lossless(value) {
+    if (typeof value !== 'boolean') throw invalidInput('Set "lossless" to true or false.')
+  },
+  maxBytes: (value) => wholeNumber('maxBytes', value, 1),
+  // Three bytes become four characters, so less than four cannot hold anything.
+  maxBase64Bytes: (value) => wholeNumber('maxBase64Bytes', value, 4),
+  choose: (value) => oneOf('choose', value, ['ask', 'suggested']),
+}
+const isField = (key: string): key is Field => Object.hasOwn(checks, key)
+
+function unknownField(key: string): ImageError {
+  const fix = explained[key]
+  if (fix) return invalidInput(fix)
+  if (optionNames.includes(key))
+    return invalidInput(`"${key}" is not part of the recipe. Pass it in the third argument.`)
+  const other =
+    otherNames[key] ?? Object.keys(checks).find((f) => f.toLowerCase() === key.toLowerCase())
+  return invalidInput(
+    other
+      ? `Unknown recipe field "${key}". Use "${other}".`
+      : `Unknown recipe field "${key}". Valid fields: ${Object.keys(checks).join(', ')}.`,
+  )
+}
+
+/** Check a recipe from its text alone. Nothing is opened. Fields set to undefined are left out. */
+export function checkRecipe(input: unknown): ConvertRecipe {
+  if (!isObject(input))
+    throw invalidInput('Pass a recipe object, such as { format: "webp", width: 1024 }.')
+  const copy: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(input)) {
+    if (!isField(key)) throw unknownField(key)
+    if (value === undefined) continue
+    checks[key](value)
+    copy[key] = Array.isArray(value) ? [...value] : isObject(value) ? { ...value } : value
+  }
+  // Every field was checked above.
+  const recipe = copy as ConvertRecipe
+  checkCombination(recipe)
+  return recipe
+}
+
+function checkCombination(recipe: ConvertRecipe) {
+  const { format, accept, quality, lossless, fit = 'inside', width, height } = recipe
+  const all = Object.values(recipe.at ?? {}).filter((index) => index === 'all').length
+  if (recipe.kind ? all !== 1 : all > 0 && !holdsPlanes(recipe))
+    throw invalidInput(
+      'To read an axis as colors, set "kind" to "color" and the position of that axis in "at" to "all".',
+    )
+  if (format && accept) throw invalidInput('Set "format" or "accept", not both.')
+  if (!format && !accept)
+    throw invalidInput('Set "format", or set "accept" to the formats that the receiver takes.')
+  if (fit !== 'inside' && (width === undefined || height === undefined))
+    throw invalidInput(`"fit": "${fit}" needs both "width" and "height".`)
+  if (quality !== undefined && lossless)
+    throw invalidInput('Set "quality" or "lossless", not both.')
+  if (accept) {
+    if (lossless && !accept.some(canBeLossless))
+      throw invalidInput('"lossless" needs "png", "webp" or "avif" in "accept".')
+    return
+  }
+  if (!format) return
+  if (lossless && !canBeLossless(format))
+    throw invalidInput(`"${format}" has no "lossless" setting. Use "png", "webp" or "avif".`)
+  if (quality !== undefined && defaultQuality[format] === undefined)
+    throw invalidInput(`"${format}" has no "quality" setting. Use "jpeg", "webp" or "avif".`)
+  if (isPictureFormat(format)) return
+  for (const field of ['range', 'palette', 'background', 'maxBytes', 'maxBase64Bytes'] as const)
+    if (recipe[field] !== undefined)
+      throw invalidInput(
+        `"${format}" keeps the values of the file, so "${field}" has no effect. Use a picture format such as "png".`,
+      )
+}
+
+/** The size limit of the file in bytes. Base64 text is four characters for each three bytes. */
+export function byteLimit({ maxBytes = Infinity, maxBase64Bytes = Infinity }: ConvertRecipe) {
+  return Math.min(maxBytes, Math.floor(maxBase64Bytes / 4) * 3)
+}
+
+/** Fields that only make sense for measured values. */
+export const needsValues = (recipe: ConvertRecipe) =>
+  recipe.range !== undefined ||
+  recipe.palette !== undefined ||
+  recipe.component !== undefined ||
+  (recipe.format !== undefined && !isPictureFormat(recipe.format))
+
+const openFields = [
+  'dataset',
+  'axes',
+  'at',
+  'kind',
+  'stored',
+  'channel',
+  'frame',
+  'region',
+] as const
+const outputFields = [
+  'range',
+  'palette',
+  'background',
+  'format',
+  'accept',
+  'quality',
+  'lossless',
+  'maxBytes',
+  'maxBase64Bytes',
+] as const
+
+function pick<T extends object, K extends keyof T>(
+  value: T,
+  keys: readonly K[],
+): Partial<Pick<T, K>> {
+  const result: Partial<Pick<T, K>> = {}
+  for (const key of keys) if (value[key] !== undefined) result[key] = value[key]
+  return result
+}
+
+/** How a recipe shows and writes the picture. */
+export const outputOf = (recipe: ConvertRecipe): OutputOptions => pick(recipe, outputFields)
+
+/** The name of the output of a converted program. */
+export const outputName = 'picture'
+
+/**
+ * The same work as a program: `open`, optional `component` and `resize` steps and one output. `maxPixels` depends
+ * on the file, so a finished recipe has it replaced by a width and a height.
+ */
+export function toProgram(
+  recipe: ConvertRecipe,
+  { reader }: { readonly reader?: string } = {},
+): Program {
+  const open = { ...(reader ? { reader } : {}), ...pick(recipe, openFields) }
+  const { component, width, height, fit } = recipe
+  const size = {
+    ...(fit ? { fit } : {}),
+    ...(fit === 'contain' && recipe.background ? { background: recipe.background } : {}),
+  }
+  const output: Output = outputOf(recipe)
+  return {
+    version: 1,
+    ...(Object.keys(open).length ? { open } : {}),
+    steps: [
+      ...(component === undefined ? [] : [{ component: { index: component } }]),
+      ...(width
+        ? [{ resize: { width, ...(height ? { height } : {}), ...size } }]
+        : height
+          ? [{ resize: { height, ...size } }]
+          : []),
+    ],
+    outputs: { [outputName]: output },
+  }
+}

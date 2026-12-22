@@ -10,10 +10,10 @@ import type {
 import { bcfReader } from '../../scientific/readers/bcf.ts'
 import { createEdaxReader } from '../../scientific/readers/edax.ts'
 import type { ImageSource } from '../../source.ts'
+import { identifyResources } from '../measurements/identify.ts'
 import { requireEqual } from '../measurements/replay.ts'
 import { maxSubsetBytes, measurementJson } from '../measurements/request.ts'
 import {
-  identifyResources,
   type MeasurementLimits,
   ReadMeter,
   resolveMeasurementLimits,

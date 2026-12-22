@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../../abort.ts'
-import { invalidInput, limitExceeded } from '../../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput } from '../../../errors.ts'
 import { type ImageSource, type ImageSourceReadOptions, readExactly } from '../../../source.ts'
 import {
   type DicomVr,
@@ -128,7 +128,7 @@ export class DicomSourceCursor implements DicomCursor {
     const amount = requireDicomSafeInteger(length, 'read length')
     const end = addDicomSafe(this.position, amount, 'read end')
     if (end > this.size) {
-      throw invalidInput(
+      throw truncatedInput(
         `DICOM value is truncated at offset ${this.position}; needed ${amount} bytes`,
       )
     }
@@ -172,7 +172,7 @@ export class DicomSourceCursor implements DicomCursor {
     const amount = requireDicomSafeInteger(length, 'skip length')
     const end = addDicomSafe(this.position, amount, 'skip end')
     if (end > this.size) {
-      throw invalidInput(
+      throw truncatedInput(
         `DICOM skip exceeds the source at offset ${this.position}; needed ${amount} bytes`,
       )
     }
@@ -253,8 +253,6 @@ const readUint32 = (bytes: Uint8Array, offset: number): number => {
 const readTag = (bytes: Uint8Array): number =>
   ((readUint16(bytes, 0) << 16) | readUint16(bytes, 2)) >>> 0
 
-const readAscii = (bytes: Uint8Array): string => String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0)
-
 const requireEvenLength = (length: number, tag: number): void => {
   if ((length & 1) !== 0) {
     throw invalidInput(`DICOM ${formatDicomTag(tag)} has an odd value length ${length}`)
@@ -266,11 +264,11 @@ export const parseDicomElementHeader = async (
   explicitVr: boolean,
 ): Promise<DicomElementHeader> => {
   const headerOffset = cursor.position
-  const tagBytes = await cursor.read(4)
-  const tag = readTag(tagBytes)
+  // Every header has at least eight bytes, including item delimiters.
+  const header = await cursor.read(8)
+  const tag = readTag(header)
   if (isDicomDelimiterTag(tag)) {
-    const lengthBytes = await cursor.read(4)
-    const length = readUint32(lengthBytes, 0)
+    const length = readUint32(header, 4)
     if (length !== 0 && tag !== dicomTag.item) {
       throw invalidInput(`DICOM delimiter ${formatDicomTag(tag)} has a non-zero length`)
     }
@@ -297,26 +295,22 @@ export const parseDicomElementHeader = async (
   let vr: DicomVr | undefined
   let valueLength: number
   if (explicitVr) {
-    const vrBytes = await cursor.read(2)
-    const vrText = readAscii(vrBytes)
+    const vrText = String.fromCharCode(header[4] ?? 0, header[5] ?? 0)
     if (!isDicomVr(vrText)) {
       throw invalidInput(`DICOM ${formatDicomTag(tag)} has invalid VR ${JSON.stringify(vrText)}`)
     }
     vr = vrText
     if (dicomLongValueLengthVrs.has(vr)) {
-      const rest = await cursor.read(6)
-      const reserved = readUint16(rest, 0)
+      const reserved = readUint16(header, 6)
       if (reserved !== 0) {
         throw invalidInput(`DICOM ${formatDicomTag(tag)} has a non-zero reserved VR field`)
       }
-      valueLength = readUint32(rest, 2)
+      valueLength = readUint32(await cursor.read(4), 0)
     } else {
-      const lengthBytes = await cursor.read(2)
-      valueLength = readUint16(lengthBytes, 0)
+      valueLength = readUint16(header, 6)
     }
   } else {
-    const lengthBytes = await cursor.read(4)
-    valueLength = readUint32(lengthBytes, 0)
+    valueLength = readUint32(header, 4)
     vr = resolveImplicitVr(tag)
   }
 
@@ -360,9 +354,11 @@ export const defaultDicomSelectedTags: ReadonlySet<number> = new Set([
   dicomTag.transferSyntaxUid,
   dicomTag.implementationClassUid,
   dicomTag.implementationVersionName,
+  dicomTag.imageType,
   dicomTag.sopClassUid,
   dicomTag.sopInstanceUid,
   dicomTag.modality,
+  dicomTag.multiEnergyCtAcquisition,
   dicomTag.samplesPerPixel,
   dicomTag.photometricInterpretation,
   dicomTag.planarConfiguration,
@@ -374,6 +370,8 @@ export const defaultDicomSelectedTags: ReadonlySet<number> = new Set([
   dicomTag.bitsStored,
   dicomTag.highBit,
   dicomTag.pixelRepresentation,
+  dicomTag.pixelPaddingValue,
+  dicomTag.pixelPaddingRangeLimit,
   dicomTag.windowCenter,
   dicomTag.windowWidth,
   dicomTag.rescaleIntercept,
@@ -392,6 +390,7 @@ export const defaultDicomSelectedTags: ReadonlySet<number> = new Set([
   dicomTag.pixelMeasuresSequence,
   dicomTag.frameVoiLutSequence,
   dicomTag.pixelValueTransformationSequence,
+  dicomTag.units,
   dicomTag.sharedFunctionalGroupsSequence,
   dicomTag.perFrameFunctionalGroupsSequence,
   dicomTag.extendedOffsetTable,

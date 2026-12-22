@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { open } from '../src/blocks/index.ts'
+import { openImage } from '../src/blocks/index.ts'
 import {
   al3dReader,
   bcrfReader,
@@ -41,10 +41,23 @@ describe('scientific height fields', () => {
     const bytes = bcrfFixture()
     expect((await inspect(bcrfReader, 'height.bcrf', bytes)).values).toEqual([0, 1250, 0, 0, 0, 0])
   })
+  it('leaves out FRT code 1 and the OPD bad pixel after scaling', async () => {
+    const frt = frtFixture()
+    new DataView(frt.buffer).setUint16(frt.length - 12, 1, true)
+    const opd = opdFixture()
+    new DataView(opd.buffer).setFloat32(140, 2 ** 127, true)
+    for (const [bytes, name, max] of [
+      [frt, 'a.frt', 5],
+      [opd, 'a.opd', 2.5],
+    ] as const) {
+      const image = openImage(bytes, { name })
+      expect((await image.statistics().table()).row(0)).toMatchObject({ finiteCount: 5, max })
+    }
+  })
   it('applies FRT vertical scale and reverses row order', async () => {
     const bytes = frtFixture()
     expect((await inspect(frtReader, 'x.frt', bytes)).values).toEqual([0, 5, 0, 0, 0, 2.5])
-    await expect(inspect(frtReader, 'x.frt', bytes.slice(0, -1))).rejects.toThrow('Truncated')
+    await expect(inspect(frtReader, 'x.frt', bytes.slice(0, -1))).rejects.toThrow('cut off')
   })
   it('reads signed MDT heights with nonzero origin', async () => {
     const bytes = mdtFixture()
@@ -135,6 +148,33 @@ describe('scientific height fields', () => {
     await doc.close?.()
   })
 
+  it('reports the lateral resolution of a DATX surface as its pixel size', async () => {
+    const data = instrumentFile('surface-placed.datx')
+    const doc = await datxReader.open(resource('surface-placed.datx', data))
+    expect(doc.datasets[0]?.descriptor.axes).toMatchObject([
+      { id: 'y', length: 2, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 2.5e-6 } },
+      { id: 'x', length: 3, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 2.5e-6 } },
+    ])
+    expect(doc.datasets[0]?.descriptor.components[0]?.unit).toBe('nm')
+    await doc.close?.()
+  })
+  it('reads the Unit attribute on a DATX surface', async () => {
+    const data = Uint8Array.from(instrumentFile('surface.datx'))
+    const v = new DataView(data.buffer)
+    // Add a scalar fixed length string to the free space at the end of the object header.
+    const at = 0x3b8
+    v.setUint16(0x322, 6, true)
+    v.setUint16(at - 8, 12, true)
+    v.setUint16(at - 6, 48, true)
+    data.set([1, 0, 5, 0, 8, 0, 8, 0], at)
+    data.set(text('Unit'), at + 8)
+    data.set([0x13, 0, 0, 0, 16, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], at + 16)
+    data.set(text('NanoMeters'), at + 32)
+    v.setUint16(at + 50, 64, true)
+    const doc = await datxReader.open(resource('surface.datx', data))
+    expect((await doc.openDataset('height')).descriptor.components[0]?.unit).toBe('nm')
+    await doc.close?.()
+  })
   it('uses the No Data value of a Zygo DATX surface', async () => {
     const data = Uint8Array.from(instrumentFile('surface.datx'))
     const view = new DataView(data.buffer)
@@ -160,12 +200,12 @@ describe('scientific height fields', () => {
     view.setFloat64(0x800, Number.MAX_VALUE, true)
     view.setFloat64(0x828, Number.MAX_VALUE, true)
 
-    const image = await open(data, { name: 'surface.datx' })
+    const image = await openImage(data, { name: 'surface.datx' })
     expect((await image.statistics().table()).row(0)).toMatchObject({
       count: 6,
       finiteCount: 4,
-      minimum: 2,
-      maximum: 13,
+      min: 2,
+      max: 13,
       mean: 6.75,
     })
     const empty = image.region({ x: 0, y: 0, width: 1, height: 1 }).statistics()

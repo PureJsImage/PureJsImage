@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { cfPixelToModel } from '../../netcdf/cf.ts'
 import {
   normalizeScientificMetadataObject,
   type ScientificAxisDescriptor,
@@ -16,6 +17,7 @@ import {
   probeHdf5Container,
   readNetcdf4Temperature,
 } from '../../scientific/readers/netcdf4-bridge.ts'
+import { wktAuthority } from '../../wkt.ts'
 import {
   type GeoAxisKind,
   type GeoPixelRegion,
@@ -30,7 +32,7 @@ import { createGeoDatasetFromScientific, satelliteWindow } from './shared.ts'
 
 const descriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/netcdf4',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'NetCDF-4 rectilinear CF grids',
   extensions: Object.freeze(['nc', 'nc4', 'netcdf']),
   mediaTypes: Object.freeze(['application/x-netcdf']),
@@ -79,6 +81,7 @@ const reader: GeoRasterReader = {
         mapping,
         mappingName,
         mappingPath,
+        projection,
         links,
         wkt,
         coordinates,
@@ -107,11 +110,16 @@ const reader: GeoRasterReader = {
         const crsType = wkt
           ? geoCoordinateSystemTypeFromWkt(wkt)
           : (definition?.coordinateSystemType ?? (geographic ? 'geographic' : 'unknown'))
-        const authority = wkt?.match(
-          /(?:ID|AUTHORITY)\s*\[\s*"([^"]+)"\s*,\s*"?(\d+)"?\s*\]\s*\]\s*$/iu,
-        )
+        const [authority, code] = (wkt && wktAuthority(wkt)) || []
         if (links && crsType !== 'geographic') continue
         const conflict = links?.find((link) => link.conflictingName)
+        const grid = cfPixelToModel(
+          [x.coordinates, x.unit],
+          [y.coordinates, y.unit],
+          projection,
+          { kind: crsType === 'projected' ? crsType : 'unknown' },
+          wkt,
+        )
         const evidence = normalizeScientificMetadataObject({
           variable: id,
           ...(links
@@ -130,6 +138,7 @@ const reader: GeoRasterReader = {
           ...(y.unit ? { yUnit: y.unit } : {}),
           ...(mapping ? { gridMapping: mapping } : {}),
           ...(mappingName ? { gridMappingName: mappingName } : {}),
+          ...(projection ? { gridMappingParameters: projection.parameters } : {}),
           ...(wkt ? { originalWkt: wkt } : {}),
           ...(coordinates ? { coordinates } : {}),
           ...(lower !== undefined && Number.isFinite(lower) ? { valid_min: lower } : {}),
@@ -141,12 +150,10 @@ const reader: GeoRasterReader = {
           formalAxes: [],
           ...(geographic
             ? { horizontalUnit: { name: 'degree', symbol: '°' } }
-            : x.unit && x.unit === y.unit
-              ? { horizontalUnit: { name: x.unit } }
+            : grid.unit
+              ? { horizontalUnit: { name: grid.unit } }
               : {}),
-          ...(authority?.[1] && authority[2]
-            ? { authority: authority[1], code: authority[2] }
-            : {}),
+          ...(authority && code ? { authority, code } : {}),
           ...(mappingName ? { name: mappingName } : {}),
           applicationAxes: { x: { name: x.id }, y: { name: y.id } },
           evidence: [
@@ -191,14 +198,7 @@ const reader: GeoRasterReader = {
             yAxisId: y.id,
             axisKinds,
             spatialReference,
-            pixelToWorld: [
-              x.coordinates.step,
-              0,
-              x.coordinates.origin,
-              0,
-              y.coordinates.step,
-              y.coordinates.origin,
-            ],
+            pixelToWorld: grid.pixelToModel,
             pixelRegistration: 'pixel-is-point',
             ...(marker === undefined ? {} : { noData: { kind: 'scalar', value: marker } }),
             bands: [

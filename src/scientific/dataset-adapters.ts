@@ -12,6 +12,8 @@ import type {
   ScientificMetadataValue,
   ScientificPlaneReadRequest,
   ScientificResolutionLevel,
+  ScientificStorage,
+  ScientificStoragePlane,
 } from './dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -23,6 +25,8 @@ import type {
   RasterChannelInfo,
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
+import { storageCounter } from './plane-storage.ts'
+import { noDataFields } from './scalar-no-data.ts'
 import { inheritSpectralStorage } from './spectra-source.ts'
 
 const xAxisId = 'x'
@@ -257,15 +261,12 @@ const legacyMetadata = (dataset: MultidimensionalRasterDataset): ScientificMetad
   })
 }
 
-const fixedIndex = (
-  request: ReturnType<typeof normalizeScientificPlaneReadRequest>,
-  axisId: string,
-): number => request.fixedIndices.find((selection) => selection.axisId === axisId)?.index ?? 0
-
 class FixedAxisScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly source: MultidimensionalRasterDataset
   readonly #samplesPerPixel: number
+  readonly #counts = storageCounter()
+  readonly storage?: ScientificStorage
 
   constructor(
     source: MultidimensionalRasterDataset,
@@ -350,7 +351,7 @@ class FixedAxisScientificDataset implements ScientificDataset {
       sampleType: source.sampleType,
       components: components(model.samplesPerPixel, source.channels),
       ...(levels === undefined ? {} : { levels }),
-      ...(source.noDataValue === undefined ? {} : { noDataValue: source.noDataValue }),
+      ...noDataFields(source),
       metadata: legacyMetadata(source),
       capabilities: {
         regionReads: options.regionReads ?? true,
@@ -360,6 +361,28 @@ class FixedAxisScientificDataset implements ScientificDataset {
     })
     if (model.samplesPerPixel === 1 && model.logicalChannels === source.sizeC)
       inheritSpectralStorage(source, this)
+    if (source.storage)
+      this.storage = {
+        counts: this.#counts,
+        plane: async (plane) => source.storage?.(this.#selection(plane)),
+      }
+  }
+
+  #selection(plane: Readonly<ScientificStoragePlane>) {
+    const index = (id: string) =>
+      plane.fixedIndices?.find(({ axisId }) => axisId === id)?.index ?? 0
+    const firstSample = index(channelAxisId) * this.#samplesPerPixel
+    return {
+      z: index(zAxisId),
+      c:
+        this.#samplesPerPixel === 1
+          ? firstSample
+          : Object.freeze(
+              Array.from({ length: this.#samplesPerPixel }, (_, sample) => firstSample + sample),
+            ),
+      t: index(timeAxisId),
+      resolutionLevel: plane.resolutionLevel ?? 0,
+    }
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
@@ -367,19 +390,9 @@ class FixedAxisScientificDataset implements ScientificDataset {
     if (normalized.displayAxes[0] !== xAxisId || normalized.displayAxes[1] !== yAxisId) {
       throw unsupportedOperation('The fixed-axis adapter can display only the x/y plane')
     }
-    const logicalChannel = fixedIndex(normalized, channelAxisId)
-    const firstSample = logicalChannel * this.#samplesPerPixel
-    const channelSelection =
-      this.#samplesPerPixel === 1
-        ? firstSample
-        : Object.freeze(
-            Array.from({ length: this.#samplesPerPixel }, (_, index) => firstSample + index),
-          )
     const legacyRequest: RasterPlaneRequest = {
-      z: fixedIndex(normalized, zAxisId),
-      c: channelSelection,
-      t: fixedIndex(normalized, timeAxisId),
-      resolutionLevel: normalized.resolutionLevel,
+      ...this.#selection(normalized),
+      ...(this.storage ? { counter: this.#counts } : {}),
       x: normalized.x,
       y: normalized.y,
       width: normalized.width,
@@ -628,6 +641,9 @@ class ScientificFixedAxisDataset implements MultidimensionalRasterDataset {
   readonly originY?: PhysicalPixelSize
   readonly originZ?: PhysicalPixelSize
   readonly noDataValue?: number
+  readonly noDataRange?: readonly [low: number, high: number]
+  readonly otherNoDataValues?: readonly number[]
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly metadata?: Readonly<Record<string, string>>
   readonly #source: ScientificDataset
 
@@ -663,7 +679,6 @@ class ScientificFixedAxisDataset implements MultidimensionalRasterDataset {
     const originX = compatibilityPhysical(compatibility, 'originX') ?? physicalOrigin(x)
     const originY = compatibilityPhysical(compatibility, 'originY') ?? physicalOrigin(y)
     const originZ = compatibilityPhysical(compatibility, 'originZ') ?? physicalOrigin(z)
-    const noDataValue = source.descriptor.noDataValue
     const metadata = sourceMetadata(source.descriptor)
     if (physicalX !== undefined) this.physicalSizeX = physicalX
     if (physicalY !== undefined) this.physicalSizeY = physicalY
@@ -671,7 +686,7 @@ class ScientificFixedAxisDataset implements MultidimensionalRasterDataset {
     if (originX !== undefined) this.originX = originX
     if (originY !== undefined) this.originY = originY
     if (originZ !== undefined) this.originZ = originZ
-    if (noDataValue !== undefined) this.noDataValue = noDataValue
+    Object.assign(this, noDataFields(source.descriptor))
     if (metadata !== undefined) this.metadata = metadata
   }
 

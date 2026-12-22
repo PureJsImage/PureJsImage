@@ -1,48 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises'
+import packageJson from '../package.json' with { type: 'json' }
 import { readCapabilityManifest } from './capability-manifest.ts'
+import { resolveExport } from './package-exports.ts'
 
-const outputPath = 'src/scientific/browser-reader-catalog.generated.ts'
 const checkOnly = process.argv.includes('--check')
 
-interface PackageExportTarget {
-  readonly import?: string
-  readonly default?: string
-}
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const packageExports = (value: unknown): Readonly<Record<string, PackageExportTarget>> => {
-  if (!isRecord(value) || !isRecord(value.exports)) {
-    throw new Error('package.json exports must be an object')
-  }
-  const exports: Record<string, PackageExportTarget> = {}
-  for (const [key, target] of Object.entries(value.exports)) {
-    if (!isRecord(target)) throw new Error(`Package export ${key} must be an object`)
-    const imported = target.import
-    const fallback = target.default
-    if (imported !== undefined && typeof imported !== 'string') {
-      throw new Error(`Package export ${key} import target must be a string`)
-    }
-    if (fallback !== undefined && typeof fallback !== 'string') {
-      throw new Error(`Package export ${key} default target must be a string`)
-    }
-    exports[key] = {
-      ...(imported === undefined ? {} : { import: imported }),
-      ...(fallback === undefined ? {} : { default: fallback }),
-    }
-  }
-  return exports
-}
-
 const manifest = await readCapabilityManifest()
-const parsedPackage: unknown = JSON.parse(await readFile('package.json', 'utf8'))
-const exports = packageExports(parsedPackage)
 
 const entries = manifest.scientificReaders.map((reader) => {
   const exportKey = `./${reader.packageExport.slice('purejsimage/'.length)}`
-  const target = exports[exportKey]
-  const path = target?.import ?? target?.default
+  const path = resolveExport(packageJson.exports, exportKey, ['import'])
   if (path === undefined) throw new Error(`${reader.packageExport} is not exported by package.json`)
   const match = path.match(/^\.\/dist\/scientific\/readers\/([a-z0-9-]+)\.js$/u)
   if (match === null) {
@@ -180,15 +147,14 @@ for (const offset of [0, 512, 1024]) {
 add([0xa0, 0xc0], ['dv'], 96)
 add([0xc0, 0xa0], ['dv'], 96)
 
-const source = [
+const notice = [
   '// Generated from capabilities/manifest.json and package.json.',
   '// Run npm run scientific:reader-catalog:generate. Do not edit directly.',
   '',
+]
+const catalog = [
+  ...notice,
   "import type { ScientificBrowserReaderCatalogEntry } from './browser-reader-catalog.ts'",
-  '',
-  'export const generatedScientificSignatures: readonly [number, number[], string[]][] = [',
-  ...signatures.map((entry) => `  ${JSON.stringify(entry)},`),
-  ']',
   '',
   'const entries: readonly ScientificBrowserReaderCatalogEntry[] =',
   `${JSON.stringify(
@@ -217,7 +183,64 @@ const source = [
   '  })),',
   ')',
   '',
-  'export const importGeneratedScientificReaderModule = (id: string): Promise<unknown> => {',
+].join('\n')
+
+// The part that finds and loads readers. Browsers download it for every file, so it holds no text.
+const row = ({ reader }: (typeof entries)[number]) => {
+  const { id, version, extensions, mediaTypes } = reader
+  if ([...extensions, ...mediaTypes].some((text) => /[\s,]/u.test(text)))
+    throw new Error(`${id} has an extension or media type with a space or comma`)
+  return [id, version, extensions.join(), mediaTypes.join()].join(' ')
+}
+// For a photo with a single matching signature, keep the same candidates in catalog order.
+// A second signature or an unexpected name still needs the full index.
+const photoIds = new Set(
+  signatures.flatMap(([, , ids]) =>
+    ids.some((id) =>
+      ['purejsimage/jpeg', 'purejsimage/png', 'purejsimage/bmp', 'purejsimage/webp'].includes(id),
+    )
+      ? ids
+      : [],
+  ),
+)
+const photos = entries
+  .filter(({ reader }) => photoIds.has(reader.id))
+  .map(({ reader: { id, version, extensions, mediaTypes } }) => ({
+    id,
+    version,
+    extensions,
+    mediaTypes,
+  }))
+const markers = [
+  ...notice,
+  "import type { ReaderIndexEntry } from './browser-reader-index.ts'",
+  '',
+  `export const photoReaders: readonly ReaderIndexEntry[] = ${JSON.stringify(photos, null, 2)}`,
+  '',
+  'export const readerSignatures: readonly [number, number[], string[]][] = [',
+  ...signatures.map((entry) => `  ${JSON.stringify(entry)},`),
+  ']',
+  '',
+].join('\n')
+
+const index = [
+  ...notice,
+  "import type { ReaderIndexEntry } from './browser-reader-index.ts'",
+  '',
+  '// ID, version, extensions and media types.',
+  'const rows = `',
+  ...entries.map(row),
+  '`',
+  '',
+  "const list = (text = '') => Object.freeze(text ? text.split(',') : [])",
+  'export const readerIndex: readonly ReaderIndexEntry[] = Object.freeze(',
+  "  rows.trim().split('\\n').map((row) => {",
+  "    const [id = '', version = '', extensions, mediaTypes] = row.split(' ')",
+  '    return Object.freeze({ id, version, extensions: list(extensions), mediaTypes: list(mediaTypes) })',
+  '  }),',
+  ')',
+  '',
+  'export const importReader = (id: string): Promise<unknown> => {',
   '  switch (id) {',
   ...entries.map(
     ({ reader, moduleName }) =>
@@ -229,9 +252,13 @@ const source = [
   '',
 ].join('\n')
 
-const current = await readFile(outputPath, 'utf8').catch(() => undefined)
-if (checkOnly) {
-  if (current !== source) throw new Error(`${outputPath} is stale`)
-} else if (current !== source) {
-  await writeFile(outputPath, source)
+for (const [path, source] of [
+  ['src/scientific/browser-reader-catalog.generated.ts', catalog],
+  ['src/scientific/browser-reader-index.generated.ts', index],
+  ['src/scientific/browser-reader-signatures.generated.ts', markers],
+] as const) {
+  const current = await readFile(path, 'utf8').catch(() => undefined)
+  if (current === source) continue
+  if (checkOnly) throw new Error(`${path} is stale`)
+  await writeFile(path, source)
 }

@@ -108,6 +108,9 @@ describe('scientific instruments', () => {
   })
   it('reads uncalibrated Hamamatsu unsigned 32-bit samples as positive counts', async () => {
     const bytes = hamamatsuImgFixture()
+    expect(
+      (await inspect(hamamatsuImgReader, 'scan.img', bytes)).descriptor.components[0]?.unit,
+    ).toBe('counts')
     expect((await inspect(hamamatsuImgReader, 'scan.img', bytes)).values).toEqual([
       0, 0, 0, 0, 0, 4000000000,
     ])
@@ -124,7 +127,9 @@ describe('scientific instruments', () => {
     const bytes = fit2dMaskFixture()
     const v = new DataView(bytes.buffer)
     expect((await inspect(fit2dMaskReader, 'scan.msk', bytes)).values).toEqual([1, 0, 1, 0, 1, 0])
-    v.setUint32(16, 0xffffffff, true)
+    const cut = bytes.slice(0, -1)
+    await expect(inspect(fit2dMaskReader, 'scan.msk', cut)).rejects.toThrow('cut off')
+    v.setUint32(20, 1, true)
     await expect(inspect(fit2dMaskReader, 'scan.msk', bytes)).rejects.toThrow('length')
   })
   it('checks MPA map dimensions and payload length', async () => {

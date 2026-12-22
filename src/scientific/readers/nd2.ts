@@ -1,10 +1,11 @@
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, type ImageSourceReadOptions, readExactly } from '../../source.ts'
 import { inflateBlock } from '../formats/deflate-block.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import {
   checkExtent,
+  checkFileExtent,
   indexAxis,
   indexedPlaneSource,
   microscopyLimits,
@@ -48,7 +49,7 @@ const chunk = async (
   name: string,
   options: ImageSourceReadOptions,
 ) => {
-  checkExtent(position, 16 + name.length, source.size)
+  checkFileExtent(position, 16 + name.length, source.size)
   const bytes = await readExactly(source, position, 16 + name.length, options)
   const view = viewOf(bytes)
   const nameBytes = view.getUint32(4, true)
@@ -60,7 +61,7 @@ const chunk = async (
     throw invalidInput(`Invalid ND2 chunk ${name}`)
   const size = uint64(view, 8)
   const offset = position + 16 + nameBytes
-  checkExtent(offset, size, source.size)
+  checkFileExtent(offset, size, source.size)
   return { offset, size }
 }
 
@@ -68,7 +69,7 @@ const chunkMap = async (context: ScientificOpenContext) => {
   const source = context.primary.source
   const tail = await readExactly(source, source.size - 40, 40, context)
   if (ascii.decode(tail.subarray(0, 32)) !== footer)
-    throw unsupportedOperation('ND2 requires a chunk map')
+    throw truncatedInput('The ND2 file is cut off. The chunk map at its end is missing')
   const map = await chunk(source, uint64(viewOf(tail), 32), mapName, context)
   if (map.size > 16777216) throw limitExceeded('ND2 chunk map exceeds 16 MiB')
   const bytes = await readExactly(source, map.offset, map.size, context)
@@ -244,6 +245,7 @@ export const nd2Reader: ScientificReader = Object.freeze({
     }
     const dataset = createContiguousArrayDataset({
       source: planes,
+      decodesOnRead: compression === 0,
       dataOffset: 0,
       sourceSampleType: bits === 8 ? 'uint8' : 'uint16',
       sourceLittleEndian: true,

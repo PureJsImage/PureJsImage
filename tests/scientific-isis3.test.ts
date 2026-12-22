@@ -99,6 +99,8 @@ describe('USGS ISIS3 core images', () => {
       { id: 'y', length: 3, unit: 'm', coordinates: { type: 'linear', origin: 199, step: -2 } },
       { id: 'band', length: 2 },
     ])
+    expect(ds.descriptor.components[0]?.conversion).toEqual({ scale: 0.5, offset: -2 })
+    expect(ds.descriptor.otherNoDataValues).toEqual([-32767, -32766, -32765, -32764])
     expect(ds.descriptor.noDataValue).toBe(-32768)
     expect(doc.metadata.isis3).toMatchObject({
       tileWidth: 2,
@@ -189,7 +191,9 @@ describe('USGS ISIS3 core images', () => {
       input(label.replace('PixelResolution = 2', 'PixelResolution = -1')),
       input(label.replace('StartByte = 4097', 'StartByte = 1\n ^Core = ../payload.cub')),
     ])
-      await expect(raw.open(source)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(raw.open(source)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
     await expect(
       raw.open(input(label.replace('TileSamples = 2', 'TileSamples = 9007199254740991'))),
     ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })

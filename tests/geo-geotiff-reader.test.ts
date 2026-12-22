@@ -262,6 +262,19 @@ describe('GeoTIFF geo reader', () => {
     expect(reference.diagnostics.some(({ code }) => code === 'unknown-crs')).toBe(false)
   })
 
+  it('keeps the base datum separate from a custom projection', async () => {
+    const custom = setInlineGeoKeyValue(
+      await fixture('classic-deflate-rgb-nodata.tif'),
+      3072,
+      32767,
+    )
+    const bytes = replaceGeoKeyWithInlineValue(custom, 3073, 2048, 4326)
+    const reference = (await (await openGeo(bytes)).openDataset('series-0')).descriptor
+      .spatialReference
+    expect(reference.code).toBeUndefined()
+    expect(reference.coordinateSystemType).toBe('projected')
+  })
+
   it('preserves user-defined projected unit evidence without inventing an EPSG CRS', async () => {
     const userDefined = setInlineGeoKeyValue(
       await fixture('classic-deflate-rgb-nodata.tif'),
@@ -342,7 +355,7 @@ describe('GeoTIFF geo reader', () => {
     expect(ranges.every(([start, end]) => end - start + 1 < bytes.byteLength)).toBe(true)
   })
 
-  it('accepts an explicit range-backed object-size limit for large COGs', async () => {
+  it('opens a large COG by ranges and keeps an explicit object-size limit', async () => {
     const bytes = await fixture('classic-deflate-rgb-nodata.tif')
     const advertisedSize = 256 * 1_024 * 1_024 + 1
     const source: ImageSource = {
@@ -355,9 +368,9 @@ describe('GeoTIFF geo reader', () => {
       primary: { id: 'large-cog', name: 'large-cog.tif', source },
     } as const
 
-    await expect(geoTiffReader.open(context)).rejects.toThrow('maxInputBytes')
-    const reader = createGeoTiffReader({ limits: { maxInputBytes: advertisedSize } })
-    const document = await reader.open(context)
+    const limited = createGeoTiffReader({ limits: { maxInputBytes: advertisedSize - 1 } })
+    await expect(limited.open(context)).rejects.toThrow('maxInputBytes')
+    const document = await geoTiffReader.open(context)
     expect((await document.openDataset('series-0')).descriptor.grid).toMatchObject({
       width: 16,
       height: 16,

@@ -11,6 +11,7 @@ import {
   normalizeScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
   resolveScientificDescriptorAtResolutionLevel,
+  resolveScientificPlaneComponents,
 } from './dataset.ts'
 import { isScientificDataset } from './dataset-adapters.ts'
 import type {
@@ -20,7 +21,7 @@ import type {
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
 import { writeRasterSample } from './samples.ts'
-import { scalarNoData, usableScalar } from './scalar-no-data.ts'
+import { noDataFields, scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { readLegacyScalarStrips, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 import { derivedSpatialReference } from './spatial-reference.ts'
 
@@ -193,6 +194,9 @@ class VolumeSliceDataset implements MultidimensionalRasterDataset {
   readonly originX?: PhysicalPixelSize
   readonly originY?: PhysicalPixelSize
   readonly noDataValue?: number
+  readonly noDataRange?: readonly [low: number, high: number]
+  readonly otherNoDataValues?: readonly number[]
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly metadata: Readonly<Record<string, string>>
   readonly #source: MultidimensionalRasterDataset
   readonly #axis: ScientificSliceAxis
@@ -221,7 +225,7 @@ class VolumeSliceDataset implements MultidimensionalRasterDataset {
     if (geometry.physicalSizeY !== undefined) this.physicalSizeY = geometry.physicalSizeY
     if (geometry.originX !== undefined) this.originX = geometry.originX
     if (geometry.originY !== undefined) this.originY = geometry.originY
-    if (source.noDataValue !== undefined) this.noDataValue = source.noDataValue
+    Object.assign(this, noDataFields(source))
     this.metadata = Object.freeze({
       ...(source.metadata ?? {}),
       derivedOperation: `${axis} slice`,
@@ -407,6 +411,7 @@ class VolumeProjectionDataset implements MultidimensionalRasterDataset {
 const scientificDerivedDescriptor = (
   source: ScientificDataset,
   displayAxes: readonly [string, string],
+  fixedIndices: readonly ScientificAxisIndex[],
   sampleType: RasterSampleType,
   operation: string,
   /** The output still stores source values, so the source marker still applies. */
@@ -447,13 +452,12 @@ const scientificDerivedDescriptor = (
     schemaVersion: 1,
     axes,
     sampleType,
-    components: source.descriptor.components,
+    components: resolveScientificPlaneComponents(source.descriptor, fixedIndices),
     levels,
-    ...(source.descriptor.noDataValue === undefined || (sampleType === 'float64' && !keepNoData)
-      ? sampleType === 'float64'
-        ? { noDataValue: Number.NaN }
-        : {}
-      : { noDataValue: source.descriptor.noDataValue }),
+    ...(sampleType === 'float64' && (!keepNoData || source.descriptor.noDataValue === undefined)
+      ? { noDataValue: Number.NaN }
+      : {}),
+    ...(sampleType === 'float64' && !keepNoData ? {} : noDataFields(source.descriptor)),
     spatialReference: spatialReference(0),
     metadata: {
       source: source.descriptor.metadata ?? {},
@@ -484,6 +488,7 @@ class ScientificSliceDataset implements ScientificDataset {
     this.descriptor = scientificDerivedDescriptor(
       source,
       selection.displayAxes,
+      this.#fixedIndices,
       source.descriptor.sampleType,
       `slice ${selection.displayAxes.join('/')}`,
       true,
@@ -539,6 +544,8 @@ class ScientificProjectionDataset implements ScientificDataset {
     if (reductionAxis === undefined) {
       throw invalidInput(`Scientific projection axis ${options.axis} is unknown`)
     }
+    if (reductionAxis.entries?.some(({ conversion }) => conversion))
+      throw invalidInput('Cannot project samples that follow different rules')
     if (options.fixedIndices.some((selection) => selection.axisId === options.axis)) {
       throw invalidInput('Scientific projection axis must not also have a fixed index')
     }
@@ -566,6 +573,7 @@ class ScientificProjectionDataset implements ScientificDataset {
     this.descriptor = scientificDerivedDescriptor(
       source,
       selection.displayAxes,
+      this.#fixedIndices,
       sampleType,
       `${options.mode} projection over ${options.axis}`,
       false,

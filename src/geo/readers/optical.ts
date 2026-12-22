@@ -6,6 +6,7 @@ import {
   type ScientificDataset,
   type ScientificMetadataObject,
 } from '../../scientific/dataset.ts'
+import { sameStorage } from '../../scientific/plane-storage.ts'
 import {
   arrayDocument,
   normalizeScientificRelativeName,
@@ -102,6 +103,7 @@ export function nativeOpticalPlane(
   })
   return {
     descriptor,
+    ...sameStorage(image),
     readPlane(request) {
       return image.readPlane(normalizeScientificPlaneReadRequest(descriptor, request))
     },
@@ -112,7 +114,7 @@ export interface OpticalBand {
   readonly id: string
   readonly dataset: ScientificDataset
   readonly resources: readonly ScientificResource[]
-  readonly storage: GeoRasterLevel['storage']
+  readonly storage: GeoRasterLevel['storage'] | ((level: number) => GeoRasterLevel['storage'])
   readonly spatialReference: GeoSpatialReference
   readonly transform: GeoAffineTransform
   readonly registration?: 'pixel-is-area' | 'pixel-is-point'

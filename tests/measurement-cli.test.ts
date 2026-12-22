@@ -4,6 +4,7 @@ import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import packageJson from '../package.json' with { type: 'json' }
 import { canonicalJson } from '../src/analysis/canonical-json.ts'
 import { recordValue } from '../src/scientific/dataset.ts'
 import { sparseBcf, uncalibratedBcf } from './helpers/bcf.ts'
@@ -40,12 +41,14 @@ describe('measurement command line', () => {
     const usage = success('--help')
     expect(usage).toMatchObject({
       schemaVersion: 1,
-      defaults: { maxIdentityBytes: 512 * 1024 * 1024 },
       exitCodes: { success: 0, errorOrMismatch: 1, cancelled: 130 },
     })
     for (const action of ['inspect', 'plan', 'run', 'verify']) {
       const page = success(action, '--help')
-      expect(page.schemaVersion).toBe(1)
+      expect(page).toMatchObject({
+        schemaVersion: 1,
+        defaults: { maxIdentityBytes: 512 * 1024 * 1024 },
+      })
       expect(page.commands).toContainEqual(expect.stringMatching(`^${action} `))
       expect(page.examples).toContainEqual(expect.stringMatching(`^purejsimage ${action} `))
       if (action === 'plan')
@@ -55,6 +58,8 @@ describe('measurement command line', () => {
       expect(usage.commands).toContainEqual(expect.stringMatching(`^${action} `))
     }
     expect(success('-h')).toEqual(usage)
+    for (const flag of ['--version', '-v'])
+      expect(run(flag)).toMatchObject({ status: 0, stdout: `${packageJson.version}\n`, stderr: '' })
     expect(failure('run', '--help', '--embed-subset')).toMatchObject({ code: 'INVALID_INPUT' })
     expect(
       success('inspect', '--input', 'tests/fixtures/scientific-containers/raman.wdf'),
@@ -219,12 +224,13 @@ wavelength units = nm
       await writeFile(file, JSON.stringify({ ...recipe, peakA: { [key]: 0 } }))
       expect(failure('plan', ...input, '--request', file)).toEqual({
         code: 'INVALID_INPUT',
-        message: 'Unknown property in peakA',
+        message: 'Unknown property in peakA. Use from, to.',
       })
       await writeFile(file, JSON.stringify({ [key]: 1 }))
       expect(failure('inspect', ...input, '--limits', file)).toEqual({
         code: 'INVALID_INPUT',
-        message: 'Unknown property in measurement limits',
+        message:
+          'Unknown property in measurement limits. Use maxMetadataBytes, maxMetadataReads, maxIdentityBytes, maxExecutionBytes, maxExecutionReads, maxWorkingBytes.',
       })
       await writeFile(file, JSON.stringify({ ...recipe, unit: key }))
       expect(failure('plan', ...input, '--request', file)).toEqual({

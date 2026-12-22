@@ -100,7 +100,7 @@ describe('NITF 2.0 C1 2DH', () => {
 
   it('rejects truncation before yielding even the top left sample', async () => {
     const data = nitfC1()
-    await expect(open(data.subarray(0, -1))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect(open(data.subarray(0, -1))).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
     // Keep both header extents consistent to exercise every short fax payload.
     for (let n = 1; n < data.length - c1Start; n++)
       await expect(readFirst(nitfC1(c1Bits.slice(0, n * 8)))).rejects.toMatchObject({
@@ -213,6 +213,11 @@ describe('NITF 2.1', () => {
       },
     })
     const ds = await doc.openDataset('grid')
+    expect(ds.descriptor.spatialReference).toMatchObject({
+      coordinateSystemType: 'geographic',
+      authority: 'EPSG',
+      code: 4326,
+    })
     expect(ds.descriptor.grid.pixelToWorld).toEqual([
       1 / 3600,
       0,
@@ -280,7 +285,7 @@ describe('NITF 2.1', () => {
 
   it('rejects malformed segment lengths, block counts and nondecimal fields', async () => {
     await expect(open(bytes.subarray(0, bytes.length - 1))).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
+      code: 'TRUNCATED_INPUT',
     })
     await expect(open(change(363, '999999'))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     await expect(open(change(369, '0000001535'))).rejects.toMatchObject({ code: 'INVALID_INPUT' })

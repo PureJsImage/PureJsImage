@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { type TiledRaster, tiledRasterDocument } from '../src/geo/readers/tiled-raster.ts'
+import {
+  type TiledRaster,
+  tileDataset,
+  tiledRasterDocument,
+} from '../src/geo/readers/tiled-raster.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { MemorySource } from '../src/source.ts'
 
@@ -99,6 +103,27 @@ const expected = (type: SampleType, bands: number[], x: number, y: number, w: nu
   Array.from({ length: h }, (_, row) =>
     Array.from({ length: w }, (_, col) => bands.map((b) => sample(type, x + col, y + row, b))),
   ).flat(2)
+
+it('rounds each tile boundary on the reduced grid and skips empty tiles', async () => {
+  const ds = tileDataset({
+    ...grid('uint8', false),
+    width: 17,
+    tileWidth: 3,
+    tileHeight: 3,
+    bands: ['gray'],
+    resolutionLevels: 3,
+    async readTile(index, width, height, _options, scale) {
+      expect(scale).toBe(4)
+      return new Uint8Array(width * height).fill(index)
+    },
+  })
+  const plane = { displayAxes: ['x', 'y'], fixedIndices: [], resolutionLevel: 2 } as const
+  const samples: number[] = []
+  for await (const tile of ds.readPlane({ ...plane, x: 1, width: 4 })) samples.push(...tile.data)
+  expect(samples).toEqual([1, 2, 4, 5])
+  expect(ds.storage?.counts.tiles).toBe(4)
+  expect(await ds.storage?.plane(plane)).toBeUndefined()
+})
 
 describe('tiled raster band extraction', () => {
   for (const type of sampleTypes) {

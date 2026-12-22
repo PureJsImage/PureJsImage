@@ -10,6 +10,8 @@
       "evidence": [
         "tests/jpeg.test.ts",
         "tests/jpeg-low-frequencies.test.ts",
+        "tests/jpeg-ycbcr.test.ts",
+        "tests/jpeg-subsampled-components.test.ts",
         "tests/working-memory.test.ts",
         "browser-tests/working-memory.pw.ts",
         "tests/encode-to-size.test.ts",
@@ -55,6 +57,8 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "browser-tests/blocks.pw.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/png.test.ts",
         "tests/canvas-color.test.ts",
         "browser-tests/canvas-color.pw.ts",
@@ -148,6 +152,8 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "browser-tests/blocks.pw.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/tiff.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
@@ -166,6 +172,7 @@
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
+        "tests/tiff-raster-rows.test.ts",
         "tests/scientific-aperio-reader.test.ts",
         "tests/scientific-whole-slide-bridge.test.ts",
         "tests/scientific-sentinel1.test.ts",
@@ -233,6 +240,8 @@
       "decoder": true,
       "encoder": false,
       "evidence": [
+        "tests/scientific-image-codec-reader.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/jpeg2000.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/geometry.pw.ts",
@@ -256,6 +265,7 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "tests/support/programs/file-facts.ts",
         "tests/avif.test.ts",
         "tests/avif-animation.test.ts",
         "tests/avif-inter.test.ts",
@@ -415,6 +425,7 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "tests/support/programs/file-facts.ts",
         "tests/jpegxl.test.ts",
         "tests/jpegxl-bitstream.test.ts",
         "tests/jpegxl-modular-sort.test.ts",
@@ -647,6 +658,8 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "browser-tests/blocks.pw.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/netpbm.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
@@ -708,7 +721,7 @@
     },
     {
       "id": "purejsimage/igor-binary-wave",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Igor Binary Wave v5",
       "packageExport": "purejsimage/scientific/readers/igor-binary-wave",
       "extensions": ["ibw"],
@@ -724,7 +737,7 @@
     },
     {
       "id": "purejsimage/digital-surf",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Digital Surf SUR/PRO",
       "packageExport": "purejsimage/scientific/readers/digital-surf",
       "extensions": ["sur", "pro"],
@@ -753,7 +766,7 @@
     },
     {
       "id": "purejsimage/envi",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "ENVI",
       "packageExport": "purejsimage/scientific/readers/envi",
       "extensions": ["hdr", "img", "dat", "raw"],
@@ -771,7 +784,7 @@
     },
     {
       "id": "purejsimage/fits",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FITS",
       "packageExport": "purejsimage/scientific/readers/fits",
       "extensions": ["fits", "fit", "fts", "fz", "gz"],
@@ -913,7 +926,7 @@
     },
     {
       "id": "purejsimage/jpeg",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "JPEG",
       "packageExport": "purejsimage/scientific/readers/jpeg",
       "extensions": ["jpg", "jpeg", "jpe"],
@@ -958,7 +971,7 @@
     },
     {
       "id": "purejsimage/jp2",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "format": "JPEG 2000 / JP2",
       "packageExport": "purejsimage/scientific/readers/jp2",
       "extensions": ["jp2"],
@@ -967,6 +980,8 @@
       "datasetKinds": ["image"],
       "directRangeReads": false,
       "evidence": [
+        "tests/described-values.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts"
       ],
@@ -974,7 +989,7 @@
     },
     {
       "id": "purejsimage/tiff",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "TIFF",
       "packageExport": "purejsimage/scientific/readers/tiff",
       "extensions": ["tif", "tiff"],
@@ -983,6 +998,7 @@
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
       "evidence": [
+        "tests/support/programs/file-facts.ts",
         "tests/scientific-tiff-reader.test.ts",
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
@@ -1001,7 +1017,7 @@
     },
     {
       "id": "purejsimage/ome-tiff",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "format": "OME-TIFF",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "extensions": ["tif", "tiff"],
@@ -1010,6 +1026,7 @@
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
       "evidence": [
+        "tests/described-values.test.ts",
         "tests/scientific-format-readers.test.ts",
         "tests/scientific-tiff-reader.test.ts"
       ],
@@ -1020,7 +1037,7 @@
     },
     {
       "id": "purejsimage/ome-zarr",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "OME-Zarr",
       "packageExport": "purejsimage/scientific/readers/ome-zarr",
       "extensions": ["zarr", "ozx"],
@@ -1029,6 +1046,7 @@
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
       "evidence": [
+        "tests/described-values.test.ts",
         "tests/scientific-ome-zarr.test.ts",
         "tests/scientific-blosc.test.ts",
         "tests/lz4-block.test.ts",
@@ -1047,7 +1065,7 @@
     },
     {
       "id": "purejsimage/aperio-svs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Aperio SVS",
       "packageExport": "purejsimage/scientific/readers/aperio-svs",
       "extensions": ["svs"],
@@ -1060,7 +1078,7 @@
     },
     {
       "id": "purejsimage/digital-micrograph",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Gatan DigitalMicrograph",
       "packageExport": "purejsimage/scientific/readers/digital-micrograph",
       "extensions": ["dm3", "dm4"],
@@ -1152,7 +1170,7 @@
     },
     {
       "id": "purejsimage/velox-emd",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FEI/Thermo Velox EMD",
       "packageExport": "purejsimage/scientific/readers/velox-emd",
       "extensions": ["emd"],
@@ -1211,7 +1229,7 @@
     },
     {
       "id": "purejsimage/nrrd",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NRRD",
       "packageExport": "purejsimage/scientific/readers/nrrd",
       "extensions": ["nrrd", "nhdr"],
@@ -1250,7 +1268,7 @@
     },
     {
       "id": "purejsimage/dicom",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "DICOM Part 10 Image",
       "packageExport": "purejsimage/scientific/readers/dicom",
       "extensions": ["dcm", "dicom"],
@@ -1260,6 +1278,8 @@
       "directRangeReads": true,
       "evidence": [
         "tests/scientific-dicom-reader.test.ts",
+        "tests/scientific-dicom-values.test.ts",
+        "browser-tests/compatibility.pw.ts",
         "tests/dicom-presentation.test.ts",
         "tests/dicom-rle.test.ts",
         "tests/dicom-parser.test.ts",
@@ -1280,7 +1300,7 @@
     },
     {
       "id": "purejsimage/hdf5",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "HDF5",
       "packageExport": "purejsimage/scientific/readers/hdf5",
       "extensions": ["h5", "hdf5", "hdf", "he5"],
@@ -1318,7 +1338,7 @@
     },
     {
       "id": "purejsimage/ims",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Imaris IMS",
       "packageExport": "purejsimage/scientific/readers/ims",
       "extensions": ["ims"],
@@ -1327,7 +1347,10 @@
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
       "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/pyramid.ims"]
+      "fixtures": [
+        "tests/fixtures/scientific-containers/pyramid.ims",
+        "tests/fixtures/scientific-containers/placed.ims"
+      ]
     },
     {
       "id": "purejsimage/lif",
@@ -1372,7 +1395,7 @@
     },
     {
       "id": "purejsimage/czi",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Zeiss CZI",
       "packageExport": "purejsimage/scientific/readers/czi",
       "extensions": ["czi"],
@@ -1392,7 +1415,7 @@
     },
     {
       "id": "purejsimage/netcdf4",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NetCDF-4",
       "packageExport": "purejsimage/scientific/readers/netcdf4",
       "extensions": ["nc", "nc4", "netcdf"],
@@ -1429,7 +1452,7 @@
     },
     {
       "id": "purejsimage/ndpi",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Hamamatsu NDPI",
       "packageExport": "purejsimage/scientific/readers/ndpi",
       "extensions": ["ndpi"],
@@ -1599,7 +1622,7 @@
     },
     {
       "id": "purejsimage/scn",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Leica SCN",
       "packageExport": "purejsimage/scientific/readers/scn",
       "extensions": ["scn"],
@@ -1616,7 +1639,7 @@
     },
     {
       "id": "purejsimage/pds4",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NASA PDS4",
       "packageExport": "purejsimage/scientific/readers/pds4",
       "extensions": ["xml"],
@@ -1653,7 +1676,7 @@
     },
     {
       "id": "purejsimage/flir",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FLIR radiometric JPEG",
       "packageExport": "purejsimage/scientific/readers/flir",
       "extensions": ["jpg", "jpeg"],
@@ -1741,7 +1764,7 @@
     },
     {
       "id": "purejsimage/philips-tiff",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Philips TIFF",
       "packageExport": "purejsimage/scientific/readers/philips-tiff",
       "extensions": ["tif", "tiff"],
@@ -1799,7 +1822,7 @@
     },
     {
       "id": "purejsimage/odim-h5",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "ODIM_H5 radar",
       "packageExport": "purejsimage/scientific/readers/odim-h5",
       "extensions": ["h5", "hdf5"],
@@ -1971,7 +1994,7 @@
     },
     {
       "id": "purejsimage/nanoscope",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Bruker NanoScope raw images",
       "packageExport": "purejsimage/scientific/readers/nanoscope",
       "extensions": ["spm"],
@@ -2078,7 +2101,7 @@
     },
     {
       "id": "purejsimage/pds3",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NASA PDS3",
       "packageExport": "purejsimage/scientific/readers/pds3",
       "extensions": ["img", "lbl"],
@@ -2144,7 +2167,7 @@
     },
     {
       "id": "purejsimage/nid",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Nanosurf NID",
       "packageExport": "purejsimage/scientific/readers/nid",
       "extensions": ["nid"],
@@ -2243,7 +2266,7 @@
     },
     {
       "id": "purejsimage/isis3",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "USGS ISIS3",
       "packageExport": "purejsimage/scientific/readers/isis3",
       "extensions": ["cub", "lbl"],
@@ -2329,7 +2352,7 @@
     },
     {
       "id": "purejsimage/ventana",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Ventana BIF",
       "packageExport": "purejsimage/scientific/readers/ventana",
       "extensions": ["bif"],
@@ -2342,7 +2365,7 @@
     },
     {
       "id": "purejsimage/mirax",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "MIRAX MRXS",
       "packageExport": "purejsimage/scientific/readers/mirax",
       "extensions": ["mrxs"],
@@ -2595,7 +2618,7 @@
     },
     {
       "id": "purejsimage/hamamatsu-img",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Hamamatsu streak camera IMG",
       "packageExport": "purejsimage/scientific/readers/hamamatsu-img",
       "extensions": ["img"],
@@ -2712,7 +2735,7 @@
     },
     {
       "id": "purejsimage/frt",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FRT MicroProf",
       "packageExport": "purejsimage/scientific/readers/frt",
       "extensions": ["frt"],
@@ -2751,7 +2774,7 @@
     },
     {
       "id": "purejsimage/opd",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Wyko OPD",
       "packageExport": "purejsimage/scientific/readers/opd",
       "extensions": ["opd"],
@@ -2855,7 +2878,7 @@
     },
     {
       "id": "purejsimage/datx",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Zygo DATX",
       "packageExport": "purejsimage/scientific/readers/datx",
       "extensions": ["datx"],

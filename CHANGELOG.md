@@ -7,17 +7,68 @@ All notable changes to PureJsImage are documented in this file.
 ### Added
 
 - Inspect files, companion pairs and Zarr directories with `purejsimage inspect FILE`.
-  Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
-  with local paths. Explicit measurement commands keep their existing JSON.
-- Find, measure and draw objects in any file that `inspect` opens with `open`
-  from `purejsimage/blocks` or `purejsimage/blocks/node`. Chain `region`, `gray`,
-  `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
-  then ask for a table, a file, the pixels or a picture of every step. A chain
-  saves as JSON for `run`. Colors are measured in gray unless a step names a
-  component. See the [blocks guide](docs/blocks.md).
+  In code, `inspect` comes from `purejsimage` or `purejsimage/inspect`. It takes browser
+  files or bytes, and also local paths in Node.js. Explicit measurement commands keep
+  their existing JSON.
+- Convert any image with one flat recipe: `convert(file, { format: 'webp', width: 1024 })` from
+  `purejsimage`, or `purejsimage convert INPUT OUTPUT`. It takes photos and every file that
+  `inspect` opens. Measured values become a picture with a `range` and a `palette`, or keep their
+  numbers and their place on a map in TIFF, COG and NPY. `accept` picks the format from the pixels,
+  `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no longer
+  holds. `convertMany` makes several files from one read. See the [convert guide](docs/convert.md).
+- Write stacks as OME-TIFF or OME-Zarr 0.5 with `convert`, the `convert` command or `file()`, with
+  every plane along time, channel and depth. Sample types, pixel sizes and channel names are kept.
+  OME-Zarr has smaller levels and goes to a folder with `folderSink()`, or to one ZIP file. In a
+  chain, `openImage(file, { at: { z: 'all' } })` runs each step on every plane.
+- Read any file and chain as an OME-Zarr image without writing it: `zarrStore(view)` from
+  `purejsimage/blocks` calculates each chunk when a program such as GDAL or zarr-python asks for it.
+- Combine 30 blocks in a chain. They cover region, resize, flip and rotation, filters, arithmetic with
+  a second image, aligning and masking, thresholds, touching objects, statistics, and figures with
+  text, a scale bar and panels. `defineBlock` adds your own. See the
+  [block reference](docs/block-reference.md).
+- Show a large image at any zoom with `view()`. `openImage(slide).blur({ sigma: 2 }).view()` gives
+  levels and tiles, and calculates only the tiles that you ask for. Changing a step keeps the work
+  of the steps before it.
+- Compare two images with `purejsimage compare before.png after.png`. It prints the share of pixels
+  that differ, the mean and largest difference, the similarity and the largest changed rectangles.
+  `--output NEW.png` writes a picture of both images and the difference.
+- Find, measure and draw objects in any file that `inspect` opens with `openImage` from
+  `purejsimage`. Chain blocks such as `region`, `blur`, `threshold`, `objects` and `outline`, or
+  your own, then ask for a table, a file, the pixels or a picture of every step. Results that are
+  asked for together read the file once. Each has a `report` that says what every step found and
+  names likely mistakes. A chain saves as JSON for `run`. Colors are measured in gray unless a
+  step names a component. See the [blocks guide](docs/blocks.md).
+- `openImage`, `run` and `convert` use the values that a file describes by its scale and offset, with
+  their unit in tables, reports and files. `stored: true` keeps the stored numbers, and TIFF and COG
+  then carry scale, offset and unit as GDAL reads them. `readPoint` gives the value as `described`.
+- Measure a folder, a list of files or every position of an axis with `runMany` from `purejsimage`.
+  All rows go into one table with the file in the first column. A file that fails is listed with
+  its code and message, and the run goes on.
+- Get the input of a neural network from any image with
+  `pixels({ type: 'float32', layout: 'nchw', scale, mean, std })`.
+- Run a saved program from a shell with `purejsimage run cells.json slide.ndpi --out table=cells.csv`,
+  on one file, many files or a folder. `purejsimage look` draws every step, and
+  `purejsimage blocks` lists the steps with their parameters. `run --plan` works as before.
+- Import the library in a page without a build step or an import map:
+  `import { convert } from 'https://cdn.jsdelivr.net/npm/purejsimage'`. The same
+  works with `https://unpkg.com/purejsimage`. Other parts load when you use them.
+- Build an app that is one file with `createTools` from `purejsimage/tools`. Pass the codecs and
+  readers that the app needs. It returns `openImage`, `run` and `convert` for these formats, and
+  loads no code later. A page for GSF maps with PNG output is 304 KB gzipped. See the
+  [browser guide](docs/browser-support.md#build-a-page-that-is-one-file).
+- Read `node_modules/purejsimage/AGENTS.md` for a short guide to the installed version. The
+  package also has `docs/index.md` with one line per block, option and format, and guides to
+  [inspecting](docs/inspect.md), [converting](docs/convert.md) and [measuring](docs/blocks.md).
+- Give your coding agent the short text under "Quickstart with agents" in the README. It links to a
+  guide for each kind of image. New guides show how to measure
+  [CT slices, DICOM series and NIfTI volumes](https://purejsimage.com/docs/medical-images/) and how to
+  calculate NDVI from a [window of a GeoTIFF](https://purejsimage.com/docs/maps/).
+- Print the installed version with `purejsimage --version`.
 - Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
 - Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
   for the current selection. Use `openInspection` to reuse metadata across interactive reads.
+- Build a chain in the browser at [purejsimage.com/playground](https://purejsimage.com/playground/),
+  see each step change with a slider, and copy the JavaScript, JSON, command or link.
 - Inspect a file by HTTP or HTTPS address. Pass a `URL` object, or put the address in the command.
   Only the needed byte ranges are read.
 - Use `preview` for PNG or JPEG thumbnails and contact sheets. Read a point or
@@ -27,9 +78,160 @@ All notable changes to PureJsImage are documented in this file.
   `readScientificValue(dataset, { x, y })` from `purejsimage/scientific`.
   A two-axis dataset needs no plane. Other datasets take the same `plane`
   selection as `measureScientificPlane()`.
+- Datasets of Aperio, NDPI, SCN, Ventana, Philips, DM3 and DM4 files have a `role`: `main`,
+  `label`, `overview` or `thumbnail`. When a file has one main picture, `inspect`, `preview`,
+  `extract` and `purejsimage/blocks` use it without a `dataset`.
+- `inspect`, `readPoint` and `extract` give the rule for stored counts as
+  `conversion: { scale, offset, unit }`, now for NetCDF files. The value is
+  `sample * scale + offset`. The `range` of `preview` is in that unit, as in `convert`, so
+  `[-160, 240]` is a CT window in Hounsfield units. `inspect` also names the CF projection of a
+  NetCDF map with its numbers, such as the satellite height and longitude of GOES.
+- A dataset can have more than one missing value. Next to `noDataValue`, its descriptor has
+  `otherNoDataValues`, a list, and `validRange: [minimum, maximum]`. Both are stored numbers. A
+  sample outside the range is missing. `inspect` shows them as `otherNoData` and `validRange`.
+- A companion resolver can report with `storeContent()` whether a Zarr, N5 or Neuroglancer
+  store was supplied with its chunks.
+
+### Changed
+
+- `purejsimage --help` prints one short line for each command. The flags, examples and default
+  limits of a command are in `purejsimage COMMAND --help`. The command comes before its flags. A
+  wrong flag is named together with the nearest one that exists.
+- `exportScientificNpy()` writes little-endian numbers, the order that most programs
+  use. Version 0.28.0 wrote them big-endian. NumPy reads both to the same values.
+- These readers have a new `version`, because they give other samples, components, coordinates,
+  no-data values, units or another place than 0.28.0 for some files. Version 1.1.0: Aperio, CZI,
+  DATX, DICOM, Digital Surf, DM3 and DM4, ENVI, FITS, FLIR, FRT, Hamamatsu IMG, HDF5, Igor, Imaris,
+  ISIS3, JPEG, MIRAX, NanoScope, NDPI, NetCDF-4, NID, NRRD, ODIM, OPD, PDS3, PDS4, Philips, SCN,
+  Velox EMD and Ventana, and the geographic readers for BAG, BYN, DTED, EHdr, ENVI, GeoTIFF, ISG,
+  JDEM, LCP, Leveller, NetCDF, NetCDF-4, NITF, NTv2, PCIDSK, RMF, SRTM HGT, Terragen, USGS DEM and
+  world files. Version 1.2.0: JP2, OME-TIFF, OME-Zarr and TIFF. Results that you stored under the
+  old version do not match these datasets. Code that passes `readerVersion` for them needs the new
+  number.
+- The README is now tables, charts and lists of links: formats, codec support, speed and memory,
+  components with their sizes, guides, references and citation. It has one short code example. The
+  others are now pages in [docs](docs/README.md). `package.json` is shorter, with the import paths of 0.28.0.
 
 ### Fixed
 
+- `variants()` with `fit: 'fill'` at the size of the picture keeps the color of fully transparent
+  pixels. It set them to black.
+- Decode color JPEG files as bright as libjpeg-turbo does. Red, green and blue came out
+  about a third of a level too dark on average, on the scale of 0 to 255. For example,
+  200, 100, 50 decoded as 199, 99, 49. Some flat dark areas were one level too dark in
+  gray files too. The JavaScript and WASM decoders both change, and so do JPEG tiles in
+  TIFF, NDPI, Philips, MIRAX and DICOM files. Most samples stay the same or gain one level.
+  Saved pixel hashes of decoded JPEG files will differ, and a thumbnail made from a JPEG
+  can change by a few bytes. CMYK files stored as YCCK were about a third of a level too
+  bright and now match as well.
+- Read samples of more than 8 bits at their full depth in the JP2 reader. They were scaled to 8 bits,
+  so a 16-bit band opened as a `.jp2` file had at most 256 values. Recheck results computed from
+  such files with 0.28.0 or earlier. Sentinel-2 products opened by their XML file were right.
+- Read smaller copies of Sentinel-2 bands from the file, and give the calibration of each band.
+  JPEG 2000 and LZW decoding are faster too.
+- Give NRRD images with a color axis red, green and blue components. The colors were an axis of
+  the volume, so the first plane was a strip of three rows.
+- `inspect`, `openInspection`, `preview` and `readPoint` refuse options that they do not know, as
+  `extract` and `convert` do. An ignored option gave the first page of datasets again and again.
+- `serveImageWorker()` answers each job once in Safari when a bundler splits the worker into several
+  files, and keeps the error code of codecs that load later. The
+  [worker guide](docs/browser-support.md#workers-in-safari) shows what your own workers need.
+- The slide, OME-Zarr and playground pages of the website no longer show a wrong tile or crash in
+  WebKit. The deep zoom example sends pixels for the same reason.
+- Find the data of an ENVI header in `.bsq`, `.bil`, `.bip` and `.sli` files, next to `.img`,
+  `.dat`, `.raw` and `.bin`.
+- Name the file to open when you open a part of a data set, such as a slide's `Data0000.dat`, a
+  `.BRIK`, a `.REC`, the `.hdr` of a detector or an XML file inside a Sentinel product.
+- Interpolate half-size color channels in RGB, CMYK and YCCK JPEG files, as YCbCr files
+  already did. Each stored sample was repeated over a 2 by 2 square, so sharp edges could be
+  wrong by up to 111 levels in one channel.
+- Report one frame for a JPEG that holds a second picture, such as an Ultra HDR photo.
+  `metadata()` said 2 frames, but `Image.open()` can only read the first one. The number of
+  extra pictures is now in `auxiliaryImages`. Code that compared `frames` with 1 to find
+  these files should read the new field. An ICO file with several sizes also reports one
+  frame, because only the largest size can be opened. AVIF and JPEG XL files with a gain map
+  set the field too.
+- Open PNG files whose `gAMA` chunk holds 0. They were refused. The value is now ignored, as
+  browsers and libpng do.
+- Read TIFF samples that are signed whole numbers of 64 bits with `openImage`, `inspect` and
+  `convert`.
+- Stop false warnings of `inspectCog()`. Overviews and masks in the main list of directories,
+  where GDAL writes them, are no longer called extra images. Empty tiles no longer count as tiles
+  out of order. An image of up to 512 pixels is no longer said to lack overviews. The `role` of a
+  directory can now be `mask`.
+- `inspect` and its command follow symbolic links in the path that you name, for input files,
+  output folders and scans. On macOS, `/tmp` is a link. Companion files that are links are still
+  refused, and the message says so. A path that does not exist gives "There is no file at ...".
+- Opening an existing `FileSource` no longer copies each block that it reads.
+- Read NDPI slides and tiled TIFF files with fewer small reads, which are slow in a browser and
+  over HTTP. A pass over a level of an NDPI slide of 127 MB took 80,101 reads and now takes 4,839.
+- Draw DM3 and DM4 color pictures of data type 23. They came out fully transparent, because
+  an unused byte was read as alpha. They now have three components.
+- Draw NetCDF and GRIB maps north up in `preview`, `purejsimage/blocks` and the website viewers
+  when latitudes increase from the first row. `extract` keeps the row order of the file.
+- Apply the Orientation tag to TIFF files with 16-bit or float samples or a pixel size, as
+  for other TIFF pictures. `inspect` reports the size of the turned picture and the tag as
+  `orientation`. Set `reader` to `tiff` to read the samples as stored.
+- Report the map position and no-data value of a GeoTIFF with long text tags, such as MODIS
+  files from GDAL. The text no longer uses up the metadata budget.
+- Report the pixel size and Z spacing of CZI files.
+- Read DICOM files whose JPEG 2000 Lossless data uses all allocated bits, such as 16 for a 12-bit
+  image. JPEG Lossless files already worked.
+- Report the pixel size, Z spacing and position of Imaris files, and the pixel size of Zygo DATX
+  height maps.
+- Refuse to read N5, Neuroglancer or Zarr metadata that was opened without its chunks. The
+  result was an image of zeros. An unwritten chunk of a Zarr store keeps its fill value.
+- Open BSB, HFA, NetCDF, NITF and RMF files without a map grid by pixel index. `inspect` said
+  that they had no numeric datasets.
+- Open Zarr groups, N5 datasets and Neuroglancer volumes with `inspect`, `preview` and `convert`
+  when you name their folder. A Zarr group lists its numeric arrays, with the coordinates, units,
+  missing value and map position that the group states.
+- Report the pixel size of a FITS image from its CD or PC matrix. A Hubble mosaic with a rotated
+  matrix now has 0.0000111 degrees (0.04 arcsec) per pixel, as Astropy gives. It had the unit
+  `deg` on plain pixel indices. SRTM HGT tiles had the same fault.
+- Give ENVI images in the scientific reader the map position of `map info`. The geographic ENVI
+  reader no longer takes the size of the ellipsoid as the code of the coordinate system.
+- Give `pixelToWorld` in meters for NetCDF and Zarr maps with coordinates in kilometers or scan
+  angles, as GDAL does. It was in kilometers or radians.
+- Do not write an image with angles or 1/nm on its axes as a map in TIFF and COG.
+- Use `µm` for micrometers in every reader. Files say `um`, `micron`, `micrometer` or one of two
+  signs for micro. The ImageJ unit `\u00B5m` came out as that text. Units that you pass for
+  regions, grids and spectral windows can have any of these spellings.
+- Say in the `message` of `inspect` what a reader misses or does not support in a file, such as
+  `ENVI header requires file type.`
+- Read TIFF text tags that are not UTF-8 as Latin-1. They were refused, and an ImageJ file could
+  lose its pixel size.
+- Open NetCDF-4 files from libraries older than 4.4.1, such as GOES-16 ABI and Sentinel-3
+  land surface temperature products. They were refused, because they lack `_NCProperties`.
+- Read NetCDF integers with `_Unsigned = "true"` as unsigned samples, with the no-data value
+  of the same type. The classic reader returned them as signed numbers, and the NetCDF-4 reader
+  lost their scale and marker.
+- Apply `scale_factor` and `add_offset` to the coordinate vectors of classic NetCDF files. A
+  packed grid had the wrong position, and its rows could be upside down.
+- Report the netCDF default fill value as no-data when a NetCDF variable names no marker, as
+  GDAL does.
+- Report the unit of packed classic NetCDF samples with their scale and offset. It was given as
+  the unit of the stored counts.
+- Take the EPSG code of an ENVI, NetCDF or world-file map from the outer node of the WKT only.
+  A system without its own code could get the code of its unit or datum.
+- Open FITS files that repeat a header keyword, such as Hubble mosaics with several `D2IM1`
+  cards. `metadata` names their numbers as Astropy does, for example `D2IM1.EXTVER`. For other
+  repeats it has the first value, now also for `ORIGIN`. Two different values for the size,
+  type or scale of the data are still an error.
+- Read regions of files of any size by default in the FITS, TIFF, MRC, GSF, ENVI, NIfTI, NRRD,
+  MetaImage, NPY, RPL, ASDF, XISF, SER, TIA SER, DM3 and DM4 readers. They refused files above
+  256 MiB, 1 GiB, 8 GiB or one billion samples. A limit that you set still counts, and so do
+  the defaults for gzip files, which are held in memory.
+- Read a TIFF that stores more than 128 MiB in one uncompressed strip, and a NetCDF classic
+  variable of 4 GiB or more.
+- Read NPY, NPZ and ASDF arrays by any two axes in either order. An array that NumPy saved in
+  column order could only be read as its transposed view.
+- Preview MATLAB level 5 arrays of more than 8 MiB with `axes: ['column', 'row']`. They failed
+  with `Tiles exceed maxTileBandBytes`.
+- Open Velox EMD files with many frames faster. A file with 77 frames took 12 seconds and now takes
+  one.
+- Say that a file is cut off when it ends before the data that it declares. Many readers now
+  throw `TRUNCATED_INPUT` in this case. Most of them threw `INVALID_INPUT` before.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.
@@ -401,17 +603,17 @@ All notable changes to PureJsImage are documented in this file.
 - Use `image.to8Bit()` to prepare higher-depth still images for byte-based edits
   while keeping grayscale, RGB and existing alpha channels.
 - Create canvases, trim borders, edit alpha and channels, and combine overlays,
-  shapes, gradients and bitmap text. See the [drawing examples](README.md#draw-a-badge-and-place-several-overlays).
-- Apply [warps](README.md#warp-an-image), row filters and color adjustments.
-  Use [statistics](README.md#measure-an-image-and-choose-a-threshold) to extract
+  shapes, gradients and bitmap text. See the [drawing examples](docs/image-pipeline.md#draw-a-badge-and-place-several-overlays).
+- Apply [warps](docs/image-pipeline.md#warp-an-image), row filters and color adjustments.
+  Use [statistics](docs/image-pipeline.md#measure-an-image-and-choose-a-threshold) to extract
   palettes, normalize contrast or choose an Otsu threshold.
-- Select and retime [animation frames](README.md#edit-a-range-of-animation-frames)
+- Select and retime [animation frames](docs/image-pipeline.md#edit-a-range-of-animation-frames)
   and apply compatible edits to each frame.
-- Read and write [photo metadata](README.md#copy-xmp-between-file-formats).
+- Read and write [photo metadata](docs/image-pipeline.md#copy-xmp-between-file-formats).
   Use Node or Web streams for input and output, or request encoded details with
-  [`resolveWithObject: true`](README.md#get-encoded-output-details-or-a-data-url).
+  [`resolveWithObject: true`](docs/image-pipeline.md#get-encoded-output-details-or-a-data-url).
   Existing calls to `toBuffer()` still return bytes.
-- Add resize kernels and [size constraints](README.md#resize-without-enlarging-small-uploads-and-write-a-stream).
+- Add resize kernels and [size constraints](docs/image-pipeline.md#resize-without-enlarging-small-uploads-and-write-a-stream).
   For small inputs, use `withoutEnlargement: 'clamp'` to cap the output box
   with cover or fill. The boolean option keeps its previous behavior.
 - Convert a still WebP logo to PNG for React PDF while preserving transparency

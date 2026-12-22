@@ -3,8 +3,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
-import { inspect, openInspection } from '../src/inspect/index.ts'
-import { extract, inspect as inspectPath, preview, readPoint } from '../src/inspect/node.ts'
+import {
+  inspect,
+  openInspection,
+  preview as previewBytes,
+  readPoint as readBytes,
+} from '../src/inspect/index.ts'
+import {
+  extract,
+  inspect as inspectPath,
+  openInspection as openPath,
+  preview,
+  readPoint,
+} from '../src/inspect/node.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 
 const fixtures = 'tests/fixtures/scientific-containers/'
@@ -135,12 +146,47 @@ describe('portable file inspection', () => {
     const geo = await inspect(mapped(''), { companions: [payload] })
     expect(geo.datasets[0]?.spatialReference).toEqual({
       kind: 'geographic',
+      authority: 'EPSG',
+      code: 4326,
       pixelRegistration: 'pixel-is-area',
       pixelToWorld: [0.01, 0, -120, 0, -0.01, 45],
     })
+    const albers = new File(
+      [
+        header,
+        'map info = {Albers Equal Area, 1, 1, -936408, 2423902, 28.5, 28.5}\n',
+        'projection info = {9, 6378206.4, 6356583.8, 23, -96, 0, 0, 29.5, 45.5, Albers Equal Area}\n',
+      ],
+      header.name,
+    )
+    expect(
+      (await inspect(albers, { companions: [payload] })).datasets[0]?.spatialReference,
+    ).toMatchObject({
+      projection: {
+        name: 'albers_conical_equal_area',
+        parameters: { standard_parallel: [29.5, 45.5], longitude_of_central_meridian: -96 },
+      },
+    })
+    for (const definition of [
+      '+proj=aea +lat_1=29.5 +lat_2=45.5 +datum=NAD83',
+      'PROJCS["Private",PROJECTION["Albers"],PARAMETER["Standard_Parallel_1",29.5]]',
+    ]) {
+      const custom = new File(
+        [mapped(''), `coordinate system string = {${definition}}\n`],
+        header.name,
+      )
+      const place = (await inspect(custom, { companions: [payload] })).datasets[0]?.spatialReference
+      expect(place?.code).toBeUndefined()
+      expect(place?.projection).toEqual(
+        definition.startsWith('+')
+          ? { name: 'aea', parameters: { lat_1: 29.5, lat_2: 45.5 } }
+          : { name: 'albers', parameters: { standard_parallel_1: 29.5 } },
+      )
+    }
     const rotated = mapped(', rotation = 30')
     const pixels = await inspect(rotated, { companions: [payload] })
-    expect(pixels.datasets[0]?.spatialReference).toBeUndefined()
+    expect(pixels.datasets[0]?.spatialReference).toMatchObject({ kind: 'unknown' })
+    expect(pixels.datasets[0]?.spatialReference?.pixelToWorld).toBeUndefined()
     expect(pixels.datasets[0]?.width).toBe(3)
     expect(await inspect(rotated, { companions: [payload], reader: 'geo/envi' })).toMatchObject({
       status: 'unsupported',
@@ -321,6 +367,17 @@ describe('portable file inspection', () => {
 })
 
 describe('select, preview and extract', () => {
+  it('says that a browser cannot open a path', async () => {
+    const portable = await import('../src/inspect/index.ts')
+    const { openImage } = await import('../src/blocks/index.ts')
+    const path: unknown = 'photo.jpg'
+    const calls = [portable.inspect, portable.openInspection, portable.preview, openImage]
+    for (const call of calls)
+      await expect(Reflect.apply(call, undefined, [path])).rejects.toThrow(
+        'A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.',
+      )
+  })
+
   it('keeps the plane origin for crops across OME-TIFF files', async () => {
     const primary = `${fixtures}a.ome.tif`
     for (const z of [0, 1]) {
@@ -363,10 +420,47 @@ describe('select, preview and extract', () => {
         { id: 'y', start: 1 },
         { id: 'x', start: 0 },
       ],
-      dtype: '>f4',
+      dtype: '<f4',
     })
     const view = new DataView(npy.buffer, npy.byteOffset + npy.length - 12)
-    expect([view.getFloat32(0), view.getFloat32(4), view.getFloat32(8)]).toEqual([8, Number.NaN, 8])
+    expect([0, 4, 8].map((offset) => view.getFloat32(offset, true))).toEqual([8, Number.NaN, 8])
+    const region = { x: 0, y: 1, width: 3, height: 1 }
+    const misspelled = Object.assign({ region }, { chanel: 1 })
+    await expect(extract(surface, misspelled)).rejects.toThrow(
+      'Unknown extract option "chanel". Use channel, region, at,',
+    )
+    const output = Object.assign({ region }, { output: 'a.npy' })
+    await expect(extract(surface, output)).rejects.toThrow('extract returns the file as "npy"')
+  })
+
+  it.each([
+    ['Node.js', inspectPath, openPath, preview, readPoint],
+    ['browsers', inspect, openInspection, previewBytes, readBytes],
+  ])('refuses options that it does not know in %s', async (_, look, open, picture, point) => {
+    const bytes = encodeGsf({ width: 2, height: 1, values: new Float32Array([1, 2]) })
+    const named = { name: 'a.gsf' }
+    const limits = Object.assign({ maxPixels: 9 }, { maxPixel: 5 })
+    const reader = Object.assign({ dataset: 0 }, { reader: 'gsf' })
+    // Without the message, a loop over the pages gets the first page for ever.
+    await expect(look(bytes, Object.assign({ datasetStart: 8 }, named))).rejects.toThrow(
+      'For the next datasets, give "nextDataset" of the last answer as "dataset".',
+    )
+    await expect(open(bytes, Object.assign({ readers: 'gsf' }, named))).rejects.toThrow(
+      'Unknown openInspection option "readers". Use reader,',
+    )
+    await expect(picture(bytes, Object.assign({ colormap: 'viridis' }, named))).rejects.toThrow(
+      'Unknown preview option "colormap"',
+    )
+    await expect(point(bytes, Object.assign({ x: 0, y: 0, z: 1 }, named))).rejects.toThrow(
+      'Unknown readPoint option "z"',
+    )
+    await expect(look(bytes, { ...named, limits })).rejects.toThrow(
+      'Unknown limit "maxPixel". Valid limits: maxPixels,',
+    )
+    const session = await open(bytes, named)
+    await expect(session.extract(reader)).rejects.toThrow('Give it to openInspection.')
+    expect(await session.readPoint({ x: 1, y: 0 })).toMatchObject({ value: 2 })
+    await session.close()
   })
 
   it('asks before picking a band, returns the native coordinate and maps the sheet', async () => {
@@ -425,15 +519,15 @@ describe('select, preview and extract', () => {
       await writeFile(source, encoded)
       const target = join(dir, 'crop.npy')
       const select = (...args: string[]) => selectionCommand('extract', [source, ...args], signal)
-      await expect(select('--point', '1,0', '--point', '0,0')).rejects.toThrow('duplicate')
+      await expect(select('--point', '1,0', '--point', '0,0')).rejects.toThrow('Duplicate --point')
       expect(await select('--point', '1,0')).toMatchObject({ value: 2 })
       await symlink(source, `${target}.json`)
-      await expect(select('--output', target)).rejects.toThrow('new output')
+      await expect(select('--output', target)).rejects.toThrow('exists already')
       const png = join(dir, 'image.png')
       await selectionCommand('preview', ['--input', source, '--output', png], signal)
       expect((await inspectPath(png)).image?.width).toBe(2)
       await expect(selectionCommand('preview', [source, '--output', png], signal)).rejects.toThrow(
-        'new output',
+        'exists already',
       )
       expect((await readdir(dir)).sort()).toEqual(['crop.npy.json', 'image.png', 'source.gsf'])
       expect(Uint8Array.from(await readFile(source))).toEqual(encoded)
