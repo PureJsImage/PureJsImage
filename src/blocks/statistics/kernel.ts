@@ -117,5 +117,5 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     },
   })
   const notes = [...step.notes, ...digitsNote(image, context)]
-  return { ...input, table, notes }
+  return { ...input, table, notes, ...(step.advice ? { advice: step.advice } : {}) }
 }

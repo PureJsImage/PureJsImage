@@ -10,7 +10,6 @@
 import { existsSync, globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { blocksEngine } from '../tests/support/programs/engine.ts'
 import { programsEngine } from '../tests/support/programs/programs-engine.ts'
 import {
   type Failure,
@@ -30,7 +29,6 @@ import {
 const today = Number(new Date().toISOString().slice(0, 10).replaceAll('-', ''))
 const { values: options } = parseArgs({
   options: {
-    engine: { type: 'string', default: 'programs' },
     seed: { type: 'string', default: String(today) },
     programs: { type: 'string', default: '3' },
     side: { type: 'string', default: '700' },
@@ -41,7 +39,7 @@ const { values: options } = parseArgs({
     repeat: { type: 'string' },
   },
 })
-const engine = options.engine === 'blocks' ? blocksEngine(customBlocks) : programsEngine()
+const engine = programsEngine(customBlocks)
 const seed = Number(options.seed)
 
 /** Files are opened one after another, because the corpus is larger than the memory. */

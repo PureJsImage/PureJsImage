@@ -72,7 +72,7 @@ test('installed browser imports are inert and work without the measurement CLI',
       const file = new File([Uint8Array.from(data)], 'raman.wdf')
       const point = await api.inspector.readPoint(file, { x: 1, y: 1, channel: 2 })
       const preview = await api.inspector.preview(file, { channel: 2 })
-      const chain = (await api.blocks.open(file, { channel: 2 })).statistics()
+      const chain = api.blocks.openImage(file, { channel: 2 }).statistics()
       const statistics = (await chain.table()).row(0)
       const converted = await api.convert.convert(png, { format: 'webp', lossless: true })
       const { primary } = api.scientific.createScientificFileContext(file)

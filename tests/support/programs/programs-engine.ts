@@ -1,7 +1,8 @@
 import type { BlockDefinition, Parameter } from '../../../src/blocks/block.ts'
+import { customBlocks } from '../../../src/blocks/chain.ts'
 import { blocks, checkProgram } from '../../../src/blocks/check.ts'
-import type { BlockDescription, BlockParameter } from '../../../src/blocks/definitions.ts'
-import type { PixelsResult } from '../../../src/blocks/engine.ts'
+import type { Block, BlockParameter } from '../../../src/blocks/definitions.ts'
+import type { PixelsResult } from '../../../src/blocks/results/pixels.ts'
 import { type Cost, runTogether } from '../../../src/blocks/session.ts'
 import type { SourceOptions } from '../../../src/blocks/source.ts'
 import { Table } from '../../../src/blocks/table.ts'
@@ -11,7 +12,7 @@ import { localInput } from '../../../src/inspect/node-input.ts'
 import type { SelectionOptions } from '../../../src/inspect/selection.ts'
 import { inspectionInput } from '../../../src/inspect/source.ts'
 import { nodePlatform } from '../../../src/node-platform.ts'
-import type { Answer, Engine, Pixels, TestInput } from './engine.ts'
+import type { Answer, Engine, Pixels, TestBlock, TestInput } from './engine.ts'
 
 /**
  * A rule or an object is described as a number, and other images and ranges as text. `special` in
@@ -25,33 +26,24 @@ function plain(field: Parameter): BlockParameter {
   return field
 }
 
-function description([name, definition]: [string, BlockDefinition]): BlockDescription {
-  const { purpose, parameters, choose = [], some = [], optional = [], example, table } = definition
+function testBlock([name, definition]: [string, BlockDefinition]): TestBlock {
+  const { parameters, choose = [], some = [], optional = [], example, table } = definition
   const properties = Object.fromEntries(
     Object.entries(parameters).map(([key, field]) => [key, plain(field)]),
   )
   return {
     name,
-    purpose,
-    inputs: ['image'],
     // Statistics gives its image on. The table is what the checks look at.
-    outputs: table ? ['table'] : ['image'],
-    parameters: {
-      type: 'object',
-      properties,
-      required: Object.entries(properties)
-        .filter(
-          ([key, field]) =>
-            field.default === undefined && ![...choose, ...some, ...optional].includes(key),
-        )
-        .map(([key]) => key),
-      additionalProperties: false,
-      ...(choose.length ? { oneOf: choose.map((key) => ({ required: [key] })) } : {}),
-      // One of them, or all.
-      ...(some.length
-        ? { oneOf: [...some.map((key) => ({ required: [key] })), { required: some }] }
-        : {}),
-    },
+    gives: table ? 'table' : 'image',
+    properties,
+    // One of `some`, or all.
+    choices: [...choose, ...some].map((key) => [key]).concat(some.length ? [[...some]] : []),
+    required: Object.entries(properties)
+      .filter(
+        ([key, field]) =>
+          field.default === undefined && ![...choose, ...some, ...optional].includes(key),
+      )
+      .map(([key]) => key),
     example,
   }
 }
@@ -83,13 +75,13 @@ function amounts(works: readonly Work[], decoded?: Cost['decoded']) {
 }
 
 /** The engine in `src/engine`. See docs/architecture/image-programs.md. */
-export function programsEngine(): Engine {
+export function programsEngine(supplied: readonly Block[] = []): Engine {
+  const custom = customBlocks(new Map(supplied.map((block) => [block.name, block])))
   return {
     name: 'programs',
-    rules: 'programs',
     // Random files are opened at one position, so blocks that need a whole axis are left out.
-    blocks: [...blocks].filter(([, { planes }]) => !planes).map(description),
-    check: (steps) => void checkProgram(steps),
+    blocks: [...blocks, ...custom].filter(([, { planes }]) => !planes).map(testBlock),
+    check: (steps) => void checkProgram(steps, custom),
     async run({ data, name, companions, inputs }, requests, { tile, maxWorkingBytes } = {}) {
       const [first] = requests
       if (!first) throw Error('Ask for at least one result')
@@ -122,7 +114,7 @@ export function programsEngine(): Engine {
           resolve: opener({ data, name }),
         },
         requests.map(({ steps, want }) => ({
-          steps: checkProgram(steps),
+          steps: checkProgram(steps, custom),
           inputs: files,
           want: { kind: want },
         })),

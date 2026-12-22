@@ -1,7 +1,16 @@
-import type { BlockDescription, BlockParameter } from '../../../src/blocks/definitions.ts'
+import type { BlockParameter } from '../../../src/blocks/definitions.ts'
 import { ImageError } from '../../../src/errors.ts'
 import type { CropOptions } from '../../../src/pipeline.ts'
-import type { Answer, Engine, EngineOptions, Json, Pixels, Request, TestInput } from './engine.ts'
+import type {
+  Answer,
+  Engine,
+  EngineOptions,
+  Json,
+  Pixels,
+  Request,
+  TestBlock,
+  TestInput,
+} from './engine.ts'
 import { counted } from './files.ts'
 
 /**
@@ -73,7 +82,7 @@ const descriptionOf = ({ blocks }: Engine, step: Json) =>
   blocks.find(({ name }) => name === blockName(step))
 const wanted = (engine: Engine, steps: readonly Json[]): Request['want'] => {
   const last = steps.at(-1)
-  return last && descriptionOf(engine, last)?.outputs[0] === 'table' ? 'table' : 'pixels'
+  return last && descriptionOf(engine, last)?.gives === 'table' ? 'table' : 'pixels'
 }
 
 const refusal = (error: unknown) =>
@@ -193,11 +202,11 @@ const rules = {
   },
 
   /** `open.region` reads the same pixels as a first `region` step. */
-  async open({ engine, test, one, request, alone }) {
+  async open({ test, one, request, alone }) {
     const [first, ...rest] = request.steps
     if (!first || blockName(first) !== 'region' || 'region' in test.open) return ''
-    // Before image programs, `open.region` counted pixels of the level.
-    if (test.open.level && engine.rules === 'blocks') return ''
+    // A later step can use the region by its name.
+    if ('name' in first && JSON.stringify(rest).includes(JSON.stringify(first.name))) return ''
     // A second image starts from the opened image, so it would be smaller or have other neighbours.
     if (/"steps"|"match"/u.test(JSON.stringify(rest))) return ''
     const open = { ...request.open, region: parametersOf(first) }
@@ -349,7 +358,6 @@ async function judge(
 /** What a value may depend on. */
 interface Draft {
   readonly random: Random
-  readonly rules: Engine['rules']
   readonly file: RandomFile
   /** The widest range for a parameter. */
   readonly largest: number
@@ -373,8 +381,8 @@ async function quantile({ random, samples }: Draft, { component }: Json) {
 }
 
 const level = async (draft: Draft, values: Json) => {
-  const { random, rules } = draft
-  if (rules !== 'programs' || random() < 0.6) return quantile(draft, values)
+  const { random } = draft
+  if (random() < 0.6) return quantile(draft, values)
   return pick(random, ['otsu', 'li', { deviations: whole(random, 0, 4) }])
 }
 
@@ -476,22 +484,21 @@ function randomRegion({ random, area }: Draft): Json {
 }
 
 async function randomStep(
-  { name, parameters, example }: BlockDescription,
+  { name, properties, choices, required, example }: TestBlock,
   draft: Draft,
 ): Promise<Json> {
   if (name === 'region') return randomRegion(draft)
   if (name === 'resize') return randomSize(draft)
   const { random } = draft
   const shown = parametersOf(example.find((step) => blockName(step) === name) ?? {})
-  const { oneOf, required, properties } = parameters
-  const chosen = oneOf ? pick(random, oneOf).required : []
-  const others = oneOf?.flatMap((item) => item.required).filter((key) => !chosen.includes(key))
+  const chosen = choices.length ? pick(random, choices) : []
+  const others = choices.flat().filter((key) => !chosen.includes(key))
   const values: Record<string, Json[string]> = {}
   // Other values depend on these, so choose them first.
   const first = (key: string) => Number(key === 'component' || key === 'with')
   const fields = Object.entries(properties).sort(([a], [b]) => first(b) - first(a))
   for (const [key, field] of fields) {
-    if (others?.includes(key)) continue
+    if (others.includes(key)) continue
     const needed = required.includes(key) || chosen.includes(key)
     const make = special[key]
     if (!make && !needed && random() < 0.4) continue
@@ -546,7 +553,7 @@ async function randomCase(
   }
 
   /** Add one block with the steps before it in its example. */
-  async function add(chosen: BlockDescription) {
+  async function add(chosen: TestBlock) {
     const next = [...steps]
     const known = [...names]
     let left = area
@@ -561,7 +568,6 @@ async function randomCase(
       }
       const step = await randomStep(description, {
         random,
-        rules: engine.rules,
         file,
         // A blur reaches four times this far, which leaves room for tiles without an image edge.
         largest: Math.ceil(side / 24),
@@ -571,7 +577,7 @@ async function randomCase(
       })
       if (blockName(step) === 'region') left = rectangle(parametersOf(step))
       const name = `step ${next.length + 1}`
-      const named = description.outputs[0] === 'image' && random() < 0.3
+      const named = description.gives === 'image' && random() < 0.3
       if (named) known.push(name)
       next.push(named ? { ...step, name } : step)
       engine.check(next)
@@ -581,10 +587,10 @@ async function randomCase(
   }
 
   const refused: string[] = []
-  const images = engine.blocks.filter(({ outputs }) => outputs[0] === 'image')
+  const images = engine.blocks.filter(({ gives }) => gives === 'image')
   const final = block ? engine.blocks.filter(({ name }) => name === block) : engine.blocks
   if (!final.length) throw Error(`There is no block "${block}"`)
-  const attempt = async (chosen: BlockDescription) => {
+  const attempt = async (chosen: TestBlock) => {
     // Several measured values without colors have no gray.
     if (chosen.name === 'gray' && !file.color && (latest ?? (await image(steps))).components > 1)
       return
@@ -657,11 +663,11 @@ function* smaller(engine: Engine, { width, height }: RandomFile, test: Case): Ge
     }
     const { name, ...plain } = step
     if (name !== undefined) yield { ...test, steps: replaced(steps, index, plain) }
-    const fields = descriptionOf(engine, step)?.parameters
+    const fields = descriptionOf(engine, step)?.properties
     for (const [key, value] of Object.entries(values)) {
       const { [key]: _, ...others } = values
       yield { ...test, steps: replaced(steps, index, { ...step, [block]: others }) }
-      const field = fields?.properties[key]
+      const field = fields?.[key]
       if (typeof value !== 'number' || (field?.type !== 'integer' && field?.type !== 'number'))
         continue
       const low = field.minimum ?? field.exclusiveMinimum ?? 0

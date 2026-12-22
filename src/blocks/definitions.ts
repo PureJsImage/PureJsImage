@@ -1,9 +1,5 @@
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
-import {
-  normalizeOperationJsonObject,
-  type OperationJsonObject,
-  type OperationJsonValue,
-} from '../operations/descriptor.ts'
+import type { OperationJsonObject } from '../operations/descriptor.ts'
 
 interface FieldText {
   readonly description?: string
@@ -59,7 +55,7 @@ export interface BlockTile {
   readonly component: number
 }
 
-/** A custom block from `defineBlock`. Pass it to `use()` and to `run()`. */
+/** A custom block from `defineBlock`. Pass it to `use()`, and to `run()` in `blocks`. */
 export interface Block<F extends BlockParameters = BlockParameters> {
   readonly name: string
   readonly purpose: string
@@ -80,138 +76,6 @@ export const component = {
   description:
     'Zero-based value within each pixel. In a color image 0 is red, 1 is green and 2 is blue. Without it, colors are measured in gray. An image with several other values per pixel needs it.',
 } as const
-/** Leaving out `component` has a meaning of its own, so it has no default value. */
-const optional = ['component'] as const
-
-interface Definition {
-  readonly purpose: string
-  readonly inputs: readonly ('image' | 'table')[]
-  readonly outputs: readonly ('image' | 'table')[]
-  readonly parameters: BlockParameters
-  /** Exactly one of these parameters is required. */
-  readonly choose?: readonly string[]
-  /** These parameters may be left out, although they have no default. */
-  readonly optional?: readonly string[]
-  readonly example: readonly OperationJsonObject[]
-}
-
-/** The only description of the built-in blocks. Types, checks, docs and tool definitions use it. */
-export const definitions = {
-  region: {
-    purpose:
-      'Keep a rectangle. Positions count from the top left of the source image at full resolution, also after an earlier region.',
-    inputs: ['image'],
-    outputs: ['image'],
-    parameters: {
-      x: { type: 'integer', minimum: 0, description: 'Left edge in full-resolution pixels.' },
-      y: { type: 'integer', minimum: 0, description: 'Top edge in full-resolution pixels.' },
-      width: { type: 'integer', minimum: 1, description: 'Width in full-resolution pixels.' },
-      height: { type: 'integer', minimum: 1, description: 'Height in full-resolution pixels.' },
-    },
-    example: [{ region: { x: 0, y: 0, width: 64, height: 64 } }],
-  },
-  gray: {
-    purpose:
-      'Turn colors into one gray component with Rec. 709 weights, as grayscale() does. Alpha is left out. A gray image stays as it is.',
-    inputs: ['image'],
-    outputs: ['image'],
-    parameters: {},
-    example: [{ gray: {} }],
-  },
-  blur: {
-    purpose:
-      'Smooth one component with a Gaussian. The result has that one component. Pixels near missing samples become missing.',
-    inputs: ['image'],
-    outputs: ['image'],
-    parameters: {
-      sigma: {
-        type: 'number',
-        exclusiveMinimum: 0,
-        maximum: 64,
-        description: 'Standard deviation in pixels of the selected level.',
-      },
-      component,
-    },
-    optional,
-    example: [{ blur: { sigma: 1 } }],
-  },
-  threshold: {
-    purpose:
-      'Mark pixels strictly above or strictly below a value. The result is 1 where the test passes and 0 elsewhere, including missing samples.',
-    inputs: ['image'],
-    outputs: ['image'],
-    parameters: {
-      above: { type: 'number', description: 'Mark values greater than this.' },
-      below: { type: 'number', description: 'Mark values less than this.' },
-      component,
-    },
-    optional,
-    choose: ['above', 'below'],
-    example: [{ threshold: { above: 100 } }],
-  },
-  objects: {
-    purpose:
-      'Find groups of touching nonzero pixels and measure each one. Use threshold first. The table has one row per object.',
-    inputs: ['image'],
-    outputs: ['table'],
-    parameters: {
-      connectivity: {
-        type: 'integer',
-        enum: [4, 8],
-        default: 8,
-        description: 'Neighbours that touch: 4 for sides only, 8 to include corners.',
-      },
-      component,
-    },
-    optional,
-    example: [{ threshold: { above: 100 } }, { objects: {} }],
-  },
-  statistics: {
-    purpose:
-      'Measure one component: sample counts, minimum, maximum, mean and population standard deviation. The table has one row.',
-    inputs: ['image'],
-    outputs: ['table'],
-    parameters: { component },
-    optional,
-    example: [{ statistics: {} }],
-  },
-  outline: {
-    purpose:
-      'Draw the edges of the found objects in green on the source picture or on a named earlier image. Use it after objects.',
-    inputs: ['table', 'image'],
-    outputs: ['image'],
-    parameters: {
-      on: {
-        type: 'string',
-        default: 'source',
-        description: 'Picture to draw on: source, or the name of an earlier step.',
-      },
-      width: {
-        type: 'integer',
-        minimum: 1,
-        maximum: 16,
-        default: 1,
-        description: 'Line width in pixels, drawn inside each object.',
-      },
-    },
-    example: [{ threshold: { above: 100 } }, { objects: {} }, { outline: {} }],
-  },
-} as const satisfies Record<string, Definition>
-
-export type BuiltIn = keyof typeof definitions
-type Parameters<K extends BuiltIn> = (typeof definitions)[K]['parameters']
-/** Parameters of one built-in block. */
-export type BlockOptions<K extends BuiltIn> = K extends 'threshold'
-  ? { readonly component?: number } & (
-      | { readonly above: number; readonly below?: never }
-      | { readonly below: number; readonly above?: never }
-    )
-  : 'component' extends keyof Parameters<K>
-    ? Omit<BlockArguments<Parameters<K>>, 'component'> & { readonly component?: number }
-    : BlockArguments<Parameters<K>>
-
-const isBuiltIn = (name: string): name is BuiltIn => Object.hasOwn(definitions, name)
-
 export function checkKeys(value: object, allowed: readonly string[], what = 'field') {
   for (const key of Object.keys(value))
     if (!allowed.includes(key))
@@ -261,31 +125,6 @@ function matches<F extends BlockParameters>(
   return true
 }
 
-/** Check names, fill in defaults, then check every value. */
-function resolve(
-  {
-    parameters,
-    choose = [],
-    optional = [],
-  }: Pick<Definition, 'parameters' | 'choose' | 'optional'>,
-  raw: OperationJsonObject,
-) {
-  checkKeys(raw, Object.keys(parameters), 'parameter')
-  const chosen = choose.filter((key) => Object.hasOwn(raw, key))
-  if (choose.length && chosen.length !== 1)
-    throw invalidInput(`Set exactly one of ${choose.join(' or ')}.`)
-  const used = Object.fromEntries(
-    Object.entries(parameters).filter(
-      ([key]) => Object.hasOwn(raw, key) || ![...choose, ...optional].includes(key),
-    ),
-  )
-  const values: Record<string, OperationJsonValue> = { ...raw }
-  for (const [key, field] of Object.entries(used))
-    if (!Object.hasOwn(raw, key) && field.default !== undefined) values[key] = field.default
-  matches(used, values)
-  return Object.freeze(values)
-}
-
 const fieldKeys = {
   number: ['minimum', 'exclusiveMinimum', 'maximum', 'enum'],
   integer: ['minimum', 'exclusiveMinimum', 'maximum', 'enum'],
@@ -293,7 +132,7 @@ const fieldKeys = {
   boolean: [],
 } as const
 
-/** The widest built-in blur reads this many neighbours. */
+/** Every tile is read with this many more samples on each side, so a larger reach costs too much. */
 const maximumNeighbours = 192
 
 /**
@@ -353,75 +192,6 @@ export function defineBlock<const F extends BlockParameters>(definition: {
       if (matches(parameters, values)) run(input, output, values, tile)
     },
   })
-}
-
-/** Plain JSON for docs and for the tool definitions an AI model receives. */
-export interface BlockDescription {
-  readonly name: string
-  readonly purpose: string
-  readonly inputs: readonly ('image' | 'table')[]
-  readonly outputs: readonly ('image' | 'table')[]
-  /** Standard JSON Schema for the parameters of the step. */
-  readonly parameters: {
-    readonly type: 'object'
-    readonly properties: BlockParameters
-    readonly required: readonly string[]
-    readonly additionalProperties: false
-    readonly oneOf?: readonly { readonly required: readonly string[] }[]
-  }
-  /** Complete `steps` for a program that uses the block. */
-  readonly example: readonly OperationJsonObject[]
-}
-
-function exampleValue(field: BlockParameter) {
-  if (field.default !== undefined) return field.default
-  if (field.type === 'boolean') return false
-  if (field.type === 'string') return field.enum?.[0] ?? 'text'
-  const { minimum, exclusiveMinimum, maximum = Number.MAX_SAFE_INTEGER } = field
-  if (field.enum?.[0] !== undefined) return field.enum[0]
-  if (minimum !== undefined) return minimum
-  if (exclusiveMinimum === undefined) return Math.min(1, maximum)
-  const next = Math.floor(exclusiveMinimum) + 1
-  return next <= maximum ? next : (exclusiveMinimum + maximum) / 2
-}
-
-function customDefinition({ name, purpose, parameters }: Block): Definition {
-  const values = Object.entries(parameters).map(([key, field]) => [key, exampleValue(field)])
-  return {
-    purpose,
-    inputs: ['image'],
-    outputs: ['image'],
-    parameters,
-    example: [{ [name]: Object.fromEntries(values) }],
-  }
-}
-
-/** Describe every built-in block, then the custom blocks you pass. The result is yours to change. */
-export function describeBlocks(blocks: readonly Block[] = []): readonly BlockDescription[] {
-  const all: [string, Definition][] = [
-    ...Object.entries(definitions),
-    ...blocks.map((block): [string, Definition] => [block.name, customDefinition(block)]),
-  ]
-  const described: BlockDescription[] = all.map(
-    ([name, { choose, optional = [], parameters, ...definition }]) => ({
-      name,
-      ...definition,
-      parameters: {
-        type: 'object',
-        properties: parameters,
-        required: Object.entries(parameters)
-          .filter(
-            ([key, field]) =>
-              field.default === undefined && ![...(choose ?? []), ...optional].includes(key),
-          )
-          .map(([key]) => key),
-        additionalProperties: false,
-        ...(choose ? { oneOf: choose.map((key) => ({ required: [key] })) } : {}),
-      },
-    }),
-  )
-  // These are the rules that check every step, so hand out a copy.
-  return structuredClone(described)
 }
 
 /** A failed step. `step` counts from 1. Step 0 is opening and reading the input. */
@@ -494,101 +264,4 @@ export function stepFailure(
   else if (block.includes('.')) fix = `Check the run function of ${block}.`
   const failure = new StepError(step, block, cause, fix)
   return inside ? outerFailure(failure, inside) : failure
-}
-
-/** Name the step that owns lazy pixels when a later step reads them. */
-export async function* namedReads<T>(
-  step: number,
-  block: string,
-  blocks: AsyncIterable<T>,
-): AsyncGenerator<T> {
-  try {
-    yield* blocks
-  } catch (error) {
-    throw stepFailure(step, block, error)
-  }
-}
-
-/** One step: a block name with its parameters, and an optional name for later steps to use. */
-export type Step =
-  | {
-      readonly [K in BuiltIn]: { readonly [P in K]: BlockOptions<P> } & { readonly name?: string }
-    }[BuiltIn]
-  | { readonly [block: `${string}.${string}`]: OperationJsonObject; readonly name?: string }
-
-/** A checked step with its defaults filled in. */
-export interface CheckedStep {
-  readonly block: string
-  readonly values: OperationJsonObject
-  readonly name?: string
-  readonly custom?: Block
-}
-
-const maximumSteps = 64
-const tables: readonly string[] = ['objects', 'statistics']
-
-/** Check a whole program from its text alone. Nothing is opened or read. */
-export function checkSteps(steps: unknown, blocks: ReadonlyMap<string, Block>): CheckedStep[] {
-  if (!Array.isArray(steps)) throw invalidInput('Set "steps" to an array of steps.')
-  if (steps.length > maximumSteps) throw invalidInput(`Use at most ${maximumSteps} steps.`)
-  const available = `Available blocks: ${[...Object.keys(definitions), ...blocks.keys()].join(', ')}.`
-  const images = ['source']
-  const names = new Set(images)
-  let previous = 'open'
-
-  function check(raw: unknown, found: (block: string) => void): CheckedStep {
-    const { name, ...rest } = normalizeOperationJsonObject(raw)
-    const [block, extra] = Object.keys(rest)
-    if (block === undefined) throw invalidInput(`Name one block in the step. ${available}`)
-    found(block)
-    if (extra !== undefined)
-      throw invalidInput(`Use one block in each step. This step also has "${extra}".`)
-    const custom = blocks.get(block)
-    const definition: Pick<Definition, 'parameters' | 'choose' | 'optional'> | undefined =
-      isBuiltIn(block) ? definitions[block] : custom
-    if (!definition)
-      throw invalidInput(
-        block.includes('.')
-          ? `The custom block "${block}" was not supplied. Pass it in "blocks". ${available}`
-          : `There is no block "${block}". ${available}`,
-      )
-    const values = resolve(definition, normalizeOperationJsonObject(rest[block]))
-    if (block === 'outline') {
-      if (previous !== 'objects')
-        throw invalidInput('outline draws found objects. Use it directly after objects.')
-      if (typeof values.on !== 'string' || !images.includes(values.on))
-        throw invalidInput(
-          `There is no earlier image named "${String(values.on)}". Available images: ${images.join(', ')}.`,
-        )
-    } else if (tables.includes(previous))
-      throw invalidInput(
-        `${block} needs an image, but ${previous} gives a table. Continue from a chain that ends before ${previous}${previous === 'objects' ? ', or use outline' : ''}.`,
-      )
-    if (name !== undefined) {
-      if (typeof name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,63}$/u.test(name))
-        throw invalidInput('Name a step with up to 64 letters, digits, spaces, dots or dashes.')
-      if (names.has(name))
-        throw invalidInput(`"${name}" is already used. Used names: ${[...names].join(', ')}.`)
-      names.add(name)
-      if (!tables.includes(block)) images.push(name)
-    }
-    previous = block
-    return {
-      block,
-      values,
-      ...(name === undefined ? {} : { name }),
-      ...(custom ? { custom } : {}),
-    }
-  }
-
-  return steps.map((raw: unknown, index) => {
-    let block = 'unknown'
-    try {
-      return check(raw, (found) => {
-        block = found
-      })
-    } catch (error) {
-      throw new StepError(index + 1, block, error)
-    }
-  })
 }

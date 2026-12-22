@@ -25,6 +25,7 @@ import { mask } from './mask/block.ts'
 import { match } from './match/block.ts'
 import { median } from './median/block.ts'
 import { morphology } from './morphology/block.ts'
+import { blockMeantBy } from './names.ts'
 import { objects } from './objects/block.ts'
 import { checkOther, isObject, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
@@ -134,6 +135,7 @@ function resolve(
   definition: BlockDefinition,
   raw: OperationJsonObject,
   checkImage: (field: ImageParameter, other: Other) => void,
+  checkNested: (steps: OperationJsonValue) => readonly ProgramStep[],
 ) {
   const { parameters, columns, choose = [], some = [], optional = [] } = definition
   const extra = Object.keys(raw).filter((key) => columns && !Object.hasOwn(parameters, key))
@@ -191,6 +193,7 @@ const maximumSteps = 64
 /** The kind after a step, when the text of the program says it. */
 function kindAfter({ gives }: BlockDefinition, kind?: ImageKind) {
   if (gives === 'smaller') return kind === 'mask' ? 'values' : kind
+  if (gives === 'numbers') return kind && kind !== 'color' ? 'values' : kind
   return gives === 'same' ? kind : gives
 }
 
@@ -198,14 +201,19 @@ function kindAfter({ gives }: BlockDefinition, kind?: ImageKind) {
 const lastKind = ({ open, steps }: OtherProgram) =>
   steps.reduce((kind, { definition }) => kindAfter(definition, kind), open?.kind)
 
-/** Check the steps of a second image. They count their own steps and have their own names. */
-const checkNested = (steps: OperationJsonValue) => checkProgram(steps)
+/** Custom blocks by their name. */
+export type CustomBlocks = ReadonlyMap<string, BlockDefinition>
 
 /** Check a whole program from its text alone. Nothing is opened or read. */
-export function checkProgram(steps: unknown): readonly ProgramStep[] {
+export function checkProgram(
+  steps: unknown,
+  custom: CustomBlocks = new Map(),
+): readonly ProgramStep[] {
   if (!Array.isArray(steps)) throw invalidInput('Set "steps" to an array of steps.')
   if (steps.length > maximumSteps) throw invalidInput(`Use at most ${maximumSteps} steps.`)
-  const available = `Available blocks: ${[...blocks.keys()].join(', ')}.`
+  const available = `Available blocks: ${[...blocks.keys(), ...custom.keys()].join(', ')}.`
+  // The steps of a second image are counted and named on their own.
+  const checkNested = (nested: OperationJsonValue) => checkProgram(nested, custom)
   // Not known for the source until its headers are read.
   let kind: ImageKind | undefined
   const names = new Map<string, ImageKind | undefined>([['source', kind]])
@@ -217,24 +225,31 @@ export function checkProgram(steps: unknown): readonly ProgramStep[] {
     found(block)
     if (extra !== undefined)
       throw invalidInput(`Use one block in each step. This step also has "${extra}".`)
-    const definition = blocks.get(block)
+    const definition = blocks.get(block) ?? custom.get(block)
     if (!definition) {
-      const [meant] = [...blocks].find(([, { otherNames }]) => otherNames.includes(block)) ?? []
-      throw invalidInput(
-        `There is no block "${block}".${meant ? ` Use "${meant}".` : ''} ${available}`,
-      )
+      if (block.includes('.'))
+        throw invalidInput(
+          `The custom block "${block}" was not supplied. Pass it in "blocks". ${available}`,
+        )
+      const meant = blockMeantBy(block)
+      throw invalidInput(`There is no block "${block}".${meant ? ` ${meant}` : ''} ${available}`)
     }
     const listed = () => `Available images: ${[...names.keys()].join(', ')}.`
     const raws = normalizeOperationJsonObject(rest[block])
-    const { values, others } = resolve(definition, raws, ({ accepts }, { id, image }) => {
-      if (typeof image === 'string' && !names.has(image))
-        throw invalidInput(`There is no earlier image named "${image}". ${listed()}`)
-      const gives = typeof image === 'string' ? names.get(image) : lastKind(image)
-      if (gives && accepts && !accepts.includes(gives))
-        throw invalidInput(
-          `"${id}" needs ${accepts.map((item) => kindNames[item]).join(' or ')}, and that image holds ${kindNames[gives]}. Use threshold first.`,
-        )
-    })
+    const { values, others } = resolve(
+      definition,
+      raws,
+      ({ accepts }, { id, image }) => {
+        if (typeof image === 'string' && !names.has(image))
+          throw invalidInput(`There is no earlier image named "${image}". ${listed()}`)
+        const gives = typeof image === 'string' ? names.get(image) : lastKind(image)
+        if (gives && accepts && !accepts.includes(gives))
+          throw invalidInput(
+            `"${id}" needs ${accepts.map((item) => kindNames[item]).join(' or ')}, and that image holds ${kindNames[gives]}. Use threshold first.`,
+          )
+      },
+      checkNested,
+    )
     if (kind && !definition.accepts.includes(kind))
       throw invalidInput(
         `${block} needs ${definition.accepts.map((item) => kindNames[item]).join(' or ')}, and the step before it gives ${kindNames[kind]}.${firstUse(definition.accepts)}`,
