@@ -67,7 +67,8 @@ export interface MapPlace {
 /** An automatic choice. A saved program gets the number in its place. */
 export interface Automatic {
   readonly step: number
-  readonly parameter: string
+  /** Its name, or the names that lead to it. */
+  readonly parameter: string | readonly string[]
   readonly value: EngineValue<number>
   /** The path of a second image's `steps` in the program. Only the session sets it. */
   readonly within?: readonly (string | number)[]

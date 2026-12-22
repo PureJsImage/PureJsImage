@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import numpy as np, PIL, scipy, skimage
 from PIL import Image
 from scipy.ndimage import map_coordinates
-from skimage.exposure import match_histograms
+from skimage.exposure import match_histograms, rescale_intensity
 from skimage.filters import gaussian, unsharp_mask
 
 from make import OUT, ROOT, Plane, bands, pixels, raster, table
@@ -70,6 +70,21 @@ def match_page(a):
     return np.stack([np.floor(match_color(a[..., i], b[..., i]) * 257 + .5) for i in range(3)], 2)
 
 
+def merge(*lights):
+    """Each image as light of one color. Without a range, percentiles 1 and 99 are black and full color."""
+    total = 0
+    for a, color, *known in lights:
+        have = np.isfinite(a); low, high = known or np.percentile(a[have], [1, 99])
+        light = np.where(have, rescale_intensity(np.where(have, a, 0), in_range=(low, high), out_range=(0., 1.)), 0)
+        total = total + light[..., None] * np.array(color)
+    return np.floor(np.minimum(total, 1) * 255 + .5)
+
+def merge_dates(a):
+    # The other date begins 10 pixels further west and 12 further north, so cut both to the shared part.
+    b = raster(ROOT / HERE / 'before.tif', {})[0]
+    return merge((a[:99, :131], (1, 0, 1), 7000, 12000), (b[12:, 10:], (0, 1, 0)))
+
+
 # A name, the file, what is opened, the steps, the answer, how far one number may be off, and other files.
 
 CHECKS = {
@@ -94,6 +109,9 @@ CHECKS = {
     'match-color': [
         ('dates', DATE, {}, [{'matchColor': {'with': {'open': {'file': 'before'}}}}], match_dates, 1e-3, {'before': 'before.tif'}),
         ('page', DEEP, {}, [{'matchColor': {'with': {'open': {'file': 'page'}}}}], match_page, 0, {'page': 'page-before.png'}),
+    ],
+    'merge': [
+        ('dates', DATE, {}, [{'merge': {'magenta': 'source', 'green': {'open': {'file': 'before'}}, 'ranges': {'magenta': {'min': 7000, 'max': 12000}}}}], merge_dates, 1, {'before': 'before.tif'}),
     ],
 }
 

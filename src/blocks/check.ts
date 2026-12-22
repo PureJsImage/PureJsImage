@@ -26,6 +26,7 @@ import { mask } from './mask/block.ts'
 import { match } from './match/block.ts'
 import { matchColor } from './matchColor/block.ts'
 import { median } from './median/block.ts'
+import { merge } from './merge/block.ts'
 import { morphology } from './morphology/block.ts'
 import { blockMeantBy } from './names.ts'
 import { objects } from './objects/block.ts'
@@ -67,6 +68,7 @@ export const builtIn = {
   keep,
   statistics,
   outline,
+  merge,
   compare,
   expect,
 } as const satisfies Record<string, BlockDefinition>
@@ -101,6 +103,15 @@ type PlainParameter = Exclude<Parameter, ImageParameter | ImagesParameter>
 function problem(field: PlainParameter, value: OperationJsonValue | undefined): string | undefined {
   if (field.type === 'span')
     return isSpan(value) ? undefined : 'Set it to { "min": 40, "max": 80 } or to one of the two.'
+  if (field.type === 'spans') {
+    const { names } = field
+    const known =
+      isObject(value) &&
+      Object.keys(value).every((key) => names.includes(key) && isSpan(value[key]))
+    return known
+      ? undefined
+      : `Set it to an object with ${names.join(', ')}, such as { "${names[0]}": { "min": 40, "max": 80 } }.`
+  }
   if (field.type === 'color')
     return typeof value === 'string' && /^#[\da-f]{6}$/iu.test(value)
       ? undefined
@@ -155,7 +166,7 @@ function resolve(
   if (choose.length && choose.filter((key) => Object.hasOwn(raw, key)).length !== 1)
     throw invalidInput(`Set exactly one of ${choose.join(' or ')}.`)
   if (some.length && !extra.length && !some.some((key) => Object.hasOwn(raw, key))) {
-    const last = columns ? 'or a column of the table' : 'or both'
+    const last = columns ? 'or a column of the table' : some.length > 2 ? 'or several' : 'or both'
     throw invalidInput(`Set ${some.map((key) => `"${key}"`).join(' or ')}, ${last}.`)
   }
   const values: Record<string, OperationJsonValue> = { ...raw }

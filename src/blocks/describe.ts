@@ -17,6 +17,7 @@ import { text as mask } from './mask/block.ts'
 import { text as match } from './match/block.ts'
 import { text as matchColor } from './matchColor/block.ts'
 import { text as median } from './median/block.ts'
+import { text as merge } from './merge/block.ts'
 import { text as morphology } from './morphology/block.ts'
 import { text as objects } from './objects/block.ts'
 import { text as outline } from './outline/block.ts'
@@ -54,6 +55,7 @@ const texts = {
   keep,
   statistics,
   outline,
+  merge,
   compare,
   expect,
 } satisfies { readonly [Name in keyof typeof builtIn]: BlockText<(typeof builtIn)[Name]> }
@@ -98,6 +100,13 @@ const image = {
   ],
 }
 
+const span = {
+  type: 'object',
+  properties: { min: { type: 'number' }, max: { type: 'number' } },
+  minProperties: 1,
+  additionalProperties: false,
+}
+
 function schemaOf(
   field: Parameter,
   description: string | undefined = field.description,
@@ -105,12 +114,12 @@ function schemaOf(
   const text = description ? { description } : {}
   if (field.type === 'image') return { ...text, ...image }
   if (field.type === 'images') return { ...text, type: 'object', additionalProperties: image }
-  if (field.type === 'span')
+  if (field.type === 'span') return { ...text, ...span }
+  if (field.type === 'spans')
     return {
       ...text,
       type: 'object',
-      properties: { min: { type: 'number' }, max: { type: 'number' } },
-      minProperties: 1,
+      properties: Object.fromEntries(field.names.map((name) => [name, span])),
       additionalProperties: false,
     }
   const plain = { ...field, ...text }

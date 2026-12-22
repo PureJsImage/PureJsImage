@@ -415,6 +415,12 @@ const level = async (draft: Draft, values: Json) => {
   return pick(random, ['otsu', 'li', { deviations: whole(random, 0, 4) }])
 }
 
+/** The first color of merge is the image before it, and the others start from the source. */
+const light = async ({ names, grid, file: { color } }: Draft, values: Json) =>
+  Object.keys(values).length
+    ? { steps: [...grid, color ? { gray: {} } : { component: { index: 0 } }] }
+    : names.at(-1)
+
 /**
  * Values that a range cannot describe, by parameter name. A new block needs an entry here only
  * when its parameter has no range, no list, no default and no value in the example.
@@ -455,6 +461,16 @@ const special: Readonly<
   // The program must pass. The rules compare results, not failures.
   rows: async () => ({ min: 0 }),
   marked: async () => ({ min: 0, max: 100 }),
+  ...Object.fromEntries(
+    ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'gray'].map((key) => [key, light]),
+  ),
+  ranges: async (draft, values) => {
+    const { random } = draft
+    const [color] = Object.keys(values)
+    if (!color || random() < 0.5) return undefined
+    const low = await quantile(draft, {})
+    return { [color]: pick(random, [{ min: low }, { min: low, max: low + 50 }]) }
+  },
   formula: async ({ random }, { with: others }) =>
     others === undefined
       ? pick(random, ['image / 7 - 1', 'pow(abs(image), 0.5)', 'max(image, 3) * image'])
@@ -625,7 +641,7 @@ async function randomCase(
         left = { x: 0, y: 0, width: Math.max(1, width - 8), height: Math.max(1, height - 8) }
       }
       const name = `step ${next.length + 1}`
-      const named = description.gives === 'image' && random() < 0.3
+      const named = description.gives === 'image' && ('name' in example || random() < 0.3)
       if (named) known.push(name)
       next.push(named ? { ...step, name } : step)
       engine.check(next)

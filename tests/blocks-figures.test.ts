@@ -161,3 +161,41 @@ describe('matchColor', () => {
     )
   })
 })
+
+describe('merge', () => {
+  const ramp = npy(4, Float32Array.from([0, 50, 100, Number.NaN]))
+  const falling = { steps: [{ calculate: { formula: '100 - image' } }] }
+
+  it('adds light of each color, stops at full color and adds nothing for a missing sample', async () => {
+    const ranges = { red: { min: 0, max: 100 }, yellow: { min: 0, max: 50 } }
+    const { data } = await pixels(ramp, [{ merge: { red: 'source', yellow: falling, ranges } }])
+    const colors = [
+      [255, 255, 0],
+      [255, 255, 0],
+      [255, 0, 0],
+      [0, 0, 0],
+    ]
+    expect(Array.from(data, Number)).toEqual(colors.flat())
+  })
+
+  it('saves the ranges that it found, and says how much lies outside', async () => {
+    const merge = { green: 'source', blue: falling, ranges: { green: { max: 50 } } }
+    const { steps, report, data } = await pixels(ramp, [{ merge }])
+    expect(steps).toMatchObject([
+      { merge: { ranges: { green: { min: 0, max: 50 }, blue: { min: 0, max: 100 } } } },
+    ])
+    expect(report).toContain(
+      'green shows 0 to 50 and clips 33.3%. blue shows 0 to 100 and clips 0%',
+    )
+    expect((await pixels(ramp, steps)).data).toEqual(data)
+  })
+
+  it.each([
+    [{ red: falling }, 'Give the step before it a name'],
+    [{ red: 'source', ranges: { blue: { min: 1 } } }, 'which has no image in this step'],
+    [{ red: 'source', ranges: { red: { min: 200 } } }, 'goes from 200 to 100'],
+    [{ ranges: {} }, 'or several'],
+  ])('refuses %j', async (merge, message) => {
+    await expect(pixels(ramp, [{ merge }])).rejects.toThrow(message)
+  })
+})

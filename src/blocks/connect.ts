@@ -202,6 +202,20 @@ function changed(
   )
 }
 
+/** Put a number into the parameters of a step, also where the program names nothing yet. */
+function filled(
+  values: OperationJsonObject,
+  [key, ...rest]: readonly string[],
+  number: number,
+): OperationJsonObject {
+  if (key === undefined) return values
+  const inner = values[key]
+  return {
+    ...values,
+    [key]: rest.length ? filled(isObject(inner) ? inner : {}, rest, number) : number,
+  }
+}
+
 /** The program as a caller saves it, with the numbers that were found. */
 export function savedProgram(
   steps: readonly ProgramStep[],
@@ -214,7 +228,8 @@ export function savedProgram(
       // The block comes first in a saved step, before its name.
       const [[block, values] = [], ...rest] = isObject(saved) ? Object.entries(saved) : []
       if (block === undefined || !isObject(values)) return saved
-      return { [block]: { ...values, [parameter]: Number(found[i]) }, ...Object.fromEntries(rest) }
+      const path = typeof parameter === 'string' ? [parameter] : parameter
+      return { [block]: filled(values, path, Number(found[i])), ...Object.fromEntries(rest) }
     })
   return Array.isArray(program) ? program.filter(isObject) : []
 }

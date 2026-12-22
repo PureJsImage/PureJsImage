@@ -42,6 +42,12 @@ export interface SpanParameter {
   readonly description?: string
   readonly type: 'span'
 }
+/** `{ red: { min, max } }`: such a pair for some of the names. */
+export interface SpansParameter {
+  readonly description?: string
+  readonly type: 'spans'
+  readonly names: readonly string[]
+}
 /** A color as `#rrggbb`. */
 export interface ColorParameter {
   readonly description?: string
@@ -56,6 +62,7 @@ export type Parameter =
   | ImageParameter
   | ImagesParameter
   | SpanParameter
+  | SpansParameter
 
 /** What a block is called, takes and gives. This part is always loaded, so it holds no loops. */
 export interface BlockDefinition {
