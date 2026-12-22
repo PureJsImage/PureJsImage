@@ -1,0 +1,31 @@
+scripts/program-checks/shapes.py
+  s_2e5ebeda0985de::t_a7ae9b24e3b2fd 76-81,89,144-150
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_60df6b59cc0011 11,33
+src/blocks/fillHoles/block.ts
+  s_2e5ebeda0985de::t_c56c0e73498171 1-20
+src/blocks/fillHoles/kernel.ts
+  s_2e5ebeda0985de::t_7a9963887a74dc 1-92
+tests/blocks-shapes.test.ts
+  s_2e5ebeda0985de::t_4c315491512fcf 217-248
+tests/fixtures/program-checks/fill-holes-hela-z.check.json
+  s_2e5ebeda0985de::t_d3d8bc6a1174fb 1-52
+tests/fixtures/program-checks/fill-holes-levels.check.json
+  s_2e5ebeda0985de::t_4331764b158669 1-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9288aa33552ec90a2e285a57fd1e39be8164a838",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
