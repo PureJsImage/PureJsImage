@@ -43,6 +43,10 @@ const sinusoidal =
 const compound =
   'COMPD_CS["NAD83 + NAVD88 height",GEOGCS["NAD83",DATUM["North_American_Datum_1983",SPHEROID["GRS 1980",6378137,298.257222101,AUTHORITY["EPSG","7019"]],AUTHORITY["EPSG","6269"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4269"]],VERT_CS["NAVD88 height",VERT_DATUM["North American Vertical Datum 1988",2005],UNIT["metre",1],AUTHORITY["EPSG","5703"]],AUTHORITY["EPSG","5498"]]'
 
+/** WKT 2, for the Moon. */
+const moon =
+  'GEOGCRS["unknown",DATUM["unknown",ELLIPSOID["unknown",1737400,0,LENGTHUNIT["metre",1,ID["EPSG",9001]]]],PRIMEM["Reference meridian",0,ANGLEUNIT["degree",0.0174532925199433,ID["EPSG",9122]]],CS[ellipsoidal,2],AXIS["longitude",east,ORDER[1],ANGLEUNIT["degree",0.0174532925199433,ID["EPSG",9122]]],AXIS["latitude",north,ORDER[2],ANGLEUNIT["degree",0.0174532925199433,ID["EPSG",9122]]]]'
+
 const utm = { space: 'EPSG:32633', x: 399960, y: 5300040, stepX: 30, stepY: -30 }
 const micrometers = { space: 'µm', x: 0, y: 0, stepX: 0.181, stepY: 0.25 }
 
@@ -117,6 +121,19 @@ export const cases: readonly WriterCase[] = [
       coordinateSystem: { wkt: sinusoidal },
     },
     options: { tile: 32 },
+  },
+  {
+    name: 'tiff-wkt2-moon',
+    format: 'tiff',
+    image: {
+      ...base,
+      width: 24,
+      height: 12,
+      type: 'int16',
+      place: { space: 'Moon', x: -180, y: 90, stepX: 15, stepY: -15 },
+      coordinateSystem: { wkt: moon },
+    },
+    options: { tile: 16 },
   },
   {
     name: 'tiff-heights-south-up',

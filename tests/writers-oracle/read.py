@@ -3,6 +3,7 @@
 Run by hand, never in CI:
     node tests/writers-oracle/write.ts <folder>
     python -I tests/writers-oracle/read.py <folder> tests/writers-oracle/expected.json
+    npx biome check --write tests/writers-oracle
 Without the second path, the files are checked and nothing is written.
 """
 import json
