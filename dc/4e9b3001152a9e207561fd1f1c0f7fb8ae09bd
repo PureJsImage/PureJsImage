@@ -1,0 +1,27 @@
+src/scientific/formats/zarr-coordinates.ts
+  s_2e5ebeda0985de::t_48529850e775f8 19,95-96,101-104,165,209
+src/scientific/formats/zarr-group.ts
+  s_2e5ebeda0985de::t_7ccf688ae48d45 18
+src/scientific/reader.ts
+  s_2e5ebeda0985de::t_9842513e833857 609,612
+src/zarr/core.ts
+  s_2e5ebeda0985de::t_46c5f3c2015a6a 207-213,813,874
+tests/zarr-groups.test.ts
+  s_2e5ebeda0985de::t_0b36498205f666 1-224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc4e9b3001152a9e207561fd1f1c0f7fb8ae09bd",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
