@@ -1,0 +1,205 @@
+browser-tests/view.pw.ts
+  s_2e5ebeda0985de::t_247881414ac079 1-265
+docs/architecture/count-nuclei.md
+  s_2e5ebeda0985de::t_842c9180cd42a2 1-47
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_99d3882cc905b9 596-604,608-626,1312-1313
+docs/block-reference.md
+  s_2e5ebeda0985de::t_4e22ca07efb23c 16-17,21-22,35
+docs/blocks.md
+  s_2e5ebeda0985de::t_f0e86d11d20f5e 70,138-139,142-143
+docs/index.md
+  s_2e5ebeda0985de::t_927fcca1976b8a 14-15,19-20,30,33-35,53
+examples/deep-zoom/canvas.ts
+  s_2e5ebeda0985de::t_3d37ad30c87569 1-124
+examples/deep-zoom/client.ts
+  s_2e5ebeda0985de::t_5ea0588d74646d 1-60
+examples/deep-zoom/deck.ts
+  s_2e5ebeda0985de::t_ab2272fa4bce4e 1-47
+examples/deep-zoom/leaflet.ts
+  s_2e5ebeda0985de::t_4fd78bf629f136 1-55
+examples/deep-zoom/openseadragon.ts
+  s_2e5ebeda0985de::t_ad68044fa5c373 1-35
+examples/deep-zoom/worker.ts
+  s_2e5ebeda0985de::t_40f1341f103b70 1-67
+scripts/program-checks/figures.py
+  s_2e5ebeda0985de::t_56a3a73dec11a3 1-120
+scripts/program-checks/shapes.py
+  s_2e5ebeda0985de::t_2fe0a7a425f9ba 20,101-108,110,113,128,141-142,177,192-196,207
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_c5152ed0a36c0b 45-50,53
+src/blocks/blur/kernel.ts
+  s_2e5ebeda0985de::t_85ae0e616df863 7,114-124,129,155
+src/blocks/chain.ts
+  s_2e5ebeda0985de::t_5bad15bfbe1ed3 14-15,29,65-74,79-82,203,206-208,330-348
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_e67468228a2acd 22,27,37-38,50-51,55-56,104-107
+src/blocks/compare/kernel.ts
+  s_2e5ebeda0985de::t_95146306ad547e 20,164-167
+src/blocks/connect.ts
+  s_2e5ebeda0985de::t_c645c99bc8029a 1,44-55,60-64,87,146-150,154-158,165,168
+src/blocks/describe.ts
+  s_2e5ebeda0985de::t_969267291ea309 60-65
+src/blocks/entry.ts
+  s_2e5ebeda0985de::t_192ae96a189eba 6,14-24,26-29,31,60,68-69,74-75,98,110-113,118,133,137,139-140,153
+src/blocks/fillHoles/kernel.ts
+  s_2e5ebeda0985de::t_220667099fb4ce 4,83
+src/blocks/flip/block.ts
+  s_2e5ebeda0985de::t_d3272f45a17090 1-19
+src/blocks/flip/kernel.ts
+  s_2e5ebeda0985de::t_199bf08cc03d79 1-14
+src/blocks/host.ts
+  s_2e5ebeda0985de::t_a54d8d1ec77e34 1,4-8,16-22,31,33-36,38,41,43,46,54,71,79-165,173,180,193,199,204,206-209
+src/blocks/index.ts
+  s_2e5ebeda0985de::t_aed228d59fec70 13-14
+src/blocks/match/kernel.ts
+  s_2e5ebeda0985de::t_acf6b51e4f0258 277
+src/blocks/matchColor/block.ts
+  s_2e5ebeda0985de::t_537244bef9b4c7 1-22
+src/blocks/matchColor/kernel.ts
+  s_2e5ebeda0985de::t_9a121530f71c22 1-146
+src/blocks/median/block.ts
+  s_2e5ebeda0985de::t_1236863bd4e0f8 13
+src/blocks/median/kernel.ts
+  s_2e5ebeda0985de::t_9f30c44fd9b404 250
+src/blocks/node.ts
+  s_2e5ebeda0985de::t_533bad09a47a23 14-15
+src/blocks/objects/kernel.ts
+  s_2e5ebeda0985de::t_36143b922023b8 10,13,87-88,141-143,154-155,161-162,166-169,172-173
+src/blocks/options.ts
+  s_2e5ebeda0985de::t_e6b08731a4d898 58
+src/blocks/outline/block.ts
+  s_2e5ebeda0985de::t_e7ff45e9671682 5,20-28
+src/blocks/outline/kernel.ts
+  s_2e5ebeda0985de::t_622c9e3f854939 77-83,87-94,105-110,113,118,135-144
+src/blocks/public.ts
+  s_2e5ebeda0985de::t_5ae39940fa6570 15-22
+src/blocks/region/kernel.ts
+  s_2e5ebeda0985de::t_556c9db7394ea3 4,15-20,24-25
+src/blocks/report.ts
+  s_2e5ebeda0985de::t_d6559525029739 64
+src/blocks/resize/kernel.ts
+  s_2e5ebeda0985de::t_adf34eb7d782c1 319
+src/blocks/results/look.ts
+  s_2e5ebeda0985de::t_46c93b76bb1fc9 15-24,163-164,166,258-260,310-312,318-322
+src/blocks/results/picture.ts
+  s_2e5ebeda0985de::t_4babf0b07374ca 8,10,69
+src/blocks/results/samples.ts
+  s_2e5ebeda0985de::t_29cfd100748f1d 10-12,93-100,105,119,124-125,127-129,136-137,163
+src/blocks/rotate/block.ts
+  s_2e5ebeda0985de::t_b7902c40b1120a 1-19
+src/blocks/rotate/kernel.ts
+  s_2e5ebeda0985de::t_62f38190e4b6d7 1-314
+src/blocks/rows.ts
+  s_2e5ebeda0985de::t_29c0240ece5a70 7-8,11,13-15,21,24,32,42-46,54-55
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_9e914863e9c5dc 21-29,157-224,243,245-252,254-255,322,324-326
+src/blocks/shared/findings.ts
+  s_2e5ebeda0985de::t_5a3010a8d4ce6f 10,114,120
+src/blocks/shared/histogram.ts
+  s_2e5ebeda0985de::t_f6c0a9ff641581 183,188-189
+src/blocks/shared/orient.ts
+  s_2e5ebeda0985de::t_274ec4a7adf5a4 19-25
+src/blocks/shared/turn.ts
+  s_2e5ebeda0985de::t_29d8eb9331d44f 1-189
+src/blocks/sharpen/block.ts
+  s_2e5ebeda0985de::t_749dac678e2b70 1-27
+src/blocks/sharpen/kernel.ts
+  s_2e5ebeda0985de::t_ecfb56155ae8a8 1-69
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_f173fd7597113a 1,7,95-104,110-113,224,229,255-263,274-278,390-396,398,557-571,581,583,588-597,624-628,734-735
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_85f8012cbb86c3 18,23,109,125,131,159-161,188,196-197,199,207,214,228-395,413-418,420-421,423
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_0cbfd0be0a8e8b 40-43,50-56,165-168,240,339-347,393-397,411-412,424-428,430-449,452-465
+src/blocks/subtractBackground/block.ts
+  s_2e5ebeda0985de::t_9d54421782738d 13
+src/engine/engine.ts
+  s_2e5ebeda0985de::t_b56813b80a56f6 2,154-158,163-173,288-306,313,315-324,326,328-329,335,351
+src/engine/memory.ts
+  s_2e5ebeda0985de::t_1901a5a0dcd6f6 47
+src/engine/types.ts
+  s_2e5ebeda0985de::t_294afccd9e0c36 111-115
+src/view/answers.ts
+  s_2e5ebeda0985de::t_5b30b2ea616655 1-83
+src/view/browser-disk.ts
+  s_2e5ebeda0985de::t_1bf41740a7541e 1-67
+src/view/copies.ts
+  s_2e5ebeda0985de::t_b8fddaeb5579c9 1-348
+src/view/halve.ts
+  s_2e5ebeda0985de::t_ceabee759731c4 1-339
+src/view/levels.ts
+  s_2e5ebeda0985de::t_282aee850f3e0b 1-465
+src/view/node-disk.ts
+  s_2e5ebeda0985de::t_0e425bf1f6ea2f 1-16
+src/view/open-file.ts
+  s_2e5ebeda0985de::t_59dd51e86299ab 1-279
+src/view/program.ts
+  s_2e5ebeda0985de::t_2d33c92e3b752d 1-186
+src/view/rgba.ts
+  s_2e5ebeda0985de::t_8a54721dd32b69 1-17
+src/view/trace.ts
+  s_2e5ebeda0985de::t_7d425830eebf42 1-278
+src/view/view.ts
+  s_2e5ebeda0985de::t_125b6dd328601a 1-564
+tests/blocks-figures.test.ts
+  s_2e5ebeda0985de::t_2070de280f5f24 1-147
+tests/blocks-shapes.test.ts
+  s_2e5ebeda0985de::t_0d55f4aaeadd4a 1-2,82-83,101,112,156-202,436-480
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_8a1452651c2475 18,422-429
+tests/fixtures/analysis-formats.txt
+  s_2e5ebeda0985de::t_82ea03204242c6 173
+tests/fixtures/program-checks/fill-holes-levels.check.json
+  s_2e5ebeda0985de::t_f989365607aee3 15,17,21,23
+tests/fixtures/program-checks/flip-colors.check.json
+  s_2e5ebeda0985de::t_f3251d7992d603 4-6,9-11,15,18,20-22,24-28,31-46
+tests/fixtures/program-checks/flip-holes.check.json
+  s_2e5ebeda0985de::t_8dcc06a69e423f 4-6,9-11,15,18,20-21,24-28,31-46
+tests/fixtures/program-checks/flip-levels.check.json
+  s_2e5ebeda0985de::t_31fdb0a794a0fd 4-6,9-11,15,17,19-20,24-25,28-31,34
+tests/fixtures/program-checks/keep-levels.check.json
+  s_2e5ebeda0985de::t_75c2936f1bc29b 59,61,69-70,74-77,80-95
+tests/fixtures/program-checks/match-color-after.check.json
+  s_2e5ebeda0985de::t_6e0a1f18b4c47f 4-6,9-11,15,18-19,21-22,25-29,32-47,50
+tests/fixtures/program-checks/match-color-colors.check.json
+  s_2e5ebeda0985de::t_e4d5470cc6096a 4-6,9-11,15,18-19,21-23,25-29,32-47
+tests/fixtures/program-checks/outline-noise-upsampling.source.check.json
+  s_2e5ebeda0985de::t_f0021d3b79469a 4-6,9,15,18-22,24-26,28-32,35-50
+tests/fixtures/program-checks/rotate-colors.check.json
+  s_2e5ebeda0985de::t_9419fc861716c1 1-89
+tests/fixtures/program-checks/rotate-holes.check.json
+  s_2e5ebeda0985de::t_72eb7ff7fad2e8 1-89
+tests/fixtures/program-checks/rotate-levels.check.json
+  s_2e5ebeda0985de::t_9271921171a43d 1-37
+tests/fixtures/program-checks/sharpen-colors.check.json
+  s_2e5ebeda0985de::t_7deb4bc6a6189a 1-52
+tests/fixtures/program-checks/sharpen-holes.check.json
+  s_2e5ebeda0985de::t_aa8544a0985384 1-52
+tests/fixtures/program-checks/sharpen-levels.check.json
+  s_2e5ebeda0985de::t_d594f2ba6fe44f 1-52
+tests/support/programs/programs-engine.ts
+  s_2e5ebeda0985de::t_b3771c19c763e5 24-25
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_0667bd89d952ab 3,190-191,199-200,202,213,309-311,317-338,439,454,476,621-626,650-660
+tests/view.test.ts
+  s_2e5ebeda0985de::t_d53a8c7a963e46 1-591
+tsconfig.json
+  s_2e5ebeda0985de::t_a6e2a34e667ce0 265
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1082ca1b3c5c2342369cf7ae19e84e7a004f7442",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
