@@ -1,34 +1,16 @@
-import type { ImageDecoder } from '../codec.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
-import type { ImageLimits } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
-import { type ImageSource, readExactly } from '../source.ts'
-import {
-  ColorManagedDecoder,
-  ColorManagedDecoder16,
-  parseRgbIccTransform,
-  parseRgbIccTransform16,
-} from './icc.ts'
-import {
-  type Jp2PaletteColumn,
-  type Jp2Header,
-  describeContainer,
-  type ComponentSpec,
-  type QuantStep,
-  type Quantization,
-  type Jp2DisplayLayout,
-  type Jp2Samples,
-  validateContainerSize,
+import type {
+  ComponentSpec,
+  Jp2DisplayLayout,
+  Jp2Header,
+  Jp2PaletteColumn,
+  Quantization,
+  QuantStep,
 } from './jpeg2000-metadata.ts'
+import type { ParsedCodestream, Subband, Tile } from './jpeg2000-packets.ts'
 import { decodeJpeg2000CodeBlock, type Jpeg2000Subband } from './jpeg2000-tier1.ts'
 import { inverseJpeg2000Wavelet, type Jpeg2000ResolutionCoefficients } from './jpeg2000-wavelet.ts'
-import {
-  parseCodestream,
-  type ParsedCodestream,
-  type Subband,
-  type Tile,
-} from './jpeg2000-packets.ts'
-import { Jpeg2000Decoder } from './jpeg2000-codestream.ts'
 
 const blockRows = 32
 
@@ -442,13 +424,8 @@ const writeRenderedPixel = (
       white,
     )
     if (container.colorSpace === 'sycc' && white === 65535) {
-      const middle = (channel: number) => {
-        const { component = 0 } = container.channelMappings[channel] ?? {}
-        const bits = parsed.size.components[component]?.precision ?? 8
-        return (2 ** (bits - 1) * white) / (2 ** bits - 1)
-      }
-      const u = second - middle(layout.colorChannels[1] ?? 1)
-      const v = third - middle(layout.colorChannels[2] ?? 2)
+      const u = second - (layout.centerCb ?? 32768)
+      const v = third - (layout.centerCr ?? 32768)
       red = first + 1.402 * v
       green = first - 0.344136 * u - 0.714136 * v
       blue = first + 1.772 * u
@@ -587,28 +564,4 @@ export const reconstructPixelBlocks = async function* (
       }
     }
   }
-}
-
-export const createJpeg2000Decoder = async (
-  source: ImageSource,
-  limits: ImageLimits,
-  samples?: Jp2Samples,
-): Promise<ImageDecoder> => {
-  const container = await describeContainer(source, limits)
-  const codestream = await readExactly(
-    source,
-    container.codestreamOffset,
-    container.codestreamLength,
-  )
-  const parsed = parseCodestream(codestream, limits)
-  validateContainerSize(container, parsed.size)
-  const decoder = new Jpeg2000Decoder({ container, codestream, parsed }, samples)
-  const { icc, colorSpace } = container
-  if (!icc || colorSpace === 'gray') return decoder
-  if (!decoder.pixelFormat.endsWith('16'))
-    return new ColorManagedDecoder(decoder, parseRgbIccTransform(icc))
-  return new ColorManagedDecoder16(decoder, {
-    kind: 'rgb',
-    transform: parseRgbIccTransform16(icc),
-  })
 }

@@ -22,7 +22,7 @@ export const jp2Reader = createImageCodecScientificReader({
   codec: {
     ...jpeg2000Codec,
     async createDecoder(source, limits) {
-      const { createJpeg2000Decoder } = await import('../../codecs/jpeg2000-decode.ts')
+      const { createJpeg2000Decoder } = await import('../../codecs/jpeg2000-file.ts')
       return createJpeg2000Decoder(source, limits, 'native')
     },
   },

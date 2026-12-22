@@ -4,7 +4,8 @@ import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
-import { signature, isJp2 } from './jpeg2000-signature.ts'
+import { isJp2, signature } from './jpeg2000-signature.ts'
+
 const maximumBoxes = 4096
 const maximumComponents = 16
 const maximumTiles = 65_536
@@ -898,6 +899,9 @@ export interface Jp2DisplayLayout {
   readonly nativeGrayBytes?: 1 | 2
   /** Largest number of a color or an opacity. */
   readonly white: 255 | 65535
+  readonly centerCb?: number
+  readonly centerCr?: number
+  readonly expandedGrayMax?: number
   readonly outputChannels: 1 | 3 | 4
   readonly premultiplied: boolean
 }
@@ -946,12 +950,13 @@ export const displayLayout = (
       paletteColumn === undefined ? undefined : container.palette?.columns[paletteColumn]
     return {
       signed: column?.signed ?? container.signed[component] ?? false,
-      high: (column?.bitDepth ?? container.bitDepths[component] ?? 8) > 8,
+      bits: column?.bitDepth ?? container.bitDepths[component] ?? 8,
     }
   }
   const [gray = 0] = colorChannels
   if (colorCount === 1 && alphaChannel === undefined) {
-    const { signed, high } = stored(gray)
+    const { signed, bits } = stored(gray)
+    const high = bits > 8
     if (samples === 'window' || (samples === 'native' && (signed || high)))
       return {
         colorChannels,
@@ -964,14 +969,34 @@ export const displayLayout = (
   }
   const deep =
     (samples === 'native' || samples === 'deep') &&
-    colorChannels.some((channel) => stored(channel).high)
+    (colorChannels.some((channel) => stored(channel).bits > 8) ||
+      (alphaChannel !== undefined && stored(alphaChannel).bits > 8))
   const white = deep ? 65535 : 255
-  const common = { colorChannels, premultiplied, white } as const
+  const center = (channel: number) => {
+    const { bits } = stored(channel)
+    return (2 ** (bits - 1) * white) / (2 ** bits - 1)
+  }
+  const common = {
+    colorChannels,
+    premultiplied,
+    white,
+    ...(deep && container.colorSpace === 'sycc'
+      ? {
+          centerCb: center(colorChannels[1] ?? 1),
+          centerCr: center(colorChannels[2] ?? 2),
+        }
+      : {}),
+  } as const
   if (alphaChannel !== undefined)
     return { ...common, alphaChannel, format: deep ? 'rgba16' : 'rgba8', outputChannels: 4 }
-  return colorCount === 1
-    ? { ...common, format: deep ? 'gray16' : 'gray8', outputChannels: 1 }
-    : { ...common, format: deep ? 'rgb16' : 'rgb8', outputChannels: 3 }
+  if (colorCount === 3) return { ...common, format: deep ? 'rgb16' : 'rgb8', outputChannels: 3 }
+  const { bits } = stored(gray)
+  return {
+    ...common,
+    format: deep ? 'gray16' : 'gray8',
+    outputChannels: 1,
+    ...(bits < 8 ? { expandedGrayMax: 2 ** bits - 1 } : {}),
+  }
 }
 
 interface Jpeg2000Inspection {
