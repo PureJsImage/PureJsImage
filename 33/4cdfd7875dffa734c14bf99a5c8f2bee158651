@@ -1,0 +1,21 @@
+docs/architecture/image-programs-evidence.md
+  s_f3cdfac76527f1::t_0967a57c0c6eb5 4,231-284
+docs/architecture/image-programs.md
+  s_f3cdfac76527f1::t_567fb81743226e 1354
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "334cdfd7875dffa734c14bf99a5c8f2bee158651",
+  "prompts": {},
+  "sessions": {
+    "s_f3cdfac76527f1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e11-0207-75c2-bbe3-c89bba065fa0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
