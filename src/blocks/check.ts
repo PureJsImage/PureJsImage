@@ -20,11 +20,13 @@ import { fillHoles } from './fillHoles/block.ts'
 import { gray } from './gray/block.ts'
 import { keep } from './keep/block.ts'
 import { mask } from './mask/block.ts'
+import { match } from './match/block.ts'
 import { median } from './median/block.ts'
 import { morphology } from './morphology/block.ts'
 import { objects } from './objects/block.ts'
 import { checkOther, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
+import { project } from './project/block.ts'
 import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
 import { split } from './split/block.ts'
@@ -43,6 +45,8 @@ export const builtIn = {
   median,
   subtractBackground,
   calculate,
+  match,
+  project,
   mask,
   threshold,
   morphology,

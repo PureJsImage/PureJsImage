@@ -139,7 +139,9 @@ describe('engine', () => {
     )
     const text = files.join('\n')
     const formats = 'jpeg jpg png webp tiff gif avif jpegxl heic zarr dicom fits ndpi hdf5 netcdf'
-    const names = [...blocks.keys(), ...formats.split(' ')]
+    // A mask is also a kind of image, and memory keeps tiles.
+    const own = ['mask', 'keep']
+    const names = [...blocks.keys(), ...formats.split(' ')].filter((name) => !own.includes(name))
     expect(text.match(new RegExp(`\\b(?:${names.join('|')})\\b`, 'giu')) ?? []).toEqual([])
     expect(new Set(text.match(/from '[^']+'/gu))).toEqual(
       new Set(

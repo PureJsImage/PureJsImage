@@ -11,7 +11,7 @@ import type { Input, PixelsResult } from './engine.ts'
 import type { FileRequest, WrittenFile } from './results/file.ts'
 import type { LookOptions, Picture } from './results/picture.ts'
 import type { Decoded, SourceOptions } from './source.ts'
-import { type Inputs, withSources } from './sources.ts'
+import { type FileInput, type Inputs, withSources } from './sources.ts'
 import { type Context, isExact, type Step } from './step.ts'
 import type { Table } from './table.ts'
 
