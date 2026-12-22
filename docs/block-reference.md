@@ -112,7 +112,7 @@ the bottom of the picture. The caption in `look()` says so.
 ## Many files, or one axis
 
 `runMany(files, program, options)` runs a chain or a saved program on each file and joins the rows.
-Files are read one after another, so memory does not grow with their number. Only the rows stay.
+It reads one file at a time and keeps the tables and reports in memory.
 
 ```js
 import { openImage, runMany } from 'purejsimage'
@@ -125,11 +125,14 @@ console.log(spectrum.report)
 
 - `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. For a name of your own,
   use `{ name: 'left', input: file }`.
-- A folder is read with its subfolders. Its files are sorted by name.
+- A folder is read with its subfolders. Its files are sorted by name. `skipped` lists notes and
+  other files left out of the scan, with a reason. A file you name directly is never skipped.
 - `each` runs once for every position on an axis, such as `z`, `time` or `frame`. The table has
   a column with that name.
-- `failed` lists each file or position without a result, with `file`, `code` and `message`. A file
-  with a different unit in a column is listed there as well.
+- `failed` lists each file or position without a result, with `file`, `code` and `message`.
+- Each column keeps the unit shared by the most results. Results without a unit count as one group.
+  In a tie, the first of the tied units in file order wins. Results with a different unit go
+  into `failed` with code `OTHER_UNIT`. Run those files separately to get their rows.
 - `results` has the `program`, `report` and `rowCount` of each file. An automatic threshold is found
   in each file again, and that `program` holds the number.
 - `toCSV()`, `toJSON()`, `rows()` and `column(name)` read the table.
