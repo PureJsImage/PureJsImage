@@ -1,0 +1,39 @@
+browser-tests/cdn.pw.ts
+  s_2e5ebeda0985de::t_884273fb97b12d 56-57,84-94,106-114,119
+docs-astro/src/pages/performance.astro
+  s_2e5ebeda0985de::t_ad0a21b75b6ef7 420
+scripts/build-cdn.ts
+  s_2e5ebeda0985de::t_da980c77156068 2,6,18-22,43-47
+scripts/bundle-size.ts
+  s_2e5ebeda0985de::t_cb67096f963e3a 516-518
+scripts/jpegxl-showcase-assets.ts
+  s_2e5ebeda0985de::t_bad67078f784d9 229-231
+scripts/render-package-metrics.ts
+  s_2e5ebeda0985de::t_4fd501347a3652 54
+src/browser-functions.ts
+  s_2e5ebeda0985de::t_e694f95d0fd0eb 4-8,12-26
+src/browser.ts
+  s_2e5ebeda0985de::t_490babd89ef606 64-73,135
+src/index.ts
+  s_2e5ebeda0985de::t_1cc8cc979a85e5 38-47,71
+src/node-functions.ts
+  s_2e5ebeda0985de::t_8360d0274a93be 4-8,12-26
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_9bf6dd0ffb582a 1389-1391,1398-1404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5744da2e76ccabb1813160c9a14660e85452134f",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
