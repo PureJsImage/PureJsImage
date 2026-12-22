@@ -169,7 +169,7 @@ describe('explicit geometric transforms', () => {
   it('accepts negative angles and validates rotate options eagerly', async () => {
     const image = await Image.open(png(2, 3, () => colors[0]))
     await expect(image.rotate(-90).metadata()).resolves.toMatchObject({ width: 3, height: 2 })
-    expect(() => image.rotate(Number.NaN)).toThrow('finite number')
+    expect(() => image.rotate(Number.NaN)).toThrow('must be finite')
     expect(() => image.rotate(10, { background: '#nope' })).toThrow('Background')
   })
 })
