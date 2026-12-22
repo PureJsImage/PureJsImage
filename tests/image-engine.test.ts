@@ -143,7 +143,7 @@ describe('engine', () => {
     expect(text.match(new RegExp(`\\b(?:${names.join('|')})\\b`, 'giu')) ?? []).toEqual([])
     expect(new Set(text.match(/from '[^']+'/gu))).toEqual(
       new Set(
-        ['memory', 'plan', 'tile', 'types']
+        ['memory', 'plan', 'tile', 'turn', 'types']
           .map((name) => `from './${name}.ts'`)
           .concat(["from '../abort.ts'", "from '../errors.ts'"]),
       ),

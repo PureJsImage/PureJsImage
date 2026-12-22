@@ -14,6 +14,7 @@ import {
   Work,
 } from './plan.ts'
 import { blankTile, copyTile, part, pixelBytes, tilesOf } from './tile.ts'
+import { nextTurn } from './turn.ts'
 import type { Area, EngineImage, EngineValue, Scan, Tile } from './types.ts'
 
 /** A tile in use, and what to give back afterwards: a stored tile or reserved bytes. */
@@ -381,7 +382,7 @@ export class Engine {
   async #compute(image: EngineImage, area: Area, signal?: AbortSignal): Promise<Lease> {
     // Let messages in now and then, so that a request to stop is noticed.
     if (performance.now() - this.#rested > 50) {
-      await new Promise((resolve) => setTimeout(resolve))
+      await nextTurn()
       this.#rested = performance.now()
     }
     signal?.throwIfAborted()

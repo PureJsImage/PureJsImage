@@ -127,7 +127,7 @@ function orientedTiff(
           if (!stored || (stored.forward && (swap || flipY))) return
           const [across, down] = swap ? [stored.tile[1], stored.tile[0]] : stored.tile
           if (!fits(flipX, geometry.width, across) || !fits(flipY, geometry.height, down)) return
-          return { tile: [across, down], forward: stored.forward }
+          return { ...stored, tile: [across, down] }
         },
       },
     }),

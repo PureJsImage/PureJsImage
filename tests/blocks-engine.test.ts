@@ -161,6 +161,15 @@ describe('blocks on the engine', () => {
     expect(made[0]?.value).toMatchObject({ width: 90, height: 70, data: stored.data })
   })
 
+  it('counts the rest of a compressed strip in a mirrored TIFF', async () => {
+    const strip = { width: 40, height: 300, bytesPerSample: 1, deflate: true } as const
+    const mirrored = smallTiff({ ...strip, orientation: 2 })
+    const region = { x: 3, y: 2, width: 9, height: 5 }
+    const { cost, run } = await job(mirrored, { level: 0, region }, [[[], 'pixels']])
+    expect(cost.decoded).toEqual({ tiles: 300, starts: 1 })
+    expect(run.plan.work.stored.source).toEqual(cost.decoded)
+  })
+
   it('keeps every digit of large whole numbers, or says that it cannot', async () => {
     const large = 2n ** 53n
     const values = BigInt64Array.of(large, large + 1n, large + 2n, -large - 1n)
