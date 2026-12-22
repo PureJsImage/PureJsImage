@@ -7,6 +7,7 @@ import {
   methodPrograms,
   playgroundLink,
 } from '../docs-astro/src/data/docs/playground.ts'
+import { Newest } from '../docs-astro/src/scripts/app/client.ts'
 import { startValues } from '../docs-astro/src/scripts/app/controls.ts'
 import { type Surroundings, trackFor } from '../docs-astro/src/scripts/app/fields.ts'
 import { keptBars, leastOf } from '../docs-astro/src/scripts/app/histogram.ts'
@@ -225,6 +226,45 @@ describe('controls', () => {
     for (const value of [0.1, 1, 5, 64])
       expect(track.toValue(track.toPlace(value))).toBeCloseTo(value, 2)
     expect(track.toPlace(1)).toBeGreaterThan(track.max / 3)
+  })
+})
+
+describe('runs while a slider moves', () => {
+  /** Changes every 20 ms for two seconds, and what was shown. */
+  async function slide(cost: number) {
+    vi.useFakeTimers()
+    try {
+      const pace = new Newest()
+      const shown: number[] = []
+      let running = 0
+      for (let change = 0; change < 100; change++) {
+        pace.run(async (signal) => {
+          expect(++running).toBe(1)
+          await new Promise((done) => {
+            const timer = setTimeout(done, cost)
+            signal.addEventListener('abort', () => done(clearTimeout(timer)))
+          })
+          running--
+          if (!signal.aborted) shown.push(change)
+        })
+        await vi.advanceTimersByTimeAsync(20)
+      }
+      await vi.advanceTimersByTimeAsync(10_000)
+      return shown
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+
+  it('shows almost every change of a quick program, and the last one', async () => {
+    const shown = await slide(15)
+    expect(shown).toHaveLength(100)
+  })
+
+  it('still shows pictures when every run takes longer than it may', async () => {
+    const shown = await slide(400)
+    expect(shown.length).toBeGreaterThanOrEqual(3)
+    expect(shown.at(-1)).toBe(99)
   })
 })
 

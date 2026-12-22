@@ -256,6 +256,22 @@ export function startApp() {
     viewer.tiles(undefined)
   }
 
+  /** The opened plane that the live worker holds at the size of a moving picture. */
+  let warm: { readonly key: string; readonly done: Promise<unknown> } | undefined
+  /**
+   * Decode the picture for that size once, and never stop it. Every run of a slider needs it, and
+   * for a large photo it takes longer than a run may take.
+   */
+  function warmUp() {
+    const opening = toJson({ open: program.open, steps: [] })
+    const key = JSON.stringify(opening)
+    if (warm?.key === key) return warm.done
+    const asked = { program: opening, size: moving, shown: 0, small: false, show: {} }
+    // A later run reports what is wrong with the file.
+    warm = { key, done: live.call('trace', asked).catch(() => {}) }
+    return warm.done
+  }
+
   function refresh(isMoving = false) {
     stopFull()
     if (!runnable()) return
@@ -272,6 +288,8 @@ export function startApp() {
     pace.run(async (signal) => {
       const reached = new Set<number>()
       try {
+        if (isMoving) await warmUp()
+        signal.throwIfAborted()
         await live.call('trace', asked, {
           signal,
           part(result) {
@@ -293,7 +311,9 @@ export function startApp() {
           renderResults()
           return finish(text)
         }
-        if (!isMoving) timer = setTimeout(() => void settle(), rest)
+        if (isMoving) return
+        void warmUp()
+        timer = setTimeout(() => void settle(), rest)
       } catch (error) {
         if (signal.aborted) return
         problem(messageOf(error))
@@ -1028,6 +1048,7 @@ export function startApp() {
     openRun = new AbortController()
     pace.stop()
     stopFull()
+    warm = undefined
     busy = true
     opened = undefined
     results = new Map()

@@ -74,25 +74,31 @@ export class Client {
 export const wasStopped = (error: unknown) =>
   error instanceof DOMException && error.name === 'AbortError'
 
-/** How long a run may still show an old value after a newer one has come. */
+/** How long a run may still show an old value after a newer one has come, in milliseconds. */
 const patience = 150
+const mostPatience = 2400
 
 /**
  * Runs one job at a time and keeps only the newest one that waits. A short job may finish, so that
- * a moving slider keeps showing pictures. Stopping at every change would show almost none.
+ * a moving slider keeps showing pictures. Stopping at every change would show almost none. After a
+ * stopped job the next one gets twice the time, so that slow steps show pictures too.
  */
 export class Newest {
   #running: { stop: AbortController; since: number } | undefined
   #waiting: ((signal: AbortSignal) => Promise<void>) | undefined
   #timer: ReturnType<typeof setTimeout> | undefined
+  #patience = patience
 
   run(job: (signal: AbortSignal) => Promise<void>) {
     this.#waiting = job
     const running = this.#running
     if (!running) return void this.#next()
     this.#timer ??= setTimeout(
-      () => running.stop.abort(),
-      Math.max(0, patience - (performance.now() - running.since)),
+      () => {
+        this.#patience = Math.min(mostPatience, 2 * this.#patience)
+        running.stop.abort()
+      },
+      Math.max(0, this.#patience - (performance.now() - running.since)),
     )
   }
 
@@ -112,6 +118,7 @@ export class Newest {
       } catch (error) {
         if (!stop.signal.aborted) reportError(error)
       }
+      if (performance.now() - this.#running.since < patience) this.#patience = patience
       clearTimeout(this.#timer)
       this.#timer = undefined
       this.#running = undefined
