@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import {
   normalizeScientificDatasetDescriptor,
   type ScientificDataset,
@@ -14,6 +15,7 @@ import type {
 import { arrayDocument, resourceHasHint } from '../readers/shared.ts'
 import { probeHdf5Signature } from './hdf5.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
+import { scalar, text } from './hdf5-cf.ts'
 import { openHdf5FileWithCache } from './hdf5-chunk-cache.ts'
 import type { Hdf5DatasetObject, Hdf5File } from './hdf5-file.ts'
 import { Hdf5ScientificDataset, hdf5SampleType, packedHdf5Samples } from './hdf5-raster.ts'
@@ -31,6 +33,7 @@ export const imageDataset = (
   levels: readonly Level[],
   metadata: ScientificMetadataObject = {},
   volume = false,
+  meaning: ReturnType<typeof storedUnit> = {},
 ) => {
   const base = levels[0]
   if (!base) throw invalidInput('Missing HDF5 base level')
@@ -49,7 +52,7 @@ export const imageDataset = (
     schemaVersion: 1,
     axes,
     sampleType: type,
-    components: packed?.components ?? [{ id: 'value', kind: 'scalar' }],
+    components: packed?.components ?? [{ id: 'value', kind: 'scalar', ...meaning }],
     metadata: { hdf5: { paths, shape: base.shape, ...metadata } },
     levels: levels.map(({ object, shape }, level) => {
       const dt = object.metadata.datatype
@@ -224,7 +227,38 @@ export const hdf5NumericArrays = async (file: Hdf5File, kind: Container, options
           if (attr) metadata[key] = hdf5StringAttributeValue(attr)
         }
       }
-      entries.push(imageDataset(file, path, [{ object, shape: dataspace.dimensions }], metadata))
+      let meaning = {}
+      if (kind === 'hdf5' && datatype.kind !== 'compound') {
+        try {
+          const attrs = await attributeMap(
+            file,
+            path,
+            ['units', 'scale_factor', 'add_offset'],
+            options,
+          )
+          const scale = scalar(attrs, 'scale_factor') ?? 1
+          const offset = scalar(attrs, 'add_offset') ?? 0
+          if (Number.isFinite(scale) && Number.isFinite(offset))
+            meaning = storedUnit(text(attrs, 'units'), scale, offset)
+        } catch (error) {
+          // Generic HDF5 arrays can use these names for unrelated attributes.
+          if (
+            !(error instanceof ImageError) ||
+            !['INVALID_INPUT', 'UNSUPPORTED_OPERATION'].includes(error.code)
+          )
+            throw error
+        }
+      }
+      entries.push(
+        imageDataset(
+          file,
+          path,
+          [{ object, shape: dataspace.dimensions }],
+          metadata,
+          false,
+          meaning,
+        ),
+      )
     }
   }
   for (const [id, map] of pyramids) {

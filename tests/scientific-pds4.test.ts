@@ -131,6 +131,11 @@ describe('NASA PDS4 detached image arrays', () => {
         },
       },
     })
+    expect(data.descriptor.components[0]?.conversion).toEqual({
+      scale: 0.5,
+      offset: -10,
+      unit: 'K',
+    })
     expect(data.descriptor.components[0]?.unit).toBeUndefined()
     expect(reads).toEqual([])
     expect(await read(data, 1, 1, 1, 2, 2)).toEqual([111, -32768, 121, 122])

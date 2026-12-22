@@ -312,6 +312,9 @@ async function tiffPicture(
 /** An array of samples can be a turned picture too. Maps keep their stored rows. */
 async function tiffArray(document: ScientificDocument, state: Discovery): Promise<Opened> {
   const { getTiffScientificDocumentBridge } = await import('../scientific/readers/tiff-bridge.ts')
+  if (document.datasets.some((d) => d.descriptor.metadata?.modisVegetation === true))
+    state.note =
+      'NASA gives a multiplier of 0.0001 for this MODIS vegetation index. The file records the divisor 10000.'
   const orientations = new Map<string, number>()
   for (const { datasetId, pages } of getTiffScientificDocumentBridge(document)?.datasets ?? []) {
     if (document.datasets.find(({ id }) => id === datasetId)?.descriptor.spatialReference) continue

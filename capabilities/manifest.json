@@ -637,7 +637,7 @@
     },
     {
       "id": "purejsimage/hdf5",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "HDF5",
       "extensions": ["h5", "hdf5", "hdf", "he5"],
       "mediaTypes": ["application/x-hdf5", "application/x-hdf"],
@@ -992,7 +992,7 @@
     },
     {
       "id": "purejsimage/pds4",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NASA PDS4",
       "extensions": ["xml"],
       "mediaTypes": ["application/x-pds4+xml"],
@@ -1187,7 +1187,7 @@
     },
     {
       "id": "purejsimage/odim-h5",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "ODIM_H5 radar",
       "extensions": ["h5", "hdf5"],
       "mediaTypes": ["application/x-hdf5"],
@@ -1371,7 +1371,7 @@
     },
     {
       "id": "purejsimage/nanoscope",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Bruker NanoScope raw images",
       "extensions": ["spm"],
       "mediaTypes": ["application/x-bruker-nanoscope"],
@@ -1485,7 +1485,7 @@
     },
     {
       "id": "purejsimage/pds3",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NASA PDS3",
       "extensions": ["img", "lbl"],
       "mediaTypes": ["application/x-pds3"],
@@ -1555,7 +1555,7 @@
     },
     {
       "id": "purejsimage/nid",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Nanosurf NID",
       "extensions": ["nid"],
       "mediaTypes": ["application/x-nanosurf-nid"],
@@ -1660,7 +1660,7 @@
     },
     {
       "id": "purejsimage/isis3",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "USGS ISIS3",
       "extensions": ["cub", "lbl"],
       "mediaTypes": ["application/x-isis3"],

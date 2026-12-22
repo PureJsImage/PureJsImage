@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { createNetcdf4Reader, netcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
+import { hdf5Reader } from '../src/scientific/readers/hdf5.ts'
+import { createNetcdf4Reader, netcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import { MemorySource } from '../src/source.ts'
 
 const bytes = (name = 'packed.nc') => readFileSync(`tests/fixtures/scientific-containers/${name}`)
@@ -27,6 +28,16 @@ const values = async (blocks: AsyncIterable<{ data: Uint8Array }>) => {
 }
 
 describe('NetCDF-4 CF variables', () => {
+  it('reads CF attributes on an HDF5 dataset', async () => {
+    const doc = await hdf5Reader.open(context())
+    const air = await doc.openDataset('/air')
+    expect(air.descriptor.components[0]?.conversion).toEqual({
+      scale: 0.5,
+      offset: 273.15,
+      unit: 'K',
+    })
+    await doc.close?.()
+  })
   it('keeps packed samples and dimension indices by default', async () => {
     expect(createNetcdf4Reader()).toBe(netcdf4Reader)
     const doc = await netcdf4Reader.open(context())

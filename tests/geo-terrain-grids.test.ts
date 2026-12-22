@@ -88,7 +88,18 @@ describe('terrain grids', () => {
       }
       if (id === 'dted') expect(bands[0]).toMatchObject({ noData: -32767, unit: 'm' })
       if (id === 'isg') expect(bands[0]).toMatchObject({ noData: -9999, unit: 'm' })
+      if (id === 'leveller')
+        expect(ds.scientificDataset?.descriptor.components[0]?.conversion).toEqual({
+          scale: 4,
+          offset: 0,
+        })
       if (id === 'leveller') expect(bands[0]).toMatchObject({ scale: 4, offset: 0 })
+      if (id === 'terragen')
+        expect(ds.scientificDataset?.descriptor.components[0]?.conversion).toEqual({
+          scale: 1 / 128,
+          offset: -6,
+          unit: 'm',
+        })
       if (id === 'terragen')
         expect(bands[0]).toMatchObject({ scale: 1 / 128, offset: -6, unit: 'm' })
       if (name === 'v7.grd') expect(grid.noData).toEqual({ kind: 'scalar', value: 999 })

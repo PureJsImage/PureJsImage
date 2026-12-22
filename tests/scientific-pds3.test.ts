@@ -66,6 +66,7 @@ describe('NASA PDS3 image objects', () => {
       ['y', 3],
       ['band', 2],
     ])
+    expect(ds.descriptor.components[0]?.conversion).toEqual({ scale: 0.5, offset: -60, unit: 'm' })
     expect(ds.descriptor.noDataValue).toBe(-32768)
     expect(doc.datasets[0]?.identity.resources.map((r) => r.id)).toEqual(['header', 'pixels'])
     expect(doc.metadata.pds3).toMatchObject({

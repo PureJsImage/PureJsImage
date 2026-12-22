@@ -60,6 +60,11 @@ describe('ODIM_H5 polar radar sweeps', () => {
       '/dataset2/data1/data',
     ])
     const dbzh = await doc.openDataset('/dataset1/data1/data')
+    expect(dbzh.descriptor.components[0]?.conversion).toEqual({
+      scale: 0.5,
+      offset: -32,
+      unit: 'dBZ',
+    })
     expect(dbzh.descriptor).toMatchObject({
       axes: [
         {
@@ -79,6 +84,7 @@ describe('ODIM_H5 polar radar sweeps', () => {
       ],
       sampleType: 'uint8',
       noDataValue: 255,
+      otherNoDataValues: [0],
       metadata: {
         odim: {
           object: 'PVOL',

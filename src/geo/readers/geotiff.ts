@@ -17,6 +17,7 @@ import {
 import { HttpRangeSource, type HttpRangeSourceStats } from '../../sources/http-range.ts'
 import { type CogDirectoryInspection, type CogInspectionIssue, inspectCog } from '../../tiff/cog.ts'
 import { tiffCompressionName } from '../../tiff/compressions.ts'
+import { gdalItem, gdalValues } from '../../tiff/gdal-values.ts'
 import type { TiffDirectory } from '../../tiff/types.ts'
 import type {
   GeoBandDescriptor,
@@ -374,24 +375,6 @@ const spatialReference = (
   })
 }
 
-const gdalItem = (
-  profile: GeoTiffProfile,
-  component: number,
-  names: readonly string[],
-): string | undefined => {
-  const selected = profile.gdalMetadata.find(
-    ({ name, sample }) =>
-      (sample === component || sample === undefined) && names.includes(name.toUpperCase()),
-  )
-  return selected?.value.trim() || undefined
-}
-
-const finiteGdalNumber = (value: string | undefined): number | undefined => {
-  if (value === undefined) return undefined
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : undefined
-}
-
 const gdalColor = (
   value: string | undefined,
   fallback: GeoBandDescriptor['colorInterpretation'],
@@ -414,9 +397,7 @@ const bands = (
     source.map((band) => {
       const component = band.sourceComponentIndex
       const name = gdalItem(profile, component, ['DESCRIPTION'])
-      const unit = gdalItem(profile, component, ['UNITTYPE', 'UNIT'])
-      const scale = finiteGdalNumber(gdalItem(profile, component, ['SCALE']))
-      const offset = finiteGdalNumber(gdalItem(profile, component, ['OFFSET']))
+      const { unit, scale, offset } = gdalValues(profile, component)
       const color = gdalItem(profile, component, ['COLORINTERP', 'COLORINTERPRETATION'])
       return Object.freeze({
         ...band,
@@ -882,7 +863,7 @@ export async function readModisVegetation(
       band.noData !== -3000 ||
       (band.unit !== 'NDVI' && band.unit !== 'EVI') ||
       band.name !== `250m 16 days ${band.unit}` ||
-      band.scale !== 10000 ||
+      band.scale !== 0.0001 ||
       band.offset !== 0
     )
       throw unsupportedOperation('Expected a MOD13Q1.061 250 m NDVI or EVI COG')

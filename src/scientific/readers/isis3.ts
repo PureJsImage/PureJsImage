@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -16,7 +17,7 @@ import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const isis3ReaderDescriptor = Object.freeze({
   id: 'purejsimage/isis3',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'USGS ISIS3',
   extensions: Object.freeze(['cub', 'lbl']),
   mediaTypes: Object.freeze(['application/x-isis3']),
@@ -100,7 +101,7 @@ export const createIsis3Reader = (options: Readonly<Isis3ReaderOptions> = {}): S
   const descriptor = physical
     ? Object.freeze({
         ...isis3ReaderDescriptor,
-        version: '1.0.0+physical',
+        version: `${isis3ReaderDescriptor.version}+physical`,
         capabilities: Object.freeze({ ...isis3ReaderDescriptor.capabilities, values }),
       })
     : isis3ReaderDescriptor
@@ -128,7 +129,13 @@ export const createIsis3Reader = (options: Readonly<Isis3ReaderOptions> = {}): S
             axes,
             sourceSampleType: sampleType,
             sourceLittleEndian: metadata.byteOrder === 'LSB',
-            components: [{ id: 'value', kind: 'scalar' }],
+            components: [
+              {
+                id: 'value',
+                kind: 'scalar',
+                ...(!scaled ? storedUnit(undefined, multiplier, base) : {}),
+              },
+            ],
             limits: microscopyLimits,
             metadata: { isis3: { ...metadata, values: scaled ? 'physical' : 'raw' } },
             noDataValue: scaled ? Number.NaN : nullPixel.stored,
