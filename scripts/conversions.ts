@@ -2,6 +2,7 @@
  * The conversion matrix outside the tests.
  *
  *   node scripts/conversions.ts --plan          write tests/fixtures/conversions.json again
+ *   npx biome format --write tests/fixtures/conversions.json
  *   node scripts/conversions.ts [--large]       run the small cases, or the large ones at night
  *   node scripts/conversions.ts --save folder   also save the outputs for scripts/program-checks/open.py
  */
