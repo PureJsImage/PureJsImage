@@ -1,0 +1,131 @@
+browser-tests/image-app.pw.ts
+  s_2e5ebeda0985de::t_8d2ca1cac51ec4 1-2,4-34,36,39,41-65,67-85,88-91,93-95,97-204,206,208-232,234-283,286-300,302-386,388-417
+browser-tests/site-header.pw.ts
+  s_2e5ebeda0985de::t_10fc0c9de19c8e 350,352-353
+browser-tests/site/measurement-discovery.spec.ts
+  s_2e5ebeda0985de::t_7b5562021ab74f 164,168-171,173-176,178,180-198
+docs-astro/astro.config.ts
+  s_2e5ebeda0985de::t_94717a849faba4 34-35
+docs-astro/public/demo-data/app/SOURCES.md
+  s_2e5ebeda0985de::t_40bf128d84dd0d 1-42
+docs-astro/src/components/SiteHeader.astro
+  s_2e5ebeda0985de::t_c9962cf14b4c49 18,21-22
+docs-astro/src/components/app/ImageApp.astro
+  s_2e5ebeda0985de::t_fea9d78b05cdd5 1-288
+docs-astro/src/components/docs/Contents.astro
+  s_2e5ebeda0985de::t_9e5af644c23f2c 45
+docs-astro/src/data/docs/catalog.ts
+  s_2e5ebeda0985de::t_0d77c663ff3c2b 11,211-213
+docs-astro/src/data/docs/playground.ts
+  s_2e5ebeda0985de::t_19139e067c02c6 1-46
+docs-astro/src/data/docs/workflows.ts
+  s_2e5ebeda0985de::t_adaad7c55eed1f 120
+docs-astro/src/pages/convert.astro
+  s_2e5ebeda0985de::t_ad17576c60f0b6 1-33
+docs-astro/src/pages/demo.astro
+  s_2e5ebeda0985de::t_0e26abdab09cf3 112
+docs-astro/src/pages/docs/blocks.astro
+  s_2e5ebeda0985de::t_0cf492dde84e0d 1-84
+docs-astro/src/pages/playground.astro
+  s_2e5ebeda0985de::t_fbcdd9aeb45ba4 2,7-8,12-33
+docs-astro/src/pages/resize-image-nodejs.astro
+  s_2e5ebeda0985de::t_54daba14add701 3,21-25,86,88-90,93
+docs-astro/src/pages/search.json.ts
+  s_2e5ebeda0985de::t_1cefab50451acb 154-167
+docs-astro/src/pages/tools/image-inspector.astro
+  s_2e5ebeda0985de::t_ecc7a395a93580 2-4,6-7,10-29,31-32
+docs-astro/src/pages/tools/index.astro
+  s_2e5ebeda0985de::t_9d4937fccd29aa 7-9
+docs-astro/src/scripts/app/agent.ts
+  s_2e5ebeda0985de::t_cbcc9c71c6d8c7 1-55
+docs-astro/src/scripts/app/client.ts
+  s_2e5ebeda0985de::t_ed6cbc01db839f 1-2,4-6,9-15,17-30,33-49,51-61,63-119,121-125
+docs-astro/src/scripts/app/controls.ts
+  s_2e5ebeda0985de::t_d2fde1de465d3e 1-133
+docs-astro/src/scripts/app/dom.ts
+  s_2e5ebeda0985de::t_7ca590ba623e17 1-77
+docs-astro/src/scripts/app/facts.ts
+  s_2e5ebeda0985de::t_fffc08a1bc8491 1-279
+docs-astro/src/scripts/app/fields.ts
+  s_2e5ebeda0985de::t_cf57758a05fcc1 1-4,6-8,11-24,27-28,30-36,39-41,43-46,49-54,57,59-65,67-76,78-112,114-138,140-143,145-221,223-224,226-230,232-245,247-338,341-342,344-355,357-370,372-375,377-408,410-424
+docs-astro/src/scripts/app/files.ts
+  s_2e5ebeda0985de::t_51efd70f647757 1-57
+docs-astro/src/scripts/app/gallery.ts
+  s_2e5ebeda0985de::t_53e785b583ca5d 1-136
+docs-astro/src/scripts/app/histogram.ts
+  s_2e5ebeda0985de::t_5cabab90ba08c3 1-23,27-45,48-63,65-98,100-134
+docs-astro/src/scripts/app/legend.ts
+  s_2e5ebeda0985de::t_cb292dfe7e86ab 1-61
+docs-astro/src/scripts/app/library.ts
+  s_2e5ebeda0985de::t_6b6b1dd6ed3703 1-12,15,17,22-41,44-57,60-62,65-66,68-70,73-85,87,90-106,109-115,117,119-124,128-132,134-145,149-159,162-190,194-254,256,258-462,465-467
+docs-astro/src/scripts/app/link.ts
+  s_2e5ebeda0985de::t_2e110d7cbbf88f 1-140
+docs-astro/src/scripts/app/main.ts
+  s_2e5ebeda0985de::t_27bbe7b62618eb 1-1422
+docs-astro/src/scripts/app/numbers.ts
+  s_2e5ebeda0985de::t_e44e9f8ee16789 1-63
+docs-astro/src/scripts/app/old-settings.ts
+  s_2e5ebeda0985de::t_4e6ed9bacd3e90 1-3,5,15-16,21-25,27-28,31-35,38-42,46,48-49,54
+docs-astro/src/scripts/app/output.ts
+  s_2e5ebeda0985de::t_396eba8e2971f6 1-442
+docs-astro/src/scripts/app/picture.ts
+  s_2e5ebeda0985de::t_b46d1270a13b32 1-7,10-48,50-111,113-125,127-144,146-171,173-183,185-207,210-222,224,226-239,243-255,257-264,266-269,271-287,289,293-295,297-306,308-319,321-328,330-391,393-426,428-430,432-438,440-442,444-465,467-538
+docs-astro/src/scripts/app/png-program.ts
+  s_2e5ebeda0985de::t_c7090956407a95 1-30
+docs-astro/src/scripts/app/program.ts
+  s_2e5ebeda0985de::t_fb164424ad887d 1-67,69-236,238-287,289-290,295-298,300,303-309,311,313,320-349,351-372,374-471
+docs-astro/src/scripts/app/protocol.ts
+  s_2e5ebeda0985de::t_d30fd03571bd1a 1-8,10-84,87-141,143-197,199-203,205-209
+docs-astro/src/scripts/app/runtime.ts
+  s_2e5ebeda0985de::t_3a2e6f515c2a8e 1-3,5,7-30,32-35,37,39-41,43-51
+docs-astro/src/scripts/app/samples.ts
+  s_2e5ebeda0985de::t_78adba0b2d1499 1-306
+docs-astro/src/scripts/app/selection.ts
+  s_2e5ebeda0985de::t_4128ee1eb46c6d 1-156
+docs-astro/src/scripts/app/steps.ts
+  s_2e5ebeda0985de::t_4c5b2ef9f637b5 1-404
+docs-astro/src/scripts/app/table.ts
+  s_2e5ebeda0985de::t_4fc387e74f3625 1-5,7-12,15,17-22,24-44,47,50-60,63-66,69-70,72-89,91-101,103-109,112-116,119-121,124-135,138-145,147-148,151-153,155-167,169-173,176-213,215-244
+docs-astro/src/scripts/app/worker.ts
+  s_2e5ebeda0985de::t_a2c98381bd8b3c 2,4
+docs-astro/src/styles/image-app.css
+  s_2e5ebeda0985de::t_d4edd121ef51f4 1-56,58-122,125-128,130,132-144,146-155,157-166,168-173,175-178,180-181,183-186,188-191,193-202,204-215,218-221,223-227,229-235,237-240,242-249,251-281,283-292,294-297,299-300,302-303,305-318,320-333,335,337-339,341-342,344-356,358-359,361-379,382-384,387-407,409,411-424,426-448,450-451,453-479,481-512,515,517,519-559,562-618,620,622-626,628-634,636-640,643,645,647-648,650-653,655-656,658,660-661,663-665,667-668,670-672,674-677,679,681-683,686-696,698,700-701,703-706,708-709,711-712,714-715,717-718,720-723,725-727,729-731,733,735-742,744,746-747,749,752-754,756-762,764-769,771-772,774,776,778-785,787-789,791-795,797-805,807-809,811-812,814-818,820-821,823-825,827-830,832-833,835-837,839-843,845,847-854,856-858,860-861,863-864,866-870,872-873,875-876,878-879,881-890,892-895,897,900-917,920-922,924-933,935,937-938,940-945,948-956,958-959,961-963,965-981,983-999,1001-1006,1008-1012,1014-1024,1026,1028-1029,1031-1032,1034-1035,1037-1039,1041-1043,1045-1046,1048-1050,1052-1054,1056-1063,1065,1068-1070,1072-1073,1075-1076,1078-1083,1085-1088,1090-1092,1094-1096,1098-1101,1104-1113,1115-1118,1120-1124,1126-1136,1138-1142,1144-1145,1147-1148,1150-1152,1154-1161,1163-1166,1168-1170,1172-1175,1177-1179,1181-1182,1184-1185,1187-1188,1190-1192,1194-1195,1197-1199,1201-1207,1209-1212,1214-1217,1219-1221,1223-1224,1226-1230,1232-1235,1237-1251,1253-1256,1258-1261,1263-1265,1267-1268,1270-1273,1276-1279,1281-1285,1287-1299,1301-1303,1305-1307,1309-1310,1312-1314,1316-1318,1320-1323,1327-1353
+docs/blocks.md
+  s_2e5ebeda0985de::t_d0b066752ea62e 208
+scripts/docs-dev-assets.ts
+  s_2e5ebeda0985de::t_30b846196d29f1 121-126
+src/blocks/chain.ts
+  s_2e5ebeda0985de::t_7f507f80554b24 74-77,292-295
+src/blocks/results/look-program.ts
+  s_2e5ebeda0985de::t_01b2c022e634d0 1-21
+src/view/place.ts
+  s_2e5ebeda0985de::t_4dbaa2fd76bd14 1-24
+src/view/trace.ts
+  s_2e5ebeda0985de::t_0ee79f60a68bce 26,60,100-101,161-163,203
+src/view/view.ts
+  s_2e5ebeda0985de::t_12bcad3cb3f487 18,77,551
+tests/blocks-chain.test.ts
+  s_2e5ebeda0985de::t_d17b184c5decac 3,237-249
+tests/image-app.test.ts
+  s_2e5ebeda0985de::t_adf58268b4b89f 1-379
+tests/view.test.ts
+  s_2e5ebeda0985de::t_b80152625620d7 614-615,617-618,624-642
+tsconfig.browser.json
+  s_2e5ebeda0985de::t_218270ebfd3d45 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5151850e22e5033547fd142075ad55f023583e98",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
