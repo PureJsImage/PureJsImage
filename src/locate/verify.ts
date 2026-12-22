@@ -58,8 +58,9 @@ function refine(p: Gray, w: Gray, m: Matrix) {
       for (let i = 3; i < p.width - 3; i += step) {
         const x = i + 0.5,
           y = j + 0.5,
-          u = m.a * x + m.b * y + m.tx - 0.5,
-          v = m.c * x + m.d * y + m.ty - 0.5
+          z = 1 + (m.g ?? 0) * x + (m.h ?? 0) * y,
+          u = (m.a * x + m.b * y + m.tx) / z - 0.5,
+          v = (m.c * x + m.d * y + m.ty) / z - 0.5
         if (u < 3 || v < 3 || u >= w.width - 4 || v >= w.height - 4) continue
         const r = Number(p.data[j * p.width + i]) - sample(w, u, v)
         if (Math.abs(r) > 60 - pass * 5) continue
@@ -96,6 +97,8 @@ export interface Region {
 }
 export function rescale(m: Matrix, px: number, py: number, wx: number, wy: number) {
   return {
+    g: (m.g ?? 0) / px,
+    h: (m.h ?? 0) / py,
     a: (m.a * wx) / px,
     b: (m.b * wx) / py,
     c: (m.c * wy) / px,
@@ -121,6 +124,7 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
     detail = 0,
     matched = 0,
     area = 0,
+    quality = 0,
     strong = 0
   const regions: Region[] = []
   for (let top = 0; top < p.height; top += side) {
@@ -138,8 +142,9 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
         for (let i = left; i < right; i++) {
           const x = i + 0.5,
             y = j + 0.5,
-            u = m.a * x + m.b * y + m.tx,
-            v = m.c * x + m.d * y + m.ty
+            z = 1 + (m.g ?? 0) * x + (m.h ?? 0) * y,
+            u = (m.a * x + m.b * y + m.tx) / z,
+            v = (m.c * x + m.d * y + m.ty) / z
           if (u < 0 || v < 0 || u >= w.width || v >= w.height) continue
           inside++
           if (u < 0.5 || v < 0.5 || u >= w.width - 0.5 || v >= w.height - 0.5) continue
@@ -160,6 +165,7 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
         textured && Math.min(va, vb) > n * n && ab * n - a * b > 0.72 * Math.sqrt(va * vb)
       if (agree) {
         if (ab * n - a * b > 0.925 * Math.sqrt(va * vb)) strong++
+        quality += (ab * n - a * b) / Math.sqrt(va * vb)
         matched++
         area += n
         if (run) run.width = right / px - run.x
@@ -181,6 +187,7 @@ export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) 
     same: matched / Math.max(1, detail),
     share: area / p.data.length,
     matched,
+    quality,
     strong,
     regions,
   }

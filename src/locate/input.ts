@@ -1,32 +1,19 @@
 import { invalidInput } from '../errors.ts'
+import { checkKeys } from '../input-keys.ts'
 import { discover } from '../inspect/discover.ts'
 import { withInput } from '../inspect/inspect.ts'
+import { checkOptions } from '../inspect/options.ts'
 import { type PreviewPlatform, previewImage } from '../inspect/preview.ts'
-import type { SelectionOptions } from '../inspect/selection.ts'
+import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
 import type { ImageInput } from '../source.ts'
-import { match, type Picture } from './match.ts'
+import { normalize } from './features.ts'
+import { match, type Picture, result } from './match.ts'
+import { verify } from './verify.ts'
 
 export interface LocateOptions<Input> {
   in: Input
   part?: SelectionOptions
   whole?: SelectionOptions
-}
-
-export function normalize(samples: Float32Array | Uint16Array) {
-  let low = Infinity,
-    high = -Infinity
-  for (let i = 0; i < samples.length; i++) {
-    const v = Number(samples[i])
-    if (Number.isFinite(v)) {
-      low = Math.min(low, v)
-      high = Math.max(high, v)
-    }
-  }
-  const data = new Uint8Array(samples.length)
-  if (high > low)
-    for (let i = 0; i < data.length; i++)
-      data[i] = Math.round(((Number(samples[i]) - low) * 255) / (high - low))
-  return data
 }
 
 type Source = { input: ImageInput; options: SelectionOptions }
@@ -38,7 +25,10 @@ async function picture({ input, options }: Source, platform: PreviewPlatform): P
       const result = await previewImage(session, options, platform, { width: 800, height: 800 })
       if (!('selection' in result) || !result.selection)
         throw invalidInput('Choose a single plane for locate.')
-      const region = result.selection.fullResolutionRegion ?? result.selection.region
+      const region =
+        options.level === undefined && result.selection.level !== 0
+          ? selectPlane(session, await selectedDataset(session, options), options).selection.region
+          : result.selection.region
       const raw = await result.image.toRaw(options.signal ? { signal: options.signal } : {})
       const { width, height, data } = raw
       const values = new Float32Array(width * height)
@@ -70,7 +60,43 @@ export async function locateWith<Input>(
   platform: PreviewPlatform,
 ) {
   if (!options || options.in === undefined) throw invalidInput('Set "in" to the picture to search.')
+  checkKeys(options, ['in', 'part', 'whole'], 'locate option')
+  checkOptions('extract', options.part ?? {})
+  checkOptions('extract', options.whole ?? {})
   const p = await picture(await open(part, options.part ?? {}), platform)
-  const w = await picture(await open(options.in, options.whole ?? {}), platform)
-  return match(p, w)
+  const source = await open(options.in, options.whole ?? {})
+  const w = await picture(source, platform)
+  const found = match(p, w)
+  // A small placement can be read once at native resolution. A second
+  // overview would throw away exactly the pixels needed for refinement.
+  if (
+    found.answer !== 'yes' ||
+    found.inverted ||
+    found.matrix.g ||
+    found.matrix.h ||
+    p.width !== p.originalWidth ||
+    p.height !== p.originalHeight ||
+    (w.width === w.originalWidth && w.height === w.originalHeight) ||
+    !w.originalWidth ||
+    !w.originalHeight ||
+    source.options.region
+  )
+    return found
+  const xs = found.corners.map((v) => v.x),
+    ys = found.corners.map((v) => v.y)
+  const x = Math.max(0, Math.floor(Math.min(...xs)) - 6),
+    y = Math.max(0, Math.floor(Math.min(...ys)) - 6)
+  const width = Math.min(w.originalWidth, Math.ceil(Math.max(...xs)) + 6) - x
+  const height = Math.min(w.originalHeight, Math.ceil(Math.max(...ys)) + 6) - y
+  if (width > 800 || height > 800 || width < 36 || height < 36) return found
+  const patch = await picture(
+    { input: source.input, options: { ...source.options, region: { x, y, width, height } } },
+    platform,
+  )
+  const m = found.matrix
+  const fine = verify(p, patch, { ...m, tx: m.tx - x, ty: m.ty - y })
+  if (fine.matched < 6 || fine.same < found.same * 0.9) return found
+  fine.m.tx += x
+  fine.m.ty += y
+  return result(p, { ...w, width: w.originalWidth, height: w.originalHeight }, fine, false)
 }

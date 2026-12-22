@@ -22,6 +22,21 @@ export function reduce(g: Gray, side = 800): Gray {
     sums = new Float64Array(width)
   const dx = g.width / width,
     dy = g.height / height
+  if (Number.isInteger(dx) && Number.isInteger(dy)) {
+    for (let y = 0; y < height; y++) {
+      sums.fill(0)
+      for (let j = 0; j < dy; j++) {
+        let k = (y * dy + j) * g.width
+        for (let x = 0; x < width; x++) {
+          let sum = 0
+          for (let i = 0; i < dx; i++) sum += Number(g.data[k++])
+          sums[x] = Number(sums[x]) + sum
+        }
+      }
+      for (let x = 0; x < width; x++) data[y * width + x] = Math.round(Number(sums[x]) / (dx * dy))
+    }
+    return { width, height, data }
+  }
   for (let y = 0; y < height; y++) {
     sums.fill(0)
     const end = Math.min(g.height, (y + 1) * dy)
@@ -191,4 +206,21 @@ export function pop(v: number) {
   v -= (v >>> 1) & 0x55555555
   v = (v & 0x33333333) + ((v >>> 2) & 0x33333333)
   return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24
+}
+
+export function normalize(samples: Float32Array | Float64Array | Uint16Array) {
+  let low = Infinity,
+    high = -Infinity
+  for (let i = 0; i < samples.length; i++) {
+    const v = Number(samples[i])
+    if (Number.isFinite(v)) {
+      low = Math.min(low, v)
+      high = Math.max(high, v)
+    }
+  }
+  const data = new Uint8Array(samples.length)
+  if (high > low)
+    for (let i = 0; i < data.length; i++)
+      data[i] = Math.round(((Number(samples[i]) - low) * 255) / (high - low))
+  return data
 }

@@ -1,4 +1,5 @@
 import { type Features, pop } from './features.ts'
+import { perspective } from './perspective.ts'
 
 export interface Matrix {
   a: number
@@ -6,21 +7,26 @@ export interface Matrix {
   c: number
   d: number
   tx: number
+  g?: number
+  h?: number
   ty: number
 }
-export function inverse({ a, b, c, d, tx, ty }: Matrix): Matrix {
+export function inverse({ a, b, c, d, tx, ty, g = 0, h = 0 }: Matrix): Matrix {
   const det = a * d - b * c
   return {
-    a: d / det,
-    b: -b / det,
-    c: -c / det,
-    d: a / det,
+    g: (c * h - d * g) / det,
+    h: (b * g - a * h) / det,
+    a: (d - ty * h) / det,
+    b: (tx * h - b) / det,
+    c: (ty * g - c) / det,
+    d: (a - tx * g) / det,
     tx: (b * ty - d * tx) / det,
     ty: (c * tx - a * ty) / det,
   }
 }
 export function point(m: Matrix, x: number, y: number) {
-  return { x: m.a * x + m.b * y + m.tx, y: m.c * x + m.d * y + m.ty }
+  const z = 1 + (m.g ?? 0) * x + (m.h ?? 0) * y
+  return { x: (m.a * x + m.b * y + m.tx) / z, y: (m.c * x + m.d * y + m.ty) / z }
 }
 
 interface Match {
@@ -179,7 +185,13 @@ export function placements(p: Features, w: Features, mirror: boolean) {
   const first = consensus(points, sign)
   const rest = points.filter((p) => !agrees(first.m, p, 4))
   return {
-    first,
+    first: {
+      ...first,
+      m: perspective(
+        points.filter((p) => agrees(first.m, p, 4)),
+        first.m,
+      ),
+    },
     second: rest.length >= Math.max(4, first.count * 0.25) ? consensus(rest, sign) : undefined,
   }
 }

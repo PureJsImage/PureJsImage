@@ -1,4 +1,4 @@
-import { normalize } from '../../src/locate/input.ts'
+import { normalize } from '../../src/locate/features.ts'
 import { match } from '../../src/locate/match.ts'
 import { pairs, read, sources } from './pairs.ts'
 

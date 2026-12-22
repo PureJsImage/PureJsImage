@@ -1,9 +1,10 @@
-import { features, type Gray, reduce } from './features.ts'
+import { blur, features, type Gray, reduce } from './features.ts'
 import { inverse, type Matrix, placements, point } from './fit.ts'
 import { type Region, rescale, verify } from './verify.ts'
 
 export interface Location {
   answer: 'yes'
+  kind: 'shared' | 'copy'
   reason: string
   corners: { x: number; y: number }[]
   turn: number
@@ -24,7 +25,7 @@ export interface Picture extends Gray {
   originalHeight?: number
 }
 
-function result(
+export function result(
   p: Picture,
   w: Picture,
   fit: ReturnType<typeof verify>,
@@ -41,6 +42,17 @@ function result(
     (w.originalWidth ?? w.width) / w.width,
     (w.originalHeight ?? w.height) / w.height,
   )
+  // An exact crop must compare equal down to the last pixel.
+  if (!matrix.g && !matrix.h) {
+    const round = (v: number, extent: number) =>
+      Math.abs(v - Math.round(v)) * extent < 0.08 ? Math.round(v) || 0 : v
+    matrix.a = round(matrix.a, width)
+    matrix.b = round(matrix.b, height)
+    matrix.c = round(matrix.c, width)
+    matrix.d = round(matrix.d, height)
+    matrix.tx = round(matrix.tx, 1)
+    matrix.ty = round(matrix.ty, 1)
+  }
   const { a, b, c, d } = matrix,
     mirrored = a * d - b * c < 0
   const back = inverse(matrix)
@@ -48,12 +60,13 @@ function result(
   const angle = (Math.atan2(mirrored ? -c : c, mirrored ? -a : a) * 180) / Math.PI
   return {
     answer: 'yes',
+    kind: fit.same < 0.65 || fit.inside < 0.65 ? 'shared' : 'copy',
     reason:
       fit.same < 0.65 || fit.inside < 0.65
         ? 'The pictures share a region. Check the matching rectangles.'
         : 'The details agree at one position.',
     corners: [toWhole(0, 0), toWhole(width, 0), toWhole(width, height), toWhole(0, height)],
-    turn: Math.round(angle * 100) / 100,
+    turn: Math.round(angle * 100) / 100 || 0,
     scale: Math.hypot(a, c),
     mirrored,
     inverted,
@@ -75,13 +88,10 @@ function result(
 export function match(part: Picture, whole: Picture): Result {
   const p = reduce(part),
     w = reduce(whole)
-  const a = features(p),
-    b = features(w)
   const uncertain = {
     answer: 'unclear',
     reason: 'Too little distinct detail. Include a larger area with unique features.',
   } as const
-  if (Math.min(a.count, b.count) < 5) return uncertain
   const done = (found: ReturnType<typeof verify>, inverted: boolean) =>
     result(
       {
@@ -101,7 +111,12 @@ export function match(part: Picture, whole: Picture): Result {
     answer: 'unclear',
     reason: 'Several places fit. Include more of the surrounding picture.',
   } as const
-  if (periodic(p) || periodic(w)) return ambiguous
+  if (Math.min(p.width, p.height, w.width, w.height) < 36) return uncertain
+  if (periodic(p) || periodic(w))
+    return {
+      answer: 'unclear',
+      reason: 'Too little unique detail or a repeated pattern. Include a distinctive area.',
+    }
   // Test full frame changes exactly before estimating a continuous map.
   const normal = { a: w.width / p.width, d: w.height / p.height, b: 0, c: 0, tx: 0, ty: 0 }
   const negative = { ...p, data: new Uint8Array(p.data.length) }
@@ -110,21 +125,40 @@ export function match(part: Picture, whole: Picture): Result {
     for (const m of [normal, { ...normal, a: -normal.a, tx: w.width }]) {
       if (!likely(input, w, m)) continue
       const fit = verify(input, w, m, false)
-      if (fit.matched >= 6 && fit.same > 0.68 && fit.strong > fit.matched * 0.28)
+      if (fit.matched >= 5 && fit.same > 0.64 && fit.strong > fit.matched * 0.22) {
+        if (features(p, 50).count < 3) return uncertain
+        if (fit.quality < 0.995 * fit.matched) {
+          const fine = verify(input, w, m)
+          if (fine.quality > fit.quality * 1.01 && fine.same >= fit.same)
+            return done(fine, input === negative)
+        }
         return done(fit, input === negative)
+      }
+      if (p.width === w.width && p.height === w.height) {
+        const smooth = verify({ ...input, data: blur(input) }, { ...w, data: blur(w) }, m, false)
+        if (smooth.same > 0.8 && smooth.strong >= 10 && features(p, 50).count >= 3)
+          return done(smooth, input === negative)
+      }
     }
   }
+  const a = features(p, 1250),
+    b = features(w, 1250)
+  if (Math.min(a.count, b.count) < 4) return uncertain
   for (const inverted of [false, true]) {
     const input = inverted ? negative : p
-    const f = inverted ? features(input) : a
+    const f = inverted ? features(input, 600) : a
     for (const mirror of [false, true]) {
       const { first, second } = placements(f, b, mirror)
-      if (first.count < 4) continue
+      if (first.count < 3) continue
       const found = verify(input, w, first.m)
       if (
         found.matched < 6 ||
+        (found.same < 0.4 && found.regions.length < 7) ||
+        !Number.isFinite(found.m.a) ||
+        Math.abs(found.m.a * found.m.d - found.m.b * found.m.c) < 0.0001 ||
+        (first.count === 3 && (found.strong < 10 || found.same < 0.72)) ||
         (found.same < 0.55 &&
-          (found.strong < 6 || found.strong < found.matched * 0.32 || found.share < 0.025)) ||
+          (found.strong < 6 || found.strong < found.matched * 0.32 || found.share < 0.045)) ||
         (first.count < 8 && found.same < 0.62)
       )
         continue
@@ -175,7 +209,7 @@ function periodic({ width, height, data }: Gray) {
           Number(data[offset]) - Number(data[offset + (pos >= shift ? -shift : shift) * stride]),
         )
       }
-      if (diff < 128) return true
+      if (diff === 0) return true
     }
   }
   return false
