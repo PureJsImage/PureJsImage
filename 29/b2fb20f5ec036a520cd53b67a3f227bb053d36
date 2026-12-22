@@ -1,0 +1,27 @@
+src/engine/engine.ts
+  s_2e5ebeda0985de::t_8c36638f5efd1f 1-366
+src/engine/memory.ts
+  s_2e5ebeda0985de::t_8a85c3284882ba 1-149
+src/engine/plan.ts
+  s_2e5ebeda0985de::t_a8dbec1b807425 1-288
+src/engine/tile.ts
+  s_2e5ebeda0985de::t_cd4fc9e25c4c96 1-87
+src/engine/types.ts
+  s_2e5ebeda0985de::t_e79ec38e641bf7 19-20,31-32,73,75,77-78,95-96,107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29b2fb20f5ec036a520cd53b67a3f227bb053d36",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
