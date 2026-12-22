@@ -1,0 +1,29 @@
+src/scientific/astronomy/frame.ts
+  s_0874a150a581ab::t_7bf1265ed46bbd 11,161,206
+src/scientific/scalar-no-data.ts
+  s_0874a150a581ab::t_9da80c9da030c7 89
+tests/astronomy-frame.test.ts
+  s_0874a150a581ab::t_df284a6c839e2a 100-117
+tests/ome-zarr-preflight.test.ts
+  s_0874a150a581ab::t_2653a0e067e875 49-57
+tests/registered-measurements.test.ts
+  s_0874a150a581ab::t_a23ba925374d0a 24,440-464
+tests/scalar-no-data.test.ts
+  s_0874a150a581ab::t_2462183edc51eb 5-8,31-48,83,105-106,113-118,133-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9eaf8403c06dac3966f87f35f1f9487fd0dc0eb9",
+  "prompts": {},
+  "sessions": {
+    "s_0874a150a581ab": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9c1f-7c03-8636-0fdffff4a1a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
