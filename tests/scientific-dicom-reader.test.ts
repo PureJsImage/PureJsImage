@@ -308,6 +308,7 @@ describe('DICOM scientific reader', () => {
     expect(plane.values).toEqual([9, 8, 7, 6])
     const pixelOffset = bytes.byteLength - 8
     const laterReads = source.reads.slice(metadataReads)
+    expect(laterReads).toEqual([{ offset: pixelOffset + 4, length: 4 }])
     expect(rangesOverlap(pixelOffset, pixelOffset + 4, laterReads)).toBe(false)
     expect(rangesOverlap(pixelOffset + 4, pixelOffset + 8, laterReads)).toBe(true)
   })
