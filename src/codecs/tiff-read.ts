@@ -3499,50 +3499,100 @@ const numericSampleAt = (
   throw invalidInput('TIFF numeric CMYK sample format is invalid')
 }
 
-const writeRawSample = (
+/** Copy stored samples that touch each other, as big-endian samples. */
+const copyRun = (
+  output: Uint8Array,
+  target: number,
+  plane: Uint8Array,
+  source: number,
+  bytes: number,
+  bytesPerSample: number,
+  littleEndian: boolean,
+): void => {
+  if (bytesPerSample === 1 || !littleEndian) {
+    output.set(plane.subarray(source, source + bytes), target)
+    return
+  }
+  if (bytesPerSample === 2) {
+    for (let i = 0; i < bytes; i += 2) {
+      output[target + i] = plane[source + i + 1] ?? 0
+      output[target + i + 1] = plane[source + i] ?? 0
+    }
+    return
+  }
+  if (bytesPerSample === 4) {
+    for (let i = 0; i < bytes; i += 4) {
+      output[target + i] = plane[source + i + 3] ?? 0
+      output[target + i + 1] = plane[source + i + 2] ?? 0
+      output[target + i + 2] = plane[source + i + 1] ?? 0
+      output[target + i + 3] = plane[source + i] ?? 0
+    }
+    return
+  }
+  const last = bytesPerSample - 1
+  for (let i = 0; i < bytes; i += bytesPerSample)
+    for (let byte = 0; byte <= last; byte += 1)
+      output[target + i + byte] = plane[source + i + last - byte] ?? 0
+}
+
+/**
+ * Copy `width` pixels of one row from `x` as big-endian samples. Smaller samples get zero bytes in
+ * front. `planeStride` is the distance between output channels, or 0 when they are interleaved.
+ */
+const writeRawRow = (
   output: Uint8Array,
   target: number,
   planes: readonly Uint8Array[],
   description: TiffDescription,
-  rowWithinSegment: number,
+  row: number,
   x: number,
-  sample: number,
-  outputBytesPerSample: 1 | 2 | 4 | 8,
+  width: number,
+  channels: number,
+  outputBytesPerSample: number,
+  planeStride: number,
 ): void => {
-  const bitDepth = description.bitsPerSample[sample]
-  if (bitDepth === undefined || (bitDepth & 7) !== 0) {
-    throw invalidInput('TIFF raw numeric sample layout is invalid')
-  }
-  const bytesPerSample = bitDepth >>> 3
-  let plane: Uint8Array | undefined
-  let source: number
-  if (description.planarConfiguration === 2) {
-    plane = planes[sample]
-    const rowBytes = description.rowBytes[sample]
-    if (rowBytes === undefined) throw invalidInput('TIFF numeric sample row size is missing')
-    source = rowWithinSegment * rowBytes + x * bytesPerSample
-  } else {
-    plane = planes[0]
-    const rowBytes = description.rowBytes[0]
-    const sampleBitOffset = description.sampleBitOffsets[sample]
-    if (rowBytes === undefined || sampleBitOffset === undefined || (sampleBitOffset & 7) !== 0) {
-      throw invalidInput('TIFF numeric chunky sample layout is invalid')
+  const separate = description.planarConfiguration === 2
+  const { littleEndian } = description
+  const pixelBytes = description.bitsPerPixel >>> 3
+  const targetStep = outputBytesPerSample * (planeStride === 0 ? channels : 1)
+  // Interleaved samples without gaps on both sides are one run.
+  let packed = !separate && planeStride === 0 && pixelBytes === targetStep
+  for (let sample = 0; sample < channels && packed; sample += 1)
+    packed =
+      description.bitsPerSample[sample] === outputBytesPerSample * 8 &&
+      description.sampleBitOffsets[sample] === sample * outputBytesPerSample * 8
+  const runs = packed ? 1 : channels
+  for (let sample = 0; sample < runs; sample += 1) {
+    const bitDepth = description.bitsPerSample[sample]
+    const rowBytes = description.rowBytes[separate ? sample : 0]
+    const bitOffset = separate ? 0 : description.sampleBitOffsets[sample]
+    if (
+      bitDepth === undefined ||
+      rowBytes === undefined ||
+      bitOffset === undefined ||
+      ((bitDepth | bitOffset) & 7) !== 0
+    )
+      throw invalidInput('TIFF raw numeric sample layout is invalid')
+    const bytesPerSample = bitDepth >>> 3
+    const step = separate ? bytesPerSample : pixelBytes
+    const source = row * rowBytes + x * step + (bitOffset >>> 3)
+    const plane = planes[separate ? sample : 0]
+    const end = packed ? source + width * step : source + (width - 1) * step + bytesPerSample
+    if (!plane || end > plane.byteLength) throw truncatedInput('TIFF numeric sample is truncated')
+    const start = target + sample * (planeStride || outputBytesPerSample)
+    if (packed || (step === bytesPerSample && targetStep === bytesPerSample)) {
+      copyRun(output, start, plane, source, width * step, bytesPerSample, littleEndian)
+      continue
     }
-    source =
-      rowWithinSegment * rowBytes + x * (description.bitsPerPixel >>> 3) + (sampleBitOffset >>> 3)
-  }
-  if (!plane || source < 0 || source + bytesPerSample > plane.byteLength) {
-    throw truncatedInput('TIFF numeric sample is truncated')
-  }
-  const padding = outputBytesPerSample - bytesPerSample
-  output.fill(0, target, target + padding)
-  const outputStart = target + padding
-  if (bytesPerSample === 1 || !description.littleEndian) {
-    output.set(plane.subarray(source, source + bytesPerSample), outputStart)
-    return
-  }
-  for (let byte = 0; byte < bytesPerSample; byte += 1) {
-    output[outputStart + byte] = plane[source + bytesPerSample - byte - 1] ?? 0
+    const padding = outputBytesPerSample - bytesPerSample
+    for (let column = 0; column < width; column += 1) {
+      const from = source + column * step
+      const to = start + column * targetStep
+      for (let byte = 0; byte < padding; byte += 1) output[to + byte] = 0
+      for (let byte = 0; byte < bytesPerSample; byte += 1)
+        output[to + padding + byte] =
+          plane[from + (littleEndian ? bytesPerSample - 1 - byte : byte)] ?? 0
+    }
   }
 }
 
@@ -3783,8 +3833,8 @@ class TiffRasterDecoder implements RasterDecoder {
       (region.x + region.width - 1) / this.#description.segmentWidth,
     )
     const segmentColumns = lastSegmentColumn - firstSegmentColumn + 1
-    const rowBytes =
-      region.width * this.#bytesPerSample * (this.format.planar ? 1 : this.format.channels)
+    const pixelBytes = this.#bytesPerSample * (this.format.planar ? 1 : this.format.channels)
+    const rowBytes = region.width * pixelBytes
     if (!Number.isSafeInteger(rowBytes)) throw limitExceeded('TIFF raster row is too large')
 
     for (let segmentRow = firstSegmentRow; segmentRow <= lastSegmentRow; segmentRow += 1) {
@@ -3880,26 +3930,18 @@ class TiffRasterDecoder implements RasterDecoder {
           const outputStartX = copyStart - region.x
           for (let localY = 0; localY < rows; localY += 1) {
             const rowWithinSegment = imageY + localY - segmentY
-            for (let localX = 0; localX < copyWidth; localX += 1) {
-              const sourceX = localStartX + localX
-              const outputX = outputStartX + localX
-              for (let sample = 0; sample < this.format.channels; sample += 1) {
-                const target = this.format.planar
-                  ? sample * planeStride + localY * rowBytes + outputX * this.#bytesPerSample
-                  : localY * rowBytes +
-                    (outputX * this.format.channels + sample) * this.#bytesPerSample
-                writeRawSample(
-                  output,
-                  target,
-                  planes,
-                  this.#description,
-                  rowWithinSegment,
-                  sourceX,
-                  sample,
-                  this.#bytesPerSample,
-                )
-              }
-            }
+            writeRawRow(
+              output,
+              localY * rowBytes + outputStartX * pixelBytes,
+              planes,
+              this.#description,
+              rowWithinSegment,
+              localStartX,
+              copyWidth,
+              this.format.channels,
+              this.#bytesPerSample,
+              this.format.planar ? planeStride : 0,
+            )
           }
         }
         throwIfAborted(request.signal)
@@ -4320,25 +4362,25 @@ class TiffDecoder implements ImageDecoder {
             : undefined
           for (let localY = 0; localY < rows; localY += 1) {
             const rowWithinSegment = imageY + localY - segmentY
+            if (rawNumeric) {
+              writeRawRow(
+                output,
+                (localY * region.width + outputStartX) * outputBytesPerPixel,
+                planes,
+                this.#description,
+                rowWithinSegment,
+                localStartX,
+                copyWidth,
+                outputChannels,
+                outputBytesPerSample,
+                0,
+              )
+              continue
+            }
             for (let localX = 0; localX < copyWidth; localX += 1) {
               const sourceX = localStartX + localX
               const outputX = outputStartX + localX
               const target = (localY * region.width + outputX) * outputBytesPerPixel
-              if (rawNumeric) {
-                for (let sample = 0; sample < outputChannels; sample += 1) {
-                  writeRawSample(
-                    output,
-                    target + sample * outputBytesPerSample,
-                    planes,
-                    this.#description,
-                    rowWithinSegment,
-                    sourceX,
-                    sample,
-                    outputBytesPerSample,
-                  )
-                }
-                continue
-              }
               const alpha =
                 this.#description.alphaSample === undefined
                   ? outputMaximum
