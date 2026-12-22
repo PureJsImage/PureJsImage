@@ -62,6 +62,23 @@ export const resolveLimits = (options?: ImageLimitOptions): Readonly<ImageLimits
   return Object.freeze(limits)
 }
 
+/**
+ * Limits on the sizes that a file declares, for a reader that holds only the region it is asked
+ * for. A size counts only when the caller limits it. Use `resolveLimits` for what a read holds.
+ */
+export const resolveDeclaredLimits = (options: ImageLimitOptions = {}): Readonly<ImageLimits> => {
+  const none = Number.MAX_SAFE_INTEGER
+  return resolveLimits({
+    ...options,
+    maxWidth: options.maxWidth ?? none,
+    maxHeight: options.maxHeight ?? none,
+    maxPixels: options.maxPixels ?? none,
+    maxInputBytes: options.maxInputBytes ?? none,
+    maxFrames: options.maxFrames ?? none,
+    maxDecodedBytes: options.maxDecodedBytes ?? none,
+  })
+}
+
 // Called on known frame counts before allocating a compositor. Small frame rectangles
 // still produce a full canvas. Playback loops do not add work to the transcode.
 export const validateAnimationPixels = (

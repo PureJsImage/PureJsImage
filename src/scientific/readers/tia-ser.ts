@@ -72,7 +72,7 @@ export interface TiaSerReaderOptions {
 }
 
 const defaultLimits: Readonly<TiaSerReaderLimits> = Object.freeze({
-  maxSourceBytes: 8_589_934_592,
+  maxSourceBytes: Number.MAX_SAFE_INTEGER,
   maxDimensions: 8,
   maxDimensionLength: 10_000_000,
   maxElements: 262_144,

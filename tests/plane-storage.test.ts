@@ -127,8 +127,12 @@ describe('stated storage of a plane', () => {
       tiles: 9,
       same: true,
     })
-    // One row of this view takes a sample from every stored row.
-    expect(await dataset.storage?.plane(middlePlane(dataset, [y, x]).plane)).toBeUndefined()
+    // The stored rows are the columns of this view.
+    expect(await readStoredTiles(dataset, middlePlane(dataset, [y, x]))).toMatchObject({
+      tile: [1, 7],
+      tiles: 9,
+      same: true,
+    })
   })
 
   it.each(['grid-compressed.vti', 'lossless.nd2', 'joints.bif', 'mosaic.czi'])(

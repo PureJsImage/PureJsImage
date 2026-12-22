@@ -280,7 +280,10 @@ async function tiffPicture(
     // Color metadata (for example a missing palette) can be unreadable
     // even when the native samples are intact.
     throwIfAborted(context.signal)
-    if (!(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED') throw error
+    if (!(error instanceof ImageError)) throw error
+    // The samples of a gray or RGB picture can be shown as they are, so read a large one by region.
+    const plain = pages.every(({ photometric }) => photometric === 1 || photometric === 2)
+    if (error.code === 'LIMIT_EXCEEDED' && !plain) throw error
     if (reader) state.selected = reader
     return tiffArray(document, state)
   }

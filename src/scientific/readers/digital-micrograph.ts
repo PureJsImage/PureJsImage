@@ -71,10 +71,10 @@ export interface DigitalMicrographReaderOptions {
 }
 
 const defaultReaderLimits: Readonly<DigitalMicrographReaderLimits> = Object.freeze({
-  maxSourceBytes: 8_589_934_592,
+  maxSourceBytes: Number.MAX_SAFE_INTEGER,
   maxDatasets: 4_096,
   maxDimensionLength: 10_000_000,
-  maxDatasetBytes: 8_589_934_592,
+  maxDatasetBytes: Number.MAX_SAFE_INTEGER,
   maxRegionBytes: 67_108_864,
 })
 

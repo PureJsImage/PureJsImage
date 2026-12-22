@@ -154,7 +154,6 @@ export const enviReader: ScientificReader = Object.freeze({
       header: pair.header.source,
       ...(context.signal === undefined ? {} : { signal: context.signal }),
       data: pair.data.source,
-      maxInputBytes: Math.max(pair.header.source.size, pair.data.source.size),
     })
     const mapInfo = mapInfoMetadata(legacy.metadata['map info'])
     const formatMetadata = normalizeScientificMetadataObject({
