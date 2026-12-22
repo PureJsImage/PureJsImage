@@ -1,7 +1,7 @@
 # Image pipeline: edit, convert and encode
 
-Every step of `createImageLibrary` in detail, with examples. Start with
-[Convert, resize and crop images](convert.md) for the short version.
+Every step of `createImageLibrary` in detail, with examples. For a new size, format or byte limit,
+[`convert`](convert.md) is shorter.
 
 ## Ordinary image pipeline
 
@@ -30,6 +30,74 @@ chroma at quality 95 and above unless you set `chromaSubsampling`. Baseline outp
 of coefficients to choose Huffman codes before it starts writing scan data. For larger images it
 can keep the standard codes when the first blocks show little potential for savings. Adding
 `progressive: true` uses full-image coefficient storage. Both optimized modes use TypeScript.
+
+### Choose codecs, steps and an output
+
+`open` returns a promise. Each later step returns a new image and reads no pixels until the result
+is written, so one image can start several outputs. The input file is never changed.
+
+A library reads and writes only the codecs that are passed to it.
+
+| Import | Formats |
+| --- | --- |
+| `jpegCodec` from `purejsimage/codecs/jpeg` | JPEG. The other codecs follow the same pattern. |
+| `allWebCodecs` from `purejsimage/codecs/web` | JPEG, PNG, WebP and AVIF |
+| `allCodecs` from `purejsimage/codecs/all` | Those, and JPEG XL, GIF, TIFF, BMP, ICO, TGA, QOI, Netpbm, Radiance HDR and JPEG 2000 (read only) |
+
+Animated GIF, WebP and APNG files stay animated with `images.open(file, { animated: true })`.
+
+| Step | Result |
+| --- | --- |
+| `resize({ width })` or `resize({ height })` | The other side follows from the shape of the image. |
+| `resize({ width, height })` | Fills the box and cuts off the rest. `position: 'north'` moves the cut. |
+| `resize({ width, height, fit: 'inside' })` | Fits in the box. One side can be shorter. |
+| `resize({ width, height, fit: 'contain', background: '#ffffff' })` | Fits in the box and pads it. |
+| `crop({ x, y, width, height })` | Keeps a rectangle, counted from the top left. |
+| `autoOrient()` | Turns the picture upright, as its EXIF orientation says. |
+| `rotate(90)`, `flip()`, `flop()` | Turns clockwise, or mirrors top to bottom or left to right. |
+| `jpeg()` | `quality` 1 to 100, 80 by default. `background` behind transparent pixels, white by default. |
+| `webp()` | `quality`, or `lossless: true` |
+| `png()` | `compressionLevel`, `palette: true`, `quantize: { colors: 64 }` |
+| `avif()` | `quality`, `effort` |
+
+Without an output step the result keeps the input format.
+
+| Call | Gives |
+| --- | --- |
+| `toFile(path)` | A file, in Node.js |
+| `toUint8Array()`, `toBuffer()`, `toBlob()` | Encoded bytes |
+| `toRaw({ format: 'rgba8' })` | Pixels: `data`, `width`, `height`, `stride` |
+
+EXIF, color profile and XMP are left out unless the chain has `keepExif()`, `keepIcc()` or
+`keepXmp()`. A photo with EXIF data can contain the place where it was taken.
+
+### Refuse files that are too large
+
+`limits` protects a server from files that would use too much memory. A picture over a pixel limit
+fails before its pixels are read, when its result or its metadata is requested.
+
+```ts
+import { createImageLibrary, ImageError } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const images = createImageLibrary([jpegCodec])
+try {
+  const photo = await images.open('galaxy.jpg', { limits: { maxPixels: 100_000 } })
+  await photo.resize({ width: 100 }).toFile('small.jpg')
+} catch (error) {
+  if (!(error instanceof ImageError)) throw error
+  console.log(error.code) // LIMIT_EXCEEDED
+}
+```
+
+| `code` | Cause |
+| --- | --- |
+| `UNSUPPORTED_FORMAT` | No codec in the library recognizes the file. |
+| `UNSUPPORTED_OPERATION` | The codec is missing for the output, or cannot do this step. |
+| `LIMIT_EXCEEDED` | A limit was reached. The message names it. |
+| `INVALID_INPUT` | An option has a wrong value. The message says which. |
+
+The defaults are 268,435,456 pixels, 256 MiB of input and 1 GiB of decoded data.
 
 ### Fit a file under a byte limit
 
