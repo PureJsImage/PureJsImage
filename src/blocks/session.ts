@@ -130,6 +130,8 @@ async function resultOf(
   throw invalidInput('table() needs a step that measures. Add objects or statistics.')
 }
 
+const untoldLine =
+  'The working memory had no room to find out what each step gave. Raise maxWorkingBytes to see it.'
 const readAgain = 'Read again. Ask for results together to read once.'
 
 const writtenLine = ({ mimeType, width, height, size }: WrittenFile) =>
@@ -191,7 +193,8 @@ export async function prepare(
   })
   const values = [result, ...step.automatic.map(({ value }) => value), ...(step.checks ?? [])]
   const lifetime = combineAbortSignals(signal, request.signal)
-  const facts = factsOf(trail, request.steps, values)
+  const partly = want.kind === 'look' && want.region !== undefined
+  const facts = factsOf(trail, request.steps, partly ? values : undefined)
   return {
     ...{ step, trail, values, facts },
     ...(lifetime ? { signal: lifetime } : {}),
@@ -203,7 +206,15 @@ type Prepared = Awaited<ReturnType<typeof prepare>>
 /** The answer, from what the engine made: the values of the request and then its facts. */
 export function answerOf(
   request: Pick<Wanted, 'steps' | 'open'>,
-  { step, trail, facts }: Pick<Prepared, 'step' | 'trail' | 'facts'>,
+  {
+    step,
+    trail,
+    facts,
+    untold,
+  }: Pick<Prepared, 'step' | 'trail' | 'facts'> & {
+    /** The facts had no room, so the report says that they are missing. */
+    readonly untold?: boolean
+  },
   [value, ...numbers]: readonly unknown[],
   { sources, main, band, again }: Job,
 ): Answer {
@@ -231,6 +242,7 @@ export function answerOf(
     more: [
       ...('output' in value ? [writtenLine(value)] : []),
       ...changes.map(({ message }) => message),
+      ...(untold ? [untoldLine] : []),
       ...(again ? [readAgain] : []),
     ],
   })
@@ -288,7 +300,12 @@ export async function runTogether(
           const { values, facts, ...program } = item.value
           const used = told ? facts : []
           return [
-            { ...program, facts: used, values: [...values, ...used.map(({ value }) => value)] },
+            {
+              ...program,
+              facts: used,
+              untold: used.length < facts.length,
+              values: [...values, ...used.map(({ value }) => value)],
+            },
           ]
         })
         const engine = new Engine(limit, { size: way.size, ...(after ? { after } : {}) })
