@@ -88,6 +88,13 @@ have focused fixture or benchmark coverage.
 - [x] Keep both a supported `cICP` signal and its fallback ICC profile with
   `keepIcc().png()`. Other outputs reject this combination.
 - [x] Convert 16-bit `iCCP` and `cHRM` plus `gAMA` samples to 16-bit sRGB like 8-bit samples; `keepIcc()` keeps the unconverted profile samples
+- [x] Apply `gAMA` as the PNG specification describes, with the same result for gray, RGB, palette,
+  8-bit and 16-bit samples. `cICP`, `iCCP` and `sRGB` take priority, in that order. `gAMA` alone
+  within 5% of 1/2.2 means sRGB, and the samples stay unchanged. Chrome and WebKit also do this.
+  Firefox ignores `gAMA`.
+- [x] Keep 16-bit samples and their `gAMA` value in PNG output, or in raw pixels with
+  `colorOutput: 'preserve'`.
+- [x] Ignore `cHRM` values that describe no color space. Allow a rounding error of 0.00001.
 - [x] Treat a full-range `cICP` chunk with unspecified (2) primaries and transfer as absent, so the other color chunks apply
 - [x] Read EXIF orientation 1–8 from `eXIf`. `autoOrient()` applies it to
   dimensions and pixels. `keepExif()` saves orientation 1 after correction.
