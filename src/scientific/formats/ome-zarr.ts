@@ -53,7 +53,7 @@ import {
   type ZarrStoreLimits,
 } from './zarr.ts'
 import { storageCounter } from '../plane-storage.ts'
-import { readZarrPlane, zarrPlaneStorage } from './zarr-plane.ts'
+import { readZarrPlane, zarrPlaneStorage } from '../../zarr/plane.ts'
 import { isZipBytes, openZarrZipStore } from '../../zarr/zip-store.ts'
 import { scientificResourceHints } from '../readers/shared.ts'
 

@@ -1,7 +1,7 @@
-import { throwIfAborted } from '../../abort.ts'
-import { type DecodeCounter, type RasterBlock, rasterSampleBytes } from '../../raster.ts'
-import { type ZarrArrayMetadata, type ZarrStore, zarrChunkShape } from '../../zarr/core.ts'
-import type { NormalizedScientificPlaneReadRequest, ScientificPlaneStorage } from '../dataset.ts'
+import { type AbortOptions, throwIfAborted } from '../abort.ts'
+import type { CropOptions } from '../pipeline.ts'
+import { type DecodeCounter, type RasterBlock, rasterSampleBytes } from '../raster.ts'
+import { type ZarrArrayMetadata, type ZarrStore, zarrChunkShape } from './core.ts'
 
 /** Array axes that a plane shows. */
 export interface ZarrPlaneAxes {
@@ -13,11 +13,11 @@ export interface ZarrPlaneAxes {
 export const zarrPlaneStorage = (
   array: ZarrArrayMetadata,
   { horizontal, vertical }: ZarrPlaneAxes,
-): ScientificPlaneStorage | undefined => {
+) => {
   const chunk = zarrChunkShape(array)
   const width = chunk[horizontal]
   const height = chunk[vertical]
-  return width && height ? { tile: [width, height], forward: false } : undefined
+  return width && height ? { tile: [width, height] as const, forward: false } : undefined
 }
 
 const transpose = (
@@ -43,7 +43,7 @@ export async function* readZarrPlane(
   array: ZarrArrayMetadata,
   { horizontal, vertical }: ZarrPlaneAxes,
   fixed: readonly number[],
-  plane: NormalizedScientificPlaneReadRequest,
+  plane: Readonly<CropOptions & AbortOptions>,
   limits: { readonly maxBytes: number; readonly rowsPerBlock: number },
   counter: DecodeCounter,
   signal = plane.signal,
