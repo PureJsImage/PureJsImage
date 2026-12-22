@@ -65,7 +65,11 @@ export interface ImageMetadata {
   sampleFormat?: 'unsigned-integer' | 'signed-integer' | 'floating-point'
   chromaSubsampling?: ChromaSubsampling
   codecProfile?: number
+  /** Pictures or animation frames in the file. */
   frames?: number
+  /** Extra pictures that the index of a JPEG lists after the main one, such as an
+   * Ultra HDR gain map. The `frame` option cannot select them. */
+  auxiliaryImages?: number
   components?: number
   channels?: number
   channelBitDepths?: readonly number[]

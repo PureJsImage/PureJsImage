@@ -1353,12 +1353,27 @@ describe('JPEG pixel pipeline', () => {
     const secondaryOffset = input.byteLength - gainMap.byteLength
 
     expect(input.subarray(secondaryOffset, secondaryOffset + 2)).toEqual(Uint8Array.of(0xff, 0xd8))
-    await expect((await Image.open(input)).metadata()).resolves.toMatchObject({
+    // Only the primary can be opened, so the gain map is not a frame.
+    const image = await Image.open(input)
+    await expect(image.metadata()).resolves.toMatchObject({
       format: 'jpeg',
       width: 17,
       height: 13,
-      frames: 2,
+      frames: 1,
+      auxiliaryImages: 1,
     })
+    await expect(Image.open(input, { frame: 1 })).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+    await expect((await Image.open(primary)).metadata()).resolves.not.toHaveProperty(
+      'auxiliaryImages',
+    )
+    // The written file has no second picture.
+    const written = image.jpeg()
+    await expect(written.metadata()).resolves.not.toHaveProperty('auxiliaryImages')
+    await expect(
+      (await Image.open(await written.toBuffer())).metadata(),
+    ).resolves.not.toHaveProperty('auxiliaryImages')
 
     const reference = PNG.sync.read(await (await Image.open(primary)).png().toBuffer())
     const output = PNG.sync.read(await (await Image.open(input)).png().toBuffer())
