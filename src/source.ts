@@ -64,8 +64,12 @@ export const isSessionManagedSource = (source: ImageSource): source is SessionMa
   sourceSessionEnd in source &&
   typeof source[sourceSessionEnd] === 'function'
 
-const hasStableSourceBuffers = (source: ImageSource): source is StableBufferSource =>
+export const hasStableSourceBuffers = (source: ImageSource): source is StableBufferSource =>
   stableSourceBuffers in source && source[stableSourceBuffers] === true
+
+/** For a wrapper that returns the buffers of the source that it reads. */
+export const sameSourceBuffers = (source: ImageSource): { [stableSourceBuffers]?: true } =>
+  hasStableSourceBuffers(source) ? { [stableSourceBuffers]: true } : {}
 
 export const withSourceSession = async <Result>(
   source: ImageSource,
@@ -189,11 +193,14 @@ export class BlobSource implements ImageSource {
 
 class ValidatedSource implements ImageSource {
   readonly size: number
+  readonly [stableSourceBuffers]: boolean
   readonly #source: ImageSource
 
   constructor(source: ImageSource) {
     this.#source = source
     this.size = source.size
+    // The checked buffer is the one of the given source.
+    this[stableSourceBuffers] = hasStableSourceBuffers(source)
   }
 
   [imageSourceIdentity](): Promise<SourceIdentity> {
