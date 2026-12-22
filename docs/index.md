@@ -34,6 +34,7 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - compare(with size): Find out how two images of the same place differ.
 - expect(rows marked): Fail when a result is not as expected, so that a saved program can check new files.
 - table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
+- folderSink(path), zarrStore(view): OME-Zarr in a folder, or calculated chunk by chunk. purejsimage/blocks.
 
 ## Inspect
 

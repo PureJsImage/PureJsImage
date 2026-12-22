@@ -1,5 +1,7 @@
 import type { SinkOptions } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
+import { directoryEntries } from '../writers/directory.ts'
+import type { EntrySink } from '../writers/entries.ts'
 import { browserHost } from './browser-host.ts'
 import { createConvert } from './convert.ts'
 import type { ConvertRecipe } from './recipe.ts'
@@ -57,3 +59,6 @@ export function explainConvert(
 ): Promise<ConvertPlan> {
   return entry.explainConvert(input, recipe, options)
 }
+
+/** An empty folder that a person chose, for an `ome-zarr` output. Pass it as `sink`. */
+export const folderSink = (folder: FileSystemDirectoryHandle): EntrySink => directoryEntries(folder)

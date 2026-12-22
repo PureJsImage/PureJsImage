@@ -5,6 +5,7 @@ import * as compareBlock from './blocks/compare/kernel.ts'
 import * as componentBlock from './blocks/component/kernel.ts'
 import * as customBlock from './blocks/custom/kernel.ts'
 import * as described from './blocks/described.ts'
+import * as everyPlane from './blocks/every-plane.ts'
 import * as expectBlock from './blocks/expect/kernel.ts'
 import * as fillHolesBlock from './blocks/fillHoles/kernel.ts'
 import * as flipBlock from './blocks/flip/kernel.ts'
@@ -70,8 +71,10 @@ import * as openFile from './view/open-file.ts'
 import * as trace from './view/trace.ts'
 import * as view from './view/view.ts'
 import * as cog from './writers/cog.ts'
+import * as entries from './writers/entries.ts'
 import * as npy from './writers/npy.ts'
 import * as omeTiff from './writers/ome-tiff.ts'
+import * as omeZarr from './writers/ome-zarr.ts'
 import * as tiff from './writers/tiff.ts'
 
 /**
@@ -86,6 +89,7 @@ export const parts: readonly object[] = [
   componentBlock,
   customBlock,
   described,
+  everyPlane,
   expectBlock,
   fillHolesBlock,
   flipBlock,
@@ -151,7 +155,9 @@ export const parts: readonly object[] = [
   trace,
   view,
   cog,
+  entries,
   npy,
   omeTiff,
+  omeZarr,
   tiff,
 ]

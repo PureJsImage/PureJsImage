@@ -114,4 +114,6 @@ export interface EngineValue<T = unknown> {
    */
   readonly summary?: boolean
   begin(needs: readonly unknown[], grow: (bytes: number) => void): Scan<T>
+  /** Called when nobody needs the finished value any more, also after a failure. */
+  drop?(made: T): void
 }

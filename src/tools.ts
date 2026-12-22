@@ -18,6 +18,7 @@ import * as disk from './view/browser-disk.ts'
 export * from './blocks/public.ts'
 export * from './convert/public.ts'
 export type { FileReader } from './inspect/given-formats.ts'
+export { directoryEntries as folderSink } from './writers/directory.ts'
 
 // Without a use, a bundler leaves the parts out and asks for them later.
 const used = new WeakMap<object, readonly object[]>()

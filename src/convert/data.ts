@@ -10,13 +10,14 @@ import { blocks, checkProgram, type ProgramStep } from '../blocks/check.ts'
 import { OpenChoiceError } from '../blocks/choice.ts'
 import { pictureChanges } from '../blocks/results/changes.ts'
 import { Picture } from '../blocks/results/picture.ts'
+import { mimeTypeOf } from '../blocks/results/samples.ts'
 import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/session.ts'
-import type { SourceOptions } from '../blocks/source.ts'
-import { planeChoice, usesCodec } from '../blocks/source.ts'
+import { planeChoice, type SourceOptions, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
+import { axisKey } from '../inspect/describe.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
@@ -30,6 +31,8 @@ import {
   resolveScientificAxisAtResolutionLevel,
 } from '../scientific/dataset.ts'
 import type { ImageSink } from '../sink.ts'
+import type { EntrySink } from '../writers/entries.ts'
+import { sampleBytes } from '../writers/tiles.ts'
 import {
   encodingFor,
   encodings,
@@ -46,6 +49,7 @@ import {
   dimensions,
   extraPictures,
   formatName,
+  framesChange,
   limitChanges,
   metadataChanges,
 } from './report.ts'
@@ -67,13 +71,10 @@ export interface DataRequest extends AbortOptions {
   readonly platform: FormatPlatform
   readonly codecs: readonly ImageCodec[]
   /** Write the file here and return no bytes. */
-  readonly sink?: ImageSink
+  readonly sink?: ImageSink | EntrySink
 }
 
 type Output = ConvertFacts & { readonly bytes?: Uint8Array }
-
-const valueType = (format: 'tiff' | 'cog' | 'npy') =>
-  format === 'npy' ? 'application/octet-stream' : 'image/tiff'
 
 const background = ({ background }: ConvertRecipe): Background =>
   `#${background?.slice(1) ?? 'ffffff'}`
@@ -87,6 +88,8 @@ interface Place {
   readonly open: SourceOptions
   /** All pixels, when the image is known before it is opened. */
   readonly full?: Box
+  /** How many planes go into the output, when it is a stack. */
+  readonly planes?: number
   /** A smaller copy in the file that has enough pixels for the output. */
   readonly level?: Level
   /** What becomes black and white when the recipe does not say it. Not for colors. */
@@ -173,7 +176,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     ...(region ? { region } : {}),
   }
   const abort = signal ? { signal } : {}
-  const { select } = planeChoice(open)
+  const { select, all } = planeChoice(open)
   const photo = usesCodec(session, select)
   if (photo) {
     if (dataset)
@@ -186,6 +189,8 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         : metadata
     const { orientation } = page
     const { width, height } = photoGeometry(page)
+    // The pages of a TIFF are planes of its reader, which counts them.
+    const frames = opened.kind === 'image' && !opened.native ? (metadata.frames ?? 1) : 1
     const gray = isGray(metadata) || component !== undefined
     return {
       open,
@@ -193,6 +198,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
       full: { width, height },
       changes: [
         ...(orientation !== undefined && orientation > 1 ? [turnedChange(orientation)] : []),
+        ...(frames > 1 ? [framesChange(frames, frame ?? 0)] : []),
         ...extraPictures(metadata),
         ...metadataChanges(await heldMetadata(codec, source, limits, frame ?? 0, signal)),
       ],
@@ -219,6 +225,14 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   return {
     open: { ...open, ...(level ? { level: level.level } : {}) },
     full: { width, height },
+    ...(all.length && !kind
+      ? {
+          planes: descriptor.axes.reduce(
+            (count, axis, i) => count * (all.includes(axisKey(axis, i)) ? axis.length : 1),
+            1,
+          ),
+        }
+      : {}),
     ...(level ? { level } : {}),
     ...(measured ? { measured } : {}),
     ...((show === 'range' || measured) && !color
@@ -414,6 +428,7 @@ interface Made {
   readonly length: number
   readonly bytes?: Uint8Array
   readonly size: Box
+  readonly planes?: number
   readonly output: OutputOptions
   readonly changes: readonly Change[]
 }
@@ -434,7 +449,7 @@ function sourceLines({ place, fit, request: { recipe, note } }: Job) {
 
 function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, made: Made): Output {
   const { request, place, fit } = job
-  const { mimeType, length, bytes, size, output } = made
+  const { mimeType, length, bytes, size, planes, output } = made
   const { width, height } = size
   const { format = 'png', quality, lossless } = output
   const changes = [...request.changes, ...place.changes, ...made.changes]
@@ -450,7 +465,7 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
     exact: answer.exact,
     changes,
     report: [
-      `${formatName(format)}, ${dimensions(size)} pixels, ${count(length)} bytes${
+      `${formatName(format)}, ${dimensions(size)} pixels${planes ? `, ${count(planes)} planes` : ''}, ${count(length)} bytes${
         quality === undefined ? '' : `, quality ${quality}`
       }${lossless ? ', lossless' : ''}.`,
       ...sourceLines(job),
@@ -466,6 +481,8 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
   const { recipe, sink, codecs, platform, signal } = request
   const { value } = answer
   if (!(value instanceof Picture)) throw invalidInput('There is no picture')
+  if (sink && 'put' in sink)
+    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file, so use a file sink.')
   const planned = { width: value.width, height: value.height }
   const nameOf = ({ width, height }: Box) => `${width} x ${height}`
   const made = new Map([[nameOf(planned), { job, answer, picture: value }]])
@@ -575,12 +592,14 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
     ? { ...output, ...(isPictureFormat(format) ? first : { format }) }
     : outputOf(recipe)
   const changes = [...request.changes, ...place.changes]
-  const { full = input.image, level } = place
+  const { full = input.image, level, planes } = place
   const region = recipe.region ?? { x: 0, y: 0, width: full.width, height: full.height }
-  const channels = Math.min(4, input.components.length)
+  const pictures = !format || isPictureFormat(format)
+  const { channels, type } = input.image
+  const pixelBytes = pictures ? Math.min(4, channels) : channels * sampleBytes(type)
   return {
     ...(format
-      ? { mimeType: isPictureFormat(format) ? mimeTypes[format] : valueType(format) }
+      ? { mimeType: isPictureFormat(format) ? mimeTypes[format] : mimeTypeOf(format) }
       : {}),
     width: size.width,
     height: size.height,
@@ -590,7 +609,7 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
     exact: !size.resize && !level,
     changes,
     report: [
-      `${format ? formatName(format) : 'The format depends on the pixels'}, ${dimensions(size)} pixels.`,
+      `${format ? formatName(format) : 'The format depends on the pixels'}, ${dimensions(size)} pixels${planes ? `, ${count(planes)} planes` : ''}.`,
       ...sourceLines(job),
       ...changes.map(({ message }) => message),
     ].join('\n'),
@@ -601,7 +620,7 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
     },
     memory: {
       decoderBytes: cost.runs[0]?.plan.peakBytes ?? null,
-      outputPixelBytes: size.width * size.height * channels,
+      outputPixelBytes: size.width * size.height * pixelBytes * (planes ?? 1),
       wholePicture: job.wanted.want.kind === 'picture',
     },
   }

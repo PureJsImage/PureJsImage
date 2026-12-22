@@ -1,6 +1,7 @@
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
+import type { EntrySink } from '../writers/entries.ts'
 import type { Chain, Opening } from './chain.ts'
 import { createEntry, type OpenOptions, type RunOptions } from './entry.ts'
 import type { ManyInput, ManyOptions } from './many/run.ts'
@@ -34,6 +35,21 @@ export const run: (
   program: Program,
   options?: RunOptions<ImageInput | URL>,
 ) => Opening = entry.run
+
+/** An empty folder that a person chose, for an `ome-zarr` output. Pass it as `sink`. */
+export function folderSink(folder: FileSystemDirectoryHandle): EntrySink {
+  let made: Promise<EntrySink> | undefined
+  // The first page of an app does not need this code.
+  const load = () => {
+    made ??= import('../writers/directory.ts').then((module) => module.directoryEntries(folder))
+    return made
+  }
+  return {
+    put: async (name, bytes) => (await load()).put(name, bytes),
+    close: async () => (await load()).close(),
+    abort: async (reason) => (await load()).abort(reason),
+  }
+}
 
 /**
  * Run one program, or the steps of a chain, over many files. The tables of all files become one,

@@ -15,12 +15,13 @@ import {
   isPictureFormat,
 } from '../../convert/recipe.ts'
 import type { EngineValue } from '../../engine/types.ts'
-import { ImageError, limitExceeded } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
 import { createImageLibraryForPlatform } from '../../image-core.ts'
 import type { FormatPlatform } from '../../inspect/formats.ts'
 import type { PixelBlock } from '../../pixel.ts'
 import type { Change, OutputOptions, PictureFormat } from '../../programs/types.ts'
 import type { ImageSink } from '../../sink.ts'
+import type { EntrySink } from '../../writers/entries.ts'
 import { type Context, given, ownValue, type Step } from '../step.ts'
 import { pictureChanges } from './changes.ts'
 import { numberOf, onceOnly } from './once.ts'
@@ -28,7 +29,7 @@ import { type Drawing, drawingOf, Painting } from './picture.ts'
 
 export interface FileRequest extends OutputOptions {
   /** Write the file here. The result then has no bytes. */
-  readonly sink?: ImageSink
+  readonly sink?: ImageSink | EntrySink
   /** Encoders to use before the built-in ones. */
   readonly codecs?: readonly ImageCodec[]
 }
@@ -40,6 +41,8 @@ export interface WrittenFile {
   readonly mimeType: string
   readonly width: number
   readonly height: number
+  /** Planes of a stack. */
+  readonly planes?: number
   readonly quality?: number
   /** With every default and every measured value. The same options give the same file again. */
   readonly output: OutputOptions
@@ -190,6 +193,8 @@ export async function fileOf(
     const { samplesOf } = await import('./samples.ts')
     return samplesOf(context, step, format, sink, platform)
   }
+  if (sink && 'put' in sink)
+    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file.')
   const open = onceOnly(sink)
   const deep = format === 'png' || (recipe.accept?.length === 1 && recipe.accept[0] === 'png')
   const drawing = await drawingOf(context, step, { ...recipe, deep })

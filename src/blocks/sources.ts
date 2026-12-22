@@ -299,7 +299,7 @@ export class SourceSet implements Sources {
       const source = await this.another(opening, {}, inside)
       this.#sessions.add(session)
       const { image, planes } = source.step(1)
-      const pixels = `${image.key} ${planes?.axis ?? ''}`
+      const pixels = `${image.key} ${planes?.axes.join() ?? ''}`
       const known = this.#byPixels.get(pixels)
       if (known) await source.close()
       else this.#byPixels.set(pixels, source)

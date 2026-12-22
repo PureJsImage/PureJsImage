@@ -36,7 +36,7 @@ function runOf({ passes, work, repeated, peakBytes }: Plan, outputs: string[], k
   const total = (name: 'tiles' | 'starts') => stored.reduce((sum, item) => sum + item[name], 0)
   return {
     outputs,
-    passes: passes.map(madeBy).filter((names) => names.length),
+    passes: passes.filter(({ scans }) => scans.length).map(madeBy),
     ...(known ? { decoderStarts: total('starts'), storedTiles: total('tiles') } : {}),
     repeatedPixels: repeated,
     workingBytes: peakBytes,
@@ -45,9 +45,19 @@ function runOf({ passes, work, repeated, peakBytes }: Plan, outputs: string[], k
 
 function textOf(run: PlannedRun, several: boolean) {
   const { outputs, passes, decoderStarts, storedTiles, repeatedPixels, workingBytes } = run
+  // Every plane of a stack is a pass of its own.
+  const same: { first: number; last: number; text: string }[] = []
+  for (const [i, names] of passes.entries()) {
+    const text = names.join(', ')
+    const before = same.at(-1)
+    if (before?.text === text) before.last = i + 1
+    else same.push({ first: i + 1, last: i + 1, text })
+  }
   return [
     ...(several ? [`For ${outputs.join(', ')}:`] : []),
-    ...passes.map((names, i) => `Pass ${i + 1}: ${names.join(', ')}`),
+    ...same.map(({ first, last, text }) =>
+      first === last ? `Pass ${first}: ${text}` : `Pass ${first} to ${last}: ${text}`,
+    ),
     [
       decoderStarts === undefined
         ? 'Decoding is not known, because the reader does not say how the file is stored.'

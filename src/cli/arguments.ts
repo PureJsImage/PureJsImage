@@ -47,7 +47,16 @@ export function nearest(name: string, names: readonly string[]): string | undefi
   return best?.known
 }
 
-function problemWith(command: string, args: string[], options: Flags, accepted: readonly string[]) {
+/** Words for a flag that this command does not have, when the nearest name is not enough. */
+export type Hint = (name: string, value: string) => string | undefined
+
+function problemWith(
+  command: string,
+  args: string[],
+  options: Flags,
+  accepted: readonly string[],
+  hint?: Hint,
+) {
   const { tokens = [] } = parseArgs({
     ...{ args, options },
     strict: false,
@@ -57,12 +66,14 @@ function problemWith(command: string, args: string[], options: Flags, accepted: 
   const page = `Use purejsimage ${command}${command ? ' ' : ''}--help for the flags.`
   for (const token of tokens) {
     if (token.kind !== 'option') continue
-    const { name, rawName, value } = token
+    const { name, rawName, value, index } = token
     const option = Object.hasOwn(options, name) ? options[name] : undefined
     if (name === 'help' || name === 'h') return `Use purejsimage ${command} --help on its own.`
     if (!option) {
       const known = nearest(name, accepted)
-      return `Unknown flag ${rawName}. ${known ? `Did you mean --${known}?` : page}`
+      const next = args[index + 1] ?? ''
+      const better = hint?.(name, value ?? (next.startsWith('-') ? '' : next))
+      return `Unknown flag ${rawName}. ${better ?? (known ? `Did you mean --${known}?` : page)}`
     }
     if (option.type === 'string' && (!value || (!token.inlineValue && value.startsWith('-'))))
       return `${rawName} needs a value.`
@@ -77,11 +88,12 @@ export function commandArguments<const O extends Flags>(
   args: string[],
   options: O,
   accepted: readonly string[] = Object.keys(options),
+  hint?: Hint,
 ) {
   try {
     return parseArgs<Settings<O>>({ args, options, allowPositionals: true, tokens: true })
   } catch {
-    throw invalidInput(problemWith(command, args, options, accepted))
+    throw invalidInput(problemWith(command, args, options, accepted, hint))
   }
 }
 

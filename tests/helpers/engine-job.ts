@@ -52,13 +52,14 @@ const codes = new Map<string, string>([
   ['BigInt64Array', '<i8'],
 ])
 
-/** An NPY file with rows of `width` numbers. Its axes are named axis1 and axis0. */
+/** An NPY file with rows of `width` numbers, or of a whole shape. Its axes are named axis1 and axis0. */
 export function npyFile(
-  width: number,
+  width: number | readonly number[],
   values: Float64Array | Float32Array | Uint8Array | Uint16Array | Int16Array | BigInt64Array,
 ) {
   const type = codes.get(values.constructor.name)
-  const text = `{'descr': '${type}', 'fortran_order': False, 'shape': (${values.length / width}, ${width}), }`
+  const shape = typeof width === 'number' ? [values.length / width, width] : width
+  const text = `{'descr': '${type}', 'fortran_order': False, 'shape': (${shape.join(', ')}), }`
   const head = Buffer.from(`\x93NUMPY\x01\x00\x00\x00${text.padEnd(117)}\n`, 'latin1')
   head.writeUInt16LE(118, 8)
   const { buffer, byteOffset, byteLength } = values
