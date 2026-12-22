@@ -41,22 +41,41 @@ export function factsOf(
   const [start] = trail
   const measures = steps.some(({ definition: { table, gives } }) => table || gives === 'mask')
   const opened = start && measures ? read.area(start.image) : undefined
-  const quality = start && opened && sampleQuality(at(0), start, opened)
+  const quality =
+    start &&
+    opened &&
+    sampleQuality(at(0), start, opened, {
+      share: last?.image.kind === 'mask',
+      gray: Boolean(last?.advice?.some(({ kind }) => kind === 'gray')),
+    })
   if (quality) facts.push({ step: 0, value: quality })
   for (let step = 1; step < trail.length; step++) {
     const before = trail[step - 1]
     const after = trail[step]
     if (!before || !after) continue
-    const { image, layout, runs, table } = after
+    const { image, layout, runs, table, found } = after
     const context = at(step)
     const add = (value: EngineValue<Finding>) => facts.push({ step, value })
     const area = read.area(image)
     if (image.kind === 'mask' && image !== before.image && area)
-      add(markedShare(context, after, area, part !== undefined))
+      add(
+        markedShare(
+          context,
+          after,
+          area,
+          part !== undefined,
+          // Objects cover less than half of nearly every image. A share can be large and right.
+          steps.slice(step).some(({ definition: { gives } }) => gives === 'labels') ? 0.5 : 0.6,
+        ),
+      )
     if (!table || table === before.table) continue
     if (runs && image.kind === 'labels') {
-      if (!part || read.makes(runs)) add(objectSizes(context, layout, runs))
+      const apart =
+        start?.image.kind === 'labels' ||
+        steps.slice(0, step).some(({ block }) => block === 'split')
+      if (!part || read.makes(runs)) add(objectSizes(context, layout, runs, table, apart))
     } else if (!part || read.makes(table)) add(rowNumbers(context, table))
+    if (found && found !== before.found && (!part || read.makes(table))) add(found)
   }
   return facts
 }

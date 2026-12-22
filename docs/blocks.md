@@ -9,40 +9,41 @@ import { writeFile } from 'node:fs/promises'
 import { openImage } from 'purejsimage'
 
 const image = openImage('galaxy.jpg')
-const spots = image.blur({ sigma: 1 }).threshold({ above: 200 }).objects()
+const bright = image.blur({ sigma: 1 }).threshold({ above: 200 }).objects()
+const spots = bright.keep({ area: { min: 20 } })
 
 const [table, picture, steps] = await Promise.all([
   spots.table(),
   spots.outline().file({ format: 'jpeg', quality: 85 }),
   spots.outline().look(),
 ])
-console.log(table.rowCount) // 7
+console.log(table.rowCount) // 2
 console.log(table.row(0)) // { label: 1, x: 580, y: 134, width: 28, height: 25, ... }
 console.log(table.report)
 await writeFile('spots.jpg', picture.bytes)
 await writeFile('steps.png', steps.bytes)
 ```
 
-The sample is the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg).
-`steps.png` shows every step side by side. A wrong threshold is easy to see there and hard to see
-in a count. In a browser, `openImage` takes a `File`, `Blob`, `Uint8Array` or `URL` instead of a
+Download the [galaxy photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg).
+The two objects are the cores of its two galaxies. `steps.png` has a picture of every step, where a
+wrong threshold is easy to see. In a browser, pass a `File`, `Blob`, `Uint8Array` or `URL`, not a
 path.
 
 ## Read the file once
 
-Ask for results together, as above, and the file is read once for all of them. Requests made in the
-same turn of the event loop share their steps and their reads. One `await` after another opens and
-reads the file again each time. When such a second read takes over a second, the report says so.
+Ask for results together, as above, and the file is read once. Requests made in the same turn of the
+event loop share their steps and reads. One `await` after another reads the file again each time.
+When such a second read takes over a second, the report says so.
 
 A chain never changes. Each step returns a new chain and reads no pixels, so `image` above can start
 several chains.
 
-`openImage` returns at once. An unknown option, block or parameter throws right there. A missing
-file or a wrong selection is reported by the first result. To find that out earlier, write
-`await openImage(file)`. It opens the file and gives a chain with the same methods.
+`openImage` returns at once. An unknown option, block or parameter throws right there. The first
+result reports a missing file or a wrong selection. To find that out earlier, write
+`await openImage(file)`. It gives a chain with the same methods.
 
 If one of several results needs more memory than allowed, only that one fails. `close()` stops all
-work that is still running for the image.
+work for the image.
 
 ## Choose what to open
 
@@ -57,11 +58,10 @@ console.log((await band.statistics().table()).row(0).mean) // 23.5
 ```
 
 `kind` says what the samples are when the file does not: `color`, `values`, `mask` or `labels`.
-Use `labels` for a file whose numbers are object numbers or classes. Its objects can be measured
-without a threshold.
+Use `labels` for a file of object numbers or classes. Its objects need no threshold.
 
 When a file holds several images and none is chosen, the first result fails. The error lists them in
-`choices`, and `suggested` holds a program with one of them that would run.
+`choices`, and `suggested` is a program that would run.
 
 ## Blocks
 
@@ -81,15 +81,15 @@ an example for each block. It also lists names from other tools in `otherNames`,
 `region`. A call to such a name fails with the right one.
 
 Blocks that work on one value per pixel use the gray of a color image, unless `component` picks one.
-The report says so. In the galaxy photo, gray gives 7 spots and
+The report says so. Without `keep`, gray gives 7 spots here and
 [blue gives 20](block-reference.md#colors-and-other-values-per-pixel).
 
 ## Results
 
 | Call | What you get |
 | --- | --- |
-| `table()` | The rows of the last step that measures, such as `objects`, with units for each column. |
-| `file({ format, quality, maxBytes })` | A picture. PNG unless `format` or `accept` says otherwise. `maxBytes` lowers the JPEG or WebP quality until the file fits, and fails when it cannot. With `sink`, the file goes there and the result has no `bytes`. |
+| `table()` | The rows of the last step that measures, with a unit for each column. |
+| `file({ format, quality, maxBytes })` | A picture. PNG unless `format` or `accept` says otherwise. `maxBytes` lowers the JPEG or WebP quality until the file fits, or fails. With `sink`, the file goes there and the result has no `bytes`. |
 | `pixels()` | The exact samples in one typed array. |
 | `look()` | One PNG with a small labelled picture of every step. |
 | `results({ name: { from, format } })` | Several files from one read, by name. Tables are written as `csv` or `json`. |
@@ -123,20 +123,24 @@ you pass `range: [black, white]`.
 
 ## Check a result
 
-Read the report before you trust a count:
+Read the report before you trust a count. Without `keep`:
+
+```js continued
+console.log((await bright.table()).report)
+```
 
 ```text printed
 Input 696 x 472 color image. Read at full size.
 1 blur sigma 1
 2 threshold above 200: 0.5% marked
 3 objects: 7 found. Median 5 px. The largest holds 74.6% of the marked area.
+Step 1 (blur) read the colors as gray. Set "component" to use red (0), green (1) or blue (2).
 CHECK 57.1% of the objects are under 10 px. This is usually noise. Blur first, or use keep.
 CHECK One object holds 74.6% of the marked area. It may be background or several touching objects.
-CHECK Step 1 (blur) read the colors as gray. Set "component" to use red (0), green (1) or blue (2).
 ```
 
-`CHECK` names something that is often a mistake. Here the large object is the core of the galaxy,
-so it is right.
+[`CHECK`](block-reference.md#check-lines) names a likely mistake. `keep` removes the noise. The
+large object is right: it is the core of a galaxy.
 
 `look()` numbers up to 60 objects with their `label` in the table. No side is longer than 1,568
 pixels, so a model can read the picture without shrinking it. For a closer view, show one step, one
@@ -146,7 +150,7 @@ place or both:
 const { x, y } = table.row(0)
 const close = await spots
   .outline()
-  .look({ step: 4, region: { x: x - 20, y: y - 20, width: 64, height: 64 } })
+  .look({ step: 5, region: { x: x - 20, y: y - 20, width: 64, height: 64 } })
 await writeFile('close.png', close.bytes)
 ```
 
@@ -169,7 +173,7 @@ Areas and positions also come in the unit of the file when both axes have the sa
 import { run } from 'purejsimage'
 
 const text = JSON.stringify(spots)
-console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 7
+console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 2
 ```
 
 The program holds the choices from `openImage`, the steps and the library version:
@@ -178,11 +182,16 @@ The program holds the choices from `openImage`, the steps and the library versio
 {
   "version": 1,
   "library": "0.28.0",
-  "steps": [{ "blur": { "sigma": 1 } }, { "threshold": { "above": 200 } }, { "objects": {} }]
+  "steps": [
+    { "blur": { "sigma": 1 } },
+    { "threshold": { "above": 200 } },
+    { "objects": {} },
+    { "keep": { "area": { "min": 20 } } }
+  ]
 }
 ```
 
-A program can also have `outputs`, in the form that `results()` takes. `run(file, program).results()`
+A program can have `outputs`, in the form that `results()` takes. `run(file, program).results()`
 writes them.
 
 `run` checks every block, parameter and name before it opens the file. File names, companions and
@@ -224,19 +233,18 @@ The error is a `StepError` with `step` and `block`. Step 0 is the file.
 ## Memory
 
 `limits.maxWorkingBytes` defaults to 512 MiB and can go up to 1 GiB. It covers the tiles, the
-decoded rows, the tables of a step and the output. The whole job is planned before any pixels are
+decoded rows, the tables of a step and the output. The job is planned before any pixels are
 read. A result that does not fit is refused, and the message says what it needs:
 
 ```text
 This job does not fit into 1 MiB of working memory. The tiles of one step do not fit. Choose a smaller part of the image or allow about 4 MiB with maxWorkingBytes in "limits".
 ```
 
-More memory never makes a job fail. It only saves reads. `explain()` shows the
-plan.
+More memory never makes a job fail. It only saves reads. `explain()` shows the plan.
 
-- A photo is decoded once from top to bottom for each pass. Only a band of rows is kept. A photo
-  that is stored sideways or upside down needs more rows, up to the whole picture.
+- A photo is decoded from top to bottom for each pass, and only a band of rows is kept. One that is
+  stored sideways or upside down needs more rows, up to the whole picture.
 - A tiled or uncompressed scientific file reads the parts it needs. A file that stores its image as
   one compressed part is decoded whole.
 - `pixels()`, and `file()` with `maxBytes`, hold the complete result.
-- The process uses more than this limit, for decoders, the encoder and JavaScript itself.
+- Decoders, the encoder and JavaScript itself use memory beyond this limit.

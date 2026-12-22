@@ -20,21 +20,22 @@ console.log((await inspect('galaxy.jpg')).status) // open
 const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes: 20_000 })
 await writeFile('small.webp', small.bytes)
 
-const spots = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 }).objects()
+const bright = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 })
+const spots = bright.objects().keep({ area: { min: 20 } })
 const [table, steps] = await Promise.all([spots.table(), spots.outline().look()])
-console.log(table.rowCount) // 7
+console.log(table.rowCount) // 2
 console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
 Shell: `npx purejsimage inspect FILE`, `npx purejsimage convert FILE NEW.webp --width 480`.
 
-- Ask for results together, as above, to read the file once.
+- Ask for results together: one read.
 - A browser takes a File, Blob, Uint8Array or URL, not a path.
 - `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF,
   COG and NPY keep measured values.
-- `inspect` reports a problem in `status` and `message` instead of throwing.
+- `inspect` reports problems in `status` and `message`, not as errors.
 - `look()` shows every step, and `CHECK` lines in `report` name likely mistakes.
 - Previews change colors. Exact numbers come from `table()`, `readPoint()` and `extract()`.
 
-`docs/index.md` has one line per block, option and format, made for `grep`.
+`docs/index.md` has one line per block, option and format. Use `grep`.
