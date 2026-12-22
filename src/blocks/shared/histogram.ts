@@ -152,18 +152,21 @@ export function otsu(histogram: Histogram, below: boolean) {
   return level
 }
 
-/** Percentiles 1 and 99, as black and white. */
-export function displayRange({ counts, sums, total }: Histogram): Range {
-  const at = (percent: number) => {
-    const rank = Math.round((percent / 100) * (total - 1))
-    let count = 0
-    for (let i = 0; i < bins; i++) {
-      const here = counts[i] ?? 0
-      count += here
-      if (here && count > rank) return (sums[i] ?? 0) / here
-    }
-    return 0
+/** The mean of the bin that holds a percentile. */
+export function percentile({ counts, sums, total }: Histogram, percent: number) {
+  const rank = Math.round((percent / 100) * (total - 1))
+  let count = 0
+  for (let i = 0; i < bins; i++) {
+    const here = counts[i] ?? 0
+    count += here
+    if (here && count > rank) return (sums[i] ?? 0) / here
   }
+  return 0
+}
+
+/** Percentiles 1 and 99, as black and white. */
+export function displayRange(histogram: Histogram): Range {
+  const at = (percent: number) => percentile(histogram, percent)
   const pairs: readonly Range[] = [
     [at(1), at(99)],
     [at(0), at(100)],

@@ -62,6 +62,8 @@ export function readBy(values: readonly EngineValue[]) {
   }
 }
 
+export type Reads = ReturnType<typeof readBy>
+
 export const isWhole = ({ width, height }: EngineImage, part: Area) =>
   part.width === width && part.height === height
 

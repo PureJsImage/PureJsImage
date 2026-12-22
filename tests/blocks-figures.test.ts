@@ -137,6 +137,22 @@ describe('matchColor', () => {
     expect(gone).toBeNaN()
   })
 
+  it('gives a far sample its exact value, and says how far the others can be off', async () => {
+    const steps = [{ calculate: { formula: 'image * 2' } }, { matchColor: { with: 'source' } }]
+    const far = npy(
+      300,
+      Float32Array.from({ length: 300 }, (_, i) => (i < 299 ? i / 10 : 1e7)),
+    )
+    const { data, report } = await pixels(far, steps)
+    expect(data[299]).toBe(1e7)
+    // All others share one bin, which is 256 wide in the other image.
+    const off = /new values of 300 samples are estimates and can be off by up to (\S+)\. /u
+    const bound = Number(off.exec(report)?.[1])
+    expect(bound).toBeGreaterThan(29)
+    expect(bound).toBeLessThan(600)
+    expect((await pixels(light, steps)).report).not.toContain('estimates')
+  })
+
   it('says what to do when one image has colors and the other one has not', async () => {
     const file = join(import.meta.dirname, 'fixtures/program-checks/page-before.png')
     const steps = [{ component: { index: 0 } }, { matchColor: { with: 'source' } }]

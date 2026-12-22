@@ -17,6 +17,7 @@ import type {
   ScientificComponentKind,
 } from '../scientific/dataset.ts'
 import { type Inside, stepFailure } from './definitions.ts'
+import type { Finding, Reads } from './shared/findings.ts'
 import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
 import type { Table } from './table.ts'
@@ -72,6 +73,13 @@ export interface Automatic {
   readonly within?: readonly (string | number)[]
 }
 
+/** Something that a step finds in its pixels, for its line in the report. */
+export interface Found {
+  readonly step: number
+  /** Nothing when the result does not read what this needs. */
+  readonly value: (reads: Reads) => EngineValue<Finding> | undefined
+}
+
 /** What one step gives to the next one: an image, and what is known about it. */
 export interface Step {
   readonly image: EngineImage
@@ -98,6 +106,7 @@ export interface Step {
   /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */
   readonly southFirst?: true
   readonly automatic: readonly Automatic[]
+  readonly found?: readonly Found[]
   /** Conditions of every result. Each gives `Unmet` when it does not hold. */
   readonly checks?: readonly EngineValue<Unmet | undefined>[]
   /** Every plane of one axis, opened with `at: { z: 'all' }`. Only a block with `planes` takes it. */
@@ -110,7 +119,16 @@ export interface Step {
 
 /** A `CHECK` line of the report. */
 export interface Advice {
-  readonly kind: 'plane' | 'empty' | 'small' | 'large' | 'marked' | 'clipped' | 'gray' | 'missing'
+  readonly kind:
+    | 'plane'
+    | 'empty'
+    | 'small'
+    | 'large'
+    | 'marked'
+    | 'clipped'
+    | 'gray'
+    | 'missing'
+    | 'rough'
   readonly text: string
 }
 

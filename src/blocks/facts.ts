@@ -53,5 +53,9 @@ export function factsOf(
       if (read.makes(runs)) add(objectSizes(context, layout, runs))
     } else if (read.makes(table)) add(rowNumbers(context, table))
   }
+  for (const { step, value } of trail.at(-1)?.found ?? []) {
+    const made = value(read)
+    if (made) facts.push({ step, value: made })
+  }
   return facts
 }
