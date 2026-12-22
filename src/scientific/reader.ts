@@ -25,8 +25,11 @@ import type {
   ScientificSeriesReadRequest,
 } from './dataset.ts'
 import { normalizeScientificMetadataObject } from './dataset.ts'
+import { normalizeScientificRelativeName, requiredString } from './input-values.ts'
 import { sameStorage } from './plane-storage.ts'
 import { packedSpectra, spectralStorage } from './spectra-source.ts'
+
+export { normalizeScientificRelativeName } from './input-values.ts'
 
 /** One named input resource used by a scientific reader. */
 export interface ScientificResource {
@@ -333,13 +336,6 @@ interface RegisteredReader {
   readonly implementation: ScientificReader
 }
 
-const requiredString = (value: unknown, label: string): string => {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw invalidInput(`${label} must be a non-empty string`)
-  }
-  return value
-}
-
 const optionalString = (value: unknown, label: string): string | undefined =>
   value === undefined ? undefined : requiredString(value, label)
 
@@ -418,25 +414,6 @@ const normalizeResource = (value: ScientificResource, label: string): Scientific
     ...(name === undefined ? {} : { name }),
     ...(mediaType === undefined ? {} : { mediaType: mediaType.toLowerCase() }),
   })
-}
-
-/** Reject absolute, backslash, empty-segment, and traversal-like companion names. */
-export const normalizeScientificRelativeName = (value: unknown): string => {
-  const name = requiredString(value, 'Scientific companion relative name').normalize('NFC')
-  if (
-    name.startsWith('/') ||
-    name.endsWith('/') ||
-    name.includes('\\') ||
-    name.includes('\0') ||
-    /^[a-z][a-z0-9+.-]*:/i.test(name)
-  ) {
-    throw invalidInput('Scientific companion name must be a normalized relative name')
-  }
-  const segments = name.split('/')
-  if (segments.some((segment) => segment.length === 0 || segment === '.' || segment === '..')) {
-    throw invalidInput('Scientific companion name must not contain empty or traversal segments')
-  }
-  return name
 }
 
 export const normalizeScientificCompanionRequest = (

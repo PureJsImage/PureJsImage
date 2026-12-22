@@ -91,6 +91,8 @@ describe('geo architecture boundaries', () => {
   it('limits geo imports of scientific code to documented public primitives', () => {
     const allowed = new Set([
       'scientific/dataset.ts',
+      // File name checks without a reader, so that a photo loads no scientific code.
+      'scientific/input-values.ts',
       'scientific/numeric-tile.ts',
       // Counters and shapes for the public ScientificDataset.storage.
       'scientific/plane-storage.ts',

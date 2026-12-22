@@ -16,6 +16,7 @@ import {
   planCases,
 } from '../tests/support/programs/conversion-cases.ts'
 import { checkConversion, sourceOf } from '../tests/support/programs/conversions.ts'
+import { convertConverter } from '../tests/support/programs/convert-adapter.ts'
 import { blocksConverter, photoConverter } from '../tests/support/programs/converters.ts'
 import { npy } from '../tests/support/programs/files.ts'
 
@@ -41,7 +42,7 @@ let failed = 0
 const cases = parseCases(readFileSync(path, 'utf8'))
 for (const [index, item] of cases.entries()) {
   if ((item.size === 'large') !== options.large) continue
-  for (const converter of [blocksConverter, photoConverter]) {
+  for (const converter of [blocksConverter, photoConverter, convertConverter]) {
     if (!converter.takes(item)) continue
     const known = converter.known?.(item)
     const start = performance.now()

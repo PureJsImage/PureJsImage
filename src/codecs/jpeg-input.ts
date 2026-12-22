@@ -121,7 +121,7 @@ export const jpegRasterInput: ImageCodec = {
     let seenExif = false
     let xmp: Uint8Array | null | undefined
     let transform: number | undefined
-    let frames: number | undefined
+    let images: number | undefined
 
     for (let segments = 0; reader.position < source.size && segments < 10_000; segments += 1) {
       let prefix = reader.readBufferedByte() ?? (await reader.readByte())
@@ -156,8 +156,8 @@ export const jpegRasterInput: ImageCodec = {
         }
         continue
       }
-      if (marker === 0xe2 && frames === undefined) {
-        frames = mpfImageCount(await reader.read(payloadLength))
+      if (marker === 0xe2 && images === undefined) {
+        images = mpfImageCount(await reader.read(payloadLength))
         continue
       }
       if (marker === 0xee && transform === undefined) {
@@ -203,7 +203,8 @@ export const jpegRasterInput: ImageCodec = {
       colorSpace: jpegColorSpace(components, hasRgbIds, transform),
       bitDepth,
       ...(chromaSubsampling ? { chromaSubsampling } : {}),
-      frames: frames ?? 1,
+      frames: 1,
+      ...(images !== undefined && images > 1 ? { auxiliaryImages: images - 1 } : {}),
     }
   },
   createDecoder: decodeJpeg,
