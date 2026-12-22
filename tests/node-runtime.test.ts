@@ -47,6 +47,33 @@ describe('Node PNG output', () => {
     ).rejects.toMatchObject({ name: 'AbortError' })
   })
 
+  it('splits its output the same way whether or not the last input is still waiting', async () => {
+    let state = 1
+    const inputs = Array.from({ length: 2 }, () =>
+      Uint8Array.from({ length: 24_000 }, () => {
+        state = (state * 48_271) % 2_147_483_647
+        return state & 63
+      }),
+    )
+    const split = async (wait: boolean): Promise<number[]> => {
+      const lengths: number[] = []
+      const encoder = createNodeRuntime().createDeflateEncoder(
+        { level: 6, strategy: 'default' },
+        async (chunk) => {
+          lengths.push(chunk.length)
+        },
+        64 * 1024,
+      )
+      const writes = inputs.map((input) => encoder.write(input))
+      if (wait) await delay(50)
+      await Promise.all([...writes, encoder.finish()])
+      return lengths
+    }
+    const waited = await split(true)
+    expect(waited.length).toBeGreaterThan(2)
+    expect(await split(false)).toEqual(waited)
+  })
+
   it('reports an asynchronous sink failure on the next write without waiting for drain', async () => {
     const failure = new Error('Destination disconnected')
     const failed = Promise.withResolvers<void>()

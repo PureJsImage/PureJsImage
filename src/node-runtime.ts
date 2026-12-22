@@ -364,6 +364,10 @@ const createDeflateEncoder = (
     async finish() {
       if (finished) throw deflateFinished()
       finished = true
+      // zlib splits its output differently when end() comes before the last input starts. An empty
+      // write waits for that input, so the same image always gives the same file.
+      if (!deflater.destroyed && deflater.writableLength > 0)
+        await new Promise<unknown>((resolve) => deflater.write(new Uint8Array(), resolve))
       if (!deflater.destroyed) deflater.end()
       await completion
     },
