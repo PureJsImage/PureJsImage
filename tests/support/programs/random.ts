@@ -192,7 +192,9 @@ const rules = {
     const turned = covered && turnedBy(test, { x: 0, y: 0, ...sizeOf(covered) }, covered)
     if (!covered || result.width !== turned?.width || result.height !== turned.height) return ''
     // Two equal flips change nothing, except that a map stored from south to north is turned first.
-    const flips = steps.some((step) => ['flip', 'rotate'].includes(blockName(step)))
+    const flips = steps.some((step) =>
+      ['flip', 'rotate', 'text', 'scaleBar', 'merge', 'overlay'].includes(blockName(step)),
+    )
     const flip = { flip: { direction: 'horizontal' } }
     const upward =
       flips &&
@@ -317,7 +319,7 @@ const rectangle = (value: Json): CropOptions => ({
 /** The full-resolution rectangle that a program without `resize` covers. */
 function coveredArea({ open, steps }: Case) {
   // At a level the edges fall between pixels. `tiles` covers those cases.
-  if (open.level) return
+  if (open.level || steps.some((step) => blockName(step) === 'montage')) return
   // Positions count other pixels after a turn by any other angle.
   if (steps.some((step) => blockName(step) === 'rotate' && Number(parametersOf(step).degrees) % 90))
     return
@@ -483,7 +485,9 @@ const special: Readonly<
     random() < 0.4
       ? undefined
       : color
-        ? 'source'
+        ? grid.length
+          ? { steps: grid }
+          : 'source'
         : { steps: [...grid, { blur: { sigma: 1.5, component: 0 } }] },
   degrees: async ({ random }) => pick(random, [90, 180, 270, -90, 31, -7.5]),
   // The program must pass. The rules compare results, not failures.
@@ -505,11 +509,11 @@ const special: Readonly<
       : pick(random, ['image - b * 0.5', '(image - b) / (image + b)', 'min(b, image)']),
 }
 
-/** A second image starts at the size of the source, so it needs the same steps after a resize. */
-const gridOf = (steps: readonly Json[]) =>
-  steps.some((step) => blockName(step) === 'resize')
+/** Replay geometry in order so the second image covers the same pixels. */
+export const gridOf = (steps: readonly Json[]) =>
+  steps.some((step) => ['resize', 'rotate', 'flip'].includes(blockName(step)))
     ? steps
-        .filter((step) => ['region', 'resize'].includes(blockName(step)))
+        .filter((step) => ['region', 'resize', 'rotate', 'flip'].includes(blockName(step)))
         .map(({ name: _, ...step }) => step)
     : []
 
@@ -578,6 +582,16 @@ async function randomStep(
   { name, properties, choices, required, example }: TestBlock,
   draft: Draft,
 ): Promise<Json> {
+  if (name === 'montage') {
+    const previous = draft.names.at(-1) ?? 'source'
+    return {
+      montage: {
+        images: [previous, previous],
+        columns: whole(draft.random, 1, 2),
+        gap: whole(draft.random, 0, 5),
+      },
+    }
+  }
   if (name === 'region') return randomRegion(draft)
   if (name === 'resize') return randomSize(draft)
   const { random } = draft
@@ -590,6 +604,7 @@ async function randomStep(
   const fields = Object.entries(properties).sort(([a], [b]) => first(b) - first(a))
   for (const [key, field] of fields) {
     if (others.includes(key)) continue
+    if (key === 'size' && (name === 'text' || name === 'scaleBar')) continue
     const needed = required.includes(key) || chosen.includes(key)
     const make = special[key]
     if (!make && !needed && random() < 0.4) continue
@@ -650,6 +665,11 @@ async function randomCase(
   async function add(chosen: TestBlock) {
     const next = [...steps]
     const known = [...names]
+    if (chosen.name === 'montage' && next.length) {
+      const name = `step ${next.length}`
+      next[next.length - 1] = { ...next.at(-1), name }
+      known.push(name)
+    }
     let left = area
     for (const example of chosen.example) {
       const description = descriptionOf(engine, example)
@@ -689,10 +709,16 @@ async function randomCase(
   }
 
   const refused: string[] = []
-  const images = engine.blocks.filter(({ gives }) => gives === 'image')
+  // A montage starts its own grid, so use it as the final step.
+  const images = engine.blocks.filter(({ gives, name }) => gives === 'image' && name !== 'montage')
   const final = block ? engine.blocks.filter(({ name }) => name === block) : engine.blocks
   if (!final.length) throw Error(`There is no block "${block}"`)
   const attempt = async (chosen: TestBlock) => {
+    // Small fixtures can have just one row. Only ask for labels where a line will fit.
+    if (chosen.name === 'text' || chosen.name === 'scaleBar') {
+      const { width, height } = latest ?? (await image(steps))
+      if (chosen.name === 'text' ? width < 24 || height < 28 : width < 96 || height < 32) return
+    }
     // Several measured values without colors have no gray.
     if (chosen.name === 'gray' && !file.color && (latest ?? (await image(steps))).components > 1)
       return
