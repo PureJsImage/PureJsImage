@@ -79,13 +79,13 @@ describe('packed guides', () => {
 describe('guide examples', () => {
   it('joins continued blocks and reads the promised output', () => {
     const markdown =
-      '```js\nconst a = 1\nconsole.log(a) // 1\n```\n\n```js continued\nconsole.log(a + 1) // 2\n```\n\n```json\n{}\n```\n'
+      '```js\nconst a = 1\nconsole.log(a) // 1\n```\n\n```js continued\nconsole.log(a + 1) // 2\n```\n\n```text printed\n1\n2\n```\n\n```json\n{}\n```\n'
     expect(guidePrograms('x.md', markdown)).toEqual([
       {
         name: 'x.md example 1',
         language: 'js',
         code: 'const a = 1\nconsole.log(a) // 1\nconsole.log(a + 1) // 2\n',
-        output: ['1', '2'],
+        output: ['1', '2', '1', '2'],
       },
     ])
   })

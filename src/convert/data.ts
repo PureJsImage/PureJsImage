@@ -342,7 +342,7 @@ async function runJobs(jobs: readonly Job[], dry = false) {
           resolve: () => Promise.reject(invalidInput('This file is open already')),
           platform: async () => platform,
         }
-      : stateOf(from.chain).host.input
+      : (await stateOf(from.chain).host()).input
   const wanted = jobs.map((job) => job.wanted)
   const options = { dry, ...(signal ? { signal } : {}) }
   const { answers, cost } = await runTogether(input, wanted, options).catch((error) => {
