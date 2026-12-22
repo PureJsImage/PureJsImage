@@ -1,0 +1,53 @@
+src/codecs/jpeg2000-tier1.ts
+  s_35c6ebef95b23d::t_db5852ccc2f494 17-23,25-27,53-62,123-137,149,158,161,201,220,231,269,339,343,354
+src/codecs/tiff-read.ts
+  s_35c6ebef95b23d::t_e62a85ef40d26e 2093-2095,2097-2103,2114-2117,2125,2133-2135,2143-2145,2147-2158,2161-2163,2168
+src/geo/readers/optical.ts
+  s_35c6ebef95b23d::t_c7e60854206ea6 117
+src/geo/readers/sentinel2-jp2.ts
+  s_35c6ebef95b23d::t_b684cc17abe514 12,14,80,84-85,124-126,143-147,151,153-154,158-159,165-166,173-179
+src/geo/readers/sentinel2-safe-descriptor.ts
+  s_35c6ebef95b23d::t_7725c7ed64c237 7-11
+src/geo/readers/sentinel2-safe.ts
+  s_35c6ebef95b23d::t_071716097f1ad5 273
+src/geo/readers/shared.ts
+  s_35c6ebef95b23d::t_ea16a9275a4b77 52,260-264
+src/geo/readers/tiled-raster.ts
+  s_35c6ebef95b23d::t_5dc7c5c2233919 7,11,45-47,49-71,76-87,99-103,108,111,118,121-127,129-136,139-142,149-155
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_28d3956277e67c 4,490-492
+tests/fixtures/analysis-formats.txt
+  s_35c6ebef95b23d::t_acb6e6e781e982 189
+tests/geo-tiled-raster.test.ts
+  s_35c6ebef95b23d::t_c37414735fb8d2 2-6,107-127
+tests/helpers/optical.ts
+  s_35c6ebef95b23d::t_ee3e080c865035 132-162,186-188
+tests/tiff.test.ts
+  s_35c6ebef95b23d::t_cbc6d4616a6316 16,2570-2583
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_d6fc8df5d26d64 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "30645809beb776851d4a03a3cff86a3b2fc1802e",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_35c6ebef95b23d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e61-2e21-7933-b750-9e89a384216f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
