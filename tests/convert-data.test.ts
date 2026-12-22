@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { openImage } from '../src/blocks/node.ts'
+import { defineBlock, openImage } from '../src/blocks/node.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import {
   type ConvertRecipe,
@@ -209,6 +209,19 @@ describe('convert for measured values', () => {
     await expect(convert(chain, { format: 'npy', region: at(0, 0, 2, 2) })).rejects.toThrow(
       '"region" belongs to the chain',
     )
+    const invert = defineBlock({
+      name: 'my.invert',
+      purpose: 'Turn a mask around.',
+      neighbours: 0,
+      parameters: {},
+      run(input, output, _parameters, { width, height, start, stride }) {
+        for (let y = 0; y < height; y++)
+          for (let x = 0; x < width; x++)
+            output[y * width + x] = 1 - (input[start + y * stride + x] ?? 0)
+      },
+    })
+    const inverted = await convert(chain.use(invert), { format: 'npy', width: 8 })
+    expect(Array.from(readNpy(inverted.bytes).data).slice(0, 4)).toEqual([0, 0, 1, 1])
     const sink = new Uint8ArraySink()
     const facts = await convert(chain, { format: 'npy', width: 8 }, { sink })
     expect(facts).not.toHaveProperty('bytes')
