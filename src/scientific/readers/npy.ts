@@ -226,6 +226,17 @@ const axesFor = (parsed: ParsedNpy): readonly ScientificAxisDescriptor[] => {
   return Object.freeze(parsed.fortranOrder ? logical : logical.reverse())
 }
 
+/**
+ * Any two axes in either order. The first pair is the picture as NumPy prints it, whatever the
+ * storage order: the last axis runs across and the one before it down.
+ */
+const planePairsFor = (rank: number): readonly (readonly [string, string])[] => {
+  const ids = Array.from({ length: rank }, (_, index) => `axis${rank - 1 - index}`)
+  return ids.flatMap((across) =>
+    ids.filter((down) => down !== across).map((down) => [across, down] as const),
+  )
+}
+
 export const npyReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/npy',
   version: '1.0.0',
@@ -275,7 +286,7 @@ export const createNpyReader = (options: Readonly<NpyReaderOptions> = {}): Scien
         sourceSampleType: parsed.sampleType,
         sourceLittleEndian: parsed.littleEndian,
         axes: axesFor(parsed),
-        planePairs: 'any',
+        planePairs: planePairsFor(parsed.shape.length),
         components: [Object.freeze({ id: 'value', name: 'Value', kind: 'scalar' })],
         metadata,
         limits,
