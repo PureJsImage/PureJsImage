@@ -1,0 +1,40 @@
+tests/geo-tiled-raster.test.ts
+  s_183b4bc44f9af1::t_86855255828f56 2-6,107-126
+  s_183b4bc44f9af1::t_718e1231d81a4c 127
+src/geo/readers/sentinel2-jp2.ts
+  s_183b4bc44f9af1::t_4ddb0e9bb88a35 14,173-179
+  s_183b4bc44f9af1::t_cc8073a6fa62cc 84-85,124-126,143-147
+  s_183b4bc44f9af1::t_de55423ac10d68 12,80,151,153-154,158-159,165-166
+src/geo/readers/shared.ts
+  s_183b4bc44f9af1::t_cc8073a6fa62cc 260-264
+  s_183b4bc44f9af1::t_aa008b5909dc50 52
+tests/helpers/optical.ts
+  s_183b4bc44f9af1::t_cc8073a6fa62cc 144-145
+  s_183b4bc44f9af1::t_68504b3d50f1eb 132-143,146-162,186-188
+src/geo/readers/sentinel2-safe-descriptor.ts
+  s_183b4bc44f9af1::t_86855255828f56 7-11
+src/geo/readers/tiled-raster.ts
+  s_183b4bc44f9af1::t_4ddb0e9bb88a35 58-71,124-125
+  s_183b4bc44f9af1::t_cc8073a6fa62cc 49-55,99-103,108,111,118,121-123,129-136,139-142,149-150
+  s_183b4bc44f9af1::t_9b7b1b95f43cf8 7,11,45-47,56-57,76-87,126-127,151-155
+src/geo/readers/optical.ts
+  s_183b4bc44f9af1::t_ddd190b6fab28f 117
+src/geo/readers/sentinel2-safe.ts
+  s_183b4bc44f9af1::t_66b15ce058bf15 273
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7279fb2048d80d20e30ec0bbcb79d18e3f084fc3",
+  "prompts": {},
+  "sessions": {
+    "s_183b4bc44f9af1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e54-ea8b-75f1-b8dc-3163ca8a1820",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
