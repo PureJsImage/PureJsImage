@@ -14,12 +14,13 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import numpy as np, rasterio, tifffile
 from scipy import ndimage
+from skimage import measure
 from rasterio.enums import Resampling
 from rasterio.transform import Affine, from_origin
 from rasterio.warp import reproject
 from rasterio.windows import Window
 
-from make import OUT, ROOT, Plane, bands, between, gray, pixels, raster
+from make import OUT, ROOT, Plane, bands, between, blur, gray, pixels, raster
 
 HERE = 'tests/fixtures/program-checks/'
 
@@ -81,6 +82,9 @@ def program(name, open_, steps, answer, inputs={}, value=0):
     return {'name': name, 'rules': 'programs', 'open': open_, **files, 'steps': steps, 'expect': expect,
             'tolerance': {'value': value, 'mean': value + 1e-12 * largest, 'share': 0}}
 
+def rows(names, values, count=None):
+    return {'rowCount': count or len(values), 'columns': names, 'rows': [[float(v) for v in row] for row in values]}
+
 def two_dates():
     before = {'before': 'before.tif'}
     difference = lambda **open_: [{'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', **open_}}}}}]
@@ -139,8 +143,18 @@ def holes():
 def stack():
     a = tifffile.imread(OUT / 'stack.tif').astype('f8')
     planes = lambda channel: {'at': {'channel': channel, 'z': 'all'}}
-    make = lambda name, method, answer: program(name, planes(0), [{'project': {'axis': 'z', 'method': method}}], answer)
-    return [make('maximum-over-depth', 'maximum', a[0].max(0)), make('minimum-over-depth', 'minimum', a[0].min(0)), make('mean-over-depth', 'mean', a[0].mean(0))]
+    project = lambda method: {'project': {'axis': 'z', 'method': method}}
+    make = lambda name, method, answer: program(name, planes(0), [project(method)], answer)
+    marks, other = a.max(1); smooth = blur(marks, 1); level = between(smooth, 80)
+    labels = measure.label(smooth > level, connectivity=2)
+    t = measure.regionprops_table(labels, properties=('bbox', 'area')); x, y, right, bottom = (t[f'bbox-{i}'] for i in (1, 0, 3, 2))
+    bright = zip(x, y, right - x, bottom - y, t['area'], *(f(other, labels, np.arange(1, len(x) + 1)) for f in (ndimage.mean, ndimage.minimum, ndimage.maximum)))
+    find = [project('maximum'), {'blur': {'sigma': 1}}, {'threshold': {'above': level}}]
+    second = {'open': {'channel': 1}, 'steps': [project('maximum')]}
+    return [
+        make('maximum-over-depth', 'maximum', a[0].max(0)), make('minimum-over-depth', 'minimum', a[0].min(0)), make('mean-over-depth', 'mean', a[0].mean(0)),
+        program('brightness-inside-objects', planes(0), [*find, {'objects': {'measure': second}}], rows(['x', 'y', 'width', 'height', 'area', 'mean', 'minimum', 'maximum'], list(bright)), value=1e-8),
+    ]
 
 FILES = [('two-dates', 'after.tif', two_dates), ('second-grid', 'after.tif', grids), ('planes', 'stack.tif', stack), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
 

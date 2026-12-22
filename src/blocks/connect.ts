@@ -2,7 +2,7 @@ import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
 import type { ProgramStep } from './check.ts'
 import type { Inside } from './definitions.ts'
-import { type Other, savedStep } from './other.ts'
+import { isObject, type Other, savedStep } from './other.ts'
 import { openContext } from './source.ts'
 import { type Inputs, type Opening, openingOf, type Request, type Sources } from './sources.ts'
 import { type Context, failureAt, type Step } from './step.ts'
@@ -129,9 +129,6 @@ const planesError = (axis: string, id?: string) =>
 export function checkFlat({ planes }: Step) {
   if (planes) throw planesError(planes.axis)
 }
-
-const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Change one value inside a program, which stays as it is. */
 function changed(

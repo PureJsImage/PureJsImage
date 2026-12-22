@@ -1,6 +1,7 @@
 import type { EngineImage } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
+import { shared } from '../shared/align.ts'
 import { collectRuns, drawRuns, Runs, runBytes } from '../shared/runs.ts'
 import {
   type Context,
@@ -16,6 +17,7 @@ import {
   stepKey,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
+import { measure } from './measure.ts'
 
 /** Sums over the pixels of each object. Positions count from its first pixel, so they stay exact. */
 export function moments({ height, first, from, to, object, count }: Runs) {
@@ -208,22 +210,28 @@ function found(context: Context, { image, components }: Step, key: string, corne
   })
 }
 
-export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
+export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
+  const other = context.others?.get('measure')
+  const [input, bright] = other ? shared(context, whole, other, 'measure') : [whole]
   const { image, layout } = input
   if (image.kind !== 'mask' && image.kind !== 'labels')
     throw invalidInput(
       `objects needs a mask or numbered objects, and this image holds ${kindNames[image.kind]}. Use threshold first.`,
     )
-  const key = stepKey(input, context, values)
+  const key = stepKey(whole, context, values)
   const corners = values.connectivity === 8
   const runs = found(context, input, key, corners)
-  const table = derived(context, `${key}:table`, [runs], ([made]) =>
+  const shapes = derived(context, `${key}:table`, [runs], ([made]) =>
     objectTable(given(made, Runs), layout),
   )
+  const { table, notes } = bright
+    ? measure(context, key, runs, shapes, bright)
+    : { table: shapes, notes: [] }
+  const result = { table, notes: [...input.notes, ...notes] }
   // The numbers that a file stores are the numbers in the table.
-  if (image.kind === 'labels') return { ...input, table }
+  if (image.kind === 'labels') return { ...input, ...result }
   const component = { id: 'label', kind: 'scalar', missing: [] } as const
   const step = oneComponent(input, labelImage(context, image, key, runs), component)
   // Objects of a mask never touch when corners join, so their edges are the edges of the mask.
-  return { ...step, table, ...(corners ? { objects: input } : {}) }
+  return { ...step, ...result, ...(corners ? { objects: input } : {}) }
 }

@@ -13,7 +13,7 @@ import { gray } from './gray/block.ts'
 import { mask } from './mask/block.ts'
 import { match } from './match/block.ts'
 import { objects } from './objects/block.ts'
-import { checkOther, type Other, type OtherProgram } from './other.ts'
+import { checkOther, isObject, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
 import { project } from './project/block.ts'
 import { region } from './region/block.ts'
@@ -47,9 +47,6 @@ export interface ProgramStep {
   /** The other images that the step uses. `values` holds them as they are saved. */
   readonly others?: readonly Other[]
 }
-
-const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function checkSpan(key: string, value: OperationJsonValue | undefined) {
   const { min, max, ...rest } = isObject(value) ? value : { '': null }

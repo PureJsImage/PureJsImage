@@ -387,6 +387,12 @@ const special: Readonly<
   below: level,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
   with: async (draft, _values, block) => second[block]?.(draft),
+  measure: async ({ random, file: { color } }) =>
+    random() < 0.4
+      ? undefined
+      : color
+        ? 'source'
+        : { steps: [{ blur: { sigma: 1.5, component: 0 } }] },
   formula: async ({ random }, { with: others }) =>
     others === undefined
       ? pick(random, ['image / 7 - 1', 'pow(abs(image), 0.5)', 'max(image, 3) * image'])
