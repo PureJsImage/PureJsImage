@@ -1,13 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { openImage } from '../src/blocks/index.ts'
 import { encodeTiffDocument, openTiffDocument } from '../src/codecs/tiff.ts'
 import { geoTiffReader } from '../src/geo/readers/geotiff.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import type { RasterBlock } from '../src/raster.ts'
-import { resolveScientificAxisAtResolutionLevel } from '../src/scientific/dataset.ts'
 import {
-  toScientificDataset,
+  resolveScientificAxisAtResolutionLevel,
+  type ScientificDataset,
+} from '../src/scientific/dataset.ts'
+import {
   toMultidimensionalRasterDataset,
+  toScientificDataset,
 } from '../src/scientific/dataset-adapters.ts'
 import { openOmeTiff } from '../src/scientific/ome-tiff.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
@@ -612,7 +616,7 @@ describe('ordinary TIFF scientific reader', () => {
     expect(farTileReads[0]?.length).toBe(tileBytes)
   })
 
-  it('reads only the TileOffsets entries needed for a selected window', async () => {
+  it('reads one part of a large TileOffsets table for a selected window', async () => {
     const tileWidth = 8
     const tileHeight = 8
     const width = 256
@@ -680,8 +684,62 @@ describe('ordinary TIFF scientific reader', () => {
           ({ offset }) =>
             offset >= tileOffsetsOffset && offset < tileOffsetsOffset + tileOffsetBytes,
         )
-        .every(({ length }) => length <= 16),
+        .every(({ length }) => length <= 1024),
     ).toBe(true)
+
+    // The tiles beside need no table read of their own. The last offset is damaged, and nobody asks.
+    view.setUint32(tileOffsetsOffset + 255 * 4, 0xffffffff, true)
+    const again = await new ScientificReaderRegistry([tiffReader]).open({
+      primary: { id: 'sparse-table', name: 'sparse-table.tiff', source: new MemorySource(input) },
+    })
+    const tiles = async (dataset: ScientificDataset, y: number) => {
+      const area = { displayAxes: ['x', 'y'], fixedIndices: [], x: 0, y, width, height: 8 } as const
+      for await (const block of dataset.readPlane(area)) block.release?.()
+    }
+    source.ranges.splice(0)
+    for (const y of [0, 8, 16]) await tiles(dataset, y)
+    const table = ({ offset }: { offset: number }) => offset < tileOffsetsOffset + tileOffsetBytes
+    expect(
+      source.ranges.filter((range) => range.offset >= tileOffsetsOffset && table(range)),
+    ).toEqual([])
+    const damaged = await again.openDataset('series-0')
+    await tiles(damaged, 0)
+    await expect(tiles(damaged, 56)).rejects.toThrow('segment 255')
+  })
+
+  it('reads the tables of a whole tiled image in a browser in few parts', async () => {
+    const [size, tile, across] = [512, 8, 64]
+    const file = tiffFixture({
+      width: size,
+      height: size,
+      bitsPerSample: [8],
+      sampleFormats: [1],
+      photometric: 1,
+      segments: Array.from({ length: across ** 2 }, (_, i) =>
+        new Uint8Array(tile ** 2).fill(i % 9),
+      ),
+      tiled: true,
+      tileWidth: tile,
+      tileHeight: tile,
+    })
+    const view = new DataView(file.buffer, file.byteOffset, file.byteLength)
+    const ifd = view.getUint32(4, true)
+    const tables = Array.from({ length: view.getUint16(ifd, true) }, (_, i) => ifd + 2 + 12 * i)
+      .filter((entry) => [324, 325].includes(view.getUint16(entry, true)))
+      .map((entry) => view.getUint32(entry + 8, true))
+    const slices = vi.spyOn(Blob.prototype, 'slice')
+    try {
+      const image = openImage(new File([Buffer.from(file)], 'tiles.tif'), { dataset: 0 })
+      const { columns } = await image.statistics().table()
+      expect(columns.length).toBeGreaterThan(0)
+      const parts = slices.mock.calls.filter(([start = 0]) =>
+        tables.some((table) => start >= table && start < table + 4 * across ** 2),
+      )
+      // Every row of tiles read its own few numbers before, in 256 parts.
+      expect(parts.length).toBeLessThanOrEqual(2 * 16)
+    } finally {
+      slices.mockRestore()
+    }
   })
 
   it('applies standard TIFF physical resolution and position with embedded evidence', async () => {
