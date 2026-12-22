@@ -1,0 +1,103 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_13d221ff2178e1 14,17,25
+README.md
+  s_2e5ebeda0985de::t_aa6d8ade038d30 60,64-67,73,77-94
+benchmark/optimization-log.md
+  s_2e5ebeda0985de::t_e2e198ba22c370 20268-20309
+browser-tests/cdn.pw.ts
+  s_2e5ebeda0985de::t_0e4cd2dd2fbe1d 56-57,84-94,106-114,119,137-138
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_32ccbef9a0675b 2779-2787
+docs-astro/public/capabilities.json
+  s_2e5ebeda0985de::t_620f62459c3584 703-718
+docs-astro/src/pages/performance.astro
+  s_2e5ebeda0985de::t_3a4e83259f70c5 420
+docs/codecs/png-codec-support.md
+  s_2e5ebeda0985de::t_a9cae02f9e6a41 91-99
+docs/convert.md
+  s_2e5ebeda0985de::t_fbe4d52b888df4 1,3-5,8-9,11-14,16-17,20-21,23-25,27,29,31-46,48-49,51-54,56-58,60,62,64-65,67-74,76-80,82,84,86-96,98,100-102,104,106-107,110,112-114,116-119,122,124-125,128,130-132,134-135,137,139-144,146-148,150,152,159,162-163,168-195,197,199
+docs/image-pipeline.md
+  s_2e5ebeda0985de::t_f3398c760601a9 3-4,34-101
+docs/index.md
+  s_2e5ebeda0985de::t_beda30bc48a32f 32-38,62-68,70,74
+docs/performance-and-size.md
+  s_2e5ebeda0985de::t_ac4fdf42c88136 85
+npm/AGENTS.md
+  s_2e5ebeda0985de::t_17cb1e20e99ad3 10-11,16,21-22,29,31-32
+scripts/build-cdn.ts
+  s_2e5ebeda0985de::t_4666c63f3d971d 2,6,18-22,43-47
+scripts/bundle-size.ts
+  s_2e5ebeda0985de::t_a6d90d4ad14610 516-518
+scripts/jpegxl-showcase-assets.ts
+  s_2e5ebeda0985de::t_81ffd7bc323672 229-231
+scripts/render-docs-index.ts
+  s_2e5ebeda0985de::t_ef28bacdd52150 5,46-51,80,121-125
+scripts/render-package-metrics.ts
+  s_2e5ebeda0985de::t_420eb0bfc08db1 54
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_9e8fa737d9fda5 5
+src/blocks/other.ts
+  s_2e5ebeda0985de::t_7052b77dffbb8c 96
+src/browser-functions.ts
+  s_2e5ebeda0985de::t_0f76bf8f9bde17 4-8,12-26
+src/browser.ts
+  s_2e5ebeda0985de::t_665684ceaca967 64-73,135
+src/codecs/hdr-pixels.ts
+  s_2e5ebeda0985de::t_339c09e5f6d7b2 11-12,354,364
+src/codecs/icc.ts
+  s_2e5ebeda0985de::t_39e4625bb39689 738-739,823-834
+src/codecs/png-animation-index.ts
+  s_2e5ebeda0985de::t_5c9bf2d6cb2499 4,10-11,14,21,38,64,68-74,77,82-83,87
+src/codecs/png-chunks.ts
+  s_2e5ebeda0985de::t_3ed1bff00336c0 1-252
+src/codecs/png-decode.ts
+  s_2e5ebeda0985de::t_e16140dfbb4cc4 14,24,30,34,717-718,720-721,1045-1047,1052,1062-1064,1075,1077-1081,1096-1097,1104,1185,1208,1227
+src/codecs/png-encode.ts
+  s_2e5ebeda0985de::t_23e036a13e798b 101-102,193-196,271-278,280-322,383-410
+src/codecs/png-metadata.ts
+  s_2e5ebeda0985de::t_ae379b4b556dcb 10,18-19,30-36,54,61,148-149,162,221-228,232,235,269-270,292-299,321,326,417,419-420,426-430,435,442-444,460-462,466-468,472,479-483,502,519,540
+src/executor.ts
+  s_2e5ebeda0985de::t_8dd1ee0792f510 775,785
+src/index.ts
+  s_2e5ebeda0985de::t_5ec0057db153a8 38-47,71
+src/node-functions.ts
+  s_2e5ebeda0985de::t_b99e6328993828 4-8,12-26
+src/node-runtime.ts
+  s_2e5ebeda0985de::t_37d5e943901c4b 367-370
+src/resize.ts
+  s_2e5ebeda0985de::t_5db40d499b00c2 861,888-892,1465-1468,1511-1522,1524-1525,1529-1531,1533,1547-1553,1558-1564,1567-1568,1570,1573-1621,1637-1639,1642-1643,1675,1680-1681,1686,1717-1718,1859-1864,1866-1884,1888-1889,1893,1895-1904,1906,1908,1910,1968-1970,1973,1978-2066,2111-2112,2124-2126,2188-2192,2194-2197,2200,2203-2205,2207,2216-2222,2235-2280,2314-2338,2353-2365,2367-2371,2373
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_2c70107f1e4f8d 1156
+tests/hdr.test.ts
+  s_2e5ebeda0985de::t_6f7efb6cb317fa 123-144
+tests/inspect-routing.test.ts
+  s_2e5ebeda0985de::t_21d075e19b56ca 596-598
+tests/node-runtime.test.ts
+  s_2e5ebeda0985de::t_b71530e6f2c469 71-97
+tests/orient-transcode.test.ts
+  s_2e5ebeda0985de::t_fe222da0f18edc 75
+tests/png-chunks.test.ts
+  s_2e5ebeda0985de::t_8a007441446463 1-208
+tests/png.test.ts
+  s_2e5ebeda0985de::t_6fb760cced4883 22-27,364-391,393-399,633-718,1232-1285
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_58cba72b962ea6 300,1389-1391,1398-1404
+tests/resize.test.ts
+  s_2e5ebeda0985de::t_612a3e63c1f6a9 315-374
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "45cb98812715424b0b8feab02fe66fe8296dbef6",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
