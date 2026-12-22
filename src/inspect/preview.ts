@@ -10,7 +10,10 @@ import {
 } from '../image-core.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
-import type { ScientificConversion } from '../scientific/dataset.ts'
+import {
+  resolveScientificPlaneComponents,
+  type ScientificConversion,
+} from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
@@ -337,7 +340,9 @@ async function scientificImage(
       ...rendered.range,
       palette,
       missing: 'black',
-      ...componentUnit(components[0]),
+      ...componentUnit(
+        resolveScientificPlaneComponents(dataset.descriptor, request.fixedIndices)[0],
+      ),
       ...(!range
         ? { low: 1, high: 99, finite: rendered.finiteSamples, samples: rendered.sampledValues }
         : {}),

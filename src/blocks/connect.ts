@@ -11,6 +11,7 @@ import {
   type Opening,
   openingOf,
   type Request,
+  type SourceSet,
   type Sources,
 } from './sources.ts'
 import { type Context, failureAt, type Step } from './step.ts'
@@ -27,7 +28,7 @@ function withOther(
   { id, path }: Other,
   other: Step,
 ): Step {
-  const { automatic, checks = [], notes, advice = [] } = other
+  const { automatic, checks = [], notes, advice = [], counted = [] } = other
   const steps = [at - 1, block, ...path, 'steps']
   return {
     ...step,
@@ -35,6 +36,9 @@ function withOther(
       ...step.automatic,
       ...automatic.map((item) => ({ ...item, within: [...steps, ...(item.within ?? [])] })),
     ],
+    ...(counted.length
+      ? { counted: [...(step.counted ?? []), ...counted.map((item) => ({ ...item, step: at }))] }
+      : {}),
     ...(checks.length ? { checks: [...(step.checks ?? []), ...checks] } : {}),
     ...(advice.length ? { advice: [...(step.advice ?? []), ...advice] } : {}),
     notes: [...step.notes, ...notes.map((note) => `In "${id}" of step ${at} (${block}): ${note}`)],
@@ -68,12 +72,18 @@ export interface ConnectOptions {
  * Nothing is read here.
  */
 export function connector(
-  sources: Pick<Sources, 'start'>,
+  sources: Pick<Sources, 'start'> & Partial<Pick<SourceSet, 'panel'>>,
   main: Opening,
   { band = 1, skip = 0, adapt }: ConnectOptions = {},
 ) {
   // The same text can name other files in another request.
   const all = new Map<Inputs | undefined, Map<string, Promise<Step>>>()
+
+  const opened = new Map<Step, Opening>()
+  async function panel(step: Step, side: number) {
+    const opening = opened.get(step)
+    if (opening) return sources.panel?.(opening, side, band)
+  }
 
   async function follow(
     { steps, inputs }: Request,
@@ -89,6 +99,7 @@ export function connector(
     try {
       opening = find()
       current = sources.start(opening, band)
+      opened.set(current, opening)
       seen?.(current)
     } catch (error) {
       throw failureAt(openContext(inside), error)
@@ -161,6 +172,7 @@ export function connector(
         step: index + 1,
         block,
         images: new Map(images),
+        panel,
         ...(inside ? { inside } : {}),
       }
       const next = made.get(key) ?? connected(item, index, context)
@@ -203,7 +215,7 @@ function changed(
   if (key === undefined) return change(value)
   if (Array.isArray(value))
     return value.map((item: OperationJsonValue, i) =>
-      i === key ? changed(item, rest, change) : item,
+      String(i) === String(key) ? changed(item, rest, change) : item,
     )
   if (!isObject(value)) return value
   return Object.fromEntries(
@@ -212,6 +224,20 @@ function changed(
       name === key ? changed(item, rest, change) : item,
     ]),
   )
+}
+
+/** Put a number into the parameters of a step, also where the program names nothing yet. */
+function filled(
+  values: OperationJsonObject,
+  [key, ...rest]: readonly string[],
+  number: number,
+): OperationJsonObject {
+  if (key === undefined) return values
+  const inner = values[key]
+  return {
+    ...values,
+    [key]: rest.length ? filled(isObject(inner) ? inner : {}, rest, number) : number,
+  }
 }
 
 /** The program as a caller saves it, with the numbers that were found. */
@@ -226,7 +252,8 @@ export function savedProgram(
       // The block comes first in a saved step, before its name.
       const [[block, values] = [], ...rest] = isObject(saved) ? Object.entries(saved) : []
       if (block === undefined || !isObject(values)) return saved
-      return { [block]: { ...values, [parameter]: Number(found[i]) }, ...Object.fromEntries(rest) }
+      const path = typeof parameter === 'string' ? [parameter] : parameter
+      return { [block]: filled(values, path, Number(found[i])), ...Object.fromEntries(rest) }
     })
   return Array.isArray(program) ? program.filter(isObject) : []
 }

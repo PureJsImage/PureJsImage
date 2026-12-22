@@ -77,5 +77,9 @@ export function factsOf(
     } else if (!part || read.makes(table)) add(rowNumbers(context, table))
     if (found && found !== before.found && (!part || read.makes(table))) add(found)
   }
+  for (const { step, value } of trail.at(-1)?.counted ?? []) {
+    const made = value(read)
+    if (made) facts.push({ step, value: made })
+  }
   return facts
 }

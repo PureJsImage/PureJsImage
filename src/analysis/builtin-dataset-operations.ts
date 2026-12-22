@@ -10,8 +10,8 @@ import type {
 } from '../operations/descriptor.ts'
 import { normalizeOperationJsonObject } from '../operations/descriptor.ts'
 import type {
-  OperationExecutionRequest,
   OperationCostEstimate,
+  OperationExecutionRequest,
   OperationImplementation,
   OperationOwnedOutput,
   OperationPlanningRequest,
@@ -22,7 +22,7 @@ import type {
 } from '../operations/provider.ts'
 import type { OperationDefinition } from '../operations/registry.ts'
 import { createOperationDefinition } from '../operations/registry.ts'
-import { rasterSampleBytes, type RasterBlock, type RasterSampleType } from '../raster.ts'
+import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   NormalizedScientificPlaneReadRequest,
@@ -36,6 +36,7 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   resolveScientificDescriptorAtResolutionLevel,
+  resolveScientificPlaneComponents,
   supportsScientificPlaneRead,
 } from '../scientific/dataset.ts'
 import type {
@@ -62,12 +63,17 @@ import {
   usableSample,
 } from '../scientific/scalar-no-data.ts'
 import { type AxisRegrid, derivedSpatialReference } from '../scientific/spatial-reference.ts'
-import type { TileAddress, TileDatasetIdentity, TileRequest, TileSource } from './tile-runtime.ts'
+import type {
+  TileAddress,
+  TileDatasetIdentity,
+  TileRequest,
+  TileRuntime,
+  TileSource,
+} from './tile-runtime.ts'
 import {
   createDerivedTileDatasetIdentity,
   createTileDatasetIdentityForScientificDataset,
 } from './tile-runtime.ts'
-import type { TileRuntime } from './tile-runtime.ts'
 import { createDerivedTileSource, numericTileSourceToTileSource } from './tile-source.ts'
 
 export const scientificDatasetValueTypeId = 'purejsimage.scientific.dataset'
@@ -389,7 +395,10 @@ const validateSelection = (
   }
   const selected = new Set(displayAxes)
   if (reductionAxis !== undefined) {
-    axis(descriptor, reductionAxis)
+    if (axis(descriptor, reductionAxis).entries?.some(({ conversion }) => conversion))
+      throw invalidInput(
+        `Samples along axis ${reductionAxis} follow different rules, so they cannot be combined`,
+      )
     if (selected.has(reductionAxis))
       throw invalidInput('Reduction axis must differ from display axes')
     selected.add(reductionAxis)
@@ -548,7 +557,7 @@ const sliceParameters = (value: OperationJsonValue): SliceParameters => {
 
 const twoDimensionalDescriptor = (
   source: NormalizedScientificDatasetDescriptor,
-  displayAxes: readonly [string, string],
+  { displayAxes, fixedIndices }: SliceParameters,
   sampleType: RasterSampleType,
   operation: string,
   keepNoData: boolean,
@@ -559,7 +568,7 @@ const twoDimensionalDescriptor = (
     schemaVersion: 1,
     axes,
     sampleType,
-    components: source.components,
+    components: resolveScientificPlaneComponents(source, fixedIndices),
     levels: levelZero(axes),
     ...(keepNoData ? noDataFields(source) : {}),
     spatialReference: derivedSpatialReference(source, axes, { keepNoData }),
@@ -579,7 +588,7 @@ const inferSliceDescriptor = (
   validateSelection(source, parameters.displayAxes, parameters.fixedIndices)
   return twoDimensionalDescriptor(
     source,
-    parameters.displayAxes,
+    parameters,
     source.sampleType,
     analysisSliceOperationId,
     true,
@@ -748,7 +757,7 @@ const inferResampleDescriptor = (
     schemaVersion: 1,
     axes,
     sampleType,
-    components: source.components,
+    components: resolveScientificPlaneComponents(source, parameters.fixedIndices),
     levels: levelZero(axes),
     ...(keepNoData ? noDataFields(source) : {}),
     spatialReference: derivedSpatialReference(source, axes, { keepNoData, regrid }),
@@ -821,7 +830,7 @@ const inferProjectionDescriptor = (
   const parameters = projectionParameters(value, source)
   return twoDimensionalDescriptor(
     source,
-    parameters.displayAxes,
+    parameters,
     outputRasterSampleType(source.sampleType, parameters.outputSampleType),
     analysisProjectionOperationId,
     parameters.outputSampleType === 'preserve',
@@ -925,6 +934,7 @@ const inferThresholdDescriptor = (
       sourceComponent: thresholdParameters(value, source).component,
     },
     noDataValue: undefined,
+    noDataRange: undefined,
     otherNoDataValues: undefined,
     validRange: undefined,
   })
@@ -984,26 +994,18 @@ const inferGaussianBlurDescriptor = (
   value: OperationJsonValue,
 ): NormalizedScientificDatasetDescriptor => {
   const parameters = gaussianBlurParameters(value, source)
-  const component = source.components[parameters.component]
-  if (component === undefined) throw invalidInput('Gaussian blur component is unavailable')
   const plane = twoDimensionalDescriptor(
     source,
-    parameters.displayAxes,
+    parameters,
     'float32',
     analysisGaussianBlurOperationId,
     false,
   )
+  const component = plane.components[parameters.component]
+  if (component === undefined) throw invalidInput('Gaussian blur component is unavailable')
   return normalizeScientificDatasetDescriptor({
     ...plane,
-    components: [
-      {
-        id: component.id,
-        ...(component.name === undefined ? {} : { name: component.name }),
-        kind: component.kind,
-        ...(component.unit === undefined ? {} : { unit: component.unit }),
-        ...(component.color === undefined ? {} : { color: component.color }),
-      },
-    ],
+    components: [component],
     metadata: {
       ...plane.metadata,
       gaussianSigmaPixels: parameters.sigma,

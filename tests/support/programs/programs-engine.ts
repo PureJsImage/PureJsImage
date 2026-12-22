@@ -24,7 +24,13 @@ function plain(field: Parameter): BlockParameter {
   if ('anyOf' in field || field.type === 'object') return { type: 'number', ...text }
   if (field.type === 'color')
     return { type: 'string', ...text, ...(field.default ? { default: field.default } : {}) }
-  if (field.type === 'image' || field.type === 'images' || field.type === 'span')
+  if (
+    field.type === 'array' ||
+    field.type === 'image' ||
+    field.type === 'images' ||
+    field.type === 'span' ||
+    field.type === 'spans'
+  )
     return { type: 'string', ...text }
   return field
 }

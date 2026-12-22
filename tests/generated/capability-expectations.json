@@ -1263,6 +1263,8 @@
       "directRangeReads": true,
       "evidence": [
         "tests/scientific-dicom-reader.test.ts",
+        "tests/scientific-dicom-values.test.ts",
+        "browser-tests/compatibility.pw.ts",
         "tests/dicom-presentation.test.ts",
         "tests/dicom-rle.test.ts",
         "tests/dicom-parser.test.ts",

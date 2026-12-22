@@ -56,6 +56,7 @@ const memoryDataset = (options: {
   readonly components?: number
   readonly planar?: boolean
   readonly noDataValue?: number
+  readonly noDataRange?: readonly [number, number]
   readonly spatialReference?: ScientificSpatialReference
 }): ScientificDataset => {
   const sampleType = options.sampleType ?? 'float32'
@@ -70,6 +71,7 @@ const memoryDataset = (options: {
       kind: 'scalar' as const,
     })),
     ...(options.noDataValue === undefined ? {} : { noDataValue: options.noDataValue }),
+    ...(options.noDataRange === undefined ? {} : { noDataRange: options.noDataRange }),
     ...(options.spatialReference === undefined
       ? {}
       : { spatialReference: options.spatialReference }),
@@ -671,6 +673,16 @@ describe('missing samples in analysis operations', () => {
       }),
     },
     {
+      name: 'a range next to the marker',
+      source: memoryDataset({
+        axes,
+        sampleType: 'int16',
+        value: at(-1500),
+        noDataValue: -2000,
+        noDataRange: [-2000, -1000],
+      }),
+    },
+    {
       name: 'NaN',
       source: memoryDataset({
         axes,
@@ -789,6 +801,41 @@ describe('missing samples in analysis operations', () => {
     })
     expect(await values(source, step({}))).toEqual([1, 2, -1, -2])
     expect(await values(source, step({ mode: 'mean' }))).toEqual([0.5, 1.5, Number.NaN, Number.NaN])
+  })
+})
+
+describe('the rule of samples in derived datasets', () => {
+  const rules = [2, 3].map((scale) => ({ conversion: { scale, offset: -1, unit: 'HU' } }))
+  const source = memoryDataset({
+    axes: [indexAxis('x', 4), indexAxis('y', 3), { ...indexAxis('frame', 2), entries: rules }],
+    value: () => 1,
+  })
+  const at = { displayAxes: ['x', 'y'], fixedIndices: [{ axisId: 'frame', index: 1 }] }
+
+  it.each([
+    ['slice', { operation: analysisSliceOperationId, parameters: at }],
+    [
+      'resample',
+      { operation: analysisResampleOperationId, parameters: { ...at, width: 2, height: 2 } },
+    ],
+    [
+      'blur',
+      { operation: analysisGaussianBlurOperationId, parameters: { ...at, component: 0, sigma: 1 } },
+    ],
+  ])('keeps the rule of the frame that a %s takes', async (_, step) => {
+    const { axes, components } = await describeOutput(source, step)
+    expect(axes).toHaveLength(2)
+    expect(components).toEqual([{ id: 'c0', kind: 'scalar', ...rules[1] }])
+  })
+
+  it('does not combine samples that follow different rules', async () => {
+    const parameters = { displayAxes: ['x', 'y'], fixedIndices: [], reductionAxis: 'frame' }
+    await expect(
+      describeOutput(source, {
+        operation: analysisProjectionOperationId,
+        parameters: { ...parameters, mode: 'max' },
+      }),
+    ).rejects.toThrow('follow different rules')
   })
 })
 

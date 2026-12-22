@@ -46,7 +46,7 @@ import also accepts a path and can find sibling files.
 | --- | --- |
 | `inspect(file)` | Automatic identification, dimensions, datasets and available operations. Check `status` before reading pixels. |
 | `preview(file, options)` | PNG or JPEG bytes and the selection, orientation or color mapping used for display. |
-| `readPoint(file, { x, y })` | One native scalar value, its validity, coordinates and unit when known. For stored counts, `conversion` gives the scale, offset and unit. |
+| `readPoint(file, { x, y })` | One native scalar value, its validity, coordinates and unit when known. For stored counts, `conversion` gives the scale, offset and unit, and `described` is the value after them. |
 | `extract(file, { region })` | Original samples in a NumPy array and a JSON sidecar. |
 | `scan(files)` | An inventory of related files, missing companions and differences between groups. Use `scanDirectory(path)` for a Node folder. |
 | `openInspection(file)` | A session that reuses metadata for previews and points. Await each read and call `close()` when finished. |

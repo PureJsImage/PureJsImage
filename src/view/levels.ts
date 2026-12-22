@@ -374,6 +374,7 @@ class LevelMaker {
   async ready(image: EngineImage, area: Area, signal?: AbortSignal) {
     const waits: Promise<void>[] = []
     const visit = (item: EngineImage, needed: Area) => {
+      if (!needed.width || !needed.height) return
       const [copies, at] = this.#copies.get(item) ?? []
       if (copies && at !== undefined) waits.push(copies.ready(at, needed, signal))
       else for (const [i, input] of item.inputs.entries()) visit(input, item.needs(needed, i))

@@ -239,9 +239,24 @@ Two images must cover the same place:
   needs no resampling, and the common area is used.
 - If only one of them has coordinates, or neither, the sizes must match. Labels of a microscope image
   often have no pixel size. The report says that such a pair was joined by pixel position.
-- Otherwise the step fails and names the `match` block, which resamples one image onto the other.
+- Otherwise the step fails and gives the `match` step to add as JSON. It resamples one image onto the
+  other. Smaller copies of two dates need it when their widths differ, because the pixels of a copy
+  are as wide as the full width divided by its own.
 
 Nothing is resampled without being asked for. `calculate` works on each component of color images.
+
+### Values and stored numbers
+
+A file can store numbers with a scale, an offset and a unit. All steps, tables and written files use
+the values. A missing sample is left out first, so its marker is compared with the stored number:
+
+- A sample is missing when it equals any marker of the file or lies outside its valid range.
+- Numbers of up to 16 bits become float32. They become float64 when |offset| / |scale| plus the
+  largest number is over 2^23, because float32 would then join neighbouring numbers. float32 samples
+  with an offset and all wider numbers become float64 as well.
+- `stored: true` keeps the numbers. A sample outside the valid range then gets the marker of the
+  file, because a block or a TIFF knows single values and no range.
+- Labels and masks always keep their numbers.
 
 ### Automatic values are written down
 
@@ -281,6 +296,8 @@ export interface Opening extends Chain, Promise<Chain> {}
 
 export interface OpenOptions extends InspectionOptions, OpenSelection {
   readonly kind?: 'color' | 'values' | 'mask' | 'labels'
+  /** Use the numbers of the file, and not the values that they mean by its scale and offset. */
+  readonly stored?: boolean
   /** Keep the file open and up to this many bytes of finished work between calls. Default 0. */
   readonly cacheBytes?: number
 }
@@ -528,8 +545,11 @@ would work. `convert` returns all choices and a complete `suggested` recipe:
 ```json
 {
   "code": "CHOOSE_DATASET",
-  "message": "This file has 4 datasets. Set dataset to 0, 1, 2 or 3.",
-  "choices": [{ "dataset": 0, "size": [512, 512], "axes": { "z": 7, "channel": 4 } }],
+  "message": "This file has 2 images. Set \"dataset\" to 0 (cells, 512 x 512) or 1 (heights, 256 x 256, nm). Another dataset holds one line or one value: wavelength.",
+  "choices": [
+    { "dataset": 0, "name": "cells", "size": [512, 512], "axes": { "z": 7, "channel": 4 } },
+    { "dataset": 1, "name": "heights", "size": [256, 256], "axes": {}, "unit": "nm" }
+  ],
   "suggested": { "format": "webp", "dataset": 0, "at": { "z": 3 }, "channel": 0 }
 }
 ```
@@ -618,7 +638,7 @@ one job, so a guess has one right answer.
 | M6 | `flip({ direction })`: `'horizontal'` changes left and right, `'vertical'` top and bottom | Pillow `transpose`, exact. Objects have the same table before and after it |
 | M6 | `rotate({ degrees })`, clockwise. Other angles than multiples of 90 use bilinear samples on a larger canvas with missing corners. Masks and labels take the nearest pixel | Pillow `transpose`, exact. Other angles: SciPy `map_coordinates`, 1e-6 of the range for values, one level for colors, and the photo pipeline |
 | M6 | `sharpen({ sigma, amount })`: the image plus `amount` times its difference from a blurred copy | scikit-image `unsharp_mask` with a repeated edge, 1e-6 of the range. Colors: one level, also from `sharpen` in the photo pipeline |
-| M6 | `matchColor({ with })`: each channel gets the histogram of the same channel in `with` | scikit-image `match_histograms`. Colors of 8 and 16 bits: exact after rounding. Measured whole numbers of 8 and 16 bits: exact, stored as float32. Other values are counted in 65,536 bins: half of all pixels within 1e-3 of the distance between percentiles 25 and 75. A few far values can differ by several percent of the range |
+| M6 | `matchColor({ with })`: each channel gets the histogram of the same channel in `with` | scikit-image `match_histograms`. Colors of 8 and 16 bits: exact after rounding. Measured whole numbers of 8 and 16 bits: exact, stored as float32. Other values are counted in 65,536 bins: half of all pixels within 1e-3 of the distance between percentiles 25 and 75. A few far values can differ more, up to 1.5% of the range on the test images. The report then gives their number and a bound |
 | M6 | `merge({ red, green, blue, cyan, magenta, yellow, gray, ranges })`: up to seven images as light of one color each. `ranges` has black and white for each, or percentiles 1 and 99 are used | NumPy: sum of `rescale_intensity` times the color, one level |
 | M6 | `overlay({ with, opacity, color, palette, range })`: a mask in `color`, objects in their own colors, or values in a palette, over this image | scikit-image `label2rgb` and NumPy blending, one level |
 | M6 | `montage({ images, columns, labels, gap, size, background })`: a list of images in rows. `size` is the longest side of each | Pillow `paste`, exact outside the labels |
@@ -634,6 +654,10 @@ Rules for the M6 blocks:
 - **Positions.** After `flip` and after a turn by a multiple of 90, positions, axes and the table
   still refer to the source, so `region` and `outline` keep working. After another angle they count
   pixels of the turned picture. A table that was made before stays as it is.
+- **A second image after a turn.** When it starts from the file again, a step turns it like the first
+  image, so that equal positions lie on each other. No pixel is resampled, and the report says it.
+  Two files without a position keep the order of their pixels, because one may have been turned to
+  make it fit.
 - **Pictures.** `merge`, `overlay`, `montage`, `text` and `scaleBar` give 8-bit colors. They draw a
   map with north at the top, as a file is drawn. A table passes through them.
 - **Lists of images.** `merge` and `montage` name every image, also the one before the step. A step

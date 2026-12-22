@@ -16,7 +16,7 @@ export const flip = {
 
 export const text = {
   purpose:
-    'Mirror an image. No sample changes. Positions, axes and tables still refer to the source, so a row of a table still works as a region. A map is turned north up before.',
+    'Mirror the pixels. Positions and tables still refer to the source. Maps start north up.',
   parameters: {
     direction:
       '"horizontal" changes left and right, as in a mirror. "vertical" changes top and bottom.',

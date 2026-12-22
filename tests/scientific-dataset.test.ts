@@ -20,6 +20,7 @@ import {
   readScientificSeriesFromPlane,
   resolveScientificAxisAtResolutionLevel,
   resolveScientificDescriptorAtResolutionLevel,
+  resolveScientificPlaneComponents,
   supportsScientificPlaneRead,
   supportsScientificSeriesRead,
   validateScientificDatasetDescriptor,
@@ -256,6 +257,46 @@ describe('ScientificDataset descriptors', () => {
     expect(Number.isNaN(descriptor.noDataValue)).toBe(true)
     expect(Object.isFrozen(descriptor)).toBe(true)
     expect(Object.isFrozen(descriptor.metadata?.acquisition)).toBe(true)
+  })
+
+  it('keeps the rule of each index, the missing range and the meaning of zero', () => {
+    const conversion = { scale: 2, offset: -5, unit: 'Bq/ml' }
+    const described = {
+      ...descriptorInput(
+        [
+          axis('x', 'space', 2),
+          axis('y', 'space', 2),
+          { ...axis('z', 'space', 2), entries: [{ conversion }, {}] },
+        ],
+        {
+          sampleType: 'int16',
+          components: [{ id: 'value', kind: 'scalar', unit: 'V', whiteIsZero: true }],
+        },
+      ),
+      noDataRange: [-20, -10] as const,
+    }
+    const descriptor = normalizeScientificDatasetDescriptor(described)
+    expect(descriptor).toMatchObject({
+      noDataRange: [-20, -10],
+      components: [{ unit: 'V', whiteIsZero: true }],
+    })
+    const at = (index: number) =>
+      resolveScientificPlaneComponents(descriptor, [{ axisId: 'z', index }])
+    // The rule of an index replaces what the component says about its samples.
+    expect(at(0)).toEqual([{ id: 'value', kind: 'scalar', whiteIsZero: true, conversion }])
+    expect(at(1)).toBe(descriptor.components)
+
+    for (const noDataRange of [[1], [2, 1], [0, Number.NaN], [1, 2, 3]])
+      expect(() => validateScientificDatasetDescriptor({ ...described, noDataRange })).toThrow(
+        'noDataRange',
+      )
+    for (const wrong of [{ whiteIsZero: false }, { valueTable: 'applied' }])
+      expect(() =>
+        validateScientificDatasetDescriptor({
+          ...described,
+          components: [{ id: 'value', kind: 'scalar', ...wrong }],
+        }),
+      ).toThrow('must be')
   })
 
   it('keeps further missing values and the range of valid samples', () => {
