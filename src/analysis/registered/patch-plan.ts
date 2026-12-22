@@ -380,6 +380,8 @@ export async function planPatches(
     ...(descriptor.noDataValue === undefined
       ? {}
       : { noDataValue: String(descriptor.noDataValue) }),
+    ...(descriptor.otherNoDataValues ? { otherNoDataValues: descriptor.otherNoDataValues } : {}),
+    ...(descriptor.validRange ? { validRange: descriptor.validRange } : {}),
     components: components.map(({ id, kind, unit }) => ({
       id,
       kind,
