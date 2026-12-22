@@ -1,4 +1,5 @@
 import type { ImageInput } from '../source.ts'
+import { discover } from './discover.ts'
 import { acquire, inspect as inspectSource } from './inspect.ts'
 import type { PointOptions } from './native.ts'
 import type { PreviewOptions } from './preview.ts'
@@ -24,7 +25,7 @@ export type {
 
 export async function inspect(input: ImageInput | URL, options: InspectionOptions = {}) {
   const source = await inspectionInput(input, options)
-  return inspectSource(source.input, source.options)
+  return inspectSource(source.input, source.options, discover)
 }
 
 export async function readPoint(input: ImageInput | URL, options: PointOptions) {
@@ -67,7 +68,7 @@ export async function openInspection(
   if (input instanceof URL) return openUrlSession(input, options, openInspection)
   const { interactive } = await import('./session.ts')
   return interactive(
-    await acquire(input, options),
+    await acquire(input, options, discover),
     async () => (await import('../browser-platform.ts')).browserPlatform,
     options.signal,
   )

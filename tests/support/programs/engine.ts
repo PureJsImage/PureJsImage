@@ -29,6 +29,8 @@ export interface Pixels {
   readonly components: number
   /** Sample `c` of pixel `x, y` is `data[(y * width + x) * components + c]`. Missing is NaN. */
   readonly data: ArrayLike<number | bigint>
+  /** The positions along y become smaller from row to row, as in a map with its north at the top. */
+  readonly backwards?: boolean
 }
 
 /** Object rows have the same order whatever the tile size. Areas count full-resolution pixels. */
@@ -82,4 +84,10 @@ export interface Engine {
       readonly real: Readonly<Record<string, number>>
     }
   }>
+  /** All tiles of the largest level of a view, and whether the view says that they are exact. */
+  view(
+    input: TestInput,
+    request: Request,
+    options: { readonly tile: number },
+  ): Promise<{ readonly pixels: Pixels; readonly exact: boolean }>
 }

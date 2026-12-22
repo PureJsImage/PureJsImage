@@ -1,7 +1,7 @@
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { ImageInput } from '../node-source.ts'
 import type { Program } from '../programs/types.ts'
-import { directoryEntries } from '../writers/directory.ts'
+import { directoryEntries, type OutputDirectory } from '../writers/directory.ts'
 import type { EntrySink } from '../writers/entries.ts'
 import { folderEntries } from '../writers/folder.ts'
 import type { Chain, Opening } from './chain.ts'
@@ -13,7 +13,7 @@ export * from './public.ts'
 
 const resolve = async (input: ImageInput | URL, options: SelectionOptions) =>
   (await import('../inspect/node-input.ts')).localInput(input, options)
-const platform = async () => (await import('../node-platform.ts')).nodePlatform
+const platform = async () => (await import('../inspect/node-formats.ts')).nodeFormats
 
 const entry = createEntry<ImageInput>(resolve, platform, undefined, async (bytes) =>
   (await import('../view/node-disk.ts')).nodeDisk(bytes),
@@ -37,7 +37,7 @@ export const run: (
  * A new folder for an `ome-zarr` output: a path, or an empty folder that a person chose in a
  * browser. Pass it as `sink`.
  */
-export const folderSink = (folder: string | FileSystemDirectoryHandle): EntrySink =>
+export const folderSink = (folder: string | OutputDirectory): EntrySink =>
   typeof folder === 'string' ? folderEntries(folder) : directoryEntries(folder)
 
 /**

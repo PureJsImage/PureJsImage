@@ -280,6 +280,9 @@ export const arrayDocument = async (
   })
 }
 
+/** Key of a reader for its variant that also reads coordinates, units and missing values. */
+export const imageReader: unique symbol = Symbol('imageReader')
+
 /** Executable reader code kept separate from its JSON-safe descriptor. */
 export interface ScientificReader {
   readonly descriptor: ScientificReaderDescriptor
@@ -291,7 +294,13 @@ export interface ScientificReader {
   matchesHeader?(prefix: Uint8Array): boolean
   probe(context: Readonly<ScientificOpenContext>): Promise<ScientificProbeResult>
   open(context: Readonly<ScientificOpenContext>): Promise<ScientificDocument>
+  /** @internal */
+  readonly [imageReader]?: (() => ScientificReader) | undefined
 }
+
+/** The reader as `inspect`, `openImage` and `convert` use it. */
+export const forImages = (reader: ScientificReader): ScientificReader =>
+  reader[imageReader]?.() ?? reader
 
 export interface ScientificProbeStats {
   readonly readers: number

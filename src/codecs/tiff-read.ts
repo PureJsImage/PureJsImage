@@ -463,6 +463,9 @@ const integerFieldValue = (
   return uint64(bytes, valueOffset, littleEndian, `tag ${tag} value`)
 }
 
+/** Bytes of a table of segments that are read at once. */
+const segmentTablePartBytes = 1024
+
 class TiffSegmentTable {
   readonly #directory: TiffIfd
   readonly length: number
@@ -527,6 +530,8 @@ class TiffSegmentTable {
     }
     const offsetBytes = fieldBytes(this.#offsetEntry.fieldType)
     const countBytes = fieldBytes(this.#countEntry.fieldType)
+    const partEntries = segmentTablePartBytes / offsetBytes
+    const wanted = new Set(unique)
     const maxGapEntries = Math.max(1, Math.floor(256 / offsetBytes))
     let start = 0
     while (start < unique.length) {
@@ -538,9 +543,14 @@ class TiffSegmentTable {
         if (next - current > maxGapEntries) break
         end += 1
       }
-      const first = unique[start]
-      const last = unique[end]
-      if (first === undefined || last === undefined) break
+      const firstNeeded = unique[start]
+      const lastNeeded = unique[end]
+      if (firstNeeded === undefined || lastNeeded === undefined) break
+      // The tiles beside are often next, so read the table in whole parts.
+      const part = Math.min(this.length, lastNeeded + partEntries - (lastNeeded % partEntries))
+      const whole = this.#holds(source, part)
+      const first = whole ? firstNeeded - (firstNeeded % partEntries) : firstNeeded
+      const last = whole ? part - 1 : lastNeeded
       const count = last - first + 1
       const offsets = await this.#readRange(
         source,
@@ -566,6 +576,8 @@ class TiffSegmentTable {
         if (offset === undefined || encodedBytes === undefined) {
           throw invalidInput('TIFF segment table range is truncated')
         }
+        // A segment that nobody asked for must not stop the read.
+        if (!wanted.has(index) && !this.#fits(source, offset, encodedBytes)) continue
         if (encodedBytes > this.#limits.maxEncodedSegmentBytes) {
           throw limitExceeded(
             `TIFF segment ${index} has ${encodedBytes} encoded bytes; maxEncodedSegmentBytes is ${this.#limits.maxEncodedSegmentBytes}`,
@@ -583,6 +595,23 @@ class TiffSegmentTable {
       }
       start = end + 1
     }
+  }
+
+  /** Are the first entries of both tables in the file? */
+  #holds(source: ImageSource, entries: number) {
+    return [
+      [this.#offsetEntry, this.#offsetTag] as const,
+      [this.#countEntry, this.#countTag] as const,
+    ].every(([entry, tag]) => {
+      const bytes = fieldBytes(entry.fieldType)
+      if (entry.count < entries) return false
+      if (entry.count * bytes <= entry.inline.byteLength) return true
+      return externalValueOffset(entry, this.#littleEndian, tag) + entries * bytes <= source.size
+    })
+  }
+
+  #fits(source: ImageSource, offset: number, bytes: number) {
+    return bytes <= this.#limits.maxEncodedSegmentBytes && offset + bytes <= source.size
   }
 
   async #readRange(

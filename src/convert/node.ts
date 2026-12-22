@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { createImageSource, FileSource, type ImageInput } from '../node-source.ts'
 import type { SinkOptions } from '../programs/types.ts'
-import { directoryEntries } from '../writers/directory.ts'
+import { directoryEntries, type OutputDirectory } from '../writers/directory.ts'
 import type { EntrySink } from '../writers/entries.ts'
 import { folderEntries } from '../writers/folder.ts'
 import { anySize, createConvert } from './convert.ts'
@@ -26,7 +26,7 @@ const isFile = async (path: string) => {
 }
 
 const entry = createConvert<ImageInput>({
-  platform: async () => (await import('../node-platform.ts')).nodePlatform,
+  platform: async () => (await import('../inspect/node-formats.ts')).nodeFormats,
   async file(input, options) {
     if (typeof input !== 'string') {
       const name = input instanceof Blob && 'name' in input ? input.name : undefined
@@ -94,5 +94,5 @@ export function explainConvert(
  * A new folder for an `ome-zarr` output: a path, or an empty folder that a person chose in a
  * browser. Pass it as `sink`.
  */
-export const folderSink = (folder: string | FileSystemDirectoryHandle): EntrySink =>
+export const folderSink = (folder: string | OutputDirectory): EntrySink =>
   typeof folder === 'string' ? folderEntries(folder) : directoryEntries(folder)
