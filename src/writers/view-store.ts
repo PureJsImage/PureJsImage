@@ -1,4 +1,5 @@
 import type { PixelsResult } from '../blocks/results/pixels.ts'
+import { present, presentWide } from '../blocks/shared/markers.ts'
 import type { Samples, SampleType } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { WrittenImage } from '../programs/writer.ts'
@@ -59,17 +60,36 @@ function inType(
   { data }: PixelsResult,
   gone: readonly number[],
   type: SampleType,
+  markers: readonly number[],
   marker: number | undefined,
 ): Samples {
   const whole = !isFloat(type)
   const to = allocate(type, data.length)
+  if (isWide(to)) {
+    const reserved = markers.filter(Number.isInteger).map(BigInt)
+    const absent = gone.filter(Number.isInteger).map(BigInt)
+    for (let i = 0; i < to.length; i++) {
+      const value = data[i] ?? 0
+      if (
+        typeof value === 'bigint'
+          ? absent.includes(value)
+          : Number.isNaN(value) || gone.includes(value)
+      )
+        to[i] = BigInt(marker ?? 0)
+      else {
+        const whole = typeof value === 'bigint' ? value : BigInt(Math.round(value))
+        to[i] = presentWide(to, whole, whole, 1n, reserved)
+      }
+    }
+    return to
+  }
   const sample = (value: number) => {
     if (Number.isNaN(value)) return marker ?? (whole ? 0 : value)
     if (gone.includes(value)) return marker ?? (whole ? value : Number.NaN)
-    return whole ? Math.round(value) : value
+    const rounded = whole ? Math.round(value) : type === 'float32' ? Math.fround(value) : value
+    return present(to, rounded, value, markers)
   }
-  if (isWide(to)) for (let i = 0; i < to.length; i++) to[i] = BigInt(sample(Number(data[i])))
-  else for (let i = 0; i < to.length; i++) to[i] = sample(Number(data[i]))
+  for (let i = 0; i < to.length; i++) to[i] = sample(Number(data[i]))
   return to
 }
 
@@ -112,7 +132,7 @@ export function viewStore(view: ImageView): ZarrStore {
       if (components.length !== channels) throw invalidInput('The levels differ in their channels')
       const gone = markersOf(pixels)
       const same = pixels.sampleType === type && String(gone) === String(markers)
-      const data = same ? pixels.data : inType(pixels, gone, type, missing.marker)
+      const data = same ? pixels.data : inType(pixels, gone, type, markers, missing.marker)
       const together = allocate(type, whole * channels)
       packTile(
         { x: 0, y: 0, width, height, channels, stride: width * channels, data },

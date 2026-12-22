@@ -524,3 +524,54 @@ describe('own compressor', () => {
     }
   })
 })
+
+it('keeps a 64-bit overview mean distinct from a large marker', async () => {
+  const { levelMaker } = await import('../src/writers/levels.ts')
+  const marker = 2 ** 54
+  const image: WrittenImage = {
+    ...caseOf('cog-utm-missing').image,
+    width: 2,
+    height: 2,
+    channels: 1,
+    type: 'int64',
+    missing: [marker],
+  }
+  const values: (bigint | number)[] = []
+  const add = levelMaker(image, 2, [image, { width: 1, height: 1 }], async (t) => {
+    if (t.level === 1) values.push(t.data[0] ?? 0)
+  })
+  const m = BigInt(marker)
+  await add({
+    level: 0,
+    column: 0,
+    row: 0,
+    width: 2,
+    height: 2,
+    data: BigInt64Array.of(m - 1n, m + 1n, m, m),
+  })
+  expect(values).toEqual([m + 1n])
+})
+
+it('keeps a weighted overview mean away from its missing markers', async () => {
+  const { levelMaker } = await import('../src/writers/levels.ts')
+  const image: WrittenImage = {
+    ...caseOf('cog-utm-missing').image,
+    width: 2,
+    height: 2,
+    channels: 4,
+    kind: 'color',
+    type: 'uint8',
+    missing: [101, 100, 102],
+  }
+  const add = levelMaker(image, 2, [image, { width: 1, height: 1 }], async (t) => {
+    if (t.level === 1) expect([...t.data.slice(0, 4)]).toEqual([103, 103, 103, 103])
+  })
+  await add({
+    level: 0,
+    column: 0,
+    row: 0,
+    width: 2,
+    height: 2,
+    data: Uint8Array.of(99, 99, 99, 99, 103, 103, 103, 103, 101, 101, 101, 101, 101, 101, 101, 101),
+  })
+})

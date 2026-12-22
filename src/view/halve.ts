@@ -1,3 +1,4 @@
+import { present, presentColor, presentWide } from '../blocks/shared/markers.ts'
 import type { Markers } from '../blocks/shared/window.ts'
 import {
   type Context,
@@ -45,13 +46,6 @@ function averageBytes(input: Tile, from: Uint8Array, output: Tile, to: Uint8Arra
   }
 }
 
-/** One step away from a marker, so that an average of real samples never reads as missing. */
-function beside(value: number, markers: Markers, mean: number) {
-  for (let i = 0; i < markers.length; i++)
-    if (value === markers[i]) return mean < value ? value - 1 : value + 1
-  return value
-}
-
 /** To the nearest whole number, and away from zero at a half, as GDAL does. */
 const nearest = (value: number) => (value < 0 ? -Math.floor(0.5 - value) : Math.floor(value + 0.5))
 
@@ -90,7 +84,8 @@ function averageValues(
           count++
         }
         const mean = sum / count
-        to[at] = !count ? blank : whole ? beside(nearest(mean), missing, mean) : mean
+        to[at] = !count ? blank : whole ? nearest(mean) : mean
+        if (count && missing.length) to[at] = present(to, to[at] ?? 0, mean, missing)
       }
     }
   }
@@ -111,6 +106,7 @@ function averageColors(
   const { channels } = input
   const { width, height } = output
   const alpha = channels === 4
+  const marked = markers.some((m) => m.length)
   const round = (value: number) => (whole ? Math.floor(value + 0.5) : value)
   for (let row = 0; row < height; row++) {
     const down = below(input, row)
@@ -150,6 +146,7 @@ function averageColors(
         const blank = count ? 0 : whole ? Number(markers[c]?.[0] ?? 0) : Number.NaN
         to[at + c] = weight ? round(mean) : blank
       }
+      if (marked && weight) presentColor(to, at, markers, red / weight)
       if (alpha) to[at + 3] = count ? round(opacity / count) : 0
     }
   }
@@ -202,8 +199,7 @@ function averageWide(input: Tile, output: Tile, markers: readonly Markers[]) {
         const size = sum < 0n ? -sum : sum
         const near = count ? (2n * size + count) / (2n * count) : 0n
         const mean = sum < 0n ? -near : near
-        const marked = count > 0n && missing.includes(mean)
-        wide[at] = count ? (marked ? mean + 1n : mean) : BigInt(missing[0] ?? 0)
+        wide[at] = count ? presentWide(wide, mean, sum, count, missing) : BigInt(missing[0] ?? 0)
       }
   }
 }
@@ -317,13 +313,20 @@ const context: Context = { step: 0, block: 'half', images: new Map() }
 
 /** The image of a step at half its size. Missing samples are left out of the averages. */
 export function halved(step: Step): Step {
-  const { image, components, layout, ...rest } = withoutObjects(step)
+  const {
+    image,
+    components,
+    layout,
+    earlier: _earlier,
+    planes: _planes,
+    ...rest
+  } = withoutObjects(step)
   const { channels, kind, place } = image
   const size = { width: halfOf(image.width), height: halfOf(image.height) }
   const markers = components.map(({ missing }) => missing)
   return {
     ...rest,
-    components,
+    components: kind === 'mask' ? components.map((c) => ({ ...c, missing: [] })) : components,
     layout: widerLayout(layout, size, 2),
     ...(kind === 'mask' ? { ranges: [[0, 1]] } : {}),
     image: ownImage(context, {
@@ -332,7 +335,11 @@ export function halved(step: Step): Step {
       channels,
       kind,
       type: halfType(image),
-      ...(image.missing ? { missing: image.missing } : {}),
+      ...(kind === 'mask'
+        ? { missing: [Number.NaN] }
+        : image.missing
+          ? { missing: image.missing }
+          : {}),
       place: { ...place, stepX: 2 * place.stepX, stepY: 2 * place.stepY },
       keep: true,
       inputs: [image],
