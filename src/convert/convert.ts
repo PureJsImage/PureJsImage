@@ -154,7 +154,7 @@ async function quickPhoto(
   if (!supplied) {
     if (format === 'heif')
       throw unsupportedFormat(
-        'HEIC needs an explicit choice, because it can be covered by patents. Import heicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".',
+        'HEIC needs an explicit choice, because it can be covered by patents. Import experimentalHeicCodec from purejsimage/codecs/experimental/heic and pass it in "codecs".',
       )
     if (!format || !pictureOnly.includes(format)) return
   }
