@@ -243,7 +243,7 @@ async function ordinary(
   // Preview pixels are display values. JPEG XL can carry non-byte-aligned color and alpha ranges.
   if (opened.codec.format === 'jpegxl')
     fitted = fitted.convertPixelFormat({ format: opened.metadata.hasAlpha ? 'rgba8' : 'rgb8' })
-  return { ...(await encode(fitted, options)), selection, display }
+  return { image: fitted, selection, display }
 }
 
 function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) {
@@ -460,7 +460,7 @@ async function nativePreview(
     const layout = planeLayout(native, bounds, limit)
     const { image, display } = await scientificImage(session, library, native, options, layout)
     return {
-      ...(await encode(fitPreview(image, bounds, native.previewSize), options)),
+      image: fitPreview(image, bounds, native.previewSize),
       selection: native.selection,
       display,
     }
@@ -536,7 +536,7 @@ async function nativePreview(
     throw unsupportedOperation('No selected plane could be displayed')
   const image = library.fromRaw(grid.data, { ...bounds, format: 'rgb8', ownership: 'borrow' })
   return {
-    ...(await encode(image, options)),
+    image,
     sheet: { normalization: options.range ? ('shared' as const) : ('independent' as const), cells },
   }
 }
@@ -557,21 +557,32 @@ export async function previewIn(
   platform: PreviewPlatform,
   bounds = outputBounds(options),
 ): Promise<PreviewResult> {
-  const { inspection, opened } = session
+  const { inspection } = session
+  const { image, ...result } = await previewImage(session, options, platform, bounds)
+  return {
+    schemaVersion: 1,
+    reader: inspection.reader?.id ?? '',
+    ...result,
+    ...(await encode(image, options)),
+    reads: session.meter.snapshot(),
+    ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
+  }
+}
+
+/** Let pixel consumers use the selected overview before compression. */
+export async function previewImage(
+  session: Session,
+  options: PreviewOptions,
+  platform: PreviewPlatform,
+  bounds: Bounds,
+) {
+  const { opened } = session
   const library = await previewLibrary(
     platform,
     options.format ?? 'png',
     opened.kind === 'image' ? opened.codec : undefined,
   )
-  const result =
-    opened.kind === 'image'
-      ? await ordinary(session, library, options, bounds)
-      : await nativePreview(session, library, options, bounds)
-  return {
-    schemaVersion: 1,
-    reader: inspection.reader?.id ?? '',
-    ...result,
-    reads: session.meter.snapshot(),
-    ...(inspection.reads ? { metadataReads: inspection.reads } : {}),
-  }
+  return opened.kind === 'image'
+    ? await ordinary(session, library, options, bounds)
+    : await nativePreview(session, library, options, bounds)
 }

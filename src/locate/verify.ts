@@ -1,0 +1,187 @@
+import { blur, type Gray, reduce } from './features.ts'
+import type { Matrix } from './fit.ts'
+
+export function sample(g: Gray, x: number, y: number) {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = j * g.width + i,
+    u = x - i,
+    v = y - j
+  return (
+    (Number(g.data[k]) * (1 - u) + Number(g.data[k + 1]) * u) * (1 - v) +
+    (Number(g.data[k + g.width]) * (1 - u) + Number(g.data[k + g.width + 1]) * u) * v
+  )
+}
+
+// Solve the normal equations for a small correction to one row of the map.
+function solve(t: Float64Array) {
+  const a = Number(t[0]),
+    b = Number(t[1]),
+    c = Number(t[2]),
+    d = Number(t[3]),
+    e = Number(t[4]),
+    f = Number(t[5])
+  const x = Number(t[6]),
+    y = Number(t[7]),
+    z = Number(t[8])
+  const det = a * (d * f - e * e) - b * (b * f - c * e) + c * (b * e - c * d)
+  if (det < 1e-7 * a * d * f || !det) return [0, 0, 0] as const
+  return [
+    ((d * f - e * e) * x + (c * e - b * f) * y + (b * e - c * d) * z) / det,
+    ((c * e - b * f) * x + (a * f - c * c) * y + (b * c - a * e) * z) / det,
+    ((b * e - c * d) * x + (b * c - a * e) * y + (a * d - b * b) * z) / det,
+  ] as const
+}
+
+function accumulate(t: Float64Array, x: number, y: number, g: number, r: number) {
+  const s = g * g
+  t[0] = Number(t[0]) + s * x * x
+  t[1] = Number(t[1]) + s * x * y
+  t[2] = Number(t[2]) + s * x
+  t[3] = Number(t[3]) + s * y * y
+  t[4] = Number(t[4]) + s * y
+  t[5] = Number(t[5]) + s
+  t[6] = Number(t[6]) + r * g * x
+  t[7] = Number(t[7]) + r * g * y
+  t[8] = Number(t[8]) + r * g
+}
+
+// Iterate on brightness residuals. Bound the influence of edits outside the match.
+function refine(p: Gray, w: Gray, m: Matrix) {
+  const dx = new Float64Array(9),
+    dy = new Float64Array(9)
+  const step = Math.max(1, Math.floor(Math.sqrt((p.width * p.height) / 24000)))
+  for (let pass = 0; pass < 9; pass++) {
+    dx.fill(0)
+    dy.fill(0)
+    for (let j = 3; j < p.height - 3; j += step)
+      for (let i = 3; i < p.width - 3; i += step) {
+        const x = i + 0.5,
+          y = j + 0.5,
+          u = m.a * x + m.b * y + m.tx - 0.5,
+          v = m.c * x + m.d * y + m.ty - 0.5
+        if (u < 3 || v < 3 || u >= w.width - 4 || v >= w.height - 4) continue
+        const r = Number(p.data[j * p.width + i]) - sample(w, u, v)
+        if (Math.abs(r) > 60 - pass * 5) continue
+        const gx = (sample(w, u + 1, v) - sample(w, u - 1, v)) * 0.5,
+          gy = (sample(w, u, v + 1) - sample(w, u, v - 1)) * 0.5
+        accumulate(dx, x, y, gx, r)
+        accumulate(dy, x, y, gy, r)
+      }
+    const [a, b, tx] = solve(dx),
+      [c, d, ty] = solve(dy)
+    const shift = Math.max(
+      Math.abs(a) * p.width,
+      Math.abs(b) * p.height,
+      Math.abs(c) * p.width,
+      Math.abs(d) * p.height,
+      Math.abs(tx),
+      Math.abs(ty),
+    )
+    if (shift > 12 || shift < 0.002) break
+    m.a += a * 0.75
+    m.b += b * 0.75
+    m.c += c * 0.75
+    m.d += d * 0.75
+    m.tx += tx * 0.75
+    m.ty += ty * 0.75
+  }
+}
+
+export interface Region {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+export function rescale(m: Matrix, px: number, py: number, wx: number, wy: number) {
+  return {
+    a: (m.a * wx) / px,
+    b: (m.b * wx) / py,
+    c: (m.c * wy) / px,
+    d: (m.d * wy) / py,
+    tx: m.tx * wx,
+    ty: m.ty * wy,
+  }
+}
+
+export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) {
+  const zoom = Math.hypot(initial.a, initial.c)
+  const p = reduce(part, zoom * Math.max(part.width, part.height)),
+    w = reduce(whole, Math.max(whole.width, whole.height) / zoom)
+  const px = p.width / part.width,
+    py = p.height / part.height,
+    wx = w.width / whole.width,
+    wy = w.height / whole.height
+  const m = rescale(initial, px, py, wx, wy)
+  if (adjust && Math.min(p.width, p.height, w.width, w.height) > 24)
+    refine({ ...p, data: blur(p) }, { ...w, data: blur(w) }, m)
+  const side = Math.max(6, Math.ceil(Math.max(p.width, p.height) / 32))
+  let inside = 0,
+    detail = 0,
+    matched = 0,
+    area = 0,
+    strong = 0
+  const regions: Region[] = []
+  for (let top = 0; top < p.height; top += side) {
+    let run: Region | undefined
+    const bottom = Math.min(top + side, p.height)
+    for (let left = 0; left < p.width; left += side) {
+      const right = Math.min(left + side, p.width)
+      let a = 0,
+        b = 0,
+        aa = 0,
+        bb = 0,
+        ab = 0,
+        n = 0
+      for (let j = top; j < bottom; j++)
+        for (let i = left; i < right; i++) {
+          const x = i + 0.5,
+            y = j + 0.5,
+            u = m.a * x + m.b * y + m.tx,
+            v = m.c * x + m.d * y + m.ty
+          if (u < 0 || v < 0 || u >= w.width || v >= w.height) continue
+          inside++
+          if (u < 0.5 || v < 0.5 || u >= w.width - 0.5 || v >= w.height - 0.5) continue
+          const q = Number(p.data[j * p.width + i]),
+            r = sample(w, u - 0.5, v - 0.5)
+          n++
+          a += q
+          b += r
+          aa += q * q
+          bb += r * r
+          ab += q * r
+        }
+      const va = aa * n - a * a,
+        vb = bb * n - b * b
+      const textured = n >= 16 && Math.max(va, vb) > 9 * n * n
+      if (textured) detail++
+      const agree =
+        textured && Math.min(va, vb) > n * n && ab * n - a * b > 0.72 * Math.sqrt(va * vb)
+      if (agree) {
+        if (ab * n - a * b > 0.925 * Math.sqrt(va * vb)) strong++
+        matched++
+        area += n
+        if (run) run.width = right / px - run.x
+        else {
+          run = {
+            x: left / px,
+            y: top / py,
+            width: (right - left) / px,
+            height: (bottom - top) / py,
+          }
+          regions.push(run)
+        }
+      } else run = undefined
+    }
+  }
+  return {
+    m: rescale(m, 1 / px, 1 / py, 1 / wx, 1 / wy),
+    inside: inside / p.data.length,
+    same: matched / Math.max(1, detail),
+    share: area / p.data.length,
+    matched,
+    strong,
+    regions,
+  }
+}

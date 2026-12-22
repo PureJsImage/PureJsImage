@@ -133,7 +133,7 @@ export const createImageLibrary = (registration: ImageLibraryRegistration): Imag
 }
 
 export { openImage, run, runMany } from './blocks/open-browser.ts'
-export { convert, convertMany, explainConvert, inspect } from './browser-functions.ts'
+export { convert, convertMany, explainConvert, inspect, locate } from './browser-functions.ts'
 export type {
   CreateImageOptions,
   ImageChannel,
@@ -144,5 +144,6 @@ export type {
   ImageWriteOptions,
   RawOutputOptions,
 } from './image-core.ts'
+export type { Location as LocatedPicture, Result as LocateResult } from './locate/match.ts'
 export type { RawData, RawInputOptions } from './raw-input.ts'
 export type { RawPixels } from './raw-output.ts'

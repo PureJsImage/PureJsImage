@@ -43,7 +43,7 @@ export function sources(root: string, held: boolean) {
   }
 }
 
-export async function gray(image: sharp.Sharp): Promise<Plane> {
+export async function gray(image: ReturnType<typeof sharp>): Promise<Plane> {
   const {
     data,
     info: { width, height },
@@ -70,7 +70,7 @@ export async function* pairs(file: string, pageFile: string, other: Plane): Asyn
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 4294967296
   }
-  async function jpeg(name: string, image: sharp.Sharp, back: Back, quality = 85) {
+  async function jpeg(name: string, image: ReturnType<typeof sharp>, back: Back, quality = 85) {
     return { name, part: await gray(sharp(await image.jpeg({ quality }).toBuffer())), whole, back }
   }
   for (const [name, f, q] of [
@@ -122,7 +122,7 @@ export async function* pairs(file: string, pageFile: string, other: Plane): Asyn
         (x, y) => [left + y, top + height - x],
         40,
       )
-    else yield await jpeg('crop' + f * 100, img, (x, y) => [left + x, top + y])
+    else yield await jpeg(`crop${f * 100}`, img, (x, y) => [left + x, top + y])
   }
   yield await jpeg('turn90', load(whole).rotate(90), (x, y) => [y, h - x])
   yield await jpeg('mirror', load(whole).flop(), (x, y) => [w - x, y])
@@ -170,7 +170,7 @@ export async function* pairs(file: string, pageFile: string, other: Plane): Asyn
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const z = 1 + (0.035 * (y + 0.5)) / h
-      warped[y * w + x] = whole.data[Math.floor((y + 0.5) / z) * w + Math.floor((x + 0.5) / z)]!
+      warped[y * w + x] = whole.data[Math.floor((y + 0.5) / z) * w + Math.floor((x + 0.5) / z)] ?? 0
     }
   yield { name: 'perspective', part: { ...whole, data: warped }, whole, back }
   yield await jpeg(

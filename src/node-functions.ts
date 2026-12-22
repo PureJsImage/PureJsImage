@@ -24,3 +24,13 @@ export const convertMany: Convert['convertMany'] = async (input, recipes, option
 /** Tell what `convert` would do, without decoding pixels. */
 export const explainConvert: Convert['explainConvert'] = async (input, recipe, options) =>
   (await import('./convert/node.ts')).explainConvert(input, recipe, options)
+
+export async function locate(
+  part: import('./node-source.ts').ImageInput | URL,
+  options: import('./locate/input.ts').LocateOptions<import('./node-source.ts').ImageInput | URL>,
+) {
+  const { locateWith } = await import('./locate/input.ts')
+  const { localInput } = await import('./inspect/node-input.ts')
+  const { nodePlatform } = await import('./node-platform.ts')
+  return locateWith(part, options, localInput, nodePlatform)
+}

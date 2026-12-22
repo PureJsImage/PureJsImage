@@ -83,6 +83,13 @@ const usage = {
       'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --plan the command runs a measurement plan and creates a new result directory.',
     about: ['measurement', 'inspection'],
   },
+  locate: {
+    line: 'locate PART WHOLE: find one picture in another',
+    commands: ['locate PART WHOLE'],
+    examples: ['purejsimage locate cutout.png poster.tif'],
+    result:
+      'Print yes, no or unclear with a reason. A match includes the corners, transform and matching regions.',
+  },
   compare: {
     line: 'compare BEFORE AFTER: how much of an image changed, and where',
     commands: [`compare BEFORE AFTER [--output NEW.png] ${selectionFlags} [--region X,Y,W,H]`],
