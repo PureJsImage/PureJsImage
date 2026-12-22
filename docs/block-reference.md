@@ -5,6 +5,12 @@ See the [blocks guide](blocks.md) for a complete program. Import `openImage`, `r
 
 ## Blocks
 
+At every stored level, regions, areas, filter sizes, sigma and outline widths use full-resolution
+pixels. Outlines are at least one sample wide. After `resize`, filters use resized pixels.
+
+`calculate` and `mask` keep missing measurements. On a mask or labels, `mask` sets excluded
+pixels to 0. Use `kind: 'mask'` to read a mask with gaps directly.
+
 <!-- Checked against describeBlocks() by tests/blocks.test.ts. -->
 
 | Block | What it does | Parameters |
@@ -24,8 +30,8 @@ See the [blocks guide](blocks.md) for a complete program. Import `openImage`, `r
 | `match` | Resample the image onto the pixels of another image in the same coordinate system. Values and colors are interpolated, and averaged when the new pixels are larger. Masks and numbered objects take the nearest pixel, so read a file of classes with the kind "labels". Pixels outside the image are missing, and missing pixels stay missing. When only one image has a position and both have the same size, the position is taken over and no sample changes. | `with` |
 | `project` | Combine all positions along one axis, such as z or time, into one image: the maximum, the minimum or the mean of each pixel. Open the file with "at": { "z": "all" }. One plane is in memory at a time. Missing samples are left out, and a pixel that is missing everywhere stays missing. | `method`, `axis` |
 | `mask` | Keep the pixels that a mask or numbered objects mark. All others become missing, so later steps leave them out. In an image that is a mask or numbered objects itself, they become 0. | `with` |
-| `threshold` | Mark pixels strictly above or strictly below a value, or between two values when both are set. 'otsu' and 'li' find the value that separates two groups in the whole image. { deviations: n } is n noise deviations above the median, or below it for "below". The deviation is 1.4826 times the median distance from the median. The result is 1 where the test passes and 0 elsewhere, including missing samples. | `above`, `below`, `component` |
-| `morphology` | Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps. Pixels outside the image and missing samples count neither as marked nor as background, so an object at the edge is not worn away there. A missing sample is never marked. | `operation`, `radius` |
+| `threshold` | Mark pixels strictly above or strictly below a value, or between two values when both are set. 'otsu' and 'li' find the value that separates two groups in the whole image. { deviations: n } is n noise deviations above the median, or below it for "below". The deviation is 1.4826 times the median distance from the median. A pass gives 1. The threshold turns missing samples into background (0), which dilation can mark. | `above`, `below`, `component` |
+| `morphology` | Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps. The disc skips missing and outside pixels. A mask read with kind 'mask' can have gaps. A threshold fills them with 0. | `operation`, `radius` |
 | `fillHoles` | Mark the background that is closed in by marked pixels. A hole is closed when no way over the sides of pixels leads to the edge of the image, so a gap at a corner does not open it. Missing samples count as background. | `maxArea` |
 | `split` | Separate round objects that touch, and number the parts. An object is cut where it is narrow: each part has its own middle, and the cut follows the lowest distance to the edge between them. Works best on round objects of similar size, so check the outline. Holes and rough edges make extra parts: use blur and fillHoles first. Numbered objects are never joined. | `depth` = 1 |
 | `objects` | Find groups of touching marked pixels and measure each one. Use threshold first. Numbered objects stay apart, even where they touch. Gives a table with one row per object, and a picture of the numbers. Missing samples of a measured image are left out. | `connectivity` = 8, `measure` |

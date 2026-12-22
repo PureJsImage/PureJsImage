@@ -3,6 +3,8 @@ import { posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { anchors, guidePrograms, relativeLinks } from '../scripts/package-guides.ts'
 import { packedFiles, packedManifest } from '../scripts/stage-package.ts'
+import { describeBlocks } from '../src/blocks/index.ts'
+import type { ConvertRecipe } from '../src/convert/recipe.ts'
 
 const text = Object.fromEntries(
   Object.entries(packedFiles).map(([name, source]) => [name, readFileSync(source, 'utf8')]),
@@ -59,6 +61,51 @@ describe('packed guides', () => {
     }
     expect(readme).toContain('AGENTS.md')
     expect(manifest.split('\n').slice(0, 6).join('\n')).toContain('AGENTS.md')
+  })
+
+  it('lists every block and recipe field', () => {
+    const blocks = text['docs/blocks.md']?.split('## Blocks')[1]?.split('## Results')[0]
+    for (const { name } of describeBlocks()) expect.soft(blocks).toContain(`\`${name}\``)
+    const fields = {
+      version: 1,
+      format: 1,
+      accept: 1,
+      width: 1,
+      height: 1,
+      fit: 1,
+      maxPixels: 1,
+      region: 1,
+      dataset: 1,
+      axes: 1,
+      at: 1,
+      kind: 1,
+      stored: 1,
+      channel: 1,
+      frame: 1,
+      component: 1,
+      range: 1,
+      palette: 1,
+      background: 1,
+      quality: 1,
+      lossless: 1,
+      maxBytes: 1,
+      maxBase64Bytes: 1,
+      choose: 1,
+    } satisfies Record<keyof ConvertRecipe, number>
+    const recipe = text['docs/index.md']?.split('Recipe: ')[1]?.split('.')[0]?.split(' ')
+    expect(recipe?.toSorted()).toEqual(Object.keys(fields).toSorted())
+  })
+
+  it('names the units at smaller levels and what happens to missing values', () => {
+    const blocks = text['docs/blocks.md']?.replaceAll(/\s+/gu, ' ')
+    expect.soft(blocks).toMatch(/region.{0,90}full-resolution pixels/u)
+    expect.soft(blocks).toMatch(/sigma.{0,90}full-resolution pixels/u)
+    expect
+      .soft(text['docs/block-reference.md'])
+      .toMatch(/threshold.*missing samples into background/u)
+    expect.soft(text['docs/convert.md']).toContain('omit `program`')
+    expect.soft(text['docs/inspect.md']).toContain('path does not exist')
+    expect.soft(text['docs/inspect.md']).toContain('[`toRaw()`](index.md#convert)')
   })
 
   it('open with a complete program', () => {

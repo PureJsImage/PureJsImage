@@ -1,8 +1,7 @@
 # Convert, resize and shrink images
 
-`convert` takes a file and a recipe. It returns the new file, the settings that were used and a list
-of what the new file no longer holds. The same call works in Node.js and in browsers. It needs a
-version after 0.28.0. `createImageLibrary`, at the end of this page, is also in older versions.
+`convert` returns a file, its settings and any losses. It works in Node.js and browsers after
+0.28.0. Older versions have `createImageLibrary`.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -20,7 +19,7 @@ npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 A photo is turned upright and changed to sRGB. Nothing is enlarged. EXIF, XMP and the color profile
 are not copied, so the place where a photo was taken stays private.
 
-It reads the image formats in [index.md](index.md), and the FITS, GeoTIFF, NetCDF, microscope and
+It reads the image formats in [index.md](index.md#image-formats), and the FITS, GeoTIFF, NetCDF, microscope and
 other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
 
 ## Recipe
@@ -36,7 +35,7 @@ other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) c
 | `frame` | One frame of an animation or one page, from 0. |
 | `background` | A color such as `#ffffff` for transparent parts in a JPEG, `contain` and missing samples. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
-| `dataset`, `axes`, `at`, `kind`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
+| `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. The default is 80 for JPEG and WebP and 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
@@ -91,9 +90,8 @@ const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes
 console.log(small.size <= 8_000, small.recipe.quality) // true 63
 ```
 
-A limit is never passed. The quality goes down to 50 first, then the picture gets smaller. With
-`cover`, `contain` or `fill` the size stays, and the quality can go down to 1. When nothing fits,
-the error names the smallest file that was reached.
+Quality drops to 50 before shrinking. With `cover`, `contain` or `fill`, size stays fixed and
+quality can drop to 1. If nothing fits, the error gives the smallest size tried.
 
 ## Send a picture to a service or a model
 
@@ -132,15 +130,18 @@ AVIF in the list. An animation gives its first frame, unless `accept` has only o
 | `LEVEL_USED` | Made from a smaller copy. |
 | `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more images or planes. |
 | `PICTURES_DROPPED` | A gain map, second picture or more icon sizes. |
-| `UNITS_DROPPED` | Units or missing samples were left out. |
+| `UNITS_DROPPED` | Units were lost. |
+| `MISSING_SAMPLES` | Missing samples became colors. |
 | `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
 | `POSITION_DROPPED` | The file has a place on a map. |
 | `BLANK_OUTPUT` | Every pixel is the same or transparent. |
 
 HEIC gives no `PICTURES_DROPPED`.
 
-`recipe` holds every setting that was used. The same file, version and runtime give the same
-pixels again, and the same bytes except in PNG.
+Repeat the pixels and frames with `convert(file, result.recipe)`. If present, `program` also
+works with [`run`](blocks.md#save-a-chain-and-run-it-again). The API and command omit `program`
+for animations and unchanged files that cannot be encoded exactly. Use the recipe for the
+original byte limit. Program output may differ in size.
 
 ## Several files from one photo
 
@@ -204,8 +205,7 @@ The input is a `File`, `Blob`, `Uint8Array` or `URL`. No build step is needed:
 </script>
 ```
 
-A site in use is safer with a fixed version in the address, such as `purejsimage@1.2.3`. With a
-bundler, import from `purejsimage`.
+Pin the version in production. With a bundler, import from `purejsimage`.
 
 ## Other steps: createImageLibrary
 
@@ -229,6 +229,6 @@ console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
   `convert`. `withoutEnlargement: true` stops that.
 - `toFile()`, `toUint8Array()` and `toBlob()` write the result.
 
-[index.md](index.md) lists every step and option. The
+[index.md](index.md#convert) lists the steps. The
 [image pipeline guide](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md)
 has an example for each one.
