@@ -25,6 +25,7 @@ const options = {
   axes: string,
   at: { type: 'string', multiple: true },
   kind: string,
+  stored: { type: 'boolean' },
   channel: string,
   component: string,
   frame: string,
@@ -79,7 +80,15 @@ function readRecipe(
     if (value !== undefined) fields[field] = indexArgument(value, `--${flag}`)
   }
   const { axes, at, region, range, accept } = values
-  for (const field of ['kind', 'palette', 'background', 'fit', 'lossless', 'choose'] as const)
+  for (const field of [
+    'kind',
+    'stored',
+    'palette',
+    'background',
+    'fit',
+    'lossless',
+    'choose',
+  ] as const)
     fields[field] = values[field]
   if (axes !== undefined) fields.axes = pair(axes, 'axes')
   if (at) {

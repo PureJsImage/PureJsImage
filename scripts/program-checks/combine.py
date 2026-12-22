@@ -18,7 +18,7 @@ from scipy import ndimage
 from skimage import measure
 from skimage.metrics import structural_similarity
 from rasterio.enums import Resampling
-from rasterio.transform import Affine, from_origin
+from rasterio.transform import from_origin
 from rasterio.warp import reproject
 from rasterio.windows import Window
 
@@ -105,8 +105,8 @@ def overlap(mine, right):
 
 def two_dates():
     before = {'before': 'before.tif'}
-    difference = lambda **open_: [{'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', **open_}}}}}]
-    a, b = common(scene('after'), scene('before')); c, d = common(scene('after', 1), scene('before', 1))
+    difference = [{'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before'}}}}}]
+    a, b = common(scene('after'), scene('before'))
     bright = between(b, 60); apart = np.abs(a - b); assert not (apart == 0).any()
     # Nearly everything changed, so the one changed rectangle is the whole image. Pixels that no date has count in neither row.
     top, left = (int(v.min()) for v in np.nonzero(np.isfinite(a) | np.isfinite(b))); assert np.isnan(apart).any()
@@ -114,8 +114,7 @@ def two_dates():
     return [
         program('bright-before', {}, [{'mask': {'with': {'open': {'file': 'before'}, 'steps': [{'threshold': {'above': bright}}]}}}], np.where(b > bright, a, np.nan), before),
         program('changed-dates', {}, [{'compare': {'with': {'open': {'file': 'before'}}}}], rows(['x', 'y', 'width', 'height', 'different', 'mean', 'largest'], [changed, changed]), before, value=1e-8),
-        program('change', {}, difference(), a - b, before),
-        program('change-half-size', {'level': 1}, difference(level=1), c - d, before),
+        program('change', {}, difference, a - b, before),
         program('ratio', {}, [{'calculate': {'formula': 'image / before', 'with': {'before': {'open': {'file': 'before'}}}}}], a / b, before),
         program('index', {}, [{'calculate': {'formula': '(image - before) / (image + before)', 'with': {'before': {'open': {'file': 'before'}}}}}], (a - b) / (a + b), before),
     ]
@@ -123,10 +122,9 @@ def two_dates():
 def grids():
     """One date on the pixels of the other, where the positions do not fit or the pixels have other sizes."""
     def onto(name, level, onto_level, label=None):
-        # GDAL spreads the 71 pixels of the smaller level over 141 pixels. Each one is the mean of 2 x 2.
+        # The 71 pixels of the smaller level cover all 141 pixels, so each is 1.986 pixels wide.
         def read(name, level):
-            with rasterio.open(OUT / f'{name}.tif', **({'overview_level': 0} if level else {})) as f: a = f.read(1).astype('f8')
-            with rasterio.open(OUT / f'{name}.tif') as f: return a, f.transform * Affine.scale(2 ** level), f.crs
+            with rasterio.open(OUT / f'{name}.tif', **({'overview_level': 0} if level else {})) as f: return f.read(1).astype('f8'), f.transform, f.crs
         a, t, crs = read(name, level); b, grid, _ = read('before', onto_level); shape = b.shape
         a[a == 0] = np.nan
         source = np.where(np.isnan(a), -1, a) if label is None else (a > label).astype('f8')
@@ -137,12 +135,15 @@ def grids():
         return out
     match = lambda level: {'match': {'with': {'open': {'file': 'before', 'level': level}}}}
     before, bright = {'before': 'before.tif'}, between(scene('after')[0], 70)
-    b = scene('before', 1)[0]
+    smaller = scene('before', 1)[0]
+    change = lambda level: {'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', 'level': level}}}}}
     return [
         program('larger-pixels', {}, [match(1)], onto('after', 0, 1), before, value=2e-3),
         program('smaller-pixels', {'level': 1}, [match(0)], onto('after', 1, 0), before, value=2e-3),
         program('mask-larger-pixels', {}, [{'threshold': {'above': bright}}, match(1)], onto('after', 0, 1, bright), before),
-        program('change-after-match', {}, [match(1), {'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', 'level': 1}}}}}], onto('after', 0, 1) - b, before, value=2e-3),
+        program('change-after-match', {}, [match(1), change(1)], onto('after', 0, 1) - smaller, before, value=2e-3),
+        # The widths 151 and 141 give pixels of 59.61 and 59.58 m, so the smaller levels need match too.
+        program('change-half-size', {'level': 1}, [match(1), change(1)], onto('after', 1, 1) - smaller, before, value=2e-3),
     ]
 
 def colors():
