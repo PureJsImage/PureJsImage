@@ -2,9 +2,17 @@ import { regionArea } from '../blocks/region/kernel.ts'
 import { orient } from '../blocks/shared/orient.ts'
 import { planeChoice, type Source, usesCodec } from '../blocks/source.ts'
 import type { Opening } from '../blocks/sources.ts'
-import { type Context, cut, eachPlane, ownImage, type Step } from '../blocks/step.ts'
-import { blankTile } from '../engine/tile.ts'
-import type { Area, EngineImage } from '../engine/types.ts'
+import {
+  type Context,
+  cut,
+  eachPlane,
+  given,
+  ownImage,
+  ownValue,
+  type Step,
+} from '../blocks/step.ts'
+import { arrays, blankTile, copyTile, part } from '../engine/tile.ts'
+import type { Area, EngineImage, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { arrayAxes } from '../inspect/describe-dataset.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
@@ -176,6 +184,69 @@ async function storedLevels({ sources }: OpenFile, opening: Opening, base: Step,
   return found
 }
 
+/** A smaller photo of more bytes is decoded again when a view goes back up. */
+const mostKept = 64 * mib
+
+class Whole {
+  readonly tile: Tile
+  constructor(tile: Tile) {
+    this.tile = tile
+  }
+}
+
+/**
+ * `resize` as the first step makes a photo smaller as every other result does. Its rows come from
+ * top to bottom, and a view asks for tiles in any order. So the smaller photo is read once and kept.
+ */
+function withKeptSmaller(step: Step, { image, smaller }: Step = step): Step {
+  if (!smaller) return step
+  const kept: Step['smaller'] = (size, area) => {
+    const photo = smaller(size, area)
+    if (!photo) return
+    const { tile: _tile, forward: _forward, ...shape } = photo
+    const { width, height } = size
+    const channels = photo.components.length
+    const stride = width * channels
+    const bytes = stride * height * arrays[photo.type].BYTES_PER_ELEMENT
+    if (bytes > mostKept) return photo
+    const key = `${image.key}/smaller ${JSON.stringify([size, area])}`
+    const all = ownValue(context, {
+      key: `${key}:all`,
+      needs: [],
+      image: ownImage(context, {
+        ...photo,
+        key,
+        width,
+        height,
+        channels,
+        place: image.place,
+        keep: true,
+        inputs: [],
+        values: [],
+        needs: (area) => area,
+      }),
+      block: 256,
+      bytes,
+      begin() {
+        const whole = blankTile({ type: photo.type, channels }, { x: 0, y: 0, width, height })
+        return {
+          add: (tile) => copyTile(tile, whole),
+          finish: () => new Whole(whole),
+        }
+      },
+    })
+    return {
+      ...shape,
+      values: [all],
+      compute: (area, _inputs, [found]) => part(given(found, Whole).tile, area),
+    }
+  }
+  return { ...step, smaller: kept }
+}
+
+/** A smaller copy never equals a result, so nothing is decoded again for it. */
+const withoutSmaller = ({ smaller: _smaller, ...step }: Step): Step => step
+
 interface Rows {
   /** The image as the decoder gives it. A photo is turned after its copies are made. */
   readonly rows: Step
@@ -339,10 +410,13 @@ export async function openLevels(
     }
     const finished = (alone: boolean): Levels => ({
       levels: levels.map((step, level) => {
-        // The photo pipeline would decode the file again to make it smaller.
-        const { smaller: _smaller, ...plain } = step
+        let made: Step
+        if (level) made = eachPlane(step, withoutSmaller)
+        else if (step.planes) made = eachPlane(step, (plane) => withKeptSmaller(plane))
+        // The copy that is read here does not know how the file makes it smaller.
+        else made = withKeptSmaller(step, alone ? cutTo(full, part) : full)
         return {
-          step: alone ? plain : cutTo(plain, part),
+          step: alone ? made : cutTo(made, part),
           origin: level && !stored.has(level) ? 'reduced' : 'stored',
         }
       }),

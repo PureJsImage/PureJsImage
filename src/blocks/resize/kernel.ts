@@ -351,6 +351,7 @@ function shrink(input: Step, values: OperationJsonObject, context: Context): Ste
       components,
       ranges,
       image: ownImage(context, {
+        values: [],
         ...pixels,
         key,
         width,
@@ -359,7 +360,6 @@ function shrink(input: Step, values: OperationJsonObject, context: Context): Ste
         channels: components.length,
         keep: true,
         inputs: [],
-        values: [],
         needs: (area) => area,
       }),
     }

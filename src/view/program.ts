@@ -7,9 +7,14 @@ import { invalidInput } from '../errors.ts'
 import type { LevelOptions, Levels, SourceLevel } from './levels.ts'
 import type { OpenFile } from './open-file.ts'
 
-/** A step that reads an image of its own. An earlier image, named by its step, is not one. */
-const readsMore = ({ others = [] }: ProgramStep) =>
-  others.some(({ image }) => typeof image !== 'string')
+/** Blocks that use all of another image, and not only the part under the image before them. */
+const wholeImage = new Set(['match', 'matchColor'])
+
+/** A step that reads an image of its own, or more of the source than a region of it. */
+const readsMore = ({ block, others = [] }: ProgramStep) =>
+  others.some(
+    ({ image }) => typeof image !== 'string' || (image === 'source' && wholeImage.has(block)),
+  )
 
 /**
  * What a program reads first. Its levels are made from this part only. A program that lays another

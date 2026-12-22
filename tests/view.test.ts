@@ -14,13 +14,14 @@ import { nodeFormats } from '../src/inspect/node-formats.ts'
 import { localInput } from '../src/inspect/node-input.ts'
 import type { ImageInput } from '../src/node-source.ts'
 import { answerFrom } from '../src/view/answers.ts'
-import { halve } from '../src/view/halve.ts'
+import { halve, widerLayout } from '../src/view/halve.ts'
 import { nodeDisk } from '../src/view/node-disk.ts'
 import { OpenFile, type OpenInput } from '../src/view/open-file.ts'
 import type { StepReport } from '../src/view/trace.ts'
 import { type ImageView, type ViewOptions, viewOf } from '../src/view/view.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
-import { tiff } from './support/programs/files.ts'
+import { counted, tiff } from './support/programs/files.ts'
+import { seeded } from './support/programs/random.ts'
 
 const fileInput = (data: ImageInput, select: SourceOptions = {}): OpenInput => ({
   select,
@@ -185,6 +186,60 @@ describe('view', () => {
       expect(differences(all.samples, data)).toBe(0)
       await view.close()
     }
+  })
+
+  it('makes a photo smaller as pixels() does, and reads it once', async () => {
+    const random = seeded(11)
+    const side = (from: number, to: number) => from + Math.floor(random() * (to - from))
+    const fits = ['inside', 'cover', 'contain', 'fill'] as const
+    const tiles = { tile: true, tileWidth: 64, tileHeight: 64, compression: 'deflate' } as const
+    const [plain, turned] = [photo(171, 127), photo(171, 127, 6)]
+    for (const [index, data] of [
+      await plain.clone().jpeg().toBuffer(),
+      await turned.clone().jpeg().toBuffer(),
+      await plain.clone().png().toBuffer(),
+      await plain.clone().tiff(tiles).toBuffer(),
+    ].entries())
+      for (const [turn, fit] of fits.entries()) {
+        const area = { x: side(0, 30), y: side(0, 30), width: side(60, 97), height: side(60, 97) }
+        const [width, height] = [side(15, 240), side(15, 240)]
+        const resize = { resize: { width, height, fit } }
+        const cut = [{ region: area }, resize, { blur: { sigma: 1 } }]
+        const steps = (index + turn) % 2 ? cut : [resize]
+        const view = await show(data, steps, {}, { tileSize: 64 })
+        const all = await together(view, 0)
+        const { data: samples } = await whole(data, steps)
+        expect([view.levels[0]?.exact, differences(all.samples, samples)]).toEqual([true, 0])
+        await view.close()
+      }
+    // From the last tile to the first one, and the middle of the file is still read once.
+    const data = await photo(900, 700).jpeg().toBuffer()
+    const source = counted(data, data.length >> 1)
+    const view = await show(source, [{ resize: { width: 400 } }], {}, { tileSize: 64 })
+    for (let y = 4; y >= 0; y--) await view.tile({ level: 0, x: 0, y })
+    expect(source.starts).toBe(1)
+    await view.close()
+  })
+
+  it('compares with the whole image, also when the program reads only a region of it', async () => {
+    const area = { region: { x: 40, y: 30, width: 70, height: 80 } }
+    for (const step of [{ matchColor: { with: 'source' } }, { match: { with: 'source' } }]) {
+      const view = await show(numbers, [area, step], plane, { tileSize: 64 })
+      const { data } = await whole(numbers, [area, step], plane)
+      expect(differences((await together(view, 0)).samples, data)).toBe(0)
+      await view.close()
+    }
+  })
+
+  it('gives counted pixels no unit on a smaller level', () => {
+    const axis = { id: 'x', kind: 'space', length: 8, unit: 'deg' } as const
+    const index = { ...axis, coordinates: { type: 'index' } } as const
+    const linear = { ...axis, coordinates: { type: 'linear', origin: 1, step: 2 } } as const
+    const factors = { x: 0, y: 0, scaleX: 1, scaleY: 1, factorX: 1, factorY: 1 }
+    const { axes } = widerLayout({ ...factors, axes: [index, linear] }, { width: 4, height: 4 }, 2)
+    expect(axes[0]).not.toHaveProperty('unit')
+    expect(axes[0].coordinates).toEqual({ type: 'linear', origin: 0.5, step: 2 })
+    expect(axes[1].unit).toBe('deg')
   })
 
   it('waits for steps that need the whole image, and reads second images and stacks', async () => {
