@@ -52,25 +52,29 @@ it('refuses a nonfinite automatic threshold before saving it', async () => {
 })
 
 const reading = { channel: 0, missing: [] }
+async function tiled(data: Float64Array, size: number) {
+  const scan = summarize(reading)
+  for (let x = 0; x < data.length; x += size) {
+    const samples = data.subarray(x, x + size)
+    scan.add?.({
+      data: samples,
+      x,
+      y: 0,
+      width: samples.length,
+      height: 1,
+      stride: samples.length,
+      channels: 1,
+    })
+  }
+  return scan.finish()
+}
+
 it('combines tiles around a common origin even after missing samples', async () => {
   const data = Float64Array.from([NaN, ...values], (v) => offset + v)
   const original = await table({ data: doubles(0), steps: [{ statistics: {} }] })
   const expected = original.rows[0]
   for (const width of [1, 3, 17]) {
-    const scan = summarize(reading)
-    for (let x = 0; x < data.length; x += width) {
-      const slice = data.subarray(x, x + width)
-      scan.add?.({
-        data: slice,
-        x,
-        y: 0,
-        width: slice.length,
-        height: 1,
-        stride: slice.length,
-        channels: 1,
-      })
-    }
-    const found = await scan.finish()
+    const found = await tiled(data, width)
     expect(found.mean).toBe(offset + Number(expected?.mean))
     expect(found.populationStandardDeviation).toBeCloseTo(
       Number(expected?.populationStandardDeviation),
@@ -184,4 +188,13 @@ it('distinguishes opposite patterns of low bits in structural similarity', async
     steps: [{ compare: { with: { open: { file: 'b' } } } }],
   })
   expect(result.rows[0]?.similarity).toBeLessThan(-0.99)
+})
+
+it.each([1e-180, 1e155])('keeps the same deviation across tile sizes at %s', async (scale) => {
+  const data = Float64Array.from({ length: 1021 }, (_, i) => ((i * 239) % 1031) * scale)
+  const measured = async (size: number) => (await tiled(data, size)).populationStandardDeviation
+  const spread = await measured(data.length)
+  expect(spread / scale).toBeCloseTo(297.7392637870645, 9)
+  expect(await measured(1)).toBe(spread)
+  expect(await measured(64)).toBe(spread)
 })

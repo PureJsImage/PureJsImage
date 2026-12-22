@@ -92,7 +92,11 @@ export function summarize(reading: Reading): Scan<Summary> {
       sum = total
       // Only extreme float64 values need rescaling before squaring.
       const largest = Math.max(shift - minimum, maximum - shift)
-      const unit = largest && (largest < 1e-140 || largest > 1e140) ? largest : 1
+      // A power of two moves the exponent without rounding the sums of earlier tiles.
+      const unit =
+        largest && (largest < 1e-140 || largest > 1e140)
+          ? 2 ** Math.min(1023, Math.max(-1022, Math.floor(Math.log2(largest))))
+          : 1
       if (unit !== 1 || scale !== 1) {
         squared = squares * (scale / unit) * (scale / unit)
         scale = unit
