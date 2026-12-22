@@ -1,0 +1,292 @@
+src/blocks/session.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 8,138-139,185
+src/convert/convert.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 22,254-256,259,261-263,266-282,357,367,369,374,432,466
+src/inspect/preview.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 13-16,342-344
+src/inspect/output.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1,57-74
+  s_f73ea0b0ce306b::t_df192b19567786 75-77
+src/blocks/public.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 23-24,39,45
+src/writers/units.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 2,80-91
+tests/fixtures/datasets/make.py
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-35
+browser-tests/blocks.pw.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 80,82,117-118,156,185-188
+src/blocks/zarr-store.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-17
+src/writers/ome-zarr.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 2-3,7-8,36,38-41,72-82,116-117
+tests/helpers/engine-job.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 55,57,61-62
+src/blocks/many/group.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-78
+tests/program-commands.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 167-178
+src/scientific/volume.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 14,197,228,414,455,491,547-548,576
+src/blocks/connect.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 125-136,187,189,192,194
+src/convert/choice.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 3,17,20,22,24,28,36-37,49-102,109-115,120,155-160,166,168,271,306-308,312,314,316,329,351-361,380-398
+src/blocks/results/samples.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 3,5-6,8-10,14,17,19-20,41-92,119,134,140,149,158,160,162-190,192-194,196-199,201-224,226-250,255,258,260,263-268
+src/convert/report.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 22-23,103-105
+tests/scientific-dicom-series.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 376,392-397
+src/blocks/plan.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 39,48-55,58-60
+src/scientific/formats/dicom/elements.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 267-269,271,298,304,308,310,313,357,361,373-374,393
+browser-tests/convert.pw.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 2,5,8,21,28-34,95,118,130,133,138-139,146-195
+  s_f73ea0b0ce306b::t_627b2e4c94ff7c 196
+src/scientific/readers/dicom-series.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 19-23,57-63,91-95,98-100,124,156-157,171-175,230,233-241,300-303,308-309,379-382,387-394,401-408
+  s_f73ea0b0ce306b::t_fbc2acd6585e94 18
+src/writers/folder.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 4-5,11,13,25-32,36-42,45-47
+tests/blocks-second-image.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 373
+tests/convert-data.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 21,304-333
+  s_f73ea0b0ce306b::t_dcfe3899f51685 334-335
+src/engine/engine.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 85-88,223-224,228,275-277
+src/inspect/collection.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 302
+src/convert/cli.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 2,14-23,115,124,128-143,157-164,169
+src/blocks/block.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 83-86
+src/blocks/results/changes.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 15-18,31-39,92
+src/inspect/planes.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 58-64
+src/scientific/formats/dicom/metadata.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 25,53,138,147,150,152,198,224-234
+src/scientific/readers/dicom.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 18-23,80-85,148,165,167,272-279,284-285,317
+src/blocks/many/run.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 26-27,47-48,61,78-81,86,93-94,97,153-200,235-241,243,255-257,279-280,288,306-309,312,319-320
+src/writers/tiff.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 12
+tests/ome-outputs.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-336
+src/blocks/index.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 4,34-47
+  s_f73ea0b0ce306b::t_c9379bfc336c70 48
+tests/scientific-dicom-values.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-497
+tests/writers.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 332-342
+src/convert/choice-error.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 10-11,15-16
+src/cli/files.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1,7-11,19-25,27-31
+tests/ome-zarr-preflight.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 49-57
+src/analysis/registered/patch-plan.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 10,381
+tests/blocks-chain.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 13,326-373
+docs/architecture/image-programs.md
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 242-244,248-260,299-300,534-538,911-915,1351-1354
+src/scientific/readers/fits.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 28,268
+src/blocks/results/stack.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-100
+src/view/trace.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 214-216
+src/blocks/every-plane.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-48
+src/writers/entries.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 4
+docs/block-reference.md
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 112-172,176,189-190,193-196
+tests/array-files.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 5-7,136-151
+  s_f73ea0b0ce306b::t_2d27af5f5d8378 152
+tests/missing-samples.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-170
+src/analysis/registered/plan.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 10,56,58,73
+src/programs/planes.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-5
+capabilities/manifest.json
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 617,620-621
+tests/view-store.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-81
+docs/convert.md
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 21,23-24,30-31,44,59,63-64,68-84,115-117,121,125-126,129,132,134,142-143,151,163,180,182,191,207-208,212,228-230
+src/convert/node.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 5-7,92-98
+docs/image-inspector.md
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 49
+src/engine/types.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 117-118
+src/scientific/dataset.ts
+  s_f73ea0b0ce306b::t_22377cdf5a15f5 1345,1347-1349,1351,1353-1361
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 67-68,116-117,119-120,221,223-224,227,513,517,555,674-675,689-693,698-701,707-709,716,718,1068,1243-1254,1285,1287,1340-1344,1346,1350,1352,1362
+  s_f73ea0b0ce306b::t_a5aaf3aa5a1685 1363-1364
+src/blocks/cli/run.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 2-10,42-45,49,58-72,83,192,204,214-220
+src/scientific/ome-zarr/plan.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 17,55-57,364-366,368,377,508
+src/blocks/results/once.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 3,5-8,12,18-32,36-39,41-42,50-53,60,65,72-73,75,80-83,86
+src/programs/writer.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 26-27
+src/convert/data.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 13,15,20,33-34,52,74,91-92,179,192-193,201,228-235,431,452,468,484-485,594,596-598,601,611,622
+src/scientific/formats/dicom/meaning.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-150
+src/blocks/many/folder.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 2,6,18,21-22,24-26
+src/scientific/scalar-no-data.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 10,23,25,27-28,59,73,78-81,84-85,151-152,155
+src/scientific/index.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 70
+src/inspect/cache-entry.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 17,46,61,63,72,75-76
+src/blocks/node.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 4-6,36-41
+  s_f73ea0b0ce306b::t_e602f94c924840 42
+docs/blocks.md
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 60-63,65
+src/inspect/types.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 103-106,113,115-116,119
+browser-tests/compatibility-harness.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 88,104,135,138,180-187,207-228
+src/inspect/describe-dataset.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 12,67-78,186-191
+scripts/render-docs-index.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 113
+src/convert/ome-axes.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-44
+src/inspect/native.ts
+  s_f73ea0b0ce306b::t_22377cdf5a15f5 19
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 4-7,102,153,169,178
+src/convert/photo.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 41,231,307,358-365,506
+src/convert/public.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 2
+src/scientific/render.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 830-838
+tests/scalar-no-data.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 6-8,31-48,83,105-106,113-118,133-139
+  s_f73ea0b0ce306b::t_bdabc180df827e 5
+src/blocks/source.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 16,35,41,44,46-50,225,227
+src/scientific/browser-reader-index.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 160-163
+src/analysis/registered/counts.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 181-183
+src/scientific/formats/dicom/native-pixel.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 18-22,101-109
+src/blocks/project/kernel.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 102-103,105-109,120,172,175
+src/writers/directory.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-62
+docs-astro/public/capabilities.json
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 8707,8710-8711
+src/scientific/dataset-adapters.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 644,689
+src/convert/index.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 3-4,68-70
+src/writers/view-store.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-173
+src/blocks/described.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 4,20-33,35-52,57-60,69,72,77,81,83-84,87,93-108,110-117,126-128,132-199
+  s_f73ea0b0ce306b::t_9efb75d09510e3 200
+src/blocks/sources.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 293,309-310
+src/blocks/step.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 37-38,65-73,122-128,331,337-351,353
+src/scientific/astronomy/frame.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 11,161,206
+tests/scientific-dicom-reader.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 311,412,566
+src/cli/arguments.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 50-59,69,74-76,91,96
+src/blocks/results/file.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 18,24,32,44-45,195-196
+docs/index.md
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 37
+tests/astronomy-frame.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 100-117
+tests/registered-measurements.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 24,440-463
+  s_f73ea0b0ce306b::t_ec9ce7542df8f0 464
+src/scientific/formats/dicom/constants.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 19,23,35-36,55-56
+tests/fixtures/values/make.py
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 42-52,73
+src/writers/ome-tiff.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 5-6,37-43,63-87,137-138
+src/blocks/many/table.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 2,40-45,94,96-97,101-116,128-132,149-150,157,159,161-162,164,195
+src/scientific/legacy-dataset.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 65,67-69,71
+src/writers/entry-name.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-8
+tests/dicom-parser.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 38,73
+src/scientific/readers/sentinel1.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 24,127,150
+src/scientific/npy-export.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 8,14,102-103
+src/writers/ome.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 26-39
+tests/analysis-derived-datasets.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 59,74,675-684,807-839
+  s_f73ea0b0ce306b::t_d5b8655daa7342 840-841
+src/writers/ome-zarr-metadata.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1-215
+tests/convert.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 323-324,327,329-330
+src/blocks/resize/kernel.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 26,80,100
+src/blocks/native-source.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 2,5-6,10-11,16,30-38,144-171,177,194-196,199,204-230,233-249,286-287,317,335,350-362,399-414,416-419,421-427,429-434,436-437,439,443-446,457-460
+src/blocks/shared/turn.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 8,20,31
+src/analysis/builtin-dataset-operations.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 14,25,39,66-72,398-401,560,571,591,760,833,937,999,1004-1005,1008
+tests/generated/capability-expectations.json
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1266-1267
+src/programs/types.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 4,10,103-104
+CHANGELOG.md
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 19-24,34-36
+src/convert/recipe.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 3,21,46,150-151,271
+tests/blocks-many.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 1,3,64-118,152-166,202,207-208,210-243
+tests/scientific-dataset.test.ts
+  s_f73ea0b0ce306b::t_92b6be6bccd0e0 23,262-299
+  s_f73ea0b0ce306b::t_e021b214dc34cb 300-301
+src/analysis/measurements/build-id.generated.ts
+  s_f73ea0b0ce306b::t_43c4e463bf01ee 5
+src/scientific/browser-reader-catalog.generated.ts
+  s_f73ea0b0ce306b::t_d3ddd84e18c443 658
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf08c0a65be34a2bf2173e592e472dc6c17ebe7e",
+  "prompts": {},
+  "sessions": {
+    "s_f73ea0b0ce306b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9e76-7100-8b2c-0a35e78c46a3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
