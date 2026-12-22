@@ -1,0 +1,57 @@
+CHANGELOG.md
+  s_3ecc84754c7439::t_9aac2f55d36b4e 62-64
+docs/built-in-analysis-operations.md
+  s_3ecc84754c7439::t_5dcd0afba109a6 87-88,90
+docs/image-inspector.md
+  s_3ecc84754c7439::t_be81c4241e9b18 131-134
+src/analysis/builtin-dataset-operations.ts
+  s_3ecc84754c7439::t_76a61da4ef8012 59,564,753,928-929
+src/analysis/measurements/build-id.generated.ts
+  s_3ecc84754c7439::t_8c9d1c72c4ecb4 5
+src/analysis/registered/patch-plan.ts
+  s_3ecc84754c7439::t_f0451ee1e8e2d4 383-384
+src/analysis/registered/plan.ts
+  s_3ecc84754c7439::t_228e63a0ac50f7 58,74-75
+src/inspect/cache-entry.ts
+  s_3ecc84754c7439::t_270f422a47dea2 44,58-60
+src/inspect/collection.ts
+  s_3ecc84754c7439::t_866177ff48783f 295-303,331
+src/inspect/describe-dataset.ts
+  s_3ecc84754c7439::t_8c3e9bd13f3849 173-176
+src/inspect/native.ts
+  s_3ecc84754c7439::t_c49913bb4c3c7e 8-13,66-68,165-166
+src/inspect/types.ts
+  s_3ecc84754c7439::t_b48ce8f2f2a638 108-111
+src/scientific/dataset-adapters.ts
+  s_3ecc84754c7439::t_d35f8baa461cee 29,354,644-645,681,690-691
+src/scientific/dataset.ts
+  s_3ecc84754c7439::t_fe2a64f2e3a995 216-219,1047-1048,1221-1238,1259-1262
+src/scientific/legacy-dataset.ts
+  s_3ecc84754c7439::t_373cee0e756d53 66-67
+src/scientific/npy-export.ts
+  s_3ecc84754c7439::t_01aaf68ebb69ea 103-104
+src/scientific/scalar-no-data.ts
+  s_3ecc84754c7439::t_6c3f5671f2b94a 8-11,24,56,60-70,74-78,80-83,91-97,99,110,113-123
+src/scientific/volume.ts
+  s_3ecc84754c7439::t_581b0188439ba7 23,196-197,227-228,456-459
+tests/scalar-no-data.test.ts
+  s_3ecc84754c7439::t_79e3ce4c99cb61 1-106
+tests/scientific-dataset.test.ts
+  s_3ecc84754c7439::t_4d0ff68031e1f1 261-291
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25224669d776a3cd34d7e8a397ce792d78c3ea33",
+  "prompts": {},
+  "sessions": {
+    "s_3ecc84754c7439": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a86768c87c03235ee",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
