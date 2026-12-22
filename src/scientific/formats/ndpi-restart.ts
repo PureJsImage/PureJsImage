@@ -46,7 +46,11 @@ const offsets = async (
 const rgb = Object.freeze({ sampleType: 'uint8', channels: 3, planar: false })
 /** Encoded bytes and restart offsets that are held at one time. One row can need more. */
 const bandBytes = 1048576
-const tableWords = 16384
+/** Complete rows with so few encoded bytes are read at once, even for one tile. */
+const smallStripBytes = 262144
+/** The same when a sixteenth of the row was asked for, as in a pass over the whole image. */
+const stripBytes = 4194304
+const tableWords = 65536
 const parallelReads = 8
 
 /** A JPEG whose restart intervals can be decoded alone. */
@@ -56,6 +60,22 @@ export interface NdpiRestartImage {
   readonly intervalWidth: number
   /** Intervals side by side in one row of 8 pixels. */
   readonly columns: number
+  /** The rows of the last reads. A blur takes tiles of two rows in turn. */
+  readonly strips: Strip[]
+}
+
+/** Rows of intervals. */
+interface Strip {
+  readonly row: number
+  readonly rows: number
+  /** All columns, kept for the tiles beside. Otherwise only the columns of one request. */
+  readonly whole: boolean
+  /** Where each interval starts, and the one after the last. */
+  readonly starts: Float64Array
+  /** Columns that were asked for. */
+  asked: number
+  /** The encoded bytes, when they are few enough to read them at once. */
+  data?: ImageSource
 }
 
 /** `undefined` when the intervals cannot be decoded alone. */
@@ -97,7 +117,7 @@ export async function readNdpiRestartImage(
     throw unsupportedOperation('NDPI restart intervals must divide each MCU row')
   if (columns * Math.ceil(height / 8) !== index.low.count)
     throw invalidInput('NDPI restart count disagrees with dimensions')
-  return { jpeg, header, intervalWidth, columns }
+  return { jpeg, header, intervalWidth, columns, strips: [] }
 }
 
 interface Span {
@@ -132,6 +152,20 @@ async function readSpans(source: ImageSource, start: number, spans: readonly Spa
   return data
 }
 
+/** Read these rows once, also when a source fills the same buffer again. */
+async function readStrip(source: ImageSource, begin: number, end: number): Promise<ImageSource> {
+  const read = await readExactly(source, begin, end - begin)
+  const bytes = hasStableSourceBuffers(source) ? read : read.slice()
+  return {
+    size: source.size,
+    async read(offset, length, options) {
+      // Damaged offsets can lie outside the rows.
+      if (offset < begin || offset + length > end) return source.read(offset, length, options)
+      return bytes.subarray(offset - begin, offset - begin + length)
+    },
+  }
+}
+
 // NDPI stores byte offsets relative to SOI, immediately after SOS or an RST marker.
 // Each interval starts with reset predictors. Rows of adjacent 4:4:4 intervals
 // can therefore use the ordinary JPEG decoder without a chroma halo.
@@ -162,23 +196,34 @@ export async function* readNdpiRestartRegion(
   const largest = Math.min(bandBytes, limits.maxInputBytes - header)
   for (let row = Math.floor(request.y / 8); row < lastRow; ) {
     let next = row + 1
+    const rows = Math.min(tableRows, lastRow - row)
+    let strip = image.strips.find((one) => row >= one.row && row + rows <= one.row + one.rows)
+    if (!strip) {
+      throwIfAborted(request.signal)
+      const whole = rows > 1 && rows === lastRow - Math.floor(request.y / 8)
+      const first = row * columns + (whole ? 0 : firstColumn)
+      const words = whole ? rows * columns : (rows - 1) * columns + endColumn - firstColumn
+      const starts = await offsets(source, index, first, Math.min(words + 1, total - first))
+      strip = { row, rows, whole, starts, asked: 0 }
+      if (whole && image.strips.push(strip) > 2) image.strips.shift()
+    }
+    strip.asked += endColumn - firstColumn
+    const starts = strip.starts.subarray((row - strip.row) * columns)
     for (let column = firstColumn; column < endColumn; column += batch) {
       throwIfAborted(request.signal)
       const count = Math.min(batch, endColumn - column)
       const left = column * intervalWidth
       const patchWidth = Math.min(width - left, count * intervalWidth)
       const first = row * columns + column
-      const rows = Math.min(tableRows, lastRow - row)
-      const words = Math.min((rows - 1) * columns + count + 1, total - first)
-      const starts = await offsets(source, index, first, words)
       const spans: Span[] = []
       const ends: number[] = []
       let bytes = 0
       for (next = row; next < row + rows; next++) {
-        const offset = (next - row) * columns
+        const offset = (next - row) * columns + column - (strip.whole ? 0 : firstColumn)
         const begin = starts[offset] ?? 0
-        const end = first + offset + count === total ? size : (starts[offset + count] ?? 0)
-        if (begin < header + (first + offset === 0 ? 0 : 2) || end > size || end - begin < 3)
+        const interval = next * columns + column
+        const end = interval + count === total ? size : (starts[offset + count] ?? 0)
+        if (begin < header + (interval === 0 ? 0 : 2) || end > size || end - begin < 3)
           throw invalidInput('Invalid NDPI restart span')
         if (end - begin > 16777216) throw limitExceeded('NDPI JPEG restart span exceeds 16 MiB')
         if (next > row && bytes + end - begin > largest) break
@@ -194,9 +239,17 @@ export async function* readNdpiRestartRegion(
         bytes += end - begin
         const span = spans.at(-1)
         if (span?.end === begin) span.end = end
-        else spans.push({ first: first + offset, begin, end })
+        else spans.push({ first: interval, begin, end })
       }
-      const entropy = await readSpans(source, start, spans)
+      if (strip.whole && !strip.data && spans.length > 1) {
+        const [top = 0] = strip.starts
+        const begin = top - (strip.row ? 2 : 0)
+        const end = (strip.row + strip.rows) * columns === total ? size : (strip.starts.at(-1) ?? 0)
+        const most = strip.asked * 16 < columns ? smallStripBytes : stripBytes
+        if (begin < end && end <= size && end - begin <= Math.min(most, limits.maxInputBytes))
+          strip.data = await readStrip(source, start + begin, start + end)
+      }
+      const entropy = await readSpans(strip.data ?? source, start, spans)
       // Renumber the markers of the intervals that now follow each other.
       for (const [i, end] of ends.entries()) {
         const interval = first + Math.floor(i / count) * columns + (i % count)
