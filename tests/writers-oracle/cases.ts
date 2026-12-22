@@ -304,6 +304,23 @@ export const cases: readonly WriterCase[] = [
     options: { tile: 32 },
   },
   {
+    name: 'ome-zarr-ct-pixels',
+    format: 'ome-zarr',
+    image: {
+      ...base,
+      width: 21,
+      height: 18,
+      channels: 2,
+      type: 'float32',
+      missing: [Number.NaN],
+      axes: [
+        { name: 'c', length: 2, labels: ['real', 'imaginary'] },
+        { name: 't', length: 2 },
+      ],
+    },
+    options: { tile: 16 },
+  },
+  {
     name: 'ome-zarr-labels',
     format: 'ome-zarr',
     image: { ...base, width: 50, height: 1, type: 'uint32', kind: 'labels' },

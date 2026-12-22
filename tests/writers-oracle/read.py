@@ -40,6 +40,15 @@ def number(value):
     return float("nan") if value == "NaN" else value
 
 
+def on_channel_axis(level, order):
+    """Channels of a pixel follow the time axis. Existing channels are split into them."""
+    if "c" not in order:
+        return np.moveaxis(level, -1, order.index("t") + 1 if "t" in order else 0)
+    at = order.index("c")
+    level = np.moveaxis(level, -1, at + 1)
+    return level.reshape(*level.shape[:at], -1, *level.shape[at + 2 :])
+
+
 def smaller(level, image):
     """Our rule, written a second time: the mean of the samples that are there, 2 x 2."""
     marker = number((image.get("missing") or [None])[0])
@@ -224,8 +233,11 @@ for case in json.load(open(f"{folder}/cases.json")):
             series = file.series[0]
             got = series.asarray()
             check(name, "OME-XML", file.is_ome and schema.validate(lxml.etree.fromstring(text.encode())), schema.error_log)
-            check(name, "values", same(got, want if channels > 1 else want[..., 0]), (got.shape, got.dtype))
-            letters = "".join(axis["name"].upper() for axis in axes) + "YX" + ("S" if channels > 1 else "")
+            # tifffile leaves out axes of one plane.
+            kept = [axis for axis in axes if axis["length"] > 1]
+            samples = want.reshape(*[axis["length"] for axis in kept], height, width, *([channels] if channels > 1 else []))
+            check(name, "values", same(got, samples), (got.shape, got.dtype))
+            letters = "".join(axis["name"].upper() for axis in kept) + "YX" + ("S" if channels > 1 else "")
             check(name, "axes", series.axes == letters, series.axes)
             facts.update(axes=series.axes, shape=got.shape, dtype=got.dtype.str)
         ome = ome_types.from_tiff(path)
@@ -256,9 +268,9 @@ for case in json.load(open(f"{folder}/cases.json")):
             if index:
                 planes = level.reshape(-1, *level.shape[-3:])
                 level = np.stack([smaller(plane, image) for plane in planes]).reshape(*level.shape[:-3], *smaller(planes[0], image).shape)
-            check(name, f"level {index}", same(array[:], np.moveaxis(level, -1, 0) if channels > 1 else level[..., 0]), array.shape)
+            check(name, f"level {index}", same(array[:], on_channel_axis(level, order) if channels > 1 else level[..., 0]), array.shape)
             check(name, "names", list(array.metadata.dimension_names) == names)
-            check(name, "fill", array.fill_value == (markers[0] if markers else 0))
+            check(name, "fill", np.array_equal(array.fill_value, markers[0] if markers else 0, equal_nan=image["type"].startswith("float")))
             shapes.append(array.shape)
             scale, translation = (step[kind] for step, kind in zip(dataset["coordinateTransformations"], ("scale", "translation")))
             step = [image["place"]["stepY"], image["place"]["stepX"]]

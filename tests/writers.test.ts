@@ -123,7 +123,12 @@ describe('writers that keep values', () => {
             .filter(({ id }) => id !== 'x' && id !== 'y')
             .map(({ id, length }) => ({
               axisId: id,
-              index: length === 1 ? 0 : split ? channel : (at[id[0] ?? ''] ?? plane),
+              index:
+                split && id === 'c'
+                  ? (at.c ?? 0) * channels + channel
+                  : length === 1
+                    ? 0
+                    : (at[id[0] ?? ''] ?? plane),
             }))
           const pixel = (split ? 1 : channels) * samples.BYTES_PER_ELEMENT
           const got = await planeOf(dataset, image, ['x', 'y'], fixed, pixel)

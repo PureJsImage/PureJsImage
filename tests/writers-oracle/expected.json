@@ -261,6 +261,14 @@
     "units": [null, null, null],
     "scale": [1, 1, 1]
   },
+  "ome-zarr-ct-pixels": {
+    "sha256": "bfa4881a71efb8ed071dd8b1e5af25d17d340451b509190cbc8b0f26fc03eeec",
+    "axes": ["t", "c", "y", "x"],
+    "shapes": [[2, 4, 18, 21], [2, 4, 9, 11]],
+    "dtype": "<f4",
+    "units": [null, null, null, null],
+    "scale": [1, 1, 1, 1]
+  },
   "ome-zarr-labels": {
     "sha256": "b38c4624b0df28278fc3f670e094ad9f78c7fa24738628fccfc391e77d324634",
     "axes": ["y", "x"],
