@@ -215,44 +215,44 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 256379,
-      "gzipBytes": 317436,
-      "minifiedBytes": 1011695
+      "brotliBytes": 256865,
+      "gzipBytes": 318043,
+      "minifiedBytes": 1013200
     },
     "allReaders": {
-      "brotliBytes": 499686,
-      "gzipBytes": 635476,
-      "minifiedBytes": 1987503
+      "brotliBytes": 500888,
+      "gzipBytes": 637337,
+      "minifiedBytes": 1991736
     },
     "allStableCodecs": {
-      "brotliBytes": 526611,
-      "gzipBytes": 655195,
-      "minifiedBytes": 1818163
+      "brotliBytes": 527638,
+      "gzipBytes": 656877,
+      "minifiedBytes": 1822218
     },
     "commonWebCodecs": {
-      "brotliBytes": 303361,
-      "gzipBytes": 367636,
-      "minifiedBytes": 963971
+      "brotliBytes": 303432,
+      "gzipBytes": 367769,
+      "minifiedBytes": 964330
     },
     "core": {
-      "brotliBytes": 22061,
-      "gzipBytes": 24489,
-      "minifiedBytes": 68673
+      "brotliBytes": 22050,
+      "gzipBytes": 24488,
+      "minifiedBytes": 68631
     },
     "geoPlatform": {
-      "brotliBytes": 39357,
-      "gzipBytes": 45958,
-      "minifiedBytes": 160573
+      "brotliBytes": 39424,
+      "gzipBytes": 46017,
+      "minifiedBytes": 160756
     },
     "installedPackage": {
-      "bytes": 20582666,
+      "bytes": 20640188,
       "productionPackageCount": 1
     },
     "packageVersion": "0.28.0",
     "scientificPlatform": {
-      "brotliBytes": 81222,
-      "gzipBytes": 95553,
-      "minifiedBytes": 285980
+      "brotliBytes": 81204,
+      "gzipBytes": 95645,
+      "minifiedBytes": 286235
     }
   },
   "ordinary": {
@@ -922,7 +922,7 @@
       "oracle": "Image codec adapter exposes a uint8 plane after canonical decode.",
       "packageExport": "purejsimage/scientific/readers/jp2",
       "resourceModel": "single",
-      "supportBoundary": "Low-confidence codec adapter exposing canonical uint8 image datasets within the first-party JP2 decoder subset."
+      "supportBoundary": "Low-confidence codec adapter for the first-party JP2 decoder subset. Gray with more than 8 bits or with a sign keeps its stored numbers as uint16, int8 or int16. Color with more than 8 bits becomes uint16 from 0 to 65535. Other pictures are uint8."
     },
     {
       "benchmarkCoverage": {
