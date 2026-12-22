@@ -799,6 +799,7 @@ export function measureScientificPlane(
  * percentile ranges measure the selected plane before the returned iterator
  * reads it again for rendering. Call `measureScientificPlane()` and pass its
  * result as an explicit range when an application needs to reuse that scan.
+ * Grayscale draws small values bright when the file says that 0 is white.
  * Display transfer and relief affect display pixels only; relief is hillshading
  * in sample coordinates and does not use physical X/Y spacing.
  */
@@ -827,7 +828,13 @@ export async function renderScientificPlane(
     plane = resolveLegacyPlane(dataset, options)
   }
   const measured = await measureResolvedPlane(plane, options)
-  const palette = scientificPaletteTable(options.palette ?? 'grayscale')
+  const { palette: name = 'grayscale' } = options
+  const table = scientificPaletteTable(name)
+  const reversed =
+    name === 'grayscale' &&
+    isScientificDataset(dataset) &&
+    dataset.descriptor.components[0]?.whiteIsZero
+  const palette = reversed ? table.slice().reverse() : table
   const scale = options.scale ?? 'linear'
   if (scale !== 'linear' && scale !== 'log' && scale !== 'sqrt' && scale !== 'asinh') {
     throw invalidInput(`Unknown scientific display scale ${scale}`)

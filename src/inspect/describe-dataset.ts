@@ -153,9 +153,11 @@ export async function describeDataset(
     axes: axes.slice(0, maximum).map(describeAxis),
     sampleType,
     regionReads: descriptor.capabilities.regionReads,
-    components: components
-      .slice(0, maximum)
-      .map((component) => ({ kind: component.kind, ...componentUnit(component) })),
+    components: components.slice(0, maximum).map((component) => ({
+      kind: component.kind,
+      ...componentUnit(component),
+      ...(component.whiteIsZero ? { whiteIsZero: true } : {}),
+    })),
     ...(frames ? { frames } : {}),
     ...(channels ? { channels } : {}),
     ...(await spatial(descriptor, geo)),

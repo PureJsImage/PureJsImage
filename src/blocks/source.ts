@@ -7,11 +7,13 @@ import type { SelectionOptions } from '../inspect/selection.ts'
 import type { RasterSampleType } from '../raster.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
+import { mainDatasetIndex } from '../scientific/names.ts'
 import { nativeView } from '../scientific/native-view.ts'
 import type { Inside } from './definitions.ts'
 import {
   type Component,
   type Context,
+  eachPlane,
   type Layout,
   ownImage,
   type Range,
@@ -218,7 +220,35 @@ export async function openSource(
     return photoSource(session, photo, select, settings, decode)
   }
   const { nativeSource } = await import('./native-source.ts')
-  return nativeSource(session, select, settings, all)
+  const source = await nativeSource(session, select, settings, all)
+  const [first] = await storedComponents(session, select)
+  if (!first?.whiteIsZero) return source
+  return { ...source, step: (band) => eachPlane(source.step(band), whiteIsZero) }
+}
+
+/** What a reader says about the samples. A codec that reads its own file says it another way. */
+async function storedComponents(session: Session, select: SelectionOptions) {
+  const { opened } = session
+  if (opened.kind === 'image' && opened.codec.format !== 'tiff') return []
+  const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
+  const { datasets = [] } = document ?? {}
+  const descriptor = datasets[select.dataset ?? mainDatasetIndex(datasets) ?? 0]?.descriptor
+  if (!descriptor) return []
+  if ('components' in descriptor) return descriptor.components
+  // The summary of a geo file describes its grid only.
+  const { selectedDataset } = await import('../inspect/selection.ts')
+  return (await selectedDataset(session, select)).descriptor.components
+}
+
+/** The numbers stay as they are. Pictures of them show small values bright. */
+export function whiteIsZero(step: Step): Step {
+  const { components, image, notes } = step
+  if (image.kind === 'mask' || image.kind === 'labels') return step
+  return {
+    ...step,
+    components: components.map((item, i) => (i ? item : { ...item, whiteIsZero: true })),
+    notes: [...notes, '0 is white in this file. Larger numbers are darker.'],
+  }
 }
 
 /** Said when a file holds more images than the one that is used, and nobody chose it. */

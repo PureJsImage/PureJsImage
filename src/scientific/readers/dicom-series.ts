@@ -351,7 +351,14 @@ const volumeDataset = (slices: Slice[], limits: Readonly<DicomLimits>) => {
       axis('x', pixels.columns, sx, 'dicom:(0028,0030)[1]'),
     ],
     sampleType: pixels.sampleType,
-    components: [{ id: 'intensity', name: 'Stored intensity', kind: 'intensity' }],
+    components: [
+      {
+        id: 'intensity',
+        name: 'Stored intensity',
+        kind: 'intensity',
+        ...(presentation.monochromeInverted ? { whiteIsZero: true } : {}),
+      },
+    ],
     metadata: { ...presentation, 'purejsimage:dicom': metadata },
     capabilities: {
       regionReads: true,

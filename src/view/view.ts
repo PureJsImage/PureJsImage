@@ -2,7 +2,7 @@ import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import { type ConnectOptions, checkFlat, connector } from '../blocks/connect.ts'
 import type { PixelsResult } from '../blocks/results/pixels.ts'
 import { rangeOf } from '../blocks/shared/histogram.ts'
-import { isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
+import { blackAndWhite, isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { firstOf, type Opening, type Request } from '../blocks/sources.ts'
 import { type Context, cut, given, type Step, sourceArea, wholeArea } from '../blocks/step.ts'
@@ -505,12 +505,12 @@ async function show(
     const { width, height } = place
     const samples = blankTile(picture, place)
     copyTile(tile, samples)
-    const [black = 0, white = 1] = displayed
+    const [low = 0, high = 1] = displayed
     return {
       width,
       height,
       rgba: toRgba(paint(samples, displayed), shownChannels(step)),
-      ...(gray ? { range: [black, white] as const } : {}),
+      ...(gray ? { range: blackAndWhite(step, low, high) } : {}),
       pixels: () => samplesOf(step, samples, area),
     }
   }

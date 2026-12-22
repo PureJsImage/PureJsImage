@@ -4119,6 +4119,7 @@ export const readTiffTilePresence = TiffRasterDecoder.tilePresence
 
 class TiffDecoder implements ImageDecoder {
   readonly expandedGrayMax?: number
+  readonly whiteIsZero?: 'inverted' | 'stored'
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
@@ -4154,6 +4155,9 @@ class TiffDecoder implements ImageDecoder {
     const bits = description.bitsPerSample[0]
     if (bits && bits % 8 !== 0 && (this.pixelFormat === 'gray8' || this.pixelFormat === 'gray16'))
       this.expandedGrayMax = 2 ** bits - 1
+    if (description.photometric === photometricWhiteIsZero && description.samplesPerPixel === 1)
+      this.whiteIsZero =
+        this.pixelFormat === 'gray8' || this.pixelFormat === 'gray16' ? 'inverted' : 'stored'
     this.capabilities = Object.freeze({
       sequential: true,
       regionDecode: true,

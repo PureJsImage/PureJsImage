@@ -111,6 +111,8 @@ export interface ScientificComponentDescriptor {
   /** Set when the samples are not yet the values that the file describes. */
   readonly conversion?: ScientificConversion
   readonly color?: number
+  /** The file says that 0 is white, so a picture shows larger samples darker. */
+  readonly whiteIsZero?: true
 }
 
 export interface ScientificResolutionAxisLength {
@@ -664,7 +666,7 @@ const normalizeConversion = (value: unknown, label: string): ScientificConversio
 const normalizeComponent = (value: unknown, index: number): ScientificComponentDescriptor => {
   const label = `Scientific dataset component ${index}`
   const input = recordValue(value, label)
-  onlyKeys(input, ['id', 'name', 'kind', 'unit', 'conversion', 'color'], label)
+  onlyKeys(input, ['id', 'name', 'kind', 'unit', 'conversion', 'color', 'whiteIsZero'], label)
   const id = requiredString(input.id, `${label}.id`)
   const name = optionalString(input.name, `${label}.name`)
   const kind = enumValue(input.kind, componentKinds, `${label}.kind`)
@@ -678,6 +680,9 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
   if (color !== undefined && color > 0xffffff) {
     throw invalidInput(`${label}.color must be an RGB integer from 0x000000 through 0xffffff`)
   }
+  const { whiteIsZero } = input
+  if (whiteIsZero !== undefined && whiteIsZero !== true)
+    throw invalidInput(`${label}.whiteIsZero must be true or left out`)
   return Object.freeze({
     id,
     kind,
@@ -685,6 +690,7 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
     ...(unit === undefined ? {} : { unit }),
     ...(conversion === undefined ? {} : { conversion }),
     ...(color === undefined ? {} : { color }),
+    ...(whiteIsZero ? { whiteIsZero } : {}),
   })
 }
 

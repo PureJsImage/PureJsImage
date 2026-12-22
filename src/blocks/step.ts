@@ -30,6 +30,8 @@ export interface Component {
   readonly name?: string
   readonly unit?: string
   readonly missing: Markers
+  /** The file says that 0 is white, so a picture shows larger values darker. */
+  readonly whiteIsZero?: true
 }
 
 /** Where the pixels of a step lie in the source. */

@@ -1,6 +1,6 @@
 import type { Tile } from '../../engine/types.ts'
 import type { OutputOptions } from '../../programs/types.ts'
-import { colors, type Step } from '../step.ts'
+import { colors, type Range, type Step } from '../step.ts'
 import { type Markers, readWindow, scratch } from './window.ts'
 
 /** How values become colors. */
@@ -41,6 +41,10 @@ export const shownChannels = (step: Step, { palette, background = '#000000' }: L
 /** Drawn in gray between a black and a white value. */
 export const isGray = ({ image: { kind } }: Step) => kind === 'values' || kind === 'mask'
 
+/** The values that become black and white. In some files 0 is white. */
+export const blackAndWhite = ({ components }: Step, low: number, high: number): Range =>
+  components[0]?.whiteIsZero ? [high, low] : [low, high]
+
 /** A bright color for each number. Zero is the background. */
 function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array) {
   for (let row = 0, to = 0; row < height; row++)
@@ -57,7 +61,7 @@ function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array)
 
 /**
  * Turn samples into display bytes, row by row without gaps. `range` holds black and white of each
- * component.
+ * component, or white and black in a file where 0 is white.
  */
 export function painter(step: Step, look: Look = {}) {
   const { image, components } = step
@@ -66,7 +70,8 @@ export function painter(step: Step, look: Look = {}) {
   const missing: readonly Markers[] = components.map(({ kind, missing }) =>
     kind === 'alpha' ? [] : missing,
   )
-  const plain = missing.every((markers) => !markers.length)
+  const plain =
+    missing.every((markers) => !markers.length) && !components.some((item) => item.whiteIsZero)
   const { palette } = look
   const behind = colorOf(look.background ?? '#000000')
   const buffer = scratch()
@@ -84,9 +89,12 @@ export function painter(step: Step, look: Look = {}) {
   ) {
     const reading = { channel, missing: missing[channel] ?? [] }
     const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
-    const black = range[2 * channel] ?? 0
-    const white = range[2 * channel + 1] ?? 1
-    const scale = 255 / (white - black)
+    const low = range[2 * channel] ?? 0
+    const high = range[2 * channel + 1] ?? 1
+    // The colors of a palette follow the numbers.
+    const reversed = !palette && components[channel]?.whiteIsZero
+    const black = reversed ? high : low
+    const scale = 255 / (reversed ? low - high : high - low)
     let present = 0
     let clipped = 0
     for (let i = 0, to = first; i < samples.length; i++, to += step) {
@@ -96,7 +104,7 @@ export function painter(step: Step, look: Look = {}) {
         continue
       }
       present++
-      if (value < black || value > white) clipped++
+      if (value < low || value > high) clipped++
       output[to] = Math.max(0, Math.min(255, Math.round((value - black) * scale)))
     }
     if (counts) {

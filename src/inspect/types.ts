@@ -98,6 +98,8 @@ export interface InspectedDataset {
     readonly unit?: string
     /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
     readonly conversion?: ScientificConversion
+    /** 0 is white in this file. Pictures show larger samples darker. */
+    readonly whiteIsZero?: true
   }[]
   readonly frames?: number
   readonly channels?: number

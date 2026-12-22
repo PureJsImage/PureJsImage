@@ -320,7 +320,12 @@ const componentsFor = async (
       continue
     }
     if ((directory.photometric === 0 || directory.photometric === 1) && index === 0) {
-      output.push(component('intensity', 'Intensity', 'intensity'))
+      const intensity = component('intensity', 'Intensity', 'intensity')
+      output.push(
+        directory.photometric === 0
+          ? Object.freeze({ ...intensity, whiteIsZero: true })
+          : intensity,
+      )
       continue
     }
     if (index >= baseSamples && alpha.has(index - baseSamples)) {

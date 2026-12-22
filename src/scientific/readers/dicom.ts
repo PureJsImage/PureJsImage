@@ -154,6 +154,7 @@ class DicomScientificDataset implements ScientificDataset {
               id: 'intensity',
               name: 'Stored intensity',
               kind: 'intensity' as const,
+              ...(metadata.monochromeInverted ? { whiteIsZero: true as const } : {}),
             }),
       ]),
       metadata: normalizeScientificMetadataObject({

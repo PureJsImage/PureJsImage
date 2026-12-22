@@ -232,6 +232,10 @@ export interface TiffOptions {
   readonly missing?: number
   /** Adds a second, half-size image, averaged over 2 x 2 samples. */
   readonly half?: boolean
+  /** 0 is white. For one channel. */
+  readonly whiteIsZero?: boolean
+  /** The colors were multiplied by the alpha of the last channel. */
+  readonly premultiplied?: boolean
 }
 
 const pad = (size: number) => size + (size % 2)
@@ -261,7 +265,7 @@ function tiffHead(
     [257, 4, [height]],
     [258, 3, same(bits, channels)],
     [259, 3, [options.deflate ? 8 : 1]],
-    [262, 3, [color ? 2 : 1]],
+    [262, 3, [color ? 2 : options.whiteIsZero ? 0 : 1]],
     ...(tiled ? [] : [[273, 4, same(0, sizes.length)] satisfies Tag]),
     ...(options.orientation ? [[274, 3, [options.orientation]] satisfies Tag] : []),
     [277, 3, [channels]],
@@ -281,7 +285,9 @@ function tiffHead(
         ] satisfies Tag[])
       : []),
     // One extra channel is alpha that was not multiplied into the colors. More have no meaning.
-    ...(extra ? [[338, 3, same(extra === 1 ? 2 : 0, extra)] satisfies Tag] : []),
+    ...(extra
+      ? [[338, 3, same(options.premultiplied ? 1 : extra === 1 ? 2 : 0, extra)] satisfies Tag]
+      : []),
     [339, 3, same(format, channels)],
     ...(missing.length ? [[42113, 2, missing] satisfies Tag] : []),
   ]

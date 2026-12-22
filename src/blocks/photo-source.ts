@@ -1,6 +1,6 @@
 import type { ImageDecoder } from '../codec.ts'
 import { blankTile } from '../engine/tile.ts'
-import type { Area } from '../engine/types.ts'
+import type { Area, Tile } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
@@ -10,6 +10,7 @@ import {
   orderedPixelBlocks,
   pixelStorage,
 } from '../pixel.ts'
+import type { RasterSampleType } from '../raster.ts'
 import type { ScientificAxisDescriptor } from '../scientific/dataset.ts'
 import { photoPlane, photoRanges, sampleType, smallerFormat } from './photo.ts'
 import { RowReader } from './rows.ts'
@@ -25,13 +26,25 @@ import {
   sourceImage,
   sourceStep,
   type usesCodec,
+  whiteIsZero,
 } from './source.ts'
 import type { Component, Range, SmallerPhoto, SmallerSize, Step } from './step.ts'
 
-const photoComponents = (channels: number): Component[] =>
-  (channels === 1 ? (['intensity'] as const) : (['red', 'green', 'blue', 'alpha'] as const))
-    .slice(0, channels)
-    .map((kind) => ({ id: kind, kind, missing: [] }))
+const photoComponents = (channels: number, white = false): Component[] =>
+  channels === 1
+    ? [{ id: 'intensity', kind: 'intensity', missing: [], ...(white ? { whiteIsZero: true } : {}) }]
+    : (['red', 'green', 'blue', 'alpha'] as const)
+        .slice(0, channels)
+        .map((kind) => ({ id: kind, kind, missing: [] }))
+
+/** Turn gray round again that a decoder drew with white as its largest number. */
+function turnRound(tile: Tile): Tile {
+  const { data } = tile
+  if (!(data instanceof Uint8Array || data instanceof Uint16Array)) return tile
+  const largest = data instanceof Uint8Array ? 255 : 65535
+  for (let i = 0; i < data.length; i++) data[i] = largest - (data[i] ?? 0)
+  return tile
+}
 
 /** Rows of one step of a decoder that does not say how the file is stored. */
 const photoRows = 16
@@ -87,6 +100,12 @@ export async function photoSource(
   const storage = pixelStorage(format)
   const type = sampleType(storage)
   const { channels } = storage
+  const { whiteIsZero: white } = full
+  /** The samples of the file, from what the decoder gives. */
+  const samplesIn = (area: Area, channels: number, type: RasterSampleType, bytes: Uint8Array) => {
+    const tile = nativeTile(area, channels, type, bytes)
+    return white === 'inverted' && channels === 1 ? turnRound(tile) : tile
+  }
   const rowBytes = decoder.width * channels * storage.bytesPerSample
   const { tile = [decoder.width, photoRows], forward = true, ahead = 0 } = decoder.storage ?? {}
   const counter = { tiles: 0, starts: 0 }
@@ -118,7 +137,7 @@ export async function photoSource(
         bytes.set(data.subarray(row * stride, row * stride + across), (y + row) * across)
       block.release?.()
     }
-    return nativeTile(area, channels, type, bytes)
+    return samplesIn(area, channels, type, bytes)
   }
 
   const alone = queue()
@@ -146,7 +165,7 @@ export async function photoSource(
       kind: channels > 1 ? 'color' : 'values',
       tile: [width, photoRows],
       forward: true,
-      components: photoComponents(channels),
+      components: photoComponents(channels, white !== undefined),
       ranges: Array.from(
         { length: channels },
         (): Range => [0, bytesPerSample === 1 ? 255 : 65535],
@@ -157,7 +176,7 @@ export async function photoSource(
           const done = Math.ceil((area.y + area.height) / photoRows)
           counter.tiles += done - next
           next = done
-          return nativeTile(area, channels, type, data)
+          return samplesIn(area, channels, type, data)
         }),
     }
   }
@@ -189,7 +208,7 @@ export async function photoSource(
       compute: (area, _inputs, _values, signal) =>
         forward
           ? alone(async () =>
-              nativeTile(area, channels, type, await rows.read(area.y, area.height, signal)),
+              samplesIn(area, channels, type, await rows.read(area.y, area.height, signal)),
             )
           : readPart(area, signal),
     },
@@ -209,7 +228,10 @@ export async function photoSource(
         }
       : read
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
-  const stored = kind === 'mask' || kind === 'labels' ? first : { ...first, smaller }
+  const stored =
+    kind === 'mask' || kind === 'labels'
+      ? first
+      : { ...(white ? whiteIsZero(first) : first), smaller }
   const turned = forward && (swap || flipY)
   return {
     turned,

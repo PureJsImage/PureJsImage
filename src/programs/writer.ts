@@ -8,6 +8,8 @@ export interface WrittenImage extends ImageShape {
   /** EPSG code or WKT text of `place.space`. */
   readonly coordinateSystem?: { readonly epsg?: number; readonly wkt?: string }
   readonly description?: string
+  /** 0 is white, so a TIFF tells other software to show larger samples darker. */
+  readonly whiteIsZero?: true
   /** Axes of a stack besides y and x, slowest first. Without them there is one plane. */
   readonly axes?: readonly WrittenAxis[]
 }
