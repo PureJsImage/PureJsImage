@@ -23,6 +23,20 @@ export function stackAxes({ axes = [] }: WrittenImage): StackAxes {
   return found
 }
 
+/** The positions of planes that are not evenly spaced. */
+export function unevenChanges(axis: WrittenAxis | undefined, format: string): Change[] {
+  const { positions, unit } = axis ?? {}
+  if (!axis || !positions) return []
+  const [first = 0, last = first] = [positions[0], positions.at(-1)]
+  const round = (value: number) => Number(value.toPrecision(4))
+  return [
+    {
+      code: 'UNITS_DROPPED',
+      message: `The planes along ${axis.name} are not evenly spaced. ${format} has no field for their positions, which go from ${round(first)} to ${round(last)}${unit ? ` ${unit}` : ''}.`,
+    },
+  ]
+}
+
 export function omeChanges(image: WrittenImage, format: string): Change[] {
   const changes: Change[] = []
   const { marker, others } = missingMarkers(image)

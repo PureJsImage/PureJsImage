@@ -7,6 +7,7 @@ import { rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
+  type ScientificAxisDescriptor,
   type ScientificSpatialReference,
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
@@ -27,7 +28,14 @@ import {
   sourceStep,
   whiteIsZero,
 } from './source.ts'
-import type { Layout, MapPlace, Range, Step } from './step.ts'
+import {
+  cutAxis,
+  type Layout,
+  type MapPlace,
+  type OtherAxis,
+  type Range,
+  type Step,
+} from './step.ts'
 
 const mib = 2 ** 20
 type Plane = NormalizedScientificPlaneReadRequest
@@ -138,7 +146,7 @@ export async function nativeSource(
   session: Session,
   select: PlaneSelection,
   { file, keyOf, count, inside }: SourceSettings,
-  all: string | undefined,
+  all: readonly string[],
 ): Promise<Source> {
   const dataset = await selectedDataset(session, select)
   const { region: _region, kind, stored: numbers, ...choice } = select
@@ -155,7 +163,9 @@ export async function nativeSource(
     resolveScientificAxisAtResolutionLevel(descriptor, id, level)
   const axes: Axes = [axis(horizontal), axis(vertical)]
   const [{ length: width }, { length: height }] = axes
-  const colors = all !== undefined && kind === 'color'
+  const colors = all.length > 0 && kind === 'color'
+  if (colors && all.length > 1)
+    throw invalidInput(`Colors lie along one axis. Set only one of ${all.join(' and ')} to "all".`)
   const fullWidth = axis(horizontal, 0).length
   const fullHeight = axis(vertical, 0).length
   const { sampleType: type, noDataValue } = descriptor
@@ -354,31 +364,52 @@ export async function nativeSource(
 
   let { step, known } = await planeStep(request.fixedIndices)
   if (array && !choice.axes) step = { ...step, notes: [...step.notes, rowsByColumns(array)] }
-  const open = request.fixedIndices.flatMap(({ axisId }, i) => {
-    const key = selection.fixed[i]?.axis ?? axisId
-    const { length } = axis(axisId)
-    return length > 1 && selection.defaults.includes(key) ? [{ key, length }] : []
-  })
-  if (open.length) step = { ...step, advice: [planeAdvice(open)] }
-  if (all !== undefined) {
-    const index = selection.fixed.findIndex((item) => item.axis === all)
-    const axisId = request.fixedIndices[index]?.axisId
-    if (axisId === undefined)
+  const keys = request.fixedIndices.map(({ axisId }, i) => selection.fixed[i]?.axis ?? axisId)
+  for (const key of all)
+    if (!keys.includes(key))
       throw invalidInput(
-        `There is no axis "${all}" to read completely. Axes: ${selection.fixed.map((item) => item.axis).join(', ') || 'none besides the two of the image'}.`,
+        `There is no axis "${key}" to read completely. Axes: ${keys.join(', ') || 'none besides the two of the image'}.`,
+      )
+  const others = request.fixedIndices.map(({ axisId, index }, i): OtherAxis => {
+    const key = keys[i] ?? axisId
+    const whole = axis(axisId)
+    if (all.includes(key)) return { key, axis: whole }
+    const open = whole.length > 1 && selection.defaults.includes(key)
+    return {
+      key,
+      axis: cutAxis(whole, index, 1),
+      ...(open ? { unchosen: whole.length } : {}),
+    }
+  })
+  // The planes of a color image are its components.
+  const kept = colors ? others.filter(({ key }) => !all.includes(key)) : others
+  if (kept.length) step = { ...step, others: kept }
+  const open = others.filter(({ unchosen }) => unchosen)
+  if (open.length) step = { ...step, advice: [planeAdvice(open)] }
+  if (all.length) {
+    const inFile = (id: string) => descriptor.axes.findIndex((item) => item.id === id)
+    const axes = others
+      .map(({ key, axis }, i) => ({ key, axis, i }))
+      .filter(({ key }) => all.includes(key))
+      .sort(
+        (a, b) => planeOrder(a.axis) - planeOrder(b.axis) || inFile(a.axis.id) - inFile(b.axis.id),
+      )
+    let positions = [request.fixedIndices]
+    for (const { axis, i } of axes)
+      positions = positions.flatMap((fixed) =>
+        Array.from({ length: axis.length }, (_, index) =>
+          fixed.map((item, at) => (at === i ? { ...item, index } : item)),
+        ),
       )
     const steps: Step[] = []
-    for (let i = 0; i < axis(axisId).length; i++) {
-      const fixed = request.fixedIndices.map((item) =>
-        item.axisId === axisId ? { axisId, index: i } : item,
-      )
+    for (const fixed of positions) {
       const made = await planeStep(fixed)
-      steps.push(made.step)
+      steps.push({ ...made.step, ...(kept.length ? { others: kept } : {}) })
       known &&= made.known
     }
     step = colors
-      ? (await import('./color-planes.ts')).colorOfPlanes(steps, all, inside)
-      : { ...step, planes: { axis: all, steps } }
+      ? (await import('./color-planes.ts')).colorOfPlanes(steps, all.join(), inside)
+      : { ...step, planes: { axes: axes.map(({ key }) => key), steps } }
   }
   return {
     step: () => step,
@@ -389,3 +420,7 @@ export async function nativeSource(
     async close() {},
   }
 }
+
+/** Planes follow each other as in most files: time changes last, and depth first. */
+const planeOrder = ({ kind }: ScientificAxisDescriptor) =>
+  kind === 'time' ? 0 : kind === 'channel' || kind === 'spectral' ? 2 : kind === 'space' ? 3 : 1

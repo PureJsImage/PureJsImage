@@ -1,30 +1,23 @@
 import { change } from '../../convert/report.ts'
 import type { EngineValue, Scan, Tile } from '../../engine/types.ts'
-import { limitExceeded } from '../../errors.ts'
+import { invalidInput, limitExceeded } from '../../errors.ts'
 import type { PreviewPlatform } from '../../inspect/preview.ts'
-import type { Change } from '../../programs/types.ts'
-import type { SampleWriter, WrittenImage } from '../../programs/writer.ts'
+import type { Change, OutputFormat, PictureFormat } from '../../programs/types.ts'
+import type { SampleWriter, WrittenAxis, WrittenImage } from '../../programs/writer.ts'
 import { type ImageSink, Uint8ArraySink } from '../../sink.ts'
-import { createSampleWriter } from '../../writers/index.ts'
-import { lengthUnit } from '../../writers/units.ts'
+import type { EntrySink } from '../../writers/entries.ts'
+import { createEntryWriter, createSampleWriter } from '../../writers/index.ts'
+import { conversionsOf, lengthUnit } from '../../writers/units.ts'
 import { onlyDown } from '../shared/north-up.ts'
 import { northFirst } from '../shared/turn.ts'
 import { type Context, given, imageBytes, ownValue, type Step } from '../step.ts'
-import { northMessage, pixelSize } from './changes.ts'
+import { northMessage, sizeChanges } from './changes.ts'
 import type { WrittenFile } from './file.ts'
 import { numberOf, onceOnly } from './once.ts'
+import { stackOf } from './stack.ts'
 
-type SampleFormat = 'tiff' | 'cog' | 'npy'
-
-/** A file that is being written, and how many bytes it has. */
-class Open {
-  readonly writer: SampleWriter
-  readonly output: Counted
-  constructor(writer: SampleWriter, output: Counted) {
-    this.writer = writer
-    this.output = output
-  }
-}
+type SampleFormat = Exclude<OutputFormat, PictureFormat>
+type Target = ImageSink | EntrySink
 
 /** The sink of the caller, or memory. */
 class Counted implements ImageSink {
@@ -45,6 +38,58 @@ class Counted implements ImageSink {
   bytes = () => (this.#sink instanceof Uint8ArraySink ? this.#sink.toUint8Array() : undefined)
 }
 
+/** The same for an output of many files. */
+class CountedEntries implements EntrySink {
+  size = 0
+  readonly #sink: EntrySink
+  constructor(sink: EntrySink) {
+    this.#sink = sink
+  }
+  async put(name: string, bytes: Uint8Array) {
+    await this.#sink.put(name, bytes)
+    this.size += bytes.length
+  }
+  close = () => this.#sink.close()
+  abort = (reason: unknown) => this.#sink.abort(reason)
+  bytes = () => undefined
+}
+
+/** A file that is being written, and how many bytes it has. */
+class Open {
+  readonly writer: SampleWriter
+  readonly output: Counted | CountedEntries
+  /** The sink that takes the files of the output, when it is a ZIP. */
+  readonly #sink: Target
+  #over = false
+  constructor(writer: SampleWriter, output: Counted | CountedEntries, sink: Target = output) {
+    this.writer = writer
+    this.output = output
+    this.#sink = sink
+  }
+  async finish() {
+    await this.writer.finish()
+    await this.#sink.close()
+    this.#over = true
+  }
+  async abort(reason: unknown) {
+    if (this.#over) return
+    this.#over = true
+    await this.#sink.abort(reason).catch(() => {})
+  }
+}
+
+const mimeTypes: Readonly<Record<SampleFormat, string>> = {
+  npy: 'application/octet-stream',
+  tiff: 'image/tiff',
+  cog: 'image/tiff',
+  'ome-tiff': 'image/tiff',
+  'ome-zarr': 'application/zip',
+}
+/** An OME-Zarr folder has no type of its own. This one is used by catalogs of data. */
+const folderType = 'application/vnd.zarr'
+export const mimeTypeOf = (format: SampleFormat, sink?: Target) =>
+  sink && 'put' in sink ? folderType : mimeTypes[format]
+
 /** Size of a pixel in a unit of length. */
 function lengthOf({ layout: { axes } }: Step): WrittenImage['pixelSize'] {
   const [{ unit, coordinates: x }, { unit: other, coordinates: y }] = axes
@@ -58,7 +103,6 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
   const { unit, conversion } = components.find((item) => item.unit || item.conversion) ?? {}
   const own = !map && !lengthUnit(image.place.space) && !lengthOf(step)
-  const size = own ? pixelSize(step) : undefined
   return [
     ...(turned ? [northMessage] : []),
     ...(format === 'npy' && step.southFirst
@@ -72,7 +116,7 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
           ),
         ]
       : []),
-    ...(size ? [change('UNITS_DROPPED', `The pixel size of ${size} was left out.`)] : []),
+    ...(own ? sizeChanges(step) : []),
     ...(format === 'npy' && unit
       ? [change('UNITS_DROPPED', `The unit of the values, ${unit}, was left out.`)]
       : []),
@@ -87,22 +131,13 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   ]
 }
 
-/** A file that holds the samples as numbers. NPY keeps the rows in the order of the file. */
-export async function samplesOf(
-  context: Context,
-  input: Step,
-  format: SampleFormat,
-  sink: ImageSink | undefined,
-  { runtime }: PreviewPlatform,
-): Promise<EngineValue<WrittenFile>> {
-  const turned = input.southFirst === true && format !== 'npy' && !onlyDown(input.image)
-  const step = turned ? northFirst(context, input) : input
+function writtenImage(step: Step, axes: readonly WrittenAxis[]): WrittenImage {
   const { image, map } = step
   const { width, height, channels, type, kind, place, missing } = image
   // A turned grid must not look like a straight one, and other units are no coordinate system.
   const straight = map ? map.straight : !step.layout.swapped && lengthUnit(place.space)
   const size = map || straight ? undefined : lengthOf(step)
-  const written: WrittenImage = {
+  return {
     width,
     height,
     channels,
@@ -112,14 +147,7 @@ export async function samplesOf(
     ...(size ? { pixelSize: size } : {}),
     ...(missing ? { missing } : {}),
     ...(step.components[0]?.whiteIsZero ? { whiteIsZero: true } : {}),
-    ...(step.components.some(({ unit, conversion }) => unit || conversion)
-      ? {
-          conversions: step.components.map(
-            ({ unit, conversion = { scale: 1, offset: 0, ...(unit ? { unit } : {}) } }) =>
-              conversion,
-          ),
-        }
-      : {}),
+    ...conversionsOf(step.components),
     ...(map?.straight && (map.epsg || map.wkt)
       ? {
           coordinateSystem: {
@@ -128,82 +156,115 @@ export async function samplesOf(
           },
         }
       : {}),
+    ...(axes.length ? { axes } : {}),
   }
-  const create = (target: ImageSink) => createSampleWriter(format, target, written, { runtime })
-  // The writer says how it wants its tiles, before anything is written.
-  const wanted = await create(sink ?? new Uint8ArraySink())
-  const { passes, workingBytes } = wanted
-  const [block] = wanted.tile
-  const key = `${image.key}:${format} file${sink ? ` to sink ${numberOf(sink)}` : ''}`
-  const open = onceOnly(sink)
+}
 
-  const scan = <T>(start: () => Promise<Open>, end: (file: Open) => Promise<T>): Scan<T> => {
-    let file: Promise<Open> | undefined
-    const ready = () => {
-      file ??= start()
-      return file
+/** A file that holds the samples as numbers. NPY keeps the rows in the order of the file. */
+export async function samplesOf(
+  context: Context,
+  input: Step,
+  format: SampleFormat,
+  sink: Target | undefined,
+  { runtime }: PreviewPlatform,
+): Promise<EngineValue<WrittenFile>> {
+  if (sink && 'put' in sink && format !== 'ome-zarr')
+    throw invalidInput(`A folder takes "ome-zarr" only. "${format}" is one file.`)
+  const turned = input.southFirst === true && format !== 'npy' && !onlyDown(input.image)
+  const planes = (input.planes?.steps ?? [input]).map((step) =>
+    turned ? northFirst(context, step) : step,
+  )
+  const [step] = planes
+  if (!step) throw invalidInput('The image has no planes.')
+  const { image } = step
+  const { width, height } = image
+  const stack =
+    format === 'ome-tiff' || format === 'ome-zarr'
+      ? stackOf(input, format)
+      : { axes: [], changes: [] }
+  const written = writtenImage(step, stack.axes)
+
+  async function create(target: Target): Promise<Open> {
+    if (format !== 'ome-zarr') {
+      if ('put' in target) throw invalidInput(`"${format}" is one file`)
+      const output = new Counted(target)
+      return new Open(await createSampleWriter(format, output, written, { runtime }), output)
     }
-    const attempt = async <R>(work: (file: Open) => Promise<R>) => {
-      const found = await ready()
-      try {
-        return await work(found)
-      } catch (error) {
-        await found.output.abort(error).catch(() => {})
-        throw error
-      }
+    if ('put' in target) {
+      const output = new CountedEntries(target)
+      return new Open(await createEntryWriter(format, output, written, { runtime }), output)
     }
-    return {
-      add: (tile: Tile) => attempt(({ writer }) => writer.add(tile)),
-      finish: () => attempt(end),
-      stop() {
-        const reason = limitExceeded('The file is no longer needed.')
-        file?.then(({ output }) => output.abort(reason)).catch(() => {})
+    const { zipEntries } = await import('../../writers/entries.ts')
+    const output = new Counted(target)
+    const zip = zipEntries(output)
+    return new Open(await createEntryWriter(format, zip, written, { runtime }), output, zip)
+  }
+  // The writer says how it wants its tiles, before anything is written.
+  const { writer } = await create(sink ?? new Uint8ArraySink())
+  const { passes, workingBytes } = writer
+  const [block] = writer.tile
+  const along = input.planes ? ` along ${input.planes.axes.join()}` : ''
+  const key = `${image.key}${along}:${format} file${sink ? ` to sink ${numberOf(sink)}` : ''}`
+  const open = sink && onceOnly(sink)
+
+  const start = ownValue<Open>(context, {
+    key: `${key} start`,
+    name: `${format} file`,
+    needs: [],
+    block: 0,
+    bytes: workingBytes + (sink ? 0 : 2 * planes.length * imageBytes(image)),
+    begin: () => ({ finish: () => create(open?.() ?? new Uint8ArraySink()) }),
+    drop: (file) => void file.abort(limitExceeded('The file is no longer needed.')),
+  })
+  const attempt = async <R>(file: Open, work: () => Promise<R>) => {
+    try {
+      return await work()
+    } catch (error) {
+      await file.abort(error)
+      throw error
+    }
+  }
+  /** The next plane. The one before it is finished then. */
+  const plane = <T>(
+    { image }: Step,
+    at: number,
+    before: readonly EngineValue[],
+    end: (file: Open) => Promise<T>,
+  ) =>
+    ownValue(context, {
+      key: end === finish ? key : `${key} ${at}`,
+      name: at < planes.length * (passes - 1) ? `${format} levels` : `${format} file`,
+      needs: [start, ...before],
+      image,
+      block,
+      bytes: 0,
+      begin([made]): Scan<T> {
+        const file = given(made, Open)
+        return {
+          add: (tile: Tile) => attempt(file, () => file.writer.add(tile)),
+          finish: () => attempt(file, () => end(file)),
+        }
       },
-    }
-  }
-  const begin = async () => {
-    const output = new Counted(open() ?? new Uint8ArraySink())
-    return new Open(await create(output), output)
-  }
-  const finish = async ({ writer, output }: Open): Promise<WrittenFile> => {
-    await writer.finish()
-    await output.close()
+    })
+  const finish = async (file: Open): Promise<WrittenFile> => {
+    await file.finish()
+    const { writer, output } = file
     const bytes = output.bytes()
     return {
       ...(bytes ? { bytes } : {}),
       size: output.size,
-      mimeType: format === 'npy' ? 'application/octet-stream' : 'image/tiff',
+      mimeType: mimeTypeOf(format, sink),
       width,
       height,
+      ...(planes.length > 1 ? { planes: planes.length } : {}),
       output: { format },
-      changes: [...lost(step, format, turned), ...writer.changes],
+      changes: [...lost(step, format, turned), ...stack.changes, ...writer.changes],
     }
   }
-  const common = { image, block, bytes: 0 }
-  const memory = workingBytes + (sink ? 0 : 2 * imageBytes(image))
-  if (passes === 1)
-    return ownValue(context, {
-      ...common,
-      key,
-      name: `${format} file`,
-      needs: [],
-      bytes: memory,
-      begin: () => scan(begin, finish),
-    })
-  // The first pass makes the smaller levels, which a COG stores before the image.
-  const levels = ownValue(context, {
-    ...common,
-    key: `${key} levels`,
-    name: `${format} levels`,
-    needs: [],
-    bytes: memory,
-    begin: () => scan(begin, async (file) => file),
-  })
-  return ownValue(context, {
-    ...common,
-    key,
-    name: `${format} file`,
-    needs: [levels],
-    begin: ([file]) => scan(async () => given(file, Open), finish),
-  })
+  // The first pass over a COG makes the smaller levels, which it stores before the image.
+  const parts = Array.from({ length: passes }, () => planes).flat()
+  let before: EngineValue[] = []
+  for (const [at, part] of parts.slice(0, -1).entries())
+    before = [plane(part, at, before, async () => {})]
+  return plane(parts.at(-1) ?? step, parts.length - 1, before, finish)
 }
