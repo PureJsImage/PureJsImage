@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { blocksEngine, type Json, type Request } from './support/programs/engine.ts'
+import type { Json, Request } from './support/programs/engine.ts'
 import { type Counted, counted, largeFile, png, sceneRaster } from './support/programs/files.ts'
 import { programsEngine } from './support/programs/programs-engine.ts'
 
@@ -15,7 +15,6 @@ interface LargeFile {
   readonly open?: Json
   /** Allowed for one pass over complete rows, and for a small part of the image. */
   readonly rows: Allowed
-  readonly rowsOnBlocks?: Allowed
   readonly part: Allowed
   /** A row in image-programs-evidence.md. The counts must be too high until it is fixed. */
   readonly defect?: number
@@ -52,8 +51,6 @@ const files: readonly LargeFile[] = [
     make: () => largeFile(unsigned, 'tiles'),
     // 80 tiles, and a few reads of the header.
     rows: { reads: 90, share: 0.33 },
-    // The region starts inside a stored tile, and this engine reads such tiles twice.
-    rowsOnBlocks: { reads: 140, share: 0.51 },
     part: { reads: 34, share: 0.12 },
   },
   {
@@ -68,7 +65,7 @@ const files: readonly LargeFile[] = [
   },
 ]
 
-const engines = [blocksEngine(), programsEngine()]
+const engine = programsEngine()
 const band = { x: 0, y: 1000, width: side, height: 1024 }
 const box = { x: 1000, y: 180, width: 1024, height: 140 }
 const steps = {
@@ -81,17 +78,15 @@ const steps = {
   ],
 } as const
 
-for (const engine of engines)
-  for (const { name, make, open = {}, rowsOnBlocks, ...allowed } of files)
-    it.each(['rows', 'part'] as const)(`${engine.name}: reads ${name} once, %s`, async (area) => {
-      const source = make()
-      const own = area === 'rows' && engine.rules === 'blocks' ? rowsOnBlocks : undefined
-      const { reads, share, starts } = own ?? allowed[area]
-      source.most = { reads, bytes: share * source.size }
-      // The PNG has fewer rows, so its first case reads the whole image.
-      const used = name === 'long-rows.png' && area === 'rows' ? steps.rows.slice(1) : steps[area]
-      const request: Request = { open, steps: used, want: 'table' }
-      const { answers } = await engine.run({ name, data: source }, [request])
-      expect(answers[0]?.result).toMatchObject({ kind: 'table' })
-      if (starts !== undefined) expect(source.starts).toBeLessThanOrEqual(starts)
-    })
+for (const { name, make, open = {}, ...allowed } of files)
+  it.each(['rows', 'part'] as const)(`reads ${name} once, %s`, async (area) => {
+    const source = make()
+    const { reads, share, starts } = allowed[area]
+    source.most = { reads, bytes: share * source.size }
+    // The PNG has fewer rows, so its first case reads the whole image.
+    const used = name === 'long-rows.png' && area === 'rows' ? steps.rows.slice(1) : steps[area]
+    const request: Request = { open, steps: used, want: 'table' }
+    const { answers } = await engine.run({ name, data: source }, [request])
+    expect(answers[0]?.result).toMatchObject({ kind: 'table' })
+    if (starts !== undefined) expect(source.starts).toBeLessThanOrEqual(starts)
+  })

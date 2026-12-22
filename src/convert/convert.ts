@@ -21,7 +21,8 @@ import {
 } from '../source.ts'
 import { ChoiceError } from './choice-error.ts'
 import type { DataRequest } from './data.ts'
-import type { ConvertPlatform, PhotoFile, PhotoJob } from './photo.ts'
+import type { ConvertPlatform } from './encode.ts'
+import type { PhotoFile, PhotoJob } from './photo.ts'
 import { type ConvertRecipe, checkRecipe, needsValues } from './recipe.ts'
 import type {
   ConvertFacts,

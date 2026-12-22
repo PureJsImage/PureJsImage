@@ -1,25 +1,29 @@
 import type { Area, Tile } from '../../engine/types.ts'
-import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { levelOf } from '../shared/histogram.ts'
+import { invalidInput } from '../../errors.ts'
+import type { OperationJsonObject, OperationJsonValue } from '../../operations/descriptor.ts'
+import { levelOf, type Rule } from '../shared/levels.ts'
 import { measured } from '../shared/measured.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
 import { type Context, isWide, oneComponent, pixelImage, type Step, stepKey } from '../step.ts'
 
 type Buffer = ReturnType<typeof scratch>
+type Marks = { [index: number]: number }
 
-/** Mark samples strictly above or below a level. A missing sample is never marked. */
+/** Mark samples strictly between two levels. A missing sample is never marked. */
 export function mark(
   tile: Tile,
   area: Area,
   reading: Reading,
-  above: boolean,
-  level: number,
-  output: ArrayLike<number> & { [index: number]: number },
+  above: number,
+  below: number,
+  output: Marks,
   buffer: Buffer,
 ) {
   const { samples } = readWindow(tile, area, reading, 0, 0, buffer)
-  if (above) for (let i = 0; i < samples.length; i++) output[i] = (samples[i] ?? 0) > level ? 1 : 0
-  else for (let i = 0; i < samples.length; i++) output[i] = (samples[i] ?? 0) < level ? 1 : 0
+  for (let i = 0; i < samples.length; i++) {
+    const value = samples[i] ?? 0
+    output[i] = value > above && value < below ? 1 : 0
+  }
 }
 
 /** The same for 64-bit whole numbers, which are compared without rounding. */
@@ -27,25 +31,49 @@ export function markWide(
   { data, channels, stride }: Tile,
   { width, height }: Area,
   { channel, missing }: Reading,
-  above: boolean,
-  level: number,
-  output: { [index: number]: number },
+  above: number,
+  below: number,
+  output: Marks,
 ) {
   for (let row = 0, i = 0; row < height; row++)
     for (let x = 0, at = row * stride + channel; x < width; x++, at += channels, i++) {
       const sample = data[at] ?? 0
-      const passes = above ? sample > level : sample < level
-      output[i] = passes && !missing.includes(sample) ? 1 : 0
+      output[i] = sample > above && sample < below && !missing.includes(sample) ? 1 : 0
     }
 }
+
+function ruleOf(value: OperationJsonValue): Rule {
+  if (value === 'otsu' || value === 'li') return value
+  if (typeof value === 'object' && value !== null && 'deviations' in value)
+    return { deviations: Number(value.deviations) }
+  throw invalidInput('This threshold has no such rule')
+}
+
+const sides = ['above', 'below'] as const
 
 export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
   const chosen = measured(input, values, context)
   const { image, channel, missing } = chosen
-  const above = values.above !== undefined
-  const parameter = above ? 'above' : 'below'
-  const wanted = values[parameter]
-  const level = typeof wanted === 'number' ? undefined : levelOf(context, chosen, !above)
+  const automatic = sides.flatMap((parameter) => {
+    const wanted = values[parameter]
+    if (wanted === undefined || typeof wanted === 'number') return []
+    const value = levelOf(context, chosen, ruleOf(wanted), parameter === 'below')
+    return [{ step: context.step, parameter, value }]
+  })
+  const levels = (found: readonly unknown[]) => {
+    const number = (parameter: 'above' | 'below', open: number) => {
+      const index = automatic.findIndex((item) => item.parameter === parameter)
+      return Number((index < 0 ? values[parameter] : found[index]) ?? open)
+    }
+    const above = number('above', Number.NEGATIVE_INFINITY)
+    const below = number('below', Number.POSITIVE_INFINITY)
+    if (above >= below)
+      throw invalidInput(
+        `"above" is ${above} and "below" is ${below}, so no value lies between them.`,
+      )
+    return [above, below] as const
+  }
+  if (!automatic.length) levels([])
   const reading = { channel, missing }
   const wide = isWide(image.type)
   const buffer = scratch()
@@ -56,20 +84,16 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       key: stepKey(input, context, values),
       type: 'uint8',
       kind: 'mask',
-      values: level ? [level] : [],
+      values: automatic.map(({ value }) => value),
       scratch: wide ? 0 : 8,
     },
-    (tile, area, output, [found]) => {
-      const value = Number(level ? found : wanted)
-      if (wide) markWide(tile, area, reading, above, value, output)
-      else mark(tile, area, reading, above, value, output, buffer)
+    (tile, area, output, found) => {
+      const [above, below] = levels(found)
+      if (wide) markWide(tile, area, reading, above, below, output)
+      else mark(tile, area, reading, above, below, output, buffer)
     },
   )
   const component = { id: 'mask', kind: 'scalar', missing: [] } as const
   const step = oneComponent(chosen.step, mask, component, [0, 1])
-  if (!level) return step
-  return {
-    ...step,
-    automatic: [...step.automatic, { step: context.step, parameter, value: level }],
-  }
+  return { ...step, automatic: [...step.automatic, ...automatic] }
 }

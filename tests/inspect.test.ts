@@ -323,9 +323,9 @@ describe('portable file inspection', () => {
 describe('select, preview and extract', () => {
   it('says that a browser cannot open a path', async () => {
     const portable = await import('../src/inspect/index.ts')
-    const { open } = await import('../src/blocks/index.ts')
+    const { openImage } = await import('../src/blocks/index.ts')
     const path: unknown = 'photo.jpg'
-    const calls = [portable.inspect, portable.openInspection, portable.preview, open]
+    const calls = [portable.inspect, portable.openInspection, portable.preview, openImage]
     for (const call of calls)
       await expect(Reflect.apply(call, undefined, [path])).rejects.toThrow(
         'A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.',

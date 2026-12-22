@@ -1350,7 +1350,10 @@ describe('package contract', () => {
     expect(runtimeModules.some((path) => path.startsWith(`accelerator-entries/`))).toBe(false)
     expect(runtimeModules.some((path) => path.startsWith(`scientific/`))).toBe(false)
     expect(runtimeModules.some((path) => path.startsWith(`operations/`))).toBe(false)
-    expect(runtimeModules.some((path) => path.startsWith(`analysis/`))).toBe(false)
+    // The version of the library is a file of its own.
+    expect(runtimeModules.filter((path) => path.startsWith(`analysis/`))).toEqual([
+      'analysis/measurements/build-id.generated.ts',
+    ])
     expect(runtimeModules.some((path) => path.startsWith(`extensions/`))).toBe(false)
     expect(readFileSync(resolve('src/executor.ts'), 'utf8')).not.toMatch(/from ['"].*operations\//)
   })
@@ -1386,9 +1389,11 @@ describe('package contract', () => {
     ] as const) {
       const modules = staticRuntimeModules(entry)
       expect(modules).toContain(functions)
-      expect(
-        modules.filter((path) => /^(?:inspect|convert|blocks|scientific)\//u.test(path)),
-      ).toEqual([])
+      // A chain checks every step at once, so its definitions are here. The code that runs them,
+      // the readers and the inspector are not.
+      const heavy =
+        /^(?:inspect\/(?!error\.)|convert\/(?!choice-error\.)|scientific\/|blocks\/.*(?:kernel|session|source|connect|look)\.ts|engine\/(?!tile\.|turn\.))/u
+      expect(modules.filter((path) => heavy.test(path))).toEqual([])
     }
     const file = 'tests/fixtures/scientific-containers/raman.wdf'
     const expected = { reader: { id: 'purejsimage/wdf' } }
@@ -1402,6 +1407,13 @@ describe('package contract', () => {
       expect((await convertMany(photo, { tiny: recipe })).tiny.width).toBe(32)
       expect((await explainConvert(photo, recipe)).width).toBe(32)
     }
+    const { openImage, run } = publicApi
+    const chain = openImage('docs-astro/public/assets/readme/hubble-galaxy.jpg').resize({
+      width: 32,
+    })
+    expect((await chain.pixels()).width).toBe(32)
+    expect((await run(photo, chain.toJSON()).pixels()).width).toBe(32)
+    expect((await browserPublicApi.run(photo, chain.toJSON()).pixels()).width).toBe(32)
   })
 
   it('can decode baseline JPEG without loading its encoder', () => {

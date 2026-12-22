@@ -11,6 +11,8 @@ export type ImageErrorCode =
   | 'CHOOSE_READER'
   /** The file opens, but it holds no image, such as a single spectrum. */
   | 'NOT_AN_IMAGE'
+  /** A result is not as an `expect` step of the program says. */
+  | 'EXPECT_FAILED'
 
 export class ImageError extends Error {
   readonly code: ImageErrorCode

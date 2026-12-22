@@ -11,7 +11,7 @@ const pixel = Buffer.from(
   'base64',
 )
 const header =
-  'ENVI\nsamples = 1\nlines = 1\nbands = 1\ndata type = 1\ninterleave = bsq\nbyte order = 0\n'
+  'ENVI\nsamples = 1\nlines = 1\nbands = 1\nheader offset = 0\nfile type = ENVI Standard\ndata type = 1\ninterleave = bsq\nbyte order = 0\n'
 
 let folder = ''
 beforeAll(async () => {
