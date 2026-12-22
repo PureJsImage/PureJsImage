@@ -302,10 +302,13 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
   }
 }
 
-/** Rows of a photo that are counted as one stored tile. */
+/** Rows of one step of a decoder that does not say how the file is stored. */
 const photoRows = 16
 
-/** Read a photo from top to bottom. A tile above the last one starts the decoder again. */
+/**
+ * Read a photo in the stored tiles that its decoder states. Most photos can only be decoded from
+ * top to bottom, and a tile above the last one starts the decoder again.
+ */
 async function photoSource(
   session: Session,
   photo: NonNullable<ReturnType<typeof usesCodec>>,
@@ -329,7 +332,8 @@ async function photoSource(
   const type = sampleType(storage)
   const { channels } = storage
   const rowBytes = decoder.width * channels * storage.bytesPerSample
-  const decoded = { tiles: 0, starts: 0 }
+  const { tile = [decoder.width, photoRows], forward = true } = decoder.storage ?? {}
+  const counter = { tiles: 0, starts: 0 }
   // The next row that the decoder gives.
   let position = 0
   let rows: AsyncGenerator<PixelBlock> | undefined
@@ -343,33 +347,31 @@ async function photoSource(
     position = 0
     await active?.return(undefined)
   }
-  function start() {
-    decoded.starts++
+  function decode(area: Area, signal: AbortSignal | undefined) {
+    const { width, height } = area
+    const part = height < decoder.height || width < decoder.width ? area : {}
     const pixels = decoder.decode({
+      ...part,
+      counter,
       runtime: platform.runtime,
-      ...(lifetime ? { signal: lifetime } : {}),
+      ...(signal ? { signal } : {}),
     })
-    return orderedPixelBlocks(
-      convert ? normalizePixelBlocks(pixels, decoder.pixelFormat, options) : pixels,
-      decoder.width,
-      decoder.height,
-      format,
-      lifetime,
-    )
+    const converted = convert ? normalizePixelBlocks(pixels, decoder.pixelFormat, options) : pixels
+    return orderedPixelBlocks(converted, width, height, format, signal)
   }
-  async function read(area: Area, signal?: AbortSignal) {
+  const whole = { x: 0, y: 0, width: decoder.width, height: decoder.height }
+  /** The rows from `area.y`, from the decoder that is running when it has not passed them. */
+  async function readBelow(area: Area, signal?: AbortSignal) {
     const bytes = new Uint8Array(area.height * rowBytes)
     try {
       if (area.y < position) await stop()
-      rows ??= start()
+      rows ??= decode(whole, lifetime)
       while (position < area.y + area.height) {
         if (!block) {
           throwIfAborted(signal)
           const next = await rows.next()
           if (next.done) throw invalidInput('Incomplete pixel rows')
           block = next.value
-          const { y, height } = block
-          decoded.tiles += Math.ceil((y + height) / photoRows) - Math.ceil(y / photoRows)
         }
         const { y, height, stride, data } = block
         const end = Math.min(y + height, area.y + area.height)
@@ -385,6 +387,18 @@ async function photoSource(
     } catch (error) {
       await stop()
       throw error
+    }
+    return nativeTile(area, channels, type, bytes)
+  }
+  /** Any rectangle, for files whose tiles can be decoded alone. */
+  async function readPart(area: Area, signal?: AbortSignal) {
+    const across = area.width * channels * storage.bytesPerSample
+    const bytes = new Uint8Array(area.height * across)
+    for await (const block of decode(area, signal)) {
+      const { y, height, stride, data } = block
+      for (let row = 0; row < height; row++)
+        bytes.set(data.subarray(row * stride, row * stride + across), (y + row) * across)
+      block.release?.()
     }
     return nativeTile(area, channels, type, bytes)
   }
@@ -414,23 +428,23 @@ async function photoSource(
       ranges: photoRanges(decoder, storage),
     },
     {
-      tile: [decoder.width, photoRows],
-      forward: true,
-      compute: (area, _inputs, _values, signal) => alone(() => read(area, signal)),
+      tile,
+      forward,
+      compute: (area, _inputs, _values, signal) =>
+        forward ? alone(() => readBelow(area, signal)) : readPart(area, signal),
     },
     kind,
   )
-  const turned = swap || flipY
+  const turned = forward && (swap || flipY)
   return {
     turned,
     readerBytes: 0,
-    decoded: () => decoded,
+    ...(decoder.storage ? { decoded: () => counter } : {}),
     close: stop,
     step(band) {
-      if (!turned && !flipX) return stored
+      if (!swap && !flipX && !flipY) return stored
       const { image } = stored
-      const { forward: _forward, ...shape } = image
-      const rows = turned ? Math.ceil(height * band) : photoRows
+      const { forward: _forward, tile: _tile, ...shape } = image
       return {
         ...stored,
         layout: { ...upright, axes: [axis('x', width), axis('y', height)] },
@@ -440,7 +454,7 @@ async function photoSource(
           width,
           height,
           // Every tile needs all rows of the file, so the tiles are as large as memory allows.
-          tile: [width, rows],
+          ...(turned ? { tile: [width, Math.ceil(height * band)] } : {}),
           inputs: [image],
           needs: (area) => geometry.stored(area),
           compute(area, [tile]) {

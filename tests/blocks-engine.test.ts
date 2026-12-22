@@ -336,7 +336,7 @@ describe('blocks on the engine', () => {
 
   it('takes smaller tiles when that saves work', async () => {
     const data = smallTiff({ width: 900, height: 700, bytesPerSample: 2, tile: [64, 64] })
-    const limits = { maxWorkingBytes: 9 * 2 ** 20 }
+    const limits = { maxWorkingBytes: 7.5 * 2 ** 20 }
     const steps = [{ blur: { sigma: 1.5 } }, { threshold: { below: 8000 } }, { objects: {} }]
     const plan = async (options: SessionOptions) => {
       const programs: readonly Program[] = [[[...steps, { outline: {} }], 'file']]
