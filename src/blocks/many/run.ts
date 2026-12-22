@@ -150,6 +150,54 @@ function failureOf(error: unknown, program: Program): Omit<ManyFailure, 'file'> 
   }
 }
 
+/**
+ * Numbers in another unit would be wrong in the same column. The unit that most results share stays,
+ * and the others are listed as failed.
+ */
+function sameUnits(made: readonly (Part | ManyFailure)[]) {
+  const uses = new Map<string, Map<string | undefined, number>>()
+  for (const part of made) {
+    if (!('table' in part)) continue
+    for (const { name, unit } of part.table.columns) {
+      let units = uses.get(name)
+      if (!units) {
+        units = new Map()
+        uses.set(name, units)
+      }
+      units.set(unit, (units.get(unit) ?? 0) + 1)
+    }
+  }
+  const common = new Map<string, string | undefined>()
+  for (const [name, units] of uses) {
+    // Map keeps the first file's unit first, so a tie leaves it in place.
+    let most = 0
+    for (const [unit, count] of units) {
+      if (count <= most) continue
+      common.set(name, unit)
+      most = count
+    }
+  }
+  const parts: Part[] = []
+  const failed: ManyFailure[] = []
+  for (const part of made) {
+    if (!('table' in part)) {
+      failed.push(part)
+      continue
+    }
+    const { file, position, table } = part
+    const other = table.columns.find(({ name, unit }) => unit !== common.get(name))
+    if (!other) parts.push(part)
+    else
+      failed.push({
+        file,
+        ...(position === undefined ? {} : { position }),
+        code: 'OTHER_UNIT',
+        message: `The column "${other.name}" is in ${other.unit ?? 'no unit'} here, and in ${common.get(other.name) ?? 'no unit'} in the table. Run these files on their own.`,
+      })
+  }
+  return { parts, failed }
+}
+
 const bytesOf = ({ columns, rowCount }: Table) => 8 * (columns.length + 2) * rowCount
 
 /** Files are read one after another, and only their tables stay in memory. */
@@ -204,26 +252,10 @@ export async function runMany<Source>(
   )
 
   const limit = inspectionLimits(select.limits).maxWorkingBytes
-  const parts: Part[] = []
-  const failed: ManyFailure[] = [...(inside?.failed ?? [])]
+  const made: (Part | ManyFailure)[] = [...(inside?.failed ?? [])]
   const skipped: ManySkipped[] = [...(inside?.skipped ?? [])]
-  let measured = failed.length
-  const units = new Map<string, string | undefined>()
+  let measured = made.length
   let bytes = 0
-
-  /** Rows of another unit would be wrong numbers in the same column. */
-  function add(part: Part) {
-    for (const { name, unit } of part.table.columns) {
-      const known = units.get(name)
-      if (units.has(name) && known !== unit)
-        throw invalidInput(
-          `The column "${name}" is in ${unit ?? 'no unit'} here, and in ${known ?? 'no unit'} in the files before. Run these files on their own.`,
-        )
-    }
-    for (const { name, unit } of part.table.columns) units.set(name, unit)
-    bytes += bytesOf(part.table)
-    parts.push(part)
-  }
 
   async function measure(
     session: Session,
@@ -244,7 +276,8 @@ export async function runMany<Source>(
     if (!(table instanceof Table)) throw invalidInput('This program gave no table')
     const { rowCount } = table
     const saved = programOf(normalizeOperationJsonObject(defined({ ...selected, ...open })), used)
-    add({ ...place, rowCount, exact, report, table, program: saved })
+    bytes += bytesOf(table)
+    made.push({ ...place, rowCount, exact, report, table, program: saved })
   }
 
   for (const item of files) {
@@ -252,7 +285,7 @@ export async function runMany<Source>(
     const fail = (error: unknown, position?: number) => {
       throwIfAborted(signal)
       const place = { file, ...(position === undefined ? {} : { position }) }
-      failed.push({ ...place, ...failureOf(error, program) })
+      made.push({ ...place, ...failureOf(error, program) })
     }
     throwIfAborted(signal)
     try {
@@ -283,5 +316,6 @@ export async function runMany<Source>(
       )
   }
   const named = each === undefined || isList(input) || inside !== undefined
+  const { parts, failed } = sameUnits(made)
   return new ManyTable(parts, { failed, skipped, files: measured, named, each })
 }
