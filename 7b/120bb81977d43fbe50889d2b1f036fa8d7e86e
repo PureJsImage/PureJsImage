@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_8973791100fc07 131
+docs-astro/src/scripts/ome-zarr-types.ts
+  s_2e5ebeda0985de::t_21229390354831 218-219
+docs-astro/src/scripts/ome-zarr-viewer.ts
+  s_2e5ebeda0985de::t_91f5c681c2534e 1471-1503,1546
+docs-astro/src/scripts/ome-zarr-worker.ts
+  s_2e5ebeda0985de::t_a613f09e21bef5 1097,1115,1118
+docs-astro/src/scripts/wsi-types.ts
+  s_2e5ebeda0985de::t_86ace139452990 63-64
+docs-astro/src/scripts/wsi-viewer.ts
+  s_2e5ebeda0985de::t_74dd8384416acd 686-713,735
+docs-astro/src/scripts/wsi-worker.ts
+  s_2e5ebeda0985de::t_3469ab063163a9 229,241,244
+docs/browser-support.md
+  s_2e5ebeda0985de::t_e30b33615c4e19 89-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7b120bb81977d43fbe50889d2b1f036fa8d7e86e",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
