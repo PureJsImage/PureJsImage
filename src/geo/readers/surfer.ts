@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import {
   ascii,
@@ -60,9 +60,12 @@ export const surferReader = gridReader(
         ascii(bytes.subarray(12, 16)) !== 'GRID' ||
         v.getUint32(16, true) !== 72 ||
         v.getFloat64(76, true) !== 0 ||
-        ascii(bytes.subarray(92, 96)) !== 'DATA' ||
-        v.getUint32(96, true) !== source.size - 100
+        ascii(bytes.subarray(92, 96)) !== 'DATA'
       )
+        throw unsupportedOperation('Expected an unrotated Surfer 7 grid and one DATA section')
+      const end = 100 + v.getUint32(96, true)
+      checkFileEnd(end, source.size)
+      if (end !== source.size)
         throw unsupportedOperation('Expected an unrotated Surfer 7 grid and one DATA section')
       height = v.getUint32(20, true)
       width = v.getUint32(24, true)
