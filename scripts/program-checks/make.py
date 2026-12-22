@@ -29,7 +29,7 @@ from skimage import filters, measure
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tests/fixtures/program-checks'
-KNOWN = {('jpeg-photo', name): 2 for name in ('colors', 'gray-measure', 'bright-share')}
+KNOWN = {}
 
 
 # Inputs that no real file in the repository covers.
