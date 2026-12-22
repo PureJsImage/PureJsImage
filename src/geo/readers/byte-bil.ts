@@ -6,6 +6,7 @@ import {
   type ScientificDataset,
   type ScientificMetadataObject,
 } from '../../scientific/dataset.ts'
+import { oneTileShape } from '../../scientific/plane-storage.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 
 interface ByteBil {
@@ -46,8 +47,10 @@ export function byteBilDataset(
     },
   })
   const format = Object.freeze({ sampleType, channels, planar: false })
+  const stored = oneTileShape(width, 1)
   return {
     descriptor,
+    storage: stored,
     async *readPlane(request) {
       const selected = normalizeScientificPlaneReadRequest(descriptor, request)
       const { x, y, width: w, height: h } = selected
@@ -74,6 +77,7 @@ export function byteBilDataset(
           } else if (channels === 1) data.set(bytes)
           else for (let i = 0, j = band; i < w; i++, j += channels) data[j] = bytes[i] ?? 0
         }
+        stored.counts.tiles++
         yield { x, y: row, width: w, height: 1, stride, format, data }
       }
     },

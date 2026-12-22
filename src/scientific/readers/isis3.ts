@@ -7,6 +7,7 @@ import {
 } from '../dataset.ts'
 import { openIsis3Core } from '../formats/isis3.ts'
 import { scaleImage } from '../formats/planetary-image.ts'
+import { sameStorage } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { readRasterSample } from '../samples.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
@@ -35,6 +36,7 @@ const boundedTiles = (dataset: ScientificDataset, tileWidth: number | null): Sci
   if (!tileWidth) return dataset
   return {
     descriptor: dataset.descriptor,
+    ...sameStorage(dataset),
     readPlane(request) {
       const selected = normalizeScientificPlaneReadRequest(dataset.descriptor, request)
       const tiles =
@@ -64,6 +66,7 @@ const classifications = (
   })
   return {
     descriptor,
+    ...sameStorage(raw),
     async *readPlane(request) {
       for await (const block of raw.readPlane(request)) {
         const type = block.format.sampleType
