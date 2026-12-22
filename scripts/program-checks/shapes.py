@@ -5,12 +5,15 @@
 
 Each block states its rule for missing samples and for the edge of the image in its block.ts.
 """
-import hashlib, json, sys
+import hashlib, json, sys, warnings
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 import numpy as np, scipy, skimage
+
+# A window without samples gives NaN, which is the right answer here.
+warnings.filterwarnings('ignore', 'All-NaN')
 from scipy import ndimage, stats
 from skimage import filters
 
@@ -34,11 +37,19 @@ def threshold(p, integers, above=None, below=None):
         mark &= a <= value if below == 'li' else a < value
     return p.like(mark.astype('f8'))
 
+def median(a, radius, scale):
+    """The median of the present samples of each square. Samples outside the image do not count."""
+    r = max(1, round(radius / scale)); size = 2 * r + 1
+    around = np.lib.stride_tricks.sliding_window_view(np.pad(a, r, constant_values=np.nan), (size, size))
+    m = np.stack([np.nanpercentile(row.reshape(len(row), -1), 50, axis=1) for row in around])
+    return np.where(np.isnan(a), np.nan, m).astype('f4').astype('f8')
+
 def run(p, steps, integers):
     for step in steps:
         (name, v), = step.items()
         if name == 'region': p = crop(p, **v)
         elif name == 'blur': p, integers = p.like(blur(p.a, v['sigma'] / p.scale).astype('f4').astype('f8')), False
+        elif name == 'median': p, integers = p.like(median(p.a, v['radius'], p.scale)), False
         elif name == 'threshold': p = threshold(p, integers, **v)
         elif name == 'objects': return table(p, 2)
         else: raise ValueError(name)
@@ -63,6 +74,15 @@ CHECKS = {
         ('heights-low', HEIGHTS, {}, [{'threshold': {'below': {'deviations': 1.5}}}], 0),
     ],
 }
+
+CHECKS['median'] = [
+    ('spots-1', SPOTS, {}, [{'median': {'radius': 1}}], 0),
+    ('spots-7-level-1', SPOTS, {'level': 1}, [{'median': {'radius': 7}}], 0),
+    ('holes-1', HOLES, {}, [{'median': {'radius': 1}}], 0),
+    ('holes-6', HOLES, {}, [{'median': {'radius': 6}}], 0),
+    ('galaxy-4', GALAXY, {}, [{'median': {'radius': 4}}], 0),
+    ('heights-20', HEIGHTS, {}, [{'median': {'radius': 20}}], 0),
+]
 
 def main():
     total = 0

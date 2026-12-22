@@ -9,6 +9,7 @@ import type { BlockDefinition, NumbersParameter, Parameter } from './block.ts'
 import { blur } from './blur/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { gray } from './gray/block.ts'
+import { median } from './median/block.ts'
 import { objects } from './objects/block.ts'
 import { outline } from './outline/block.ts'
 import { region } from './region/block.ts'
@@ -18,7 +19,7 @@ import { threshold } from './threshold/block.ts'
 
 /** The blocks of the new engine. One folder each. */
 export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
-  Object.entries({ region, gray, blur, threshold, objects, statistics, outline }),
+  Object.entries({ region, gray, blur, median, threshold, objects, statistics, outline }),
 )
 
 /** A checked step with its defaults filled in. */

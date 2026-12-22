@@ -66,3 +66,56 @@ describe('threshold', () => {
     expect(problem({ threshold: { above: { deviations: -1 } } })).toContain('{ deviations: 3 }')
   })
 })
+
+/** Whole numbers that jump about and are the same on every run. */
+const noise = (length: number, limit: number) => {
+  let state = 1
+  return Array.from({ length }, () => {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0
+    return (state >>> 8) % limit
+  })
+}
+
+describe('median', () => {
+  const across = 30
+  const down = 20
+  const byHand = (values: ArrayLike<number>, radius: number) =>
+    Array.from({ length: values.length }, (_, at) => {
+      const x = at % across
+      const y = Math.floor(at / across)
+      if (Number.isNaN(values[at])) return Number.NaN
+      const near: number[] = []
+      for (let j = Math.max(0, y - radius); j <= Math.min(down - 1, y + radius); j++)
+        for (let i = Math.max(0, x - radius); i <= Math.min(across - 1, x + radius); i++) {
+          const value = values[j * across + i] ?? 0
+          if (!Number.isNaN(value)) near.push(value)
+        }
+      near.sort((a, b) => a - b)
+      const half = near.length >> 1
+      return near.length % 2 ? (near[half] ?? 0) : ((near[half - 1] ?? 0) + (near[half] ?? 0)) / 2
+    })
+  const size = across * down
+  const cut = (values: Float32Array | Float64Array) =>
+    values.map((value, i) => (i % 7 === 3 || i % across > 25 ? Number.NaN : value))
+  const inputs = {
+    'few values': Uint8Array.from(noise(size, 200)),
+    '12 bits': Uint16Array.from(noise(size, 4000)),
+    '16 bits': Uint16Array.from(noise(size, 65536)),
+    'below zero': Float32Array.from(noise(size, 9999), (value) => (value - 5000) / 7),
+    holes: cut(Float32Array.from(noise(size, 9999), (value) => value / 3)),
+    // These numbers are equal as float32.
+    'last digits': cut(Float64Array.from(noise(size, 9999), (value) => value * 1e-12 - 1)),
+  }
+  it.each(Object.entries(inputs))('is right for %s at every radius', async (_name, values) => {
+    for (const radius of [1, 2, 9]) {
+      const steps = [{ median: { radius } }]
+      const expected = byHand(values, radius)
+      const { data } = await pixels(npy(across, values), steps)
+      expect(data).toEqual(
+        values instanceof Float64Array ? Float64Array.from(expected) : Float32Array.from(expected),
+      )
+      const tiles = await pixels(npy(across, values), steps, { options: { size: 11 } })
+      expect(tiles.data).toEqual(data)
+    }
+  })
+})
