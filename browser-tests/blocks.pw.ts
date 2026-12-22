@@ -113,6 +113,16 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       const sheet = await createImageBitmap(new Blob([Uint8Array.from(look.bytes)]))
       // The green line has no red. What stays white is each square without its edge.
       const inner = await (await api.openImage(picture)).threshold({ above: 254 }).objects().table()
+      // A folder choice gives files with a path. One of them is not an image.
+      const joined = await api.runMany([file, new File(['text'], 'notes.txt'), picture], {
+        version: 1,
+        steps: [{ statistics: { component: 0 } }],
+      })
+      const model = await api.openImage(picture).pixels({
+        type: 'float32',
+        layout: 'nchw',
+        scale: 1 / 255,
+      })
       const controller = new AbortController()
       controller.abort()
       return {
@@ -125,6 +135,13 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
         sheet: sheet.width === look.width && sheet.height === look.height,
         captions: look.panels.map(({ caption }) => caption),
         inner: inner.rows().map(({ x, y, area }) => [x, y, area]),
+        joined: joined.rows().map(({ file, count, maximum }) => ({ file, count, maximum })),
+        failed: joined.failed.map(({ file, code }) => [file, code]),
+        model: [
+          model.data.constructor.name,
+          ...model.shape,
+          model.data.reduce((a, b) => Math.max(a, b)),
+        ],
         missing: message(() => api.run(file, program)),
         unreadable: await api
           .openImage(new File(['text'], 'a.txt'))
@@ -160,6 +177,12 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       [501, 21, 64],
       [251, 246, 324],
     ],
+    joined: [
+      { file: 'squares.gsf', count: width * height, maximum: 5 },
+      { file: 'drawn.png', count: width * height, maximum: 255 },
+    ],
+    failed: [['notes.txt', 'UNSUPPORTED_FORMAT']],
+    model: ['Float32Array', 1, 3, height, width, 1],
     missing: expect.stringContaining('The custom block "browser.double" was not supplied'),
     unreadable: true,
     aborted: 'AbortError',

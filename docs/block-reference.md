@@ -84,6 +84,62 @@ Some maps store their southern row first. `file()` and `look()` draw them with n
 `region`, object positions and `pixels()` still count rows in the order of the file, so row 0 is at
 the bottom of the picture. The caption in `look()` says so.
 
+## Many files, or one axis
+
+`runMany(files, program, options)` runs a chain or a saved program on each file and joins the rows.
+Files are read one after another, so memory does not grow with their number. Only the rows stay.
+
+```js
+import { openImage, runMany } from 'purejsimage'
+
+const mean = openImage('raman.wdf').statistics()
+const spectrum = await runMany('raman.wdf', mean, { each: 'shift' })
+console.log(spectrum.rowCount) // 4
+console.log(spectrum.report)
+```
+
+- `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. For a name of your own,
+  use `{ name: 'left', input: file }`.
+- A folder is read with its subfolders. Its files are sorted by name.
+- `each` runs once for every position on an axis, such as `z`, `time` or `frame`. The table has
+  a column with that name.
+- `failed` lists each file or position without a result, with `file`, `code` and `message`. A file
+  with a different unit in a column is listed there as well.
+- `results` has the `program`, `report` and `rowCount` of each file. An automatic threshold is found
+  in each file again, and that `program` holds the number.
+- `toCSV()`, `toJSON()`, `rows()` and `column(name)` read the table.
+- An unknown block or parameter stops the run before the first file.
+
+## Numbers for a model
+
+`pixels` with a `type` gives the input of a neural network:
+
+```js
+import { openImage } from 'purejsimage'
+
+const input = await openImage('galaxy.jpg')
+  .resize({ width: 224, height: 224, fit: 'cover' })
+  .pixels({
+    type: 'float32',
+    layout: 'nchw',
+    scale: 1 / 255,
+    mean: [0.485, 0.456, 0.406],
+    std: [0.229, 0.224, 0.225],
+  })
+console.log(input.shape.join(' x ')) // 1 x 3 x 224 x 224
+```
+
+| Option | Meaning |
+| --- | --- |
+| `type` | `float32` or `uint8`. Whole numbers are rounded, and cut off at 0 and 255. |
+| `layout` | `hwc` (the default), `chw`, `nhwc` or `nchw`. `n` is a first axis of length 1. |
+| `scale`, `mean`, `std` | Each number is `(sample * scale - mean) / std`. `mean` and `std` take one number, or one for each component. |
+| `missing` | The number for a missing sample. Without it, `float32` holds `NaN` and `uint8` holds 0. |
+| `background` | The color behind transparent pixels. White by default. Alpha is left out. |
+
+`data` is the typed array and `shape` its size. `changes` says when values were cut off or missing.
+Without `type`, `pixels()` gives the samples as they are stored.
+
 ## Write your own block
 
 Write one loop over a typed array. It runs on each component of each tile.
@@ -125,3 +181,12 @@ console.log((await chain.table()).rowCount) // 2177
   `run(file, program, { blocks: [localContrast] })`.
 - The loop is code that you trust. A saved program from someone else can only
   name blocks. It cannot carry code.
+
+## What uses memory
+
+- A photo is decoded from top to bottom for each pass, and only a band of rows is kept. One that is
+  stored sideways or upside down needs more rows, up to the whole picture.
+- A tiled or uncompressed scientific file reads the parts it needs. An image in one compressed part
+  is decoded whole.
+- `pixels()` and `file({ maxBytes })` hold the complete result.
+- The process uses more than `limits.maxWorkingBytes`, for decoders, the encoder and JavaScript.
