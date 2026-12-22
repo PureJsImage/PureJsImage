@@ -25,6 +25,8 @@ export {
 } from './definitions.ts'
 export { type BlockDescription, describeBlocks } from './describe.ts'
 export type { OpenOptions, RunOptions } from './entry.ts'
+export type { ManyInput, ManyOptions } from './many/run.ts'
+export type { ManyColumn, ManyFailure, ManyResult, ManyTable } from './many/table.ts'
 export type { BlockOptions, NestedProgram, OpenSelection, Step } from './options.ts'
 export type { PlannedRun, ProgramPlan } from './plan.ts'
 export type { LookOptions, LookPanel } from './results/look-options.ts'
