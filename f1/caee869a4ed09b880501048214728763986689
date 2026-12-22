@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_dd584970e57e05 21-26
+CONTRIBUTING.md
+  s_2e5ebeda0985de::t_865b40b3fcc251 182-183
+README.md
+  s_2e5ebeda0985de::t_7828c06a2d1aee 66,126,128-132,135-136
+docs/architecture/application-platform.md
+  s_2e5ebeda0985de::t_7d76552129d480 434,2777-2778
+docs/architecture/blocks.md
+  s_2e5ebeda0985de::t_8a5c2b0dcb1f71 3,8-9,18,20,22,60,147-149,151-159,163-165,216-219
+docs/block-reference.md
+  s_2e5ebeda0985de::t_cf9069368dccbc 1-102
+docs/blocks.md
+  s_2e5ebeda0985de::t_439945cd54bdad 3-5,9,11,14-18,21,28-35,37-45,49-52,55,59-64,68,70-85,91-92,94-124,126-151,155-156,160,163-164,169,172,175,180,185-186,188-189,191-192,194-197,200-206,209-210,220,224-230,232-240
+docs/index.md
+  s_2e5ebeda0985de::t_6af761cdba7cfa 8-9,12-13,15-30,93
+npm/AGENTS.md
+  s_2e5ebeda0985de::t_c20da76159f1e1 12,16,23-27,32-33,36
+package.json
+  s_2e5ebeda0985de::t_582cb9dd7dad06 83
+scripts/ci-scope.ts
+  s_2e5ebeda0985de::t_813edfac271262 247
+scripts/render-docs-index.ts
+  s_2e5ebeda0985de::t_d0cd6acfd4694a 108-109,112,138
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_2514753d350994 1221
+tests/package-guides.test.ts
+  s_2e5ebeda0985de::t_6111374e92770d 19,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f1caee869a4ed09b880501048214728763986689",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
