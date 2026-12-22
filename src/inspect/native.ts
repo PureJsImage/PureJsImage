@@ -1,5 +1,6 @@
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { validNames } from '../input-keys.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import {
   resolveScientificPlaneComponents,
@@ -142,9 +143,11 @@ export async function extract(
   for (const key of Object.keys(options)) {
     if (Object.hasOwn(extractOptions, key)) continue
     const hint = /^(?:output|path|file)$/iu.test(key)
-      ? 'extract returns the file as "npy". Write those bytes yourself.'
-      : `Use ${Object.keys(extractOptions).join(', ')}.`
-    throw invalidInput(`Unknown extract option "${key.slice(0, 64)}". ${hint}`)
+      ? 'extract returns the file as "npy". Save those bytes. '
+      : ''
+    throw invalidInput(
+      `Unknown extract option "${key.slice(0, 64)}". ${hint}Use ${validNames(key, Object.keys(extractOptions))}.`,
+    )
   }
   return withInput(input, options, async (session) => {
     const dataset = await selectedDataset(session, options)

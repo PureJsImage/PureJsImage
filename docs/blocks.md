@@ -81,7 +81,7 @@ The [block reference](block-reference.md) describes each one and shows how to wr
 an example for each block. A name from another tool, such as `crop`, fails with the right one.
 
 Blocks that work on one value per pixel use the gray of a color image, unless `component` picks one.
-The report says so. Without `keep`, gray gives 7 spots here and
+The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
 [blue gives 20](block-reference.md#colors-and-other-values-per-pixel).
 
 ## Results

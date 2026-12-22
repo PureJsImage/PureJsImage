@@ -1,9 +1,10 @@
 // What to read from the file: the image, the plane and the frame.
-import type { InspectedAxis, InspectedDataset, Inspection } from 'purejsimage/inspect'
+import type { InspectedAxis, InspectedDataset } from 'purejsimage/inspect'
 import { h, option } from './dom.ts'
 import { fieldOf, inside, type Surroundings } from './fields.ts'
 import { shown, unitFor } from './numbers.ts'
 import type { Json, Values } from './program.ts'
+import type { Opened } from './protocol.ts'
 
 const nothing: Surroundings = {
   images: [],
@@ -14,8 +15,9 @@ const nothing: Surroundings = {
 const isAxis = (id: string) => (axis: InspectedAxis) => axis.id.toLowerCase() === id
 
 /** The axes that run across and down. */
-export function shownAxes({ axes }: InspectedDataset, open: Values): readonly string[] {
+export function shownAxes({ axes, plane }: InspectedDataset, open: Values): readonly string[] {
   if (Array.isArray(open.axes)) return open.axes.map(String)
+  if (plane) return plane
   const known = ['x', 'y'].map((id) => axes.find(isAxis(id))?.id)
   return known.flatMap((id) => id ?? [])
 }
@@ -36,7 +38,7 @@ const names: Readonly<Record<string, string>> = {
 
 /** `change` gets the new selection. */
 export function selectionOf(
-  { datasets, datasetCount, image }: Inspection,
+  { inspection: { datasets, datasetCount, image }, choices }: Opened,
   dataset: InspectedDataset | undefined,
   open: Values,
   change: (open: Values, moving: boolean) => void,
@@ -70,12 +72,24 @@ export function selectionOf(
 
   if (datasetCount > 1) {
     const now = typeof open.dataset === 'number' ? open.dataset : dataset?.index
-    if (datasets.length === datasetCount) {
+    if (choices?.length || datasets.length === datasetCount) {
       const select = h('select', { id: 'open-dataset' })
-      for (const item of datasets) {
-        const size = item.axes.map(({ id, length }) => `${id} ${length}`).join(' × ')
-        const label = [String(item.index), item.id, size].filter(Boolean).join(' · ')
-        select.add(option(String(item.index), label, item.index === now))
+      const items = choices?.length
+        ? choices.map(({ dataset, name, size, unit }) => ({
+            index: dataset,
+            name,
+            size: size?.join(' × '),
+            unit,
+          }))
+        : datasets.map((item) => ({
+            index: item.index,
+            name: item.id ?? item.role,
+            size: item.axes.map(({ id, length }) => `${id} ${length}`).join(' × '),
+            unit: item.components?.[0]?.conversion?.unit ?? item.components?.[0]?.unit,
+          }))
+      for (const { index, name, size, unit } of items) {
+        const label = [String(index), name, size, unit].filter(Boolean).join(' · ')
+        select.add(option(String(index), label, index === now))
       }
       if (now === undefined) select.selectedIndex = -1
       select.addEventListener('change', () => openDataset(Number(select.value)))
@@ -96,6 +110,30 @@ export function selectionOf(
     }
   }
   if (!dataset) return box
+
+  const conversion = dataset.components?.[0]?.conversion
+  if (conversion) {
+    const select = h('select', { id: 'open-stored' })
+    select.add(
+      option(
+        'values',
+        conversion.unit ? `Values in ${conversion.unit}` : 'Measured values',
+        open.stored !== true,
+      ),
+    )
+    select.add(option('stored', 'Stored numbers', open.stored === true))
+    select.addEventListener('change', () => {
+      const { stored: _stored, ...rest } = open
+      change(select.value === 'stored' ? { ...rest, stored: true } : rest, false)
+    })
+    const { scale, offset } = conversion
+    add(
+      select.id,
+      'Use',
+      select,
+      `Value = stored number × ${scale} ${offset < 0 ? '−' : '+'} ${Math.abs(offset)}.`,
+    )
+  }
 
   const shown = shownAxes(dataset, open)
   const known = ['x', 'y'].every((id) => dataset.axes.some(isAxis(id)))

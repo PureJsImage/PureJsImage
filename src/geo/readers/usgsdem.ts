@@ -14,7 +14,7 @@ import { ascii, gridReference, gridSize } from './terrain-grid.ts'
 
 const descriptor = Object.freeze({
   id: 'purejsimage/geo/usgsdem',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'USGS DEM',
   extensions: Object.freeze(['dem']),
   mediaTypes: Object.freeze([]),
@@ -168,7 +168,7 @@ function heights(source: ImageSource, h: Header): ScientificDataset {
       { id: 'x', kind: 'space', length: h.width, coordinates: { type: 'index' } },
       { id: 'y', kind: 'space', length: h.height, coordinates: { type: 'index' } },
     ],
-    components: [{ id: 'elevation', kind: 'scalar' }],
+    components: [{ id: 'elevation', kind: 'scalar', unit: 'm' }],
     sampleType: 'int16',
     noDataValue: missing,
     capabilities: {

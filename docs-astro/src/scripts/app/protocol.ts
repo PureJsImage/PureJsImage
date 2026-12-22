@@ -1,5 +1,6 @@
 // The messages between the page and its workers.
 import type { BlockDescription } from 'purejsimage/blocks'
+import type { Choice } from 'purejsimage/convert'
 import type { Inspection, Inventory, PointResult } from 'purejsimage/inspect'
 import type { Pixel, toJson, Values } from './program.ts'
 
@@ -121,6 +122,7 @@ export interface Converted {
 export interface Opened {
   readonly name: string
   readonly inspection: Inspection
+  readonly choices?: readonly Extract<Choice, { dataset: number }>[]
   readonly dataset?: number
   /** A first choice of plane, for files that hold several. */
   readonly open: Values

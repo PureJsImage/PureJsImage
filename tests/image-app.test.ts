@@ -339,6 +339,9 @@ describe('results', () => {
     expect(textOf('node', program, more)).toContain(
       "{ inputs: { labels: 'labels.tif', 'dark frame.tif': 'dark frame.tif' } }",
     )
+    expect(commandText(program, more)).toContain(
+      "--input labels=labels.tif --input 'dark frame.tif=dark frame.tif'",
+    )
     expect(textOf('html', program, more)).toContain(
       "const [labels] = document.querySelector('#other-1').files",
     )
@@ -376,4 +379,26 @@ describe('results', () => {
       'missing',
     ])
   })
+})
+
+it('keeps stored counts in a recipe and uses the requested OME file after steps', () => {
+  expect(parseShared('{"format":"ome-zarr","dataset":0,"stored":true}')).toEqual({
+    program: { open: { dataset: 0, stored: true }, steps: [] },
+    recipe: { format: 'ome-zarr' },
+  })
+  const program = fromJson({
+    open: { dataset: 0, stored: true },
+    steps: [{ rotate: { degrees: 90 } }],
+  })
+  const settings = { name: 'packed.nc', table: false, recipe: { format: 'ome-zarr' } }
+  expect(commandText(program, settings)).toContain('--out picture=picture.zarr.zip')
+  expect(textOf('node', program, settings)).toContain("writeFile('picture.zarr.zip'")
+})
+
+it('keeps the size after steps in a conversion command', () => {
+  const program = fromJson({ steps: [{ rotate: { degrees: 90 } }] })
+  const settings = { name: 'packed.nc', table: false, recipe: { format: 'ome-tiff', width: 10 } }
+  const command = commandText(program, settings)
+  expect(command).toContain('convert(image,')
+  expect(command).toContain('width: 10')
 })

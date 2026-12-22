@@ -431,6 +431,7 @@ describe('pixels for a model', () => {
     await wrong({ std: 0 }, 'Set "std" to a finite number other than 0')
     await wrong({ layout: 'CHW' }, 'Set "layout" to one of hwc, chw, nhwc, nchw.')
     await wrong({ type: 'float16' }, 'Set "type" to one of float32, uint8.')
+    await wrong({ layuot: 'hwc' }, 'options: layout, signal, type')
     await wrong({ normalize: true }, 'Unknown option "normalize"')
     await wrong({ type: undefined, scale: 2 }, '"scale" needs a type')
   })

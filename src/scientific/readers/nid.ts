@@ -9,7 +9,7 @@ import { arrayDocument } from './shared.ts'
 
 export const nidReaderDescriptor = Object.freeze({
   id: 'purejsimage/nid',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Nanosurf NID',
   extensions: Object.freeze(['nid']),
   mediaTypes: Object.freeze(['application/x-nanosurf-nid']),
@@ -234,7 +234,18 @@ export const nidReader: ScientificReader = Object.freeze({
           sourceSampleType: 'int32',
           sourceLittleEndian: true,
           axes: [axis(frame, 0, width, resourceId, name), axis(frame, 1, height, resourceId, name)],
-          components: [{ id: 'counts', kind: 'scalar', unit: 'counts', name: calibration.signal }],
+          components: [
+            {
+              id: 'counts',
+              kind: 'scalar',
+              conversion: {
+                scale: calibration.range / 2 ** 32,
+                offset: calibration.min + calibration.range / 2,
+                unit: calibration.unit,
+              },
+              name: calibration.signal,
+            },
+          ],
           metadata: {
             nid: {
               channel: id,

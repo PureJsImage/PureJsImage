@@ -53,6 +53,7 @@ describe('USGS DEM point elevations', () => {
         pixelToWorld: [12.5, 0, 502000.25, 0, -30, phase ? 4100130 : 4100100],
         noData: { kind: 'scalar', value: blank },
       })
+      expect(ds.scientificDataset?.descriptor.components[0]?.unit).toBe('m')
       expect(ds.descriptor.bands[0]).toMatchObject({ dataType: 'int16', unit: 'm', noData: blank })
       expect(ds.descriptor.spatialReference).toMatchObject({
         authority: 'EPSG',
