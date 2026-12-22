@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { type ConversionCase, caseName, parseCases } from './conversion-cases.ts'
-import { type Converter, checkConversion, sourceOf } from './conversions.ts'
+import { type Converter, checkConversion } from './conversions.ts'
 
 export const conversions = parseCases(
   readFileSync(join(import.meta.dirname, '../../fixtures/conversions.json'), 'utf8'),
@@ -16,10 +16,9 @@ export function testConversions(
 ): void {
   for (const converter of converters)
     for (const item of cases) {
-      const source = sourceOf(item)
-      if (!converter.takes(source, item.output)) continue
+      if (!converter.takes(item)) continue
       it(`${converter.name}: ${caseName(item)}`, async () => {
-        const known = converter.known?.(source, item.output)
+        const known = converter.known?.(item)
         if (known === undefined) return expect(await checkConversion(converter, item)).toEqual([])
         const problems = await checkConversion(converter, item).catch((error: unknown) => [
           String(error),

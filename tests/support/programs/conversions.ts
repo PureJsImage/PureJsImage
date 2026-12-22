@@ -34,9 +34,9 @@ export interface Converted {
 export interface Converter {
   readonly name: string
   /** Cases that it takes. */
-  takes(source: Source, output: Output): boolean
+  takes(item: ConversionCase): boolean
   /** A known defect or limit that this case meets. The test fails when the case passes. */
-  known?(source: Source, output: Output): string | undefined
+  known?(item: ConversionCase): string | undefined
   convert(source: Source, output: Output): Promise<Converted>
 }
 
@@ -62,11 +62,27 @@ const holeOf =
     y >= Math.floor(height / 4) - around &&
     y < Math.floor(height / 2) + around
 
+/** Repeats its first 256 rows from a table, because computing 80 million samples takes minutes. */
+function repeated(raster: Raster): Raster {
+  const { width, height, channels } = raster
+  const rows = Math.min(height, 256)
+  const table = new Float64Array(width * rows * channels)
+  for (let y = 0, i = 0; y < rows; y++)
+    for (let x = 0; x < width; x++)
+      for (let c = 0; c < channels; c++) table[i++] = raster.sample(x, y, c)
+  const sample: Raster['sample'] = (x, y, c) => table[((y % 256) * width + x) * channels + c] ?? 0
+  return { ...raster, sample }
+}
+
 export function sourceOf(item: ConversionCase): Source {
   const { type, channels, layout, extra } = item
   const [width, height] = sizes[item.size]
   const marker = markers[type]
-  let stored = sceneRaster(type, width, height, channels)
+  const scene = (turn = 0) => {
+    const raster = sceneRaster(type, width, height, channels, turn)
+    return item.size === 'large' ? repeated(raster) : raster
+  }
+  let stored = scene()
   if (extra === 'missing') {
     const [full, hole] = [stored, holeOf(stored)]
     stored = { ...full, sample: (x, y, c) => (hole(x, y) ? marker : full.sample(x, y, c)) }
@@ -83,7 +99,7 @@ export function sourceOf(item: ConversionCase): Source {
   if (layout === 'fits') return source('case.fits', fits(stored))
   if (layout === 'npy') {
     if (extra !== 'stack') return source('case.npy', npy(stored), { axes: ['axis1', 'axis0'] })
-    const planes = [0, 1, 2].map((turn) => sceneRaster(type, width, height, channels, turn))
+    const planes = [0, 1, 2].map(scene)
     const open = { axes: ['axis2', 'axis1'], at: { axis0: 1 } }
     return source('case.npy', npy(stored, planes), open, planes[1])
   }

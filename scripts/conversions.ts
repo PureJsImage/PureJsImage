@@ -42,14 +42,14 @@ const cases = parseCases(readFileSync(path, 'utf8'))
 for (const [index, item] of cases.entries()) {
   if ((item.size === 'large') !== options.large) continue
   for (const converter of [blocksConverter, photoConverter]) {
-    const source = sourceOf(item)
-    if (!converter.takes(source, item.output)) continue
-    const known = converter.known?.(source, item.output)
+    if (!converter.takes(item)) continue
+    const known = converter.known?.(item)
     const start = performance.now()
     let problems: readonly string[]
     try {
       problems = await checkConversion(converter, item)
       if (save) {
+        const source = sourceOf(item)
         const { bytes } = await converter.convert(source, item.output)
         const file = `${index}-${converter.name}.${item.output === 'cog' ? 'tif' : item.output}`
         writeFileSync(join(save, file), bytes)

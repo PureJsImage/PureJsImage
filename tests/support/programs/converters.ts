@@ -13,8 +13,8 @@ const quality = 95
 /** `file()` of the engine in `src/blocks`. */
 export const blocksConverter: Converter = {
   name: 'blocks',
-  takes: (_, output) => output === 'png' || output === 'jpeg' || output === 'webp',
-  known({ item: { type, channels, size, layout, extra } }) {
+  takes: ({ output }) => output === 'png' || output === 'jpeg' || output === 'webp',
+  known({ type, channels, size, layout, extra }) {
     if (!isTiff(layout)) return
     if (type === 'int64') return 'No reader opens a TIFF with whole numbers of 64 bits.'
     if (type !== 'uint16') return
@@ -38,7 +38,7 @@ const library = createImageLibrary(allCodecs)
 /** The photo pipeline, for files that hold colors. Its TIFF output has 8 bits, so it is left out. */
 export const photoConverter: Converter = {
   name: 'photo',
-  takes: ({ item: { type, channels, layout, extra } }, output) =>
+  takes: ({ type, channels, layout, extra, output }) =>
     (layout === 'png' || isTiff(layout)) &&
     isPhotoType(type) &&
     channels < 5 &&

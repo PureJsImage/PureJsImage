@@ -353,19 +353,21 @@ export function tiff(raster: Raster, options: TiffOptions = {}): Uint8Array {
     const blocks = blocksOf(image, options)
     const { width, height, across, down } = blocks
     const stored: Uint8Array[] = []
-    for (let top = 0; top < height; top += down)
-      for (let left = 0; left < width; left += across) {
-        const lines = options.tile ? down : Math.min(down, height - top)
-        const block = new Uint8Array(across * lines * pixelBytes)
-        for (let line = 0; line < lines && top + line < height; line++) {
-          const row = rowBytes(image, top + line, true)
-          block.set(
-            row.subarray(left * pixelBytes, (left + across) * pixelBytes),
-            line * across * pixelBytes,
-          )
-        }
-        stored.push(options.deflate ? new Uint8Array(deflateSync(block)) : block)
+    for (let top = 0; top < height; top += down) {
+      const lines = options.tile ? down : Math.min(down, height - top)
+      const row = Array.from(
+        { length: Math.ceil(width / across) },
+        () => new Uint8Array(across * lines * pixelBytes),
+      )
+      for (let line = 0; line < lines && top + line < height; line++) {
+        const bytes = rowBytes(image, top + line, true)
+        const size = across * pixelBytes
+        for (const [column, block] of row.entries())
+          block.set(bytes.subarray(column * size, (column + 1) * size), line * size)
       }
+      for (const block of row)
+        stored.push(options.deflate ? new Uint8Array(deflateSync(block)) : block)
+    }
     const sizes = stored.map(({ length }) => length)
     const last = index === images.length - 1
     const next = (end: number) => (last ? 0 : end)
