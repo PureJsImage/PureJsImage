@@ -1,0 +1,19 @@
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_f7ddc2ee9d9c42 2786,3429,3504,3904-3905
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ad12835b034d97fbf11b16fcc58a5482497b08fa",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
