@@ -735,7 +735,8 @@ export interface RgbChromaticities {
 }
 
 const chromaticityXyz = (x: number, y: number): readonly [number, number, number] => {
-  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y <= 0 || x + y > 1) {
+  // The file stores five decimals, so x + y can exceed one by a rounding error.
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y <= 0 || x + y > 1.000011) {
     throw invalidInput('PNG cHRM contains an invalid chromaticity')
   }
   return [x / y, 1, (1 - x - y) / y]
@@ -817,6 +818,15 @@ const chromaticityMatrix = (chromaticities: RgbChromaticities): Float64Array => 
     ),
   )
   return multiply3x3(xyzToSrgb, multiply3x3(adaptation, sourceToXyz))
+}
+
+export const describesColorSpace = (chromaticities: RgbChromaticities): boolean => {
+  try {
+    chromaticityMatrix(chromaticities)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export const createPngColorTransform = (

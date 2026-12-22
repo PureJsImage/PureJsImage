@@ -98,7 +98,8 @@ export const nativePngColorSignal = (
     for (const point of [whitePoint, ...primaries]) {
       const x = Math.round(point.x * 100_000)
       const y = Math.round(point.y * 100_000)
-      if (x < 0 || y <= 0 || x + y > 100_000 || x / 100_000 !== point.x || y / 100_000 !== point.y)
+      // Two rounded coordinates can add up to 1.00001.
+      if (x < 0 || y <= 0 || x + y > 100_001 || x / 100_000 !== point.x || y / 100_000 !== point.y)
         throw unsupportedOperation('PNG cannot represent the exact pixel chromaticity')
       view.setUint32(offset, x)
       view.setUint32(offset + 4, y)

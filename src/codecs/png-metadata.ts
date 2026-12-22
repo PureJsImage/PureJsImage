@@ -15,6 +15,7 @@ import {
   createDisplayP3Transform,
   createPngColorTransform,
   createPngGrayTransform,
+  describesColorSpace,
   MAX_ICC_PROFILE_BYTES,
   ownRgbIccTransform,
   parseGrayIccAsRgbTransform,
@@ -143,7 +144,8 @@ const parseIccChunk = (data: Uint8Array): Uint8Array<ArrayBuffer> => {
   return Uint8Array.from(data.subarray(separator + 2))
 }
 
-const parseChromaticities = (data: Uint8Array): RgbChromaticities => {
+/** Returns undefined for coordinates that describe no color space. Other readers ignore them too. */
+const parseChromaticities = (data: Uint8Array): RgbChromaticities | undefined => {
   if (data.byteLength !== 32) throw invalidInput('PNG cHRM chunk must contain 32 bytes')
   const value = (offset: number): number => uint32BigEndian(data, offset) / 100_000
   const chromaticities: RgbChromaticities = {
@@ -156,16 +158,7 @@ const parseChromaticities = (data: Uint8Array): RgbChromaticities => {
     blueX: value(24),
     blueY: value(28),
   }
-  const pairs = [
-    [chromaticities.whiteX, chromaticities.whiteY],
-    [chromaticities.redX, chromaticities.redY],
-    [chromaticities.greenX, chromaticities.greenY],
-    [chromaticities.blueX, chromaticities.blueY],
-  ] as const
-  if (pairs.some(([x, y]) => y <= 0 || x + y > 1)) {
-    throw invalidInput('PNG cHRM contains an invalid chromaticity')
-  }
-  return chromaticities
+  return describesColorSpace(chromaticities) ? chromaticities : undefined
 }
 
 type PngCicp = readonly [primaries: number, transfer: number, matrix: number, fullRange: number]

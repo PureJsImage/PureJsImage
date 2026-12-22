@@ -684,6 +684,41 @@ describe('PNG pixel pipeline', () => {
     expect(Array.from(srgbDecoded.data)).toEqual([128, 128, 128, 91])
   })
 
+  it('allows rounding in cHRM and ignores coordinates that describe no color space', async () => {
+    const gamma = pngChunk('gAMA', pngGamma(100_000))
+    const open = (points: readonly number[], signal: readonly Buffer[] = [gamma]) => {
+      const data = Buffer.alloc(32)
+      points.forEach((value, index) => {
+        data.writeUInt32BE(value, index * 4)
+      })
+      const row = Uint8Array.of(0, 200, 50, 50)
+      return Image.open(
+        specializedPng(1, 1, 8, 2, row, undefined, [...signal, pngChunk('cHRM', data)]),
+      )
+    }
+    const read = async (points: readonly number[], signal?: readonly Buffer[]) => [
+      ...(await (await open(points, signal)).toRaw()).data,
+    ]
+    // A red point rounded to x + y = 1.00001. Chrome 159 shows these values.
+    const rounded = [31_270, 32_900, 64_000, 36_001, 30_000, 60_000, 15_000, 6_000]
+    expect(await read(rounded)).toEqual([229, 128, 118])
+    const written = await (await open(rounded, [])).png().toBuffer()
+    expect(await read(rounded, [])).toEqual([200, 50, 50])
+    expect(written.includes('cHRM')).toBe(true)
+
+    for (const points of [
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [31_270, 32_900, 90_000, 33_000, 30_000, 60_000, 15_000, 6_000],
+      [31_270, 32_900, 64_000, 0, 30_000, 60_000, 15_000, 6_000],
+      [31_270, 32_900, 30_000, 60_000, 30_000, 60_000, 30_000, 60_000],
+    ]) {
+      expect(await read(points)).toEqual([229, 122, 122])
+      const plain = await open(points, [])
+      expect([...(await plain.toRaw()).data]).toEqual([200, 50, 50])
+      expect((await plain.png().toBuffer()).includes('cHRM')).toBe(false)
+    }
+  })
+
   it('preserves standardized native 16-bit sRGB and Display P3 signaling', async () => {
     const samples = Uint8Array.of(0, 0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc)
     const srgbInput = specializedPng(1, 1, 16, 2, samples, undefined, [
