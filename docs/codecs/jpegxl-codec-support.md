@@ -58,6 +58,7 @@ Node loads workers on demand. Browsers need permission to load the same-origin m
 - [x] Preserve integer RGB ICC and integer GRAY ICC plus alpha through ordinary keepIcc JPEG XL output
 - [x] Apply `window()` in the original grayscale range, including low-bit-depth Modular images and grayscale ICC samples.
   A window or extracted alpha channel cannot keep the source ICC profile.
+- [x] Keep the original gray sample range above 8 bits for measurements. Apply linear light conversion to pictures.
 - [x] Keep orientation and intrinsic size when saving an extracted alpha mask
   as JPEG XL without changing its geometry.
 - [x] Read independent native float group crops under a budget below source-wide staging; verify isolated cold/warm resources against identical full native extraction

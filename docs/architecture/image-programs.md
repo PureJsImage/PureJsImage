@@ -1351,7 +1351,7 @@ A box is ticked when the "Done when" checks of that milestone pass on the branch
 - [ ] M3: blocks that give right answers
 - [x] M4: any size, live. In Node.js without a worker, a fling decodes 12% to 13% of the requested
   tiles, because decoding blocks the timer. In Chrome with the worker it is 3%.
-- [ ] M5: one website app
+- [ ] M5: one website app. [Desktop checks passed](image-programs-evidence.md#website-checks). No real phone was measured.
 - [ ] M6: values, stacks and figures. Items 1, 2 and 6 work: tifffile, zarr-python and ome-types read
   the OME files of CZI, ND2, LSM and OME-TIFF stacks with equal values, and GDAL reads programs through
   the store. OME-TIFF has no smaller levels. `runMany` over 212 files gave one table with the same

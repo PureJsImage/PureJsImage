@@ -2,7 +2,7 @@ import { blankTile } from '../../engine/tile.ts'
 import type { Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { type ScientificPalette, scientificPaletteTable } from '../../scientific/palettes.ts'
+import type { ScientificPalette } from '../../scientific/palettes.ts'
 import { shared } from '../shared/align.ts'
 import { clippedShare } from '../shared/findings.ts'
 import { rangeOf } from '../shared/histogram.ts'
@@ -71,7 +71,11 @@ function coverValues({ components }: Step, palette: Uint8Array) {
 }
 
 /** Draw another image over this one, partly transparent. */
-export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
+export async function connect(
+  whole: Step,
+  values: OperationJsonObject,
+  context: Context,
+): Promise<Step> {
   const found = context.others?.get('with')
   if (!found) throw invalidInput('Set "with" to an image.')
   const { kind } = found.image
@@ -95,7 +99,10 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   const [input, other] = shared(context, whole, found, 'with')
   const chosen = kind === 'values' ? chosenRange(context, other, ['range'], wanted) : undefined
   const cover = chosen
-    ? coverValues(other, scientificPaletteTable(paletteOf(palette)))
+    ? coverValues(
+        other,
+        (await import('../../scientific/palettes.ts')).scientificPaletteTable(paletteOf(palette)),
+      )
     : coverMarks(other, Number.parseInt(String(color ?? '#ff00ff').slice(1), 16))
   const opacity = Number(values.opacity)
   const channels = shownChannels(input)

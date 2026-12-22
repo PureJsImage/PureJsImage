@@ -1,32 +1,68 @@
 import type { DecoderOptions, ImageCodec, ImageDecoder } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { checkedRegion, photoGeometry } from '../inspect/geometry.ts'
+import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
-import type { SelectionOptions } from '../inspect/selection.ts'
 import type { ResizeOptions } from '../pipeline.ts'
 import type { PixelFormat, PixelStorageDescriptor } from '../pixel.ts'
 import type { RasterSampleType } from '../raster.ts'
-import type { usesCodec } from './source.ts'
+import type { PlaneSelection, usesCodec } from './source.ts'
 import type { Range } from './step.ts'
 
 type Photo = NonNullable<ReturnType<typeof usesCodec>>
 
+/** One value for each pixel, and no opacity. */
+function isOneChannel({
+  hasAlpha,
+  channels,
+  colorSemantics,
+  colorSpace,
+  chromaSubsampling,
+}: Photo['metadata']) {
+  if (hasAlpha) return false
+  return (
+    channels === 1 ||
+    colorSpace === 'gray' ||
+    colorSemantics?.family === 'gray' ||
+    chromaSubsampling === '400'
+  )
+}
+
+// HDR, gain maps and animation have their own display paths.
+export function grayAvifProfile({
+  format,
+  frames = 1,
+  auxiliaryImages,
+  colorProfile,
+}: Photo['metadata']) {
+  return format === 'avif' &&
+    frames === 1 &&
+    !auxiliaryImages &&
+    colorProfile?.kind === 'nclx' &&
+    ![16, 18].includes(colorProfile.transferCharacteristics)
+    ? colorProfile
+    : undefined
+}
+
 export async function photoPlane(
   { inspection }: Session,
   { codec, source, metadata }: Photo,
-  select: SelectionOptions,
+  select: PlaneSelection,
 ) {
   const { limits } = inspection
-  const { frame = 0, region, signal } = select
+  const { frame = 0, signal } = select
   const { frames = 1 } = metadata
   if (!Number.isSafeInteger(frame) || frame < 0 || frame >= frames)
     throw invalidInput('Choose a frame listed by inspect')
   if (metadata.unsupportedPreview) throw unsupportedOperation(metadata.unsupportedPreview)
   const issue = imageConstraint(metadata, limits)
   if (issue) throw limitExceeded(issue)
+  const oneChannel = isOneChannel(metadata)
   const decoder: DecoderOptions = {
-    colorOutput: 'srgb',
+    colorOutput:
+      codec.format === 'avif' || (codec.format === 'jpegxl' && oneChannel) ? 'preserve' : 'srgb',
+    ...(oneChannel && grayAvifProfile(metadata) ? { preserveIcc: true, displayWindow: true } : {}),
+    ...(codec.format === 'png' && oneChannel ? { displayWindow: true } : {}),
     ...(codec.format === 'jpegxl' && metadata.hasAlpha ? { alphaOutput: 'straight' } : {}),
     ...(frames > 1 || metadata.animation ? { frame } : {}),
     ...(signal ? { signal } : {}),
@@ -38,10 +74,7 @@ export async function photoPlane(
       ? await codec.metadata(source, codecLimits, decoder)
       : metadata,
   )
-  const crop = checkedRegion(region)
-  if (crop && (crop.x + crop.width > geometry.width || crop.y + crop.height > geometry.height))
-    throw invalidInput('Crop is outside the displayed image')
-  return { geometry, crop, decoder, codecLimits }
+  return { geometry, decoder, codecLimits, oneChannel }
 }
 
 export function sampleType({

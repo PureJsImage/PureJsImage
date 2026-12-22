@@ -1,7 +1,7 @@
 # Evidence for the image programs design
 
 This page supports [Image programs](image-programs.md). It lists the defects found, the
-measurements behind each decision and what was not tested. All work ran on `ffca0054` on 21 December
+measurements behind each decision and what was not tested. The prototypes ran on `ffca0054` on 21 December
 2026, on one shared Linux machine with Node.js 26.
 
 "Checked" means that a second run by someone other than the first tester repeated the result.
@@ -228,7 +228,60 @@ that line:
   of the 25 and 25 of the 29 wrong programs.
 - Counting how many samples have the largest value adds 0% to 12% to the statistics loop.
 
-## Not tested
+## Website checks
+
+On 22 December 2026 we repeated the desktop test once under `heavy.lock` on the shared Linux
+machine. Chrome showed the 4,000 × 3,000 tundra JPEG in a 1,440 × 900 window. Pressing the slider
+and moving it 100 times gave 101 changes. We timed each change until the canvas drew its first
+matching picture. The preview while moving was 480 pixels across.
+
+| Slider | Median | 95th percentile | Worst | Pictures | Load average |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Blur | 34 ms | 56 ms | 88 ms | 101 | 31.34 |
+| Threshold | 39 ms | 64 ms | 103 ms | 100 | 30.21 |
+
+The first desktop run gave medians of 31 and 38 ms and worst times of 60 and 96 ms. In the
+one-core phone simulation the medians were 34 and 52 ms and the worst times were 131 and 124 ms.
+**No real phone was measured.**
+
+Six of the seven demonstrations use files already on the site. The sample menu gives credit for
+each file. See [sources and licences](../../docs-astro/public/demo-data/app/SOURCES.md) for the
+changes to the nuclei and satellite images.
+
+| Demonstration | File and result |
+| --- | --- |
+| Open a local file and copy the code | Dropping the galaxy JPEG into the inspector gave code that opened the same file. |
+| Fit a screenshot to a limit | The site's 2,400 × 1,510 screenshot became a 1,568 × 987 JPEG of 167 KB under a 250 KB limit. |
+| Find bright objects | The Whirlpool Galaxy JPEG gave two cores. |
+| Measure heights | The HeLa height map gave five raised objects and readings in nanometres. |
+| Count nuclei | Against the BBBC039v1 labels, 123 matched, 14 were missed and 4 were extra. |
+| Zoom a slide over HTTP | Left out. We had no slide on a host that serves byte ranges. The separate zoom example uses a Landsat GeoTIFF. |
+| Compare vegetation | Four Landsat bands gave the change in NDVI for the same 512 × 512 pixels in June 2002 and June 2024. |
+
+At (7, 9) in `tests/fixtures/values/packed.nc`, the stored number is −191. Applying the scale
+and offset gives −191 × 0.005 + 290 = 289.045 K. The page and copied Node.js code showed each
+value in turn. The point command returns both numbers. The OME-TIFF and OME-Zarr ZIP downloads
+matched the files made by the copied code and commands byte for byte. We checked the stored and
+measured TIFFs, the measured ZIP and successive ZIPs after `rotate`, `sharpen` and `matchColor`.
+With tifffile and zarr-python, all 1,200 samples matched the reference before editing and after
+a half turn, including three missing samples. Both named images in `tests/fixtures/datasets/product.nc`,
+temperature and flags, also gave identical TIFFs in the browser, Node.js and the command line.
+
+All 38 links from the built docs ran in Chrome and gave back the same program, sample and settings.
+These cover 30 blocks, the opening example and seven API examples. On a cold visit to
+`/playground/` built from `0603a90b`, Chrome requested 78 JavaScript files through the first picture,
+including workers. They took 293,457 bytes when gzipped separately. Inline scripts added 2,778 bytes,
+for **296,235 bytes** in all. The total stayed the same through the exact picture.
+
+We checked focus at 274 tab stops across seven layouts and pages. We also looked at light and
+dark screenshots at 1,440 × 900 and 390 × 844. The controls and labels fit, and the steps scroll
+below the picture on the narrow screen. The build kept the inspector, converter, playground,
+resize page, demo and all seven tool pages. All 17 app tests passed in each of Chromium, Firefox
+and WebKit. A hostile link ran no program and fetched no file. The satellite test used the local
+docs server, which served one byte for a request for byte zero. The Vite preview server returned
+the whole file for that request.
+
+## Not tested in the prototypes
 
 - The deep zoom viewer and the playground page in Firefox and Safari, and on a real phone.
 - The engine on LIF, Zarr, 64-bit samples, custom blocks and remote files.

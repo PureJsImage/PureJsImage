@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { openImage, type Program, run } from '../src/blocks/index.ts'
 import { inspect } from '../src/inspect/index.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../src/raster.ts'
 import { everyFormat, type OpenedSample } from './support/every-format.ts'
+import { fileFacts } from './support/programs/file-facts.ts'
 
 // tests/analysis-every-format.test.ts checks that this list has every reader and codec.
 // A new one must give an image here, or have its reason below.
@@ -29,6 +30,9 @@ const noImage: Readonly<Record<string, { reason: string; message: string }>> = {
 async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
   if (!displayAxes) throw Error('The sample has no plane')
   const { axes, components, sampleType, noDataValue, spatialReference } = dataset.descriptor
+  const { otherNoDataValues = [], validRange, noDataRange } = dataset.descriptor
+  const [lowest, highest] = validRange ?? [-Infinity, Infinity]
+  const [from, through] = noDataRange ?? [Infinity, -Infinity]
   const { noData } = spatialReference ?? {}
   const [width = 0, height = 0] = displayAxes.map((id) => axes.find((a) => a.id === id)?.length)
   const channels = components.length
@@ -36,7 +40,11 @@ async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
   const valid = values.map(() => false)
   const bytes = rasterSampleBytes(sampleType)
   const missing = components.map((_, c) =>
-    [noDataValue, noData?.kind === 'scalar' ? noData.value : noData?.values[c]]
+    [
+      noDataValue,
+      noData?.kind === 'scalar' ? noData.value : noData?.values[c],
+      ...otherNoDataValues,
+    ]
       .filter((marker) => marker !== undefined)
       .map((marker) => (sampleType === 'float32' ? Math.fround(Number(marker)) : Number(marker))),
   )
@@ -52,7 +60,12 @@ async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
           const value = sample(view, at, sampleType)
           const to = ((block.y + y) * width + block.x + x) * channels + c
           values[to] = value
-          valid[to] = Number.isFinite(value) && !missing[c]?.includes(value)
+          valid[to] =
+            Number.isFinite(value) &&
+            !missing[c]?.includes(value) &&
+            value >= lowest &&
+            value <= highest &&
+            !(value >= from && value <= through)
         }
     block.release?.()
   }
@@ -239,3 +252,6 @@ it.each(everyFormat)('$id', async (item) => {
     await direct.close()
   }
 })
+
+// Reuse the codecs loaded for the format checks.
+describe('measurements and pictures', fileFacts)

@@ -65,6 +65,7 @@ class DibDecoder implements ImageDecoder {
   }
 
   async #hasMeaningfulBgraAlpha(): Promise<boolean> {
+    if (!this.#description.andStride) return true
     if (!this.#description.rawBgra) return this.#description.alpha !== undefined
     for (let row = 0; row < this.height; row += 1) {
       const encoded = await readExactly(
@@ -88,13 +89,15 @@ class DibDecoder implements ImageDecoder {
       const firstImageY = region.y + outputY
       const firstStoredRow = this.height - (firstImageY + height)
       // Only the most recent source view is valid. Retain the smaller mask band.
-      const andRows = Uint8Array.from(
-        await readExactly(
-          this.#source,
-          this.#description.andOffset + firstStoredRow * this.#description.andStride,
-          height * this.#description.andStride,
-        ),
-      )
+      const andRows = !this.#description.andStride
+        ? new Uint8Array()
+        : Uint8Array.from(
+            await readExactly(
+              this.#source,
+              this.#description.andOffset + firstStoredRow * this.#description.andStride,
+              height * this.#description.andStride,
+            ),
+          )
       const xorRows = await readExactly(
         this.#source,
         this.#description.pixelOffset + firstStoredRow * this.#description.xorStride,

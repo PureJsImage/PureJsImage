@@ -1,5 +1,5 @@
 import type { DecoderOptions, ImageCodec } from '../codec.ts'
-import { invalidInput } from '../errors.ts'
+import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
 import type { photoGeometry } from '../inspect/geometry.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
@@ -27,8 +27,16 @@ export async function* smallerRows(
   resize: ResizeOptions,
   format: PixelFormat,
 ): AsyncGenerator<PixelBlock> {
-  const { signal, frame, colorOutput, alphaOutput } = options
-  const library = createImageLibraryForPlatform([codec], platform)
+  const { signal, frame, colorOutput, alphaOutput, displayWindow } = options
+  // The pipeline asks for a picture. The numbers of a gray file are wanted without its gamma.
+  const plain: ImageCodec = {
+    ...codec,
+    createDecoder: async (source, limits, options) => {
+      if (!codec.createDecoder) throw unsupportedOperation('This codec has no pixel decoder.')
+      return codec.createDecoder(source, limits, { ...options, displayWindow: true })
+    },
+  }
+  const library = createImageLibraryForPlatform([displayWindow ? plain : codec], platform)
   const opened = await library.open(source, {
     limits,
     ...(colorOutput ? { colorOutput } : {}),

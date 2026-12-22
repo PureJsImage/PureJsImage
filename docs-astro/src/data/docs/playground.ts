@@ -41,6 +41,7 @@ interface Block {
 }
 /** The example of a block. Most of them suit any photo. */
 export function blockProgram({ name, example }: Block): OpenProgram {
-  if (name === 'project') return { sample: 'leica', open: { at: { z: 'all' } }, steps: example }
+  if (name === 'project')
+    return { sample: 'leica', open: { at: { channel: 2, z: 'all' } }, steps: example }
   return { sample: 'galaxy', steps: example }
 }
