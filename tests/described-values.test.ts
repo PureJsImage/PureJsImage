@@ -123,6 +123,10 @@ describe('numbers with a scale and an offset', () => {
           `  ${unit}`,
         ]),
       )
+      if (!whole.bytes) throw Error('Missing TIFF')
+      expect((await inspect(whole.bytes)).datasets?.[0]?.components?.[0]).toMatchObject({
+        conversion,
+      })
       expect(whole.recipe.stored).toBe(true)
       for (const { bytes, program } of [values, whole]) {
         if (!program) throw Error('There is no program')

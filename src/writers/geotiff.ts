@@ -2,6 +2,7 @@ import { invalidInput } from '../errors.ts'
 import { geoCoordinateSystemTypeFromWkt } from '../geo/crs.ts'
 import type { Change } from '../programs/types.ts'
 import type { WrittenImage } from '../programs/writer.ts'
+import { wktAuthority } from '../wkt.ts'
 import { isGeographicEpsg } from './epsg-geographic.ts'
 import { type Field, textField } from './tiff-file.ts'
 import { isMap } from './units.ts'
@@ -54,12 +55,15 @@ function coordinateSystem({ coordinateSystem: given = {}, place }: WrittenImage)
       ]
     : []
   const kind = geoCoordinateSystemTypeFromWkt(wkt)
+  const authority = wkt ? wktAuthority(wkt) : undefined
   const code =
     (compound ? undefined : given.epsg) ??
     Number(
-      // The code of the whole system stands at the end of the text.
-      /(?:AUTHORITY|ID)\["EPSG",\s*"?(\d+)"?\]\s*\]\s*$/iu.exec(wkt ?? '')?.[1] ??
-        /^EPSG[: ](\d+)$/iu.exec(place.space)?.[1],
+      authority?.[0].toUpperCase() === 'EPSG'
+        ? authority[1]
+        : !wkt
+          ? /^EPSG[: ](\d+)$/iu.exec(place.space)?.[1]
+          : undefined,
     )
   if (code > 0 && code < 32767 && ['unknown', 'projected', 'geographic'].includes(kind)) {
     const geographic = kind === 'unknown' ? isGeographicEpsg(code) : kind === 'geographic'
@@ -74,7 +78,14 @@ function coordinateSystem({ coordinateSystem: given = {}, place }: WrittenImage)
   // GeoTIFF has no field for WKT. GDAL and ArcGIS read it from the name of the coordinate system.
   const definition = `ESRI PE String = ${(wkt ?? '').trim().replace(/\s*\n\s*/gu, '')}`
   const fits = new TextEncoder().encode(definition).length <= longestText
-  if (kind !== 'unknown' && fits && !definition.includes('|')) return named(definition, changes)
+  if (kind !== 'unknown' && fits && !definition.includes('|')) {
+    changes.push({
+      code: 'POSITION_DROPPED',
+      message:
+        'The GeoTIFF keeps the coordinate system as text in its citation. Readers that need an EPSG code may lose the position.',
+    })
+    return named(definition, changes)
+  }
   const name = (/"([^"|]+)"/u.exec(wkt ?? '')?.[1] ?? place.space)
     .replaceAll('|', ' ')
     .slice(0, 200)

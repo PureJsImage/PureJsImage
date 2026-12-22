@@ -20,6 +20,7 @@ import type {
   ScientificPlaneReadRequest,
   ScientificPlaneStorage,
   ScientificResolutionLevel,
+  ScientificSpatialReference,
   ScientificStorage,
 } from './dataset.ts'
 import {
@@ -233,6 +234,7 @@ const datasetDescriptor = (
   codec: ImageCodec,
   metadata: ScientificMetadataObject,
   frame: FrameDescription,
+  spatialReference?: ScientificSpatialReference,
 ): NormalizedScientificDatasetDescriptor => {
   const base = frame.levels[0]
   if (base === undefined) throw invalidInput(`${codec.format} exposes no base resolution level`)
@@ -245,6 +247,7 @@ const datasetDescriptor = (
     sampleType: rasterFormats[frame.pixelFormat].sampleType,
     components: componentsFor(frame.pixelFormat),
     levels: scientificLevels(frame),
+    ...(spatialReference ? { spatialReference } : {}),
     metadata: normalizeScientificMetadataObject({
       'purejsimage:image-codec': {
         format: codec.format,
@@ -470,6 +473,16 @@ const normalizedReaderDescriptor = (
 /** Wrap one explicit ImageCodec as a low-confidence ScientificReader fallback. */
 export const createImageCodecScientificReader = (
   options: Readonly<ImageCodecScientificReaderOptions>,
+): ScientificReader => imageCodecReader(options)
+
+// Keep the JP2 map parser out of readers for unrelated image formats.
+export const imageCodecReader = (
+  options: Readonly<ImageCodecScientificReaderOptions>,
+  readMap?: (
+    source: ImageSource,
+    width: number,
+    height: number,
+  ) => Promise<ScientificSpatialReference | undefined>,
 ): ScientificReader => {
   const descriptor = normalizedReaderDescriptor(options.descriptor)
   const codec = options.codec
@@ -515,6 +528,11 @@ export const createImageCodecScientificReader = (
         limits,
         context.signal,
       )
+      const spatialReference = await readMap?.(
+        context.primary.source,
+        metadata.width,
+        metadata.height,
+      )
       const normalizedMetadata = normalizeScientificMetadataObject(metadata)
       const summaries: ScientificDatasetSummary[] = []
       const datasets = new Map<string, ScientificDataset>()
@@ -527,7 +545,7 @@ export const createImageCodecScientificReader = (
         const dataset = identifyScientificDataset(
           new ImageCodecScientificDataset({
             codec,
-            descriptor: datasetDescriptor(codec, normalizedMetadata, frame),
+            descriptor: datasetDescriptor(codec, normalizedMetadata, frame, spatialReference),
             frame,
             limits,
             source: context.primary.source,

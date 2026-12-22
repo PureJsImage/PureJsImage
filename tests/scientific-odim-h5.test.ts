@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { inspect } from '../src/inspect/node.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { eigerReader } from '../src/scientific/readers/eiger.ts'
@@ -59,7 +60,20 @@ describe('ODIM_H5 polar radar sweeps', () => {
       '/dataset1/data2/data',
       '/dataset2/data1/data',
     ])
+    const summary = await inspect('tests/fixtures/scientific-containers/radar.pvol.h5')
+    expect(summary.datasets[0]).toMatchObject({
+      components: [
+        { quantity: 'DBZH', undetect: 0, conversion: { scale: 0.5, offset: -32, unit: 'dBZ' } },
+      ],
+      noData: 255,
+      otherNoData: [0],
+    })
     const dbzh = await doc.openDataset('/dataset1/data1/data')
+    expect(dbzh.descriptor.components[0]?.conversion).toEqual({
+      scale: 0.5,
+      offset: -32,
+      unit: 'dBZ',
+    })
     expect(dbzh.descriptor).toMatchObject({
       axes: [
         {
@@ -79,6 +93,7 @@ describe('ODIM_H5 polar radar sweeps', () => {
       ],
       sampleType: 'uint8',
       noDataValue: 255,
+      otherNoDataValues: [0],
       metadata: {
         odim: {
           object: 'PVOL',
