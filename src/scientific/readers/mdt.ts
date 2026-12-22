@@ -1,4 +1,4 @@
-import { unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
@@ -24,8 +24,8 @@ export const mdtReader = arrayReader(
       h = v.getUint16(136, true)
     const count = sampleCount(w, h)
     const end = 33 + v.getUint32(33, true)
-    if (140 + count * 2 > end || end > bytes.length)
-      throw unsupportedOperation('Incomplete MDT scanned data')
+    checkFileEnd(end, bytes.length)
+    if (140 + count * 2 > end) throw unsupportedOperation('Incomplete MDT scanned data')
     const origin = v.getFloat32(75, true),
       step = v.getFloat32(79, true)
     const data = new Float64Array(count)

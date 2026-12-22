@@ -25,6 +25,7 @@ import {
 import { halfFloat } from '../float16.ts'
 import {
   type ImageLimits,
+  resolveDeclaredLimits,
   resolveLimits,
   validateImageDimensions,
   validateInputSize,
@@ -102,9 +103,15 @@ const positiveTiffLimit = (
   return value
 }
 
-const resolveTiffLimits = (options: Readonly<TiffDocumentOptions>): Readonly<TiffLimits> =>
-  Object.freeze({
+// A document reads directories, then the strips or tiles of one region.
+const resolveTiffLimits = (options: Readonly<TiffDocumentOptions>): Readonly<TiffLimits> => {
+  const { maxInputBytes, maxWidth, maxHeight, maxPixels } = resolveDeclaredLimits(options)
+  return Object.freeze({
     ...resolveLimits(options),
+    maxInputBytes,
+    maxWidth,
+    maxHeight,
+    maxPixels,
     openJpegXlSequence: options.openJpegXlSequence,
     maxSegmentCount: positiveTiffLimit(
       'maxSegmentCount',
@@ -119,6 +126,7 @@ const resolveTiffLimits = (options: Readonly<TiffDocumentOptions>): Readonly<Tif
       options.maxEncodedSegmentBytes ?? defaultTiffStructuralLimits.maxEncodedSegmentBytes,
     ),
   })
+}
 
 const withDefaultTiffLimits = (
   limits: Readonly<ImageLimits>,
@@ -225,7 +233,7 @@ interface TiffDescription {
   readonly segmentsAcross: number
   readonly segmentsDown: number
   readonly segmentsPerPlane: number
-  readonly segments: TiffSegmentTable
+  readonly segments: Pick<TiffSegmentTable, 'length' | 'offset' | 'byteCount' | 'ensure'>
   readonly planarConfiguration: number
   readonly predictor: number
   readonly palette: Uint8Array | undefined
@@ -1685,7 +1693,7 @@ const describeTiffIfd = async (
   if (expectedSegmentsBig > BigInt(Number.MAX_SAFE_INTEGER)) {
     throw invalidInput('TIFF segment count exceeds the safe integer range')
   }
-  const segmentsPerPlane = Number(segmentsPerPlaneBig)
+  let segmentsPerPlane = Number(segmentsPerPlaneBig)
   const expectedSegments = Number(expectedSegmentsBig)
   validateSegmentTables(ifd, offsetTag, byteCountTag, expectedSegments, limits)
   const offsetEntry = ifd.entries.get(offsetTag)
@@ -1693,7 +1701,7 @@ const describeTiffIfd = async (
   if (offsetEntry === undefined || byteCountEntry === undefined) {
     throw invalidInput('TIFF segment offset or byte-count table is missing')
   }
-  const segments = new TiffSegmentTable(
+  let segments: TiffDescription['segments'] = new TiffSegmentTable(
     expectedSegments,
     littleEndian,
     offsetTag,
@@ -1880,6 +1888,45 @@ const describeTiffIfd = async (
         ? Math.ceil(segmentHeight / ycbcr.verticalSubsampling)
         : segmentHeight
     maximumSegmentBytes += BigInt(bytes) * BigInt(rows)
+  }
+  // Many writers store a complete uncompressed picture as one strip. Read a large one in parts.
+  if (
+    compression === compressionNone &&
+    !tiled &&
+    !ycbcr &&
+    segmentsDown === 1 &&
+    maximumSegmentBytes > BigInt(limits.maxEncodedSegmentBytes)
+  ) {
+    const strips = new TiffSegmentTable(
+      expectedSegments,
+      littleEndian,
+      offsetTag,
+      byteCountTag,
+      offsetEntry,
+      byteCountEntry,
+      { ...limits, maxEncodedSegmentBytes: Number.MAX_SAFE_INTEGER },
+    )
+    await strips.ensure(source, [...rowBytes.keys()])
+    for (const [plane, bytes] of rowBytes.entries())
+      if (strips.byteCount(plane) !== bytes * height)
+        throw invalidInput(
+          `TIFF uncompressed strip has ${strips.byteCount(plane)}, expected ${bytes * height} bytes`,
+        )
+    segmentHeight = Math.max(1, Math.floor(262_144 / Math.max(...rowBytes)))
+    segmentsDown = Math.ceil(height / segmentHeight)
+    segmentsPerPlane = segmentsDown
+    maximumSegmentBytes /= BigInt(height)
+    maximumSegmentBytes *= BigInt(segmentHeight)
+    const [partRows, parts] = [segmentHeight, segmentsDown]
+    const bytesPerRow = (index: number) => rowBytes[Math.floor(index / parts)] ?? 0
+    segments = {
+      length: parts * rowBytes.length,
+      offset: (index) =>
+        strips.offset(Math.floor(index / parts)) + (index % parts) * partRows * bytesPerRow(index),
+      byteCount: (index) =>
+        Math.min(partRows, height - (index % parts) * partRows) * bytesPerRow(index),
+      async ensure() {},
+    }
   }
   if (maximumSegmentBytes > BigInt(limits.maxDecodedBytes)) {
     throw limitExceeded(

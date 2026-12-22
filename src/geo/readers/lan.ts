@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import { arrayDocument } from '../../scientific/reader.ts'
 import { readExactly } from '../../source.ts'
@@ -35,8 +35,9 @@ function parse(bytes: Uint8Array, size: number) {
   const cells = gridSize(width, height, 2147483647)
   if (packing === 1 && width % 2)
     throw unsupportedOperation('Odd-width 4-bit LAN rows have no verified padding convention')
-  if (128 + (cells * count) / (packing === 1 ? 2 : 1) !== size)
-    throw invalidInput('LAN payload length disagrees with header')
+  const end = 128 + (cells * count) / (packing === 1 ? 2 : 1)
+  checkFileEnd(end, size)
+  if (end !== size) throw invalidInput('LAN payload length disagrees with header')
   const mapType = view.getInt16(88, little)
   const x = view.getFloat32(112, little),
     y = view.getFloat32(116, little)

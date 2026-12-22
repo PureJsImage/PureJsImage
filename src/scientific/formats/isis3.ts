@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
@@ -74,7 +74,7 @@ const tileSource = (source: ImageSource, layout: TileLayout) => {
     down = Math.ceil(height / tileHeight)
   const end = offset + across * down * bands * tileWidth * tileHeight * bytes
   if (!Number.isSafeInteger(end)) throw limitExceeded('ISIS3 tile offsets exceed safe integers')
-  if (end > source.size) throw invalidInput('Truncated ISIS3 tiles')
+  checkFileEnd(end, source.size)
   // A one-sample logical gap stops the common reader combining full-width
   // rows. Read only the horizontal subranges of intersecting padded tiles.
   const stride = width + 1

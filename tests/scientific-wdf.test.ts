@@ -243,7 +243,9 @@ describe('Renishaw WiRE WDF', () => {
     const wrongCount = fixture()
     wrongCount.writeUInt32LE(3, 92)
     for (const bytes of [duplicate, shape, badSize, wrongCount, file.subarray(0, -1)]) {
-      await expect(open(new MemorySource(bytes))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(open(new MemorySource(bytes))).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
     }
     const huge = fixture()
     huge.writeBigUInt64LE(2n ** 63n, huge.indexOf('DATA') + 8)

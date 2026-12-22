@@ -31,6 +31,14 @@ export const limitExceeded = (message: string): ImageError =>
 export const truncatedInput = (message: string): ImageError =>
   new ImageError('TRUNCATED_INPUT', message)
 
+/** Data that goes on after the end of the file means that the file was cut off. */
+export const checkFileEnd = (end: number, fileSize: number): void => {
+  if (end > fileSize)
+    throw truncatedInput(
+      `The file is cut off. Its data goes on to byte ${end}, and the file has ${fileSize} bytes`,
+    )
+}
+
 export const unsupportedFormat = (message: string): ImageError =>
   new ImageError('UNSUPPORTED_FORMAT', message)
 

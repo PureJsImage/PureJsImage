@@ -115,7 +115,9 @@ describe('Nanosurf NID', () => {
       edit('Dim2Name=Z-Axis', 'Dim2Name=Friction'),
       edit('Dim2Unit=m', 'Dim2Unit=V'),
     ])
-      await expect(read(data)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(read(data)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
   })
   it('checks storage, direction and metadata limits', async () => {
     for (const data of [

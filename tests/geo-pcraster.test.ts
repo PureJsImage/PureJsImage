@@ -149,9 +149,12 @@ describe('PCRaster local drain direction', () => {
     }
     const data = pcrasterBytes(true)
     expect((await pcrasterReader.probe(context(data.subarray(0, 8)))).confidence).toBe(0)
-    for (const length of [255, 270])
+    for (const [length, code] of [
+      [255, 'INVALID_INPUT'],
+      [270, 'TRUNCATED_INPUT'],
+    ] as const)
       await expect(pcrasterReader.open(context(data.subarray(0, length)))).rejects.toMatchObject({
-        code: 'INVALID_INPUT',
+        code,
       })
   })
 })

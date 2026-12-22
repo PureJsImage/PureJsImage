@@ -254,7 +254,9 @@ describe('Zeiss LSM', () => {
     ] as const) {
       const bytes = fixture()
       bytes.writeUInt32LE(value, offset)
-      await expect(open(bytes), `offset ${offset}`).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(open(bytes), `offset ${offset}`).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
     }
     const bytes = fixture()
     bytes.writeDoubleLE(2, timestamps + 16)

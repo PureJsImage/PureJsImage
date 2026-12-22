@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
@@ -29,7 +29,7 @@ export interface NpyReaderOptions {
 const defaults: Readonly<NpyReaderLimits> = Object.freeze({
   maxHeaderBytes: 1_048_576,
   maxDimensions: 8,
-  maxElements: 1_000_000_000,
+  maxElements: Number.MAX_SAFE_INTEGER,
   maxRegionBytes: 67_108_864,
   maxReadOperations: 1_048_576,
   rowsPerBlock: 32,
@@ -198,6 +198,7 @@ const parseNpy = async (
   }
   const payloadBytes = elements * rasterSampleBytes(dtype.sampleType)
   if (!Number.isSafeInteger(payloadBytes)) throw limitExceeded('NPY payload exceeds safe integers')
+  checkFileEnd(dataOffset + payloadBytes, context.primary.source.size)
   if (dataOffset + payloadBytes !== context.primary.source.size) {
     throw invalidInput('NPY file must contain exactly one complete array')
   }
@@ -223,6 +224,17 @@ const axesFor = (parsed: ParsedNpy): readonly ScientificAxisDescriptor[] => {
     })
   })
   return Object.freeze(parsed.fortranOrder ? logical : logical.reverse())
+}
+
+/**
+ * Any two axes in either order. The first pair is the picture as NumPy prints it, whatever the
+ * storage order: the last axis runs across and the one before it down.
+ */
+const planePairsFor = (rank: number): readonly (readonly [string, string])[] => {
+  const ids = Array.from({ length: rank }, (_, index) => `axis${rank - 1 - index}`)
+  return ids.flatMap((across) =>
+    ids.filter((down) => down !== across).map((down) => [across, down] as const),
+  )
 }
 
 export const npyReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
@@ -274,6 +286,7 @@ export const createNpyReader = (options: Readonly<NpyReaderOptions> = {}): Scien
         sourceSampleType: parsed.sampleType,
         sourceLittleEndian: parsed.littleEndian,
         axes: axesFor(parsed),
+        planePairs: planePairsFor(parsed.shape.length),
         components: [Object.freeze({ id: 'value', name: 'Value', kind: 'scalar' })],
         metadata,
         limits,

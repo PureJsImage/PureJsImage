@@ -167,7 +167,12 @@ without a wavelength unit. Keep that unit unknown.
 
 Read `datasets` in order. `--dataset N` chooses a dataset by index
 and starts an inspection page there. Follow `nextDataset` for more than
-eight datasets. Choose channels or spectral bands explicitly. A single
+eight datasets. Slide files and DM3 or DM4 files store smaller pictures
+beside the main one. Their datasets have a `role`: `main`, `label`,
+`overview` or `thumbnail`. The only `main` dataset is the default, and the
+message names it. Choose channels or spectral bands explicitly.
+A TIFF with an Orientation tag is read as the turned picture, with `orientation`
+in the dataset. Add `--reader tiff` to read its samples as stored. A single
 dataset with clear X and Y can default to frame, time or Z index zero.
 Check `selection.defaults`, `selection.fixed` and `selection.region`.
 
@@ -338,7 +343,7 @@ encoded output and runtime overhead also contribute to peak memory.
 
 | Option | Inspection default | What it limits |
 | --- | --- | --- |
-| `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Large scientific sources use read budgets. |
+| `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Scientific arrays are read by region and use read budgets, whatever the size of the file. A larger gray or RGB TIFF is read in the same way. |
 | `maxPixels`, `maxDecodedBytes` | 268,435,456 pixels, 1 GiB | Ordinary source dimensions and decoded size. The streaming JPEG path keeps these limits. JPEG XL also checks its coefficient and filter storage against `maxDecodedBytes`. |
 | `maxWorkingBytes` | 512 MiB, up to 1 GiB | Other ordinary previews, including the JPEG XL display canvas, must fit this limit at a minimum of four bytes per pixel. That allows up to 134,217,728 pixels at four bytes each. Higher depths or PNG scanline filters can lower that number. This also bounds scientific display and extraction buffers. |
 | `maxMetadataBytes`, `maxMetadataReads` | 64 MiB, 16,384 reads | Opening a file and its companions. PTU indexes every record even for one point. |

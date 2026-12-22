@@ -44,6 +44,11 @@ const band = await open('raman.wdf', { at: { shift: 2 } })
 console.log((await band.statistics().table()).row(0).mean) // 23.5
 ```
 
+Some maps store their southern row first. `file()` and `look()` draw them with
+north at the top. `region`, object positions and `pixels()` still count rows in
+the order of the file, so row 0 is at the bottom of the picture. The caption in
+`look()` says so.
+
 ## Blocks
 
 <!-- Checked against describeBlocks() by tests/blocks.test.ts. -->

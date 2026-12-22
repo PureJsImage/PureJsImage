@@ -5,6 +5,7 @@ import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
+  NormalizedScientificPlaneReadRequest,
   ScientificAxisDescriptor,
   ScientificComponentDescriptor,
   ScientificDataset,
@@ -48,7 +49,8 @@ export interface ContiguousArrayDefinition {
   readonly transform?: ContiguousValueTransform
   /** The first axis contains one spectrum per fixed coordinate. */
   readonly spectralSeries?: boolean
-  readonly planePairs?: readonly (readonly [horizontal: string, vertical: string])[]
+  /** Without this only the first two axes form a plane, in that order. */
+  readonly planePairs?: 'any' | readonly (readonly [horizontal: string, vertical: string])[]
   readonly limits: ContiguousArrayLimits
   /** Counts for a dataset that opens one of these arrays for every plane. */
   readonly counter?: DecodeCounter
@@ -192,6 +194,20 @@ const compactStridedSamples = (
   return output
 }
 
+const turnSamples = (block: RasterBlock, pixelBytes: number): Uint8Array => {
+  const { width, height, stride, data } = block
+  const output = new Uint8Array(width * height * pixelBytes)
+  let out = 0
+  for (let x = 0; x < width; x += 1) {
+    let from = x * pixelBytes
+    for (let y = 0; y < height; y += 1) {
+      for (let byte = 0; byte < pixelBytes; byte += 1) output[out++] = data[from + byte] ?? 0
+      from += stride
+    }
+  }
+  return output
+}
+
 const readNumeric = (
   view: DataView,
   offset: number,
@@ -284,17 +300,19 @@ class ContiguousArrayDataset implements ScientificDataset {
     const planeReads =
       definition.axes.length < 2
         ? ({ kind: 'none' } as const)
-        : ({
-            kind: 'ordered-axis-pairs' as const,
-            pairs: Object.freeze(
-              definition.planePairs ?? [
-                Object.freeze([
-                  definition.axes[0]?.id ?? '',
-                  definition.axes[1]?.id ?? '',
-                ]) as readonly [string, string],
-              ],
-            ),
-          } as const)
+        : definition.planePairs === 'any'
+          ? ({ kind: 'any-axis-pair' } as const)
+          : ({
+              kind: 'ordered-axis-pairs' as const,
+              pairs: Object.freeze(
+                definition.planePairs ?? [
+                  Object.freeze([
+                    definition.axes[0]?.id ?? '',
+                    definition.axes[1]?.id ?? '',
+                  ]) as readonly [string, string],
+                ],
+              ),
+            } as const)
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: definition.axes,
@@ -316,10 +334,12 @@ class ContiguousArrayDataset implements ScientificDataset {
   #rows({ displayAxes: [horizontal, vertical] }: Readonly<ScientificStoragePlane>) {
     const axis = (id: string) => this.descriptor.axes.findIndex((axis) => axis.id === id)
     const width = this.descriptor.axes[axis(horizontal)]?.length ?? 0
+    const height = this.descriptor.axes[axis(vertical)]?.length ?? 0
     const step = Math.abs(this.#axisStrides[axis(horizontal)] ?? Number.NaN)
     const rowStep = Math.abs(this.#axisStrides[axis(vertical)] ?? Number.NaN)
     // Otherwise the samples of one row lie between those of other rows.
     if (rowStep >= width * step) return { tile: [width, 1] as const, forward: false }
+    if (step >= height * rowStep) return { tile: [1, height] as const, forward: false }
   }
 
   #fixedPixelOffset(fixedIndices: readonly { readonly axisId: string; readonly index: number }[]) {
@@ -365,6 +385,27 @@ class ContiguousArrayDataset implements ScientificDataset {
       )
     }
     const selected = normalizeScientificPlaneReadRequest(this.descriptor, request)
+    const [horizontal, vertical] = selected.displayAxes
+    const step = (id: string) =>
+      Math.abs(this.#axisStrides[this.descriptor.axes.findIndex((axis) => axis.id === id)] ?? 0)
+    if (step(horizontal) <= step(vertical)) {
+      yield* this.#readRows(selected)
+      return
+    }
+    // One displayed row lies across the stored samples. Read columns and turn each block.
+    const { x, y, width, height } = selected
+    const turned = { x: y, y: x, width: height, height: width }
+    const displayAxes = [vertical, horizontal] as const
+    for await (const block of this.#readRows({ ...selected, ...turned, displayAxes })) {
+      const data = turnSamples(block, this.#outputPixelBytes)
+      const { x, y, width, height, format } = block
+      block.release?.()
+      const stride = height * this.#outputPixelBytes
+      yield { x: y, y: x, width: height, height: width, stride, format, data }
+    }
+  }
+
+  async *#readRows(selected: NormalizedScientificPlaneReadRequest): AsyncIterable<RasterBlock> {
     const horizontalAxis = this.descriptor.axes.findIndex(
       (axis) => axis.id === selected.displayAxes[0],
     )

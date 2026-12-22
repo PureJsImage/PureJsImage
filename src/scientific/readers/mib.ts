@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly, type ImageSource } from '../../source.ts'
@@ -394,7 +394,7 @@ export const createMibReader = (options: Readonly<MibReaderOptions> = {}): Scien
         throw limitExceeded(`MIB frame pixels exceed ${limits.maxFramePixels}`)
       const recordBytes = header.headerBytes + framePixels * rasterSampleBytes(header.sampleType)
       if (context.primary.source.size % recordBytes !== 0)
-        throw invalidInput('MIB file ends with an incomplete frame')
+        throw truncatedInput('MIB file ends with an incomplete frame')
       const frameCount = context.primary.source.size / recordBytes
       if (!Number.isSafeInteger(frameCount) || frameCount < 1 || frameCount > limits.maxFrames)
         throw limitExceeded(`MIB frame count exceeds ${limits.maxFrames}`)

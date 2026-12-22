@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import { gridReader, gridSize, gridView } from './terrain-grid.ts'
 
@@ -48,8 +48,9 @@ export const bynReader = gridReader(
       throw invalidInput('Invalid BYN storage or coordinates')
     const width = 1 + (east - west) / dx,
       height = 1 + (north - south) / dy
-    if (source.size !== 80 + gridSize(width, height, 2147483647) * size)
-      throw invalidInput('BYN payload length mismatch')
+    const end = 80 + gridSize(width, height, 2147483647) * size
+    checkFileEnd(end, source.size)
+    if (source.size !== end) throw invalidInput('BYN payload length mismatch')
     const noData = size === 2 ? 32767 : 9999 * factor
     if (!Number.isSafeInteger(noData) || noData > 2147483647)
       throw invalidInput('BYN marker outside integer range')

@@ -4,12 +4,17 @@ import { defaultImageLimits, validateImageDimensions } from '../../limits.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
 import type { ScientificOpenContext } from '../reader.ts'
-import { checkExtent, microscopyLimits, viewOf } from '../readers/microscopy-shared.ts'
+import {
+  checkExtent,
+  checkFileExtent,
+  microscopyLimits,
+  viewOf,
+} from '../readers/microscopy-shared.ts'
 
 const infoTag = 34412
 const read = async (context: ScientificOpenContext, offset: number, length: number) => {
   const { source } = context.primary
-  checkExtent(offset, length, source.size)
+  checkFileExtent(offset, length, source.size)
   return viewOf(await readExactly(source, offset, length, context))
 }
 
@@ -187,7 +192,7 @@ export const readLsmStack = async (context: ScientificOpenContext) => {
   const { size } = context.primary.source
   if (version !== 3 && version !== 4) throw unsupportedOperation('Unsupported LSM version')
   if (size > 0xffffffff) throw unsupportedOperation('LSM offsets beyond 4 GiB are unsupported')
-  checkExtent(info.value, info.count, size)
+  checkFileExtent(info.value, info.count, size)
   if (info.count < 152) throw invalidInput('Truncated CZ_LSMINFO tag')
   // The source may reuse its byte buffer on every read.
   const header = viewOf(
@@ -276,7 +281,7 @@ export const readLsmStack = async (context: ScientificOpenContext) => {
           throw invalidInput('Invalid LSM strip offset or length')
         if (compression === 5 && Math.max(length, planeBytes) > microscopyLimits.maxRegionBytes)
           throw limitExceeded('LSM LZW strip exceeds 64 MiB')
-        checkExtent(start, length, size)
+        checkFileExtent(start, length, size)
         strips.push({ offset: start, length, lzw: compression === 5, predictor: predictor === 2 })
       }
     }
