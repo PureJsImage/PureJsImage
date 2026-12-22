@@ -1,5 +1,11 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import {
+  checkFileEnd,
+  invalidInput,
+  limitExceeded,
+  truncatedInput,
+  unsupportedOperation,
+} from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import { detectorAxis, detectorFields, detectorInteger } from '../formats/edf-smv.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -21,7 +27,7 @@ const signature = /^\{\r?\n[ \t]*HEADER_BYTES[ \t]*=[ \t]*(\d+)[ \t]*;/u
 const readHeader = async (context: ScientificOpenContext) => {
   const { source } = context.primary
   throwIfAborted(context.signal)
-  if (source.size < 512) throw invalidInput('Incomplete SMV header')
+  if (source.size < 512) throw truncatedInput('The SMV file is cut off in its header')
   const decoder = new TextDecoder('latin1')
   let text = decoder.decode(await readExactly(source, 0, 512, context))
   const headerBytes = detectorInteger(signature.exec(text)?.[1])
@@ -68,6 +74,7 @@ const readHeader = async (context: ScientificOpenContext) => {
     throw invalidInput('Missing or unpaired SMV dimensions')
   const payloadBytes = width * height * 2
   if (!Number.isSafeInteger(payloadBytes)) throw limitExceeded('SMV payload exceeds safe integers')
+  checkFileEnd(headerBytes + payloadBytes, source.size)
   if (source.size - headerBytes !== payloadBytes)
     throw invalidInput('SMV size does not match its dimensions')
   for (let i = 0; i < widths.length - 1; i++) {

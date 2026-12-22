@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
 import {
@@ -33,7 +33,8 @@ const readHeader = async (context: ScientificOpenContext) => {
   if (!blocks || !Number(blocks[1])) throw invalidInput('Invalid SFRM HDRBLKS')
   const headerBytes = Number(blocks[1]) * 512
   if (headerBytes > 262144) throw limitExceeded('SFRM header exceeds 256 KiB')
-  if (headerBytes % 80 || headerBytes > source.size) throw invalidInput('Invalid SFRM header size')
+  if (headerBytes % 80) throw invalidInput('Invalid SFRM header size')
+  checkFileEnd(headerBytes, source.size)
   const body = start + text.decode(await readExactly(source, 240, headerBytes - 240, context))
   const fields = new Map<string, string>()
   // Only fields affecting this frame are needed. Other fields, including
@@ -106,6 +107,7 @@ const readHeader = async (context: ScientificOpenContext) => {
   const start16 = padded(underflows * underBytes)
   const start32 = start16 + padded(over16 * 2)
   const tableBytes = start32 + padded(over32 * 4)
+  checkFileEnd(tableStart + tableBytes, source.size)
   if (source.size !== tableStart + tableBytes)
     throw invalidInput('Invalid SFRM payload or table size')
   return {

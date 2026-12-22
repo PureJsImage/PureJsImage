@@ -19,6 +19,7 @@ import { pngCodec } from '../src/codec-entries/png.ts'
 import { webpCodec } from '../src/codec-entries/webp.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
+import { extract, inspect } from '../src/inspect/index.ts'
 import type { ImageSource } from '../src/source.ts'
 import { pciBytes } from './helpers/pcidsk.ts'
 import { zarrV3ArrayMetadata, zarrV3GroupMetadata } from './helpers/zarr-metadata-fixtures.ts'
@@ -581,6 +582,47 @@ describe('photos', () => {
     },
   )
 
+  it('turns every level of a 16-bit pyramid', async () => {
+    const [width, height] = [150, 100]
+    const noise = Uint16Array.from({ length: width * height * 3 }, (_, i) => (i * 7919) % 65536)
+    const data = await sharp(noise, { raw: { width, height, channels: 3 } })
+      .toColourspace('rgb16')
+      .withMetadata({ orientation: 6 })
+      .tiff({ compression: 'none', tile: true, tileWidth: 64, tileHeight: 64, pyramid: true })
+      .toBuffer()
+    const { datasets } = await inspect(data)
+    expect(datasets[0]).toMatchObject({ orientation: 6, width: height, height: width })
+    expect(datasets[0]?.levels?.map(({ lengths }) => lengths)).toEqual([
+      [100, 150],
+      [50, 75],
+      [25, 37],
+    ])
+    for (const [level, w, h] of [
+      [0, width, height],
+      [1, width / 2, height / 2],
+    ] as const) {
+      const samples = async (options: object) => {
+        const { npy } = await extract(data, { level, ...options })
+        return npy.slice(-6 * w * h)
+      }
+      const stored = await samples({ reader: 'tiff' })
+      const turned = await samples({})
+      // After a clockwise quarter turn, the first row is the first stored column, from the bottom.
+      const expected = new Uint8Array(stored.length)
+      for (let y = 0; y < w; y++)
+        for (let x = 0; x < h; x++) {
+          const from = 6 * ((h - 1 - x) * w + y)
+          expected.set(stored.subarray(from, from + 6), 6 * (y * h + x))
+        }
+      expect(Buffer.compare(turned, expected)).toBe(0)
+      if (level) continue
+      const pixels = await (await open(data)).pixels()
+      expect(pixels).toMatchObject({ width: height, height: width, sampleType: 'uint16' })
+      // The samples of `extract` are little endian, like those of this computer.
+      expect(Buffer.compare(new Uint8Array(pixels.data.buffer), expected)).toBe(0)
+    }
+  })
+
   it('measures colors in gray, or in the color that is chosen', async () => {
     const [width, height] = [300, 280]
     const file = await photo(width, height)
@@ -1088,7 +1130,7 @@ describe('checks and errors', () => {
       size: data.length,
       async read(offset: number, length: number) {
         reads++
-        if (reads === 6) controller.abort(reason)
+        if (reads === 2) controller.abort(reason)
         return data.slice(offset, offset + length)
       },
     }

@@ -67,54 +67,13 @@ const mat5Dataset = (variable: Mat5Variable, little: boolean): ScientificDataset
       const selected = normalizeScientificPlaneReadRequest(descriptor, request)
       throwIfAborted(selected.signal)
       const source = await variable.pixels(selected)
-      // Read in the order of the stored samples. Reading one displayed row
-      // across a column-major matrix would transfer almost the entire plane.
-      const [horizontal, vertical] = selected.displayAxes
-      const transpose = (strides.get(horizontal) ?? 0) > (strides.get(vertical) ?? 0)
-      const displayAxes: readonly [string, string] = transpose
-        ? [vertical, horizontal]
-        : selected.displayAxes
-      const array = createContiguousArrayDataset({
+      yield* createContiguousArrayDataset({
         ...layout,
         source,
         dataOffset: offset,
         axes,
-        planePairs: [displayAxes],
-      })
-      if (!transpose) {
-        yield* array.readPlane(selected)
-        return
-      }
-      const bytes = rasterSampleBytes(sampleType)
-      for await (const block of array.readPlane({
-        ...selected,
-        displayAxes,
-        x: selected.y,
-        y: selected.x,
-        width: selected.height,
-        height: selected.width,
-      })) {
-        const { width, height, format } = block
-        const data = new Uint8Array(width * height * bytes)
-        let out = 0
-        for (let x = 0; x < width; x++) {
-          let start = x * bytes
-          for (let y = 0; y < height; y++) {
-            for (let k = 0; k < bytes; k++) data[out++] = block.data[start + k] ?? 0
-            start += block.stride
-          }
-        }
-        block.release?.()
-        yield {
-          x: block.y,
-          y: block.x,
-          width: height,
-          height: width,
-          format,
-          data,
-          stride: height * bytes,
-        }
-      }
+        planePairs: 'any',
+      }).readPlane(selected)
     },
     async *readSeries(request) {
       const selected = normalizeScientificSeriesReadRequest(descriptor, request)

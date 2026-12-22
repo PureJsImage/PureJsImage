@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { decodeBzip2Into } from '../../compression/bzip2.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 
 // NOAA Archive II format 6. A compressed record is one independently framed
@@ -211,8 +211,8 @@ export const readNexradSweep = async (source: ImageSource, options: AbortOptions
       throwIfAborted(options.signal)
       const size = view(await readExactly(source, position, 4, options)).getInt32(0)
       const member = { offset: position + 4, length: Math.abs(size) }
-      if (!size || member.length > source.size - member.offset)
-        throw invalidInput('Invalid NEXRAD bzip2 length')
+      if (!size) throw invalidInput('Invalid NEXRAD bzip2 length')
+      checkFileEnd(member.offset + member.length, source.size)
       if (++members > 32 || member.length > memberCapacity)
         throw limitExceeded('NEXRAD compressed sweep exceeds member limits')
       const decoded = await readNexradMember(source, member, scratch, options)

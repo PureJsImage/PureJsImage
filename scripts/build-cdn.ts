@@ -1,8 +1,9 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, relative, resolve } from 'node:path'
 import { build } from 'esbuild'
 
 // The module for `<script type="module">`. Photo conversion is bundled. Everything else, such as
-// `inspect`, loads the ordinary files of dist when it is first called.
+// `inspect` or a rare codec, loads the ordinary files of dist when it is first used.
 const directory = 'dist/cdn'
 const main = `
   export * from './browser.js'
@@ -13,6 +14,11 @@ const main = `
   export { allWebCodecs } from './codec-entries/web.js'
   export { webpCodec } from './codec-entries/webp.js'
 `
+
+// What the short functions and `convert` load on use and what belongs to photo conversion.
+const loadsOnUse = /^(?:browser-functions|convert\/.+|inspect\/.+)\.js$/u
+const photoParts =
+  /^(?:convert\/(?:index|photo)|codec-entries\/(?:avif|gif|jpeg|png|webp)|browser-platform|executor|explain|variants)\.js$/u
 
 await rm(directory, { recursive: true, force: true })
 const result = await build({
@@ -34,11 +40,11 @@ const result = await build({
       setup({ onLoad, onResolve }) {
         // One error class for the bundle and for the files outside it.
         onResolve({ filter: /\/errors\.js$/ }, () => ({ path: '../errors.js', external: true }))
-        onResolve({ filter: /^\.\// }, ({ path, importer }) =>
-          importer.endsWith('browser-functions.js')
-            ? { path: `../${path.slice(2)}`, external: true }
-            : undefined,
-        )
+        onResolve({ filter: /^\./ }, ({ path, importer, kind }) => {
+          if (kind !== 'dynamic-import' || !loadsOnUse.test(relative('dist', importer))) return
+          const part = relative('dist', resolve(dirname(importer), path))
+          return photoParts.test(part) ? undefined : { path: `../${part}`, external: true }
+        })
         onLoad({ filter: /\/browser-runtime\.js$/ }, async ({ path }) => {
           const source = await readFile(path, 'utf8')
           const worker = "'./browser-jpegxl-worker.js'"

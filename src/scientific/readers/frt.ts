@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
@@ -14,7 +14,7 @@ export const frtReader = arrayReader(
       const tag = view.getUint16(i, true),
         length = view.getUint32(i + 2, true)
       i += 6
-      if (i + length > bytes.length) throw invalidInput('Truncated FRT payload')
+      checkFileEnd(i + length, bytes.length)
       if ([11, 102, 103, 108].includes(tag) && !blocks.has(tag))
         blocks.set(tag, bytes.subarray(i, i + length))
       i += length

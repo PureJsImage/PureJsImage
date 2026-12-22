@@ -7,6 +7,7 @@ import {
   normalizeScientificRelativeName,
   type ScientificCompanionResolver,
   type ScientificResource,
+  storeContentOf,
 } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
@@ -217,6 +218,7 @@ export function companionSet(files: InspectionOptions['companions']) {
       const input = byName.get(name)
       if (input) return { name, id: name, source: await sourceFor(input, options?.signal) }
     },
+    storeContent: async () => storeContentOf(names, 'not-supplied'),
   }
   return { names, resolver }
 }
@@ -267,6 +269,7 @@ export function meteredCompanions(
   const resolved = new Map<string, ScientificResource | undefined>()
   let resolutions = 0
   return {
+    storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
     async resolve(raw, options) {
       throwIfAborted(signal)
       const request = normalizeScientificCompanionRequest(raw)

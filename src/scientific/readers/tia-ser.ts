@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import type { ImageSource } from '../../source.ts'
@@ -72,7 +72,7 @@ export interface TiaSerReaderOptions {
 }
 
 const defaultLimits: Readonly<TiaSerReaderLimits> = Object.freeze({
-  maxSourceBytes: 8_589_934_592,
+  maxSourceBytes: Number.MAX_SAFE_INTEGER,
   maxDimensions: 8,
   maxDimensionLength: 10_000_000,
   maxElements: 262_144,
@@ -882,7 +882,10 @@ export const createTiaSerReader = (
       const layouts = buildLayouts(index, context.primary.id, limits.maxDatasets)
       if (layouts.length === 0) {
         const first = index.invalidElements[0]
-        throw unsupportedOperation(
+        const failure = first?.reason.endsWith('is truncated')
+          ? truncatedInput
+          : unsupportedOperation
+        throw failure(
           first === undefined
             ? 'TIA SER contains no valid elements'
             : `TIA SER element ${first.index} ${first.reason}`,

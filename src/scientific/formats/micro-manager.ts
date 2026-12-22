@@ -2,7 +2,7 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { ScientificOpenContext } from '../reader.ts'
-import { checkExtent, viewOf } from '../readers/microscopy-shared.ts'
+import { checkExtent, checkFileExtent, viewOf } from '../readers/microscopy-shared.ts'
 import { probeMicroManagerIndex } from './micro-manager-index.ts'
 
 const maximumJson = 1_048_576
@@ -158,7 +158,7 @@ const readPlaneStrip = async (
   const { offset } = plane
   const n = viewOf(await readExactly(source, offset, 2, options)).getUint16(0, little)
   if (n > 512) throw limitExceeded('Micro-Manager IFD has too many entries')
-  checkExtent(offset + 2, 12 * n + 4, source.size)
+  checkFileExtent(offset + 2, 12 * n + 4, source.size)
   const tags = viewOf(await readExactly(source, offset + 2, 12 * n, options))
   const scalars = new Map<number, number>()
   let metadata: { start: number; length: number } | undefined
@@ -194,9 +194,10 @@ const readPlaneStrip = async (
   // Each MM page contains its own strip and JSON after the IFD. A bad
   // strip pointer must not silently read a neighbouring acquisition.
   if (start < offset + 6 + n * 12) throw invalid('strip overlaps the IFD or an earlier plane')
+  checkFileExtent(start, planeBytes, source.size)
   checkExtent(start, planeBytes, layout.boundaries.get(offset) ?? source.size)
   if (!metadata) throw invalid('missing plane metadata')
-  checkExtent(metadata.start, metadata.length, source.size)
+  checkFileExtent(metadata.start, metadata.length, source.size)
   const info = parseMetadata(await readExactly(source, metadata.start, metadata.length, options))
   if (
     plane.channel !== info.ChannelIndex ||

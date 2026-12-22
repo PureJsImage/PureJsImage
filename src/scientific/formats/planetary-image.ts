@@ -1,4 +1,4 @@
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { ScientificDataset, ScientificPlaneReadRequest } from '../dataset.ts'
 import { sameStorage } from '../plane-storage.ts'
@@ -35,7 +35,7 @@ export const imageRecords = (
   const end = offset + records * stride
   if (!Number.isSafeInteger(end))
     throw limitExceeded('Planetary image extent exceeds safe integers')
-  if (end > source.size) throw invalidInput('Truncated planetary image records')
+  checkFileEnd(end, source.size)
   if (stride === payload) return { source, dataOffset: offset }
   const size = records * payload
   const packed: ImageSource = {

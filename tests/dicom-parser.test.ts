@@ -348,7 +348,7 @@ describe('DICOM Part 10 parser', () => {
       ],
     })
     await expect(parse(truncated)).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
+      code: 'TRUNCATED_INPUT',
       message: expect.stringContaining('truncated'),
     })
   })

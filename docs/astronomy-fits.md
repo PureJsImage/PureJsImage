@@ -60,7 +60,14 @@ Both the plain and tiled writers reject combinations the reader cannot reopen.
 a bounded full inflate.
 Other inputs read headers and selected rows or tiles, subject to the reader's
 plane limits and any source cache. The output must fit `maxOutputBytes` (128 MiB
-by default). Pass `maxInputBytes` explicitly for larger observations.
+by default). An uncompressed or tiled file can have any size. `maxInputBytes`
+limits it only when you set it. For whole-file gzip the default is 256 MiB.
+
+Some headers repeat a keyword. `metadata` has the first value, as in Astropy.
+Hubble files store several numbers under one keyword, such as
+`D2IM1 = 'EXTVER: 1'`. `metadata` names them `D2IM1.EXTVER`. The `cards` keep
+every card as it is stored. The file is refused when a keyword that gives the
+size, type or scale of the data has two different values.
 
 ## Combine an image with tables
 

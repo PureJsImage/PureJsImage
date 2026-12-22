@@ -1,9 +1,13 @@
-import { lstat } from 'node:fs/promises'
+import { lstat, opendir } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
-import type { ScientificCompanionResolver } from '../scientific/reader.ts'
+import {
+  type ScientificCompanionResolver,
+  type ScientificStoreContent,
+  storeContentOf,
+} from '../scientific/reader.ts'
 import { storeRoots } from './collection.ts'
 import { inspectionInput, relativeName } from './source.ts'
 import type { InspectionOptions } from './types.ts'
@@ -32,9 +36,19 @@ export async function checkDirectory(path: string) {
 }
 
 // Only a reader's exact, normalized relative requests reach the filesystem.
-// Never enumerate a directory to locate a companion.
+// Never enumerate a directory to locate a companion. storeContent only learns whether the folder
+// holds anything besides metadata.
 export function pathResolver(directory: string, primary: string): ScientificCompanionResolver {
+  let content: ScientificStoreContent | undefined
   return {
+    async storeContent() {
+      if (content) return content
+      for await (const { name } of await opendir(directory)) {
+        content = storeContentOf([name], 'metadata-only')
+        if (content === 'data') break
+      }
+      return content ?? 'metadata-only'
+    },
     async resolve(request, options) {
       const requested = request.kind === 'relative-name' ? request.name : request.relativeName
       if (!requested) return

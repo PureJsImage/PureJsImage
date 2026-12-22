@@ -60,6 +60,8 @@ export interface ScientificAxisDescriptor {
   readonly length: number
   readonly unit?: string
   readonly coordinates: ScientificAxisCoordinates
+  /** Where larger coordinates lie on a map. Latitude and northing axes state `north`. */
+  readonly direction?: 'north' | 'east'
   readonly calibration?: ScientificCalibrationEvidenceSet
   readonly entries?: readonly ScientificAxisEntryDescriptor[]
 }
@@ -256,7 +258,7 @@ export interface ScientificPlaneStorage {
    * row can be smaller. Reading any part of a tile decodes the complete tile.
    *
    * A strip is as wide as the plane. Samples without compression are `[width, 1]`: a read can
-   * start at any row. `[width, height]` means that every read decodes the complete plane.
+   * start at any row. They are `[1, height]` when the file stores them column by column. `[width, height]` means that every read decodes the complete plane.
    */
   readonly tile: readonly [width: number, height: number]
   /**
@@ -271,7 +273,7 @@ export interface ScientificPlaneStorage {
 
 /** Work that really happened since the dataset was opened. The numbers only grow. */
 export interface ScientificStorageCounts {
-  /** Stored tiles decoded, or rows read when nothing is compressed. Twice decoded counts twice. */
+  /** Stored tiles decoded, or rows or columns read when nothing is compressed. Twice decoded counts twice. */
   readonly tiles: number
   /** Times that a decoder started at the first tile of a plane with `forward` storage. */
   readonly starts: number
@@ -637,7 +639,7 @@ const normalizeAxis = (
   const input = recordValue(value, label)
   onlyKeys(
     input,
-    ['id', 'name', 'kind', 'length', 'unit', 'coordinates', 'calibration', 'entries'],
+    ['id', 'name', 'kind', 'length', 'unit', 'coordinates', 'direction', 'calibration', 'entries'],
     label,
   )
   const id = requiredString(input.id, `${label}.id`)
@@ -645,6 +647,10 @@ const normalizeAxis = (
   const kind = enumValue(input.kind, axisKinds, `${label}.kind`)
   const length = positiveInteger(input.length, `${label}.length`)
   const { coordinates, ...calibration } = normalizeAxisCoordinates(input, length, mode, label)
+  const direction =
+    input.direction === undefined
+      ? undefined
+      : enumValue(input.direction, ['north', 'east'], `${label}.direction`)
   const entries =
     input.entries === undefined
       ? undefined
@@ -655,6 +661,7 @@ const normalizeAxis = (
     length,
     coordinates,
     ...(name === undefined ? {} : { name }),
+    ...(direction === undefined ? {} : { direction }),
     ...calibration,
     ...(entries === undefined ? {} : { entries }),
   })

@@ -160,7 +160,8 @@ const locateDirectory = async (
       break
     }
   }
-  if (relative < 0) throw invalidInput('ZIP end-of-central-directory record is missing')
+  if (relative < 0)
+    throw truncatedInput('The ZIP file is cut off. The directory at its end is missing')
   if (uint16(tail, relative + 4) !== 0 || uint16(tail, relative + 6) !== 0) {
     throw unsupportedOperation('Multi-disk ZIP archives are unsupported')
   }

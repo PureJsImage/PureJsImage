@@ -22,6 +22,7 @@ import {
 } from '../formats/philips-tiff.ts'
 import { storageCounter } from '../plane-storage.ts'
 import type {
+  ArrayDocumentEntry,
   ScientificOpenContext,
   ScientificReader,
   ScientificReaderDescriptor,
@@ -289,8 +290,13 @@ export const philipsTiffReader: ScientificReader = Object.freeze({
       ...(context.signal === undefined ? {} : { signal: context.signal }),
     })
     const { levels, spacing, associated, software } = await readPhilipsSlide(document, context)
-    const datasets = [
-      { id: 'pyramid', name: 'Whole slide', dataset: pyramid(context.primary.id, levels, spacing) },
+    const datasets: ArrayDocumentEntry[] = [
+      {
+        id: 'pyramid',
+        name: 'Whole slide',
+        role: 'main',
+        dataset: pyramid(context.primary.id, levels, spacing),
+      },
     ]
     for (const id of ['macro', 'label']) {
       const source = associated.get(id)
@@ -298,6 +304,7 @@ export const philipsTiffReader: ScientificReader = Object.freeze({
         datasets.push({
           id,
           name: id === 'macro' ? 'Macro' : 'Label',
+          role: id === 'macro' ? 'overview' : 'label',
           dataset: associatedDataset(id, source),
         })
     }

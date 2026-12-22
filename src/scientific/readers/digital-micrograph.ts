@@ -30,6 +30,7 @@ import type {
 import { indexDigitalMicrograph } from '../formats/digital-micrograph.ts'
 import { oneTileShape } from '../plane-storage.ts'
 import type {
+  ScientificDatasetRole,
   ScientificDocument,
   ScientificOpenContext,
   ScientificReader,
@@ -70,10 +71,10 @@ export interface DigitalMicrographReaderOptions {
 }
 
 const defaultReaderLimits: Readonly<DigitalMicrographReaderLimits> = Object.freeze({
-  maxSourceBytes: 8_589_934_592,
+  maxSourceBytes: Number.MAX_SAFE_INTEGER,
   maxDatasets: 4_096,
   maxDimensionLength: 10_000_000,
-  maxDatasetBytes: 8_589_934_592,
+  maxDatasetBytes: Number.MAX_SAFE_INTEGER,
   maxRegionBytes: 67_108_864,
 })
 
@@ -123,6 +124,8 @@ interface DigitalMicrographImageLayout {
   readonly dataType: number
   readonly sampleType: RasterSampleType
   readonly components: readonly ScientificComponentDescriptor[]
+  /** Stored bytes. Packed color holds one byte more than its three components. */
+  readonly pixelBytes: number
   readonly data: DigitalMicrographValueNode
   readonly axes: readonly ScientificAxisDescriptor[]
   readonly storageAxisIds: readonly string[]
@@ -532,6 +535,19 @@ const calibrationAxis = (
   })
 }
 
+// The file lists the images that are only previews of its other images.
+const thumbnailImages = (index: DigitalMicrographIndex): ReadonlySet<number> => {
+  const values = metadataMap(index)
+  const images = new Set<number>()
+  const list = child(index.root, 'Thumbnails')
+  for (const entry of list?.kind === 'group' ? list.children : []) {
+    if (entry.kind !== 'group') continue
+    const image = finiteMetadataNumber(metadataValue(values, valueChild(entry, 'ImageIndex')))
+    if (image !== undefined) images.add(image)
+  }
+  return images
+}
+
 const imageLayouts = (
   index: DigitalMicrographIndex,
   resourceId: string,
@@ -672,11 +688,11 @@ const imageLayouts = (
             Object.freeze({ id: 'imaginary', name: 'Imaginary', kind: 'other' as const }),
           ])
         : storage.channels === 4
-          ? Object.freeze([
+          ? // The fourth byte is padding. It was zero in all 59 pictures checked.
+            Object.freeze([
               Object.freeze({ id: 'red', name: 'Red', kind: 'red' as const }),
               Object.freeze({ id: 'green', name: 'Green', kind: 'green' as const }),
               Object.freeze({ id: 'blue', name: 'Blue', kind: 'blue' as const }),
-              Object.freeze({ id: 'alpha', name: 'Alpha', kind: 'alpha' as const }),
             ])
           : Object.freeze([
               Object.freeze({
@@ -725,6 +741,7 @@ const imageLayouts = (
         dataType: rawDataType,
         sampleType: storage.sampleType,
         components,
+        pixelBytes: rasterSampleBytes(storage.sampleType) * storage.channels,
         data,
         axes: Object.freeze(axes),
         storageAxisIds: Object.freeze(mapping.storageRoles.map(({ id }) => id)),
@@ -878,9 +895,8 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
         `DigitalMicrograph currently displays only ${horizontalAxis}/${verticalAxis} planes`,
       )
     }
-    const bytesPerSample = rasterSampleBytes(this.#layout.sampleType)
+    const { pixelBytes } = this.#layout
     const channels = this.#layout.components.length
-    const pixelBytes = bytesPerSample * channels
     const regionBytes = checkedProduct(
       [normalized.width, normalized.height, pixelBytes],
       'selected-region byte count',
@@ -933,14 +949,12 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
           batchRow * storageRowBytes + selectedRowBytes,
         )
         let data: Uint8Array
-        if (channels === 4) {
-          data = new Uint8Array(sourceRow.byteLength)
-          for (let pixel = 0; pixel < normalized.width; pixel += 1) {
-            const offset = pixel * 4
-            data[offset] = sourceRow[offset + 2] ?? 0
-            data[offset + 1] = sourceRow[offset + 1] ?? 0
-            data[offset + 2] = sourceRow[offset] ?? 0
-            data[offset + 3] = sourceRow[offset + 3] ?? 0
+        if (channels === 3) {
+          data = new Uint8Array(normalized.width * 3)
+          for (let from = 0, to = 0; to < data.length; from += 4) {
+            data[to++] = sourceRow[from + 2] ?? 0
+            data[to++] = sourceRow[from + 1] ?? 0
+            data[to++] = sourceRow[from] ?? 0
           }
         } else {
           data = this.#canonicalSamples(sourceRow)
@@ -951,7 +965,7 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
           y: normalized.y + row + batchRow,
           width: normalized.width,
           height: 1,
-          stride: selectedRowBytes,
+          stride: data.byteLength,
           format: Object.freeze({
             sampleType: this.#layout.sampleType,
             channels,
@@ -1021,6 +1035,7 @@ export const createDigitalMicrographReader = (
             : `DigitalMicrograph ImageList entry ${first.index} ${first.reason}`,
         )
       }
+      const thumbnails = thumbnailImages(index)
       const entries = await Promise.all(
         discovery.layouts.map(async (layout) => {
           const id = `image-${layout.index}`
@@ -1033,7 +1048,8 @@ export const createDigitalMicrographReader = (
             new DigitalMicrographScientificDataset(context.primary.source, layout, index, limits),
             identity,
           )
-          return Object.freeze({ id, name: layout.title, identity, dataset })
+          const role: ScientificDatasetRole = thumbnails.has(layout.index) ? 'thumbnail' : 'main'
+          return Object.freeze({ id, name: layout.title, role, identity, dataset })
         }),
       )
       return Object.freeze({
@@ -1054,8 +1070,8 @@ export const createDigitalMicrographReader = (
           })),
         }),
         datasets: Object.freeze(
-          entries.map(({ id, name, identity, dataset }) =>
-            Object.freeze({ id, name, identity, descriptor: dataset.descriptor }),
+          entries.map(({ id, name, role, identity, dataset }) =>
+            Object.freeze({ id, name, role, identity, descriptor: dataset.descriptor }),
           ),
         ),
         async openDataset(id: string, options?: Readonly<AbortOptions>) {
