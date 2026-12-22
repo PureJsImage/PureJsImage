@@ -170,6 +170,7 @@ both lossless and lossy still images produced by independent encoders.
 - [x] Convert high-precision samples to `gray8`, `rgb8`, or `rgba8` with a
   documented rounding policy rather than truncating low bits accidentally
 - [x] Apply `window()` to grayscale JP2 samples before rounding to display bytes or resizing.
+- [x] Keep signed and high precision gray samples in the JP2 reader. Report the scale for unsigned gray below 8 bits.
 - [x] Emit bounded, ordered pixel blocks into the existing crop, resize, and
   encoder pipeline
 - [x] Support JP2-to-JPEG, JP2-to-PNG, JP2-to-WebP, crop, resize, and
@@ -217,7 +218,7 @@ These are valuable after ordinary static JP2 uploads work reliably.
 - [ ] Tile selection and tile-by-tile decode APIs for very large scientific,
   medical, scanned-document, or geospatial images
 - [ ] Progressive preview decode by quality layer
-- [ ] Optional 16-bit pipeline output when the shared pixel model supports it
+- [x] Request 16-bit output for high precision JP2 with `colorOutput: 'preserve'`. The default display uses 8 bits.
 - [ ] Raw Part 1 codestream (`.j2k`, `.j2c`, or `image/j2c`) decode through a
   separately detected public alias
 - [ ] Known EXIF, XMP, or application metadata carried in UUID/XML boxes, with

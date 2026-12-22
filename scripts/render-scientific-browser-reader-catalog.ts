@@ -192,13 +192,40 @@ const row = ({ reader }: (typeof entries)[number]) => {
     throw new Error(`${id} has an extension or media type with a space or comma`)
   return [id, version, extensions.join(), mediaTypes.join()].join(' ')
 }
-const index = [
+// For a photo with a single matching signature, keep the same candidates in catalog order.
+// A second signature or an unexpected name still needs the full index.
+const photoIds = new Set(
+  signatures.flatMap(([, , ids]) =>
+    ids.some((id) =>
+      ['purejsimage/jpeg', 'purejsimage/png', 'purejsimage/bmp', 'purejsimage/webp'].includes(id),
+    )
+      ? ids
+      : [],
+  ),
+)
+const photos = entries
+  .filter(({ reader }) => photoIds.has(reader.id))
+  .map(({ reader: { id, version, extensions, mediaTypes } }) => ({
+    id,
+    version,
+    extensions,
+    mediaTypes,
+  }))
+const markers = [
   ...notice,
   "import type { ReaderIndexEntry } from './browser-reader-index.ts'",
+  '',
+  `export const photoReaders: readonly ReaderIndexEntry[] = ${JSON.stringify(photos, null, 2)}`,
   '',
   'export const readerSignatures: readonly [number, number[], string[]][] = [',
   ...signatures.map((entry) => `  ${JSON.stringify(entry)},`),
   ']',
+  '',
+].join('\n')
+
+const index = [
+  ...notice,
+  "import type { ReaderIndexEntry } from './browser-reader-index.ts'",
   '',
   '// ID, version, extensions and media types.',
   'const rows = `',
@@ -228,6 +255,7 @@ const index = [
 for (const [path, source] of [
   ['src/scientific/browser-reader-catalog.generated.ts', catalog],
   ['src/scientific/browser-reader-index.generated.ts', index],
+  ['src/scientific/browser-reader-signatures.generated.ts', markers],
 ] as const) {
   const current = await readFile(path, 'utf8').catch(() => undefined)
   if (current === source) continue

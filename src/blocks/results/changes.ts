@@ -58,14 +58,18 @@ export function pictureChanges(
   const changes: Change[] = []
   if (turned) changes.push(northMessage)
   if (range) {
-    const [black, white] = range.map(short)
+    const [low, high] = range.map(short)
     const unit = components[0]?.unit ? ` ${components[0].unit}` : ''
     const colors =
-      palette && palette !== 'grayscale' ? `the colors of ${palette}` : 'black to white'
+      palette && palette !== 'grayscale'
+        ? `the colors of ${palette}`
+        : components[0]?.whiteIsZero
+          ? 'white to black'
+          : 'black to white'
     changes.push(
       change(
         'VALUES_TO_COLORS',
-        `Values from ${black} to ${white}${unit} are shown as ${colors}. ${
+        `Values from ${low} to ${high}${unit} are shown as ${colors}. ${
           painted.clipped
             ? `${upper(percent(painted.clipped, painted.present))} of the samples lie outside.`
             : 'No sample lies outside.'

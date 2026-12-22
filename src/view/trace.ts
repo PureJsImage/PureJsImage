@@ -4,7 +4,7 @@ import { isObject } from '../blocks/other.ts'
 import { Histogram, histogramOf, rangeOf } from '../blocks/shared/histogram.ts'
 import { measured } from '../blocks/shared/measured.ts'
 import { onlyDown } from '../blocks/shared/north-up.ts'
-import { isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
+import { blackAndWhite, isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { firstOf, type Request } from '../blocks/sources.ts'
 import {
@@ -189,7 +189,7 @@ export async function* traceOf(
     const saved = savedProgram(steps.slice(0, step), made, numbers)[step - 1]
     const [used] = Object.values(saved ?? {})
     const { width, height, kind } = made.image
-    const [black = 0, white = 1] = painted.used
+    const [low = 0, high = 1] = painted.used
     return {
       step,
       block,
@@ -202,7 +202,7 @@ export async function* traceOf(
         height,
         ...placeOf(drawn),
         rgba: painted.rgba,
-        ...(isGray(made) ? { range: [black, white] as const } : {}),
+        ...(isGray(made) ? { range: blackAndWhite(made, low, high) } : {}),
         scale,
         exact,
         ...(table ? { table } : {}),

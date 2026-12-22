@@ -799,6 +799,7 @@ export function measureScientificPlane(
  * percentile ranges measure the selected plane before the returned iterator
  * reads it again for rendering. Call `measureScientificPlane()` and pass its
  * result as an explicit range when an application needs to reuse that scan.
+ * Grayscale draws small values bright when the file says that 0 is white.
  * Display transfer and relief affect display pixels only; relief is hillshading
  * in sample coordinates and does not use physical X/Y spacing.
  */

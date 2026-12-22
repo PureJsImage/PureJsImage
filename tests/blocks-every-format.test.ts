@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { openImage, type Program, run } from '../src/blocks/index.ts'
 import { inspect } from '../src/inspect/index.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../src/raster.ts'
 import { everyFormat, type OpenedSample } from './support/every-format.ts'
+import { fileFacts } from './support/programs/file-facts.ts'
 
 // tests/analysis-every-format.test.ts checks that this list has every reader and codec.
 // A new one must give an image here, or have its reason below.
@@ -251,3 +252,6 @@ it.each(everyFormat)('$id', async (item) => {
     await direct.close()
   }
 })
+
+// Reuse the codecs loaded for the format checks.
+describe('measurements and pictures', fileFacts)

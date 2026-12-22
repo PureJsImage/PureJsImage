@@ -51,6 +51,7 @@ export async function jpegXlMetadata(
     width: info.width,
     height: info.height,
     bitDepth: info.bitDepth,
+    sampleFormat: header.frame.sampleFormat,
     orientation: info.orientation,
     hasAlpha: info.alpha !== 'none',
     channels: info.colorChannels + info.extraChannels,

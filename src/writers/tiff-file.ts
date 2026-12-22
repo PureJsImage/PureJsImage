@@ -52,7 +52,7 @@ export interface Directory {
 }
 
 export function createDirectory(
-  { channels, type, kind }: WrittenImage,
+  { channels, type, kind, whiteIsZero }: WrittenImage,
   { width, height }: Size,
   [wide, tall]: readonly [number, number],
   extra: readonly Field[],
@@ -73,7 +73,7 @@ export function createDirectory(
     [257, 4, [height]],
     [258, 3, same(8 * sampleBytes(type))],
     [259, 3, [options.compressed ? 8 : 1]],
-    [262, 3, [color ? 2 : 1]],
+    [262, 3, [color ? 2 : whiteIsZero ? 0 : 1]],
     [277, 3, [channels]],
     [284, 3, [1]],
     [322, 4, [wide]],

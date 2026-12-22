@@ -14,7 +14,7 @@ import { qoiCodec } from '../src/codecs/qoi.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import { convert } from '../src/convert/node.ts'
 import { defaultImageLimits } from '../src/limits.ts'
-import type { PixelBlock } from '../src/pixel.ts'
+import { type PixelBlock, pixelBytesPerPixel } from '../src/pixel.ts'
 import { type RasterBlock, rasterSampleBytes } from '../src/raster.ts'
 import {
   createImageCodecScientificReader,
@@ -111,9 +111,13 @@ const visibleBytes = (block: PixelBlock | RasterBlock, channels: number): number
 }
 
 const collectCodec = async (codec: ImageCodec, bytes: Uint8Array): Promise<number[]> => {
-  const decoder = await codec.createDecoder?.(new MemorySource(bytes), defaultImageLimits)
+  const decoder = await codec.createDecoder?.(
+    new MemorySource(bytes),
+    defaultImageLimits,
+    codec.format === 'jp2' ? { colorOutput: 'preserve' } : {},
+  )
   if (decoder === undefined) throw new Error('Test codec has no decoder')
-  const channels = decoder.pixelFormat === 'gray8' ? 1 : decoder.pixelFormat === 'rgb8' ? 3 : 4
+  const channels = pixelBytesPerPixel(decoder.pixelFormat)
   const output: number[] = []
   for await (const block of decoder.decode()) {
     output.push(...visibleBytes(block, channels))
@@ -128,7 +132,9 @@ const collectDataset = async (dataset: ScientificDataset): Promise<number[]> => 
     displayAxes: ['x', 'y'],
     fixedIndices: [],
   })) {
-    output.push(...visibleBytes(block, block.format.channels))
+    output.push(
+      ...visibleBytes(block, block.format.channels * rasterSampleBytes(block.format.sampleType)),
+    )
     block.release?.()
   }
   return output

@@ -722,6 +722,7 @@ byte. The full-size tolerance remains zero.
   with clean-aperture cropping; match twelve libavif/dav1d native-YUV plus
   independent BT.2020 equation samples within one code value and pin full RGBA
   output in Node.js, Chromium, and Firefox
+- [x] Measure 10-bit and 12-bit monochrome SDR stills in file units, including values outside the declared display range. Show linear gray as sRGB even when the file omits the primaries.
 - [x] Reconstruct native 10-bit and 12-bit planes exactly for two
   checksum-pinned coded-lossless YUV 4:4:4 fixtures and hold displayed RGB
   maximum error to 1 against Sharp/libavif

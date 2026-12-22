@@ -7,8 +7,14 @@ import type { ImageLimits } from '../limits.ts'
 import { type ImageSource, MemorySource, SourceReader } from '../source.ts'
 
 /** One value for each pixel, and maybe an opacity. */
-export const isGray = ({ colorSpace = '', channels, components }: PhotoMetadata) =>
-  colorSpace !== 'indexed' && (/gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
+export const isGray = ({
+  colorSpace = '',
+  channels,
+  components,
+  chromaSubsampling,
+}: PhotoMetadata) =>
+  colorSpace !== 'indexed' &&
+  (chromaSubsampling === '400' || /gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
 
 /** What a file holds beside its pixels. A missing field means that it could not be checked. */
 export interface Held {

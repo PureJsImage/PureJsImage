@@ -56,7 +56,7 @@ export function measured(input: Step, values: OperationJsonObject, context: Cont
       notes: [...step.notes, ...notes],
       ...(color ? { advice: [...(step.advice ?? []), grayAdvice(context)] } : {}),
     },
-    image: step.image,
+    image: known && image.associated ? image.associated : step.image,
     channel,
     missing: component.missing,
     component,
