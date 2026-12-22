@@ -7,8 +7,8 @@ import type {
   ScientificComponentKind,
 } from '../scientific/dataset.ts'
 import type {
-  ScientificDatasetRole,
   ScientificCompanionResolver,
+  ScientificDatasetRole,
   ScientificDocumentReaderInfo,
 } from '../scientific/reader.ts'
 import type { ImageInput } from '../source.ts'
