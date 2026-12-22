@@ -1,0 +1,60 @@
+src/analysis/result.ts
+  s_496cfeb0f9e8b0::t_f473e33974fff7 10-14,291-292
+src/scientific/dataset.ts
+  s_496cfeb0f9e8b0::t_f473e33974fff7 1399,1403,1405,1407,1409-1410,1417-1419,1431-1434,1436,1467,1497
+tests/measurement-cli.test.ts
+  s_496cfeb0f9e8b0::t_f473e33974fff7 232-233
+  s_496cfeb0f9e8b0::t_98178fa5f3bc4f 227
+src/blocks/definitions.ts
+  s_496cfeb0f9e8b0::t_f473e33974fff7 1
+  s_496cfeb0f9e8b0::t_20f7b6b5f368d6 79
+src/errors.ts
+  s_496cfeb0f9e8b0::t_6c7201c10f6354 35,47
+  s_496cfeb0f9e8b0::t_f473e33974fff7 55
+  s_496cfeb0f9e8b0::t_9d5452b15d433e 32-34,37-43,45-46,57-58
+  s_496cfeb0f9e8b0::t_20f7b6b5f368d6 30-31,36,44,48-54,56
+tests/jpegxl.test.ts
+  s_496cfeb0f9e8b0::t_f473e33974fff7 430-439
+  s_496cfeb0f9e8b0::t_7f473800b7abb4 429,440-441
+src/codecs/jpegxl-modular-encode.ts
+  s_496cfeb0f9e8b0::t_9d5452b15d433e 6774
+  s_496cfeb0f9e8b0::t_20f7b6b5f368d6 6786
+  s_496cfeb0f9e8b0::t_f473e33974fff7 4-11,54,6770-6773
+src/inspect/native.ts
+  s_496cfeb0f9e8b0::t_9d5452b15d433e 143
+  s_496cfeb0f9e8b0::t_f473e33974fff7 2,144-146
+  s_496cfeb0f9e8b0::t_5dfccfef826b2f 142
+src/analysis/measurements/request.ts
+  s_496cfeb0f9e8b0::t_f473e33974fff7 1,62-65
+src/convert/convert.ts
+  s_496cfeb0f9e8b0::t_f473e33974fff7 4,83-84
+  s_496cfeb0f9e8b0::t_20f7b6b5f368d6 85
+src/scientific/input-values.ts
+  s_496cfeb0f9e8b0::t_20f7b6b5f368d6 1
+  s_496cfeb0f9e8b0::t_f473e33974fff7 32-35
+tests/blocks-output.test.ts
+  s_496cfeb0f9e8b0::t_20f7b6b5f368d6 434
+tests/convert.test.ts
+  s_496cfeb0f9e8b0::t_5dfccfef826b2f 93-99
+tests/scientific-dataset.test.ts
+  s_496cfeb0f9e8b0::t_f473e33974fff7 969,971-976
+  s_496cfeb0f9e8b0::t_686e1ba3f965d1 966-968,970,977-980
+tests/inspect.test.ts
+  s_496cfeb0f9e8b0::t_a7e6865343ca7b 386
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ef6fcc414bd598f073f91e507b8a86b5939ad40",
+  "prompts": {},
+  "sessions": {
+    "s_496cfeb0f9e8b0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e06-0e02-7073-b7b9-fc402899f7ec",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
