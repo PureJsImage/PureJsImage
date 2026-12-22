@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay, setImmediate } from 'node:timers/promises'
+import { deflateSync } from 'node:zlib'
 
 import { PNG } from 'pngjs'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -24,6 +25,26 @@ afterEach(async () => {
   if (originalTemporaryDirectory === undefined) delete process.env.TMPDIR
   else process.env.TMPDIR = originalTemporaryDirectory
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+})
+
+describe('Node deflate', () => {
+  it('gives zlib output that later calls and shared buffers do not touch', async () => {
+    const runtime = createNodeRuntime()
+    const shared = Buffer.from('shared bytes')
+    const inputs = [10, 3000, 70_000, 600_000].flatMap((length) => [
+      Uint8Array.from({ length }, (_, i) => (i * i) >> 3),
+      Uint8Array.from({ length }, (_, i) => Math.imul(i + 7, 0x9e3779b1) >>> 13),
+    ])
+    for (const level of [0, 1, 6, 9]) {
+      const outputs = []
+      for (const input of inputs)
+        outputs.push(await runtime.deflate(input, { level, strategy: 'default' }))
+      for (const [i, output] of outputs.entries())
+        expect(Buffer.compare(output, deflateSync(inputs[i] ?? '', { level }))).toBe(0)
+    }
+    expect(shared.toString()).toBe('shared bytes')
+    expect(Buffer.from('new').toString()).toBe('new')
+  })
 })
 
 describe('Node PNG output', () => {
