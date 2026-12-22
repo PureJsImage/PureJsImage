@@ -1,0 +1,21 @@
+src/writers/npy.ts
+  s_2e5ebeda0985de::t_1135083df409c4 74-76,89
+tests/writers.test.ts
+  s_2e5ebeda0985de::t_cefed184fd20ab 327-329
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18d1bc92bccdbd802152e26ead652a41cf87a227",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
