@@ -1,0 +1,53 @@
+capabilities/manifest.json
+  s_f73ea0b0ce306b::t_8b5b8d11517258 38,55,2038
+src/blocks/native-source.ts
+  s_f73ea0b0ce306b::t_c2dd355194c40f 5,169,173
+src/geo/readers/terrain-grid.ts
+  s_f73ea0b0ce306b::t_70bedd125bd77b 171-173,230
+src/geo/readers/usgsdem.ts
+  s_f73ea0b0ce306b::t_9386ae50079958 17,171
+src/inspect/cache-entry.ts
+  s_f73ea0b0ce306b::t_e364792929019d 21,26
+src/inspect/describe-dataset.ts
+  s_f73ea0b0ce306b::t_886b019ede8b0e 20-23,30
+src/inspect/native.ts
+  s_f73ea0b0ce306b::t_e3e28304529d4c 16,19,107,167
+src/inspect/selection.ts
+  s_f73ea0b0ce306b::t_6aaab37f13ef6b 185-192
+src/inspect/types.ts
+  s_f73ea0b0ce306b::t_7e999f350f2de8 75-76
+src/scientific/readers/datx.ts
+  s_f73ea0b0ce306b::t_fd5b88ee20aa42 4,46-54,69
+src/scientific/readers/digital-surf.ts
+  s_f73ea0b0ce306b::t_590c8a549d4d60 676-684,829
+src/scientific/readers/hamamatsu-img.ts
+  s_f73ea0b0ce306b::t_30cf838dd1b269 9,68-73
+src/scientific/readers/igor-binary-wave.ts
+  s_f73ea0b0ce306b::t_ff4ceaa73e3bc4 284-288,315-321,414
+tests/geo-terrain-grids.test.ts
+  s_f73ea0b0ce306b::t_cdd6d61b39534b 89
+tests/geo-usgsdem.test.ts
+  s_f73ea0b0ce306b::t_9cf2def7775905 56
+tests/scientific-height-fields.test.ts
+  s_f73ea0b0ce306b::t_c48f5be71f1ba7 151-167
+tests/scientific-instrument-arrays.test.ts
+  s_f73ea0b0ce306b::t_62fb900628fc34 111-113
+tests/scientific-surface-formats.test.ts
+  s_f73ea0b0ce306b::t_d7feafc9f261f5 6,8,184,465-466,574-598
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b431b42977a54f524f80bdaaef5c2624ed0c676",
+  "prompts": {},
+  "sessions": {
+    "s_f73ea0b0ce306b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9e76-7100-8b2c-0a35e78c46a3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
