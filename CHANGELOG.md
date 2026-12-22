@@ -59,6 +59,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- `inspect` and its command follow symbolic links in the path that you name, for input files,
+  output folders and scans. On macOS, `/tmp` is a link. Companion files that are links are still
+  refused, and the message says so. A path that does not exist gives "There is no file at ...".
 - Draw DM3 and DM4 color pictures of data type 23. They came out fully transparent, because
   an unused byte was read as alpha. They now have three components.
 - Draw NetCDF and GRIB maps north up in `preview`, `purejsimage/blocks` and the website viewers

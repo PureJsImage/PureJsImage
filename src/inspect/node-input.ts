@@ -1,5 +1,5 @@
-import { lstat, opendir } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { lstat, opendir, realpath } from 'node:fs/promises'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
@@ -21,6 +21,19 @@ export async function fileInfo(path: string) {
     return await lstat(path, { bigint: true })
   } catch (error) {
     if (missing(error)) return
+    throw error
+  }
+}
+
+/**
+ * The caller chose this path, so links in it are followed. On macOS, /tmp is a link. Files that a
+ * reader or a scan finds later must not be links.
+ */
+export async function namedPath(input: string, kind: 'file' | 'folder' = 'file') {
+  try {
+    return await realpath(resolve(input))
+  } catch (error) {
+    if (missing(error)) throw invalidInput(`There is no ${kind} at "${input}"`)
     throw error
   }
 }
@@ -91,8 +104,7 @@ export async function localInput<T extends InspectionOptions>(input: ImageInput 
   if (/^https?:\/\//iu.test(input))
     throw invalidInput('Strings are file paths. Pass new URL(...) to inspect an HTTP or HTTPS URL.')
   if (!input) throw invalidInput('Select an input file')
-  let path = resolve(input)
-  await checkDirectory(dirname(path))
+  let path = await namedPath(input)
   const info = await fileInfo(path)
   if (info?.isDirectory()) {
     const matches: string[] = []
@@ -102,22 +114,24 @@ export async function localInput<T extends InspectionOptions>(input: ImageInput 
     }
     if (matches.length > 1)
       throw invalidInput(
-        'This folder has metadata of more than one store. Select one of its metadata files.',
+        `"${input}" holds the metadata of more than one store. Select one of its metadata files.`,
       )
     if (!matches[0])
       throw invalidInput(
-        'This folder is not a Zarr, N5 or Neuroglancer store. Select a file in it, or use scan to list the folder.',
+        `"${input}" is a folder, but not a Zarr, N5 or Neuroglancer store. Select one file, or use scan.`,
       )
     path = matches[0]
-  } else if (!info?.isFile())
-    throw invalidInput('Select an existing regular file without symbolic links')
-  const name = basename(path)
+  } else if (!info?.isFile()) throw invalidInput(`"${input}" is not a file`)
+  const primary = basename(path)
+  // Content stores keep files under a hash. The link then has the name that says the format.
+  const name =
+    info?.isDirectory() || extname(primary) || !extname(input) ? primary : basename(input)
   return {
     input: await FileSource.open(path, options),
     options: {
       ...options,
       name: options.name ?? name,
-      companions: options.companions ?? pathResolver(dirname(path), name),
+      companions: options.companions ?? pathResolver(dirname(path), primary),
     },
   }
 }

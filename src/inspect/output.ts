@@ -1,8 +1,8 @@
 import { link, mkdtemp, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
-import { checkDirectory, fileInfo } from './node-input.ts'
+import { checkDirectory, fileInfo, namedPath } from './node-input.ts'
 
 interface NewFile {
   readonly path: string
@@ -11,15 +11,16 @@ interface NewFile {
 
 /** Stage complete files next to their destinations. Link cannot replace an existing file. */
 export async function writeNewFiles(files: readonly NewFile[], signal?: AbortSignal) {
-  const targets = files.map((file) => resolve(file.path))
-  const first = targets[0]
+  const chosen = files.map((file) => resolve(file.path))
+  const first = chosen[0]
   if (!first) throw invalidInput('Choose an output file')
-  const directory = dirname(first)
-  await checkDirectory(directory)
-  for (const path of targets) {
-    if (dirname(path) !== directory || (await fileInfo(path)))
-      throw invalidInput('Choose new output names in one existing directory')
-  }
+  if (chosen.some((path) => dirname(path) !== dirname(first)))
+    throw invalidInput('Choose output names in one folder')
+  const directory = await namedPath(dirname(first), 'folder')
+  const targets = chosen.map((path) => join(directory, basename(path)))
+  for (const [index, path] of targets.entries())
+    if (await fileInfo(path))
+      throw invalidInput(`"${files[index]?.path}" exists already. Choose a new name.`)
   throwIfAborted(signal)
   const staging = await mkdtemp(join(directory, '.purejsimage-'))
   const parts: string[] = []
