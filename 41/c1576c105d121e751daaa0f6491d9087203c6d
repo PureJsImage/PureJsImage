@@ -1,0 +1,113 @@
+tests/scientific-dicom-reader.test.ts
+  s_5476533962d4aa::t_4e494274577353 311,412,566
+tests/astronomy-frame.test.ts
+  s_5476533962d4aa::t_4e494274577353 100-117
+src/scientific/readers/sentinel1.ts
+  s_5476533962d4aa::t_4e494274577353 24,127,150
+tests/dicom-parser.test.ts
+  s_5476533962d4aa::t_4e494274577353 38,73
+tests/scientific-dicom-series.test.ts
+  s_5476533962d4aa::t_4e494274577353 376,392-397
+src/scientific/readers/dicom.ts
+  s_5476533962d4aa::t_4e494274577353 18-23,80-85,148,165,167,272-279,284-285,317
+src/scientific/astronomy/frame.ts
+  s_5476533962d4aa::t_4e494274577353 11,161,206
+docs-astro/public/capabilities.json
+  s_5476533962d4aa::t_4e494274577353 8707,8710-8711
+src/scientific/formats/dicom/native-pixel.ts
+  s_5476533962d4aa::t_4e494274577353 18-22,101-109
+src/inspect/preview.ts
+  s_5476533962d4aa::t_4e494274577353 14-17,350-352
+src/scientific/legacy-dataset.ts
+  s_5476533962d4aa::t_4e494274577353 65,67-69,71
+src/inspect/collection.ts
+  s_5476533962d4aa::t_4e494274577353 302
+src/inspect/cache-entry.ts
+  s_5476533962d4aa::t_4e494274577353 17,45,60,62,71,74-75
+src/analysis/registered/counts.ts
+  s_5476533962d4aa::t_4e494274577353 181-183
+src/scientific/formats/dicom/metadata.ts
+  s_5476533962d4aa::t_4e494274577353 25,53,138,147,150,152,198,224-234
+tests/scalar-no-data.test.ts
+  s_5476533962d4aa::t_4e494274577353 6-8,31-48,83,105-106,113-118,133-139
+  s_5476533962d4aa::t_119459d1f747ab 5
+src/scientific/render.ts
+  s_5476533962d4aa::t_4e494274577353 831,833-834,838-839
+src/analysis/builtin-dataset-operations.ts
+  s_5476533962d4aa::t_4e494274577353 14,25,39,66-72,398-401,560,571,591,760,833,937,999,1004-1005,1008
+src/scientific/npy-export.ts
+  s_5476533962d4aa::t_4e494274577353 8,14,102-103
+browser-tests/compatibility-harness.ts
+  s_5476533962d4aa::t_4e494274577353 88,104,135,138,180-187,207-228
+src/scientific/formats/dicom/elements.ts
+  s_5476533962d4aa::t_4e494274577353 267-269,271,298,304,308,310,313,357,361,373-374,393
+tests/scientific-dataset.test.ts
+  s_5476533962d4aa::t_4e494274577353 23,262-299
+  s_5476533962d4aa::t_7f74d39577ac68 300-301
+src/scientific/formats/dicom/constants.ts
+  s_5476533962d4aa::t_4e494274577353 19,23,35-36,55-56
+src/scientific/readers/fits.ts
+  s_5476533962d4aa::t_4e494274577353 28,268
+src/scientific/formats/dicom/meaning.ts
+  s_5476533962d4aa::t_4e494274577353 1-150
+tests/ome-zarr-preflight.test.ts
+  s_5476533962d4aa::t_4e494274577353 49-57
+src/inspect/native.ts
+  s_5476533962d4aa::t_4e494274577353 4-7,102,153,169,178
+src/scientific/dataset.ts
+  s_5476533962d4aa::t_4e494274577353 67-68,116-117,223,225-226,229,515,519,557,676-677,693,700-703,720,1073,1248-1259,1290,1292,1345-1354
+  s_5476533962d4aa::t_465ea67293e635 1355-1356
+src/scientific/dataset-adapters.ts
+  s_5476533962d4aa::t_4e494274577353 644,689
+tests/generated/capability-expectations.json
+  s_5476533962d4aa::t_4e494274577353 1266-1267
+src/analysis/registered/plan.ts
+  s_5476533962d4aa::t_4e494274577353 10,56,58,73
+src/scientific/index.ts
+  s_5476533962d4aa::t_4e494274577353 70
+capabilities/manifest.json
+  s_5476533962d4aa::t_4e494274577353 617,620-621
+src/scientific/volume.ts
+  s_5476533962d4aa::t_4e494274577353 14,197,228,414,455,491,547-548,576
+tests/registered-measurements.test.ts
+  s_5476533962d4aa::t_4e494274577353 24,440-463
+  s_5476533962d4aa::t_c6701194cf93ac 464
+tests/scientific-dicom-values.test.ts
+  s_5476533962d4aa::t_4e494274577353 1-419
+src/inspect/types.ts
+  s_5476533962d4aa::t_4e494274577353 101-102,111,113-114,117
+src/inspect/describe-dataset.ts
+  s_5476533962d4aa::t_4e494274577353 12,62-73,178
+src/scientific/readers/dicom-series.ts
+  s_5476533962d4aa::t_4e494274577353 19-23,57-63,91-95,98-100,124,156-157,171-175,230,233-241,300-303,308-309,379-382,388-392,394,401-408
+  s_5476533962d4aa::t_ded8ab55510834 18
+src/scientific/ome-zarr/plan.ts
+  s_5476533962d4aa::t_4e494274577353 17,55-57,364-366,368,377,508
+src/scientific/scalar-no-data.ts
+  s_5476533962d4aa::t_4e494274577353 10,23,25,27-28,59,73,78-81,84-85,126-127,130
+tests/analysis-derived-datasets.test.ts
+  s_5476533962d4aa::t_4e494274577353 59,74,675-684,807-839
+  s_5476533962d4aa::t_ebd79e668dbae2 840-841
+src/analysis/registered/patch-plan.ts
+  s_5476533962d4aa::t_4e494274577353 10,381
+src/analysis/measurements/build-id.generated.ts
+  s_5476533962d4aa::t_0c6fc239039b4a 5
+src/scientific/browser-reader-catalog.generated.ts
+  s_5476533962d4aa::t_0de18448aeaddf 658
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41c1576c105d121e751daaa0f6491d9087203c6d",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
