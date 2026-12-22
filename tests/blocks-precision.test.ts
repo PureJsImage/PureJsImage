@@ -1,0 +1,116 @@
+import { expect, it } from 'vitest'
+import { countValues, percentile } from '../src/blocks/shared/histogram.ts'
+import { summarize } from '../src/blocks/statistics/kernel.ts'
+import { npyFile } from './helpers/engine-job.ts'
+import { pixels, table } from './helpers/second-image.ts'
+
+const offset = 2 ** 52
+const values = [9, 12, 8, 8, 8, 9, 11, 12, 13, 14, 15, 25, 30, 40, 55, 79]
+const doubles = (base: number) =>
+  npyFile(
+    4,
+    Float64Array.from(values, (x) => base + x),
+  )
+const wide = (base: bigint) => {
+  const Type = base < 0n ? BigInt64Array : BigUint64Array
+  return npyFile(4, new Type(values.map((x) => base + BigInt(x))))
+}
+
+it.each(['otsu', 'li', 'triangle', { deviations: 0.5 }])(
+  'keeps both sides of %j after a shift and JSON replay',
+  async (rule) => {
+    for (const side of ['above', 'below']) {
+      const steps = [{ threshold: { [side]: rule } }]
+      const original = await pixels({ data: doubles(0), steps })
+      expect(new Set(Array.from(original.data, Number)).size).toBe(2)
+      // skimage.filters.threshold_triangle gives 10 on these integers.
+      if (rule === 'triangle')
+        expect(Array.from(original.data, Number)).toEqual(
+          values.map((v) => Number(side === 'above' ? v > 10 : v <= 10)),
+        )
+      for (const data of [doubles(offset), wide(2n ** 63n), wide(-(2n ** 58n))]) {
+        const found = await pixels({ data, steps })
+        expect(found.data).toEqual(original.data)
+        const saved = JSON.stringify(found.steps)
+        expect(saved).not.toContain('null')
+        expect((await pixels({ data, steps: JSON.parse(saved) })).data).toEqual(original.data)
+      }
+    }
+  },
+)
+
+it('refuses a nonfinite automatic threshold before saving it', async () => {
+  await expect(
+    pixels({
+      data: doubles(0),
+      steps: [{ threshold: { above: { deviations: Number.MAX_VALUE } } }],
+    }),
+  ).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+    message: expect.stringMatching(/threshold.*finite/iu),
+  })
+})
+
+const reading = { channel: 0, missing: [] }
+it('combines tiles around a common origin even after missing samples', async () => {
+  const data = Float64Array.from([NaN, ...values], (v) => offset + v)
+  const original = await table({ data: doubles(0), steps: [{ statistics: {} }] })
+  const expected = original.rows[0]
+  for (const width of [1, 3, 17]) {
+    const scan = summarize(reading)
+    for (let x = 0; x < data.length; x += width) {
+      const slice = data.subarray(x, x + width)
+      scan.add?.({
+        data: slice,
+        x,
+        y: 0,
+        width: slice.length,
+        height: 1,
+        stride: slice.length,
+        channels: 1,
+      })
+    }
+    const found = await scan.finish()
+    expect(found.mean).toBe(offset + Number(expected?.mean))
+    expect(found.populationStandardDeviation).toBeCloseTo(
+      Number(expected?.populationStandardDeviation),
+      12,
+    )
+  }
+})
+
+it('keeps unit differences in integer statistics', async () => {
+  const data = wide(2n ** 63n)
+  const stats = async (data: Uint8Array) =>
+    (await table({ data, steps: [{ statistics: {} }] })).rows[0]?.populationStandardDeviation
+  expect(await stats(data)).toEqual(await stats(doubles(0)))
+})
+
+it('measures the mean inside an object relative to its samples', async () => {
+  const data = npyFile(65, new Float64Array(65).fill(offset + 4, 1))
+  const result = await table({
+    data,
+    steps: [{ threshold: { above: 0 } }, { objects: { measure: 'source' } }],
+  })
+  expect(result.rows[0]?.mean).toBe(offset + 4)
+})
+
+it('keeps the low bits of a bin mean', async () => {
+  const scan = countValues([reading], false)
+  const data = new Float64Array(100).fill(offset + 4)
+  scan.add?.({ data, width: 100, height: 1, stride: 100, channels: 1, x: 0, y: 0 })
+  expect(percentile(await scan.finish(), 50)).toBe(offset + 4)
+})
+
+it.each([1e-180, 1e155])('scales the deviation at %s', async (scale) => {
+  const data = npyFile(2, Float64Array.of(scale, 3 * scale))
+  const result = await table({ data, steps: [{ statistics: {} }] })
+  expect(Number(result.rows[0]?.populationStandardDeviation) / scale).toBeCloseTo(1, 12)
+})
+
+it('gives no division advice when every sample is missing', async () => {
+  const data = npyFile(2, Float64Array.of(NaN, NaN))
+  const { report } = await pixels({ data, steps: [{ threshold: { above: 1 } }] })
+  expect(report).toContain('Every sample is missing')
+  expect(report).not.toContain('divide by')
+})

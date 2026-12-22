@@ -1,16 +1,18 @@
 import { arrays } from '../../engine/tile.ts'
 import type { EngineImage, Scan, Tile } from '../../engine/types.ts'
+import { invalidInput } from '../../errors.ts'
 import type { OutputOptions } from '../../programs/types.ts'
 import { type Context, derived, given, ownValue, type Range, type Step } from '../step.ts'
-import { type Reading, readWindow, scratch } from './window.ts'
+import { absolute, type Reading, Reference, readWindow, scratch } from './window.ts'
 
 export const bins = 65536
 
 /**
- * How often each value occurs. Bin `i` holds values above `(first + i) * width`, up to and
+ * Counts and sums of differences from the first present sample. Bin `i` holds values above `(first + i) * width`, up to and
  * including the next multiple of `width`. Whole numbers of up to 16 bits have a bin each.
  */
 export class Histogram {
+  readonly origin: number | bigint
   readonly first: number
   readonly width: number
   readonly counts: Float64Array
@@ -18,6 +20,7 @@ export class Histogram {
   readonly total: number
   readonly whole: boolean
   constructor(
+    origin: number | bigint,
     first: number,
     width: number,
     counts: Float64Array,
@@ -25,6 +28,7 @@ export class Histogram {
     total: number,
     whole: boolean,
   ) {
+    this.origin = origin
     this.first = first
     this.width = width
     this.counts = counts
@@ -45,26 +49,25 @@ export function countValues(readings: readonly Reading[], whole: boolean): Scan<
   let sums = new Float64Array(bins)
   let spareCounts = new Float64Array(bins)
   let spareSums = new Float64Array(bins)
-  let first = 0
-  let width = 0
+  const origin = new Reference()
+  let first = -bins / 2
+  let width = whole ? 1 : 0
   // The lowest and the highest bin in use, counted from zero.
-  let low = 0
+  let low = -1
   let high = -1
   let total = 0
   const buffer = scratch()
 
-  function widen(bottom: number, top: number, value: number) {
-    if (!width) {
-      // The finest width that keeps every multiple exact.
-      const exponent = value ? Math.floor(Math.log2(Math.abs(value))) : -1022
-      width = whole ? 1 : 2 ** Math.max(-1022, exponent - 52)
-      first = Math.ceil(value / width) - 1
-      low = high = first
-      return
-    }
+  function widen(bottom: number, top: number) {
+    if (!Number.isFinite(bottom) || !Number.isFinite(top))
+      throw invalidInput(
+        'The sample range is too large for a finite histogram or threshold. Rescale the values.',
+      )
     let step = 1
     const bin = (edge: number) => Math.ceil(edge / (width * step)) - 1
     while (bin(top) - bin(bottom) >= bins) step *= 2
+    if (!Number.isFinite(step))
+      throw invalidInput('The sample range is too wide for a finite threshold. Rescale the values.')
     // Leave the same room on both sides, so that slowly growing values rarely come here.
     const start = bin(bottom) - ((bins - 1 - bin(top) + bin(bottom)) >> 1)
     spareCounts.fill(0)
@@ -83,12 +86,30 @@ export function countValues(readings: readonly Reading[], whole: boolean): Scan<
   }
 
   function count(samples: Float64Array) {
-    for (let i = 0; i < samples.length; i++) {
+    // Until a sample differs from the first, all counts belong to the bin ending at zero.
+    let i = 0
+    if (!width) {
+      for (; i < samples.length; i++) {
+        const sample = samples[i] ?? 0
+        if (Number.isNaN(sample)) continue
+        if (sample !== 0) {
+          if (!Number.isFinite(sample))
+            throw invalidInput(
+              'The sample range is too wide for a finite threshold. Rescale the values.',
+            )
+          width = 2 ** Math.max(-1074, Math.floor(Math.log2(Math.abs(sample))) - 14)
+          break
+        }
+        total++
+      }
+      counts[-1 - first] = total
+    }
+    for (; i < samples.length; i++) {
       const value = samples[i] ?? 0
       if (Number.isNaN(value)) continue
-      let bin = width ? Math.ceil(value / width) - 1 : -1
-      if (!width || bin < first || bin >= first + bins) {
-        widen(Math.min(value, (low + 1) * width), Math.max(value, (high + 1) * width), value)
+      let bin = Math.ceil(value / width) - 1
+      if (bin < first || bin >= first + bins) {
+        widen(Math.min(value, (low + 1) * width), Math.max(value, (high + 1) * width))
         bin = Math.ceil(value / width) - 1
       }
       if (bin < low) low = bin
@@ -102,9 +123,10 @@ export function countValues(readings: readonly Reading[], whole: boolean): Scan<
 
   return {
     add(tile: Tile) {
-      for (const reading of readings) count(readWindow(tile, tile, reading, 0, 0, buffer).samples)
+      for (const reading of readings)
+        count(readWindow(tile, tile, reading, 0, 0, buffer, origin.find(tile, reading)).samples)
     },
-    finish: () => new Histogram(first, width, counts, sums, total, whole),
+    finish: () => new Histogram(origin.value ?? 0, first, width || 1, counts, sums, total, whole),
   }
 }
 
@@ -127,8 +149,10 @@ export function nextAbove(value: number) {
  */
 export function otsu(histogram: Histogram, below: boolean) {
   const { counts, sums, total, whole } = histogram
+  // A common scale keeps the square of the distance in range.
+  const scale = histogram.width < 1e-140 || histogram.width > 1e130 ? histogram.width : 1
   let all = 0
-  for (let i = 0; i < bins; i++) all += sums[i] ?? 0
+  for (let i = 0; i < bins; i++) all += (sums[i] ?? 0) / scale
   let count = 0
   let sum = 0
   let best = -1
@@ -137,7 +161,7 @@ export function otsu(histogram: Histogram, below: boolean) {
     const here = counts[i] ?? 0
     if (!here) continue
     count += here
-    sum += sums[i] ?? 0
+    sum += (sums[i] ?? 0) / scale
     const value = binEnd(histogram, i)
     // Everything is in one group. Nothing can be marked.
     if (count === total)
@@ -153,13 +177,13 @@ export function otsu(histogram: Histogram, below: boolean) {
 }
 
 /** The mean of the bin that holds a percentile. */
-export function percentile({ counts, sums, total }: Histogram, percent: number) {
+export function percentile({ origin, counts, sums, total }: Histogram, percent: number) {
   const rank = Math.round((percent / 100) * (total - 1))
   let count = 0
   for (let i = 0; i < bins; i++) {
     const here = counts[i] ?? 0
     count += here
-    if (here && count > rank) return (sums[i] ?? 0) / here
+    if (here && count > rank) return absolute(origin, (sums[i] ?? 0) / here)
   }
   return 0
 }

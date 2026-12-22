@@ -50,12 +50,20 @@ const codes = new Map<string, string>([
   ['Uint16Array', '<u2'],
   ['Int16Array', '<i2'],
   ['BigInt64Array', '<i8'],
+  ['BigUint64Array', '<u8'],
 ])
 
 /** An NPY file with rows of `width` numbers, or of a whole shape. Its axes are named axis1 and axis0. */
 export function npyFile(
   width: number | readonly number[],
-  values: Float64Array | Float32Array | Uint8Array | Uint16Array | Int16Array | BigInt64Array,
+  values:
+    | Float64Array
+    | Float32Array
+    | Uint8Array
+    | Uint16Array
+    | Int16Array
+    | BigInt64Array
+    | BigUint64Array,
 ) {
   const type = codes.get(values.constructor.name)
   const shape = typeof width === 'number' ? [values.length / width, width] : width

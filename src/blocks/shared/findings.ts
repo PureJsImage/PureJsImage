@@ -450,9 +450,12 @@ function lost(
   if (holes > 0.5 || (share && holes > 0.1))
     advice.push({
       kind: 'missing',
-      text: share
-        ? `${upper(percent(holes))} of the samples are missing and count as not marked. For the share of the samples that are present, divide by ${short(1 - holes)}, or choose a region without gaps.`
-        : `${upper(percent(holes))} of the samples are missing. Choose a region that has values.`,
+      text:
+        holes === 1
+          ? 'Every sample is missing. Choose a region that has values.'
+          : share
+            ? `${upper(percent(holes))} of the samples are missing and count as not marked. For the share of the samples that are present, divide by ${short(1 - holes)}, or choose a region without gaps.`
+            : `${upper(percent(holes))} of the samples are missing. Choose a region that has values.`,
     })
   // A picture of two values, such as a stored mask, is not clipped.
   const clipped = states

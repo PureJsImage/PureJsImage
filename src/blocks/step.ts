@@ -76,12 +76,12 @@ export interface MapPlace {
   readonly swapped?: boolean
 }
 
-/** An automatic choice. A saved program gets the number in its place. */
+/** An automatic choice. A saved program keeps the rule if its number would lose digits. */
 export interface Automatic {
   readonly step: number
   /** Its name, or the names that lead to it. */
   readonly parameter: string | readonly string[]
-  readonly value: EngineValue<number>
+  readonly value: EngineValue<number | bigint>
   /** The path of a second image's `steps` in the program. Only the session sets it. */
   readonly within?: readonly (string | number)[]
 }

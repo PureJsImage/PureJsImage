@@ -60,10 +60,10 @@ describe('threshold', () => {
     const text = problem({ threshold: { above: 'auto' } })
     expect(text).toMatch(/no rule suits every image/u)
     expect(
-      text.split('\n').filter((line) => /^('otsu'|'li'|\{ deviations)/u.test(line)),
-    ).toHaveLength(3)
+      text.split('\n').filter((line) => /^('otsu'|'li'|'triangle'|\{ deviations)/u.test(line)),
+    ).toHaveLength(4)
     expect(problem({ threshold: { above: 'mean' } })).toContain(
-      "a number, 'otsu', 'li' or { deviations: 3 }",
+      "a number, 'otsu', 'li', 'triangle' or { deviations: 3 }",
     )
     expect(problem({ threshold: { above: { deviations: -1 } } })).toContain('{ deviations: 3 }')
   })
