@@ -1,0 +1,35 @@
+package.json
+  s_2e5ebeda0985de::t_c3f82e366e3672 1461
+scripts/program-checks/make.py
+  s_2e5ebeda0985de::t_2f65b099d14d36 65-70,103-107,240-246,254
+scripts/random-programs.ts
+  s_2e5ebeda0985de::t_67323f42a04529 13,22-27,58-59,61,67
+scripts/test-durations.json
+  s_2e5ebeda0985de::t_d77124c2df7173 2-3
+tests/fixtures/program-checks/tiff-colors.check.json
+  s_2e5ebeda0985de::t_887d2c440ebff9 1-89
+tests/program-random-all.test.ts
+  s_2e5ebeda0985de::t_323c1e1260a752 1-18
+tests/support/programs/random-files.ts
+  s_2e5ebeda0985de::t_15f7fca48f25ee 4,6,9,62,92-109
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_88f09493ad01be 507-508,550-553,559-560
+vitest.config.ts
+  s_2e5ebeda0985de::t_930b9fdde96e9c 13-14,16,29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a21b1182d5c7430417b5f18e26de627c6f3af5dc",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
