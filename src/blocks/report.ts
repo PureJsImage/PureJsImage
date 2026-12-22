@@ -17,7 +17,7 @@ function text(value: OperationJsonValue | undefined): string {
   return json.length > 60 ? `${json.slice(0, 57)}...` : json
 }
 
-/** `input2 (channel 1, z all) after project, blur`, or the name of an earlier step. */
+/** `before (channel 1, z all) after project, blur`, or the name of an earlier step. */
 function imageText(value: OperationJsonValue | undefined): string {
   if (!isObject(value)) return text(value)
   const { file = 'source', at, ...open } = isObject(value.open) ? value.open : {}
@@ -42,7 +42,12 @@ export function settingsOf(
       if (field && 'default' in field && field.default === value) return []
       if (field?.type === 'array' && field.items === 'image' && Array.isArray(value))
         return value.map(imageText)
-      if (field?.type === 'image') return [`${key} ${imageText(value)}`]
+      if (field?.type === 'image') {
+        const image = imageText(value)
+        if (image === key || image.startsWith(`${key} `))
+          return [`input "${key}"${image.slice(key.length)}`]
+        return [`${key} ${image}`]
+      }
       if (field?.type === 'images' && isObject(value))
         return Object.entries(value).map(([id, image]) => `${id} = ${imageText(image)}`)
       const found = used[key]

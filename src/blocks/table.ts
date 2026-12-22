@@ -1,6 +1,7 @@
 import { invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
 import type { Change, Program, ResultFacts } from '../programs/types.ts'
+import { csv } from './results/table-file.ts'
 
 export interface TableColumn {
   readonly name: string
@@ -79,6 +80,11 @@ export class Table implements ResultFacts {
 
   rows(): readonly TableRow[] {
     return Array.from({ length: this.rowCount }, (_, index) => this.row(index))
+  }
+
+  /** One line for each row, with the names of the columns first. */
+  toCSV(): string {
+    return csv(this)
   }
 
   /** The columns with their units, and every row. */

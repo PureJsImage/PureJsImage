@@ -83,11 +83,21 @@ export function pictureChanges(
     changes.push(
       change('PRECISION_REDUCED', `${bitsOf(stored)} bits for each sample became ${seen.bits}.`),
     )
+  const units = new Set(
+    components.map((item) => item.unit ?? item.conversion?.unit).filter(Boolean),
+  )
+  if (units.size)
+    changes.push(
+      change(
+        'UNITS_DROPPED',
+        `The picture leaves out the units of the values (${[...units].join(', ')}).`,
+      ),
+    )
   const { missing } = painted
   if (missing)
     changes.push(
       change(
-        'UNITS_DROPPED',
+        'MISSING_SAMPLES',
         `${upper(percent(missing, painted.present + missing))} of the samples are missing. They have the color ${background ?? '#000000'}.`,
       ),
     )

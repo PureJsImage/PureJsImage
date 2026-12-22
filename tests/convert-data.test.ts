@@ -74,6 +74,7 @@ function southFirst() {
       },
       {
         name: 'height',
+        attributes: units('K'),
         dimensions: ['lat', 'lon'],
         type: 'short',
         values: [0, 0, 100, 100, 200, 200],
@@ -90,6 +91,87 @@ describe('convert for measured values', () => {
     cog = (await convert(map, { format: 'cog' })).bytes
   })
 
+  it('uses full-resolution coordinates, area and filter sizes on a stored level', async () => {
+    const region = { x: 100, y: 80, width: 120, height: 90 }
+    const level = openImage(cog, { level: 1, region })
+    const selected = await level.pixels()
+    expect([selected.width, selected.height]).toEqual([60, 45])
+    expect((await openImage(cog, { level: 1 }).region(region).pixels()).data).toEqual(selected.data)
+    if (!(selected.data instanceof Uint16Array)) throw Error('Expected a uint16 level')
+    const local = openImage(npyFile(60, selected.data))
+    const a = await level.blur({ sigma: 2 }).pixels()
+    const b = await local.blur({ sigma: 1 }).pixels()
+    expect(a.data).toEqual(b.data)
+    const marked = level.threshold({ above: 0 })
+    expect((await marked.objects().table()).row(0)).toMatchObject({ ...region, area: 10800 })
+    const outline = await marked.outline({ width: 4 }).pixels()
+    const color = (x: number) => [...outline.data.slice((60 * 20 + x) * 3, (60 * 20 + x) * 3 + 3)]
+    expect(color(1)).toEqual([0, 255, 0])
+    expect(color(2)).not.toEqual([0, 255, 0])
+  })
+
+  it('distinguishes a missing mask pixel from background after threshold', async () => {
+    const data = npyFile(3, Float32Array.of(1, NaN, 0, 1, NaN, 0))
+    const mask = openImage(data, { kind: 'mask' })
+    const source = openImage(data)
+    const grow = { operation: 'dilate', radius: 1 } as const
+    expect((await mask.morphology(grow).pixels()).data[1]).toBe(0)
+    expect((await source.threshold({ above: 0 }).morphology(grow).pixels()).data[1]).toBe(1)
+    expect((await source.calculate({ formula: 'image + 1' }).pixels()).data[1]).toBeNaN()
+    expect((await source.mask({ with: mask }).pixels()).data[1]).toBeNaN()
+    expect((await mask.mask({ with: mask }).pixels()).data[1]).toBe(0)
+  })
+
+  it('writes the same CSV as the table output', async () => {
+    const chain = openImage(southFirst()).statistics()
+    const table = await chain.table()
+    const { rows } = await chain.results({ rows: { format: 'csv' } })
+    expect(table.toCSV()).toBe(new TextDecoder().decode(rows?.bytes))
+  })
+
+  it('uses the parameter name to ask for a missing file', async () => {
+    const chain = openImage(southFirst()).compare({ with: openImage(southFirst()) })
+    const program = chain.toJSON()
+    await expect(run(southFirst(), program).table()).rejects.toThrow(
+      /^(?!.*complete).*input named "with"/u,
+    )
+    expect(
+      (await run(southFirst(), program, { inputs: { with: southFirst() } }).table()).rowCount,
+    ).toBe(1)
+  })
+
+  it.each(['tiff', 'cog', 'ome-tiff', 'ome-zarr', 'npy', 'png'] as const)(
+    'marks or reports missing samples after resizing to %s',
+    async (format) => {
+      const input = npyFile(4, Float32Array.of(NaN, NaN, 4, 4, NaN, NaN, 6, 6))
+      const made = await convert(input, {
+        format,
+        width: 2,
+        ...(format === 'png' ? { range: [0, 10] as const } : {}),
+      })
+      if (format === 'png') {
+        expect(codes(made)).toContain('MISSING_SAMPLES')
+        expect(codes(made)).not.toContain('UNITS_DROPPED')
+      } else if (format === 'ome-zarr') {
+        const pixels = await openImage(made.bytes, { name: 'values.ozx' }).pixels()
+        expect(Array.from(pixels.data, Number)).toEqual([NaN, 5])
+        expect(codes(made)).not.toContain('METADATA_DROPPED')
+      } else if (format === 'npy') {
+        expect(Array.from(readNpy(made.bytes).data)).toEqual([NaN, 5])
+      } else {
+        const bytes = Buffer.from(made.bytes)
+        const directory = bytes.readUInt32LE(4)
+        const tags = Array.from(
+          { length: bytes.readUInt16LE(directory) },
+          (_, i) => directory + 2 + i * 12,
+        )
+        const tag = tags.find((at) => bytes.readUInt16LE(at) === 42113)
+        if (!tag) throw Error('Missing GDAL_NODATA')
+        expect(bytes.toString('ascii', tag + 8, tag + 11)).toBe('nan')
+      }
+    },
+  )
+
   it('averages the smallest stored copy that is large enough', async () => {
     const small = await convert(cog, { format: 'npy', width: 100 })
     expect(small).toMatchObject({ width: 100, height: 74, exact: false, kind: 'values' })
@@ -98,7 +180,7 @@ describe('convert for measured values', () => {
       message:
         'Made from the smaller copy of 350 x 260 pixels that the file holds, not from all 700 x 520.',
     })
-    expect(small.program.open).toMatchObject({ level: 1 })
+    expect(small.program?.open).toMatchObject({ level: 1 })
     expect(small.recipe).not.toHaveProperty('level')
     const { data } = readNpy(small.bytes)
     const whole = readNpy((await convert(map, { format: 'npy', width: 100 })).bytes)
@@ -147,6 +229,7 @@ describe('convert for measured values', () => {
       const plan = await explainConvert(cog, again)
       expect([plan.width, plan.height]).toEqual([made.width, made.height])
       expect(same((await convert(cog, again)).bytes, made.bytes), JSON.stringify(recipe)).toBe(true)
+      if (!made.program) throw Error('Missing program')
       expect(same(await runSaved(cog, made.program), made.bytes), JSON.stringify(recipe)).toBe(true)
     }
   })
@@ -163,6 +246,7 @@ describe('convert for measured values', () => {
     })
     const made = await convert(gray, { format: 'png' })
     expect(await sharp(made.bytes).extractChannel(0).raw().toBuffer()).toMatchObject({ 0: 100 })
+    if (!made.program) throw Error('Missing program')
     const { picture } = await run(gray, made.program).results()
     expect(same(picture?.bytes, made.bytes)).toBe(true)
   })
@@ -173,13 +257,13 @@ describe('convert for measured values', () => {
     const pixels = await sharp(picture.bytes).extractChannel(0).raw().toBuffer()
     expect([...pixels]).toEqual([204, 204, 102, 102, 0, 0])
     expect(codes(picture)).toContain('TURNED')
+    expect(codes(picture)).toContain('UNITS_DROPPED')
     const tiff = await convert(south, { format: 'tiff' })
     expect(Array.from(readTiff(tiff.bytes).data)).toEqual([200, 200, 100, 100, 0, 0])
     const array = await convert(south, { format: 'npy' })
     expect(Array.from(readNpy(array.bytes).data)).toEqual([0, 0, 100, 100, 200, 200])
-    expect(array.changes.map(({ message }) => message)).toContain(
-      'The first row is the southern one, as in the file.',
-    )
+    expect(codes(array).filter((code) => code === 'POSITION_DROPPED')).toHaveLength(1)
+    expect(array.report).toContain('The first row is the southern one')
     // A region counts rows as the file stores them.
     const region = { x: 0, y: 0, width: 2, height: 2 }
     const part = await convert(south, { format: 'tiff', region })
@@ -197,6 +281,7 @@ describe('convert for measured values', () => {
     const sky = new File([text, new Uint8Array(2880)], 'sky.fits')
     const { bytes, changes } = await convert(sky, { format: 'tiff', width: 4 })
     const { datasets } = await inspect(bytes)
+    expect(datasets[0]?.noData).toBe('NaN')
     expect(datasets[0]?.spatialReference).toBeUndefined()
     expect(changes.map(({ message }) => message)).toContainEqual(
       expect.stringContaining('The pixel size of 0.01 x 0.01 deg'),
@@ -255,7 +340,7 @@ describe('convert for measured values', () => {
     ).toEqual([1, 1, 0, 0])
     const deep = (await openImage(map)).threshold({ above: 9000 })
     expect(codes(await convert(deep, { format: 'png', width: 40 }))).toEqual(['POSITION_DROPPED'])
-    expect(mask.program.steps).toMatchObject([{ threshold: {} }, { resize: { width: 8 } }])
+    expect(mask.program?.steps).toMatchObject([{ threshold: {} }, { resize: { width: 8 } }])
     await expect(convert(chain, { format: 'npy', region: at(0, 0, 2, 2) })).rejects.toThrow(
       '"region" belongs to the chain',
     )

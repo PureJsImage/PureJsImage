@@ -155,14 +155,14 @@ describe('compare', () => {
     const pages = (await image('page-after.png')).compare({ with: before })
     const { report } = await pages.table()
     expect(report).toContain(
-      '1 compare with input2: 10.4% of the pixels differ, mean 13.8, largest 241, similarity 0.786653',
+      '1 compare input "with": 10.4% of the pixels differ, mean 13.8, largest 241, similarity 0.786653',
     )
     const drawn = await image('cells.tif', { kind: 'labels' })
     const large = drawn.objects().keep({ area: { min: 120 } })
     const objects = (await image('cells.tif')).threshold({ above: 0 }).objects()
     const { report: matches } = await objects.compare({ with: large }).table()
     expect(matches).toContain(
-      '3 compare with input2 (kind labels) after objects, keep: matched 4, missed 0, extra 1, F1 0.888889',
+      '3 compare input "with" (kind labels) after objects, keep: matched 4, missed 0, extra 1, F1 0.888889',
     )
   })
 

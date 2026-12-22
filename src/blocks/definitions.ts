@@ -247,6 +247,8 @@ export function stepFailure(
   let fix = `Check the parameters of ${block} and the image it receives.`
   // This message already says what helps.
   if (cause instanceof ImageError && cause.code === 'EXPECT_FAILED') fix = ''
+  else if (text.startsWith('There is no input named ')) fix = ''
+  else if (/^(PNG .*chunks\.|Reading the PNG header exceeds)/u.test(text)) fix = ''
   else if (/\bRaise maxBytes\b/u.test(text)) fix = ''
   else if (/^Measurement execution/u.test(text))
     fix = 'Choose a smaller region or raise maxExecutionBytes and maxExecutionReads in "limits".'

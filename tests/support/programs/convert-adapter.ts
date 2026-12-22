@@ -1,6 +1,28 @@
+import sharp from 'sharp'
+import { run } from '../../../src/blocks/node.ts'
 import { convert } from '../../../src/convert/index.ts'
 import { keepsValues } from './conversion-cases.ts'
 import type { Converter } from './conversions.ts'
+
+async function checkReplay(original: Uint8Array, again: Uint8Array, values: boolean) {
+  if (Buffer.compare(original, again) === 0) return
+  if (values) throw Error('The saved conversion changed the data file')
+  const decode = async (bytes: Uint8Array) => {
+    const image = sharp(bytes, { animated: true })
+    const { format, width, height, pages = 1, depth } = await image.metadata()
+    const deep = depth === 'ushort'
+    const pixels = await image
+      .toColourspace(deep ? 'rgb16' : 'srgb')
+      .ensureAlpha()
+      .raw({ depth: deep ? 'ushort' : 'uchar' })
+      .toBuffer()
+    return { shape: [format, width, height, pages, depth].join(), pixels }
+  }
+  const first = await decode(original)
+  const second = await decode(again)
+  if (first.shape !== second.shape || !first.pixels.equals(second.pixels))
+    throw Error('The saved conversion changed the format, frames or pixels')
+}
 
 /** The public `convert`. */
 export const convertConverter: Converter = {
@@ -15,7 +37,7 @@ export const convertConverter: Converter = {
     // PNG over the full range of its samples.
     const deepGray = photo && item.type === 'uint16' && item.channels < 3
     const range = deepGray ? ([0, 65535] as const) : photo ? undefined : 'auto'
-    const { bytes, changes, recipe } = await convert(
+    const { bytes, changes, recipe, program } = await convert(
       data,
       {
         ...open,
@@ -26,6 +48,12 @@ export const convertConverter: Converter = {
       },
       { name },
     )
+    const repeated = await convert(data, recipe, { name })
+    await checkReplay(bytes, repeated.bytes, keepsValues(output))
+    if (!program) throw Error('Missing program for a single encoded picture')
+    const { picture } = await run(data, program, { name }).results()
+    if (!picture?.bytes) throw Error('Missing picture on program replay')
+    await checkReplay(bytes, picture.bytes, keepsValues(output))
     const shown = recipe.range
     return {
       bytes,

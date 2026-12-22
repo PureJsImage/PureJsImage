@@ -226,8 +226,8 @@ changes only the fields it names, so `{ "channel": 0 }` keeps the dataset and th
 `file`, nothing is inherited.
 
 `open.file` names an entry that the caller supplies, so a saved program never contains a path. When
-a chain with a second file is saved, the entry takes its key in `with`, or `input2`, `input3` in
-order:
+a chain with a second file is saved, the entry takes its formula name or the parameter name
+(`with` or `measure`). If two files use the same name, the next gets a number, such as `with2`.
 
 ```js
 await run('2026.tif', change, { inputs: { before: '2020.tif' } })

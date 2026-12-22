@@ -84,6 +84,7 @@ describe('stacks as OME files', () => {
       ])
       // Both the recipe and the program give the same file again.
       expect(recipe).toEqual({ version: 1, format, at: { time: 'all', channel: 'all', z: 'all' } })
+      if (!program) throw Error('Missing program')
       const [again] = Object.values(await run(source, program).results())
       for (const same of [again, await convert(source, recipe)])
         expect(Buffer.compare(same?.bytes ?? new Uint8Array(), bytes)).toBe(0)
@@ -101,7 +102,7 @@ describe('stacks as OME files', () => {
     const { data } = await plane(bytes, 'ome-tiff', { time: 1, channel: 1, z: 1 })
     // The mean of two by two pixels.
     expect(data[0]).toBe(value(1, 1, 1, 8, 4) + (0 + 1 + 40 + 41) / 4)
-    expect(program.open).toMatchObject({ region })
+    expect(program?.open).toMatchObject({ region })
 
     const open = { at: { time: 0, channel: 1, z: 'all' } } as const
     const program2 = openImage(source, open).blur({ sigma: 1 }).calculate({ formula: 'image * 2' })
