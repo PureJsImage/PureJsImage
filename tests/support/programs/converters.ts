@@ -14,11 +14,10 @@ const quality = 95
 export const blocksConverter: Converter = {
   name: 'blocks',
   takes: ({ output }) => output === 'png' || output === 'jpeg' || output === 'webp',
-  known({ type, channels, size, layout, extra }) {
+  known({ type, channels, layout }) {
     if (!isTiff(layout)) return
     if (type === 'int64') return 'No reader opens a TIFF with whole numbers of 64 bits.'
     if (type !== 'uint16') return
-    if (extra === 'turned' && size !== 'one pixel') return 'A TIFF with 16 bits is not turned.'
     if (channels === 2) return 'A gray TIFF with 16 bits loses its alpha.'
   },
   async convert({ input: { data, name }, open }, output) {

@@ -618,9 +618,8 @@ describe('photos', () => {
       if (level) continue
       const pixels = await (await open(data)).pixels()
       expect(pixels).toMatchObject({ width: height, height: width, sampleType: 'uint16' })
-      // The NumPy file is big endian.
-      const swapped = Buffer.from(expected.buffer).swap16()
-      expect(Buffer.compare(new Uint8Array(pixels.data.buffer), swapped)).toBe(0)
+      // The samples of `extract` are little endian, like those of this computer.
+      expect(Buffer.compare(new Uint8Array(pixels.data.buffer), expected)).toBe(0)
     }
   })
 
