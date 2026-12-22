@@ -1373,6 +1373,45 @@ describe('ordinary TIFF scientific reader', () => {
     expect(singular.descriptor.spatialReference?.crs).toEqual({ kind: 'unknown' })
   })
 
+  it('keeps the map position and no-data value when long text fills the metadata budget', async () => {
+    const position = (step: number): GeoTiffEntryFixture[] => [
+      { tag: 33_550, type: 12, values: [step, step, 0] },
+      { tag: 33_922, type: 12, values: [0, 0, 0, 10, 20, 0] },
+      geoAsciiEntry(42_113, '-3000'),
+      ...geoKeyEntry(1, { kind: 'geographic', code: 4_326, name: 'WGS 84' }),
+    ]
+    const map = async (gdalBytes: number) => {
+      const input = geoTiffFixture({
+        width: 2,
+        height: 2,
+        pixels: Uint8Array.of(1, 2, 3, 4),
+        extraEntries: [
+          geoAsciiEntry(270, 'a'.repeat(12_000)),
+          geoAsciiEntry(305, 'b'.repeat(12_000)),
+          geoAsciiEntry(42_112, '<GDALMetadata></GDALMetadata>'.padEnd(gdalBytes)),
+          ...position(1),
+        ],
+        overview: { width: 1, height: 1, pixels: Uint8Array.of(1), extraEntries: position(2) },
+      })
+      const document = await open(input)
+      const { descriptor } = await document.openDataset('series-0')
+      expect(descriptor.spatialReference).toMatchObject({
+        crs: { kind: 'geographic', code: 4_326 },
+        pixelToModel: [1, 0, 10, 0, -1, 20],
+        noData: { value: -3000 },
+      })
+      expect(descriptor.levels[1]?.spatialReference?.pixelToModel).toEqual([2, 0, 10, 0, -2, 20])
+      return JSON.stringify(document.datasets[0]?.metadata)
+    }
+    expect(await map(2_000)).not.toContain('42112 was not read')
+    expect(await map(13_244)).toContain(
+      '42112 was not read. It exceeds TIFF reader maxMetadataBytes',
+    )
+    expect(await map(20_000)).toContain(
+      '42112 was not read. It exceeds TIFF reader maxMetadataTagBytes',
+    )
+  })
+
   it('charges GeoTIFF tags against per-tag and aggregate optional metadata limits', async () => {
     const input = geoTiffFixture({
       width: 1,

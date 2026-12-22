@@ -1,9 +1,9 @@
-import { isTiff } from '../../codecs/tiff-signature.ts'
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read.ts'
+import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { openGeoTiffDirectory, type GeoTiffKey, type GeoTiffProfile } from '../../geotiff.ts'
+import { type GeoTiffKey, type GeoTiffProfile, openGeoTiffDirectory } from '../../geotiff.ts'
 import {
   type RasterBlock,
   type RasterDecoder,
@@ -363,11 +363,15 @@ const tagValueMetadata = (value: TiffTagValue): ScientificMetadataObject => {
 
 interface MetadataBudget {
   remaining: number
+  /** Kept for the map position tags that have not been read yet. Text cannot use it. */
+  reserved: number
   readonly maximumTagBytes: number
 }
 
 const estimatedMetadataBytes = (info: TiffTagInfo): number => {
-  const estimate = BigInt(info.byteLength) * 2n + BigInt(info.count) * 8n + 128n
+  // Text becomes one string. Other values become arrays of numbers.
+  const values = info.fieldType === 2 ? 0 : info.count
+  const estimate = BigInt(info.byteLength) * 2n + BigInt(values) * 8n + 128n
   return estimate > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(estimate)
 }
 
@@ -384,7 +388,7 @@ const directoryMetadata = async (
     if (
       selected.payload === 'info-only' ||
       info.byteLength > budget.maximumTagBytes ||
-      estimate > budget.remaining
+      estimate > budget.remaining - budget.reserved
     ) {
       tags.push({
         ...base,
@@ -419,9 +423,10 @@ const directoryMetadata = async (
   })
 }
 
-const geoTiffTagIds = Object.freeze([
-  33_550, 33_922, 34_264, 34_735, 34_736, 34_737, 42_112, 42_113, 50_844,
+const geoTiffPositionTagIds = Object.freeze([
+  33_550, 33_922, 34_264, 34_735, 34_736, 34_737, 42_113, 50_844,
 ])
+const gdalMetadataTagId = 42_112
 
 const jsonSafeGeoValue = (value: number | string): number | string => {
   if (typeof value === 'string' || Number.isFinite(value)) return value
@@ -618,43 +623,69 @@ interface InspectedSpatialReference {
   readonly profile?: GeoTiffProfile
 }
 
+const positionTags = (directory: TiffDirectory, maximumTagBytes: number) => {
+  let count = 0
+  let estimate = 0
+  let oversized: number | undefined
+  for (const tag of geoTiffPositionTagIds) {
+    const info = directory.getTagInfo?.(tag)
+    if (info === undefined) continue
+    count++
+    if (info.byteLength > maximumTagBytes) oversized ??= tag
+    estimate = Math.min(Number.MAX_SAFE_INTEGER, estimate + estimatedMetadataBytes(info))
+  }
+  return { count, oversized, estimate }
+}
+
 const inspectSpatialReference = async (
   directory: TiffDirectory,
   budget: MetadataBudget,
   signal: AbortSignal | undefined,
 ): Promise<InspectedSpatialReference> => {
-  const tags = geoTiffTagIds.flatMap((tag) => {
-    const info = directory.getTagInfo?.(tag)
-    return info === undefined ? [] : [{ tag, info }]
-  })
-  if (tags.length === 0) return Object.freeze({})
-  const oversized = tags.find(({ info }) => info.byteLength > budget.maximumTagBytes)
+  const { count, oversized, estimate } = positionTags(directory, budget.maximumTagBytes)
+  const text = directory.getTagInfo?.(gdalMetadataTagId)
+  if (count === 0 && text === undefined) return Object.freeze({})
   if (oversized !== undefined) {
     return Object.freeze({
-      warning: `GeoTIFF tag ${oversized.tag} exceeds TIFF reader maxMetadataTagBytes`,
+      warning: `GeoTIFF tag ${oversized} exceeds TIFF reader maxMetadataTagBytes`,
     })
   }
-  let estimate = 0
-  for (const { info } of tags) {
-    estimate = Math.min(Number.MAX_SAFE_INTEGER, estimate + estimatedMetadataBytes(info))
-  }
+  budget.reserved = Math.max(0, budget.reserved - estimate)
   if (estimate > budget.remaining) {
     return Object.freeze({ warning: 'GeoTIFF metadata exceeds TIFF reader maxMetadataBytes' })
   }
   // Charge attempted reads too. A malformed tag can fail after the payload
   // has already been fetched.
   budget.remaining -= estimate
+  const textEstimate = text === undefined ? 0 : estimatedMetadataBytes(text)
+  const textLimit =
+    text !== undefined && text.byteLength > budget.maximumTagBytes
+      ? 'maxMetadataTagBytes'
+      : textEstimate > budget.remaining - budget.reserved
+        ? 'maxMetadataBytes'
+        : undefined
+  if (textLimit === undefined) budget.remaining -= textEstimate
+  const warning =
+    textLimit === undefined
+      ? {}
+      : {
+          warning: `GeoTIFF tag ${gdalMetadataTagId} was not read. It exceeds TIFF reader ${textLimit}`,
+        }
+  if (count === 0 && textLimit !== undefined) return Object.freeze(warning)
   try {
     const profile = await openGeoTiffDirectory(directory, {
       maxBytes: budget.maximumTagBytes,
+      gdalMetadata: textLimit === undefined,
       ...(signal === undefined ? {} : { signal }),
     })
     // An RPC tag alone supplies no affine or CRS. Keep the original tag in
     // the inspection profile without synthesizing a spatial reference.
-    if (profile.rpcTag && tags.length === 1) return Object.freeze({ profile })
+    if (profile.rpcTag && count === 1 && text === undefined)
+      return Object.freeze({ profile, ...warning })
     return Object.freeze({
       value: scientificSpatialReference(profile, directory.samplesPerPixel),
       profile,
+      ...warning,
     })
   } catch (error: unknown) {
     throwIfAborted(signal)
@@ -1247,8 +1278,14 @@ const createDocument = async (
     document,
     options.calibrationProfiles ?? defaultTiffCalibrationProfiles,
   )
+  let reserved = 0
+  for (const directory of document.directories) {
+    const { oversized, estimate } = positionTags(directory, maximumMetadataTagBytes)
+    if (oversized === undefined) reserved += estimate
+  }
   const budget: MetadataBudget = {
     remaining: maximumMetadataBytes,
+    reserved,
     maximumTagBytes: maximumMetadataTagBytes,
   }
   const pages: TiffPageDescription[] = []
