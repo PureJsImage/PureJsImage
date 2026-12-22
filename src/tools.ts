@@ -1,6 +1,7 @@
 import type { Opening } from './blocks/chain.ts'
 import { checkKeys } from './blocks/definitions.ts'
 import { createEntry, type OpenOptions, type RunOptions } from './blocks/entry.ts'
+import * as host from './blocks/host.ts'
 import { browserPlatform } from './browser-platform.ts'
 import type { ImageCodec } from './codec.ts'
 import { browserHost } from './convert/browser-host.ts'
@@ -44,7 +45,7 @@ export function createTools({ codecs = [], readers = [], ...unknown }: ToolsOpti
   const blocks = createEntry<ImageInput>(
     async (input, options) => source.inspectionInput(input, options),
     platform,
-    () => import('./blocks/host.ts'),
+    async () => host,
     async () => disk.browserDisk(),
   )
   const entry = createConvert<ImageInput>({ ...browserHost, platform })
