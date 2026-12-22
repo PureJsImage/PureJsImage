@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_b02fcd264ba4be 61-66,105-122
+docs/image-inspector.md
+  s_2e5ebeda0985de::t_a4ebc32ae5c979 328-329,332-335
+docs/netcdf-cf.md
+  s_2e5ebeda0985de::t_76760ef01d17d5 137-144
+docs/roi-geometry-and-sampling.md
+  s_2e5ebeda0985de::t_066cccc1149521 27,29-30
+docs/scientific-reader-registry.md
+  s_2e5ebeda0985de::t_f2c49ed2524bd6 130-131,198,201,401-406,786-790
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "787925f225bf5546657a18f69a7c1e5de81f2d84",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
