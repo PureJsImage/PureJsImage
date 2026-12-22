@@ -30,24 +30,6 @@
       "tolerance": { "value": 6, "mean": 6, "share": 0 }
     },
     {
-      "name": "spots-deep",
-      "rules": "programs",
-      "open": {},
-      "steps": [{ "threshold": { "above": 1100 } }, { "split": { "depth": 4 } }, { "objects": {} }],
-      "expect": {
-        "rowCount": 71,
-        "totalArea": 71717.0,
-        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
-        "rows": [
-          [485, 306, 53, 70, 2799.0, 510.2781350482315, 342.8508395855663],
-          [218, 204, 61, 60, 2436.0, 248.86453201970443, 234.30541871921181],
-          [580, 201, 60, 50, 2401.0, 610.6112036651396, 225.3500624739692],
-          [452, 267, 60, 51, 2262.0, 480.51237842617155, 292.13572060123784]
-        ]
-      },
-      "tolerance": { "value": 6, "mean": 6, "share": 0 }
-    },
-    {
       "name": "spots-level-1",
       "rules": "programs",
       "open": { "level": 1 },

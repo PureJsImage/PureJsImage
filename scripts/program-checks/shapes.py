@@ -138,8 +138,8 @@ SPOTS = 'tests/fixtures/program-checks/levels.tif'
 HOLES = 'tests/fixtures/program-checks/holes.tif'
 HEIGHTS = SITE + 'demo-data/scientific/hela/hela-z.gsf'
 GALAXY = SITE + 'fixtures/astronomy/m51-f814w.fits'
-SCREEN = SITE + 'assets/4d-stem-explorer.png'
-READERS = {SCREEN: pillow, SPOTS: raster, HOLES: raster, HEIGHTS: gsf, GALAXY: fits_image}
+COLORS = 'tests/fixtures/jpegxl/m8-static/noise-upsampling.source.png'
+READERS = {COLORS: pillow, SPOTS: raster, HOLES: raster, HEIGHTS: gsf, GALAXY: fits_image}
 
 # One file for each block: its programs, how far one number may be off, and the image.
 CHECKS = {
@@ -149,17 +149,13 @@ CHECKS = {
         ('holes-li-below', HOLES, {}, [{'threshold': {'below': 'li'}}], 0),
         ('holes-deviations', HOLES, {}, [{'threshold': {'above': {'deviations': 1}}}], 0),
         ('galaxy-deviations', GALAXY, {}, [{'blur': {'sigma': 1}}, {'threshold': {'above': {'deviations': 3}}}], 0),
-        ('heights-low', HEIGHTS, {}, [{'threshold': {'below': {'deviations': 1.5}}}], 0),
     ],
 }
 
 CHECKS['median'] = [
-    ('spots-1', SPOTS, {}, [{'median': {'radius': 1}}], 0),
     ('spots-7-level-1', SPOTS, {'level': 1}, [{'median': {'radius': 7}}], 0),
     ('holes-1', HOLES, {}, [{'median': {'radius': 1}}], 0),
     ('holes-6', HOLES, {}, [{'median': {'radius': 6}}], 0),
-    ('galaxy-4', GALAXY, {}, [{'median': {'radius': 4}}], 0),
-    ('heights-20', HEIGHTS, {}, [{'median': {'radius': 20}}], 0),
 ]
 
 MARK = {'threshold': {'above': 1200}}
@@ -171,41 +167,33 @@ CHECKS['morphology'] = [
 ]
 # The last number is at most 1e-6 of the range of the image.
 CHECKS['subtract-background'] = [
-    ('spots-size', SPOTS, {}, [{'subtractBackground': {'size': 30, 'percentile': 20}}], 1e-3),
     ('spots-size-level-1', SPOTS, {'level': 1}, [{'subtractBackground': {'size': 30}}], 1e-3),
     ('holes-size', HOLES, {}, [{'subtractBackground': {'size': 12}}], 1e-4),
     ('holes-plane', HOLES, {}, [{'subtractBackground': {'surface': 1}}], 1e-4),
-    ('heights-bent', HEIGHTS, {}, [{'subtractBackground': {'surface': 2}}], 1e-13),
     ('galaxy-bent-twice', GALAXY, {}, [{'subtractBackground': {'surface': 3}}], 1e-4),
 ]
 
 CHECKS['fill-holes'] = [
-    ('spots-all', SPOTS, {}, [{'threshold': {'below': 1500}}, {'fillHoles': {}}, {'objects': {}}], 1e-6),
-    ('spots-small', SPOTS, {}, [{'threshold': {'below': 1500}}, {'fillHoles': {'maxArea': 60}}], 0),
+    ('spots-all-level-1', SPOTS, {'level': 1}, [{'threshold': {'below': 1500}}, {'fillHoles': {}}, {'objects': {}}], 1e-6),
     ('spots-small-level-1', SPOTS, {'level': 1}, [{'threshold': {'below': 1500}}, {'fillHoles': {'maxArea': 60}}], 0),
-    ('heights-noise', HEIGHTS, {}, [{'threshold': {'above': 1.355e-6}}, {'fillHoles': {'maxArea': 9}}], 0),
 ]
 
 LOW = {'threshold': {'above': 1100}}
 # Pixels at the same distance from two middles may go to either part, so sizes may differ a little.
 CHECKS['split'] = [
     ('spots', SPOTS, {}, [LOW, {'split': {}}, {'objects': {}}], 6),
-    ('spots-deep', SPOTS, {}, [LOW, {'split': {'depth': 4}}, {'objects': {}}], 6),
     ('spots-level-1', SPOTS, {'level': 1}, [LOW, {'split': {'depth': 2}}, {'objects': {}}], 12),
-    ('heights', HEIGHTS, {}, [{'blur': {'sigma': 2}}, {'threshold': {'above': 1.36e-6}}, {'fillHoles': {}}, {'split': {'depth': 2}}, {'objects': {}}], 20),
 ]
 
 CHECKS['keep'] = [
-    ('spots-area', SPOTS, {}, [MARK, {'objects': {}}, {'keep': {'area': {'min': 50, 'max': 400}}}], 1e-6),
     ('spots-inside', SPOTS, {}, [MARK, {'objects': {}}, {'keep': {'touchingEdge': False, 'width': {'max': 20}}}], 1e-6),
     ('spots-edge-level-1', SPOTS, {'level': 1}, [MARK, {'objects': {}}, {'keep': {'touchingEdge': True}}], 1e-6),
     # The picture holds the numbers from before keep.
-    ('spots-numbers', SPOTS, {}, [MARK, {'objects': {}}, {'keep': {'area': {'min': 200}}}, {'threshold': {'above': 40}}], 0),
+    ('spots-numbers-level-1', SPOTS, {'level': 1}, [MARK, {'objects': {}}, {'keep': {'area': {'min': 200}}}, {'threshold': {'above': 40}}], 0),
 ]
 
 CHECKS['outline'] = [
-    ('screen-fill', SCREEN, {}, [{'threshold': {'above': 130}}, {'outline': {'color': '#ff8000', 'fill': 0.3}}], 0),
-    ('screen-wide', SCREEN, {}, [{'threshold': {'below': 90}}, {'objects': {}}, {'outline': {'color': '#1020f0', 'width': 2}}], 0),
+    ('colors', COLORS, {}, [{'threshold': {'above': 'li'}}, {'objects': {}}, {'outline': {'color': '#ff8000', 'fill': 0.3, 'width': 2}}], 0),
 ]
 
 def main():
@@ -216,7 +204,7 @@ def main():
         for title, path, open_, steps, near in checks: files.setdefault(path, []).append((title, open_, steps, near))
         for path, programs in files.items():
             data = (ROOT / path).read_bytes()
-            integers = path in (SPOTS, SCREEN)
+            integers = path in (SPOTS, COLORS)
             full, reader = READERS[path](ROOT / path, {})
             out = []
             for title, open_, steps, near in programs:

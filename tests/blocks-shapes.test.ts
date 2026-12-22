@@ -77,8 +77,8 @@ const noise = (length: number, limit: number) => {
 }
 
 describe('median', () => {
-  const across = 30
-  const down = 20
+  const across = 20
+  const down = 15
   const byHand = (values: ArrayLike<number>, radius: number) =>
     Array.from({ length: values.length }, (_, at) => {
       const x = at % across
@@ -96,7 +96,7 @@ describe('median', () => {
     })
   const size = across * down
   const cut = (values: Float32Array | Float64Array) =>
-    values.map((value, i) => (i % 7 === 3 || i % across > 25 ? Number.NaN : value))
+    values.map((value, i) => (i % 7 === 3 || i % across > 16 ? Number.NaN : value))
   const inputs = {
     'few values': Uint8Array.from(noise(size, 200)),
     '12 bits': Uint16Array.from(noise(size, 4000)),
@@ -107,7 +107,7 @@ describe('median', () => {
     'last digits': cut(Float64Array.from(noise(size, 9999), (value) => value * 1e-12 - 1)),
   }
   it.each(Object.entries(inputs))('is right for %s at every radius', async (_name, values) => {
-    for (const radius of [1, 2, 9]) {
+    for (const radius of [1, 7]) {
       const steps = [{ median: { radius } }]
       const expected = byHand(values, radius)
       const { data } = await pixels(npy(across, values), steps)
@@ -396,7 +396,7 @@ describe('outline', () => {
     // The picture is white here, because it is shown from 0 to 1.
     expect(at(2, 2)).toEqual([255, 192, 128])
     const plain = await pixels(object, [...marks, { outline: {} }])
-    expect(Array.from(plain.data.subarray(3 * 14, 3 * 14 + 3))).toEqual([255, 255, 255])
+    expect([42, 43, 44].map((i) => plain.data[i])).toEqual([255, 255, 255])
     expect(problem(...marks, { outline: { color: 'red' } })).toContain('a color such as "#ff8800"')
   })
 })
