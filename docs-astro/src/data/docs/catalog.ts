@@ -104,7 +104,7 @@ const agents: Chapter = {
     {
       id: 'inspect',
       title: 'Identify an unknown file with the local build',
-      text: 'The inspection entry points are unreleased. Import `inspect` from `purejsimage/inspect` for a browser File or `purejsimage/inspect/node` for a path. Check `status` and `datasets[].operations` before choosing `preview`, `readPoint` or `extract`. Use `scan` for related files and `openInspection` for repeated reads.',
+      text: 'The inspection entry points are unreleased. Import `inspect` from `purejsimage/inspect`. It takes a File in a browser and also a path in Node.js. Check `status` and `datasets[].operations` before choosing `preview`, `readPoint` or `extract`. Use `scan` for related files and `openInspection` for repeated reads.',
       links: [
         { href: '/tools/image-inspector/', label: 'Open a local file and copy JavaScript' },
         {
@@ -136,7 +136,7 @@ const agents: Chapter = {
         { href: '/troubleshooting/index.json', label: 'Troubleshooting by symptom' },
         { href: '/docs/index.json', label: 'Topics and methods with Markdown links' },
         { href: '/scientific/measurements/index.md', label: 'Measurements and CLI' },
-        { href: '/llms.txt', label: 'Full implementation guide' },
+        { href: '/llms-full.txt', label: 'Full implementation guide' },
       ],
     },
     {

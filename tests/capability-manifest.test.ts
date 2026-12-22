@@ -392,16 +392,16 @@ describe('generated codec capability contract', () => {
     if (!jpegxl) throw new Error('Missing JPEG XL capability manifest')
 
     expect(jpegxl.packageFormat).toBe('jpegxl')
-    const readme = readFileSync('README.md', 'utf8')
-    expect(readme).toContain(`| [JPEG XL](${jpegxl.supportFile}) | Yes | Yes |`)
-    expect(readme).toContain('| [AVIF](docs/codecs/avif-codec-support.md) | Yes | Yes |')
+    const formats = readFileSync('docs/formats.md', 'utf8')
+    expect(formats).toContain('| [JPEG XL](codecs/jpegxl-codec-support.md) | Yes | Yes |')
+    expect(formats).toContain('| [AVIF](codecs/avif-codec-support.md) | Yes | Yes |')
     const page = readFileSync('docs-astro/src/pages/codecs.astro', 'utf8')
     expect(page).toContain('<strong>JPEG XL</strong>')
     expect(page).toContain('<summary>JPEG XL format limits</summary>')
     expect(page).toContain('<summary>JPEG XL memory use</summary>')
     expect(page).not.toContain('Future WASM codec providers')
 
-    const llmsGuide = readFileSync('docs-astro/public/llms.txt', 'utf8')
+    const llmsGuide = readFileSync('docs-astro/public/llms-full.txt', 'utf8')
     expect(llmsGuide).toContain('### JPEG XL')
     expect(llmsGuide).toContain("from 'purejsimage/codecs/jpegxl'")
     expect(codecCapabilityExpectations.codecs).toContainEqual(

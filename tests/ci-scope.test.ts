@@ -453,7 +453,7 @@ describe('CI on pull requests and pushes', () => {
     }
   })
 
-  it('only treats exact README byte changes in all three records as documentation', () => {
+  it('only treats exact guide byte changes in all three records as documentation', () => {
     const { cwd, commit, write } = repository()
     const revision = (readme: string, bytes: number, version = '1') => {
       write('README.md', readme)
@@ -477,6 +477,13 @@ describe('CI on pull requests and pushes', () => {
           matrix: [],
         })
       }
+      // AGENTS.md is packed twice, also as CLAUDE.md.
+      write('npm/AGENTS.md', 'four')
+      const agents = revision('aé', 11_147_927)
+      expect(ciPlan(changedFiles(docs, cwd, 'push'))).toMatchObject({ docsOnly: true, docs: true })
+      write('docs/index.md', 'four')
+      revision('aé', 11_147_935)
+      expect(ciPlan(changedFiles(agents, cwd, 'push')).scope).toBe('full')
       const wrong = revision('abcde', 11_147_920)
       expect(ciPlan(changedFiles(docs, cwd, 'push')).scope).toBe('full')
       revision('abcdef', 11_147_921, '2')

@@ -144,7 +144,7 @@ try {
   }
   if (!count) throw new Error('Missing Node.js examples')
 
-  // The README and the GSF page show gsfHeights. The homepage shows its browser form,
+  // docs/scientific-datasets.md and the GSF page show gsfHeights. The homepage shows its browser form,
   // run here with fetch reading the local file.
   const gsfRuns = [
     run('GSF heights', gsfHeights, false, 'heights.mts'),
@@ -160,8 +160,8 @@ ${gsfHeightsBrowser}`,
       throw new Error(`GSF heights printed ${JSON.stringify(stdout)}`)
   inputs.delete('hela-z.gsf')
 
-  // Run each standalone editing recipe exactly as copied from the README.
-  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  // Run each standalone editing recipe exactly as copied from the guide.
+  const guide = readFileSync(join(root, 'docs/image-pipeline.md'), 'utf8')
     .replaceAll('\r\n', '\n')
     .split(/^### /mu)
   const png = syntheticPhotoPng(96, 64)
@@ -179,10 +179,10 @@ ${gsfHeightsBrowser}`,
     'Adjust color and opacity',
     'Edit a range of animation frames',
   ]) {
-    const section = readme.find((part) => part.startsWith(`${title}\n`))
+    const section = guide.find((part) => part.startsWith(`${title}\n`))
     const code = section?.match(/^```ts\n([\s\S]+?)\n```$/mu)?.[1]
-    if (!code) throw new Error(`Missing README example for ${title}`)
-    run(`README: ${title}`, code)
+    if (!code) throw new Error(`docs/image-pipeline.md has no example for ${title}`)
+    run(`Image pipeline: ${title}`, code)
   }
   const target = published ? `npm ${docsVersion}` : 'checkout'
   console.log(

@@ -8,6 +8,7 @@ import packageJson from '../package.json' with { type: 'json' }
 import { checkJpegXlPackageBoundary } from './check-jpegxl-package-boundary.ts'
 import { installAndCheckMeasurementCli } from './check-measurement-cli.ts'
 import { checkOneImport, checkPackageExports } from './check-package-exports.ts'
+import { checkPackageGuides } from './check-package-guides.ts'
 import { assertPortableInputs, checkBrowserExports } from './check-packed-browser.ts'
 import { isPublic, publicPaths } from './package-exports.ts'
 import { stagedPackage } from './stage-package.ts'
@@ -1368,6 +1369,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     consumerDirectory,
     join(repositoryRoot, 'tests/fixtures/aperio-33003-first-tile-openslide.png'),
   )
+  await checkPackageGuides(consumerDirectory)
   await checkBrowserExports(
     consumerDirectory,
     publicPaths(packageJson.exports, new Set(files.map((path) => `./${path}`))),

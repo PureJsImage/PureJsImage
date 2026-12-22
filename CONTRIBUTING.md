@@ -179,8 +179,9 @@ runs documentation checks and focused tests. It skips the package build, browser
 suites and Pages deployment. CodeQL skips verified Markdown-only changes and
 still runs weekly.
 
-The README ships in the npm package. If its byte count changes, run `npm run size`
-and then `npm run documentation:write`. Include the generated files in your commit.
+The README, `npm/AGENTS.md` and four pages (`docs/index.md`, `docs/inspect.md`,
+`docs/convert.md` and `docs/blocks.md`) ship in the npm package. If the byte count of one
+changes, run `npm run size` and then `npm run documentation:write`. Include the generated files in your commit.
 The same focused checks apply when only the recorded byte counts change and the
 size displayed on the website stays the same.
 
@@ -281,9 +282,9 @@ npm run capabilities:generate
 npm run capabilities:check
 ```
 
-Do not edit generated README support tables, codec support pages,
+Do not edit the generated tables in the README and `docs/formats.md`, codec support pages,
 `docs-astro/public/capabilities.json`, the capability map inside
-`docs-astro/public/llms.txt`, website capability tables, or generated test expectations
+`docs-astro/public/llms-full.txt`, `docs/index.md`, website capability tables, or generated test expectations
 directly. `npm run check` fails when these outputs are stale or when published decoder/encoder
 support disagrees with the registered codec objects.
 

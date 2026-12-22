@@ -10,7 +10,6 @@ import {
 } from './bundle-size.ts'
 
 const repositoryDirectory = process.cwd()
-const readmePath = join(repositoryDirectory, 'README.md')
 const docsMetricsPath = join(repositoryDirectory, 'docs-astro/src/data/package-metrics.json')
 const checkOnly = process.argv.includes('--check')
 
@@ -32,9 +31,9 @@ const renderScientificReaders = (metrics: PackageMetricsDocument): string => {
     '',
     '### Scientific readers',
     '',
-    `Import the **${metrics.scientificReaders.length} scientific readers** from \`purejsimage/scientific/readers/*\`. The [format table](#supported-formats) lists them by field.`,
+    `Import the **${metrics.scientificReaders.length} scientific readers** from \`purejsimage/scientific/readers/*\`. The [format table](formats.md#supported-formats) lists them by field.`,
     '',
-    'Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](capabilities/manifest.json).',
+    'Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](../capabilities/manifest.json).',
     '',
     `The browser explorer includes sample files for ${demoReaders.join(', ')}. For other files, its generic tab uses the filename and media type to select likely readers, then checks a limited number of bytes to confirm the format. You can also select a reader yourself.`,
   ].join('\n')
@@ -63,7 +62,7 @@ const renderBundle = (metrics: PackageMetricsDocument): string => {
     '',
     `The ${metrics.wasmAssets.length} optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total ${formatKibibytes(wasmRawBytes)} raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.`,
     '',
-    '[Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)',
+    '[Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](../benchmark/generated/package-metrics.json)',
   ].join('\n')
 }
 
@@ -73,7 +72,7 @@ const replaceRegion = (source: string, id: string, content: string): string => {
   const startIndex = source.indexOf(start)
   const endIndex = source.indexOf(end)
   if (startIndex < 0 || endIndex < 0 || endIndex < startIndex) {
-    throw new Error(`README is missing package metrics markers for ${id}`)
+    throw new Error(`Missing package metrics markers for ${id}`)
   }
   const before = source.slice(0, startIndex + start.length)
   const after = source.slice(endIndex)
@@ -100,16 +99,14 @@ if (!docsMetricsMatch) {
   await writeFile(docsMetricsPath, expectedDocsMetrics)
 }
 
-const currentReadme = await readFile(readmePath, 'utf8')
-const expectedReadme = replaceRegion(
-  replaceRegion(currentReadme, 'scientific-readers', renderScientificReaders(metrics)),
-  'bundle',
-  renderBundle(metrics),
-)
-if (checkOnly) {
-  if (currentReadme !== expectedReadme) {
-    throw new Error('README generated package metrics blocks are stale')
-  }
-} else if (currentReadme !== expectedReadme) {
-  await writeFile(readmePath, expectedReadme)
+for (const [name, id, content] of [
+  ['docs/scientific-datasets.md', 'scientific-readers', renderScientificReaders(metrics)],
+  ['docs/performance-and-size.md', 'bundle', renderBundle(metrics)],
+] as const) {
+  const path = join(repositoryDirectory, name)
+  const current = await readFile(path, 'utf8')
+  const expected = replaceRegion(current, id, content)
+  if (current === expected) continue
+  if (checkOnly) throw new Error(`${name} has stale package metrics`)
+  await writeFile(path, expected)
 }

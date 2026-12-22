@@ -2,7 +2,7 @@
   "name": "purejsimage",
   "version": "0.28.0",
   "private": true,
-  "description": "Portable image codecs and low-memory raster processing in strict TypeScript",
+  "description": "Read, convert, measure and draw any image in Node.js and browsers. No native code. Read AGENTS.md first.",
   "keywords": [
     "image",
     "image-codecs",

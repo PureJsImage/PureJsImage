@@ -134,7 +134,7 @@ export const ciPlan = (paths: readonly string[]) => {
         integrations = true
     } else if (
       path === '.agents/skills/release-purejsimage/SKILL.md' ||
-      /^(README|CONTRIBUTING|docs\/.+|examples\/.+\/README)\.md$/u.test(path)
+      /^(README|CONTRIBUTING|docs\/.+|npm\/AGENTS|examples\/.+\/README)\.md$/u.test(path)
     ) {
       docs = true
     } else return full
@@ -186,7 +186,10 @@ export const ciPlan = (paths: readonly string[]) => {
     tests.add('tests/project-contract.test.ts')
     tests.add('tests/docs-reference.test.ts')
   }
-  if (paths.includes('README.md')) tests.add('tests/package-metrics.test.ts')
+  if (paths.some((path) => path in guides)) {
+    tests.add('tests/package-metrics.test.ts')
+    tests.add('tests/package-guides.test.ts')
+  }
   const crossBrowser = specs.some((spec) => !chromiumOnly.some((glob) => matchesGlob(spec, glob)))
   return {
     ...selected,
@@ -238,7 +241,29 @@ const addsCodecAliases = (
   return additions.length > 0 && isDeepStrictEqual(before, after)
 }
 
-// The README ships in the npm package. A text edit changes the same byte count
+// These guides ship in the npm package. npm/AGENTS.md ships twice, also as CLAUDE.md.
+const guides: Readonly<Record<string, number>> = {
+  'README.md': 1,
+  'docs/blocks.md': 1,
+  'docs/convert.md': 1,
+  'docs/index.md': 1,
+  'docs/inspect.md': 1,
+  'npm/AGENTS.md': 2,
+}
+
+/** The bytes that the guides add to the package at a revision. */
+const guideBytes = (revision: string, cwd: string): number => {
+  const args = ['ls-tree', '--format=%(objectsize) %(path)', revision, '--', ...Object.keys(guides)]
+  const listed = execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+  let bytes = 0
+  for (const line of listed ? listed.split('\n') : []) {
+    const [size, path = ''] = line.split(' ')
+    bytes += Number(size) * (guides[path] ?? 0)
+  }
+  return bytes
+}
+
+// A text edit in a packed guide changes the same byte count
 // in three generated files. Only discount that exact change, and only while the
 // rounded size shown on the performance page stays the same.
 const metrics = [
@@ -342,9 +367,8 @@ export const changedFiles = (
       return []
     paths.splice(paths.indexOf('tsconfig.json'), 1)
   }
-  if (paths.includes('README.md') && metrics.every((path) => paths.includes(path))) {
-    const size = (rev: string) => Number(git('cat-file', '-s', `${rev}:README.md`))
-    const delta = size('HEAD') - size(base)
+  if (paths.some((path) => path in guides) && metrics.every((path) => paths.includes(path))) {
+    const delta = guideBytes('HEAD', cwd) - guideBytes(base, cwd)
     for (const path of metrics) {
       const before: unknown = JSON.parse(git('show', `${base}:${path}`))
       const after: unknown = JSON.parse(git('show', `HEAD:${path}`))
@@ -384,7 +408,9 @@ export function browserShards(
   })
 }
 
-if (import.meta.main) {
+if (import.meta.main && process.argv[2] === '--guide-bytes') {
+  console.log(guideBytes(process.argv[3] ?? 'HEAD', process.cwd()))
+} else if (import.meta.main) {
   let paths: string[] = []
   try {
     paths = changedFiles(
