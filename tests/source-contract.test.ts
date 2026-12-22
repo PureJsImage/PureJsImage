@@ -8,7 +8,7 @@ import { createNodeImageLibrary } from '../src/node-image.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
-import { createImageSource, SourceReader } from '../src/source.ts'
+import { createImageSource, SourceReader, stableSourceBuffers } from '../src/source.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
 import { type CodecFixture, createCodecFixtures } from './codec-fixtures.ts'
 import { jpegXlContainerFixture } from './fixtures.ts'
@@ -435,4 +435,15 @@ it('can validate planned section reads without adding automatic read-ahead', asy
   )
   expect((await source.read(100, 7)).length).toBe(7)
   expect(reads).toEqual([[100, 7]])
+})
+
+it('copies buffered blocks only when the source reuses its buffers', async () => {
+  const block = Uint8Array.of(1, 2, 3, 4)
+  const read = async () => block
+  const copied = await createImageSource({ size: 4, read }, defaultImageLimits)
+  expect((await copied.read(1, 2)).buffer).not.toBe(block.buffer)
+  const stable = { size: 4, read, [stableSourceBuffers]: true }
+  const shared = await createImageSource(stable, defaultImageLimits)
+  expect(await shared.read(1, 2)).toEqual(Uint8Array.of(2, 3))
+  expect((await shared.read(1, 2)).buffer).toBe(block.buffer)
 })
