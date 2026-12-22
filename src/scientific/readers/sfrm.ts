@@ -106,6 +106,7 @@ const readHeader = async (context: ScientificOpenContext) => {
   const start16 = padded(underflows * underBytes)
   const start32 = start16 + padded(over16 * 2)
   const tableBytes = start32 + padded(over32 * 4)
+  checkFileEnd(tableStart + tableBytes, source.size)
   if (source.size !== tableStart + tableBytes)
     throw invalidInput('Invalid SFRM payload or table size')
   return {

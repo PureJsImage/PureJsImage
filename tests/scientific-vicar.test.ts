@@ -102,7 +102,7 @@ describe('VICAR system labels and binary records', () => {
       expect(ds.descriptor.sampleType).toBe('float32')
       expect(await read(ds)).toEqual([111.25, 112.25, 121.25, 122.25])
       await expect(registry.open(input(bytes.subarray(0, -2)))).rejects.toMatchObject({
-        code: 'INVALID_INPUT',
+        code: 'TRUNCATED_INPUT',
       })
     }
   })

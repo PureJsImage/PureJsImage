@@ -883,7 +883,7 @@ encoding: gzip
     ).rejects.toThrow(/cut off/u)
     await expect(
       blockfileReader.open(context('truncated.blo', blockfile().slice(0, -1))),
-    ).rejects.toThrow(/file size/u)
+    ).rejects.toThrow(/cut off/u)
     await expect(mibReader.open(context('truncated.mib', mib().slice(0, -1)))).rejects.toThrow(
       /incomplete frame/u,
     )

@@ -46,8 +46,8 @@ All notable changes to PureJsImage are documented in this file.
   result was an image of zeros. An unwritten chunk of a Zarr store keeps its fill value.
 - Open BSB, HFA, NetCDF, NITF and RMF files without a map grid by pixel index. `inspect` said
   that they had no numeric datasets.
-- Say that a file is cut off when it ends before the data that it declares. More than 40
-  readers now throw `TRUNCATED_INPUT` in this case. Many threw `INVALID_INPUT` before.
+- Say that a file is cut off when it ends before the data that it declares. Many readers now
+  throw `TRUNCATED_INPUT` in this case. Most of them threw `INVALID_INPUT` before.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.

@@ -78,12 +78,11 @@ export const surferReader = gridReader(
     } else throw unsupportedOperation('Expected a Surfer grid')
     if (width < 2 || height < 2 || !(dy > 0) || !Number.isFinite(noData))
       throw invalidInput('Invalid Surfer spacing or blank value')
-    if (
-      'source' in payload &&
-      payload.start + gridSize(width, height, 2147483647) * (type === 'float32' ? 4 : 8) !==
-        source.size
-    )
-      throw invalidInput('Incorrect Surfer payload length')
+    if ('source' in payload) {
+      const end = payload.start + gridSize(width, height, 2147483647) * (type === 'float32' ? 4 : 8)
+      checkFileEnd(end, source.size)
+      if (end !== source.size) throw invalidInput('Incorrect Surfer payload length')
+    }
     // The grid bounds refer to the centres of the southwest and northeast cells.
     return {
       width,
