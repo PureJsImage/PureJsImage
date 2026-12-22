@@ -213,7 +213,7 @@ A saved program names the second file, here `before`. Pass it again with
 
 ## Errors
 
-A failed step names itself, gives the reason and suggests a fix.
+A failed step names itself, the reason and a fix.
 
 ```text
 Step 2 (threshold) failed. Unknown parameter "value". Valid parameters: above, below, component.
@@ -231,7 +231,7 @@ read. A result that does not fit is refused, and the message says what it needs:
 This job does not fit into 1 MiB of working memory. The tiles of one step do not fit. Choose a smaller part of the image or allow about 4 MiB with maxWorkingBytes in "limits".
 ```
 
-More memory never makes a job fail. It lets several results share a read. `explain()` shows the
+More memory never makes a job fail. It only saves reads. `explain()` shows the
 plan.
 
 - A photo is decoded once from top to bottom for each pass. Only a band of rows is kept. A photo
