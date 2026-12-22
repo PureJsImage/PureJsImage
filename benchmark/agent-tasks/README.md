@@ -7,7 +7,8 @@ tools. These are tasks and scripted checks.
 
 Agents ran 40 other, harder tasks. See the
 [results](../../docs/architecture/image-programs-evidence.md#agent-test-with-40-tasks) and
-[every attempt](results/2026-12-22.json).
+every attempt [with 0.29.0](results/2026-12-22-0.29.0.json) and
+[in earlier groups](results/2026-12-22.json).
 
 ## Rehearse and score
 

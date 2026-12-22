@@ -41,6 +41,7 @@ const benchmarkItems = [
   { href: 'performance/', label: 'Web codec charts' },
   { href: 'performance/#scientific-readers', label: 'Scientific reader charts' },
   { href: 'scientific/benchmarks/', label: 'Scientific reader tables' },
+  { href: 'agent-benchmarks/', label: 'Coding agents' },
 ] as const satisfies readonly NavLink[]
 const formatItems = [
   { href: 'codecs/', label: 'Codec support' },
@@ -48,7 +49,10 @@ const formatItems = [
 ] as const satisfies readonly NavLink[]
 const demoIsCurrent = demoItems.some(({ href }) => current === href)
 const formatIsCurrent = current === 'codecs/' || current === 'scientific-formats/'
-const benchmarkIsCurrent = current === 'performance/' || current === 'scientific/benchmarks/'
+const benchmarkIsCurrent =
+  current === 'performance/' ||
+  current === 'scientific/benchmarks/' ||
+  current === 'agent-benchmarks/'
 const configuredBase = import.meta.env.BASE_URL
 const siteBase = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
 ---

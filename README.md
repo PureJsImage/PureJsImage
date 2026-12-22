@@ -93,15 +93,18 @@ My task:
 
 ### Benchmarked with coding agents
 
-We gave a coding agent (Claude Sonnet 5.6) 40 image tasks: web images, unusual formats and scientific data.
+We gave a coding agent (Claude Sonnet 5.6) 40 image tasks, three times each: web images, unusual formats and scientific data.
 
-| Benchmark | Result |
-| --- | ---: |
-| Tasks solved with common image tools | 80% |
-| Tasks solved with PureJsImage 0.28.0 available | 97% |
-| Lower agent cost with the new API and agent guide than with 0.28.0 | 31% |
+| Measured | Common image tools | With PureJsImage 0.29.0 |
+| --- | ---: | ---: |
+| Right answers | 99 of 120 (83%) | 115 of 120 (96%) |
+| Web pictures and phone photos | 67% | 100% |
+| Several steps on one set of files | 73% | 100% |
+| Scientific files | 90% | 83% |
+| Requests that the files cannot answer | 100% | 100% |
+| Cost for each right answer | $0.31 | $0.26 |
 
-The first two rows cover 59 attempts each. The cost covers 12 tasks, run once with each version, where the agent was told to use PureJsImage. The new version has not solved more tasks than 0.28.0 so far. [Method and all results](https://github.com/PureJsImage/PureJsImage/blob/main/docs/architecture/image-programs-evidence.md#agent-test-with-40-tasks)
+The lower result on scientific files comes from a bug that is fixed in the next version. [Every task, the method and its limits](https://purejsimage.com/agent-benchmarks/)
 
 <a id="usage"></a>
 

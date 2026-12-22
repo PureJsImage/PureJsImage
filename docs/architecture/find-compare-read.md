@@ -127,7 +127,7 @@ The version number and the release are decided separately.
 - [x] MAR345: values above 65,535 were stored one pixel too early.
 - [x] The online reference, the convert guide and `llms-full.txt` show `convert`, `convertMany`,
   `inspect`, `openImage`, `run`, `runMany` and the inspection functions, with checked examples.
-- [ ] The page with the agent benchmark, with all 40 tasks and every miss.
+- [x] The page with the agent benchmark, with all 40 tasks and every miss.
 - [x] `inspect()` names files that are no picture at all: a Git LFS pointer ("run `git lfs pull`"),
   an HTML page or a JSON error saved under a picture name, and an empty file.
 - [x] `crop({ left, top, width, height })` failed with "Crop x is invalid". The message says which

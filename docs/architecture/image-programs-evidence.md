@@ -112,6 +112,31 @@ Limits: one model, tasks that we wrote, and one attempt per task in the last fou
 group ran 25 of the 40 tasks once, to save cost. The grader of one task was corrected after the first
 run, and all attempts were graded again.
 
+### All 40 tasks with 0.29.0
+
+Run on 22 December 2026 with the published 0.29.0 from npm, the same model, box and tasks. Each group
+has three attempts at each task. The 59 attempts with common tools from the table above count again,
+and 61 were added. [Every attempt](../../benchmark/agent-tasks/results/2026-12-22-0.29.0.json) and the
+[page for readers](https://purejsimage.com/agent-benchmarks/) have the details.
+
+| | Common tools | With 0.29.0 |
+| --- | ---: | ---: |
+| Right | 99 of 120 (83%) | 115 of 120 (96%) |
+| Wrong | 0 | 2 |
+| No answer | 21 | 3 |
+| Mean cost | $0.25 | $0.25 |
+| Cost for each right answer | $0.31 | $0.26 |
+| Mean tokens, input and output | 290k | 382k |
+| Mean output tokens | 11.3k | 9.4k |
+| Median time | 88 s | 78 s |
+| Ran our code | - | 55 of 120 |
+
+- 0.28.0 had 57 of 59 right, 97%. 0.29.0 is not better than 0.28.0 at these tasks.
+- Both wrong answers are one bug in our MAR345 reader: pixels above 65,535 were one position too early.
+  It was in 0.28.0 too. It is fixed for the next version.
+- The three attempts without an answer are the CT series with an HTJ2K slice.
+- Agents used our code in 46% of the attempts. Nothing in the request named it.
+
 ## Accuracy on labelled nuclei
 
 StarDist `image76`, 209 nuclei drawn by people, matched when overlap is above half. Scored twice

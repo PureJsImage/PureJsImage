@@ -46,6 +46,7 @@ Without a bundler, use an import map that points `purejsimage/` at `https://unpk
 - [PureJsImage CLI for scientific measurements](https://purejsimage.com/cli/index.md)
 - [Scientific reader and measurement benchmarks](https://purejsimage.com/scientific/benchmarks/index.md)
 - [Scientific measurement test corpus](https://purejsimage.com/scientific/corpus/index.md)
+- [Benchmark with coding agents](https://purejsimage.com/agent-benchmarks/index.md)
 
 ## Integration packages
 

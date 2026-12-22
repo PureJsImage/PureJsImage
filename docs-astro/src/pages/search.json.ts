@@ -59,6 +59,12 @@ export function GET(): Response {
       keywords: 'compare benchmark memory RSS speed quality Jimp Sharp WASM',
     },
     {
+      title: 'Benchmark with coding agents',
+      href: '/agent-benchmarks/',
+      markdown: '/agent-benchmarks/index.md',
+      keywords: 'AI agent Claude success rate cost tokens time tasks',
+    },
+    {
       title: 'Use a browser worker',
       href: '/api/#entry-worker',
       keywords: 'createImageWorker serveImageWorker queue',

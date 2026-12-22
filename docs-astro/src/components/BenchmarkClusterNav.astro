@@ -1,6 +1,12 @@
 ---
 interface Props {
-  readonly current: 'web-codecs' | 'gif-charts' | 'scientific-charts' | 'reader-tables' | 'quality'
+  readonly current:
+    | 'web-codecs'
+    | 'gif-charts'
+    | 'scientific-charts'
+    | 'reader-tables'
+    | 'quality'
+    | 'agents'
 }
 
 const { current } = Astro.props
@@ -31,6 +37,11 @@ const items = [
     id: 'reader-tables',
     href: 'scientific/benchmarks/',
     label: 'Scientific reader tables',
+  },
+  {
+    id: 'agents',
+    href: 'agent-benchmarks/',
+    label: 'Coding agents',
   },
 ] as const
 ---
