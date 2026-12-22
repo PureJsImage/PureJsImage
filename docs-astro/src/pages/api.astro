@@ -129,11 +129,23 @@ try {
           <h2>One call for a file</h2>
           <p>These functions choose the codec or reader by themselves. They need version 0.29.0 or newer.</p>
           <div class="table-wrap"><table><thead><tr><th>Task</th><th>Import</th><th>Guide</th></tr></thead><tbody>
-            <tr><td>Resize, shrink or change the format</td><td><code>convert</code> from <code>purejsimage</code></td><td><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/convert.md">Options and limits</a>, <a href="/convert/">try it</a></td></tr>
+            <tr><td>Resize, shrink or change the format</td><td><code>convert</code> from <code>purejsimage</code></td><td><a href="/docs/convert/">Convert guide</a>, <a href="/docs/api/convert/">options</a>, <a href="/convert/">try it</a></td></tr>
             <tr><td>Say what a file is</td><td><code>inspect</code> from <code>purejsimage</code></td><td><a href="/docs/image-inspector/">Inspect a file</a></td></tr>
             <tr><td>View a file or read original values</td><td><code>preview</code>, <code>readPoint</code>, <code>extract</code> from <code>purejsimage/inspect</code></td><td><a href="/docs/image-inspector/">Previews and values</a></td></tr>
             <tr><td>Find, count and measure objects</td><td><code>openImage</code> from <code>purejsimage</code></td><td><a href="/docs/blocks/">Every step with an example</a></td></tr>
           </tbody></table></div>
+          <div class="api-list">
+            <article class="api-item" data-search-item><ApiMethod id="inspect">inspect(input, options?)</ApiMethod><p>Say what a file is and what it holds, from its headers. <a href="/docs/api/inspect/">Options and example</a>.</p><span class="returns">returns Promise&lt;Inspection&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="convert">convert(input, recipe, options?)</ApiMethod><p>Resize, shrink or change the format. <code>maxBytes</code> keeps the file under a limit. <a href="/docs/api/convert/">Options and example</a>.</p><span class="returns">returns Promise&lt;Converted&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="convert-many">convertMany(input, recipes, options?)</ApiMethod><p>Make several files from one image. <a href="/docs/api/convert-many/">Options and example</a>.</p><span class="returns">returns Promise&lt;Record&lt;string, Converted&gt;&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="open-image">openImage(input, options?)</ApiMethod><p>Add steps to find, count, measure and draw objects. <a href="/docs/api/open-image/">Options and example</a>.</p><span class="returns">returns Opening</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="run">run(input, program, options?)</ApiMethod><p>Run a saved chain of steps on a file. <a href="/docs/api/run/">Options and example</a>.</p><span class="returns">returns Opening</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="run-many">runMany(input, program, options?)</ApiMethod><p>Run the same steps on a folder or a list of files and get one table. <a href="/docs/api/run-many/">Options and example</a>.</p><span class="returns">returns Promise&lt;ManyTable&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="preview">preview(input, options?)</ApiMethod><p>Make a small picture of any file. Import it from <code>purejsimage/inspect</code>, like the next three. <a href="/docs/api/preview/">Options and example</a>.</p><span class="returns">returns Promise&lt;PreviewResult&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="read-point">readPoint(input, options)</ApiMethod><p>Read the original number at one pixel, with its unit. <a href="/docs/api/read-point/">Options and example</a>.</p><span class="returns">returns Promise&lt;PointResult&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="extract">extract(input, options?)</ApiMethod><p>Save a region of the original numbers for NumPy. <a href="/docs/api/extract/">Options and example</a>.</p><span class="returns">returns Promise&lt;ExtractResult&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="scan-directory">scanDirectory(path, options?)</ApiMethod><p>List what is in a folder. <a href="/docs/api/scan-directory/">Options and example</a>.</p><span class="returns">returns Promise&lt;Inventory&gt;</span></article>
+          </div>
         </section>
 
         <section id="library" data-search-item>

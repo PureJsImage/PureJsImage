@@ -18,6 +18,53 @@ Resize, crop and convert images in Node.js 22+ and modern browsers without nativ
 
 Keep Sharp if you need a specific libvips operation or your own benchmarks show it meets a speed target that PureJsImage misses. Keep Jimp if your code relies on its plugins or mutable bitmaps.
 
+## Start with these calls
+
+They find the codec or reader by themselves. They need version 0.29.0 or newer. Try them with the [galaxy photo](https://purejsimage.com/assets/readme/hubble-galaxy.jpg).
+
+Resize, shrink or change the format:
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { convert, convertMany } from 'purejsimage'
+
+const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes: 20_000 })
+await writeFile('small.webp', small.bytes)
+console.log(small.mimeType, small.width, small.height) // image/webp 480 326
+
+const { large, square } = await convertMany('galaxy.jpg', {
+  large: { format: 'webp', width: 600 },
+  square: { format: 'jpeg', width: 200, height: 200, fit: 'cover' },
+})
+console.log(large.height, square.height) // 407 200
+```
+
+Say what a file is, then find, count and measure objects:
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { inspect, openImage, runMany } from 'purejsimage'
+
+const { status, format, datasets } = await inspect('galaxy.jpg')
+console.log(status, format, datasets[0].width, datasets[0].height) // open JPEG 696 472
+
+const bright = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 })
+const spots = bright.objects().keep({ area: { min: 20 } })
+const [table, steps] = await Promise.all([spots.table(), spots.outline().look()])
+console.log(table.rowCount) // 2
+console.log(table.report)
+await writeFile('steps.png', steps.bytes)
+
+const all = await runMany(['galaxy.jpg'], spots)
+await writeFile('spots.csv', all.toCSV())
+```
+
+A browser takes a File, Blob, Uint8Array or URL instead of a path. `convert` turns photos upright, never enlarges and drops EXIF. Its `changes` lists what the new file lost. `CHECK` lines in `report` name likely mistakes, and `look()` shows every step.
+
+- [convert() options](https://purejsimage.com/docs/api/convert.md) and [conversion guide](https://purejsimage.com/docs/convert.md)
+- [openImage()](https://purejsimage.com/docs/api/open-image.md), [run()](https://purejsimage.com/docs/api/run.md) for saved steps and [runMany()](https://purejsimage.com/docs/api/run-many.md) for folders
+- [Guide to every step, result and error](https://purejsimage.com/docs/blocks.md)
+
 ## Identify an unknown file
 
 The [interactive inspector](https://purejsimage.com/tools/image-inspector/) opens local files without uploading them. The [guide](https://purejsimage.com/docs/image-inspector.md) has its API and command line. Import `inspect` from `purejsimage/inspect`. It takes a File in a browser and also a path in Node.js. Read `status`, `format` and `datasets[].operations`. Use `preview` for display, `readPoint` or `extract` for native values, `scan` for a collection and `openInspection` for repeated selections. In the CLI, start with `purejsimage inspect FILE`.

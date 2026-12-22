@@ -130,6 +130,7 @@ try {
     readFileSync(join(root, 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf')),
   )
   const samples = [
+    ['galaxy.jpg', 'docs-astro/public/assets/readme/hubble-galaxy.jpg'],
     ['ct-phantom.dcm', 'docs-astro/public/demo-data/scientific/ct-phantom.dcm'],
     ['red.tif', 'docs-astro/public/demo-data/app/vegetation/red.tif'],
     ['nir.tif', 'docs-astro/public/demo-data/app/vegetation/nir.tif'],
@@ -157,6 +158,20 @@ try {
         if (!expected?.includes(`\`${line}\``))
           throw new Error(`${path}#${id} does not mention ${JSON.stringify(line)}`)
     }
+  }
+  // Each line of llms-full.txt that ends in a comment says what it prints.
+  const llmsFull = readFileSync(join(root, 'docs-astro/src/data/llms-full.txt'), 'utf8')
+  const calls = llmsFull.split(/^## /mu).find((part) => part.startsWith('Start with these calls\n'))
+  const blocks = Array.from(
+    calls?.matchAll(/^```js\n([\s\S]+?)\n```$/gmu) ?? [],
+    ([, code]) => code,
+  )
+  if (blocks.length !== 2) throw new Error('llms-full.txt does not show the new functions')
+  for (const code of blocks) {
+    const printed = run('llms-full.txt', code ?? '').stdout.split('\n')
+    for (const [, text] of (code ?? '').matchAll(/^console\.log\(.*\) \/\/ (.+)$/gmu))
+      if (!printed.includes(text ?? ''))
+        throw new Error(`llms-full.txt promises ${JSON.stringify(text)} but prints ${printed}`)
   }
   for (const [name] of samples) inputs.delete(name)
   for (const problem of problems) {

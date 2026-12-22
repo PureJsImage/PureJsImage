@@ -97,27 +97,58 @@ await upright.resize({ width: 320, withoutEnlargement: true })
     id: 'convert',
     title: 'Convert image formats',
     summary:
-      'Register the codecs for both ends of the conversion. PureJsImage reads the file contents to identify the input. You pick the encoder that writes the output.',
+      'Call `convert()` with a format. It reads the contents to find out what the input is, turns phone photos upright and returns the new file. It needs version 0.29.0 or newer.',
     runtime: 'Node.js',
-    related: ['open', 'webp', 'png', 'to-file'],
+    related: ['convert', 'convert-many', 'inspect', 'webp', 'png'],
     sections: [
       {
+        id: 'one-call',
+        title: 'Convert an image to WebP',
+        text: 'The input can be a JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, GIF, TIFF or other image, and also a scientific file such as FITS or GeoTIFF. Add `width` to make it smaller. `maxBytes` sets a limit for the file.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage'
+
+const { bytes, mimeType, width, height } = await convert('photo.jpg', { format: 'webp', width: 700 })
+await writeFile('photo.webp', bytes)
+console.log(mimeType, width, height)`,
+        expected: 'The sample writes photo.webp and prints image/webp 700 432.',
+        links: [
+          { href: '/convert/', label: 'Try the image converter in your browser' },
+          { href: '/docs/api/convert/', label: 'Options of convert()' },
+        ],
+      },
+      {
+        id: 'accept',
+        title: 'Let the receiver decide the format',
+        text: 'When a service lists the formats and the size it takes, pass them as `accept` and `maxBytes`. A file that already fits comes back unchanged.',
+        code: `import { convert } from 'purejsimage'
+
+const { mimeType, size, unchanged } = await convert('photo.jpg', {
+  accept: ['jpeg', 'png', 'webp'],
+  width: 1024,
+  height: 1024,
+  maxBytes: 100_000,
+})
+console.log(mimeType, size <= 100_000, unchanged)`,
+        expected:
+          'Prints image/jpeg true false. The sample is larger than 1024 pixels, so it becomes a smaller JPEG with a quality that fits the limit.',
+      },
+      {
         id: 'webp',
-        title: 'Convert a JPEG to WebP',
-        text: 'Call `webp()` to encode the photo. Changing a filename alone leaves the bytes untouched. Reopen the saved file to check its format and dimensions.',
+        title: 'Keep metadata or add other edits',
+        text: '`convert()` drops EXIF, XMP and the color profile. To keep them, or to add text, filters and overlays, register the codecs for both ends and call `webp()`. Changing a filename alone leaves the bytes untouched. Reopen the saved file to check its format and dimensions.',
         code: `import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
 import { webpCodec } from 'purejsimage/codecs/webp'
 
 const images = createImageLibrary([jpegCodec, webpCodec])
 const photo = await images.open('photo.jpg')
-await photo.autoOrient().webp({ quality: 80 }).toFile('photo.webp')
+await photo.autoOrient().keepExif().webp({ quality: 80 }).toFile('photo.webp')
 
 const saved = await images.open('photo.webp')
 const { mimeType, width, height } = await saved.metadata()
 console.log(mimeType, width, height)`,
         expected: 'The sample writes photo.webp and prints image/webp 1400 864.',
-        links: [{ href: '/convert/', label: 'Try the image converter in your browser' }],
       },
       {
         id: 'choose',

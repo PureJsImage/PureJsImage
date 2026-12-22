@@ -12,6 +12,7 @@ import { pixels } from './pixels.ts'
 import { methodPrograms, playgroundLink } from './playground.ts'
 import { production } from './production.ts'
 import { scientific } from './scientific.ts'
+import { start } from './start.ts'
 import type { Chapter, Method } from './types.ts'
 import { docsVersion, previousVersion, versionPath } from './version.ts'
 import { workflows } from './workflows.ts'
@@ -25,6 +26,7 @@ export const docsUrl = (path: string) => new URL(path, site).href
 export const methodUrl = (id: string) => `/docs/api/${id}/`
 
 export const methodGroups = [
+  { label: 'One call for a file', items: start },
   { label: 'Input and metadata', items: io.filter((item) => !item.id.startsWith('to-')) },
   { label: 'Resize and transform', items: geometry },
   { label: 'Pixels and effects', items: pixels },
@@ -47,7 +49,7 @@ const api: Chapter = {
   id: 'api',
   title: 'API reference',
   summary:
-    'Open a file or a byte array, choose your changes, then write the result. Select a method for its options, defaults, return value and a complete example.',
+    'Start with `convert()`, `inspect()` or `openImage()`. They find the codec or reader by themselves. The other methods open a file with the codecs you register. Each page has the options, defaults, return value and a complete example.',
   sections: [
     ...methodGroups.map(({ label, items }) => ({
       id: label.toLowerCase().replaceAll(' ', '-'),
@@ -88,7 +90,7 @@ const agents: Chapter = {
           label: `The same guide for ${docsVersion} on unpkg`,
         },
         { href: '/convert/', label: 'Convert, resize or shrink an image' },
-        { href: '/docs/blocks/', label: 'Count and measure objects' },
+        { href: '/docs/blocks.md', label: 'Count and measure objects' },
       ],
     },
     {
@@ -104,8 +106,11 @@ const agents: Chapter = {
     {
       id: 'run',
       title: 'Run one example',
-      text: 'Import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob. In the browser, use a bundler, or an import map that points `purejsimage/` at unpkg when you can only write one HTML file. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.',
+      text: 'For a size, format or byte limit call `convert(file, { format, width, maxBytes })` from `purejsimage`. To count or measure objects call `openImage(file)`. For other edits import `createImageLibrary` from `purejsimage` for Node.js paths or buffers, or `purejsimage/browser` for a File or Blob. In the browser, use a bundler, or an import map that points `purejsimage/` at unpkg when you can only write one HTML file. Register `jpegCodec` from `purejsimage/codecs/jpeg` for JPEGs.',
       links: [
+        { href: '/docs/api/convert.md', label: 'convert(): resize, shrink or change the format' },
+        { href: '/docs/api/open-image.md', label: 'openImage(): find, count and measure objects' },
+        { href: '/docs/api/run-many.md', label: 'runMany(): one table for many files' },
         { href: '/recipes/thumbnail.md', label: 'Node.js JPEG inside 320 × 320, no enlargement' },
         { href: '/recipes/upload.md', label: 'Browser JPEG to FormData, 100 KB file limit' },
         { href: '/recipes/lambda.md', label: 'Lambda base64 thumbnail, test locally' },

@@ -40,6 +40,9 @@ await photo.autoOrient()
       title: 'Choose a starting point',
       text: 'For phone photos, apply the camera orientation before cropping. For upload limits, check the output bytes. A fixed quality setting gives different sizes for different pictures.',
       links: [
+        { href: '/docs/convert/', label: 'Convert any image with one call' },
+        { href: '/docs/blocks/', label: 'Find, count and measure objects' },
+        { href: '/docs/api/inspect/', label: 'Find out what a file is' },
         { href: '/docs/orientation/', label: 'Fix a sideways photo' },
         { href: '/docs/compression/', label: 'Fit a JPEG into a byte limit' },
         { href: '/docs/transparency/', label: 'Avoid a black JPEG background' },
