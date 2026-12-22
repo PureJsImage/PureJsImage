@@ -4261,7 +4261,7 @@ describe('OME-TIFF scientific semantics', () => {
     expect(second.datasets.map(({ id }) => id)).toEqual(['image-0', 'image-1'])
     expect(first.datasets[1]?.identity).toMatchObject({
       kind: 'scientific-dataset',
-      reader: { id: 'purejsimage/ome-tiff', version: '1.1.0' },
+      reader: { id: 'purejsimage/ome-tiff', version: '1.2.0' },
       datasetId: 'image-1',
       resources: [{ id: 'ome', identity: { size: input.byteLength } }],
     })

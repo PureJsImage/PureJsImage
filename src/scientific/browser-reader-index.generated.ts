@@ -21,10 +21,10 @@ purejsimage/png 1.0.0 png image/png
 purejsimage/jpeg 1.1.0 jpg,jpeg,jpe image/jpeg
 purejsimage/webp 1.0.0 webp image/webp
 purejsimage/bmp 1.0.0 bmp,dib image/bmp,image/x-ms-bmp
-purejsimage/jp2 1.1.0 jp2 image/jp2
+purejsimage/jp2 1.2.0 jp2 image/jp2
 purejsimage/tiff 1.2.0 tif,tiff image/tiff,image/x-tiff
-purejsimage/ome-tiff 1.1.0 tif,tiff image/tiff,image/x-tiff
-purejsimage/ome-zarr 1.1.0 zarr,ozx application/vnd.ome.zarr,application/x-zarr
+purejsimage/ome-tiff 1.2.0 tif,tiff image/tiff,image/x-tiff
+purejsimage/ome-zarr 1.2.0 zarr,ozx application/vnd.ome.zarr,application/x-zarr
 purejsimage/aperio-svs 1.1.0 svs image/tiff,image/x-tiff
 purejsimage/digital-micrograph 1.1.0 dm3,dm4 application/x-gatan-dm3,application/x-gatan-dm4,application/x-digital-micrograph
 purejsimage/tia-ser 1.0.0 ser application/x-fei-ser,application/x-thermo-tia-ser,application/x-tia-ser

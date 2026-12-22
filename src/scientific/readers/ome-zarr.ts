@@ -98,7 +98,7 @@ const resolveLimits = (input: Partial<OmeZarrLimits> = {}): Readonly<OmeZarrLimi
 
 export const omeZarrReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/ome-zarr',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'OME-Zarr',
   extensions: Object.freeze(['zarr', 'ozx']),
   mediaTypes: Object.freeze(['application/vnd.ome.zarr', 'application/x-zarr']),

@@ -1,12 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError } from '../../errors.ts'
-import {
-  cfAxisMeaning,
-  cfPixelToModel,
-  cfProjection,
-  cfReferenceSystem,
-  storedUnit,
-} from '../../netcdf/cf.ts'
+import { cfAxisMeaning, cfPixelToModel, cfProjection, cfReferenceSystem } from '../../netcdf/cf.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import type { ZarrArrayMetadata, ZarrStore } from '../../zarr/core.ts'
 import type {
@@ -17,36 +11,13 @@ import type {
 } from '../dataset.ts'
 import { readRasterSample } from '../samples.ts'
 import { isRecord } from './zarr-group.ts'
+import { finite, missingValue, packing, zarrValues } from './zarr-values.ts'
 
 type Attributes = Readonly<Record<string, unknown>>
 
 const maximumValues = 65_536
 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value : undefined)
-const finite = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) ? value : undefined
-
-/** xarray writes the fill marker of a Zarr v3 array as the base64 of a little-endian float64. */
-const marker = (value: unknown) => {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9+/]{11}=$/u.test(value)) return finite(value)
-  const bytes = Uint8Array.from(atob(value), (letter) => letter.charCodeAt(0))
-  return finite(new DataView(bytes.buffer).getFloat64(0, true))
-}
-
-/**
- * The missing value of an xarray array. In Zarr v2 the fill value of the array is that marker.
- * In Zarr v3 it is an attribute, because an unwritten chunk can hold valid samples.
- */
-const missingValue = ({ attributes, fill, dimensionNames }: ZarrArrayMetadata, format: 2 | 3) =>
-  marker(attributes._FillValue) ??
-  marker(attributes.missing_value) ??
-  (format === 2 && dimensionNames && fill.kind === 'defined' ? finite(fill.numeric) : undefined)
-
-const packing = ({ scale_factor: scale, add_offset: offset }: Attributes) => ({
-  scale: scale === undefined ? 1 : finite(scale),
-  offset: offset === undefined ? 0 : finite(offset),
-})
-
 /** Equal steps, except for the rounding that the stored type causes. Undefined when not ordered. */
 const coordinatesOf = (values: readonly number[], float32: boolean) => {
   const origin = values[0]
@@ -176,14 +147,10 @@ export const createZarrPlaces = (
       const towards = mapped && (name === 'x' ? 'east' : name === 'y' ? 'north' : undefined)
       axes.push(towards ? { ...own, kind: 'space', direction: towards } : own)
     }
-    const { scale, offset } = packing(image.attributes)
     const component: ScientificComponentDescriptor = {
       id: 'value',
       kind: 'scalar',
-      // A unit without its scale would describe the counts wrongly.
-      ...(scale === undefined || offset === undefined
-        ? {}
-        : storedUnit(text(image.attributes.units), scale, offset)),
+      ...zarrValues(image),
     }
     const missing = missingValue(image, store.format)
     const spatialReference = await placeOf(folder, mapping, group, transform, axes)

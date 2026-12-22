@@ -171,6 +171,16 @@ describe('stacks that need a choice or lose something', () => {
         { name: 'z', length: 2, start: 4, step: -2, unit: 'µm' },
       ],
     })
+    const read = await axesOf(uneven, 'ome-tiff')
+    expect(read.find((axis) => axis.id === 'time')?.coordinates).toEqual({
+      type: 'lookup',
+      first: 0,
+      last: 5,
+    })
+    expect(read.find((axis) => axis.id === 'z')).toMatchObject({
+      unit: 'µm',
+      coordinates: { type: 'lookup', first: 4, last: 2 },
+    })
     const kept = await convert(uneven, { format: 'ome-tiff' })
     expect(kept.changes).toEqual([])
     const text = new TextDecoder('latin1').decode(kept.bytes)
@@ -181,6 +191,7 @@ describe('stacks that need a choice or lose something', () => {
     expect([time?.length, time?.unit]).toEqual([3, undefined])
     expect(changes).toMatchObject([
       { code: 'UNITS_DROPPED', message: expect.stringContaining('not evenly spaced') },
+      { code: 'POSITION_DROPPED', message: expect.stringContaining('go down') },
     ])
   })
 })
@@ -208,7 +219,7 @@ describe('numbers that stand for values', () => {
     }
     const values = { data_type: 'float32', attributes: { units: 'K' } }
     expect(await zarrOf(false)).toEqual([values, values])
-    const numbers = { data_type: 'int16', attributes: rule }
+    const numbers = { data_type: 'int16', attributes: { ...rule, _FillValue: -32768 } }
     expect(await zarrOf(true)).toEqual([numbers, numbers])
 
     const tiffOf = async (stored: boolean) => {
@@ -222,7 +233,7 @@ describe('numbers that stand for values', () => {
     expect(first).toBeCloseTo(290 + 0.005 * -544, 4)
     const [stored, number] = await tiffOf(true)
     expect(stored).toContain('role="scale">0.005<')
-    expect(number).toBe(-544)
+    expect(number).toBeCloseTo(290 + 0.005 * -544, 4)
   })
 
   it('says when the channels have rules that one array cannot hold', async () => {
