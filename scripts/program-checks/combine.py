@@ -17,7 +17,7 @@ from rasterio.enums import Resampling
 from rasterio.transform import from_origin
 from rasterio.windows import Window
 
-from make import OUT, ROOT, Plane, bands, gray, pixels, raster
+from make import OUT, ROOT, Plane, bands, between, gray, pixels, raster
 
 HERE = 'tests/fixtures/program-checks/'
 
@@ -75,7 +75,9 @@ def two_dates():
     before = {'before': 'before.tif'}
     difference = lambda **open_: [{'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', **open_}}}}}]
     a, b = common(scene('after'), scene('before')); c, d = common(scene('after', 1), scene('before', 1))
+    bright = between(b, 60)
     return [
+        program('bright-before', {}, [{'mask': {'with': {'open': {'file': 'before'}, 'steps': [{'threshold': {'above': bright}}]}}}], np.where(b > bright, a, np.nan), before),
         program('change', {}, difference(), a - b, before),
         program('change-half-size', {'level': 1}, difference(level=1), c - d, before),
         program('index', {}, [{'calculate': {'formula': '(image - before) / (image + before)', 'with': {'before': {'open': {'file': 'before'}}}}}], (a - b) / (a + b), before),
@@ -83,7 +85,9 @@ def two_dates():
 
 def colors():
     a = bands(OUT / 'colors.tif', {})[0]; g = gray(Plane(a), True).a[..., None]
+    level = between(g, 40)
     return [
+        program('dark-part', {}, [{'mask': {'with': {'steps': [{'threshold': {'below': level}}]}}}], np.where(g < level, a, np.nan)),
         program('share-of-gray', {}, [{'calculate': {'formula': 'min(image, 40000) / (g + 1) * -2e-1', 'with': {'g': {'steps': [{'gray': {}}]}}}}], np.minimum(a, 40000) / (g + 1) * -.2),
     ]
 
@@ -92,6 +96,7 @@ def holes():
     # A missing sample to the power of 0 is still missing.
     some = np.where(np.isfinite(a), np.sqrt(np.abs(a - 450)) + 1, np.nan)
     return [
+        program('high-part', {}, [{'mask': {'with': {'steps': [{'threshold': {'above': 450.03}}]}}}], np.where(a > 450.03, a, np.nan)),
         program('functions', {}, [{'calculate': {'formula': 'sqrt(abs(image - 450)) + pow(image, 0)'}}], some),
         program('logarithm', {}, [{'calculate': {'formula': 'log(image) * exp(-image / 1e3)'}}], np.log(a) * np.exp(-a / 1e3), value=1e-15 * 8),
     ]
