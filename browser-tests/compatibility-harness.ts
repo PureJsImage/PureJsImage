@@ -85,6 +85,7 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificSeriesReadRequest,
   rasterToPixels,
+  renderScientificPlane,
   ScientificReaderRegistry,
 } from '../src/scientific/index.ts'
 import { blockfileReader } from '../src/scientific/readers/blockfile.ts'
@@ -131,6 +132,7 @@ import {
   dicomIdentityElements,
   dicomMonochromePixelElements,
   dicomTextBytes,
+  dicomUInt16Bytes,
   writeDicomPart10,
 } from '../tests/dicom/part10-writer.ts'
 import { shuffledScaleOffsetChunk } from '../tests/fixtures/hdf5-shuffle.ts'
@@ -175,7 +177,14 @@ const dicomReaderFileSmoke = async (
     transferSyntax,
     dataset: [
       ...dicomIdentityElements(),
-      ...dicomMonochromePixelElements({ rows: 4, columns: 4, bitsAllocated: 8 }),
+      ...dicomMonochromePixelElements({
+        rows: 4,
+        columns: 4,
+        bitsAllocated: 8,
+        photometric: 'MONOCHROME1',
+      }),
+      { tag: dicomTag.pixelPaddingValue, vr: 'US', value: dicomUInt16Bytes(0) },
+      { tag: dicomTag.pixelPaddingRangeLimit, vr: 'US', value: dicomUInt16Bytes(2) },
       { tag: dicomTag.rescaleIntercept, vr: 'DS', value: dicomDecimalBytes(-1024) },
       { tag: dicomTag.rescaleSlope, vr: 'DS', value: dicomDecimalBytes(1) },
       { tag: dicomTag.windowCenter, vr: 'DS', value: dicomDecimalBytes(40) },
@@ -195,6 +204,28 @@ const dicomReaderFileSmoke = async (
   if (values.join(',') !== [...pixels].join(',')) {
     throw new Error(`Browser DICOM reader samples were ${values.join(',')}`)
   }
+  const { components, noDataValue, noDataRange } = dataset.descriptor
+  if (
+    components[0]?.conversion?.offset !== -1024 ||
+    !components[0].whiteIsZero ||
+    noDataValue !== 0 ||
+    noDataRange?.[0] !== 0 ||
+    noDataRange[1] !== 2
+  )
+    throw new Error('DICOM rescale, padding or grayscale order changed')
+  const preview = await renderScientificPlane(dataset, {
+    plane: { displayAxes: ['x', 'y'], fixedIndices: [] },
+    range: { mode: 'dataset' },
+  })
+  const gray: number[] = []
+  for await (const row of preview.pixels) {
+    for (let i = 0; i < row.width; i++) gray.push(row.data[i * 3] ?? -1)
+    row.release?.()
+  }
+  if (preview.finiteSamples !== 13 || gray[1] !== 0 || gray[3] !== 255 || gray[15] !== 0)
+    throw new Error(
+      'MONOCHROME1 must leave padding black and show the lowest valid sample in white',
+    )
   const transform = document.metadata.storedValueTransform
   const presets = document.metadata.voiPresets
   const firstPreset = Array.isArray(presets) ? presets[0] : undefined

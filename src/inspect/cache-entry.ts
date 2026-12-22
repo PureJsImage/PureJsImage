@@ -14,6 +14,7 @@ const short = (s: unknown) => typeof s === 'string' && s.length <= 256 && !/[\p{
 const oneOf = (s: unknown, words: string) => typeof s === 'string' && words.split(' ').includes(s)
 const optional = (value: unknown, check: (val: unknown) => boolean) =>
   value === undefined || check(value)
+const range = (x: unknown) => Array.isArray(x) && x.length === 2 && x.every(number) && x[0] <= x[1]
 const marker = (v: unknown) => number(v) || short(v)
 
 function axis(value: unknown) {
@@ -41,7 +42,7 @@ function dataset(value: unknown) {
   if (
     !fields(
       value,
-      'index id role orientation axes plane width height channels frames regionReads operations sampleType noData otherNoData validRange components spatialReference levels omitted',
+      'index id role orientation axes plane width height channels frames regionReads operations sampleType noData noDataRange otherNoData validRange components spatialReference levels omitted',
     ) ||
     !count(value.index) ||
     !optional(value.id, short) ||
@@ -56,8 +57,9 @@ function dataset(value: unknown) {
       oneOf(t, 'int8 uint8 int16 uint16 int32 uint32 int64 uint64 float16 float32 float64'),
     ) ||
     !optional(value.noData, (x) => marker(x) || list(x, 16, marker)) ||
+    !optional(value.noDataRange, range) ||
     !optional(value.otherNoData, (x) => list(x, 16, marker)) ||
-    !optional(value.validRange, (x) => Array.isArray(x) && x.length === 2 && x.every(number))
+    !optional(value.validRange, range)
   )
     return false
   return (
@@ -66,9 +68,11 @@ function dataset(value: unknown) {
         v,
         16,
         (c) =>
-          fields(c, 'kind unit conversion') &&
+          fields(c, 'kind unit conversion valueTable whiteIsZero') &&
           oneOf(c.kind, 'scalar intensity red green blue alpha vector other') &&
           optional(c.unit, short) &&
+          optional(c.valueTable, (v) => v === 'not-applied') &&
+          optional(c.whiteIsZero, (v) => v === true) &&
           optional(
             c.conversion,
             (v) =>

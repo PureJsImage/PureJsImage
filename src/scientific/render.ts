@@ -827,7 +827,15 @@ export async function renderScientificPlane(
     plane = resolveLegacyPlane(dataset, options)
   }
   const measured = await measureResolvedPlane(plane, options)
-  const palette = scientificPaletteTable(options.palette ?? 'grayscale')
+  const name = options.palette ?? 'grayscale'
+  const table = scientificPaletteTable(name)
+  // Reverse the gray table once. Missing pixels keep their black background.
+  const palette =
+    name === 'grayscale' &&
+    isScientificDataset(dataset) &&
+    dataset.descriptor.components[0]?.whiteIsZero
+      ? table.slice().reverse()
+      : table
   const scale = options.scale ?? 'linear'
   if (scale !== 'linear' && scale !== 'log' && scale !== 'sqrt' && scale !== 'asinh') {
     throw invalidInput(`Unknown scientific display scale ${scale}`)
