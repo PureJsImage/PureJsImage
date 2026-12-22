@@ -86,7 +86,7 @@ const listed = (
   (minimum !== undefined && value < minimum) ||
   (maximum !== undefined && value > maximum) ||
   (excluded !== undefined && value >= excluded[0] && value <= excluded[1]) ||
-  (others !== undefined && others.has(value))
+  (others?.has(value) ?? false)
 
 export const usableScalar = (value: number, missing: ScalarNoData): boolean =>
   Number.isFinite(value) &&
