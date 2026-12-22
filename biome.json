@@ -29,6 +29,7 @@
       "!!tests/fixtures/scientific-ome-zarr/idr0101-13457537-v0.4",
       "!!src/scientific/formats/dicom/dictionary.generated.ts",
       "!!src/scientific/browser-reader-catalog.generated.ts",
+      "!!src/scientific/browser-reader-index.generated.ts",
       "!!scripts/dicom/ps3.6-2026c-registry.json"
     ]
   },

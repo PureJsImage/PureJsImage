@@ -343,7 +343,7 @@ encoded output and runtime overhead also contribute to peak memory.
 
 | Option | Inspection default | What it limits |
 | --- | --- | --- |
-| `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Large scientific sources use read budgets. |
+| `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Scientific arrays are read by region and use read budgets, whatever the size of the file. A larger gray or RGB TIFF is read in the same way. |
 | `maxPixels`, `maxDecodedBytes` | 268,435,456 pixels, 1 GiB | Ordinary source dimensions and decoded size. The streaming JPEG path keeps these limits. JPEG XL also checks its coefficient and filter storage against `maxDecodedBytes`. |
 | `maxWorkingBytes` | 512 MiB, up to 1 GiB | Other ordinary previews, including the JPEG XL display canvas, must fit this limit at a minimum of four bytes per pixel. That allows up to 134,217,728 pixels at four bytes each. Higher depths or PNG scanline filters can lower that number. This also bounds scientific display and extraction buffers. |
 | `maxMetadataBytes`, `maxMetadataReads` | 64 MiB, 16,384 reads | Opening a file and its companions. PTU indexes every record even for one point. |

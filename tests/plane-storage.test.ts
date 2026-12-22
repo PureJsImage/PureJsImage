@@ -127,8 +127,12 @@ describe('stated storage of a plane', () => {
       tiles: 9,
       same: true,
     })
-    // One row of this view takes a sample from every stored row.
-    expect(await dataset.storage?.plane(middlePlane(dataset, [y, x]).plane)).toBeUndefined()
+    // The stored rows are the columns of this view.
+    expect(await readStoredTiles(dataset, middlePlane(dataset, [y, x]))).toMatchObject({
+      tile: [1, 7],
+      tiles: 9,
+      same: true,
+    })
   })
 
   it.each(['grid-compressed.vti', 'lossless.nd2', 'joints.bif', 'mosaic.czi'])(
@@ -194,7 +198,12 @@ describe('decoders that only move down', () => {
       .withMetadata({ orientation })
       .toBuffer()
     await withInput(input, {}, async (session) => {
-      const settings = { platform: nodePlatform, file: 0, keyOf: () => 'photo', count: 1 }
+      const settings = {
+        platform: async () => nodePlatform,
+        file: 0,
+        keyOf: () => 'photo',
+        count: 1,
+      }
       const source = await openSource(session, {}, settings)
       const { image } = source.step(1)
       // A mirrored or turned photo is a view of the pixels as they are decoded.

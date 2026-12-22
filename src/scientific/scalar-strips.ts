@@ -46,10 +46,12 @@ const numericValues = (data: NumericArray) => {
   return data
 }
 
+const maxBandBytes = 8 * 1024 * 1024
+
 // Partial tiles arrive left to right, possibly split vertically across multiple reads.
 // Only release complete rows to statistics, display and derived datasets.
 async function* scalarStrips(
-  tiles: AsyncIterable<NumericTile>,
+  read: (region: Region) => AsyncIterable<NumericTile>,
   region: Region,
 ): AsyncGenerator<ScalarStrip> {
   const { x, width } = region
@@ -58,7 +60,8 @@ async function* scalarStrips(
   let scratch: Uint8Array | undefined
   let sampleType: NumericSampleType | undefined
   let stripHeight = 0
-  for await (const tile of tiles) {
+  let slab = 0
+  for await (const tile of read(region)) {
     try {
       validateNumericTile(tile)
       sampleType ??= tile.sampleType
@@ -78,19 +81,24 @@ async function* scalarStrips(
         y += tile.height
         continue
       }
+      const size = data.BYTES_PER_ELEMENT
+      const rows = Math.floor(maxBandBytes / (width * size))
+      if (!band && y === region.y && rows > 0 && tile.height > rows) {
+        slab = rows
+        break
+      }
       if (!band) {
         band = new TileBand(scratch)
         stripHeight = tile.height
         scratch = undefined
       }
-      const size = data.BYTES_PER_ELEMENT
       const block = {
         width: tile.width,
         height: tile.height,
         stride: tile.rowStrideElements * size,
         data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
       }
-      if (band.append(block, tile.x - x, tile.y - y, width * size, size, 8 * 1024 * 1024)) {
+      if (band.append(block, tile.x - x, tile.y - y, width * size, size, maxBandBytes)) {
         scratch = band.data
         const values = numericValues(nativeView(scratch, sampleType))
         // Preserve the reader's strip height so spectral math does not retain
@@ -113,6 +121,13 @@ async function* scalarStrips(
       tile.release()
     }
   }
+  if (slab) {
+    // Samples stored column by column come in tiles as high as the region. Ask for fewer rows.
+    const bottom = region.y + region.height
+    for (; y < bottom; y += slab)
+      yield* scalarStrips(read, { ...region, y, height: Math.min(slab, bottom - y) })
+    return
+  }
   if (band || y !== region.y + region.height)
     throw invalidInput('Scientific dataset emitted an incomplete plane')
 }
@@ -131,15 +146,19 @@ export function readScalarStrips(
     ...conversion,
     ...(evidence === undefined ? {} : { evidence }),
   })
-  return scalarStrips(source.readNumericTiles({ ...request, ...conversion }), request)
+  return scalarStrips(
+    ({ x, y, width, height }) =>
+      source.readNumericTiles({ ...request, ...conversion, x, y, width, height }),
+    request,
+  )
 }
 
 export function readLegacyScalarStrips(
   dataset: MultidimensionalRasterDataset,
   request: Readonly<RasterPlaneRequest>,
 ): AsyncIterable<ScalarStrip> {
-  async function* tiles() {
-    for await (const block of dataset.readPlane(request)) {
+  async function* tiles({ x, y, width, height }: Region) {
+    for await (const block of dataset.readPlane({ ...request, x, y, width, height })) {
       const type = block.format.sampleType
       yield rasterBlockToNumericTile(block, {
         ...(type === 'uint64' || type === 'int64' ? { targetSampleType: 'float64' } : {}),
@@ -147,7 +166,7 @@ export function readLegacyScalarStrips(
       })
     }
   }
-  return scalarStrips(tiles(), {
+  return scalarStrips(tiles, {
     x: request.x ?? 0,
     y: request.y ?? 0,
     width: request.width ?? dataset.sizeX,
