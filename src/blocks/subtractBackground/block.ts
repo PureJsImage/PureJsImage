@@ -10,7 +10,7 @@ export const subtractBackground = {
       minimum: 2,
       maximum: 8192,
       description:
-        'Side of the cells in full-resolution pixels. Use at least twice the width of an object. The cells are adjusted so that a whole number of them fits. The background is the median of 3 by 3 cells, joined with straight lines.',
+        'Side of the cells in full-resolution pixels. Use at least twice the width of an object. The cells are adjusted so that a whole number of them fits. The background is the median of 3 by 3 cells, joined with straight lines. Near the sides it follows the light less well, so use "surface" for a steady tilt.',
     },
     surface: {
       type: 'integer',

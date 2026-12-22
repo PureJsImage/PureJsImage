@@ -593,12 +593,37 @@ one job, so a guess has one right answer.
 | M3 | `project({ axis, method })`: maximum, minimum or mean over z or time | NumPy, exact |
 | M3 | `compare({ with })`. On labels it gives matched, missed and extra objects and F1 | scikit-image difference, similarity and label overlap |
 | M3 | `expect({ rows, marked })` | Always runs, whatever output is asked for. Fails with the report |
-| M6 | `merge`, `overlay`, `montage`, `text`, `scaleBar`, `rotate`, `flip`, `sharpen`, `matchColor` | One reference each, set before the block is written |
+| M6 | `flip({ direction })`: `'horizontal'` changes left and right, `'vertical'` top and bottom | Pillow `transpose`, exact. Objects have the same table before and after it |
+| M6 | `rotate({ degrees })`, clockwise. Other angles than multiples of 90 use bilinear samples on a larger canvas with missing corners. Masks and labels take the nearest pixel | Pillow `transpose`, exact. Other angles: SciPy `map_coordinates`, 1e-6 of the range for values, one level for colors, and the photo pipeline |
+| M6 | `sharpen({ sigma, amount })`: the image plus `amount` times its difference from a blurred copy | scikit-image `unsharp_mask` with a repeated edge, 1e-6 of the range. Colors: one level, also from `sharpen` in the photo pipeline |
+| M6 | `matchColor({ with })`: each channel gets the histogram of the same channel in `with` | scikit-image `match_histograms`, exact after rounding for 8 and 16 bits, 1e-4 of the range for other values |
+| M6 | `merge({ red, green, blue, cyan, magenta, yellow, gray, ranges })`: up to seven images as light of one color each. `ranges` has black and white for each, or percentiles 1 and 99 are used | NumPy: sum of `rescale_intensity` times the color, one level |
+| M6 | `overlay({ with, opacity, color, palette, range })`: a mask in `color`, objects in their own colors, or values in a palette, over this image | scikit-image `label2rgb` and NumPy blending, one level |
+| M6 | `montage({ images, columns, labels, gap, size, background })`: a list of images in rows. `size` is the longest side of each | Pillow `paste`, exact outside the labels |
+| M6 | `text({ text, position, size, color })` | matplotlib (Agg) draws the same strokes. Mean difference under one level, and every letter is looked at |
+| M6 | `scaleBar({ length, position, size, color })`. Without `length`, the longest 1, 2 or 5 times a power of ten that fits in a quarter of the width | Length in pixels from rasterio and tifffile pixel sizes, within half a pixel |
 
 `project` needs the whole axis, so `at` accepts `'all'`: `openImage(stack, { at: { z: 'all' } })`.
 `outline` gains `color` and `fill`. `statistics` passes its image through and adds a table.
-`objects` and `keep` give both a table and a label picture. M6 parameters are written down with
-their references before that milestone starts.
+`objects` and `keep` give both a table and a label picture.
+
+Rules for the M6 blocks:
+
+- **Positions.** After `flip` and after a turn by a multiple of 90, positions, axes and the table
+  still refer to the source, so `region` and `outline` keep working. After another angle they count
+  pixels of the turned picture. A table that was made before stays as it is.
+- **Pictures.** `merge`, `overlay`, `montage`, `text` and `scaleBar` give 8-bit colors. They draw a
+  map with north at the top, as a file is drawn. A table passes through them.
+- **Lists of images.** `merge` and `montage` name every image, also the one before the step. A step
+  whose image is not used is an error, because that is nearly always a mistake.
+- **Sizes of letters, lines and gaps** count pixels of the picture that the step gives. They are not
+  sizes of things in the image, so a smaller stored level does not make them unreadable. Without
+  `size` they follow the size of the picture.
+- **Smaller levels.** With `size`, `montage` reads an opened image from the smallest stored level
+  that has enough pixels, and names it in the report. A program among the images runs at the level
+  that it names, because another level would change its result.
+- **Clipping.** `merge` and `overlay` report the share of samples outside the range. Measured
+  ranges and lengths are saved as numbers in the program.
 
 Choices behind this list:
 
