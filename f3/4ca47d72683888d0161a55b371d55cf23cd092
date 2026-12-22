@@ -1,0 +1,29 @@
+src/codecs/png-animation-index.ts
+  s_2e5ebeda0985de::t_268fed79bb25a1 4,10-11,14,21,38,64,68-74,77,82-83,87
+src/codecs/png-chunks.ts
+  s_2e5ebeda0985de::t_1de9b4d53d1baa 1-26,62-252
+src/codecs/png-decode.ts
+  s_2e5ebeda0985de::t_4d5d6b44ac2e3a 12,27,31,705-706,708-709,1158,1181,1200
+src/codecs/png-metadata.ts
+  s_2e5ebeda0985de::t_f81f95f127eea1 10,28-34,52,59,227-234,238,241,275,277,298,300-301,327,332,423,425-426,432-436,441,448-450,505,525,546
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_1b424293b0bc8b 1091
+tests/png-chunks.test.ts
+  s_2e5ebeda0985de::t_fc4e5d3cfa9cac 109-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f34ca47d72683888d0161a55b371d55cf23cd092",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
