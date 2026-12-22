@@ -342,11 +342,12 @@ describe('view', () => {
   })
 
   it('refuses a view that does not fit before it decodes anything', async () => {
-    const data = await photo(1200, 900).png().toBuffer()
-    const select = { limits: { maxWorkingBytes: 5 * 2 ** 20 } }
+    const data = await photo(2400, 1800).png().toBuffer()
+    // The copies take 17 MiB. An eighth of the limit stays free, so 18 MiB are not enough.
+    const select = { limits: { maxWorkingBytes: 18 * 2 ** 20 } }
     const file = await OpenFile.open(fileInput(data, select))
     await expect(viewOf(file, { steps: [] }, {})).rejects.toThrow(
-      /needs \d+ MiB of memory.*Set "store" to "disk"/u,
+      /needs at least 19 MiB of memory, and 18 MiB are allowed\. Set "store" to "disk"/u,
     )
     expect(file.engine.work.pixels).toEqual({})
     expect(file.engine.memory.busy).toBe(0)

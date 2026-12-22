@@ -212,7 +212,8 @@ class LevelMaker {
       memory.reserve(bytes)
     } catch (error) {
       if (!(error instanceof ImageError)) throw error
-      throw tooLarge(bytes, memory.limit - memory.busy, this.#store)
+      // The engine keeps an eighth of its limit free.
+      throw tooLarge(((memory.busy + bytes) * 8) / 7, memory.limit, this.#store)
     }
     this.memoryBytes += bytes
     this.onClose(async () => memory.release(bytes))
@@ -453,12 +454,12 @@ function cutRows({ rows, orientation, source }: Rows, shown: Step, part: Area): 
 }
 
 /** Why a view must not start, and what helps. */
-export function tooLarge(bytes: number, room: number, store: 'memory' | 'disk') {
+export function tooLarge(bytes: number, limit: number, store: 'memory' | 'disk') {
   const help =
     store === 'disk'
       ? 'Temporary storage is not available here. A browser offers it to workers only.'
       : 'Set "store" to "disk" to keep smaller copies of the image in a temporary file.'
   return limitExceeded(
-    `This view needs ${Math.ceil(bytes / mib)} MiB of memory, and ${Math.floor(room / mib)} MiB are left. ${help} You can also open a region, or raise maxWorkingBytes in "limits".`,
+    `This view needs at least ${Math.ceil(bytes / mib)} MiB of memory, and ${Math.floor(limit / mib)} MiB are allowed. ${help} You can also open a region, or raise maxWorkingBytes in "limits".`,
   )
 }
