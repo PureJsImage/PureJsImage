@@ -417,6 +417,7 @@ const installedBytes = (entry: (typeof packageMetrics.targets)[number]): number 
             For browser downloads, compare gzip or Brotli sizes. For a server deployment, check
             installed size after npm unpacks the package. We used the same esbuild settings for
             all minified JavaScript. Native and WASM payloads are separate from JavaScript wrappers.
+            The PureJsImage sizes leave out the code that <code>inspect()</code> loads on its first call.
           </p>
         </div>
         <h3>How much code does each import add?</h3>
