@@ -10,6 +10,7 @@ import type {
 } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
+import type { ResizeOptions } from '../pipeline.ts'
 import type {
   ScientificAxisCoordinates,
   ScientificAxisDescriptor,
@@ -62,9 +63,26 @@ export interface Step {
   readonly table?: EngineValue<Table>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
+  /** `source` at the size of this step. Set by a step that changes the size. */
+  readonly source?: Step
+  /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
+  readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
   readonly automatic: readonly Automatic[]
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
+}
+
+/** A size, and what `resize()` needs to make it. */
+export interface SmallerSize {
+  readonly width: number
+  readonly height: number
+  readonly resize: ResizeOptions
+}
+
+/** A smaller photo as a source of its own. */
+export type SmallerPhoto = Pick<EngineImage, 'type' | 'kind' | 'tile' | 'forward' | 'compute'> & {
+  readonly components: readonly Component[]
+  readonly ranges: readonly Range[]
 }
 
 /** The place of a step in its program. */
@@ -223,7 +241,7 @@ function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) 
 
 /** Keep a rectangle, given in pixels of this step. No samples are copied. */
 export function cut(context: Context, step: Step, key: string, area: Area): Step {
-  const { image, layout, table: _table, objects: _objects, ...rest } = step
+  const { image, layout, smaller, table: _table, objects: _objects, ...rest } = step
   const { x, y, width, height } = area
   if (x === 0 && y === 0 && width === image.width && height === image.height) return step
   const { tile: _tile, forward: _forward, scratch: _scratch, place, ...shape } = image
@@ -251,18 +269,27 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
       y: layout.y + y,
       axes: [cutAxis(across, x, width), cutAxis(down, y, height)],
     },
+    ...(smaller
+      ? { smaller: (size, part) => smaller(size, { ...part, x: part.x + x, y: part.y + y }) }
+      : {}),
   }
 }
 
+/** True when one pixel of a step is one full-resolution pixel. */
+export const isExact = ({ layout }: Step) => layout.scaleX === 1 && layout.scaleY === 1
+
+// A scale such as 1003 / 700 is rounded. A border on a pixel must not take in the next one.
+const near = 1e-6
+
 /** A rectangle of a step as whole full-resolution pixels of the source. */
 export function sourceArea({ x: left, y: top, scaleX, scaleY }: Layout, area: Area): Area {
-  const x = Math.floor((left + area.x) * scaleX)
-  const y = Math.floor((top + area.y) * scaleY)
+  const x = Math.floor((left + area.x) * scaleX + near)
+  const y = Math.floor((top + area.y) * scaleY + near)
   return {
     x,
     y,
-    width: Math.ceil((left + area.x + area.width) * scaleX) - x,
-    height: Math.ceil((top + area.y + area.height) * scaleY) - y,
+    width: Math.ceil((left + area.x + area.width) * scaleX - near) - x,
+    height: Math.ceil((top + area.y + area.height) * scaleY - near) - y,
   }
 }
 
@@ -283,7 +310,7 @@ export function oneComponent(
   component: Component,
   range?: Range,
 ): Step {
-  const { ranges: _ranges, table: _table, objects: _objects, ...rest } = input
+  const { ranges: _ranges, table: _table, objects: _objects, smaller: _smaller, ...rest } = input
   return { ...rest, image, components: [component], ...(range ? { ranges: [range] } : {}) }
 }
 

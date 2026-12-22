@@ -13,13 +13,24 @@ import { gray } from './gray/block.ts'
 import { objects } from './objects/block.ts'
 import { outline } from './outline/block.ts'
 import { region } from './region/block.ts'
+import { resize } from './resize/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
 import { threshold } from './threshold/block.ts'
 
 /** The blocks of the new engine. One folder each. */
 export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
-  Object.entries({ region, component, gray, blur, threshold, objects, statistics, outline }),
+  Object.entries({
+    region,
+    component,
+    resize,
+    gray,
+    blur,
+    threshold,
+    objects,
+    statistics,
+    outline,
+  }),
 )
 
 /** A checked step with its defaults filled in. */
@@ -90,7 +101,8 @@ export function checkProgram(steps: unknown): readonly ProgramStep[] {
       throw invalidInput(
         `${block} needs ${definition.accepts.map((item) => kindNames[item]).join(' or ')}, and the step before it gives ${kindNames[kind]}. Use threshold first.`,
       )
-    if (definition.gives !== 'same') kind = definition.gives
+    if (definition.gives === 'smaller') kind = kind === 'mask' ? 'values' : kind
+    else if (definition.gives !== 'same') kind = definition.gives
     if (typeof values.on === 'string' && !names.has(values.on))
       throw invalidInput(
         `There is no earlier image named "${values.on}". Available images: ${[...names].join(', ')}.`,

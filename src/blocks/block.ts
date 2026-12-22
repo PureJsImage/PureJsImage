@@ -21,8 +21,11 @@ export interface BlockDefinition {
   readonly optional?: readonly string[]
   /** Kinds of image that the block takes. */
   readonly accepts: readonly ImageKind[]
-  /** What it gives. `same` passes the kind of its input on. */
-  readonly gives: ImageKind | 'same'
+  /**
+   * What it gives. `same` passes the kind of its input on. `smaller` does too, but a mask becomes
+   * the share of marked pixels, which are values.
+   */
+  readonly gives: ImageKind | 'same' | 'smaller'
   /** True when the block adds a table. */
   readonly table?: boolean
   /** Names of the same thing in other tools. */

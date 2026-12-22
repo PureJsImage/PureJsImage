@@ -12,13 +12,14 @@ export function regionArea({ image, layout }: Step, { x, y, width, height }: Are
     throw invalidInput(
       `The region is outside the image. Here x runs from ${cover.x} to ${right} and y from ${cover.y} to ${bottom}, in full-resolution pixels.`,
     )
-  const left = Math.max(0, Math.floor(x / layout.scaleX) - layout.x)
-  const top = Math.max(0, Math.floor(y / layout.scaleY) - layout.y)
+  // After a resize, the first pixel can start between two pixels of the source.
+  const left = Math.max(0, Math.floor(x / layout.scaleX - layout.x))
+  const top = Math.max(0, Math.floor(y / layout.scaleY - layout.y))
   return {
     x: left,
     y: top,
-    width: Math.min(image.width, Math.ceil((x + width) / layout.scaleX) - layout.x) - left,
-    height: Math.min(image.height, Math.ceil((y + height) / layout.scaleY) - layout.y) - top,
+    width: Math.min(image.width, Math.ceil((x + width) / layout.scaleX - layout.x)) - left,
+    height: Math.min(image.height, Math.ceil((y + height) / layout.scaleY - layout.y)) - top,
   }
 }
 
