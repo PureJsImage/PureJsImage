@@ -406,6 +406,8 @@ try {
     'dist/inspect/node.js',
     'dist/blocks/index.js',
     'dist/blocks/node.js',
+    'dist/convert/index.js',
+    'dist/convert/node.js',
     'dist/inspect/geo.generated.js',
     'dist/analysis/measurements/index.js',
     'dist/analysis/registered/index.js',
@@ -437,6 +439,7 @@ try {
     './inspect/node',
     './blocks',
     './blocks/node',
+    './convert',
     './analysis/measurements',
     './analysis/measurements/registered',
     './analysis/measurements/node',
@@ -782,6 +785,8 @@ export { inspect as inspectPath } from 'purejsimage/inspect/node'
 import { defineBlock, describeBlocks, open, run, StepError } from 'purejsimage/blocks'
 import type { Chain, FileResult, Program, Step, Table, TableRow } from 'purejsimage/blocks'
 export { open as openBlocksPath, run as runBlocksPath } from 'purejsimage/blocks/node'
+import { ChoiceError, convert, convertMany, explainConvert } from 'purejsimage/convert'
+import type { ConvertFacts, ConvertPlan, ConvertRecipe, ConvertResult } from 'purejsimage/convert'
 export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
 export { coordinateFrame, planRegisteredSpectrum, fitRegistration, planPatches, readPatches, collectPredictions, readMeasurementZip, writeMeasurementZip } from 'purejsimage/analysis/measurements/registered'
 export type { MeasurementPlan, MeasurementRequest, MeasurementSession } from 'purejsimage/analysis/measurements'
@@ -850,6 +855,18 @@ export const wrongBlockUse = async (file: File) => {
   const step: Step = { sharpen: { sigma: 1 } }
   return step
 }
+export const smallPhoto: ConvertRecipe = { accept: ['png', 'jpeg'], width: 1024, maxBytes: 100_000 }
+export const convertPhotos = async (file: File) => {
+  const one: ConvertResult = await convert(file, smallPhoto)
+  const plan: ConvertPlan = await explainConvert(file, smallPhoto)
+  const { small } = await convertMany(file, { small: { format: 'webp', width: 200 } })
+  // @ts-expect-error There is no such format.
+  await convert(file, { format: 'jpg' })
+  return [one.bytes, plan.recipe, small.changes] as const
+}
+export const nextRecipe = (error: unknown): ConvertRecipe | undefined =>
+  error instanceof ChoiceError ? error.suggested : undefined
+export const sameFacts = (facts: ConvertFacts) => facts.recipe
 export const failedStep = (error: unknown) => (error instanceof StepError ? error.step : undefined)
 
 const nodeOptions: NodeImageLibraryOptions = { temporaryFiles: true }

@@ -15,6 +15,17 @@ const exampleInput = '--reader wdf --input raman.wdf'
 const selectionFlags =
   '[--reader ID] [--dataset N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N] [--frame N] [--limits FILE]'
 const usage = {
+  convert: {
+    commands: [
+      'convert INPUT OUTPUT [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N] [--axes X,Y] [--at AXIS=N] [--channel N] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
+    ],
+    examples: [
+      'purejsimage convert photo.jpg photo.webp --width 1024 --max-bytes 100000',
+      'purejsimage convert screenshot.png small.jpg --max-pixels 1200000 --max-base64-bytes 400000',
+    ],
+    result:
+      'Write one new file and print what it no longer carries. The format comes from the output name. A size limit is never exceeded. When the file holds several images, exit code 2 comes with the choices and a suggested recipe.',
+  },
   scan: {
     commands: [
       'scan DIRECTORY [--strict] [--limits LIMITS.json]',
@@ -120,7 +131,14 @@ function help(action?: keyof typeof usage) {
     inspectionDefaults: inspectionLimits(undefined),
     output:
       'Read one JSON result on stdout. Errors use JSON on stderr. A comparison that differs returns verified=false on stdout.',
-    exitCodes: { success: 0, errorOrMismatch: 1, inspectionNeedsAttention: 2, cancelled: 130 },
+    exitCodes: {
+      success: 0,
+      errorOrMismatch: 1,
+      inspectionNeedsAttention: 2,
+      choiceNeeded: 2,
+      expectFailed: 3,
+      cancelled: 130,
+    },
   }
 }
 
@@ -166,6 +184,10 @@ async function command(args: string[], signal: AbortSignal) {
     if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
     return (await import('../../inspect/scan-cli.ts')).scanCommand(args.slice(1), signal)
   }
+  if (first === 'convert') {
+    if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
+    return (await import('../../convert/cli.ts')).convertCommand(args.slice(1), signal)
+  }
   if (first === 'preview' || first === 'extract') {
     if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
     return (await import('../../inspect/action-cli.ts')).selectionCommand(
@@ -182,7 +204,9 @@ async function command(args: string[], signal: AbortSignal) {
     (positionals.length !== 1 && !(action === 'inspect' && positionals.length === 2)) ||
     (action !== 'inspect' && action !== 'plan' && action !== 'run' && action !== 'verify')
   )
-    throw invalidInput('Choose inspect, preview, extract, scan, plan, run or verify. Use --help.')
+    throw invalidInput(
+      'Choose convert, inspect, preview, extract, scan, plan, run or verify. Use --help.',
+    )
   if (values.help) {
     if (args.length !== 2) throw invalidInput('Use COMMAND --help without other flags.')
     return help(action)
@@ -325,7 +349,7 @@ try {
   }
 } catch (error) {
   const aborted = cancellation.signal.aborted
-  const code = aborted ? 'ABORTED' : error instanceof ImageError ? error.code : 'IO_ERROR'
+  const code: string = aborted ? 'ABORTED' : error instanceof ImageError ? error.code : 'IO_ERROR'
   const message = aborted
     ? 'Measurement cancelled'
     : error instanceof ImageError
@@ -336,7 +360,8 @@ try {
   process.stderr.write(
     `${JSON.stringify({ schemaVersion: 1, error: { code, message: message.slice(0, 512) } })}\n`,
   )
-  process.exitCode = aborted ? 130 : 1
+  // A step that checks a result failed, so no file was written.
+  process.exitCode = aborted ? 130 : code === 'EXPECT_FAILED' ? 3 : 1
 } finally {
   process.off('SIGINT', stop)
   process.off('SIGTERM', stop)

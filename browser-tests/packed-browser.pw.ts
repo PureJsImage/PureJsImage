@@ -11,6 +11,7 @@ type PackedBrowser = {
   browser: typeof import('purejsimage/browser')
   inspector: typeof import('purejsimage/inspect')
   blocks: typeof import('purejsimage/blocks')
+  convert: typeof import('purejsimage/convert')
   measurements: typeof import('purejsimage/analysis/measurements')
   scientific: typeof import('purejsimage/scientific/browser')
   png: typeof import('purejsimage/codecs/png')
@@ -73,6 +74,7 @@ test('installed browser imports are inert and work without the measurement CLI',
       const preview = await api.inspector.preview(file, { channel: 2 })
       const chain = (await api.blocks.open(file, { channel: 2 })).statistics()
       const statistics = (await chain.table()).row(0)
+      const converted = await api.convert.convert(png, { format: 'webp', lossless: true })
       const { primary } = api.scientific.createScientificFileContext(file)
       const session = await api.measurements.openMeasurement({
         kind: 'wdf',
@@ -88,6 +90,7 @@ test('installed browser imports are inert and work without the measurement CLI',
           native: [point.value, point.valid, point.selection.fixed[0]?.coordinate],
           statistics: [statistics.width, statistics.height, statistics.count],
           display: [preview.width, preview.height, preview.selection?.fixed[0]?.index],
+          converted: [converted.mimeType, converted.width, converted.height],
           signature: Array.from(png.subarray(0, 8)),
           ratios: Array.from(run.values.slice(-4)),
           accesses,
@@ -104,6 +107,7 @@ test('installed browser imports are inert and work without the measurement CLI',
     native: [25, true, 575],
     statistics: [3, 2, 6],
     display: [3, 2, 2],
+    converted: ['image/webp', 1, 1],
     signature: [137, 80, 78, 71, 13, 10, 26, 10],
     ratios: [3, 3, 3, 3],
     accesses: [],
