@@ -256,3 +256,34 @@ it('reads adjacent JPEG regions and a smaller level without mixing rows', async 
     expect([block.width, block.height, block.data[0], block.data.at(-1)]).toEqual([160, 32, 0, 192])
   }
 })
+
+it('reads Group 3 fax rows with and without line markers', async () => {
+  // White run of two (0111). The second stream prefixes it with the 12-bit EOL.
+  for (const bytes of ['\x70', '\0\x17']) {
+    const fax = gray(
+      bytes,
+      '/BitsPerComponent 1/Filter/CCITTFaxDecode/DecodeParms<</K 0/Columns 2/Rows 1>>',
+    )
+    expect(await samples(pdf(draw, fax))).toEqual(Array(6).fill(255))
+  }
+})
+
+it('converts calibrated colors and solid inks and rejects an invalid white point', async () => {
+  const colors = (space: string, bytes: string) =>
+    samples(pdf(draw, gray(bytes, `/ColorSpace ${space}`)))
+  const white = '/WhitePoint[.9505 1 1.089]'
+  expect(await colors(`[/CalGray <<${white}>>]`, '\0\xff')).toEqual(blackWhite)
+  // These RGB and CMYK samples match the RGB output of pdfimages -png.
+  expect(await colors(`[/CalRGB <<${white}>>]`, '\xff\0\x10\xff\0\x10')).toEqual([
+    255, 0, 98, 255, 0, 98,
+  ])
+  expect(await colors('/DeviceCMYK', '\0\x80\xff\x20\x80\0\xff\x80')).toEqual([
+    219, 119, 16, 70, 113, 20,
+  ])
+  const lab = await colors(`[/Lab <<${white}>>]`, '\0\x80\x80\xff\x80\x80')
+  expect(lab.slice(0, 3).every((n) => n <= 2)).toBe(true)
+  expect(lab.slice(3).every((n) => n >= 254)).toBe(true)
+  await expect(colors('[/CalGray <</WhitePoint[0 1 0]>>]', '\0\xff')).rejects.toBeInstanceOf(
+    ImageError,
+  )
+})
