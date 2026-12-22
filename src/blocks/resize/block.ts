@@ -19,7 +19,7 @@ export const resize = {
         'Border of contain around colors, such as "#ffffff", which is the default. Around measured values the border is missing.',
     },
   },
-  either: ['width', 'height'],
+  some: ['width', 'height'],
   optional: ['width', 'height', 'background'],
   accepts: everyKind,
   gives: 'smaller',

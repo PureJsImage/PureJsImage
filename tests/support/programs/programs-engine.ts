@@ -8,16 +8,25 @@ import { Table } from '../../../src/blocks/table.ts'
 import { browserPlatform } from '../../../src/browser-platform.ts'
 import type { Work } from '../../../src/engine/plan.ts'
 import { localInput } from '../../../src/inspect/node-input.ts'
+import type { SelectionOptions } from '../../../src/inspect/selection.ts'
 import { inspectionInput } from '../../../src/inspect/source.ts'
 import { nodePlatform } from '../../../src/node-platform.ts'
-import type { Answer, Engine, Pixels } from './engine.ts'
+import type { Answer, Engine, Pixels, TestInput } from './engine.ts'
 
-/** A number or a word is described as a number. The checks write the words themselves. */
-const plain = (field: Parameter): BlockParameter =>
-  'anyOf' in field ? { type: 'number', description: field.description ?? '' } : field
+/**
+ * A rule or an object is described as a number, and other images and ranges as text. `special` in
+ * random.ts writes the values of those.
+ */
+function plain(field: Parameter): BlockParameter {
+  const text = { description: field.description ?? '' }
+  if ('anyOf' in field || field.type === 'object') return { type: 'number', ...text }
+  if (field.type === 'image' || field.type === 'images' || field.type === 'span')
+    return { type: 'string', ...text }
+  return field
+}
 
 function description([name, definition]: [string, BlockDefinition]): BlockDescription {
-  const { purpose, parameters, choose = [], optional = [], example, table } = definition
+  const { purpose, parameters, choose = [], some = [], optional = [], example, table } = definition
   const properties = Object.fromEntries(
     Object.entries(parameters).map(([key, field]) => [key, plain(field)]),
   )
@@ -32,11 +41,16 @@ function description([name, definition]: [string, BlockDefinition]): BlockDescri
       properties,
       required: Object.entries(properties)
         .filter(
-          ([key, field]) => field.default === undefined && ![...choose, ...optional].includes(key),
+          ([key, field]) =>
+            field.default === undefined && ![...choose, ...some, ...optional].includes(key),
         )
         .map(([key]) => key),
       additionalProperties: false,
       ...(choose.length ? { oneOf: choose.map((key) => ({ required: [key] })) } : {}),
+      // One of them, or all.
+      ...(some.length
+        ? { oneOf: [...some.map((key) => ({ required: [key] })), { required: some }] }
+        : {}),
     },
     example,
   }
@@ -75,7 +89,7 @@ export function programsEngine(): Engine {
     rules: 'programs',
     blocks: [...blocks].map(description),
     check: (steps) => void checkProgram(steps),
-    async run({ data, name, companions }, requests, { tile, maxWorkingBytes } = {}) {
+    async run({ data, name, companions, inputs }, requests, { tile, maxWorkingBytes } = {}) {
       const [first] = requests
       if (!first) throw Error('Ask for at least one result')
       const { open } = first
@@ -87,14 +101,30 @@ export function programsEngine(): Engine {
         ...(typeof data === 'string' ? {} : { name }),
         ...(companions ? { companions } : {}),
       }
+      const opener =
+        ({ data }: TestInput) =>
+        (options: SelectionOptions) =>
+          typeof data === 'string' ? localInput(data, options) : inspectionInput(data, options)
+      const files = new Map(
+        Array.from(inputs ?? [], ([key, file]) => [
+          key,
+          {
+            resolve: opener(file),
+            select: typeof file.data === 'string' ? {} : { name: file.name },
+          },
+        ]),
+      )
       const { answers, cost } = await runTogether(
         {
           select,
           platform: async () => (typeof data === 'string' ? nodePlatform : browserPlatform),
-          resolve: (options) =>
-            typeof data === 'string' ? localInput(data, options) : inspectionInput(data, options),
+          resolve: opener({ data, name }),
         },
-        requests.map(({ steps, want }) => ({ steps: checkProgram(steps), want: { kind: want } })),
+        requests.map(({ steps, want }) => ({
+          steps: checkProgram(steps),
+          inputs: files,
+          want: { kind: want },
+        })),
         tile === undefined ? {} : { size: tile },
       )
       return {

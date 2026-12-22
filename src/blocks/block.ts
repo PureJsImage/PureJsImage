@@ -3,12 +3,52 @@ import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { BlockParameter } from './definitions.ts'
 import type { Connect } from './step.ts'
 
-/** A number, or a word that stands for a number found in the image. */
-export interface NumberOrWord {
+type NumberField = Extract<BlockParameter, { readonly type: 'number' | 'integer' }>
+
+/** A few numbers with names, such as `{ min: 50 }`. */
+export interface NumbersParameter {
+  readonly type: 'object'
   readonly description?: string
-  readonly anyOf: readonly [{ readonly type: 'number' }, { readonly enum: readonly string[] }]
+  readonly properties: Readonly<Record<string, NumberField>>
+  readonly required?: readonly string[]
+  readonly minProperties?: 1
+  readonly additionalProperties: false
 }
-export type Parameter = BlockParameter | NumberOrWord
+
+/** A number, or a rule that finds the number in the image. */
+export interface NumberOrRule {
+  readonly type?: undefined
+  readonly description?: string
+  readonly anyOf: readonly [
+    { readonly type: 'number' },
+    { readonly enum: readonly string[] },
+    NumbersParameter,
+  ]
+}
+/** Another image: the name of an earlier step, or a program of its own, `{ open?, steps? }`. */
+export interface ImageParameter {
+  readonly description?: string
+  readonly type: 'image'
+  /** Kinds that fit. Every kind when it is left out. */
+  readonly accepts?: readonly ImageKind[]
+}
+/** Several other images. Each one has a name that the block uses. */
+export interface ImagesParameter {
+  readonly description?: string
+  readonly type: 'images'
+}
+/** `{ min, max }`. One of the two may be left out. */
+export interface SpanParameter {
+  readonly description?: string
+  readonly type: 'span'
+}
+export type Parameter =
+  | BlockParameter
+  | NumberOrRule
+  | NumbersParameter
+  | ImageParameter
+  | ImagesParameter
+  | SpanParameter
 
 /** What a block is called, takes and gives. This part is always loaded, so it holds no loops. */
 export interface BlockDefinition {
@@ -17,8 +57,10 @@ export interface BlockDefinition {
   readonly parameters: Readonly<Record<string, Parameter>>
   /** Exactly one of these parameters is required. */
   readonly choose?: readonly string[]
-  /** At least one of these `optional` parameters is required. */
-  readonly either?: readonly string[]
+  /** At least one of these parameters is required. */
+  readonly some?: readonly string[]
+  /** Values that people try and that have no single meaning, with what to use in their place. */
+  readonly refused?: Readonly<Record<string, string>>
   /** These parameters may be left out, although they have no default. */
   readonly optional?: readonly string[]
   /** Kinds of image that the block takes. */
@@ -30,6 +72,8 @@ export interface BlockDefinition {
   readonly gives: ImageKind | 'same' | 'smaller'
   /** True when the block adds a table. */
   readonly table?: boolean
+  /** True for the block that takes every plane of an axis, opened with `at: { z: 'all' }`. */
+  readonly planes?: boolean
   /** Names of the same thing in other tools. */
   readonly otherNames: readonly string[]
   readonly example: readonly OperationJsonObject[]

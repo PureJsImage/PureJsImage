@@ -5,12 +5,21 @@ import {
   type OperationJsonObject,
   type OperationJsonValue,
 } from '../operations/descriptor.ts'
-import type { BlockDefinition, Parameter } from './block.ts'
+import type {
+  BlockDefinition,
+  ImageParameter,
+  ImagesParameter,
+  NumbersParameter,
+  Parameter,
+} from './block.ts'
 import { blur } from './blur/block.ts'
+import { calculate } from './calculate/block.ts'
 import { component } from './component/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { gray } from './gray/block.ts'
+import { median } from './median/block.ts'
 import { objects } from './objects/block.ts'
+import { checkOther, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
 import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
@@ -26,6 +35,8 @@ export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
     resize,
     gray,
     blur,
+    median,
+    calculate,
     threshold,
     objects,
     statistics,
@@ -39,50 +50,137 @@ export interface ProgramStep {
   readonly definition: BlockDefinition
   readonly values: OperationJsonObject
   readonly name?: string
+  /** The other images that the step uses. `values` holds them as they are saved. */
+  readonly others?: readonly Other[]
 }
 
-function checkValue(key: string, field: Parameter, value: OperationJsonValue | undefined) {
+const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isSpan = (value: OperationJsonValue | undefined) => {
+  if (!isObject(value)) return false
+  const { min, max, ...rest } = value
+  const number = (item: OperationJsonValue | undefined) =>
+    item === undefined || typeof item === 'number'
+  const given = typeof min === 'number' || typeof max === 'number'
+  const ordered = typeof min !== 'number' || typeof max !== 'number' || min <= max
+  return !Object.keys(rest).length && given && number(min) && number(max) && ordered
+}
+
+const example = ({ properties }: NumbersParameter) =>
+  `{ ${Object.keys(properties)[0]}: ${Object.values(properties)[0]?.enum?.[0] ?? 3} }`
+
+type PlainParameter = Exclude<Parameter, ImageParameter | ImagesParameter>
+
+/** Say what is wrong with a value, or nothing. */
+function problem(field: PlainParameter, value: OperationJsonValue | undefined): string | undefined {
+  if (field.type === 'span')
+    return isSpan(value) ? undefined : 'Set it to { "min": 40, "max": 80 } or to one of the two.'
   if ('anyOf' in field) {
-    const [number, { enum: words }] = field.anyOf
-    if (typeof value === 'string' ? words.includes(value) : accepts(number, value)) return
-    throw invalidInput(
-      `Invalid "${key}". Set it to a number${words.map((word) => ` or '${word}'`).join('')}.`,
-    )
+    const [number, { enum: words }, rule] = field.anyOf
+    if (typeof value === 'string' && words.includes(value)) return
+    if (typeof value === 'number' && accepts(number, value)) return
+    if (isObject(value) && !problem(rule, value)) return
+    return `Set it to a number, ${words.map((word) => `'${word}'`).join(', ')} or ${example(rule)}.`
   }
-  if (!accepts(field, value))
-    throw invalidInput(
-      `${value === undefined ? 'Missing' : 'Invalid'} "${key}". Set it to ${expected(field)}.`,
-    )
+  if (field.type !== 'object')
+    return accepts(field, value) ? undefined : `Set it to ${expected(field)}.`
+  const { properties, required = [], minProperties } = field
+  const names = Object.keys(properties)
+  const text = `Set it to an object with ${names.join(minProperties ? ' or ' : ' and ')}, such as ${example(field)}.`
+  if (!isObject(value)) return text
+  const keys = Object.keys(value)
+  if (keys.some((key) => !names.includes(key)) || required.some((key) => !keys.includes(key)))
+    return text
+  if (minProperties && !keys.length) return text
+  for (const [key, number] of Object.entries(properties))
+    if (keys.includes(key) && !accepts(number, value[key]))
+      return `Set "${key}" to ${expected(number)}.`
+  return
 }
 
-function resolve(definition: BlockDefinition, raw: OperationJsonObject) {
-  const { parameters, choose = [], either = [], optional = [] } = definition
+function checkValue(
+  { refused }: BlockDefinition,
+  key: string,
+  field: PlainParameter,
+  value: OperationJsonValue | undefined,
+) {
+  const wrong = problem(field, value)
+  if (!wrong) return
+  const known = typeof value === 'string' && Object.hasOwn(refused ?? {}, value) && refused?.[value]
+  throw invalidInput(known || `${value === undefined ? 'Missing' : 'Invalid'} "${key}". ${wrong}`)
+}
+
+/** Names that a formula can use, and `image` is taken. */
+const formulaName = /^(?!image$)[A-Za-z_][A-Za-z0-9_]{0,63}$/u
+
+function resolve(
+  definition: BlockDefinition,
+  raw: OperationJsonObject,
+  checkImage: (field: ImageParameter, other: Other) => void,
+) {
+  const { parameters, choose = [], some = [], optional = [] } = definition
   checkKeys(raw, Object.keys(parameters), 'parameter')
   if (choose.length && choose.filter((key) => Object.hasOwn(raw, key)).length !== 1)
     throw invalidInput(`Set exactly one of ${choose.join(' or ')}.`)
-  if (either.length && !either.some((key) => Object.hasOwn(raw, key)))
-    throw invalidInput(`Set ${either.map((key) => `"${key}"`).join(' or ')}, or both.`)
+  if (some.length && !some.some((key) => Object.hasOwn(raw, key)))
+    throw invalidInput(`Set ${some.map((key) => `"${key}"`).join(' or ')}, or both.`)
   const values: Record<string, OperationJsonValue> = { ...raw }
+  const others: Other[] = []
+  /** Check a second image and give back how it is saved. */
+  const image = (field: ImageParameter, path: readonly string[], value?: OperationJsonValue) => {
+    const id = path.at(-1) ?? ''
+    const { other, saved } = checkOther(id, path, value, checkNested)
+    checkImage(field, other)
+    others.push(other)
+    return saved
+  }
   for (const [key, field] of Object.entries(parameters)) {
     if (!Object.hasOwn(raw, key)) {
-      if ([...choose, ...optional].includes(key)) continue
+      if ([...choose, ...some, ...optional].includes(key)) continue
       if ('default' in field && field.default !== undefined) values[key] = field.default
     }
-    checkValue(key, field, values[key])
+    const value = values[key]
+    if (field.type === 'image') values[key] = image(field, [key], value)
+    else if (field.type === 'images') {
+      if (!isObject(value)) throw invalidInput(`Set "${key}" to an object of named images.`)
+      const saved: Record<string, OperationJsonValue> = {}
+      for (const [name, item] of Object.entries(value)) {
+        if (!formulaName.test(name))
+          throw invalidInput(
+            `A formula cannot use the name "${name}". Use letters, digits and _, and not "image", which is the present image.`,
+          )
+        saved[name] = image({ type: 'image' }, [key, name], item)
+      }
+      values[key] = saved
+    } else checkValue(definition, key, field, value)
   }
-  return Object.freeze(values)
+  return { values: Object.freeze(values), others }
 }
 
 const maximumSteps = 64
+
+/** The kind after a step, when the text of the program says it. */
+function kindAfter({ gives }: BlockDefinition, kind?: ImageKind) {
+  if (gives === 'smaller') return kind === 'mask' ? 'values' : kind
+  return gives === 'same' ? kind : gives
+}
+
+/** The kind that a second image has at its end. */
+const lastKind = ({ open, steps }: OtherProgram) =>
+  steps.reduce((kind, { definition }) => kindAfter(definition, kind), open?.kind)
+
+/** Check the steps of a second image. They count their own steps and have their own names. */
+const checkNested = (steps: OperationJsonValue) => checkProgram(steps)
 
 /** Check a whole program from its text alone. Nothing is opened or read. */
 export function checkProgram(steps: unknown): readonly ProgramStep[] {
   if (!Array.isArray(steps)) throw invalidInput('Set "steps" to an array of steps.')
   if (steps.length > maximumSteps) throw invalidInput(`Use at most ${maximumSteps} steps.`)
   const available = `Available blocks: ${[...blocks.keys()].join(', ')}.`
-  const names = new Set(['source'])
   // Not known for the source until its headers are read.
   let kind: ImageKind | undefined
+  const names = new Map<string, ImageKind | undefined>([['source', kind]])
 
   function check(raw: unknown, found: (block: string) => void): ProgramStep {
     const { name, ...rest } = normalizeOperationJsonObject(raw)
@@ -98,24 +196,32 @@ export function checkProgram(steps: unknown): readonly ProgramStep[] {
         `There is no block "${block}".${meant ? ` Use "${meant}".` : ''} ${available}`,
       )
     }
-    const values = resolve(definition, normalizeOperationJsonObject(rest[block]))
+    const listed = () => `Available images: ${[...names.keys()].join(', ')}.`
+    const raws = normalizeOperationJsonObject(rest[block])
+    const { values, others } = resolve(definition, raws, ({ accepts }, { id, image }) => {
+      if (typeof image === 'string' && !names.has(image))
+        throw invalidInput(`There is no earlier image named "${image}". ${listed()}`)
+      const gives = typeof image === 'string' ? names.get(image) : lastKind(image)
+      if (gives && accepts && !accepts.includes(gives))
+        throw invalidInput(
+          `"${id}" needs ${accepts.map((item) => kindNames[item]).join(' or ')}, and that image holds ${kindNames[gives]}. Use threshold first.`,
+        )
+    })
     if (kind && !definition.accepts.includes(kind))
       throw invalidInput(
         `${block} needs ${definition.accepts.map((item) => kindNames[item]).join(' or ')}, and the step before it gives ${kindNames[kind]}. Use threshold first.`,
       )
-    if (definition.gives === 'smaller') kind = kind === 'mask' ? 'values' : kind
-    else if (definition.gives !== 'same') kind = definition.gives
+    kind = kindAfter(definition, kind)
     if (typeof values.on === 'string' && !names.has(values.on))
-      throw invalidInput(
-        `There is no earlier image named "${values.on}". Available images: ${[...names].join(', ')}.`,
-      )
-    if (name === undefined) return { block, definition, values }
+      throw invalidInput(`There is no earlier image named "${values.on}". ${listed()}`)
+    const step = { block, definition, values, ...(others.length ? { others } : {}) }
+    if (name === undefined) return step
     if (typeof name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,63}$/u.test(name))
       throw invalidInput('Name a step with up to 64 letters, digits, spaces, dots or dashes.')
     if (names.has(name))
-      throw invalidInput(`"${name}" is already used. Used names: ${[...names].join(', ')}.`)
-    names.add(name)
-    return { block, definition, values, name }
+      throw invalidInput(`"${name}" is already used. Used names: ${[...names.keys()].join(', ')}.`)
+    names.set(name, kind)
+    return { ...step, name }
   }
 
   return steps.map((raw: unknown, index) => {
