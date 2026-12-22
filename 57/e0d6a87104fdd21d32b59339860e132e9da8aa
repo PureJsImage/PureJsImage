@@ -1,0 +1,25 @@
+docs-astro/public/capabilities.json
+  s_2e5ebeda0985de::t_d573309d35bfd6 8190,8339,8404,8432,8480,8494,8590,8694,8822,8843,8851,8882,9062,9119,9213,9679,9839,9853,10403
+src/scientific/browser-reader-catalog.generated.ts
+  s_2e5ebeda0985de::t_79bdc8cb4f6cbe 129,269,345,367,410,430,521,642,764,784,802,828,1029,1088,1203,1773,1934,1953,2647
+src/scientific/browser-reader-index.generated.ts
+  s_2e5ebeda0985de::t_f2a37fcc094080 98,105,109-110,112-113,117,123,129-130,132,142,145,151,189-190,227
+tests/generated/capability-expectations.json
+  s_2e5ebeda0985de::t_c9fb74ddd3c758 776,918,979,1006,1052,1065,1157,1255,1377,1397,1434,1604,1658,1746,2334,2347,2860
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57e0d6a87104fdd21d32b59339860e132e9da8aa",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
