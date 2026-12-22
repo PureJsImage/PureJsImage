@@ -1218,7 +1218,7 @@ it('keeps the block table in the guide equal to the definitions', async () => {
     return `| \`${name}\` | ${purpose} | ${fields.join(', ')} |`
   })
   const table = ['| Block | What it does | Parameters |', '| --- | --- | --- |', ...rows].join('\n')
-  expect(await readFile('docs/blocks.md', 'utf8')).toContain(table)
+  expect(await readFile('docs/block-reference.md', 'utf8')).toContain(table)
 })
 
 describe('local paths', () => {

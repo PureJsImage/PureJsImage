@@ -1397,14 +1397,9 @@ const memoryChart = ordinaryCharts.find((chart) => chart.metric === 'memory')
 const speedChart = ordinaryCharts.find((chart) => chart.metric === 'speed')
 if (memoryChart === undefined) throw new Error('Validated web codec memory chart is missing')
 if (speedChart === undefined) throw new Error('Validated web codec speed chart is missing')
+// readme/whole-slide-viewer.jpg is the sample photo of the guides, which quote its size.
+// Keep that file as it is when the JPEG codec changes.
 const readmeAssets: readonly { readonly path: string; readonly bytes: Uint8Array }[] = [
-  {
-    path: join(readmeAssetsDirectory, 'whole-slide-viewer.jpg'),
-    bytes: await encodeReadmeRaster(
-      await readFile(join(publicAssetsDirectory, 'whole-slide-viewer-showcase.jpg')),
-      { format: 'jpeg', quality: 78, width: 1400 },
-    ),
-  },
   {
     path: join(readmeAssetsDirectory, 'scientific-explorer.jpg'),
     bytes: await encodeReadmeRaster(

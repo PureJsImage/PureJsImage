@@ -1,10 +1,11 @@
-import type { DecoderOptions, ImageDecoder } from '../codec.ts'
+import type { DecoderOptions, ImageCodec, ImageDecoder } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { photoGeometry } from '../inspect/describe.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import { checkedRegion, type SelectionOptions } from '../inspect/selection.ts'
-import type { PixelStorageDescriptor } from '../pixel.ts'
+import type { ResizeOptions } from '../pipeline.ts'
+import type { PixelFormat, PixelStorageDescriptor } from '../pixel.ts'
 import type { RasterSampleType } from '../raster.ts'
 import type { Range } from './step.ts'
 
@@ -73,4 +74,28 @@ export function photoRanges(
     const bits = decoder.execution?.sampleBitDepths[channel] ?? 8 * storage.bytesPerSample
     return [0, 2 ** bits - 1]
   })
+}
+
+/** Pixels that the photo pipeline resizes in the same way as a file that it writes. */
+const plain = /^(?:gray|rgb|rgba)(?:8|16)$/u
+
+/** The pixels that the pipeline gives for a stored format, or nothing when it is no plain photo. */
+export function smallerFormat(
+  codec: ImageCodec,
+  stored: PixelFormat,
+  { fit }: ResizeOptions,
+): PixelFormat | undefined {
+  // JPEG XL samples do not have to fill whole bytes, so its colors become bytes first.
+  const format =
+    codec.format !== 'jpegxl'
+      ? stored
+      : stored.startsWith('rgba')
+        ? 'rgba8'
+        : stored.startsWith('rgb')
+          ? 'rgb8'
+          : undefined
+  if (!format || !plain.test(format)) return
+  // The border of `contain` has a color.
+  if (fit !== 'contain') return format
+  return format === 'gray8' ? 'rgb8' : format === 'gray16' ? 'rgb16' : format
 }

@@ -1,7 +1,7 @@
 ---
-import { docsVersion, methodById, versionPath } from '../data/docs/catalog.ts'
 import ApiMethod from '../components/ApiMethod.astro'
 import RecipeCode from '../components/RecipeCode.astro'
+import { docsVersion, methodById, versionPath } from '../data/docs/catalog.ts'
 import SiteLayout from '../layouts/SiteLayout.astro'
 
 const thumbnail = `import { createImageLibrary } from 'purejsimage'
@@ -753,8 +753,9 @@ try {
   chromaSubsampling?: <span class="tok-string">'400'</span> | <span class="tok-string">'411'</span> | <span class="tok-string">'420'</span> | <span class="tok-string">'422'</span> | <span class="tok-string">'440'</span> | <span class="tok-string">'444'</span>
   codecProfile?: number
   frames?: number
+  auxiliaryImages?: number
 &#125;</code></pre></div>
-              <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset.</p>
+              <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset. A JPEG always has one frame. Its <code>auxiliaryImages</code> counts the extra pictures in the file, such as an Ultra HDR gain map. Use <a href="#entry-hdr"><code>purejsimage/hdr</code></a> to read a gain map.</p>
             </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="auto-orient">autoOrient()</ApiMethod>

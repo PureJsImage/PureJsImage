@@ -160,7 +160,12 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     image: picture,
     components: (['red', 'green', 'blue'] as const).map((id) => ({ id, kind: id, missing: [] })),
     ranges: [byte, byte, byte],
-    layout: pictureLayout(key, panels.width, panels.height),
+    layout: {
+      ...pictureLayout(key, panels.width, panels.height),
+      // The scale says whether the numbers come from all pixels of the file.
+      scaleX: a.layout.scaleX,
+      scaleY: a.layout.scaleY,
+    },
     table,
     notes,
   }

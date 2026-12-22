@@ -1,7 +1,7 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { EvidenceContext, EvidenceSession } from '../../evidence.ts'
-import { positiveInteger, recordValue } from '../../scientific/dataset.ts'
+import { positiveInteger, recordValue } from '../../scientific/input-values.ts'
 import type { ScientificDatasetResourceIdentity } from '../../scientific/reader.ts'
 import { type ImageSource, readLength, sameSourceBuffers } from '../../source.ts'
 import { hashImageSource } from '../../source-identity.ts'

@@ -85,7 +85,7 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
         unreadable: await api
           .openImage(new File(['text'], 'a.txt'))
           .pixels()
-          .catch((error: Error) => error.name),
+          .catch((error: unknown) => error instanceof api.InspectionError),
         aborted: await chain
           .table({ signal: controller.signal })
           .catch((error: Error) => error.name),
@@ -117,7 +117,7 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       [251, 246, 324],
     ],
     missing: expect.stringContaining('The custom block "browser.double" was not supplied'),
-    unreadable: 'InspectionError',
+    unreadable: true,
     aborted: 'AbortError',
   })
   // Readers and encoders load on demand.

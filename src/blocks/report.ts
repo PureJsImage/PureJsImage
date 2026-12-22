@@ -17,6 +17,17 @@ function text(value: OperationJsonValue | undefined): string {
   return json.length > 60 ? `${json.slice(0, 57)}...` : json
 }
 
+/** `input2 (channel 1, z all) after project, blur`, or the name of an earlier step. */
+function imageText(value: OperationJsonValue | undefined): string {
+  if (!isObject(value)) return text(value)
+  const { file = 'source', at, ...open } = isObject(value.open) ? value.open : {}
+  const steps = Array.isArray(value.steps) ? value.steps.filter(isObject) : []
+  const chosen = Object.entries({ ...open, ...(isObject(at) ? at : {}) })
+  const details = chosen.map(([key, item]) => `${key} ${text(item)}`).join(', ')
+  const names = steps.map((step) => Object.keys(step).find((key) => key !== 'name')).join(', ')
+  return `${text(file)}${details ? ` (${details})` : ''}${names ? ` after ${names}` : ''}`
+}
+
 /** The parameters that differ from their defaults. `used` holds the numbers that were found. */
 export function settingsOf(
   { definition, values }: ProgramStep,
@@ -29,6 +40,9 @@ export function settingsOf(
     .flatMap(([key, value]) => {
       const field = definition.parameters[key]
       if (field && 'default' in field && field.default === value) return []
+      if (field?.type === 'image') return [`${key} ${imageText(value)}`]
+      if (field?.type === 'images' && isObject(value))
+        return Object.entries(value).map(([id, image]) => `${id} = ${imageText(image)}`)
       const found = used[key]
       if (typeof found === 'number' && typeof value !== 'number')
         return [`${key} ${short(found)} (${text(value)})`]

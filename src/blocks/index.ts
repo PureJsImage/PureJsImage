@@ -1,4 +1,3 @@
-import { inspectionInput } from '../inspect/source.ts'
 import type { Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { Opening } from './chain.ts'
@@ -7,7 +6,7 @@ import { createEntry, type OpenOptions, type RunOptions } from './entry.ts'
 export * from './public.ts'
 
 const entry = createEntry<ImageInput>(
-  inspectionInput,
+  async (input, options) => (await import('../inspect/source.ts')).inspectionInput(input, options),
   async () => (await import('../browser-platform.ts')).browserPlatform,
 )
 

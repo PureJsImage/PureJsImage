@@ -7,7 +7,7 @@ import { everyFormat } from './support/every-format.ts'
 const needsHelp: Readonly<Record<string, { reason: string; code: string }>> = {
   'purejsimage/astro-zarr': {
     reason: 'The sample is one file of a Zarr folder. Open the folder instead.',
-    code: 'UNKNOWN_FORMAT',
+    code: 'UNSUPPORTED_PROFILE',
   },
   'purejsimage/geo/iris': {
     reason: 'IRIS files have no fixed extension, and "raw" can hold anything.',

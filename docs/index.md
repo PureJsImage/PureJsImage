@@ -5,16 +5,35 @@ One line each, for searching: `grep -i svs node_modules/purejsimage/docs/index.m
 
 ## Blocks
 
-Chained after `open(file)` from `purejsimage/blocks`. See [blocks.md](blocks.md).
+Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) and
+[block-reference.md](block-reference.md).
 
 - region(x y width height): Keep a rectangle.
+- component(index): Keep one value of each pixel, such as the red of a color or the real part of a complex number.
+- resize(width height fit background): Make an image smaller.
+- flip(direction): Mirror an image.
+- rotate(degrees): Turn an image clockwise.
 - gray(): Turn colors into one gray component with Rec. 709 weights, as grayscale() does.
-- blur(sigma component): Smooth one component with a Gaussian.
-- threshold(above below component): Mark pixels strictly above or strictly below a value.
-- objects(connectivity component): Find groups of touching nonzero pixels and measure each one.
-- statistics(component): Measure one component: sample counts, minimum, maximum, mean and population standard deviation.
-- outline(on width): Draw the edges of the found objects in green on the source picture or on a named earlier image.
-- table(), file(), pixels(), look(), toJSON(): Results.
+- blur(sigma component): Smooth one component with a Gaussian that reaches four sigma.
+- median(radius component): Replace each sample by the median of the square around it.
+- sharpen(sigma amount): Make edges stronger: add the difference between the image and a blurred copy of it.
+- matchColor(with): Give an image the brightness and colors of another one, so that both can be compared by eye: each channel gets the histogram of the same channel in "with".
+- subtractBackground(size surface percentile component): Make an uneven background flat, so that one threshold suits the whole image. "size" is for light that changes from place to place, and "surface" is for a tilted or bent height map.
+- calculate(formula with): Calculate every sample with a formula. "image" is the present image, and "with" gives names to other images of the same place.
+- match(with): Resample the image onto the pixels of another image in the same coordinate system.
+- project(method axis): Combine all positions along one axis, such as z or time, into one image: the maximum, the minimum or the mean of each pixel.
+- mask(with): Keep the pixels that a mask or numbered objects mark.
+- threshold(above below component): Mark pixels strictly above or strictly below a value, or between two values when both are set. 'otsu' and 'li' find the value that separates two groups in the whole image. { deviations: n } is n noise deviations above the median, or below it for "below".
+- morphology(operation radius): Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps.
+- fillHoles(maxArea): Mark the background that is closed in by marked pixels.
+- split(depth): Separate round objects that touch, and number the parts.
+- objects(connectivity measure): Find groups of touching marked pixels and measure each one.
+- keep(area touchingEdge): Keep the objects that fit, in the table and in the picture.
+- statistics(component): Measure one component: sample counts, minimum, maximum, mean and population standard deviation of the samples that are present.
+- outline(on width color fill): Draw the edges of marked pixels or numbered objects on the source picture or on a named earlier image.
+- compare(with size): Find out how two images of the same place differ.
+- expect(rows marked): Fail when a result is not as expected, so that a saved program can check new files.
+- table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
 
 ## Inspect
 
@@ -31,7 +50,7 @@ From `purejsimage/inspect`. See [inspect.md](inspect.md).
 
 From `purejsimage`. See [convert.md](convert.md).
 
-- convert(file, recipe): New size, format or byte limit. Recipe: format accept width height fit maxPixels region frame background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
+- convert(file, recipe): New size, format or byte limit. Recipe: format accept width height fit maxPixels region dataset axes at channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
 - convertMany(file, recipes): Several files from one decode.
 - explainConvert(file, recipe): Size, losses and memory without decoding.
 
@@ -77,7 +96,7 @@ Codecs in `purejsimage/codecs/NAME`.
 
 ## Scientific formats
 
-`inspect`, `preview`, `extract` and `open` find the reader. Direct use: `purejsimage/scientific/readers/NAME`.
+`inspect`, `preview`, `extract` and `openImage` find the reader. Direct use: `purejsimage/scientific/readers/NAME`.
 
 - nanonis-sxm: Nanonis SXM
 - igor-binary-wave: Igor Binary Wave v5 .ibw

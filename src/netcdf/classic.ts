@@ -10,6 +10,7 @@ import type { RasterSampleType } from '../raster.ts'
 import { rawRows } from '../scientific/raw-rows.ts'
 import { readRasterSample } from '../scientific/samples.ts'
 import { type ImageSource, type ImageSourceReadOptions, readExactly } from '../source.ts'
+import { declaredSampleType } from './samples.ts'
 
 const ncDimension = 10
 const ncVariable = 11
@@ -75,6 +76,7 @@ export interface NetCdfVariable {
   readonly dimensions: readonly NetCdfDimension[]
   readonly attributes: readonly NetCdfAttribute[]
   readonly type: Exclude<NetCdfPrimitiveType, 'char'> | 'char'
+  /** The type of the samples. It is unsigned for a signed `type` with `_Unsigned = "true"`. */
   readonly sampleType?: RasterSampleType
   readonly elementBytes: number
   readonly elementCount: number
@@ -494,7 +496,9 @@ const readVariables = async (
       Number.MAX_SAFE_INTEGER,
       `NetCDF variable ${name} byte length`,
     )
-    if (declaredSize < logicalBytes || declaredSize !== align4(logicalBytes)) {
+    // The 32 bits of versions 1 and 2 hold all ones for a variable of 4 GiB or more.
+    const tooLarge = version < 5 && align4(logicalBytes) > 0xffff_fffc
+    if (declaredSize !== (tooLarge ? 0xffff_ffff : align4(logicalBytes))) {
       throw invalidInput(`NetCDF variable ${name} size and aligned shape disagree`)
     }
     output.push(
@@ -505,7 +509,14 @@ const readVariables = async (
         dimensions: Object.freeze(variableDimensions),
         attributes: variableAttributes,
         type: definition.type,
-        ...(definition.sampleType === undefined ? {} : { sampleType: definition.sampleType }),
+        ...(definition.sampleType === undefined
+          ? {}
+          : {
+              sampleType: declaredSampleType(
+                definition.sampleType,
+                netCdfAttributeString(variableAttributes, '_Unsigned'),
+              ),
+            }),
         elementBytes: definition.bytes,
         elementCount,
         record,

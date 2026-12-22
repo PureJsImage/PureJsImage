@@ -8,30 +8,6 @@ import { type CropOptions, type ResizeOptions, readPixels } from '../pipeline.ts
 import { orderedPixelBlocks, type PixelBlock, type PixelFormat } from '../pixel.ts'
 import type { ImageSource } from '../source.ts'
 
-/** Pixels that the photo pipeline resizes in the same way as a file that it writes. */
-const plain = /^(?:gray|rgb|rgba)(?:8|16)$/u
-
-/** The pixels that the pipeline gives for a stored format, or nothing when it is no plain photo. */
-export function smallerFormat(
-  codec: ImageCodec,
-  stored: PixelFormat,
-  { fit }: ResizeOptions,
-): PixelFormat | undefined {
-  // JPEG XL samples do not have to fill whole bytes, so its colors become bytes first.
-  const format =
-    codec.format !== 'jpegxl'
-      ? stored
-      : stored.startsWith('rgba')
-        ? 'rgba8'
-        : stored.startsWith('rgb')
-          ? 'rgb8'
-          : undefined
-  if (!format || !plain.test(format)) return
-  // The border of `contain` has a color.
-  if (fit !== 'contain') return format
-  return format === 'gray8' ? 'rgb8' : format === 'gray16' ? 'rgb16' : format
-}
-
 export interface PhotoInput {
   readonly codec: ImageCodec
   readonly source: ImageSource

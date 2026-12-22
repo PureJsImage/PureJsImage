@@ -7,10 +7,10 @@ import { worldFileNames } from '../geo/readers/world-file-names.ts'
 import { type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
 import { resolveLimits, validateInputSize } from '../limits.ts'
 import {
-  candidateScientificBrowserReaders,
+  candidateReaders,
   loadScientificBrowserReader,
-  type ScientificBrowserReaderCatalogEntry,
-} from '../scientific/browser-reader-catalog.ts'
+  type ReaderIndexEntry,
+} from '../scientific/browser-reader-index.ts'
 import {
   type ScientificDocument,
   type ScientificOpenContext,
@@ -103,11 +103,18 @@ async function image(
 // adapters on a positive image signature, while still probing radiometric JPEG.
 async function selectReader(
   context: ScientificOpenContext,
-  candidates: readonly ScientificBrowserReaderCatalogEntry[],
-  format: string | undefined,
+  candidates: readonly ReaderIndexEntry[],
+  recognized: RecognizedInputFormat | undefined,
 ) {
+  const format = recognized?.registeredFormat
   const ordinary = candidates.find((entry) => entry.id === `purejsimage/${format}`)
-  if (ordinary && format && !context.readerId && ['jpeg', 'png', 'bmp', 'webp'].includes(format)) {
+  if (
+    ordinary &&
+    recognized &&
+    format &&
+    !context.readerId &&
+    ['jpeg', 'png', 'bmp', 'webp'].includes(format)
+  ) {
     let direct = candidates.length === 1
     if (
       !direct &&
@@ -122,15 +129,21 @@ async function selectReader(
     }
     if (direct) {
       const codec = await imageCodec(format)
-      if (codec) return { reader: ordinary, codec }
+      if (codec) return { reader: { ...ordinary, format: recognized.name }, codec }
     }
   }
   const readers = await Promise.all(
     candidates.map(async (item) => {
-      if (item.id !== 'purejsimage/netcdf4') return loadScientificBrowserReader(item.id)
       // Keep stored samples, and report the coordinates that place them.
-      const { createNetcdf4Reader } = await import('../scientific/readers/netcdf4.ts')
-      return createNetcdf4Reader({ coordinates: true })
+      if (item.id === 'purejsimage/netcdf4') {
+        const { createNetcdf4Reader } = await import('../scientific/readers/netcdf4.ts')
+        return createNetcdf4Reader({ coordinates: true })
+      }
+      if (item.id === 'purejsimage/zarr') {
+        const { createZarrReader } = await import('../scientific/readers/zarr.ts')
+        return createZarrReader({ arrayPaths: 'listed', coordinates: true })
+      }
+      return loadScientificBrowserReader(item.id)
     }),
   )
   throwIfAborted(context.signal)
@@ -273,7 +286,10 @@ async function tiffPicture(
     // Color metadata (for example a missing palette) can be unreadable
     // even when the native samples are intact.
     throwIfAborted(context.signal)
-    if (!(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED') throw error
+    if (!(error instanceof ImageError)) throw error
+    // The samples of a gray or RGB picture can be shown as they are, so read a large one by region.
+    const plain = pages.every(({ photometric }) => photometric === 1 || photometric === 2)
+    if (error.code === 'LIMIT_EXCEEDED' && !plain) throw error
     if (reader) state.selected = reader
     return tiffArray(document, state)
   }
@@ -412,7 +428,7 @@ export async function discover(
     const geo = await geoByHint(context, state, extension)
     if (geo) return geo
   }
-  const candidates = candidateScientificBrowserReaders({
+  const candidates = candidateReaders({
     header,
     companionNames,
     ...(name ? { name } : {}),
@@ -420,11 +436,13 @@ export async function discover(
   })
   if (candidates.length > 20) throw limitExceeded('Narrow the reader selection')
   state.candidates.push(...candidates.map((item) => item.id))
-  const selected = await selectReader(context, candidates, format).catch(async (error: unknown) => {
-    const unknown = error instanceof ImageError && error.code === 'UNSUPPORTED_FORMAT'
-    if (unknown) await checkCutOff(context.primary.source, header, context)
-    if (readerId || !unknown || !isClassicNetCdf(header)) throw error
-  })
+  const selected = await selectReader(context, candidates, recognized).catch(
+    async (error: unknown) => {
+      const unknown = error instanceof ImageError && error.code === 'UNSUPPORTED_FORMAT'
+      if (unknown) await checkCutOff(context.primary.source, header, context)
+      if (readerId || !unknown || !isClassicNetCdf(header)) throw error
+    },
+  )
   if (!selected) {
     const entry = geoCandidates.find((item) => item.id === 'purejsimage/geo/netcdf')
     if (!entry) throw unsupportedFormat('Classic NetCDF has no reader')
@@ -470,7 +488,17 @@ export async function discover(
     const fallback = await imageCodec(reader.id.replace(/^purejsimage\//u, ''))
     if (fallback) return image(context, header, state, fallback)
   }
-  return { kind: 'native', document: await open() }
+  const document = await open()
+  const { missingArrays, omittedArrays } = document.metadata
+  const notes = []
+  if (typeof missingArrays === 'number')
+    notes.push(`Arrays that the group lists but that were not found: ${missingArrays}.`)
+  if (typeof omittedArrays === 'number')
+    notes.push(
+      `Arrays left out because they hold text, true or false, single values or nothing: ${omittedArrays}.`,
+    )
+  if (notes.length) state.note = notes.join(' ')
+  return { kind: 'native', document }
 }
 
 // Reader messages can include filenames or arbitrary data. Report only known constraint names.
@@ -545,6 +573,12 @@ export function failure(error: unknown, state: Discovery) {
             : 'Add the required companion in the same folder and inspect again.',
     } as const
   }
+  if (/^Symbolic links cannot supply/u.test(error.message))
+    return {
+      status: 'missing-companion',
+      code: 'MISSING_COMPANION',
+      message: 'A companion file is a symbolic link. Put the real file in the same folder.',
+    } as const
   if (/^Zarr metadata .+ is missing$/u.test(error.message))
     return {
       status: 'missing-companion',

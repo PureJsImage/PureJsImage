@@ -39,7 +39,7 @@ const defaults: Readonly<NrrdReaderLimits> = Object.freeze({
   maxInputBytes: 1_073_741_824,
   maxDecodedBytes: 1_073_741_824,
   maxDimensions: 16,
-  maxElements: 1_000_000_000,
+  maxElements: Number.MAX_SAFE_INTEGER,
   maxMetadataEntries: 4_096,
   maxRegionBytes: 67_108_864,
   maxReadOperations: 1_048_576,
@@ -337,6 +337,8 @@ export const nrrdReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 
 export const createNrrdReader = (options: Readonly<NrrdReaderOptions> = {}): ScientificReader => {
   const limits = resolveLimits(options.limits)
+  // Only a gzip payload is held in memory, so only that has a default size limit.
+  const { maxDecodedBytes = Number.MAX_SAFE_INTEGER } = options.limits ?? {}
   return Object.freeze({
     descriptor: nrrdReaderDescriptor,
     async probe(context: Readonly<ScientificOpenContext>) {
@@ -394,7 +396,8 @@ export const createNrrdReader = (options: Readonly<NrrdReaderOptions> = {}): Sci
       const resource = await dataResource(context, header)
       const rawOffset = header.attached ? header.dataOffset + byteSkip : byteSkip
       const payloadBytes = elements * rasterSampleBytes(type)
-      if (!Number.isSafeInteger(payloadBytes) || payloadBytes > limits.maxDecodedBytes)
+      const maximum = encoding === 'raw' ? maxDecodedBytes : limits.maxDecodedBytes
+      if (!Number.isSafeInteger(payloadBytes) || payloadBytes > maximum)
         throw limitExceeded('NRRD decoded payload exceeds its limit')
       let source: ImageSource
       let dataOffset: number

@@ -21,17 +21,16 @@ import {
   type ScientificSpatialReference,
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
+import { nativeView } from '../scientific/native-view.ts'
 import { storesSouthFirst } from '../scientific/north-up.ts'
-import { nativeView } from '../scientific/numeric-tile.ts'
 import { sampleNoData } from '../scientific/scalar-no-data.ts'
 import type { Inside } from './definitions.ts'
-import { photoPlane, photoRanges, sampleType, usesCodec } from './photo.ts'
+import { photoPlane, photoRanges, sampleType, smallerFormat, usesCodec } from './photo.ts'
 import { Budget, pieceReader } from './pieces.ts'
 import { RowReader } from './rows.ts'
 import { pixelPlace } from './shared/align.ts'
 import { orient } from './shared/orient.ts'
 import type { Markers } from './shared/window.ts'
-import { smallerFormat, smallerRows } from './smaller-photo.ts'
 import {
   type Component,
   type Context,
@@ -53,6 +52,8 @@ export interface Decoded {
 export interface SourceOptions extends Omit<SelectionOptions, 'at'> {
   /** What the samples mean, when the file does not say it: a mask, or numbered objects. */
   readonly kind?: ImageKind
+  /** Keep one value of each pixel, as the `component` block does. */
+  readonly component?: number
   /** One index for each axis. `all` opens every plane of one axis, for `project`. */
   readonly at?: Readonly<Record<string, number | 'all'>>
 }
@@ -79,7 +80,8 @@ export function planeChoice({ at, ...select }: SourceOptions): {
 
 /** What a source needs to know about the run that it belongs to. */
 export interface SourceSettings {
-  readonly platform: PreviewPlatform
+  /** Loaded for a photo only. */
+  readonly platform: () => Promise<PreviewPlatform>
   /** The number of the file in this run. */
   readonly file: number
   /** The key of the pixels, from the text that names the plane. Equal keys mean equal samples. */
@@ -189,6 +191,7 @@ function sourceStep(
     components,
     layout,
     ...(known ? { ranges: known } : {}),
+    stored: image.type,
     automatic: [],
     notes: [],
   }
@@ -253,6 +256,33 @@ function mapPlace(reference: ScientificSpatialReference | undefined): Place | un
     stepY: 1,
   }
 }
+
+/**
+ * Axes that count to the east and to the north lie on a map, also when the file names no coordinate
+ * system. The grid is missing when the coordinates are not evenly spaced.
+ */
+function compass([across, down]: Axes):
+  | { readonly map: MapPlace; readonly place?: Place }
+  | undefined {
+  if (across.direction !== 'east' || down.direction !== 'north') return
+  const { coordinates: x, unit = '' } = across
+  const { coordinates: y, unit: other = '' } = down
+  const degrees = [unit, other].every((name) => /^deg/iu.test(name))
+  if (x.type !== 'linear' || y.type !== 'linear' || (unit !== other && !degrees))
+    return { map: { straight: false } }
+  return {
+    map: { straight: true },
+    place: {
+      space: degrees ? 'geographic' : `projected in ${unit || 'an unknown unit'}`,
+      x: x.origin - x.step / 2,
+      y: y.origin - y.step / 2,
+      stepX: x.step,
+      stepY: y.step,
+    },
+  }
+}
+
+const placeOfAxes = (axes: Axes) => compass(axes)?.place ?? axisPlace(axes)
 
 /** The grid that both axes measure in one unit. */
 function axisPlace([across, down]: Axes): Place | undefined {
@@ -332,11 +362,12 @@ async function nativeSource(
   // A map transform describes the plane of its own two axes only.
   const usual = xyAxes(descriptor)
   const mapped = displayAxes.every((id) => usual?.includes(id))
-  const map = mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined
+  const map =
+    (mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined) ?? compass(axes)?.map
   const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
   const placeAt = (level: number) =>
     (mapped ? mapPlace(referenceAt(level) ?? descriptor.spatialReference) : undefined) ??
-    axisPlace([axis(horizontal, level), axis(vertical, level)])
+    placeOfAxes([axis(horizontal, level), axis(vertical, level)])
   const full = placeAt(0) ?? pixelPlace(file, fullWidth, fullHeight)
   const place = levelPlace(full, placeAt(resolutionLevel), factorX, factorY)
   const white = type === 'uint8' ? 255 : 65535
@@ -426,6 +457,12 @@ async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  const open = request.fixedIndices.flatMap(({ axisId }, i) => {
+    const key = selection.fixed[i]?.axis ?? axisId
+    const { length } = axis(axisId)
+    return length > 1 && selection.defaults.includes(key) ? [{ key, length }] : []
+  })
+  if (open.length) step = { ...step, advice: [planeAdvice(open)] }
   if (all !== undefined) {
     const index = selection.fixed.findIndex((item) => item.axis === all)
     const axisId = request.fixedIndices[index]?.axisId
@@ -454,6 +491,12 @@ async function nativeSource(
   }
 }
 
+/** Said when a file holds more images than the one that is used, and nobody chose it. */
+const planeAdvice = (axes: readonly { readonly key: string; readonly length: number }[]) => ({
+  kind: 'plane' as const,
+  text: `The file has ${axes.map(({ key, length }) => `${length} positions along ${key}`).join(' and ')}, and none was chosen. This is position 0. Choose one with "at", such as { "${axes[0]?.key}": 1 }.`,
+})
+
 const photoComponents = (channels: number): Component[] =>
   (channels === 1 ? (['intensity'] as const) : (['red', 'green', 'blue', 'alpha'] as const))
     .slice(0, channels)
@@ -473,6 +516,7 @@ async function photoSource(
   { platform, file, keyOf, inside }: SourceSettings,
 ): Promise<Source> {
   const { codec, source } = photo
+  const loaded = await platform()
   const { region: _region, kind, ...choice } = select
   const { signal: lifetime } = select
   if (!codec.createDecoder) throw unsupportedOperation('This codec has no pixel decoder.')
@@ -497,7 +541,7 @@ async function photoSource(
     const pixels = decoder.decode({
       ...part,
       counter,
-      runtime: platform.runtime,
+      runtime: loaded.runtime,
       ...(signal ? { signal } : {}),
     })
     const converted = convert ? normalizePixelBlocks(pixels, decoder.pixelFormat, options) : pixels
@@ -526,13 +570,16 @@ async function photoSource(
     if (!format) return
     const { channels, bytesPerSample } = pixelStorage(format)
     const type = bytesPerSample === 1 ? 'uint8' : 'uint16'
-    const input = { codec, source, limits: codecLimits, options, geometry, platform }
+    const input = { codec, source, limits: codecLimits, options, geometry, platform: loaded }
     // The next step of rows that nobody has asked for yet.
     let next = 0
     const rows = new RowReader(width * channels * bytesPerSample, () => {
       next = 0
       counter.starts++
-      return smallerRows(input, area, resize, format)
+      return (async function* () {
+        const { smallerRows } = await import('./smaller-photo.ts')
+        yield* smallerRows(input, area, resize, format)
+      })()
     })
     active.push(rows)
     return {
@@ -589,8 +636,21 @@ async function photoSource(
     },
     kind,
   )
+  const { frames = 1 } = photo.metadata
+  const first: Step =
+    frames > 1 && select.frame === undefined
+      ? {
+          ...read,
+          advice: [
+            {
+              kind: 'plane',
+              text: `The file has ${frames} frames, and none was chosen. This is frame 0. Choose one with "frame".`,
+            },
+          ],
+        }
+      : read
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
-  const stored = kind === 'mask' || kind === 'labels' ? read : { ...read, smaller }
+  const stored = kind === 'mask' || kind === 'labels' ? first : { ...first, smaller }
   const turned = forward && (swap || flipY)
   return {
     turned,

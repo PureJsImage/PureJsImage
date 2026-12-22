@@ -2,6 +2,8 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import {
   type ImageLimitOptions,
+  type ImageLimits,
+  resolveDeclaredLimits,
   resolveLimits,
   validateAnimationPixels,
   validateImageDimensions,
@@ -100,14 +102,13 @@ const geometry = (
   frameCount: number,
   layout: SerLayout,
   depth: number,
-  options: ImageLimitOptions,
+  limits: Readonly<ImageLimits>,
 ) => {
   if (!Object.hasOwn(layouts, layout)) throw unsupportedOperation('Unsupported SER color layout')
   if (!Number.isInteger(depth) || depth < 1 || depth > 16)
     throw unsupportedOperation('SER sample depths must be in 1..16')
   const channels = layout === 'RGB' || layout === 'BGR' ? 3 : 1
   const step = channels * (depth <= 8 ? 1 : 2)
-  const limits = resolveLimits(options)
   validateImageDimensions(width, height, frameCount, limits, step)
   validateAnimationPixels(width, height, frameCount, limits)
   const frameBytes = width * height * step
@@ -144,7 +145,9 @@ export const openSer = async (
       : 'read' in input
         ? input
         : new BlobSource(input)
-  validateInputSize(source.size, resolveLimits(options))
+  const limits = resolveLimits(options)
+  const declared = resolveDeclaredLimits(options)
+  validateInputSize(source.size, declared)
   const bytes = await readExactly(source, 0, headerBytes, options)
   throwIfAborted(options.signal)
   if (new TextDecoder().decode(bytes.subarray(0, 14)) !== signature)
@@ -164,7 +167,7 @@ export const openSer = async (
     frameCount,
     layout,
     pixelDepth,
-    options,
+    declared,
   )
   if (source.size < trailer) throw truncatedInput('SER frame data is incomplete')
   const hasTimestamps = source.size === trailer + 8 * frameCount
@@ -177,6 +180,7 @@ export const openSer = async (
     const region = request.region ?? { x: 0, y: 0, width, height }
     validateAstroRegion(region, width, height)
     const { x, y, width: w, height: h } = region
+    validateImageDimensions(w, h, 1, limits, step)
     const at = headerBytes + index * frameBytes + (y * width + x) * step
     const data =
       pixelDepth <= 8 ? new Uint8Array(w * h * channels) : new Uint16Array(w * h * channels)
@@ -261,7 +265,8 @@ const writePlan = (options: SerWriteOptions) => {
   const { width, height, layout, pixelDepth, frameCount, timestamps } = options
   if (pixelDepth !== 8 && pixelDepth !== 16)
     throw unsupportedOperation('SER writing requires 8 or 16 bits')
-  const { frameBytes, trailer } = geometry(width, height, frameCount, layout, pixelDepth, options)
+  const limits = resolveLimits(options)
+  const { frameBytes, trailer } = geometry(width, height, frameCount, layout, pixelDepth, limits)
   const size = trailer + (timestamps ? frameCount * 8 : 0)
   const limit = options.maxOutputBytes ?? 128 * 1024 * 1024
   if (!Number.isSafeInteger(limit) || limit < 1) throw invalidInput('Invalid SER maxOutputBytes')

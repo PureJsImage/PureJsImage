@@ -1,4 +1,3 @@
-import { localInput } from '../inspect/node-input.ts'
 import type { ImageInput } from '../node-source.ts'
 import type { Program } from '../programs/types.ts'
 import type { Opening } from './chain.ts'
@@ -7,7 +6,7 @@ import { createEntry, type OpenOptions, type RunOptions } from './entry.ts'
 export * from './public.ts'
 
 const entry = createEntry<ImageInput>(
-  localInput,
+  async (input, options) => (await import('../inspect/node-input.ts')).localInput(input, options),
   async () => (await import('../node-platform.ts')).nodePlatform,
 )
 

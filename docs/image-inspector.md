@@ -46,7 +46,7 @@ import also accepts a path and can find sibling files.
 | --- | --- |
 | `inspect(file)` | Automatic identification, dimensions, datasets and available operations. Check `status` before reading pixels. |
 | `preview(file, options)` | PNG or JPEG bytes and the selection, orientation or color mapping used for display. |
-| `readPoint(file, { x, y })` | One native scalar value, its validity, coordinates and unit when known. |
+| `readPoint(file, { x, y })` | One native scalar value, its validity, coordinates and unit when known. For stored counts, `conversion` gives the scale, offset and unit. |
 | `extract(file, { region })` | Original samples in a NumPy array and a JSON sidecar. |
 | `scan(files)` | An inventory of related files, missing companions and differences between groups. Use `scanDirectory(path)` for a Node folder. |
 | `openInspection(file)` | A session that reuses metadata for previews and points. Await each read and call `close()` when finished. |
@@ -343,7 +343,7 @@ encoded output and runtime overhead also contribute to peak memory.
 
 | Option | Inspection default | What it limits |
 | --- | --- | --- |
-| `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Large scientific sources use read budgets. |
+| `maxInputBytes` | 256 MiB | Ordinary image input. A 48 MP raw RGB image needs 144 MB. JPEG XL uses the same default for the codestream. Scientific arrays are read by region and use read budgets, whatever the size of the file. A larger gray or RGB TIFF is read in the same way. |
 | `maxPixels`, `maxDecodedBytes` | 268,435,456 pixels, 1 GiB | Ordinary source dimensions and decoded size. The streaming JPEG path keeps these limits. JPEG XL also checks its coefficient and filter storage against `maxDecodedBytes`. |
 | `maxWorkingBytes` | 512 MiB, up to 1 GiB | Other ordinary previews, including the JPEG XL display canvas, must fit this limit at a minimum of four bytes per pixel. That allows up to 134,217,728 pixels at four bytes each. Higher depths or PNG scanline filters can lower that number. This also bounds scientific display and extraction buffers. |
 | `maxMetadataBytes`, `maxMetadataReads` | 64 MiB, 16,384 reads | Opening a file and its companions. PTU indexes every record even for one point. |

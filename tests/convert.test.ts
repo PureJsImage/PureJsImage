@@ -377,9 +377,10 @@ describe('convert choices', () => {
     expect(code).toMatch(/^CHOOSE_/u)
     expect(choices.length).toBeGreaterThan(0)
     expect(suggested).toMatchObject({ format: 'png', width: 64 })
-    // The engine for measured values is connected later. Until then it says so.
-    for (const recipe of [suggested, { format: 'png', choose: 'suggested' } as const])
-      await expect(convert(lif, recipe)).rejects.toThrow('Not built yet')
+    const first = await convert(lif, suggested)
+    const second = await convert(lif, { format: 'png', width: 64, choose: 'suggested' })
+    expect(Buffer.compare(first.bytes, second.bytes)).toBe(0)
+    expect(second.recipe).toEqual(first.recipe)
   })
 
   /** The settled recipe and what it leaves out, before the engine runs. */
@@ -427,8 +428,8 @@ describe('convert choices', () => {
   })
 
   it('tells a single line of values from an image, and asks once for a stack', async () => {
-    const array = (shape: readonly number[]) => {
-      const text = `{'descr': '<f4', 'fortran_order': False, 'shape': (${shape.join()},), }`
+    const array = (shape: readonly number[], columns = 'False') => {
+      const text = `{'descr': '<f4', 'fortran_order': ${columns}, 'shape': (${shape.join()},), }`
       const values = new Float32Array(shape.reduce((product, length) => product * length, 1))
       const head = [Uint8Array.of(0x93, 78, 85, 77, 80, 89, 1, 0, 118, 0), text.padEnd(117), '\n']
       return new File([...head, values], 'values.npy')
@@ -452,11 +453,21 @@ describe('convert choices', () => {
       message: 'This image has more than one plane. Set "at.axis0" to 0, 1, 2 or 3.',
       suggested: { axes: ['axis2', 'axis1'], at: { axis0: 2 } },
     })
+    // The picture does not depend on the order in which NumPy stored the samples.
+    for (const columns of ['False', 'True']) {
+      const { input, options } = await localInput(array([5, 6], columns), {})
+      const { recipe } = await withInput(input, options, (session) =>
+        chooseImage(session, { format: 'npy' }, {}),
+      )
+      expect(recipe).toMatchObject({ axes: ['axis1', 'axis0'] })
+    }
   })
 
   it('treats 16-bit gray as measured values and names the opt-in for HEIC', async () => {
     const gray = await raw(3).toColourspace('grey16').png().toBuffer()
-    await expect(convert(gray, { format: 'png' })).rejects.toThrow('Not built yet')
+    const { kind, recipe } = await convert(gray, { format: 'png' })
+    expect(kind).toBe('values')
+    expect(recipe.range).toHaveLength(2)
     const heic = Buffer.from('0000001866747970686569630000000068656963', 'hex')
     await expect(
       convert(Buffer.concat([heic, Buffer.alloc(64)]), { format: 'png' }),

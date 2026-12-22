@@ -170,16 +170,22 @@ const named: Readonly<Record<string, string>> = {
   maximum: 'maximum',
   mean: 'mean',
   populationStandardDeviation: 'deviation',
+  largest: 'largest',
+  similarity: 'similarity',
+  matched: 'matched',
+  missed: 'missed',
+  extra: 'extra',
+  f1: 'F1',
 }
 
-/** The numbers of a table with one row, such as the one of statistics. */
+/** The first row of a table that describes the whole image, such as the one of statistics. */
 export const rowNumbers = (context: Context, table: EngineValue<Table>): EngineValue<Finding> =>
   derived(context, `${table.key}:numbers`, [table], ([made]) => {
-    const text = given(made, Table).columns.flatMap(({ name, values, unit }) =>
-      named[name]
-        ? [`${named[name]} ${short(values[0] ?? Number.NaN)}${unit ? ` ${unit}` : ''}`]
-        : [],
-    )
+    const text = given(made, Table).columns.flatMap(({ name, values, unit }) => {
+      const value = values[0] ?? Number.NaN
+      if (name === 'different') return [`${percent(value)} of the pixels differ`]
+      return named[name] ? [`${named[name]} ${short(value)}${unit ? ` ${unit}` : ''}`] : []
+    })
     return new Finding(text.join(', '))
   })
 

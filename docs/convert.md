@@ -21,27 +21,49 @@ A photo is turned upright and changed to sRGB. Nothing is enlarged. EXIF, XMP an
 are not copied, so the place where a photo was taken stays private. The input file is never changed.
 
 It reads JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, JPEG XL and the other image formats in
-[index.md](index.md). Files with measured values, such as elevation models and microscope stacks,
-are not converted yet, and [`preview`](inspect.md) draws them.
+[index.md](index.md), and the FITS, GeoTIFF, NetCDF, microscope and other files that
+[`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
 
 ## Recipe
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `jpeg`, `png`, `webp`, `avif` or `gif`. The command takes it from the output name. |
+| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy` for numbers. The command takes it from the output name. |
 | `accept` | Instead of `format`: a list of formats that the receiver takes. |
 | `width`, `height` | The largest size. The shape stays the same. |
 | `fit` | With both sides set: `inside` (default), `cover` cuts, `contain` pads, `fill` stretches. |
 | `maxPixels` | The largest number of pixels. |
 | `region` | `{ x, y, width, height }` in pixels of the upright picture. |
 | `frame` | One frame of an animation or one page, from 0. |
-| `background` | A color such as `#ffffff` for transparent parts in a JPEG and for `contain`. |
+| `background` | A color such as `#ffffff` for transparent parts in a JPEG, `contain` and missing samples. |
+| `range`, `palette` | How [measured values](#measured-values) become colors. |
+| `dataset`, `axes`, `at`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. The default is 80 for JPEG and WebP and 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
 
 A wrong field name gives an error that names the right one. An animated GIF, WebP or PNG stays
 animated when `format` is `gif`, `webp`, `png` or `avif`.
+
+## Measured values
+
+Gray with more than 8 bits, maps, stacks and physical values are measured data. The
+[Raman map](https://github.com/PureJsImage/PureJsImage/raw/main/tests/fixtures/scientific-containers/raman.wdf)
+has four planes.
+
+```js
+import { convert } from 'purejsimage'
+
+const plane = { at: { shift: 0 }, format: 'png', palette: 'viridis' }
+console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
+```
+
+- `range`: the values that become black and white. The default is the 1st and 99th percentile.
+- `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
+- `tiff` and `cog` keep the samples, the place on a map and the missing value. `cog` adds tiles and
+  smaller copies for the web. `npy` keeps only the samples.
+- Missing samples are black or `background`, and left out of averages.
+- Maps get north at the top, except in `npy`. `region` counts from the first row of the file.
 
 ## Stay under a size limit
 
@@ -85,12 +107,16 @@ has only one format.
 
 | Code | Meaning |
 | --- | --- |
-| `TURNED` | The file stores the picture on its side. |
+| `TURNED` | The file stores the picture on its side, or a map upside down. |
 | `METADATA_DROPPED` | The file held EXIF, a GPS position, a color profile or XMP. |
 | `METADATA_NOT_CHECKED` | This format was not checked for them. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
 | `FRAMES_DROPPED` | The file has more frames than the output. |
+| `VALUES_TO_COLORS` | Measured values became colors. |
 | `PRECISION_REDUCED` | The file has more bits for each sample. |
+| `LEVEL_USED` | Made from a smaller copy in the file. |
+| `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more images or planes. |
+| `UNITS_DROPPED` | Units or missing samples were left out. |
 | `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
 | `POSITION_DROPPED` | The file has a place on a map. |
 | `BLANK_OUTPUT` | Every pixel is the same or transparent. |
@@ -121,7 +147,7 @@ console.log(plan.width, plan.height) // 400 271
 
 ## When a file holds several images
 
-`convert` does not guess. The error has a `code` that starts with `CHOOSE_`, the possible `choices`
+A slide gives its scan and not the picture of its label. Otherwise `convert` does not guess. The error has a `code` that starts with `CHOOSE_`, the possible `choices`
 and `suggested`, a full recipe. Set `choose: 'suggested'` to take the suggestion at once.
 
 ```js
@@ -132,7 +158,7 @@ console.log(error.code, error.choices[0].axis, error.choices[0].length) // CHOOS
 ```
 
 The command prints the same facts and ends with exit code 2. Exit code 1 is a failure. The class
-`ChoiceError` and all types also come from `purejsimage/convert`.
+`ChoiceError` and all types come from `purejsimage/convert`.
 
 ## Third argument
 

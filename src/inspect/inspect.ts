@@ -15,6 +15,7 @@ import {
   unitField,
 } from './describe.ts'
 import { type Discovery, discover, failure, type Opened } from './discover.ts'
+import { InspectionError } from './error.ts'
 import { imageConstraint, inspectionLimits } from './limits.ts'
 import {
   companionSet,
@@ -26,20 +27,7 @@ import {
 } from './source.ts'
 import type { InspectedDataset, Inspection, InspectionOptions } from './types.ts'
 
-export class InspectionError extends ImageError {
-  readonly inspection: Inspection
-  constructor(inspection: Inspection) {
-    super(
-      inspection.status === 'limit-exceeded'
-        ? 'LIMIT_EXCEEDED'
-        : inspection.status === 'unsupported'
-          ? 'UNSUPPORTED_FORMAT'
-          : 'INVALID_INPUT',
-      inspection.message ?? 'Cannot open the selected input',
-    )
-    this.inspection = inspection
-  }
-}
+export { InspectionError }
 
 const pageSize = 8
 
@@ -242,7 +230,9 @@ async function prepare(
       const first =
         reports.datasets.find(({ index, role }) =>
           main === undefined ? dataset === undefined && role === 'main' : index === main,
-        ) ?? reports.datasets[0]
+        ) ??
+        reports.datasets.find(({ operations }) => operations.includes('preview')) ??
+        reports.datasets[0]
       const id = state.selected?.id ?? ''
       const content =
         storeReader.test(id) && /^\s*\{/u.test(prefix)

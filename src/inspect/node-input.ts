@@ -1,14 +1,14 @@
-import { lstat, opendir } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { lstat, opendir, realpath } from 'node:fs/promises'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
-import { invalidInput } from '../errors.ts'
+import { invalidInput, limitExceeded } from '../errors.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
 import {
   type ScientificCompanionResolver,
   type ScientificStoreContent,
   storeContentOf,
 } from '../scientific/reader.ts'
-import { storeRoots } from './collection.ts'
+import { compareNames, maximumFiles, storeRoots } from './collection.ts'
 import { inspectionInput, relativeName } from './source.ts'
 import type { InspectionOptions } from './types.ts'
 
@@ -25,6 +25,19 @@ export async function fileInfo(path: string) {
   }
 }
 
+/**
+ * The caller chose this path, so links in it are followed. On macOS, /tmp is a link. Files that a
+ * reader or a scan finds later must not be links.
+ */
+export async function namedPath(input: string, kind: 'file' | 'folder' = 'file') {
+  try {
+    return await realpath(resolve(input))
+  } catch (error) {
+    if (missing(error)) throw invalidInput(`There is no ${kind} at "${input}"`)
+    throw error
+  }
+}
+
 export async function checkDirectory(path: string) {
   const full = resolve(path)
   const parents: string[] = []
@@ -37,7 +50,7 @@ export async function checkDirectory(path: string) {
 
 // Only a reader's exact, normalized relative requests reach the filesystem.
 // Never enumerate a directory to locate a companion. storeContent only learns whether the folder
-// holds anything besides metadata.
+// holds anything besides metadata, and folders only names what is inside one folder of a store.
 export function pathResolver(directory: string, primary: string): ScientificCompanionResolver {
   let content: ScientificStoreContent | undefined
   return {
@@ -48,6 +61,18 @@ export function pathResolver(directory: string, primary: string): ScientificComp
         if (content === 'data') break
       }
       return content ?? 'metadata-only'
+    },
+    async folders(path, options) {
+      const names: string[] = []
+      let seen = 0
+      for await (const entry of await opendir(
+        path ? join(directory, relativeName(path)) : directory,
+      )) {
+        throwIfAborted(options?.signal)
+        if (++seen > maximumFiles) throw limitExceeded('The folder has more than 8192 entries')
+        if (entry.isDirectory()) names.push(entry.name)
+      }
+      return names.sort(compareNames)
     },
     async resolve(request, options) {
       const requested = request.kind === 'relative-name' ? request.name : request.relativeName
@@ -79,27 +104,34 @@ export async function localInput<T extends InspectionOptions>(input: ImageInput 
   if (/^https?:\/\//iu.test(input))
     throw invalidInput('Strings are file paths. Pass new URL(...) to inspect an HTTP or HTTPS URL.')
   if (!input) throw invalidInput('Select an input file')
-  let path = resolve(input)
-  await checkDirectory(dirname(path))
+  let path = await namedPath(input)
   const info = await fileInfo(path)
   if (info?.isDirectory()) {
     const matches: string[] = []
-    for (const root of storeRoots) {
+    for (const root of [...storeRoots, 'attributes.json', 'info']) {
       const candidate = join(path, root)
       if ((await fileInfo(candidate))?.isFile()) matches.push(candidate)
     }
-    if (matches.length !== 1 || !matches[0])
-      throw invalidInput('Select one Zarr root or use scan for a directory')
+    if (matches.length > 1)
+      throw invalidInput(
+        `"${input}" holds the metadata of more than one store. Select one of its metadata files.`,
+      )
+    if (!matches[0])
+      throw invalidInput(
+        `"${input}" is a folder, but not a Zarr, N5 or Neuroglancer store. Select one file, or use scan.`,
+      )
     path = matches[0]
-  } else if (!info?.isFile())
-    throw invalidInput('Select an existing regular file without symbolic links')
-  const name = basename(path)
+  } else if (!info?.isFile()) throw invalidInput(`"${input}" is not a file`)
+  const primary = basename(path)
+  // Content stores keep files under a hash. The link then has the name that says the format.
+  const name =
+    info?.isDirectory() || extname(primary) || !extname(input) ? primary : basename(input)
   return {
     input: await FileSource.open(path, options),
     options: {
       ...options,
       name: options.name ?? name,
-      companions: options.companions ?? pathResolver(dirname(path), name),
+      companions: options.companions ?? pathResolver(dirname(path), primary),
     },
   }
 }

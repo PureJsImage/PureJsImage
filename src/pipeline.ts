@@ -5,13 +5,17 @@ import type { PixelColorSemantics } from './color.ts'
 import type { ConvertPixelFormatOptions } from './convert.ts'
 import { validateConvertPixelFormatOptions } from './convert.ts'
 import { invalidInput, unsupportedOperation } from './errors.ts'
+import { selectJpegCredits } from './jpeg-credits-hook.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateImageDimensions, validateInputSize } from './limits.ts'
 import type { LutOptions, LutPixelFormat } from './lut.ts'
 import { netpbmMime } from './netpbm-mime.ts'
 import type { PixelBlock, PixelFormat, PixelRowFilter } from './pixel.ts'
+import { calculateResizeDimensions, scaledDimension } from './resize-dimensions.ts'
 import type { ImageRuntime } from './runtime.ts'
 import type { WorkBudget } from './text/outlines.ts'
+
+export { calculateResizeDimensions, scaledDimension, selectJpegCredits }
 
 export type ResizeFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside'
 export type ResizePosition = CompositeGravity | Readonly<{ x: number; y: number }>
@@ -134,8 +138,6 @@ export interface PreparedLayer {
   readonly checkFormat?: (format: PixelFormat) => void
 }
 
-// The JPEG entry owns the EXIF parser. Other codecs only need the selection hook.
-export const selectJpegCredits = Symbol.for('purejsimage.selectJpegCredits')
 export interface ExifSelector {
   readonly mask: number
   read(exif: Uint8Array, mask: number): Uint8Array | undefined
@@ -1099,46 +1101,6 @@ export const createTiffEncodeOperation = (options: TiffEncodeOptions): PipelineO
   return encodeOperation('tiff', options)
 }
 
-// A rounded scale can put a half-pixel tie just below the midpoint, e.g.
-// 11 * (15 / 22). Use the same tie rule for the canvas and its content.
-export const scaledDimension = (size: number, scale: number): number => {
-  const scaled = size * scale
-  return Math.max(1, Math.round(scaled + Number.EPSILON * scaled))
-}
-
-export const calculateResizeDimensions = (
-  width: number,
-  height: number,
-  options: ResizeOptions,
-): { width: number; height: number } => {
-  const { width: w, height: h, fit = 'cover', withoutEnlargement, withoutReduction } = options
-  const limit = (factor: number) =>
-    (withoutEnlargement && factor > 1) || (withoutReduction && factor < 1) ? 1 : factor
-  if (w !== undefined && h !== undefined) {
-    if (fit === 'cover' || fit === 'fill' || fit === 'contain') {
-      const bound = (target: number, source: number) => {
-        if (fit !== 'contain' && withoutEnlargement === 'clamp' && target > source) return source
-        if (fit !== 'cover' && withoutReduction && target < source) return source
-        return target
-      }
-      return { width: bound(w, width), height: bound(h, height) }
-    }
-  } else if (w === undefined && h === undefined)
-    throw invalidInput('Resize requires a width or height')
-
-  const scale = limit(
-    w === undefined
-      ? Number(h) / height
-      : h === undefined
-        ? w / width
-        : (fit === 'inside' ? Math.min : Math.max)(w / width, h / height),
-  )
-  return {
-    width: scaledDimension(width, scale),
-    height: scaledDimension(height, scale),
-  }
-}
-
 interface FrameSelection {
   readonly frame: number | undefined
   readonly resolutionLevel: number | undefined
@@ -1291,6 +1253,7 @@ export const planMetadata = (
   if (!output) return metadata
   const { format, options } = output
   // Metadata is already a private copy. Apply common output fields once.
+  delete metadata.auxiliaryImages
   let depth = metadata.bitDepth ?? 8
   // AVIF reports coded depth on the input. Explicit pixel conversions already
   // replaced it with their storage depth, so leave those requests alone.

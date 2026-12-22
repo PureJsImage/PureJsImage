@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { openImage, run } from '../src/blocks/index.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { files, fixture, pixels, png, table } from './helpers/second-image.ts'
@@ -139,5 +140,45 @@ describe('compare', () => {
       'f1',
     ])
     expect(rows).toMatchObject([{ objects: 5, matched: 5, missed: 0, extra: 0, f1: 1 }])
+  })
+
+  it('says in the report what it found', async () => {
+    const image = async (name: string, open = {}) =>
+      openImage(new File([await fixture(name)], name), open)
+    const before = await image('page-before.png')
+    const pages = (await image('page-after.png')).compare({ with: before })
+    const { report } = await pages.table()
+    expect(report).toContain(
+      '1 compare with input2: 10.4% of the pixels differ, mean 13.8, largest 241, similarity 0.786653',
+    )
+    const drawn = await image('cells.tif', { kind: 'labels' })
+    const large = drawn.objects().keep({ area: { min: 120 } })
+    const objects = (await image('cells.tif')).threshold({ above: 0 }).objects()
+    const { report: matches } = await objects.compare({ with: large }).table()
+    expect(matches).toContain(
+      '3 compare with input2 (kind labels) after objects, keep: matched 4, missed 0, extra 1, F1 0.888889',
+    )
+  })
+
+  it('shows the whole images next to a picture of another size in look()', async () => {
+    const data = await fixture('page-after.png')
+    const steps = [{ gray: {} }, { compare: { with: 'source', size: 64 } }]
+    const chain = run(new File([data], 'page.png'), { version: 1, steps })
+    const { panels, bytes } = await chain.look({ panelSize: 96 })
+    expect(panels.map(({ area }) => [area.width, area.height])).toEqual([
+      [96, 72],
+      [96, 72],
+      [20, 61],
+    ])
+    // The panel shows the same as a panel without a comparison after it.
+    const alone = await run(new File([data], 'page.png'), {
+      version: 1,
+      steps: steps.slice(0, 1),
+    }).look({ panelSize: 96 })
+    const part = async (png: Uint8Array, area: (typeof panels)[number]['area'] | undefined) =>
+      (await pixels({ data: png, steps: [{ region: { ...area } }] })).data
+    expect(await part(bytes, panels[1]?.area)).toEqual(
+      await part(alone.bytes, alone.panels[1]?.area),
+    )
   })
 })

@@ -1,6 +1,6 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
-import { resolveLimits, validateImageDimensions } from '../../limits.ts'
+import { resolveDeclaredLimits, resolveLimits, validateImageDimensions } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   BufferedSource,
@@ -699,6 +699,7 @@ class EnviRasterDataset implements EnviDataset {
  */
 export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<EnviDataset> => {
   const limits = resolveLimits(options)
+  const declared = resolveDeclaredLimits(options)
   const maxHeaderBytes = positiveIntegerOption(
     'maxHeaderBytes',
     options.maxHeaderBytes ?? 4_194_304,
@@ -710,13 +711,13 @@ export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<Envi
   })
   const header = await readEnviHeader(headerSource, maxHeaderBytes)
   if (header.fileType === 'ENVI Standard') {
-    validateImageDimensions(header.samples, header.lines, 1, limits)
+    validateImageDimensions(header.samples, header.lines, 1, declared)
   } else {
-    if (header.samples > limits.maxWidth) {
-      throw limitExceeded(`ENVI width ${header.samples} exceeds maxWidth ${limits.maxWidth}`)
+    if (header.samples > declared.maxWidth) {
+      throw limitExceeded(`ENVI width ${header.samples} exceeds maxWidth ${declared.maxWidth}`)
     }
-    if (header.lines > limits.maxHeight) {
-      throw limitExceeded(`ENVI height ${header.lines} exceeds maxHeight ${limits.maxHeight}`)
+    if (header.lines > declared.maxHeight) {
+      throw limitExceeded(`ENVI height ${header.lines} exceeds maxHeight ${declared.maxHeight}`)
     }
   }
   if (header.bands > limits.maxFrames) {
@@ -725,7 +726,7 @@ export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<Envi
   // Read-ahead helps nearby crops in a single-band raster. On a cube it
   // can pull in unrelated bands even for a single selected BSQ plane.
   const compression = header.metadata['file compression'] ?? '0'
-  const source = await createImageSource(options.data, limits, {
+  const source = await createImageSource(options.data, declared, {
     buffering: compression === '0' && header.bands > 1 ? 'none' : 'automatic',
   })
   const bytesPerSample = BigInt(rasterSampleBytes(enviSampleType(header.dataType)))
