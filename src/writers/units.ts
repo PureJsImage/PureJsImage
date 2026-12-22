@@ -1,4 +1,5 @@
 import type { WrittenImage } from '../programs/writer.ts'
+import type { ScientificConversion } from '../scientific/dataset.ts'
 import { plainUnit } from '../units.ts'
 
 interface Unit {
@@ -76,3 +77,15 @@ export function pixelScale({ place, pixelSize }: WrittenImage): PixelScale | und
 /** The image lies on a map: it has a coordinate system, or a space that is no unit. */
 export const isMap = ({ place, coordinateSystem }: WrittenImage) =>
   coordinateSystem !== undefined || !(place.space.startsWith('pixels') || lengthUnit(place.space))
+
+/** What the samples of each component stand for. Nothing when no component says it. */
+export function conversionsOf(
+  components: readonly { readonly unit?: string; readonly conversion?: ScientificConversion }[],
+): Pick<WrittenImage, 'conversions'> {
+  if (!components.some(({ unit, conversion }) => unit || conversion)) return {}
+  return {
+    conversions: components.map(
+      ({ unit, conversion = { scale: 1, offset: 0, ...(unit ? { unit } : {}) } }) => conversion,
+    ),
+  }
+}

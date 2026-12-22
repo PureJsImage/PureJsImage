@@ -1,4 +1,5 @@
 import { invalidInput } from '../../errors.ts'
+import type { SkippedInput } from '../../inspect/collection.ts'
 import type { Program } from '../../programs/types.ts'
 import { csv } from '../results/table-file.ts'
 import { count } from '../shared/words.ts'
@@ -34,6 +35,12 @@ export interface ManyFailure extends Place {
   readonly message: string
   /** A program that would run, when the file holds several images. */
   readonly suggested?: Program
+}
+
+/** A file in a folder that was left out. `no-image` is for notes, scripts and other files. */
+export interface ManySkipped {
+  readonly file: string
+  readonly reason: 'no-image' | Exclude<SkippedInput['reason'], 'unreadable'>
 }
 
 /** Rows of one result, before they are joined. */
@@ -84,22 +91,29 @@ const placeOf = ({ file, position }: Place, each = 'position') =>
 function failureLines(failed: readonly ManyFailure[], each: string | undefined) {
   const kinds = Map.groupBy(failed, ({ code, message }) => `${code}. ${message.split('\n')[0]}`)
   return Array.from(kinds, ([reason, places]) => {
-    const names = places.slice(0, 3).map((place) => placeOf(place, each))
-    const more = places.length - names.length
-    const rest = more ? `, and ${count(more)} more` : ''
+    const names = firstNames(places.map((place) => placeOf(place, each)))
     return places.length === 1
-      ? `FAILED ${names[0]}: ${reason}`
-      : `FAILED ${count(places.length)} times: ${reason} These are ${names.join('; ')}${rest}.`
+      ? `FAILED ${names}: ${reason}`
+      : `FAILED ${count(places.length)} times: ${reason} These are ${names}.`
   })
 }
 
-function reportOf(
-  parts: readonly Part[],
-  failed: readonly ManyFailure[],
-  files: number,
-  rowCount: number,
-  each: string | undefined,
-) {
+/** The names of the first files in a list. */
+function firstNames(names: readonly string[]) {
+  const more = names.length - 3
+  return `${names.slice(0, 3).join('; ')}${more > 0 ? `, and ${count(more)} more` : ''}`
+}
+
+interface Run {
+  readonly failed: readonly ManyFailure[]
+  readonly skipped: readonly ManySkipped[]
+  /** How many files were measured or failed. */
+  readonly files: number
+  readonly named: boolean
+  readonly each?: string | undefined
+}
+
+function reportOf(parts: readonly Part[], { failed, skipped, files, each }: Run, rowCount: number) {
   const warnings = parts.flatMap((part) => {
     const text = part.report.split('\n').find((line) => line.startsWith('CHECK '))
     return text ? [{ place: placeOf(part, each), text: text.slice('CHECK '.length) }] : []
@@ -111,6 +125,11 @@ function reportOf(
     `${count(files)} file${files === 1 ? '' : 's'}${each === undefined ? '' : `, each position of ${each}`}: ${count(parts.length)} read, ${count(failed.length)} failed. ${count(rowCount)} rows.`,
     ...(empty ? [`${count(empty)} ${what}${empty === 1 ? '' : 's'} gave no rows.`] : []),
     ...failureLines(failed, each),
+    ...(skipped.length
+      ? [
+          `${count(skipped.length)} other file${skipped.length === 1 ? ' was' : 's were'} skipped: ${firstNames(skipped.map(({ file, reason }) => (reason === 'no-image' ? file : `${file} (${reason})`)))}.`,
+        ]
+      : []),
     ...(first
       ? [
           `CHECK ${count(warnings.length)} of ${count(parts.length)} ${what}s have a warning. The first, for ${first.place}: ${first.text}`,
@@ -127,23 +146,22 @@ export class ManyTable {
   /** What gave rows, in the order of the table. */
   readonly results: readonly ManyResult[]
   readonly failed: readonly ManyFailure[]
+  /** Files of a folder that are no images. A file that was named by hand is never here. */
+  readonly skipped: readonly ManySkipped[]
   /** False when a smaller level or a resized image was measured somewhere. */
   readonly exact: boolean
   /** Plain text for a person or an agent. */
   readonly report: string
 
   /** @internal */
-  constructor(
-    parts: readonly Part[],
-    failed: readonly ManyFailure[],
-    { files, named, each }: { files: number; named: boolean; each?: string | undefined },
-  ) {
+  constructor(parts: readonly Part[], run: Run) {
     this.rowCount = parts.reduce((sum, { table }) => sum + table.rowCount, 0)
-    this.columns = join(parts, this.rowCount, named, each)
+    this.columns = join(parts, this.rowCount, run.named, run.each)
     this.results = parts.map(({ table: _table, ...result }) => result)
-    this.failed = failed
+    this.failed = run.failed
+    this.skipped = run.skipped
     this.exact = parts.every(({ exact }) => exact)
-    this.report = reportOf(parts, failed, files, this.rowCount, each)
+    this.report = reportOf(parts, run, this.rowCount)
   }
 
   column(name: string): ManyColumn {
@@ -174,6 +192,7 @@ export class ManyTable {
       columns: this.columns.map(({ name, unit }) => ({ name, ...(unit ? { unit } : {}) })),
       rows: this.rows(),
       failed: this.failed,
+      skipped: this.skipped,
     }
   }
 }

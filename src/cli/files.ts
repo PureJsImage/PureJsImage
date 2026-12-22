@@ -1,11 +1,14 @@
-import { dirname, extname } from 'node:path'
+import { dirname } from 'node:path'
 import { invalidInput } from '../errors.ts'
 import { fileInfo } from '../inspect/node-input.ts'
 import { writeNewFiles } from '../inspect/output.ts'
 import type { OutputFormat } from '../programs/types.ts'
 
-/** Formats that a file name stands for, the first one when no format is given. */
-export const extensions: Readonly<Record<string, readonly OutputFormat[]>> = {
+/**
+ * Formats that the end of a file name stands for, the first one when no format is given. Longer
+ * names come before the shorter ones that they end in.
+ */
+export const endings: Readonly<Record<string, readonly OutputFormat[]>> = {
   '.jpg': ['jpeg'],
   '.jpeg': ['jpeg'],
   '.png': ['png'],
@@ -13,10 +16,19 @@ export const extensions: Readonly<Record<string, readonly OutputFormat[]>> = {
   '.avif': ['avif'],
   '.gif': ['gif'],
   '.npy': ['npy'],
-  '.tif': ['tiff', 'cog'],
-  '.tiff': ['tiff', 'cog'],
+  '.ome.tif': ['ome-tiff'],
+  '.ome.tiff': ['ome-tiff'],
+  '.tif': ['tiff', 'cog', 'ome-tiff'],
+  '.tiff': ['tiff', 'cog', 'ome-tiff'],
+  '.zarr.zip': ['ome-zarr'],
+  '.ozx': ['ome-zarr'],
+  '.zarr': ['ome-zarr'],
 }
-export const formatsOf = (path: string) => extensions[extname(path).toLowerCase()]
+export const endingOf = (path: string) =>
+  Object.keys(endings).find((ending) => path.toLowerCase().endsWith(ending))
+export const formatsOf = (path: string) => endings[endingOf(path) ?? '']
+/** OME-Zarr is a folder of files, unless the name asks for one ZIP file. */
+export const isZarrFolder = (path: string) => endingOf(path) === '.zarr'
 
 /** Refuse a name that cannot be written before the work starts. */
 export async function checkNewFile(path: string) {
