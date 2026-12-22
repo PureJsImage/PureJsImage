@@ -185,6 +185,16 @@ export function commandOf(name = ''): Command {
   )
 }
 
+export const programFirst =
+  'Put the program first: purejsimage run PROGRAM.json FILE --out NAME=FILE.'
+
+/** `run` has two forms. A measurement plan has only flags, and a program comes before them. */
+export function runsProgram(args: readonly string[]): boolean {
+  if (!args[0]?.startsWith('-')) return true
+  if (args.some((flag) => /^--(?:out|each)(?:=|$)/u.test(flag))) throw invalidInput(programFirst)
+  return false
+}
+
 /** Flags in the help of a command. */
 export const flagsOf = (command: Command) => [
   ...new Set(

@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 import { commandArguments } from '../../cli/arguments.ts'
-import { commandHelp, commandList, commandOf, flagsOf } from '../../cli/help.ts'
+import {
+  commandHelp,
+  commandList,
+  commandOf,
+  flagsOf,
+  programFirst,
+  runsProgram,
+} from '../../cli/help.ts'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { cliMessage, inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
 import { measurementBuild } from './build-id.generated.ts'
@@ -34,12 +41,6 @@ function required(value: string | undefined, name: string) {
   return value
 }
 
-/** A measurement plan has only flags. The other form of `run` starts with a program. */
-const runsProgram = ([action, first]: readonly string[]) =>
-  action === 'run' && first?.startsWith('-') !== true
-
-const programFirst = 'Put the program first: purejsimage run PROGRAM.json FILE --out NAME=FILE.'
-
 async function command(args: string[], signal: AbortSignal) {
   const [first, ...rest] = args
   if (args.length === 1 && (first === '--version' || first === '-v'))
@@ -57,9 +58,8 @@ async function command(args: string[], signal: AbortSignal) {
     return (await import('../../inspect/action-cli.ts')).selectionCommand(action, rest, signal)
   if (action === 'look') return (await import('../../blocks/cli/look.ts')).lookCommand(rest, signal)
   if (action === 'blocks') return (await import('../../blocks/cli/blocks.ts')).blocksCommand(rest)
-  if (runsProgram(args)) return (await import('../../blocks/cli/run.ts')).runCommand(rest, signal)
-  if (action === 'run' && rest.some((flag) => /^--(?:out|each)(?:=|$)/u.test(flag)))
-    throw invalidInput(programFirst)
+  if (action === 'run' && runsProgram(rest))
+    return (await import('../../blocks/cli/run.ts')).runCommand(rest, signal)
   const known = flagsOf(action).filter((name) => Object.hasOwn(flags, name))
   const { values, positionals, tokens } = commandArguments(action, rest, flags, known)
   if (positionals.length > (action === 'inspect' ? 1 : 0))

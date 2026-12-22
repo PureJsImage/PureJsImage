@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -8,10 +8,11 @@ import { lookCommand } from '../src/blocks/cli/look.ts'
 import { runCommand } from '../src/blocks/cli/run.ts'
 import { compareCommand } from '../src/blocks/compare/cli.ts'
 import { commandArguments, nearest } from '../src/cli/arguments.ts'
-import { commandHelp, commandList, commandOf } from '../src/cli/help.ts'
+import { commandHelp, commandList, commandOf, runsProgram } from '../src/cli/help.ts'
 import { convertCommand } from '../src/convert/cli.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
+import { pixels } from './helpers/second-image.ts'
 
 const { signal } = new AbortController()
 const [width, height] = [24, 16]
@@ -25,6 +26,12 @@ function squares(count: number) {
 }
 const pgm = (count: number) =>
   Buffer.concat([Buffer.from(`P5\n${width} ${height}\n255\n`), squares(count)])
+
+const start = (...args: string[]) =>
+  spawnSync(process.execPath, ['src/analysis/measurements/cli.ts', ...args], {
+    encoding: 'utf8',
+    timeout: 15_000,
+  })
 
 describe('commands for programs', () => {
   let folder = ''
@@ -177,16 +184,65 @@ describe('commands for programs', () => {
     expect(commandHelp('run').commands[0]).toMatch(/^run PROGRAM\.json/u)
   })
 
-  it('tells a program from a measurement plan, and gives the exit code', () => {
-    const start = (...args: string[]) =>
-      spawnSync(process.execPath, ['src/analysis/measurements/cli.ts', 'run', ...args], {
-        encoding: 'utf8',
-        timeout: 15_000,
-      })
-    const failed = start(at('few.json'), at('twelve.pgm'))
-    expect([failed.status, failed.stdout]).toEqual([3, ''])
-    expect(failed.stderr).toContain('EXPECT_FAILED')
-    const plan = start('--out', 'table=a.csv', at('few.json'), at('twelve.pgm'))
-    expect(plan.stderr).toContain('Put the program first')
+  it('tells a program from a measurement plan', () => {
+    expect(runsProgram(['cells.json', 'a.tif', '--out', 'table=a.csv'])).toBe(true)
+    expect(runsProgram(['--reader', 'wdf', '--input', 'a.wdf', '--plan', 'job.json'])).toBe(false)
+    expect(() => runsProgram(['--out', 'table=a.csv', 'cells.json', 'a.tif'])).toThrow(
+      'Put the program first',
+    )
+  })
+
+  it('ends with 3 when an expect step fails', () => {
+    const { status, stdout, stderr } = start('run', at('few.json'), at('twelve.pgm'))
+    expect([status, stdout]).toEqual([3, ''])
+    expect(stderr).toContain('EXPECT_FAILED')
+  })
+})
+
+describe('compare command', () => {
+  const [before, after] = ['page-before.png', 'page-after.png'].map((name) =>
+    join('tests/fixtures/program-checks', name),
+  )
+  if (!before || !after) throw Error('There are no pages')
+  let folder = ''
+  beforeAll(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'purejsimage-compare-'))
+  })
+  afterAll(() => rm(folder, { recursive: true, force: true }))
+  const run = (...args: string[]) => compareCommand(args, new AbortController().signal)
+
+  it('prints the numbers and writes one picture', async () => {
+    const output = join(folder, 'difference.png')
+    const { status, stdout, stderr } = start('compare', before, after, '--output', output)
+    expect([status, stderr]).toEqual([0, ''])
+    expect(JSON.parse(stdout)).toMatchObject({
+      different: 718 / (96 * 72),
+      report: expect.stringContaining('1 compare with before: 10.4% of the pixels differ'),
+      changes: [
+        { x: 10, y: 8, width: 30, height: 12, different: 1 },
+        { x: 60, y: 40, width: 21, height: 17 },
+        { x: 90, y: 5, width: 1, height: 1 },
+      ],
+      output,
+    })
+    const picture = await pixels({ data: new Uint8Array(await readFile(output)), steps: [] })
+    expect([picture.width, picture.height]).toEqual([304, 72])
+    await expect(run(before, after, '--output', output)).rejects.toThrow('exists already')
+    expect(await readdir(folder)).toEqual(['difference.png'])
+  })
+
+  it('compares one selected part, and gives no rectangles for equal images', async () => {
+    const equal = { different: 0, mean: 0, largest: 0, similarity: 1, notes: [] }
+    const facts = await run(before, after, '--region', '0,30,50,42')
+    expect(facts).toMatchObject({ x: 0, y: 30, width: 50, height: 42, ...equal })
+    expect(facts).not.toHaveProperty('changes')
+  })
+
+  it('says what it needs', async () => {
+    await expect(run(before)).rejects.toThrow('Use purejsimage compare BEFORE AFTER')
+    await expect(run(before, after, '--output', 'a.jpg')).rejects.toThrow('new .png name')
+    await expect(run(before, after, '--channel', '0', '--channel', '1')).rejects.toThrow(
+      'Duplicate --channel',
+    )
   })
 })
