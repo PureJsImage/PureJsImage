@@ -77,8 +77,9 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
     bright(i % width, Math.floor(i / width)) ? 5 : 1,
   )
   const data = encodeGsf({ width, height, values, xReal: 6e-4, yReal: 3e-4, xyUnit: 'm' })
+  const heights = encodeGsf({ width: 1, height: 1, values: [3], valueUnit: 'm' })
   const result = await page.evaluate(
-    async ({ path, data }) => {
+    async ({ path, data, heights }) => {
       const api: typeof import('purejsimage/blocks') = await import(path)
       const message = (work: () => unknown) => {
         try {
@@ -113,8 +114,8 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       const sheet = await createImageBitmap(new Blob([Uint8Array.from(look.bytes)]))
       // The green line has no red. What stays white is each square without its edge.
       const inner = await (await api.openImage(picture)).threshold({ above: 254 }).objects().table()
-      // A folder choice gives files with a path. One of them is not an image.
-      const joined = await api.runMany([file, new File(['text'], 'notes.txt'), picture], {
+      const measured = new File([Uint8Array.from(heights)], 'heights.gsf')
+      const joined = await api.runMany([measured, file, new File(['text'], 'notes.txt'), picture], {
         version: 1,
         steps: [{ statistics: { component: 0 } }],
       })
@@ -152,7 +153,7 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
           .catch((error: Error) => error.name),
       }
     },
-    { path: '/blocks/index.js', data: Array.from(data) },
+    { path: '/blocks/index.js', data: Array.from(data), heights: Array.from(heights) },
   )
   const rows = [
     { x: 500, y: 20, width: 10, height: 10, area: 100 },
@@ -181,7 +182,10 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       { file: 'squares.gsf', count: width * height, maximum: 5 },
       { file: 'drawn.png', count: width * height, maximum: 255 },
     ],
-    failed: [['notes.txt', 'UNSUPPORTED_FORMAT']],
+    failed: [
+      ['heights.gsf', 'OTHER_UNIT'],
+      ['notes.txt', 'UNSUPPORTED_FORMAT'],
+    ],
     model: ['Float32Array', 1, 3, height, width, 1],
     missing: expect.stringContaining('The custom block "browser.double" was not supplied'),
     unreadable: true,

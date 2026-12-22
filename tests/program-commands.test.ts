@@ -164,7 +164,18 @@ describe('commands for programs', () => {
     await wrong(selectionCommand('preview', [...files, '--pallete', 'a'], signal), '--palette?')
     await wrong(selectionCommand('extract', [...files, '--widht', '3'], signal), 'extract --help')
     await wrong(selectionCommand('extract', [...files, '--width', '3'], signal), 'does not take')
-    await wrong(run('cells.json', at('two.pgm'), '--output', 'a'), 'Did you mean --out?')
+    const hint = 'Use --out NAME=FILE, such as --out'
+    for (const [flag, name, example] of [
+      ['--ouput', 'x.csv', 'table=x.csv'],
+      ['--output', 'x.webp', 'picture=x.webp'],
+      ['--output', '', 'table=cells.csv'],
+    ] as const)
+      await wrong(
+        run('cells.json', at('two.pgm'), flag, name),
+        `Unknown flag ${flag}. ${hint} ${example}.`,
+      )
+    await wrong(run('cells.json', at('two.pgm'), '--output=x.json'), `${hint} table=x.json.`)
+    await wrong(run('cells.json', at('two.pgm'), '--inptu', 'a=b.tif'), 'Did you mean --input?')
     await wrong(lookCommand([...files, '--panelsize', '9'], signal), 'mean --panel-size?')
     await wrong(run('broken.json', at('two.pgm')), 'is not a program. It has to be JSON. Expected')
     await wrong(run('two.pgm', at('cells.json')), 'Put the program before the image.')

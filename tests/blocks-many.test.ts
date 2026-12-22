@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runMany as runInBrowser } from '../src/blocks/index.ts'
@@ -61,6 +61,61 @@ describe('runMany', () => {
     expect(table.toJSON()).toMatchObject({ exact: true, failed: table.failed })
   })
 
+  it('skips the other files of a folder, and none that was named by hand', async () => {
+    const mixed = join(folder, '..', `${basename(folder)}-mixed`)
+    const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0, 16)
+    const contents = {
+      'a.pgm': squares(1),
+      'broken.jpg': 'no picture',
+      'cut.jpg': jpeg,
+      'notes.txt': 'Plate 7, 20 degrees',
+      'sub/run.py': 'print(1)',
+      'sub/unknown.tif': 'no picture',
+    }
+    const names = Object.keys(contents)
+    try {
+      await mkdir(join(mixed, 'sub'), { recursive: true })
+      await Promise.all(
+        Object.entries(contents).map(([name, data]) => writeFile(join(mixed, name), data)),
+      )
+      await symlink(join(mixed, 'a.pgm'), join(mixed, 'link.pgm'))
+      const table = await runMany(mixed, program)
+      const failed = ['broken.jpg', 'cut.jpg', 'sub/unknown.tif']
+      expect(table.failed.map(({ file }) => file)).toEqual(failed)
+      expect(table.results.map(({ file }) => file)).toEqual(['a.pgm'])
+      const others = [
+        { file: 'notes.txt', reason: 'no-image' },
+        { file: 'sub/run.py', reason: 'no-image' },
+      ]
+      expect(table.skipped).toEqual([{ file: 'link.pgm', reason: 'symlink' }, ...others])
+      expect(table.report).toMatch(/^4 files: 1 read, 3 failed\. 2 rows\.\n/u)
+      expect(table.report).toContain(
+        '3 other files were skipped: link.pgm (symlink); notes.txt; sub/run.py.',
+      )
+
+      // A page gives the files of a chosen folder with their paths.
+      const files = Object.entries(contents).map(([name, data]) => {
+        const file = new File([data], basename(name))
+        return Object.defineProperty(file, 'webkitRelativePath', { value: `plate/${name}` })
+      })
+      const chosen = await runInBrowser(files, program)
+      expect(chosen.failed.map(({ file }) => file)).toEqual(failed.map((name) => `plate/${name}`))
+      expect(chosen.skipped.map(({ file }) => file)).toEqual([
+        'plate/notes.txt',
+        'plate/sub/run.py',
+      ])
+
+      const byHand = await runMany(
+        names.map((name) => join(mixed, name)),
+        program,
+      )
+      expect(byHand.skipped).toEqual([])
+      expect(byHand.failed).toHaveLength(5)
+    } finally {
+      await rm(mixed, { recursive: true, force: true })
+    }
+  })
+
   it('gives the same rows from a list, from a chain and from browser files', async () => {
     const some = [3, 100, 4]
     const bad = squares(4).subarray(0, 60)
@@ -93,6 +148,21 @@ describe('runMany', () => {
     for (const [z, value] of [...numpy, 914.689453125].entries())
       expect(table.column('mean').values[z]).toBeCloseTo(value, 9)
     expect(table.results[2]).toMatchObject({ position: 2, program: { open: { at: { z: 2 } } } })
+
+    // Describe the same five planes as times instead of depths.
+    const series = Buffer.from(stack)
+      .toString('latin1')
+      .replace('XYZCT', 'XYTCZ')
+      .replace('SizeZ="5"', 'SizeZ="1"')
+      .replace('SizeT="1"', 'SizeT="5"')
+    const times = await runInBrowser(
+      [new File([Buffer.from(series, 'latin1')], 'times.ome.tif')],
+      mean,
+      { each: 'time' },
+    )
+    expect(times.rows()).toEqual(
+      table.rows().map(({ z, ...row }) => ({ file: 'times.ome.tif', time: z, ...row })),
+    )
 
     const two = [{ name: 'a, b', input: stack }, stack]
     const both = await runMany(two, mean, { each: 'z' })
@@ -129,15 +199,48 @@ describe('runMany', () => {
     expect(other.failed).toMatchObject([{ message: expect.stringContaining('It has z, channel') }])
   })
 
-  it('keeps numbers of different units apart', async () => {
+  it('keeps the most common unit and breaks ties by file order', async () => {
     const micrometres = await fixture('stack.tif')
     const text = Buffer.from(micrometres).toString('latin1').replaceAll('\u00c2\u00b5m"', 'dam"')
     const decametres = Buffer.from(text, 'latin1')
     const one = { version: 1, open: { at: { z: 0, channel: 0 } }, steps } as const
-    const { failed, results, columns } = await runMany([micrometres, decametres], one)
+    const files = [decametres, micrometres, micrometres]
+    const { failed, results, columns } = await runMany(files, one)
     expect(columns.find(({ name }) => name === 'physicalArea')?.unit).toBe('\u00b5m\u00b2')
-    expect(results).toHaveLength(1)
-    expect(failed[0]?.message).toMatch(/^The column "physicalArea" is in dam² here, and in µm² /u)
+    expect(results.map(({ file }) => file)).toEqual(['image 2', 'image 3'])
+    expect(failed).toMatchObject([{ file: 'image 1', code: 'OTHER_UNIT' }])
+    expect(failed[0]?.message).toMatch(
+      /^The column "physicalArea" is in dam² here, and in µm² in the table/u,
+    )
+
+    const reversed = await runMany(files.toReversed(), one)
+    expect(reversed.column('physicalArea')).toEqual(
+      columns.find(({ name }) => name === 'physicalArea'),
+    )
+    expect(reversed.failed).toMatchObject([{ file: 'image 3', code: 'OTHER_UNIT' }])
+
+    const tie = await runMany([decametres, micrometres, micrometres, decametres], one)
+    expect(tie.column('physicalArea').unit).toBe('dam²')
+    expect(tie.results.map(({ file }) => file)).toEqual(['image 1', 'image 4'])
+    expect(tie.failed.map(({ file }) => file)).toEqual(['image 2', 'image 3'])
+  })
+
+  it('counts results without a unit alongside scaled values', async () => {
+    const packed = 'tests/fixtures/values/packed.nc'
+    const classic = 'tests/fixtures/values/classic.nc'
+    const mean = { version: 1, steps: [{ statistics: {} }] } as const
+    const kelvin = await runMany([squares(0), packed, classic], mean)
+    expect(kelvin.failed).toMatchObject([{ file: 'image 1', code: 'OTHER_UNIT' }])
+    expect(kelvin.column('mean').unit).toBe('K')
+    expect(kelvin.rows().map(({ minimum, invalidCount }) => [minimum, invalidCount])).toEqual([
+      [287, 3],
+      [287, 3],
+    ])
+
+    const counts = await runMany([packed, squares(0), squares(1)], mean)
+    expect(counts.failed).toMatchObject([{ file: packed, code: 'OTHER_UNIT' }])
+    expect(counts.column('mean').unit).toBeUndefined()
+    expect(counts.rowCount).toBe(2)
   })
 
   it('stops for a wrong program and for an abort', async () => {
