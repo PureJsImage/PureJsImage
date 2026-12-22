@@ -227,10 +227,10 @@ Draw `gray` on a canvas and leave out `createImageLibrary` and `pngCodec` for th
 
 | Page for a GSF map, built with esbuild | Minified | Gzip |
 | --- | ---: | ---: |
-| Reader and canvas | 48 KB | 16 KB |
-| Reader and PNG codec | 266 KB | 95 KB |
-| `createTools` with the reader and the PNG codec | 772 KB | 297 KB |
-| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.25 MB | 1.45 MB |
+| Reader and canvas | 49 KB | 16 KB |
+| Reader and PNG codec | 268 KB | 95 KB |
+| `createTools` with the reader and the PNG codec | 795 KB | 304 KB |
+| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.38 MB | 1.50 MB |
 
 ## Compatibility coverage
 

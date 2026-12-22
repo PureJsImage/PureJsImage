@@ -427,10 +427,10 @@ with GSF and PNG, minified by esbuild, on 2026-12-22:
 
 | Page | Raw | Gzip |
 | --- | ---: | ---: |
-| The reader and a canvas | 48 KB | 16 KB |
-| The reader and `pngCodec` with `createImageLibrary` | 266 KB | 95 KB |
-| `createTools` with `openImage`, `run` and `convert` | 772 KB | 297 KB |
-| The short import, with every format | 4,341 KB | 1,489 KB |
+| The reader and a canvas | 49 KB | 16 KB |
+| The reader and `pngCodec` with `createImageLibrary` | 268 KB | 95 KB |
+| `createTools` with `openImage`, `run` and `convert` | 795 KB | 304 KB |
+| The short import, with every format | 4,383 KB | 1,501 KB |
 
 The package also gains `dist/cdn/`, a
 prebuilt module for `<script type="module">`, with photo conversion first and other parts loaded on
@@ -1228,10 +1228,10 @@ Done when:
 - `changes` agrees with Sharp and GDAL on every listed field, or says "not checked".
 - `maxBytes` is never exceeded. A fitting file without a GPS position comes back unchanged.
 - A one-file page for a GSF map with `openImage`, `run` and `convert` from `createTools` is under
-  320 KB gzipped. It is 301 KB. The limit was 300 KB until the last blocks came in.
+  320 KB gzipped. It is 304 KB. The limit was 300 KB until the last blocks came in.
   The first limit was 200 KB raw. It came from a page of 98 KB where an agent picked the parts by
   hand. That page had none of these three functions, so `createTools` could not reach the limit. The
-  short import gives 1,489 KB gzipped (4,341 KB raw).
+  short import gives 1,501 KB gzipped (4,383 KB raw).
 - The full agent test has been run and published, and the [stop rule](#agent-tests) applied.
 
 ### M3: blocks that give right answers
