@@ -95,7 +95,7 @@ export function order(
     return level
   }
   wanted.forEach(visit)
-  return levelled.map((values) => {
+  return Array.from(levelled, (values = []) => {
     const scans = values.filter(({ image }) => image)
     return { scans, derived: values.filter(({ image }) => !image), steps: stepsOf(scans, size) }
   })

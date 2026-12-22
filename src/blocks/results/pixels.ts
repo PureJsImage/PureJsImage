@@ -24,7 +24,11 @@ export function pixelsOf(context: Context, step: Step): EngineValue<PixelsResult
           height,
           data,
           sampleType: type,
-          components: components.map(({ id, unit }) => ({ id, ...(unit ? { unit } : {}) })),
+          components: components.map(({ id, unit, missing }) => ({
+            id,
+            ...(unit ? { unit } : {}),
+            ...(missing.length ? { missing } : {}),
+          })),
           axes: layout.axes,
           region: sourceArea(layout, wholeArea(image)),
         }),

@@ -45,7 +45,12 @@ export interface PixelsResult {
   /** Sample `c` of pixel `x, y` is `data[(y * width + x) * components.length + c]`. */
   readonly data: NumericArray
   readonly sampleType: NumericSampleType
-  readonly components: readonly { readonly id: string; readonly unit?: string }[]
+  readonly components: readonly {
+    readonly id: string
+    readonly unit?: string
+    /** Stored numbers that mean "nothing was measured here". NaN always means it. */
+    readonly missing?: readonly (number | bigint)[]
+  }[]
   /** Horizontal and vertical axis with their units and coordinates. */
   readonly axes: readonly ScientificAxisDescriptor[]
   /** The area covered, in full-resolution pixels of the source image. */
