@@ -334,6 +334,24 @@ describe('blocks on the engine', () => {
     })
   })
 
+  it('takes smaller tiles when that saves work', async () => {
+    const data = smallTiff({ width: 900, height: 700, bytesPerSample: 2, tile: [64, 64] })
+    const limits = { maxWorkingBytes: 9 * 2 ** 20 }
+    const steps = [{ blur: { sigma: 1.5 } }, { threshold: { below: 8000 } }, { objects: {} }]
+    const plan = async (options: SessionOptions) => {
+      const programs: readonly Program[] = [[[...steps, { outline: {} }], 'file']]
+      const { made, cost } = await job(data, { dataset: 0, limits }, programs, options)
+      expect(made).toEqual([])
+      expect(cost.bytesRead).toBe(0)
+      expect(cost.plan.refusal).toBeUndefined()
+      return { size: cost.size, source: cost.plan.work.pixels.source ?? 0 }
+    }
+    const large = await plan({ dry: true, size: 256 })
+    const chosen = await plan({ dry: true })
+    expect(chosen.size).toBeLessThan(256)
+    expect(chosen.source).toBeLessThan(0.7 * large.source)
+  })
+
   it('writes PNG, JPEG and WebP files, and a gray JPEG has one channel', async () => {
     const gray = npy(wide, Uint8Array.from(picture))
     for (const format of ['png', 'jpeg', 'webp'] as const) {
