@@ -1,5 +1,4 @@
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { shared } from '../shared/align.ts'
 import { drawn, needKind, objectsOf } from '../shared/drawn.ts'
 import { Runs } from '../shared/runs.ts'
 import {
@@ -14,7 +13,6 @@ import {
   stepKey,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
-import { measure } from './measure.ts'
 
 /** Sums over the pixels of each object. Positions count from its first pixel, so they stay exact. */
 export function moments({ height, first, from, to, object, count }: Runs) {
@@ -173,9 +171,16 @@ export function objectTable(runs: Runs, layout: Layout): Table {
   return new Table(count, columns, [across.id, down.id])
 }
 
-export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
+export async function connect(
+  whole: Step,
+  values: OperationJsonObject,
+  context: Context,
+): Promise<Step> {
   const other = context.others?.get('measure')
-  const [input, bright] = other ? shared(context, whole, other, 'measure') : [whole]
+  // Only a second image needs this code.
+  const [input, bright] = other
+    ? (await import('../shared/align.ts')).shared(context, whole, other, 'measure')
+    : [whole]
   const { image, layout } = input
   needKind(context, image, ['mask', 'labels'])
   const key = stepKey(whole, context, values)
@@ -191,7 +196,9 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     found,
     notes = [],
     advice = [],
-  } = bright ? measure(context, key, runs, shapes, bright) : { table: shapes, found: undefined }
+  } = bright
+    ? (await import('./measure.ts')).measure(context, key, runs, shapes, bright)
+    : { table: shapes, found: undefined }
   const result = {
     ...{ runs, table, measured: table },
     ...(found ? { found } : {}),

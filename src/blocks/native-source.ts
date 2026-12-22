@@ -15,7 +15,7 @@ import { copyNativePlane } from '../scientific/native-plane.ts'
 import { storesSouthFirst } from '../scientific/north-up.ts'
 import { type SampleNoData, sampleNoData } from '../scientific/scalar-no-data.ts'
 import type { Budget, pieceReader } from './pieces.ts'
-import { pixelPlace } from './shared/align.ts'
+import { pixelPlace } from './shared/place.ts'
 import type { Markers } from './shared/window.ts'
 import {
   engineType,
