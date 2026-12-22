@@ -1,7 +1,7 @@
 # purejsimage
 
 Reads, converts, measures and draws images in Node.js 22+ and browsers. No native code, no
-dependencies. These notes match the installed version.
+dependencies. For this version.
 
 | Task | Import | Guide |
 | --- | --- | --- |
@@ -20,21 +20,23 @@ console.log((await inspect('galaxy.jpg')).status) // open
 const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes: 20_000 })
 await writeFile('small.webp', small.bytes)
 
-const spots = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 }).objects()
+const bright = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 })
+const spots = bright.objects().keep({ area: { min: 20 } })
 const [table, steps] = await Promise.all([spots.table(), spots.outline().look()])
-console.log(table.rowCount) // 7
+console.log(table.rowCount) // 2
 console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-Shell: `npx purejsimage inspect FILE`, `npx purejsimage convert FILE NEW.webp --width 480`.
+Shell: `npx purejsimage inspect FILE`, `convert FILE NEW.webp --width 480`,
+`run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
-- Ask for results together, as above, to read the file once.
+- Results asked for together read the file once. `runMany` takes a folder.
 - A browser takes a File, Blob, Uint8Array or URL, not a path.
 - `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF,
   COG and NPY keep measured values.
-- `inspect` reports a problem in `status` and `message` instead of throwing.
-- `look()` shows every step, and `CHECK` lines in `report` name likely mistakes.
-- Previews change colors. Exact numbers come from `table()`, `readPoint()` and `extract()`.
+- `inspect` reports a problem in `status` and `message`.
+- `look()` shows every step. `CHECK` lines in `report` name likely mistakes.
+- Exact numbers come from `table()`, `readPoint()` and `extract()`.
 
-`docs/index.md` has one line per block, option and format, made for `grep`.
+`docs/index.md` has one line per block and option. Use `grep`.

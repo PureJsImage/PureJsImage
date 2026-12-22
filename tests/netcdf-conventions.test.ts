@@ -51,11 +51,15 @@ describe('NetCDF-4 files from older libraries, with packed unsigned samples', ()
     expect(image?.components?.[0]).not.toHaveProperty('unit')
     const transform = image?.spatialReference?.pixelToWorld ?? []
     expect([transform[1], transform[3]]).toEqual([0, 0])
-    expect(transform[4]).toBeCloseTo(-2 * step, 14)
-    // The GDAL transform is in metres: the scan angle times the height, from the outer corner.
-    expect((transform[0] ?? 0) * 35786023).toBeCloseTo(2004.0173154875326, 6)
-    expect(((transform[2] ?? 0) - step / 2) * 35786023).toBeCloseTo(-3426869.609418601, 4)
-    expect(((transform[5] ?? 0) + step) * 35786023).toBeCloseTo(4570161.60038736, 4)
+    // Meters, as in GDAL: the scan angle times the height. GDAL gives the outer corner.
+    const [pixel = 0, , left = 0, , line = 0, top = 0] = transform
+    expect(pixel).toBeCloseTo(2004.0173154875326, 6)
+    expect(line).toBeCloseTo(-4008.0346309747547, 6)
+    expect(left - pixel / 2).toBeCloseTo(-3426869.609418601, 4)
+    expect(top - line / 2).toBeCloseTo(4570161.60038736, 4)
+    // The axes keep the numbers of the file.
+    const x = image?.axes.find(({ id }) => id === 'axis1')
+    expect(x).toMatchObject({ unit: 'rad', coordinates: { step: expect.closeTo(step, 14) } })
     expect(quality).toMatchObject({ sampleType: 'uint8', noData: 255, spatialReference: place })
     // The library fills an array before the first write and notes the marker in the file.
     expect(count).toMatchObject({ sampleType: 'int16', noData: -32767 })
@@ -101,7 +105,7 @@ describe('NetCDF-4 files from older libraries, with packed unsigned samples', ()
     expect(descriptor.spatialReference).toMatchObject({
       coordinateSystemType: 'projected',
       name: 'geostationary',
-      horizontalUnit: { name: 'rad' },
+      horizontalUnit: { name: 'm' },
       state: 'incomplete',
     })
     expect(descriptor.bands).toMatchObject([
@@ -122,53 +126,62 @@ describe('classic NetCDF', () => {
     type: 'float',
     values: [value],
   })
-  const vector = (name: string, scale: number, offset: number) => ({
+  const vector = (name: string, scale: number, offset: number, unit: string) => ({
     name,
     dimensions: [name],
     type: 'short' as const,
     attributes: [
-      text('units', 'rad'),
+      text('units', unit),
       text('axis', name.toUpperCase()),
       float('scale_factor', scale),
       float('add_offset', offset),
     ],
     values: [0, 50, 100],
   })
-  const { bytes = new Uint8Array() } = createNetCdfClassicFixture({
-    version: 1,
-    dimensions: ['y', 'x'].map((name) => ({ name, length: 3 })),
-    variables: [
-      vector('y', -0.0005, 0.125),
-      vector('x', 0.0005, -0.125),
-      {
-        name: 'grid',
-        dimensions: [],
-        type: 'int',
-        attributes: [
-          text('grid_mapping_name', 'geostationary'),
-          float('longitude_of_projection_origin', -89.5),
-          text('sweep_angle_axis', 'x'),
-          text('long_name', 'free text'),
-        ],
-        values: [0],
-      },
-      {
-        name: 'counts',
-        dimensions: ['y', 'x'],
-        type: 'short',
-        attributes: [
-          text('grid_mapping', 'grid'),
-          text('units', 'K'),
-          float('scale_factor', 0.5),
-          float('add_offset', 100),
-        ],
-        values: [0, 1, 2, 3, 4, 5, 6, 7, -32767],
-      },
-    ],
-  })
+  const packed = (mapping: readonly FixtureNetCdfAttribute[], scale: number, unit: string) => {
+    const { bytes } = createNetCdfClassicFixture({
+      version: 1,
+      dimensions: ['y', 'x'].map((name) => ({ name, length: 3 })),
+      variables: [
+        vector('y', -scale, 250 * scale, unit),
+        vector('x', scale, -250 * scale, unit),
+        { name: 'grid', dimensions: [], type: 'int', attributes: mapping, values: [0] },
+        {
+          name: 'counts',
+          dimensions: ['y', 'x'],
+          type: 'short',
+          attributes: [
+            text('grid_mapping', 'grid'),
+            text('units', 'K'),
+            float('scale_factor', 0.5),
+            float('add_offset', 100),
+          ],
+          values: [0, 1, 2, 3, 4, 5, 6, 7, -32767],
+        },
+      ],
+    })
+    if (!bytes) throw new Error('Expected a small file')
+    return bytes
+  }
+  const satellite = [
+    text('grid_mapping_name', 'geostationary'),
+    float('longitude_of_projection_origin', -89.5),
+    float('semi_major_axis', 6378137),
+    float('semi_minor_axis', 6356752),
+    text('sweep_angle_axis', 'x'),
+    text('long_name', 'free text'),
+  ]
+  const height = float('perspective_point_height', 35786024)
+  const cone = [
+    text('grid_mapping_name', 'lambert_conformal_conic'),
+    float('standard_parallel', 25),
+    float('longitude_of_central_meridian', -95),
+    float('latitude_of_projection_origin', 25),
+    float('earth_radius', 6371200),
+  ]
 
   it('unpacks coordinate vectors, so that rows run south and columns run east', async () => {
-    const { datasets } = await inspect(bytes, { name: 'old.nc' })
+    const { datasets } = await inspect(packed(satellite, 0.0005, 'rad'), { name: 'old.nc' })
     expect(datasets).toHaveLength(1)
     const [dataset] = datasets
     expect(dataset).toMatchObject({
@@ -193,6 +206,27 @@ describe('classic NetCDF', () => {
       expect(found).toBeCloseTo(expected ?? NaN, 8)
     expect(JSON.stringify(dataset)).not.toContain('free text')
   })
+
+  // The steps and the first centers that GDAL 3.12.2 gives for the same bytes.
+  it.each([
+    ['scan angles', [...satellite, height], 0.0005, 'rad', [894650.6424936233, -4473253]],
+    ['kilometers', cone, 0.5, 'km', [25000, -125000]],
+    ['meters', cone, 500, 'm', [25000, -125000]],
+  ] as const)(
+    'places a map with coordinates in %s in meters',
+    async (_, mapping, scale, unit, at) => {
+      const { datasets } = await inspect(packed(mapping, scale, unit), { name: 'map.nc' })
+      const [a, , c, , e, f] = datasets[0]?.spatialReference?.pixelToWorld ?? []
+      for (const [found, expected] of [
+        [a, at[0]],
+        [c, at[1]],
+        [e, -at[0]],
+        [f, -at[1]],
+      ] as const)
+        expect(found).toBeCloseTo(expected, 5)
+      expect(datasets[0]?.axes[0]).toMatchObject({ unit })
+    },
+  )
 })
 
 it('takes the code of the whole reference system from WKT, not that of a unit or datum', () => {

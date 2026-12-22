@@ -21,7 +21,7 @@ import { arrayDocument, descriptorWithFormatMetadata } from './shared.ts'
 
 export const flirReaderDescriptor = Object.freeze({
   id: 'purejsimage/flir',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'FLIR radiometric JPEG',
   extensions: Object.freeze(['jpg', 'jpeg']),
   mediaTypes: Object.freeze(['image/jpeg']),

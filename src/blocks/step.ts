@@ -17,6 +17,7 @@ import type {
   ScientificComponentKind,
 } from '../scientific/dataset.ts'
 import { type Inside, stepFailure } from './definitions.ts'
+import type { Finding } from './shared/findings.ts'
 import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
 import type { Table } from './table.ts'
@@ -83,6 +84,8 @@ export interface Step {
   readonly ranges?: readonly Range[]
   /** The table of the last step that measures. */
   readonly table?: EngineValue<Table>
+  /** What the last step that measures found beside its numbers, for the report. */
+  readonly found?: EngineValue<Finding>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
   /** The marked pixels or numbered objects as parts of rows. Later steps need no pass over them. */
@@ -112,7 +115,16 @@ export interface Step {
 
 /** A `CHECK` line of the report. */
 export interface Advice {
-  readonly kind: 'plane' | 'empty' | 'small' | 'large' | 'marked' | 'clipped' | 'gray' | 'missing'
+  readonly kind:
+    | 'plane'
+    | 'empty'
+    | 'small'
+    | 'large'
+    | 'touching'
+    | 'marked'
+    | 'clipped'
+    | 'gray'
+    | 'missing'
   readonly text: string
 }
 
@@ -315,6 +327,7 @@ function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) 
 export function withoutObjects(step: Step) {
   const {
     table: _table,
+    found: _found,
     objects: _objects,
     runs: _runs,
     measured: _measured,

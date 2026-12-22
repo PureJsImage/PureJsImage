@@ -16,7 +16,7 @@ import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const ventanaReaderDescriptor = Object.freeze({
   id: 'purejsimage/ventana',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Ventana BIF',
   extensions: Object.freeze(['bif']),
   mediaTypes: Object.freeze(['image/x-ventana-bif']),

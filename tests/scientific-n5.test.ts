@@ -36,9 +36,9 @@ describe('N5 directory arrays', () => {
     expect(doc.reader.id).toBe('purejsimage/n5')
     const dataset = await doc.openDataset('image-0')
     expect(dataset.descriptor.axes).toMatchObject([
-      { id: 'x', length: 4, unit: 'um', coordinates: { origin: 0, step: 0.5 } },
-      { id: 'y', length: 3, unit: 'um', coordinates: { origin: 0, step: 0.5 } },
-      { id: 'z', length: 2, unit: 'um', coordinates: { origin: 0, step: 2 } },
+      { id: 'x', length: 4, unit: 'µm', coordinates: { origin: 0, step: 0.5 } },
+      { id: 'y', length: 3, unit: 'µm', coordinates: { origin: 0, step: 0.5 } },
+      { id: 'z', length: 2, unit: 'µm', coordinates: { origin: 0, step: 2 } },
     ])
     const data = await directoryPlane(dataset, {
       displayAxes: xy.displayAxes,

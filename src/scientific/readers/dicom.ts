@@ -42,7 +42,7 @@ const dicomProbeBytes = 4
 
 export const dicomReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/dicom',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'DICOM Part 10 Image',
   extensions: Object.freeze(['dcm', 'dicom']),
   mediaTypes: Object.freeze(['application/dicom']),

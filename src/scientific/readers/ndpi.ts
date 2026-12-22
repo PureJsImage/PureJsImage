@@ -31,7 +31,7 @@ import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const ndpiReaderDescriptor = Object.freeze({
   id: 'purejsimage/ndpi',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Hamamatsu NDPI',
   extensions: Object.freeze(['ndpi']),
   mediaTypes: Object.freeze(['image/x-ndpi']),

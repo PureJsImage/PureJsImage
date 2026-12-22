@@ -27,7 +27,7 @@ import { arrayDocument } from './shared.ts'
 
 export const cziReaderDescriptor = Object.freeze({
   id: 'purejsimage/czi',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Zeiss CZI',
   extensions: Object.freeze(['czi']),
   mediaTypes: Object.freeze(['application/x-czi']),

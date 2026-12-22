@@ -396,6 +396,10 @@ describe('SRTM HGT geo reader', () => {
         latitude + 1,
       ])
       expect(dataset.descriptor.grid.pixelRegistration).toBe('pixel-is-point')
+      expect(dataset.scientificDataset.descriptor.axes).toMatchObject([
+        { direction: 'east', coordinates: { origin: longitude, step: 1 / 1_200 } },
+        { direction: 'north', coordinates: { origin: latitude + 1, step: -1 / 1_200 } },
+      ])
       expect(dataset.descriptor.spatialReference).toMatchObject({ authority: 'EPSG', code: 4326 })
       expect(await values(dataset, { x: 0, y: 0, width: 2, height: 1 })).toEqual([-123, -32_768])
     },
@@ -432,4 +436,19 @@ describe('SRTM HGT geo reader', () => {
       }
     }).rejects.toThrow('maxRegionBytes')
   })
+})
+
+it('looks for an ASCII grid within the default limit of a probe', async () => {
+  const source = new MemorySource(new Uint8Array(100_000).fill(32))
+  let longest = 0
+  const counted = {
+    size: source.size,
+    read(offset: number, length: number) {
+      longest = Math.max(longest, length)
+      return source.read(offset, length)
+    },
+  }
+  const primary = { id: 'map', name: 'map.tif', source: counted }
+  expect(await esriAsciiGridReader.probe(context(primary))).toMatchObject({ confidence: 0 })
+  expect(longest).toBeLessThanOrEqual(16_384)
 })
