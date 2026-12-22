@@ -37,7 +37,11 @@ async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
   const valid = values.map(() => false)
   const bytes = rasterSampleBytes(sampleType)
   const missing = components.map((_, c) =>
-    [noDataValue, noData?.kind === 'scalar' ? noData.value : noData?.values[c]]
+    [
+      noDataValue,
+      ...(dataset.descriptor.otherNoDataValues ?? []),
+      noData?.kind === 'scalar' ? noData.value : noData?.values[c],
+    ]
       .filter((marker) => marker !== undefined)
       .map((marker) => (sampleType === 'float32' ? Math.fround(Number(marker)) : Number(marker))),
   )
