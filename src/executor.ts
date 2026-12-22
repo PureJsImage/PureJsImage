@@ -22,7 +22,13 @@ import {
   plannedDecodeScale,
 } from './decode-scale.ts'
 import { displayByteBlocks } from './display-bytes.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import {
+  ImageError,
+  invalidInput,
+  limitExceeded,
+  missingEncoder,
+  unsupportedOperation,
+} from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
 import { encodedGainMap, type GainMapSource, prepareGainMap } from './gain-map-pipeline.ts'
 import type { ImageLimits } from './limits.ts'
@@ -789,8 +795,7 @@ export const executePipeline = async (
     const { output, decoderRegion, scaleDenominator, fallback } = planning.resolve(decoder)
     const outputBinding = raw ? undefined : context.registry.getPixelOutput(output.format)
     const outputCodec = outputBinding?.codec
-    if (!raw && !outputCodec?.createEncoder)
-      throw unavailableCodecOperation(output.format, 'encoding')
+    if (!raw && !outputCodec?.createEncoder) throw missingEncoder(output.format, outputCodec)
     if (evidence) {
       reportOperation(
         evidence,
@@ -983,7 +988,7 @@ export const executePipeline = async (
     }
     validateImageDimensions(width, height, 1, limits)
     if (!outputBinding || !outputCodec?.createEncoder)
-      throw unavailableCodecOperation(output.format, 'encoding')
+      throw missingEncoder(output.format, outputCodec)
     if (!encoderPixelFormats?.includes(pixelFormat)) {
       blocks = normalizePixelBlocks(blocks, pixelFormat, abortOptions)
       pixelFormat = normalizedPixelFormat(pixelFormat)

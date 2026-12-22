@@ -1004,6 +1004,21 @@ describe('ScientificDataset plane requests', () => {
     expect(supportsScientificPlaneRead(descriptor, ['x', 'missing'])).toBe(false)
   })
 
+  it('lists plane fields with the likely match first and shows how to fix a 2D plane', () => {
+    const descriptor = normalizeScientificDatasetDescriptor(
+      descriptorInput([axis('x', 'space', 3), axis('y', 'space', 2)]),
+    )
+    const read = (request: unknown) => normalizeScientificPlaneReadRequest(descriptor, request)
+    expect(() => read({ axes: [] })).toThrow(
+      'axes. Use displayAxes, fixedIndices, resolutionLevel, x, y, width, height, signal.',
+    )
+    expect(() => read({ indices: {} })).toThrow(
+      'indices. Use fixedIndices, displayAxes, resolutionLevel',
+    )
+    expect(() => read({ heigth: 1 })).toThrow('heigth. Use height,')
+    expect(() => read({ displayAxes: ['x', 'y'] })).toThrow('fixedIndices: []')
+  })
+
   it('normalizes X/Y/Z and singleton selections explicitly', () => {
     const descriptor = normalizeScientificDatasetDescriptor(
       descriptorInput([
