@@ -7,7 +7,7 @@ import {
   unsupportedOperation,
 } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
-import { resolveLimits, validateImageDimensions } from '../../limits.ts'
+import { resolveDeclaredLimits, resolveLimits, validateImageDimensions } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   createImageSource,
@@ -712,17 +712,20 @@ class ParsedFitsDocument implements FitsDocument {
   readonly hdus: readonly ParsedHdu[]
   readonly #source: CountingSource
   readonly #limits: Readonly<ImageLimits>
+  readonly #declared: Readonly<ImageLimits>
   readonly #rowsPerBlock: number
 
   constructor(
     source: CountingSource,
     hdus: readonly ParsedHdu[],
     limits: Readonly<ImageLimits>,
+    declared: Readonly<ImageLimits>,
     rowsPerBlock: number,
   ) {
     this.#source = source
     this.hdus = hdus
     this.#limits = limits
+    this.#declared = declared
     this.#rowsPerBlock = rowsPerBlock
   }
 
@@ -761,7 +764,7 @@ class ParsedFitsDocument implements FitsDocument {
     const width = hdu.dimensions[0] ?? 0
     const height = hdu.dimensions[1] ?? 1
     const depth = hdu.dimensions[2] ?? 1
-    validateImageDimensions(width, height, depth, this.#limits)
+    validateImageDimensions(width, height, depth, this.#declared)
     return new FitsRasterDataset(this.#source, hdu, this.#limits, this.#rowsPerBlock)
   }
 
@@ -793,7 +796,7 @@ class ParsedFitsDocument implements FitsDocument {
     }
     const width = hdu.dimensions[0] ?? 0
     const height = hdu.dimensions[1] ?? 1
-    validateImageDimensions(width, height, 1, this.#limits)
+    validateImageDimensions(width, height, 1, this.#declared)
     if (hdu.tiles) {
       const slice = Object.freeze({
         ...hdu,
@@ -836,6 +839,7 @@ export const openFits = async (
   options: Readonly<FitsOpenOptions> = {},
 ): Promise<FitsDocument> => {
   const limits = resolveLimits(options)
+  const declared = resolveDeclaredLimits(options)
   const rowsPerBlock = positiveIntegerOption('rowsPerBlock', options.rowsPerBlock ?? 16)
   let remainingHeaderBlocks = positiveIntegerOption(
     'maxHeaderBlocks',
@@ -845,7 +849,7 @@ export const openFits = async (
   throwIfAborted(options.signal)
   // The FITS reader already selects aligned headers, descriptor rows and heap
   // spans. Read-ahead here would fetch unrelated tiles or table rows.
-  const raw = await createImageSource(input, limits, { buffering: 'none', ...readOptions })
+  const raw = await createImageSource(input, declared, { buffering: 'none', ...readOptions })
   const first = await readExactly(raw, 0, Math.min(raw.size, blockBytes), readOptions)
   let source: CountingSource
   if (first[0] === 0x1f && first[1] === 0x8b) {
@@ -875,5 +879,5 @@ export const openFits = async (
     offset = parsed.nextOffset
   }
   if (hdus.length === 0) throw truncatedInput('FITS document contains no primary HDU')
-  return new ParsedFitsDocument(source, Object.freeze(hdus), limits, rowsPerBlock)
+  return new ParsedFitsDocument(source, Object.freeze(hdus), limits, declared, rowsPerBlock)
 }

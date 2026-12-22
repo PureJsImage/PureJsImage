@@ -276,6 +276,45 @@ describe('FITS scientific image arrays', () => {
     expect(await axis(3)).toEqual({ type: 'index' })
   })
 
+  it('reads regions of a file larger than the default input limit', async () => {
+    const [width, height] = [40_000, 20_000]
+    const header = hduBytes({ primary: true, bitpix: 16, dimensions: [width, height] })
+    let bytesRead = 0
+    // Every sample holds the low bits of its number. The file has 1.6 GB.
+    const source: ImageSource = {
+      size: header.length + Math.ceil((width * height * 2) / 2_880) * 2_880,
+      async read(offset, length) {
+        bytesRead += length
+        if (offset + length <= header.length) return header.subarray(offset, offset + length)
+        const at = offset - header.length
+        return Uint8Array.from({ length }, (_, i) => {
+          const sample = Math.floor((at + i) / 2) % 32_768
+          return (at + i) % 2 ? sample & 255 : sample >> 8
+        })
+      },
+    }
+    const document = await fitsReader.open({ primary: { id: 'mosaic', source } })
+    const dataset = await document.openDataset('hdu-0')
+    const at = { x: 39_998, y: 19_999, width: 2, height: 1 }
+    const blocks = dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [], ...at })
+    const values: number[] = []
+    for await (const { data } of blocks)
+      for (let i = 0; i < data.length; i += 2)
+        values.push((data[i] ?? 0) * 256 + (data[i + 1] ?? 0))
+    const first = (at.y * width + at.x) % 32_768
+    expect(values).toEqual([first, first + 1])
+    expect(bytesRead).toBeLessThan(10_000)
+    // A limit that the caller sets still counts.
+    await expect(openFits(source, { maxInputBytes: 1_000_000 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    await expect(
+      openFits(source, { maxPixels: 1_000_000 }).then((d) => d.openImage(0)),
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+  })
+
   it.each([
     [8, 'uint8', [0, 127, 255]],
     [16, 'int16', [-32_768, 0, 32_767]],
