@@ -2,7 +2,7 @@ import type { EngineValue, SampleType, Tile } from '../../engine/types.ts'
 import { clippedAdvice, Finding } from '../shared/findings.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
 import { Runs } from '../shared/runs.ts'
-import { absolute, difference, type Reading, readWindow, scratch } from '../shared/window.ts'
+import { difference, meanOf, type Reading, readWindow, scratch } from '../shared/window.ts'
 import { type Advice, type Context, derived, given, ownValue, type Step } from '../step.ts'
 import { Table } from '../table.ts'
 
@@ -135,7 +135,7 @@ export function measure(
         ...columns,
         column(
           'mean',
-          sums.map((sum, i) => absolute(origins[i] ?? 0, sum / (counts[i] ?? 0))),
+          sums.map((sum, i) => meanOf(origins[i] ?? 0, sum, counts[i] ?? 0)),
         ),
         column('minimum', minima),
         column('maximum', maxima),

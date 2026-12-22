@@ -138,7 +138,7 @@ it.each([{ blur: { sigma: 1 } }, { resize: { width: 2 } }])(
     const data = wide(base + 15n)
     const centered = await pixels({ data: doubles(15), steps: [step] })
     const shifted = await pixels({ data, steps: [step] })
-    expect([...shifted.data]).toEqual(Array.from(centered.data, (x) => Number(base) + Number(x)))
+    expect([...shifted.data]).toEqual([...centered.data].map((x) => Number(base) + Number(x)))
   },
 )
 
@@ -156,4 +156,32 @@ it('counts adjacent 64-bit integers as different', async () => {
 it('gives equal images similarity one without a complete window', async () => {
   const result = await table({ data: doubles(0), steps: [{ compare: { with: 'source' } }] })
   expect(result.rows[0]?.similarity).toBe(1)
+})
+
+it('keeps the small differences in a 64-bit color average', async () => {
+  const open = { kind: 'color', axes: ['axis1', 'axis0'], at: { axis2: 'all' } } as const
+  const steps = [{ resize: { width: 1 } }]
+  const rgb = npyFile([8, 8, 3], new BigUint64Array(192).fill(2n ** 63n + 17n))
+  expect([...(await pixels({ data: rgb, open, steps })).data]).toEqual(
+    Array(3).fill(2n ** 63n + 17n),
+  )
+  const rgba = npyFile(
+    [2, 2, 4],
+    Float64Array.from([1, 4, 0, 1].flatMap((x) => [offset + x, 0, 1, 1])),
+  )
+  expect([...(await pixels({ data: rgba, open, steps })).data]).toEqual([offset + 2, 0, 1, 1])
+})
+
+it('distinguishes opposite patterns of low bits in structural similarity', async () => {
+  const pattern = (shift: number) =>
+    npyFile(
+      8,
+      BigUint64Array.from({ length: 64 }, (_, i) => 2n ** 63n + BigInt((i + shift) % 2)),
+    )
+  const result = await table({
+    data: pattern(0),
+    inputs: files({ b: pattern(1) }),
+    steps: [{ compare: { with: { open: { file: 'b' } } } }],
+  })
+  expect(result.rows[0]?.similarity).toBeLessThan(-0.99)
 })

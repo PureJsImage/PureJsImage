@@ -2,7 +2,7 @@ import type { Scan, Tile } from '../../engine/types.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { clippedAdvice, Finding } from '../shared/findings.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
-import { type Reading, Reference, readWindow, scratch } from '../shared/window.ts'
+import { meanOf, type Reading, Reference, readWindow, scratch } from '../shared/window.ts'
 import {
   type Context,
   derived,
@@ -58,6 +58,7 @@ export function summarize(reading: Reading): Scan<Summary> {
         !reading.missing.length &&
         tile.channels === 1 &&
         tile.stride === tile.width &&
+        data.length === tile.width * tile.height &&
         !(data instanceof BigUint64Array || data instanceof BigInt64Array)
           ? data
           : readWindow(tile, tile, reading, 0, 0, buffer, integer ? base : 0).samples
@@ -116,7 +117,7 @@ export function summarize(reading: Reading): Scan<Summary> {
           ? origin.restore(maximum)
           : maximum
         : Number.NaN,
-      mean: present ? origin.restore(sum / present) : Number.NaN,
+      mean: present ? meanOf(origin.value ?? 0, sum, present) : Number.NaN,
       populationStandardDeviation:
         present && Number.isFinite(sum)
           ? scale * Math.sqrt(Math.max(0, squares / present - (sum / present / scale) ** 2))

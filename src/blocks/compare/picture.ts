@@ -2,7 +2,7 @@ import { blankTile, part as cut } from '../../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, ImageKind, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
-import { type Component, type Context, given, ownImage, type Range } from '../step.ts'
+import { type Component, type Context, given, isWide, ownImage, type Range } from '../step.ts'
 
 import { exactDifferences } from './difference.ts'
 
@@ -194,6 +194,7 @@ export function pictureOf(
     gray: scratch(),
   }
   const kind: ImageKind = full.kind
+  const wide = isWide(a.image.type) || isWide(b.image.type)
   const drawn = [b, a, a]
   /** Pixels of the images under a part of a panel. */
   const under = ({ x, y, width, height }: Area): Area => {
@@ -280,7 +281,7 @@ export function pictureOf(
           const p = read(one, first, buffers.a)
           shrink(p, from, part, factor, range, a.gray, small)
           const q = read(two, second, buffers.b)
-          if (kind !== 'labels')
+          if (wide && kind !== 'labels')
             exactDifferences(cut(one, from), cut(two, from), first, second, p, q, 0, from.width)
           strongest(p, q, from, part, factor, apart)
           for (let i = 0; i < pixels; i++) gray[i] = (gray[i] ?? 0) + (small[i] ?? 0) / count

@@ -123,8 +123,13 @@ interface Result {
 function blank({ channels, type, border }: Result, width: number, height: number): Samples {
   const data = new arrays[type](width * height * channels)
   const to: { [index: number]: number | bigint } = data
-  if (border.some((value) => value !== 0))
-    for (let i = 0; i < data.length; i++) to[i] = border[i % channels] ?? 0
+  if (border.some((value) => value !== 0)) {
+    const fill =
+      data instanceof BigInt64Array || data instanceof BigUint64Array
+        ? border.map((value) => BigInt(Math.round(value)))
+        : border
+    for (let i = 0; i < data.length; i++) to[i] = fill[i % channels] ?? 0
+  }
   return data
 }
 
@@ -148,10 +153,10 @@ function reducer(
   const rows = y.list
   if (numbers) return { planes: 0, across: columns, down: rows, needed }
   const averager =
-    image.kind === 'color'
-      ? averageColors(components, columns, rows, !image.type.startsWith('float'))
-      : image.type.endsWith('64') && image.kind !== 'mask'
-        ? average64(components, columns, rows, image.type)
+    image.type.endsWith('64') && image.kind !== 'mask'
+      ? average64(components, columns, rows, image.type, image.kind === 'color')
+      : image.kind === 'color'
+        ? averageColors(components, columns, rows, !image.type.startsWith('float'))
         : averageValues(components, columns, rows, image.kind === 'mask')
   return { planes: averager.planes, across: columns, down: rows, needed, averager }
 }

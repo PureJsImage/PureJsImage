@@ -2,7 +2,7 @@ import { blankTile, part } from '../../engine/tile.ts'
 import type { EngineImage, EngineValue, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import { type Reading, readWindow, scratch, type Window } from '../shared/window.ts'
-import { around, type Context, given, ownImage } from '../step.ts'
+import { around, type Context, given, isWide, ownImage } from '../step.ts'
 
 /** Which components of two images belong together. */
 export interface Pair {
@@ -38,7 +38,8 @@ const side = 2 * reach + 1
 function similarity(
   a: Window,
   b: Window,
-  { low, high }: Extent,
+  extent: Extent,
+  low: number,
   sums: Float64Array,
   output: Float64Array,
 ) {
@@ -88,7 +89,7 @@ function similarity(
       }
     }
   }
-  const range = high > low ? high - low : 1
+  const range = extent.high > extent.low ? extent.high - extent.low : 1
   const c1 = (0.01 * range) ** 2
   const c2 = (0.03 * range) ** 2
   const count = side * side
@@ -117,8 +118,8 @@ function similarity(
       const varianceA = (saa - sa * meanA) / (count - 1)
       const varianceB = (sbb - sb * meanB) / (count - 1)
       const both = (sab - sa * meanB) / (count - 1)
-      const p = meanA + low
-      const q = meanB + low
+      const p = meanA + extent.low
+      const q = meanB + extent.low
       output[i] =
         (output[i] ?? 0) +
         ((2 * p * q + c1) * (2 * both + c2)) / ((p * p + q * q + c1) * (varianceA + varianceB + c2))
@@ -145,6 +146,7 @@ export function differenceImage(
   const { width, height, place } = a
   const [first, second, sums, likeness] = [scratch(), scratch(), scratch(), scratch()]
   const both = scratch()
+  const wide = isWide(a.type) || isWide(b.type)
   return ownImage(context, {
     key,
     width,
@@ -169,15 +171,28 @@ export function differenceImage(
       const similar = likeness(columns * rows).fill(0)
       const counts = both(columns * rows).fill(0)
       const work = sums(6 * columns * (rows + 2 * reach))
+      // Form the small differences for covariance before rounding the original integers.
+      const origin = wide && Number.isInteger(extent.low) ? BigInt(extent.low) : 0
       const read = (tile: Tile, reading: Reading | undefined, buffer: typeof first): Window => {
-        const { samples, ...window } = readWindow(tile, area, reading ?? any, reach, reach, buffer)
-        return { ...window, samples: reading ? samples : samples.fill(pair.opaque) }
+        const { samples, ...window } = readWindow(
+          tile,
+          area,
+          reading ?? any,
+          reach,
+          reach,
+          buffer,
+          origin,
+        )
+        return {
+          ...window,
+          samples: reading ? samples : samples.fill(pair.opaque - Number(origin)),
+        }
       }
       for (let c = 0; c < pair.a.length; c++) {
         const p = read(one, pair.a[c], first)
         const q = read(two, pair.b[c], second)
-        if (c < pair.colors) similarity(p, q, extent, work, similar)
-        if (pair.a[c] && pair.b[c])
+        if (c < pair.colors) similarity(p, q, extent, extent.low - Number(origin), work, similar)
+        if (wide)
           exactDifferences(
             part(one, area),
             part(two, area),
@@ -218,15 +233,6 @@ export function exactDifferences(
   stride: number,
 ) {
   if (!first || !second) return
-  if (
-    !(
-      a.data instanceof BigInt64Array ||
-      a.data instanceof BigUint64Array ||
-      b.data instanceof BigInt64Array ||
-      b.data instanceof BigUint64Array
-    )
-  )
-    return
   for (let y = 0; y < a.height; y++) {
     let left = y * a.stride + first.channel
     let right = y * b.stride + second.channel

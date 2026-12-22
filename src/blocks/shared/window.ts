@@ -71,6 +71,14 @@ export function absolute(origin: number | bigint, delta: number) {
   return typeof origin === 'bigint' ? base + (Number(origin - BigInt(base)) + delta) : base + delta
 }
 
+/** Divide only once if the original integer sum is still exact. */
+export function meanOf(origin: number | bigint, sum: number, count: number) {
+  const base = Number(origin) * count
+  if (Number.isSafeInteger(base) && Number.isSafeInteger(sum) && Number.isSafeInteger(base + sum))
+    return (base + sum) / count
+  return absolute(origin, sum / count)
+}
+
 /**
  * Read `area` and the neighbours that `tile` holds. Outside the image, the nearest edge sample
  * repeats. Infinite samples count as missing.

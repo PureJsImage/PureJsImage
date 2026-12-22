@@ -1,5 +1,5 @@
 import type { Area, Samples, SampleType, Tile } from '../../engine/types.ts'
-import { absolute, difference, type Markers, readWindow, scratch } from '../shared/window.ts'
+import { difference, type Markers, meanOf, readWindow, scratch } from '../shared/window.ts'
 import type { Component } from '../step.ts'
 
 /**
@@ -104,8 +104,19 @@ export function average64(
   across: Int32Array,
   down: Int32Array,
   type: SampleType,
+  color: boolean,
 ): Averager {
   const channels = components.length
+  const alpha = color && channels === 4
+  const visible = (data: Samples, at: number) => {
+    let present = false
+    for (let c = 0; c < channels; c++) {
+      const value = data[at + c] ?? 0
+      if (!Number.isFinite(Number(value))) return false
+      if (c < 3 && !components[c]?.missing.includes(value)) present = true
+    }
+    return present
+  }
   const references = (sums: Float64Array) => {
     const count = sums.length / 3
     const start = sums.byteOffset + 16 * count
@@ -127,18 +138,26 @@ export function average64(
         while (row < bottom && (down[row + 1] ?? 0) <= tile.y + y) row++
         if (row === bottom) break
         if ((down[row] ?? 0) > tile.y + y) continue
-        for (let x = 0, col = first, at = y * tile.stride; x < tile.width; x++) {
+        for (let x = 0, col = first, at = y * tile.stride; x < tile.width; x++, at += channels) {
           while (col < right && (across[col + 1] ?? 0) <= tile.x + x) col++
           if (col === right) break
           const cell = (row - cells.y) * cells.width + col - cells.x
-          for (let c = 0; c < channels; c++, at++) {
-            const value = tile.data[at] ?? 0
-            if (!Number.isFinite(Number(value)) || components[c]?.missing.includes(value)) continue
+          if (color && !visible(tile.data, at)) continue
+          const opacity = alpha ? Number(tile.data[at + 3]) : 1
+          for (let c = 0; c < channels; c++) {
+            const value = tile.data[at + c] ?? 0
+            if (
+              !color &&
+              (!Number.isFinite(Number(value)) || components[c]?.missing.includes(value))
+            )
+              continue
+            const weight = c === 3 ? 1 : opacity
+            if (!weight) continue
             const i = cell + c * cells.width * cells.height
             const n = sums[count + i] ?? 0
             if (!n) refs[i] = value
-            sums[i] = (sums[i] ?? 0) + difference(value, refs[i] ?? 0)
-            sums[count + i] = n + 1
+            sums[i] = (sums[i] ?? 0) + weight * difference(value, refs[i] ?? 0)
+            sums[count + i] = n + weight
           }
         }
       }
@@ -149,9 +168,14 @@ export function average64(
         for (let y = 0, i = c * width * height; y < rows; y++)
           for (let x = 0; x < width; x++, i++) {
             const n = sums[refs.length + i] ?? 0
-            output[start + y * stride + x * channels + c] = n
-              ? absolute(refs[i] ?? 0, (sums[i] ?? 0) / n)
-              : Number.NaN
+            const at = start + y * stride + x * channels + c
+            const base = refs[i] ?? 0
+            const sum = sums[i] ?? 0
+            if (typeof base === 'bigint' && color) {
+              output[at] = n ? base + BigInt(Math.round(sum / n)) : 0n
+            } else if (n) output[at] = meanOf(base, sum, n)
+            else if (alpha && sums[refs.length + (3 * height + y) * width + x]) output[at] = 0
+            else output[at] = color ? Number(components[c]?.missing[0] ?? 0) : Number.NaN
           }
     },
   }
