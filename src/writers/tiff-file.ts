@@ -215,8 +215,9 @@ export function tilePacker(
   }
 }
 
-/** The closest fraction of two 32-bit numbers. */
-export function fraction(value: number): readonly [number, number] {
+/** The closest fraction of two 32-bit numbers, if there is one. */
+export function fraction(value: number): readonly [number, number] | undefined {
+  if (!(value > 2 ** -32 && value < 2 ** 32)) return undefined
   let [low, lowParts, high, highParts] = [0, 1, 1, 0]
   let rest = value
   for (let i = 0; i < 64; i++) {
@@ -242,13 +243,14 @@ export function valueFields(image: WrittenImage, { marker, others }: Missing) {
   if (others.length > 0) changes.push(mergedMarkers(marker, others))
   const scale = pixelScale(image)
   const unit = lengthUnit(scale?.unit)
-  if (scale && unit) {
-    const perCentimeter = (size: number) => fraction(0.01 / (Math.abs(size) * unit.size))
-    fields.push([282, 5, perCentimeter(scale.x)], [283, 5, perCentimeter(scale.y)], [296, 3, [3]])
-  } else if (scale)
+  const [x, y] = [scale?.x, scale?.y].map(
+    (size = 0) => unit && fraction(0.01 / (Math.abs(size) * unit.size)),
+  )
+  if (x && y) fields.push([282, 5, x], [283, 5, y], [296, 3, [3]])
+  else if (scale)
     changes.push({
       code: 'UNITS_DROPPED',
-      message: `TIFF states pixel sizes in centimeters. The unit ${scale.unit} is not a length.`,
+      message: `TIFF states pixels per centimeter, which does not work for a pixel of ${scale.x} x ${scale.y} ${scale.unit}.`,
     })
   return { fields, changes }
 }

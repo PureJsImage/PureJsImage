@@ -168,7 +168,7 @@ function nearest(
   }
 }
 
-/** At an odd edge the last sample stands in for its missing neighbor, which leaves the mean as is. */
+/** The mean of the samples that are there. At an odd edge there are two of them, or one. */
 function average(
   from: NumberSamples,
   stride: number,
@@ -197,15 +197,15 @@ function average(
           sum = a
           count = 1
         }
-        if (b !== marker && !Number.isNaN(b)) {
+        if (right > 0 && b !== marker && !Number.isNaN(b)) {
           sum += b
           count++
         }
-        if (d !== marker && !Number.isNaN(d)) {
+        if (down > 0 && d !== marker && !Number.isNaN(d)) {
           sum += d
           count++
         }
-        if (e !== marker && !Number.isNaN(e)) {
+        if (right > 0 && down > 0 && e !== marker && !Number.isNaN(e)) {
           sum += e
           count++
         }
