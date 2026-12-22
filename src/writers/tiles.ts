@@ -137,7 +137,7 @@ export function copyRows(tile: Tile, to: Samples, width: number) {
 }
 
 export interface Missing {
-  /** The one marker that the file states. NaN needs no marker to be missing. */
+  /** The one marker that the file declares to readers such as GDAL. */
   readonly marker?: number
   /** Other markers of the image. They are written as `marker`. */
   readonly others: readonly number[]
@@ -167,7 +167,11 @@ export function missingMarkers({ missing = [], type }: WrittenImage): Missing {
 
 /** Replace the other markers in place. */
 export function unifyMissing(data: Samples, { marker, others }: Missing) {
-  if (marker === undefined || others.length === 0) return
+  if (marker === undefined) return
+  // GDAL masks only the declared marker. A floating-point tile may also have NaN holes.
+  if (!Number.isNaN(marker) && (data instanceof Float32Array || data instanceof Float64Array)) {
+    for (let i = 0; i < data.length; i++) if (Number.isNaN(data[i])) data[i] = marker
+  }
   for (const other of others) {
     if (isWide(data)) {
       const from = BigInt(other)

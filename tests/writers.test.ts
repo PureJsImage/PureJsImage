@@ -340,17 +340,17 @@ describe('writers that keep values', () => {
     ])
   })
 
-  it('writes two markers of missing samples as one', async () => {
-    const small = { ...image, width: 3, height: 1, type: 'float32', missing: [-1, -2] } as const
+  it('writes NaN and two other missing markers as one', async () => {
+    const small = { ...image, width: 4, height: 1, type: 'float32', missing: [-1, -2] } as const
     const sink = new Uint8ArraySink()
-    const samples = Float32Array.of(-1, -2, 5)
+    const samples = Float32Array.of(-1, -2, NaN, 5)
     const writer = await createSampleWriter('tiff', sink, small, { runtime: nodeRuntime })
     await writeTiles(writer, small, reader(small, samples))
     const dataset = await openOurs(new Map([['', sink.toUint8Array()]]), tiffReader)
     const got = await planeOf(dataset, small, ['x', 'y'], [], 4)
     swapSampleBytes(got, 4)
-    expect(got).toEqual(bytesOf(Float32Array.of(-1, -1, 5)))
-    expect(samples).toEqual(Float32Array.of(-1, -2, 5))
+    expect(got).toEqual(bytesOf(Float32Array.of(-1, -1, -1, 5)))
+    expect(samples).toEqual(Float32Array.of(-1, -2, NaN, 5))
   })
 
   it('states pixel sizes as exact fractions', () => {

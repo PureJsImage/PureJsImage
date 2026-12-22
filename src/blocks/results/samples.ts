@@ -7,6 +7,7 @@ import type { SampleWriter, WrittenAxis, WrittenImage } from '../../programs/wri
 import { type ImageSink, Uint8ArraySink } from '../../sink.ts'
 import type { EntrySink } from '../../writers/entries.ts'
 import { createEntryWriter, createSampleWriter } from '../../writers/index.ts'
+import { isFloat } from '../../writers/tiles.ts'
 import { conversionsOf, lengthUnit } from '../../writers/units.ts'
 import { onlyDown } from '../shared/north-up.ts'
 import { northFirst } from '../shared/turn.ts'
@@ -105,9 +106,6 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const own = !map && !lengthUnit(image.place.space) && !lengthOf(step)
   return [
     ...(turned ? [northMessage] : []),
-    ...(format === 'npy' && step.southFirst
-      ? [change('POSITION_DROPPED', 'The first row is the southern one, as in the file.')]
-      : []),
     ...(map && !map.straight
       ? [
           change(
@@ -131,9 +129,16 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   ]
 }
 
-function writtenImage(step: Step, axes: readonly WrittenAxis[]): WrittenImage {
+function writtenImage(
+  step: Step,
+  axes: readonly WrittenAxis[],
+  format: SampleFormat,
+): WrittenImage {
   const { image, map } = step
-  const { width, height, channels, type, kind, place, missing } = image
+  const { width, height, channels, type, kind, place } = image
+  // An empty average is NaN. GDAL needs a tag to mask it in a TIFF.
+  const tiff = format === 'tiff' || format === 'cog' || format === 'ome-tiff'
+  const missing = tiff && isFloat(type) && !image.missing?.length ? [Number.NaN] : image.missing
   // A turned grid must not look like a straight one, and other units are no coordinate system.
   const straight = map ? map.straight : !step.layout.swapped && lengthUnit(place.space)
   const size = map || straight ? undefined : lengthOf(step)
@@ -182,7 +187,7 @@ export async function samplesOf(
     format === 'ome-tiff' || format === 'ome-zarr'
       ? stackOf(input, format)
       : { axes: [], changes: [] }
-  const written = writtenImage(step, stack.axes)
+  const written = writtenImage(step, stack.axes, format)
 
   async function create(target: Target): Promise<Open> {
     if (format !== 'ome-zarr') {
@@ -250,6 +255,14 @@ export async function samplesOf(
     await file.finish()
     const { writer, output } = file
     const bytes = output.bytes()
+    const changes = [...lost(step, format, turned), ...stack.changes, ...writer.changes]
+    if (format === 'npy' && step.southFirst) {
+      const index = changes.findIndex((item) => item.code === 'POSITION_DROPPED')
+      const order = 'The first row is the southern one, as in the file.'
+      const position = changes[index]
+      if (position) changes[index] = change('POSITION_DROPPED', `${position.message} ${order}`)
+      else changes.push(change('POSITION_DROPPED', order))
+    }
     return {
       ...(bytes ? { bytes } : {}),
       size: output.size,
@@ -258,7 +271,7 @@ export async function samplesOf(
       height,
       ...(planes.length > 1 ? { planes: planes.length } : {}),
       output: { format },
-      changes: [...lost(step, format, turned), ...stack.changes, ...writer.changes],
+      changes,
     }
   }
   // The first pass over a COG makes the smaller levels, which it stores before the image.
