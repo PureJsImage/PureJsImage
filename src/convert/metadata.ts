@@ -23,10 +23,11 @@ export interface Held {
   readonly xmp?: boolean
   /** Where the photo was taken. */
   readonly position?: boolean
+  readonly losslessWebp?: boolean
 }
 
 interface Part {
-  readonly kind: 'exif' | 'icc' | 'xmp' | 'text'
+  readonly kind: 'exif' | 'icc' | 'xmp' | 'text' | 'losslessWebp'
   readonly start: number
   readonly length: number
   /** The text is compressed or encoded, so it is not searched. */
@@ -120,6 +121,7 @@ async function* pngParts(reader: SourceReader, size: number): AsyncGenerator<Par
 }
 
 const webpKinds: Readonly<Record<string, Part['kind'] | undefined>> = {
+  VP8L: 'losslessWebp',
   EXIF: 'exif',
   ICCP: 'icc',
   'XMP ': 'xmp',
@@ -149,7 +151,11 @@ async function readParts(
   source: ImageSource,
   signal?: AbortSignal,
 ): Promise<Held> {
-  const held = { exif: false, icc: false, xmp: false }
+  const held: Partial<Record<Exclude<Part['kind'], 'text'>, boolean>> = {
+    exif: false,
+    icc: false,
+    xmp: false,
+  }
   let position = false
   let unsure = false
   let count = 0
@@ -157,7 +163,7 @@ async function readParts(
   for await (const { kind, start, length, packed } of walk(reader, source.size)) {
     throwIfAborted(signal)
     if (kind !== 'text') held[kind] = true
-    if (kind === 'icc' || position) continue
+    if (kind === 'icc' || kind === 'losslessWebp' || position) continue
     if (packed || ++count > maximumParts || length > maximumText) unsure = true
     else {
       const data = await source.read(start, length, signal ? { signal } : {})
@@ -228,14 +234,18 @@ function endsWithImage(format: string, bytes: Uint8Array) {
   return end === bytes.length
 }
 
-/** True unless every part of the file was read and none holds a position. */
-export async function mayHoldPosition(codec: ImageCodec, bytes: Uint8Array, limits: ImageLimits) {
+/** Only a file whose metadata rules out a position can come back unchanged. */
+export async function safeToKeep(
+  codec: ImageCodec,
+  bytes: Uint8Array,
+  limits: ImageLimits,
+): Promise<Held | undefined> {
   try {
-    if (!endsWithImage(codec.format, bytes)) return true
+    if (!endsWithImage(codec.format, bytes)) return
   } catch {
-    return true
+    return
   }
-  if (codec.format === 'gif') return positionText.test(text(bytes))
-  const { position } = await heldMetadata(codec, new MemorySource(bytes), limits, 0)
-  return position !== false
+  if (codec.format === 'gif') return positionText.test(text(bytes)) ? undefined : {}
+  const held = await heldMetadata(codec, new MemorySource(bytes), limits, 0)
+  return held.position === false ? held : undefined
 }
