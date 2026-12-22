@@ -206,3 +206,53 @@ it('respects byte-aligned CCITT rows, color limits and expansion limits', async 
     code: 'LIMIT_EXCEEDED',
   })
 })
+
+it('reads adjacent JPEG regions and a smaller level without mixing rows', async () => {
+  const width = 320
+  const height = 64
+  const pixels = Buffer.alloc(width * height * 3)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * 3
+      pixels.fill((y < 32 ? 0 : 128) + (x < 160 ? 0 : 64), at, at + 3)
+    }
+  const jpeg = await sharp(pixels, { raw: { width, height, channels: 3 } })
+    .jpeg()
+    .toBuffer()
+  const image = streamObject(
+    '/Subtype/Image/Width 320/Height 64/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/DCTDecode',
+    jpeg.toString('latin1'),
+  )
+  const dataset = await (await openPdf(pdf(draw, image))).select({ dataset: 0 })
+  for (const [x, y, value] of [
+    [0, 48, 128],
+    [160, 48, 192],
+    [0, 0, 0],
+    [160, 0, 64],
+    [0, 4, 0],
+    [160, 4, 64],
+  ] as const) {
+    for await (const block of dataset.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x,
+      y,
+      width: 160,
+      height: 4,
+    })) {
+      for (let row = 0; row < 4; row++)
+        expect(
+          block.data
+            .subarray(row * block.stride, row * block.stride + 480)
+            .every((n) => n === value),
+        ).toBe(true)
+    }
+  }
+  for await (const block of dataset.readPlane({
+    displayAxes: ['x', 'y'],
+    fixedIndices: [],
+    resolutionLevel: 1,
+  })) {
+    expect([block.width, block.height, block.data[0], block.data.at(-1)]).toEqual([160, 32, 0, 192])
+  }
+})

@@ -12,7 +12,7 @@ import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, readPages } from './pdf/pages.ts'
-import { compose, decode, pageSize, plain } from './pdf/pixels.ts'
+import { compose, compressedRgb, decode, pageSize, plain } from './pdf/pixels.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }
@@ -64,6 +64,8 @@ function refuse(page: Page): never {
 interface Cache {
   owner?: ScientificDataset
   level?: number
+  top?: number
+  strips?: { nextRow: number; height: number; rows: ReturnType<typeof compressedRgb> }
   data?: Uint8Array
 }
 function dataset(
@@ -122,29 +124,58 @@ function dataset(
       const across = Math.ceil(width / scale),
         down = Math.ceil(height / scale)
       const crop = jpeg && scale === 1 && w * h < (across * down) / 8
-      const pixels = crop ? w * h : across * down
-      bound(
-        pixels <= limits.maxPixels &&
-          pixels * 3 <= Math.min(limits.maxWorkingBytes, limits.maxDecodedBytes),
-      )
-      let data = cache.owner === this && cache.level === level ? cache.data : undefined
-      let offset = y * across + x,
+      const max = Math.min(limits.maxPixels, limits.maxWorkingBytes / 3, limits.maxDecodedBytes / 3)
+      bound((crop ? w * h : across * down) <= max)
+      const top = cache.top ?? 0
+      let data =
+        cache.owner === this &&
+        cache.level === level &&
+        y >= top &&
+        cache.data &&
+        (y + h - top) * across * 3 <= cache.data.length
+          ? cache.data
+          : undefined
+      let offset = (y - top) * across + x,
         stride = across * 3
       if (!data) {
         delete cache.data
+        // Image programs visit adjacent tiles from left to right. Read one
+        // strip at a time and continue the JPEG while requests stay in order.
+        const strip = crop && x === 0 && w >= 128 && across * h <= Math.min(max, (4 << 20) / 3)
+        const region = strip ? { x, y, width: across, height: h } : crop ? area : undefined
+        const previous = cache.strips
+        let next: Cache['strips']
+        delete cache.strips
         file.budget.bytes = 512 << 20
         try {
-          data = direct
-            ? (await decode(file, first, false, scale, crop ? area : undefined)).pixels
-            : await compose(file, page, layers)
+          const resume =
+            strip &&
+            cache.owner === this &&
+            previous?.nextRow === y &&
+            h === Math.min(previous.height, down - y)
+          if (previous && !resume) await previous.rows.return()
+          if (resume || (strip && y === 0 && first.encoding === 'DCTDecode')) {
+            const rows = resume ? previous.rows : compressedRgb(file, first, 1, undefined, h)
+            const part = await rows.next()
+            if (part.done || part.value.length !== across * h * 3) bad()
+            data = part.value
+            if (y + h < down) next = { nextRow: y + h, height: h, rows }
+            else await rows.return()
+          } else
+            data = direct
+              ? (await decode(file, first, false, scale, region)).pixels
+              : await compose(file, page, layers)
         } catch (e) {
           if (e instanceof ImageError) throw e
           bad()
         }
-        if (crop) {
-          offset = 0
+        offset = crop ? 0 : y * across + x
+        if (crop && !strip) {
           stride = w * 3
         } else {
+          if (next) cache.strips = next
+          else delete cache.strips
+          cache.top = crop ? y : 0
           cache.owner = this
           cache.level = level
           cache.data = data
@@ -215,6 +246,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         const selected = pages[number - 1]
         if (!Number.isSafeInteger(number) || !selected)
           throw invalidInput(`Set "page" to a number from 1 through ${pages.length}.`)
+        if (selected.text || selected.drawings) refuse(selected)
         if (selected.unsupported)
           throw unsupportedOperation('This page uses JBIG2. Use a PDF program to render it.')
         if (!selected.scan) refuse(selected)

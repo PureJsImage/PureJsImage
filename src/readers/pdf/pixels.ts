@@ -20,7 +20,13 @@ export interface Area {
   width: number
   height: number
 }
-async function compressed(data: Uint8Array, fig: Figure, scale: Scale, region?: Area) {
+async function* compressed(
+  data: Uint8Array,
+  fig: Figure,
+  scale: Scale,
+  region?: Area,
+  stripHeight?: number,
+) {
   const limits = resolveLimits({ maxPixels: 24000000, maxDecodedBytes: 96 << 20 })
   if (
     fig.encoding === 'JPXDecode' &&
@@ -55,7 +61,8 @@ async function compressed(data: Uint8Array, fig: Figure, scale: Scale, region?: 
           ? 4
           : unsupported()
   const count = channels === 4 ? 3 : channels
-  const result = new Uint8Array(width * height * count)
+  const step = stripHeight ?? height
+  let result = new Uint8Array(width * Math.min(step, height) * count)
   let rows = 0
   for await (const block of decoder.decode({
     ...region,
@@ -65,7 +72,11 @@ async function compressed(data: Uint8Array, fig: Figure, scale: Scale, region?: 
       if (block.width !== width || rows + block.height > height) bad()
       for (let j = 0; j < block.height; j++) {
         const from = j * block.stride
-        let to = rows++ * width * count
+        if (rows && rows % step === 0) {
+          yield { result, count, width, height: step }
+          result = new Uint8Array(width * Math.min(step, height - rows) * count)
+        }
+        let to = (rows++ % step) * width * count
         if (channels === 4) {
           for (let p = from; p < from + 4 * width; p += 4) {
             if (block.data[p + 3] !== 255) unsupported()
@@ -80,7 +91,46 @@ async function compressed(data: Uint8Array, fig: Figure, scale: Scale, region?: 
     }
   }
   if (rows !== height) bad()
-  return { result, count, width, height }
+  yield { result, count, width, height: result.length / (count * width) }
+}
+export async function* compressedRgb(
+  file: File,
+  fig: Figure,
+  scale: Scale,
+  region?: Area,
+  stripHeight?: number,
+) {
+  const { source: s, resources, encoding, width, height } = fig
+  const d = s.dict
+  bound(width * height <= 24000000)
+  if (d.has('SMaskInData') && d.get('SMaskInData') !== 0) unsupported()
+  let space = await spaceOf(file, d, resources)
+  const data = await file.data(s, true)
+  const images =
+    encoding === 'JPXDecode' && space.channels === 4
+      ? [
+          await (await import('./jpx.ts')).cmykJpx(
+            data,
+            width,
+            height,
+            resolveLimits({ maxDecodedBytes: 96 << 20 }),
+          ),
+        ]
+      : compressed(data, fig, scale, region, stripHeight)
+  const profile =
+    space.kind === 'rgb' && space.profile && !d.has('Decode')
+      ? parseRgbIccTransform(space.profile)
+      : undefined
+  for await (const image of images) {
+    if (space.kind === 'embedded')
+      space = { channels: image.count, kind: image.count === 1 ? 'gray' : 'rgb' }
+    if (image.count !== space.channels) unsupported()
+    const decode = d.has('Decode') ? file.nums(d.get('Decode'), space.channels * 2) : undefined
+    if (image.count === 3 && space.kind === 'rgb' && !decode) {
+      if (profile) applyRgbIcc(image.result, profile)
+      yield image.result
+    } else yield rgb(image.result, image.width, image.height, 8, space, decode)
+  }
 }
 export async function decode(
   file: File,
@@ -96,7 +146,13 @@ export async function decode(
     n = width * height
   bound(n <= 24000000)
   if (encoding === 'JBIG2Decode') throw unsupportedOperation('JBIG2 pictures need a PDF program.')
-  let space = await spaceOf(file, d, resources)
+  if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
+    if (layer && Array.isArray(file.get(d.get('Mask')))) unsupported()
+    for await (const pixels of compressedRgb(file, fig, scale, region))
+      return { pixels, alpha: undefined }
+    bad()
+  }
+  const space = await spaceOf(file, d, resources)
   const { channels } = space
   const row = Math.ceil((width * bits * channels) / 8)
   const expected = row * height
@@ -105,26 +161,6 @@ export async function decode(
   const key = Array.isArray(mask) ? file.nums(mask, channels * 2) : undefined
   const alpha = key ? new Uint8Array(n).fill(255) : undefined
   let data = await file.data(s, true, expected)
-  if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
-    if (key || (d.has('SMaskInData') && d.get('SMaskInData') !== 0)) unsupported()
-    const image =
-      encoding === 'JPXDecode' && channels === 4
-        ? await (await import('./jpx.ts')).cmykJpx(
-            data,
-            width,
-            height,
-            resolveLimits({ maxDecodedBytes: 96 << 20 }),
-          )
-        : await compressed(data, fig, scale, region)
-    if (space.kind === 'embedded')
-      space = { channels: image.count, kind: image.count === 1 ? 'gray' : 'rgb' }
-    if (image.count !== space.channels) unsupported()
-    if (image.count === 3 && space.kind === 'rgb' && !decode) {
-      if (space.profile) applyRgbIcc(image.result, parseRgbIccTransform(space.profile))
-      return { pixels: image.result, alpha }
-    }
-    return { pixels: rgb(image.result, image.width, image.height, 8, space, decode), alpha }
-  }
   if (encoding === 'CCITTFaxDecode') {
     const p = file.params(d, file.filters(d).length - 1)
     if (bits !== 1 || channels !== 1 || integer(p.get('Columns') ?? 1728) !== width) bad()
