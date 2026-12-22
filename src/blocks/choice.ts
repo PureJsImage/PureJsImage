@@ -46,7 +46,8 @@ export async function openChoice(
   const { at = {}, dataset, axes, channel, frame } = select
   const all = Object.keys(at).filter((axis) => at[axis] === 'all')
   const recipe = {
-    format: 'png' as const,
+    // Steps can need values, so the suggestion never reads an axis as colors.
+    format: 'npy' as const,
     at: Object.fromEntries(
       Object.entries(at).map(([axis, index]) => [axis, index === 'all' ? 0 : index]),
     ),

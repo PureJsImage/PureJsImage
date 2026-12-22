@@ -108,6 +108,14 @@ export function xyAxes(descriptor: Descriptor): readonly [string, string] | unde
   return undefined
 }
 
+/** The axes of an array that holds one picture, when the file does not say which one runs across. */
+export async function arrayAxes(
+  descriptor: Descriptor,
+  { at }: { readonly at?: Readonly<Record<string, number>> },
+) {
+  return xyAxes(descriptor) ? undefined : (await import('./planes.ts')).flatAxes(descriptor, at)
+}
+
 export async function describeDataset(
   descriptor: Descriptor,
   index: number,

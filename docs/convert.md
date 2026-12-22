@@ -37,12 +37,12 @@ It reads JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, JPEG XL and the other image form
 | `frame` | One frame of an animation or one page, from 0. |
 | `background` | A color such as `#ffffff` for transparent parts in a JPEG, `contain` and missing samples. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
-| `dataset`, `axes`, `at`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
+| `dataset`, `axes`, `at`, `kind`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. The default is 80 for JPEG and WebP and 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
 
-A wrong field name gives an error that names the right one. An animated GIF, WebP or PNG stays
+A wrong field name gives an error with the right one. An animated GIF, WebP or PNG stays
 animated when `format` is `gif`, `webp`, `png` or `avif`.
 
 ## Measured values
@@ -147,8 +147,9 @@ console.log(plan.width, plan.height) // 400 271
 
 ## When a file holds several images
 
-A slide gives its scan and not the picture of its label. Otherwise `convert` does not guess. The error has a `code` that starts with `CHOOSE_`, the possible `choices`
-and `suggested`, a full recipe. Set `choose: 'suggested'` to take the suggestion at once.
+A slide gives its scan and not its label. Otherwise `convert` asks. The error has a `code` that
+starts with `CHOOSE_`, the `choices` and `suggested`, a full recipe. `choose: 'suggested'` takes it.
+For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
 
 ```js
 import { convert } from 'purejsimage'
@@ -157,7 +158,7 @@ const error = await convert('raman.wdf', { format: 'png' }).catch((error) => err
 console.log(error.code, error.choices[0].axis, error.choices[0].length) // CHOOSE_PLANE shift 4
 ```
 
-The command prints the same facts and ends with exit code 2. Exit code 1 is a failure. The class
+The command prints the same facts. Its exit code is 2, or 1 for a failure. The class
 `ChoiceError` and all types come from `purejsimage/convert`.
 
 ## Third argument
