@@ -3,8 +3,8 @@ import type { PixelsResult } from '../../src/blocks/results/pixels.ts'
 import { type Answer, runTogether, type SessionOptions } from '../../src/blocks/session.ts'
 import type { SourceOptions } from '../../src/blocks/source.ts'
 import { Table } from '../../src/blocks/table.ts'
+import { nodeFormats } from '../../src/inspect/node-formats.ts'
 import { localInput } from '../../src/inspect/node-input.ts'
-import { nodePlatform } from '../../src/node-platform.ts'
 import type { ImageInput } from '../../src/node-source.ts'
 
 /** An NPY file names no axes. */
@@ -48,7 +48,7 @@ export async function run(
   { select = plane, options = {} }: Job = {},
 ) {
   const { answers, cost } = await runTogether(
-    { select, resolve: (given) => localInput(data, given), platform: async () => nodePlatform },
+    { select, resolve: (given) => localInput(data, given), platform: async () => nodeFormats },
     [{ steps: checkProgram(steps), want: { kind } }],
     options,
   )

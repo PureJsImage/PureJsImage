@@ -251,6 +251,25 @@ export interface EncodeRequest extends AbortOptions {
   readonly limits?: Readonly<ImageLimits>
 }
 
+/** Key of `ImageCodec` for what `inspect` and `convert` ask about a file, beyond `metadata`. */
+export const sourceFacts: unique symbol = Symbol('sourceFacts')
+
+/** @internal */
+export interface SourceFacts {
+  /** The header of a picture with its animation and with what decoding it needs. */
+  readonly picture?: (
+    source: ImageSource,
+    limits: ImageLimits,
+    options: Readonly<AbortOptions>,
+  ) => Promise<import('./inspect/discover.ts').PhotoMetadata>
+  /** The metadata blocks of one frame. */
+  readonly held?: (
+    source: ImageSource,
+    frame: number,
+    options: Readonly<AbortOptions>,
+  ) => Promise<import('./convert/metadata.ts').Held>
+}
+
 export interface ImageCodec {
   readonly format: string
   readonly mimeTypes: readonly string[]
@@ -286,6 +305,8 @@ export interface ImageCodec {
     options?: Readonly<DecoderOptions>,
   ): Promise<ImageDecoder>
   createEncoder?(sink: ImageSink, request: EncodeRequest): Promise<ImageEncoder>
+  /** @internal */
+  readonly [sourceFacts]?: SourceFacts
   /** Optional frame selection for animated inputs. */
   readonly animationOptions?: typeof import('./animation-options.ts').animationOptions
   createAnimationDecoder?(

@@ -5,6 +5,7 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { observeVariant } from '../execution-plan-contract.ts'
 import { createImageLibraryForPlatform, type ImageLibrary } from '../image-core.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
@@ -14,7 +15,6 @@ import type { ImageSink } from '../sink.ts'
 import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
 import type { ImageVariant } from '../variants.ts'
 import {
-  type ConvertPlatform,
   type Encoding,
   encode,
   encoderChoice,
@@ -61,7 +61,7 @@ export interface PhotoFile {
 }
 
 export interface PhotoJob extends AbortOptions {
-  readonly platform: ConvertPlatform
+  readonly platform: FormatPlatform
   readonly codecs: readonly ImageCodec[]
   readonly sink?: ImageSink
 }
@@ -153,7 +153,9 @@ async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: P
   const { file, recipe, frame, frames, animated, geometry, hasAlpha, signal } = plan
   const { codec, source, limits, metadata } = file
   const others = formats.filter((format) => format !== codec.format)
-  const outputs = await Promise.all(others.map((format) => outputCodec(format, job.codecs)))
+  const outputs = await Promise.all(
+    others.map((format) => outputCodec(format, job.codecs, job.platform)),
+  )
   const library: Library = createImageLibraryForPlatform([codec, ...outputs], job.platform)
   const jpegXl = codec.format === 'jpegxl'
   // Only a PNG takes more than 8 bits. These decoders give them when no bytes are asked for.

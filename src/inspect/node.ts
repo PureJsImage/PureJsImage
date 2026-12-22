@@ -1,4 +1,5 @@
 import type { ImageInput } from '../node-source.ts'
+import { discover } from './discover.ts'
 import { acquire, inspect as inspectSource } from './inspect.ts'
 import type { PointOptions } from './native.ts'
 import { localInput } from './node-input.ts'
@@ -23,7 +24,7 @@ export type {
 /** Inspect an HTTP(S) URL or a local file or Zarr root. Only local paths resolve siblings. */
 export async function inspect(input: ImageInput | URL, options: InspectionOptions = {}) {
   const local = await localInput(input, options)
-  return inspectSource(local.input, local.options)
+  return inspectSource(local.input, local.options, discover)
 }
 
 export type { ExtractResult, PointOptions, PointResult } from './native.ts'
@@ -75,7 +76,7 @@ export async function openInspection(
   const local = await localInput(input, options)
   const { interactive } = await import('./session.ts')
   return interactive(
-    await acquire(local.input, local.options),
+    await acquire(local.input, local.options, discover),
     async () => (await import('../node-platform.ts')).nodePlatform,
     local.options.signal,
   )

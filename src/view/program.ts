@@ -1,5 +1,6 @@
 import type { ProgramStep } from '../blocks/check.ts'
-import type { Opening, Request, Sources } from '../blocks/sources.ts'
+import type { connector } from '../blocks/connect.ts'
+import type { Opening, Request } from '../blocks/sources.ts'
 import { keyOf, partOf } from '../blocks/sources.ts'
 import { type Context, pixelImage, type Step } from '../blocks/step.ts'
 import type { Area, EngineImage, EngineValue } from '../engine/types.ts'
@@ -7,9 +8,14 @@ import { invalidInput } from '../errors.ts'
 import type { LevelOptions, Levels, SourceLevel } from './levels.ts'
 import type { OpenFile } from './open-file.ts'
 
-/** A step that reads an image of its own. An earlier image, named by its step, is not one. */
-const readsMore = ({ others = [] }: ProgramStep) =>
-  others.some(({ image }) => typeof image !== 'string')
+/** Blocks that use all of another image, and not only the part under the image before them. */
+const wholeImage = new Set(['match', 'matchColor', 'montage'])
+
+/** A step that reads an image of its own, or more of the source than a region of it. */
+const readsMore = ({ block, others = [] }: ProgramStep) =>
+  others.some(
+    ({ image }) => typeof image !== 'string' || (image === 'source' && wholeImage.has(block)),
+  )
 
 /**
  * What a program reads first. Its levels are made from this part only. A program that lays another
@@ -29,7 +35,7 @@ export interface ProgramLevels extends Omit<Levels, 'levels' | 'close'> {
   /** Those of the first image. */
   readonly levels: readonly SourceLevel[]
   /** What a program starts from at one level. `change` is for each of these images. */
-  at(level: number, change?: (step: Step) => Step): Pick<Sources, 'start'>
+  at(level: number, change?: (step: Step) => Step): Parameters<typeof connector>[0]
   release(): Promise<void>
 }
 
@@ -70,6 +76,8 @@ export async function levelsOf(
     },
     at: (level, change = (step) => step) => ({
       start: (opening) => change(levelOf(opening, level)),
+      // The largest level equals the result, so a montage takes the same stored copies.
+      ...(level ? {} : { panel: (...panel) => file.sources.panel(...panel) }),
     }),
     release,
   }

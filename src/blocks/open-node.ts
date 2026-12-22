@@ -8,7 +8,7 @@ import type { ManyTable } from './many/table.ts'
 
 const resolve = async (input: ImageInput | URL, options: SelectionOptions) =>
   (await import('../inspect/node-input.ts')).localInput(input, options)
-const platform = async () => (await import('../node-platform.ts')).nodePlatform
+const platform = async () => (await import('../inspect/node-formats.ts')).nodeFormats
 
 const entry = createEntry<ImageInput>(
   resolve,

@@ -135,6 +135,16 @@ function rowDifference(
   return ''
 }
 
+function upsideDown(pixels: Pixels): Pixels {
+  const { width, height, components, data } = pixels
+  const row = width * components
+  const turned = Array.from(
+    data,
+    (_, i) => data[(height - 1 - Math.floor(i / row)) * row + (i % row)] ?? 0,
+  )
+  return { ...pixels, data: turned }
+}
+
 function difference(got: Answer | undefined, want: Answer | undefined) {
   if (!got || !want) return 'no result'
   if (got.result.kind === 'pixels' && want.result.kind === 'pixels')
@@ -227,6 +237,18 @@ const rules = {
     if (/"steps"|"match(?:Color)?"/u.test(JSON.stringify(rest))) return ''
     const open = { ...request.open, region: parametersOf(first) }
     return difference(await one({ ...request, open, steps: rest }), alone)
+  },
+
+  /** The largest level of a view equals the result, when the view says that it is exact. */
+  async view({ engine, file, test, request, alone }) {
+    if (alone.result.kind !== 'pixels') return ''
+    const { exact, pixels } = await engine.view(file.input, request, {
+      tile: Math.max(64, ...test.tiles),
+    })
+    if (!exact) return ''
+    // A view draws a map with its northern row first.
+    const turned = pixels.backwards !== alone.result.backwards
+    return pixelDifference(turned ? upsideDown(pixels) : pixels, alone.result)
   },
 
   /** A program saved as JSON gives the same result. */

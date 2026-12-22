@@ -13,7 +13,7 @@ import { type Opening, openingOf, withSources } from '../src/blocks/sources.ts'
 import type { Context, Layout, Step } from '../src/blocks/step.ts'
 import { Engine } from '../src/engine/engine.ts'
 import type { ImageKind, Samples, SampleType } from '../src/engine/types.ts'
-import { nodePlatform } from '../src/node-platform.ts'
+import { nodeFormats } from '../src/inspect/node-formats.ts'
 import type { ScientificAxisDescriptor } from '../src/scientific/dataset.ts'
 import { file, files, fixture, opening, pixels, png, table } from './helpers/second-image.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
@@ -478,7 +478,7 @@ function opened(images: readonly Opening[]): Promise<Step[]> {
   return withSources(
     main,
     [{ steps, inputs }],
-    async () => nodePlatform,
+    async () => nodeFormats,
     async (sources) =>
       images.map((image, i) =>
         sources.start(

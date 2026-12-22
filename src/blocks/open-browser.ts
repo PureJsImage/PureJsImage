@@ -8,7 +8,12 @@ import type { ManyTable } from './many/table.ts'
 
 const resolve = async (input: ImageInput | URL, options: SelectionOptions) =>
   (await import('../inspect/source.ts')).inspectionInput(input, options)
-const platform = async () => (await import('../browser-platform.ts')).browserPlatform
+const platform = async () => {
+  // Every file needs both, so they load together.
+  const formats = import('../inspect/browser-formats.ts')
+  await import('../inspect/discover.ts')
+  return (await formats).browserFormats
+}
 
 const entry = createEntry<ImageInput>(
   resolve,

@@ -119,6 +119,7 @@
       "default": "./dist/blocks/index.js"
     },
     "./blocks/node": "./dist/blocks/node.js",
+    "./tools": "./dist/tools.js",
     "./browser": "./dist/browser.js",
     "./worker": "./dist/worker.js",
     "./apng": {

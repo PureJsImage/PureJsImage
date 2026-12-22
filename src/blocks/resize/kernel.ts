@@ -351,6 +351,7 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
       components,
       ranges,
       image: ownImage(context, {
+        values: [],
         ...pixels,
         key,
         width,
@@ -359,7 +360,6 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
         channels: components.length,
         keep: true,
         inputs: [],
-        values: [],
         needs: (area) => area,
       }),
     }

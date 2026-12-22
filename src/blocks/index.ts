@@ -1,10 +1,11 @@
+import type { OutputDirectory } from '../writers/directory.ts'
 import type { EntrySink } from '../writers/entries.ts'
 
 export * from './open-browser.ts'
 export * from './public.ts'
 
 /** An empty folder that a person chose, for an `ome-zarr` output. Pass it as `sink`. */
-export function folderSink(folder: FileSystemDirectoryHandle): EntrySink {
+export function folderSink(folder: OutputDirectory): EntrySink {
   let made: Promise<EntrySink> | undefined
   // The first page of an app does not need this code.
   const load = () => {

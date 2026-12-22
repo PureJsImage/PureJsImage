@@ -18,6 +18,7 @@ import {
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
 import { componentUnit, nativeNumber } from './describe.ts'
+import { discover } from './discover.ts'
 import { type Session, withInput } from './inspect.ts'
 import {
   type NativeSelection,
@@ -82,7 +83,7 @@ async function sample({ dataset, request }: NativeSelection) {
 
 /** Read one scalar at zero-based coordinates without applying display settings. */
 export async function readPoint(input: ImageInput, options: PointOptions): Promise<PointResult> {
-  return withInput(input, options, (session) => pointIn(session, options))
+  return withInput(input, options, (session) => pointIn(session, options), discover)
 }
 
 export async function pointIn(session: Session, options: PointOptions): Promise<PointResult> {
@@ -149,7 +150,7 @@ export async function extract(
       `Unknown extract option "${key.slice(0, 64)}". ${hint}Use ${validNames(key, Object.keys(extractOptions))}.`,
     )
   }
-  return withInput(input, options, async (session) => {
+  const execute = async (session: Session): Promise<ExtractResult> => {
     const dataset = await selectedDataset(session, options)
     const { request, selection } = selectPlane(session, dataset, options)
     const { descriptor } = dataset
@@ -182,5 +183,6 @@ export async function extract(
       }),
       reads: session.meter.snapshot(),
     }
-  })
+  }
+  return withInput(input, options, execute, discover)
 }

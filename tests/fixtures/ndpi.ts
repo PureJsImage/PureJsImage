@@ -50,3 +50,56 @@ export const ndpiPyramid = () => {
   }
   return bytes
 }
+
+/** A slide of blocks of 8 x 8 pixels that can be decoded alone, black or white. */
+export const ndpiBlocks = (
+  columns: number,
+  rows: number,
+  white: (x: number, y: number) => boolean,
+) => {
+  const file = readFileSync('tests/fixtures/scientific-containers/indexed.ndpi')
+  const jpeg = file.subarray(12, file.indexOf(Uint8Array.of(255, 217), 12) + 2)
+  // The scan of the fixture has four blocks, each with a marker behind it.
+  const scan = jpeg.indexOf(Uint8Array.of(255, 218))
+  const start = scan + 2 + jpeg.readUInt16BE(scan + 2)
+  const header = Buffer.from(jpeg.subarray(0, start))
+  const frame = header.indexOf(Uint8Array.of(255, 192))
+  header.writeUInt16BE(8 * rows, frame + 5)
+  header.writeUInt16BE(8 * columns, frame + 7)
+  const dark = jpeg.subarray(start, jpeg.indexOf(Uint8Array.of(255, 208), start))
+  const light = jpeg.subarray(jpeg.indexOf(Uint8Array.of(255, 210), start) + 2, jpeg.length - 2)
+  const total = columns * rows
+  const parts: Uint8Array[] = [header]
+  const table = Buffer.alloc(4 * total)
+  let size = header.length
+  for (let i = 0; i < total; i++) {
+    const block = white(i % columns, Math.floor(i / columns)) ? light : dark
+    table.writeUInt32LE(size, 4 * i)
+    parts.push(block, Uint8Array.of(255, i === total - 1 ? 217 : 208 + (i % 8)))
+    size += block.length + 2
+  }
+  const tags = [
+    [256, 4, 1, 8 * columns],
+    [257, 4, 1, 8 * rows],
+    [259, 3, 1, 7],
+    [262, 3, 1, 6],
+    [273, 4, 1, 12],
+    [277, 3, 1, 3],
+    [279, 4, 1, size],
+    [65420, 3, 1, 1],
+    [65421, 4, 1, 40],
+    [65426, 4, total, 12 + size],
+  ] as const
+  const directory = Buffer.alloc(2 + 16 * tags.length + 8)
+  directory.writeUInt16LE(tags.length)
+  for (const [i, [id, type, count, value]] of tags.entries()) {
+    directory.writeUInt16LE(id, 2 + 12 * i)
+    directory.writeUInt16LE(type, 4 + 12 * i)
+    directory.writeUInt32LE(count, 6 + 12 * i)
+    directory.writeUInt32LE(value, 10 + 12 * i)
+  }
+  const first = Buffer.alloc(12)
+  first.set([73, 73, 42, 0])
+  first.writeUInt32LE(12 + size + table.length, 4)
+  return Buffer.concat([first, ...parts, table, directory])
+}

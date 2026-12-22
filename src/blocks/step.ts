@@ -168,6 +168,8 @@ export interface SmallerSize {
 export type SmallerPhoto = Pick<EngineImage, 'type' | 'kind' | 'tile' | 'forward' | 'compute'> & {
   readonly components: readonly Component[]
   readonly ranges: readonly Range[]
+  /** What `compute` needs. A view keeps the whole smaller photo here. */
+  readonly values?: readonly EngineValue[]
 }
 
 /** The place of a step in its program. */
