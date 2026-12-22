@@ -1816,63 +1816,67 @@ const renderGrayRows = (
   }
 }
 
-const renderRgbRows = (
+// Write one output row of one component to every `step`th byte. Interpolate a component
+// that has fewer samples than the picture. libjpeg rounds a half by column where the
+// width is halved and by row where only the height is. Both choices average out.
+const writeComponentRow = (
   jpeg: RenderJpeg,
   planes: readonly Uint8Array[],
+  plan: RenderPlan,
+  index: number,
   region: JpegRegion,
   rowStart: number,
-  first: number,
-  height: number,
+  outputY: number,
   data: Uint8Array,
-  plan: RenderPlan,
+  start: number,
+  step: number,
 ): void => {
-  const firstComponent = jpeg.components[0]
-  const secondComponent = jpeg.components[1]
-  const thirdComponent = jpeg.components[2]
-  const firstPlane = planes[0]
-  const secondPlane = planes[1]
-  const thirdPlane = planes[2]
-  if (
-    !firstComponent ||
-    !secondComponent ||
-    !thirdComponent ||
-    !firstPlane ||
-    !secondPlane ||
-    !thirdPlane
-  ) {
-    throw missingColorComponents()
+  const component = jpeg.components[index]
+  const plane = planes[index]
+  const leftX = plan.componentX[index]
+  const rightX = plan.componentRightX[index]
+  const xWeights = plan.componentXWeights[index]
+  if (!component || !plane || !leftX || !rightX || !xWeights) {
+    throw invalidInput('JPEG component storage is missing')
   }
-  const firstWidth = plan.componentWidths[0] ?? 0
-  const secondWidth = plan.componentWidths[1] ?? 0
-  const thirdWidth = plan.componentWidths[2] ?? 0
-  const firstX = plan.componentX[0]
-  const secondX = plan.componentX[1]
-  const thirdX = plan.componentX[2]
-  if (!firstX || !secondX || !thirdX) throw invalidInput('JPEG color render plan is missing')
-  for (let row = 0; row < height; row += 1) {
-    const sourceY = first + row - rowStart
-    const firstY =
-      plan.haloRows +
-      Math.floor((sourceY * firstComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const secondY =
-      plan.haloRows +
-      Math.floor((sourceY * secondComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const thirdY =
-      plan.haloRows +
-      Math.floor((sourceY * thirdComponent.verticalSampling) / jpeg.maximumVerticalSampling)
+  const width = plan.componentWidths[index] ?? 0
+  const fullWidth = component.horizontalSampling === jpeg.maximumHorizontalSampling
+  const fullHeight = component.verticalSampling === jpeg.maximumVerticalSampling
+  let target = start
+  if (fullWidth && fullHeight) {
+    let source = (plan.haloRows + outputY - rowStart) * width + region.x
     for (let x = 0; x < region.width; x += 1) {
-      const firstSample = byte(firstPlane, firstY * firstWidth + (firstX[x] ?? 0))
-      const secondSample = byte(secondPlane, secondY * secondWidth + (secondX[x] ?? 0))
-      const thirdSample = byte(thirdPlane, thirdY * thirdWidth + (thirdX[x] ?? 0))
-      const target = (row * region.width + x) * 3
-      data[target] = firstSample
-      data[target + 1] = secondSample
-      data[target + 2] = thirdSample
+      data[target] = plane[source] ?? 0
+      source += 1
+      target += step
     }
+    return
+  }
+  const position =
+    ((outputY - rowStart + 0.5) * component.verticalSampling) / jpeg.maximumVerticalSampling -
+    0.5 +
+    plan.haloRows
+  const y = Math.floor(position)
+  const yWeight = Math.round((position - y) * 256)
+  const evenRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 0 : 1)
+  const oddRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 1 : 0)
+  for (let x = 0; x < region.width; x += 1) {
+    data[target] = interpolateSample(
+      plane,
+      width,
+      y,
+      leftX[x] ?? 0,
+      rightX[x] ?? 0,
+      xWeights[x] ?? 0,
+      yWeight,
+      ((region.x + x) & 1) === 0 ? evenRound : oddRound,
+    )
+    target += step
   }
 }
 
-const renderNativeComponentRows = (
+// RGB and native samples need no conversion.
+const renderComponentRows = (
   jpeg: RenderJpeg,
   planes: readonly Uint8Array[],
   region: JpegRegion,
@@ -1886,23 +1890,12 @@ const renderNativeComponentRows = (
   if (channels < 1 || channels > jpeg.components.length) {
     throw invalidInput('JPEG native component count is invalid')
   }
+  const stride = region.width * channels
   for (let row = 0; row < height; row += 1) {
-    const sourceY = first + row - rowStart
-    for (let x = 0; x < region.width; x += 1) {
-      const target = (row * region.width + x) * channels
-      for (let sample = 0; sample < channels; sample += 1) {
-        const component = jpeg.components[sample]
-        const plane = planes[sample]
-        const sampleX = plan.componentX[sample]
-        const width = plan.componentWidths[sample] ?? 0
-        if (!component || !plane || !sampleX) {
-          throw invalidInput('JPEG native component storage is missing')
-        }
-        const sampleY =
-          plan.haloRows +
-          Math.floor((sourceY * component.verticalSampling) / jpeg.maximumVerticalSampling)
-        data[target + sample] = byte(plane, sampleY * width + (sampleX[x] ?? 0))
-      }
+    for (let index = 0; index < channels; index += 1) {
+      const start = row * stride + index
+      const outputY = first + row
+      writeComponentRow(jpeg, planes, plan, index, region, rowStart, outputY, data, start, channels)
     }
   }
 }
@@ -2319,58 +2312,18 @@ const renderFourComponentRows = (
   iccTransform: CmykIccTransform | undefined,
   plan: RenderPlan,
 ): void => {
-  const firstComponent = jpeg.components[0]
-  const secondComponent = jpeg.components[1]
-  const thirdComponent = jpeg.components[2]
-  const blackComponent = jpeg.components[3]
-  const firstPlane = planes[0]
-  const secondPlane = planes[1]
-  const thirdPlane = planes[2]
-  const blackPlane = planes[3]
-  if (
-    !firstComponent ||
-    !secondComponent ||
-    !thirdComponent ||
-    !blackComponent ||
-    !firstPlane ||
-    !secondPlane ||
-    !thirdPlane ||
-    !blackPlane
-  ) {
-    throw invalidInput('JPEG CMYK components are missing')
-  }
-  const firstWidth = plan.componentWidths[0] ?? 0
-  const secondWidth = plan.componentWidths[1] ?? 0
-  const thirdWidth = plan.componentWidths[2] ?? 0
-  const blackWidth = plan.componentWidths[3] ?? 0
-  const firstX = plan.componentX[0]
-  const secondX = plan.componentX[1]
-  const thirdX = plan.componentX[2]
-  const blackX = plan.componentX[3]
-  if (!firstX || !secondX || !thirdX || !blackX) {
-    throw invalidInput('JPEG CMYK render plan is missing')
-  }
   // The YCCK conversion leaves the three inks where the RGB pixel goes.
   const inks = new Uint8ClampedArray(data.buffer, data.byteOffset, data.length)
+  const samples = new Uint8Array(region.width * 4)
   for (let row = 0; row < height; row += 1) {
-    const sourceY = first + row - rowStart
-    const firstY =
-      plan.haloRows +
-      Math.floor((sourceY * firstComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const secondY =
-      plan.haloRows +
-      Math.floor((sourceY * secondComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const thirdY =
-      plan.haloRows +
-      Math.floor((sourceY * thirdComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const blackY =
-      plan.haloRows +
-      Math.floor((sourceY * blackComponent.verticalSampling) / jpeg.maximumVerticalSampling)
+    for (let index = 0; index < 4; index += 1) {
+      writeComponentRow(jpeg, planes, plan, index, region, rowStart, first + row, samples, index, 4)
+    }
     for (let x = 0; x < region.width; x += 1) {
-      const firstSample = byte(firstPlane, firstY * firstWidth + (firstX[x] ?? 0))
-      const secondSample = byte(secondPlane, secondY * secondWidth + (secondX[x] ?? 0))
-      const thirdSample = byte(thirdPlane, thirdY * thirdWidth + (thirdX[x] ?? 0))
-      const black = byte(blackPlane, blackY * blackWidth + (blackX[x] ?? 0))
+      const firstSample = samples[x * 4] ?? 0
+      const secondSample = samples[x * 4 + 1] ?? 0
+      const thirdSample = samples[x * 4 + 2] ?? 0
+      const black = samples[x * 4 + 3] ?? 0
       const target = (row * region.width + x) * 3
       if (ycck) {
         writeYcbcrPixel(inks, target, firstSample, secondSample, thirdSample)
@@ -2438,21 +2391,11 @@ const renderRows = (
       plan.haloRows,
     )
   } else if (nativeChannels !== undefined) {
-    renderNativeComponentRows(
-      jpeg,
-      planes,
-      region,
-      rowStart,
-      first,
-      height,
-      data,
-      plan,
-      nativeChannels,
-    )
+    renderComponentRows(jpeg, planes, region, rowStart, first, height, data, plan, nativeChannels)
   } else if (jpeg.colorTransform === 'gray') {
     renderGrayRows(jpeg, planes, region, rowStart, first, height, data, plan)
   } else if (jpeg.colorTransform === 'rgb') {
-    renderRgbRows(jpeg, planes, region, rowStart, first, height, data, plan)
+    renderComponentRows(jpeg, planes, region, rowStart, first, height, data, plan, 3)
   } else if (jpeg.colorTransform === 'ycbcr') {
     renderYcbcrRows(jpeg, planes, region, rowStart, first, height, data, plan)
   } else if (jpeg.colorTransform === 'components') {
