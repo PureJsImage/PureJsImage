@@ -1,0 +1,27 @@
+scripts/program-checks/shapes.py
+  s_2e5ebeda0985de::t_e8d53210369ca0 141-142,177,192,196,207
+tests/blocks-shapes.test.ts
+  s_2e5ebeda0985de::t_854cda24a59b23 80-81,99,110,399
+tests/fixtures/program-checks/fill-holes-levels.check.json
+  s_2e5ebeda0985de::t_e7f3184ae05375 15,17,21,23
+tests/fixtures/program-checks/keep-levels.check.json
+  s_2e5ebeda0985de::t_9dabe4e9af35e2 59,61,69-70,74-77,80-95
+tests/fixtures/program-checks/outline-noise-upsampling.source.check.json
+  s_2e5ebeda0985de::t_41e4fc547e4af8 4-6,9,15,18-22,24-26,28-32,35-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ba866b6eab2e163b6ad9769106f62913211419f",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
