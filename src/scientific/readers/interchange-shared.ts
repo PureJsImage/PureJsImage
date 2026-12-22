@@ -19,10 +19,10 @@ import type {
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
 } from '../dataset.ts'
 import { storageCounter } from '../plane-storage.ts'
 import { rawRows } from '../raw-rows.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 
 export interface ContiguousArrayLimits {
   readonly maxRegionBytes: number

@@ -5,7 +5,6 @@ import { type ImageSource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
@@ -13,6 +12,7 @@ import {
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
 

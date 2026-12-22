@@ -22,12 +22,6 @@ export {
   requiredString,
 } from './input-values.ts'
 
-export {
-  normalizeScientificSeriesReadRequest,
-  readScientificSeriesFromPlane,
-  supportsScientificSeriesRead,
-} from './series.ts'
-
 export type ScientificAxisKind =
   | 'space'
   | 'time'
