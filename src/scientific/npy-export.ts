@@ -100,6 +100,8 @@ const describe = (
     fixedAxes: fixedIndices.map(({ axisId, index }) => axis(axisId, index, 1)),
     components: descriptor.components,
     noDataValue: jsonNoDataValue(descriptor.noDataValue),
+    otherNoDataValues: descriptor.otherNoDataValues,
+    validRange: descriptor.validRange,
     omitted: ['source metadata', 'spatial transforms', 'display settings'],
   })
   if (text.length > 4_194_304) throw limitExceeded('NPY sidecar exceeds 4,194,304 characters')

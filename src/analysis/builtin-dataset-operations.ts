@@ -56,6 +56,7 @@ import {
 import { writeRasterSample } from '../scientific/samples.ts'
 import {
   jsonNoDataValue,
+  noDataFields,
   type SampleNoData,
   sampleNoData,
   usableSample,
@@ -560,7 +561,7 @@ const twoDimensionalDescriptor = (
     sampleType,
     components: source.components,
     levels: levelZero(axes),
-    ...(keepNoData ? { noDataValue: source.noDataValue } : {}),
+    ...(keepNoData ? noDataFields(source) : {}),
     spatialReference: derivedSpatialReference(source, axes, { keepNoData }),
     metadata: { ...(source.metadata ?? {}), analysisOperation: operation },
     capabilities: {
@@ -749,7 +750,7 @@ const inferResampleDescriptor = (
     sampleType,
     components: source.components,
     levels: levelZero(axes),
-    ...(keepNoData ? { noDataValue: source.noDataValue } : {}),
+    ...(keepNoData ? noDataFields(source) : {}),
     spatialReference: derivedSpatialReference(source, axes, { keepNoData, regrid }),
     metadata: {
       ...(source.metadata ?? {}),
@@ -924,6 +925,8 @@ const inferThresholdDescriptor = (
       sourceComponent: thresholdParameters(value, source).component,
     },
     noDataValue: undefined,
+    otherNoDataValues: undefined,
+    validRange: undefined,
   })
 }
 
