@@ -1,0 +1,27 @@
+src/blocks/public.ts
+  s_2e5ebeda0985de::t_a06844a9fb699f 24
+src/writers/ome-zarr-metadata.ts
+  s_2e5ebeda0985de::t_3addedb6197c5f 1-183
+src/writers/ome-zarr.ts
+  s_2e5ebeda0985de::t_a7fb81aa6c5828 2-3,8,36,38-41,115-116
+src/writers/view-store.ts
+  s_2e5ebeda0985de::t_16b355bc603fb5 1-173
+tests/view-store.test.ts
+  s_2e5ebeda0985de::t_f2529a32e8af4b 1-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "12c4d28bd66189767c995be2118ae5c7d9341913",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
