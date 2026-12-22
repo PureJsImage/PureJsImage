@@ -8,7 +8,7 @@ import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
 import { hasMergedAlpha, maximize, mergedIssue, type PsdOpened, psdCodec } from './psd.ts'
 import { colorChannels, type PsdFile, resource, uint32 } from './psd-file.ts'
-import { type PsdLayer, readLayers } from './psd-layers.ts'
+import { type PsdLayer, type PsdMask, readLayers } from './psd-layers.ts'
 import { createPictureDecoder, type PsdPicture } from './psd-pixels.ts'
 import { layerPlane, mergedPlanes, type Plane } from './psd-planes.ts'
 
@@ -45,7 +45,7 @@ async function createLayerDecoder(
   limits: ImageLimits,
   options: Readonly<DecoderOptions>,
 ): Promise<ImageDecoder> {
-  const { width, height, mask, maskDisabled, channels } = layer
+  const { width, height, mask, drawnMask, channels } = layer
   const { depth, big, mode } = file
   validateImageDimensions(width, height, 1, limits)
   const open = async (id: number, size: { width: number; height: number }) => {
@@ -58,6 +58,14 @@ async function createLayerDecoder(
     if (plane) color.push(plane)
   }
   const alpha = await open(-1, layer)
+  const openMask = async (settings: PsdMask) => {
+    const { width, height } = settings.place
+    // A mask can reach over the canvas, but not by any size that a file claims.
+    if (width > 4 * file.width + 65_536 || height > 4 * file.height + 65_536)
+      throw invalidInput(`The mask of layer ${layer.index} in this PSD has an impossible size`)
+    const plane = width && height ? await open(settings.channel, settings.place) : undefined
+    return { settings, ...(plane ? { plane } : {}) }
+  }
   const picture: PsdPicture = {
     width,
     height,
@@ -65,24 +73,17 @@ async function createLayerDecoder(
     color,
     onWhite: false,
     ...(alpha ? { alpha } : {}),
-    ...(mask && !maskDisabled
-      ? { mask: { settings: mask, origin: layer, ...(await maskPlane(file, layer, open)) } }
+    ...(mask
+      ? {
+          masks: {
+            origin: layer,
+            mask: await openMask(mask),
+            ...(drawnMask ? { drawn: await openMask(drawnMask) } : {}),
+          },
+        }
       : {}),
   }
   return createPictureDecoder(source, file, picture, options)
-}
-
-async function maskPlane(
-  { width, height }: PsdFile,
-  { mask, index }: PsdLayer,
-  open: (id: number, size: { width: number; height: number }) => Promise<Plane | undefined>,
-): Promise<{ plane?: Plane }> {
-  if (!mask || !mask.place.width || !mask.place.height) return {}
-  // A mask can reach over the canvas, but not by any size that a file claims.
-  if (mask.place.width > 4 * width + 65_536 || mask.place.height > 4 * height + 65_536)
-    throw invalidInput(`The mask of layer ${index} in this PSD has an impossible size`)
-  const plane = await open(-2, mask.place)
-  return plane ? { plane } : {}
 }
 
 /** A picture of its own inside of the file, with the codec that opens it. */
@@ -159,7 +160,7 @@ async function describeLayer(
   layer: PsdLayer,
   dataset: number | undefined,
 ): Promise<InspectedLayer> {
-  const { index, kind, adjustment, left, top, width, height, fill, mask, maskDisabled } = layer
+  const { index, kind, adjustment, left, top, width, height, fill, mask, maskOff } = layer
   const { layerEffects, layerText } = await import('./psd-descriptor.ts')
   const words = layer.text && (await layerText(source, layer.text))
   const effects = layer.effects ? await layerEffects(source, layer.effects) : []
@@ -178,14 +179,14 @@ async function describeLayer(
     ...(fill === 255 ? {} : { fillOpacity: share(fill) }),
     blend: blendName(layer),
     ...(layer.clipped ? { clipped: true } : {}),
-    ...(mask ? { mask: maskDisabled ? 'off' : 'on' } : {}),
+    ...(mask || maskOff ? { mask: maskOff ? 'off' : 'on' } : {}),
     ...(effects.length ? { effects } : {}),
   }
 }
 
 /** What a layer looks like only together with the others. */
 async function notDrawn(source: ImageSource, layer: PsdLayer): Promise<string | undefined> {
-  const { mask, maskDisabled } = layer
+  const { mask, drawnMask } = layer
   const { layerEffects } = await import('./psd-descriptor.ts')
   const effects = layer.effects ? await layerEffects(source, layer.effects) : []
   const parts = [
@@ -193,7 +194,7 @@ async function notDrawn(source: ImageSource, layer: PsdLayer): Promise<string | 
     ...(layer.fill < 255 ? [`the fill opacity of ${Math.round(layer.fill / 2.55)}%`] : []),
     ...(layer.blend === 'norm' ? [] : [`the blend mode ${blendName(layer)}`]),
     ...(layer.clipped ? ['the clipping to the layer below'] : []),
-    ...(mask && !maskDisabled && mask.feather > 0 ? ['the soft edge of the mask'] : []),
+    ...(mask?.feather || drawnMask?.feather ? ['the soft edge of the mask'] : []),
     ...effects.map((effect) => `the effect ${effect}`),
   ]
   if (!parts.length) return undefined
@@ -205,8 +206,8 @@ function layerPicture(
   { file, metadata }: PsdOpened,
   layer: PsdLayer,
 ): ReturnType<Pictures['open']> {
-  const { width, height, mask, maskDisabled, channels } = layer
-  const hasAlpha = channels.some(({ id }) => id === -1) || (!!mask && !maskDisabled)
+  const { width, height, mask, channels } = layer
+  const hasAlpha = channels.some(({ id }) => id === -1) || !!mask
   const facts: PhotoMetadata = {
     ...metadata,
     width,

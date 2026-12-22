@@ -126,7 +126,10 @@ export const psdCodec: ImageCodec = {
   async createDecoder(source, limits, options = {}) {
     const opened = await openPsd(source, limits, options)
     const issue = mergedIssue(opened)
-    if (issue) throw unsupportedOperation(`${issue} ${maximize}`)
+    if (issue)
+      throw unsupportedOperation(
+        opened.file.mode === 'multichannel' ? issue : `${issue} ${maximize}`,
+      )
     const { createMergedDecoder } = await import('./psd-pictures.ts')
     return createMergedDecoder(source, opened, options)
   },

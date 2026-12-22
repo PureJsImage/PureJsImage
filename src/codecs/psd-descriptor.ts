@@ -112,7 +112,7 @@ export async function layerText(source: ImageSource, block: Span): Promise<strin
   const data = await start(source, block)
   // Version, six numbers of the placement, text version, settings version.
   const text = readSettings(data, 2 + 48 + 2 + 4).get('Txt ')
-  return typeof text === 'string' ? text.replace(/\r\n?|\u0003/gu, '\n') : undefined
+  return typeof text === 'string' ? text : undefined
 }
 
 const effectNames: Readonly<Record<string, string>> = {
@@ -147,6 +147,3 @@ export async function layerEffects(source: ImageSource, block: Span): Promise<re
   }
   return [...names]
 }
-
-/** The settings of a fill layer, for checks. */
-export const settingsAt = readSettings

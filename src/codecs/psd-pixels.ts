@@ -35,7 +35,20 @@ export interface PsdPicture {
   readonly alpha?: Plane
   /** The merged picture is stored on white, and the white has to come out again. */
   readonly onWhite: boolean
-  readonly mask?: { readonly plane?: Plane; readonly settings: PsdMask; readonly origin: Rectangle }
+  readonly masks?: PictureMasks
+}
+
+export interface MaskPlane {
+  readonly settings: PsdMask
+  /** Left out when the mask holds no pixels. */
+  readonly plane?: Plane
+}
+
+export interface PictureMasks {
+  /** The place of the layer, from which the places of the masks are counted. */
+  readonly origin: Rectangle
+  readonly mask: MaskPlane
+  readonly drawn?: MaskPlane
 }
 
 export interface PsdPalette {
@@ -350,7 +363,7 @@ class PsdDecoder implements ImageDecoder {
       scaleDenominator !== 1
     )
       throw invalidInput('The region is outside of the picture')
-    const { color, alpha, mask, mode, onWhite } = this.#picture
+    const { color, alpha, masks, mode, onWhite } = this.#picture
     const depth = this.#depth
     const bytes = depth / 8
     const rowBytes = planeRowBytes({ width: fullWidth, height: fullHeight, depth })
@@ -360,8 +373,9 @@ class PsdDecoder implements ImageDecoder {
     // The stored value without any color, on the two color axes of Lab.
     const neutral = bytes === 1 ? 128 / 255 : 32_768 / 65_535
     const planes = color.map(() => new Uint8Array(band * rowBytes))
-    const cover = alpha || mask ? new Uint8Array(band * rowBytes) : undefined
-    const maskRows = mask?.plane && new Uint8Array(band * mask.settings.place.width * bytes)
+    const cover = alpha || masks ? new Uint8Array(band * rowBytes) : undefined
+    const weights = masks && new Float32Array(band * fullWidth)
+    const others = masks?.drawn && new Float32Array(band * fullWidth)
     let spare: Uint8Array | undefined
     try {
       for (let start = 0; start < height; start += band) {
@@ -384,7 +398,14 @@ class PsdDecoder implements ImageDecoder {
                 bytes,
                 mode === 'lab' && index > 0 ? neutral : 1,
               )
-          if (mask) await applyMask(covered, mask, maskRows, top, rows, fullWidth, bytes, !!alpha)
+          if (masks && weights) {
+            await readMask(masks.mask, masks.origin, top, rows, fullWidth, bytes, weights)
+            if (masks.drawn && others) {
+              await readMask(masks.drawn, masks.origin, top, rows, fullWidth, bytes, others)
+              joinMasks(weights, others, masks)
+            } else weaken(weights, masks.mask.settings.density)
+            applyMask(covered, weights, rows * fullWidth, bytes, !!alpha)
+          }
         }
         const output = spare ?? new Uint8Array(band * stride)
         spare = undefined
@@ -411,7 +432,9 @@ class PsdDecoder implements ImageDecoder {
         }
       }
     } finally {
-      await Promise.all([...color, alpha, mask?.plane].map((plane) => plane?.close()))
+      await Promise.all(
+        [...color, alpha, masks?.mask.plane, masks?.drawn?.plane].map((plane) => plane?.close()),
+      )
     }
   }
 
@@ -440,45 +463,71 @@ class PsdDecoder implements ImageDecoder {
   }
 }
 
-/** Multiply the transparency with the mask, which has its own place on the canvas. */
-async function applyMask(
-  cover: Uint8Array,
-  { plane, settings, origin }: NonNullable<PsdPicture['mask']>,
-  scratch: Uint8Array | undefined,
+/** The values of a mask for some rows of the layer, from 0 to 1. */
+async function readMask(
+  { plane, settings }: MaskPlane,
+  origin: Rectangle,
   top: number,
   rows: number,
   width: number,
   bytes: number,
-  hasAlpha: boolean,
+  output: Float32Array,
 ): Promise<void> {
-  const { place, density } = settings
-  const weak = density / 255
-  const weaken = (value: number) => 1 - weak * (1 - value)
-  const outside = weaken(settings.outside / 255)
+  const { place, outside } = settings
+  output.fill(outside / 255)
   // The first row and column of the mask, counted from the corner of the layer.
   const maskTop = place.top - origin.top
   const maskLeft = place.left - origin.left
   const first = Math.max(top, maskTop)
   const last = Math.min(top + rows, maskTop + place.height)
-  if (plane && scratch && first < last)
-    await plane.read(
-      first - maskTop,
-      last - first,
-      scratch.subarray(0, (last - first) * place.width * bytes),
-    )
-  const target = viewOf(cover)
-  const source = scratch && viewOf(scratch)
-  for (let row = 0; row < rows; row++) {
-    const inside = source && top + row >= first && top + row < last
-    const start = (top + row - first) * place.width - maskLeft
-    for (let x = 0; x < width; x++) {
-      const at = (row * width + x) * bytes
-      const value =
-        inside && x >= maskLeft && x < maskLeft + place.width
-          ? weaken(sampleAt(source, (start + x) * bytes, bytes))
-          : outside
-      setSample(target, at, bytes, hasAlpha ? value * sampleAt(target, at, bytes) : value)
-    }
+  const left = Math.max(0, maskLeft)
+  const right = Math.min(width, maskLeft + place.width)
+  if (!plane || first >= last || left >= right) return
+  const samples = new Uint8Array((last - first) * place.width * bytes)
+  await plane.read(first - maskTop, last - first, samples)
+  const view = viewOf(samples)
+  for (let y = first; y < last; y++) {
+    const from = (y - first) * place.width - maskLeft
+    const to = (y - top) * width
+    for (let x = left; x < right; x++) output[to + x] = sampleAt(view, (from + x) * bytes, bytes)
+  }
+}
+
+/** A mask with less density lets some of the hidden part through. */
+function weaken(weights: Float32Array, density: number): void {
+  if (density === 255) return
+  const share = density / 255
+  for (let i = 0; i < weights.length; i++) weights[i] = 1 - share * (1 - (weights[i] ?? 0))
+}
+
+/**
+ * The file holds the drawn mask, and the drawn mask multiplied with the path. That product is the
+ * answer, unless one of the two has less density. Then the path alone is needed first.
+ */
+function joinMasks(both: Float32Array, drawn: Float32Array, { mask, drawn: other }: PictureMasks) {
+  const pathDensity = mask.settings.density
+  const drawnDensity = other?.settings.density ?? 255
+  if (pathDensity === 255 && drawnDensity === 255) return
+  for (let i = 0; i < both.length; i++) {
+    const value = drawn[i] ?? 0
+    if (value > 0) both[i] = Math.min(1, (both[i] ?? 0) / value)
+  }
+  weaken(both, pathDensity)
+  weaken(drawn, drawnDensity)
+  for (let i = 0; i < both.length; i++) both[i] = (both[i] ?? 0) * (drawn[i] ?? 0)
+}
+
+function applyMask(
+  cover: Uint8Array,
+  weights: Float32Array,
+  count: number,
+  bytes: number,
+  hasAlpha: boolean,
+): void {
+  const view = viewOf(cover)
+  for (let i = 0; i < count; i++) {
+    const value = weights[i] ?? 0
+    setSample(view, i * bytes, bytes, hasAlpha ? value * sampleAt(view, i * bytes, bytes) : value)
   }
 }
 
@@ -526,7 +575,7 @@ export async function createPictureDecoder(
   const needed = mode === 'channel' ? 1 : colorChannels[mode]
   if (!needed || picture.color.length !== needed)
     throw invalidInput('This PSD picture does not have the channels that its color needs')
-  const alpha = !!picture.alpha || !!picture.mask
+  const alpha = !!picture.alpha || !!picture.masks
   const icc =
     mode === 'channel' || mode === 'duotone' || mode === 'lab' || mode === 'bitmap'
       ? undefined

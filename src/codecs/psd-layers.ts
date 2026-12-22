@@ -37,6 +37,8 @@ export interface PsdChannel extends Span {
 }
 
 export interface PsdMask {
+  /** -2, or -3 for the drawn mask of a layer that also has a path. */
+  readonly channel: -2 | -3
   readonly place: Rectangle
   /** The value outside of `place`, from 0 to 255. */
   readonly outside: number
@@ -62,8 +64,14 @@ export interface PsdLayer extends Rectangle {
   readonly visible: boolean
   /** Drawn only where the layer below has pixels. */
   readonly clipped: boolean
+  /**
+   * The mask. With a drawn mask and a path, this is both of them multiplied, and `drawnMask` is the
+   * drawn one alone.
+   */
   readonly mask?: PsdMask
-  readonly maskDisabled: boolean
+  readonly drawnMask?: PsdMask
+  /** The layer has a mask that is switched off. */
+  readonly maskOff: boolean
   /** Blocks that are read again for a layer that is listed. */
   readonly text?: Span
   readonly effects?: Span
@@ -208,29 +216,49 @@ const rectangle = (data: Uint8Array, offset: number): Rectangle => {
 const float64 = (data: Uint8Array, offset: number): number =>
   new DataView(data.buffer, data.byteOffset + offset, 8).getFloat64(0)
 
-/** The mask of a layer. The programs write the second rectangle before the settings. */
-function parseMask(data: Uint8Array): Pick<PsdLayer, 'mask' | 'maskDisabled'> {
-  if (data.length < 18) return { maskDisabled: false }
+interface Masks extends Pick<PsdLayer, 'mask' | 'drawnMask' | 'maskOff'> {
+  /** The mask was made from the path of the layer. */
+  readonly fromPath: boolean
+}
+
+/** The masks of a layer. The programs write the second rectangle before the settings. */
+function parseMasks(data: Uint8Array): Masks {
+  if (data.length < 18) return { maskOff: false, fromPath: false }
   const flags = data[17] ?? 0
-  let at = data.length >= 36 ? 36 : 18
-  let density = 255
-  let feather = 0
+  const both = data.length >= 36
+  let at = both ? 36 : 18
+  // The density and the soft edge of the drawn mask, then those of the path.
+  const settings = [255, 0, 255, 0]
   if (flags & 16 && at < data.length) {
     const present = data[at++] ?? 0
     for (let bit = 0; bit < 4; bit++) {
       if (!(present & (1 << bit))) continue
       const size = bit % 2 ? 8 : 1
       if (at + size > data.length) break
-      // A mask can have a drawn part and a path. Both densities make it weaker.
-      if (size === 1) density = Math.round((density * (data[at] ?? 255)) / 255)
-      else feather = Math.max(feather, float64(data, at))
+      settings[bit] = size === 1 ? (data[at] ?? 255) : float64(data, at)
       at += size
     }
   }
-  return {
-    mask: { place: rectangle(data, 0), outside: data[16] ?? 0, density, feather },
-    maskDisabled: (flags & 2) !== 0,
+  const [drawnDensity = 255, drawnFeather = 0, pathDensity = 255, pathFeather = 0] = settings
+  const fromPath = (flags & 8) !== 0
+  const drawnMask: PsdMask = {
+    channel: -3,
+    place: rectangle(data, 20),
+    outside: data[19] ?? 0,
+    density: drawnDensity,
+    feather: drawnFeather,
   }
+  const mask: PsdMask = {
+    channel: -2,
+    place: rectangle(data, 0),
+    outside: data[16] ?? 0,
+    density: fromPath ? pathDensity : drawnDensity,
+    feather: fromPath ? pathFeather : drawnFeather,
+  }
+  if (flags & 2) return { maskOff: true, fromPath }
+  // A drawn mask that is switched off leaves the path.
+  const drawn = both && !((data[18] ?? 0) & 2)
+  return { mask, ...(drawn ? { drawnMask } : {}), maskOff: false, fromPath }
 }
 
 /** Names of old files have no stated encoding. Most are ASCII, UTF-8 or Mac Roman. */
@@ -285,12 +313,12 @@ export async function readLayers(
       if (reader.position + length > extraEnd) throw damaged(index)
       return length
     }
-    let mask: ReturnType<typeof parseMask> = { maskDisabled: false }
+    let masks: Masks = { maskOff: false, fromPath: false }
     let name = ''
     if (reader.position + 8 <= extraEnd) {
       const maskLength = part(await readLength(reader, false))
       const afterMask = reader.position + maskLength
-      mask = parseMask(Uint8Array.from(await reader.read(Math.min(maskLength, 128))))
+      masks = parseMasks(Uint8Array.from(await reader.read(Math.min(maskLength, 128))))
       reader.position = afterMask
       part(4)
       reader.skip(part(await readLength(reader, false)))
@@ -330,9 +358,17 @@ export async function readLayers(
     else if (kind === 'pixels' && adjustment) kind = 'adjustment'
     else if (kind === 'pixels' && filled) kind = path ? 'shape' : 'fill'
     sections.push(section)
+    let { mask, drawnMask } = masks
+    // The transparency of a shape has its outline already.
+    if (masks.fromPath && (kind === 'shape' || kind === 'fill')) {
+      mask = drawnMask
+      drawnMask = undefined
+    }
     layers.push({
       ...place,
-      ...mask,
+      ...(mask ? { mask } : {}),
+      ...(drawnMask ? { drawnMask } : {}),
+      maskOff: masks.maskOff,
       index,
       name,
       kind,
