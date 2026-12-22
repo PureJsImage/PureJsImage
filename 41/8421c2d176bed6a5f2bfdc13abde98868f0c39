@@ -1,0 +1,25 @@
+src/engine/engine.ts
+  s_2e5ebeda0985de::t_c43c66bcde16d3 4-15,55,160,163-177,181,183,208,210-213,231
+src/engine/plan.ts
+  s_2e5ebeda0985de::t_ad243c3c1ee1e1 245-248
+src/engine/types.ts
+  s_2e5ebeda0985de::t_fe2f3c7b44a3c7 99
+tests/image-engine.test.ts
+  s_2e5ebeda0985de::t_90e8d7e037467a 1-318
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "418421c2d176bed6a5f2bfdc13abde98868f0c39",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
