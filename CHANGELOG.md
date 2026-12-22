@@ -81,6 +81,8 @@ All notable changes to PureJsImage are documented in this file.
   variable of 4 GiB or more.
 - Read NPY, NPZ and ASDF arrays by any two axes in either order. An array that NumPy saved in
   column order could only be read as its transposed view.
+- Preview MATLAB level 5 arrays of more than 8 MiB with `axes: ['column', 'row']`. They failed
+  with `Tiles exceed maxTileBandBytes`.
 - Say that a file is cut off when it ends before the data that it declares. Many readers now
   throw `TRUNCATED_INPUT` in this case. Most of them threw `INVALID_INPUT` before.
 - Opening an existing `FileSource` no longer copies each block that it reads.

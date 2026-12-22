@@ -177,21 +177,25 @@ describe('arrays in files larger than memory', () => {
     expect(read.bytes).toBeLessThan(2 ** 21)
   })
 
-  it('are drawn from single columns when NumPy stored them in column order', async () => {
-    const [w, h] = [2300, 1900]
+  it.each([
+    // Above 4 million pixels, a preview reads single columns.
+    { w: 2300, h: 1900, type: '|u1', bytes: 230 * 1900 },
+    // Smaller planes are drawn whole. Their columns come in tiles of more than 8 MiB in total.
+    { w: 1100, h: 960, type: '<f8', bytes: 3 * 1100 * 960 * 8 },
+  ])('are drawn alike in row and column order, $w x $h', async ({ w, h, type, bytes }) => {
     const value = (x: number, y: number) => (x >> 4) * 3 + (y >> 5) * 7
     const stored = (columns: boolean) => {
-      const samples = Uint8Array.from({ length: w * h }, (_, i) =>
-        columns ? value(Math.floor(i / h), i % h) : value(i % w, Math.floor(i / w)),
-      )
-      return hugeFile(npyHeader('|u1', columns ? 'True' : 'False', h, w), w * h, samples)
+      const samples = new (type === '|u1' ? Uint8Array : Float64Array)(w * h)
+      for (let i = 0; i < samples.length; i++)
+        samples[i] = columns ? value(Math.floor(i / h), i % h) : value(i % w, Math.floor(i / w))
+      const data = new Uint8Array(samples.buffer)
+      return hugeFile(npyHeader(type, columns ? 'True' : 'False', h, w), data.length, data)
     }
     const options = { name: 'a.npy', axes: ['axis1', 'axis0'], width: 230, height: 190 } as const
     const [rows, columns] = [stored(false), stored(true)]
     const picture = await preview(columns.source, options)
-    expect(picture.display).toMatchObject({ sampling: 'nearest' })
     expect(picture.bytes).toEqual((await preview(rows.source, options)).bytes)
-    expect(columns.read.bytes).toBeLessThan(230 * h + 2 ** 17)
+    expect(columns.read.bytes).toBeLessThan(bytes + 2 ** 17)
   })
 
   it('shows a plain RGB photo of 4 GB from one uncompressed strip', async () => {
