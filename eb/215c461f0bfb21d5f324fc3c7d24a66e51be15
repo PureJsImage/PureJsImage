@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_f8e0e5f3c07bfc 58-60
+src/inspect/checkpoint.ts
+  s_2e5ebeda0985de::t_512fa6d2c2e385 16,73-78,83-89,99-100,105,108
+src/inspect/directory.ts
+  s_2e5ebeda0985de::t_c59cf78a14bd04 2,14,22
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_4100e9b56bee42 551-556
+src/inspect/node-input.ts
+  s_2e5ebeda0985de::t_2720b16a664fb3 1-2,28-40,95,104,106-109,115
+src/inspect/output.ts
+  s_2e5ebeda0985de::t_e7d1d6d6c0717b 2,5,14-15,17-23
+tests/inspect.test.ts
+  s_2e5ebeda0985de::t_7a939c48d1bf15 449,454
+tests/named-paths.test.ts
+  s_2e5ebeda0985de::t_a310e0c838c89f 1-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb215c461f0bfb21d5f324fc3c7d24a66e51be15",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
