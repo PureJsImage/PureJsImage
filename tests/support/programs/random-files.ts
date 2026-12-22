@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { defineBlock } from '../../../src/blocks/definitions.ts'
-import type { Json } from './engine.ts'
+import type { Inspection } from '../../../src/inspect/types.ts'
+import type { Engine, Json, TestInput } from './engine.ts'
 import { npy, png, type Raster, sceneRaster, tiff } from './files.ts'
-import type { RandomFile } from './random.ts'
+import { type RandomFile, whole } from './random.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const site = 'docs-astro/public/'
@@ -53,6 +54,34 @@ export function randomFiles(): readonly RandomFile[] {
       color: false,
     },
   ]
+}
+
+/** Choose a plane of any file from what `inspect` says. Returns nothing for a file without one. */
+export async function planeOf(
+  engine: Engine,
+  id: string,
+  input: TestInput,
+  { image, datasets, reader }: Inspection,
+  random: () => number,
+): Promise<RandomFile | undefined> {
+  const planes = datasets.filter(({ operations }) => operations.includes('preview'))
+  const plane = image ? undefined : planes[whole(random, 0, planes.length - 1)]
+  const width = image?.displayWidth ?? plane?.width
+  const height = image?.displayHeight ?? plane?.height
+  if (!width || !height) return
+  const others = (plane?.axes ?? []).filter((axis) => !['x', 'y'].includes(axis.id))
+  const at = Object.fromEntries(others.map((axis) => [axis.id, whole(random, 0, axis.length - 1)]))
+  const open = {
+    ...(reader ? { reader: reader.id } : {}),
+    ...(plane ? { dataset: plane.index, ...(others.length ? { at } : {}) } : {}),
+  }
+  const kinds = plane?.components?.map(({ kind }) => kind).join() ?? ''
+  const first = { region: { x: 0, y: 0, width: 1, height: 1 } }
+  const { answers } = await engine.run(input, [{ open, steps: [first], want: 'pixels' }])
+  const result = answers[0]?.result
+  const components = result?.kind === 'pixels' ? result.components : 1
+  const color = image ? components > 2 : /^red,green,blue(?:,alpha)?$/u.test(kinds)
+  return { id, input, open, width, height, color }
 }
 
 /** Custom blocks whose result shows at once when a tile gets the wrong neighbours. */

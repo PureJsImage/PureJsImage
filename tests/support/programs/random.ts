@@ -52,7 +52,7 @@ export function seeded(seed: number): Random {
 export const seedOf = (id: string, seed: number) =>
   [...id].reduce((hash, letter) => Math.imul(hash ^ letter.charCodeAt(0), 16777619), seed ^ 0x811c)
 
-const whole = (random: Random, low: number, high: number) =>
+export const whole = (random: Random, low: number, high: number) =>
   low + Math.floor(random() * (high - low + 1))
 const pick = <T>(random: Random, list: readonly T[]): T => {
   const item = list[whole(random, 0, list.length - 1)]

@@ -78,11 +78,22 @@ export function rowBytes(raster: Raster, y: number, little: boolean): Uint8Array
   return bytes
 }
 
-/** Counts what a program reads. `starts` counts reads of the first pixel bytes, so decodes. */
+/** Counts what a program reads. */
 export interface Counted extends ImageSource {
   reads: number
   bytes: number
+  /** Reads of the first pixel bytes. A compressed file has one for each decode, and few more. */
   starts: number
+  /** Reading fails above these numbers, so that a test of a wasteful reader ends early. */
+  most?: { readonly reads: number; readonly bytes: number }
+}
+
+function count(source: Counted, length: number) {
+  source.reads++
+  source.bytes += length
+  const { most, reads, bytes } = source
+  if (most && (reads > most.reads || bytes > most.bytes))
+    throw Error(`This test allows ${most.reads} reads and ${most.bytes} bytes`)
 }
 
 export function counted(data: Uint8Array, pixels = 0): Counted {
@@ -93,8 +104,7 @@ export function counted(data: Uint8Array, pixels = 0): Counted {
     starts: 0,
     async read(offset, length) {
       const part = data.slice(offset, offset + length)
-      this.reads++
-      this.bytes += part.length
+      count(this, part.length)
       if (offset <= pixels && offset + part.length > pixels) this.starts++
       return part
     },
@@ -129,8 +139,7 @@ function uncompressed(
     async read(offset, length) {
       const end = Math.min(this.size, offset + length)
       const output = new Uint8Array(end - offset)
-      this.reads++
-      this.bytes += output.length
+      count(this, output.length)
       if (offset <= head.length && end > head.length) this.starts++
       if (offset < head.length) output.set(head.subarray(offset, end))
       const last = Math.min(end, head.length + pixels)
