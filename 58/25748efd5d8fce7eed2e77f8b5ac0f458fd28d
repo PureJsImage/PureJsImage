@@ -1,0 +1,25 @@
+src/blocks/native-source.ts
+  s_2e5ebeda0985de::t_5d93dd301355ae 3,294
+src/convert/choice.ts
+  s_2e5ebeda0985de::t_7adb6c4efb97fd 3,218-223,334-338
+src/convert/data.ts
+  s_2e5ebeda0985de::t_c09ee29706daf6 57-58,431
+src/inspect/describe-dataset.ts
+  s_2e5ebeda0985de::t_c3669fd9be1e50 119-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5825748efd5d8fce7eed2e77f8b5ac0f458fd28d",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
