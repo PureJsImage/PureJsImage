@@ -18,6 +18,7 @@ import {
   type Item,
   type LocalFile,
   pageSize,
+  planeIndex,
   type Reply,
   type Sample,
   type Settings,
@@ -124,8 +125,8 @@ function initial(item: Item): Settings | undefined {
   if (!defaults) return
   const level = 'level' in defaults ? defaults.level : undefined
   const lengths = dataset.levels?.find((l) => l.level === level)?.lengths
-  const width = lengths?.[dataset.axes.findIndex((a) => a.id === 'x')] ?? dataset.width
-  const height = lengths?.[dataset.axes.findIndex((a) => a.id === 'y')] ?? dataset.height
+  const width = lengths?.[planeIndex(dataset, 0)] ?? dataset.width
+  const height = lengths?.[planeIndex(dataset, 1)] ?? dataset.height
   const at: Record<string, number> = 'at' in defaults && defaults.at ? defaults.at : {}
   const points = []
   if (dataset.operations.includes('point')) {

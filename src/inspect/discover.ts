@@ -149,7 +149,14 @@ async function selectReader(
       if (codec) return { reader: ordinary, codec }
     }
   }
-  const readers = await Promise.all(candidates.map((item) => loadScientificBrowserReader(item.id)))
+  const readers = await Promise.all(
+    candidates.map(async (item) => {
+      if (item.id !== 'purejsimage/netcdf4') return loadScientificBrowserReader(item.id)
+      // Keep stored samples, and report the coordinates that place them.
+      const { createNetcdf4Reader } = await import('../scientific/readers/netcdf4.ts')
+      return createNetcdf4Reader({ coordinates: true })
+    }),
+  )
   throwIfAborted(context.signal)
   const registry = new ScientificReaderRegistry(readers)
   const { reader } = await registry.detect(context)

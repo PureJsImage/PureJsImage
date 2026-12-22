@@ -25,6 +25,7 @@ import {
   sliceScientificVolume,
   supportsScientificPlaneRead,
 } from '../../../src/scientific/index.ts'
+import { reverseRows, storesSouthFirst } from '../../../src/scientific/north-up.ts'
 import { scalarNoData, usableScalar } from '../../../src/scientific/scalar-no-data.ts'
 import { readScalarStrips } from '../../../src/scientific/scalar-strips.ts'
 import { isSignalAxis } from '../../../src/scientific/spectral.ts'
@@ -1055,6 +1056,13 @@ const render = async (
       .filter(Boolean)
       .join(' · ')
   }
+  const flipY =
+    genericDocument &&
+    storesSouthFirst(displayed.descriptor, displayAxes, viewport?.resolutionLevel)
+  if (flipY) {
+    reverseRows(new Uint8Array(pixels.buffer), displayWidth * 4)
+    selectionLabel = [selectionLabel, 'North up, row 0 at the bottom'].filter(Boolean).join(' · ')
+  }
   latestDisplay = {
     width: displayWidth,
     height: displayHeight,
@@ -1067,6 +1075,7 @@ const render = async (
       width: displayWidth,
       height: displayHeight,
       pixels,
+      flipY,
       renderMilliseconds: performance.now() - started,
       ...(fileReads ? { fileReads } : {}),
       rangeLabel,

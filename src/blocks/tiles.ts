@@ -10,6 +10,7 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../scientific/dataset.ts'
+import { reverseRows } from '../scientific/north-up.ts'
 import {
   type NumericArray,
   type NumericSampleType,
@@ -596,12 +597,13 @@ export async function collect(grid: Grid, tileSize: number, budget: Budget, sign
   return samples
 }
 
-/** Display rows for an encoder, one row of tiles at a time. */
+/** Display rows for an encoder, one row of tiles at a time. `flipY` starts with the last row. */
 export async function* displayRows(
   grid: Grid,
   tileSize: number,
   budget: Budget,
   signal?: AbortSignal,
+  flipY = false,
 ): AsyncGenerator<PixelBlock> {
   const { width, height } = grid
   const channels = displayChannels(grid)
@@ -612,7 +614,9 @@ export async function* displayRows(
   const bytes = stride * Math.min(height, tileSize)
   budget.reserve(bytes)
   try {
-    for (let y = 0; y < height; y += tileSize) {
+    const bands = Math.ceil(height / tileSize)
+    for (let band = 0; band < bands; band++) {
+      const y = (flipY ? bands - 1 - band : band) * tileSize
       const rows = Math.min(tileSize, height - y)
       const data = new Uint8Array(stride * rows)
       for (const area of tilesOf({ x: 0, y, width, height: rows }, tileSize)) {
@@ -624,7 +628,9 @@ export async function* displayRows(
           tile.release()
         }
       }
-      yield { x: 0, y, width, height: rows, stride, format, data }
+      if (flipY) reverseRows(data, stride)
+      const top = flipY ? height - y - rows : y
+      yield { x: 0, y: top, width, height: rows, stride, format, data }
     }
   } finally {
     budget.available += bytes

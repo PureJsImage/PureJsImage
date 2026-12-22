@@ -116,6 +116,13 @@ data files through the caller's companion resolver.
 Use the `ims`, `netcdf4` or `nexus` reader for Imaris pyramids, raw NetCDF-4 variables
 or named NXdata signals. The NeXus reader uses array indices for coordinates.
 
+### NetCDF-4 coordinates
+
+`createNetcdf4Reader({ coordinates: true })` keeps the stored samples and adds the
+coordinates, units and fill marker that the file declares. An axis whose
+coordinates cannot be used keeps its indices. `inspect` and `preview` use this
+option.
+
 ### NetCDF-4 packed values
 
 The default `netcdf4Reader` preserves raw samples, including fill values.

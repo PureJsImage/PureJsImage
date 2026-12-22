@@ -60,6 +60,8 @@ export interface ScientificAxisDescriptor {
   readonly length: number
   readonly unit?: string
   readonly coordinates: ScientificAxisCoordinates
+  /** Where larger coordinates lie on a map. Latitude and northing axes state `north`. */
+  readonly direction?: 'north' | 'east'
   readonly calibration?: ScientificCalibrationEvidenceSet
   readonly entries?: readonly ScientificAxisEntryDescriptor[]
 }
@@ -591,7 +593,7 @@ const normalizeAxis = (
   const input = recordValue(value, label)
   onlyKeys(
     input,
-    ['id', 'name', 'kind', 'length', 'unit', 'coordinates', 'calibration', 'entries'],
+    ['id', 'name', 'kind', 'length', 'unit', 'coordinates', 'direction', 'calibration', 'entries'],
     label,
   )
   const id = requiredString(input.id, `${label}.id`)
@@ -599,6 +601,10 @@ const normalizeAxis = (
   const kind = enumValue(input.kind, axisKinds, `${label}.kind`)
   const length = positiveInteger(input.length, `${label}.length`)
   const { coordinates, ...calibration } = normalizeAxisCoordinates(input, length, mode, label)
+  const direction =
+    input.direction === undefined
+      ? undefined
+      : enumValue(input.direction, ['north', 'east'], `${label}.direction`)
   const entries =
     input.entries === undefined
       ? undefined
@@ -609,6 +615,7 @@ const normalizeAxis = (
     length,
     coordinates,
     ...(name === undefined ? {} : { name }),
+    ...(direction === undefined ? {} : { direction }),
     ...calibration,
     ...(entries === undefined ? {} : { entries }),
   })

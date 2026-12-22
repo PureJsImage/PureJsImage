@@ -69,6 +69,8 @@ export interface InspectedAxis {
   readonly length: number
   readonly kind: ScientificAxisKind
   readonly unit?: string
+  /** Larger coordinates lie further north or east. */
+  readonly direction?: 'north' | 'east'
   readonly calibration?: readonly ScientificCalibrationEvidenceKind[]
   readonly coordinates:
     | { readonly type: 'index' | 'labels' }
@@ -82,6 +84,8 @@ export interface InspectedDataset {
   readonly index: number
   readonly width?: number
   readonly height?: number
+  /** Horizontal and vertical axis of the picture that preview draws without `axes`. */
+  readonly plane?: readonly [horizontal: string, vertical: string]
   readonly axes: readonly InspectedAxis[]
   readonly sampleType?: RasterSampleType
   readonly components?: readonly {

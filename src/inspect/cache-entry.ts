@@ -18,11 +18,12 @@ const marker = (v: unknown) => number(v) || short(v)
 
 function axis(value: unknown) {
   if (
-    !fields(value, 'id length kind unit calibration coordinates') ||
+    !fields(value, 'id length kind unit direction calibration coordinates') ||
     !short(value.id) ||
     !count(value.length) ||
     !oneOf(value.kind, 'space time channel spectral reciprocal-space angle index other') ||
     !optional(value.unit, short) ||
+    !optional(value.direction, (v) => oneOf(v, 'north east')) ||
     !optional(value.calibration, (v) =>
       list(v, 4, (k) => oneOf(k, 'embedded sidecar derived format-default')),
     )
@@ -40,12 +41,13 @@ function dataset(value: unknown) {
   if (
     !fields(
       value,
-      'index id axes width height channels frames regionReads operations sampleType noData components spatialReference levels omitted',
+      'index id axes plane width height channels frames regionReads operations sampleType noData components spatialReference levels omitted',
     ) ||
     !count(value.index) ||
     !optional(value.id, short) ||
     !optional(value.regionReads, (v) => typeof v === 'boolean') ||
     !list(value.axes, 16, axis) ||
+    !optional(value.plane, (v) => list(v, 2, short)) ||
     ![value.width, value.height, value.channels, value.frames].every((n) => optional(n, count)) ||
     !list(value.operations, 3, (x) => oneOf(x, 'preview point extract')) ||
     !optional(value.sampleType, (t) =>

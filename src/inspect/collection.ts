@@ -6,7 +6,7 @@ import {
 } from '../scientific/reader.ts'
 import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
-import { previewLevel } from './describe.ts'
+import { planeIndices, previewLevel } from './describe.ts'
 import { inspect } from './inspect.ts'
 import { inspectionLimits } from './limits.ts'
 import { namedInput, relativeName, sourceFor } from './source.ts'
@@ -424,10 +424,9 @@ export function thumbnailSelection(
       ...(dataset.frames && dataset.frames > 1 ? { frame: middle(dataset.frames) } : {}),
     }
   }
-  const x = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'x')
-  const y = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'y')
+  const [x, y] = planeIndices(dataset)
   if (x < 0 || y < 0) return
-  const level = previewLevel(dataset, x, y, width)
+  const level = previewLevel(dataset, width)
   const fixed: [string, number][] = []
   for (const [i, axis] of dataset.axes.entries()) {
     const n = level?.lengths[i] ?? axis.length

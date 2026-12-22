@@ -92,13 +92,20 @@ export const grib1Reader = arrayReader(
       data[i] = (base + value * factor) / divisor
     }
     if (offset !== limit) throw invalidInput('Unexpected GRIB1 packed value count')
-    const axis = (id: string, n: number, start: number, step: number, direction: number) => ({
+    const axis = (
+      id: 'longitude' | 'latitude',
+      n: number,
+      start: number,
+      step: number,
+      sign: number,
+    ) => ({
       ...indexAxis(id, n, 'space'),
+      direction: id === 'latitude' ? ('north' as const) : ('east' as const),
       unit: 'degree',
       coordinates: {
         type: 'linear' as const,
         origin: signedMagnitude(u24(grid + start), 8388608) / 1000,
-        step: (direction * view.getUint16(grid + step)) / 1000,
+        step: (sign * view.getUint16(grid + step)) / 1000,
       },
     })
     return {
