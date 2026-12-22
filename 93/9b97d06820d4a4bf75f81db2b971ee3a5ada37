@@ -1,0 +1,25 @@
+examples/deep-zoom/canvas.ts
+  s_2e5ebeda0985de::t_678767c8e78077 2-4
+examples/deep-zoom/deck.ts
+  s_2e5ebeda0985de::t_14535e2e654ba9 1-14
+examples/deep-zoom/leaflet.ts
+  s_2e5ebeda0985de::t_b17b6476002be3 1-9
+examples/deep-zoom/openseadragon.ts
+  s_2e5ebeda0985de::t_b28ab033e356ff 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "939b97d06820d4a4bf75f81db2b971ee3a5ada37",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
