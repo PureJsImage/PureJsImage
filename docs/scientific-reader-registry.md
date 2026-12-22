@@ -380,8 +380,14 @@ one byte per selected detector pixel, up to 16,777,216 pixels.
 Select a folder in **All package readers** to retain chunk paths. For an N5
 dataset choose the folder containing `attributes.json`. For Neuroglancer
 precomputed choose the folder containing `info`. Both examples in the fixture
-directory have a clipped chunk on the right edge. An absent N5 block gives zero.
+directory have a clipped chunk on the right edge. An N5 block that is absent from its
+store gives zero.
 An absent raw Neuroglancer chunk fails the read.
+
+Metadata without its chunks is an error, not an empty picture. The message names
+the first chunk that is missing. An absent Zarr chunk has the declared fill value
+when its folder is there. A custom companion resolver can report what it holds with
+`storeContent()`. Without that method, readers treat an absent chunk as unwritten.
 
 For a generic Zarr array, choose the folder with `zarr.json` or `.zarray`.
 Select two display axes and fix the other indices. WebKit may leave hidden

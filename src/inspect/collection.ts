@@ -3,6 +3,7 @@ import { invalidInput, limitExceeded } from '../errors.ts'
 import {
   normalizeScientificCompanionRequest,
   type ScientificCompanionResolver,
+  storeContentOf,
 } from '../scientific/reader.ts'
 import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
@@ -184,6 +185,10 @@ export function collectionInput(
       if (path === primary || !entry) return
       used?.add(path)
       return { id: `member:${path}`, source: entry.source, name }
+    },
+    async storeContent() {
+      const names = [...sources.keys()].filter((path) => path !== primary && path.startsWith(base))
+      return storeContentOf(names, 'metadata-only')
     },
   }
   return { input: file.source, name: leafOf(primary), companions }

@@ -515,6 +515,13 @@ export function failure(error: unknown, state: Discovery) {
             : 'Add the required companion in the same folder and inspect again.',
     } as const
   }
+  if (/^Zarr metadata .+ is missing$/u.test(error.message))
+    return {
+      status: 'missing-companion',
+      code: 'MISSING_COMPANION',
+      message:
+        'The store metadata names an array that was not found. Select the whole store folder.',
+    } as const
   if (error.code === 'UNSUPPORTED_OPERATION' || error.code === 'UNSUPPORTED_FORMAT') {
     if (state.selected)
       return {

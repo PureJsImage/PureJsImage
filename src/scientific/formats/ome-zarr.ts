@@ -1915,6 +1915,7 @@ export const openOmeZarr = async (
     )
     store = createZarrStore(
       {
+        storeContent: async () => (await companions.storeContent?.()) ?? 'data',
         async resolve(request, options) {
           // Companions may omit the primary file or contain a different copy.
           if (request.kind === 'relative-name' && request.name === primaryKey) return primary

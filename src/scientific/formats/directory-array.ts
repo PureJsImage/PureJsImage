@@ -73,7 +73,14 @@ export const blockResolver = (context: ScientificOpenContext) => {
       options,
     )
     throwIfAborted(options.signal)
-    return chunk?.source
+    if (chunk) return chunk.source
+    // Only a store that holds other chunks can leave one out. Its samples are zero.
+    const content = (await companions.storeContent?.()) ?? 'data'
+    if (content === 'not-supplied')
+      throw invalidInput(`Chunk ${path} was not supplied. Select the folder that holds the chunks.`)
+    if (content === 'metadata-only')
+      throw invalidInput(`Chunk ${path} is missing. The folder holds metadata and no chunks.`)
+    return undefined
   }
 }
 

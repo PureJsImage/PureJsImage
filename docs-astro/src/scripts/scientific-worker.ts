@@ -26,6 +26,7 @@ import {
   supportsScientificPlaneRead,
 } from '../../../src/scientific/index.ts'
 import { reverseRows, storesSouthFirst } from '../../../src/scientific/north-up.ts'
+import { storeContentOf } from '../../../src/scientific/reader.ts'
 import { scalarNoData, usableScalar } from '../../../src/scientific/scalar-no-data.ts'
 import { readScalarStrips } from '../../../src/scientific/scalar-strips.ts'
 import { isSignalAxis } from '../../../src/scientific/spectral.ts'
@@ -429,6 +430,11 @@ const openDocument = async (
     companions === undefined
       ? undefined
       : Object.freeze({
+          storeContent: async () =>
+            storeContentOf(
+              companions.flatMap(({ name }) => (name && name !== primary.name ? [name] : [])),
+              'not-supplied',
+            ),
           async resolve(
             request:
               | { readonly kind: 'relative-name'; readonly name: string }

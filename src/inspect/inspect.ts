@@ -181,7 +181,8 @@ async function prepare(
         meter.measure(bindImageSourceSignal(raw, signal)),
         signal,
       )
-      enviHeader = /^\s*ENVI[\r\n]/u.test(new TextDecoder().decode(header.subarray(0, 32)))
+      const prefix = new TextDecoder().decode(header.subarray(0, 32))
+      enviHeader = /^\s*ENVI[\r\n]/u.test(prefix)
       const { names, resolver } = companionSet(options.companions)
       context = {
         primary: {
@@ -222,6 +223,14 @@ async function prepare(
       const reports = await describe(opened, options, !issue)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
       const first = reports.datasets[0]
+      const id = state.selected?.id ?? ''
+      const content =
+        storeReader.test(id) && /^\s*\{/u.test(prefix)
+          ? await context.companions?.storeContent?.()
+          : 'data'
+      // An unwritten Zarr chunk has the declared fill value. N5 and Neuroglancer declare none.
+      const unwritten = content === 'metadata-only' && id.endsWith('zarr')
+      const incomplete = content !== 'data' && !unwritten
       inspection = {
         ...common(),
         ...reports,
@@ -231,14 +240,25 @@ async function prepare(
         reads: meter.snapshot(),
         ...(issue
           ? { message: issue }
-          : first
-            ? nextStep(first, reports.datasetCount, state.selected?.id ?? '', limits, reader)
+          : first && !incomplete
+            ? nextStep(first, reports.datasetCount, id, limits, reader)
             : {}),
         ...(Array.isArray(skipped) && skipped.length
           ? {
               status: 'partial',
               code: 'UNSUPPORTED_PROFILE',
               message: `The reader omitted ${skipped.length} unsupported spectrum streams.`,
+            }
+          : {}),
+        ...(unwritten
+          ? { message: 'This store holds no chunks. Every sample has the fill value.' }
+          : {}),
+        ...(incomplete
+          ? {
+              status: 'partial',
+              code: 'MISSING_COMPANION',
+              message:
+                'Only the metadata of this store was supplied. Select the folder that holds its chunks.',
             }
           : {}),
       }
@@ -292,6 +312,9 @@ async function prepare(
     throw error
   }
 }
+
+// Arrays whose samples are in other files than their JSON metadata.
+const storeReader = /^purejsimage\/(?:n5|neuroglancer|zspy|(?:geo\/geo|ome-|astro-)?zarr)$/u
 
 export async function acquire(input: ImageInput, options: InspectionOptions) {
   throwIfAborted(options.signal)

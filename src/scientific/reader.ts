@@ -46,12 +46,33 @@ export type ScientificCompanionRequest =
       readonly relativeName?: string
     }
 
+/**
+ * What stands behind a chunk that does not resolve.
+ * - `data`: the store holds data objects. The chunk was never written.
+ * - `metadata-only`: the folder is there and holds only metadata.
+ * - `not-supplied`: the caller gave metadata without its store.
+ */
+export type ScientificStoreContent = 'data' | 'metadata-only' | 'not-supplied'
+
 /** Runtime adapter for resolving format companions without portable filesystem assumptions. */
 export interface ScientificCompanionResolver {
   resolve(
     request: Readonly<ScientificCompanionRequest>,
     options?: Readonly<AbortOptions>,
   ): Promise<ScientificResource | undefined>
+  /** Readers use this to tell an unwritten chunk from a missing one. Leave it out for `data`. */
+  storeContent?(): Promise<ScientificStoreContent>
+}
+
+/** Judge a store by the names of the objects that were found beside its metadata. */
+export const storeContentOf = (
+  names: Iterable<string>,
+  otherwise: 'metadata-only' | 'not-supplied',
+): ScientificStoreContent => {
+  const metadata =
+    /(?:^|\/)(?:\.z(?:array|attrs|group|metadata)|zarr\.json|attributes\.json|info)$/u
+  for (const name of names) if (!metadata.test(name)) return 'data'
+  return otherwise
 }
 
 export interface ScientificProbeLimits {
@@ -550,6 +571,7 @@ const boundCompanions = (
 ): ScientificCompanionResolver | undefined => {
   if (resolver === undefined) return undefined
   return Object.freeze({
+    storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
     async resolve(
       request: Readonly<ScientificCompanionRequest>,
       options: Readonly<AbortOptions> = {},
