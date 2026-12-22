@@ -54,6 +54,9 @@ From `purejsimage`. See [convert.md](convert.md).
 - convertMany(file, recipes): Several files from one decode.
 - explainConvert(file, recipe): Size, losses and memory without decoding.
 
+For an app that must be one file, `createTools({ codecs, readers })` from `purejsimage/tools` gives
+`openImage`, `run` and `convert` with only the formats that you pass.
+
 Other steps, chained after `createImageLibrary(codecs).open(file)`:
 
 - autoOrient(): Apply the EXIF rotation.
