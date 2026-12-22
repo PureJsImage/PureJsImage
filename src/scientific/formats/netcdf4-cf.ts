@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { declaredSampleType, unsignedNumber } from '../../netcdf/samples.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -53,17 +54,19 @@ const numbers = (attrs: Attributes, key: string, expected?: number) => {
 
 const scalar = (attrs: Attributes, key: string) => numbers(attrs, key, 1)?.[0]
 
-const packingFor = (attrs: Attributes, type: RasterSampleType) => {
-  const unsigned = text(attrs, '_Unsigned')
-  if (unsigned && unsigned.toLowerCase() !== 'false')
-    throw unsupportedOperation('NetCDF-4 _Unsigned reinterpretation is unsupported')
+const packingFor = (attrs: Attributes, type: RasterSampleType, stored: RasterSampleType) => {
+  // Markers and range limits use the stored type, also when `_Unsigned` changes the samples.
+  const samples = (key: string, expected?: number) => {
+    const values = numbers(attrs, key, expected)
+    return type === stored ? values : values?.map((value) => unsignedNumber(value, type))
+  }
   const scale = scalar(attrs, 'scale_factor')
   const offset = scalar(attrs, 'add_offset')
-  const fill = scalar(attrs, '_FillValue')
-  const missing = numbers(attrs, 'missing_value')
-  const range = numbers(attrs, 'valid_range', 2)
-  const min = scalar(attrs, 'valid_min')
-  const max = scalar(attrs, 'valid_max')
+  const fill = samples('_FillValue', 1)?.[0]
+  const missing = samples('missing_value')
+  const range = samples('valid_range', 2)
+  const min = samples('valid_min', 1)?.[0]
+  const max = samples('valid_max', 1)?.[0]
   if (
     scale === undefined &&
     offset === undefined &&
@@ -94,6 +97,7 @@ const packingFor = (attrs: Attributes, type: RasterSampleType) => {
     lower: lower ?? -Infinity,
     upper: upper ?? Infinity,
     mask,
+    marker: fill ?? missing?.[0],
   }
 }
 
@@ -193,27 +197,29 @@ export const netcdf4CoordinateAxis = async (
   const axis = raw.descriptor.axes[0]
   if (!axis || raw.descriptor.axes.length !== 1)
     throw invalidInput('NetCDF-4 coordinate scale must be one-dimensional')
-  const values: number[] = []
+  const stored: number[] = []
   const type = raw.descriptor.sampleType
   const width = rasterSampleBytes(type)
   for await (const block of raw.readSeries({ axisId: axis.id, fixedIndices: [], ...options })) {
     const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    for (let offset = 0; offset < block.data.byteLength; offset += width) {
-      const value = readRasterSample(block.data, view, offset, type)
-      values.push(packing ? decode(value, packing) : value)
-    }
+    for (let offset = 0; offset < block.data.byteLength; offset += width)
+      stored.push(readRasterSample(block.data, view, offset, type))
   }
+  const values = packing ? stored.map((value) => decode(value, packing)) : stored
   const origin = values[0]
   if (values.length !== axis.length || origin === undefined || !values.every(Number.isFinite))
     throw invalidInput(`Invalid NetCDF-4 coordinate values for ${path}`)
-  const step = (values[1] ?? origin) - origin
+  // Rounding hides the equal steps of packed coordinates, so compare the stored numbers.
+  const first = stored[0] ?? 0
+  const storedStep = (stored[1] ?? first) - first
+  const step = packing ? storedStep * packing.scale : storedStep
   let regular = values.length > 1
   for (let i = 1; i < values.length; i++) {
     const value = values[i] ?? NaN
     const previous = values[i - 1] ?? NaN
     if (!step || (step > 0 ? value <= previous : value >= previous))
       throw invalidInput(`Nonmonotonic NetCDF-4 coordinates for ${path}`)
-    if (value !== origin + i * step) regular = false
+    if (stored[i] !== first + i * storedStep) regular = false
   }
   const name = path.slice(path.lastIndexOf('/') + 1)
   const unit = text(attrs, 'units')
@@ -258,11 +264,11 @@ export const netcdf4VariableLayouts = async (
   }
   const entries = await hdf5NumericArrays(file, 'netcdf4', options)
   const dimensions = new Map<number, ScientificAxisDescriptor>()
-  const rootScales = new Map<bigint, ScientificAxisDescriptor>()
+  const scales = new Map<bigint, ScientificAxisDescriptor>()
   const variables = []
   let lookupValues = 0
   let remaining = maximum
-  for (const { id, dataset } of entries) {
+  for (const { id, dataset: array } of entries) {
     const attrs = await attributeMap(
       file,
       id,
@@ -286,70 +292,62 @@ export const netcdf4VariableLayouts = async (
       ],
       options,
     )
-    const packing = await usable(() => packingFor(attrs, dataset.descriptor.sampleType))
+    const stored = array.descriptor.sampleType
+    const type = declaredSampleType(stored, await usable(() => text(attrs, '_Unsigned')))
+    const dataset = type === stored ? array : array.withSampleType(type)
+    const packing = await usable(() => packingFor(attrs, type, stored))
     let ids = await usable(() =>
       numbers(attrs, '_Netcdf4Coordinates', dataset.descriptor.axes.length)?.map(dimension),
     )
+    let refs = ids ? undefined : attrs.get('DIMENSION_LIST')?.dimensionScales
     const readScale = async () => {
       const dim = scalar(attrs, '_Netcdf4Dimid')
-      if (dim !== undefined) {
-        const key = dimension(dim)
-        if (dimensions.has(key) || (ids && ids[0] !== key))
-          throw invalidInput('Conflicting NetCDF-4 dimension scales')
-        remaining -= dataset.descriptor.axes[0]?.length ?? 0
-        if (remaining < 0)
-          throw limitExceeded('NetCDF-4 coordinate data exceeds maxCoordinateValues')
-        dimensions.set(
-          key,
-          await netcdf4CoordinateAxis(dataset, id, resourceId, attrs, packing, options),
-        )
+      const key = dim === undefined ? undefined : dimension(dim)
+      // Writers without dimension IDs still name the vector after its scale.
+      if (key === undefined && (ids || text(attrs, 'NAME') !== id.slice(id.lastIndexOf('/') + 1)))
+        return
+      const object = await file.get(id, options)
+      if (
+        object?.kind !== 'dataset' ||
+        scales.has(object.address) ||
+        (key !== undefined && (dimensions.has(key) || (ids && ids[0] !== key)))
+      )
+        throw invalidInput('Conflicting NetCDF-4 dimension scales')
+      remaining -= dataset.descriptor.axes[0]?.length ?? 0
+      if (remaining < 0) throw limitExceeded('NetCDF-4 coordinate data exceeds maxCoordinateValues')
+      const axis = await netcdf4CoordinateAxis(dataset, id, resourceId, attrs, packing, options)
+      scales.set(object.address, axis)
+      if (key === undefined) refs = [object.address]
+      else {
+        dimensions.set(key, axis)
         ids = [key]
-      } else if (
-        !ids &&
-        dataset.descriptor.axes.length === 1 &&
-        !id.slice(1).includes('/') &&
-        text(attrs, 'NAME') === id.slice(1)
-      ) {
-        // Older CF writers omit dimension IDs but attach real coordinate
-        // scales by object reference. A placeholder NAME is not a vector.
-        const object = await file.get(id, options)
-        if (object?.kind !== 'dataset' || rootScales.has(object.address))
-          throw invalidInput('Invalid NetCDF-4 root coordinate scale')
-        remaining -= dataset.descriptor.axes[0]?.length ?? 0
-        if (remaining < 0)
-          throw limitExceeded('NetCDF-4 coordinate data exceeds maxCoordinateValues')
-        rootScales.set(
-          object.address,
-          await netcdf4CoordinateAxis(dataset, id, resourceId, attrs, packing, options),
-        )
       }
     }
     if (text(attrs, 'CLASS') === 'DIMENSION_SCALE') await usable(readScale)
-    const refs =
-      !ids && !id.slice(1).includes('/') ? attrs.get('DIMENSION_LIST')?.dimensionScales : undefined
-    variables.push({ id, dataset, unit: text(attrs, 'units'), packing, ids, refs })
+    variables.push({
+      id,
+      dataset,
+      unit: text(attrs, 'units'),
+      packing,
+      packed: packing
+        ? packing.scale !== 1 || packing.offset !== 0
+        : attrs.has('scale_factor') || attrs.has('add_offset'),
+      ids,
+      refs,
+    })
   }
   // Never guess a coordinate by comparing lengths. Latitude and longitude often have equal sizes.
-  const layouts = variables.map(({ id, dataset, unit, packing, ids, refs }) => {
-    const linked =
-      refs?.length === dataset.descriptor.axes.length &&
-      new Set(refs).size === refs.length &&
-      refs.every((ref) => ref !== undefined && rootScales.has(ref))
-        ? refs
-        : undefined
+  const layouts = variables.map(({ dataset, ids, refs, ...variable }) => {
+    const linked = refs?.length === dataset.descriptor.axes.length ? refs : undefined
     const axes = dataset.descriptor.axes.map((axis, index) => {
       const key = ids?.[index]
       const ref = linked?.[index]
       const scale =
-        key !== undefined
-          ? dimensions.get(key)
-          : ref === undefined
-            ? undefined
-            : rootScales.get(ref)
+        key !== undefined ? dimensions.get(key) : ref === undefined ? undefined : scales.get(ref)
       if (!scale) return axis
       if (scale.length !== axis.length) {
         if (tolerant) return axis
-        throw invalidInput(`NetCDF-4 dimension length mismatch for ${id}`)
+        throw invalidInput(`NetCDF-4 dimension length mismatch for ${variable.id}`)
       }
       // Descriptor normalization copies each lookup. Bound repeated references as
       // well as the number of distinct coordinates read from the file.
@@ -362,7 +360,7 @@ export const netcdf4VariableLayouts = async (
       }
       return { ...scale, id: axis.id }
     })
-    return { id, dataset, axes, unit, packing, hasDimensionIds: ids !== undefined }
+    return { ...variable, dataset, axes, hasDimensionIds: ids !== undefined }
   })
   return { variables: layouts, remaining }
 }

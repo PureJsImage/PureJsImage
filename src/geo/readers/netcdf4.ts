@@ -16,6 +16,7 @@ import {
   probeHdf5Container,
   readNetcdf4Temperature,
 } from '../../scientific/readers/netcdf4-bridge.ts'
+import { wktAuthority } from '../../wkt.ts'
 import {
   type GeoAxisKind,
   type GeoPixelRegion,
@@ -79,6 +80,7 @@ const reader: GeoRasterReader = {
         mapping,
         mappingName,
         mappingPath,
+        projection,
         links,
         wkt,
         coordinates,
@@ -107,9 +109,7 @@ const reader: GeoRasterReader = {
         const crsType = wkt
           ? geoCoordinateSystemTypeFromWkt(wkt)
           : (definition?.coordinateSystemType ?? (geographic ? 'geographic' : 'unknown'))
-        const authority = wkt?.match(
-          /(?:ID|AUTHORITY)\s*\[\s*"([^"]+)"\s*,\s*"?(\d+)"?\s*\]\s*\]\s*$/iu,
-        )
+        const [authority, code] = (wkt && wktAuthority(wkt)) || []
         if (links && crsType !== 'geographic') continue
         const conflict = links?.find((link) => link.conflictingName)
         const evidence = normalizeScientificMetadataObject({
@@ -130,6 +130,7 @@ const reader: GeoRasterReader = {
           ...(y.unit ? { yUnit: y.unit } : {}),
           ...(mapping ? { gridMapping: mapping } : {}),
           ...(mappingName ? { gridMappingName: mappingName } : {}),
+          ...(projection ? { gridMappingParameters: projection.parameters } : {}),
           ...(wkt ? { originalWkt: wkt } : {}),
           ...(coordinates ? { coordinates } : {}),
           ...(lower !== undefined && Number.isFinite(lower) ? { valid_min: lower } : {}),
@@ -144,9 +145,7 @@ const reader: GeoRasterReader = {
             : x.unit && x.unit === y.unit
               ? { horizontalUnit: { name: x.unit } }
               : {}),
-          ...(authority?.[1] && authority[2]
-            ? { authority: authority[1], code: authority[2] }
-            : {}),
+          ...(authority && code ? { authority, code } : {}),
           ...(mappingName ? { name: mappingName } : {}),
           applicationAxes: { x: { name: x.id }, y: { name: y.id } },
           evidence: [

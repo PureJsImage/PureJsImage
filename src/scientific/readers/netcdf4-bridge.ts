@@ -1,13 +1,30 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
-import { normalizeScientificDatasetDescriptor, type ScientificAxisDescriptor } from '../dataset.ts'
+import {
+  cfProjection,
+  cfReferenceSystem,
+  gridMappingAttributes,
+  storedUnit,
+} from '../../netcdf/cf.ts'
+import { defaultFill } from '../../netcdf/samples.ts'
+import type { RasterSampleType } from '../../raster.ts'
+import {
+  normalizeScientificDatasetDescriptor,
+  type ScientificAxisDescriptor,
+  type ScientificSpatialReference,
+} from '../dataset.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
-import { type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
-import { Hdf5ScientificDataset } from '../formats/hdf5-raster.ts'
+import { type Hdf5DatasetObject, type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
+import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
 import { attributeMap } from '../formats/hdf5-reader.ts'
-import { netcdf4CoordinateAxis, netcdf4VariableLayouts } from '../formats/netcdf4-cf.ts'
+import {
+  netcdf4AttributeNumbers,
+  netcdf4CoordinateAxis,
+  netcdf4VariableLayouts,
+} from '../formats/netcdf4-cf.ts'
 import { legacyNetcdf4Arrays } from '../formats/netcdf4-legacy.ts'
 import type { ScientificOpenContext } from '../reader.ts'
+import { readRasterSample } from '../samples.ts'
 
 export { probeHdf5Container } from '../formats/hdf5-reader.ts'
 
@@ -15,6 +32,14 @@ function stringValue(attrs: ReadonlyMap<string, Hdf5Attribute>, key: string) {
   const attr = attrs.get(key)
   return attr && hdf5StringAttributeValue(attr)
 }
+
+const projectionOf = (attrs: ReadonlyMap<string, Hdf5Attribute>) =>
+  cfProjection((name) => {
+    const type = attrs.get(name)?.datatype.kind
+    return type === 'integer' || type === 'float'
+      ? netcdf4AttributeNumbers(attrs, name)
+      : stringValue(attrs, name)
+  })
 
 interface LinkedCoordinate {
   readonly axis: ScientificAxisDescriptor
@@ -142,11 +167,6 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
   const options = context.signal ? { signal: context.signal } : {}
   const file = await openHdf5File(primary.source, options)
   try {
-    const root = await attributeMap(file, '/', ['_NCProperties'], options)
-    if (!root.has('_NCProperties')) {
-      const pixelArrays = await legacyNetcdf4Arrays(file, options)
-      return { variables: [], pixelArrays, close: () => file.close() }
-    }
     const layouts = await netcdf4VariableLayouts(file, primary.id, 65536, options)
     const linked = await linkedCoordinates(file, layouts, primary.id, options)
     const variables = []
@@ -206,7 +226,7 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
         ? await attributeMap(
             file,
             mappingPath,
-            ['grid_mapping_name', 'crs_wkt', 'spatial_ref'],
+            [...gridMappingAttributes, 'crs_wkt', 'spatial_ref'],
             options,
           )
         : undefined
@@ -221,7 +241,9 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
       const descriptor = normalizeScientificDatasetDescriptor({
         schemaVersion: 1,
         axes: (links?.map((link) => link.axis) ?? axes).map((a) => ({ ...a, id: a.name })),
-        components: [{ id: 'value', kind: 'scalar', ...(unit ? { unit } : {}) }],
+        components: [
+          { id: 'value', kind: 'scalar', ...storedUnit(unit, packing?.scale, packing?.offset) },
+        ],
         sampleType: raw.descriptor.sampleType,
         ...(noData === undefined ? {} : { noDataValue: noData }),
         metadata: raw.descriptor.metadata,
@@ -252,14 +274,74 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
         upper: packing?.upper,
         mapping,
         mappingName,
+        projection: mappingAttrs && projectionOf(mappingAttrs),
         wkt,
         coordinates: stringValue(attrs, 'coordinates'),
       })
     }
-    return { variables, pixelArrays: [], close: () => file.close() }
+    // Files from before `_NCProperties` can hold record arrays without any coordinate vector.
+    const root = await attributeMap(file, '/', ['_NCProperties'], options)
+    const pixelArrays =
+      variables.length || root.has('_NCProperties') ? [] : await legacyNetcdf4Arrays(file, options)
+    return { variables, pixelArrays, close: () => file.close() }
   } catch (error) {
     file.close()
     throw error
+  }
+}
+
+// The library notes in the HDF5 creation properties that it filled the array before the first write.
+function unwrittenMarker({ metadata }: Hdf5DatasetObject, sampleType: RasterSampleType) {
+  const { fillValue, datatype } = metadata
+  const marker = defaultFill[sampleType]
+  if (
+    marker === undefined ||
+    !fillValue.value ||
+    fillValue.status !== 'defined' ||
+    fillValue.writeTime === 'never' ||
+    (datatype.kind !== 'integer' && datatype.kind !== 'float') ||
+    hdf5SampleType(datatype) !== sampleType
+  )
+    return
+  const bytes = fillValue.value.slice()
+  if (datatype.byteOrder === 'little-endian') bytes.reverse()
+  const value = readRasterSample(bytes, new DataView(bytes.buffer), 0, sampleType)
+  return value === marker ? marker : undefined
+}
+
+/** Where a stored variable lies, when it names a CF grid mapping. The transform uses the axis units. */
+async function placeOf(
+  file: Hdf5File,
+  id: string,
+  axes: readonly ScientificAxisDescriptor[],
+  options: AbortOptions,
+): Promise<ScientificSpatialReference | undefined> {
+  const [x, ...xs] = axes.filter((axis) => axis.direction === 'east')
+  const [y, ...ys] = axes.filter((axis) => axis.direction === 'north')
+  if (!x || !y || xs.length || ys.length) return
+  const attrs = await attributeMap(file, id, ['grid_mapping'], options)
+  const mapping = stringValue(attrs, 'grid_mapping')
+  if (!mapping || !/^[\w-][\w.-]*$/u.test(mapping)) return
+  const path = await groupMappingPath(file, id.slice(0, id.lastIndexOf('/')), mapping, options)
+  if (!path) return
+  const declared = await attributeMap(
+    file,
+    path,
+    [...gridMappingAttributes, 'crs_wkt', 'spatial_ref'],
+    options,
+  )
+  const projection = projectionOf(declared)
+  const wkt = stringValue(declared, 'crs_wkt') ?? stringValue(declared, 'spatial_ref')
+  const [column, row] = [regularAxis(x)?.coordinates, regularAxis(y)?.coordinates]
+  return {
+    crs: cfReferenceSystem(wkt, projection?.name),
+    pixelInterpretation: 'pixel-is-point',
+    ...(column?.type === 'linear' && row?.type === 'linear'
+      ? { pixelToModel: [column.step, 0, column.origin, 0, row.step, row.origin] as const }
+      : {}),
+    metadata: projection
+      ? { gridMapping: { grid_mapping_name: projection.name, ...projection.parameters } }
+      : {},
   }
 }
 
@@ -270,15 +352,22 @@ export async function storedNetcdf4Variables(
   maximum: number,
   options: AbortOptions,
 ) {
-  const layouts = await netcdf4VariableLayouts(file, resourceId, maximum, options, true)
-  const linked = await linkedCoordinates(file, layouts, resourceId, options).catch(
-    (error: unknown) => {
-      if (error instanceof ImageError) return new Map<bigint, LinkedCoordinate | undefined>()
+  // Metadata that breaks a rule leaves a gap. The samples stay readable.
+  const usable = async <T>(read: Promise<T>) => {
+    try {
+      return await read
+    } catch (error) {
+      if (error instanceof ImageError) return undefined
       throw error
-    },
-  )
+    }
+  }
+  const layouts = await netcdf4VariableLayouts(file, resourceId, maximum, options, true)
+  const linked =
+    (await usable(linkedCoordinates(file, layouts, resourceId, options))) ??
+    new Map<bigint, LinkedCoordinate | undefined>()
   const variables = []
-  for (const { id, dataset: raw, unit, packing, hasDimensionIds, axes: own } of layouts.variables) {
+  for (const layout of layouts.variables) {
+    const { id, dataset: raw, unit, packing, packed, hasDimensionIds, axes: own } = layout
     let axes = own
     if (linked.size && !hasDimensionIds) {
       const attrs = await attributeMap(file, id, ['DIMENSION_LIST'], options)
@@ -292,14 +381,21 @@ export async function storedNetcdf4Variables(
     }
     const object = await file.get(id, options)
     if (object?.kind !== 'dataset') throw invalidInput('Missing NetCDF-4 variable')
-    const [marker, ...others] = packing?.mask ?? []
-    // The unit of a packed variable belongs to the unpacked values.
-    const stored = !packing || (packing.scale === 1 && packing.offset === 0)
+    const marker = packing?.marker ?? unwrittenMarker(object, raw.descriptor.sampleType)
+    const spatialReference = await usable(placeOf(file, id, axes, options))
     const descriptor = normalizeScientificDatasetDescriptor({
       ...raw.descriptor,
       axes,
-      components: [{ id: 'value', kind: 'scalar', ...(unit && stored ? { unit } : {}) }],
-      ...(marker === undefined || others.length ? {} : { noDataValue: marker }),
+      components: [
+        {
+          id: 'value',
+          kind: 'scalar',
+          // A unit without its scale would describe the counts wrongly.
+          ...(packed && !packing ? {} : storedUnit(unit, packing?.scale, packing?.offset)),
+        },
+      ],
+      ...(marker === undefined ? {} : { noDataValue: marker }),
+      ...(spatialReference ? { spatialReference } : {}),
     })
     variables.push({
       id,

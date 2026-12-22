@@ -144,9 +144,10 @@ describe('numeric container readers', () => {
     await doc.close?.()
     expect(await read(netcdf4Reader, 'climate.nc', '/temp', ['axis1', 'axis0'], {})).toEqual([0, 1])
     expect(await read(hdf5Reader, 'climate.nc', '/temp', ['axis0', 'axis1'], {})).toEqual([0, 4])
-    await expect(netcdf4Reader.open(context('signal.nxs'))).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-    })
+    // The netCDF library opens any HDF5 file, and old versions of it leave no mark of their own.
+    const plain = await netcdf4Reader.open(context('signal.nxs'))
+    expect(plain.datasets.map(({ id }) => id)).toContain('/entry/data/counts')
+    await plain.close?.()
   })
   it.each(['numeric.npz', 'compressed.npz'])('reads a named NumPy member from %s', async (name) => {
     expect(await read(npzReader, name, 'stack', ['axis2', 'axis1'], { axis0: 1 })).toEqual([12, 13])
