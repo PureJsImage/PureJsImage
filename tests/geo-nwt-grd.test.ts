@@ -167,8 +167,12 @@ describe('Northwood numeric grids', () => {
   })
   it('checks payload size, bounds and finite scaling', async () => {
     const bytes = grdBytes()
-    for (const n of [1023, 1053, 1057])
-      await expect(open(bytes.subarray(0, n))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    for (const [n, code] of [
+      [1023, 'INVALID_INPUT'],
+      [1053, 'TRUNCATED_INPUT'],
+      [1057, 'TRUNCATED_INPUT'],
+    ] as const)
+      await expect(open(bytes.subarray(0, n))).rejects.toMatchObject({ code })
     for (const offset of [45, 49, 525]) {
       const data = grdBytes()
       new DataView(data.buffer).setFloat32(offset, Number.NaN, true)

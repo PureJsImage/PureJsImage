@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { bindImageSourceSignal, readExactly, SourceReader } from '../../source.ts'
 import type { ScientificOpenContext } from '../reader.ts'
 
@@ -119,6 +119,7 @@ const readHeader = async (context: Readonly<ScientificOpenContext>) => {
     syncSeconds <= 0
   )
     throw invalidInput('Invalid PTU dimensions or calibration')
+  checkFileEnd(reader.position + count * 4, source.size)
   if (count < 1 || count * 4 !== source.size - reader.position)
     throw invalidInput('PTU record count disagrees with file size')
   return {

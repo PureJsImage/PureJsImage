@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "docs-astro/public/demo-data/scientific/hela/hela-z.gsf",
+    "bytes": 360324,
+    "sha256": "78606caae4d42d2d9cdb00ff7f84251f5f6f9b8cabc0851354dcb9028a2968a8"
+  },
+  "answeredBy": {
+    "reader": "NumPy 2.5.5, by the format description",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "heights",
+      "rules": "programs",
+      "open": {},
+      "steps": [
+        { "blur": { "sigma": 2 } },
+        { "threshold": { "above": 1.36e-6 } },
+        { "fillHoles": {} },
+        { "split": { "depth": 2 } },
+        { "objects": {} }
+      ],
+      "expect": {
+        "rowCount": 52,
+        "totalArea": 36421.0,
+        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
+        "rows": [
+          [131, 39, 142, 99, 10872.0, 194.28412435614422, 85.33121780721119],
+          [0, 37, 66, 139, 7570.0, 30.27886393659181, 99.99550858652576],
+          [62, 38, 70, 104, 6041.0, 97.62365502400264, 85.36624731004801],
+          [25, 250, 170, 50, 3548.0, 85.86583990980834, 284.0357948139797]
+        ]
+      },
+      "tolerance": { "value": 20, "mean": 20, "share": 0 }
+    }
+  ]
+}

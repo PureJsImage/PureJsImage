@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { bindImageSourceSignal, SourceReader } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -194,6 +194,7 @@ export const nidReader: ScientificReader = Object.freeze({
     if (width > 65536 || height > 65536) throw limitExceeded('NID dimensions exceed 65536')
     const ids = layout(root, sections)
     const planeBytes = width * height * 4
+    checkFileEnd(offset + planeBytes * ids.length * 2, source.size)
     if (offset + planeBytes * ids.length * 2 !== source.size)
       throw invalidInput('Invalid NID payload size')
     const datasets = []

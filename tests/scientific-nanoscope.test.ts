@@ -172,7 +172,9 @@ describe('Bruker NanoScope raw images', () => {
       edit('@Sens. Zsens:', '@Sens. Missing:'),
       edit('[Sens. Zsens]', '[Sens. Missing]'),
     ])
-      await expect(read(data)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(read(data)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
   })
 
   it('bounds header, channel and scan sizes before opening datasets', async () => {

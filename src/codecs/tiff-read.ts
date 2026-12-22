@@ -1,4 +1,3 @@
-import { decodePackBits } from './packbits.ts'
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type {
   DecodeRequest,
@@ -6,13 +5,13 @@ import type {
   ImageCodec,
   ImageDecoder,
   ImageMetadata,
-  PreservedMetadata,
   MetadataPreservationOptions,
+  PreservedMetadata,
 } from '../codec.ts'
 import {
-  decodeCcittModifiedHuffman,
   decodeCcittGroup3,
   decodeCcittGroup4,
+  decodeCcittModifiedHuffman,
 } from '../compression/ccitt.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
 import {
@@ -43,17 +42,17 @@ import type {
   RasterSampleType,
 } from '../raster.ts'
 import type { ScientificPlaneStorage } from '../scientific/dataset.ts'
-import { imageSourceIdentity, inheritImageSourceIdentity } from '../source-identity-contract.ts'
 import {
+  bindImageSourceSignal,
   type ImageSource,
   type ImageSourceReadOptions,
-  bindImageSourceSignal,
   MemorySource,
   readExactly,
   sourceSessionEnd,
   sourceSessionStart,
   stableSourceBuffers,
 } from '../source.ts'
+import { imageSourceIdentity, inheritImageSourceIdentity } from '../source-identity-contract.ts'
 import { tiffCompressionCapability, tiffCompressionName } from '../tiff/compressions.ts'
 import type {
   TiffByteReadOptions,
@@ -75,6 +74,7 @@ import {
   writeCmykIcc,
 } from './icc.ts'
 import { decodeJpeg } from './jpeg-decoder-entry.ts'
+import { decodePackBits } from './packbits.ts'
 import { decodeLerc2 } from './tiff-lerc.ts'
 import { decodeLogLuvSegment, type LogLuvEncoding } from './tiff-logluv.ts'
 import { isTiff } from './tiff-signature.ts'
@@ -3797,6 +3797,8 @@ class TiffRasterDecoder implements RasterDecoder {
     this.storage = {
       tile: [segmentWidth, this.#plainRows || forward ? 1 : segmentHeight],
       forward,
+      // The strip is decoded to its end before the first row is given out.
+      ...(forward ? { ahead: this.height } : {}),
     }
   }
 

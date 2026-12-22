@@ -137,7 +137,9 @@ describe('Vaisala IRIS reflectivity', () => {
   ])('validates dimensions, spacing and length at byte %i', async (index, value) => {
     const data = irisFixture()
     new DataView(data.buffer).setInt32(index, value, true)
-    await expect(irisReader.open(input(data))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    // Row count 20 declares more rows than the file has.
+    const code = index === 116 ? 'TRUNCATED_INPUT' : 'INVALID_INPUT'
+    await expect(irisReader.open(input(data))).rejects.toMatchObject({ code })
   })
   it('bounds plane sizes before reading data and honors cancellation', async () => {
     const h = irisFixture().slice(0, 640)

@@ -1,5 +1,11 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import {
+  checkFileEnd,
+  invalidInput,
+  limitExceeded,
+  truncatedInput,
+  unsupportedOperation,
+} from '../../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { MemorySource, readExactly } from '../../source.ts'
 import { inflateBlock } from '../formats/deflate-block.ts'
@@ -45,7 +51,8 @@ const readHeader = async (context: ScientificOpenContext, offset: number, budget
     throwIfAborted(context.signal)
     if (text.length + 512 > Math.min(262_144, budget))
       throw limitExceeded('EDF header exceeds byte limits')
-    if (offset + text.length > source.size - 512) throw invalidInput('Incomplete EDF frame header')
+    if (offset + text.length > source.size - 512)
+      throw truncatedInput('The EDF file is cut off in a frame header')
     const chunk = decoder.decode(await readExactly(source, offset + text.length, 512, context))
     if (!text && !signature.test(chunk)) throw invalidInput('Invalid EDF frame identification')
     text += chunk
@@ -136,10 +143,10 @@ const frame = async (
   const binaryBytes = standalone ? payloadBytes : (declaredBinary ?? size ?? payloadBytes)
   if (
     (!compressed && binaryBytes !== payloadBytes && binaryBytes !== padded) ||
-    (size !== undefined && size !== binaryBytes && size !== payloadBytes) ||
-    dataOffset > source.size - binaryBytes
+    (size !== undefined && size !== binaryBytes && size !== payloadBytes)
   )
     throw invalidInput('Invalid EDF binary extent')
+  checkFileEnd(dataOffset + binaryBytes, source.size)
   let raster = source
   if (compressed) {
     if (binaryBytes > 67108864 || payloadBytes > 67108864)

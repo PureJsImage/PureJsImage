@@ -782,9 +782,9 @@ export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffra
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { inspect } from 'purejsimage/inspect'
 export { inspect as inspectPath } from 'purejsimage/inspect/node'
-import { defineBlock, describeBlocks, open, run, StepError } from 'purejsimage/blocks'
-import type { Chain, FileResult, Program, Step, Table, TableRow } from 'purejsimage/blocks'
-export { open as openBlocksPath, run as runBlocksPath } from 'purejsimage/blocks/node'
+import { defineBlock, describeBlocks, openImage, run, StepError } from 'purejsimage/blocks'
+import type { Chain, FileResult, Opening, Program, ProgramPlan, Step, Table, TableRow } from 'purejsimage/blocks'
+export { openImage as openBlocksPath, run as runBlocksPath } from 'purejsimage/blocks/node'
 import { ChoiceError, convert, convertMany, explainConvert } from 'purejsimage/convert'
 import type { ConvertFacts, ConvertPlan, ConvertRecipe, ConvertResult } from 'purejsimage/convert'
 export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
@@ -833,22 +833,26 @@ const blockSteps: readonly Step[] = [
 export const blockProgram: Program = { version: 1, open: { channel: 1, at: { z: 3 } }, steps: blockSteps }
 export const blockNames: readonly string[] = describeBlocks([localContrast]).map(({ name }) => name)
 export const findCells = async (file: File): Promise<Table> => {
-  const cells: Chain = (await open(file, { channel: 1 })).use(localContrast, { gain: 2 }).threshold({ below: 60 }).objects()
+  const image: Opening = openImage(file, { channel: 1 })
+  const cells: Chain = image.use(localContrast, { gain: 2 }).threshold({ below: 60 }).objects().keep({ area: { min: 40 }, meanIntensity: { max: 9 } })
   const table = await cells.table()
   const row: TableRow = table.row(0)
-  await (await open(file)).region(row).look()
-  return table
+  const area: number = row.area ?? 0
+  await (await openImage(file)).region(row).look({ step: 1 })
+  await openImage(file).calculate({ formula: 'image - ground', with: { ground: openImage(file, { channel: 2 }) } }).statistics().table()
+  const plan: ProgramPlan = await cells.explain()
+  return area > 0 && plan.runs.length ? table : cells.table()
 }
 export const drawCells = async (file: File): Promise<FileResult> =>
-  (await run(file, blockProgram, { blocks: [localContrast] })).file({ format: 'jpeg', maxBytes: 100_000 })
+  run(file, blockProgram, { blocks: [localContrast] }).file({ format: 'jpeg', maxBytes: 100_000 })
 export const wrongBlockUse = async (file: File) => {
-  const chain = await open(file)
+  const chain = await openImage(file)
   // @ts-expect-error A custom parameter without a default is required.
   chain.use(localContrast, { radius: 1 })
-  // @ts-expect-error A threshold needs one side.
+  // @ts-expect-error A threshold needs one side or both.
   chain.threshold({})
-  // @ts-expect-error A threshold takes one side only.
-  chain.threshold({ above: 1, below: 2 })
+  // @ts-expect-error Limits of a column have min and max.
+  chain.keep({ area: { minimum: 1 } })
   // @ts-expect-error Objects touch along 4 or 8 neighbours.
   chain.objects({ connectivity: 6 })
   // @ts-expect-error There is no such block.

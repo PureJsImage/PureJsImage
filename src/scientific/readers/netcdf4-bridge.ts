@@ -1,5 +1,5 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
 import { normalizeScientificDatasetDescriptor, type ScientificAxisDescriptor } from '../dataset.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
 import { type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
@@ -261,6 +261,59 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
     file.close()
     throw error
   }
+}
+
+/** Stored samples with the coordinates, unit and fill marker that the file declares. */
+export async function storedNetcdf4Variables(
+  file: Hdf5File,
+  resourceId: string,
+  maximum: number,
+  options: AbortOptions,
+) {
+  const layouts = await netcdf4VariableLayouts(file, resourceId, maximum, options, true)
+  const linked = await linkedCoordinates(file, layouts, resourceId, options).catch(
+    (error: unknown) => {
+      if (error instanceof ImageError) return new Map<bigint, LinkedCoordinate | undefined>()
+      throw error
+    },
+  )
+  const variables = []
+  for (const { id, dataset: raw, unit, packing, hasDimensionIds, axes: own } of layouts.variables) {
+    let axes = own
+    if (linked.size && !hasDimensionIds) {
+      const attrs = await attributeMap(file, id, ['DIMENSION_LIST'], options)
+      const refs = attrs.get('DIMENSION_LIST')?.dimensionScales
+      if (refs?.length === own.length)
+        axes = own.map((axis, index) => {
+          const ref = refs[index]
+          const link = ref === undefined ? undefined : linked.get(ref)?.axis
+          return link?.length === axis.length ? { ...link, id: axis.id } : axis
+        })
+    }
+    const object = await file.get(id, options)
+    if (object?.kind !== 'dataset') throw invalidInput('Missing NetCDF-4 variable')
+    const [marker, ...others] = packing?.mask ?? []
+    // The unit of a packed variable belongs to the unpacked values.
+    const stored = !packing || (packing.scale === 1 && packing.offset === 0)
+    const descriptor = normalizeScientificDatasetDescriptor({
+      ...raw.descriptor,
+      axes,
+      components: [{ id: 'value', kind: 'scalar', ...(unit && stored ? { unit } : {}) }],
+      ...(marker === undefined || others.length ? {} : { noDataValue: marker }),
+    })
+    variables.push({
+      id,
+      name: id,
+      dataset: new Hdf5ScientificDataset(
+        file,
+        [id],
+        object.metadata.datatype,
+        descriptor,
+        268435456,
+      ),
+    })
+  }
+  return variables
 }
 
 export { readNetcdf4Temperature } from '../formats/netcdf4-temperature.ts'

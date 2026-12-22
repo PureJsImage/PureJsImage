@@ -159,7 +159,9 @@ describe('ADSC SMV', () => {
       replace('}', ''),
       replace('}', '}data'),
     ])
-      await expect(read(data)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(read(data)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
     for (const data of [replace('512;', '524288;'), replace('SIZE1=3;', 'SIZE1=9007199254740991;')])
       await expect(read(data)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
   })

@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { crc32 } from '../../codecs/crc32.ts'
 import { decodePackBits } from '../../codecs/packbits.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { IncrementalSha256, imageSourceIdentity } from '../../source-identity.ts'
 import { positiveInteger } from '../dataset.ts'
@@ -142,7 +142,7 @@ async function buildIndex(context: ScientificOpenContext, index: RecordIndex, ma
       index.add(data.subarray(p, p + bytes), offset + p, maxRecords)
       p += bytes
     }
-    if (!p) throw invalidInput('Truncated MLA xpoints record')
+    if (!p) throw truncatedInput('Truncated MLA xpoints record')
     hash.update(data.subarray(0, p))
     offset += p
   }

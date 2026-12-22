@@ -12,7 +12,7 @@ export function regionArea({ image, layout }: Step, { x, y, width, height }: Are
     throw invalidInput(
       `The region is outside the image. Here x runs from ${cover.x} to ${right} and y from ${cover.y} to ${bottom}, in full-resolution pixels.`,
     )
-  // A smaller copy of a region can start in the middle of a pixel of the whole image.
+  // After a resize, the first pixel can start between two pixels of the source.
   const left = Math.max(0, Math.floor(x / layout.scaleX - layout.x))
   const top = Math.max(0, Math.floor(y / layout.scaleY - layout.y))
   return {

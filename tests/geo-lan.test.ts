@@ -188,7 +188,9 @@ describe('ERDAS LAN HEAD74', () => {
       bytes.subarray(0, -1),
       new Uint8Array(129),
     ])
-      await expect(lanReader.open(context(d))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(lanReader.open(context(d))).rejects.toMatchObject({
+        code: d.length === bytes.length - 1 ? 'TRUNCATED_INPUT' : 'INVALID_INPUT',
+      })
     expect((await lanReader.probe(context(new Uint8Array(128)))).confidence).toBe(0)
   })
 })

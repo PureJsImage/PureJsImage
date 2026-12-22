@@ -8,6 +8,7 @@ import type {
 } from '../scientific/dataset.ts'
 import type {
   ScientificCompanionResolver,
+  ScientificDatasetRole,
   ScientificDocumentReaderInfo,
 } from '../scientific/reader.ts'
 import type { ImageInput } from '../source.ts'
@@ -69,6 +70,8 @@ export interface InspectedAxis {
   readonly length: number
   readonly kind: ScientificAxisKind
   readonly unit?: string
+  /** Larger coordinates lie further north or east. */
+  readonly direction?: 'north' | 'east'
   readonly calibration?: readonly ScientificCalibrationEvidenceKind[]
   readonly coordinates:
     | { readonly type: 'index' | 'labels' }
@@ -80,8 +83,12 @@ export interface InspectedDataset {
   /** Suitable short identifiers from formats that provide opaque dataset keys. */
   readonly id?: string
   readonly index: number
+  /** What the picture is for. Operations use the only `main` dataset when `dataset` is not set. */
+  readonly role?: ScientificDatasetRole
   readonly width?: number
   readonly height?: number
+  /** Horizontal and vertical axis of the picture that preview draws without `axes`. */
+  readonly plane?: readonly [horizontal: string, vertical: string]
   readonly axes: readonly InspectedAxis[]
   readonly sampleType?: RasterSampleType
   readonly components?: readonly {
@@ -91,6 +98,8 @@ export interface InspectedDataset {
   readonly frames?: number
   readonly channels?: number
   readonly regionReads?: boolean
+  /** TIFF Orientation tag. The width, height, axes and pixels are already those of the turned picture. */
+  readonly orientation?: number
   readonly noData?: number | string | readonly (number | string)[]
   readonly spatialReference?: {
     readonly kind: string

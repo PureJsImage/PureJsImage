@@ -56,6 +56,11 @@ export interface ZarrObject {
 /** Runtime-neutral object-store adapter used by the generic Zarr engine. */
 export interface ZarrObjectStore {
   resolve(relative: string, signal?: AbortSignal): Promise<ZarrObject | undefined>
+  /**
+   * `not-supplied` when the caller gave metadata without its store. A chunk that does not resolve
+   * is then an error. Otherwise the chunk was never written and has the fill value.
+   */
+  storeContent?(): Promise<'data' | 'metadata-only' | 'not-supplied'>
   close?(): void | Promise<void>
 }
 
@@ -1582,7 +1587,7 @@ class ZarrPlaneSession implements ZarrReadSession {
   #indexEntryHighWater = 0
   #indexByteHighWater = 0
 
-  /** Raised for every decoded chunk. */
+  /** Raised for every decoded chunk, and for a missing one that the fill value stands for. */
   readonly counter: DecodeCounter | undefined
 
   constructor(limits: Readonly<ZarrStoreLimits>, counter?: DecodeCounter) {
@@ -1975,10 +1980,30 @@ class ObjectZarrStore implements ZarrStore {
       throwIfAborted(signal)
       const key = chunkKey(array, shardCoords)
       const resource = await this.#resolve(key, 'chunk', signal, session)
+      const globalInnerOrigin = shardCoords.map(
+        (coord, axis) => coord * (innersPerShard[axis] ?? 1),
+      )
+      const firstLocal = globalInnerOrigin.map(
+        (origin, axis) => Math.max(regionFirstInner[axis] ?? 0, origin) - origin,
+      )
+      const lastLocal = globalInnerOrigin.map(
+        (origin, axis) =>
+          Math.min(regionLastInner[axis] ?? 0, origin + (innersPerShard[axis] ?? 1) - 1) - origin,
+      )
       if (resource === undefined) {
+        if ((await this.#resolver.storeContent?.()) === 'not-supplied')
+          throw invalidInput(
+            `Zarr chunk ${key} was not supplied. Select the folder that holds the chunks.`,
+          )
         if (array.fill.kind === 'undefined') {
           throw invalidInput(`Zarr chunk ${key} is missing and fill_value is undefined`)
         }
+        // The fill value stands for every chunk of the read that lies in here.
+        if (plane?.counter)
+          plane.counter.tiles += lastLocal.reduce(
+            (count, last, axis) => count * Math.max(0, last - (firstLocal[axis] ?? 0) + 1),
+            1,
+          )
         continue
       }
       if (resource.source.size === 0) {
@@ -2003,16 +2028,6 @@ class ObjectZarrStore implements ZarrStore {
           plane?.setIndex(key, shardIndex)
         }
       }
-      const globalInnerOrigin = shardCoords.map(
-        (coord, axis) => coord * (innersPerShard[axis] ?? 1),
-      )
-      const firstLocal = globalInnerOrigin.map(
-        (origin, axis) => Math.max(regionFirstInner[axis] ?? 0, origin) - origin,
-      )
-      const lastLocal = globalInnerOrigin.map(
-        (origin, axis) =>
-          Math.min(regionLastInner[axis] ?? 0, origin + (innersPerShard[axis] ?? 1) - 1) - origin,
-      )
       if (firstLocal.some((value, axis) => value > (lastLocal[axis] ?? 0))) continue
       const local = firstLocal.slice()
       do {
@@ -2038,13 +2053,13 @@ class ObjectZarrStore implements ZarrStore {
                   this.#shardPayloadRanges += 1
                 },
               )
+        if (plane?.counter) plane.counter.tiles++
         if (decoded === 'fill') {
           if (array.fill.kind === 'undefined') {
             throw invalidInput(`Zarr shard inner chunk is missing and fill_value is undefined`)
           }
           continue
         }
-        if (plane?.counter) plane.counter.tiles++
         const copyStart = start.map((value, axis) => Math.max(value, innerOrigin[axis] ?? 0))
         const copyEnd = start.map((value, axis) =>
           Math.min(

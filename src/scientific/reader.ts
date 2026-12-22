@@ -47,12 +47,33 @@ export type ScientificCompanionRequest =
       readonly relativeName?: string
     }
 
+/**
+ * What stands behind a chunk that does not resolve.
+ * - `data`: the store holds data objects. The chunk was never written.
+ * - `metadata-only`: the folder is there and holds only metadata.
+ * - `not-supplied`: the caller gave metadata without its store.
+ */
+export type ScientificStoreContent = 'data' | 'metadata-only' | 'not-supplied'
+
 /** Runtime adapter for resolving format companions without portable filesystem assumptions. */
 export interface ScientificCompanionResolver {
   resolve(
     request: Readonly<ScientificCompanionRequest>,
     options?: Readonly<AbortOptions>,
   ): Promise<ScientificResource | undefined>
+  /** Readers use this to tell an unwritten chunk from a missing one. Leave it out for `data`. */
+  storeContent?(): Promise<ScientificStoreContent>
+}
+
+/** Judge a store by the names of the objects that were found beside its metadata. */
+export const storeContentOf = (
+  names: Iterable<string>,
+  otherwise: 'metadata-only' | 'not-supplied',
+): ScientificStoreContent => {
+  const metadata =
+    /(?:^|\/)(?:\.z(?:array|attrs|group|metadata)|zarr\.json|attributes\.json|info)$/u
+  for (const name of names) if (!metadata.test(name)) return 'data'
+  return otherwise
 }
 
 export interface ScientificProbeLimits {
@@ -109,9 +130,14 @@ export interface ScientificProbeResult {
   readonly reason?: string
 }
 
+/** What a picture is for, when a file stores its main picture beside smaller ones. */
+export type ScientificDatasetRole = 'main' | 'label' | 'overview' | 'thumbnail'
+
 export interface ScientificDatasetSummary {
   readonly id: string
   readonly name?: string
+  /** Set by readers of files that name their pictures, such as whole slides. */
+  readonly role?: ScientificDatasetRole
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly identity: ScientificDatasetIdentity
   readonly metadata?: ScientificMetadataObject
@@ -142,6 +168,17 @@ export interface ScientificDocument {
   readonly datasets: readonly ScientificDatasetSummary[]
   openDataset(id: string, options?: Readonly<AbortOptions>): Promise<ScientificDataset>
   close?(): void | Promise<void>
+}
+
+/** The index to read when a caller names no dataset. Undefined when the file leaves a choice. */
+export const mainDatasetIndex = (
+  datasets: readonly Pick<ScientificDatasetSummary, 'id' | 'role'>[],
+): number | undefined => {
+  if (datasets.length === 1) return 0
+  const main = datasets.findIndex(({ role }) => role === 'main')
+  return main < 0 || datasets.some(({ role }, i) => role === 'main' && i !== main)
+    ? undefined
+    : main
 }
 
 const datasetIdentities = new WeakMap<ScientificDataset, ScientificDatasetIdentity>()
@@ -197,21 +234,24 @@ export const getScientificDatasetIdentity = (
 ): ScientificDatasetIdentity | undefined => datasetIdentities.get(dataset)
 
 /** Attach each array to its container resource, even when its bytes come from a subrange. */
+export interface ArrayDocumentEntry {
+  readonly id: string
+  readonly name: string
+  readonly role?: ScientificDatasetRole
+  readonly dataset: ScientificDataset
+  readonly resources?: readonly Pick<ScientificResource, 'id' | 'source'>[]
+}
+
 export const arrayDocument = async (
   context: Readonly<ScientificOpenContext>,
   reader: ScientificReaderDescriptor,
-  datasets: readonly {
-    readonly id: string
-    readonly name: string
-    readonly dataset: ScientificDataset
-    readonly resources?: readonly Pick<ScientificResource, 'id' | 'source'>[]
-  }[],
+  datasets: readonly ArrayDocumentEntry[],
   metadata: ScientificMetadataObject = {},
   close?: () => void | Promise<void>,
 ): Promise<ScientificDocument> => {
   const byId = new Map<string, ScientificDataset>()
   const summaries = []
-  for (const { id, name, dataset, resources } of datasets) {
+  for (const { id, name, role, dataset, resources } of datasets) {
     throwIfAborted(context.signal)
     if (byId.has(id)) throw invalidInput(`Duplicate dataset ${id}`)
     const identity = await createScientificDatasetIdentity({
@@ -220,7 +260,15 @@ export const arrayDocument = async (
       resources: resources ?? [context.primary],
     })
     byId.set(id, identifyScientificDataset(dataset, identity))
-    summaries.push(Object.freeze({ id, name, descriptor: dataset.descriptor, identity }))
+    summaries.push(
+      Object.freeze({
+        id,
+        name,
+        ...(role ? { role } : {}),
+        descriptor: dataset.descriptor,
+        identity,
+      }),
+    )
   }
   return Object.freeze({
     reader: Object.freeze({ id: reader.id, version: reader.version }),
@@ -551,6 +599,7 @@ const boundCompanions = (
 ): ScientificCompanionResolver | undefined => {
   if (resolver === undefined) return undefined
   return Object.freeze({
+    storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
     async resolve(
       request: Readonly<ScientificCompanionRequest>,
       options: Readonly<AbortOptions> = {},

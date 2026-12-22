@@ -1,5 +1,5 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import {
   createScientificDatasetIdentity,
@@ -148,6 +148,7 @@ const reader: GeoRasterReader = {
     const v = gridView(header)
     if (header[1023] !== 0 || v.getUint32(512, true) !== 65)
       throw unsupportedOperation('Expected a Northwood 16-bit numeric grid with a color ramp')
+    checkFileEnd(1024 + count * 2 + 4, source.size)
     if (source.size !== 1024 + count * 2 + 4)
       throw invalidInput('Northwood numeric grid length mismatch')
     const low = v.getFloat32(45, true),

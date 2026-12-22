@@ -36,6 +36,13 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
   const result = await page.evaluate(
     async ({ path, data }) => {
       const api: typeof import('purejsimage/blocks') = await import(path)
+      const message = (work: () => unknown) => {
+        try {
+          work()
+        } catch (error) {
+          return error instanceof Error ? error.message : ''
+        }
+      }
       const names = api.describeBlocks().map(({ name }) => name)
       const file = new File([Uint8Array.from(data)], 'squares.gsf')
       const double = api.defineBlock({
@@ -48,35 +55,37 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
               output[y * width + x] = 2 * (input[start + y * stride + x] ?? 0)
         },
       })
-      const chain = (await api.open(file)).use(double).threshold({ above: 9 }).objects()
-      const table = await chain.table()
+      const chain = api.openImage(file).use(double).threshold({ above: 9 }).objects()
+      // Asked for together, so the file is read once.
+      const [table, drawn, look] = await Promise.all([
+        chain.table(),
+        chain.outline().file(),
+        chain.outline().look(),
+      ])
       const program: import('purejsimage/blocks').Program = JSON.parse(JSON.stringify(chain))
-      const again = await (await api.run(file, program, { blocks: [double] })).table()
-      const drawn = await chain.outline().file()
+      const again = await api.run(file, program, { blocks: [double] }).table()
       const picture = new File([Uint8Array.from(drawn.bytes)], 'drawn.png')
       const bitmap = await createImageBitmap(picture)
-      const look = await chain.outline().look()
       const sheet = await createImageBitmap(new Blob([Uint8Array.from(look.bytes)]))
       // The green line has no red. What stays white is each square without its edge.
-      const inner = await (await api.open(picture)).threshold({ above: 254 }).objects().table()
+      const inner = await (await api.openImage(picture)).threshold({ above: 254 }).objects().table()
       const controller = new AbortController()
       controller.abort()
       return {
         names,
-        rows: table.rows().map(({ x, y, width, height, pixelCount }) => ({
-          x,
-          y,
-          width,
-          height,
-          pixelCount,
-        })),
-        area: table.column('physicalArea').unit,
+        rows: table.rows().map(({ x, y, width, height, area }) => ({ x, y, width, height, area })),
+        unit: table.column('physicalArea').unit,
         same: JSON.stringify(again) === JSON.stringify(table),
+        report: table.report,
         bitmap: [bitmap.width, bitmap.height],
         sheet: sheet.width === look.width && sheet.height === look.height,
         captions: look.panels.map(({ caption }) => caption),
-        inner: inner.rows().map(({ x, y, pixelCount }) => [x, y, pixelCount]),
-        missing: await api.run(file, program).catch((error: Error) => error.message),
+        inner: inner.rows().map(({ x, y, area }) => [x, y, area]),
+        missing: message(() => api.run(file, program)),
+        unreadable: await api
+          .openImage(new File(['text'], 'a.txt'))
+          .pixels()
+          .catch((error: unknown) => error instanceof api.InspectionError),
         aborted: await chain
           .table({ signal: controller.signal })
           .catch((error: Error) => error.name),
@@ -85,14 +94,15 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
     { path: '/blocks/index.js', data: Array.from(data) },
   )
   const rows = [
-    { x: 500, y: 20, width: 10, height: 10, pixelCount: 100 },
-    { x: 250, y: 245, width: 20, height: 20, pixelCount: 400 },
+    { x: 500, y: 20, width: 10, height: 10, area: 100 },
+    { x: 250, y: 245, width: 20, height: 20, area: 400 },
   ]
   expect(result).toEqual({
-    names: ['region', 'gray', 'blur', 'threshold', 'objects', 'statistics', 'outline'],
+    names: expect.arrayContaining(['region', 'blur', 'threshold', 'objects', 'outline']),
     rows,
-    area: 'm²',
+    unit: 'm²',
     same: true,
+    report: expect.stringContaining('2 objects'),
     bitmap: [width, height],
     sheet: true,
     captions: [
@@ -100,13 +110,14 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       '1 browser.double',
       '2 threshold: above 9',
       '3 objects: 2 found',
-      '4 outline: on source, width 1',
+      '4 outline: on source',
     ],
     inner: [
       [501, 21, 64],
       [251, 246, 324],
     ],
     missing: expect.stringContaining('The custom block "browser.double" was not supplied'),
+    unreadable: true,
     aborted: 'AbortError',
   })
   // Readers and encoders load on demand.

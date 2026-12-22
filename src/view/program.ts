@@ -1,56 +1,77 @@
 import type { ProgramStep } from '../blocks/check.ts'
-import { stepFailure } from '../blocks/definitions.ts'
-import type { Context, Step } from '../blocks/step.ts'
-import { pixelImage } from '../blocks/step.ts'
+import type { Opening, Request, Sources } from '../blocks/sources.ts'
+import { keyOf } from '../blocks/sources.ts'
+import { type Context, pixelImage, type Step } from '../blocks/step.ts'
 import type { Area, EngineImage, EngineValue } from '../engine/types.ts'
+import { invalidInput } from '../errors.ts'
+import { cutTo, type LevelOptions, type Levels, type SourceLevel } from './levels.ts'
+import type { OpenFile } from './open-file.ts'
 
-/** What a program reads first. Its levels are made from this part only. */
+/** A step that reads an image of its own. An earlier image, named by its step, is not one. */
+const readsMore = ({ others = [] }: ProgramStep) =>
+  others.some(({ image }) => typeof image !== 'string')
+
+/**
+ * What a program reads first. Its levels are made from this part only. A program that lays another
+ * image over it needs the grid of the whole image, so its region stays a step.
+ */
 export function startOf(open: Area | undefined, steps: readonly ProgramStep[]) {
   const [first] = steps
+  if (steps.some(readsMore)) return { region: undefined, skip: 0 }
   if (first?.block !== 'region') return { region: open, skip: 0 }
   const { x, y, width, height } = first.values
   const region = { x: Number(x), y: Number(y), width: Number(width), height: Number(height) }
   return { region, skip: 1 }
 }
 
-export interface Follow {
-  /** Steps at the start that `source` already contains. */
-  readonly skip?: number
-  /** Change what a step gives. `known` are the images before it. */
-  readonly adapt?: (next: Step, index: number, known: ReadonlySet<EngineImage>) => Step
+/** Every image that a program starts from, at each size. */
+export interface ProgramLevels extends Omit<Levels, 'levels' | 'close'> {
+  /** Those of the first image. */
+  readonly levels: readonly SourceLevel[]
+  /** What a program starts from at one level. `change` is for each of these images. */
+  at(level: number, change?: (step: Step) => Step): Pick<Sources, 'start'>
+  release(): Promise<void>
 }
 
-/** The source, and then what each step makes of the one before it. Nothing is read here. */
-export async function* follow(
-  steps: readonly ProgramStep[],
-  source: Step,
-  { skip = 0, adapt = (next) => next }: Follow = {},
-): AsyncGenerator<Step, void, undefined> {
-  const images = new Map([['source', source]])
-  const known = new Set([source.image])
-  let current = source
-  yield source
-  for (const [index, { block, definition, values, name }] of steps.entries()) {
-    if (index >= skip) {
-      const context: Context = { step: index + 1, block, images: new Map(images) }
-      try {
-        const { connect } = await definition.load()
-        current = adapt(await connect(current, values, context), index, known)
-      } catch (error) {
-        throw stepFailure(index + 1, block, error)
-      }
-      known.add(current.image)
-    }
-    if (name) images.set(name, current)
-    yield current
+/** Open the levels of every image that a program names. `region` is the part of the first one. */
+export async function levelsOf(
+  file: OpenFile,
+  program: Request,
+  options: LevelOptions,
+): Promise<ProgramLevels> {
+  const needed = await file.open([program])
+  const opened = new Map<string, Awaited<ReturnType<OpenFile['levels']>>>()
+  const release = async () => {
+    for (const levels of opened.values()) await levels.release()
   }
-}
-
-/** The image after the last step. */
-export async function resultOfSteps(...given: Parameters<typeof follow>): Promise<Step> {
-  let [, last] = given
-  for await (const step of follow(...given)) last = step
-  return last
+  try {
+    for (const [key, { opening }] of needed) opened.set(key, await file.levels(opening, options))
+  } catch (error) {
+    await release()
+    throw error
+  }
+  const all = [...opened.values()]
+  const [first] = all
+  if (!first) throw invalidInput('There is no image')
+  const levelOf = (opening: Opening, level: number) => {
+    const step = opened.get(keyOf(opening))?.levels[level]?.step
+    if (!step) throw invalidInput('There is no such level')
+    // The levels start at the region already, or they are those of the whole image.
+    return options.region ? step : cutTo(step, opening.select.region)
+  }
+  return {
+    levels: first.levels,
+    strips: all.flatMap(({ strips }) => strips),
+    memoryBytes: () => all.reduce((sum, levels) => sum + levels.memoryBytes(), 0),
+    busy: () => all.some((levels) => levels.busy()),
+    async ready(image, area, signal) {
+      await Promise.all(all.map((levels) => levels.ready(image, area, signal)))
+    },
+    at: (level, change = (step) => step) => ({
+      start: (opening) => change(levelOf(opening, level)),
+    }),
+    release,
+  }
 }
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
@@ -127,6 +148,11 @@ export function replaceValues(
     for (const [name, value] of Object.entries(item))
       if (isValue(value)) changes[name] = changeValue(value)
       else if (isStep(value)) changes[name] = changeStep(value)
+    const { earlier, checks, planes } = item
+    if (earlier)
+      changes.earlier = new Map(Array.from(earlier, ([name, step]) => [name, changeStep(step)]))
+    if (checks) changes.checks = checks.map(changeValue)
+    if (planes) changes.planes = { ...planes, steps: planes.steps.map(changeStep) }
     const automatic = item.automatic.map((found) => {
       const value = replacements.get(found.value)
       // The replacement is the same kind of number from another copy of the image.

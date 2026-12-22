@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 
@@ -38,6 +38,7 @@ export const semperReader = arrayReader(semperReaderDescriptor, signature, (byte
       throw invalidInput('Invalid SEMPER label')
   }
   const row = width * pixelBytes
+  checkFileEnd(offset + (row + 8) * height * depth, bytes.length)
   if (bytes.length - offset !== (row + 8) * height * depth)
     throw invalidInput('SEMPER payload size mismatch')
   const data = new Uint8Array(pixels * pixelBytes)

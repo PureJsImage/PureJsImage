@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import {
   ascii,
@@ -60,9 +60,12 @@ export const surferReader = gridReader(
         ascii(bytes.subarray(12, 16)) !== 'GRID' ||
         v.getUint32(16, true) !== 72 ||
         v.getFloat64(76, true) !== 0 ||
-        ascii(bytes.subarray(92, 96)) !== 'DATA' ||
-        v.getUint32(96, true) !== source.size - 100
+        ascii(bytes.subarray(92, 96)) !== 'DATA'
       )
+        throw unsupportedOperation('Expected an unrotated Surfer 7 grid and one DATA section')
+      const end = 100 + v.getUint32(96, true)
+      checkFileEnd(end, source.size)
+      if (end !== source.size)
         throw unsupportedOperation('Expected an unrotated Surfer 7 grid and one DATA section')
       height = v.getUint32(20, true)
       width = v.getUint32(24, true)
@@ -75,12 +78,11 @@ export const surferReader = gridReader(
     } else throw unsupportedOperation('Expected a Surfer grid')
     if (width < 2 || height < 2 || !(dy > 0) || !Number.isFinite(noData))
       throw invalidInput('Invalid Surfer spacing or blank value')
-    if (
-      'source' in payload &&
-      payload.start + gridSize(width, height, 2147483647) * (type === 'float32' ? 4 : 8) !==
-        source.size
-    )
-      throw invalidInput('Incorrect Surfer payload length')
+    if ('source' in payload) {
+      const end = payload.start + gridSize(width, height, 2147483647) * (type === 'float32' ? 4 : 8)
+      checkFileEnd(end, source.size)
+      if (end !== source.size) throw invalidInput('Incorrect Surfer payload length')
+    }
     // The grid bounds refer to the centres of the southwest and northeast cells.
     return {
       width,

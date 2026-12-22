@@ -1,5 +1,6 @@
 import { invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
+import type { Change, Program, ResultFacts } from '../programs/types.ts'
 
 export interface TableColumn {
   readonly name: string
@@ -16,17 +17,38 @@ export interface TableRow extends CropOptions {
  * Named columns with units. Every row has the rectangle it describes in `x`, `y`, `width` and
  * `height`, counted in whole pixels from the top left of the source image at full resolution.
  */
-export class Table {
+export class Table implements ResultFacts {
   readonly rowCount: number
   readonly columns: readonly TableColumn[]
   /** The image axes that `x` and `y` count along. */
   readonly axes: readonly [string, string]
+  /** The program with every number that was found. */
+  readonly program: Program
+  /** False when a smaller level or a resized image was measured. The numbers are estimates then. */
+  readonly exact: boolean
+  /** Plain text for a person or an agent. */
+  readonly report: string
+  readonly changes: readonly Change[]
 
-  /** @internal */
-  constructor(rowCount: number, columns: readonly TableColumn[], axes: readonly [string, string]) {
+  /** @internal The chain adds the facts. */
+  constructor(
+    rowCount: number,
+    columns: readonly TableColumn[],
+    axes: readonly [string, string],
+    facts: ResultFacts = {
+      program: { version: 1, steps: [] },
+      exact: true,
+      report: '',
+      changes: [],
+    },
+  ) {
     this.rowCount = rowCount
     this.columns = columns
     this.axes = axes
+    this.program = facts.program
+    this.exact = facts.exact
+    this.report = facts.report
+    this.changes = facts.changes
   }
 
   column(name: string): TableColumn {
@@ -62,6 +84,7 @@ export class Table {
   /** The columns with their units, and every row. */
   toJSON() {
     return {
+      exact: this.exact,
       axes: this.axes,
       columns: this.columns.map(({ name, unit }) => ({ name, ...(unit ? { unit } : {}) })),
       rows: this.rows(),

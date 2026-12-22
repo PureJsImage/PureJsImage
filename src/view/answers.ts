@@ -1,16 +1,16 @@
-import { combineAbortSignals, throwIfAborted } from '../abort.ts'
+import { throwIfAborted } from '../abort.ts'
+import { connector } from '../blocks/connect.ts'
 import {
   type Answer,
-  isAnswer,
-  resultOf,
+  answerOf,
+  type Job,
+  prepare,
   runTogether,
-  saved,
+  type SessionOptions,
   type Wanted,
 } from '../blocks/session.ts'
 import type { Step } from '../blocks/step.ts'
-import { cutTo } from './levels.ts'
 import type { OpenFile } from './open-file.ts'
-import { resultOfSteps } from './program.ts'
 
 /** Keep the image of a step between programs. The next program can start from it. */
 export const kept = (step: Step): Step =>
@@ -24,39 +24,59 @@ export const kept = (step: Step): Step =>
 export async function answerFrom(
   file: OpenFile,
   requests: readonly Wanted[],
+  { again, answered }: Pick<SessionOptions, 'again' | 'answered'> = {},
 ): Promise<PromiseSettledResult<Answer>[]> {
-  const { engine, platform } = file
+  const { engine, sources, main, platform } = file
   throwIfAborted(file.signal)
-  const source = kept(cutTo(file.first, file.select.region))
+  await file.open(requests)
+  const job: Job = { sources, main, platform, band: 1, again, signal: file.signal }
+  const connect = connector({ start: (opening) => kept(sources.start(opening, 1)) }, main, {
+    adapt: kept,
+  })
   const programs = await Promise.allSettled(
-    requests.map(async (request) => {
-      const { steps } = request
-      const last = steps.length - 1
-      const adapt = (next: Step, i: number) => (i < last ? kept(next) : next)
-      const step = await resultOfSteps(steps, source, { adapt })
-      const result = await resultOf(request, step, platform)
-      const values = [result, ...step.automatic.map(({ value }) => value)]
-      return { step, values, signal: combineAbortSignals(file.signal, request.signal) }
-    }),
+    requests.map((request) => prepare(request, connect, job)),
   )
-  const wanted = programs.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []))
-  if (engine.plan(wanted).refusal) await file.forget()
-  if (engine.plan(wanted).refusal)
-    return (await runTogether(file.input, requests, { signal: file.signal })).answers
-  file.remember(wanted.flatMap(({ values }) => values))
+  const ready = programs.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []))
+  /** The facts of the report must never be the reason why a result does not fit. */
+  const wanted = (told: boolean) =>
+    ready.map(({ facts, values, signal }) => ({
+      values: [...values, ...(told ? facts.map(({ value }) => value) : [])],
+      ...(signal ? { signal } : {}),
+    }))
+  const fits = (told: boolean) => !engine.plan(wanted(told)).refusal
+  let told = fits(true)
+  if (!told) {
+    await file.forget()
+    told = fits(true)
+  }
+  if (!told && !fits(false))
+    return (
+      await runTogether(file.input, requests, {
+        again: again ?? false,
+        ...(answered ? { answered } : {}),
+        signal: file.signal,
+      })
+    ).answers
+  file.remember(ready.flatMap(({ values }) => values))
   file.beginRead()
-  const running = engine.run(wanted)
+  const running = engine.run(wanted(told))
   let next = 0
   const answers = await Promise.allSettled(
     programs.map(async (item, i): Promise<Answer> => {
+      const request = requests[i]
       if (item.status === 'rejected') throw item.reason
-      const { step } = item.value
-      const [value, ...found] = (await running[next++]) ?? []
-      if (!isAnswer(value)) throw Error('The program gave no result')
-      return { value, steps: saved(requests[i]?.steps ?? [], step, found), notes: step.notes }
+      const { facts, ...program } = item.value
+      const numbers = (await running[next++]) ?? []
+      return answerOf(
+        request ?? { steps: [] },
+        { ...program, facts: told ? facts : [] },
+        numbers,
+        job,
+      )
     }),
   )
   await engine.idle()
   await file.settle()
+  for (const [i, answer] of answers.entries()) answered?.(i, answer)
   return answers
 }

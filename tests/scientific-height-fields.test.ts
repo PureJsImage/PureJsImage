@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { open } from '../src/blocks/index.ts'
+import { openImage } from '../src/blocks/index.ts'
 import {
   al3dReader,
   bcrfReader,
@@ -44,7 +44,7 @@ describe('scientific height fields', () => {
   it('applies FRT vertical scale and reverses row order', async () => {
     const bytes = frtFixture()
     expect((await inspect(frtReader, 'x.frt', bytes)).values).toEqual([0, 5, 0, 0, 0, 2.5])
-    await expect(inspect(frtReader, 'x.frt', bytes.slice(0, -1))).rejects.toThrow('Truncated')
+    await expect(inspect(frtReader, 'x.frt', bytes.slice(0, -1))).rejects.toThrow('cut off')
   })
   it('reads signed MDT heights with nonzero origin', async () => {
     const bytes = mdtFixture()
@@ -160,7 +160,7 @@ describe('scientific height fields', () => {
     view.setFloat64(0x800, Number.MAX_VALUE, true)
     view.setFloat64(0x828, Number.MAX_VALUE, true)
 
-    const image = await open(data, { name: 'surface.datx' })
+    const image = await openImage(data, { name: 'surface.datx' })
     expect((await image.statistics().table()).row(0)).toMatchObject({
       count: 6,
       finiteCount: 4,

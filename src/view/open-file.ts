@@ -1,20 +1,26 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
-import { stepFailure } from '../blocks/definitions.ts'
-import type { Input } from '../blocks/engine.ts'
-import { openSource, type Source, type SourceOptions } from '../blocks/source.ts'
-import type { Step } from '../blocks/step.ts'
+import type { RunInput } from '../blocks/session.ts'
+import { planeChoice } from '../blocks/source.ts'
+import {
+  keyOf,
+  type Needed,
+  neededBy,
+  type Opening,
+  type Request,
+  SourceSet,
+  sessionKey,
+} from '../blocks/sources.ts'
 import { Engine } from '../engine/engine.ts'
 import { before } from '../engine/plan.ts'
 import type { Area, EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
-import { InspectionError, type Session, withInput } from '../inspect/inspect.ts'
+import { type Session, withInput } from '../inspect/inspect.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { TemporaryStore } from '../runtime.ts'
 import { type LevelOptions, type Levels, openLevels } from './levels.ts'
 
 /** A file to open. `disk` makes temporary storage when a caller asks for it. */
-export interface FileInput extends Input {
-  readonly select: SourceOptions
+export interface OpenInput extends RunInput {
   /** Resolves to nothing when temporary storage is not available. */
   readonly disk?: (bytes: number) => Promise<TemporaryStore | undefined>
 }
@@ -24,21 +30,25 @@ export const defaultCacheBytes = 64 * 2 ** 20
 /** Programs whose whole-image values stay for the next one. */
 const mostHeld = 32
 
+interface Held {
+  readonly session: Session
+  close(): Promise<void>
+}
+
 /** Keep a file open until `close`. */
-async function hold(input: FileInput, signal: AbortSignal) {
-  const select = { ...input.select, signal }
-  const { input: raw, options } = await input.resolve(select)
+async function hold({ file, select }: Opening): Promise<Held> {
+  // Whoever opened it closes it.
+  if (file.session) return { session: file.session, async close() {} }
+  const { input, options } = await file.resolve(planeChoice(select).select)
   const opened = Promise.withResolvers<Session>()
   const finished = Promise.withResolvers<void>()
-  const closed = withInput(raw, options, async (session) => {
+  const closed = withInput(input, options, async (session) => {
     opened.resolve(session)
     await finished.promise
   })
   closed.catch(opened.reject)
-  const session = await opened.promise
   return {
-    session,
-    select,
+    session: await opened.promise,
     async close() {
       finished.resolve()
       // An earlier read can have failed. The reader of its result knows about it.
@@ -47,72 +57,128 @@ async function hold(input: FileInput, signal: AbortSignal) {
   }
 }
 
+/** The files that are open, by how they are opened. */
+class Files {
+  readonly #main: Opening
+  readonly #held = new Map<string, Promise<Held>>()
+  readonly #sessions: Session[] = []
+
+  constructor(main: Opening) {
+    this.#main = main
+  }
+  async session(opening: Opening): Promise<Session> {
+    const key = sessionKey(opening)
+    const known = this.#held.get(key)
+    if (known) return (await known).session
+    const { file, select } = opening
+    // Another reader opens the first file again.
+    const again = this.#held.size && file.resolve === this.#main.file.resolve
+    const { session: _session, ...closed } = file
+    const held = hold(again ? { file: closed, select } : opening)
+    this.#held.set(key, held)
+    try {
+      const { session } = await held
+      this.#sessions.push(session)
+      return session
+    } catch (error) {
+      // A file that was not there can be there the next time.
+      this.#held.delete(key)
+      throw error
+    }
+  }
+  /** The limits on reading hold for each call, because a file can stay open for a long time. */
+  beginRead() {
+    for (const { meter } of this.#sessions) meter.beginExecution()
+  }
+  async close() {
+    for (const held of this.#held.values()) await (await held.catch(() => undefined))?.close()
+  }
+}
+
 interface Entry {
+  readonly key: string
   readonly options: LevelOptions & { readonly largest: number }
   readonly made: Promise<Levels>
   users: number
   levels?: Levels
 }
 
+const sameArea = (a?: Area, b?: Area) =>
+  a === b || (a?.x === b?.x && a?.y === b?.y && a?.width === b?.width && a?.height === b?.height)
+
 /** A file that stays open, with one engine for everything that is read from it. */
 export class OpenFile {
-  readonly input: FileInput
-  readonly session: Session
+  readonly input: OpenInput
+  /** The image that every program starts from. */
+  readonly main: Opening
   readonly platform: PreviewPlatform
-  readonly select: SourceOptions
-  readonly source: Source
+  readonly sources: SourceSet
   readonly engine: Engine
-  /** The complete image at the chosen level, as it is shown. */
-  readonly first: Step
   /** Why nothing can be read after `close`. */
   readonly closed = invalidInput('This image was closed. Open it again.')
+  readonly #files: Files
   readonly #stop: AbortController
-  readonly #end: () => Promise<void>
   readonly #keep: number
+  /** What readers keep, as far as it is taken from the working memory. */
+  #readerBytes: number
   #levels: Entry[] = []
   #held: ReturnType<Engine['hold']>[] = []
   #closing: Promise<void> | undefined
 
   private constructor(
-    { session, select, close }: Awaited<ReturnType<typeof hold>>,
-    input: FileInput,
+    input: OpenInput,
+    main: Opening,
     platform: PreviewPlatform,
-    source: Source,
+    files: Files,
+    sources: SourceSet,
     stop: AbortController,
     keep: number,
   ) {
     this.input = input
-    this.session = session
+    this.main = main
     this.platform = platform
-    this.select = select
-    this.source = source
-    this.first = source.step(1)
-    const limit = session.inspection.limits.maxWorkingBytes - source.readerBytes
+    this.sources = sources
+    this.#files = files
+    this.#stop = stop
+    this.#readerBytes = sources.readerBytes
+    const limit = sources.workingBytes
     this.#keep = Math.min(keep, Math.floor(limit / 2))
     this.engine = new Engine(limit, { keep: this.#keep })
-    this.#stop = stop
-    this.#end = close
   }
 
   /** `keep` is how many bytes of finished work stay between calls. */
-  static async open(input: FileInput, keep = defaultCacheBytes): Promise<OpenFile> {
+  static async open(input: OpenInput, keep = defaultCacheBytes): Promise<OpenFile> {
     const stop = new AbortController()
     const signal = combineAbortSignals(stop.signal, input.select.signal)
     throwIfAborted(signal)
-    const held = await hold(input, signal)
+    const { resolve, session, select } = input
+    const file = { resolve, ...(session ? { session } : {}) }
+    const main: Opening = { file, select: { ...select, signal } }
+    const files = new Files(main)
     try {
+      await files.session(main)
       const platform = await input.platform()
-      const source = await openSource(held.session, held.select, platform).catch(
-        (error: unknown) => {
-          throwIfAborted(signal)
-          throw error instanceof InspectionError ? error : stepFailure(0, 'open', error)
-        },
-      )
-      return new OpenFile(held, input, platform, source, stop, keep)
+      const sources = new SourceSet(main, platform, (opening) => files.session(opening))
+      await sources.open(neededBy(main, []))
+      // A region outside the image is found here.
+      sources.start(main, 1)
+      return new OpenFile(input, main, platform, files, sources, stop, keep)
     } catch (error) {
-      await held.close()
+      await files.close()
       throw error
     }
+  }
+
+  /** Open the other images that some programs name. */
+  async open(requests: readonly Request[]): Promise<ReadonlyMap<string, Needed>> {
+    const needed = neededBy(this.main, requests)
+    await this.sources.open(needed)
+    const more = this.sources.readerBytes - this.#readerBytes
+    if (more > 0) {
+      this.engine.memory.reserve(more)
+      this.#readerBytes += more
+    }
+    return needed
   }
 
   /** Aborted when the file closes. */
@@ -120,18 +186,16 @@ export class OpenFile {
     return this.#stop.signal
   }
 
-  /** The limits on reading hold for each call, because a file can stay open for a long time. */
   beginRead() {
-    this.session.meter.beginExecution()
+    this.#files.beginRead()
   }
 
   /** The image at each size, until `release`. Other callers get the same copies. */
-  async levels({ count, largest = 0, store = 'memory', region }: LevelOptions) {
-    const sameArea = (a?: Area, b?: Area) =>
-      a === b ||
-      (a?.x === b?.x && a?.y === b?.y && a?.width === b?.width && a?.height === b?.height)
+  async levels(opening: Opening, { count, largest = 0, store = 'memory', region }: LevelOptions) {
+    const key = keyOf(opening)
     let entry = this.#levels.find(
-      ({ options }) =>
+      ({ key: known, options }) =>
+        known === key &&
         options.count >= count &&
         options.largest <= largest &&
         options.store === store &&
@@ -139,7 +203,7 @@ export class OpenFile {
     )
     if (!entry) {
       const options = { count, largest, store, region }
-      const made: Entry = { options, made: openLevels(this, options), users: 0 }
+      const made: Entry = { key, options, made: openLevels(this, opening, options), users: 0 }
       this.#levels.push(made)
       entry = made
     }
@@ -212,8 +276,8 @@ export class OpenFile {
       await this.engine.idle()
       for (const held of this.#held.splice(0)) held.release()
       for (const { made } of this.#levels) await (await made.catch(() => undefined))?.close()
-      await this.source.close()
-      await this.#end()
+      await this.sources.close()
+      await this.#files.close()
     })()
     return this.#closing
   }

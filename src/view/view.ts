@@ -1,19 +1,29 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
-import type { ProgramStep } from '../blocks/check.ts'
-import type { PixelsResult } from '../blocks/engine.ts'
+import { type ConnectOptions, checkFlat, connector } from '../blocks/connect.ts'
+import type { PixelsResult } from '../blocks/results/pixels.ts'
 import { rangeOf } from '../blocks/shared/histogram.ts'
+import { reversed } from '../blocks/shared/north-up.ts'
 import { painter, shownChannels } from '../blocks/shared/paint.ts'
+import type { Opening, Request } from '../blocks/sources.ts'
 import { type Context, cut, given, type Step, sourceArea, wholeArea } from '../blocks/step.ts'
 import { refusalOf } from '../engine/engine.ts'
-import { valuesOf } from '../engine/plan.ts'
+import { before, valuesOf } from '../engine/plan.ts'
 import { blankTile, copyTile } from '../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, ImageKind, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import type { ScientificAxisDescriptor } from '../scientific/dataset.ts'
 import { stripRows } from './copies.ts'
 import { halfOf, halved } from './halve.ts'
-import { cutTo, type SourceLevel, tooLarge } from './levels.ts'
-import { type FileInput, OpenFile } from './open-file.ts'
-import { marked, replaceValues, resultOfSteps, startOf, summariesOf } from './program.ts'
+import { tooLarge } from './levels.ts'
+import type { OpenFile } from './open-file.ts'
+import {
+  levelsOf,
+  marked,
+  type ProgramLevels,
+  replaceValues,
+  startOf,
+  summariesOf,
+} from './program.ts'
 import { toRgba } from './rgba.ts'
 
 export interface ViewOptions {
@@ -156,26 +166,30 @@ export const levelCount = ({ width, height }: EngineImage, tileSize: number) => 
  * larger result is halved.
  */
 export async function runOnLevels(
-  steps: readonly ProgramStep[],
-  levels: readonly SourceLevel[],
-  skip: number,
+  program: Request,
+  main: Opening,
+  sources: Pick<ProgramLevels, 'levels' | 'at'>,
+  { count, skip }: { readonly count: number; readonly skip: number },
 ): Promise<readonly Shown[]> {
+  const { steps } = program
   // A crop changes no samples.
   const plain = steps.every(({ block }) => block === 'region')
-  const sources = levels.map(({ step }) => (plain ? step : marked(step)))
-  const decider = deciderOf(sources)
+  const levels = sources.levels.slice(0, count)
+  const run = (level: number, adapt?: ConnectOptions['adapt']) => {
+    const from = sources.at(level, plain ? undefined : marked)
+    return connector(from, main, { skip, ...(adapt ? { adapt } : {}) })(program)
+  }
+  const decider = deciderOf(levels.map(({ step }) => step))
   const found: (readonly EngineValue[])[] = []
-  const deciding = sources[decider]
   const look = (next: Step, index: number, known: ReadonlySet<EngineImage>) => {
     found[index] = summariesOf(next, known)
     return next
   }
   // When a program cannot run on this level, each level decides for itself.
-  if (deciding && !plain)
-    await resultOfSteps(steps, deciding, { skip, adapt: look }).catch(() => {})
+  if (!plain) await run(decider, look).catch(() => {})
   const decided = found.some((values) => values.length)
   const shown: Shown[] = []
-  for (const [level, source] of sources.entries()) {
+  for (const [level, { step: source, origin }] of levels.entries()) {
     const upper = shown[level - 1]
     const adapt = (next: Step, index: number, known: ReadonlySet<EngineImage>) => {
       const own = level === decider ? [] : summariesOf(next, known)
@@ -187,7 +201,7 @@ export async function runOnLevels(
       })
       return replaceValues(next, new Map(pairs), ` as level ${decider}`)
     }
-    const step = await resultOfSteps(steps, source, { skip, adapt }).catch((error: unknown) => {
+    const step = await run(level, adapt).catch((error: unknown) => {
       if (!upper) throw error
       return undefined
     })
@@ -203,7 +217,7 @@ export async function runOnLevels(
       shown.push({
         step,
         exact: plain || (full && (decider === 0 || !decided)),
-        source: levels[level]?.origin ?? 'reduced',
+        source: origin,
       })
     } else if (upper)
       shown.push({ step: halved(upper.step), exact: upper.exact, source: 'reduced' })
@@ -244,12 +258,26 @@ const tileArea = ({ width, height }: EngineImage, size: number, x: number, y: nu
   height: Math.min(size, height - y * size),
 })
 
+/** The same positions in the other direction. */
+function backwards(axis: ScientificAxisDescriptor): ScientificAxisDescriptor {
+  const { entries: _entries, coordinates: from, ...rest } = axis
+  if (from.type === 'lookup')
+    return { ...rest, coordinates: { ...from, values: from.values.toReversed() } }
+  if (from.type === 'labels')
+    return { ...rest, coordinates: { ...from, values: from.values.toReversed() } }
+  const { origin, step } = from.type === 'linear' ? from : { origin: 0, step: 1 }
+  const last = origin + step * (axis.length - 1)
+  return { ...rest, coordinates: { type: 'linear', origin: last, step: -step } }
+}
+
 /** The samples of a tile with their meaning, as `pixels()` gives them for a whole image. */
 function samplesOf(step: Step, tile: Tile, full: Area): PixelsResult {
-  const { components, image } = step
-  const { x, y, width, height, data } = tile
+  const { components, image, southFirst } = step
+  const { x, width, height, data } = tile
+  const y = southFirst ? image.height - tile.y - height : tile.y
   const { layout } = cut(context, step, 'tile', { x, y, width, height })
   const area = sourceArea(layout, { x: 0, y: 0, width, height })
+  const [across, down] = layout.axes
   return {
     width,
     height,
@@ -260,7 +288,7 @@ function samplesOf(step: Step, tile: Tile, full: Area): PixelsResult {
       ...(unit ? { unit } : {}),
       ...(missing.length ? { missing } : {}),
     })),
-    axes: layout.axes,
+    axes: [across, southFirst ? backwards(down) : down],
     region: {
       x: area.x,
       y: area.y,
@@ -279,23 +307,35 @@ function pixelSizeOf({ layout: { axes } }: Step) {
 
 const listed = (names: readonly string[]) => [...new Set(names)].join(' and ')
 
-/** Steps that need all of a level, and why that can be too much. */
-function passesOf(file: OpenFile, picture: EngineImage, area: Area) {
-  const passes = [...valuesOf(picture)].filter(({ image, summary }) => image && !summary)
-  if (!passes.length) return
+/** Steps that need all of a level, and why that can be too much. `others` run at the same time. */
+function passesOf(
+  file: OpenFile,
+  picture: EngineImage,
+  area: Area,
+  others: readonly EngineValue[],
+) {
+  const passes = new Set<EngineValue>()
+  const visit = (value: EngineValue) => {
+    // Numbers about the whole image come from one level for all.
+    if (value.summary || passes.has(value)) return
+    if (value.image) passes.add(value)
+    before(value).forEach(visit)
+  }
+  valuesOf(picture).forEach(visit)
+  if (!passes.size) return
   const { width, height } = picture
   const size = `${width.toLocaleString('en-US')} x ${height.toLocaleString('en-US')}`
   const refusal = limitExceeded(
-    `${listed(passes.map(({ name }) => name))} must read this whole level first, and ${size} pixels are over the limits. Add a region before it, or look at a smaller level.`,
+    `${listed([...passes].map(({ name }) => name))} must read this whole level first, and ${size} pixels are over the limits. Add a region before it, or look at a smaller level.`,
   )
-  const large = passes.some(({ image }) => image && image.width * image.height > passPixels)
-  const fits = !large && !file.engine.plan([{ values: [probe(picture, area)] }]).refusal
+  const large = [...passes].some(({ image }) => image && image.width * image.height > passPixels)
+  const fits = !large && !file.engine.plan([{ values: [probe(picture, area), ...others] }]).refusal
   return { refusal, fits }
 }
 
 const isLimit = (error: unknown) => error instanceof ImageError && error.code === 'LIMIT_EXCEEDED'
 
-function checkOptions({ tileSize = 256, store = 'memory' }: ViewOptions) {
+export function checkView({ tileSize = 256, store = 'memory' }: ViewOptions) {
   if (!Number.isInteger(tileSize) || tileSize < 64 || tileSize > 4096)
     throw invalidInput('Set "tileSize" to a whole number from 64 to 4096.')
   if (store !== 'memory' && store !== 'disk')
@@ -308,34 +348,42 @@ const largeCopies = 160 * 2 ** 20
 /** Tiles of a program on an open file. `end` runs when the view closes. */
 export async function viewOf(
   file: OpenFile,
-  steps: readonly ProgramStep[],
+  program: Request,
   { tileSize = 256, store = 'memory', signal }: ViewOptions = {},
   end: () => Promise<void> = async () => {},
 ): Promise<ImageView> {
-  checkOptions({ tileSize, store })
   // Nothing is read for this. It gives the size of the result, and a wrong program fails here.
-  const open = file.select.region
-  const first = await resultOfSteps(steps, cutTo(file.first, open))
+  const { main } = file
+  await file.open([program])
+  const first = await connector(file.sources, main)(program)
+  checkFlat(first)
   const count = levelCount(first.image, tileSize)
-  const { region, skip } = startOf(open, steps)
-  const sources = await file.levels({ count, store, region })
+  const { region, skip } = startOf(main.select.region, program.steps)
+  const sources = await levelsOf(file, program, { count, store, region })
   try {
-    const shown = await runOnLevels(steps, sources.levels.slice(0, count), skip)
-    return await show(file, shown, sources, { tileSize, signal }, end)
+    const shown = await runOnLevels(program, main, sources, { count, skip })
+    const checks = first.checks?.length ? ['A view does not check the conditions of expect.'] : []
+    return await show(file, shown, sources, { tileSize, signal, notes: checks }, end)
   } catch (error) {
     await sources.release()
     throw error
   }
 }
 
-type Sources = Awaited<ReturnType<OpenFile['levels']>>
-
 /** Find out before the first tile whether everything fits, and then answer tiles. */
 async function show(
   file: OpenFile,
   shown: readonly Shown[],
-  sources: Sources,
-  { tileSize, signal }: { readonly tileSize: number; readonly signal: AbortSignal | undefined },
+  sources: ProgramLevels,
+  {
+    tileSize,
+    signal,
+    notes: more,
+  }: {
+    readonly tileSize: number
+    readonly signal: AbortSignal | undefined
+    readonly notes: readonly string[]
+  },
   end: () => Promise<void>,
 ): Promise<ImageView> {
   const { engine } = file
@@ -345,9 +393,14 @@ async function show(
   if (!smaller) throw invalidInput('This image has no pixels')
   const range = rangeOf(context, smaller)
   let displayed = Float64Array.of()
+  const strips = sources.strips.map((image) =>
+    probe(image, { x: 0, y: 0, width: image.width, height: Math.min(stripRows, image.height) }),
+  )
 
   const levels = shown.map(({ step, exact, source }) => {
-    const { image, layout } = step
+    const { layout } = step
+    // A map is drawn with its northern row first.
+    const { image } = step.southFirst ? reversed(context, step) : step
     const { tile: _tile, forward: _forward, scratch: _scratch, ...shape } = image
     /** The result, once the range of the display is known. */
     const picture: EngineImage = {
@@ -381,7 +434,7 @@ async function show(
       picture,
       middle,
       facts,
-      passes: passesOf(file, picture, middle),
+      passes: passesOf(file, picture, middle, strips),
       paint: painter(step),
       reader: engine.view(picture),
       /** Tiles that are being made. */
@@ -392,9 +445,6 @@ async function show(
   if (!full) throw invalidInput('This image has no pixels')
 
   const largest = levels.find(({ passes }) => passes?.fits !== false)
-  const strips = sources.strips.map((image) =>
-    probe(image, { x: 0, y: 0, width: image.width, height: Math.min(stripRows, image.height) }),
-  )
   const tile = largest ? [probe(largest.picture, largest.middle)] : []
   const plan = engine.plan([{ values: [...tile, ...strips] }])
   const refused = refusalOf(plan, memory.limit)
@@ -411,7 +461,8 @@ async function show(
 
   const stop = new AbortController()
   const running = new Set<Promise<unknown>>()
-  const area = sourceArea(file.first.layout, wholeArea(file.first.image))
+  const whole = file.sources.source(file.main).step(1)
+  const area = sourceArea(whole.layout, wholeArea(whole.image))
   const { step: result } = full
   const { kind } = result.image
   const gray = shownChannels(result.image) === 1
@@ -500,7 +551,7 @@ async function show(
 
   const pixelSize = pixelSizeOf(result)
   const { width, height } = result.image
-  const notes = [...result.notes]
+  const notes = [...result.notes, ...more]
   if (sources.memoryBytes() > largeCopies)
     notes.push(
       `Smaller copies of this image take ${Math.ceil(sources.memoryBytes() / 2 ** 20)} MiB of memory. Set "store" to "disk" to keep them in a temporary file.`,
@@ -524,21 +575,4 @@ async function show(
     },
     close,
   })
-}
-
-/** Open a file and show a program on it. The view closes the file. */
-export async function openView(
-  input: FileInput,
-  steps: readonly ProgramStep[],
-  options: ViewOptions = {},
-): Promise<ImageView> {
-  checkOptions(options)
-  throwIfAborted(options.signal)
-  const file = await OpenFile.open(input)
-  try {
-    return await viewOf(file, steps, options, () => file.close())
-  } catch (error) {
-    await file.close()
-    throw error
-  }
 }

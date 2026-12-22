@@ -513,9 +513,9 @@ const measureBundle = async (
           // test host installs it, so measure the same Jimp graph with or without workspaces.
           ['supports-color']
         : target.contents.includes("'./src/index.ts'")
-          ? // The root loads this code only when an app calls inspect(). An app that converts
-            // images never loads it, but one output file would contain all of it.
-            ['./src/inspect/node.ts']
+          ? // The root loads this code only when an app calls inspect() or convert(). An app
+            // that calls neither never loads it, but one output file would contain all of it.
+            ['./src/convert/node.ts', './src/inspect/node.ts']
           : [],
     charset: 'utf8',
     format: 'esm',

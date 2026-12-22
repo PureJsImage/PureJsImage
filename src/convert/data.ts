@@ -5,7 +5,7 @@ import { unsupportedOperation } from '../errors.ts'
 import type { Session } from '../inspect/inspect.ts'
 import type { Change } from '../programs/types.ts'
 import type { ImageSink } from '../sink.ts'
-import type { ConvertPlatform } from './photo.ts'
+import type { ConvertPlatform } from './encode.ts'
 import type { ConvertRecipe } from './recipe.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
 

@@ -153,7 +153,9 @@ describe('FARSITE v4 landscape themes', () => {
       data.subarray(0, -1),
       new Uint8Array([...data, 0]),
     ])
-      await expect(open(new MemorySource(bytes))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(open(new MemorySource(bytes))).rejects.toMatchObject({
+        code: bytes.length === data.length - 1 ? 'TRUNCATED_INPUT' : 'INVALID_INPUT',
+      })
     for (const offset of [0, 8, 4164, 4168, 4172, 4180, 4188, 4196, 4208, 4216]) {
       const bytes = lcpBytes(8)
       const v = new DataView(bytes.buffer)

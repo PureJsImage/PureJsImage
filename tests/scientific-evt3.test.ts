@@ -194,7 +194,7 @@ describe('Prophesee EVT3', () => {
       code: 'UNSUPPORTED_FORMAT',
     })
     await expect(open(new MemorySource(fixture.subarray(0, -1)))).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
+      code: 'TRUNCATED_INPUT',
     })
     for (const maxEvents of [0, 2.5, 268435457])
       expect(() => createEvt3Reader({ maxEvents })).toThrow()

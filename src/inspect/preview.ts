@@ -11,6 +11,7 @@ import {
 import { rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
+import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
 import type { ImageInput } from '../source.ts'
 import { axisKey, photoGeometry, unitField } from './describe.ts'
@@ -43,10 +44,20 @@ export interface PreviewOptions extends SelectionOptions {
 
 export type DisplayPolicy =
   | { readonly method: 'image'; readonly orientation: number; readonly alpha: 'preserve' | 'white' }
-  | { readonly method: 'rgb'; readonly alpha: 'preserve' | 'white'; readonly sampling?: 'nearest' }
+  | {
+      readonly method: 'rgb'
+      readonly alpha: 'preserve' | 'white'
+      readonly sampling?: 'nearest'
+      readonly flipY?: true
+    }
   | {
       readonly method: 'percentile' | 'explicit'
       readonly sampling?: 'nearest'
+      /**
+       * The file stores its southern row first, so the picture shows the last row at the top.
+       * Regions and points still count rows in file order.
+       */
+      readonly flipY?: true
       readonly min: number
       readonly max: number
       readonly palette: ScientificPalette
@@ -273,6 +284,7 @@ async function scientificImage(
   const { dataset, request } = sampled ?? native
   const { x, y } = request
   const pixels = width * height
+  const flipY = storesSouthFirst(dataset.descriptor, request.displayAxes, request.resolutionLevel)
   if (components.length === 1) {
     const { renderScientificPlane } = await import('../scientific/render.ts')
     const palette = options.palette ?? 'grayscale'
@@ -306,7 +318,8 @@ async function scientificImage(
           block.height !== 1
         )
           throw invalidInput('Incomplete scientific display row')
-        data.set(block.data.subarray(0, width * 3), row * width * 3)
+        const line = flipY ? height - 1 - row : row
+        data.set(block.data.subarray(0, width * 3), line * width * 3)
         row++
       } finally {
         block.release?.()
@@ -316,6 +329,7 @@ async function scientificImage(
     const display: DisplayPolicy = {
       method: range ? 'explicit' : 'percentile',
       ...(sampled ? { sampling: 'nearest' } : {}),
+      ...(flipY ? { flipY } : {}),
       ...rendered.range,
       palette,
       missing: 'black',
@@ -331,6 +345,7 @@ async function scientificImage(
   }
   const data = sampled?.data ?? new Uint8Array(pixels * pixelBytes)
   if (!sampled) await copyNativePlane(dataset, request, data, width)
+  if (flipY) reverseRows(data, width * pixelBytes)
   const deep = sampleType === 'uint16'
   if (deep) swapSampleBytes(data, 2)
   const format = components.length === 4 ? (deep ? 'rgba16' : 'rgba8') : deep ? 'rgb16' : 'rgb8'
@@ -345,6 +360,7 @@ async function scientificImage(
     method: 'rgb',
     alpha: alpha(options),
     ...(sampled ? { sampling: 'nearest' } : {}),
+    ...(flipY ? { flipY } : {}),
   }
   return { image, display }
 }

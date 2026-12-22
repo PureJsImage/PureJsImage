@@ -1,5 +1,5 @@
 import type { Markers } from '../blocks/shared/window.ts'
-import { type Context, type Layout, ownImage, type Step } from '../blocks/step.ts'
+import { type Context, type Layout, ownImage, type Step, withoutObjects } from '../blocks/step.ts'
 import { blankTile } from '../engine/tile.ts'
 import type { Area, EngineImage, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
@@ -308,7 +308,7 @@ const context: Context = { step: 0, block: 'half', images: new Map() }
 
 /** The image of a step at half its size. Missing samples are left out of the averages. */
 export function halved(step: Step): Step {
-  const { image, components, layout, table: _table, objects: _objects, ...rest } = step
+  const { image, components, layout, ...rest } = withoutObjects(step)
   const { channels, kind, place } = image
   const size = { width: halfOf(image.width), height: halfOf(image.height) }
   const markers = components.map(({ missing }) => missing)

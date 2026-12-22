@@ -1,14 +1,21 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import type { ScientificOpenContext } from '../scientific/reader.ts'
+import { mainDatasetIndex, type ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
   type ImageInput,
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import { describeDataset, describeImage, nextStep, unitField } from './describe.ts'
+import {
+  describeDataset,
+  describeImage,
+  nextStep,
+  orientedDescriptor,
+  unitField,
+} from './describe.ts'
 import { type Discovery, discover, failure, type Opened } from './discover.ts'
+import { InspectionError } from './error.ts'
 import { imageConstraint, inspectionLimits } from './limits.ts'
 import {
   companionSet,
@@ -20,20 +27,7 @@ import {
 } from './source.ts'
 import type { InspectedDataset, Inspection, InspectionOptions } from './types.ts'
 
-export class InspectionError extends ImageError {
-  readonly inspection: Inspection
-  constructor(inspection: Inspection) {
-    super(
-      inspection.status === 'limit-exceeded'
-        ? 'LIMIT_EXCEEDED'
-        : inspection.status === 'unsupported'
-          ? 'UNSUPPORTED_FORMAT'
-          : 'INVALID_INPUT',
-      inspection.message ?? 'Cannot open the selected input',
-    )
-    this.inspection = inspection
-  }
-}
+export { InspectionError }
 
 const pageSize = 8
 
@@ -84,8 +78,14 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
       const cameraRole =
         document.reader.id === 'purejsimage/flir' &&
         ['thermal', 'preview', 'visible'].includes(item.id)
+      const orientation = opened.orientations?.get(item.id)
       datasets.push({
-        ...describeDataset(item.descriptor, index),
+        ...describeDataset(
+          orientation ? orientedDescriptor(item.descriptor, orientation) : item.descriptor,
+          index,
+        ),
+        ...(orientation ? { orientation } : {}),
+        ...('role' in item && item.role ? { role: item.role } : {}),
         ...(grid ? { spatialReference: grid } : {}),
         ...(opaque || cameraRole ? { id: item.id } : {}),
       })
@@ -181,7 +181,8 @@ async function prepare(
         meter.measure(bindImageSourceSignal(raw, signal)),
         signal,
       )
-      enviHeader = /^\s*ENVI[\r\n]/u.test(new TextDecoder().decode(header.subarray(0, 32)))
+      const prefix = new TextDecoder().decode(header.subarray(0, 32))
+      enviHeader = /^\s*ENVI[\r\n]/u.test(prefix)
       const { names, resolver } = companionSet(options.companions)
       context = {
         primary: {
@@ -212,7 +213,7 @@ async function prepare(
           reads: meter.snapshot(),
           message: count
             ? `This file has ${count} dataset${count === 1 ? '' : 's'}. Set "dataset" to an index from 0 through ${count - 1}.`
-            : 'The document has no accessible numeric datasets.',
+            : 'The reader opened this file and found no array of samples that it can read.',
         })
       }
       const issue =
@@ -221,7 +222,32 @@ async function prepare(
           : undefined
       const reports = await describe(opened, options, !issue)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
-      const first = reports.datasets[0]
+      const main =
+        opened.kind === 'native' && dataset === undefined
+          ? mainDatasetIndex(opened.document.datasets)
+          : undefined
+      // Several main pictures leave the choice open. The example still skips a thumbnail.
+      const first =
+        reports.datasets.find(({ index, role }) =>
+          main === undefined ? dataset === undefined && role === 'main' : index === main,
+        ) ?? reports.datasets[0]
+      const id = state.selected?.id ?? ''
+      const content =
+        storeReader.test(id) && /^\s*\{/u.test(prefix)
+          ? await context.companions?.storeContent?.()
+          : 'data'
+      // An unwritten Zarr chunk has the declared fill value. N5 and Neuroglancer declare none.
+      const unwritten = content === 'metadata-only' && id.endsWith('zarr')
+      const incomplete = content !== 'data' && !unwritten
+      const step: Pick<Inspection, 'next' | 'message'> =
+        first && !incomplete
+          ? nextStep(first, reports.datasetCount, id, limits, reader, first.index === main)
+          : {}
+      const notes = [
+        ...(state.note ? [state.note] : []),
+        ...(unwritten ? ['This store holds no chunks. Every sample has the fill value.'] : []),
+        ...(step.message ? [step.message] : []),
+      ]
       inspection = {
         ...common(),
         ...reports,
@@ -231,14 +257,20 @@ async function prepare(
         reads: meter.snapshot(),
         ...(issue
           ? { message: issue }
-          : first
-            ? nextStep(first, reports.datasetCount, state.selected?.id ?? '', limits, reader)
-            : {}),
+          : { ...step, ...(notes.length ? { message: notes.join(' ') } : {}) }),
         ...(Array.isArray(skipped) && skipped.length
           ? {
               status: 'partial',
               code: 'UNSUPPORTED_PROFILE',
               message: `The reader omitted ${skipped.length} unsupported spectrum streams.`,
+            }
+          : {}),
+        ...(incomplete
+          ? {
+              status: 'partial',
+              code: 'MISSING_COMPANION',
+              message:
+                'Only the metadata of this store was supplied. Select the folder that holds its chunks.',
             }
           : {}),
       }
@@ -292,6 +324,9 @@ async function prepare(
     throw error
   }
 }
+
+// Arrays whose samples are in other files than their JSON metadata.
+const storeReader = /^purejsimage\/(?:n5|neuroglancer|zspy|(?:geo\/geo|ome-|astro-)?zarr)$/u
 
 export async function acquire(input: ImageInput, options: InspectionOptions) {
   throwIfAborted(options.signal)
