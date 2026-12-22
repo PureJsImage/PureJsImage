@@ -81,17 +81,25 @@ export const coordinateType = (projection: string) =>
       : 'unknown'
 
 export function knownCode({ projection, extras }: EnviMapInfo) {
-  const name = projectedCode(projection)
-  if (name) return name
-  if (/^geographic\b/iu.test(projection))
-    return extras.map(geographicCode).find((code) => code !== undefined)
-  if (!/^utm$/iu.test(projection) || !/^(north|south)$/iu.test(extras[1] ?? '')) return
+  const datum = geographicCode(projection)
+  if (datum || /^geographic\b/iu.test(projection)) {
+    if (
+      extras.some(
+        (item) => /^units\s*=/iu.test(item) && !/^units\s*=\s*(?:decimal )?degrees?$/iu.test(item),
+      )
+    )
+      return
+    return datum ?? extras.map(geographicCode).find((code) => code !== undefined)
+  }
   if (
     extras.some(
       (item) => /^units\s*=/iu.test(item) && !/^units\s*=\s*(?:m|meters?|metres?)$/iu.test(item),
     )
   )
     return
+  const name = projectedCode(projection)
+  if (name) return name
+  if (!/^utm$/iu.test(projection) || !/^(north|south)$/iu.test(extras[1] ?? '')) return
   return utmCode(
     geographicCode(extras[2] ?? ''),
     Number(extras[0]),

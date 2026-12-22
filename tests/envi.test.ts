@@ -932,6 +932,12 @@ custom laboratory field = retained
       [60, 0, 440720, 0, -60, 3751320],
       undefined,
     ],
+    ['ETRS89, 1, 1, 10, 20, 1, 1, units=Degrees', [1, 0, 10, 0, -1, 20], 4258],
+    [
+      'Geographic Lat/Lon, 1, 1, 10, 20, 1, 1, WGS84, units=Radians',
+      [1, 0, 10, 0, -1, 20],
+      undefined,
+    ],
     ['Arbitrary, 1, 1, 10, 20, 1, 1', [1, 0, 10, 0, -1, 20], undefined],
   ] as const)('places the pixels of an image with map info %s', async (map, pixelToModel, code) => {
     const { spatialReference } = await placed(`map info = { ${map} }\n`)
@@ -941,6 +947,8 @@ custom laboratory field = retained
 
   it.each([
     ['GEOGCS["GCS_WGS_1984"]', 4326],
+    ['GEOGCS["GCS_WGS_1984",PRIMEM["Paris",2.3372]]', undefined],
+    ['PROJCS["WGS_1984_UTM_Zone_10N",PROJECTION["Albers"]]', undefined],
     ['GEOGCS["GCS_North_American_1983"]', 4269],
     ['GEOGCS["GCS_North_American_1927"]', 4267],
     ['GEOGCS["GCS_ETRS_1989"]', 4258],

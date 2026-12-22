@@ -72,12 +72,8 @@ function inferredCode(text: string) {
   const expected =
     code === 3857 || code >= 32601 ? 4326 : code >= 26901 ? 4269 : code >= 26701 ? 4267 : code
   if (datum && geographicCode(datum) !== expected) return
-  if (
-    /\bPRIMEM\s*[[(]\s*["'][^"']+["']\s*,\s*(?!0(?:\.0*)?\s*[,\])])/iu.test(
-      text.replace(/,\s+/gu, ','),
-    )
-  )
-    return
+  const meridian = /\bPRIMEM\s*[[(]\s*["'][^"']+["']\s*,\s*([^,\])]+)/iu.exec(text)
+  if (meridian && Number(meridian[1]) !== 0) return
   if (!projected) {
     if (/\b(?:ANGLE)?UNIT\s*[[(]\s*["'](?:grad|gon|rad)/iu.test(text)) return
     return code
