@@ -1,4 +1,4 @@
-import { blankTile } from '../../engine/tile.ts'
+import { blankTile, part } from '../../engine/tile.ts'
 import type { EngineImage, EngineValue, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import { type Reading, readWindow, scratch, type Window } from '../shared/window.ts'
@@ -176,8 +176,19 @@ export function differenceImage(
       for (let c = 0; c < pair.a.length; c++) {
         const p = read(one, pair.a[c], first)
         const q = read(two, pair.b[c], second)
-        subtract(p, q, data, counts, c === 0)
         if (c < pair.colors) similarity(p, q, extent, work, similar)
+        if (pair.a[c] && pair.b[c])
+          exactDifferences(
+            part(one, area),
+            part(two, area),
+            pair.a[c],
+            pair.b[c],
+            p.samples,
+            q.samples,
+            p.start,
+            p.stride,
+          )
+        subtract(p, q, data, counts, c === 0)
       }
       for (let y = 0, i = 0; y < rows; y++) {
         const inside = top + y >= reach && top + y < height - reach
@@ -193,6 +204,49 @@ export function differenceImage(
       return output
     },
   })
+}
+
+/** Replace pairs by their difference and zero after the original samples have been used. */
+export function exactDifferences(
+  a: Tile,
+  b: Tile,
+  first: Reading | undefined,
+  second: Reading | undefined,
+  p: Float64Array,
+  q: Float64Array,
+  start: number,
+  stride: number,
+) {
+  if (!first || !second) return
+  if (
+    !(
+      a.data instanceof BigInt64Array ||
+      a.data instanceof BigUint64Array ||
+      b.data instanceof BigInt64Array ||
+      b.data instanceof BigUint64Array
+    )
+  )
+    return
+  for (let y = 0; y < a.height; y++) {
+    let left = y * a.stride + first.channel
+    let right = y * b.stride + second.channel
+    for (
+      let x = 0, i = start + y * stride;
+      x < a.width;
+      x++, i++, left += a.channels, right += b.channels
+    ) {
+      if (Number.isNaN(p[i]) || Number.isNaN(q[i])) continue
+      const u = a.data[left] ?? 0
+      const v = b.data[right] ?? 0
+      const whole = typeof u === 'bigint' ? u : BigInt(Math.trunc(u))
+      const other = typeof v === 'bigint' ? v : BigInt(Math.trunc(v))
+      p[i] =
+        Number(whole - other) +
+        (typeof u === 'number' ? u % 1 : 0) -
+        (typeof v === 'number' ? v % 1 : 0)
+      q[i] = 0
+    }
+  }
 }
 
 /** Add the differences of one component to the largest one and to the sum of each pixel. */

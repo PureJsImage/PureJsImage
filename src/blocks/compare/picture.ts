@@ -4,6 +4,8 @@ import { invalidInput } from '../../errors.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
 import { type Component, type Context, given, ownImage, type Range } from '../step.ts'
 
+import { exactDifferences } from './difference.ts'
+
 /** White pixels between the images. */
 const gap = 8
 
@@ -276,8 +278,11 @@ export function pictureOf(
           const second = b.readings[c] ?? b.readings[0]
           if (!first || !second) continue
           const p = read(one, first, buffers.a)
-          strongest(p, read(two, second, buffers.b), from, part, factor, apart)
           shrink(p, from, part, factor, range, a.gray, small)
+          const q = read(two, second, buffers.b)
+          if (kind !== 'labels')
+            exactDifferences(cut(one, from), cut(two, from), first, second, p, q, 0, from.width)
+          strongest(p, q, from, part, factor, apart)
           for (let i = 0; i < pixels; i++) gray[i] = (gray[i] ?? 0) + (small[i] ?? 0) / count
         }
         // A small change in a picture must be visible. In measured values it is often noise.

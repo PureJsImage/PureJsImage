@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { countValues, percentile } from '../src/blocks/shared/histogram.ts'
 import { summarize } from '../src/blocks/statistics/kernel.ts'
 import { npyFile } from './helpers/engine-job.ts'
-import { pixels, table } from './helpers/second-image.ts'
+import { files, pixels, table } from './helpers/second-image.ts'
 
 const offset = 2 ** 52
 const values = [9, 12, 8, 8, 8, 9, 11, 12, 13, 14, 15, 25, 30, 40, 55, 79]
@@ -141,3 +141,19 @@ it.each([{ blur: { sigma: 1 } }, { resize: { width: 2 } }])(
     expect([...shifted.data]).toEqual(Array.from(centered.data, (x) => Number(base) + Number(x)))
   },
 )
+
+it('counts adjacent 64-bit integers as different', async () => {
+  for (const base of [2n ** 63n, -(2n ** 58n)]) {
+    const result = await table({
+      data: wide(base),
+      inputs: files({ b: wide(base + 1n) }),
+      steps: [{ compare: { with: { open: { file: 'b' } } } }],
+    })
+    expect(result.rows[0]).toMatchObject({ different: 1, largest: 1, mean: 1 })
+  }
+})
+
+it('gives equal images similarity one without a complete window', async () => {
+  const result = await table({ data: doubles(0), steps: [{ compare: { with: 'source' } }] })
+  expect(result.rows[0]?.similarity).toBe(1)
+})
