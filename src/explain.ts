@@ -1,6 +1,6 @@
 import type { ImageDecoder } from './codec.ts'
 import { jpegWorkingFrame } from './decode-scale.ts'
-import { invalidInput, unsupportedOperation } from './errors.ts'
+import { invalidInput, missingEncoder, unsupportedOperation } from './errors.ts'
 import {
   type DirectImageExecutionPlanTarget,
   directImageExecutionPlan,
@@ -115,8 +115,7 @@ const explainImageInSession = async (
   const { output, decoderRegion, scaleDenominator, regionDecode, fallback, cropped } =
     planning.resolve(decoder)
   const outputCodec = context.registry.get(output.format)
-  if (!outputCodec?.createEncoder)
-    throw unsupportedOperation(`${output.format} encoding is not implemented`)
+  if (!outputCodec?.createEncoder) throw missingEncoder(output.format, outputCodec !== undefined)
   const width = decoderRegion.width / scaleDenominator
   const height = decoderRegion.height / scaleDenominator
   const precision = describePrecisionExecution({

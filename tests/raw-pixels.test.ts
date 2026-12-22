@@ -7,6 +7,22 @@ import { createImageLibrary, ImageError, type RawInputOptions } from '../src/ind
 const images = createImageLibrary([pngCodec, jpegCodec])
 const one = { width: 1, height: 1, format: 'rgba8' } as const
 
+it('explains how to register an encoder and request another raw format', async () => {
+  const image = createImageLibrary([]).fromRaw(new Uint8Array(4), one)
+  await expect(image.png().toBuffer()).rejects.toThrow(
+    'Add pngCodec from purejsimage/codecs/png to createImageLibrary()',
+  )
+  const invalid = { signal: new AbortController().signal }
+  Object.assign(invalid, { format: 'rgb8' })
+  await expect(image.toRaw(invalid)).rejects.toThrow(
+    "convertPixelFormat({ format: 'rgb8', alphaRemoval: { mode: 'discard' } }).toRaw()",
+  )
+  const rgb = await image
+    .convertPixelFormat({ format: 'rgb8', alphaRemoval: { mode: 'discard' } })
+    .toRaw()
+  expect(rgb.format).toBe('rgb8')
+})
+
 it.each(['borrow', 'copy'] as const)(
   'reads padded, offset rows across block boundaries (%s)',
   async (ownership) => {

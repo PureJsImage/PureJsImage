@@ -221,7 +221,7 @@ describe('coefficient-preserving JPEG output', () => {
       await image.jpeg().toBuffer({ evidence: evidence.context })
       expect(calls).toBe(1)
       delete jpegCodec.createEncoder
-      await expect(image.jpeg().toBuffer()).rejects.toThrow(/jpeg encoding is not implemented/)
+      await expect(image.jpeg().toBuffer()).rejects.toThrow(/registered jpeg codec has no encoder/)
     } finally {
       jpegCodec.createEncoder = original
     }

@@ -8,7 +8,7 @@ import {
   findQuality,
   TrialSink,
 } from '../encode-trials.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { invalidInput, limitExceeded, missingEncoder, unsupportedOperation } from '../errors.ts'
 import { imageExecutionPlanInput } from '../execution-plan-contract.ts'
 import type { Image, ImagePlatform } from '../image-core.ts'
 import { imageCodec } from '../inspect/image-codec.ts'
@@ -164,8 +164,8 @@ export class Renderer {
     const { context } = encode(this.image, encoding, this.plan)[imageExecutionPlanInput]()
     const binding = context.registry.getPixelOutput(encoding.format)
     const { options } = request
-    if (!binding?.codec.createEncoder || !options || typeof options !== 'object')
-      throw invalidInput('Invalid encoder options')
+    if (!binding?.codec.createEncoder) throw missingEncoder(encoding.format, binding !== undefined)
+    if (!options || typeof options !== 'object') throw invalidInput('Invalid encoder options')
     const encoder = await binding.encoder(binding.codec.createEncoder).call(binding.codec, sink, {
       ...request,
       options: encoding.quality === undefined ? options : { ...options, quality: encoding.quality },

@@ -76,6 +76,13 @@ export const unsupportedFormat = (message: string): ImageError =>
 export const unsupportedOperation = (message: string): ImageError =>
   new ImageError('UNSUPPORTED_OPERATION', message)
 
+export const missingEncoder = (format: string, registered: boolean): ImageError =>
+  unsupportedOperation(
+    registered
+      ? `The registered ${format} codec has no encoder.`
+      : `Add ${format}Codec from purejsimage/codecs/${format} to createImageLibrary() to encode ${format}.`,
+  )
+
 /** The code of an error for a log, without its message. */
 export const failureCode = (error: unknown): string =>
   error instanceof ImageError ? error.code : 'UNKNOWN'
