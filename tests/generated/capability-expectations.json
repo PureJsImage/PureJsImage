@@ -152,6 +152,7 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
+        "browser-tests/blocks.pw.ts",
         "tests/support/programs/file-facts.ts",
         "tests/tiff.test.ts",
         "tests/codec-equivalence.test.ts",

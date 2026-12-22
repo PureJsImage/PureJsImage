@@ -50,7 +50,7 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 
 ### Pixel formats
 
-- [x] 1-, 2-, 4-, 6-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit grayscale (`WhiteIsZero` and `BlackIsZero`)
+- [x] Unsigned single-channel grayscale at 1 through 16 bits, 24, 32 and 64 bits (`WhiteIsZero` and `BlackIsZero`)
 - [x] Apply `window()` to packed grayscale in the original sample range, with zero representing black.
 - [x] 1-, 2-, 4-, 8-, and 16-bit indexed color with a TIFF color map
 - [x] 2-, 4-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit RGB
@@ -83,6 +83,7 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] CCITT Group 4 (`T6`) bilevel fax, including multi-strip and `FillOrder=2` input
 - [x] CCITT Modified Huffman and Group 3 (`T4`) fax, including mixed 1D/2D rows and legacy 1D rows without EOL markers
 - [x] Horizontal differencing predictor for uniform 2-, 4-, 6-, 8-, 10-, 12-, 14-, 16-, 24-, 32-, and 64-bit integer or floating-point samples
+- [x] Horizontal differencing for single-channel unsigned gray at 3, 5, 7, 9, 11, 13 and 15 bits
 - [x] Floating-point predictor 3 byte unshuffle and accumulation for float16, float32, and float64 samples
 - [x] JPEG-in-TIFF (`Compression=7`) complete and abbreviated streams with `JPEGTables`
 - [x] Native scientific raster for JPEG-in-TIFF three-band YCbCr-converted RGB and four-band photometric RGB ExtraSamples=0, including JPEGTables, edge tiles, SubIFD overviews, region reads, and explicit unsupported photometric/planar errors
