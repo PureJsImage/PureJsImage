@@ -191,6 +191,15 @@ const rules = {
     const covered = coveredArea(test)
     const turned = covered && turnedBy(test, { x: 0, y: 0, ...sizeOf(covered) }, covered)
     if (!covered || result.width !== turned?.width || result.height !== turned.height) return ''
+    // Two equal flips change nothing, except that a map stored from south to north is turned first.
+    const flips = steps.some((step) => ['flip', 'rotate'].includes(blockName(step)))
+    const flip = { flip: { direction: 'horizontal' } }
+    const upward =
+      flips &&
+      difference(
+        await one({ open, steps: [{ region: { ...covered } }, flip, flip], want: 'pixels' }),
+        await one({ open, steps: [{ region: { ...covered } }], want: 'pixels' }),
+      ) !== ''
     const [fx, fy, fw, fh] = test.part
     const width = Math.max(1, Math.ceil(fw * covered.width))
     const height = Math.max(1, Math.ceil(fh * covered.height))
@@ -198,7 +207,8 @@ const rules = {
     const top = Math.floor(fy * (covered.height - height + 1))
     const region = { x: covered.x + left, y: covered.y + top, width, height }
     const { result: part } = await one({ open, steps: [...steps, { region }], want: 'pixels' })
-    const box = turnedBy(test, { x: left, y: top, width, height }, covered)
+    const from = upward ? covered.height - top - height : top
+    const box = turnedBy(test, { x: left, y: from, width, height }, covered)
     if (part.kind !== 'pixels' || part.width !== box?.width || part.height !== box.height)
       return `The part ${JSON.stringify(region)} has another size`
     const found = pixelDifference(part, result, box.x, box.y, true)
@@ -700,6 +710,8 @@ async function randomCase(
         /different (?:sizes|places|coordinate)|has a position|covers? every/u.test(error.message)
       )
         return
+      // The program sets one end of a range, and the measured other end lies before it.
+      if (/goes from .* Set "min" to less than "max"/u.test(error.message)) return
       // The description allows what the engine refuses. The caller counts these.
       refused.push(`${chosen.name}: ${error.message}`)
     }
