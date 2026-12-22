@@ -3,8 +3,9 @@ import type { ProgramStep } from '../blocks/check.ts'
 import { Histogram, histogramOf, rangeOf } from '../blocks/shared/histogram.ts'
 import { measured } from '../blocks/shared/measured.ts'
 import { painter, shownChannels } from '../blocks/shared/paint.ts'
-import { type Context, given, imageBytes, ownValue, type Step } from '../blocks/step.ts'
+import { type Context, given, imageBytes, ownValue, type Step, wholeArea } from '../blocks/step.ts'
 import { Table } from '../blocks/table.ts'
+import { blankTile, copyTile } from '../engine/tile.ts'
 import type { EngineValue, ImageKind } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
@@ -99,10 +100,16 @@ function pictureOf(context: Context, step: Step, range: EngineValue<Float64Array
     begin([found]) {
       const paint = painter(step)
       const used = given(found, Float64Array)
-      const picture = new Uint8Array(width * height * channels)
+      const shape = { type: 'uint8', channels } as const
+      const picture = blankTile(shape, wholeArea(image))
+      const data = new Uint8Array(picture.data.buffer)
       return {
-        add: (tile) => picture.set(paint(tile, used), tile.y * width * channels),
-        finish: () => ({ rgba: toRgba(picture, channels), used }),
+        add(tile) {
+          const { x, y, width } = tile
+          const painted = { data: paint(tile, used), stride: width * channels, channels }
+          copyTile({ x, y, width, height: tile.height, ...painted }, picture)
+        },
+        finish: () => ({ rgba: toRgba(data, channels), used }),
       }
     },
   })

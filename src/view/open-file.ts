@@ -6,7 +6,7 @@ import type { Step } from '../blocks/step.ts'
 import { Engine } from '../engine/engine.ts'
 import { before } from '../engine/plan.ts'
 import type { Area, EngineValue } from '../engine/types.ts'
-import { limitExceeded } from '../errors.ts'
+import { invalidInput } from '../errors.ts'
 import { InspectionError, type Session, withInput } from '../inspect/inspect.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { TemporaryStore } from '../runtime.ts'
@@ -65,7 +65,7 @@ export class OpenFile {
   /** The complete image at the chosen level, as it is shown. */
   readonly first: Step
   /** Why nothing can be read after `close`. */
-  readonly closed = limitExceeded('This image was closed. Open it again.')
+  readonly closed = invalidInput('This image was closed. Open it again.')
   readonly #stop: AbortController
   readonly #end: () => Promise<void>
   readonly #keep: number
@@ -210,6 +210,7 @@ export class OpenFile {
     this.#closing ??= (async () => {
       this.#stop.abort(this.closed)
       await this.engine.idle()
+      for (const held of this.#held.splice(0)) held.release()
       for (const { made } of this.#levels) await (await made.catch(() => undefined))?.close()
       await this.source.close()
       await this.#end()

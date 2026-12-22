@@ -1,3 +1,5 @@
+import { readdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
@@ -9,8 +11,11 @@ import type { EngineImage, SampleType, Tile } from '../src/engine/types.ts'
 import { localInput } from '../src/inspect/node-input.ts'
 import { nodePlatform } from '../src/node-platform.ts'
 import type { ImageInput } from '../src/node-source.ts'
+import { answerFrom } from '../src/view/answers.ts'
 import { halve } from '../src/view/halve.ts'
+import { nodeDisk } from '../src/view/node-disk.ts'
 import { type FileInput, OpenFile } from '../src/view/open-file.ts'
+import { openTrace, type StepReport } from '../src/view/trace.ts'
 import { type ImageView, openView, type ViewOptions, viewOf } from '../src/view/view.ts'
 
 const fileInput = (data: ImageInput, select: SourceOptions = {}): FileInput => ({
@@ -216,5 +221,232 @@ describe('view', () => {
       expect(starts).toEqual([1])
       await view.close()
     }
+  })
+
+  it('decodes each stored tile once, and shares and stops work', async () => {
+    const file = await OpenFile.open(fileInput(pyramid, { dataset: 0 }))
+    const view = await viewOf(file, [], { tileSize: 100 }, () => file.close())
+    const screen = Array.from({ length: 20 }, (_, i) => ({ level: 0, x: i % 5, y: i % 4 }))
+    await Promise.all([...screen, ...screen].map((at) => view.tile(at)))
+    // 500 x 400 pixels touch 4 x 4 stored tiles of 128 x 128.
+    expect(file.source.decoded?.()).toEqual({ tiles: 16, starts: 0 })
+    // A stopped tile that somebody else wants is still made.
+    const stop = new AbortController()
+    const both = [
+      view.tile({ level: 0, x: 15, y: 0, signal: stop.signal }),
+      view.tile({ level: 0, x: 15, y: 0 }),
+    ]
+    stop.abort(new Error('scrolled away'))
+    const [gone, wanted] = await Promise.allSettled(both)
+    expect(gone).toMatchObject({ status: 'rejected', reason: { message: 'scrolled away' } })
+    expect(wanted?.status).toBe('fulfilled')
+    await expect(view.tile({ level: 0, x: 21, y: 0 })).rejects.toThrow('21 columns and 11 rows')
+    await view.close()
+    await expect(view.tile({ level: 0, x: 0, y: 0 })).rejects.toThrow('This view is closed.')
+    expect(file.engine.memory.busy).toBe(0)
+  })
+
+  it('draws the newest request first', async () => {
+    const file = await OpenFile.open(fileInput(pyramid, { dataset: 0 }))
+    const view = await viewOf(file, [], { tileSize: 128 }, () => file.close())
+    const finished: number[] = []
+    const rows = Array.from({ length: 16 }, (_, x) => x)
+    await Promise.all(
+      rows.map(async (x) => {
+        await view.tile({ level: 0, x, y: 3 })
+        finished.push(x)
+      }),
+    )
+    // Four start at once. Then the last one asked for is next.
+    expect(finished.slice(0, 4).sort((a, b) => a - b)).toEqual([0, 1, 2, 3])
+    expect(finished.slice(4, 8).sort((a, b) => a - b)).toEqual([12, 13, 14, 15])
+    await view.close()
+  })
+
+  it('refuses a view that does not fit before it decodes anything', async () => {
+    const data = await photo(1200, 900).png().toBuffer()
+    const select = { limits: { maxWorkingBytes: 5 * 2 ** 20 } }
+    const file = await OpenFile.open(fileInput(data, select))
+    await expect(viewOf(file, [])).rejects.toThrow(
+      /needs \d+ MiB of memory.*Set "store" to "disk"/u,
+    )
+    expect(file.engine.work.pixels).toEqual({})
+    expect(file.engine.memory.busy).toBe(0)
+    await file.close()
+  })
+
+  it('names a region when a step must read a level that is too large', async () => {
+    const steps = [{ threshold: { above: 100, component: 1 } }, { objects: {} }]
+    const limits = { maxWorkingBytes: 3 * 2 ** 20 }
+    const view = await show(pyramid, steps, { dataset: 0, limits })
+    const top = { x: 0, y: 0 }
+    await expect(view.tile({ level: 0, ...top })).rejects.toThrow(
+      'objects must read this whole level first, and 2,048 x 1,024 pixels are over the limits. Add a region',
+    )
+    // The objects of one level leave when the next one needs the room.
+    for (const level of [1, 2, 3])
+      expect(await view.tile({ level, ...top })).toMatchObject({ width: 256 })
+    await view.close()
+  })
+
+  it('keeps copies in a temporary file, or in memory when that fails', async () => {
+    const data = await photo(600, 700).png().toBuffer()
+    const before = (await readdir(tmpdir())).filter((name) => name.startsWith('purejsimage-view-'))
+    const plain = await show(data)
+    const expected = await Promise.all([0, 1, 2].map((level) => together(plain, level)))
+    await plain.close()
+    const probe = async (disk: FileInput['disk']) => {
+      const file = await OpenFile.open({ ...fileInput(data), ...(disk ? { disk } : {}) })
+      const view = await viewOf(file, [], { store: 'disk' }, () => file.close())
+      const reserved = file.engine.memory.busy
+      for (const [level, { samples }] of expected.entries())
+        expect(differences((await together(view, level)).samples, samples)).toBe(0)
+      const used = file.engine.memory.busy
+      await view.close()
+      return { reserved, used, left: file.engine.memory.busy }
+    }
+    const bytes = 600 * 700 * 3
+    const file = await probe(nodeDisk)
+    expect(file).toEqual({ reserved: 0, used: 0, left: 0 })
+    // No storage at all, and storage that is full after some writes.
+    expect((await probe(async () => undefined)).reserved).toBeGreaterThan(bytes)
+    let writes = 0
+    const full = await probe(async (size) => {
+      const store = await nodeDisk(size)
+      if (!store) return
+      const write: typeof store.write = async (position, part) => {
+        if (++writes > 7) throw Object.assign(Error('full'), { code: 'ENOSPC' })
+        await store.write(position, part)
+      }
+      return { read: store.read.bind(store), close: store.close.bind(store), write }
+    })
+    expect(full.reserved).toBe(0)
+    expect(full.used).toBeGreaterThan(bytes)
+    expect(full.left).toBe(0)
+    const after = (await readdir(tmpdir())).filter((name) => name.startsWith('purejsimage-view-'))
+    expect(after.filter((name) => !before.includes(name))).toEqual([])
+  })
+
+  it('starts a large JPEG with a small decode and then makes all copies', async () => {
+    const data = await photo(2408, 1801).jpeg({ quality: 80 }).toBuffer()
+    const file = await OpenFile.open(fileInput(data))
+    const view = await viewOf(file, [], {}, () => file.close())
+    const { work } = file.engine
+    expect(view.levels[3]).toMatchObject({ width: 301, height: 226, source: 'reduced' })
+    const small = await view.tile({ level: 3, x: 0, y: 0 })
+    // Only 301 x 226 pixels are decoded for the first picture.
+    expect(work.pixels).toMatchObject({ source: 301 * 226 })
+    const { data: expected } = await whole(data, [], {})
+    const bottom = await view.tile({ level: 0, x: 4, y: 7 })
+    const samples = bottom.pixels().data
+    const [from, width] = [(1792 * 2408 + 1024) * 3, 256 * 3]
+    expect(Buffer.from(samples.slice(0, width).buffer)).toEqual(
+      Buffer.from(expected.slice(from, from + width).buffer),
+    )
+    // The small picture and the halves of the large one show the same.
+    const half = await view.tile({ level: 2, x: 0, y: 0 })
+    const near = half.rgba[4 * (100 * 256 + 100)] ?? 0
+    expect(Math.abs(near - (small.rgba[4 * (50 * 256 + 50)] ?? 0))).toBeLessThan(40)
+    await view.close()
+  })
+})
+
+describe('an image that stays open', () => {
+  const steps = (connectivity: 4 | 8) => [
+    { blur: { sigma: 2 } },
+    { threshold: { above: 'otsu' } },
+    { objects: { connectivity } },
+  ]
+  const ask = async (file: OpenFile, program: readonly unknown[]) => {
+    const [answer] = await answerFrom(file, [
+      { steps: checkProgram(program), want: { kind: 'table' } },
+    ])
+    if (answer?.status !== 'fulfilled') throw answer?.reason
+    return answer.value
+  }
+  it('runs no step before the one that changed and decodes nothing', async () => {
+    const file = await OpenFile.open(fileInput(numbers, plane), 2 ** 24)
+    const first = await ask(file, steps(4))
+    const { work } = file.engine
+    const before = structuredClone(work.pixels)
+    expect(Object.keys(before)).toEqual(expect.arrayContaining(['source', 'blur', 'threshold']))
+    const second = await ask(file, steps(8))
+    expect(work.pixels).toEqual(before)
+    expect(second.steps[1]).toEqual(first.steps[1])
+    const { answers } = await runTogether(fileInput(numbers, plane), [
+      { steps: checkProgram(steps(8)), want: { kind: 'table' } },
+    ])
+    expect(answers[0]).toMatchObject({
+      value: { value: second.value, steps: second.steps },
+    })
+    // Another threshold needs the blurred samples again, and nothing before them.
+    const other = [{ blur: { sigma: 2 } }, { threshold: { above: 400 } }, { objects: {} }]
+    await ask(file, other)
+    expect(work.pixels.source).toBe(before.source)
+    expect(work.pixels.blur).toBe(before.blur)
+    expect(work.pixels.threshold).toBeGreaterThan(before.threshold ?? 0)
+    await file.close()
+    await expect(ask(file, other)).rejects.toThrow('This image was closed')
+    expect(file.engine.memory.busy).toBe(0)
+  })
+  it('stays within the bytes that it may keep', async () => {
+    const file = await OpenFile.open(fileInput(numbers, plane), 50_000)
+    await ask(file, steps(4))
+    const { memory } = file.engine
+    expect(memory.busy + memory.idle).toBeLessThanOrEqual(50_000)
+    await file.close()
+  })
+})
+
+describe('trace', () => {
+  it('reports each step as it finishes, and a failure as the last one', async () => {
+    const program = [
+      { blur: { sigma: 2 } },
+      { threshold: { above: 'otsu' }, name: 'spots' },
+      { objects: {} },
+      { blur: { sigma: 2, component: 3 } },
+    ]
+    const reports: StepReport[] = []
+    for await (const report of openTrace(fileInput(numbers, plane), checkProgram(program)))
+      reports.push(report)
+    expect(reports.map(({ block, error }) => [block, error !== undefined])).toEqual([
+      ['open', false],
+      ['blur', false],
+      ['threshold', false],
+      ['objects', false],
+      ['blur', true],
+    ])
+    const [opened, , threshold, objects, failed] = reports
+    expect(opened?.result).toMatchObject({ width: 301, height: 207, scale: 1, exact: true })
+    expect(threshold).toMatchObject({ name: 'spots', found: ['above'] })
+    const { counts = [], low = 0, step = 0 } = threshold?.histogram ?? {}
+    expect(counts.reduce((sum, count) => sum + count, 0)).toBe(301 * 207)
+    // The bars and the level use the same numbers, so the marked part can be drawn on them.
+    const above = Number(threshold?.used.above)
+    const over = (bar: number) => counts.slice(bar).reduce((sum, count) => sum + count, 0)
+    const bar = Math.floor((above - low) / step)
+    const marks = threshold?.result?.rgba.filter((_, i) => i % 4 === 0)
+    const shown = marks?.filter((value) => value === 255).length
+    expect(shown).toBeGreaterThanOrEqual(over(bar + 1))
+    expect(shown).toBeLessThanOrEqual(over(bar))
+    const { data } = await whole(numbers, program.slice(0, 2), plane)
+    expect(Array.from(marks ?? [], Number)).toEqual(
+      Array.from({ length: data.length }, (_, i) => (data[i] ? 255 : 0)),
+    )
+    expect(objects?.result?.table?.rowCount).toBeGreaterThan(20)
+    expect(failed?.error).toContain('Step 4 (blur) failed. There is no component 3.')
+  })
+  it('works on a small copy, and on the region that the program names', async () => {
+    const region = { x: 1024, y: 512, width: 256, height: 128 }
+    const program = checkProgram([{ region }, { threshold: { above: 100, component: 1 } }])
+    const input = fileInput(pyramid, { dataset: 0 })
+    const found: unknown[] = []
+    for await (const { result } of openTrace(input, program, { size: 256 }))
+      found.push([result?.width, result?.height, result?.scale, result?.exact, result?.table])
+    expect(found).toEqual([
+      [256, 128, 8, false, undefined],
+      [256, 128, 1, true, undefined],
+      [256, 128, 1, true, undefined],
+    ])
   })
 })

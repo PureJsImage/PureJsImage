@@ -8,10 +8,10 @@ import { refusalOf } from '../engine/engine.ts'
 import { valuesOf } from '../engine/plan.ts'
 import { blankTile, copyTile } from '../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, ImageKind, Tile } from '../engine/types.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { stripRows } from './copies.ts'
 import { halfOf, halved } from './halve.ts'
-import { cutTo, type SourceLevel } from './levels.ts'
+import { cutTo, type SourceLevel, tooLarge } from './levels.ts'
 import { type FileInput, OpenFile } from './open-file.ts'
 import { marked, replaceValues, resultOfSteps, startOf, summariesOf } from './program.ts'
 import { toRgba } from './rgba.ts'
@@ -276,18 +276,21 @@ function pixelSizeOf({ layout: { axes } }: Step) {
 
 const listed = (names: readonly string[]) => [...new Set(names)].join(' and ')
 
-/** Why a level has no tiles: one of its steps needs all of it, and that is too much. */
-function passRefusal(file: OpenFile, picture: EngineImage, area: Area) {
+/** Steps that need all of a level, and why that can be too much. */
+function passesOf(file: OpenFile, picture: EngineImage, area: Area) {
   const passes = [...valuesOf(picture)].filter(({ image, summary }) => image && !summary)
   if (!passes.length) return
-  const large = passes.some(({ image }) => image && image.width * image.height > passPixels)
-  if (!large && !file.engine.plan([{ values: [probe(picture, area)] }]).refusal) return
   const { width, height } = picture
   const size = `${width.toLocaleString('en-US')} x ${height.toLocaleString('en-US')}`
-  return limitExceeded(
+  const refusal = limitExceeded(
     `${listed(passes.map(({ name }) => name))} must read this whole level first, and ${size} pixels are over the limits. Add a region before it, or look at a smaller level.`,
   )
+  const large = passes.some(({ image }) => image && image.width * image.height > passPixels)
+  const fits = !large && !file.engine.plan([{ values: [probe(picture, area)] }]).refusal
+  return { refusal, fits }
 }
+
+const isLimit = (error: unknown) => error instanceof ImageError && error.code === 'LIMIT_EXCEEDED'
 
 function checkOptions({ tileSize = 256, store = 'memory' }: ViewOptions) {
   if (!Number.isInteger(tileSize) || tileSize < 64 || tileSize > 4096)
@@ -370,21 +373,22 @@ async function show(
     })
     // A tile in the middle has neighbours on all sides.
     const middle = tileArea(image, tileSize, (facts.columns - 1) >> 1, (facts.rows - 1) >> 1)
-    const refusal = passRefusal(file, picture, middle)
     return {
       step,
       picture,
       middle,
       facts,
-      refusal,
+      passes: passesOf(file, picture, middle),
       paint: painter(step),
       reader: engine.view(picture),
+      /** Tiles that are being made. */
+      active: 0,
     }
   })
   const [full] = levels
   if (!full) throw invalidInput('This image has no pixels')
 
-  const largest = levels.find(({ refusal }) => !refusal)
+  const largest = levels.find(({ passes }) => passes?.fits !== false)
   const strips = sources.strips.map((image) =>
     probe(image, { x: 0, y: 0, width: image.width, height: Math.min(stripRows, image.height) }),
   )
@@ -393,7 +397,10 @@ async function show(
   const refused = refusalOf(plan, memory.limit)
   if (refused) {
     for (const { reader } of levels) reader.close()
-    throw refused
+    // Without the copies there would be enough room.
+    const copies = sources.memoryBytes()
+    const enough = copies ? plan.refusal?.enough() : undefined
+    throw enough ? tooLarge(enough, memory.limit, 'memory') : refused
   }
   const work = Math.max(1, plan.peakBytes - memory.busy - memory.idle)
   const free = (memory.limit * 7) / 8 - memory.busy
@@ -406,33 +413,58 @@ async function show(
   const { kind } = result.image
   const gray = shownChannels(result.image) === 1
 
-  async function draw({ level, x, y, signal: own }: TileRequest): Promise<ViewTile> {
-    const wanted = levels[level]
-    if (!wanted) throw invalidInput(`There is no level ${level}. Use 0 to ${levels.length - 1}.`)
-    const { step, picture, reader, refusal, facts, paint } = wanted
-    const { columns, rows } = facts
-    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= columns || y >= rows)
-      throw invalidInput(
-        `Level ${level} has no tile ${x}, ${y}. It has ${columns} columns and ${rows} rows.`,
-      )
-    if (refusal) throw refusal
-    const both = combineAbortSignals(combineAbortSignals(stop.signal, file.signal), own)
-    throwIfAborted(both)
-    const place = tileArea(picture, tileSize, x, y)
-    file.beginRead()
+  type Level = (typeof levels)[number]
+
+  async function read(level: Level, place: Area, signal: AbortSignal) {
     // Tiles that wait for a pass must not keep the others from being drawn.
-    await reader.ready(both)
-    await sources.ready(picture, place, both)
-    await turns.take(both)
-    let read: Tile
+    await level.reader.ready(signal)
+    await sources.ready(level.picture, place, signal)
+    await turns.take(signal)
     try {
-      read = await reader.read(place, both)
+      return await level.reader.read(place, signal)
     } finally {
       turns.leave()
     }
+  }
+
+  /** What was found in a level stays for its next tile. Give it back when another needs the room. */
+  function letGo() {
+    for (const level of levels) {
+      if (level.active) continue
+      level.reader.close()
+      level.reader = engine.view(level.picture)
+    }
+  }
+
+  async function draw({ level: index, x, y, signal: own }: TileRequest): Promise<ViewTile> {
+    const level = levels[index]
+    if (!level) throw invalidInput(`There is no level ${index}. Use 0 to ${levels.length - 1}.`)
+    const { step, picture, passes, facts, paint } = level
+    const { columns, rows } = facts
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= columns || y >= rows)
+      throw invalidInput(
+        `Level ${index} has no tile ${x}, ${y}. It has ${columns} columns and ${rows} rows.`,
+      )
+    const signal = combineAbortSignals(combineAbortSignals(stop.signal, file.signal), own)
+    throwIfAborted(signal)
+    if (passes?.fits === false) throw passes.refusal
+    const place = tileArea(picture, tileSize, x, y)
+    file.beginRead()
+    level.active++
+    const tile = await read(level, place, signal)
+      .catch((error: unknown) => {
+        if (signal.aborted || !isLimit(error)) throw error
+        letGo()
+        return read(level, place, signal)
+      })
+      .catch((error: unknown) => {
+        // The objects of a level can turn out larger than expected.
+        throw !signal.aborted && isLimit(error) && passes ? passes.refusal : error
+      })
+      .finally(() => level.active--)
     const { width, height } = place
     const samples = blankTile(picture, place)
-    copyTile(read, samples)
+    copyTile(tile, samples)
     const [black = 0, white = 1] = displayed
     return {
       width,
@@ -446,8 +478,8 @@ async function show(
   let closing: Promise<void> | undefined
   const close = () => {
     closing ??= (async () => {
-      signal?.removeEventListener('abort', close)
-      stop.abort(limitExceeded('This view is closed.'))
+      signal?.removeEventListener('abort', leave)
+      stop.abort(invalidInput('This view is closed.'))
       await Promise.allSettled(running)
       for (const { reader } of levels) reader.close()
       await sources.release()
@@ -455,7 +487,9 @@ async function show(
     })()
     return closing
   }
-  signal?.addEventListener('abort', close)
+  // A later `close()` still reports a file that could not be removed.
+  const leave = () => void close().catch(() => {})
+  signal?.addEventListener('abort', leave)
   if (signal?.aborted) {
     await close()
     signal.throwIfAborted()

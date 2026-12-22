@@ -1,5 +1,5 @@
 import { waitForPromise } from '../abort.ts'
-import { limitExceeded } from '../errors.ts'
+import { invalidInput, limitExceeded } from '../errors.ts'
 import { Course, Memory } from './memory.ts'
 import {
   before,
@@ -297,7 +297,7 @@ export class Engine {
     let open = true
     /** Make the values before the first rectangle. */
     const ready = async (signal?: AbortSignal) => {
-      if (!open) throw limitExceeded('This view is closed.')
+      if (!open) throw invalidInput('This view is closed.')
       const missing = values.filter(({ key }) => !this.#ready.has(key))
       if (!missing.length) return
       const key = missing.map((value) => value.key).join('\n')
