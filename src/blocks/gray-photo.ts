@@ -114,7 +114,13 @@ function grayDisplay(
       ),
     }
   }
-  if (!gamma || isSrgbGamma(1 / gamma)) return { notes, range, grayCurve: undefined }
+  if (!gamma) return { notes, range, grayCurve: undefined }
+  if (isSrgbGamma(1 / gamma)) {
+    notes.push(
+      `Measurements use the stored samples. Pictures treat the file's gamma of ${short(gamma)} as sRGB.`,
+    )
+    return { notes, range, grayCurve: undefined }
+  }
   notes.push(
     `Measurements use the stored samples. Pictures apply the file's gamma of ${short(gamma)}.`,
   )

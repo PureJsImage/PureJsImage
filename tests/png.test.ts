@@ -320,6 +320,15 @@ describe('PNG pixel pipeline', () => {
     }
   })
 
+  it('reports an explicit gray gamma close to sRGB once', async () => {
+    const input = specializedPng(2, 1, 8, 0, Uint8Array.of(0, 64, 128), undefined, [
+      pngChunk('gAMA', pngGamma(45_455)),
+    ])
+    const result = await openImage(input).pixels()
+    expect(Array.from(result.data, Number)).toEqual([64, 128])
+    expect(result.report.match(/gamma/gu)).toHaveLength(1)
+  })
+
   it('converts an opaque GRAY iCCP profile with independently checked samples', async () => {
     const profile = await readFile(new URL('./fixtures/jpegxl/m8-native/gray.icc', import.meta.url))
     const reference = gunzipSync(
