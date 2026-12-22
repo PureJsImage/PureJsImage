@@ -84,9 +84,10 @@ A derived dataset keeps the map transform, its inverse and the bounds while both
 output axes. The transform moves with a crop and scales with a resample. A slice or projection that
 removes a map axis also removes the transform.
 
-Operations skip samples that match `noDataValue` or the no-data marker of the spatial reference. A
+Operations skip samples that match `noDataValue`, one of `otherNoDataValues` or the no-data marker of
+the spatial reference. They also skip samples outside `validRange`. All of these are stored numbers. A
 marker can differ between components. Crop, slice, and operations that preserve the sample type keep
-the markers. Masks, labels, and floating-point outputs do not have the source markers.
+them. Masks, labels, and floating-point outputs do not have the source markers.
 
 Resample and Gaussian blur descriptors contain only the selected display axes. Their output reads
 therefore use an empty fixed-index list; requesting an alternate source axis is rejected instead of

@@ -41,7 +41,7 @@ function dataset(value: unknown) {
   if (
     !fields(
       value,
-      'index id role orientation axes plane width height channels frames regionReads operations sampleType noData components spatialReference levels omitted',
+      'index id role orientation axes plane width height channels frames regionReads operations sampleType noData otherNoData validRange components spatialReference levels omitted',
     ) ||
     !count(value.index) ||
     !optional(value.id, short) ||
@@ -55,7 +55,9 @@ function dataset(value: unknown) {
     !optional(value.sampleType, (t) =>
       oneOf(t, 'int8 uint8 int16 uint16 int32 uint32 int64 uint64 float16 float32 float64'),
     ) ||
-    !optional(value.noData, (x) => marker(x) || list(x, 16, marker))
+    !optional(value.noData, (x) => marker(x) || list(x, 16, marker)) ||
+    !optional(value.otherNoData, (x) => list(x, 16, marker)) ||
+    !optional(value.validRange, (x) => Array.isArray(x) && x.length === 2 && x.every(number))
   )
     return false
   return (
