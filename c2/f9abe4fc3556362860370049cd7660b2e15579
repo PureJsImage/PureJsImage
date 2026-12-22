@@ -1,0 +1,21 @@
+src/codecs/tiff-read.ts
+  s_2e5ebeda0985de::t_309e902a280ac4 4860,4862,4864-4865
+tests/inspect-routing.test.ts
+  s_2e5ebeda0985de::t_c9ce067873650d 44,72-73,212-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c2f9abe4fc3556362860370049cd7660b2e15579",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
