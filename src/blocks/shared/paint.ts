@@ -71,7 +71,8 @@ export function painter(step: Step, look: Look = {}) {
     kind === 'alpha' ? [] : missing,
   )
   const plain =
-    missing.every((markers) => !markers.length) && !components.some((item) => item.whiteIsZero)
+    missing.every((markers) => !markers.length) &&
+    !components.some((item) => item.whiteIsZero || item.grayCurve)
   const { palette } = look
   const behind = colorOf(look.background ?? '#000000')
   const buffer = scratch()
@@ -94,7 +95,9 @@ export function painter(step: Step, look: Look = {}) {
     // The colors of a palette follow the numbers.
     const reversed = !palette && components[channel]?.whiteIsZero
     const black = reversed ? high : low
-    const scale = 255 / (reversed ? low - high : high - low)
+    const curve = !palette ? components[channel]?.grayCurve : undefined
+    const last = curve ? curve.length - 1 : 255
+    const scale = last / (reversed ? low - high : high - low)
     let present = 0
     let clipped = 0
     for (let i = 0, to = first; i < samples.length; i++, to += step) {
@@ -105,7 +108,8 @@ export function painter(step: Step, look: Look = {}) {
       }
       present++
       if (value < low || value > high) clipped++
-      output[to] = Math.max(0, Math.min(255, Math.round((value - black) * scale)))
+      const shade = Math.max(0, Math.min(last, Math.round((value - black) * scale)))
+      output[to] = curve?.[shade] ?? shade
     }
     if (counts) {
       counts.present += present

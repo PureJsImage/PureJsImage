@@ -248,8 +248,10 @@ const resolveTiffCalibration = async (
   }
 }
 
-const alphaExtraSamples = async (directory: TiffDirectory): Promise<ReadonlySet<number>> => {
-  const alpha = new Set<number>()
+const alphaExtraSamples = async (
+  directory: TiffDirectory,
+): Promise<ReadonlyMap<number, number>> => {
+  const alpha = new Map<number, number>()
   const info = directory.getTagInfo?.(338)
   if (info === undefined || info.byteLength > 256) return alpha
   try {
@@ -257,7 +259,7 @@ const alphaExtraSamples = async (directory: TiffDirectory): Promise<ReadonlySet<
     if (value?.kind !== 'numbers') return alpha
     for (let index = 0; index < value.values.length; index += 1) {
       const extraSample = value.values[index]
-      if (extraSample === 1 || extraSample === 2) alpha.add(index)
+      if (extraSample === 1 || extraSample === 2) alpha.set(index, extraSample)
     }
   } catch {
     // Optional sample semantics must not make native raster opening fail.
@@ -330,7 +332,12 @@ const componentsFor = async (
     }
     if (index >= baseSamples && alpha.has(index - baseSamples)) {
       const suffix = output.some(({ kind }) => kind === 'alpha') ? `-${index + 1}` : ''
-      output.push(component(`alpha${suffix}`, `Alpha ${index + 1}`, 'alpha'))
+      const opacity = component(`alpha${suffix}`, `Alpha ${index + 1}`, 'alpha')
+      output.push(
+        alpha.get(index - baseSamples) === 1
+          ? Object.freeze({ ...opacity, associatedAlpha: true })
+          : opacity,
+      )
       continue
     }
     output.push(component(`component-${index + 1}`, `Component ${index + 1}`, 'scalar'))

@@ -221,7 +221,9 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     full: { width, height },
     ...(level ? { level } : {}),
     ...(measured ? { measured } : {}),
-    ...((show === 'range' || measured) && !color
+    ...((show === 'range' || measured) &&
+    !color &&
+    !(component === undefined && descriptor.components.at(-1)?.associatedAlpha)
       ? { range: 'auto' }
       : gray
         ? { range: [0, 255] }

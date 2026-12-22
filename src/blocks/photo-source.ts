@@ -1,4 +1,4 @@
-import type { ImageDecoder, ImageMetadata } from '../codec.ts'
+import type { ImageDecoder } from '../codec.ts'
 import { blankTile } from '../engine/tile.ts'
 import type { Area, Tile } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
@@ -12,7 +12,7 @@ import {
 } from '../pixel.ts'
 import type { RasterSampleType } from '../raster.ts'
 import type { ScientificAxisDescriptor } from '../scientific/dataset.ts'
-import { grayNotes, photoPlane, photoRanges, sampleType, smallerFormat } from './photo.ts'
+import { photoPlane, photoRanges, sampleType, smallerFormat } from './photo.ts'
 import { RowReader } from './rows.ts'
 import { pixelPlace } from './shared/align.ts'
 import { orient } from './shared/orient.ts'
@@ -30,72 +30,20 @@ import {
 } from './source.ts'
 import type { Component, Range, SmallerPhoto, SmallerSize, Step } from './step.ts'
 
-const photoComponents = (channels: number, white = false): Component[] =>
+const photoComponents = (channels: number, white = false, grayCurve?: Uint8Array): Component[] =>
   channels === 1
-    ? [{ id: 'intensity', kind: 'intensity', missing: [], ...(white ? { whiteIsZero: true } : {}) }]
+    ? [
+        {
+          id: 'intensity',
+          kind: 'intensity',
+          missing: [],
+          ...(grayCurve ? { grayCurve } : {}),
+          ...(white ? { whiteIsZero: true } : {}),
+        },
+      ]
     : (['red', 'green', 'blue', 'alpha'] as const)
         .slice(0, channels)
         .map((kind) => ({ id: kind, kind, missing: [] }))
-
-/**
- * Decoders stretch gray of 9 to 15 bits to 16 bits, and turn it round when 0 is white. Get the
- * numbers of the file back. `white` is the largest one.
- */
-function storedGray(tile: Tile, white: number | undefined, inverted: boolean): Tile {
-  const { data } = tile
-  if (!(data instanceof Uint8Array || data instanceof Uint16Array)) return tile
-  const largest = data instanceof Uint8Array ? 255 : 65535
-  const factor = (white ?? largest) / largest
-  for (let i = 0; i < data.length; i++) {
-    const value = data[i] ?? 0
-    data[i] = Math.round((inverted ? largest - value : value) * factor)
-  }
-  return tile
-}
-
-/**
- * Decoders give colors for gray AVIF and for some gray JPEG XL files. Take one of the three equal
- * channels, as the numbers of the file.
- */
-function grayDecoder(
-  decoder: ImageDecoder,
-  { bitDepth = 8, sampleFormat }: Pick<ImageMetadata, 'bitDepth' | 'sampleFormat'>,
-): ImageDecoder {
-  const { width, height, capabilities, storage, colorSemantics } = decoder
-  const { channels, bytesPerSample } = pixelStorage(decoder.pixelFormat)
-  const pixelBytes = channels * bytesPerSample
-  const float = sampleFormat === 'floating-point'
-  const pixelFormat = float ? 'grayf32' : bitDepth > 8 ? 'gray16' : 'gray8'
-  const size = pixelStorage(pixelFormat).bytesPerSample
-  const white = float ? 1 : 2 ** bitDepth - 1
-  return {
-    ...{ width, height, capabilities, pixelFormat },
-    ...(storage ? { storage } : {}),
-    ...(colorSemantics ? { colorSemantics: { ...colorSemantics, family: 'gray' } } : {}),
-    async *decode(request) {
-      for await (const { data, stride, release, ...block } of decoder.decode(request)) {
-        const { width, height } = block
-        const from = new DataView(data.buffer, data.byteOffset, data.byteLength)
-        const gray = new Uint8Array(size * width * height)
-        const to = new DataView(gray.buffer)
-        for (let y = 0, i = 0; y < height; y++)
-          for (let x = 0; x < width; x++, i += size) {
-            const at = y * stride + x * pixelBytes
-            const value =
-              (bytesPerSample === 4 ? from.getFloat32(at) : from.getUint16(at) / 65535) * white
-            if (float) to.setFloat32(i, value)
-            else {
-              const number = Math.max(0, Math.min(white, Math.round(value)))
-              if (size === 1) gray[i] = number
-              else to.setUint16(i, number)
-            }
-          }
-        release?.()
-        yield { ...block, stride: size * width, format: pixelFormat, data: gray }
-      }
-    },
-  }
-}
 
 /** Rows of one step of a decoder that does not say how the file is stored. */
 const photoRows = 16
@@ -136,8 +84,13 @@ export async function photoSource(
   const options = { ...plane.decoder, ...(level === undefined ? {} : { resolutionLevel: level }) }
   const made = await codec.createDecoder(source, codecLimits, options)
   // The photo pipeline would make colors of it again.
-  const reduced = oneChannel && /^rgba?(?:16|f32)$/u.test(made.pixelFormat)
-  const full = reduced ? grayDecoder(made, metadata) : made
+  const reduced =
+    oneChannel &&
+    (codec.format === 'avif' || codec.format === 'jpegxl') &&
+    /^rgba?(?:8|16|f32)$/u.test(made.pixelFormat)
+  const gray =
+    reduced || made.pixelFormat.startsWith('gray') ? await import('./gray-photo.ts') : undefined
+  const full = reduced && gray ? gray.grayDecoder(made, metadata) : made
   const decoder = scale ? smallerDecoder(full, scale) : full
   const { orientation } = plane.geometry
   const geometry =
@@ -154,13 +107,17 @@ export async function photoSource(
   const storage = pixelStorage(format)
   const type = sampleType(storage)
   const { channels } = storage
+  const { notes, grayCurve } =
+    gray && channels === 1 ? gray.grayDisplay(full, metadata) : { notes: [], grayCurve: undefined }
   const { whiteIsZero: turnedRound, expandedGrayMax = 0 } = full
-  const white = expandedGrayMax > 255 ? expandedGrayMax : undefined
+  const white = expandedGrayMax > 255 && expandedGrayMax < 65535 ? expandedGrayMax : undefined
   /** The samples of the file, from what the decoder gives. */
   const samplesIn = (area: Area, channels: number, type: RasterSampleType, bytes: Uint8Array) => {
     const tile = nativeTile(area, channels, type, bytes)
     const inverted = turnedRound === 'inverted'
-    return channels === 1 && (white || inverted) ? storedGray(tile, white, inverted) : tile
+    return gray && channels === 1 && (white || inverted)
+      ? gray.storedGray(tile, white, inverted)
+      : tile
   }
   const rowBytes = decoder.width * channels * storage.bytesPerSample
   const { tile = [decoder.width, photoRows], forward = true, ahead = 0 } = decoder.storage ?? {}
@@ -221,7 +178,7 @@ export async function photoSource(
       kind: channels > 1 ? 'color' : 'values',
       tile: [width, photoRows],
       forward: true,
-      components: photoComponents(channels, turnedRound !== undefined),
+      components: photoComponents(channels, turnedRound !== undefined, grayCurve),
       ranges: Array.from(
         { length: channels },
         (): Range => [0, bytesPerSample === 1 ? 255 : channels === 1 ? (white ?? 65535) : 65535],
@@ -253,7 +210,7 @@ export async function photoSource(
       height: decoder.height,
       type,
       place,
-      components: photoComponents(channels),
+      components: photoComponents(channels, false, grayCurve),
       layout: { ...upright, axes: [axis('x', decoder.width), axis('y', decoder.height)] },
       ranges: white
         ? [[0, white]]
@@ -287,7 +244,7 @@ export async function photoSource(
           ],
         }
       : read
-  const noted = { ...first, notes: [...first.notes, ...grayNotes(full)] }
+  const noted = { ...first, notes: [...first.notes, ...notes] }
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
   const stored =
     kind === 'mask' || kind === 'labels'

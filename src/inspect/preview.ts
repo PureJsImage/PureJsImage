@@ -2,6 +2,7 @@ import { throwIfAborted } from '../abort.ts'
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import type { ImageCodec } from '../codec.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { halfFloat } from '../float16.ts'
 import {
   createImageLibraryForPlatform,
   type Image,
@@ -14,6 +15,7 @@ import type { ScientificConversion } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
+import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
 import { axisKey, componentUnit } from './describe.ts'
 import { checkedRegion, photoGeometry } from './geometry.ts'
@@ -246,6 +248,10 @@ function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) 
   const { components, sampleType, capabilities } = native.dataset.descriptor
   if (
     components.length !== 1 &&
+    !(
+      hasAssociatedAlpha(components) &&
+      ['uint8', 'uint16', 'float16', 'float32', 'float64'].includes(sampleType)
+    ) &&
     (!['red,green,blue', 'red,green,blue,alpha'].includes(components.map((c) => c.kind).join()) ||
       !['uint8', 'uint16'].includes(sampleType))
   )
@@ -256,7 +262,9 @@ function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) 
   const size = displayPlane(
     native.request,
     bounds,
-    pixelBytes,
+    hasAssociatedAlpha(components)
+      ? pixelBytes + 4 + (sampleType === 'float16' ? 2 * pixelBytes : 0)
+      : pixelBytes,
     capabilities.regionReads,
     maxBytes,
     native.previewSize,
@@ -351,6 +359,47 @@ async function scientificImage(
   if (flipY) reverseRows(data, width * pixelBytes)
   const deep = sampleType === 'uint16'
   if (deep) swapSampleBytes(data, 2)
+  if (hasAssociatedAlpha(components)) {
+    const float = sampleType.startsWith('float')
+    if (float) swapSampleBytes(data, rasterSampleBytes(sampleType))
+    const samples = deep
+      ? new Uint16Array(data.buffer)
+      : sampleType === 'float16'
+        ? Float32Array.from(new Uint16Array(data.buffer), halfFloat)
+        : sampleType === 'float32'
+          ? new Float32Array(data.buffer)
+          : sampleType === 'float64'
+            ? new Float64Array(data.buffer)
+            : data
+    const n = components.length
+    straighten(samples, n)
+    if (n === 2 || float) {
+      const rgba = new Uint8ClampedArray(pixels * 4)
+      const scale = float ? 255 : deep ? 1 / 257 : 1
+      for (let i = 0, at = 0; i < samples.length; i += n, at += 4) {
+        const first = (samples[i] ?? 0) * scale
+        rgba[at] = n === 2 && components[0]?.whiteIsZero ? 255 - first : first
+        rgba[at + 1] = n === 2 ? (rgba[at] ?? 0) : (samples[i + 1] ?? 0) * scale
+        rgba[at + 2] = n === 2 ? (rgba[at] ?? 0) : (samples[i + 2] ?? 0) * scale
+        rgba[at + 3] = (samples[i + n - 1] ?? 0) * scale
+      }
+      return {
+        image: library.fromRaw(new Uint8Array(rgba.buffer), {
+          width,
+          height,
+          format: 'rgba8',
+          alpha: 'straight',
+          ownership: 'borrow',
+        }),
+        display: {
+          method: 'rgb',
+          alpha: alpha(options),
+          ...(sampled ? { sampling: 'nearest' } : {}),
+          ...(flipY ? { flipY } : {}),
+        } satisfies DisplayPolicy,
+      }
+    }
+  }
   const format = components.length === 4 ? (deep ? 'rgba16' : 'rgba8') : deep ? 'rgb16' : 'rgb8'
   const image = library.fromRaw(deep ? new Uint16Array(data.buffer) : data, {
     width,

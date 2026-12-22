@@ -266,6 +266,7 @@ async function tiffPicture(
     document.datasets.length !== 1 ||
     !descriptor ||
     !pages?.every(picturePage) ||
+    descriptor.components.at(-1)?.associatedAlpha ||
     descriptor.levels.length !== 1 ||
     descriptor.spatialReference ||
     descriptor.axes.some((axis) => !['x', 'y', 'page'].includes(axis.id)) ||

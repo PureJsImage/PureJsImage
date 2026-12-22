@@ -1,6 +1,4 @@
 import type { DecoderOptions, ImageCodec, ImageDecoder } from '../codec.ts'
-import { isSrgbGamma } from '../codecs/icc.ts'
-import type { PixelColorSemantics } from '../color.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { checkedRegion, photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
@@ -8,7 +6,6 @@ import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import type { ResizeOptions } from '../pipeline.ts'
 import type { PixelFormat, PixelStorageDescriptor } from '../pixel.ts'
 import type { RasterSampleType } from '../raster.ts'
-import { short } from './shared/words.ts'
 import type { PlaneSelection, usesCodec } from './source.ts'
 import type { Range } from './step.ts'
 
@@ -19,51 +16,22 @@ function isOneChannel({
   hasAlpha,
   channels,
   colorSemantics,
+  colorSpace,
   chromaSubsampling,
 }: Photo['metadata']) {
   if (hasAlpha) return false
-  return channels === 1 || colorSemantics?.family === 'gray' || chromaSubsampling === '400'
-}
-
-/**
- * Decoders make pictures. For blocks, a file with more than 8 bits keeps them. One channel keeps
- * the numbers of the file, without its gamma, unless `displayed` asks for the picture.
- */
-function samplesOf(format: string, oneChannel: boolean, displayed: boolean): DecoderOptions {
-  const preserve = format === 'avif' || (format === 'jpegxl' && oneChannel && !displayed)
-  return {
-    colorOutput: preserve ? 'preserve' : 'srgb',
-    ...(format === 'png' && !displayed ? { displayWindow: true } : {}),
-  }
-}
-
-/** What a careful reader must know about the numbers of one channel. */
-export function grayNotes({ expandedGrayMax: white = 255, colorSemantics }: ImageDecoder) {
-  const notes: string[] = []
-  if (white < 255)
-    notes.push(
-      `The file stores numbers from 0 to ${white}. They were multiplied by ${short(255 / white)}, so white is 255.`,
-    )
-  const gamma = colorSemantics?.family === 'gray' ? gammaOf(colorSemantics) : undefined
-  if (gamma)
-    notes.push(`The file states ${gamma}. The numbers are as stored, and it was not applied.`)
-  return notes
-}
-
-/** The curve of a gray file, when it is not the one that every screen expects. */
-function gammaOf({ transfer }: PixelColorSemantics) {
-  const { kind } = transfer
-  if (kind === 'linear') return 'a gamma of 1'
-  if (kind === 'gamma')
-    return isSrgbGamma(1 / transfer.exponent) ? undefined : `a gamma of ${short(transfer.exponent)}`
-  if (kind === 'source-profile') return 'a color profile'
-  return kind === 'srgb' || kind === 'unspecified' ? undefined : `the curve ${kind}`
+  return (
+    channels === 1 ||
+    colorSpace === 'gray' ||
+    colorSemantics?.family === 'gray' ||
+    chromaSubsampling === '400'
+  )
 }
 
 export async function photoPlane(
   { inspection }: Session,
   { codec, source, metadata }: Photo,
-  { stored, ...select }: PlaneSelection,
+  select: PlaneSelection,
 ) {
   const { limits } = inspection
   const { frame = 0, region, signal } = select
@@ -75,7 +43,12 @@ export async function photoPlane(
   if (issue) throw limitExceeded(issue)
   const oneChannel = isOneChannel(metadata)
   const decoder: DecoderOptions = {
-    ...samplesOf(codec.format, oneChannel, stored === false),
+    colorOutput:
+      codec.format === 'avif' || (codec.format === 'jpegxl' && oneChannel) ? 'preserve' : 'srgb',
+    ...(codec.format === 'avif' && oneChannel && metadata.colorProfile?.kind === 'nclx'
+      ? { preserveIcc: true }
+      : {}),
+    ...(codec.format === 'png' && oneChannel ? { displayWindow: true } : {}),
     ...(codec.format === 'jpegxl' && metadata.hasAlpha ? { alphaOutput: 'straight' } : {}),
     ...(frames > 1 || metadata.animation ? { frame } : {}),
     ...(signal ? { signal } : {}),

@@ -5,7 +5,6 @@ import { shared } from '../shared/align.ts'
 import { objectsOf } from '../shared/drawn.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
-import { blackAndWhite } from '../shared/paint.ts'
 import { Runs } from '../shared/runs.ts'
 import type { Reading } from '../shared/window.ts'
 import { summarize } from '../statistics/kernel.ts'
@@ -147,11 +146,12 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
         const { largest, sum, different } = given(made, Changes).whole
         // One extreme pixel must not hide all others.
         const usual = (3 * sum) / Math.max(1, different)
-        return new Scale(blackAndWhite(a, low, high), Math.min(largest, usual) || 1)
+        return new Scale([low, high], Math.min(largest, usual) || 1)
       })
   const drawn = ({ image, ...step }: Step) => ({
     image,
     readings: readingsOf(colors({ image, ...step })),
+    gray: step.components[0],
   })
   const picture = pictureOf(context, key, drawn(a), drawn(b), panels, scale)
   const { planes: _planes, map: _map, earlier: _earlier, ...rest } = withoutObjects(a)

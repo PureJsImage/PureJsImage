@@ -1,0 +1,101 @@
+import type { ImageDecoder, ImageMetadata } from '../codec.ts'
+import { isSrgbGamma, linearToSrgb } from '../codecs/icc.ts'
+import type { Tile } from '../engine/types.ts'
+import { pixelStorage } from '../pixel.ts'
+import { short } from './shared/words.ts'
+
+/**
+ * Decoders stretch gray of 9 to 15 bits to 16 bits, and turn it round when 0 is white. Get the
+ * numbers of the file back. `white` is the largest one.
+ */
+export function storedGray(tile: Tile, white: number | undefined, inverted: boolean): Tile {
+  const { data } = tile
+  if (!(data instanceof Uint8Array || data instanceof Uint16Array)) return tile
+  const largest = data instanceof Uint8Array ? 255 : 65535
+  const factor = (white ?? largest) / largest
+  for (let i = 0; i < data.length; i++) {
+    const value = data[i] ?? 0
+    data[i] = Math.round((inverted ? largest - value : value) * factor)
+  }
+  return tile
+}
+
+/**
+ * Decoders give colors for gray AVIF and for some gray JPEG XL files. Take one of the three equal
+ * channels, as the numbers of the file.
+ */
+export function grayDecoder(
+  decoder: ImageDecoder,
+  { bitDepth = 8, sampleFormat }: Pick<ImageMetadata, 'bitDepth' | 'sampleFormat'>,
+): ImageDecoder {
+  const { width, height, capabilities, storage, colorSemantics } = decoder
+  const { channels, bytesPerSample } = pixelStorage(decoder.pixelFormat)
+  const pixelBytes = channels * bytesPerSample
+  const float = sampleFormat === 'floating-point'
+  const pixelFormat = float ? 'grayf32' : bitDepth > 8 ? 'gray16' : 'gray8'
+  const size = pixelStorage(pixelFormat).bytesPerSample
+  const white = float ? 1 : 2 ** bitDepth - 1
+  return {
+    width,
+    height,
+    capabilities,
+    pixelFormat,
+    ...(storage ? { storage } : {}),
+    ...(colorSemantics ? { colorSemantics: { ...colorSemantics, family: 'gray' } } : {}),
+    async *decode(request) {
+      for await (const { data, stride, release, ...block } of decoder.decode(request)) {
+        const { width, height } = block
+        const from = new DataView(data.buffer, data.byteOffset, data.byteLength)
+        const gray = new Uint8Array(size * width * height)
+        const to = new DataView(gray.buffer)
+        for (let y = 0, i = 0; y < height; y++)
+          for (let x = 0; x < width; x++, i += size) {
+            const at = y * stride + x * pixelBytes
+            const value =
+              (bytesPerSample === 4
+                ? from.getFloat32(at)
+                : bytesPerSample === 1
+                  ? from.getUint8(at) / 255
+                  : from.getUint16(at) / 65535) * white
+            if (float) to.setFloat32(i, value)
+            else {
+              const number = Math.max(0, Math.min(white, Math.round(value)))
+              if (size === 1) gray[i] = number
+              else to.setUint16(i, number)
+            }
+          }
+        release?.()
+        yield { ...block, stride: size * width, format: pixelFormat, data: gray }
+      }
+    },
+  }
+}
+
+/** A gray file keeps its numbers. Only pictures use the curve that it states. */
+export function grayDisplay(
+  { expandedGrayMax: white = 255, colorSemantics, pixelFormat }: ImageDecoder,
+  { colorProfile }: ImageMetadata,
+) {
+  const notes: string[] = []
+  if (white < 255)
+    notes.push(
+      `The file stores numbers from 0 to ${white}. They were multiplied by ${short(255 / white)}, so white is 255.`,
+    )
+  const transfer = colorSemantics?.transfer
+  const gamma =
+    transfer?.kind === 'linear' ||
+    (colorProfile?.kind === 'nclx' && colorProfile.transferCharacteristics === 8)
+      ? 1
+      : transfer?.kind === 'gamma'
+        ? transfer.exponent
+        : undefined
+  if (!gamma || isSrgbGamma(1 / gamma)) return { notes }
+  notes.push(
+    `Measurements use the stored samples. Pictures apply the file's gamma of ${short(gamma)}.`,
+  )
+  const last = pixelFormat === 'gray8' ? 255 : 65535
+  const grayCurve = Uint8Array.from({ length: last + 1 }, (_, i) =>
+    Math.round(255 * linearToSrgb((i / last) ** gamma)),
+  )
+  return { notes, grayCurve }
+}
