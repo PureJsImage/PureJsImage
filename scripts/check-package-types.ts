@@ -1415,7 +1415,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
         types: ['node'],
         typeRoots: [join(repositoryRoot, 'node_modules/@types')],
       },
-      include: ['measurement/*.ts'],
+      include: ['measurement/*.ts', 'one-import.ts'],
     }),
   )
   for (const project of [

@@ -2,11 +2,18 @@ import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { EntrySink } from './entries.ts'
 import { checkEntryName } from './entry-name.ts'
 
+// A Node project without the DOM library can use a path but has no directory handle type.
+export type DirectoryHandle = typeof globalThis extends {
+  FileSystemDirectoryHandle: { prototype: infer Handle }
+}
+  ? Handle
+  : never
+
 /**
  * An empty folder that a person chose in a browser, or one of the private storage of a site. After a
  * failure the folder is empty again.
  */
-export function directoryEntries(root: FileSystemDirectoryHandle): EntrySink {
+export function directoryEntries(root: DirectoryHandle): EntrySink {
   let last: Promise<unknown> = Promise.resolve()
   let started = false
   let over = false
