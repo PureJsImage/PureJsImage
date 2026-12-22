@@ -15,6 +15,30 @@ export function pair(value: string, label: string) {
   return [a, b] as const
 }
 
+export function regionArgument(value: string) {
+  const [x, y, width, height, ...rest] = value.split(',').map((n) => indexArgument(n, '--region'))
+  if (x === undefined || y === undefined || !width || !height || rest.length)
+    throw invalidInput('Use --region X,Y,WIDTH,HEIGHT')
+  return { x, y, width, height }
+}
+
+export function atArgument(values: readonly string[]) {
+  const entries = new Map<string, number>()
+  for (const value of values) {
+    const [axis, index, ...rest] = value.split('=')
+    if (
+      !axis ||
+      index === undefined ||
+      entries.has(axis) ||
+      rest.length ||
+      !/^[a-z][a-z0-9-]{0,63}$/iu.test(axis)
+    )
+      throw invalidInput('Use --at AXIS=INDEX once per fixed axis')
+    entries.set(axis, indexArgument(index, '--at'))
+  }
+  return Object.fromEntries(entries)
+}
+
 export function inputArgument(positional: string | undefined, input: string | undefined) {
   if ((!input && !positional) || (input !== undefined && positional !== undefined))
     throw invalidInput('Supply one input, either FILE or --input FILE')

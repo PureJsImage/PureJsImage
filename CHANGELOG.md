@@ -9,6 +9,11 @@ All notable changes to PureJsImage are documented in this file.
 - Inspect files, companion pairs and Zarr directories with `purejsimage inspect FILE`.
   Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
   with local paths. Explicit measurement commands keep their existing JSON.
+- Convert a photo with one flat recipe: `convert(file, { format: 'webp', width: 1024 })` from
+  `purejsimage/convert`, or `purejsimage convert INPUT OUTPUT`. `accept` picks the format from the
+  pixels, `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no
+  longer holds. `convertMany` makes several files from one decode. Files with measured values are
+  not converted yet. See the [convert guide](docs/convert.md).
 - Find, measure and draw objects in any file that `inspect` opens with `open`
   from `purejsimage/blocks` or `purejsimage/blocks/node`. Chain `region`, `gray`,
   `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
@@ -30,6 +35,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Opening an existing `FileSource` no longer copies each block that it reads.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.

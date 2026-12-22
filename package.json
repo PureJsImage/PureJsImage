@@ -1192,6 +1192,11 @@
       "import": "./dist/inspect/node.js",
       "default": "./dist/inspect/node.js"
     },
+    "./convert": {
+      "types": "./dist/convert/node.d.ts",
+      "node": "./dist/convert/node.js",
+      "default": "./dist/convert/index.js"
+    },
     "./blocks": {
       "types": "./dist/blocks/index.d.ts",
       "import": "./dist/blocks/index.js",

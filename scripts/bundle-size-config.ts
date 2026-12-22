@@ -353,6 +353,14 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     sourceEntries: ['./src/analysis/index.ts'],
   }),
   sourceTarget({
+    id: 'convert',
+    implementation: 'package-core',
+    name: 'Convert API initial chunk',
+    packageExport: 'purejsimage/convert',
+    sourceEntries: ['./src/convert/index.ts'],
+    splitOutput: 'entry',
+  }),
+  sourceTarget({
     id: 'blocks',
     implementation: 'package-core',
     name: 'Blocks API initial chunk',
