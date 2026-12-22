@@ -42,6 +42,12 @@ const createNodeCompanionResolver = async (
   const { basename, dirname, join } = await import('node:path')
   const directory = dirname(primaryPath)
   return Object.freeze({
+    async folders(path: string) {
+      const { readdir } = await import('node:fs/promises')
+      const inner = path ? join(directory, normalizeScientificRelativeName(path)) : directory
+      const entries = await readdir(inner, { withFileTypes: true })
+      return entries.flatMap((entry) => (entry.isDirectory() ? [entry.name] : [])).sort()
+    },
     async resolve(request: Readonly<ScientificCompanionRequest>) {
       const requested = request.kind === 'relative-name' ? request.name : request.relativeName
       if (requested === undefined) {

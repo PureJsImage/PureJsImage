@@ -1,4 +1,5 @@
 import type {
+  ScientificAxisDescriptor,
   ScientificComponentDescriptor,
   ScientificCoordinateReferenceSystem,
 } from '../scientific/dataset.ts'
@@ -12,6 +13,25 @@ export const storedUnit = (
 ): Pick<ScientificComponentDescriptor, 'unit' | 'conversion'> => {
   const named = unit ? { unit } : {}
   return scale === 1 && offset === 0 ? named : { conversion: { scale, offset, ...named } }
+}
+
+/** What the values of a coordinate vector mean, by its CF attributes. */
+export const cfAxisMeaning = (
+  unit: string | undefined,
+  standard: string | undefined,
+  axis: string | undefined,
+): Pick<ScientificAxisDescriptor, 'kind' | 'direction'> => {
+  const kind = axis?.toUpperCase()
+  if (kind === 'T' || standard === 'time' || unit?.includes(' since ')) return { kind: 'time' }
+  // Units decide first. Some producers label both vectors longitude.
+  const angle = /^degrees?_?(north|east|n|e)$/iu.exec(unit ?? '')?.[1]?.[0]?.toLowerCase()
+  const towards = (letter: string, names: RegExp, role: string) =>
+    angle === letter || (!angle && (names.test(standard ?? '') || kind === role))
+  if (towards('n', /^(?:grid_)?latitude$|^projection_y/u, 'Y'))
+    return { kind: 'space', direction: 'north' }
+  if (towards('e', /^(?:grid_)?longitude$|^projection_x/u, 'X'))
+    return { kind: 'space', direction: 'east' }
+  return { kind: kind === 'X' || kind === 'Y' || kind === 'Z' ? 'space' : 'other' }
 }
 
 const mapping = (

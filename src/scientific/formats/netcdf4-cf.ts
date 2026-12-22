@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { cfAxisMeaning } from '../../netcdf/cf.ts'
 import { declaredSampleType, unsignedNumber } from '../../netcdf/samples.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
@@ -224,22 +225,10 @@ export const netcdf4CoordinateAxis = async (
   const name = path.slice(path.lastIndexOf('/') + 1)
   const unit = text(attrs, 'units')
   const standard = text(attrs, 'standard_name')
-  const kind = text(attrs, 'axis')?.toUpperCase()
-  const temporal = kind === 'T' || standard === 'time' || unit?.includes(' since ')
-  // Units decide first. Some producers label both vectors longitude.
-  const angle = /^degrees?_?(north|east|n|e)$/iu.exec(unit ?? '')?.[1]?.[0]?.toLowerCase()
-  const north =
-    angle === 'n' ||
-    (!angle && (/^(?:grid_)?latitude$|^projection_y/u.test(standard ?? '') || kind === 'Y'))
-  const east =
-    angle === 'e' ||
-    (!angle && (/^(?:grid_)?longitude$|^projection_x/u.test(standard ?? '') || kind === 'X'))
-  const spatial = north || east || kind === 'X' || kind === 'Y' || kind === 'Z'
   return {
     ...axis,
     name,
-    kind: temporal ? 'time' : spatial ? 'space' : 'other',
-    ...(!temporal && (north || east) ? { direction: north ? 'north' : 'east' } : {}),
+    ...cfAxisMeaning(unit, standard, text(attrs, 'axis')),
     ...(unit ? { unit } : {}),
     coordinates: regular ? { type: 'linear', origin, step } : { type: 'lookup', values },
     calibration: { kind: 'embedded', resourceId, locator: path },

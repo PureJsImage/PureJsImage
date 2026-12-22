@@ -63,6 +63,22 @@ export interface ScientificCompanionResolver {
   ): Promise<ScientificResource | undefined>
   /** Readers use this to tell an unwritten chunk from a missing one. Leave it out for `data`. */
   storeContent?(): Promise<ScientificStoreContent>
+  /**
+   * Names of the folders directly inside a folder of the store, sorted. An empty path is the folder
+   * of the primary. Leave it out when the store cannot be listed, as over HTTP.
+   */
+  folders?(path: string, options?: Readonly<AbortOptions>): Promise<readonly string[]>
+}
+
+/** The folders directly inside `path`, among the names of a supplied set of files. */
+export const foldersIn = (names: Iterable<string>, path: string): readonly string[] => {
+  const prefix = path ? `${path}/` : ''
+  const found = new Set<string>()
+  for (const name of names) {
+    const end = name.startsWith(prefix) ? name.indexOf('/', prefix.length) : -1
+    if (end > prefix.length) found.add(name.slice(prefix.length, end))
+  }
+  return [...found].sort(compareText)
 }
 
 /** Judge a store by the names of the objects that were found beside its metadata. */
@@ -600,6 +616,7 @@ const boundCompanions = (
   if (resolver === undefined) return undefined
   return Object.freeze({
     storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
+    ...(resolver.folders && { folders: resolver.folders.bind(resolver) }),
     async resolve(
       request: Readonly<ScientificCompanionRequest>,
       options: Readonly<AbortOptions> = {},
