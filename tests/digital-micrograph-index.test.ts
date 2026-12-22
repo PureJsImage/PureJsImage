@@ -1216,7 +1216,7 @@ describe('DigitalMicrograph scientific reader', () => {
     }
   })
 
-  it('maps fixture-proven packed BGRA to RGBA and preserves neutral 4D axis order', async () => {
+  it('maps packed BGR to RGB without the padding byte and preserves neutral 4D axis order', async () => {
     const byteOrder = 'little-endian' as const
     const packedDocument = await digitalMicrographReader.open({
       primary: {
@@ -1232,7 +1232,7 @@ describe('DigitalMicrograph scientific reader', () => {
                   dataType: 23,
                   dimensions: [2, 1],
                   type: 'int32',
-                  values: [0x0401_0203, 0x0805_0607],
+                  values: [0x0001_0203, 0x0005_0607],
                 },
               ],
               byteOrder,
@@ -1246,7 +1246,9 @@ describe('DigitalMicrograph scientific reader', () => {
     for await (const block of packed.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
       packedBlocks.push(...block.data)
     }
-    expect(packedBlocks).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    // Read as alpha, the zero padding byte would hide the whole picture.
+    expect(packed.descriptor.components.map(({ kind }) => kind)).toEqual(['red', 'green', 'blue'])
+    expect(packedBlocks).toEqual([1, 2, 3, 5, 6, 7])
 
     const values = Array.from({ length: 16 }, (_value, index) => index + 1)
     const source = new TrackingSource(

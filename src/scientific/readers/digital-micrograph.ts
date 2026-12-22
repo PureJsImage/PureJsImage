@@ -122,6 +122,8 @@ interface DigitalMicrographImageLayout {
   readonly dataType: number
   readonly sampleType: RasterSampleType
   readonly components: readonly ScientificComponentDescriptor[]
+  /** Stored bytes. Packed color holds one byte more than its three components. */
+  readonly pixelBytes: number
   readonly data: DigitalMicrographValueNode
   readonly axes: readonly ScientificAxisDescriptor[]
   readonly storageAxisIds: readonly string[]
@@ -671,11 +673,11 @@ const imageLayouts = (
             Object.freeze({ id: 'imaginary', name: 'Imaginary', kind: 'other' as const }),
           ])
         : storage.channels === 4
-          ? Object.freeze([
+          ? // The fourth byte is padding. It was zero in all 59 pictures checked.
+            Object.freeze([
               Object.freeze({ id: 'red', name: 'Red', kind: 'red' as const }),
               Object.freeze({ id: 'green', name: 'Green', kind: 'green' as const }),
               Object.freeze({ id: 'blue', name: 'Blue', kind: 'blue' as const }),
-              Object.freeze({ id: 'alpha', name: 'Alpha', kind: 'alpha' as const }),
             ])
           : Object.freeze([
               Object.freeze({
@@ -724,6 +726,7 @@ const imageLayouts = (
         dataType: rawDataType,
         sampleType: storage.sampleType,
         components,
+        pixelBytes: rasterSampleBytes(storage.sampleType) * storage.channels,
         data,
         axes: Object.freeze(axes),
         storageAxisIds: Object.freeze(mapping.storageRoles.map(({ id }) => id)),
@@ -875,9 +878,8 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
         `DigitalMicrograph currently displays only ${horizontalAxis}/${verticalAxis} planes`,
       )
     }
-    const bytesPerSample = rasterSampleBytes(this.#layout.sampleType)
+    const { pixelBytes } = this.#layout
     const channels = this.#layout.components.length
-    const pixelBytes = bytesPerSample * channels
     const regionBytes = checkedProduct(
       [normalized.width, normalized.height, pixelBytes],
       'selected-region byte count',
@@ -930,14 +932,12 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
           batchRow * storageRowBytes + selectedRowBytes,
         )
         let data: Uint8Array
-        if (channels === 4) {
-          data = new Uint8Array(sourceRow.byteLength)
-          for (let pixel = 0; pixel < normalized.width; pixel += 1) {
-            const offset = pixel * 4
-            data[offset] = sourceRow[offset + 2] ?? 0
-            data[offset + 1] = sourceRow[offset + 1] ?? 0
-            data[offset + 2] = sourceRow[offset] ?? 0
-            data[offset + 3] = sourceRow[offset + 3] ?? 0
+        if (channels === 3) {
+          data = new Uint8Array(normalized.width * 3)
+          for (let from = 0, to = 0; to < data.length; from += 4) {
+            data[to++] = sourceRow[from + 2] ?? 0
+            data[to++] = sourceRow[from + 1] ?? 0
+            data[to++] = sourceRow[from] ?? 0
           }
         } else {
           data = this.#canonicalSamples(sourceRow)
@@ -947,7 +947,7 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
           y: normalized.y + row + batchRow,
           width: normalized.width,
           height: 1,
-          stride: selectedRowBytes,
+          stride: data.byteLength,
           format: Object.freeze({
             sampleType: this.#layout.sampleType,
             channels,
