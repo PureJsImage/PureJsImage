@@ -437,3 +437,18 @@ describe('SRTM HGT geo reader', () => {
     }).rejects.toThrow('maxRegionBytes')
   })
 })
+
+it('looks for an ASCII grid within the default limit of a probe', async () => {
+  const source = new MemorySource(new Uint8Array(100_000).fill(32))
+  let longest = 0
+  const counted = {
+    size: source.size,
+    read(offset: number, length: number) {
+      longest = Math.max(longest, length)
+      return source.read(offset, length)
+    },
+  }
+  const primary = { id: 'map', name: 'map.tif', source: counted }
+  expect(await esriAsciiGridReader.probe(context(primary))).toMatchObject({ confidence: 0 })
+  expect(longest).toBeLessThanOrEqual(16_384)
+})
