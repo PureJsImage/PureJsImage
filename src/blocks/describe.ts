@@ -1,5 +1,5 @@
 import type { ImageKind } from '../engine/types.ts'
-import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
+import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import type { BlockDefinition, Parameter } from './block.ts'
 import { blocks as builtIn } from './check.ts'
 import { customDefinition } from './custom/block.ts'
