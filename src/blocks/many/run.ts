@@ -23,7 +23,8 @@ import { runTogether } from '../session.ts'
 import { planeChoice, type SourceOptions, usesCodec } from '../source.ts'
 import type { Input } from '../sources.ts'
 import { Table } from '../table.ts'
-import { type ManyFailure, ManyTable, type Part } from './table.ts'
+import type { Folder } from './group.ts'
+import { type ManyFailure, type ManySkipped, ManyTable, type Part } from './table.ts'
 
 /** A file. Bytes have no name of their own, so give them one. */
 export type ManyInput<Source> =
@@ -43,6 +44,8 @@ export interface ManyOptions<Source> extends Omit<RunOptions<Source>, 'name'> {
 export interface ManyFile {
   readonly file: string
   readonly resolve: Input['resolve']
+  /** Nothing says that this file of a folder is an image. It is left out when it does not open. */
+  readonly other?: boolean
 }
 
 /** What differs between Node.js and browsers. */
@@ -55,10 +58,7 @@ export interface ManyPlatform<Source> {
   readonly resolve: (input: Source | URL, options: SelectionOptions) => ReturnType<Input['resolve']>
   readonly platform: Input['platform']
   /** The images of a folder, or nothing when the input is no folder. */
-  readonly folder?: (
-    input: Source | URL,
-    options: SelectionOptions,
-  ) => Promise<readonly ManyFile[] | undefined>
+  readonly folder?: (input: Source | URL, options: SelectionOptions) => Promise<Folder | undefined>
 }
 
 const isNamed = <Source>(
@@ -75,24 +75,26 @@ const isList = <Source>(
   Symbol.iterator in value &&
   !ArrayBuffer.isView(value)
 
+/** The path that a browser gives to a file when a person chooses a whole folder. */
+const folderPath = (value: unknown) =>
+  value instanceof File && 'webkitRelativePath' in value ? String(value.webkitRelativePath) : ''
+
 function nameOf(value: unknown, index: number): string {
   if (typeof value === 'string') return value
   // The query of a URL can hold a key.
   if (value instanceof URL) return `${value.origin}${value.pathname}`
-  if (value instanceof Blob && 'name' in value && typeof value.name === 'string') {
-    const path = 'webkitRelativePath' in value ? value.webkitRelativePath : ''
-    return typeof path === 'string' && path ? path : value.name
-  }
+  if (value instanceof File) return folderPath(value) || value.name
   return `image ${index + 1}`
 }
 
 /** Two files can have the same name in different folders. */
 function apart(files: readonly ManyFile[]): readonly ManyFile[] {
   const seen = new Map<string, number>()
-  return files.map(({ file, resolve }) => {
+  return files.map((item) => {
+    const { file } = item
     const times = (seen.get(file) ?? 0) + 1
     seen.set(file, times)
-    return { file: times > 1 ? `${file} (${times})` : file, resolve }
+    return times > 1 ? { ...item, file: `${file} (${times})` } : item
   })
 }
 
@@ -182,13 +184,15 @@ export async function runMany<Source>(
   const program = programOf(selected, checked.steps)
   const plane = planeChoice(select).select
 
-  const inside = isList(input)
-    ? undefined
-    : isNamed(first)
-      ? undefined
-      : await folder?.(first, plane)
+  const chosen = list.flatMap((item) => (item instanceof File && folderPath(item) ? [item] : []))
+  const inside =
+    chosen.length === list.length
+      ? await (await import('./group.ts')).grouped(chosen, plane)
+      : isList(input) || isNamed(first)
+        ? undefined
+        : await folder?.(first, plane)
   const files = apart(
-    inside ??
+    inside?.files ??
       list.map((item, index) => {
         const { name, input } = isNamed(item) ? item : { name: nameOf(item, index), input: item }
         return {
@@ -201,7 +205,9 @@ export async function runMany<Source>(
 
   const limit = inspectionLimits(select.limits).maxWorkingBytes
   const parts: Part[] = []
-  const failed: ManyFailure[] = []
+  const failed: ManyFailure[] = [...(inside?.failed ?? [])]
+  const skipped: ManySkipped[] = [...(inside?.skipped ?? [])]
+  let measured = failed.length
   const units = new Map<string, string | undefined>()
   let bytes = 0
 
@@ -264,13 +270,18 @@ export async function runMany<Source>(
           }
       })
     } catch (error) {
+      if (item.other && error instanceof InspectionError) {
+        skipped.push({ file, reason: 'no-image' })
+        continue
+      }
       fail(error)
     }
+    measured++
     if (bytes > limit)
       throw limitExceeded(
         `The table is larger than ${limit} bytes after "${file}". Run fewer files at once, or raise maxWorkingBytes in "limits".`,
       )
   }
   const named = each === undefined || isList(input) || inside !== undefined
-  return new ManyTable(parts, failed, { files: files.length, named, each })
+  return new ManyTable(parts, { failed, skipped, files: measured, named, each })
 }

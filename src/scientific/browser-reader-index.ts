@@ -157,6 +157,10 @@ export const selectScientificBrowserReaders = <Entry extends ReaderIndexEntry>(
 export const candidateReaders = (hints: Readonly<ScientificBrowserReaderHints>) =>
   selectScientificBrowserReaders(readerIndex, hints)
 
+/** The file name endings of all readers. */
+export const readerExtensions = (): ReadonlySet<string> =>
+  new Set(readerIndex.flatMap(({ extensions }) => extensions))
+
 const isScientificReader = (value: unknown): value is ScientificReader =>
   value !== null &&
   typeof value === 'object' &&

@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runMany as runInBrowser } from '../src/blocks/index.ts'
@@ -59,6 +59,61 @@ describe('runMany', () => {
     )
     expect(table.toCSV().split('\r\n')[1]).toMatch(/^000\.pgm,1,/u)
     expect(table.toJSON()).toMatchObject({ exact: true, failed: table.failed })
+  })
+
+  it('skips the other files of a folder, and none that was named by hand', async () => {
+    const mixed = join(folder, '..', `${basename(folder)}-mixed`)
+    const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0, 16)
+    const contents = {
+      'a.pgm': squares(1),
+      'broken.jpg': 'no picture',
+      'cut.jpg': jpeg,
+      'notes.txt': 'Plate 7, 20 degrees',
+      'sub/run.py': 'print(1)',
+      'sub/unknown.tif': 'no picture',
+    }
+    const names = Object.keys(contents)
+    try {
+      await mkdir(join(mixed, 'sub'), { recursive: true })
+      await Promise.all(
+        Object.entries(contents).map(([name, data]) => writeFile(join(mixed, name), data)),
+      )
+      await symlink(join(mixed, 'a.pgm'), join(mixed, 'link.pgm'))
+      const table = await runMany(mixed, program)
+      const failed = ['broken.jpg', 'cut.jpg', 'sub/unknown.tif']
+      expect(table.failed.map(({ file }) => file)).toEqual(failed)
+      expect(table.results.map(({ file }) => file)).toEqual(['a.pgm'])
+      const others = [
+        { file: 'notes.txt', reason: 'no-image' },
+        { file: 'sub/run.py', reason: 'no-image' },
+      ]
+      expect(table.skipped).toEqual([{ file: 'link.pgm', reason: 'symlink' }, ...others])
+      expect(table.report).toMatch(/^4 files: 1 read, 3 failed\. 2 rows\.\n/u)
+      expect(table.report).toContain(
+        '3 other files were skipped: link.pgm (symlink); notes.txt; sub/run.py.',
+      )
+
+      // A page gives the files of a chosen folder with their paths.
+      const files = Object.entries(contents).map(([name, data]) => {
+        const file = new File([data], basename(name))
+        return Object.defineProperty(file, 'webkitRelativePath', { value: `plate/${name}` })
+      })
+      const chosen = await runInBrowser(files, program)
+      expect(chosen.failed.map(({ file }) => file)).toEqual(failed.map((name) => `plate/${name}`))
+      expect(chosen.skipped.map(({ file }) => file)).toEqual([
+        'plate/notes.txt',
+        'plate/sub/run.py',
+      ])
+
+      const byHand = await runMany(
+        names.map((name) => join(mixed, name)),
+        program,
+      )
+      expect(byHand.skipped).toEqual([])
+      expect(byHand.failed).toHaveLength(5)
+    } finally {
+      await rm(mixed, { recursive: true, force: true })
+    }
   })
 
   it('gives the same rows from a list, from a chain and from browser files', async () => {
