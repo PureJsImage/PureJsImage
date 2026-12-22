@@ -23,6 +23,13 @@ for (let i = Number(from); i < Math.min(test.length, Number(to)); i++) {
           error = Math.max(error, Math.hypot(u - p.x, v - p.y))
         }
     } else if (back) error = Infinity
+    let labelled = 0
+    if (r.answer === 'yes' && pair.box)
+      for (const region of r.regions) {
+        const width = Math.min(region.x + region.width, box[2]) - Math.max(region.x, box[0])
+        const height = Math.min(region.y + region.height, box[3]) - Math.max(region.y, box[1])
+        labelled += Math.max(0, width) * Math.max(0, height)
+      }
     console.log(
       i,
       name,
@@ -31,6 +38,8 @@ for (let i = Number(from); i < Math.min(test.length, Number(to)); i++) {
       error.toFixed(2),
       Math.round(performance.now() - start),
       r.answer === 'yes' ? r.share.toFixed(3) : '-',
+      r.answer === 'yes' ? r.kind : '-',
+      pair.box ? (labelled / ((box[2] - box[0]) * (box[3] - box[1]))).toFixed(3) : '-',
     )
   }
   for (let j = 0; j < Number(negatives); j++) {

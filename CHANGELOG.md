@@ -4,6 +4,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- [Locate](docs/locate.md) finds one picture in another. Compare can line up pictures, skip regions, allow small differences and report CIEDE2000 for RGB.
+
 ### Changed
 
 - `inspect`, `convert` and `openImage` say what a file is when it is no image: empty, a Git LFS
