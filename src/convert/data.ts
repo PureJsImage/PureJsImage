@@ -54,6 +54,8 @@ export interface DataRequest extends AbortOptions {
   readonly show: 'stored' | 'range'
   /** What the choice of an image leaves out. Put these before the changes of the engine. */
   readonly changes: readonly Change[]
+  /** What the choice of an image decided. */
+  readonly note?: string
   readonly platform: ConvertPlatform
   readonly codecs: readonly ImageCodec[]
   /** Write the file here and return no bytes. */
@@ -426,6 +428,7 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
         quality === undefined ? '' : `, quality ${quality}`
       }${lossless ? ', lossless' : ''}.`,
       sourceLine(job),
+      ...(request.note ? [request.note] : []),
       ...changes.map(({ message }) => message),
       ...answer.notes,
     ].join('\n'),

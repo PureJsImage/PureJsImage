@@ -116,6 +116,9 @@ export async function arrayAxes(
   return xyAxes(descriptor) ? undefined : (await import('./planes.ts')).flatAxes(descriptor, at)
 }
 
+export const rowsByColumns = ([across, down]: readonly [string, string]) =>
+  `The file does not say which axis runs across. The array is read as rows by columns: "${across}" runs across and "${down}" runs down.`
+
 export async function describeDataset(
   descriptor: Descriptor,
   index: number,

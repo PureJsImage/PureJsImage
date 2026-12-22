@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
-import { xyAxes } from '../inspect/describe-dataset.ts'
+import { rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import {
   type Axis,
@@ -215,7 +215,12 @@ export async function chooseImage(
   session: Session,
   recipe: ConvertRecipe,
   options: AbortOptions,
-): Promise<{ readonly recipe: ConvertRecipe; readonly changes: readonly Change[] }> {
+): Promise<{
+  readonly recipe: ConvertRecipe
+  readonly changes: readonly Change[]
+  /** What was decided about the axes. */
+  readonly note?: string
+}> {
   const { opened } = session
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document) {
@@ -326,5 +331,9 @@ export async function chooseImage(
       ),
     )
   }
-  return { recipe: finished, changes }
+  const found =
+    !recipe.axes && !xyAxes(image.descriptor) && isFlat(image.axes, recipe.at)
+      ? { note: rowsByColumns(plane.axes) }
+      : {}
+  return { recipe: finished, changes, ...found }
 }

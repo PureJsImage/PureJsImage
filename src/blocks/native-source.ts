@@ -1,6 +1,6 @@
 import type { Area, Place } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
-import { arrayAxes, xyAxes } from '../inspect/describe-dataset.ts'
+import { arrayAxes, rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { rasterSampleBytes } from '../raster.ts'
@@ -291,14 +291,7 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
-  if (shown && String(shown) === String(array))
-    step = {
-      ...step,
-      notes: [
-        ...step.notes,
-        `The file does not say which axis runs across. The array is read as rows by columns: "${shown[0]}" runs across and "${shown[1]}" runs down.`,
-      ],
-    }
+  if (array && !choice.axes) step = { ...step, notes: [...step.notes, rowsByColumns(array)] }
   const open = request.fixedIndices.flatMap(({ axisId }, i) => {
     const key = selection.fixed[i]?.axis ?? axisId
     const { length } = axis(axisId)
