@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
+import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   defineBlock,
@@ -231,6 +232,19 @@ describe('look', () => {
       expect(area.x + area.width).toBeLessThanOrEqual(width)
       expect(area.y + area.height).toBeLessThanOrEqual(height)
     }
+  })
+
+  it('carries its program, also with letters outside ASCII', async () => {
+    const { bytes, program, size } = await objects().as('Zellkerne µ').look()
+    const chunks = Buffer.from(bytes)
+    const start = chunks.indexOf('iTXtpurejsimage-program') + 4
+    const text = chunks.subarray(start, start + chunks.readUInt32BE(start - 8))
+    expect(JSON.parse(text.toString().replace(/^purejsimage-program\0{5}/u, ''))).toEqual(program)
+    expect(size).toBe(bytes.length)
+    // A strict reader checks every chunk.
+    const { info } = await sharp(bytes, { failOn: 'warning' }).toBuffer({ resolveWithObject: true })
+    expect(info.format).toBe('png')
+    expect(PNG.sync.read(chunks).width).toBe(info.width)
   })
 
   it('shows one step or one part without making it smaller, with the same report', async () => {

@@ -58,7 +58,10 @@ export interface Chain extends BlockMethods<Chain> {
   file(options: OutputOptions & SinkOptions): Promise<FileFacts>
   /** The exact samples of the last step in one typed array. */
   pixels(options?: ResultOptions): Promise<PixelsResult>
-  /** One PNG with a small picture of every step, or one step at full size. */
+  /**
+   * One PNG with a small picture of every step, or one step at full size. It carries the program as
+   * text.
+   */
   look(options?: LookOptions & ResultOptions): Promise<LookResult>
   /** The outputs of the program, or the ones given here, all from one read. */
   results(outputs?: Outputs, options?: ResultOptions): Promise<Readonly<Record<string, FileResult>>>
@@ -264,7 +267,10 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     const answer = await this.#ask({ steps, want: { kind: 'look', ...want, single } }, signal)
     const { value } = answer
     if (!('panels' in value)) throw invalidInput('This program gave no picture')
-    return { ...value, size: value.bytes.length, ...this.#facts(answer) }
+    const { withProgram } = await import('./results/look-program.ts')
+    const facts = this.#facts(answer)
+    const bytes = withProgram(value.bytes, facts.program)
+    return { ...value, bytes, size: bytes.length, ...facts }
   }
 
   #outputs(outputs: unknown = this.#state.outputs): Outputs {
