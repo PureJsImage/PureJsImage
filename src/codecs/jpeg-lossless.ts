@@ -16,7 +16,7 @@ export interface JpegLosslessDecodeLimits {
 }
 
 export interface JpegLosslessDecodeOptions {
-  readonly requiredSelection?: number
+  readonly requiredSelection?: number | readonly number[]
   readonly requiredPointTransform?: number
   readonly limits?: JpegLosslessDecodeLimits
   readonly onFrameHeader?: (header: JpegLosslessFrameHeader) => void
@@ -202,6 +202,8 @@ class LosslessBitReader {
 
   receiveAndExtend(length: number): number {
     if (length === 0) return 0
+    // ITU T.81 H.1.2.2 assigns category 16 a single difference with no extra bits.
+    if (length === 16) return 32768
     if (length > 16) throw invalidInput('JPEG lossless difference category is invalid')
     const value = this.readBits(length)
     const threshold = 1 << (length - 1)
@@ -436,7 +438,11 @@ export const decodeJpegLosslessFrame = (
         throw invalidInput('JPEG lossless scan spectral selection is invalid')
       }
       pointTransform = approximation & 15
-      if (options.requiredSelection !== undefined && selection !== options.requiredSelection) {
+      const required = options.requiredSelection
+      if (
+        required !== undefined &&
+        (typeof required === 'number' ? selection !== required : !required.includes(selection))
+      ) {
         throw unsupportedOperation(
           `JPEG lossless selection value ${selection} is unsupported for this transfer syntax`,
         )
