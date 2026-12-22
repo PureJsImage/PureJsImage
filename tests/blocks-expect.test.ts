@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
+import { openImage } from '../src/blocks/index.ts'
 import { fixture, pixels } from './helpers/second-image.ts'
 
 describe('expect', () => {
@@ -75,5 +76,17 @@ describe('expect', () => {
     expect(() => checkProgram([{ expect: { rows: { least: 1 } } }])).toThrow(
       'Set it to { "min": 40, "max": 80 } or to one of the two.',
     )
+  })
+
+  it('fails after a sink has received its file, as the description says', async () => {
+    const seen: string[] = []
+    const note = (what: string) => async () => void seen.push(what)
+    const sink = { write: note('write'), close: note('close'), abort: note('abort') }
+    const file = new File([await fixture('cells.tif')], 'cells.tif')
+    const checked = openImage(file)
+      .threshold({ above: 0 })
+      .expect({ marked: { max: 1 } })
+    await expect(checked.file({ sink })).rejects.toMatchObject({ code: 'EXPECT_FAILED' })
+    expect([...new Set(seen)]).toEqual(['write', 'close'])
   })
 })
