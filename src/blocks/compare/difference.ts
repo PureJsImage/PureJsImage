@@ -126,12 +126,12 @@ function similarity(
 }
 
 /**
- * For each pixel: the largest difference of its components, all of them together, how many they
- * are, and the mean similarity of its colors. The first is infinite when only one image has a
- * sample, and NaN when both miss the whole pixel. The similarity is NaN at the edge and near
- * missing samples.
+ * For each pixel: the largest difference of its components, their mean difference, and the mean
+ * similarity of its colors. The first is infinite when only one image has a sample, and NaN when
+ * both miss the whole pixel. The mean is over the components that both images have, and NaN when
+ * there is none. The similarity is NaN at the edge and near missing samples.
  */
-const channels = 4
+const channels = 3
 
 /** How each pixel differs, before anything is counted. */
 export function differenceImage(
@@ -144,6 +144,7 @@ export function differenceImage(
 ): EngineImage {
   const { width, height, place } = a
   const [first, second, sums, likeness] = [scratch(), scratch(), scratch(), scratch()]
+  const both = scratch()
   return ownImage(context, {
     key,
     width,
@@ -153,8 +154,8 @@ export function differenceImage(
     type: 'float64',
     kind: 'values',
     keep: false,
-    // Two windows, six sums and the similarity as float64, shared by two images.
-    scratch: 36,
+    // Two windows, six sums, the similarity and a count as float64, shared by two images.
+    scratch: 40,
     inputs: [a, b],
     values: [extentOf],
     needs: (area) => around(a, area, reach),
@@ -166,6 +167,7 @@ export function differenceImage(
       const { data } = output
       if (!(data instanceof Float64Array)) throw invalidInput('compare calculates in float64')
       const similar = likeness(columns * rows).fill(0)
+      const counts = both(columns * rows).fill(0)
       const work = sums(6 * columns * (rows + 2 * reach))
       const read = (tile: Tile, reading: Reading | undefined, buffer: typeof first): Window => {
         const { samples, ...window } = readWindow(tile, area, reading ?? any, reach, reach, buffer)
@@ -174,27 +176,36 @@ export function differenceImage(
       for (let c = 0; c < pair.a.length; c++) {
         const p = read(one, pair.a[c], first)
         const q = read(two, pair.b[c], second)
-        subtract(p, q, data, c === 0)
+        subtract(p, q, data, counts, c === 0)
         if (c < pair.colors) similarity(p, q, extent, work, similar)
       }
       for (let y = 0, i = 0; y < rows; y++) {
         const inside = top + y >= reach && top + y < height - reach
-        for (let x = 0; x < columns; x++, i++)
-          data[i * channels + 3] =
+        for (let x = 0; x < columns; x++, i++) {
+          const to = i * channels
+          data[to + 1] = (data[to + 1] ?? 0) / (counts[i] ?? 0)
+          data[to + 2] =
             inside && left + x >= reach && left + x < width - reach
               ? (similar[i] ?? 0) / pair.colors
               : Number.NaN
+        }
       }
       return output
     },
   })
 }
 
-/** Add the differences of one component to the first three channels. */
-function subtract(a: Window, b: Window, output: Float64Array, first: boolean) {
+/** Add the differences of one component to the largest one and to the sum of each pixel. */
+function subtract(
+  a: Window,
+  b: Window,
+  output: Float64Array,
+  counts: Float64Array,
+  first: boolean,
+) {
   const { width, height, stride, start } = a
-  for (let y = 0, to = 0; y < height; y++)
-    for (let x = 0, i = start + y * stride; x < width; x++, i++, to += channels) {
+  for (let y = 0, pixel = 0, to = 0; y < height; y++)
+    for (let x = 0, i = start + y * stride; x < width; x++, i++, pixel++, to += channels) {
       const p = a.samples[i] ?? 0
       const q = b.samples[i] ?? 0
       const apart = Math.abs(p - q)
@@ -206,6 +217,6 @@ function subtract(a: Window, b: Window, output: Float64Array, first: boolean) {
       const known = output[to] ?? 0
       if (Number.isNaN(known) || apart > known) output[to] = apart
       output[to + 1] = (output[to + 1] ?? 0) + apart
-      output[to + 2] = (output[to + 2] ?? 0) + 1
+      counts[pixel] = (counts[pixel] ?? 0) + 1
     }
 }

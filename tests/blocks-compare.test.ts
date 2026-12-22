@@ -36,14 +36,20 @@ describe('compare', () => {
     expect(same).toMatchObject([{ different: 0, mean: 0, largest: 0, similarity: 1 }])
   })
 
-  it('shows this image, the other one and the difference', async () => {
+  it('shows the other image, this one and the difference', async () => {
     const data = await fixture('page-after.png')
     const inputs = files({ b: await fixture('page-before.png') })
     const large = await pixels({ data, inputs, steps: [withFile()] })
     // Three images of 96 x 72 with 8 white pixels between them.
     expect([large.width, large.height, large.sampleType]).toEqual([304, 72, 'uint8'])
-    const { data: after } = await pixels({ data, steps: [] })
-    expect([...large.data.slice(0, 96 * 3)]).toEqual([...after.slice(0, 96 * 3)])
+    // The pixel at 12, 10 in both images, and in the one that changed the samples are inverted.
+    const [before, after] = [12, 104 + 12].map((x) => {
+      const from = (10 * large.width + x) * 3
+      return [...large.data.slice(from, from + 3)].map(Number)
+    })
+    const own = await pixels({ data, steps: [{ region: { x: 12, y: 10, width: 1, height: 1 } }] })
+    expect(after).toEqual([...own.data])
+    expect(before).toEqual(after?.map((sample) => 255 - sample))
     const at = [
       [12, 10],
       [90, 5],

@@ -107,9 +107,13 @@ def two_dates():
     before = {'before': 'before.tif'}
     difference = lambda **open_: [{'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', **open_}}}}}]
     a, b = common(scene('after'), scene('before')); c, d = common(scene('after', 1), scene('before', 1))
-    bright = between(b, 60)
+    bright = between(b, 60); apart = np.abs(a - b); assert not (apart == 0).any()
+    # Nearly everything changed, so the one changed rectangle is the whole image. Pixels that no date has count in neither row.
+    top, left = (int(v.min()) for v in np.nonzero(np.isfinite(a) | np.isfinite(b))); assert np.isnan(apart).any()
+    changed = [left, top, a.shape[1] - left, a.shape[0] - top, 1, np.nanmean(apart), np.nanmax(apart)]
     return [
         program('bright-before', {}, [{'mask': {'with': {'open': {'file': 'before'}, 'steps': [{'threshold': {'above': bright}}]}}}], np.where(b > bright, a, np.nan), before),
+        program('changed-dates', {}, [{'compare': {'with': {'open': {'file': 'before'}}}}], rows(['x', 'y', 'width', 'height', 'different', 'mean', 'largest'], [changed, changed]), before, value=1e-8),
         program('change', {}, difference(), a - b, before),
         program('change-half-size', {'level': 1}, difference(level=1), c - d, before),
         program('index', {}, [{'calculate': {'formula': '(image - before) / (image + before)', 'with': {'before': {'open': {'file': 'before'}}}}}], (a - b) / (a + b), before),

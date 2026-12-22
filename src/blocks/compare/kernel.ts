@@ -147,20 +147,20 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     image: apart,
     block: 256,
     bytes: changeBytes(apart),
-    begin: () => countChanges(apart),
+    begin: (_needs, grow) => countChanges(apart, grow),
   })
   const table = numbered
     ? objectsOf(context, key, a, b)
     : derived(context, `${key}:table`, [changes], ([made]) =>
-        changeTable(given(made, Changes), image, pair.a.length, a.layout, a.components[0]?.unit),
+        changeTable(given(made, Changes), a.layout, a.components[0]?.unit),
       )
   const scale = range
     ? derived(context, `${key}:scale`, [], () => new Scale(range, 1))
     : derived(context, `${key}:scale`, [rangeOf(context, a), changes], ([shown, made]) => {
         const [black = 0, white = 1] = given(shown, Float64Array)
-        const { largest, sum, different } = given(made, Changes)
+        const { largest, sum, different } = given(made, Changes).whole
         // One extreme pixel must not hide all others.
-        const usual = (3 * sum) / Math.max(1, different * pair.a.length)
+        const usual = (3 * sum) / Math.max(1, different)
         return new Scale([black, white], Math.min(largest, usual) || 1)
       })
   const drawn = ({ image, ...step }: Step) => ({

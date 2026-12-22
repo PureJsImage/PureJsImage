@@ -162,7 +162,7 @@ function mark(
   }
 }
 
-/** This image, the other one, and the difference as one color picture. */
+/** The other image, this one, and the difference as one color picture. */
 export function pictureOf(
   context: Context,
   key: string,
@@ -181,7 +181,7 @@ export function pictureOf(
     gray: scratch(),
   }
   const kind: ImageKind = full.kind
-  const drawn = [a, b, a]
+  const drawn = [b, a, a]
   /** Pixels of the images under a part of a panel. */
   const under = ({ x, y, width, height }: Area): Area => {
     const [left, top] = [x * factor, y * factor]
@@ -208,7 +208,7 @@ export function pictureOf(
     values: [scale],
     needs(area, input) {
       const parts = partsOf(area)
-        .filter((_, panel) => panel === input || panel === 2)
+        .filter((_, panel) => panel === 1 - input || panel === 2)
         .flatMap((part) => (part ? [under(part)] : []))
       const [first] = parts
       // Nothing of this image is visible here. One pixel of the same rows costs nothing more.
@@ -228,7 +228,7 @@ export function pictureOf(
       if (!(data instanceof Uint8Array)) throw invalidInput('compare draws bytes')
       data.fill(255)
       const row = area.width * 3
-      const tiles = [one, two, one]
+      const tiles = [two, one, one]
       for (const [panel, part] of partsOf(area).entries()) {
         const source = drawn[panel]
         const tile = tiles[panel]

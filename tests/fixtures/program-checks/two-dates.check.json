@@ -59,6 +59,22 @@
       "tolerance": { "value": 0, "mean": 2.4266e-8, "share": 0 }
     },
     {
+      "name": "changed-dates",
+      "rules": "programs",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
+      "steps": [{ "compare": { "with": { "open": { "file": "before" } } } }],
+      "expect": {
+        "rowCount": 2,
+        "columns": ["x", "y", "width", "height", "different", "mean", "largest"],
+        "rows": [
+          [0.0, 0.0, 131.0, 99.0, 1.0, 4523.16846572562, 16591.0],
+          [0.0, 0.0, 131.0, 99.0, 1.0, 4523.16846572562, 16591.0]
+        ]
+      },
+      "tolerance": { "value": 1e-8, "mean": 1e-8, "share": 0 }
+    },
+    {
       "name": "change",
       "rules": "programs",
       "open": {},
