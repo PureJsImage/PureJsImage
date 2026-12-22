@@ -1,7 +1,12 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedFormat } from '../../errors.ts'
-import { cfGridMappings as cfMappings, storedUnit } from '../../netcdf/cf.ts'
+import {
+  cfPixelToModel,
+  cfProjection,
+  cfGridMappings as cfMappings,
+  storedUnit,
+} from '../../netcdf/cf.ts'
 import {
   type NetCdfAttribute,
   type NetCdfClassicFile,
@@ -300,7 +305,13 @@ const spatialReference = (
   xCoordinate: NetCdfVariable,
   yCoordinate: NetCdfVariable,
   mappingVariable: NetCdfVariable | undefined,
-): { readonly reference: GeoSpatialReference; readonly diagnostics: readonly GeoDiagnostic[] } => {
+  x: { readonly origin: number; readonly step: number },
+  y: { readonly origin: number; readonly step: number },
+): {
+  readonly reference: GeoSpatialReference
+  readonly diagnostics: readonly GeoDiagnostic[]
+  readonly pixelToWorld: GeoAffineTransform
+} => {
   const mappingName =
     mappingVariable === undefined
       ? undefined
@@ -331,6 +342,15 @@ const spatialReference = (
         }),
       ]
     : []
+  const grid = cfPixelToModel(
+    [{ type: 'linear', ...x }, netCdfAttributeString(xCoordinate.attributes, 'units')],
+    [{ type: 'linear', ...y }, netCdfAttributeString(yCoordinate.attributes, 'units')],
+    cfProjection(
+      (name) => mappingVariable?.attributes.find((attribute) => attribute.name === name)?.values,
+    ),
+    { kind: coordinateType === 'projected' ? coordinateType : 'unknown' },
+    wkt,
+  )
   const evidenceMetadata = normalizeScientificMetadataObject({
     xCoordinate: xCoordinate.name,
     yCoordinate: yCoordinate.name,
@@ -349,6 +369,7 @@ const spatialReference = (
     ...(wkt !== undefined && /^\s*(?:PROJCRS|GEOGCRS|GEODCRS|COMPOUNDCRS|VERTCRS)\s*\[/iu.test(wkt)
       ? { wkt2: wkt }
       : {}),
+    ...(coordinateType === 'projected' && grid.unit ? { horizontalUnit: { name: grid.unit } } : {}),
     formalAxes: [],
     applicationAxes: {
       x: { name: netCdfAttributeString(xCoordinate.attributes, 'long_name') ?? xCoordinate.name },
@@ -380,7 +401,11 @@ const spatialReference = (
       ...diagnostics,
     ],
   })
-  return Object.freeze({ reference, diagnostics: Object.freeze(diagnostics) })
+  return Object.freeze({
+    reference,
+    diagnostics: Object.freeze(diagnostics),
+    pixelToWorld: grid.pixelToModel,
+  })
 }
 
 const calendarDiagnostic = (coordinate: NetCdfVariable): GeoDiagnostic | undefined => {
@@ -887,7 +912,7 @@ const createReaderDocument = async (
     }
     const mappingName = netCdfAttributeString(variable.attributes, 'grid_mapping')
     const mappingVariable = mappingName === undefined ? undefined : byName.get(mappingName)
-    const reference = spatialReference(xCoordinate, yCoordinate, mappingVariable)
+    const reference = spatialReference(xCoordinate, yCoordinate, mappingVariable, xAxis, yAxis)
     diagnostics.unshift(...reference.diagnostics)
     identifyScientificDataset(
       scientific,
@@ -917,20 +942,12 @@ const createReaderDocument = async (
       dataType: variable.sampleType,
       categorical: false,
     })
-    const affine: GeoAffineTransform = Object.freeze([
-      xAxis.step,
-      0,
-      xAxis.origin,
-      0,
-      yAxis.step,
-      yAxis.origin,
-    ])
     const dataset = createGeoDatasetFromScientific(scientific, {
       id: variable.name,
       title: netCdfAttributeString(variable.attributes, 'long_name') ?? variable.name,
       xAxisId: xDimension.name,
       yAxisId: yDimension.name,
-      pixelToWorld: affine,
+      pixelToWorld: reference.pixelToWorld,
       pixelRegistration: 'pixel-is-point',
       spatialReference: reference.reference,
       ...(noData === undefined ? {} : { noData: { kind: 'scalar', value: noData } }),

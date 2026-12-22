@@ -1,6 +1,12 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError } from '../../errors.ts'
-import { cfAxisMeaning, cfProjection, cfReferenceSystem, storedUnit } from '../../netcdf/cf.ts'
+import {
+  cfAxisMeaning,
+  cfPixelToModel,
+  cfProjection,
+  cfReferenceSystem,
+  storedUnit,
+} from '../../netcdf/cf.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import type { ZarrArrayMetadata, ZarrStore } from '../../zarr/core.ts'
 import type {
@@ -219,12 +225,14 @@ export const createZarrPlaces = (
         metadata,
       }
     const [column, row] = [x.coordinates, y.coordinates]
+    const grid =
+      column.type === 'linear' && row.type === 'linear'
+        ? cfPixelToModel([column, x.unit], [row, y.unit], projection, crs, wkt)
+        : undefined
     return {
       crs,
       pixelInterpretation: 'pixel-is-point',
-      ...(column.type === 'linear' && row.type === 'linear'
-        ? { pixelToModel: [column.step, 0, column.origin, 0, row.step, row.origin] as const }
-        : {}),
+      ...(grid ? { pixelToModel: grid.pixelToModel } : {}),
       metadata,
     }
   }
