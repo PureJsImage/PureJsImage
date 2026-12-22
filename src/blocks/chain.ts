@@ -12,6 +12,7 @@ import type {
   SinkOptions,
 } from '../programs/types.ts'
 import { blocks, builtIn, type CustomBlocks, checkProgram, type ProgramStep } from './check.ts'
+import { OpenChoiceError } from './choice.ts'
 import { customDefinition } from './custom/block.ts'
 import { type Block, type BlockArguments, type BlockParameters, checkKeys } from './definitions.ts'
 import type { Host } from './host.ts'
@@ -168,12 +169,23 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
 
   async #ask({ steps, want }: Asked, signal: AbortSignal | undefined): Promise<Answer> {
     const { host, inputs } = this.#state
-    return host.ask({
-      steps,
-      want,
-      ...(inputs ? { inputs } : {}),
-      ...(signal ? { signal } : {}),
-    })
+    return this.#suggest(
+      host.ask({
+        steps,
+        want,
+        ...(inputs ? { inputs } : {}),
+        ...(signal ? { signal } : {}),
+      }),
+    )
+  }
+
+  /** A choice that the file leaves open is suggested as this program with that choice. */
+  async #suggest<T>(work: Promise<T>): Promise<T> {
+    try {
+      return await work
+    } catch (error) {
+      throw error instanceof OpenChoiceError ? error.within(this.toJSON()) : error
+    }
   }
 
   #facts({ steps, exact, report, changes }: Answer, outputs?: Outputs): ResultFacts {
@@ -292,7 +304,7 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     })
     return planOf(
       wanted.map(([name]) => name),
-      await host.plan(requests),
+      await this.#suggest(host.plan(requests)),
     )
   }
 
@@ -303,6 +315,12 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
 
   async close(): Promise<void> {
     await this.#state.host.close()
+  }
+
+  /** Open the file, and return the chain without `then`, so that awaiting it ends here. */
+  protected async ready(): Promise<Chain> {
+    await this.#suggest(this.#state.host.open())
+    return createChain(this.#state)
   }
 }
 
@@ -361,16 +379,11 @@ function ready(steps: object): Chain {
 
 class Opened extends Steps implements Promise<Chain> {
   readonly [Symbol.toStringTag] = 'Opening'
-  #checked: Promise<Chain> | undefined
-  readonly #open: () => Promise<Chain>
+  #opened: Promise<Chain> | undefined
 
-  constructor(state: ChainState) {
-    super(state)
-    this.#open = () => {
-      // The chain has no then(), so awaiting it ends here.
-      this.#checked ??= state.host.open().then(() => createChain(state))
-      return this.#checked
-    }
+  #open() {
+    this.#opened ??= this.ready()
+    return this.#opened
   }
   // biome-ignore lint/suspicious/noThenProperty: an opening can be awaited.
   then<A = Chain, B = never>(

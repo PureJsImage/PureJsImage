@@ -1,5 +1,5 @@
 /** Shared by the portable and the Node entry. */
-export { InspectionError } from '../inspect/inspect.ts'
+export { InspectionError } from '../inspect/error.ts'
 export type {
   Change,
   FileFacts,
@@ -13,6 +13,7 @@ export type {
   SinkOptions,
 } from '../programs/types.ts'
 export type { Chain, LookResult, Opening, PixelsResult } from './chain.ts'
+export { OpenChoiceError } from './choice.ts'
 export {
   type Block,
   type BlockParameter,

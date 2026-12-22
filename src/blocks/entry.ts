@@ -1,7 +1,6 @@
 import { invalidInput } from '../errors.ts'
-import { inspectionLimits } from '../inspect/limits.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
-import type { InspectionOptions } from '../inspect/types.ts'
+import type { InspectionLimits, InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject } from '../operations/descriptor.ts'
 import type { Program } from '../programs/types.ts'
 import { createOpening, defined, isChain, type Opening } from './chain.ts'
@@ -32,6 +31,17 @@ const selection = [
   'region',
   'kind',
 ] as const
+const limitNames = [
+  'maxWorkingBytes',
+  'maxInputBytes',
+  'maxPixels',
+  'maxDecodedBytes',
+  'maxMetadataBytes',
+  'maxMetadataReads',
+  'maxIdentityBytes',
+  'maxExecutionBytes',
+  'maxExecutionReads',
+] as const satisfies readonly (keyof InspectionLimits)[]
 const inputOptions = ['name', 'companions', 'limits', 'signal'] as const
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
@@ -50,7 +60,10 @@ function inputOf(options: InspectionOptions) {
     throw invalidInput('Set "companions" to a list of files, or to { resolve }.')
   if (limits !== undefined) {
     if (!isObject(limits)) throw invalidInput('Set "limits" to an object.')
-    inspectionLimits(limits)
+    checkKeys(limits, limitNames, 'limit')
+    for (const [name, limit] of Object.entries(limits))
+      if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1))
+        throw invalidInput(`Set "${name}" in "limits" to a whole number above 0.`)
   }
   return {
     file: {
