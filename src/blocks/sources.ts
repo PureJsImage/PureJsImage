@@ -306,7 +306,8 @@ export class SourceSet implements Sources {
         return this.#openOne(key, { opening, ...(inside ? { inside } : {}) })
       }
       if (inside) {
-        this.#opened.set(key, { error: failureAt(openContext(inside), error) })
+        const cause = choice instanceof OpenChoiceError ? choice : error
+        this.#opened.set(key, { error: failureAt(openContext(inside), cause) })
         return
       }
       if (choice instanceof OpenChoiceError) throw choice

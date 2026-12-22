@@ -34,6 +34,8 @@ export interface Component {
   readonly missing: Markers
   /** Set when the samples are the numbers of the file, which stand for other values. */
   readonly conversion?: ScientificConversion
+  /** The file says that 0 is white, so a picture shows larger values darker. */
+  readonly whiteIsZero?: true
 }
 
 /** Where the pixels of a step lie in the source. */

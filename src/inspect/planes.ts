@@ -55,8 +55,13 @@ function drawnOrder(descriptor: Descriptor, axes: readonly Axis[]) {
   return [...dimensions].reverse()
 }
 
-/** Colors or a few channels. Nobody wants to see such an axis as the width or the height. */
-function isShort({ axis: { kind, length } }: Axis, axes: readonly Axis[]) {
+/**
+ * Colors, a few channels, or steps of time beside a picture. Nobody wants to see such an axis as the
+ * width or the height.
+ */
+function isShort({ axis: { id, kind, length } }: Axis, axes: readonly Axis[]) {
+  if (kind === 'time' || /^time$/iu.test(id))
+    return axes.filter(({ axis }) => axis.id !== id && axis.length > 4).length > 1
   if (kind !== 'index' && kind !== 'other') return false
   const least = length === 1 ? 1 : 4
   return length <= least && axes.filter(({ axis }) => axis.length > least).length > 1
