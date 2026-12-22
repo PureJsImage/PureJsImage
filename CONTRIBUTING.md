@@ -251,9 +251,14 @@ old and new values for that tag in `scripts/compare-release.ts`.
 
 For releases, run `npm run check:full` once for a given checkout. This includes `npm run check`.
 Follow the other validation steps in the release skill, including fuzzing and the full browser
-suite where applicable. Both `npm pack --dry-run --json` and `npm pack` rebuild the package without
-running the tests again. Publishing from a directory still runs `npm run check`. Publishing a
-verified tarball uses the bytes already tested.
+suite where applicable. `npm run build` collects the published files in `.tmp/package`, with a short
+`package.json`. Pack that folder with `npm pack ./.tmp/package` and publish the tarball you tested.
+The repository root is marked `private`, so npm refuses to publish it.
+
+`package.json` lists its import paths as patterns. A new file beside the scientific or geographic
+readers becomes public. If it is a helper, add a line such as
+`"./geo/readers/shared": null` to `exports`. `tests/package-exports.test.ts` names the paths that
+need one.
 
 Add or update a focused test for every behavior change. Run the narrowest relevant fixture verifier
 or benchmark in addition to the full check. Keep benchmark inputs pinned and comparisons equivalent

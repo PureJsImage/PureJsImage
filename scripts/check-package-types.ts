@@ -7,7 +7,10 @@ import { build } from 'esbuild'
 import packageJson from '../package.json' with { type: 'json' }
 import { checkJpegXlPackageBoundary } from './check-jpegxl-package-boundary.ts'
 import { installAndCheckMeasurementCli } from './check-measurement-cli.ts'
+import { checkPackageExports } from './check-package-exports.ts'
 import { assertPortableInputs, checkBrowserExports } from './check-packed-browser.ts'
+import { isPublic, publicPaths } from './package-exports.ts'
+import { stagedPackage } from './stage-package.ts'
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const fixtureRoot = join(repositoryRoot, 'test-fixtures/packed-package-consumer')
@@ -146,7 +149,7 @@ try {
   }
   const packReport = run(
     'npm',
-    ['pack', '--json', '--ignore-scripts', '--pack-destination', temporaryDirectory],
+    ['pack', stagedPackage, '--json', '--ignore-scripts', '--pack-destination', temporaryDirectory],
     repositoryRoot,
     environment,
   )
@@ -463,7 +466,7 @@ try {
     './geo/readers/geotiff',
     './geo/readers/geozarr',
   ]) {
-    if (!(entry in packageJson.exports)) throw new Error(`Package exports omit ${entry}`)
+    if (!isPublic(packageJson.exports, entry)) throw new Error(`Package exports omit ${entry}`)
   }
   for (const internal of [
     './tiff/types',
@@ -471,7 +474,7 @@ try {
     './geo/readers/geotiff/parser',
     './geo/conventions/geozarr/proj',
   ]) {
-    if (internal in packageJson.exports) {
+    if (isPublic(packageJson.exports, internal)) {
       throw new Error(`Package exports expose internal implementation ${internal}`)
     }
   }
@@ -1360,7 +1363,11 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
       join(consumerDirectory, file),
     )
   await checkJpegXlPackageBoundary(join(consumerDirectory, 'node_modules/purejsimage/dist/codecs'))
-  await checkBrowserExports(consumerDirectory, Object.keys(packageJson.exports))
+  await checkPackageExports(consumerDirectory)
+  await checkBrowserExports(
+    consumerDirectory,
+    publicPaths(packageJson.exports, new Set(files.map((path) => `./${path}`))),
+  )
   // A dedicated worker has OffscreenCanvas but no document or HTML elements.
   await writeFile(
     join(consumerDirectory, 'tsconfig.worker.json'),

@@ -378,9 +378,10 @@ describe('CI on pull requests and pushes', () => {
       write(
         'package.json',
         JSON.stringify({
-          exports: { './codecs/tiff': { import: './dist/codec-entries/tiff.js' } },
+          exports: { './codecs/*': './dist/codec-entries/*.js' },
         }),
       )
+      write('src/codec-entries/tiff.ts', 'codec')
       config({})
       const base = commit()
       write('examples/recipes/tiff-page-recipe.ts', 'recipe')

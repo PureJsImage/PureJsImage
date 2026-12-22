@@ -4,6 +4,7 @@ import { matchesGlob } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { browserFiles, chromiumOnly } from './browser-files.ts'
 import { canReuseChecks, record } from './ci-reuse.ts'
+import { isExports, resolveExport } from './package-exports.ts'
 import { slowShardCount } from './test-schedule.ts'
 
 const browsers = ['chromium', 'firefox', 'webkit']
@@ -203,12 +204,17 @@ export const ciPlan = (paths: readonly string[]) => {
 
 // A recipe may need a new TypeScript alias for an existing public codec.
 // Compare the entire remaining configuration, including every previous alias.
-const addsCodecAliases = (before: unknown, after: unknown, pkg: unknown): boolean => {
+const addsCodecAliases = (
+  before: unknown,
+  after: unknown,
+  pkg: unknown,
+  exists: (path: string) => boolean,
+): boolean => {
   if (
     !record(before) ||
     !record(after) ||
     !record(pkg) ||
-    !record(pkg.exports) ||
+    !isExports(pkg.exports) ||
     !record(before.compilerOptions) ||
     !record(after.compilerOptions)
   )
@@ -219,11 +225,11 @@ const addsCodecAliases = (before: unknown, after: unknown, pkg: unknown): boolea
   const additions = Object.keys(next).filter((key) => !Object.hasOwn(previous, key))
   for (const key of additions) {
     const id = /^purejsimage\/codecs\/([a-z0-9]+)$/u.exec(key)?.[1]
-    const entry = pkg.exports[`./codecs/${id}`]
     if (
       !id ||
-      !record(entry) ||
-      entry.import !== `./dist/codec-entries/${id}.js` ||
+      resolveExport(pkg.exports, `./codecs/${id}`, ['import']) !==
+        `./dist/codec-entries/${id}.js` ||
+      !exists(`src/codec-entries/${id}.ts`) ||
       !isDeepStrictEqual(next[key], [`./src/codec-entries/${id}.ts`])
     )
       return false
@@ -330,6 +336,7 @@ export const changedFiles = (
         JSON.parse(git('show', `${base}:tsconfig.json`)),
         JSON.parse(git('show', 'HEAD:tsconfig.json')),
         JSON.parse(git('show', `${base}:package.json`)),
+        (path) => git('ls-tree', '--name-only', base, path).trim() === path,
       )
     )
       return []

@@ -26,7 +26,7 @@ npm run build
 work=$(mktemp -d)
 npm run demo:inspect -- "$work/experiment"
 cp tests/fixtures/scientific-containers/raman.wdf "$work/"
-archive=$(npm pack --offline --ignore-scripts --silent --pack-destination "$work")
+archive=$(npm pack ./.tmp/package --offline --ignore-scripts --silent --pack-destination "$work")
 cd "$work"
 npm install --offline --ignore-scripts --no-audit --no-fund "./$archive"
 export PATH="$PWD/node_modules/.bin:$PATH"

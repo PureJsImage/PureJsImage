@@ -17,6 +17,7 @@ import {
   scientificReaderTargetId,
 } from '../scripts/bundle-size-config.ts'
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
+import { isPublic } from '../scripts/package-exports.ts'
 import {
   parsePackageJsonSurface,
   validatePackageAndBundleSurfaces,
@@ -79,9 +80,9 @@ describe('generated package metrics contract', () => {
         `| [${codec.name}](${codec.supportFile}) | ${availability} | ${codec.readmeAnimation ?? 'No'} |`,
       )
       expect(table).toContain(`- **[${codec.name}](${codec.supportFile}):** ${codec.readmeSummary}`)
-      const hasWasm = Object.hasOwn(
+      const hasWasm = isPublic(
         packageJson.exports,
-        `./accelerators/wasm/${codec.packageFormat}`,
+        `purejsimage/accelerators/wasm/${codec.packageFormat}`,
       )
       expect(Boolean(codec.wasmSummary), codec.id).toBe(hasWasm)
       if (codec.wasmSummary) {

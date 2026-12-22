@@ -11,6 +11,7 @@ import {
   type ScientificReaderCapability,
 } from './capability-manifest.ts'
 import { type GeoCapabilityManifest, readGeoCapabilityManifest } from './geo-capability-manifest.ts'
+import { isPublic } from './package-exports.ts'
 
 const checkOnly = process.argv.includes('--check')
 const generatedMarkdownNotice =
@@ -76,7 +77,10 @@ const codecTable = (codecs: readonly CodecCapability[]): readonly string[] => [
   '| Format | Read | Write | Animation | Optional WASM |',
   '| --- | --- | --- | --- | --- |',
   ...codecs.map((codec) => {
-    const hasWasm = Object.hasOwn(packageJson.exports, `./accelerators/wasm/${codec.packageFormat}`)
+    const hasWasm = isPublic(
+      packageJson.exports,
+      `purejsimage/accelerators/wasm/${codec.packageFormat}`,
+    )
     if (hasWasm !== Boolean(codec.wasmSummary))
       throw new Error(`WASM summary/export mismatch for ${codec.id}`)
     const wasm = codec.wasmSummary
