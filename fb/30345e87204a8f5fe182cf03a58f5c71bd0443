@@ -1,0 +1,154 @@
+src/blocks/resize/kernel.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 26,80,100
+tests/writers.test.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 332-342
+docs/convert.md
+  s_5476533962d4aa::t_7338b6cf6fca0f 21,23-24,30,44,66-82,113-115,141,149,180,189,205-206,210,226-228
+src/blocks/zarr-store.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-17
+src/convert/ome-axes.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-44
+src/convert/choice.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 16,21,23,90-95,101,103,206
+src/writers/entry-name.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-8
+src/blocks/plan.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 39,48-55,58-60
+src/convert/index.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 3-4,68-70
+src/blocks/step.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 67-75,125-131,334,340-354,356
+src/writers/ome-tiff.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 5-6,37-43,63-87,137-138
+src/blocks/session.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 8,138-139,185
+browser-tests/convert.pw.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 2,5,8,21,28-34,95,118,130,133,138-139,146-195
+  s_5476533962d4aa::t_5f6ccad727ccb9 196
+src/blocks/results/samples.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 3,5-6,8-10,14,17,19-20,41-92,119,134,140,150,159,161,163-191,193-195,197-200,202-225,227-251,256,259,261,264-269
+src/cli/files.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1,7-11,19-25,27-31
+src/blocks/results/changes.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 15-18,31-39,96
+src/convert/node.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 5-7,92-98
+src/writers/tiff.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 12
+CHANGELOG.md
+  s_5476533962d4aa::t_7338b6cf6fca0f 19-24
+src/blocks/index.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 4,34-47
+  s_5476533962d4aa::t_765cc295fdb96e 48
+docs/architecture/image-programs.md
+  s_5476533962d4aa::t_7338b6cf6fca0f 891-895,1331-1334
+tests/convert-data.test.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 21,304-333
+  s_5476533962d4aa::t_6819a9cec15464 334-335
+tests/view-store.test.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-81
+src/blocks/results/stack.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-100
+src/engine/types.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 117-118
+src/programs/types.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 4,10,106-107
+src/inspect/output.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1,57-74
+  s_5476533962d4aa::t_c19d8b3b00c155 75-77
+src/blocks/project/kernel.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 102-103,105-109,120,172,175
+src/programs/planes.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-5
+src/blocks/node.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 4-6,36-41
+  s_5476533962d4aa::t_33025361fe0b16 42
+docs/block-reference.md
+  s_5476533962d4aa::t_7338b6cf6fca0f 112-172
+src/blocks/every-plane.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-48
+src/blocks/public.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 23-24,45
+src/convert/report.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 22-23,103-105
+src/convert/convert.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 22,254-256,259,261-263,266-282,357,367,369,374,432,466
+tests/blocks-second-image.test.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 373
+src/view/trace.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 214-216
+src/writers/ome-zarr.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 2-3,7-8,36,38-41,72-82,116-117
+src/convert/cli.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 2,14-23,115,124,128-143,157-164,169
+src/programs/writer.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 28-29
+src/writers/folder.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 4-5,11,13,25-32,36-42,45-47
+src/blocks/source.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 16,35,41,44,46-50,236,238
+src/writers/directory.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-62
+src/writers/units.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 2,80-91
+src/writers/ome.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 26-39
+src/writers/view-store.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-173
+src/blocks/shared/turn.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 8,20,31
+src/convert/data.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 13,15,20,33-34,52,74,91-92,179,192-193,201,228-235,433,454,470,486-487,596,598-600,603,613,624
+src/writers/ome-zarr-metadata.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-215
+src/blocks/cli/run.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 3-10,42-45,49
+src/blocks/native-source.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 10,31-38,149,166-168,367-382,384-387,389-395,397-402,404-405,407,411-412,423-426
+tests/convert.test.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 323-324,327,329-330
+tests/helpers/engine-job.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 55,57,61-62
+tests/ome-outputs.test.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 1-336
+scripts/render-docs-index.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 113
+src/convert/recipe.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 3,21,46,150-151,271
+src/blocks/block.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 83-86
+src/convert/public.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 2
+src/engine/engine.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 85-88,223-224,228,275-277
+src/writers/entries.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 4
+docs/index.md
+  s_5476533962d4aa::t_7338b6cf6fca0f 37
+src/convert/photo.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 41,239,315,366-373,514
+src/blocks/results/once.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 3,5-8,12,18-32,36-39,41-42,50-53,60,65,72-73,75,80-83,86
+src/blocks/sources.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 293
+src/blocks/connect.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 125-136,187,189,192,194
+src/blocks/results/file.ts
+  s_5476533962d4aa::t_7338b6cf6fca0f 18,24,32,44-45,195-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb30345e87204a8f5fe182cf03a58f5c71bd0443",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
