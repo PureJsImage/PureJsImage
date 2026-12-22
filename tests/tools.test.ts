@@ -54,9 +54,8 @@ describe('createTools', () => {
     expect(made.changes.map(({ code }) => code)).toContain('METADATA_DROPPED')
     // Only the header of this file is read, and it tells that a tone map is needed.
     const hdr = await readFile('tests/fixtures/jpegxl/remediation/pq-12.jxl')
-    const error = await convert(hdr, { format: 'png' }).catch((error: unknown) => error)
-    expect(String(error)).toContain('hdrOutput')
-    await expect(more.convert(hdr, { format: 'png' })).rejects.toEqual(error)
+    const reason = 'Choose hdrOutput explicitly with the JPEG XL codec for this HDR image.'
+    await expect(more.convert(hdr, { format: 'png' })).rejects.toThrow(reason)
   })
 
   it('reads the missing values of a NetCDF file as the short imports do', async () => {

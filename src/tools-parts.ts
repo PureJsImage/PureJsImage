@@ -10,6 +10,7 @@ import * as grayBlock from './blocks/gray/kernel.ts'
 import * as keepBlock from './blocks/keep/kernel.ts'
 import * as maskBlock from './blocks/mask/kernel.ts'
 import * as matchBlock from './blocks/match/kernel.ts'
+import * as matchColorBlock from './blocks/matchColor/kernel.ts'
 import * as medianBlock from './blocks/median/kernel.ts'
 import * as morphologyBlock from './blocks/morphology/kernel.ts'
 import * as nativeSource from './blocks/native-source.ts'
@@ -28,7 +29,9 @@ import * as picture from './blocks/results/picture.ts'
 import * as pixels from './blocks/results/pixels.ts'
 import * as samples from './blocks/results/samples.ts'
 import * as tableFile from './blocks/results/table-file.ts'
+import * as rotateBlock from './blocks/rotate/kernel.ts'
 import * as session from './blocks/session.ts'
+import * as sharpenBlock from './blocks/sharpen/kernel.ts'
 import * as smallerPhoto from './blocks/smaller-photo.ts'
 import * as splitBlock from './blocks/split/kernel.ts'
 import * as statisticsBlock from './blocks/statistics/kernel.ts'
@@ -84,6 +87,7 @@ export const parts: readonly object[] = [
   keepBlock,
   maskBlock,
   matchBlock,
+  matchColorBlock,
   medianBlock,
   morphologyBlock,
   nativeSource,
@@ -102,7 +106,9 @@ export const parts: readonly object[] = [
   pixels,
   samples,
   tableFile,
+  rotateBlock,
   session,
+  sharpenBlock,
   smallerPhoto,
   splitBlock,
   statisticsBlock,

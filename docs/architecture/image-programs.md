@@ -597,7 +597,7 @@ one job, so a guess has one right answer.
 | M6 | `flip({ direction })`: `'horizontal'` changes left and right, `'vertical'` top and bottom | Pillow `transpose`, exact. Objects have the same table before and after it |
 | M6 | `rotate({ degrees })`, clockwise. Other angles than multiples of 90 use bilinear samples on a larger canvas with missing corners. Masks and labels take the nearest pixel | Pillow `transpose`, exact. Other angles: SciPy `map_coordinates`, 1e-6 of the range for values, one level for colors, and the photo pipeline |
 | M6 | `sharpen({ sigma, amount })`: the image plus `amount` times its difference from a blurred copy | scikit-image `unsharp_mask` with a repeated edge, 1e-6 of the range. Colors: one level, also from `sharpen` in the photo pipeline |
-| M6 | `matchColor({ with })`: each channel gets the histogram of the same channel in `with` | scikit-image `match_histograms`, exact after rounding for 8 and 16 bits, 1e-4 of the range for other values |
+| M6 | `matchColor({ with })`: each channel gets the histogram of the same channel in `with` | scikit-image `match_histograms`. Colors of 8 and 16 bits: exact after rounding. Measured whole numbers of 8 and 16 bits: exact, stored as float32. Other values are counted in 65,536 bins: half of all pixels within 1e-3 of the distance between percentiles 25 and 75. A few far values can differ by several percent of the range |
 | M6 | `merge({ red, green, blue, cyan, magenta, yellow, gray, ranges })`: up to seven images as light of one color each. `ranges` has black and white for each, or percentiles 1 and 99 are used | NumPy: sum of `rescale_intensity` times the color, one level |
 | M6 | `overlay({ with, opacity, color, palette, range })`: a mask in `color`, objects in their own colors, or values in a palette, over this image | scikit-image `label2rgb` and NumPy blending, one level |
 | M6 | `montage({ images, columns, labels, gap, size, background })`: a list of images in rows. `size` is the longest side of each | Pillow `paste`, exact outside the labels |
@@ -675,6 +675,11 @@ Input 6000 x 4000 color photo. Read at full size.
 CHECK 78% of the objects are under 10 px. This is usually noise. Blur first, or use keep.
 CHECK One object holds 46% of the marked area. It may be background or several touching objects.
 ```
+
+The report depends on the steps alone. A table, a picture and a file of the same steps have the same
+lines. A file adds a line about its size and lines about what it no longer carries.
+`look({ region })` reads only that part, so its share of marked pixels says "in the part that is
+shown". When the working memory has no room for these findings, the report says that instead.
 
 `CHECK` lines are advice, at most one of each kind. The first set is: nothing found, most objects
 under 10 px, one object with over 40% of the marked area, over 90% or under 0.01% marked, clipped

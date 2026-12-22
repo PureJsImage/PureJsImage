@@ -143,10 +143,11 @@ describe('rows of a decoder that only moves down', () => {
     height: number,
     signal?: AbortSignal,
     key = 'plane',
+    alone?: number,
   ) {
     const seen: number[] = []
     const area = { y, height, ...(signal ? { signal } : {}) }
-    for await (const block of forward.read(key, area, rows, start)) {
+    for await (const block of forward.read(key, area, rows, start, alone)) {
       expect(block.y).toBe(y + seen.length)
       for (let row = 0; row < block.height; row++) {
         expect(block.data[row * block.stride]).toBe(block.data[row * block.stride + 1])
@@ -172,6 +173,19 @@ describe('rows of a decoder that only moves down', () => {
     // The last row was read, so nothing stays open.
     expect(source.open()).toBe(0)
     expect(source.released()).toBe(6)
+  })
+
+  it('starts at the row that is read when that skips a tile that can be decoded alone', async () => {
+    const forward = new ForwardRows<PixelBlock>()
+    const source = decoder()
+    // Tiles of eight rows. The read at 17 is in the tile below the last one, and 32 skips one.
+    for (const [y, height] of [
+      [0, 9],
+      [17, 3],
+      [32, 8],
+    ] as const)
+      await read(forward, source, y, height, undefined, 'plane', 8)
+    expect(source.started).toEqual([0, 32])
   })
 
   it('starts again for a row further up and for another plane', async () => {

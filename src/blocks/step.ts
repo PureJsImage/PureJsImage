@@ -49,6 +49,11 @@ export interface Layout {
   readonly axes: readonly [ScientificAxisDescriptor, ScientificAxisDescriptor]
   /** After a quarter turn, the columns of this step are rows of the source. */
   readonly swapped?: true
+  /**
+   * Names the picture whose pixels are counted, when a step made one. Without it, positions belong
+   * to the source.
+   */
+  readonly picture?: string
 }
 
 export interface MapPlace {
@@ -97,8 +102,6 @@ export interface Step {
   readonly checks?: readonly EngineValue<Unmet | undefined>[]
   /** Every plane of one axis, opened with `at: { z: 'all' }`. Only a block with `planes` takes it. */
   readonly planes?: { readonly axis: string; readonly steps: readonly Step[] }
-  /** The image shows others, so its pixels have no place in the source. */
-  readonly sheet?: true
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
   /** What a careful person would check. The report shows one of each kind. */
@@ -392,6 +395,7 @@ export function under(context: Context, { image, layout }: Step, other: Step): S
     layout.scaleX !== other.layout.scaleX ||
     layout.scaleY !== other.layout.scaleY ||
     layout.swapped !== other.layout.swapped ||
+    layout.picture !== other.layout.picture ||
     x < 0 ||
     y < 0 ||
     x + width > other.image.width ||
@@ -430,6 +434,20 @@ export function stepPoint({ x, y, scaleX, scaleY, swapped }: Layout, across: num
   const [a, b] = swapped ? [down, across] : [across, down]
   return [a / scaleX - x, b / scaleY - y] as const
 }
+
+const pictureAxis = (id: string, length: number): ScientificAxisDescriptor => ({
+  id,
+  length,
+  kind: 'space',
+  coordinates: { type: 'index' },
+})
+
+/** Positions that count the pixels of a new picture. */
+export const pictureLayout = (picture: string, width: number, height: number): Layout => ({
+  ...{ x: 0, y: 0, scaleX: 1, scaleY: 1, factorX: 1, factorY: 1 },
+  axes: [pictureAxis('x', width), pictureAxis('y', height)],
+  picture,
+})
 
 export const wholeArea = ({ width, height }: EngineImage): Area => ({ x: 0, y: 0, width, height })
 

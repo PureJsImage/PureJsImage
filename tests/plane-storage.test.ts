@@ -114,6 +114,15 @@ describe('stated storage of a plane', () => {
     if (read?.tile[1] === 1) expect(read.tiles).toBe(41)
   })
 
+  it('a TIFF whose strips are read with gaps decodes no strip in between', async () => {
+    const file = smallTiff({ ...tiff, deflate: true, rowsPerStrip: 6 })
+    const dataset = await openBytes(tiffReader, 'a.tif', file)
+    const { plane } = middlePlane(dataset, ['x', 'y'])
+    for (const y of [6, 0, 12, 36])
+      await readArea(dataset, plane, { x: 0, y, width: 19, height: Math.min(6, 41 - y) })
+    expect(dataset.storage?.counts).toEqual({ tiles: 4, starts: 0 })
+  })
+
   it('an NPY array and its transposed view', async () => {
     const header = "{'descr': '<u2', 'fortran_order': False, 'shape': (9, 7), }".padEnd(117)
     const bytes = Buffer.concat([

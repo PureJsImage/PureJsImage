@@ -15,6 +15,7 @@ import { text as gray } from './gray/block.ts'
 import { text as keep } from './keep/block.ts'
 import { text as mask } from './mask/block.ts'
 import { text as match } from './match/block.ts'
+import { text as matchColor } from './matchColor/block.ts'
 import { text as median } from './median/block.ts'
 import { text as morphology } from './morphology/block.ts'
 import { text as objects } from './objects/block.ts'
@@ -22,6 +23,8 @@ import { text as outline } from './outline/block.ts'
 import { text as project } from './project/block.ts'
 import { text as region } from './region/block.ts'
 import { text as resize } from './resize/block.ts'
+import { text as rotate } from './rotate/block.ts'
+import { text as sharpen } from './sharpen/block.ts'
 import { text as split } from './split/block.ts'
 import { text as statistics } from './statistics/block.ts'
 import { text as subtractBackground } from './subtractBackground/block.ts'
@@ -32,9 +35,12 @@ const texts = {
   component,
   resize,
   flip,
+  rotate,
   gray,
   blur,
   median,
+  sharpen,
+  matchColor,
   subtractBackground,
   calculate,
   match,
@@ -107,7 +113,14 @@ function schemaOf(
       minProperties: 1,
       additionalProperties: false,
     }
-  return normalizeOperationJsonObject({ ...field, ...text })
+  const plain = { ...field, ...text }
+  if (field.type === 'color')
+    return normalizeOperationJsonObject({
+      ...plain,
+      type: 'string',
+      pattern: '^#[0-9a-fA-F]{6}$',
+    })
+  return normalizeOperationJsonObject(plain)
 }
 
 function describe(name: string, definition: BlockDefinition, text: BlockText): BlockDescription {
