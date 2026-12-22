@@ -9,6 +9,24 @@ import { type Context, isWide, oneComponent, pixelImage, type Step, stepKey } fr
 type Buffer = ReturnType<typeof scratch>
 type Marks = { [index: number]: number }
 
+/** The same as `mark` for bytes that are all present, which need no copy. */
+function markBytes(
+  data: Uint8Array,
+  { x: left, y: top, channels, stride }: Tile,
+  { x, y, width, height }: Area,
+  channel: number,
+  above: number,
+  below: number,
+  output: Marks,
+) {
+  const start = (y - top) * stride + (x - left) * channels + channel
+  for (let row = 0, i = 0; row < height; row++)
+    for (let at = start + row * stride, end = i + width; i < end; at += channels, i++) {
+      const value = data[at] ?? 0
+      output[i] = value > above && value < below ? 1 : 0
+    }
+}
+
 /** Mark samples strictly between two levels. A missing sample is never marked. */
 export function mark(
   tile: Tile,
@@ -19,6 +37,11 @@ export function mark(
   output: Marks,
   buffer: Buffer,
 ) {
+  const { data } = tile
+  if (data instanceof Uint8Array && !reading.missing.length) {
+    markBytes(data, tile, area, reading.channel, above, below, output)
+    return
+  }
   const { samples } = readWindow(tile, area, reading, 0, 0, buffer)
   for (let i = 0; i < samples.length; i++) {
     const value = samples[i] ?? 0
