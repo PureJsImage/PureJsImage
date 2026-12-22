@@ -1,0 +1,21 @@
+tests/generated/capability-expectations.json
+  s_5476533962d4aa::t_cfc2ee3956fc6d 61,155,242,266,426,660,981,998
+docs-astro/public/capabilities.json
+  s_5476533962d4aa::t_cfc2ee3956fc6d 477,1946,3212,3873,6252,7897,8438,8456
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e8e48979ad4ed09f4c4796c1d170eb141f77af3d",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
