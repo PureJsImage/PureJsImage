@@ -121,6 +121,7 @@ export function order(
 function stepsOf(scans: readonly EngineValue[], size: number): Step[] {
   const steps: Step[] = []
   const reach = (image: EngineImage, { x, y, width, height }: Area): number => {
+    if (!width || !height) return 0
     let area = { x, y, width, height }
     if (image.keep) {
       const [, tall] = gridOf(image, size)
@@ -185,7 +186,7 @@ function rehearse(
     const inputs = image.inputs.map((input, i) => {
       const needed = image.needs(area, i)
       scratch += needed.width * needed.height * (image.scratch ?? 0)
-      return read(input, needed)
+      return needed.width && needed.height ? read(input, needed) : () => {}
     })
     const pixels = area.width * area.height
     if (!inputs.length) scratch = pixels * (image.scratch ?? 0)

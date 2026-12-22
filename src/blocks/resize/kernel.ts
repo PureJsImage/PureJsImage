@@ -289,7 +289,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   return { ...made, earlier }
 }
 
-function shrink(input: Step, values: OperationJsonObject, context: Context): Step {
+export function shrink(input: Step, values: OperationJsonObject, context: Context): Step {
   const { width, height, background = '#ffffff' } = values
   const fit =
     values.fit === 'cover' || values.fit === 'contain' || values.fit === 'fill'
