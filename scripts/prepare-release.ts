@@ -31,9 +31,9 @@ const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
 const edit = (path: string, changes: readonly (readonly [string | RegExp, string])[]) => {
   let text = readFileSync(path, 'utf8')
   for (const [from, to] of changes) {
-    const next = text.replace(from, () => to)
-    if (next === text) throw new Error(`${path} has no ${from}`)
-    text = next
+    if (typeof from === 'string' ? !text.includes(from) : !from.test(text))
+      throw new Error(`${path} has no ${from}`)
+    text = text.replace(from, () => to)
   }
   writeFileSync(path, text)
 }
@@ -88,11 +88,11 @@ for (const path of globSync(prose)) {
   if (released !== text) writeFileSync(path, released)
 }
 
-const npm = (...args: string[]) => {
-  console.log(`\n> npm ${args.join(' ')}`)
-  execFileSync('npm', args, { stdio: 'inherit' })
+const run = (command: string, ...args: string[]) => {
+  console.log(`\n> ${command} ${args.join(' ')}`)
+  execFileSync(command, args, { stdio: 'inherit' })
 }
-npm('version', version, '--no-git-tag-version', '--ignore-scripts', '--workspaces=false')
+run('npm', 'version', version, '--no-git-tag-version', '--ignore-scripts', '--workspaces=false')
 edit('CITATION.cff', [
   [`version: "${old}"`, `version: "${version}"`],
   [/^date-released: .+$/mu, `date-released: "${date}"`],
@@ -110,11 +110,13 @@ edit('examples/jpeg-upload/package.json', [
 ])
 
 // These name the version or contain the changed files.
-npm('run', 'measurement:build-id')
-npm('run', 'capabilities:generate')
-npm('run', 'comparison:generate')
-npm('run', 'size')
-npm('run', 'documentation:write')
+run('npm', 'run', 'measurement:build-id')
+run('npm', 'run', 'capabilities:generate')
+run('npm', 'run', 'comparison:generate')
+run('npm', 'run', 'size')
+// Not documentation:write, which also needs the raw benchmark results of the last measurement.
+run('node', 'scripts/render-documentation.ts', '--write')
+run('npx', 'biome', 'format', '--write', 'docs-astro/src/data/documentation-data.json')
 
 console.log(`\nPrepared ${version}. Nothing is committed.\n`)
 console.log(git('diff', '--stat', 'HEAD'))

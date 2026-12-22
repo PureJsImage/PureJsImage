@@ -453,7 +453,10 @@ llmsGuide = llmsGuide.replace(
   /`allCodecs` contains JPEG, PNG, WebP, BMP, TIFF, GIF, ICO, JPEG 2000, AVIF, and [^\n]+/,
   '`allCodecs` contains JPEG, PNG, WebP, BMP, TIFF, GIF, ICO, JPEG 2000, AVIF, and the limited JPEG XL codec. It intentionally excludes experimental HEIF/HEIC. JPEG XL operations outside their documented subset fail explicitly; explicit sequence and native APIs have separate contracts.',
 )
-outputs.set('docs-astro/src/data/llms-full.txt', replaceRegion(llmsGuide, 'llms', llmsBlock(codecs)))
+outputs.set(
+  'docs-astro/src/data/llms-full.txt',
+  replaceRegion(llmsGuide, 'llms', llmsBlock(codecs)),
+)
 
 let codecPage = await readFile('docs-astro/src/pages/codecs.astro', 'utf8')
 codecPage = replaceRegion(codecPage, 'matrix', matrixBlock(codecs))
