@@ -1005,6 +1005,7 @@ export function startApp() {
     openRun = new AbortController()
     pace.stop()
     stopFull()
+    busy = true
     opened = undefined
     results = new Map()
     exact = undefined
@@ -1104,6 +1105,7 @@ export function startApp() {
     } catch (error) {
       if (wasStopped(error)) return
       problem(messageOf(error))
+      finish(messageOf(error))
       opener(true)
     } finally {
       if (!signal.aborted) el('wait').hidden = true
@@ -1121,7 +1123,7 @@ export function startApp() {
       turn: openGallery,
     })
     el('wait').hidden = true
-    say(`${plural(gallery.inventory.entries.length, 'image')} in this folder.`)
+    finish(`${plural(gallery.inventory.entries.length, 'image')} in this folder.`)
   }
 
   async function startSample(id: string, shared?: Shared) {
@@ -1146,6 +1148,7 @@ export function startApp() {
     } catch (error) {
       if (wasStopped(error)) return
       problem(messageOf(error))
+      finish(messageOf(error))
       opener(true)
     } finally {
       if (!signal.aborted) el('wait').hidden = true

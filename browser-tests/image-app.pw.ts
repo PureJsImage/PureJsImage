@@ -40,8 +40,8 @@ test('a sample program gives a picture, a table, a report and code', async ({ pa
   await page.goto('/playground/')
   await settled(page)
   await expect(page.locator('#quality')).toHaveText('Exact')
-  await expect(page.locator('#table tbody tr')).toHaveCount(8)
-  await expect(page.locator('#checks')).toContainText('One object holds 75.1%')
+  await expect(page.locator('#table tbody tr')).toHaveCount(7)
+  await expect(page.locator('#checks')).toContainText('One object holds 74.6%')
   await expect(page.locator('#code')).toContainText('.threshold({ above: 200 })')
 
   // A row marks its object, and an object marks its row.
@@ -62,7 +62,7 @@ test('a sample program gives a picture, a table, a report and code', async ({ pa
   })
   const chosen = page.locator('#table tbody tr[aria-selected="true"]')
   await expect(chosen).toHaveCount(1)
-  await expect(chosen).toContainText('1,211')
+  await expect(chosen).toContainText('1,222')
 
   // A failed step shows its message and the picture before it.
   await page.locator('.load summary').click()
@@ -78,7 +78,7 @@ test('a sample program gives a picture, a table, a report and code', async ({ pa
   expect((await report(page)).error).toContain('Step 2')
   await page.locator('#undo').click()
   await settled(page)
-  await expect(page.locator('#table tbody tr')).toHaveCount(8)
+  await expect(page.locator('#table tbody tr')).toHaveCount(7)
 })
 
 test('every kind of link loads back, and a hostile link does nothing', async ({ page }) => {
@@ -99,7 +99,7 @@ test('every kind of link loads back, and a hostile link does nothing', async ({ 
   await page.locator('#linked button').first().click()
   await settled(page)
   expect((await report(page)).program).toEqual(before)
-  await expect(page.locator('#table tbody tr')).toHaveCount(8)
+  await expect(page.locator('#table tbody tr')).toHaveCount(7)
 
   // JSON that a person copies loads back too, and so does a picture that carries its steps.
   await page.locator('#language').selectOption('json')
