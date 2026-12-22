@@ -1,0 +1,29 @@
+biome.json
+  s_5476533962d4aa::t_6a4f9c2ecf82a1 33
+scripts/render-scientific-browser-reader-catalog.ts
+  s_5476533962d4aa::t_c516dbb2d78aee 195-214,218-219,224-229,258
+src/inspect/discover.ts
+  s_5476533962d4aa::t_360a458816aca3 9,15,128,430-441
+src/scientific/browser-reader-index.ts
+  s_5476533962d4aa::t_7df61c268ca53c 3,6,28
+src/scientific/reader-signatures.ts
+  s_5476533962d4aa::t_1e8a19a0d39b3a 1-21
+tests/scientific-browser-reader-catalog.test.ts
+  s_5476533962d4aa::t_634931275d18e3 11,13,21-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ccdbef8ea873d5ee7fb69d529397d7e9e7ecd2b",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
