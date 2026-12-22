@@ -55,7 +55,7 @@ type Value<F, Other> = F extends { readonly anyOf: readonly (infer Item)[] }
           ? Other
           : F extends { readonly type: 'images' }
             ? Readonly<Record<string, Other>>
-            : F extends { readonly type: 'string' }
+            : F extends { readonly type: 'string' | 'color' }
               ? string
               : F extends { readonly type: 'boolean' }
                 ? boolean

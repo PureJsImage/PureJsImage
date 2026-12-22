@@ -274,6 +274,7 @@ export function connect(input: Step, _values: OperationJsonObject, context: Cont
 /** Positions still count the pixels of the input. */
 function placed(from: Layout, across: Line, down: Line, { axes }: Layout): Layout {
   return {
+    ...from,
     x: near((from.x + across.start) / across.step, 1e-6),
     y: near((from.y + down.start) / down.step, 1e-6),
     scaleX: from.scaleX * across.step,

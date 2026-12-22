@@ -318,6 +318,7 @@ function shrink(input: Step, values: OperationJsonObject, context: Context): Ste
   const key = stepKey(input, context, values)
   const drawn = kind === 'color'
   const newLayout: Layout = {
+    ...layout,
     x: layout.x / across.step - across.border + across.skipped,
     y: layout.y / down.step - down.border + down.skipped,
     scaleX: layout.scaleX * across.step,

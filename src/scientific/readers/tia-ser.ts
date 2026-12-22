@@ -20,7 +20,6 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type {
   TiaSerCalibration,
@@ -38,6 +37,7 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { resourceHasHint } from './shared.ts'
 
 export const tiaSerReaderDescriptor: ScientificReaderDescriptor = Object.freeze({

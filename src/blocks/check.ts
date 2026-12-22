@@ -19,10 +19,12 @@ import { component } from './component/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { expect } from './expect/block.ts'
 import { fillHoles } from './fillHoles/block.ts'
+import { flip } from './flip/block.ts'
 import { gray } from './gray/block.ts'
 import { keep } from './keep/block.ts'
 import { mask } from './mask/block.ts'
 import { match } from './match/block.ts'
+import { matchColor } from './matchColor/block.ts'
 import { median } from './median/block.ts'
 import { morphology } from './morphology/block.ts'
 import { blockMeantBy } from './names.ts'
@@ -32,6 +34,8 @@ import { outline } from './outline/block.ts'
 import { project } from './project/block.ts'
 import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
+import { rotate } from './rotate/block.ts'
+import { sharpen } from './sharpen/block.ts'
 import { split } from './split/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
@@ -43,9 +47,13 @@ export const builtIn = {
   region,
   component,
   resize,
+  flip,
+  rotate,
   gray,
   blur,
   median,
+  sharpen,
+  matchColor,
   subtractBackground,
   calculate,
   match,
@@ -93,6 +101,10 @@ type PlainParameter = Exclude<Parameter, ImageParameter | ImagesParameter>
 function problem(field: PlainParameter, value: OperationJsonValue | undefined): string | undefined {
   if (field.type === 'span')
     return isSpan(value) ? undefined : 'Set it to { "min": 40, "max": 80 } or to one of the two.'
+  if (field.type === 'color')
+    return typeof value === 'string' && /^#[\da-f]{6}$/iu.test(value)
+      ? undefined
+      : 'Set it to a color such as "#ff8800", with two digits each for red, green and blue.'
   if ('anyOf' in field) {
     const [number, { enum: words }, rule] = field.anyOf
     if (typeof value === 'string' && words.includes(value)) return

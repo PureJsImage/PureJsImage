@@ -1,10 +1,9 @@
 import type { AbortOptions } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { rasterSampleBytes, type RasterSampleType } from '../../raster.ts'
+import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificAxisIndex,
   type ScientificDataset,
@@ -13,10 +12,11 @@ import {
 } from '../dataset.ts'
 import { sameStorage } from '../plane-storage.ts'
 import { readRasterSample } from '../samples.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { rasGeometry } from './brain-volume.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
 import type { Hdf5File } from './hdf5-file.ts'
-import { hdf5SampleType, type Hdf5ScientificDataset } from './hdf5-raster.ts'
+import { type Hdf5ScientificDataset, hdf5SampleType } from './hdf5-raster.ts'
 import { attributeMap } from './hdf5-reader.ts'
 
 export const mincImage = '/minc-2.0/image/0/image'

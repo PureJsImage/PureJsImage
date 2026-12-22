@@ -1,10 +1,13 @@
 import { basename } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { gzipSync } from 'node:zlib'
+import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
+import sharp from 'sharp'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 
-test('runs, saves and draws a chain on local files in a browser', async ({ page }) => {
-  const { outputFiles } = await build({
+/** The entry as a bundler splits it, and the names of the files that the page asks for. */
+async function servedBlocks(page: Page) {
+  const { outputFiles, metafile } = await build({
     entryPoints: ['src/blocks/index.ts'],
     platform: 'browser',
     format: 'esm',
@@ -13,18 +16,59 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
     minify: true,
     outdir: 'blocks',
     write: false,
+    metafile: true,
   })
   const scripts = new Map(outputFiles.map((file) => [basename(file.path), file.text]))
+  const sources = new Map(
+    Object.entries(metafile.outputs).map(([path, { inputs }]) => [
+      basename(path),
+      Object.keys(inputs),
+    ]),
+  )
   const loaded: string[] = []
   await page.route('/blocks/*.js', (route) => {
     const name = basename(route.request().url())
     const body = scripts.get(name)
-    if (!body) throw new Error('Missing browser module')
+    // esbuild also writes chunks without any text.
+    if (body === undefined) throw new Error(`Missing browser module ${name}`)
     loaded.push(name)
     return route.fulfill({ contentType: 'text/javascript', body })
   })
   await page.route('/blocks.html', (route) => route.fulfill({ contentType: 'text/html', body: '' }))
   await page.goto('/blocks.html')
+  return { scripts, sources, loaded }
+}
+
+test('downloads at most 100 KiB before the first table of a photo, without codecs', async ({
+  page,
+}) => {
+  const { scripts, sources, loaded } = await servedBlocks(page)
+  const photo = await sharp({ create: { width: 64, height: 48, channels: 3, background: 'red' } })
+    .jpeg()
+    .toBuffer()
+  const count = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/blocks') = await import(path)
+      const image = api.openImage(new File([Uint8Array.from(data)], 'photo.jpg'))
+      return (await image.threshold({ above: 10 }).objects().table()).rowCount
+    },
+    { path: '/blocks/index.js', data: Array.from(photo) },
+  )
+  expect(count).toBe(1)
+  // Only codecs and readers load these files.
+  const decoding =
+    /src\/(?:codecs|codec-entries|jpeg|xmp-|scientific\/(?:readers|formats|samples|dataset-adapters))/u
+  const others = loaded.filter((name) => {
+    const inputs = sources.get(name) ?? []
+    return !inputs.length || !inputs.every((path) => decoding.test(path))
+  })
+  const bytes = others.reduce((sum, name) => sum + gzipSync(scripts.get(name) ?? '').length, 0)
+  expect(bytes).toBeGreaterThan(50 * 1024)
+  expect(bytes).toBeLessThanOrEqual(100 * 1024)
+})
+
+test('runs, saves and draws a chain on local files in a browser', async ({ page }) => {
+  const { loaded } = await servedBlocks(page)
   // Two bright squares, 20 and 10 pixels wide, on a field that needs six tiles.
   const [width, height] = [600, 300]
   const bright = (x: number, y: number) =>
@@ -102,7 +146,7 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
     rows,
     unit: 'm²',
     same: true,
-    report: expect.stringContaining('2 objects'),
+    report: expect.stringContaining('objects: 2 found'),
     bitmap: [width, height],
     sheet: true,
     captions: [
@@ -110,7 +154,7 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       '1 browser.double',
       '2 threshold: above 9',
       '3 objects: 2 found',
-      '4 outline: on source',
+      '4 outline',
     ],
     inner: [
       [501, 21, 64],

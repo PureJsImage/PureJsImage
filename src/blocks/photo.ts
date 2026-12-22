@@ -1,22 +1,14 @@
 import type { DecoderOptions, ImageCodec, ImageDecoder } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { photoGeometry } from '../inspect/describe.ts'
+import { checkedRegion, photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
-import { checkedRegion, type SelectionOptions } from '../inspect/selection.ts'
+import type { SelectionOptions } from '../inspect/selection.ts'
 import type { ResizeOptions } from '../pipeline.ts'
 import type { PixelFormat, PixelStorageDescriptor } from '../pixel.ts'
 import type { RasterSampleType } from '../raster.ts'
+import type { usesCodec } from './source.ts'
 import type { Range } from './step.ts'
-
-/** Ordinary pictures of a TIFF or JP2 also open as stored samples when a plane is requested. */
-export function usesCodec({ opened }: Session, { at, axes, channel, level }: SelectionOptions) {
-  if (opened.kind !== 'image') return
-  const plane = at || axes || channel !== undefined || level !== undefined
-  if (!plane) return opened
-  if (opened.native) return
-  throw invalidInput('Use a frame and an optional crop for an ordinary image')
-}
 
 type Photo = NonNullable<ReturnType<typeof usesCodec>>
 

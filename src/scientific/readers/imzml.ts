@@ -5,7 +5,6 @@ import { type ImageSource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
@@ -19,6 +18,7 @@ import {
   type ScientificReader,
   type ScientificResource,
 } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { reduceSpectralRange } from '../spectral.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
