@@ -16,8 +16,8 @@ const [table, picture, steps] = await Promise.all([
   spots.outline().file({ format: 'jpeg', quality: 85 }),
   spots.outline().look(),
 ])
-console.log(table.rowCount) // 8
-console.log(table.row(0)) // { label: 1, x: 580, y: 134, width: 23, height: 24, ... }
+console.log(table.rowCount) // 7
+console.log(table.row(0)) // { label: 1, x: 580, y: 134, width: 28, height: 25, ... }
 console.log(table.report)
 await writeFile('spots.jpg', picture.bytes)
 await writeFile('steps.png', steps.bytes)
@@ -81,7 +81,7 @@ an example for each block. It also lists names from other tools in `otherNames`,
 `region`. A call to such a name fails with the right one.
 
 Blocks that work on one value per pixel use the gray of a color image, unless `component` picks one.
-The report says so. In the galaxy photo above, gray gives 8 spots and
+The report says so. In the galaxy photo above, gray gives 7 spots and
 [blue gives 20](block-reference.md#colors-and-other-values-per-pixel).
 
 ## Results
@@ -129,14 +129,14 @@ Read the report before you trust a count:
 Input 696 x 472 color image. Read at full size.
 1 blur sigma 1
 2 threshold above 200: 0.5% marked
-3 objects: 8 found. Median 7 px. The largest holds 75.1% of the marked area.
-CHECK 62.5% of the objects are under 10 px. This is usually noise. Blur first, or use keep.
-CHECK One object holds 75.1% of the marked area. It may be background or several touching objects.
-CHECK Step 1 (blur) read the colors as gray. Set "component" to use red (0), green (1) or blue (2).
+3 objects: 7 found. Median 5 px. The largest holds 74.6% of the marked area.
+Step 1 (blur) read the colors as gray. Set "component" to use red (0), green (1) or blue (2).
+CHECK 57.1% of the objects are under 10 px. This is usually noise. Blur first, or use keep.
+CHECK One object holds 74.6% of the marked area. It may be background or several touching objects.
 ```
 
-`CHECK` names something that is often a mistake. Here the large object is the core of the galaxy,
-so it is right.
+[`CHECK`](block-reference.md#check-lines) names a likely mistake. Here the large object is right: it
+is the core of the galaxy.
 
 `look()` numbers up to 60 objects with their `label` in the table. No side is longer than 1,568
 pixels, so a model can read the picture without shrinking it. For a closer view, show one step, one
@@ -169,7 +169,7 @@ Areas and positions also come in the unit of the file when both axes have the sa
 import { run } from 'purejsimage'
 
 const text = JSON.stringify(spots)
-console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 8
+console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 7
 ```
 
 The program holds the choices from `openImage`, the steps and the library version:

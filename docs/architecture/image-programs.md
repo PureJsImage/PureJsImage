@@ -681,10 +681,11 @@ lines. A file adds a line about its size and lines about what it no longer carri
 `look({ region })` reads only that part, so its share of marked pixels says "in the part that is
 shown". When the working memory has no room for these findings, the report says that instead.
 
-`CHECK` lines are advice, at most one of each kind. The first set is: nothing found, most objects
-under 10 px, one object with over 40% of the marked area, over 90% or under 0.01% marked, clipped
-values, color read as gray, and missing samples over half of the image. Their limits are guesses
-until they are tested on new cases.
+`CHECK` lines are advice, at most one of each kind. The
+[block reference](../block-reference.md#check-lines) lists the kinds and their limits. The first
+limits were guesses and failed a test on 60 new programs. The changed ones were chosen on those 60
+and tested on 60 others. The [results](image-programs-evidence.md#check-lines) name what they still
+miss. Color read as gray is a plain line now, and a `CHECK` only when gray hides color differences.
 
 `look()` changes in three ways. The picture stays within 1,568 px a side, so that common models do
 not shrink it. Objects in the last panel carry their row numbers, up to 60. `look({ step, region })`

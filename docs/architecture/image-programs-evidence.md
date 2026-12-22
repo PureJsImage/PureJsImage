@@ -186,6 +186,48 @@ crop, each equals SciPy with the same reach within 0.00001, and they differ from
 most 0.03 of 255. On the full 24 MP photo with a threshold of 60, that gives 3,169 objects in place
 of 3,174. Checked.
 
+## CHECK lines
+
+120 programs on real files of the local corpus: 60 right ones, and 60 that are wrong in the way
+agents get them wrong. Whether a program is right was decided from an independent count (SciPy,
+scikit-image or labels drawn by people) before any report was read. The goal was a line for at least
+24 of 30 wrong programs and for at most 3 of 30 right ones.
+
+| Limits | Programs | Wrong ones with a line | Right ones with a line |
+| --- | --- | ---: | ---: |
+| First limits | First 60 | 23 of 30 | 9 of 30 |
+| Changed limits | First 60, used to choose them | 25 of 30 | 2 of 30 |
+| Changed limits | Other 60, never used before | 29 of 30 | 4 of 30, see below |
+
+All rows are reports of the library. The changed limits per kind, as wrong and right programs with
+that line:
+
+| Kind | First 60 | Other 60 |
+| --- | ---: | ---: |
+| Large objects with dents (new) | 10 and 1 | 12 and 1 |
+| Marked pixels | 8 and 1 | 9 and 1 |
+| Small objects | 7 and 0 | 8 and 1 |
+| Missing samples | 3 and 0 | 5 and 0 |
+| Largest value | 3 and 0 | 3 and 0 |
+| One large object | 2 and 0 | 5 and 0 |
+| Colors read as gray | 1 and 0 | 2 and 0 |
+| Nothing found | 1 and 0 | 2 and 1 |
+| Slices or channels | 1 and 0 | 0 and 0 |
+
+- Of the four right programs with a line in the other 60, one gets a true alarm today. It asks for
+  clouds under 240 K, but blocks still compared the stored numbers of the file and found nothing. The
+  same cause made one more right program give 51% in place of 33%, without a line. Both are counted
+  again when blocks apply the scale of a file.
+- The other three are faint stars of a few pixels, stars on a nebula and a dark picture that is
+  marked to 62%. In the first 60 they are a map with 82% water and a neuron with many arms.
+- Two of the other 60 did not open at first, because the opening named an axis and a dataset in a
+  form that the library does not take. The openings were corrected and the steps were not changed.
+- Missed: a wrong channel (3 programs), a wrong slice (2) and a threshold that marks 38% background
+  (1). A report has no sign of the first two.
+- A line can name another mistake than the real one. By our own reading it names the real one in 23
+  of the 25 and 25 of the 29 wrong programs.
+- Counting how many samples have the largest value adds 0% to 12% to the statistics loop.
+
 ## Not tested
 
 - The deep zoom viewer and the playground page in Firefox and Safari, and on a real phone.
@@ -194,5 +236,4 @@ of 3,174. Checked.
 - Any program on remote files, apart from tile reads with 50 ms of added delay.
 - Camera RAW, ICC accuracy and lossless JPEG XL.
 - AI models reading converted pictures. The text result comes from one OCR tool.
-- The limits of the `CHECK` lines on cases that were not used to choose them.
 - Whether any of this raises the share of right answers from agents. The pilot was too easy to tell.
