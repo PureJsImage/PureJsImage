@@ -145,19 +145,23 @@ export const clippedShare =
         const [black = 0, white = 0] = given(made, Float64Array)
         let present = 0
         let clipped = 0
+        let missing = 0
         return {
           add(tile) {
             const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
             for (let i = 0; i < samples.length; i++) {
               const value = samples[i] ?? 0
-              if (Number.isNaN(value)) continue
+              if (Number.isNaN(value)) {
+                missing++
+                continue
+              }
               present++
               if (value < black || value > white) clipped++
             }
           },
           finish: () =>
             new Finding(
-              `${name} shows ${short(black)} to ${short(white)} and clips ${percent(clipped, present || 1)}`,
+              `${name} shows ${short(black)} to ${short(white)} and clips ${percent(clipped, present || 1)}${missing ? `, with ${percent(missing, present + missing)} missing` : ''}`,
             ),
         }
       },

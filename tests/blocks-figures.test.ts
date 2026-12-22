@@ -185,7 +185,7 @@ describe('merge', () => {
       { merge: { ranges: { green: { min: 0, max: 50 }, blue: { min: 0, max: 100 } } } },
     ])
     expect(report).toContain(
-      'green shows 0 to 50 and clips 33.3%. blue shows 0 to 100 and clips 0%',
+      'green shows 0 to 50 and clips 33.3%, with 25% missing. blue shows 0 to 100 and clips 0%',
     )
     expect((await pixels(ramp, steps)).data).toEqual(data)
   })
@@ -222,7 +222,7 @@ describe('overlay', () => {
     const range = { min: 0, max: 1 }
     const made = await over(ratio, { palette: 'grayscale', range, opacity: 1 })
     expect(Array.from(made.data, Number)).toEqual(grays(0, 100, 255, 0))
-    expect(made.report).toContain('the palette shows 0 to 1 and clips 66.7%')
+    expect(made.report).toContain('the palette shows 0 to 1 and clips 66.7%, with 25% missing')
     const measured = await over(ratio, { palette: 'grayscale', opacity: 1 })
     expect(measured.steps).toMatchObject([
       { overlay: { range: { min: 40 / -60, max: 255 / 155 } } },
