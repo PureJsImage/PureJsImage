@@ -331,11 +331,9 @@ const metadata = (description: NetpbmDescription): ImageMetadata => ({
   bitDepth:
     description.kind === 'pfm'
       ? 32
-      : (description.maxValue ?? 255) > 255
-        ? 16
-        : description.kind === 'pbm'
-          ? 1
-          : 8,
+      : description.kind === 'pbm'
+        ? 1
+        : 32 - Math.clz32(description.maxValue ?? 255),
   sampleFormat: description.kind === 'pfm' ? 'floating-point' : 'unsigned-integer',
   components: description.outputChannels,
   channels: description.outputChannels,

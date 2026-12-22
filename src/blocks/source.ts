@@ -31,11 +31,13 @@ export interface SourceOptions extends Omit<SelectionOptions, 'at'> {
   readonly kind?: ImageKind
   /** Keep one value of each pixel, as the `component` block does. */
   readonly component?: number
+  /** Use the numbers that the file stores, not the values that they stand for. */
+  readonly stored?: boolean
   /** One index for each axis. `all` opens every plane of one axis, for `project`. */
   readonly at?: Readonly<Record<string, number | 'all'>>
 }
 
-export type PlaneSelection = SelectionOptions & Pick<SourceOptions, 'kind'>
+export type PlaneSelection = SelectionOptions & Pick<SourceOptions, 'kind' | 'stored'>
 
 /** One plane to read, and the axis whose planes are all read. */
 export function planeChoice({ at, ...select }: SourceOptions): {

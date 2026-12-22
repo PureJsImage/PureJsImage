@@ -4,7 +4,7 @@ import type { ScientificReaderDescriptor } from '../reader.ts'
 
 export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/jp2',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'JPEG 2000 / JP2',
   extensions: Object.freeze(['jp2']),
   mediaTypes: Object.freeze(['image/jp2']),
@@ -12,12 +12,18 @@ export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
     resources: 'single',
     datasets: 'single',
     axes: 'xy',
-    sampleType: 'uint8',
+    sampleType: '8-bit-or-16-bit',
     fallback: 'image-codec',
   }),
 })
 
 export const jp2Reader = createImageCodecScientificReader({
   descriptor: jp2ReaderDescriptor,
-  codec: jpeg2000Codec,
+  codec: {
+    ...jpeg2000Codec,
+    async createDecoder(source, limits) {
+      const { createJpeg2000Decoder } = await import('../../codecs/jpeg2000-decode.ts')
+      return createJpeg2000Decoder(source, limits, 'native')
+    },
+  },
 })

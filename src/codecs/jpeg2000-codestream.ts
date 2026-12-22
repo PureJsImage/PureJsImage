@@ -7,6 +7,7 @@ import {
   type Jp2ChannelDefinition,
   type Jp2Header,
   type Jp2DisplayLayout,
+  type Jp2Samples,
   displayLayout,
 } from './jpeg2000-metadata.ts'
 import { parseCodestream, type ParsedCodestream } from './jpeg2000-packets.ts'
@@ -56,11 +57,11 @@ export class Jpeg2000Decoder implements ImageDecoder {
   readonly #description: Jpeg2000Description
   readonly #layout: Jp2DisplayLayout
 
-  constructor(description: Jpeg2000Description, displayWindow = false) {
+  constructor(description: Jpeg2000Description, samples?: Jp2Samples) {
     this.#description = description
     this.width = description.container.width
     this.height = description.container.height
-    this.#layout = displayLayout(description.container, displayWindow)
+    this.#layout = displayLayout(description.container, samples)
     this.pixelFormat = this.#layout.format
   }
 

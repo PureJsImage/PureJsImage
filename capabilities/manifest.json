@@ -299,7 +299,7 @@
     },
     {
       "id": "purejsimage/jp2",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "JPEG 2000 / JP2",
       "packageExport": "purejsimage/scientific/readers/jp2",
       "extensions": ["jp2"],
@@ -307,7 +307,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
-      "boundary": "Low-confidence codec adapter exposing canonical uint8 image datasets within the first-party JP2 decoder subset.",
+      "boundary": "Low-confidence codec adapter for the first-party JP2 decoder subset. Gray with more than 8 bits or with a sign keeps its stored numbers as uint16, int8 or int16. Color with more than 8 bits becomes uint16 from 0 to 65535. Other pictures are uint8.",
       "evidence": [
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts"

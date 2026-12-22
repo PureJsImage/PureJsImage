@@ -155,9 +155,15 @@ async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: P
   const outputs = await Promise.all(others.map((format) => outputCodec(format, job.codecs)))
   const library: Library = createImageLibraryForPlatform([codec, ...outputs], job.platform)
   const jpegXl = codec.format === 'jpegxl'
+  // Only a PNG takes more than 8 bits. These decoders give them when no bytes are asked for.
+  const deep =
+    !animated &&
+    formats.every((format) => format === 'png') &&
+    storedBits(metadata) > 8 &&
+    ['avif', 'jp2', 'jpegxl'].includes(codec.format)
   let image: Picture = await library.open(source, {
     limits: imageLimits(limits, codec.format),
-    colorOutput: 'srgb',
+    colorOutput: deep && !jpegXl ? 'preserve' : 'srgb',
     ...(jpegXl && hasAlpha ? { alphaOutput: 'straight' } : {}),
     ...(animated ? { animated } : frames > 1 || metadata.animation ? { frame } : {}),
     ...signal,
@@ -165,7 +171,9 @@ async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: P
   if (recipe.region) image = image.crop(geometry.stored(recipe.region))
   image = image.autoOrient()
   // JPEG XL samples do not have to fill whole bytes.
-  return jpegXl ? image.convertPixelFormat({ format: hasAlpha ? 'rgba8' : 'rgb8' }) : image
+  return jpegXl
+    ? image.convertPixelFormat({ format: `${hasAlpha ? 'rgba' : 'rgb'}${deep ? 16 : 8}` })
+    : image
 }
 
 async function writePhoto(plan: Plan, job: PhotoJob): Promise<Written> {

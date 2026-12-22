@@ -14,6 +14,11 @@ export interface OpenSelection
   readonly at?: Readonly<Record<string, number | 'all'>>
   /** What the samples mean, when the file does not say it: a mask, or numbered objects. */
   readonly kind?: ImageKind
+  /**
+   * Blocks use the numbers of a gray file without the gamma that it states. Set this to false to get
+   * the numbers of the picture on a screen, as `convert` does.
+   */
+  readonly stored?: boolean
 }
 
 /** Another image of a step: a program of its own. */
