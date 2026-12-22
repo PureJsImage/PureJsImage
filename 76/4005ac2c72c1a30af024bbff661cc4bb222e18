@@ -1,0 +1,22 @@
+tests/support/programs/random.ts
+  s_1fa78b4529b428::t_2c6f6a93457f72 209-219
+tests/program-random-map.test.ts
+  s_1fa78b4529b428::t_2c6f6a93457f72 1-59
+  s_1fa78b4529b428::t_a46ffe779baf6a 60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "764005ac2c72c1a30af024bbff661cc4bb222e18",
+  "prompts": {},
+  "sessions": {
+    "s_1fa78b4529b428": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e4b-6080-7110-9261-eaf2840ba477",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
