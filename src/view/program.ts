@@ -2,33 +2,55 @@ import type { ProgramStep } from '../blocks/check.ts'
 import { stepFailure } from '../blocks/definitions.ts'
 import type { Context, Step } from '../blocks/step.ts'
 import { pixelImage } from '../blocks/step.ts'
-import type { EngineImage, EngineValue } from '../engine/types.ts'
+import type { Area, EngineImage, EngineValue } from '../engine/types.ts'
 
-type Adapt = (next: Step, index: number, known: ReadonlySet<EngineImage>) => Step
+/** What a program reads first. Its levels are made from this part only. */
+export function startOf(open: Area | undefined, steps: readonly ProgramStep[]) {
+  const [first] = steps
+  if (first?.block !== 'region') return { region: open, skip: 0 }
+  const { x, y, width, height } = first.values
+  const region = { x: Number(x), y: Number(y), width: Number(width), height: Number(height) }
+  return { region, skip: 1 }
+}
 
-/** The source and what each step makes of it. Nothing is read here. */
-export async function follow(
+export interface Follow {
+  /** Steps at the start that `source` already contains. */
+  readonly skip?: number
+  /** Change what a step gives. `known` are the images before it. */
+  readonly adapt?: (next: Step, index: number, known: ReadonlySet<EngineImage>) => Step
+}
+
+/** The source, and then what each step makes of the one before it. Nothing is read here. */
+export async function* follow(
   steps: readonly ProgramStep[],
   source: Step,
-  adapt: Adapt = (next) => next,
-): Promise<readonly Step[]> {
-  const made = [source]
+  { skip = 0, adapt = (next) => next }: Follow = {},
+): AsyncGenerator<Step, void, undefined> {
   const images = new Map([['source', source]])
   const known = new Set([source.image])
   let current = source
+  yield source
   for (const [index, { block, definition, values, name }] of steps.entries()) {
-    const context: Context = { step: index + 1, block, images: new Map(images) }
-    try {
-      const { connect } = await definition.load()
-      current = adapt(await connect(current, values, context), index, known)
-    } catch (error) {
-      throw stepFailure(index + 1, block, error)
+    if (index >= skip) {
+      const context: Context = { step: index + 1, block, images: new Map(images) }
+      try {
+        const { connect } = await definition.load()
+        current = adapt(await connect(current, values, context), index, known)
+      } catch (error) {
+        throw stepFailure(index + 1, block, error)
+      }
+      known.add(current.image)
     }
-    made.push(current)
-    known.add(current.image)
     if (name) images.set(name, current)
+    yield current
   }
-  return made
+}
+
+/** The image after the last step. */
+export async function resultOfSteps(...given: Parameters<typeof follow>): Promise<Step> {
+  let [, last] = given
+  for await (const step of follow(...given)) last = step
+  return last
 }
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null

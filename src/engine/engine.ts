@@ -137,13 +137,24 @@ export class Engine {
         return () => signal?.removeEventListener('abort', left)
       })
       // Every failure of a step has already reached the requests that need it.
-      const running = this.#follow(plan, tasks, leave).finally(() => {
-        for (const forget of watched) forget()
-        this.#running.delete(running)
-      })
-      this.#running.add(running)
+      this.#track(
+        this.#follow(plan, tasks, leave).finally(() => {
+          for (const forget of watched) forget()
+        }),
+      )
     }
     return answers.map(({ promise }) => promise)
+  }
+
+  /** `idle` waits for this work too. */
+  #track<T>(work: Promise<T>) {
+    const running = work.then(
+      () => {},
+      () => {},
+    )
+    this.#running.add(running)
+    running.finally(() => this.#running.delete(running))
+    return work
   }
 
   /** Resolves when no work is left, also after requests that were stopped. */
@@ -257,13 +268,32 @@ export class Engine {
     return needs.map(({ key }) => this.#ready.get(key)?.made)
   }
 
+  /** Finished values stay until `release`, so that later work can use them again. */
+  hold(values: Iterable<EngineValue>) {
+    const keys = [...new Set(Array.from(values, ({ key }) => key))]
+    for (const key of keys) this.#claim(key, 1)
+    let held = true
+    return {
+      /** What the finished ones take. */
+      bytes: () =>
+        keys.reduce((sum, key) => {
+          const { bytes = 0, grown = 0 } = this.#ready.get(key) ?? {}
+          return sum + bytes + grown
+        }, 0),
+      release: () => {
+        if (held) for (const key of keys) this.#claim(key, -1)
+        held = false
+      },
+    }
+  }
+
   /**
    * Any rectangle of one image, in any order and several at once. The values below the image are
    * made for the first rectangle and stay until `close`.
    */
   view(image: EngineImage) {
     const values = [...valuesOf(image)]
-    for (const { key } of values) this.#claim(key, 1)
+    const held = this.hold(values)
     let open = true
     /** Make the values before the first rectangle. */
     const ready = async (signal?: AbortSignal) => {
@@ -279,13 +309,13 @@ export class Engine {
       ready,
       read: async (area: Area, signal?: AbortSignal): Promise<Tile> => {
         await ready(signal)
-        const lease = await this.#read(image, area, signal)
+        const lease = await this.#track(this.#read(image, area, signal))
         this.#return(lease)
         this.memory.sweep()
         return lease.tile
       },
       close: () => {
-        if (open) for (const { key } of values) this.#claim(key, -1)
+        held.release()
         open = false
       },
     }
@@ -301,7 +331,7 @@ export class Engine {
     let job = this.#jobs.get(key)
     if (!job) {
       const stop = new AbortController()
-      const made: Job = { waiting: 0, stop, done: work(stop.signal) }
+      const made: Job = { waiting: 0, stop, done: this.#track(work(stop.signal)) }
       made.done
         .catch(() => {})
         .finally(() => {

@@ -81,7 +81,7 @@ async function connect(steps: readonly ProgramStep[], made: Map<string, Promise<
   return current
 }
 
-async function resultOf(
+export async function resultOf(
   { steps, want }: Wanted,
   step: Step,
   platform: Awaited<ReturnType<Input['platform']>>,
@@ -100,12 +100,16 @@ async function resultOf(
   throw invalidInput('table() needs a step that measures. Add objects or statistics.')
 }
 
-function isAnswer(value: unknown): value is Answer['value'] {
+export function isAnswer(value: unknown): value is Answer['value'] {
   return typeof value === 'object' && value !== null && ('rowCount' in value || 'width' in value)
 }
 
 /** The program as a caller saves it, with the numbers that were found. */
-function saved(steps: readonly ProgramStep[], { automatic }: Step, found: readonly unknown[]) {
+export function saved(
+  steps: readonly ProgramStep[],
+  { automatic }: Step,
+  found: readonly unknown[],
+) {
   return steps.map(({ block, values, name }, i): OperationJsonObject => {
     const used: Record<string, OperationJsonValue> = { ...values }
     automatic.forEach(({ step, parameter }, a) => {

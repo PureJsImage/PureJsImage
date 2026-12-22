@@ -13,6 +13,8 @@ export * from './public.ts'
 const entry = createEntry<ImageInput>(
   localInput,
   async () => (await import('../node-platform.ts')).nodePlatform,
+  undefined,
+  async (bytes) => (await import('../view/node-disk.ts')).nodeDisk(bytes),
 )
 
 /** Choose one image in a local file, Zarr root, URL or bytes. Reads the headers, not the pixels. */

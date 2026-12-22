@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
 import { runTogether } from '../src/blocks/session.ts'
@@ -9,8 +10,8 @@ import { localInput } from '../src/inspect/node-input.ts'
 import { nodePlatform } from '../src/node-platform.ts'
 import type { ImageInput } from '../src/node-source.ts'
 import { halve } from '../src/view/halve.ts'
-import type { FileInput } from '../src/view/open-file.ts'
-import { type ImageView, openView, type ViewOptions } from '../src/view/view.ts'
+import { type FileInput, OpenFile } from '../src/view/open-file.ts'
+import { type ImageView, openView, type ViewOptions, viewOf } from '../src/view/view.ts'
 
 const fileInput = (data: ImageInput, select: SourceOptions = {}): FileInput => ({
   select,
@@ -130,22 +131,90 @@ describe('halving', () => {
   })
 })
 
+/** An NPY file with rows of `width` numbers. */
+function npy(width: number, values: Uint16Array | Float32Array) {
+  const type = values instanceof Uint16Array ? '<u2' : '<f4'
+  const shape = `(${values.length / width}, ${width})`
+  const text = `{'descr': '${type}', 'fortran_order': False, 'shape': ${shape}, }`
+  const head = Buffer.from(`\x93NUMPY\x01\x00\x00\x00${text.padEnd(117)}\n`, 'latin1')
+  head.writeUInt16LE(118, 8)
+  return new Uint8Array(Buffer.concat([head, new Uint8Array(values.buffer)]))
+}
+const plane = { axes: ['axis1', 'axis0'] } as const
+/** Bright spots on a slope. */
+const spots = (width: number, height: number) =>
+  Uint16Array.from({ length: width * height }, (_, i) => {
+    const [x, y] = [i % width, Math.floor(i / width)]
+    return 100 + x + (((x % 40) - 20) ** 2 + ((y % 50) - 25) ** 2 < 90 ? 900 : 0)
+  })
+const numbers = npy(301, spots(301, 207))
+
+const photo = (width: number, height: number, orientation = 1) => {
+  const data = new Uint8Array(width * height * 3)
+  for (let i = 0; i < data.length; i++) data[i] = (i % 251) ^ ((i / width) & 127)
+  return sharp(data, { raw: { width, height, channels: 3 } }).withMetadata({ orientation })
+}
+
 describe('view', () => {
-  it('gives the same samples as the whole result, at two tile sizes', async () => {
-    for (const tileSize of [64, 100]) {
-      const view = await show(pyramid, [], { dataset: 0 }, { tileSize })
-      try {
-        for (const [level, { source }] of view.levels.entries()) {
-          const all = await together(view, level)
-          if (source === 'stored') {
-            const { data, width, height } = await whole(pyramid, [], { dataset: 0, level })
-            expect([width, height]).toEqual([all.width, all.height])
-            expect(differences(all.samples, data)).toBe(0)
-          }
-        }
-      } finally {
-        await view.close()
-      }
+  it('fills in exact halves and gives the samples of the whole result', async () => {
+    const steps = [{ blur: { sigma: 2 } }, { threshold: { above: 'otsu' } }]
+    for (const [tileSize, program] of [
+      [64, []],
+      [100, []],
+      [64, steps],
+      [100, [...steps, { objects: {} }, { outline: {} }]],
+    ] as const) {
+      const view = await show(numbers, program, plane, { tileSize })
+      const { data } = await whole(numbers, program, plane)
+      expect(view.levels.slice(0, 3)).toMatchObject([
+        { width: 301, height: 207, scale: 1, source: 'stored', exact: true },
+        { width: 151, height: 104, scale: 2, source: 'reduced', exact: !program.length },
+        { width: 76, height: 52, scale: 4, source: 'reduced', exact: !program.length },
+      ])
+      const all = await together(view, 0)
+      expect(differences(all.samples, data)).toBe(0)
+      await view.close()
+    }
+  })
+
+  it('uses stored levels that fit, and runs a program on them', async () => {
+    const steps = [{ region: { x: 512, y: 256, width: 512, height: 300 } }, { gray: {} }]
+    const view = await show(pyramid, steps, { dataset: 0 }, { tileSize: 96 })
+    expect(view.levels.map(({ width, height, source }) => [width, height, source])).toEqual([
+      [512, 300, 'stored'],
+      [256, 150, 'stored'],
+      [128, 75, 'stored'],
+      [64, 38, 'reduced'],
+    ])
+    for (const level of [0, 1, 2]) {
+      const { data } = await whole(pyramid, steps, { dataset: 0, level })
+      expect(differences((await together(view, level)).samples, data)).toBe(0)
+    }
+    await view.close()
+  })
+
+  it('reads photos from top to bottom once, also when they are turned or cut', async () => {
+    const upright = await photo(300, 210).png().toBuffer()
+    const turned = await photo(300, 210, 6).jpeg({ quality: 90 }).toBuffer()
+    const region = { x: 21, y: 40, width: 150, height: 131 }
+    for (const [data, select] of [
+      [upright, {}],
+      [turned, {}],
+      [turned, { region }],
+    ] as const) {
+      const file = await OpenFile.open(fileInput(data, select))
+      const view = await viewOf(file, [], { tileSize: 64 }, () => file.close())
+      const { data: expected, width, height } = await whole(data, [], select)
+      const [full, second] = [await together(view, 0), await together(view, 1)]
+      expect([full.width, full.height]).toEqual([width, height])
+      expect(differences(full.samples, expected)).toBe(0)
+      // The copy keeps the place of the picture.
+      const middle = (width * 40 + 40) * 3
+      expect(second.width).toBe(Math.ceil(width / 2))
+      expect(Math.abs(Number(expected[middle]) - (full.samples[middle] ?? 0))).toBe(0)
+      const starts = Object.values(file.engine.work.stored).map((stored) => stored.starts)
+      expect(starts).toEqual([1])
+      await view.close()
     }
   })
 })

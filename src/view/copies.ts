@@ -14,13 +14,16 @@ const wholeCopies = Math.log2(stripRows)
 export type Shape = Pick<EngineImage, 'width' | 'height' | 'channels' | 'type' | 'kind'>
 
 /** Each copy is half of the one before it. The first one is the image itself. */
-export function copyShapes(image: Shape, count: number): readonly Shape[] {
-  const shapes = [image]
-  for (let last = image; shapes.length <= count; ) {
-    const { channels, kind } = last
-    const [width, height] = [halfOf(last.width), halfOf(last.height)]
-    last = { width, height, channels, kind, type: halfType(last) }
-    shapes.push(last)
+export function copyShapes(
+  { width, height, channels, kind, type }: Shape,
+  count: number,
+): readonly Shape[] {
+  const shapes = [{ width, height, channels, kind, type }]
+  for (let i = 1; i <= count; i++) {
+    width = halfOf(width)
+    height = halfOf(height)
+    type = halfType({ kind, type })
+    shapes.push({ width, height, channels, kind, type })
   }
   return shapes
 }
@@ -55,8 +58,15 @@ export function memoryStore(shapes: readonly (Shape | undefined)[]): CopyStore {
   }
 }
 
-/** Blocks of 256 x 256 pixels, one after the other, so that a tile needs one read. */
-export function fileStore(shapes: readonly (Shape | undefined)[], file: TemporaryStore): CopyStore {
+/**
+ * Blocks of 256 x 256 pixels, one after the other, so that a tile needs one read. When a write
+ * fails, everything moves into the store that `recover` makes, or `recover` throws.
+ */
+export function fileStore(
+  shapes: readonly (Shape | undefined)[],
+  file: TemporaryStore,
+  recover: () => CopyStore,
+): CopyStore {
   const side = stripRows
   let end = 0
   const places = shapes.map((shape) => {
@@ -87,31 +97,55 @@ export function fileStore(shapes: readonly (Shape | undefined)[], file: Temporar
     stride: area.width * channels,
     data: new arrays[type](bytes),
   })
+  const written: (readonly [copy: number, area: Area])[] = []
+  let memory: CopyStore | undefined
+  async function toMemory(error: unknown) {
+    let store: CopyStore
+    try {
+      store = recover()
+    } catch {
+      throw error
+    }
+    for (const [copy, area] of written) await store.write(copy, await read(copy, area))
+    memory = store
+    return store
+  }
+  async function read(copy: number, area: Area) {
+    const found: Tile[] = []
+    let shape: Shape | undefined
+    for (const piece of pieces(copy, area)) {
+      const data = new ArrayBuffer(piece.bytes)
+      await transfer(label, file, 'read', new Uint8Array(data), piece.position)
+      shape = piece.shape
+      found.push(pack(shape, data, piece.area))
+    }
+    const [first] = found
+    if (!shape || !first) throw invalidInput('A tile needs pixels')
+    if (found.length === 1 && first.width === area.width) return first
+    const all = blankTile(shape, area)
+    for (const tile of found) copyTile(tile, all)
+    return all
+  }
   return {
     async write(copy, tile) {
-      for (const { shape, position, bytes, area } of pieces(copy, tile)) {
-        const data = new ArrayBuffer(bytes)
-        copyTile(tile, pack(shape, data, area))
-        await transfer(label, file, 'write', new Uint8Array(data), position)
+      if (memory) return memory.write(copy, tile)
+      try {
+        for (const { shape, position, bytes, area } of pieces(copy, tile)) {
+          const data = new ArrayBuffer(bytes)
+          copyTile(tile, pack(shape, data, area))
+          await transfer(label, file, 'write', new Uint8Array(data), position)
+        }
+        const { x, y, width, height } = tile
+        written.push([copy, { x, y, width, height }])
+      } catch (error) {
+        await (await toMemory(error)).write(copy, tile)
       }
     },
-    async read(copy, area) {
-      const found: Tile[] = []
-      let shape: Shape | undefined
-      for (const piece of pieces(copy, area)) {
-        const data = new ArrayBuffer(piece.bytes)
-        await transfer(label, file, 'read', new Uint8Array(data), piece.position)
-        shape = piece.shape
-        found.push(pack(shape, data, piece.area))
-      }
-      const [first] = found
-      if (!shape || !first) throw invalidInput('A tile needs pixels')
-      if (found.length === 1 && first.width === area.width) return first
-      const all = blankTile(shape, area)
-      for (const tile of found) copyTile(tile, all)
-      return all
+    read: (copy, area) => (memory ? memory.read(copy, area) : read(copy, area)),
+    async close() {
+      await memory?.close()
+      await file.close()
     },
-    close: () => file.close(),
   }
 }
 
@@ -170,6 +204,11 @@ export class Copies {
     this.#strips = Math.ceil(image.height / stripRows)
     this.#left = this.#strips
     this.#done = new Uint8Array(this.#strips)
+  }
+
+  /** True while the pass runs. */
+  get busy() {
+    return this.#running !== undefined && !this.#failure
   }
 
   /** Make room for the copies. Nothing is decoded before a tile is wanted. */

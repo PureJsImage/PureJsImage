@@ -4,6 +4,11 @@ import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
 import type { CropOptions } from '../pipeline.ts'
+import type { FileInput } from '../view/open-file.ts'
+import type { Opened } from '../view/opened.ts'
+import type { StepReport, TraceOptions } from '../view/trace.ts'
+import type { ImageView, ViewOptions } from '../view/view.ts'
+import { checkProgram } from './check.ts'
 import {
   type Block,
   type BlockArguments,
@@ -16,10 +21,20 @@ import {
 } from './definitions.ts'
 import type { FileOptions, FileResult, Input, PixelsResult } from './engine.ts'
 import type { LookOptions, LookResult } from './look.ts'
+import type { Want } from './session.ts'
 import type { Table } from './table.ts'
 
 /** What to read from the file. The fields and errors are those of `purejsimage/inspect`. */
-export type OpenOptions = SelectionOptions
+export interface OpenOptions extends SelectionOptions, KeepOptions {}
+
+export interface KeepOptions {
+  /**
+   * Keep the file open and up to this many bytes of finished work between calls. A program with
+   * another last step then starts at that step. Call `close()` when you are done. Defaults to 0,
+   * which opens the file for each result. At most half of `limits.maxWorkingBytes` is used.
+   */
+  readonly cacheBytes?: number
+}
 
 const savedKeys = [
   'reader',
@@ -41,7 +56,9 @@ export interface Program {
   readonly steps: readonly Step[]
 }
 
-export interface RunOptions extends Pick<InspectionOptions, 'name' | 'companions' | 'limits'> {
+export interface RunOptions
+  extends Pick<InspectionOptions, 'name' | 'companions' | 'limits'>,
+    KeepOptions {
   /** The custom blocks that the program names. */
   readonly blocks?: readonly Block[]
   /** Cancels opening the input and every later result. */
@@ -51,20 +68,26 @@ export interface RunOptions extends Pick<InspectionOptions, 'name' | 'companions
 const defined = (value: object) =>
   Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined))
 
+/** What all chains of one opening share. */
+interface Shared extends FileInput {
+  /** Only with `cacheBytes`. */
+  readonly opened?: Opened
+}
+
 /**
  * An immutable list of steps on one input. Adding a step returns a new chain and reads nothing, so
  * one chain can continue in several ways. The file is opened again for each result and closed
- * before the result is returned.
+ * before the result is returned, unless `cacheBytes` keeps it open.
  */
 export class Chain {
-  readonly #input: Input
+  readonly #input: Shared
   readonly #blocks: ReadonlyMap<string, Block>
   readonly #steps: readonly OperationJsonObject[]
   readonly #checked: readonly CheckedStep[]
 
   /** @internal Use `open` or `run`. */
   constructor(
-    input: Input,
+    input: Shared,
     blocks: ReadonlyMap<string, Block>,
     steps: readonly OperationJsonObject[],
   ) {
@@ -150,10 +173,22 @@ export class Chain {
       )
   }
 
+  /** One result from the file that `cacheBytes` keeps open. */
+  async #ask(opened: Opened, want: Want, signal: AbortSignal | undefined) {
+    const steps = checkProgram(this.#steps)
+    const { value } = await opened.answer({ steps, want, ...(signal ? { signal } : {}) })
+    return value
+  }
+
   /** Measure the objects or statistics of the last step. */
   async table(options: AbortOptions = {}): Promise<Table> {
     checkKeys(options, ['signal'], 'option')
     this.#end('table()', 'table')
+    const { opened } = this.#input
+    if (opened) {
+      const value = await this.#ask(opened, { kind: 'table' }, options.signal)
+      if ('rowCount' in value) return value
+    }
     const { readTable } = await import('./engine.ts')
     return readTable(this.#input, this.#checked, options.signal)
   }
@@ -175,6 +210,12 @@ export class Chain {
     }
     if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 1))
       throw invalidInput('Set maxBytes to a positive whole number.')
+    const { opened } = this.#input
+    if (opened) {
+      const { signal, ...rest } = options
+      const value = await this.#ask(opened, { kind: 'file', ...rest }, signal)
+      if ('bytes' in value) return value
+    }
     const { readFile } = await import('./engine.ts')
     return readFile(this.#input, this.#checked, options, options.signal)
   }
@@ -183,6 +224,11 @@ export class Chain {
   async pixels(options: AbortOptions = {}): Promise<PixelsResult> {
     checkKeys(options, ['signal'], 'option')
     this.#end('pixels()', 'image')
+    const { opened } = this.#input
+    if (opened) {
+      const value = await this.#ask(opened, { kind: 'pixels' }, options.signal)
+      if ('data' in value) return value
+    }
     const { readPixels } = await import('./engine.ts')
     return readPixels(this.#input, this.#checked, options.signal)
   }
@@ -195,6 +241,42 @@ export class Chain {
       throw invalidInput('Set panelSize to a whole number from 64 to 1024.')
     const { look } = await import('./look.ts')
     return look(this.#input, this.#checked, panelSize, options.signal)
+  }
+
+  /**
+   * Tiles of the last step at any zoom, for a viewer. The file stays open until the view closes. A
+   * program runs on smaller samples when you zoom out, so read numbers from `table()` and not from
+   * a view.
+   */
+  async view(options: ViewOptions = {}): Promise<ImageView> {
+    checkKeys(options, ['tileSize', 'store', 'signal'], 'option')
+    this.#end('view()', 'image')
+    const steps = checkProgram(this.#steps)
+    const { opened } = this.#input
+    if (opened) return opened.view(steps, options)
+    const { openView } = await import('../view/view.ts')
+    return openView(this.#input, steps, options)
+  }
+
+  /**
+   * What each step makes of a small copy of the image, one report after the other. A step that
+   * fails gives its message, and it is the last report.
+   */
+  async *trace(options: TraceOptions = {}): AsyncGenerator<StepReport, void, undefined> {
+    checkKeys(options, ['size', 'signal'], 'option')
+    const steps = checkProgram(this.#steps)
+    const { opened } = this.#input
+    if (opened) return yield* opened.trace(steps, options)
+    const { openTrace } = await import('../view/trace.ts')
+    yield* openTrace(this.#input, steps, options)
+  }
+
+  /**
+   * Close the file that `cacheBytes` keeps open, for all chains of this opening. Their views and
+   * unfinished results stop.
+   */
+  async close(): Promise<void> {
+    await this.#input.opened?.close()
   }
 
   /**
@@ -217,13 +299,16 @@ export function createEntry<Source>(
   resolve: (input: Source | URL, options: SelectionOptions) => ReturnType<Input['resolve']>,
   platform: Input['platform'],
   tileSize?: number,
+  disk?: FileInput['disk'],
 ) {
   async function start(
     input: Source | URL,
-    options: SelectionOptions,
+    { cacheBytes = 0, ...options }: OpenOptions,
     blocks: ReadonlyMap<string, Block>,
     steps: readonly OperationJsonObject[],
   ) {
+    if (!Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
+      throw invalidInput('Set cacheBytes to a whole number of bytes, or to 0.')
     // Later results open the input again, so changes to the caller's objects must not reach them.
     // The image data itself is shared, not copied.
     const source = input instanceof URL ? new URL(input.href) : input
@@ -243,12 +328,16 @@ export function createEntry<Source>(
       }),
       ...(limits && { limits: { ...limits } }),
     }
-    const opener: Input = {
+    const file: FileInput = {
       select,
       platform,
       resolve: (options) => resolve(source, options),
       ...(tileSize === undefined ? {} : { tileSize }),
+      ...(disk ? { disk } : {}),
     }
+    const opener: Shared = cacheBytes
+      ? { ...file, opened: new (await import('../view/opened.ts')).Opened(file, cacheBytes) }
+      : file
     // Build the chain first, so a wrong program fails before the input is opened.
     const chain = new Chain(opener, blocks, steps)
     const { checkInput } = await import('./engine.ts')
@@ -258,12 +347,14 @@ export function createEntry<Source>(
 
   return {
     async open(source: Source | URL, options: OpenOptions = {}): Promise<Chain> {
-      checkKeys(options, [...savedKeys, 'name', 'companions', 'limits', 'signal'], 'open field')
+      const known = [...savedKeys, 'name', 'companions', 'limits', 'signal', 'cacheBytes']
+      checkKeys(options, known, 'open field')
       return start(source, options, new Map(), [])
     },
 
     async run(source: Source | URL, program: Program, options: RunOptions = {}): Promise<Chain> {
-      checkKeys(options, ['blocks', 'name', 'companions', 'limits', 'signal'], 'run option')
+      const known = ['blocks', 'name', 'companions', 'limits', 'signal', 'cacheBytes']
+      checkKeys(options, known, 'run option')
       if (typeof program !== 'object' || program === null)
         throw invalidInput('Pass a program object. Parse JSON text first.')
       checkKeys(program, ['version', 'open', 'steps'], 'program field')

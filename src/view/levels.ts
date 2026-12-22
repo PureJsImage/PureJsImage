@@ -1,4 +1,5 @@
 import { usesCodec } from '../blocks/grid.ts'
+import { regionArea } from '../blocks/region/kernel.ts'
 import { orient } from '../blocks/shared/orient.ts'
 import { openSource, type Source } from '../blocks/source.ts'
 import { type Context, cut, ownImage, type Step } from '../blocks/step.ts'
@@ -22,6 +23,8 @@ export interface LevelOptions {
   /** The largest level that will be read. Copies above it are not kept. */
   readonly largest?: number
   readonly store?: 'memory' | 'disk'
+  /** The part of the image that is read, in full-resolution pixels. */
+  readonly region?: Area | undefined
 }
 export interface Levels {
   readonly levels: readonly SourceLevel[]
@@ -30,7 +33,9 @@ export interface Levels {
   /** Images whose rows are read in strips to make copies, for the memory check. */
   readonly strips: readonly EngineImage[]
   /** What the copies take in memory. */
-  readonly memoryBytes: number
+  memoryBytes(): number
+  /** True while copies are being made. */
+  busy(): boolean
   close(): Promise<void>
 }
 
@@ -236,8 +241,10 @@ class LevelMaker {
       ...(second ? { jump: (area, signal) => second.read(area, signal) } : {}),
       ...(made ? { made } : {}),
       open: async (shapes, bytes) => {
-        const opened = store === 'disk' ? await file.disk?.(bytes) : undefined
-        return opened ? fileStore(shapes, opened) : this.#inMemory(shapes, bytes)
+        const opened = store === 'disk' ? await file.input.disk?.(bytes) : undefined
+        return opened
+          ? fileStore(shapes, opened, () => this.#inMemory(shapes, bytes))
+          : this.#inMemory(shapes, bytes)
       },
     })
     this.onClose(async () => {
@@ -279,6 +286,11 @@ class LevelMaker {
     return copies
   }
 
+  busy() {
+    for (const [copies] of this.#copies.values()) if (copies.busy) return true
+    return false
+  }
+
   async ready(image: EngineImage, area: Area, signal?: AbortSignal) {
     const waits: Promise<void>[] = []
     const visit = (item: EngineImage, needed: Area) => {
@@ -298,9 +310,9 @@ class LevelMaker {
  */
 export async function openLevels(
   file: OpenFile,
-  { count, largest = 0, store = 'memory' }: LevelOptions,
+  { count, largest = 0, store = 'memory', region: part }: LevelOptions,
 ): Promise<Levels> {
-  const { session, platform, select, engine, source } = file
+  const { session, platform, select, engine } = file
   const photo = usesCodec(session, select)
   const orientation = photo?.metadata.orientation ?? 1
   const maker = new LevelMaker(file, store)
@@ -314,8 +326,15 @@ export async function openLevels(
       maker.onClose(async () => engine.memory.release(readerBytes))
     }
     // A region of a file without levels is read as if it were the whole image.
-    const alone = !stored.size && select.region !== undefined
-    const base = alone ? file.cut(file.first) : file.first
+    const alone = !stored.size && part !== undefined
+    const base = alone ? cutTo(file.first, part) : file.first
+    const jpeg = photo?.codec.format === 'jpeg'
+    // A decoder that only goes down cannot serve two readers. This one belongs to the view.
+    const source =
+      file.first.image.forward || file.source.stored?.image.forward
+        ? await openSource(session, select, platform, { jumps: alone })
+        : file.source
+    if (source !== file.source) maker.onClose(() => source.close())
     const rowsOf = ({ source, step }: Stored): Rows => ({
       rows: source.stored ?? step,
       orientation: source.stored ? orientation : 1,
@@ -324,14 +343,13 @@ export async function openLevels(
     })
     const own = new Map<number, Rows>()
     for (const [level, item] of stored) own.set(level, rowsOf(item))
-    const first = rowsOf({ source, step: file.first })
-    own.set(0, alone ? { ...first, rows: cutRows(first, file) } : first)
+    const first = rowsOf({ source, step: source.step(1) })
+    own.set(0, alone ? { ...first, rows: cutRows(first, file.first, part) } : first)
 
     const { width, height } = base.image
-    const jpeg = photo?.codec.format === 'jpeg' && !alone
     // Halves of a turned photo start at its first stored pixel. That can be the last one shown.
     const even = orientation === 1 || !(width % 8 || height % 8)
-    if (jpeg && even && width * height > largePhoto && count > eighth) {
+    if (jpeg && !alone && even && width * height > largePhoto && count > eighth) {
       const smaller = await openSource(session, select, platform, { smaller: 8 })
       maker.onClose(() => smaller.close())
       own.set(eighth, { ...rowsOf({ source: smaller, step: smaller.step(1) }), origin: 'reduced' })
@@ -362,7 +380,7 @@ export async function openLevels(
           last: next - 1 - start,
         }
         const jump =
-          item && !level && jpeg && source.regions
+          item && !level && jpeg && !alone && source.regions
             ? await openSource(session, select, platform, { jumps: true })
             : undefined
         const copies = await maker.copy(
@@ -374,14 +392,14 @@ export async function openLevels(
         if (!level && own.has(eighth) && jpeg) whenSmall = () => copies.start()
       }
     }
-    const cut = alone ? (step: Step) => step : (step: Step) => file.cut(step)
     return {
       levels: levels.map((step, level) => ({
-        step: cut(step),
+        step: alone ? step : cutTo(step, part),
         origin: own.get(level)?.origin ?? 'reduced',
       })),
       strips: maker.strips,
-      memoryBytes: maker.memoryBytes,
+      memoryBytes: () => maker.memoryBytes,
+      busy: () => maker.busy(),
       ready: (image, area, signal) => maker.ready(image, area, signal),
       close: () => maker.close(),
     }
@@ -391,12 +409,19 @@ export async function openLevels(
   }
 }
 
-/** The region of `open` in the rows of a photo that is turned when it is shown. */
-function cutRows({ rows, orientation, source }: Rows, file: OpenFile): Step {
-  const { region } = file.select
-  if (!region || !source.stored) return file.cut(rows)
+/** A rectangle in full-resolution pixels of the source, in an image of any size. */
+export function cutTo(step: Step, area: Area | undefined): Step {
+  if (!area) return step
+  const { x, y, width, height } = area
+  const key = `${step.image.key}/region ${[x, y, width, height].join()}`
+  return cut(context, step, key, regionArea(step, area))
+}
+
+/** The region in the rows of a photo that is turned when it is shown. */
+function cutRows({ rows, orientation, source }: Rows, shown: Step, part: Area): Step {
+  if (!source.stored) return cutTo(rows, part)
   const { width, height } = rows.image
-  const area = photoGeometry({ width, height, orientation }).stored(region)
+  const area = photoGeometry({ width, height, orientation }).stored(regionArea(shown, part))
   return cut(context, rows, `${rows.image.key}/region ${Object.values(area).join()}`, area)
 }
 

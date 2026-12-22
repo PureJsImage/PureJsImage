@@ -171,7 +171,7 @@ export function displayRange({ counts, sums, total }: Histogram): Range {
 }
 
 /** One pass over some components of an image. */
-function histogramOf(context: Context, image: EngineImage, readings: readonly Reading[]) {
+export function histogramOf(context: Context, image: EngineImage, readings: readonly Reading[]) {
   const whole = /^u?int(?:8|16)$/u.test(image.type)
   return ownValue(context, {
     key: `${image.key}:histogram ${readings.map(({ channel }) => channel).join()}`,

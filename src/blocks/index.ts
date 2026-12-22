@@ -13,6 +13,8 @@ export * from './public.ts'
 const entry = createEntry<ImageInput>(
   inspectionInput,
   async () => (await import('../browser-platform.ts')).browserPlatform,
+  undefined,
+  async () => (await import('../view/browser-disk.ts')).browserDisk(),
 )
 
 /** Choose one image in any file that `inspect` opens. Reads the headers, not the pixels. */
