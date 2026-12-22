@@ -23,11 +23,11 @@ export const text = {
   purpose: 'Draw a horizontal scale bar with a length label. Missing pixels are black.',
   parameters: {
     length:
-      'Keep this number in the horizontal axis unit, or in pixels without a scale. By default use the longest 1, 2 or 5 times a power of ten within a quarter of the width and label it in a convenient unit, such as 5 km for 5000 m.',
+      'Keep this number in horizontal axis units or pixels. By default draw the longest 1, 2 or 5 times a power of ten within a quarter of the width, such as 5 km for 5000 m.',
     autoLength:
-      'A saved length in the same input unit with automatic label units. Leave it out when you set length.',
-    position: 'Corner of the picture for the bar and its label.',
-    size: 'Capital letter height in output pixels. The bar thickness follows it. By default the letters fit the picture.',
-    color: 'Bar and letter color in #rrggbb. The background is black or white for contrast.',
+      'Saved length in file units with an automatic label. Leave it out if you set length.',
+    position: 'Corner for the bar and label.',
+    size: 'Capital height in pixels. The bar thickness follows it. Letters fit by default.',
+    color: 'Bar and letter color in #rrggbb on black or white for contrast.',
   },
 } as const satisfies BlockText<typeof scaleBar>

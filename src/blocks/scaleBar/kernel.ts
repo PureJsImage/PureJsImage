@@ -2,7 +2,7 @@ import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { lengthUnit } from '../../writers/units.ts'
 import { type Context, derived, type Step } from '../step.ts'
-import { annotate } from '../text/kernel.ts'
+import { annotate } from '../text/annotate.ts'
 
 function longest(limit: number) {
   const power = Math.floor(Math.log10(limit))

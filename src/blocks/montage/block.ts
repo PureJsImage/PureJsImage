@@ -16,8 +16,7 @@ export const montage = {
   example: [
     {
       montage: {
-        images: ['source', { steps: [{ flip: { direction: 'horizontal' } }] }],
-        columns: 2,
+        images: ['source', { steps: [{ blur: { sigma: 2 } }] }],
       },
     },
   ],
@@ -27,13 +26,11 @@ export const montage = {
 export const text = {
   purpose: 'Center pictures in equal cells. Name the previous image too. Missing values are black.',
   parameters: {
-    images:
-      'In reading order, give each image as "source", an earlier step name or a program. A chain also works in JavaScript.',
+    images: 'Give "source", step names, programs or JavaScript chains in reading order.',
     columns: 'Pictures per row. By default the square root of the number of pictures rounded up.',
-    labels:
-      'One line per picture in the same order. Labels sit below the pictures. Leave out the list for no labels.',
-    gap: 'Space between cells in output pixels. By default it follows the cell size.',
-    size: 'Limit the longer side of each picture in pixels. Smaller images keep their size. An opened image can use a smaller stored level. Programs keep their own level.',
-    background: 'Color in #rrggbb behind transparent pixels, labels and gaps.',
+    labels: 'One line below each picture, in order.',
+    gap: 'Gap in pixels. By default it follows the cell size.',
+    size: 'Maximum side in pixels. Opened images can use a smaller stored level. Programs keep their level.',
+    background: 'Color behind pictures, labels and gaps in #rrggbb.',
   },
 } as const satisfies BlockText<typeof montage>
