@@ -3,6 +3,10 @@ import { checkedEntry } from '../src/inspect/cache-entry.ts'
 import { describeDataset } from '../src/inspect/describe-dataset.ts'
 import { normalizeScientificDatasetDescriptor } from '../src/scientific/dataset.ts'
 import {
+  toMultidimensionalRasterDataset,
+  toScientificDataset,
+} from '../src/scientific/dataset-adapters.ts'
+import {
   sampleNoData,
   scalarNoData,
   usableSample,
@@ -22,6 +26,24 @@ describe('missing samples', () => {
     })
     const values = [-999, -1, 0, 7, 8, 9, 100, 101, Number.NaN]
     expect(values.filter((value) => usableScalar(value, missing))).toEqual([0, 9, 100])
+  })
+
+  it('checks both inclusive ranges and all markers together', () => {
+    const fields = {
+      noDataValue: 1,
+      otherNoDataValues: [3],
+      validRange: [0, 9],
+      noDataRange: [5, 7],
+    } as const
+    const missing = sampleNoData({ sampleType: 'int64', ...fields }, 0)
+    const values = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    expect(values.map(BigInt).filter((x) => usableSample(x, missing))).toEqual([0n, 2n, 4n, 8n, 9n])
+    expect([...values, NaN, Infinity, -Infinity].filter((x) => usableScalar(x, missing))).toEqual([
+      0, 2, 4, 8, 9,
+    ])
+    const rounded = scalarNoData({ sampleType: 'float32', noDataRange: [0.7, 0.8] })
+    expect(usableScalar(Math.fround(0.7), rounded)).toBe(false)
+    expect(usableScalar(Math.fround(0.8), rounded)).toBe(false)
   })
 
   it('compares limits and markers at the precision of the samples', () => {
@@ -58,6 +80,7 @@ describe('missing samples', () => {
       noDataValue: -999,
       otherNoDataValues: [-998],
       validRange: [-50, 400] as const,
+      noDataRange: [1, 5] as const,
     }
     const dataset = {
       descriptor: normalizeScientificDatasetDescriptor({
@@ -79,13 +102,20 @@ describe('missing samples', () => {
       }),
       async *readPlane() {},
     }
+    const legacy = toMultidimensionalRasterDataset(dataset)
+    expect(toScientificDataset(legacy).descriptor).toMatchObject(markers)
     const slice = sliceScientificVolume(dataset, {
       displayAxes: ['x', 'y'],
       fixedIndices: [{ axisId: 'z', index: 1 }],
     })
     expect(slice.descriptor).toMatchObject(markers)
     const described = await describeDataset(slice.descriptor, 0)
-    expect(described).toMatchObject({ noData: -999, otherNoData: [-998], validRange: [-50, 400] })
+    expect(described).toMatchObject({
+      noData: -999,
+      otherNoData: [-998],
+      noDataRange: [1, 5],
+      validRange: [-50, 400],
+    })
     const entry = {
       primary: 'a.nc',
       status: 'open',
@@ -100,6 +130,13 @@ describe('missing samples', () => {
       ['a.nc', { source: new MemorySource(new Uint8Array(1)), sha256: 'x' }],
     ])
     expect(checkedEntry(entry, 'a.nc', sources)).toBe(true)
+    expect(
+      checkedEntry(
+        { ...entry, datasets: [{ ...described, noDataRange: [3, 2] }] },
+        'a.nc',
+        sources,
+      ),
+    ).toBe(false)
     const wrong = { ...entry, datasets: [{ ...described, validRange: [1] }] }
     expect(checkedEntry(wrong, 'a.nc', sources)).toBe(false)
   })

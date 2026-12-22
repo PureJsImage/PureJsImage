@@ -46,6 +46,15 @@ const unsupported = (overrides: Partial<ScientificDatasetDescriptor>) => {
 }
 
 describe('calibrated CZYX conversion preflight', () => {
+  it('records valid and missing ranges separately in the sidecar', () => {
+    const markers = { otherNoDataValues: [1], validRange: [0, 20], noDataRange: [5, 7] } as const
+    const marked = { ...input, ...markers }
+    expect(preflightOmeZarrStack(marked).status).toBe('refused')
+    expect(preflightOmeZarrStack(marked, { fidelity: 'report' })).toMatchObject({
+      status: 'ready',
+      plan: { source: markers },
+    })
+  })
   it('reports exact C-order storage, geometry and padded chunk costs before reading', () => {
     const result = preflightOmeZarrStack(input, { tileWidth: 4, tileHeight: 3 })
     expect(result).toMatchObject({

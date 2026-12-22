@@ -25,6 +25,7 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { noDataFields } from '../scalar-no-data.ts'
 import { resourceHasHint } from './shared.ts'
 
 export type {
@@ -264,9 +265,7 @@ class FitsRankedDataset implements ScientificDataset {
       axes,
       sampleType: slice.descriptor.sampleType,
       components: slice.descriptor.components,
-      ...(slice.descriptor.noDataValue === undefined
-        ? {}
-        : { noDataValue: slice.descriptor.noDataValue }),
+      ...noDataFields(slice.descriptor),
       metadata: { ...slice.descriptor.metadata, 'purejsimage:fits': hduMetadata(hdu) },
       capabilities: {
         regionReads: true,
