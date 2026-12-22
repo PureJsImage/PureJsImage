@@ -2,7 +2,7 @@ import type { Scan, Tile } from '../../engine/types.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { clippedAdvice, Finding } from '../shared/findings.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
-import { type Reading, readWindow, scratch } from '../shared/window.ts'
+import { meanOf, type Reading, Reference, readWindow, scratch } from '../shared/window.ts'
 import {
   type Context,
   derived,
@@ -43,47 +43,89 @@ export function summarize(reading: Reading): Scan<Summary> {
   let minimum = Number.POSITIVE_INFINITY
   let maximum = Number.NEGATIVE_INFINITY
   let atMaximum = 0
-  let mean = 0
+  const origin = new Reference()
+  let sum = 0
   let squares = 0
+  let scale = 1
   return {
     add(tile: Tile) {
-      const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
-      // Sums of one tile first. Tiles always have the same size, so the digits never change.
-      let n = 0
-      let sum = 0
+      const base = origin.find(tile, reading)
+      // Compare numeric extrema in their original units even if the range exceeds 53 bits.
+      const integer = typeof base === 'bigint'
+      const shift = integer ? 0 : base
+      const { data } = tile
+      const samples =
+        !reading.missing.length &&
+        tile.channels === 1 &&
+        tile.stride === tile.width &&
+        data.length === tile.width * tile.height &&
+        !(data instanceof BigUint64Array || data instanceof BigInt64Array)
+          ? data
+          : readWindow(tile, tile, reading, 0, 0, buffer, integer ? base : 0).samples
+      count += samples.length
+      // Use one origin and keep both sums across tile boundaries.
+      let total = sum
+      let squared = squares
+      let low = minimum
+      let high = maximum
+      let hits = atMaximum
+      let n = present
       for (let i = 0; i < samples.length; i++) {
         const value = samples[i] ?? 0
-        if (Number.isNaN(value)) continue
+        if (!Number.isFinite(value)) continue
         n++
-        sum += value
-        if (value < minimum) minimum = value
-        if (value > maximum) {
-          maximum = value
-          atMaximum = 0
+        const delta = value - shift
+        total += delta
+        squared += delta * delta
+        if (value < low) low = value
+        if (value > high) {
+          high = value
+          hits = 0
         }
-        if (value === maximum) atMaximum++
+        if (value === high) hits++
       }
-      count += samples.length
-      if (!n) return
-      const middle = sum / n
-      let around = 0
-      for (let i = 0; i < samples.length; i++) {
-        const away = (samples[i] ?? 0) - middle
-        if (!Number.isNaN(away)) around += away * away
+      if (n === present) return
+      minimum = low
+      maximum = high
+      atMaximum = hits
+      present = n
+      sum = total
+      // Only extreme float64 values need rescaling before squaring.
+      const largest = Math.max(shift - minimum, maximum - shift)
+      // A power of two moves the exponent without rounding the sums of earlier tiles.
+      const unit =
+        largest && (largest < 1e-140 || largest > 1e140)
+          ? 2 ** Math.min(1023, Math.max(-1022, Math.floor(Math.log2(largest))))
+          : 1
+      if (unit !== 1 || scale !== 1) {
+        squared = squares * (scale / unit) * (scale / unit)
+        scale = unit
+        for (let i = 0; i < samples.length; i++) {
+          const value = ((samples[i] ?? 0) - shift) / unit
+          if (Number.isFinite(value)) squared += value * value
+        }
       }
-      const apart = middle - mean
-      squares += around + (apart * apart * present * n) / (present + n)
-      present += n
-      mean += (apart * n) / present
+      squares = squared
     },
     finish: () => ({
       count,
       finiteCount: present,
       invalidCount: count - present,
-      minimum: present ? minimum : Number.NaN,
-      maximum: present ? maximum : Number.NaN,
-      mean: present ? mean : Number.NaN,
-      populationStandardDeviation: present ? Math.sqrt(squares / present) : Number.NaN,
+      minimum: present
+        ? typeof origin.value === 'bigint'
+          ? origin.restore(minimum)
+          : minimum
+        : Number.NaN,
+      maximum: present
+        ? typeof origin.value === 'bigint'
+          ? origin.restore(maximum)
+          : maximum
+        : Number.NaN,
+      mean: present ? meanOf(origin.value ?? 0, sum, present) : Number.NaN,
+      populationStandardDeviation:
+        present && Number.isFinite(sum)
+          ? scale * Math.sqrt(Math.max(0, squares / present - (sum / present / scale) ** 2))
+          : Number.NaN,
       atMaximum,
     }),
   }
