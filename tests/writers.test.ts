@@ -239,7 +239,7 @@ describe('writers that keep values', () => {
       const dataset = await openOurs(new Map([['', sink.toUint8Array()]]), tiffReader)
       const got = await planeOf(dataset, image, ['x', 'y'], [], 2)
       swapSampleBytes(got, 2)
-      expect(got).toEqual(bytesOf(samples))
+      expect(Buffer.compare(got, bytesOf(samples))).toBe(0)
     }
     const { stream } = forward()
     const settings = { runtime: nodeRuntime, tile: 32, holdBytes: 1000 }
