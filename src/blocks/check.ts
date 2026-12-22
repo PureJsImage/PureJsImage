@@ -8,6 +8,7 @@ import {
 import type { BlockDefinition, NumbersParameter, Parameter } from './block.ts'
 import { blur } from './blur/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
+import { fillHoles } from './fillHoles/block.ts'
 import { gray } from './gray/block.ts'
 import { median } from './median/block.ts'
 import { morphology } from './morphology/block.ts'
@@ -29,6 +30,7 @@ export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
     subtractBackground,
     threshold,
     morphology,
+    fillHoles,
     objects,
     statistics,
     outline,

@@ -73,6 +73,12 @@ def surface(a, order):
     have = np.isfinite(a); mean = a[have].mean()
     return terms @ np.linalg.lstsq(terms[have], a[have] - mean, rcond=None)[0] + mean
 
+def fill_holes(a, max_area, scale):
+    m = a > 0; holes = ndimage.binary_fill_holes(m) & ~m
+    labels, _ = ndimage.label(holes)
+    area = np.bincount(labels.ravel()) * scale ** 2
+    return (m | (holes & (area <= max_area)[labels])).astype('f8')
+
 def run(p, steps, integers):
     for step in steps:
         (name, v), = step.items()
@@ -80,6 +86,7 @@ def run(p, steps, integers):
         elif name == 'blur': p, integers = p.like(blur(p.a, v['sigma'] / p.scale).astype('f4').astype('f8')), False
         elif name == 'median': p, integers = p.like(median(p.a, v['radius'], p.scale)), False
         elif name == 'morphology': p = p.like(morphology(p.a, v['operation'], v['radius'], p.scale))
+        elif name == 'fillHoles': p = p.like(fill_holes(p.a, v.get('maxArea', np.inf), p.scale))
         elif name == 'subtractBackground':
             back = surface(p.a, v['surface']) if 'surface' in v else mesh(p.a, v['size'] / p.scale, v.get('percentile', 50))
             p, integers = p.like(p.a - back), False
@@ -132,6 +139,13 @@ CHECKS['subtract-background'] = [
     ('holes-plane', HOLES, {}, [{'subtractBackground': {'surface': 1}}], 1e-4),
     ('heights-bent', HEIGHTS, {}, [{'subtractBackground': {'surface': 2}}], 1e-13),
     ('galaxy-bent-twice', GALAXY, {}, [{'subtractBackground': {'surface': 3}}], 1e-4),
+]
+
+CHECKS['fill-holes'] = [
+    ('spots-all', SPOTS, {}, [{'threshold': {'below': 1500}}, {'fillHoles': {}}, {'objects': {}}], 1e-6),
+    ('spots-small', SPOTS, {}, [{'threshold': {'below': 1500}}, {'fillHoles': {'maxArea': 60}}], 0),
+    ('spots-small-level-1', SPOTS, {'level': 1}, [{'threshold': {'below': 1500}}, {'fillHoles': {'maxArea': 60}}], 0),
+    ('heights-noise', HEIGHTS, {}, [{'threshold': {'above': 1.355e-6}}, {'fillHoles': {'maxArea': 9}}], 0),
 ]
 
 def main():

@@ -214,3 +214,35 @@ describe('subtractBackground', () => {
     await expect(pixels(file, both)).rejects.toThrow(/belongs to "size"/u)
   })
 })
+
+it('fills holes that no way over the sides of pixels leads out of', async () => {
+  const fill = async (text: string, values: object, size?: number) =>
+    textOf(
+      await pixels(drawing(text).file, [...marks, { fillHoles: values }], {
+        options: size ? { size } : {},
+      }),
+    )
+  // A ring with a gap at a corner is closed. A gap at a side is open. The edge is never a hole.
+  const text = `
+    .####...###
+    ##..#...#.#
+    #..#..#.###
+    ###..##....
+    ..#..#.####
+    #.#..#.#..#
+    ..#..####.#`
+  const filled = [
+    '.1111...111',
+    '11111...111',
+    '1111..1.111',
+    '111..11....',
+    '..1..111111',
+    '1.1..111..1',
+    '..1..1111.1',
+  ]
+  expect(await fill(text, {})).toEqual(filled)
+  expect(await fill(text, {}, 4)).toEqual(filled)
+  expect((await fill(text, { maxArea: 3.9 }))[1]).toBe('11..1...111')
+  expect(await fill('### ### ###', {})).toEqual(['111', '111', '111'])
+  expect(await fill('... ... ...', {})).toEqual(['...', '...', '...'])
+})
