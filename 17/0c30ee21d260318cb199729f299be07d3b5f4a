@@ -1,0 +1,57 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_c74604604b7ce3 126-128
+browser-tests/image-app.pw.ts
+  s_2e5ebeda0985de::t_25deb55bc93f25 224-244
+browser-tests/image-worker.pw.ts
+  s_2e5ebeda0985de::t_b14f915e5b5f12 101-162
+docs-astro/src/scripts/app/output.ts
+  s_2e5ebeda0985de::t_cd5a1861a5f106 436,438-451
+docs-astro/src/scripts/compare-image-formats-worker-entry.ts
+  s_2e5ebeda0985de::t_f55cb4c29d10a3 1-3
+docs-astro/src/scripts/compare-image-formats-worker.ts
+  s_2e5ebeda0985de::t_7ca5ae8aa4fe30 134,155
+docs-astro/src/scripts/compare-image-formats.ts
+  s_2e5ebeda0985de::t_e32699d3e5270a 141-146
+docs-astro/src/scripts/four-d-stem-explorer.ts
+  s_2e5ebeda0985de::t_3abd52849f4f52 176
+docs-astro/src/scripts/four-d-stem-worker-entry.ts
+  s_2e5ebeda0985de::t_5967fec250ad3d 1-3
+docs-astro/src/scripts/four-d-stem-worker.ts
+  s_2e5ebeda0985de::t_766d8d5e096cfb 562-563,781
+docs-astro/src/scripts/old-faithful-worker-entry.ts
+  s_2e5ebeda0985de::t_f3bb882fd8bd9e 1-3
+docs-astro/src/scripts/old-faithful-worker.ts
+  s_2e5ebeda0985de::t_4caf0b1ef1b17e 3,22
+docs-astro/src/scripts/old-faithful.ts
+  s_2e5ebeda0985de::t_4abe391a99783f 5
+docs-astro/src/scripts/sky-stack-worker-entry.ts
+  s_2e5ebeda0985de::t_1118f655beea9e 1-3
+docs-astro/src/scripts/sky-stack-worker.ts
+  s_2e5ebeda0985de::t_5c04de664da14c 7,9,15
+docs-astro/src/scripts/sky-stack.ts
+  s_2e5ebeda0985de::t_41c903ba394fc0 160
+docs/browser-support.md
+  s_2e5ebeda0985de::t_dcf7a4792fea8b 74-88
+scripts/build-docs-site.ts
+  s_2e5ebeda0985de::t_7050789765b4a4 399-423
+src/worker.ts
+  s_2e5ebeda0985de::t_f0083d3768ffd0 402-403,430-433,435,502-503
+tsconfig.browser.json
+  s_2e5ebeda0985de::t_7ad44480221201 94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "170c30ee21d260318cb199729f299be07d3b5f4a",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
