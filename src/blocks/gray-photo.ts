@@ -88,7 +88,7 @@ function grayDisplay(
   const notes: string[] = []
   if (white < 255)
     notes.push(
-      `The file stores numbers from 0 to ${white}. They were multiplied by ${short(255 / white)}, so white is 255.`,
+      `The file stores numbers from 0 to ${white}. They were multiplied by ${short(255 / white)} to give samples from 0 to 255.`,
     )
   const transfer = colorSemantics?.transfer
   const avif = grayAvifProfile(metadata)

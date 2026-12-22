@@ -1286,6 +1286,29 @@ describe('TIFF codec', () => {
     })
   })
 
+  it('reports one-bit white is zero without reversing the stored meaning', async () => {
+    const { openImage } = await import('../src/blocks/node.ts')
+    const bytes = tiffFixture({
+      width: 2,
+      height: 1,
+      bitsPerSample: [1],
+      compression: 1,
+      photometric: 0,
+      strips: [Uint8Array.of(0x40)],
+    })
+    const image = openImage(bytes)
+    const { data, report } = await image.pixels()
+    expect([...data]).toEqual([0, 255])
+    expect(report).toContain('0 is white')
+    expect(report).not.toContain('white is 255')
+    const view = await image.view()
+    expect([...(await view.tile({ level: 0, x: 0, y: 0 })).rgba]).toEqual([
+      255, 255, 255, 255, 0, 0, 0, 255,
+    ])
+    await view.close()
+    await image.close()
+  })
+
   it('decodes packed grayscale and palette sample depths', async () => {
     const grayscale = tiffFixture({
       width: 4,
