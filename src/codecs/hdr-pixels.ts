@@ -8,6 +8,8 @@ import { type HdrDescription, describeHdr } from './hdr.ts'
 import { SourceCursor } from './source-cursor.ts'
 const maximumRleLength = 0x7fff
 const minimumRleLength = 8
+// A packet code above 128 means a run, so a literal packet holds at most 128 samples.
+const maximumLiteralLength = 128
 
 const textEncoder = new TextEncoder()
 
@@ -349,7 +351,7 @@ const encodeRleRow = (row: Uint8Array, width: number): Uint8Array => {
       }
       const literalStart = x
       x += run
-      while (x < width && x - literalStart < 128) {
+      while (x < width && x - literalStart < maximumLiteralLength) {
         run = 1
         while (
           run < 4 &&
@@ -359,7 +361,7 @@ const encodeRleRow = (row: Uint8Array, width: number): Uint8Array => {
           run += 1
         }
         if (run >= 4) break
-        x += run
+        x = Math.min(x + run, literalStart + maximumLiteralLength)
       }
       const literalLength = x - literalStart
       output[offset++] = literalLength

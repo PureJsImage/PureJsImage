@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { open, type Program, run } from '../src/blocks/index.ts'
+import { openImage, type Program, run } from '../src/blocks/index.ts'
 import { inspect } from '../src/inspect/index.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../src/raster.ts'
 import { everyFormat, type OpenedSample } from './support/every-format.ts'
@@ -129,7 +129,9 @@ it.each(everyFormat)('$id', async (item) => {
   }
   const exception = noImage[item.id]
   if (exception) {
-    await expect(open(primary.source, files), exception.reason).rejects.toThrow(exception.message)
+    await expect(openImage(primary.source, files), exception.reason).rejects.toThrow(
+      exception.message,
+    )
     return
   }
 
@@ -149,7 +151,7 @@ it.each(everyFormat)('$id', async (item) => {
     const [across, down] = direct.displayAxes ?? ['', '']
     const others = direct.fixedIndices.map(({ axisId, index }) => [name(axisId), index] as const)
     const picture = shown?.operations.every((operation) => operation === 'preview')
-    const image = await open(primary.source, {
+    const image = await openImage(primary.source, {
       ...files,
       ...(picture
         ? {}
@@ -206,7 +208,7 @@ it.each(everyFormat)('$id', async (item) => {
     const mask = samples.map((value) => value > middle)
     const chain = image.threshold({ above: middle, ...choice }).objects()
     const table = await chain.table()
-    const found = table.rows().map((o) => [o.x, o.y, o.width, o.height, o.pixelCount].join())
+    const found = table.rows().map((o) => [o.x, o.y, o.width, o.height, o.area].join())
     expect(found.sort()).toEqual(groups(mask, width, height))
 
     const program: Program = JSON.parse(JSON.stringify(chain))

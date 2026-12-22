@@ -1,4 +1,4 @@
-import { createEntry } from '../../../src/blocks/chain.ts'
+import { createEntry } from '../../../src/blocks/entry.ts'
 import { browserPlatform } from '../../../src/browser-platform.ts'
 import { allCodecs } from '../../../src/codec-entries/all.ts'
 import { createImageLibrary } from '../../../src/index.ts'
@@ -13,23 +13,24 @@ const quality = 95
 /** `file()` of the engine in `src/blocks`. */
 export const blocksConverter: Converter = {
   name: 'blocks',
-  takes: ({ output }) => output === 'png' || output === 'jpeg' || output === 'webp',
-  known({ type, channels, size, layout, extra }) {
+  takes: () => true,
+  known({ type, channels, layout, output }) {
     if (!isTiff(layout)) return
+    if (type === 'uint8' && channels === 2 && keepsValues(output))
+      return 'A photo in gray with alpha is written in color.'
     if (type === 'int64') return 'No reader opens a TIFF with whole numbers of 64 bits.'
     if (type !== 'uint16') return
-    if (extra === 'turned' && size !== 'one pixel') return 'A TIFF with 16 bits is not turned.'
-    if (channels === 2) return 'A gray TIFF with 16 bits loses its alpha.'
+    if (channels === 2 && !keepsValues(output)) return 'A gray TIFF with 16 bits loses its alpha.'
   },
   async convert({ input: { data, name }, open }, output) {
     if (!(data instanceof Uint8Array)) throw Error('The matrix makes files in memory')
-    if (output !== 'png' && output !== 'jpeg' && output !== 'webp') throw Error('Not a picture')
-    const { open: openImage } = createEntry<ImageInput>(
-      inspectionInput,
-      async () => browserPlatform,
-    )
-    const chain = await openImage(data, { name, ...open })
-    return chain.file({ format: output, ...(output === 'png' ? {} : { quality }) })
+    const { openImage } = createEntry<ImageInput>(inspectionInput, async () => browserPlatform)
+    const { bytes } = await openImage(data, { name, ...open }).file({
+      format: output,
+      ...(output === 'jpeg' || output === 'webp' || output === 'avif' ? { quality } : {}),
+    })
+    // convert adds what the choice of an image leaves out, so that is not compared here.
+    return { bytes }
   },
 }
 

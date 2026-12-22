@@ -35,7 +35,7 @@ export interface Other {
   readonly image: string | OtherProgram
 }
 
-const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
+export const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isIndex = (value: OperationJsonValue | undefined): value is number =>
@@ -93,7 +93,7 @@ export function checkOpen(value: OperationJsonValue): OtherOpen {
     const text = value[field]
     if (text === undefined) continue
     if (typeof text !== 'string' || !text)
-      return wrong(field, field === 'file' ? 'a name from "inputs"' : 'a reader ID')
+      return wrong(field, field === 'file' ? 'a name in "inputs"' : 'a reader ID')
     open[field] = text
   }
   const { axes, at, kind } = value

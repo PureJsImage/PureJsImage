@@ -76,9 +76,10 @@ export interface BlockDefinition {
   readonly accepts: readonly ImageKind[]
   /**
    * What it gives. `same` passes the kind of its input on. `smaller` does too, but a mask becomes
-   * the share of marked pixels, which are values.
+   * the share of marked pixels, which are values. With `numbers`, colors stay colors and everything
+   * else becomes values.
    */
-  readonly gives: ImageKind | 'same' | 'smaller'
+  readonly gives: ImageKind | 'same' | 'smaller' | 'numbers'
   /** True when the block adds a table. */
   readonly table?: boolean
   /** True for the block that takes every plane of an axis, opened with `at: { z: 'all' }`. */

@@ -3,7 +3,7 @@ import jpeg from 'jpeg-js'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { Budget, openSource } from '../src/blocks/grid.ts'
+import { openSource } from '../src/blocks/source.ts'
 import { xyAxes } from '../src/inspect/describe.ts'
 import { withInput } from '../src/inspect/inspect.ts'
 import { localInput } from '../src/inspect/node-input.ts'
@@ -194,25 +194,21 @@ describe('decoders that only move down', () => {
       .withMetadata({ orientation })
       .toBuffer()
     await withInput(input, {}, async (session) => {
-      const settings = {
-        platform: nodePlatform,
-        budget: new Budget(2 ** 26),
-        tileSize: 16,
-        margin: 0,
-      }
-      const { grid, close } = await openSource(session, {}, settings)
-      const { dataset } = grid
-      const plane = { displayAxes: grid.axes, fixedIndices: [] }
+      const settings = { platform: nodePlatform, file: 0, keyOf: () => 'photo', count: 1 }
+      const source = await openSource(session, {}, settings)
+      const { image } = source.step(1)
+      // A mirrored or turned photo is a view of the pixels as they are decoded.
+      const decoded = image.inputs[0] ?? image
       const shown = orientation > 4 ? [height, width] : [width, height]
-      // Every pass over a turned photo decodes the complete file.
-      expect(await dataset.storage?.plane(plane)).toEqual({
-        tile: turned ? shown : [width, 8],
-        forward: true,
-      })
-      for (let y = 0; y + 16 <= grid.height; y += 16)
-        await readArea(dataset, plane, { x: 0, y, width: 16, height: 16 })
-      expect(dataset.storage?.counts).toEqual({ tiles: turned ? 1 : 8, starts: 1 })
-      await close()
+      expect([image.width, image.height, source.turned]).toEqual([...shown, turned])
+      expect(decoded).toMatchObject({ tile: [width, 8], forward: true })
+      // One tile of a turned photo needs every decoded row, so the file is decoded once.
+      if (turned) expect(image.tile).toEqual(shown)
+      for (let y = 0; y + 16 <= decoded.height; y += 16)
+        await decoded.compute({ x: 0, y, width: 16, height: 16 }, [], [])
+      // The decoder is one row of blocks ahead.
+      expect(source.counts).toEqual({ tiles: 9, starts: 1 })
+      await source.close()
     })
   })
 })
