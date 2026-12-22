@@ -56,7 +56,7 @@ function lengthOf({ layout: { axes } }: Step): WrittenImage['pixelSize'] {
 /** What the file cannot say, besides the changes that its writer reports. */
 function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
-  const unit = components.find((component) => component.unit)?.unit
+  const { unit, conversion } = components.find((item) => item.unit || item.conversion) ?? {}
   const own = !map && image.place.space.startsWith('pixels') && !lengthOf(step)
   const size = own ? pixelSize(step) : undefined
   return [
@@ -73,7 +73,17 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
         ]
       : []),
     ...(size ? [change('UNITS_DROPPED', `The pixel size of ${size} was left out.`)] : []),
-    ...(unit ? [change('UNITS_DROPPED', `The unit of the values, ${unit}, was left out.`)] : []),
+    ...(format === 'npy' && unit
+      ? [change('UNITS_DROPPED', `The unit of the values, ${unit}, was left out.`)]
+      : []),
+    ...(format === 'npy' && conversion
+      ? [
+          change(
+            'UNITS_DROPPED',
+            `The file does not say that a value is ${conversion.scale} times the number plus ${conversion.offset}.`,
+          ),
+        ]
+      : []),
   ]
 }
 
@@ -101,6 +111,14 @@ export async function samplesOf(
     place: straight ? place : { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 },
     ...(size ? { pixelSize: size } : {}),
     ...(missing ? { missing } : {}),
+    ...(step.components.some(({ unit, conversion }) => unit || conversion)
+      ? {
+          conversions: step.components.map(
+            ({ unit, conversion = { scale: 1, offset: 0, ...(unit ? { unit } : {}) } }) =>
+              conversion,
+          ),
+        }
+      : {}),
     ...(map?.straight && (map.epsg || map.wkt)
       ? {
           coordinateSystem: {

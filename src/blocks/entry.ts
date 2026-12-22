@@ -45,6 +45,7 @@ const selection = [
   'level',
   'region',
   'kind',
+  'stored',
 ] as const
 const limitNames = [
   'maxWorkingBytes',

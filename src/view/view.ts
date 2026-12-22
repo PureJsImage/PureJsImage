@@ -268,9 +268,10 @@ function samplesOf(step: Step, tile: Tile, full: Area): PixelsResult {
     height,
     data,
     sampleType: image.type,
-    components: components.map(({ id, unit, missing }) => ({
+    components: components.map(({ id, unit, conversion, missing }) => ({
       id,
       ...(unit ? { unit } : {}),
+      ...(conversion ? { conversion } : {}),
       ...(missing.length ? { missing } : {}),
     })),
     axes: layout.axes,

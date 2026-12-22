@@ -54,7 +54,7 @@ export function settingsOf(
 const kinds = { color: 'color image', mask: 'mask', labels: 'label image' } as const
 
 /** What was opened, and which part of it was read. */
-function inputLine({ image, layout, components }: Step, start: Step) {
+function inputLine({ image, layout, components, meaning }: Step, start: Step) {
   const { width, height } = sourceArea(layout, wholeArea(image))
   const { kind, type } = image
   const what =
@@ -71,6 +71,7 @@ function inputLine({ image, layout, components }: Step, start: Step) {
     scaleX === 1 && scaleY === 1
       ? 'Read at full size.'
       : `Read from a smaller copy. One pixel covers ${short(scaleX)} x ${short(scaleY)} pixels of the input, so counts and areas are estimates.`,
+    ...(meaning ? [meaning] : []),
   ].join(' ')
 }
 

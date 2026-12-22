@@ -16,6 +16,7 @@ import type { Budget, pieceReader } from './pieces.ts'
 import { pixelPlace } from './shared/align.ts'
 import type { Markers } from './shared/window.ts'
 import {
+  engineType,
   nativeTile,
   type PlaneSelection,
   planeAdvice,
@@ -132,7 +133,7 @@ export async function nativeSource(
   all: string | undefined,
 ): Promise<Source> {
   const dataset = await selectedDataset(session, select)
-  const { region: _region, kind, ...choice } = select
+  const { region: _region, kind, stored: numbers, ...choice } = select
   const { descriptor, storage } = dataset
   const array = await arrayAxes(descriptor, choice)
   const shown = choice.axes ?? array
@@ -159,7 +160,10 @@ export async function nativeSource(
     ...(noDataValue === undefined ? {} : { noDataValue }),
     ...(reference ? { spatialReference: reference } : {}),
   }
-  const components = descriptor.components.map(({ id, kind, name, unit }, i) => {
+  const components = descriptor.components.map(({ id, kind, name, unit, conversion }, i) => {
+    const { scale = 1, offset = 0, unit: valueUnit } = conversion ?? {}
+    const plain = scale === 1 && offset === 0
+    const named = unit ?? (plain ? valueUnit : undefined)
     const found = sampleNoData(markers, i)
     const wide = type === 'int64' || type === 'uint64'
     const missing: Markers = wide
@@ -170,9 +174,17 @@ export async function nativeSource(
       kind,
       missing: [...new Set(missing)],
       ...(name ? { name } : {}),
-      ...(unit ? { unit } : {}),
+      ...(named ? { unit: named } : {}),
+      ...(conversion && !plain ? { conversion } : {}),
     }
   })
+  // A mask and numbered objects are numbers, whatever the file says about them.
+  const drawn = kind === 'mask' || kind === 'labels'
+  const rule =
+    !drawn && components.some(({ conversion }) => conversion)
+      ? await import('./described.ts')
+      : undefined
+  const values = numbers ? undefined : rule?.valuesOf(engineType(type), components)
   const factorX = meant(fullWidth, width)
   const factorY = meant(fullHeight, height)
   // A map transform describes the plane of its own two axes only.
@@ -227,15 +239,24 @@ export async function nativeSource(
       const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
       const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
       await copyNativePlane(await reader(), part, bytes, width)
-      return nativeTile(area, components.length, type, bytes)
+      const tile = nativeTile(area, components.length, type, bytes)
+      return values ? values.convert(tile) : tile
     }
     const source = sourceStep(
       {
-        key: keyOf(JSON.stringify([selection.dataset, displayAxes, fixedIndices, resolutionLevel])),
+        key: keyOf(
+          JSON.stringify([
+            selection.dataset,
+            displayAxes,
+            fixedIndices,
+            resolutionLevel,
+            ...(values ? ['values'] : []),
+          ]),
+        ),
         width,
         height,
-        type,
-        components,
+        type: values?.type ?? type,
+        components: values?.components ?? components,
         place,
         inside,
         layout: {
@@ -247,12 +268,13 @@ export async function nativeSource(
           factorY,
           axes,
         },
-        ...(components[0]?.kind === 'red' && bytesOfColor
+        ...(components[0]?.kind === 'red' && bytesOfColor && !values
           ? { ranges: components.map((): Range => [0, white]) }
           : {}),
       },
       {
         ...stored,
+        ...values?.image,
         compute: (area, _inputs, _values, signal) =>
           stored && !stored.forward ? read(area, signal) : alone(() => read(area, signal)),
       },
@@ -260,6 +282,8 @@ export async function nativeSource(
     )
     const step: Step = {
       ...source,
+      stored: engineType(type),
+      ...(rule ? { meaning: rule.meaningOf(components, !values) } : {}),
       ...(map ? { map } : {}),
       ...(southFirst ? { southFirst } : {}),
     }

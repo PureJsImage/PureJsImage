@@ -151,15 +151,35 @@ it.each(everyFormat)('$id', async (item) => {
     const [across, down] = direct.displayAxes ?? ['', '']
     const others = direct.fixedIndices.map(({ axisId, index }) => [name(axisId), index] as const)
     const picture = shown?.operations.every((operation) => operation === 'preview')
-    const image = await openImage(primary.source, {
+    const choice = {
       ...files,
       ...(picture
         ? {}
         : {
             dataset: direct.index,
-            axes: [name(across), name(down)],
+            axes: [name(across), name(down)] as const,
             ...(others.length ? { at: Object.fromEntries(others) } : {}),
           }),
+    }
+    // Without `stored`, a file with a scale gives the values that its numbers stand for.
+    const { components, sampleType } = direct.dataset.descriptor
+    const scaled = components.some(
+      ({ conversion: { scale, offset } = { scale: 1, offset: 0 } }) => scale !== 1 || offset !== 0,
+    )
+    if (scaled) {
+      const described = await openImage(primary.source, choice).pixels()
+      const narrow = /^(?:u?int(?:8|16)|float(?:16|32))$/u.test(sampleType)
+      expect(described.sampleType).toBe(narrow ? 'float32' : 'float64')
+      const expected = values.map((value, i) => {
+        const { scale = 1, offset = 0 } = components[i % channels]?.conversion ?? {}
+        const made = valid[i] ? value * scale + offset : Number.NaN
+        return narrow ? Math.fround(made) : made
+      })
+      expect(Array.from(described.data, Number)).toEqual(expected)
+    }
+    const image = await openImage(primary.source, {
+      ...choice,
+      ...(scaled ? { stored: true } : {}),
     })
     const pixels = await image.pixels()
     expect(pixels).toMatchObject({ width, height })
@@ -175,7 +195,7 @@ it.each(everyFormat)('$id', async (item) => {
     if (!color && !single)
       await expect(image.statistics().table()).rejects.toThrow('Set "component" to one of: 0 (')
     const component = color || single ? 0 : channels - 1
-    const choice = color || single ? {} : { component }
+    const channel = color || single ? {} : { component }
     const samples = Array.from({ length: width * height }, (_, i) => {
       const at = i * channels
       const [first, green, blue] = [0, 1, 2].map((c) => values[at + component + c] ?? Number.NaN)
@@ -190,7 +210,7 @@ it.each(everyFormat)('$id', async (item) => {
     const maximum = usable.reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY)
     const mean = usable.reduce((a, b) => a + b, 0) / usable.length
     const squares = usable.reduce((a, b) => a + (b - mean) ** 2, 0) / usable.length
-    const row = (await image.statistics(choice).table()).row(0)
+    const row = (await image.statistics(channel).table()).row(0)
     expect(row).toMatchObject({
       count: width * height,
       finiteCount: usable.length,
@@ -206,7 +226,7 @@ it.each(everyFormat)('$id', async (item) => {
 
     const middle = minimum / 2 + maximum / 2
     const mask = samples.map((value) => value > middle)
-    const chain = image.threshold({ above: middle, ...choice }).objects()
+    const chain = image.threshold({ above: middle, ...channel }).objects()
     const table = await chain.table()
     const found = table.rows().map((o) => [o.x, o.y, o.width, o.height, o.area].join())
     expect(found.sort()).toEqual(groups(mask, width, height))

@@ -66,7 +66,17 @@ interface Place {
 }
 
 const optionNames = ['name', 'companions', 'reader', 'limits', 'signal', 'codecs']
-const selection = ['dataset', 'axes', 'at', 'channel', 'component', 'frame', 'region'] as const
+const selection = [
+  'dataset',
+  'axes',
+  'at',
+  'kind',
+  'stored',
+  'channel',
+  'component',
+  'frame',
+  'region',
+] as const
 
 function checkOptions(options: object, sinks: boolean) {
   const allowed = sinks ? [...optionNames, 'sink'] : optionNames

@@ -83,6 +83,8 @@ interface Place {
   readonly level?: Level
   /** What becomes black and white when the recipe does not say it. Not for colors. */
   readonly range?: OutputOptions['range']
+  /** The file stores numbers that stand for values, so the output shows measured values. */
+  readonly measured?: true
   readonly changes: readonly Change[]
   /** How the report names the file. */
   readonly from: string
@@ -141,7 +143,7 @@ const turnedChange = (orientation: number) =>
 
 async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const { recipe, show, signal } = request
-  const { dataset, axes, at, kind, channel, frame, component, region } = recipe
+  const { dataset, axes, at, kind, stored, channel, frame, component, region } = recipe
   const { opened, inspection } = session
   // As a photo, gray with opacity has four channels. The reader gives the two that are stored.
   const two =
@@ -156,6 +158,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     ...(axes ? { axes } : {}),
     ...(at || two ? { at: at ?? {} } : {}),
     ...(kind ? { kind } : {}),
+    ...(stored ? { stored } : {}),
     ...(channel === undefined ? {} : { channel }),
     ...(frame === undefined ? {} : { frame }),
     ...(component === undefined ? {} : { component }),
@@ -203,11 +206,17 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const [first] = descriptor.components
   const color = (first?.kind === 'red' && component === undefined) || kind === 'color'
   const gray = !color && descriptor.sampleType === 'uint8'
+  const measured = !stored && descriptor.components.some(({ conversion }) => conversion)
   return {
     open: { ...open, ...(level ? { level: level.level } : {}) },
     full: { width, height },
     ...(level ? { level } : {}),
-    ...(show === 'range' && !color ? { range: 'auto' } : gray ? { range: [0, 255] } : {}),
+    ...(measured ? { measured } : {}),
+    ...((show === 'range' || measured) && !color
+      ? { range: 'auto' }
+      : gray
+        ? { range: [0, 255] }
+        : {}),
     changes: [
       ...(orientation === undefined ? [] : [turnedChange(orientation)]),
       ...(level
@@ -353,8 +362,10 @@ async function runJobs(jobs: readonly Job[], dry = false) {
   }
 }
 
-const kindOf = ({ request, fit }: Job) =>
-  request.show === 'stored' || fit.input?.image.kind === 'color' ? 'color' : 'values'
+const kindOf = ({ request, place, fit }: Job) =>
+  (request.show === 'stored' && !place.measured) || fit.input?.image.kind === 'color'
+    ? 'color'
+    : 'values'
 
 /** The recipe and the program that give this output again. */
 function saved(
@@ -398,12 +409,18 @@ interface Made {
   readonly changes: readonly Change[]
 }
 
-function sourceLine({ place, request: { recipe } }: Job) {
+/** What was read, and what its samples mean. */
+function sourceLines({ place, fit, request: { recipe, note } }: Job) {
   const { from, full } = place
   const { region } = recipe
-  return `From ${from}${full ? `, ${dimensions(full)} pixels` : ''}${
-    region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
-  }.`
+  const { meaning } = fit.input ?? {}
+  return [
+    `From ${from}${full ? `, ${dimensions(full)} pixels` : ''}${
+      region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
+    }.`,
+    ...(note ? [note] : []),
+    ...(meaning ? [meaning] : []),
+  ]
 }
 
 function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, made: Made): Output {
@@ -427,8 +444,7 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
       `${formatName(format)}, ${dimensions(size)} pixels, ${count(length)} bytes${
         quality === undefined ? '' : `, quality ${quality}`
       }${lossless ? ', lossless' : ''}.`,
-      sourceLine(job),
-      ...(request.note ? [request.note] : []),
+      ...sourceLines(job),
       ...changes.map(({ message }) => message),
       ...answer.notes,
     ].join('\n'),
@@ -565,7 +581,7 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
     changes,
     report: [
       `${format ? formatName(format) : 'The format depends on the pixels'}, ${dimensions(size)} pixels.`,
-      sourceLine(job),
+      ...sourceLines(job),
       ...changes.map(({ message }) => message),
     ].join('\n'),
     reads: {
