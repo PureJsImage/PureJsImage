@@ -1,0 +1,95 @@
+browser-tests/compatibility-harness.ts
+  s_5476533962d4aa::t_0a368042667607 366-367,373,390-391,398
+docs/blocks.md
+  s_5476533962d4aa::t_20dbcf139ca018 84
+src/analysis/measurements/build-id.generated.ts
+  s_5476533962d4aa::t_0539a1af0ab099 5
+src/analysis/measurements/request.ts
+  s_5476533962d4aa::t_47dc0f348170b7 2,63-66
+src/analysis/result.ts
+  s_5476533962d4aa::t_8d6d32d5c6a64d 10-14,291-292
+src/blocks/definitions.ts
+  s_5476533962d4aa::t_acff4d716ea832 2,80
+src/blocks/entry.ts
+  s_5476533962d4aa::t_5cdccfd0a783d5 11
+src/blocks/other.ts
+  s_5476533962d4aa::t_8fd2c9b3f50444 56,69-70
+src/codecs/jpeg-lossless.ts
+  s_5476533962d4aa::t_f07e8799d96c8d 19,205-206,441-445
+src/codecs/jpegxl-container.ts
+  s_5476533962d4aa::t_ccabaf517e4d33 3,9-10,17-19,21,307,333-346
+src/codecs/jpegxl-jpeg-reconstruct-source.ts
+  s_5476533962d4aa::t_d1be3cd9f0ac4a 9,528-538,544
+src/codecs/jpegxl-jpeg-reconstruct.ts
+  s_5476533962d4aa::t_52e6c4b4b187f9 597-599
+src/codecs/jpegxl-modular-encode.ts
+  s_5476533962d4aa::t_53e4687d9c2491 5-6,49,6765-6785,6793-6807,6810-6811,6814,6817,6819,6822-6823,6827-6832,6836,6839,6842,6845,6847-6849,6851-6854,6857,6870-6876,6878-6884,6887,6889,6894,6900,6910,6912,6916-6918,6920-6921,6926
+src/convert/convert.ts
+  s_5476533962d4aa::t_b9834cd491bffc 7,85-87
+src/convert/encode.ts
+  s_5476533962d4aa::t_e00890e89844fe 11,167-168
+src/encode-to-size.ts
+  s_5476533962d4aa::t_a88293a4f98027 11,101
+src/errors.ts
+  s_5476533962d4aa::t_476c7630f2f2fe 50-56
+src/executor.ts
+  s_5476533962d4aa::t_7b009d375b4d7b 25-31,798,991
+src/explain.ts
+  s_5476533962d4aa::t_7954c8371d24f1 3,118
+src/image-core.ts
+  s_5476533962d4aa::t_ddaf1aa2bc7dd4 673-675
+src/input-keys.ts
+  s_5476533962d4aa::t_3197eaba441aa0 1-30
+src/inspect/native.ts
+  s_5476533962d4aa::t_0f1d5e0dfa1ca7 3,146-150
+src/scientific/dataset.ts
+  s_5476533962d4aa::t_f9b62b3438dca2 1436,1440,1442,1444,1446-1447,1454-1456,1468-1471,1473,1504,1534
+src/scientific/formats/dicom/codestream.ts
+  s_5476533962d4aa::t_7898f093230cd0 89-97,103,198,204-206,208
+src/scientific/input-values.ts
+  s_5476533962d4aa::t_1ff5f3e8f7a4d3 2,33-36
+src/variants.ts
+  s_5476533962d4aa::t_138718bc476d56 13,153
+tests/blocks-output.test.ts
+  s_5476533962d4aa::t_62f25fa1a8d50f 434
+tests/blocks.test.ts
+  s_5476533962d4aa::t_b3e9b9477fbb22 1055
+tests/convert.test.ts
+  s_5476533962d4aa::t_124f37717dbcd3 93-99
+tests/dicom-codestream.test.ts
+  s_5476533962d4aa::t_a025772baffaa6 9,80,126-134,346-382
+tests/dicom/jpeg-lossless-encode.ts
+  s_5476533962d4aa::t_d295caf9c31a50 170
+tests/inspect.test.ts
+  s_5476533962d4aa::t_d23fd2af80dc93 386
+tests/jpeg-lossless-transform.test.ts
+  s_5476533962d4aa::t_196ca8e4c8f330 224
+tests/jpeg-lossless.test.ts
+  s_5476533962d4aa::t_fcfddfef69824d 3,45-61
+tests/jpegxl-jpeg-reconstruction.test.ts
+  s_5476533962d4aa::t_f82f3da2dfb618 8,19,686-716,1191-1199
+tests/jpegxl.test.ts
+  s_5476533962d4aa::t_257a8238b3c009 429-445
+tests/measurement-cli.test.ts
+  s_5476533962d4aa::t_7e82eb528d20ec 227,232-233
+tests/raw-pixels.test.ts
+  s_5476533962d4aa::t_032e8865442f00 10-25
+tests/scientific-dataset.test.ts
+  s_5476533962d4aa::t_62692a1c08a134 1007-1021
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9a3d95f66c45927e8d110c1a520d36358b2c29aa",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
