@@ -18,6 +18,7 @@ import {
   type Item,
   type LocalFile,
   pageSize,
+  planeIndex,
   type Reply,
   type Sample,
   type Settings,
@@ -124,8 +125,8 @@ function initial(item: Item): Settings | undefined {
   if (!defaults) return
   const level = 'level' in defaults ? defaults.level : undefined
   const lengths = dataset.levels?.find((l) => l.level === level)?.lengths
-  const width = lengths?.[dataset.axes.findIndex((a) => a.id === 'x')] ?? dataset.width
-  const height = lengths?.[dataset.axes.findIndex((a) => a.id === 'y')] ?? dataset.height
+  const width = lengths?.[planeIndex(dataset, 0)] ?? dataset.width
+  const height = lengths?.[planeIndex(dataset, 1)] ?? dataset.height
   const at: Record<string, number> = 'at' in defaults && defaults.at ? defaults.at : {}
   const points = []
   if (dataset.operations.includes('point')) {
@@ -212,10 +213,15 @@ async function open(
   }
   signal.throwIfAborted()
   const entry = listing?.entries.find((e) => e.primary === primary)
-  const dataset =
-    datasetIndex !== undefined || inspection.datasetCount === 1
-      ? inspection.datasets.find((d) => d.index === (datasetIndex ?? 0))
-      : undefined
+  const mains = inspection.datasets.filter(({ role }) => role === 'main')
+  const index =
+    datasetIndex ??
+    (inspection.datasetCount === 1
+      ? 0
+      : inspection.nextDataset === undefined && mains.length === 1
+        ? mains[0]?.index
+        : undefined)
+  const dataset = inspection.datasets.find((d) => d.index === index)
   const item: Item = {
     primary,
     inspection,

@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import { ascii, gridReader, gridSize, gridView } from './terrain-grid.ts'
 
@@ -77,10 +77,12 @@ export const ntv2Reader = gridReader(
       north > 324000 ||
       Math.abs(west) > 1296000 ||
       west - east > 1296000 ||
-      count !== v.getInt32(344, little) ||
-      source.size !== 352 + 16 * count + 16
+      count !== v.getInt32(344, little)
     )
       throw invalidInput('NTv2 grid bounds, length or count mismatch')
+    const size = 352 + 16 * count + 16
+    checkFileEnd(size, source.size)
+    if (source.size !== size) throw invalidInput('NTv2 grid bounds, length or count mismatch')
     const end = await readExactly(source, source.size - 16, 8, context)
     if (ascii(end).trimEnd() !== 'END') throw invalidInput('Missing NTv2 end record')
     return {

@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { MemorySource, readExactly } from '../../source.ts'
 import { hashImageSource } from '../../source-identity.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
@@ -159,10 +159,12 @@ export function createEdaxReader(options: EdaxOptions = {}): ScientificReader {
         bins > 65536 ||
         !frames ||
         view.getUint32(20, true) !== width * height ||
-        !Number.isSafeInteger(width * height * bins * bytes) ||
-        offset + width * height * bins * bytes !== source.size
+        !Number.isSafeInteger(width * height * bins * bytes)
       )
-        throw invalidInput('Inconsistent EDAX SPD dimensions or byte extent')
+        throw invalidInput('Inconsistent EDAX SPD dimensions')
+      const end = offset + width * height * bins * bytes
+      checkFileEnd(end, source.size)
+      if (end !== source.size) throw invalidInput('EDAX SPD holds bytes after its map')
       // Read the leaf only for a consistency check. Never pass this field to a resolver.
       const embedded = new TextDecoder()
         .decode(header.subarray(48, 168))

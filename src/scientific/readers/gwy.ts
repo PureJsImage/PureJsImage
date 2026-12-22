@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { bindImageSourceSignal, SourceReader } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -200,6 +200,7 @@ const readContainer = async (context: ScientificOpenContext) => {
   if (size < signature.length || !matchesHeader(await reader.read(signature.length)))
     throw unsupportedOperation('Expected a GWYP GwyContainer session')
   const length = await input.uint(size)
+  checkFileEnd(reader.position + length, size)
   if (length !== size - reader.position) throw invalidInput('Incorrect GWY container size')
   const images = new Map<number, Field>()
   const masks = new Map<number, Field>()

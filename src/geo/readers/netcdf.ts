@@ -854,6 +854,9 @@ const createReaderDocument = async (
               : (netCdfAttributeString(coordinate.attributes, 'long_name') ?? coordinate.name),
           kind: axisKind(role, coordinate),
           length: dimension.length,
+          ...(coordinate !== undefined && (role === 'x' || role === 'y')
+            ? { direction: role === 'x' ? ('east' as const) : ('north' as const) }
+            : {}),
           ...(unit === undefined ? {} : { unit }),
           coordinates,
         }),

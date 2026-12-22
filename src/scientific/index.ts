@@ -43,6 +43,7 @@ export type {
 export type {
   ScientificCompanionRequest,
   ScientificCompanionResolver,
+  ScientificDatasetRole,
   ScientificDatasetSummary,
   ScientificDatasetIdentity,
   ScientificDatasetResourceIdentity,

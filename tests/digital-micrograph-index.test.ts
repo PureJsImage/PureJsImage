@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { extract, inspect } from '../src/inspect/index.ts'
 import type {
   DigitalMicrographByteOrder,
   DigitalMicrographGroupNode,
@@ -1216,7 +1217,7 @@ describe('DigitalMicrograph scientific reader', () => {
     }
   })
 
-  it('maps fixture-proven packed BGRA to RGBA and preserves neutral 4D axis order', async () => {
+  it('maps packed BGR to RGB without the padding byte and preserves neutral 4D axis order', async () => {
     const byteOrder = 'little-endian' as const
     const packedDocument = await digitalMicrographReader.open({
       primary: {
@@ -1232,7 +1233,7 @@ describe('DigitalMicrograph scientific reader', () => {
                   dataType: 23,
                   dimensions: [2, 1],
                   type: 'int32',
-                  values: [0x0401_0203, 0x0805_0607],
+                  values: [0x0001_0203, 0x0005_0607],
                 },
               ],
               byteOrder,
@@ -1246,7 +1247,9 @@ describe('DigitalMicrograph scientific reader', () => {
     for await (const block of packed.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
       packedBlocks.push(...block.data)
     }
-    expect(packedBlocks).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    // Read as alpha, the zero padding byte would hide the whole picture.
+    expect(packed.descriptor.components.map(({ kind }) => kind)).toEqual(['red', 'green', 'blue'])
+    expect(packedBlocks).toEqual([1, 2, 3, 5, 6, 7])
 
     const values = Array.from({ length: 16 }, (_value, index) => index + 1)
     const source = new TrackingSource(
@@ -1389,6 +1392,46 @@ describe('DigitalMicrograph scientific reader', () => {
       'dimension-2',
       'dimension-3',
     ])
+  })
+
+  it('tells the thumbnail that the file lists from its main image', async () => {
+    const byteOrder = 'little-endian' as const
+    const images = readerImages(
+      [1, 5].map((value) => ({
+        dataType: 6,
+        dimensions: [2, 2],
+        type: 'uint8',
+        values: [value, 2, 3, 4],
+      })),
+      byteOrder,
+    )
+    const index: FixtureValue = {
+      kind: 'value',
+      name: 'ImageIndex',
+      info: [5n],
+      payload: int32Payload(0, byteOrder),
+    }
+    const thumbnails: FixtureGroup = {
+      kind: 'group',
+      name: 'Thumbnails',
+      children: [{ kind: 'group', name: '', children: [index] }],
+    }
+    const roles = async (children: readonly FixtureNode[]) => {
+      const bytes = encodedFile(3, byteOrder, children)
+      const primary = { id: 'dm', name: 'image.dm3', source: new MemorySource(bytes) }
+      return (await digitalMicrographReader.open({ primary })).datasets.map(({ role }) => role)
+    }
+    expect(await roles([...images, thumbnails])).toEqual(['thumbnail', 'main'])
+    expect(await roles(images)).toEqual(['main', 'main'])
+
+    const file = encodedFile(3, byteOrder, [...images, thumbnails])
+    const { message, next } = await inspect(file, { name: 'image.dm3' })
+    expect(message).toBe(
+      'This file has 2 datasets. "dataset" 1 is the main picture and the default.',
+    )
+    expect(next).toEqual(expect.arrayContaining(['--dataset', '1']))
+    const { npy } = await extract(file, { name: 'image.dm3' })
+    expect([...npy.slice(-4)]).toEqual([5, 2, 3, 4])
   })
 
   it('exposes offset signal windows independently of the image thumbnail', async () => {

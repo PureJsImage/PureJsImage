@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../../abort.ts'
-import { invalidInput, limitExceeded } from '../../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput } from '../../../errors.ts'
 import { type ImageSource, type ImageSourceReadOptions, readExactly } from '../../../source.ts'
 import {
   type DicomVr,
@@ -128,7 +128,7 @@ export class DicomSourceCursor implements DicomCursor {
     const amount = requireDicomSafeInteger(length, 'read length')
     const end = addDicomSafe(this.position, amount, 'read end')
     if (end > this.size) {
-      throw invalidInput(
+      throw truncatedInput(
         `DICOM value is truncated at offset ${this.position}; needed ${amount} bytes`,
       )
     }
@@ -172,7 +172,7 @@ export class DicomSourceCursor implements DicomCursor {
     const amount = requireDicomSafeInteger(length, 'skip length')
     const end = addDicomSafe(this.position, amount, 'skip end')
     if (end > this.size) {
-      throw invalidInput(
+      throw truncatedInput(
         `DICOM skip exceeds the source at offset ${this.position}; needed ${amount} bytes`,
       )
     }

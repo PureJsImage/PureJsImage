@@ -2121,6 +2121,8 @@ const contextObjectStore = (
   companions: ScientificCompanionResolver | undefined,
 ): ZarrObjectStore =>
   Object.freeze({
+    storeContent: async () =>
+      companions ? ((await companions.storeContent?.()) ?? 'data') : 'not-supplied',
     async resolve(relative: string, signal?: AbortSignal): Promise<ZarrObject | undefined> {
       if (relative === primaryName) return primary
       if (companions === undefined) return undefined

@@ -27,6 +27,7 @@ import {
 import { storageCounter } from './plane-storage.ts'
 import type {
   ScientificDatasetIdentity,
+  ScientificDatasetRole,
   ScientificDocument,
   ScientificOpenContext,
   ScientificReaderDescriptor,
@@ -333,9 +334,13 @@ class WholeSlideAssociatedDataset implements ScientificDataset {
 interface IdentifiedDataset {
   readonly id: string
   readonly name: string
+  readonly role?: ScientificDatasetRole
   readonly dataset: ScientificDataset
   readonly identity: ScientificDatasetIdentity
 }
+
+const associatedRole = (label: string): ScientificDatasetRole | undefined =>
+  label === 'macro' ? 'overview' : label === 'label' || label === 'thumbnail' ? label : undefined
 
 /** Internal generic bridge used by concrete whole-slide scientific readers. */
 export const createWholeSlideScientificDocument = async (
@@ -344,10 +349,11 @@ export const createWholeSlideScientificDocument = async (
   const { context, reader, slide } = options
   validatePyramidFormats(slide, reader.format)
   const source = sourceMetadata(context)
-  const candidates = [
+  const candidates: Omit<IdentifiedDataset, 'identity'>[] = [
     {
       id: 'pyramid',
       name: 'Pyramid',
+      role: 'main',
       dataset: new WholeSlidePyramidDataset(
         slide,
         reader.format,
@@ -356,11 +362,15 @@ export const createWholeSlideScientificDocument = async (
         options.calibrationEvidence,
       ),
     },
-    ...slide.associatedImages.map((image) => ({
-      id: `associated/${image.id}`,
-      name: image.label,
-      dataset: new WholeSlideAssociatedDataset(image, reader.format, source),
-    })),
+    ...slide.associatedImages.map((image) => {
+      const role = associatedRole(image.label)
+      return {
+        id: `associated/${image.id}`,
+        name: image.label,
+        ...(role ? { role } : {}),
+        dataset: new WholeSlideAssociatedDataset(image, reader.format, source),
+      }
+    }),
   ]
   const identified: IdentifiedDataset[] = []
   for (const candidate of candidates) {
@@ -397,6 +407,7 @@ export const createWholeSlideScientificDocument = async (
         Object.freeze({
           id: entry.id,
           name: entry.name,
+          ...(entry.role ? { role: entry.role } : {}),
           descriptor: entry.dataset.descriptor,
           identity: entry.identity,
         }),

@@ -42,6 +42,11 @@ export type Command =
 
 export const pageSize = 12
 
+/** Position of the horizontal (0) or vertical (1) display axis in the axes of a dataset. */
+export function planeIndex({ axes, plane }: InspectedDataset, side: 0 | 1) {
+  return axes.findIndex(({ id }) => id === plane?.[side])
+}
+
 export interface Item {
   primary: string
   source: Source

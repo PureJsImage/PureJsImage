@@ -40,6 +40,7 @@ export const openSkyStore = async (
   }
   const root = await discoverZarrRoot(
     {
+      storeContent: async () => (await companions.storeContent?.()) ?? 'data',
       async resolve(relative, readSignal) {
         throwIfAborted(readSignal)
         if (relative === name) return primary
