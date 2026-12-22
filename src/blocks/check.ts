@@ -24,6 +24,7 @@ import { gray } from './gray/block.ts'
 import { keep } from './keep/block.ts'
 import { mask } from './mask/block.ts'
 import { match } from './match/block.ts'
+import { matchColor } from './matchColor/block.ts'
 import { median } from './median/block.ts'
 import { morphology } from './morphology/block.ts'
 import { blockMeantBy } from './names.ts'
@@ -33,6 +34,8 @@ import { outline } from './outline/block.ts'
 import { project } from './project/block.ts'
 import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
+import { rotate } from './rotate/block.ts'
+import { sharpen } from './sharpen/block.ts'
 import { split } from './split/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
@@ -45,9 +48,12 @@ export const builtIn = {
   component,
   resize,
   flip,
+  rotate,
   gray,
   blur,
   median,
+  sharpen,
+  matchColor,
   subtractBackground,
   calculate,
   match,

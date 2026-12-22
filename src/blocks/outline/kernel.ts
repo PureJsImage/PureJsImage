@@ -74,6 +74,10 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   if (!named) throw invalidInput(`There is no earlier image named "${String(values.on)}".`)
   const picture = under(context, objects, named)
   if (!picture) {
+    if (layout.picture !== named.layout.picture)
+      throw invalidInput(
+        `The objects belong to a picture that a step made, and "${String(values.on)}" does not have its pixels. Name that step, and set "on" to that name.`,
+      )
     const same = (scale: 'scaleX' | 'scaleY') =>
       Math.abs(layout[scale]) === Math.abs(named.layout[scale])
     if (!same('scaleX') || !same('scaleY'))

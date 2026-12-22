@@ -294,6 +294,7 @@ export function widerLayout(
 ): Layout {
   const { x, y, scaleX, scaleY, factorX, factorY, axes } = layout
   return {
+    ...layout,
     x: x / factor,
     y: y / factor,
     scaleX: scaleX * factor,

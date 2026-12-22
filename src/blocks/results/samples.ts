@@ -6,6 +6,7 @@ import type { Change } from '../../programs/types.ts'
 import type { SampleWriter, WrittenImage } from '../../programs/writer.ts'
 import { type ImageSink, Uint8ArraySink } from '../../sink.ts'
 import { createSampleWriter } from '../../writers/index.ts'
+import { lengthUnit } from '../../writers/units.ts'
 import { onlyDown } from '../shared/north-up.ts'
 import { northFirst } from '../shared/turn.ts'
 import { type Context, given, imageBytes, ownValue, type Step } from '../step.ts'
@@ -44,11 +45,20 @@ class Counted implements ImageSink {
   bytes = () => (this.#sink instanceof Uint8ArraySink ? this.#sink.toUint8Array() : undefined)
 }
 
+/** Size of a pixel in a unit of length. */
+function lengthOf({ layout: { axes } }: Step): WrittenImage['pixelSize'] {
+  const [{ unit, coordinates: x }, { unit: other, coordinates: y }] = axes
+  if (!unit || unit !== other || !lengthUnit(unit)) return
+  if (x.type !== 'linear' || y.type !== 'linear') return
+  return { unit, x: Math.abs(x.step), y: Math.abs(y.step) }
+}
+
 /** What the file cannot say, besides the changes that its writer reports. */
 function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
   const unit = components.find((component) => component.unit)?.unit
-  const size = !map && image.place.space.startsWith('pixels') ? pixelSize(step) : undefined
+  const own = !map && image.place.space.startsWith('pixels') && !lengthOf(step)
+  const size = own ? pixelSize(step) : undefined
   return [
     ...(turned ? [northMessage] : []),
     ...(format === 'npy' && step.southFirst
@@ -79,14 +89,17 @@ export async function samplesOf(
   const step = turned ? northFirst(context, input) : input
   const { image, map } = step
   const { width, height, channels, type, kind, place, missing } = image
+  // A turned grid must not look like a straight one.
+  const straight = map ? map.straight : !step.layout.swapped && !place.space.startsWith('pixels')
+  const size = map || straight ? undefined : lengthOf(step)
   const written: WrittenImage = {
     width,
     height,
     channels,
     type,
     kind,
-    // A turned grid must not look like a straight one.
-    place: map && !map.straight ? { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 } : place,
+    place: straight ? place : { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 },
+    ...(size ? { pixelSize: size } : {}),
     ...(missing ? { missing } : {}),
     ...(map?.straight && (map.epsg || map.wkt)
       ? {
