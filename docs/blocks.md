@@ -206,12 +206,11 @@ const change = openImage(bytes).gray().calculate({ formula, with: { before } })
 console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.19
 ```
 
-Map coordinates or a pixel size in the files decide which pixels belong together. When only one image
-has them, both must have the same width and height, and the report says that they were joined by
-pixel position. `match` puts an image on the grid of another one.
+Map coordinates or a pixel size decide which pixels belong together. When one image has neither, the
+sizes must be equal, and the report says so.
 
-A saved program holds the steps of the second image and a name for its file, here `before`. Pass
-the file under that name with `run(file, program, { inputs: { before: 'galaxy.jpg' } })`.
+A saved program names the second file, here `before`. Pass it again with
+`run(file, program, { inputs: { before: 'galaxy.jpg' } })`.
 
 ## Errors
 
