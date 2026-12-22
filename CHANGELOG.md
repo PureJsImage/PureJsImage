@@ -47,6 +47,10 @@ All notable changes to PureJsImage are documented in this file.
 - Datasets of Aperio, NDPI, SCN, Ventana, Philips, DM3 and DM4 files have a `role`: `main`,
   `label`, `overview` or `thumbnail`. When a file has one main picture, `inspect`, `preview`,
   `extract` and `purejsimage/blocks` use it without a `dataset`.
+- `inspect`, `preview`, `readPoint` and `extract` give the rule for stored counts as
+  `conversion: { scale, offset, unit }`, now for NetCDF files. The value is
+  `sample * scale + offset`. `inspect` also names the CF projection of a NetCDF map with its
+  numbers, such as the satellite height and longitude of GOES.
 - A companion resolver can report with `storeContent()` whether a Zarr, N5 or Neuroglancer
   store was supplied with its chunks.
 
@@ -92,6 +96,19 @@ All notable changes to PureJsImage are documented in this file.
   result was an image of zeros. An unwritten chunk of a Zarr store keeps its fill value.
 - Open BSB, HFA, NetCDF, NITF and RMF files without a map grid by pixel index. `inspect` said
   that they had no numeric datasets.
+- Open NetCDF-4 files from libraries older than 4.4.1, such as GOES-16 ABI and Sentinel-3
+  land surface temperature products. They were refused, because they lack `_NCProperties`.
+- Read NetCDF integers with `_Unsigned = "true"` as unsigned samples, with the no-data value
+  of the same type. The classic reader returned them as signed numbers, and the NetCDF-4 reader
+  lost their scale and marker.
+- Apply `scale_factor` and `add_offset` to the coordinate vectors of classic NetCDF files. A
+  packed grid had the wrong position, and its rows could be upside down.
+- Report the netCDF default fill value as no-data when a NetCDF variable names no marker, as
+  GDAL does.
+- Report the unit of packed classic NetCDF samples with their scale and offset. It was given as
+  the unit of the stored counts.
+- Take the EPSG code of an ENVI, NetCDF or world-file map from the outer node of the WKT only.
+  A system without its own code could get the code of its unit or datum.
 - Open FITS files that repeat a header keyword, such as Hubble mosaics with several `D2IM1`
   cards. `metadata` names their numbers as Astropy does, for example `D2IM1.EXTVER`. For other
   repeats it has the first value, now also for `ORIGIN`. Two different values for the size,

@@ -19,6 +19,7 @@ import { pngReader } from '../../scientific/readers/png.ts'
 import { createTiffReader } from '../../scientific/readers/tiff.ts'
 import { readExactly } from '../../source.ts'
 import { HttpRangeSource, type HttpRangeSourceOptions } from '../../sources/http-range.ts'
+import { wktAuthority } from '../../wkt.ts'
 import type {
   GeoAffineTransform,
   GeoCrsEvidence,
@@ -166,16 +167,6 @@ const resolveSidecars = async (
   const world = matches[0]
   if (world === undefined) throw invalidInput('World-file companion is missing')
   return Object.freeze({ world, ...(prj === undefined ? {} : { prj }) })
-}
-
-const wktAuthority = (wkt: string): readonly [string, string] | undefined => {
-  const matches = [
-    ...wkt.matchAll(/(?:ID|AUTHORITY)\s*\[\s*["']([^"']+)["']\s*,\s*["']?(\d+)["']?/giu),
-  ]
-  const match = matches.at(-1)
-  return match?.[1] === undefined || match[2] === undefined
-    ? undefined
-    : Object.freeze([match[1], match[2]])
 }
 
 const wktName = (wkt: string): string | undefined =>

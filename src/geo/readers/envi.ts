@@ -9,6 +9,7 @@ import type {
   ScientificResource,
 } from '../../scientific/reader.ts'
 import { enviReader } from '../../scientific/readers/envi.ts'
+import { wktAuthority } from '../../wkt.ts'
 import type { GeoBandDescriptor, GeoMetadataObject, GeoSpatialReference } from '../contracts.ts'
 import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contracts.ts'
 import { geoCoordinateSystemTypeFromWkt } from '../crs.ts'
@@ -38,17 +39,6 @@ const extraValue = (map: EnviMapInfo, name: string): string | undefined => {
     .trim()
 }
 
-const wktAuthority = (wkt: string | undefined): readonly [string, string] | undefined => {
-  if (wkt === undefined) return undefined
-  const matches = [
-    ...wkt.matchAll(/(?:ID|AUTHORITY)\s*\[\s*["']([^"']+)["']\s*,\s*["']?(\d+)["']?/giu),
-  ]
-  const match = matches.at(-1)
-  return match?.[1] === undefined || match[2] === undefined
-    ? undefined
-    : Object.freeze([match[1], match[2]])
-}
-
 const isWkt2 = (value: string): boolean =>
   /^\s*(?:PROJCRS|GEOGCRS|GEODCRS|COMPOUNDCRS|VERTCRS)\s*\[/iu.test(value)
 
@@ -66,7 +56,8 @@ const enviSpatialReference = (
   const type = coordinateType(map.projection)
   const wktType = wktCoordinateType(coordinateSystemString)
   const conflictingTypes = wktType !== undefined && type !== 'unknown' && wktType !== type
-  const authority = wktAuthority(coordinateSystemString)
+  const authority =
+    coordinateSystemString === undefined ? undefined : wktAuthority(coordinateSystemString)
   const units = extraValue(map, 'units')
   return normalizeGeoSpatialReference({
     schemaVersion: geoRasterSchemaVersion,
