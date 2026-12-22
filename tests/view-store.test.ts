@@ -81,7 +81,53 @@ it('fails when a tile cannot be made, instead of showing an empty one', async ()
   await expect(store.get('0/c/0/0')).rejects.toThrow('closed')
 })
 
-it('does not round a present preview value to a fill value', async () => {
+it.each([
+  ['uint8', 0, 255],
+  ['int16', -32768, 32767],
+] as const)(
+  'does not round a present preview value to a %s fill value',
+  async (type, low, high) => {
+    const original = await file('levels.tif').view({ tileSize: 64 })
+    view = original
+    const store = zarrStore({
+      ...original,
+      kind: 'values',
+      async tile(at) {
+        const tile = await original.tile(at)
+        return {
+          ...tile,
+          pixels: () => ({
+            ...tile.pixels(),
+            ...(!at.level
+              ? {
+                  sampleType: type,
+                  components: [{ id: 'value', missing: [low, low + 1, high - 1, high] }],
+                  data:
+                    type === 'uint8'
+                      ? new Uint8Array(tile.width * tile.height)
+                      : new Int16Array(tile.width * tile.height),
+                }
+              : {
+                  sampleType: 'float32' as const,
+                  components: [{ id: 'value' }],
+                  data: Float32Array.from({ length: tile.width * tile.height }, (_, i) =>
+                    i % 2 ? high - 0.1 : low + 0.1,
+                  ),
+                }),
+          }),
+        }
+      },
+    })
+    const bytes = await store.get('1/c/0/0')
+    const wanted =
+      type === 'uint8'
+        ? Uint8Array.of(2, 253)
+        : new Uint8Array(Int16Array.of(low + 2, high - 2).buffer)
+    expect(bytes?.slice(0, wanted.length)).toEqual(wanted)
+  },
+)
+
+it('avoids the stored float32 value of a decimal marker when writing a view', async () => {
   const original = await file('levels.tif').view({ tileSize: 64 })
   view = original
   const store = zarrStore({
@@ -89,27 +135,29 @@ it('does not round a present preview value to a fill value', async () => {
     kind: 'values',
     async tile(at) {
       const tile = await original.tile(at)
+      const size = tile.width * tile.height
       return {
         ...tile,
         pixels: () => ({
           ...tile.pixels(),
           ...(!at.level
             ? {
-                sampleType: 'uint8' as const,
-                components: [{ id: 'value', missing: [0, 1, 254, 255] }],
-                data: new Uint8Array(tile.width * tile.height),
+                sampleType: 'float32' as const,
+                components: [{ id: 'value', missing: [0.1] }],
+                data: new Float32Array(size),
               }
             : {
-                sampleType: 'float32' as const,
+                sampleType: 'float64' as const,
                 components: [{ id: 'value' }],
-                data: Float32Array.from({ length: tile.width * tile.height }, (_, i) =>
-                  i % 2 ? 254.9 : 0.1,
-                ),
+                data: new Float64Array(size).fill(0.1),
               }),
         }),
       }
     },
   })
   const bytes = await store.get('1/c/0/0')
-  expect(bytes?.slice(0, 2)).toEqual(Uint8Array.of(2, 253))
+  if (!bytes) throw Error('Expected a chunk')
+  const value = new DataView(bytes.buffer, bytes.byteOffset).getFloat32(0, true)
+  expect(value).toBeLessThan(Math.fround(0.1))
+  expect(value).toBeCloseTo(0.1, 7)
 })

@@ -792,6 +792,34 @@ describe('view regressions', () => {
       await view.close()
     }
   })
+  it('scales text and outline widths with the pixels of the view', async () => {
+    const file = openImage(grid(false))
+    const label = await file.text({ text: 'H', size: 24, color: '#ff00ff' }).view({ tileSize: 64 })
+    const outline = await file.threshold({ above: 64 }).outline({ width: 8 }).view({ tileSize: 64 })
+    try {
+      for (const level of [0, 1, 2]) {
+        const at = { level, x: 0, y: 0 }
+        const { rgba, width } = await label.tile(at)
+        const ink = new Set<number>()
+        for (let i = 0; i < rgba.length; i += 4)
+          if (Number(rgba[i]) > Number(rgba[i + 1]) + 16) ink.add(Math.floor(i / 4 / width))
+        // The ends of the strokes add two pixels above and below the 24 pixel capital.
+        expect(Math.abs(ink.size - 28 / 2 ** level)).toBeLessThanOrEqual(1)
+        const edge = await outline.tile({ ...at, y: level === 0 ? 1 : 0 })
+        let thick = 0
+        for (let y = 0; y < edge.height; y++) {
+          const at = (y * edge.width + 16) * 4
+          if (edge.rgba[at + 1] === 255 && !edge.rgba[at]) thick++
+        }
+        // Only the smallest level includes the bottom edge.
+        expect(thick).toBe(((level === 2 ? 2 : 1) * 8) / 2 ** level)
+      }
+    } finally {
+      await label.close()
+      await outline.close()
+      await file.close()
+    }
+  })
   it('reuses a flip when the next threshold changes', async () => {
     const file = await OpenFile.open(fileInput(numbers, plane), 2 ** 24)
     const ask = async (above: number) => {
