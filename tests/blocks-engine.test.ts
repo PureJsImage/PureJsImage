@@ -404,33 +404,42 @@ describe('blocks on the engine', () => {
       else expect(bytesOf(answers[i])).toEqual(bytesOf({ status: 'fulfilled', value: made }))
   })
 
-  it('runs again with smaller tiles when there are more objects than expected', async () => {
-    // Every second pixel is an object, which no plan can know.
+  it('runs a result again alone when it is larger than expected', async () => {
+    // Every second pixel is an object, which no plan can know. Their table needs 11 MB.
     const [across, down] = [768, 300]
     const dots = Uint8Array.from({ length: across * down }, (_, i) =>
       i % 2 === 0 && Math.floor(i / across) % 2 === 0 ? 1 : 0,
     )
     const programs: readonly Program[] = [
       [[{ threshold: { above: 0 } }, { objects: {} }], 'table'],
-      [[{ blur: { sigma: 2 } }, { statistics: {} }], 'table'],
+      [[{ blur: { sigma: 2 } }], 'pixels'],
     ]
     const data = npy(across, dots)
-    let passed = 0
-    let repeated = 0
-    for (const mebibytes of [1.5, 1.7, 2, 2.3, 4]) {
+    const seen: string[] = []
+    for (const mebibytes of [10, 11.2, 13]) {
       const limits = { maxWorkingBytes: Math.round(mebibytes * 2 ** 20) }
-      const { cost, made } = await job(data, { ...plane, limits }, programs).catch((error) => {
-        expect(error).toMatchObject({ code: 'LIMIT_EXCEEDED' })
-        expect(passed, `fails with ${limits.maxWorkingBytes} bytes`).toBe(0)
-        return { cost: undefined, made: [] }
-      })
-      if (!cost) continue
-      passed = limits.maxWorkingBytes
-      repeated += cost.runs.filter(({ complete }) => !complete).length
-      expect(made[0]?.value).toMatchObject({ rowCount: (across * down) / 4 })
+      const { answers, cost } = await runTogether(
+        {
+          select: { ...plane, limits },
+          resolve: (options) => localInput(data, options),
+          platform: async () => nodePlatform,
+        },
+        programs.map(([steps, want]) => ({
+          steps: checkProgram(steps),
+          want: { kind: want === 'table' ? want : 'pixels' },
+        })),
+      )
+      expect(answers[1]?.status).toBe('fulfilled')
+      seen.push(`${answers[0]?.status} ${cost.runs.map(({ requests }) => requests.join('+'))}`)
+      if (answers[0]?.status === 'fulfilled')
+        expect(answers[0].value.value).toMatchObject({ rowCount: (across * down) / 4 })
+      else
+        expect(answers[0]?.reason).toMatchObject({
+          code: 'LIMIT_EXCEEDED',
+          message: expect.stringContaining('needs about 11 MiB of working memory, and 10 MiB are'),
+        })
     }
-    expect(passed).toBeGreaterThan(0)
-    expect(repeated).toBeGreaterThan(0)
+    expect(seen).toEqual(['rejected 0+1,0,0,0', 'fulfilled 0+1,0', 'fulfilled 0+1'])
   })
 
   it('takes smaller tiles when that saves work', async () => {
@@ -482,7 +491,7 @@ describe('blocks on the engine', () => {
     )
     expect(problem({ gaussian: { sigma: 1 } })).toContain('Use "blur"')
     expect(problem({ blur: { sigma: 1, radius: 3 } })).toContain('radius')
-    expect(problem({ threshold: {} })).toContain('Set above, below or both')
+    expect(problem({ threshold: {} })).toContain('Set "above" or "below", or both')
     expect(problem({ threshold: { above: 'mean' } })).toContain("a number, 'otsu'")
     expect(problem({ threshold: { above: 1 } }, { outline: { on: 'smooth' } })).toContain(
       'Available images: source',

@@ -16,7 +16,7 @@ import type {
   ScientificAxisDescriptor,
   ScientificComponentKind,
 } from '../scientific/dataset.ts'
-import { stepFailure } from './definitions.ts'
+import { type Inside, stepFailure } from './definitions.ts'
 import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
 import type { Table } from './table.ts'
@@ -51,6 +51,8 @@ export interface Automatic {
   readonly step: number
   readonly parameter: string
   readonly value: EngineValue<number>
+  /** The path of a second image's `steps` in the program. Only the session sets it. */
+  readonly within?: readonly (string | number)[]
 }
 
 /** What one step gives to the next one: an image, and what is known about it. */
@@ -73,6 +75,10 @@ export interface Step {
   /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
   readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
   readonly automatic: readonly Automatic[]
+  /** Conditions that a request must meet, whatever result it asks for. They fail by throwing. */
+  readonly checks?: readonly EngineValue[]
+  /** Every plane of one axis, opened with `at: { z: 'all' }`. Only a block with `planes` takes it. */
+  readonly planes?: { readonly axis: string; readonly steps: readonly Step[] }
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
 }
@@ -97,7 +103,15 @@ export interface Context {
   readonly block: string
   /** Earlier images by name, and `source`. */
   readonly images: ReadonlyMap<string, Step>
+  /** The second images of the step, by parameter or by their name in a formula. */
+  readonly others?: ReadonlyMap<string, Step>
+  /** The step that uses this program, when it belongs to a second image. */
+  readonly inside?: Inside
 }
+
+/** Report a failure under a step. */
+export const failureAt = ({ step, block, inside }: Context, error: unknown) =>
+  stepFailure(step, block, error, inside)
 
 /** Turns a step of a program into images and values. Nothing is read here. */
 export type Connect = (
@@ -110,33 +124,33 @@ export type Connect = (
 export type NumberSamples = Exclude<Samples, BigInt64Array | BigUint64Array>
 
 /** Report a failure under the step that computes the pixels. */
-export function ownImage({ step, block }: Context, image: Omit<EngineImage, 'name'>): EngineImage {
+export function ownImage(context: Context, image: Omit<EngineImage, 'name'>): EngineImage {
   return {
     ...image,
-    name: block,
+    name: context.block,
     async compute(area, inputs, values, signal) {
       try {
         return await image.compute(area, inputs, values, signal)
       } catch (error) {
-        throw signal?.aborted ? error : stepFailure(step, block, error)
+        throw signal?.aborted ? error : failureAt(context, error)
       }
     },
   }
 }
 
 export function ownValue<T>(
-  { step, block }: Context,
+  context: Context,
   { begin, ...value }: Omit<EngineValue<T>, 'name'> & { readonly name?: string },
 ): EngineValue<T> {
   const attempt = async <R>(work: () => R | Promise<R>) => {
     try {
       return await work()
     } catch (error) {
-      throw stepFailure(step, block, error)
+      throw failureAt(context, error)
     }
   }
   return {
-    name: block,
+    name: context.block,
     ...value,
     begin(needs, grow) {
       const scan = begin(needs, grow)
@@ -173,8 +187,12 @@ export function given<T>(value: unknown, type: abstract new (...input: never) =>
 }
 
 /** The same text for the same parameters, whatever order they were written in. */
-export const stepKey = ({ image }: Step, { block }: Context, values: OperationJsonObject) =>
-  `${image.key}/${block}${JSON.stringify(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1)))}`
+export const stepKey = ({ image }: Step, { block, others }: Context, values: OperationJsonObject) =>
+  [
+    `${image.key}/${block}${JSON.stringify(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1)))}`,
+    // The text of a second image does not say which file it reads.
+    ...Array.from(others ?? [], ([id, other]) => `${id}: (${other.image.key})`),
+  ].join(' ')
 
 /** Grow an area and stay inside the image. */
 export function around(image: EngineImage, area: Area, reachX: number, reachY = reachX): Area {
@@ -245,7 +263,7 @@ function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) 
 }
 
 /** What is known about the objects and the file of a step no longer holds when its pixels change. */
-function withoutObjects(step: Step) {
+export function withoutObjects(step: Step) {
   const {
     table: _table,
     objects: _objects,

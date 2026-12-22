@@ -101,10 +101,12 @@ export class Memory {
   #makeRoom(bytes: number) {
     const room = this.#room - bytes
     while (this.busy + this.idle > room && this.#dropLast());
-    if (this.busy > room)
+    if (this.busy > room) {
+      const needed = Math.ceil((this.limit + this.busy - room) / 2 ** 20)
       throw new NoRoom(
-        `This needs ${bytes.toLocaleString('en-US')} more bytes and ${Math.floor(this.#room - this.busy).toLocaleString('en-US')} are left within the working memory.`,
+        `This needs about ${needed} MiB of working memory, and ${Math.floor(this.limit / 2 ** 20)} MiB are allowed.`,
       )
+    }
   }
 
   /** Take memory that stays until `release`. */

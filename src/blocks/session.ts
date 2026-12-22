@@ -4,13 +4,12 @@ import { NoRoom } from '../engine/memory.ts'
 import type { Plan, Work } from '../engine/plan.ts'
 import type { EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
-import { InspectionError, withInput } from '../inspect/inspect.ts'
-import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
+import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { ProgramStep } from './check.ts'
-import { stepFailure } from './definitions.ts'
+import { checkFlat, connector, savedProgram } from './connect.ts'
 import type { FileOptions, FileResult, Input, PixelsResult } from './engine.ts'
-import { connect as region } from './region/kernel.ts'
-import { type Decoded, openSource, type Source, type SourceOptions } from './source.ts'
+import type { Decoded, SourceOptions } from './source.ts'
+import { type Inputs, withSources } from './sources.ts'
 import { type Context, isExact, type Step } from './step.ts'
 import type { Table } from './table.ts'
 
@@ -22,6 +21,8 @@ export type Want =
 /** One result of one program. */
 export interface Wanted {
   readonly steps: readonly ProgramStep[]
+  /** The files that second images name in `open.file`. */
+  readonly inputs?: Inputs
   readonly want: Want
   readonly signal?: AbortSignal
 }
@@ -68,34 +69,6 @@ export interface SessionOptions {
   readonly answered?: (request: number, result: PromiseSettledResult<Answer>) => void
 }
 
-/** Follow the steps of one program. Programs that begin alike share their steps. */
-async function connect(steps: readonly ProgramStep[], made: Map<string, Promise<Step>>) {
-  const source = await made.get('')
-  if (!source) throw invalidInput('There is no source')
-  const images = new Map([['source', source]])
-  let current = source
-  let key = ''
-  for (const [index, { block, definition, values, name }] of steps.entries()) {
-    key += JSON.stringify([block, values, name])
-    const known = made.get(key)
-    const input = current
-    const context: Context = { step: index + 1, block, images: new Map(images) }
-    const next =
-      known ??
-      definition
-        .load()
-        .then(({ connect }) => connect(input, values, context))
-        .catch((error: unknown) => {
-          throw stepFailure(index + 1, block, error)
-        })
-    made.set(key, next)
-    current = await next
-    if (current.source) images.set('source', current.source)
-    if (name) images.set(name, current)
-  }
-  return current
-}
-
 async function resultOf(
   { steps, want }: Wanted,
   step: Step,
@@ -119,17 +92,6 @@ function isAnswer(value: unknown): value is Answer['value'] {
   return typeof value === 'object' && value !== null && ('rowCount' in value || 'width' in value)
 }
 
-/** The program as a caller saves it, with the numbers that were found. */
-function saved(steps: readonly ProgramStep[], { automatic }: Step, found: readonly unknown[]) {
-  return steps.map(({ block, values, name }, i): OperationJsonObject => {
-    const used: Record<string, OperationJsonValue> = { ...values }
-    automatic.forEach(({ step, parameter }, a) => {
-      if (step === i + 1) used[parameter] = Number(found[a])
-    })
-    return { [block]: used, ...(name ? { name } : {}) }
-  })
-}
-
 /** Side of the tiles to try, from fast to small. A smaller tile needs less memory at once. */
 const sizes = [256, 128, 64]
 /** Parts of a turned photo that are in memory at once. Each part decodes the file again. */
@@ -144,6 +106,11 @@ function ranOut(error: unknown) {
   return false
 }
 
+/** What a run needs from an input. */
+export interface RunInput extends Pick<Input, 'resolve' | 'platform'> {
+  readonly select: SourceOptions
+}
+
 /**
  * Answer several requests about one input with as few passes as possible. The input is opened once
  * and closed at the end, and nothing stays in memory. One request that fails does not disturb the
@@ -151,41 +118,35 @@ function ranOut(error: unknown) {
  * smaller groups run one after another.
  */
 export async function runTogether(
-  { select, resolve, platform: load }: Input & { readonly select: SourceOptions },
+  { select, resolve, platform: load }: RunInput,
   requests: readonly Wanted[],
   { signal, size: fixed, dry, answered }: SessionOptions = {},
 ): Promise<{ readonly answers: PromiseSettledResult<Answer>[]; readonly cost: Cost }> {
   const lifetime = combineAbortSignals(select.signal, signal)
   const options = { ...select, ...(lifetime ? { signal: lifetime } : {}) }
   throwIfAborted(lifetime)
-  const input = await resolve(options)
-  return withInput(input.input, input.options, async (session) => {
-    const platform = await load()
-    let source: Source | undefined
+  const main = { file: { resolve }, select: options }
+  return withSources(main, requests, load, async (sources, platform) => {
     try {
-      source = await openSource(session, options, platform).catch((error: unknown) => {
-        throwIfAborted(lifetime)
-        throw error instanceof InspectionError ? error : stepFailure(0, 'open', error)
-      })
-      const opened = source
-      const limit = session.inspection.limits.maxWorkingBytes - opened.readerBytes
+      const limit = sources.workingBytes
       const build = (band: number) => {
-        const first = opened.step(band)
-        const context: Context = { step: 0, block: 'open', images: new Map() }
-        const { x = 0, y = 0, width = 0, height = 0 } = select.region ?? {}
-        const start = select.region ? region(first, { x, y, width, height }, context) : first
-        const made = new Map([['', Promise.resolve(start)]])
+        const connect = connector(sources, main, band)
         return Promise.allSettled(
           requests.map(async (request) => {
-            const step = await connect(request.steps, made)
+            const step = await connect(request)
+            checkFlat(step)
             const result = await resultOf(request, step, platform)
-            const values = [result, ...step.automatic.map(({ value }) => value)]
+            const values = [
+              result,
+              ...step.automatic.map(({ value }) => value),
+              ...(step.checks ?? []),
+            ]
             const signal = combineAbortSignals(lifetime, request.signal)
             return { step, values, ...(signal ? { signal } : {}) }
           }),
         )
       }
-      const ways = (opened.turned ? bands : [1]).flatMap((band) => {
+      const ways = (sources.turned ? bands : [1]).flatMap((band) => {
         let made: ReturnType<typeof build> | undefined
         const built = () => {
           made ??= build(band)
@@ -239,7 +200,7 @@ export async function runTogether(
             if (!step || !isAnswer(value)) throw invalidInput('The program gave no result')
             const { steps } = requests[group[i] ?? 0] ?? { steps: [] }
             const { notes } = step
-            return { value, steps: saved(steps, step, numbers), exact: isExact(step), notes }
+            return { value, steps: savedProgram(steps, step, numbers), exact: isExact(step), notes }
           }),
         )
         await engine.idle()
@@ -278,7 +239,7 @@ export async function runTogether(
         const fits: number[] = []
         for (const request of everyone) {
           const alone = everyone.length > 1 ? await choose([request]) : together
-          const refusal = alone && refusalOf(alone.plan, limit, opened.readerBytes)
+          const refusal = alone && refusalOf(alone.plan, limit, sources.readerBytes)
           if (refusal) fail(request, refusal)
           else fits.push(request)
         }
@@ -305,20 +266,18 @@ export async function runTogether(
         else fail(request, reason)
       }
       throwIfAborted(lifetime)
-      const { decoded } = opened
+      const decoded = sources.decoded()
       return {
         answers,
         cost: {
           runs,
-          ...(decoded ? { decoded: { ...decoded() } } : {}),
-          bytesRead: session.meter.snapshot().bytes,
+          ...(decoded ? { decoded } : {}),
+          bytesRead: sources.bytesRead(),
         },
       }
     } catch (error) {
       throwIfAborted(lifetime)
       throw error
-    } finally {
-      await source?.close()
     }
   })
 }

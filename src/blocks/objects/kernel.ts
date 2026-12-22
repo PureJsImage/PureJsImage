@@ -72,6 +72,10 @@ export function physicalPixel([across, down]: Layout['axes']) {
   return { unit, x: across.coordinates, y: down.coordinates }
 }
 
+/** Memory for the sums and the columns. Nobody knows the number of objects before they are found. */
+const tableBytes = ({ count }: Runs, { axes }: Layout) =>
+  8 * count * (physicalPixel(axes) ? 32 : 24)
+
 /** One row for each object. Positions and areas count full-resolution pixels of the source. */
 export function objectTable(runs: Runs, layout: Layout): Table {
   const { count, numbers } = runs
@@ -165,9 +169,11 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   const key = stepKey(input, context, values)
   const corners = values.connectivity === 8
   const runs = objectsOf(context, input, corners)
-  const table = derived(context, `${key}:table`, [runs], ([made]) =>
-    objectTable(given(made, Runs), layout),
-  )
+  const table = derived(context, `${key}:table`, [runs], ([made], grow) => {
+    const found = given(made, Runs)
+    grow(tableBytes(found, layout))
+    return objectTable(found, layout)
+  })
   // The numbers that a file stores are the numbers in the table.
   if (image.kind === 'labels') return { ...input, runs, table, measured: table }
   // Objects of a mask never touch when corners join, so their edges are the edges of the mask.
