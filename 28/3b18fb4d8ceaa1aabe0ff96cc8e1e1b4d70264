@@ -1,0 +1,19 @@
+scripts/program-checks/make.py
+  s_2e5ebeda0985de::t_d77194e93e9dc5 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "283b18fb4d8ceaa1aabe0ff96cc8e1e1b4d70264",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
