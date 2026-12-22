@@ -18,6 +18,7 @@ import { type ImageSource, MemorySource } from '../src/source.ts'
 import { answerOf, npyFile, npyPlane } from './helpers/engine-job.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
 import { tiledGeoTiff } from './helpers/stac-cog.ts'
+import { fits } from './support/programs/files.ts'
 import { readNpy, readTiff } from './support/programs/read-values.ts'
 
 const wide = 700
@@ -297,6 +298,38 @@ describe('convert for measured values', () => {
       code: 'QUALITY_CHOSEN',
       message: expect.stringMatching(/pixels instead of 700 x 520 to stay within 600 bytes/u),
     })
+  })
+})
+
+describe('the pixel size in a report', () => {
+  /** A Gwyddion field of 4 by 3 heights. */
+  const field = (size: string) => {
+    const head = `Gwyddion Simple Field 1.0\nXRes = 4\nYRes = 3\nXYUnits = m\n${size}`
+    const text = head.padEnd(head.length + 4 - (head.length % 4), '\0')
+    return Buffer.concat([Buffer.from(text), Buffer.from(new Float32Array(12).buffer)])
+  }
+  it('is there only when the file states one', async () => {
+    const stated = await convert(field('XReal = 8e-6\nYReal = 6e-6\n'), { format: 'png' })
+    expect(stated.report).toContain('The pixel size of 0.000002 x 0.000002 m was left out.')
+    const assumed = await convert(field(''), { format: 'png' })
+    expect(assumed.report).not.toContain('pixel size')
+  })
+
+  it('is never one unit for a pixel that is only counted', async () => {
+    // The axes of this FITS file name degrees and no step.
+    const file = fits({
+      ...{ width: 12, height: 12, channels: 1, type: 'float32' },
+      sample: (x, y) => ((x + y) % 5 ? 0 : 9),
+    })
+    const cards = ["CUNIT1  = 'deg     '", "CUNIT2  = 'deg     '", 'END']
+    file.set(Buffer.from(cards.map((card) => card.padEnd(80)).join('')), 400)
+    const recipe = { format: 'png', region: at(2, 3, 8, 8), width: 4, height: 4 } as const
+    expect((await convert(file, recipe)).report).not.toContain('deg')
+    const image = openImage(file, { region: at(2, 3, 8, 8) })
+    for (const turned of [image, image.flip({ direction: 'horizontal' })]) {
+      const { columns } = await turned.threshold({ above: 1 }).objects().table()
+      expect(columns.map(({ name }) => name)).not.toContain('physicalArea')
+    }
   })
 })
 

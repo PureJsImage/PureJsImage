@@ -1,4 +1,4 @@
-import { link, mkdtemp, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { link, mkdtemp, rename, rm, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
@@ -51,6 +51,27 @@ export async function writeNewFiles(files: readonly NewFile[], signal?: AbortSig
   } finally {
     for (const path of parts) if (await fileInfo(path)) await unlink(path)
     await rmdir(staging)
+  }
+}
+
+/** Let `write` fill a file next to `path`, and give it that name when it is complete. */
+export async function writeNewFile<T>(
+  path: string,
+  write: (path: string) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const chosen = resolve(path)
+  const directory = await namedPath(dirname(chosen), 'folder')
+  const staging = await mkdtemp(join(directory, '.purejsimage-'))
+  try {
+    const part = join(staging, 'part')
+    const result = await write(part)
+    throwIfAborted(signal)
+    // Link cannot replace an existing file.
+    await link(part, join(directory, basename(chosen)))
+    return result
+  } finally {
+    await rm(staging, { recursive: true, force: true })
   }
 }
 

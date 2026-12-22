@@ -7,6 +7,7 @@ export interface ScalarNoData {
   readonly spatial: number
   /** Further markers. Whole numbers are also held as `bigint` for 64-bit samples. */
   readonly others?: ReadonlySet<number | bigint>
+  readonly excluded?: readonly [number, number]
   readonly minimum?: number
   readonly maximum?: number
 }
@@ -19,10 +20,12 @@ export interface SampleNoData extends ScalarNoData {
   readonly nan: boolean
 }
 
-type NoDataDescriptor = Pick<
+type NoDataFields = Pick<
   ScientificDatasetDescriptor,
-  'sampleType' | 'noDataValue' | 'otherNoDataValues' | 'validRange' | 'levels' | 'spatialReference'
+  'noDataValue' | 'otherNoDataValues' | 'validRange' | 'noDataRange'
 >
+type NoDataDescriptor = NoDataFields &
+  Pick<ScientificDatasetDescriptor, 'sampleType' | 'levels' | 'spatialReference'>
 
 const spatialMarker = (
   descriptor: NoDataDescriptor,
@@ -53,7 +56,7 @@ export const scalarNoData = (
     }
     return value
   }
-  const { otherNoDataValues, validRange } = descriptor
+  const { otherNoDataValues, validRange, noDataRange } = descriptor
   return {
     sample: marker(descriptor.noDataValue),
     spatial: marker(level === undefined ? undefined : spatialMarker(descriptor, level, component)),
@@ -67,14 +70,19 @@ export const scalarNoData = (
           ),
         }
       : {}),
+    ...(noDataRange ? { excluded: [marker(noDataRange[0]), marker(noDataRange[1])] as const } : {}),
     ...(validRange ? { minimum: marker(validRange[0]), maximum: marker(validRange[1]) } : {}),
   }
 }
 
-const listed = (value: number | bigint, { others, minimum, maximum }: ScalarNoData): boolean =>
+const listed = (
+  value: number | bigint,
+  { others, minimum, maximum, excluded }: ScalarNoData,
+): boolean =>
   (minimum !== undefined && value < minimum) ||
   (maximum !== undefined && value > maximum) ||
-  (others !== undefined && others.has(value))
+  (excluded !== undefined && value >= excluded[0] && value <= excluded[1]) ||
+  (others?.has(value) ?? false)
 
 export const usableScalar = (value: number, missing: ScalarNoData): boolean =>
   Number.isFinite(value) &&
@@ -115,9 +123,11 @@ export const noDataFields = ({
   noDataValue,
   otherNoDataValues,
   validRange,
-}: Pick<ScientificDatasetDescriptor, 'noDataValue' | 'otherNoDataValues' | 'validRange'>) => ({
+  noDataRange,
+}: NoDataFields) => ({
   ...(noDataValue === undefined ? {} : { noDataValue }),
   ...(otherNoDataValues ? { otherNoDataValues } : {}),
+  ...(noDataRange ? { noDataRange } : {}),
   ...(validRange ? { validRange } : {}),
 })
 

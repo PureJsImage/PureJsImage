@@ -5,6 +5,7 @@ import type { ScientificAxisDescriptor } from '../../scientific/dataset.ts'
 import {
   type Context,
   type Layout,
+  movedAxis,
   ownImage,
   ownValue,
   type Step,
@@ -16,7 +17,7 @@ import { orient, type Turn } from './orient.ts'
 
 /** The same axis from its other end. */
 function backwards(axis: ScientificAxisDescriptor): ScientificAxisDescriptor {
-  const { coordinates, entries, length, ...rest } = axis
+  const { coordinates, entries, length } = axis
   const reverse = <T>(values: readonly T[]) => [...values].reverse()
   const from = () => {
     if (coordinates.type === 'lookup')
@@ -27,9 +28,7 @@ function backwards(axis: ScientificAxisDescriptor): ScientificAxisDescriptor {
     return { type: 'linear' as const, origin: origin + (length - 1) * step, step: -step }
   }
   return {
-    ...rest,
-    length,
-    coordinates: from(),
+    ...movedAxis(axis, length, from()),
     ...(entries ? { entries: reverse(entries) } : {}),
   }
 }

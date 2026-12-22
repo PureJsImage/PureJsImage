@@ -1,6 +1,13 @@
 import { extname } from 'node:path'
-import { commandArguments, onceEach } from '../../cli/arguments.ts'
-import { checkNewFile, extensions, writeFiles } from '../../cli/files.ts'
+import { commandArguments, nearest, onceEach } from '../../cli/arguments.ts'
+import {
+  checkNewFile,
+  endingOf,
+  endings,
+  formatsOf,
+  isZarrFolder,
+  writeFiles,
+} from '../../cli/files.ts'
 import { invalidInput } from '../../errors.ts'
 import { cliMessage, commandInput } from '../../inspect/cli.ts'
 import type { FileResult, OutputFormat, Outputs, Program } from '../../programs/types.ts'
@@ -32,18 +39,35 @@ const tables: Readonly<Record<string, readonly ('csv' | 'json')[]>> = {
 }
 
 function formatOf(path: string, wanted: string | undefined): Target['format'] {
-  const ending = extname(path).toLowerCase()
-  const known: readonly Target['format'][] = tables[ending] ?? extensions[ending] ?? []
+  if (isZarrFolder(path))
+    throw invalidInput(`This command writes OME-Zarr as one file. End "${path}" in .zarr.zip.`)
+  const ending = endingOf(path) ?? extname(path).toLowerCase()
+  const known: readonly Target['format'][] = tables[ending] ?? endings[ending] ?? []
   const [first] = known
   if (!first)
     throw invalidInput(
-      `End the name "${path}" in one of ${Object.keys({ ...extensions, ...tables }).join(', ')}.`,
+      `End the name "${path}" in one of ${Object.keys({ ...endings, ...tables }).join(', ')}.`,
     )
   const format = wanted === undefined ? first : known.find((name) => name === wanted)
   if (format) return format
   throw invalidInput(
     `The program gives ${wanted}, but "${path}" ends in ${ending}. Choose a name that fits.`,
   )
+}
+
+const exampleOf = (path: string) =>
+  tables[extname(path).toLowerCase()]
+    ? `table=${path}`
+    : formatsOf(path)
+      ? `picture=${path}`
+      : 'table=cells.csv'
+
+/** Other commands write with --output, so it is typed here as well. */
+function outHint(name: string, value: string) {
+  const meant = nearest(name, [...Object.keys(options), 'output'])
+  return meant === 'out' || meant === 'output'
+    ? `Use --out NAME=FILE, such as --out ${exampleOf(value)}.`
+    : undefined
 }
 
 /** What to make for each `--out`: an output of the program, a named step, or the last step. */
@@ -56,8 +80,7 @@ function targetsOf(list: readonly string[], { outputs = {}, steps }: Program) {
       : [],
   )
   for (const text of list) {
-    const example = /\.(?:csv|json)$/iu.test(text) ? `table=${text}` : 'picture=cells.webp'
-    const [name, path] = named(text, '--out', example)
+    const [name, path] = named(text, '--out', exampleOf(text))
     if (targets.some((target) => target.name === name || target.path === path))
       throw invalidInput(`--out has "${name}" or its file twice.`)
     const output = Object.hasOwn(outputs, name) ? outputs[name] : undefined
@@ -166,7 +189,7 @@ async function runAll(
     program,
     each === undefined ? options : { ...options, each },
   )
-  const { failed, results, report, exact, rowCount } = table
+  const { failed, skipped, results, report, exact, rowCount } = table
   if (target) {
     const data = target.format === 'csv' ? table.toCSV() : JSON.stringify(table)
     await writeFiles([{ path: target.path, data }], signal)
@@ -178,6 +201,7 @@ async function runAll(
     exact,
     ...(target ? { rowCount, outputs: { [target.name]: { file: target.path } } } : preview(table)),
     failed: failed.map((failure) => ({ ...failure, message: cliMessage(failure.message) })),
+    skipped,
     exitCode: unmet ? 3 : results.length ? 0 : 1,
   }
 }
@@ -187,7 +211,13 @@ async function runAll(
  * files, a folder or `--each` give one table.
  */
 export async function runCommand(args: string[], signal: AbortSignal) {
-  const { positionals, tokens, values } = commandArguments('run', args, options)
+  const { positionals, tokens, values } = commandArguments(
+    'run',
+    args,
+    options,
+    Object.keys(options),
+    outHint,
+  )
   onceEach(tokens, lists)
   const [path, ...files] = positionals
   const [first] = files

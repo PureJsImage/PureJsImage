@@ -15,7 +15,11 @@ export interface DicomNativePlaneRead extends AbortOptions {
   readonly maxRegionBytes: number
 }
 
-const normalizeStoredSample = (allocated: number, bitsStored: number, signed: boolean): number => {
+export const normalizeStoredSample = (
+  allocated: number,
+  bitsStored: number,
+  signed: boolean,
+): number => {
   const mask = bitsStored === 16 ? 0xffff : (1 << bitsStored) - 1
   const masked = allocated & mask
   if (!signed) return masked
@@ -94,15 +98,15 @@ export async function* readDicomNativePlane(
     throwIfAborted(request.signal)
     const height = Math.min(blockRows, request.height - localY)
     const output = new Uint8Array(selectedRowBytes * height)
-    for (let row = 0; row < height; row += 1) {
-      const sourceRow = request.y + localY + row
-      const rowOffset = frameOffset + sourceRow * rowBytes + request.x * description.bytesPerSample
-      const packed = await readExactly(source, rowOffset, selectedRowBytes, readOptions)
-      convertDicomNativeRow(
-        packed,
-        output.subarray(row * selectedRowBytes, (row + 1) * selectedRowBytes),
-        description,
-      )
+    const start =
+      frameOffset + (request.y + localY) * rowBytes + request.x * description.bytesPerSample
+    // Complete rows are contiguous. Limit each extra input buffer to 64 KiB or a single row.
+    const rows = selectedRowBytes === rowBytes ? Math.max(1, Math.floor(65536 / rowBytes)) : 1
+    for (let row = 0; row < height; row += rows) {
+      const length = Math.min(rows, height - row) * selectedRowBytes
+      const packed = await readExactly(source, start + row * rowBytes, length, readOptions)
+      const offset = row * selectedRowBytes
+      convertDicomNativeRow(packed, output.subarray(offset, offset + length), description)
     }
     yield Object.freeze({
       x: request.x,

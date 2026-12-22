@@ -211,7 +211,9 @@ export async function* traceOf(
       notes: [
         ...made.notes.filter((note) => !before.notes.includes(note)),
         ...(made.planes && !step
-          ? [`This is position 0 of ${made.planes.steps.length} along "${made.planes.axis}".`]
+          ? [
+              `This is position 0 of ${made.planes.steps.length} along ${made.planes.axes.map((axis) => `"${axis}"`).join(' and ')}.`,
+            ]
           : []),
         ...(conditions.length && !exact
           ? [`Step ${step} (${block}) was not checked, because it needs the image at full size.`]

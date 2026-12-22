@@ -308,6 +308,7 @@ describe('DICOM scientific reader', () => {
     expect(plane.values).toEqual([9, 8, 7, 6])
     const pixelOffset = bytes.byteLength - 8
     const laterReads = source.reads.slice(metadataReads)
+    expect(laterReads).toEqual([{ offset: pixelOffset + 4, length: 4 }])
     expect(rangesOverlap(pixelOffset, pixelOffset + 4, laterReads)).toBe(false)
     expect(rangesOverlap(pixelOffset + 4, pixelOffset + 8, laterReads)).toBe(true)
   })
@@ -408,7 +409,7 @@ describe('DICOM scientific reader', () => {
     ).toBe(0)
   })
 
-  it('uses shared functional-group rescale and spacing, and keeps conflicting frames raw', async () => {
+  it('uses shared functional-group rescale and spacing, and keeps the samples of frames', async () => {
     const shared = part10(
       grayscaleDataset({
         bitsAllocated: 8,
@@ -562,26 +563,7 @@ describe('DICOM scientific reader', () => {
     expect(same.document.metadata.storedValueTransformConflict).toBeUndefined()
   })
 
-  it('rejects Modality LUT and VOI LUT sequences', async () => {
-    const modalityLut = part10(
-      grayscaleDataset({
-        bitsAllocated: 8,
-        rows: 1,
-        columns: 2,
-        pixels: Uint8Array.of(1, 2),
-        extras: [
-          {
-            tag: dicomTag.modalityLutSequence,
-            vr: 'SQ',
-            items: [[{ tag: dicomTag.rescaleType, vr: 'LO', value: dicomTextBytes('OD') }]],
-          },
-        ],
-      }),
-    )
-    await expect(open(modalityLut)).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: expect.stringContaining('Modality LUT Sequence'),
-    })
+  it('rejects VOI LUT sequences', async () => {
     const voiLut = part10(
       grayscaleDataset({
         bitsAllocated: 8,

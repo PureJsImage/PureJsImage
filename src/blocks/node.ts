@@ -1,6 +1,9 @@
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { ImageInput } from '../node-source.ts'
 import type { Program } from '../programs/types.ts'
+import { directoryEntries } from '../writers/directory.ts'
+import type { EntrySink } from '../writers/entries.ts'
+import { folderEntries } from '../writers/folder.ts'
 import type { Chain, Opening } from './chain.ts'
 import { createEntry, type OpenOptions, type RunOptions } from './entry.ts'
 import type { ManyInput, ManyOptions } from './many/run.ts'
@@ -29,6 +32,13 @@ export const run: (
   program: Program,
   options?: RunOptions<ImageInput | URL>,
 ) => Opening = entry.run
+
+/**
+ * A new folder for an `ome-zarr` output: a path, or an empty folder that a person chose in a
+ * browser. Pass it as `sink`.
+ */
+export const folderSink = (folder: string | FileSystemDirectoryHandle): EntrySink =>
+  typeof folder === 'string' ? folderEntries(folder) : directoryEntries(folder)
 
 /**
  * Run one program, or the steps of a chain, over many files or over a folder. The tables of all

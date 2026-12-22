@@ -14,12 +14,14 @@ import {
   planesOf,
 } from '../inspect/planes.ts'
 import { selectedDataset } from '../inspect/selection.ts'
+import { holdsPlanes } from '../programs/planes.ts'
 import type { Change } from '../programs/types.ts'
 import type { NormalizedScientificDatasetDescriptor as Descriptor } from '../scientific/dataset.ts'
 import { mainDatasetIndex, type ScientificDatasetSummary } from '../scientific/reader.ts'
 import { ChoiceError } from './choice-error.ts'
+import { omeAxes } from './ome-axes.ts'
 import { type ConvertRecipe, isPictureFormat } from './recipe.ts'
-import { change, count, listed } from './report.ts'
+import { change, count, framesChange, listed } from './report.ts'
 
 interface Listed {
   readonly index: number
@@ -150,17 +152,20 @@ function openAxes(recipe: ConvertRecipe, { axes }: Listed, plane: Plane) {
     if (index !== undefined && index !== 'all' && index >= axis.length)
       throw invalidInput(`"at.${key}" is ${index}. Use ${indices(axis.length)}.`)
   }
-  const open = others.filter(
-    (item) => item.axis.length > 1 && at[item.key] === undefined && !fixed.includes(item),
-  )
-  return { others, open }
+  const free = ({ key }: Axis) => at[key] === undefined
+  const long = others.filter((item) => item.axis.length > 1 && !fixed.includes(item))
+  if (!holdsPlanes(recipe) || recipe.kind) return { others, open: long.filter(free), all: [] }
+  // An OME file holds every plane that nobody chose, along the axes that it knows.
+  const { named, rest } = omeAxes(long.filter((item) => free(item) || at[item.key] === 'all'))
+  return { others, open: rest.filter(free), all: named.map(({ key }) => key) }
 }
 
 /** The recipe with every open choice filled in. */
 function complete(recipe: ConvertRecipe, image: Listed, plane: Plane, many: boolean) {
   const { choose, ...rest } = recipe
-  const { others, open } = openAxes(recipe, image, plane)
+  const { others, open, all } = openAxes(recipe, image, plane)
   const at: Record<string, number | 'all'> = { ...recipe.at }
+  for (const key of all) at[key] = 'all'
   const color = open.find((item) => item === colorsOf(recipe, image, plane))
   let { channel, frame } = recipe
   for (const item of open) {
@@ -263,12 +268,7 @@ function droppedParts(total: number, recipe: ConvertRecipe, image: Listed, plane
       ),
     )
   for (const { key, axis } of frames)
-    changes.push(
-      change(
-        'FRAMES_DROPPED',
-        `The file has ${count(axis.length)} frames. The output holds frame ${recipe.frame ?? recipe.at?.[key] ?? 0}.`,
-      ),
-    )
+    changes.push(framesChange(axis.length, recipe.frame ?? Number(recipe.at?.[key] ?? 0)))
   return changes
 }
 
