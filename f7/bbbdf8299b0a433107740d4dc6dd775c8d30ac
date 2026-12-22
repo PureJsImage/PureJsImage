@@ -1,0 +1,51 @@
+src/blocks/outline/kernel.ts
+  s_2e5ebeda0985de::t_c83b6442d0ac37 16,75-77
+src/blocks/resize/kernel.ts
+  s_2e5ebeda0985de::t_f1d93bff0f219a 31,277-290
+src/blocks/results/changes.ts
+  s_2e5ebeda0985de::t_bca8092835f79a 1-101
+src/blocks/results/file.ts
+  s_2e5ebeda0985de::t_88cc041af82307 2-15,21-22,24-26,28-30,33-37,40-43,45-53,65-66,76,82,117-129,131-160,162-179,183,187,189-199,201,203-205,207-230,232-234,240-242,246-247,249,251-271
+src/blocks/results/once.ts
+  s_2e5ebeda0985de::t_8ac7ea34406c62 1-29
+src/blocks/results/picture.ts
+  s_2e5ebeda0985de::t_20ea35dadca70a 1-197
+src/blocks/results/samples.ts
+  s_2e5ebeda0985de::t_2ac7a782bb7d0e 1-173
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_bd948946235111 11,13-14,22-24,34,97,118-119
+src/blocks/shared/histogram.ts
+  s_2e5ebeda0985de::t_53ba8fbef84601 1,3,195-216,218-220,223
+src/blocks/shared/north-up.ts
+  s_2e5ebeda0985de::t_72fba21f2c73ee 1-36
+src/blocks/shared/paint.ts
+  s_2e5ebeda0985de::t_99e722c2306e9b 2,6-27,29-36,38,54,56-57,60-61,63-115,122-127,133,136-137
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_5a64b3d8993e11 23,36,171-184,248-251,281,309-313,403-409,422-428
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_c82c3e6b3e3d2e 48-54,73-74,77-80,302-320
+src/geo/readers/shared.ts
+  s_2e5ebeda0985de::t_1a300058962ae5 94-101,107,127
+tests/blocks-engine.test.ts
+  s_2e5ebeda0985de::t_dd5d0aa74225e8 72-74
+tests/blocks-output.test.ts
+  s_2e5ebeda0985de::t_849efe882e4db8 3-4,7-9,11,197-315
+tests/support/programs/read-values.ts
+  s_2e5ebeda0985de::t_4e4e9a9f9d0d55 44-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f7bbbdf8299b0a433107740d4dc6dd775c8d30ac",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
