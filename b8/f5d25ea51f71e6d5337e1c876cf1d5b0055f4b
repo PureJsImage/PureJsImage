@@ -1,0 +1,26 @@
+src/blocks/scaleBar/kernel.ts
+  s_7de604652521f5::t_21b0674e5aaa67 21
+src/blocks/shared/turn.ts
+  s_7de604652521f5::t_21b0674e5aaa67 159-160
+src/blocks/step.ts
+  s_7de604652521f5::t_21b0674e5aaa67 77-78
+tests/blocks-panels.test.ts
+  s_7de604652521f5::t_268635983f0d4d 1,31,85,139
+  s_7de604652521f5::t_bed0c6d031b5d2 53-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b8f5d25ea51f71e6d5337e1c876cf1d5b0055f4b",
+  "prompts": {},
+  "sessions": {
+    "s_7de604652521f5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9dc7-7a30-96a2-98436c0f755f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
