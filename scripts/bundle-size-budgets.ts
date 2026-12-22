@@ -12,7 +12,9 @@ export interface BundleSizeBudget {
  * The raises marked 2026-12-22 belong to the image-programs pull request.
  */
 export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
-  core: { maxMinifiedBytes: 64 * 1024 },
+  // 2026-12-22, waits for owner approval: the five figure blocks need their parameter
+  // checks when a chain is built. Their kernels still load on first use.
+  core: { maxMinifiedBytes: 67 * 1024 },
   // 2026-11-24: raised from 73 KiB to 74 KiB, owner approved, for the opaque RGBA resize path
   // that filters RGB only when the decoder reports every pixel is opaque.
   // 2026-11-24: raised from 74 KiB to 76 KiB, owner approved. A single-file bundle inlines the
