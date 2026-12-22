@@ -65,7 +65,7 @@ function resolve(definition: BlockDefinition, raw: OperationJsonObject) {
   const values: Record<string, OperationJsonValue> = { ...raw }
   for (const [key, field] of Object.entries(parameters)) {
     if (!Object.hasOwn(raw, key)) {
-      if ([...choose, ...either, ...optional].includes(key)) continue
+      if ([...choose, ...optional].includes(key)) continue
       if ('default' in field && field.default !== undefined) values[key] = field.default
     }
     checkValue(key, field, values[key])

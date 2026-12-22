@@ -17,15 +17,7 @@ const plain = (field: Parameter): BlockParameter =>
   'anyOf' in field ? { type: 'number', description: field.description ?? '' } : field
 
 function description([name, definition]: [string, BlockDefinition]): BlockDescription {
-  const {
-    purpose,
-    parameters,
-    choose = [],
-    either = [],
-    optional = [],
-    example,
-    table,
-  } = definition
+  const { purpose, parameters, choose = [], optional = [], example, table } = definition
   const properties = Object.fromEntries(
     Object.entries(parameters).map(([key, field]) => [key, plain(field)]),
   )
@@ -40,8 +32,7 @@ function description([name, definition]: [string, BlockDefinition]): BlockDescri
       properties,
       required: Object.entries(properties)
         .filter(
-          ([key, field]) =>
-            field.default === undefined && ![...choose, ...either, ...optional].includes(key),
+          ([key, field]) => field.default === undefined && ![...choose, ...optional].includes(key),
         )
         .map(([key]) => key),
       additionalProperties: false,

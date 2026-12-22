@@ -20,7 +20,7 @@ export const resize = {
     },
   },
   either: ['width', 'height'],
-  optional: ['background'],
+  optional: ['width', 'height', 'background'],
   accepts: everyKind,
   gives: 'smaller',
   otherNames: ['scale', 'downscale', 'downsample', 'shrink', 'thumbnail', 'rescale', 'zoom'],
