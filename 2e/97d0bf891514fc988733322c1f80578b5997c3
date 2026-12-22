@@ -1,0 +1,37 @@
+tests/fixtures/program-checks/flip-colors.check.json
+  s_1fa78b4529b428::t_b8175867ad8a42 10
+tests/fixtures/program-checks/flip-levels.check.json
+  s_1fa78b4529b428::t_b8175867ad8a42 10
+tests/fixtures/program-checks/rotate-colors.check.json
+  s_1fa78b4529b428::t_b8175867ad8a42 10
+tests/fixtures/program-checks/rotate-holes.check.json
+  s_1fa78b4529b428::t_b8175867ad8a42 10
+tests/fixtures/program-checks/flip-holes.check.json
+  s_1fa78b4529b428::t_b8175867ad8a42 10
+tests/program-checks.test.ts
+  s_1fa78b4529b428::t_1cc17a953bec12 21-22
+tests/fixtures/program-checks/rotate-levels.check.json
+  s_1fa78b4529b428::t_b8175867ad8a42 10
+scripts/program-checks/combine.py
+  s_1fa78b4529b428::t_0d757213ba4af0 93
+scripts/program-checks/figures.py
+  s_1fa78b4529b428::t_9805dd4b6f41d3 141
+scripts/program-checks/shapes.py
+  s_1fa78b4529b428::t_e29ed6c9dec846 214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2e97d0bf891514fc988733322c1f80578b5997c3",
+  "prompts": {},
+  "sessions": {
+    "s_1fa78b4529b428": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e4b-6080-7110-9261-eaf2840ba477",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
