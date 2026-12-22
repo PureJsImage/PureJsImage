@@ -1,0 +1,55 @@
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_f6f56ab91ada4b 5
+src/blocks/connect.ts
+  s_2e5ebeda0985de::t_fbac37d018aefe 116
+src/blocks/outline/kernel.ts
+  s_2e5ebeda0985de::t_66ae8c4bdde378 16,75-77
+src/blocks/resize/kernel.ts
+  s_2e5ebeda0985de::t_f27bb16f4badab 31,277-290
+src/blocks/results/changes.ts
+  s_2e5ebeda0985de::t_1bd9775ae3205b 1-101
+src/blocks/results/file.ts
+  s_2e5ebeda0985de::t_52153c5cb262d5 2-15,21-22,24-26,28-30,33-37,40-43,45-53,65-66,76,82,117-129,131-160,162-179,183,187,189-199,201,203-205,207-230,232-234,240-242,246-247,249,251-271
+src/blocks/results/once.ts
+  s_2e5ebeda0985de::t_4598cd18ea5000 1-29
+src/blocks/results/picture.ts
+  s_2e5ebeda0985de::t_c7a7502e5ea2c7 1-197
+src/blocks/results/samples.ts
+  s_2e5ebeda0985de::t_8c104e1370ee6e 1-173
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_ba1bbf07fe5dd5 10-12,21-23,35,91-92
+src/blocks/shared/histogram.ts
+  s_2e5ebeda0985de::t_8381191fb42b50 1,3,187-208,210-212,215
+src/blocks/shared/north-up.ts
+  s_2e5ebeda0985de::t_d5e9f4dd38f522 1-36
+src/blocks/shared/paint.ts
+  s_2e5ebeda0985de::t_a65e17b496ca1a 2,6-27,29-36,38,54,56-57,60-61,63-115,122-127,133,136-137
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_2b93ddc2a16ae6 24,39,221-234,331-336,400-405,509-515,528-534
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_9d1fc6e6c3967a 49-55,80-81,84-87,339-357
+src/geo/readers/shared.ts
+  s_2e5ebeda0985de::t_9b70c916f84d34 94-101,107,127
+tests/blocks-engine.test.ts
+  s_2e5ebeda0985de::t_4a57553f10d535 72-74
+tests/blocks-output.test.ts
+  s_2e5ebeda0985de::t_873c0d841f90cc 3-4,7-9,11,197-317
+tests/support/programs/read-values.ts
+  s_2e5ebeda0985de::t_b6f0720be624a4 44-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9135630c4eb7bcb6bc676ffd7f6b18f5024647a",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
