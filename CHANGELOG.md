@@ -30,6 +30,13 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Decode color JPEG files as bright as libjpeg-turbo does. Red, green and blue came out
+  about a third of a level too dark on average, on the scale of 0 to 255. For example,
+  200, 100, 50 decoded as 199, 99, 49. Some flat dark areas were one level too dark in
+  gray files too. The JavaScript and WASM decoders both change, and so do JPEG tiles in
+  TIFF, NDPI, Philips, MIRAX and DICOM files. Most samples stay the same or gain one level.
+  Saved pixel hashes of decoded JPEG files will differ, and a thumbnail made from a JPEG
+  can change by a few bytes.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.
