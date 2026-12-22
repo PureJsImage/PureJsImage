@@ -25,25 +25,35 @@ function overview(context: Context, step: Step) {
     image,
     needs: [],
     block: 256,
-    bytes: width * height * 13,
+    bytes: width * height * 17,
     begin() {
       const sum = new Float64Array(width * height),
-        count = new Uint32Array(width * height)
+        count = new Float64Array(width * height)
       return {
         add(tile) {
           for (let y = 0; y < tile.height; y++) {
-            const row = Math.floor((tile.y + y + 0.5) * dy) * width
+            const top = (tile.y + y) * dy,
+              bottom = Math.min(height, (tile.y + y + 1) * dy)
             for (let x = 0, j = y * tile.stride; x < tile.width; x++, j += tile.channels) {
-              const i = row + Math.floor((tile.x + x + 0.5) * dx)
               const v = rgb
                 ? (77 * Number(tile.data[j]) +
                     150 * Number(tile.data[j + 1]) +
                     29 * Number(tile.data[j + 2])) /
                   256
                 : Number(tile.data[j])
-              if (Number.isFinite(v)) {
-                sum[i] = Number(sum[i]) + v
-                count[i] = Number(count[i]) + 1
+              if (!Number.isFinite(v)) continue
+              // A pixel straddling a cell boundary contributes to both sides.
+              // Assigning it to one cell shifts crops by a fraction of a pixel.
+              const left = (tile.x + x) * dx,
+                right = Math.min(width, (tile.x + x + 1) * dx)
+              for (let row = Math.floor(top); row < bottom; row++) {
+                const h = Math.min(row + 1, bottom) - Math.max(row, top)
+                for (let column = Math.floor(left); column < right; column++) {
+                  const weight = h * (Math.min(column + 1, right) - Math.max(column, left))
+                  const i = row * width + column
+                  sum[i] = Number(sum[i]) + weight * v
+                  count[i] = Number(count[i]) + weight
+                }
               }
             }
           }

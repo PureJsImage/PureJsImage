@@ -103,3 +103,27 @@ it('matches the CIEDE2000 supplemental test data of Sharma, Wu and Dalal', () =>
   ] as const
   for (const [l, a, b, m, c, d, e] of rows) expect(deltaE2000(l, a, b, m, c, d)).toBeCloseTo(e, 4)
 })
+
+it('keeps exact pixels across tiles when a mirror crop uses a smaller overview', async () => {
+  const w = 1000,
+    h = 208,
+    side = 360,
+    offset = 134
+  let seed = 51
+  const grid = Uint8Array.from({ length: (w * h) / 16 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed >>> 24
+  })
+  const whole = Uint8Array.from({ length: w * h }, (_, i) =>
+    Number(grid[Math.floor(i / (w * 4)) * 250 + Math.floor((i % w) / 4)]),
+  )
+  const part = Uint8Array.from({ length: side * h }, (_, i) =>
+    Number(whole[Math.floor(i / side) * w + offset + side - 1 - (i % side)]),
+  )
+  const file = (data: Uint8Array, width: number) =>
+    library.fromRaw(data, { width, height: h, format: 'gray8' }).png().toBuffer({})
+  const before = openImage(await file(whole, w))
+  const after = openImage(await file(part, side))
+  const table = await after.compare({ with: before, align: 'auto' }).table()
+  expect(table.row(0)).toMatchObject({ mirrored: 1, withX: offset, withWidth: side, different: 0 })
+})
