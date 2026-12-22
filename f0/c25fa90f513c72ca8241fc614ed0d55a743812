@@ -1,0 +1,38 @@
+src/writers/levels.ts
+  s_35c6ebef95b23d::t_4abffe7856f463 133-135,165,248-285
+  s_35c6ebef95b23d::t_18de129cab3354 200-204
+  s_35c6ebef95b23d::t_742b04ea543749 1-2,123-125,128,132,136-137,286-287,295,318
+src/writers/view-store.ts
+  s_35c6ebef95b23d::t_18de129cab3354 70
+  s_35c6ebef95b23d::t_4abffe7856f463 73-78
+  s_35c6ebef95b23d::t_20772ddf7cf666 2,63,68-69,71-72,79-85,89-90,92,135
+src/view/halve.ts
+  s_35c6ebef95b23d::t_4abffe7856f463 316-323
+  s_35c6ebef95b23d::t_e2eeb8722ddb9a 1,87-88,109,149,202,329,338-342
+tests/writers.test.ts
+  s_35c6ebef95b23d::t_4abffe7856f463 529,531-534,538,540,542,544-549,551,555-576
+  s_35c6ebef95b23d::t_6af43da7cf5710 527-528,530,535-537,539,541,543,550,552-554,577
+src/blocks/shared/markers.ts
+  s_35c6ebef95b23d::t_18de129cab3354 24-25
+  s_35c6ebef95b23d::t_4a243fb6d5fa45 1-23,26-79
+src/blocks/resize/average.ts
+  s_35c6ebef95b23d::t_f6e99e1a2602e3 2,112-113,182-183,307
+src/view/copies.ts
+  s_35c6ebef95b23d::t_6eaa0a307969f6 326
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f0c25fa90f513c72ca8241fc614ed0d55a743812",
+  "prompts": {},
+  "sessions": {
+    "s_35c6ebef95b23d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e61-2e21-7933-b750-9e89a384216f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
