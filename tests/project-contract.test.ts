@@ -1376,6 +1376,22 @@ describe('package contract', () => {
     ).toEqual([])
   })
 
+  it('loads the short root functions only when they are called', async () => {
+    for (const [entry, functions] of [
+      ['src/index.ts', 'node-functions.ts'],
+      ['src/browser.ts', 'browser-functions.ts'],
+    ] as const) {
+      const modules = staticRuntimeModules(entry)
+      expect(modules).toContain(functions)
+      expect(modules.filter((path) => /^(?:inspect|blocks|scientific)\//u.test(path))).toEqual([])
+    }
+    const file = 'tests/fixtures/scientific-containers/raman.wdf'
+    const expected = { reader: { id: 'purejsimage/wdf' } }
+    expect(await publicApi.inspect(file)).toMatchObject(expected)
+    const input = new File([readFileSync(file)], 'raman.wdf')
+    expect(await browserPublicApi.inspect(input)).toMatchObject(expected)
+  })
+
   it('can decode baseline JPEG without loading its encoder', () => {
     expect(staticRuntimeModules('src/codecs/jpeg-decode.ts')).not.toContain('codecs/jpeg-encode.ts')
   })

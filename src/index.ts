@@ -55,8 +55,10 @@ export type {
   ImageWriteOptions,
   RawOutputOptions,
 } from './image-core.ts'
+export type { Inspection, InspectionOptions } from './inspect/types.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
 export { defaultImageLimits } from './limits.ts'
+export { inspect } from './node-functions.ts'
 export { BufferSink, FileSink } from './node-sink.ts'
 export type { ImageInput } from './node-source.ts'
 export { FileSource } from './node-source.ts'
