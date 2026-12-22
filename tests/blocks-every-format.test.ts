@@ -28,7 +28,8 @@ const noImage: Readonly<Record<string, { reason: string; message: string }>> = {
 /** Read one plane with a separate loop. Samples are stored with the high byte first. */
 async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
   if (!displayAxes) throw Error('The sample has no plane')
-  const { axes, components, sampleType, noDataValue, spatialReference } = dataset.descriptor
+  const { axes, components, sampleType, noDataValue, otherNoDataValues, spatialReference } =
+    dataset.descriptor
   const { noData } = spatialReference ?? {}
   const [width = 0, height = 0] = displayAxes.map((id) => axes.find((a) => a.id === id)?.length)
   const channels = components.length
@@ -36,7 +37,11 @@ async function plain({ dataset, displayAxes, fixedIndices }: OpenedSample) {
   const valid = values.map(() => false)
   const bytes = rasterSampleBytes(sampleType)
   const missing = components.map((_, c) =>
-    [noDataValue, noData?.kind === 'scalar' ? noData.value : noData?.values[c]]
+    [
+      noDataValue,
+      ...(otherNoDataValues ?? []),
+      noData?.kind === 'scalar' ? noData.value : noData?.values[c],
+    ]
       .filter((marker) => marker !== undefined)
       .map((marker) => (sampleType === 'float32' ? Math.fround(Number(marker)) : Number(marker))),
   )
