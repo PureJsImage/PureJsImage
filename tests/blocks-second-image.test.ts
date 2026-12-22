@@ -647,7 +647,7 @@ describe('a chain as a value', () => {
       open: {},
       steps,
     })
-    expect(third.value).toEqual({ open: { file: 'input2' }, steps })
+    expect(third.value).toEqual({ open: { file: 'with' }, steps })
   })
 
   it('keeps the files of both chains apart when they have the same name', () => {
@@ -672,7 +672,7 @@ describe('a chain as a value', () => {
     // clouds.match({ with: scene }) inside scene.mask(...)
     const scene = { file: one, open: {}, steps: [] }
     const grid = nestedProgram({ file: two, open: {}, steps: [] }, 'with', scene)
-    expect(grid.value).toEqual({ open: { file: 'input2' }, steps: [] })
+    expect(grid.value).toEqual({ open: { file: 'with' }, steps: [] })
     const clouds = {
       file: two,
       open: {},
@@ -681,21 +681,21 @@ describe('a chain as a value', () => {
     }
     const made = nestedProgram(scene, 'with', clouds)
     expect(made.value).toEqual({
-      open: { file: 'input2' },
+      open: { file: 'with' },
       steps: [{ match: { with: { open: { file: 'source' }, steps: [] } } }],
     })
-    expect([...made.inputs]).toEqual([['input2', two]])
+    expect([...made.inputs]).toEqual([['with', two]])
     // The same program inside a third chain: its own input is no longer the input of the run.
     const outer = { file: file(new Uint8Array(3)), open: {}, steps: [] }
     const inner = { ...scene, steps: [{ mask: { with: made.value } }], inputs: made.inputs }
     expect(nestedProgram(outer, 'with', inner).value).toEqual({
-      open: { file: 'input3' },
+      open: { file: 'with2' },
       steps: [
         {
           mask: {
             with: {
-              open: { file: 'input2' },
-              steps: [{ match: { with: { open: { file: 'input3' }, steps: [] } } }],
+              open: { file: 'with' },
+              steps: [{ match: { with: { open: { file: 'with2' }, steps: [] } } }],
             },
           },
         },
