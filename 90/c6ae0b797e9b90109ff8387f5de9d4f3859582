@@ -1,0 +1,47 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_ce876f2ee46ffd 63-65
+docs/image-inspector.md
+  s_2e5ebeda0985de::t_cd94f45d2c1225 173-175
+src/blocks/resize/kernel.ts
+  s_2e5ebeda0985de::t_db65e2e0cfc90d 33,335-336
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_d0fa4f11c5ffd4 116,127,134
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_240837468125ef 333,353,366,369,398-401,403
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_0e61de192797c7 23-24,161-164
+src/inspect/cache-entry.ts
+  s_2e5ebeda0985de::t_4d7b1b14e45fcd 44,49
+src/inspect/describe.ts
+  s_2e5ebeda0985de::t_8cd9da5b5028d8 1,6-7,194-228
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_b649eb0834cb04 41-48,267,278,296-316
+src/inspect/geometry.ts
+  s_2e5ebeda0985de::t_ba431fc56be9bd 5
+src/inspect/inspect.ts
+  s_2e5ebeda0985de::t_61aa987a0cbb31 10-16,93,95-99
+src/inspect/selection.ts
+  s_2e5ebeda0985de::t_0af1f1e7cac6da 4,19,88-93,103,108-110,112,114-119,130,133,140-142,148,156-157,159,165,174
+src/inspect/types.ts
+  s_2e5ebeda0985de::t_0030e1b7e5a3ab 101-102
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_5130cebcfedd24 22,585-626
+tests/inspect-routing.test.ts
+  s_2e5ebeda0985de::t_614374f541ecfd 512-556
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90c6ae0b797e9b90109ff8387f5de9d4f3859582",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
