@@ -20,7 +20,6 @@ import {
 } from '../benchmark/tia-ser/generated-fixture.ts'
 import { createGeneratedVeloxEmdFixture } from '../benchmark/velox-emd/generated-fixture.ts'
 import { createGeneratedVeloxSpectrumFixture } from '../benchmark/velox-emd/generated-spectrum-fixture.ts'
-import { shuffledScaleOffsetChunk } from '../tests/fixtures/hdf5-shuffle.ts'
 import { createWasmAvifAccelerator } from '../src/accelerator-entries/wasm-avif-browser.ts'
 import { createWasmJpegAccelerator } from '../src/accelerator-entries/wasm-jpeg-browser.ts'
 import { createWasmPngAccelerator } from '../src/accelerator-entries/wasm-png-browser.ts'
@@ -68,7 +67,6 @@ import {
   parseDicomPart10,
 } from '../src/scientific/formats/dicom/parser.ts'
 import { openHdf5File } from '../src/scientific/formats/hdf5-file.ts'
-import { createNetcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import type { Hdf5FilterPipeline } from '../src/scientific/formats/hdf5-filter-message.ts'
 import { decodeHdf5ChunkFilters, hdf5Fletcher32 } from '../src/scientific/formats/hdf5-filters.ts'
 import {
@@ -102,6 +100,7 @@ import { metaImageReader } from '../src/scientific/readers/meta-image.ts'
 import { mibReader } from '../src/scientific/readers/mib.ts'
 import { nanonisSxmReader } from '../src/scientific/readers/nanonis-sxm.ts'
 import { createNcemEmdReader } from '../src/scientific/readers/ncem-emd.ts'
+import { createNetcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import { niftiReader } from '../src/scientific/readers/nifti.ts'
 import { npyReader } from '../src/scientific/readers/npy.ts'
 import { nrrdReader } from '../src/scientific/readers/nrrd.ts'
@@ -134,6 +133,7 @@ import {
   dicomTextBytes,
   writeDicomPart10,
 } from '../tests/dicom/part10-writer.ts'
+import { shuffledScaleOffsetChunk } from '../tests/fixtures/hdf5-shuffle.ts'
 import { createNetCdfClassicFixture } from '../tests/helpers/netcdf-classic-fixture.ts'
 import { stridedHdf5Bytes, stridedPlane } from '../tests/helpers/strided-hdf5.ts'
 import { skewedWebpRgba } from '../tests/helpers/webp-skewed-rgba.ts'
@@ -332,14 +332,14 @@ const dicomJpegBaselineFileSmoke = async (): Promise<BrowserWorkflowResult> => {
 }
 
 const dicomJpegLosslessFileSmoke = async (): Promise<BrowserWorkflowResult> => {
-  const samples = [0, 32, 64, 96, 128, 160, 192, 224]
-  const jpeg = encodeJpegLosslessGray(4, 2, samples)
+  const samples = [0, 2047, 2048, 4095]
+  const jpeg = encodeJpegLosslessGray(2, 2, samples, { precision: 16 })
   const bytes = writeDicomPart10({
     transferSyntax: 'explicit-vr-le',
     transferSyntaxUid: jpegLosslessSv1Uid,
     dataset: [
       ...dicomIdentityElements(),
-      ...dicomMonochromePixelElements({ rows: 2, columns: 4, bitsAllocated: 8 }),
+      ...dicomMonochromePixelElements({ rows: 2, columns: 2, bitsAllocated: 16, bitsStored: 12 }),
       {
         tag: dicomTag.pixelData,
         vr: 'OB',
@@ -356,14 +356,15 @@ const dicomJpegLosslessFileSmoke = async (): Promise<BrowserWorkflowResult> => {
   const dataset = await document.openDataset(document.datasets[0]?.id ?? '')
   const values: number[] = []
   for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
-    values.push(...block.data)
+    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    for (let i = 0; i < block.data.byteLength; i += 2) values.push(view.getUint16(i))
   }
   if (values.join(',') !== samples.join(',')) {
     throw new Error(`Browser JPEG Lossless DICOM samples were ${values.join(',')}`)
   }
   return {
     detail: 'public DICOM reader decoded JPEG Lossless SV1 File fragments',
-    outputBytes: values.length,
+    outputBytes: values.length * 2,
   }
 }
 

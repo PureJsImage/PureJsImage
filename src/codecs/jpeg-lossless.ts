@@ -16,7 +16,7 @@ export interface JpegLosslessDecodeLimits {
 }
 
 export interface JpegLosslessDecodeOptions {
-  readonly requiredSelection?: number
+  readonly requiredSelection?: number | readonly number[]
   readonly requiredPointTransform?: number
   readonly limits?: JpegLosslessDecodeLimits
   readonly onFrameHeader?: (header: JpegLosslessFrameHeader) => void
@@ -438,7 +438,11 @@ export const decodeJpegLosslessFrame = (
         throw invalidInput('JPEG lossless scan spectral selection is invalid')
       }
       pointTransform = approximation & 15
-      if (options.requiredSelection !== undefined && selection !== options.requiredSelection) {
+      const required = options.requiredSelection
+      if (
+        required !== undefined &&
+        (typeof required === 'number' ? selection !== required : !required.includes(selection))
+      ) {
         throw unsupportedOperation(
           `JPEG lossless selection value ${selection} is unsupported for this transfer syntax`,
         )
