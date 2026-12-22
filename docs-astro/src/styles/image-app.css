@@ -454,6 +454,18 @@
   font-size: var(--tiny);
   font-weight: 400;
 }
+/* Pressed before the app was ready. */
+.app button[aria-busy="true"] {
+  border-color: var(--brand);
+  cursor: progress;
+}
+.samples button[aria-busy="true"] small {
+  font-size: 0;
+}
+.samples button[aria-busy="true"] small::after {
+  content: "Starting…";
+  font-size: var(--tiny);
+}
 .samples strong {
   font-weight: 600;
 }

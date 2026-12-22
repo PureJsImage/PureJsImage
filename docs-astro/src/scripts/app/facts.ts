@@ -105,7 +105,7 @@ const readingOf = ({ value, unit, valid }: PointResult) => {
   if (!valid) return 'no data'
   if (typeof value !== 'number') return `${value}${unit ? ` ${unit}` : ''}`
   const own = unitFor(unit, Math.abs(value))
-  return `${short(value * own.factor, 6)}${own.name ? ` ${own.name}` : ''}`
+  return `${short(value * own.factor, 7)}${own.name ? ` ${own.name}` : ''}`
 }
 
 function difference(points: readonly PointResult[]) {

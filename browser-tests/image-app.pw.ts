@@ -40,14 +40,18 @@ test('a sample program gives a picture, a table, a report and code', async ({ pa
   await page.goto('/playground/')
   await settled(page)
   await expect(page.locator('#quality')).toHaveText('Exact')
-  await expect(page.locator('#table tbody tr')).toHaveCount(7)
-  await expect(page.locator('#checks')).toContainText('One object holds 74.6%')
+  await expect(page.locator('#table tbody tr')).toHaveCount(2)
+  // The zoom that the page names is the one that is drawn.
+  const drawn = await page
+    .locator('#canvas')
+    .evaluate((canvas) => Math.min(canvas.clientWidth / 696, canvas.clientHeight / 472))
+  await expect(page.locator('#zoom-text')).toHaveText(`${Number((drawn * 100).toPrecision(3))}%`)
   await expect(page.locator('#code')).toContainText('.threshold({ above: 200 })')
 
   // A row marks its object, and an object marks its row.
   const rows = page.locator('#table tbody tr')
-  await rows.nth(2).click()
-  await expect(rows.nth(2)).toHaveAttribute('aria-selected', 'true')
+  await rows.nth(1).click()
+  await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true')
   await page.locator('#zoom-fit').click()
   const canvas = page.locator('#canvas')
   const box = await canvas.boundingBox()
@@ -78,7 +82,28 @@ test('a sample program gives a picture, a table, a report and code', async ({ pa
   expect((await report(page)).error).toContain('Step 2')
   await page.locator('#undo').click()
   await settled(page)
-  await expect(page.locator('#table tbody tr')).toHaveCount(7)
+  await expect(page.locator('#table tbody tr')).toHaveCount(2)
+})
+
+test('a click before the script is ready is kept', async ({ page }) => {
+  let start = () => {}
+  const held = new Promise<void>((resolve) => {
+    start = resolve
+  })
+  await page.route(/\.(?:js|ts)(?:\?|$)/u, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/tools/image-inspector/', { waitUntil: 'commit' })
+  await expect(page.locator('#choose-files')).toBeDisabled()
+  const sample = page.locator('[data-sample="hela"]')
+  await sample.click()
+  await expect(sample).toHaveAttribute('aria-busy', 'true')
+  start()
+  await settled(page)
+  await expect(page.locator('#file-facts')).toContainText('Gwyddion Simple Field')
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+  await expect(page.locator('#open')).toBeEnabled()
 })
 
 test('every kind of link loads back, and a hostile link does nothing', async ({ page }) => {
@@ -94,12 +119,12 @@ test('every kind of link loads back, and a hostile link does nothing', async ({ 
   // A link waits for a click, and then gives the same program.
   await page.goto('about:blank')
   await page.goto(link)
-  await expect(page.locator('#linked')).toContainText('4 steps. Nothing has run yet.')
+  await expect(page.locator('#linked')).toContainText('5 steps. Nothing has run yet.')
   expect((await report(page)).status).toBe('no file')
   await page.locator('#linked button').first().click()
   await settled(page)
   expect((await report(page)).program).toEqual(before)
-  await expect(page.locator('#table tbody tr')).toHaveCount(7)
+  await expect(page.locator('#table tbody tr')).toHaveCount(2)
 
   // JSON that a person copies loads back too, and so does a picture that carries its steps.
   await page.locator('#language').selectOption('json')
@@ -127,7 +152,7 @@ test('every kind of link loads back, and a hostile link does nothing', async ({ 
   await page
     .locator('#pick-files')
     .setInputFiles({ name: 'steps.png', mimeType: 'image/png', buffer: saved })
-  await expect.poll(async () => (await report(page)).program.steps.length).toBe(4)
+  await expect.poll(async () => (await report(page)).program.steps.length).toBe(5)
   // look() also writes down the default values.
   expect((await report(page)).program.steps).toMatchObject(before.steps)
 
@@ -215,16 +240,16 @@ test('the page works by keyboard and offers the same to scripts', async ({ page 
   await expect(page.locator('#picker-search')).toBeFocused()
   await page.keyboard.type('mirror')
   await page.keyboard.press('Enter')
-  await expect(step(page, 5).locator('.step-name')).toBeFocused()
+  await expect(step(page, 6).locator('.step-name')).toBeFocused()
   await settled(page)
   expect((await report(page)).program.steps.at(-1)).toEqual({ flip: { direction: 'horizontal' } })
   await page.keyboard.press('Alt+ArrowUp')
-  await expect(step(page, 4).locator('.step-name')).toBeFocused()
-  await expect(step(page, 4)).toContainText('flip')
-  await page.keyboard.press('ControlOrMeta+z')
+  await expect(step(page, 5).locator('.step-name')).toBeFocused()
   await expect(step(page, 5)).toContainText('flip')
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(page.locator('#steps [data-step]')).toHaveCount(5)
+  await expect(step(page, 6)).toContainText('flip')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('#steps [data-step]')).toHaveCount(6)
 
   // A slider answers to the arrow keys, and the focus stays on it.
   await step(page, 2).locator('.step-name').focus()
@@ -276,4 +301,112 @@ test('a phone shows the picture above one open panel', async ({ page }) => {
   }
   await page.setViewportSize({ width: 320, height: 640 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
+test('the inspector reads values, asks for a missing file and lists a folder', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname))
+  await page.goto('/tools/image-inspector/')
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  const science = 'docs-astro/public/demo-data/scientific'
+  await page.locator('#pick-files').setInputFiles(`${science}/hela/hela-z.gsf`)
+  await settled(page)
+  const facts = page.locator('#panel-facts')
+  await expect(facts).toContainText('Gwyddion Simple Field')
+  await expect(facts).toContainText('25 × 25 µm')
+  await facts.getByRole('button', { name: 'Read a value' }).click()
+  await page.getByLabel('X of point A').fill('144')
+  await page.getByLabel('X of point A').press('Tab')
+  await page.getByLabel('Y of point A').fill('81')
+  await page.getByLabel('Y of point A').press('Tab')
+  await expect(page.locator('#reading-0')).toHaveText('1366.132 nm')
+  await facts.getByRole('button', { name: 'Add point B' }).click()
+  await expect(page.locator('#difference')).toContainText('nm')
+  await facts.locator('.json summary').click()
+  await expect(page.locator('#inspection')).toContainText('purejsimage/gsf')
+
+  // A header alone names the file that it needs. Both together open, one band at a time.
+  await page.locator('#pick-files').setInputFiles(`${science}/apple/square.hdr`)
+  await expect(facts.locator('.notice')).toBeVisible()
+  await page.locator('#pick-more').setInputFiles(`${science}/apple/square.bin`)
+  await settled(page)
+  await expect(facts).toContainText('square.hdr, square.bin')
+  await facts.getByRole('button', { name: 'Read a value' }).click()
+  await page.getByLabel('X of point A').fill('8')
+  await page.getByLabel('X of point A').press('Tab')
+  await page.getByLabel('Y of point A').fill('12')
+  await page.getByLabel('Y of point A').press('Tab')
+  const band = page.locator('#steps input[type="number"]').first()
+  await band.fill('78')
+  await band.press('Tab')
+  await settled(page)
+  await expect(page.locator('#reading-0')).toHaveText('3.973908')
+  await page.locator('#tab-code').click()
+  await page.locator('#language').selectOption('command')
+  await expect(page.locator('#code')).toContainText('channel=78')
+
+  // Files that belong to different images become a list.
+  expect(requests.filter((path) => /square|hela-z/u.test(path))).toEqual([])
+  await page.locator('#open').click()
+  await page.locator('[data-sample="collection"]').click()
+  await expect(page.locator('#gallery .cards button')).toHaveCount(5, { timeout: 30_000 })
+  await expect(page.locator('#gallery')).toContainText('4 ready · 1 needs attention')
+  await page.locator('#gallery .cards button', { hasText: 'dendrites' }).click()
+  await settled(page)
+  await expect(page.locator('#file-facts')).toContainText('Leica LIF')
+})
+
+test('the demonstrations run, and a map over HTTP loads only what is on the screen', async ({
+  page,
+}) => {
+  await page.goto('/playground/')
+  await settled(page)
+  const run = async (sample: string) => {
+    await page.evaluate(
+      (id) => document.querySelector<HTMLElement>(`[data-sample="${id}"]`)?.click(),
+      sample,
+    )
+    await settled(page)
+    return report(page)
+  }
+  expect((await run('nuclei')).text).toContain('matched 123, missed 14, extra 4')
+  expect((await run('heights')).table?.rows).toHaveLength(5)
+  expect((await run('vegetation')).error).toBeUndefined()
+  await expect(page.locator('#quality')).toHaveText('Exact')
+
+  let loaded = 0
+  page.on('response', (response) => {
+    if (!response.url().endsWith('/satellite.tif')) return
+    expect(response.status()).toBe(206)
+    loaded += Number(response.headers()['content-length'] ?? 0)
+  })
+  expect((await run('satellite')).error).toBeUndefined()
+  await expect(page.locator('#quality')).toContainText('Preview')
+  const first = loaded
+  expect(first).toBeGreaterThan(0)
+  expect(first).toBeLessThan(2_000_000)
+  await page.locator('#zoom-one').click()
+  await expect(page.locator('#quality')).toHaveText('Exact', { timeout: 30_000 })
+  await expect.poll(() => loaded).toBeGreaterThan(first)
+  expect(loaded).toBeLessThan(3_900_000)
+})
+
+test('the resize page has the app and keeps its text', async ({ page }) => {
+  await page.goto('/resize-image-nodejs/#file')
+  await settled(page)
+  await expect(page.locator('main h1')).toHaveCount(1)
+  await expect(page.locator('main h1')).toContainText('Resize a JPEG in Node.js')
+  await expect(page.locator('#output-size')).toContainText('JPEG, 320 × 213', { timeout: 20_000 })
+  await page.locator('#output-width').fill('200')
+  await page.locator('#output-width').blur()
+  await expect(page.locator('#output-size')).toContainText('200 × 133', { timeout: 20_000 })
+  expect(page.url()).toContain('#file')
+  await page.locator('#tab-code').click()
+  await expect(page.locator('#code')).toContainText('width: 200')
+  // The wheel scrolls the page, and zooms once the picture has the focus.
+  const before = await page.locator('#zoom-text').textContent()
+  await page.locator('#canvas').scrollIntoViewIfNeeded()
+  await page.locator('#canvas').hover()
+  await page.mouse.wheel(0, 40)
+  expect(await page.locator('#zoom-text').textContent()).toBe(before)
 })

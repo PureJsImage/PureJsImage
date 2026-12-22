@@ -523,11 +523,13 @@ export function startApp() {
           dataset(),
           program.open,
           (open, isMoving) => {
-            program = { ...program, open }
-            points = []
+            const { axes, level } = program.open
+            // The same place has another value on the next plane. Other axes have other places.
+            if (!same([axes, level], [open.axes, open.level])) points = []
             readings = []
+            program = { ...program, open }
             changed({ moving: isMoving, structure: !isMoving })
-            if (!isMoving) renderPanels()
+            if (!isMoving) setPoints(points)
           },
           (index) => void openPlace(place, { dataset: index }),
         )
@@ -644,15 +646,18 @@ export function startApp() {
       )
     el('report').textContent = report
     el('report-box').hidden = !report
-    // Lines that start with CHECK say what a person should look at.
-    const checks = report
-      .split('\n')
-      .flatMap((line) => /^\s*CHECK:?\s*(.*)$/u.exec(line)?.[1] ?? [])
+    // Lines that start with CHECK say what a person should look at. Others name a choice that the
+    // library made, with the setting that changes it.
+    const advice = report.split('\n').flatMap((line) => {
+      const check = /^\s*CHECK:?\s*(.*)$/u.exec(line)?.[1]
+      const text = check ?? line
+      const [, step = '', key = ''] = /^Step (\d+) .* Set "(\w+)"/u.exec(text) ?? []
+      return check || key ? [{ text, check: check !== undefined, step: Number(step), key }] : []
+    })
     el('checks').replaceChildren(
-      ...checks.map((text) => {
-        const [, step = '', key = ''] = /^Step (\d+) .* Set "(\w+)"/u.exec(text) ?? []
-        const own = key && button(`Set ${words(key)}`, () => steps.setSetting(Number(step), key))
-        return h('li', { class: 'check-line' }, text, own)
+      ...advice.map(({ text, check, step, key }) => {
+        const own = key && button(`Set ${words(key)}`, () => steps.setSetting(step, key))
+        return h('li', { class: check ? 'check-line' : '' }, text, own)
       }),
       ...changes.map(({ message }) => h('li', {}, message)),
     )
@@ -1318,6 +1323,14 @@ export function startApp() {
   })
 
   // The start.
+  /** Turn on the buttons, and give back the one that a person has already pressed. */
+  function ready() {
+    app.dataset.ready = ''
+    for (const item of app.querySelectorAll<HTMLButtonElement>('[data-late]')) item.disabled = false
+    const early = app.querySelector<HTMLButtonElement>('button[aria-busy]')
+    early?.removeAttribute('aria-busy')
+    return early
+  }
   async function begin() {
     renderTabs()
     renderAll()
@@ -1328,7 +1341,10 @@ export function startApp() {
       const names = needed.flatMap((one) => Object.keys(one).filter((key) => key !== 'name'))
       item.hidden = names.some((name) => !describe(name))
     }
-    app.dataset.ready = ''
+    const early = ready()
+    if (early) return early.click()
+    // Files that came in the meantime stay.
+    if (busy || opened) return renderAll()
     await followLink(true)
   }
   async function followLink(first = false) {
@@ -1362,6 +1378,6 @@ export function startApp() {
   addEventListener('hashchange', () => void followLink())
   begin().catch((error: unknown) => {
     problem(messageOf(error))
-    app.dataset.ready = ''
+    ready()
   })
 }

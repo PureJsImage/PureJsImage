@@ -71,7 +71,7 @@ export interface ViewerEvents {
   /** `share` is the same place in the picture, from 0 to 1. */
   hover(at: Pixel | undefined, share?: Pixel): void
   click(at: Pixel): void
-  /** The person moved, or tiles have arrived. */
+  /** The person moved, the room for the picture changed, or tiles have arrived. */
   changed(): void
 }
 
@@ -458,10 +458,13 @@ export function createViewer(canvas: HTMLCanvasElement, events: ViewerEvents): V
     const middle = toPlace({ x: canvas.width / 2, y: canvas.height / 2 })
     canvas.width = width
     canvas.height = height
-    if (fitted) return showAll()
-    left = middle.x - width / scale / 2
-    top = middle.y - height / scale / 2
-    paint()
+    if (fitted) showAll()
+    else {
+      left = middle.x - width / scale / 2
+      top = middle.y - height / scale / 2
+      paint()
+    }
+    events.changed()
   }).observe(canvas)
 
   return {

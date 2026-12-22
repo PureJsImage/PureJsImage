@@ -87,11 +87,12 @@ const credits = {
 
 export const samples: Readonly<Record<string, Sample>> = {
   galaxy: {
-    title: 'Find bright spots in a galaxy',
+    title: 'Find the bright cores of two galaxies',
     steps: [
       { blur: { sigma: 1 } },
       { threshold: { above: 200 } },
-      { objects: {}, name: 'spots' },
+      { objects: {} },
+      { keep: { area: { min: 20 } } },
       { outline: {} },
     ],
     place: one('/assets/readme/hubble-galaxy.jpg', 'galaxy.jpg'),

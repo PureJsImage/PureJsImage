@@ -31,8 +31,8 @@ const side = { inspect: 'facts', convert: 'output', playground: 'code' }[state]
 const all = [
   {
     id: 'galaxy',
-    title: 'Find bright spots',
-    detail: 'Hubble photo, 7 objects',
+    title: 'Find bright objects',
+    detail: 'The cores of two galaxies',
     image: '/demo-data/app/galaxy-thumb.webp',
   },
   {
@@ -136,8 +136,8 @@ const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
       <button type="button" id="redo" class="icon-only" aria-label="Redo" title="Redo" disabled>
         <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 8H8a4 4 0 000 8h4M16 8l-4-4M16 8l-4 4"/></svg>
       </button>
-      <button type="button" id="copy-link" aria-describedby="link-note">Copy link</button>
-      <button type="button" id="open" class="primary" aria-expanded="true" aria-controls="start">Open…</button>
+      <button type="button" id="copy-link" disabled aria-describedby="link-note">Copy link</button>
+      <button type="button" id="open" class="primary" data-late disabled aria-expanded="true" aria-controls="start">Open…</button>
     </div>
   </header>
 
@@ -168,14 +168,14 @@ const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
           <h2>Open an image or a data file</h2>
           <p>Drop files here. Put headers and data files in together.</p>
           <div class="row">
-            <button type="button" id="choose-files" class="primary">Choose files</button>
-            <button type="button" id="choose-folder" hidden>Open a folder</button>
+            <button type="button" id="choose-files" class="primary" data-late disabled>Choose files</button>
+            <button type="button" id="choose-folder" data-late disabled hidden>Open a folder</button>
           </div>
           <p class="hint">Your files stay on this device.</p>
           <form id="address-form" class="address">
             <label for="address">Or an address</label>
             <input id="address" type="url" inputmode="url" placeholder="https://example.org/scan.tif" autocomplete="off" spellcheck="false" required />
-            <button type="submit">Open</button>
+            <button type="submit" data-late disabled>Open</button>
           </form>
         </div>
         <h2 id="samples-title">Try an example</h2>
@@ -202,7 +202,7 @@ const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
   <section class="app-steps panel" id="panel-steps" aria-label="Steps">
     <ol id="steps"></ol>
     <div class="add-step">
-      <button type="button" id="add-step" aria-expanded="false" aria-controls="picker">Add a step</button>
+      <button type="button" id="add-step" data-late disabled aria-expanded="false" aria-controls="picker">Add a step</button>
       <div id="picker" class="picker" hidden>
         <input type="search" id="picker-search" placeholder="Search, such as crop or count" aria-label="Search the steps" autocomplete="off" spellcheck="false" />
         <div id="picker-list" class="picker-list"></div>
@@ -238,7 +238,7 @@ const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
         <option value="result">This result</option>
         <option value="facts">Read the facts</option>
       </select>
-      <button type="button" id="copy-code">Copy</button>
+      <button type="button" id="copy-code" data-late disabled>Copy</button>
     </div>
     <pre id="code" tabindex="0" aria-label="Code for the present settings"></pre>
     <p id="code-note" class="hint"></p>
@@ -247,8 +247,8 @@ const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
       <label for="load-text">Paste a link or JSON</label>
       <textarea id="load-text" rows="5" spellcheck="false" autocomplete="off"></textarea>
       <div class="row">
-        <button type="button" id="load">Load</button>
-        <button type="button" id="save-look">Save the steps as a picture</button>
+        <button type="button" id="load" data-late disabled>Load</button>
+        <button type="button" id="save-look" data-late disabled>Save the steps as a picture</button>
       </div>
       <p class="hint">The saved picture holds the program. Drop it on this page to get the steps back.</p>
     </details>
@@ -267,6 +267,20 @@ const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
   <input id="pick-input" type="file" hidden aria-label="Choose another image for this step" />
   <noscript>Turn on JavaScript to use this page.</noscript>
 </section>
+<script is:inline>
+  // A click that comes before the app is ready is kept, and the app repeats it.
+  document.getElementById('app').addEventListener(
+    'click',
+    (event) => {
+      const button = event.target.closest('button')
+      if (!button || 'ready' in event.currentTarget.dataset) return
+      event.stopPropagation()
+      event.currentTarget.querySelector('button[aria-busy]')?.removeAttribute('aria-busy')
+      button.setAttribute('aria-busy', 'true')
+    },
+    true,
+  )
+</script>
 <script>
   import { startApp } from '../../scripts/app/main.ts'
 

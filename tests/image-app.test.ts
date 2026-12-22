@@ -9,7 +9,7 @@ import {
 } from '../docs-astro/src/data/docs/playground.ts'
 import { startValues } from '../docs-astro/src/scripts/app/controls.ts'
 import { type Surroundings, trackFor } from '../docs-astro/src/scripts/app/fields.ts'
-import { keptBars } from '../docs-astro/src/scripts/app/histogram.ts'
+import { keptBars, leastOf } from '../docs-astro/src/scripts/app/histogram.ts'
 import { parseShared, readLink, writeLink } from '../docs-astro/src/scripts/app/link.ts'
 import { short, unitFor } from '../docs-astro/src/scripts/app/numbers.ts'
 import { recipeOfHash } from '../docs-astro/src/scripts/app/old-settings.ts'
@@ -318,6 +318,13 @@ describe('results', () => {
     const bars = { low: 0, step: 1, counts: [1, 1, 1, 1] }
     expect(keptBars(bars, { above: 1, below: 3 })).toEqual([false, true, true, false])
     expect(keptBars(bars, { above: 'otsu' })).toEqual([true, true, true, true])
+  })
+
+  it('starts the histogram of an 8-bit photo at 0', () => {
+    expect(leastOf({ low: -0.00390625, step: 1, counts: [] })).toBe(0)
+    expect(leastOf({ low: -1, step: 1, counts: [] })).toBe(0)
+    expect(leastOf({ low: -40, step: 2, counts: [] })).toBe(-40)
+    expect(leastOf({ low: 12, step: 2, counts: [] })).toBe(12)
   })
 
   it('shows small heights in nanometres and large counts with commas', () => {

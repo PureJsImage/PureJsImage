@@ -9,15 +9,21 @@ import { chainText } from '../../scripts/app/program.ts'
 const blocks = describeBlocks()
 const first = {
   sample: 'galaxy' as const,
-  steps: [{ blur: { sigma: 1 } }, { threshold: { above: 200 } }, { objects: {} }, { outline: {} }],
+  steps: [
+    { blur: { sigma: 1 } },
+    { threshold: { above: 200 } },
+    { objects: {} },
+    { keep: { area: { min: 20 } } },
+    { outline: {} },
+  ],
 }
 const code = `import { openImage } from 'purejsimage'
 
-const spots = openImage('galaxy.jpg')
-${chainText(first.steps.slice(0, 3))}
+const cores = openImage('galaxy.jpg')
+${chainText(first.steps.slice(0, 4))}
 
-const table = await spots.table()
-console.log(table.rowCount) // 7
+const table = await cores.table()
+console.log(table.rowCount) // 2
 console.log(table.report)`
 const guide = 'https://github.com/PureJsImage/PureJsImage/blob/main/docs/'
 ---
