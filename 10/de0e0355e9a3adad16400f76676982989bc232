@@ -1,0 +1,57 @@
+src/inspect/planes.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 58-64
+tests/missing-samples.test.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 1-170
+src/blocks/sources.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 309-310
+src/blocks/native-source.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 2,6,10,16,33,146-173,201,206-232,235-251,297-298,337,355,383-395,473
+  s_5476533962d4aa::t_83e51e8358d19f 474
+CHANGELOG.md
+  s_5476533962d4aa::t_1ffad685f7c4ad 34-36
+docs/blocks.md
+  s_5476533962d4aa::t_1ffad685f7c4ad 60-63,65
+tests/blocks-chain.test.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 13,326-373
+tests/fixtures/values/make.py
+  s_5476533962d4aa::t_1ffad685f7c4ad 42-52,73
+docs/architecture/image-programs.md
+  s_5476533962d4aa::t_1ffad685f7c4ad 242-244,248-260,299-300,534-538
+tests/fixtures/datasets/make.py
+  s_5476533962d4aa::t_1ffad685f7c4ad 1-35
+src/blocks/described.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 4,20-33,35-52,57-60,69,72,77,81,83-84,87,93-108,110-117,126-128,132-199
+  s_5476533962d4aa::t_c173bc0ddb369f 200
+src/convert/choice.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 3,20,28,36-37,49-102,109-115,120,306-308,312,314,316,329,351-361,380-398
+src/blocks/step.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 39-40
+docs/convert.md
+  s_5476533962d4aa::t_1ffad685f7c4ad 31,59,63-64,121,125-126,129,132,134,142-143,163,180
+tests/scientific-dicom-values.test.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 2,4,24,423-496
+  s_5476533962d4aa::t_3b36473773c573 497
+docs/image-inspector.md
+  s_5476533962d4aa::t_1ffad685f7c4ad 49
+src/convert/choice-error.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 10-11,15-16
+tests/array-files.test.ts
+  s_5476533962d4aa::t_1ffad685f7c4ad 5-7,136-151
+  s_5476533962d4aa::t_ac7cf1733fa0a7 152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "10de0e0355e9a3adad16400f76676982989bc232",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
