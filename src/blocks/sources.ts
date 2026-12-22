@@ -344,6 +344,26 @@ export class SourceSet implements Sources {
     return partOf(this.source(opening).step(band), opening.select)
   }
 
+  /** Choose a stored level for a panel, allowing for the fraction shown by a crop. */
+  async panel(opening: Opening, side: number, band: number) {
+    const { select } = opening
+    const source = this.source(opening)
+    const {
+      image: { width, height },
+      layout,
+    } = source.step(band)
+    const region = select.region
+    const fraction = region
+      ? Math.max(region.width, region.height) /
+        Math.max(width * layout.scaleX, height * layout.scaleY)
+      : 1
+    const level = source.levelFor?.(side / fraction)
+    if (level === undefined || level === (select.level ?? 0)) return
+    const smaller = { ...opening, select: { ...select, level } }
+    await this.open(new Map([[keyOf(smaller), { opening: smaller }]]))
+    return { level, step: this.start(smaller, band) }
+  }
+
   async overview(opening: Opening, side: number, band: number): Promise<Step | undefined> {
     const key = `${keyOf(opening)} ${side} ${band}`
     const made = this.#overviews.get(key) ?? this.#overview(opening, side, band)

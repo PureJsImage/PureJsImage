@@ -1,8 +1,7 @@
 # Block reference
 
-Every step that can follow `openImage`, and how to write your own. Start with the
-[blocks guide](blocks.md) for a complete program. `openImage` and `run` also come from
-`purejsimage/blocks`. `defineBlock` and `describeBlocks` come only from there.
+See the [blocks guide](blocks.md) for a complete program. Import `openImage`, `run`,
+`defineBlock` and `describeBlocks` from `purejsimage/blocks`.
 
 ## Blocks
 
@@ -13,13 +12,13 @@ Every step that can follow `openImage`, and how to write your own. Start with th
 | `region` | Keep a rectangle. Positions count from the top left of the source image at full resolution, also after an earlier region. | `x`, `y`, `width`, `height` |
 | `component` | Keep one value of each pixel, such as the red of a color or the real part of a complex number. Its samples do not change, and missing samples stay missing. | `index` |
 | `resize` | Make an image smaller. Nothing is enlarged. A photo is resized as resize() does it, and other samples are averaged. Missing samples are left out of an average. A mask becomes the share of marked pixels, and numbered objects keep their numbers. Later window sizes count resized pixels. Positions and areas still count full-resolution pixels. | `width`, `height`, `fit` = inside, `background` |
-| `flip` | Mirror an image. No sample changes. Positions, axes and tables still refer to the source, so a row of a table still works as a region. A map is turned north up before. | `direction` |
-| `rotate` | Turn an image clockwise. Multiples of 90 change no sample, and positions still refer to the source. Any other angle mixes four pixels into one, enlarges the image and leaves its corners empty: transparent in colors, missing in values, 0 in masks and numbered objects. Positions count pixels of the new image then. A map is turned north up before. | `degrees` |
+| `flip` | Mirror the pixels. Positions and tables still refer to the source. Maps start north up. | `direction` |
+| `rotate` | Turn clockwise. Quarter turns preserve samples and source positions. Other turns blend four pixels (nearest for masks and labels), leave empty corners and start new coordinates. Maps start north up. | `degrees` |
 | `gray` | Turn colors into one gray component with Rec. 709 weights, as grayscale() does. Alpha is left out. A gray image stays as it is. A pixel is missing when all of its colors are. |  |
 | `blur` | Smooth one component with a Gaussian that reaches four sigma. The nearest edge pixel repeats outside the image. A missing sample stays missing, and its neighbours use the samples that are present. | `sigma`, `component` |
 | `median` | Replace each sample by the median of the square around it. Removes single wrong pixels and keeps edges sharp. Only samples inside the image that are present count, and an even number of them gives the mean of the middle two. A missing sample stays missing. | `radius`, `component` |
-| `sharpen` | Make edges stronger: add the difference between the image and a blurred copy of it. Colors stay in their range and opacity does not change. Measured values may go beyond their old range, so do not measure brightness after it. A missing sample stays missing, and the edge of the image repeats outside. | `sigma` = 1, `amount` = 1 |
-| `matchColor` | Give an image the brightness and colors of another one, so that both can be compared by eye: each channel gets the histogram of the same channel in "with". The other image can show another place and have another size. Do not measure brightness after it. A missing sample stays missing. | `with` |
+| `sharpen` | Add the difference from a blurred copy to strengthen edges. Opacity and missing samples stay unchanged. Measure brightness before sharpening. | `sigma` = 1, `amount` = 1 |
+| `matchColor` | Match each channel histogram to another image for display. Measure brightness first. Counts are exact for 8 and 16 bit integers. For other values the report bounds the error from using 65,536 bins. | `with` |
 | `subtractBackground` | Make an uneven background flat, so that one threshold suits the whole image. "size" is for light that changes from place to place, and "surface" is for a tilted or bent height map. The result is the difference from the background, so it is near zero where there are no objects. Missing samples do not count and stay missing. | `size`, `surface`, `percentile`, `component` |
 | `calculate` | Calculate every sample with a formula. "image" is the present image, and "with" gives names to other images of the same place. The formula takes + - * / ( ), abs, sqrt, log, exp, min, max and pow. Results are float64. A sample that is missing in one of the images stays missing. Alpha is left out. | `formula`, `with` |
 | `match` | Resample the image onto the pixels of another image in the same coordinate system. Values and colors are interpolated, and averaged when the new pixels are larger. Masks and numbered objects take the nearest pixel, so read a file of classes with the kind "labels". Pixels outside the image are missing, and missing pixels stay missing. When only one image has a position and both have the same size, the position is taken over and no sample changes. | `with` |
@@ -33,15 +32,36 @@ Every step that can follow `openImage`, and how to write your own. Start with th
 | `keep` | Keep the objects that fit, in the table and in the picture. Use it after objects. The limits themselves fit. The objects that stay have the same numbers as before. Every column of the table can have limits, such as aspectRatio: { max: 2 }. When several are set, an object must fit all of them. | `area`, `touchingEdge` |
 | `statistics` | Measure one component: sample counts, minimum, maximum, mean and population standard deviation of the samples that are present. Gives a table with one row. The image goes on to the next step. | `component` |
 | `outline` | Draw the edges of marked pixels or numbered objects on the source picture or on a named earlier image. Use it after threshold, objects or keep, and look at the result before you trust a count. | `on` = source, `width` = 1, `color` = #00ff00, `fill` = 0 |
+| `merge` | Add single channels as colored light. Name each image, including the previous one. Missing samples add no light. | `red`, `green`, `blue`, `cyan`, `magenta`, `yellow`, `gray`, `ranges` |
+| `overlay` | Blend a mask, numbered objects or a heat map over the image. Missing and unmarked pixels leave the image unchanged. | `with`, `opacity` = 0.5, `color`, `palette`, `range` |
+| `montage` | Center pictures in equal cells. Name the previous image too. Missing values are black. | `images`, `columns`, `labels`, `gap`, `size`, `background` = #ffffff |
+| `text` | Label one corner. Missing pixels are black. | `text`, `position` = top-left, `size`, `color` = #ffffff |
+| `scaleBar` | Draw a horizontal scale in file units or pixels. Missing pixels are black. | `length`, `position` = bottom-right, `size`, `color` = #ffffff |
 | `compare` | Find out how two images of the same place differ. The first row of the table describes the whole image: the share of pixels that differ, the mean and the largest difference, and the structural similarity, which is 1 for equal images. Up to five more rows give the largest changed rectangles. Numbered objects are matched instead: matched, missed and extra objects, and F1. The picture shows "with", this image and the difference, where red is higher and blue is lower than in "with". A pixel that is missing in only one image differs. | `with`, `size` = 1568 |
 | `expect` | Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked. When it fails, a file that goes to a sink is aborted and not closed. | `rows`, `marked` |
 
-An area without valid samples gives a `statistics` row with `finiteCount` 0 and
-`NaN` for the minimum, maximum, mean and deviation. The mean or deviation is
-also `NaN` when the samples are too large to add up. JSON has no `NaN`, so
-`JSON.stringify(table)` writes `null`.
+With no valid samples, `statistics` gives `finiteCount` 0 and `NaN` for all four measures.
+The mean and deviation can also overflow to `NaN`. JSON writes `NaN` as `null`.
 
 `threshold` needs `above`, `below` or both.
+
+## Figures
+
+Each line after `mask` makes a PNG. Add bars before a montage. Each bar rounds to the
+nearest pixel using the horizontal scale after resizing or turning. Without a length unit
+it counts output pixels (`px`). The report gives the unit and count.
+
+```js
+import { openImage } from 'purejsimage/blocks'
+
+const file = openImage('hela-z.gsf')
+const mask = file.threshold({ above: 'otsu' })
+const channels = await file.merge({ red: 'source', green: mask }).file()
+const marked = await file.overlay({ with: mask, color: '#ff8000' }).file()
+const pair = await file.montage({ images: ['source', mask], labels: ['Height', 'Mask'] }).file()
+const panel = await file.text({ text: 'A' }).file()
+const scaled = await file.scaleBar().file()
+```
 
 ## Colors and other values per pixel
 
@@ -53,14 +73,12 @@ also `NaN` when the samples are too large to add up. JSON has no `NaN`, so
 | Red, green and blue | Gray is used, with the Rec. 709 weights of `grayscale()`. Alpha is left out. |
 | Several other values, such as elevation and uncertainty | The step fails and lists the values to choose from. |
 
-The choice changes the result. In the galaxy photo of the guide, gray gives 7 spots, red (0) gives 4,
-green (1) gives 8 and blue (2) gives 20. The report says when gray was used. Set `component`, or add
-`gray()` first, to make the choice visible in the saved program too.
+The guide's galaxy has 7 spots in gray, 4 in red (0), 8 in green (1) and 20 in blue (2).
+The report notes gray. Set `component` or call `gray()` to save the choice.
 
 ## CHECK lines
 
-A `CHECK` line in a report names something that is often a mistake. There is at most one of each
-kind.
+The report flags each likely mistake once.
 
 | `CHECK` line | When it appears |
 | --- | --- |
@@ -74,9 +92,8 @@ kind.
 | Missing samples | Over half are missing, or over 10% when the result is a share of the image. |
 | Slices or channels | The file has several and the program chose none. |
 
-The limits were tested on 60 programs that nobody used to choose them. The lines named 29 of 30 wrong
-programs, and 3 of 30 right ones by mistake. They cannot see that the wrong channel or slice was
-read, or that a threshold is a little too low.
+On 60 new programs these limits flagged 29 of 30 mistakes and 3 of 30 correct results.
+Check the channel, slice and threshold yourself.
 
 ## Arrays without axis names
 
@@ -186,16 +203,14 @@ console.log(spectrum.report)
 
 - `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. For a name of your own,
   use `{ name: 'left', input: file }`.
-- A folder is read with its subfolders. Its files are sorted by name. `skipped` lists notes and
-  other files left out of the scan, with a reason. A file you name directly is never skipped.
+- Folders include subfolders in name order. `skipped` explains each omission. Named files always run.
 - `each` runs once for every position on an axis, such as `z`, `time` or `frame`. The table has
   a column with that name.
 - `failed` lists each file or position without a result, with `file`, `code` and `message`.
-- Each column keeps the unit shared by the most results. Results without a unit count as one group.
-  In a tie, the first of the tied units in file order wins. Results with a different unit go
-  into `failed` with code `OTHER_UNIT`. Run those files separately to get their rows.
-- `results` has the `program`, `report` and `rowCount` of each file. An automatic threshold is found
-  in each file again, and that `program` holds the number.
+- Each column keeps the most common unit, counting unitless results as a group. File order
+  breaks ties. Run files listed under `OTHER_UNIT` separately.
+- `results` gives each file's `program`, `report` and `rowCount`. Each program saves its own
+  automatic threshold.
 - `toCSV()`, `toJSON()`, `rows()` and `column(name)` read the table.
 - An unknown block or parameter stops the run before the first file.
 

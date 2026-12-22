@@ -175,9 +175,12 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     }
     const fields = customBlocks(state.blocks).get(block)?.parameters ?? fieldsOf(block)
     const values = Object.entries(defined(parameters)).map(([key, value]) => {
-      const type = fields?.[key]?.type
-      if (type === 'image') return [key, program(key, value)]
-      if (type !== 'images' || typeof value !== 'object' || value === null) return [key, value]
+      const field = fields?.[key]
+      if (field?.type === 'image') return [key, program(key, value)]
+      if (field?.type === 'array' && field.items === 'image' && Array.isArray(value))
+        return [key, value.map((item: unknown, index) => program(`panel${index + 1}`, item))]
+      if (field?.type !== 'images' || typeof value !== 'object' || value === null)
+        return [key, value]
       return [
         key,
         Object.fromEntries(Object.entries(value).map(([id, item]) => [id, program(id, item)])),

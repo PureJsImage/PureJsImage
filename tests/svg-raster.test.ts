@@ -91,6 +91,16 @@ describe('filled SVG paths', () => {
     expect([...pixel]).toEqual([255, 0, 0, 128])
   })
 
+  it('keeps drawing below a crossing that rounds to the next row', () => {
+    const { data } = rasterizeSvg(
+      '<svg width="8" height="8"><polygon points="5,3 1,0 5,3 0,4 3,2"/></svg>',
+    )
+    const alpha = Array.from(data.filter((_, i) => i % 4 === 3))
+    // The triangle 0,4 3,2 5,3 has an area of 3.5 pixels.
+    expect(alpha.slice(24, 32)).toEqual([60, 157, 128, 77, 26, 0, 0, 0])
+    expect(alpha.reduce((sum, value) => sum + value, 0) / 255).toBeCloseTo(3.5, 1)
+  })
+
   it('composites straight alpha and leaves untouched transparent colors alone', () => {
     const pixels = Uint8Array.of(0, 0, 255, 128, 0, 0, 255, 255, 90, 80, 70, 0)
     const paint = createSvgRaster(pixels, 3, 1)
