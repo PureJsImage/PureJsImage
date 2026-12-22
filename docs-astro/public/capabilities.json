@@ -21,6 +21,8 @@
       "evidence": [
         "tests/jpeg.test.ts",
         "tests/jpeg-low-frequencies.test.ts",
+        "tests/jpeg-ycbcr.test.ts",
+        "tests/jpeg-subsampled-components.test.ts",
         "tests/working-memory.test.ts",
         "browser-tests/working-memory.pw.ts",
         "tests/encode-to-size.test.ts",
@@ -181,6 +183,10 @@
         },
         {
           "status": "supported",
+          "text": "Interpolation of subsampled components in RGB, CMYK and YCCK images, checked against libjpeg-turbo for 4:2:0 and 4:2:2"
+        },
+        {
+          "status": "supported",
           "text": "Three-component JPEGs explicitly encoded as RGB rather than YCbCr"
         },
         {
@@ -221,7 +227,7 @@
         },
         {
           "status": "supported",
-          "text": "Header-only MPF image-count inspection; the pinned Apple gain-map fixture reports its two constituent images"
+          "text": "Header-only MPF image-count inspection; the pinned Apple gain-map fixture reports one frame and one auxiliary image, because only the primary can be opened"
         },
         {
           "status": "supported",
