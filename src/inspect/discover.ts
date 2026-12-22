@@ -37,7 +37,14 @@ interface Photo {
   native?: { reader: string; components: number; open: () => Promise<ScientificDocument> }
 }
 
-export type Opened = Photo | { kind: 'native'; document: ScientificDocument | GeoRasterDocument }
+export type Opened =
+  | Photo
+  | {
+      kind: 'native'
+      document: ScientificDocument | GeoRasterDocument
+      /** TIFF Orientation tags other than 1, by dataset ID. */
+      orientations?: ReadonlyMap<string, number>
+    }
 
 export interface Discovery {
   limits: Required<InspectionLimits>
@@ -291,7 +298,7 @@ async function tiffPicture(
       [2, 4].includes(descriptor.components.length) &&
       descriptor.components.at(-1)?.kind !== 'alpha')
   )
-    return { kind: 'native', document }
+    return tiffArray(document, state)
   const reader = state.selected
   let photo: Photo
   try {
@@ -302,7 +309,7 @@ async function tiffPicture(
     throwIfAborted(context.signal)
     if (!(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED') throw error
     if (reader) state.selected = reader
-    return { kind: 'native', document }
+    return tiffArray(document, state)
   }
   for (const page of pages) {
     // JPEG decoders expand chroma. In byte strips or tiles, the raster
@@ -318,6 +325,27 @@ async function tiffPicture(
     open: async () => document,
   }
   return photo
+}
+
+/** An array of samples can be a turned picture too. Maps keep their stored rows. */
+async function tiffArray(document: ScientificDocument, state: Discovery): Promise<Opened> {
+  const { getTiffScientificDocumentBridge } = await import('../scientific/readers/tiff-bridge.ts')
+  const orientations = new Map<string, number>()
+  for (const { datasetId, pages } of getTiffScientificDocumentBridge(document)?.datasets ?? []) {
+    if (document.datasets.find(({ id }) => id === datasetId)?.descriptor.spatialReference) continue
+    const found = new Set<number>()
+    for (const { levels } of pages) {
+      const directory = levels[0]?.directory
+      const tag = directory?.getTagInfo?.(274) && (await directory.getTag(274, { maxBytes: 8 }))
+      const value = tag?.kind === 'numbers' ? (tag.values[0] ?? 1) : 1
+      found.add(value > 1 && value <= 8 ? value : 1)
+    }
+    const [orientation = 1, ...others] = found
+    if (others.length)
+      state.note = 'The pages have different Orientation tags, so pixels are read as stored.'
+    else if (orientation !== 1) orientations.set(datasetId, orientation)
+  }
+  return { kind: 'native', document, ...(orientations.size ? { orientations } : {}) }
 }
 
 const geoJp2Id = [

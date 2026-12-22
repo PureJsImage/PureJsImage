@@ -170,7 +170,9 @@ and starts an inspection page there. Follow `nextDataset` for more than
 eight datasets. Slide files and DM3 or DM4 files store smaller pictures
 beside the main one. Their datasets have a `role`: `main`, `label`,
 `overview` or `thumbnail`. The only `main` dataset is the default, and the
-message names it. Choose channels or spectral bands explicitly. A single
+message names it. Choose channels or spectral bands explicitly.
+A TIFF with an Orientation tag is read as the turned picture, with `orientation`
+in the dataset. Add `--reader tiff` to read its samples as stored. A single
 dataset with clear X and Y can default to frame, time or Z index zero.
 Check `selection.defaults`, `selection.fixed` and `selection.region`.
 

@@ -39,6 +39,9 @@ All notable changes to PureJsImage are documented in this file.
   an unused byte was read as alpha. They now have three components.
 - Draw NetCDF and GRIB maps north up in `preview`, `purejsimage/blocks` and the website viewers
   when latitudes increase from the first row. `extract` keeps the row order of the file.
+- Apply the Orientation tag to TIFF files with 16-bit or float samples or a pixel size, as
+  for other TIFF pictures. `inspect` reports the size of the turned picture and the tag as
+  `orientation`. Set `reader` to `tiff` to read the samples as stored.
 - Report the map position and no-data value of a GeoTIFF with long text tags, such as MODIS
   files from GDAL. The text no longer uses up the metadata budget.
 - Report the pixel size and Z spacing of CZI files.
