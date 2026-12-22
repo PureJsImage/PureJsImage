@@ -5,7 +5,7 @@ import type { ImageRuntime } from '../runtime.ts'
 import type { EntrySink } from './entries.ts'
 import { type LevelTile, levelBytes, levelMaker, levelSizes } from './levels.ts'
 import { omeChanges, stackAxes, unevenChanges } from './ome.ts'
-import { gridOf, json, omeZarrMetadata } from './ome-zarr-metadata.ts'
+import { gridOf, json, meaningChanges, omeZarrMetadata } from './ome-zarr-metadata.ts'
 import {
   allocate,
   bytesOf,
@@ -73,6 +73,7 @@ export function createOmeZarrWriter(
     ...omeChanges(image, 'OME-Zarr'),
     ...unevenChanges(t, 'OME-Zarr'),
     ...unevenChanges(z, 'OME-Zarr'),
+    ...meaningChanges(image),
   ]
   if (z?.step && z.step < 0)
     changes.push({

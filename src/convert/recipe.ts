@@ -22,6 +22,8 @@ export interface ConvertRecipe extends OutputOptions {
   readonly at?: Readonly<Record<string, number | 'all'>>
   /** The positions along one axis are red, green and blue, and perhaps opacity. */
   readonly kind?: 'color'
+  /** Use the numbers that the file stores, not the values that they stand for. */
+  readonly stored?: boolean
   readonly channel?: number
   /** One value of a pixel that holds several, such as the real part of a complex number. */
   readonly component?: number
@@ -86,6 +88,7 @@ const otherNames: Readonly<Record<string, string>> = {
   t: 'at',
   time: 'at',
   slice: 'at',
+  raw: 'stored',
   plane: 'at',
   band: 'channel',
   colormap: 'palette',
@@ -179,6 +182,9 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
       if (index !== 'all') wholeNumber(`at.${axis}`, index, 0)
   },
   kind: (value) => oneOf('kind', value, ['color']),
+  stored(value) {
+    if (typeof value !== 'boolean') throw invalidInput('Set "stored" to true or false.')
+  },
   channel: (value) => wholeNumber('channel', value, 0),
   component: (value) => wholeNumber('component', value, 0),
   frame: (value) => wholeNumber('frame', value, 0),
@@ -303,7 +309,16 @@ export const needsValues = (recipe: ConvertRecipe) =>
   recipe.component !== undefined ||
   (recipe.format !== undefined && !isPictureFormat(recipe.format))
 
-const openFields = ['dataset', 'axes', 'at', 'kind', 'channel', 'frame', 'region'] as const
+const openFields = [
+  'dataset',
+  'axes',
+  'at',
+  'kind',
+  'stored',
+  'channel',
+  'frame',
+  'region',
+] as const
 const outputFields = [
   'range',
   'palette',

@@ -41,6 +41,16 @@ function withOther(
   }
 }
 
+/** The text of a second image of a step. */
+const writtenIn =
+  ({ values, others = [] }: ProgramStep) =>
+  (id: string) => {
+    const path = others.find((other) => other.id === id)?.path ?? []
+    let value: OperationJsonValue | undefined = values
+    for (const key of path) value = isObject(value) ? value[key] : undefined
+    return path.length ? JSON.stringify(value) : undefined
+  }
+
 export interface ConnectOptions {
   /** The part of a turned photo that is in memory at once. */
   readonly band?: number
@@ -112,26 +122,17 @@ export function connector(
       try {
         const found = await second(item, context)
         const { connect } = await definition.load()
+        const all = others.length
+          ? { ...context, others: found, written: writtenIn(item) }
+          : context
         const { planes } = input
-        const { images } = context
         let next: Step
         if (planes && !definition.planes) {
-          for (const [id, { planes: other }] of found)
-            if (other && other.steps.length !== planes.steps.length) throw planesError(other, id)
-          const made = planes.steps.map((plane, i) => {
-            const same = (all: ReadonlyMap<string, Step>) =>
-              new Map(Array.from(all, ([id, step]) => [id, step.planes?.steps[i] ?? step]))
-            const own = { ...context, images: same(images) }
-            return connect(plane, values, others.length ? { ...own, others: same(found) } : own)
-          })
-          next = everyPlane(input, await Promise.all(made), planes.axes)
+          const { onEveryPlane } = await import('./every-plane.ts')
+          next = await onEveryPlane(input, planes, all, (plane, own) => connect(plane, values, own))
         } else {
           for (const [id, { planes }] of found) if (planes) throw planesError(planes, id)
-          next = await connect(
-            input,
-            values,
-            others.length ? { ...context, others: found } : context,
-          )
+          next = await connect(input, values, all)
         }
         for (const other of others) {
           const step = found.get(other.id)
@@ -183,30 +184,7 @@ export function connector(
     )
 }
 
-/** What a step gives for each plane, as one step. The report describes the first plane. */
-function everyPlane({ automatic: known }: Step, steps: readonly Step[], axes: readonly string[]) {
-  const [first] = steps
-  if (!first) throw invalidInput('The image has no planes.')
-  // A saved program has room for one number.
-  const found = first.automatic[known.length]
-  if (found)
-    throw invalidInput(
-      `Every plane would get its own "${found.parameter}". Set it to a number, or choose one plane.`,
-    )
-  const checks = steps.flatMap((step) => step.checks ?? [])
-  const earlier = Array.from(first.earlier ?? [], ([name, one]): [string, Step] => [
-    name,
-    { ...one, planes: { axes, steps: steps.map((step) => step.earlier?.get(name) ?? one) } },
-  ])
-  return {
-    ...first,
-    ...(checks.length ? { checks } : {}),
-    ...(earlier.length ? { earlier: new Map(earlier) } : {}),
-    planes: { axes, steps },
-  }
-}
-
-const planesError = ({ axes }: NonNullable<Step['planes']>, id?: string) =>
+export const planesError = ({ axes }: NonNullable<Step['planes']>, id?: string) =>
   invalidInput(
     `${id ? `"${id}"` : 'The image'} was opened with every position along ${axes.map((axis) => `"${axis}"`).join(' and ')}. Use project first, or choose one position.`,
   )

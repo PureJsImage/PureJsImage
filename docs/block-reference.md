@@ -124,6 +124,9 @@ const { width, height, report } = await openImage('raman.wdf', { at: { shift: 'a
 console.log(width, height, report.includes('4 planes')) // 3 2 true
 ```
 
+The files hold real values with their unit. With `stored: true` they hold the numbers of the source
+and its scale and offset, where GDAL and xarray look for them.
+
 An automatic number such as `threshold({ above: 'otsu' })` would differ from plane to plane, so it
 is refused. Set the number, or choose one plane.
 

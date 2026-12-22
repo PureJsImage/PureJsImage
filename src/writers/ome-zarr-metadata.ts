@@ -1,4 +1,5 @@
 import type { Samples, SampleType } from '../engine/types.ts'
+import type { Change } from '../programs/types.ts'
 import type { WrittenAxis, WrittenImage } from '../programs/writer.ts'
 import type { Size } from './levels.ts'
 import { stackAxes } from './ome.ts'
@@ -44,6 +45,36 @@ interface Layout {
   readonly gzip?: boolean
   /** One chunk holds all planes of a tile. */
   readonly together?: boolean
+}
+
+/** What every sample stands for. Nothing when the channels have rules of their own. */
+function oneConversion({ conversions = [] }: WrittenImage) {
+  const [first] = conversions
+  const same = conversions.every(
+    ({ scale, offset, unit }) =>
+      scale === first?.scale && offset === first.offset && unit === first.unit,
+  )
+  return same ? first : undefined
+}
+
+export function meaningChanges(image: WrittenImage): Change[] {
+  const { conversions = [] } = image
+  if (!conversions.length || oneConversion(image)) return []
+  const rules = conversions.map(
+    ({ scale, offset, unit }, i) =>
+      `channel ${i} is ${scale} times the number plus ${offset}${unit ? ` ${unit}` : ''}`,
+  )
+  const message = `OME-Zarr has one scale and one unit for all channels, and these differ: ${rules.join(', ')}.`
+  return [{ code: 'UNITS_DROPPED', message }]
+}
+
+/** Attributes of an array as in NetCDF, which GDAL and xarray read. */
+function meaning(image: WrittenImage) {
+  const { scale = 1, offset = 0, unit } = oneConversion(image) ?? {}
+  return {
+    ...(scale === 1 && offset === 0 ? {} : { scale_factor: scale, add_offset: offset }),
+    ...(unit ? { units: unit } : {}),
+  }
 }
 
 export const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
@@ -99,7 +130,7 @@ export function omeZarrMetadata(
         },
         ...(gzip ? [{ name: 'gzip', configuration: { level: 6 } }] : []),
       ],
-      attributes: {},
+      attributes: meaning(image),
       dimension_names: [...leading.map(({ name }) => name), 'y', 'x'],
     }
   }
@@ -176,7 +207,8 @@ export function omeZarrMetadata(
 }
 
 function fillValue(marker: number | undefined, type: SampleType) {
-  if (marker === undefined) return 0
+  // GDAL takes samples of this value as missing, and zero is often a real one.
+  if (marker === undefined) return isFloat(type) ? 'NaN' : 0
   if (Number.isFinite(marker))
     return Math.abs(marker) <= Number.MAX_SAFE_INTEGER || isFloat(type) ? marker : 0
   return Number.isNaN(marker) ? 'NaN' : marker > 0 ? 'Infinity' : '-Infinity'

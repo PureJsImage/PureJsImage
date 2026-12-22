@@ -7,7 +7,7 @@ import type { SampleWriter, WrittenAxis, WrittenImage } from '../../programs/wri
 import { type ImageSink, Uint8ArraySink } from '../../sink.ts'
 import type { EntrySink } from '../../writers/entries.ts'
 import { createEntryWriter, createSampleWriter } from '../../writers/index.ts'
-import { lengthUnit } from '../../writers/units.ts'
+import { conversionsOf, lengthUnit } from '../../writers/units.ts'
 import { onlyDown } from '../shared/north-up.ts'
 import { northFirst } from '../shared/turn.ts'
 import { type Context, given, imageBytes, ownValue, type Step } from '../step.ts'
@@ -101,7 +101,7 @@ function lengthOf({ layout: { axes } }: Step): WrittenImage['pixelSize'] {
 /** What the file cannot say, besides the changes that its writer reports. */
 function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
-  const unit = components.find((component) => component.unit)?.unit
+  const { unit, conversion } = components.find((item) => item.unit || item.conversion) ?? {}
   const own = !map && !lengthUnit(image.place.space) && !lengthOf(step)
   return [
     ...(turned ? [northMessage] : []),
@@ -117,7 +117,17 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
         ]
       : []),
     ...(own ? sizeChanges(step) : []),
-    ...(unit ? [change('UNITS_DROPPED', `The unit of the values, ${unit}, was left out.`)] : []),
+    ...(format === 'npy' && unit
+      ? [change('UNITS_DROPPED', `The unit of the values, ${unit}, was left out.`)]
+      : []),
+    ...(format === 'npy' && conversion
+      ? [
+          change(
+            'UNITS_DROPPED',
+            `The file does not say that a value is ${conversion.scale} times the number plus ${conversion.offset}.`,
+          ),
+        ]
+      : []),
   ]
 }
 
@@ -136,6 +146,7 @@ function writtenImage(step: Step, axes: readonly WrittenAxis[]): WrittenImage {
     place: straight ? place : { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 },
     ...(size ? { pixelSize: size } : {}),
     ...(missing ? { missing } : {}),
+    ...conversionsOf(step.components),
     ...(map?.straight && (map.epsg || map.wkt)
       ? {
           coordinateSystem: {

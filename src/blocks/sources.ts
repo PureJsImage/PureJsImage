@@ -6,7 +6,7 @@ import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { ProgramStep } from './check.ts'
-import { openChoice } from './choice.ts'
+import { OpenChoiceError, openChoice } from './choice.ts'
 import { connect as pickOne } from './component/kernel.ts'
 import type { Inside } from './definitions.ts'
 import type { OtherOpen } from './other.ts'
@@ -283,7 +283,7 @@ export class SourceSet implements Sources {
     return work
   }
 
-  async #openOne(key: string, { opening, inside }: Needed) {
+  async #openOne(key: string, { opening, inside }: Needed): Promise<void> {
     let session: Session | undefined
     try {
       session = await this.#sessionOf(opening)
@@ -300,12 +300,17 @@ export class SourceSet implements Sources {
       this.#opened.set(key, known ?? source)
     } catch (error) {
       throwIfAborted(this.#main.select.signal)
+      const choice = session && (await openChoice(session, opening.select))
+      if (session && typeof choice === 'number' && session.main !== choice) {
+        session.main = choice
+        return this.#openOne(key, { opening, ...(inside ? { inside } : {}) })
+      }
       if (inside) {
         this.#opened.set(key, { error: failureAt(openContext(inside), error) })
         return
       }
-      const choice = session && (await openChoice(session, opening.select))
-      throw choice ?? (error instanceof InspectionError ? error : failureAt(openContext(), error))
+      if (choice instanceof OpenChoiceError) throw choice
+      throw error instanceof InspectionError ? error : failureAt(openContext(), error)
     }
   }
 

@@ -1,4 +1,5 @@
 import type { ImageShape, Tile } from '../engine/types.ts'
+import type { ScientificConversion } from '../scientific/dataset.ts'
 import type { Change } from './types.ts'
 
 /** What a writer that keeps values needs to know before the first tile. */
@@ -8,6 +9,8 @@ export interface WrittenImage extends ImageShape {
   /** EPSG code or WKT text of `place.space`. */
   readonly coordinateSystem?: { readonly epsg?: number; readonly wkt?: string }
   readonly description?: string
+  /** What the samples of each channel stand for: `sample * scale + offset`, in this unit. */
+  readonly conversions?: readonly ScientificConversion[]
   /** Axes of a stack besides y and x, slowest first. Without them there is one plane. */
   readonly axes?: readonly WrittenAxis[]
 }

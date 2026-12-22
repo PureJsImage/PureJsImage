@@ -4,7 +4,7 @@ import { invalidInput } from '../errors.ts'
 import type { WrittenImage } from '../programs/writer.ts'
 import type { ImageView } from '../view/view.ts'
 import { takeChannel } from './ome-zarr.ts'
-import { json, omeZarrMetadata } from './ome-zarr-metadata.ts'
+import { json, meaningChanges, omeZarrMetadata } from './ome-zarr-metadata.ts'
 import {
   allocate,
   bytesOf,
@@ -14,7 +14,7 @@ import {
   packTile,
   unifyMissing,
 } from './tiles.ts'
-import { lengthUnit } from './units.ts'
+import { conversionsOf, lengthUnit } from './units.ts'
 
 /** A Zarr store that is only read. Its files are made when somebody asks for them. */
 export interface ZarrStore {
@@ -93,7 +93,10 @@ export function viewStore(view: ImageView): ZarrStore {
       ...{ width, height, kind, type, channels },
       place: { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 },
       ...(markers.length ? { missing: markers } : {}),
+      ...conversionsOf(first.components),
     }
+    const [unclear] = meaningChanges(image)
+    if (unclear) throw invalidInput(`${unclear.message} Open the image without "stored".`)
     const missing = missingMarkers(image)
     const [x, y] = [sidesOf(tiles, 0), sidesOf(tiles, 1)]
     const none = { step: 1, start: 0 }

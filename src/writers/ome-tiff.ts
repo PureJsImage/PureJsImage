@@ -3,6 +3,7 @@ import { unsupportedOperation } from '../errors.ts'
 import type { SampleWriter, WrittenAxis, WrittenImage } from '../programs/writer.ts'
 import type { ImageSink } from '../sink.ts'
 import { omeChanges, stackAxes, unevenChanges } from './ome.ts'
+import { meaningFields } from './tiff.ts'
 import { pagesWriter, textField, valueFields } from './tiff-file.ts'
 import { checkImage, missingMarkers, type WriterOptions } from './tiles.ts'
 import { lengthUnit, pixelScale, timeUnit } from './units.ts'
@@ -36,14 +37,10 @@ export function createOmeTiffWriter(
   const { t, z } = stackAxes(image)
   if (!timeUnit(t?.unit)) changes.push(...unevenChanges(t, 'OME-TIFF'))
   if (!lengthUnit(z?.unit)) changes.push(...unevenChanges(z, 'OME-TIFF'))
-  const first = [...values.fields, textField(270, omeXml(image))]
-  return pagesWriter(
-    sink,
-    image,
-    (plane) => (plane === 0 ? first : values.fields),
-    changes,
-    options,
-  )
+  // OME-XML has no field for the meaning of a sample. Other programs open a page by itself.
+  const fields = [...values.fields, ...meaningFields(image)]
+  const first = [...fields, textField(270, omeXml(image))]
+  return pagesWriter(sink, image, (plane) => (plane === 0 ? first : fields), changes, options)
 }
 
 // TIFF text is ASCII. Characters that XML forbids are left out.

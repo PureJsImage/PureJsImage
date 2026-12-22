@@ -4,14 +4,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runCommand } from '../src/blocks/cli/run.ts'
-import { openImage, run } from '../src/blocks/node.ts'
+import { openImage, run, zarrStore } from '../src/blocks/node.ts'
 import { convertCommand } from '../src/convert/cli.ts'
 import { type ConvertRecipe, convert, explainConvert, folderSink } from '../src/convert/node.ts'
 import { inspect } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { WrittenAxis, WrittenImage } from '../src/programs/writer.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
-import { createSampleWriter, writeTiles } from '../src/writers/index.ts'
+import { mapEntries } from '../src/writers/entries.ts'
+import { createEntryWriter, createSampleWriter, writeTiles } from '../src/writers/index.ts'
 import { allocate } from '../src/writers/tiles.ts'
 import { npyFile } from './helpers/engine-job.ts'
 
@@ -180,6 +181,64 @@ describe('stacks that need a choice or lose something', () => {
     expect(changes).toMatchObject([
       { code: 'UNITS_DROPPED', message: expect.stringContaining('not evenly spaced') },
     ])
+  })
+})
+
+describe('numbers that stand for values', () => {
+  const packed = 'tests/fixtures/values/packed.nc'
+  const rule = { scale_factor: 0.005, add_offset: 290, units: 'K' }
+
+  it('writes values with their unit, or the stored numbers with their rule', async () => {
+    const zarrOf = async (stored: boolean) => {
+      const files = new Map<string, Uint8Array>()
+      const { changes } = await convert(
+        packed,
+        { format: 'ome-zarr', stored },
+        { sink: mapEntries(files) },
+      )
+      expect(changes.map(({ code }) => code)).not.toContain('UNITS_DROPPED')
+      const view = await openImage(packed, { stored }).view()
+      const store = await zarrStore(view).get('0/zarr.json')
+      await view.close()
+      return [files.get('0/zarr.json'), store].map((bytes) => {
+        const { data_type, attributes } = JSON.parse(new TextDecoder().decode(bytes))
+        return { data_type, attributes }
+      })
+    }
+    const values = { data_type: 'float32', attributes: { units: 'K' } }
+    expect(await zarrOf(false)).toEqual([values, values])
+    const numbers = { data_type: 'int16', attributes: rule }
+    expect(await zarrOf(true)).toEqual([numbers, numbers])
+
+    const tiffOf = async (stored: boolean) => {
+      const { bytes } = await convert(packed, { format: 'ome-tiff', stored })
+      const { data } = await plane(bytes, 'ome-tiff', {})
+      return [new TextDecoder('latin1').decode(bytes), data[8]] as const
+    }
+    const [text, first] = await tiffOf(false)
+    expect(text).toContain('role="unittype">K<')
+    expect(text).not.toContain('role="scale"')
+    expect(first).toBeCloseTo(290 + 0.005 * -544, 4)
+    const [stored, number] = await tiffOf(true)
+    expect(stored).toContain('role="scale">0.005<')
+    expect(number).toBe(-544)
+  })
+
+  it('says when the channels have rules that one array cannot hold', async () => {
+    const image = { width, height, channels: 2, type: 'int16', kind: 'values', place } as const
+    const conversions = [
+      { scale: 0.5, offset: 1, unit: 'K' },
+      { scale: 2, offset: 0 },
+    ]
+    const made = await createEntryWriter(
+      'ome-zarr',
+      mapEntries(),
+      { ...image, conversions },
+      { runtime: nodeRuntime },
+    )
+    expect(made.changes.map(({ message }) => message)).toContainEqual(
+      expect.stringContaining('channel 0 is 0.5 times the number plus 1 K'),
+    )
   })
 })
 

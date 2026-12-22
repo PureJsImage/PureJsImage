@@ -435,7 +435,9 @@ export class Engine {
         scratch += needed.width * needed.height * (image.scratch ?? 0)
         inputs.push(await this.#read(input, needed, signal))
       }
-      const bytes = area.width * area.height * pixelBytes(image)
+      const pixels = area.width * area.height
+      if (!inputs.length) scratch = pixels * (image.scratch ?? 0)
+      const bytes = pixels * pixelBytes(image)
       memory.reserve(bytes + scratch)
       try {
         this.work.add(image, area)

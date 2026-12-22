@@ -15,6 +15,7 @@ import type {
   ScientificAxisCoordinates,
   ScientificAxisDescriptor,
   ScientificComponentKind,
+  ScientificConversion,
 } from '../scientific/dataset.ts'
 import { type Inside, stepFailure } from './definitions.ts'
 import type { Finding } from './shared/findings.ts'
@@ -31,6 +32,8 @@ export interface Component {
   readonly name?: string
   readonly unit?: string
   readonly missing: Markers
+  /** Set when the samples are the numbers of the file, which stand for other values. */
+  readonly conversion?: ScientificConversion
 }
 
 /** Where the pixels of a step lie in the source. */
@@ -105,6 +108,8 @@ export interface Step {
   readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
   /** Type of the samples in the file, whatever the steps made of them. */
   readonly stored?: SampleType
+  /** How the file turns its numbers into values, as a sentence for the report. */
+  readonly meaning?: string
   /** The place on a map that the file states. */
   readonly map?: MapPlace
   /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */
@@ -162,6 +167,8 @@ export interface Context {
   readonly images: ReadonlyMap<string, Step>
   /** The second images of the step, by parameter or by their name in a formula. */
   readonly others?: ReadonlyMap<string, Step>
+  /** The JSON of a second image as the program writes it, for an error that says what to add. */
+  readonly written?: (id: string) => string | undefined
   /** The step that uses this program, when it belongs to a second image. */
   readonly inside?: Inside
 }

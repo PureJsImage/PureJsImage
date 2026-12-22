@@ -30,11 +30,13 @@ export interface SourceOptions extends Omit<SelectionOptions, 'at'> {
   readonly kind?: ImageKind
   /** Keep one value of each pixel, as the `component` block does. */
   readonly component?: number
+  /** Use the numbers that the file stores, not the values that they stand for. */
+  readonly stored?: boolean
   /** One index for each axis. `all` opens every plane, for `project` and OME files. */
   readonly at?: Readonly<Record<string, number | 'all'>>
 }
 
-export type PlaneSelection = SelectionOptions & Pick<SourceOptions, 'kind'>
+export type PlaneSelection = SelectionOptions & Pick<SourceOptions, 'kind' | 'stored'>
 
 /** One plane to read, and the axes whose planes are all read. */
 export function planeChoice({ at, ...select }: SourceOptions): {
@@ -117,7 +119,8 @@ export function queue() {
   }
 }
 
-const engineType = (type: RasterSampleType): SampleType => (type === 'float16' ? 'float32' : type)
+export const engineType = (type: RasterSampleType): SampleType =>
+  type === 'float16' ? 'float32' : type
 
 /** Big-endian samples without gaps, as a tile in the byte order of this machine. */
 export function nativeTile(
@@ -153,7 +156,7 @@ interface Shape {
 /** The first step of every program. */
 export function sourceStep(
   { key, width, height, type, place, components, layout, ranges, inside }: Shape,
-  stored: Pick<EngineImage, 'compute' | 'tile' | 'forward' | 'ahead'>,
+  stored: Pick<EngineImage, 'compute' | 'tile' | 'forward' | 'ahead' | 'missing' | 'scratch'>,
   kind: ImageKind | undefined,
 ): Step {
   const color = /^red,green,blue(?:,alpha)?$/u.test(components.map((item) => item.kind).join())
