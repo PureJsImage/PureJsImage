@@ -1,0 +1,78 @@
+docs/architecture/image-programs.md
+  s_a1afa9a192687a::t_52ef381bc85fc9 1354
+docs/index.md
+  s_a1afa9a192687a::t_52ef381bc85fc9 38
+docs-astro/src/scripts/app/output.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 72-73,76-77,333,336-341,378,391-392,417
+docs-astro/src/scripts/app/protocol.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 3,125
+src/blocks/text/annotate.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 1-68
+src/blocks/montage/kernel.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 10-28,44-47,50-51,71-76,118-123,127-128,132-133
+docs/block-reference.md
+  s_a1afa9a192687a::t_52ef381bc85fc9 39,52-58,69
+src/blocks/merge/block.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 23-24,29,43
+browser-tests/image-app.pw.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 419-582
+src/blocks/scaleBar/block.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 15,20,23-26
+browser-tests/blocks.pw.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 231-232,260
+src/blocks/scaleBar/kernel.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 5,16-31,39,42,45,51
+src/blocks/montage/block.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 19,29,31-34
+docs-astro/src/scripts/app/facts.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 84-87,250
+src/blocks/text/kernel.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 2-3
+docs-astro/src/scripts/app/link.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 75
+tests/blocks-panels.test.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 33-69,114
+src/blocks/overlay/kernel.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 5,74-78,102-105
+src/blocks/text/block.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 25-28
+docs-astro/src/scripts/app/program.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 150-156,168-169,172,349,358-361,364,370-371,374,376,400,432-434
+docs-astro/src/scripts/app/selection.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 2,7,18,20,41,75,77-92,114-136
+  s_a1afa9a192687a::t_b6020e3d31ed0a 137
+docs-astro/src/scripts/app/main.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 22,124-128,234-241,282-288,291,370,396,400,408,419,432,442-447,564,568,571-574,578-582,920,925-928,1116-1118,1125
+docs-astro/src/scripts/app/library.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 12,208,239-243,245-259,261-265,277-295,433,437-442,478
+docs-astro/src/data/docs/playground.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 44-45
+tests/blocks-every-format.test.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 31-34,45,62-67
+tests/image-app.test.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 342-344,383-404
+src/blocks/overlay/block.ts
+  s_a1afa9a192687a::t_52ef381bc85fc9 15,23-27
+docs/architecture/image-programs-evidence.md
+  s_a1afa9a192687a::t_52ef381bc85fc9 4,231-284
+docs-astro/src/pages/docs/blocks.astro
+  s_a1afa9a192687a::t_52ef381bc85fc9 7,54
+tests/missing-samples.test.ts
+  s_a1afa9a192687a::t_e495fcffd99091 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d78e4390c1e15d0225f98fe7bdda1bfb3db2b7bb",
+  "prompts": {},
+  "sessions": {
+    "s_a1afa9a192687a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9ca4-7151-b84f-8b7d1b63239c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
