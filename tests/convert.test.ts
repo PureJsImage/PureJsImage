@@ -91,6 +91,13 @@ beforeAll(async () => {
 })
 
 describe('convert recipe', () => {
+  it('suggests the closest option before opening the input', async () => {
+    const options = { name: 'photo.png', reder: 'png' }
+    await expect(convertPortable(new Uint8Array(), { format: 'png' }, options)).rejects.toThrow(
+      'Valid options: reader, name, companions, limits, signal, codecs, sink.',
+    )
+  })
+
   it.each<[unknown, RegExp]>([
     [undefined, /Pass a recipe object/u],
     [{}, /Set "format", or set "accept"/u],

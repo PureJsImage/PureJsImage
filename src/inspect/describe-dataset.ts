@@ -18,12 +18,17 @@ const maximum = 16
 
 export function describeAxis(axis: ScientificAxisDescriptor, index: number): InspectedAxis {
   const { coordinates, calibration } = axis
+  const channelUnits =
+    axis.kind === 'channel'
+      ? axis.entries?.slice(0, maximum).map((entry) => unitField(entry.unit).unit ?? null)
+      : undefined
   const sources = calibration && ('kind' in calibration ? [calibration] : calibration)
   return {
     id: axisKey(axis, index),
     kind: axis.kind,
     length: axis.length,
     ...unitField(axis.unit),
+    ...(channelUnits?.some(Boolean) ? { channelUnits } : {}),
     ...(axis.direction ? { direction: axis.direction } : {}),
     ...(sources ? { calibration: [...new Set(sources.map(({ kind }) => kind))] } : {}),
     coordinates:
@@ -79,7 +84,13 @@ async function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
     ...(geo?.spatialReference.evidence ?? []).map(({ metadata }) => metadata?.attributes),
   ].find(isFields)
   const projection =
-    mapping && (await import('../netcdf/cf.ts')).cfProjection((name) => mapping[name])
+    (mapping && (await import('../netcdf/cf.ts')).cfProjection((name) => mapping[name])) ??
+    (code === undefined
+      ? (await import('./projection.ts')).projectionOf(
+          ref?.metadata?.wkt,
+          ref?.metadata?.projectionInfo ?? geo?.formatEvidence?.projectionInfo,
+        )
+      : undefined)
   return {
     ...mask,
     spatialReference: {
@@ -133,6 +144,14 @@ export async function describeDataset(
   geo?: GeoRasterDescriptor,
 ): Promise<InspectedDataset> {
   const { axes, levels, components, sampleType } = descriptor
+  const odim = descriptor.metadata?.odim
+  const radar =
+    isFields(odim) &&
+    typeof odim.quantity === 'string' &&
+    /^[A-Z][A-Z0-9_]{0,15}$/u.test(odim.quantity) &&
+    typeof odim.undetect === 'number'
+      ? { quantity: odim.quantity, undetect: odim.undetect }
+      : {}
   const xy = xyAxes(descriptor)
   const [column, row] = [xy?.[0], xy?.[1]].map((id) => axes.findIndex((axis) => axis.id === id))
   const across = axes[column ?? -1]
@@ -174,6 +193,7 @@ export async function describeDataset(
     regionReads: descriptor.capabilities.regionReads,
     components: components.slice(0, maximum).map((component) => ({
       kind: component.kind,
+      ...radar,
       ...componentUnit(component),
       ...(component.valueTable ? { valueTable: component.valueTable } : {}),
       ...(component.whiteIsZero ? { whiteIsZero: true } : {}),

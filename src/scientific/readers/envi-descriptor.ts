@@ -2,7 +2,7 @@ import type { ScientificReaderDescriptor } from '../reader.ts'
 
 export const enviReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/envi',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'ENVI',
   extensions: Object.freeze(['hdr', 'img', 'dat', 'raw']),
   mediaTypes: Object.freeze(['application/x-envi']),

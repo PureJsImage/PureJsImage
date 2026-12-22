@@ -37,10 +37,11 @@ export function instrument(
   id: string,
   format: string,
   extensions: readonly string[],
+  version = '1.0.0',
 ): ScientificReaderDescriptor {
   return Object.freeze({
     id: `purejsimage/${id}`,
-    version: '1.0.0',
+    version,
     format,
     extensions: Object.freeze(extensions),
     mediaTypes: Object.freeze([`application/x-${id}`]),

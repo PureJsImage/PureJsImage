@@ -61,6 +61,7 @@ import * as executor from './executor.ts'
 import * as explain from './explain.ts'
 import * as describeDataset from './inspect/describe-dataset.ts'
 import * as inspect from './inspect/inspect.ts'
+import * as projection from './inspect/projection.ts'
 import * as jpegxlWorker from './jpegxl-worker.ts'
 import * as cf from './netcdf/cf.ts'
 import * as flirFff from './scientific/formats/flir-fff.ts'
@@ -148,6 +149,7 @@ export const parts: readonly object[] = [
   explain,
   describeDataset,
   inspect,
+  projection,
   jpegxlWorker,
   cf,
   flirFff,

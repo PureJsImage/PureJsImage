@@ -4,6 +4,7 @@ import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
 import { ftypProbeLength, recognizeInputFormat } from '../input-format.ts'
+import { checkKeys } from '../input-keys.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { FormatPlatform, Formats } from '../inspect/formats.ts'
 import type { InspectionError, Session } from '../inspect/inspect.ts'
@@ -80,13 +81,9 @@ const selection = [
 
 function checkOptions(options: object, sinks: boolean) {
   const allowed = sinks ? [...optionNames, 'sink'] : optionNames
-  for (const key of Object.keys(options))
-    if (!allowed.includes(key))
-      throw invalidInput(
-        key === 'dataset'
-          ? 'Set "dataset" in the recipe, the second argument.'
-          : `Unknown option "${key}". Valid options: ${allowed.join(', ')}.`,
-      )
+  if (Object.hasOwn(options, 'dataset'))
+    throw invalidInput('Set "dataset" in the recipe, the second argument.')
+  checkKeys(options, allowed, 'option')
 }
 
 const isChain = (input: unknown): input is Chain =>

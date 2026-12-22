@@ -6,6 +6,7 @@ export const hamamatsuImgReaderDescriptor = instrument(
   'hamamatsu-img',
   'Hamamatsu streak camera IMG',
   ['img'],
+  '1.1.0',
 )
 export const hamamatsuImgReader = arrayReader(
   hamamatsuImgReaderDescriptor,
@@ -64,6 +65,11 @@ export const hamamatsuImgReader = arrayReader(
       const at = start + stride * (reverse ? i + w - 1 - 2 * (i % w) : i)
       data[i] = BigInt(stride === 2 ? view.getUint16(at, true) : view.getUint32(at, true))
     }
-    return { axes: [horizontal, y], data, type: 'int64' }
+    return {
+      axes: [horizontal, y],
+      data,
+      type: 'int64',
+      components: [{ id: 'value', kind: 'intensity', unit: 'counts' }],
+    }
   },
 )

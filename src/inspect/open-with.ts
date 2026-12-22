@@ -109,6 +109,9 @@ export async function bestReader<
 /** An array of samples can be a turned picture too. Maps keep their stored rows. */
 export async function tiffArray(document: ScientificDocument, state: Discovery): Promise<Opened> {
   const { getTiffScientificDocumentBridge } = await import('../scientific/readers/tiff-bridge.ts')
+  if (document.datasets.some((d) => d.descriptor.metadata?.modisVegetation === true))
+    state.note =
+      'NASA gives a multiplier of 0.0001 for this MODIS vegetation index. The file records the divisor 10000.'
   const orientations = new Map<string, number>()
   for (const { datasetId, pages } of getTiffScientificDocumentBridge(document)?.datasets ?? []) {
     if (document.datasets.find(({ id }) => id === datasetId)?.descriptor.spatialReference) continue
@@ -131,6 +134,11 @@ export async function tiffArray(document: ScientificDocument, state: Discovery):
 export function openedArrays(document: ScientificDocument, state: Discovery): Opened {
   const { missingArrays, omittedArrays } = document.metadata
   const notes = []
+  if (
+    document.reader.id === 'purejsimage/jp2' &&
+    document.datasets[0]?.descriptor.spatialReference?.crs.name === 'JP2 map'
+  )
+    notes.push('This JP2 has map information that the reader cannot place on a grid.')
   if (typeof missingArrays === 'number')
     notes.push(`Arrays that the group lists but that were not found: ${missingArrays}.`)
   if (typeof omittedArrays === 'number')

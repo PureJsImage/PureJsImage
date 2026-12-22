@@ -16,7 +16,7 @@ import type {
   ScientificOpenContext,
   ScientificReaderDescriptor,
 } from '../scientific/reader.ts'
-import { type ImageSource, readExactly } from '../source.ts'
+import type { ImageSource } from '../source.ts'
 import type { TiffDirectory } from '../tiff/types.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
 import { imageCodec } from './image-codec.ts'
@@ -228,10 +228,6 @@ async function tiffPicture(
   return photo
 }
 
-const geoJp2Id = [
-  0xb1, 0x4b, 0xf8, 0xbd, 0x08, 0x3d, 0x4b, 0x43, 0xa5, 0xae, 0x8c, 0xd7, 0xd5, 0xa6, 0xce, 0x03,
-]
-
 async function jp2Picture(context: ScientificOpenContext) {
   const { source, name } = context.primary
   const { describeContainer } = await import('../codecs/jpeg2000-metadata.ts')
@@ -252,26 +248,8 @@ async function jp2Picture(context: ScientificOpenContext) {
       if (member) return false
     }
   }
-  // GeoJP2 and GMLJP2 carry map information outside the image header.
-  const { createIsobmffReader } = await import('../codecs/isobmff.ts')
-  const reader = createIsobmffReader(source, 'JP2')
-  for (const box of await reader.boxes(0, source.size)) {
-    if (box.type === 'uuid') {
-      const id = await readExactly(source, box.contentStart - 16, 16)
-      if (id.every((v, i) => geoJp2Id[i] === v)) return false
-    }
-    if (box.type === 'asoc') {
-      for (const child of await reader.boxes(box.contentStart, box.end)) {
-        if (
-          child.type === 'lbl ' &&
-          child.end - child.contentStart >= 8 &&
-          new TextDecoder().decode(await readExactly(source, child.contentStart, 8)) === 'gml.data'
-        )
-          return false
-      }
-    }
-  }
-  return true
+  const { jp2Map } = await import('../scientific/formats/jp2-map.ts')
+  return !(await jp2Map(source, container.width, container.height))
 }
 
 /**

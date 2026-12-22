@@ -148,6 +148,11 @@ describe('classic NetCDF CF geo reader', () => {
       globalAttributes: { title: 'Rectilinear fixture' },
     })
     const dataset = await document.openDataset('temperature')
+    expect(dataset.scientificDataset?.descriptor).toMatchObject({
+      noDataValue: -9999,
+      otherNoDataValues: [-8888],
+      validRange: [-500, 1000],
+    })
     expect(dataset.descriptor.grid).toMatchObject({
       pixelRegistration: 'pixel-is-point',
       pixelToWorld: [1, 0, -123, 0, -1, 50],

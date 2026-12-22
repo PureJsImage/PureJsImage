@@ -28,6 +28,16 @@ function inputs(
     },
   }
 }
+it('reads a UTM zone from a PRJ file without an authority', async () => {
+  const doc = await ehdrReader.open(
+    inputs(
+      centerLabel,
+      undefined,
+      'PROJCS["NAD_1927_UTM_Zone_11N",GEOGCS["GCS_North_American_1927"]]',
+    ),
+  )
+  expect(doc.datasets[0]?.descriptor.spatialReference.code).toBe('26711')
+})
 async function windowValues(
   ds: GeoRasterDataset,
   x: number,

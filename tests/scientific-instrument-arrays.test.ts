@@ -108,6 +108,9 @@ describe('scientific instruments', () => {
   })
   it('reads uncalibrated Hamamatsu unsigned 32-bit samples as positive counts', async () => {
     const bytes = hamamatsuImgFixture()
+    expect(
+      (await inspect(hamamatsuImgReader, 'scan.img', bytes)).descriptor.components[0]?.unit,
+    ).toBe('counts')
     expect((await inspect(hamamatsuImgReader, 'scan.img', bytes)).values).toEqual([
       0, 0, 0, 0, 0, 4000000000,
     ])
