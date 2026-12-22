@@ -31,7 +31,7 @@ export function pixelSize({ layout }: Step): string | undefined {
 
 export const northMessage = change(
   'TURNED',
-  'Drawn with north at the top. The file stores the southern row first.',
+  'Drawn with north at the top. The file stores the southern row first, and a region counts from that row.',
 )
 
 /** What a picture no longer says about the samples it was made from. */

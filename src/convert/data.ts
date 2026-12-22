@@ -338,8 +338,14 @@ function saved(
   output: OutputOptions,
   steps?: readonly OperationJsonObject[],
 ) {
-  const { choose, width, height, maxPixels, fit: _fit, ...rest } = request.recipe
-  const recipe: ConvertRecipe = { version: 1, ...rest, ...size, ...output }
+  const { choose, accept, width, height, maxPixels, fit: _fit, ...rest } = request.recipe
+  const recipe: ConvertRecipe = {
+    version: 1,
+    ...rest,
+    ...(accept && !output.format ? { accept } : {}),
+    ...size,
+    ...output,
+  }
   const { from } = request
   const resize = fit.resize ? [{ resize: fit.resize }] : []
   const { outputs } = toProgram(recipe)

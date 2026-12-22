@@ -22,6 +22,10 @@ export const convertConverter: Converter = {
     const lossy = output === 'jpeg' || output === 'webp' || output === 'avif'
     // Five channels are measurements, and `convert` wants to know which one.
     const chosen = item.channels === 5 ? { component: 0 } : {}
+    // Gray with 16 bits is measured data for `convert`, also in a PNG. The matrix compares such a
+    // PNG over the full range of its samples.
+    const deepGray = photo && item.type === 'uint16' && item.channels < 3
+    const range = deepGray ? ([0, 65535] as const) : photo ? undefined : 'auto'
     const { bytes, changes, recipe } = await convert(
       data,
       {
@@ -29,16 +33,16 @@ export const convertConverter: Converter = {
         ...chosen,
         format: output,
         ...(lossy ? { quality: 95 } : {}),
-        ...(photo || keepsValues(output) ? {} : { range: 'auto' as const }),
+        ...(range === undefined || keepsValues(output) ? {} : { range }),
       },
       { name },
     )
-    const { range } = recipe
+    const shown = recipe.range
     return {
       bytes,
       ...chosen,
       changes: changes.map(({ code }) => code),
-      ...(Array.isArray(range) ? { range: [Number(range[0]), Number(range[1])] as const } : {}),
+      ...(Array.isArray(shown) ? { range: [Number(shown[0]), Number(shown[1])] as const } : {}),
     }
   },
 }

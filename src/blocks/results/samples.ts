@@ -44,12 +44,15 @@ class Counted implements ImageSink {
 }
 
 /** What the file cannot say, besides the changes that its writer reports. */
-function lost(step: Step, turned: boolean): Change[] {
+function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
   const unit = components.find((component) => component.unit)?.unit
   const size = !map && image.place.space.startsWith('pixels') ? pixelSize(step) : undefined
   return [
     ...(turned ? [northMessage] : []),
+    ...(format === 'npy' && step.southFirst
+      ? [change('POSITION_DROPPED', 'The first row is the southern one, as in the file.')]
+      : []),
     ...(map && !map.straight
       ? [
           change(
@@ -140,7 +143,7 @@ export async function samplesOf(
       width,
       height,
       output: { format },
-      changes: [...lost(step, turned), ...writer.changes],
+      changes: [...lost(step, format, turned), ...writer.changes],
     }
   }
   const common = { image, block, bytes: 0 }

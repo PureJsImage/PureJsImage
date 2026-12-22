@@ -1,0 +1,250 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import sharp from 'sharp'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { open } from '../src/blocks/node.ts'
+import type { SourceOptions } from '../src/blocks/source.ts'
+import {
+  type ConvertRecipe,
+  type ConvertResult,
+  convert,
+  convertMany,
+  explainConvert,
+} from '../src/convert/node.ts'
+import { inspect } from '../src/inspect/node.ts'
+import type { OutputOptions, Program } from '../src/programs/types.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
+import { type ImageSource, MemorySource } from '../src/source.ts'
+import { answerOf, npyFile, npyPlane } from './helpers/engine-job.ts'
+import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
+import { tiledGeoTiff } from './helpers/stac-cog.ts'
+import { readNpy, readTiff } from './support/programs/read-values.ts'
+
+const wide = 700
+const high = 520
+/** A slope, so the average of a square is the value at its middle. */
+const slope = (x: number, y: number) => 1000 + 20 * x + 30 * y
+const map = tiledGeoTiff({
+  width: wide,
+  height: high,
+  tile: 256,
+  bits: 16,
+  transform: [10, 0, 500_000, 0, -10, 4_600_000],
+  epsg: 32631,
+  sample: slope,
+})
+const codes = ({ changes }: Pick<ConvertResult, 'changes'>) => changes.map(({ code }) => code)
+const same = (a: Uint8Array | undefined, b: Uint8Array) => a && Buffer.compare(a, b) === 0
+
+/** Run a saved program without `convert`. */
+async function runSaved(data: Uint8Array, saved: Program) {
+  const program: Program = JSON.parse(JSON.stringify(saved))
+  const [output] = Object.values(program.outputs ?? {})
+  if (!output || 'from' in output) throw new Error('The program writes no image')
+  const want = { kind: 'file', ...(output as OutputOptions) } as const
+  const { value } = await answerOf(data, program.steps, want, program.open as SourceOptions)
+  return 'bytes' in value ? value.bytes : undefined
+}
+
+/** Latitudes that grow with the row. The rows hold 0, 100 and 200. */
+function southFirst() {
+  const units = (values: string) => [{ name: 'units', type: 'char' as const, values }]
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    dimensions: [
+      { name: 'lat', length: 3 },
+      { name: 'lon', length: 2 },
+    ],
+    variables: [
+      {
+        name: 'lat',
+        dimensions: ['lat'],
+        type: 'float',
+        attributes: units('degrees_north'),
+        values: [50, 51, 52],
+      },
+      {
+        name: 'lon',
+        dimensions: ['lon'],
+        type: 'float',
+        attributes: units('degrees_east'),
+        values: [10, 11],
+      },
+      {
+        name: 'height',
+        dimensions: ['lat', 'lon'],
+        type: 'short',
+        values: [0, 0, 100, 100, 200, 200],
+      },
+    ],
+  })
+  if (!bytes) throw new Error('Expected a small file')
+  return bytes
+}
+
+describe('convert for measured values', () => {
+  let cog: Uint8Array = new Uint8Array()
+  beforeAll(async () => {
+    cog = (await convert(map, { format: 'cog' })).bytes
+  })
+
+  it('averages the smallest stored copy that is large enough', async () => {
+    const small = await convert(cog, { format: 'npy', width: 100 })
+    expect(small).toMatchObject({ width: 100, height: 74, exact: false, kind: 'values' })
+    expect(small.changes[0]).toEqual({
+      code: 'LEVEL_USED',
+      message:
+        'Made from the smaller copy of 350 x 260 pixels that the file holds, not from all 700 x 520.',
+    })
+    expect(small.program.open).toMatchObject({ level: 1 })
+    expect(small.recipe).not.toHaveProperty('level')
+    const { data } = readNpy(small.bytes)
+    const whole = readNpy((await convert(map, { format: 'npy', width: 100 })).bytes)
+    for (const i of [0, 99, 3750, 7399]) {
+      const [x, y] = [(i % 100) + 0.5, Math.floor(i / 100) + 0.5]
+      const middle = slope((x * wide) / 100 - 0.5, (y * high) / 74 - 0.5)
+      // One stored sample more or less on a side moves the middle by half a sample.
+      expect(Math.abs((data[i] ?? 0) - middle)).toBeLessThan(35)
+      expect(Math.abs((whole.data[i] ?? 0) - middle)).toBeLessThan(20)
+    }
+    // Neither copy has enough pixels for this.
+    expect(codes(await convert(cog, { format: 'png', width: 351 }))).not.toContain('LEVEL_USED')
+  })
+
+  it('keeps every value and the place on the map in TIFF and COG', async () => {
+    for (const format of ['tiff', 'cog'] as const) {
+      const { bytes, exact } = await convert(map, { format })
+      expect(exact).toBe(true)
+      const { data, type } = readTiff(bytes)
+      expect(type).toBe('uint16')
+      expect(data[519 * wide + 699]).toBe(slope(699, 519))
+      expect([...Array(5).keys()].map((i) => data[i * 7919])).toEqual(
+        [...Array(5).keys()].map((i) => slope((i * 7919) % wide, Math.floor((i * 7919) / wide))),
+      )
+      const region = { x: 100, y: 50, width: 280, height: 140 }
+      const part = await convert(map, { format, region, width: 40 })
+      const text = JSON.stringify(await inspect(part.bytes))
+      // The corner moves by the region, and a pixel covers seven of the file.
+      for (const value of [501_000, 4_599_500, 70]) expect(text).toContain(String(value))
+    }
+  })
+
+  it('gives the same bytes from its recipe and from its program', async () => {
+    const recipes: ConvertRecipe[] = [
+      { format: 'png', width: 90, palette: 'viridis' },
+      { format: 'webp', width: 80, height: 80, fit: 'contain', background: '#ff8000' },
+      { format: 'jpeg', width: 60, height: 60, fit: 'cover', region: at(10, 20, 600, 400) },
+      { format: 'tiff', width: 50 },
+      { format: 'npy', region: at(3, 5, 20, 10) },
+      { accept: ['webp', 'png'], maxPixels: 5000 },
+      { format: 'jpeg', width: 120, maxBytes: 1500 },
+    ]
+    for (const recipe of recipes) {
+      const made = await convert(cog, recipe)
+      const again: ConvertRecipe = JSON.parse(JSON.stringify(made.recipe))
+      const plan = await explainConvert(cog, again)
+      expect([plan.width, plan.height]).toEqual([made.width, made.height])
+      expect(same((await convert(cog, again)).bytes, made.bytes), JSON.stringify(recipe)).toBe(true)
+      expect(same(await runSaved(cog, made.program), made.bytes), JSON.stringify(recipe)).toBe(true)
+    }
+  })
+
+  it('draws a map north up, and leaves the rows of NPY as they are', async () => {
+    const south = southFirst()
+    const picture = await convert(south, { format: 'png', range: [0, 250] })
+    const pixels = await sharp(picture.bytes).extractChannel(0).raw().toBuffer()
+    expect([...pixels]).toEqual([204, 204, 102, 102, 0, 0])
+    expect(codes(picture)).toContain('TURNED')
+    const tiff = await convert(south, { format: 'tiff' })
+    expect(Array.from(readTiff(tiff.bytes).data)).toEqual([200, 200, 100, 100, 0, 0])
+    const array = await convert(south, { format: 'npy' })
+    expect(Array.from(readNpy(array.bytes).data)).toEqual([0, 0, 100, 100, 200, 200])
+    expect(array.changes.map(({ message }) => message)).toContain(
+      'The first row is the southern one, as in the file.',
+    )
+    // A region counts rows as the file stores them.
+    const region = { x: 0, y: 0, width: 2, height: 2 }
+    const part = await convert(south, { format: 'tiff', region })
+    expect(Array.from(readTiff(part.bytes).data)).toEqual([100, 100, 0, 0])
+  })
+
+  it('reads the pixels once for several outputs', async () => {
+    const count = async (use: (source: ImageSource) => Promise<unknown>) => {
+      const memory = new MemorySource(map)
+      let bytes = 0
+      await use({
+        size: memory.size,
+        read(offset, length, options) {
+          bytes += length
+          return memory.read(offset, length, options)
+        },
+      })
+      return bytes
+    }
+    const recipes = {
+      picture: { format: 'png', width: 90 },
+      values: { format: 'tiff', width: 200 },
+      array: { format: 'npy' },
+    } as const
+    const one = await count((source) => convert(source, recipes.array))
+    let made: Record<keyof typeof recipes, ConvertResult> | undefined
+    const all = await count(async (source) => {
+      made = await convertMany(source, recipes)
+    })
+    expect(all).toBeLessThan(1.1 * one)
+    for (const name of ['picture', 'values', 'array'] as const)
+      expect(same(made?.[name].bytes, (await convert(map, recipes[name])).bytes)).toBe(true)
+  })
+
+  it('finishes a chain of blocks, and writes to a sink', async () => {
+    const values = Uint8Array.from({ length: 64 * 64 }, (_, i) => (i % 64 < 16 ? 240 : 10))
+    const chain = (await open(npyFile(64, values), npyPlane)).threshold({ above: 100 })
+    const mask = await convert(chain, { format: 'npy', width: 8 })
+    expect(
+      Array.from(readNpy(mask.bytes).data.length ? readNpy(mask.bytes).data : []).slice(0, 4),
+    ).toEqual([1, 1, 0, 0])
+    expect(mask.program.steps).toMatchObject([{ threshold: {} }, { resize: { width: 8 } }])
+    await expect(convert(chain, { format: 'npy', region: at(0, 0, 2, 2) })).rejects.toThrow(
+      '"region" belongs to the chain',
+    )
+    const sink = new Uint8ArraySink()
+    const facts = await convert(chain, { format: 'npy', width: 8 }, { sink })
+    expect(facts).not.toHaveProperty('bytes')
+    expect(same(sink.toUint8Array(), mask.bytes)).toBe(true)
+  })
+
+  it('stays below a limit, with fewer pixels when no quality fits', async () => {
+    const { bytes, width, changes } = await convert(cog, { format: 'png', maxBytes: 600 })
+    expect(bytes.length).toBeLessThanOrEqual(600)
+    expect(width).toBeLessThan(wide)
+    expect(changes).toContainEqual({
+      code: 'QUALITY_CHOSEN',
+      message: expect.stringMatching(/pixels instead of 700 x 520 to stay within 600 bytes/u),
+    })
+  })
+})
+
+function at(x: number, y: number, width: number, height: number) {
+  return { x, y, width, height }
+}
+
+describe('a photo', () => {
+  it('loads no reader for scientific files', () => {
+    const found = new Set<string>()
+    const follow = (file: string) => {
+      if (found.has(file)) return
+      found.add(file)
+      const text = readFileSync(file, 'utf8')
+      for (const [, type, name = ''] of text.matchAll(
+        /^(?:import|export)( type)?[^'"]*?from '(\.[^']+)'/gmu,
+      ))
+        if (!type) follow(join(dirname(file), name))
+    }
+    for (const name of ['convert/node', 'convert/photo', 'scientific/formats/flir-fff'])
+      follow(`src/${name}.ts`)
+    expect(found.size).toBeGreaterThan(20)
+    expect([...found].filter((name) => /scientific\/(?:dataset|reader)\.ts$/u.test(name))).toEqual(
+      [],
+    )
+  })
+})

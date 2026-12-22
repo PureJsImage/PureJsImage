@@ -305,7 +305,9 @@ describe('file', () => {
       expect(closed).toBe(1)
       const bytes = memory.toUint8Array()
       expect(bytes).toHaveLength(written.size)
-      expect(Buffer.compare(bytes, (await write(png, options, {})).bytes ?? new Uint8Array())).toBe(0)
+      expect(Buffer.compare(bytes, (await write(png, options, {})).bytes ?? new Uint8Array())).toBe(
+        0,
+      )
       if ('maxBytes' in options) {
         expect(bytes.length).toBeLessThanOrEqual(900)
         expect(written.quality).toBeLessThan(82)
