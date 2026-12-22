@@ -1,10 +1,10 @@
 import type { ImageInput } from '../node-source.ts'
 import { acquire, inspect as inspectSource } from './inspect.ts'
-import { extract as extractSource, type PointOptions, readPoint as pointSource } from './native.ts'
+import type { PointOptions } from './native.ts'
 import { localInput } from './node-input.ts'
 import type { PreviewOptions } from './preview.ts'
 import type { SelectionOptions } from './selection.ts'
-import { type InspectionSession, interactive } from './session.ts'
+import type { InspectionSession } from './session.ts'
 import { openUrlSession } from './source.ts'
 import type { InspectionOptions } from './types.ts'
 
@@ -31,12 +31,14 @@ export type { SelectedIndex, Selection, SelectionOptions } from './selection.ts'
 
 export async function readPoint(input: ImageInput | URL, options: PointOptions) {
   const local = await localInput(input, options)
-  return pointSource(local.input, local.options)
+  const native = await import('./native.ts')
+  return native.readPoint(local.input, local.options)
 }
 
 export async function extract(input: ImageInput | URL, options: SelectionOptions = {}) {
   const local = await localInput(input, options)
-  return extractSource(local.input, local.options)
+  const native = await import('./native.ts')
+  return native.extract(local.input, local.options)
 }
 
 export type { DisplayPolicy, PreviewOptions, PreviewPanel, PreviewResult } from './preview.ts'
@@ -71,6 +73,7 @@ export async function openInspection(
 ): Promise<InspectionSession> {
   if (input instanceof URL) return openUrlSession(input, options, openInspection)
   const local = await localInput(input, options)
+  const { interactive } = await import('./session.ts')
   return interactive(
     await acquire(local.input, local.options),
     async () => (await import('../node-platform.ts')).nodePlatform,
