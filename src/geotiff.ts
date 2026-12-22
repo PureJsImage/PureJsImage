@@ -465,6 +465,15 @@ const parseNoData = (raw: string | undefined): GeoTiffNoData | undefined => {
   return parseNoDataValue(value)
 }
 
+export async function readGdalValues(directory: TiffDirectory) {
+  const metadata = await directory.getTag(tagGdalMetadata)
+  const missing = await directory.getTag(tagGdalNoData)
+  return {
+    gdalMetadata: parseGdalMetadata(ascii(metadata, 'GDAL_METADATA')),
+    noData: parseNoData(ascii(missing, 'GDAL_NODATA')),
+  }
+}
+
 const boundingBox = (model: GeoTiffModel, width: number, height: number): GeoTiffBoundingBox => {
   const corners = [
     model.pixelToModel(0, 0),

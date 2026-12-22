@@ -5,7 +5,6 @@ import { ImageError, limitExceeded, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterDocument } from '../geo/readers/index.ts'
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
 import { type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
-import { resolveLimits } from '../limits.ts'
 import type { ReaderIndexEntry } from '../scientific/browser-reader-index.ts'
 import type {
   ScientificDocument,
@@ -129,30 +128,6 @@ async function geoByHint(context: ScientificOpenContext, state: Discovery, exten
   if (best) return openGeo(best, context, state)
 }
 
-async function jp2Picture(context: ScientificOpenContext) {
-  const { source, name } = context.primary
-  const { describeContainer } = await import('../codecs/jpeg2000-metadata.ts')
-  const container = await describeContainer(source, resolveLimits())
-  if (
-    container.captureResolution ||
-    container.signed.some(Boolean) ||
-    container.bitDepths.some((bits) => bits > 8) ||
-    (!container.palette && container.colorSpace === 'sycc')
-  )
-    return false
-  if (name && /\.jp2$/iu.test(name)) {
-    for (const suffix of ['.j2w', '.jp2w', '.wld']) {
-      const member = await context.companions?.resolve(
-        { kind: 'relative-name', name: name.slice(0, -4) + suffix },
-        context.signal ? { signal: context.signal } : {},
-      )
-      if (member) return false
-    }
-  }
-  const { jp2Map } = await import('../scientific/formats/jp2-map.ts')
-  return !(await jp2Map(source, container.width, container.height))
-}
-
 /**
  * A reader does not confirm a file whose directory is missing. The container itself declares
  * where its directory or its end is, so opening the container gives the reason.
@@ -263,9 +238,10 @@ export async function discover(
       return tiffPicture(context, header, state, open, tiffCodec)
     }
   } else if (reader.id === 'purejsimage/jp2') {
-    // Opening the scientific adapter reads the entire codestream. Defer
-    // that work until an operation actually requests native samples.
-    if (!readerId && (await jp2Picture(context))) {
+    if (
+      !readerId &&
+      (await (await import('../scientific/formats/jp2-map.ts')).jp2Picture(context))
+    ) {
       const { jpeg2000Codec } = await import('../codec-entries/jpeg2000.ts')
       const photo = await image(context, header, state, jpeg2000Codec)
       photo.native = { reader: reader.id, components: photo.metadata.channels ?? 1, open }

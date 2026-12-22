@@ -28,6 +28,25 @@ async function gdalText(bytes: Uint8Array | undefined) {
   return tag?.kind === 'ascii' ? String(tag.value) : ''
 }
 
+// Imagecodecs encoded the ramp floor(i * maximum / 1023) without loss.
+it.each(['10.jxl', '12.jxl', '10.avif', '12.avif'])(
+  'measures the stored gray samples in %s',
+  async (name) => {
+    const maximum = name.startsWith('10') ? 1023 : 4095
+    const image = openImage(folder + name)
+    const { data, sampleType } = await image.pixels()
+    expect(sampleType).toBe('uint16')
+    expect(Array.from(data, Number)).toEqual(
+      Array.from({ length: 1024 }, (_, i) => Math.floor((i * maximum) / 1023)),
+    )
+    expect((await image.statistics().table()).row(0)).toMatchObject({
+      minimum: 0,
+      maximum,
+      mean: maximum === 1023 ? 511.5 : 2047.001953125,
+    })
+  },
+)
+
 describe('numbers with a scale and an offset', () => {
   it.each([
     ['packed.nc', 'packed'],
@@ -136,6 +155,19 @@ describe('numbers with a scale and an offset', () => {
     },
   )
 
+  it.each(['ome-tiff', 'ome-zarr'] as const)(
+    'reads the scale, unit and missing values we write in %s',
+    async (format) => {
+      const { bytes } = await convert(packed, { format, stored: true })
+      if (!bytes) throw Error('Missing output')
+      const input = openImage(bytes, { name: format === 'ome-zarr' ? 'out.ozx' : 'out.ome.tif' })
+      const { data, components } = await input.pixels()
+      expect(components[0]?.unit).toBe('K')
+      expect(Array.from(data, Number)).toEqual(Array.from((await expected('packed')).data, Number))
+      expect((await input.statistics().table()).row(0).invalidCount).toBe(3)
+    },
+  )
+
   it('shows values in a tile of a view', async () => {
     const view = await openImage(packed).view({ tileSize: 64 })
     try {
@@ -163,5 +195,19 @@ describe('numbers with a scale and an offset', () => {
     expect(file).toMatchObject({ sampleType: 'int16', conversion })
     expect(shown.datasets[0]?.components?.[0]).toMatchObject({ conversion })
     expect(picture.display).toMatchObject({ conversion })
+  })
+})
+
+it('keeps signed JP2 values through wavelet reduction, a crop and a preview', async () => {
+  const file = `${folder}signed.jp2`
+  // Imagecodecs wrote 3*i - 1536 at 12 bits. OpenJPEG decoded the lowest level.
+  const region = { x: 20, y: 24, width: 12, height: 8 }
+  const part = await openImage(file, { level: 2, region }).pixels()
+  expect(part.sampleType).toBe('int16')
+  expect(Array.from(part.data, Number)).toEqual([828, 840, 854, 1266, 1278, 1292])
+  expect((await preview(file)).display).toMatchObject({
+    method: 'percentile',
+    min: -1506,
+    max: 1503,
   })
 })

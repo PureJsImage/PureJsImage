@@ -60,6 +60,7 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { sampleDisplay } from '../sample-display.ts'
 import { affineBounds, regridSpatialReference } from '../spatial-reference.ts'
 import { TiffRows } from '../tiff-rows.ts'
 import { resourceHasHint } from './shared.ts'
@@ -1140,6 +1141,10 @@ const describeSeries = (
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
+  if (descriptor.metadata?.modisVegetation === true)
+    sampleDisplay.set(descriptor, {
+      note: 'NASA gives a multiplier of 0.0001 for this MODIS vegetation index. The file records the divisor 10000.',
+    })
   return Object.freeze({
     id: `series-${index}`,
     pages,
