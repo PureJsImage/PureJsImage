@@ -454,7 +454,16 @@ export const createNodeRuntime = (options: Readonly<NodeRuntimeOptions> = {}): I
         : undefined
     },
     async deflate(data: Uint8Array, options: DeflateOptions): Promise<Uint8Array> {
-      return Uint8Array.from(deflateSync(data, zlibOptions(options)))
+      // Small buffers are shared with other code, and level 0 cuts its blocks by output space.
+      if (options.level === 0 || data.length < Buffer.poolSize)
+        return Uint8Array.from(deflateSync(data, zlibOptions(options)))
+      const chunkSize = data.length + 1024
+      const output = deflateSync(data, { ...zlibOptions(options), chunkSize })
+      const result = Uint8Array.from(output)
+      // Free the large buffer now. Thousands of tiles would otherwise wait for a full collection.
+      if (output.buffer instanceof ArrayBuffer && output.buffer.byteLength === chunkSize)
+        output.buffer.transfer(0)
+      return result
     },
   })
 
