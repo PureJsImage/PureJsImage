@@ -362,7 +362,8 @@ export function prepareStack(
   if (!d.capabilities.regionReads || !supportsScientificPlaneRead(d, ['x', 'y']))
     report('reads', 'unsupported', 'The dataset must support bounded XY rectangles.')
   const markers = noDataFields(d)
-  for (const field of Object.keys(markers))
+  const fieldsWithMarkers = Object.keys(markers)
+  for (const field of fieldsWithMarkers)
     report(
       field,
       'sidecar-only',
@@ -373,7 +374,7 @@ export function prepareStack(
     'transformed',
     'Storage fill and edge padding are zero. A stored zero remains a valid value unless explicitly marked as missing.',
   )
-  if (!Object.keys(markers).length)
+  if (!fieldsWithMarkers.length)
     report(
       'missing data',
       'retained',

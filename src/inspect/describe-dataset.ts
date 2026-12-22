@@ -9,6 +9,7 @@ import {
   type ScientificNoData,
   supportsScientificPlaneRead,
 } from '../scientific/dataset.ts'
+import { noDataFields } from '../scientific/scalar-no-data.ts'
 import { axisKey, componentUnit, nativeNumber, unitField } from './describe.ts'
 import { photoGeometry } from './geometry.ts'
 import type { InspectedAxis, InspectedDataset } from './types.ts'
@@ -58,11 +59,18 @@ async function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
   const ref = descriptor.spatialReference
   const missing = geo?.grid.noData
   const fill = missing && missing.kind !== 'none' ? missing : ref?.noData
-  const mask = fill
-    ? noData(fill)
-    : descriptor.noDataValue !== undefined
-      ? { noData: nativeNumber(descriptor.noDataValue) }
-      : {}
+  const { noDataValue, otherNoDataValues, ...ranges } = noDataFields(descriptor)
+  const mask = {
+    ...(fill
+      ? noData(fill)
+      : noDataValue !== undefined
+        ? { noData: nativeNumber(noDataValue) }
+        : {}),
+    ...(otherNoDataValues
+      ? { otherNoData: otherNoDataValues.slice(0, maximum).map(nativeNumber) }
+      : {}),
+    ...ranges,
+  }
   if (!ref && !geo) return mask
   const { authority, code } = geo?.spatialReference ?? ref?.crs ?? {}
   const transform = geo?.grid.pixelToWorld ?? ref?.pixelToModel
@@ -173,11 +181,6 @@ export async function describeDataset(
     ...(frames ? { frames } : {}),
     ...(channels ? { channels } : {}),
     ...(await spatial(descriptor, geo)),
-    ...(descriptor.noDataRange ? { noDataRange: descriptor.noDataRange } : {}),
-    ...(descriptor.otherNoDataValues
-      ? { otherNoData: descriptor.otherNoDataValues.slice(0, maximum).map(nativeNumber) }
-      : {}),
-    ...(descriptor.validRange ? { validRange: descriptor.validRange } : {}),
     ...(levels.length > 1
       ? {
           levels: levels.slice(0, maximum).map((level) => ({

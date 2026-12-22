@@ -108,12 +108,13 @@ export interface InspectedDataset {
   readonly regionReads?: boolean
   /** TIFF Orientation tag. The width, height, axes and pixels are already those of the turned picture. */
   readonly orientation?: number
+  /** A stored marker for all components or one per component. */
   readonly noData?: number | string | readonly (number | string)[]
-  /** Samples from the first number through the second are missing too. */
+  /** A stored sample inside this range, including either end, is missing. */
   readonly noDataRange?: readonly [low: number, high: number]
   /** Further values of missing samples, besides `noData`. */
   readonly otherNoData?: readonly (number | string)[]
-  /** Smallest and largest valid sample, in stored numbers. A sample outside is missing. */
+  /** A stored sample outside this range is missing. */
   readonly validRange?: readonly [minimum: number, maximum: number]
   readonly spatialReference?: {
     readonly kind: string

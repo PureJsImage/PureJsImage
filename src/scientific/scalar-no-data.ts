@@ -20,16 +20,12 @@ export interface SampleNoData extends ScalarNoData {
   readonly nan: boolean
 }
 
-type NoDataDescriptor = Pick<
+type NoDataFields = Pick<
   ScientificDatasetDescriptor,
-  | 'sampleType'
-  | 'noDataValue'
-  | 'otherNoDataValues'
-  | 'validRange'
-  | 'noDataRange'
-  | 'levels'
-  | 'spatialReference'
+  'noDataValue' | 'otherNoDataValues' | 'validRange' | 'noDataRange'
 >
+type NoDataDescriptor = NoDataFields &
+  Pick<ScientificDatasetDescriptor, 'sampleType' | 'levels' | 'spatialReference'>
 
 const spatialMarker = (
   descriptor: NoDataDescriptor,
@@ -128,10 +124,7 @@ export const noDataFields = ({
   otherNoDataValues,
   validRange,
   noDataRange,
-}: Pick<
-  ScientificDatasetDescriptor,
-  'noDataValue' | 'otherNoDataValues' | 'validRange' | 'noDataRange'
->) => ({
+}: NoDataFields) => ({
   ...(noDataValue === undefined ? {} : { noDataValue }),
   ...(otherNoDataValues ? { otherNoDataValues } : {}),
   ...(noDataRange ? { noDataRange } : {}),

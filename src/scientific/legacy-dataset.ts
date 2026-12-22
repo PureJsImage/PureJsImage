@@ -62,9 +62,13 @@ export interface MultidimensionalRasterDataset {
   readonly originX?: PhysicalPixelSize
   readonly originY?: PhysicalPixelSize
   readonly originZ?: PhysicalPixelSize
+  /** A stored sample equal to this value is missing. */
   readonly noDataValue?: number
+  /** A stored sample inside this range, including either end, is missing. */
   readonly noDataRange?: readonly [low: number, high: number]
+  /** Other stored values that mark missing samples. */
   readonly otherNoDataValues?: readonly number[]
+  /** A stored sample outside this range is missing. */
   readonly validRange?: readonly [minimum: number, maximum: number]
   readonly metadata?: Readonly<Record<string, string>>
 

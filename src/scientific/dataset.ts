@@ -224,7 +224,7 @@ export interface ScientificDatasetDescriptor {
   readonly noDataRange?: readonly [low: number, high: number]
   /** Further stored values that mark a missing sample, besides `noDataValue`. */
   readonly otherNoDataValues?: readonly number[]
-  /** A stored sample outside this range is missing. Both ends are valid. */
+  /** A stored sample below the minimum or above the maximum is missing. */
   readonly validRange?: readonly [minimum: number, maximum: number]
   readonly spatialReference?: ScientificSpatialReference
   readonly metadata?: ScientificMetadataObject
