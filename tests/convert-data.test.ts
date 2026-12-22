@@ -203,6 +203,8 @@ describe('convert for measured values', () => {
     expect(
       Array.from(readNpy(mask.bytes).data.length ? readNpy(mask.bytes).data : []).slice(0, 4),
     ).toEqual([1, 1, 0, 0])
+    const deep = (await open(map)).threshold({ above: 9000 })
+    expect(codes(await convert(deep, { format: 'png', width: 40 }))).toEqual(['POSITION_DROPPED'])
     expect(mask.program.steps).toMatchObject([{ threshold: {} }, { resize: { width: 8 } }])
     await expect(convert(chain, { format: 'npy', region: at(0, 0, 2, 2) })).rejects.toThrow(
       '"region" belongs to the chain',
