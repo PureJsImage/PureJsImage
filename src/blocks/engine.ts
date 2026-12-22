@@ -35,6 +35,8 @@ import {
 /** Everything needed to open the input again. A chain keeps this and never keeps a file open. */
 export interface Input {
   readonly select: SelectionOptions
+  /** Side of the square tiles. Only tests set it, because the result must not depend on it. */
+  readonly tileSize?: number
   resolve(options: SelectionOptions): Promise<{ input: ImageInput; options: InspectionOptions }>
   platform(): Promise<PreviewPlatform>
 }
@@ -150,7 +152,7 @@ export interface Evaluation {
  * enough to stay visible.
  */
 export async function evaluate<T>(
-  { select: selected, resolve, platform: load }: Input,
+  { select: selected, resolve, platform: load, tileSize: side }: Input,
   steps: readonly CheckedStep[],
   signal: AbortSignal | undefined,
   work: (evaluation: Evaluation) => Promise<T>,
@@ -166,7 +168,7 @@ export async function evaluate<T>(
     // the tiles of custom blocks and outlines, and the output.
     const total = session.inspection.limits.maxWorkingBytes
     const budget = new Budget(Math.floor(total / 2))
-    const tileSize = total < 32 * mib ? 128 : 256
+    const tileSize = side ?? (total < 32 * mib ? 128 : 256)
     const graph = analysisGraph(Math.floor(total / 2), tileSize, lifetime)
     let close = async () => {}
     try {
