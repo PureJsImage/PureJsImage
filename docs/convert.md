@@ -1,130 +1,187 @@
-# Convert a photo to the size and format you need
+# Convert, resize and crop images
 
-## Quick Answer
-
-Import `convert` from `purejsimage/convert`. Pass a file and one flat object, the recipe. You get the
-new bytes, the size, the settings that were used and a list of what the new file no longer holds.
-The same import takes a path in Node.js and a `File` in a browser.
-
-**Unreleased.** `purejsimage/convert` needs a [local build](image-inspector.md#install-the-local-build).
-Photos work now: JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, JPEG XL and the other
-[supported formats](https://purejsimage.com/codecs/). Files with measured values, such as 16-bit gray, microscope
-stacks and elevation models, give an error that says "Not built yet". Use
-[`preview`](image-inspector.md) for those.
-
-## Make a small WebP
-
-Download the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as
-`galaxy.jpg`. Save this as `small.mjs` and run `node small.mjs`.
+`createImageLibrary` opens photos and other ordinary images, changes them and writes a new file.
+Common JPEG and PNG resizes keep only a band of rows in memory, not the whole picture.
 
 ```js
-import { writeFile } from 'node:fs/promises'
-import { convert } from 'purejsimage/convert'
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { webpCodec } from 'purejsimage/codecs/webp'
 
-const result = await convert('galaxy.jpg', { format: 'webp', width: 400, maxBytes: 8_000 })
-await writeFile('galaxy.webp', result.bytes)
-console.log(result.report)
+const images = createImageLibrary([jpegCodec, webpCodec])
+const photo = await images.open('galaxy.jpg')
+const { width, height, format } = await photo.metadata()
+console.log(width, height, format) // 696 472 jpeg
+
+await photo.autoOrient()
+  .resize({ width: 480, withoutEnlargement: true })
+  .webp({ quality: 82 })
+  .toFile('thumb.webp')
+
+console.log((await (await images.open('thumb.webp')).metadata()).height) // 326
 ```
 
-The command does the same work and prints JSON:
+`open` returns a promise. Each later step returns a new image and reads no pixels until the result
+is written, so `photo` can start several outputs. The input file is never changed.
 
-```sh
-purejsimage convert galaxy.jpg galaxy.webp --width 400 --max-bytes 8000
-```
+## Formats
 
-Photos are turned upright. Nothing is enlarged. EXIF, XMP and the color profile are never copied, and
-the colors are changed to sRGB first.
+A library reads and writes only the codecs that are passed to it, which keeps browser bundles small.
 
-## Recipe
-
-| Field | Meaning |
+| Import | Formats |
 | --- | --- |
-| `format` | `jpeg`, `png`, `webp`, `avif` or `gif`. The command takes it from the output name |
-| `accept` | The formats that the receiver takes, instead of `format` |
-| `width`, `height` | The largest size. The shape stays the same |
-| `fit` | With both sides set: `inside` (default), `cover`, `contain` or `fill` |
-| `maxPixels` | The largest number of pixels |
-| `region` | `{ x, y, width, height }` in pixels of the upright picture |
-| `frame` | One frame of an animation or one page |
-| `background` | A color such as `#ffffff` for transparent areas in a JPEG |
-| `quality` | 1 to 100. The default is 80 for JPEG and WebP and 72 for AVIF |
-| `lossless` | Exact pixels in WebP or AVIF. PNG is always exact |
-| `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text |
+| `jpegCodec` from `purejsimage/codecs/jpeg` | JPEG. The other codecs follow the same pattern. |
+| `allWebCodecs` from `purejsimage/codecs/web` | JPEG, PNG, WebP and AVIF |
+| `allCodecs` from `purejsimage/codecs/all` | Those, and JPEG XL, GIF, TIFF, BMP, ICO, TGA, QOI, Netpbm, Radiance HDR and JPEG 2000 |
 
-A wrong field name gives an error with the right one.
+- JPEG 2000 is read only.
+- HEIC is experimental and read only. It is never part of `allCodecs`. It comes from
+  `purejsimage/codecs/experimental/heic`. Such files often carry HEVC video data, which may be
+  covered by patents. The MIT license of this package grants no patent rights for it.
+- Scientific and geographic files have readers instead of codecs. [inspect.md](inspect.md) opens
+  them, and [index.md](index.md) lists every format.
+- Animated GIF, WebP and APNG files stay animated with `images.open(file, { animated: true })`.
 
-## Stay within a size limit
+## Size and shape
 
-A limit is never passed. The quality goes down to 50 first, and then the picture gets smaller. With
-`cover`, `contain` or `fill` the size stays and the quality can go down to 1. When nothing fits, the
-error states the smallest file that was reached.
-
-## Send a picture to a service or a model
-
-Say what the receiver takes. The numbers belong to that service, so look them up.
-
-```js
-const { bytes, mimeType, unchanged } = await convert('screenshot.png', {
-  accept: ['png', 'jpeg', 'webp'],
-  width: 1568,
-  height: 1568,
-  maxPixels: 1_200_000,
-  maxBase64Bytes: 400_000,
-})
-```
-
-A file that already fits comes back unchanged. That needs an accepted format, one frame, upright
-pixels and no GPS position. Otherwise the pixels decide. When more than half of them equal their
-left neighbour, as in most screenshots, PNG and lossless WebP come first. For photos, the first of
-JPEG, WebP and AVIF in your list is used. An animation gives its first frame, unless `accept` holds
-only one format.
-
-## See what was lost
-
-`changes` lists each loss with a code. `report` has the same facts as text.
-
-| Code | Meaning |
+| Step | Result |
 | --- | --- |
-| `TURNED` | The file stores the picture on its side |
-| `METADATA_DROPPED` | The file held EXIF, a GPS position, a color profile or XMP |
-| `METADATA_NOT_CHECKED` | This format was not checked for them |
-| `ALPHA_FLATTENED` | Transparent areas were filled |
-| `FRAMES_DROPPED` | The file has more frames than the output |
-| `PRECISION_REDUCED` | The file has more bits for each sample |
-| `QUALITY_CHOSEN` | A size limit lowered the quality or the size |
-| `POSITION_DROPPED` | The file has a place on a map |
-| `BLANK_OUTPUT` | Every pixel is the same or transparent |
+| `resize({ width })` or `resize({ height })` | The other side follows from the shape of the image. |
+| `resize({ width, height })` | Fills the box and cuts off the rest. |
+| `resize({ width, height, fit: 'inside' })` | Fits in the box. One side can be shorter. |
+| `resize({ width, height, fit: 'contain', background: '#ffffff' })` | Fits in the box and pads it. |
+| `crop({ x, y, width, height })` | Keeps a rectangle, counted from the top left. |
+| `autoOrient()` | Turns the picture upright, as its EXIF orientation says. |
+| `rotate(90)`, `flip()`, `flop()` | Turns clockwise, or mirrors top to bottom or left to right. |
 
-The gain map of an HDR photo and the second picture of a phone photo are left out without a code.
+Steps run in the order in which they are written. `withoutEnlargement: true` keeps small images at
+their size. `position` moves the cut of a filled box, for example `position: 'north'`.
 
-`recipe` holds every setting that was used. Run it on the same file, version and runtime to get the
-same picture again. JPEG, WebP, AVIF and GIF files are the same byte for byte. A PNG holds the same
-pixels, but Node.js can split its data into chunks in another way, so the file can differ by a few
-bytes.
+Other steps are `grayscale()`, `modulate()`, `blur()`, `sharpen()`, `composite()` for a watermark
+and `text()`.
 
-## More than one output
+## Output
 
-`convertMany` decodes the photo once for all plain outputs:
+| Step | Common options |
+| --- | --- |
+| `jpeg()` | `quality` 1 to 100, 80 by default. `optimize: true` for a smaller file. `background` behind transparent pixels, white by default. |
+| `webp()` | `quality`, or `lossless: true` |
+| `png()` | `compressionLevel`, `palette: true`, `quantize: { colors: 64 }` |
+| `avif()` | `quality`, `effort` |
+
+Without one of these steps the output keeps the input format. The result goes to one of these.
+
+| Call | Gives |
+| --- | --- |
+| `toFile(path)` | A file, in Node.js |
+| `toUint8Array()`, `toBuffer()`, `toBlob()` | Encoded bytes |
+| `toRaw({ format: 'rgba8' })` | Pixels: `data`, `width`, `height`, `stride` |
+
+EXIF, color profile and XMP are left out unless the chain has `keepExif()`, `keepIcc()` or
+`keepXmp()`. A photo with EXIF data can contain the place where it was taken.
+
+## Fit a file under a byte limit
+
+`encodeToSize` tries quality settings and returns the best one that fits.
 
 ```js
-import { convertMany } from 'purejsimage/convert'
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { encodeToSize } from 'purejsimage/encode-to-size'
 
-const { small, square } = await convertMany('galaxy.jpg', {
-  small: { format: 'webp', width: 400 },
-  square: { format: 'jpeg', width: 200, height: 200, fit: 'cover' },
-})
+const photo = await createImageLibrary([jpegCodec]).open('galaxy.jpg')
+const small = await encodeToSize(photo.resize({ width: 480 }).jpeg(), { maxBytes: 20_000 })
+console.log(small.bytes <= 20_000, small.width, small.data.length === small.bytes) // true 480 true
 ```
 
-`explainConvert` takes the same arguments as `convert` and tells the size, the losses and the memory
-without decoding pixels. Pass `{ sink }` as the third argument to write to a sink instead of memory.
-With `accept` or a size limit, the finished file is held in memory first.
+It throws `LIMIT_EXCEEDED` when no quality fits. `minQuality` sets the lowest quality to try, and
+`fallbackWidth` allows a smaller picture instead of a failure.
 
-## When a file holds several images
+## Several sizes from one photo
 
-`convert` does not guess. It throws a `ChoiceError` with a code such as `CHOOSE_DATASET`, the
-`choices`, and `suggested`, a full recipe that would run. Set `choose: 'suggested'` to accept the
-suggestion at once. The command prints the same facts with exit code 2. Exit code 0 is success and 1
-is a failure.
+`variants` reads the photo once and writes every size.
 
-HEIC needs an explicit choice, because it can be covered by patents. Pass `experimentalHeicCodec` from
-`purejsimage/codecs/experimental/heic` in the `codecs` option.
+```js
+import { createImageLibrary } from 'purejsimage'
+import { allWebCodecs } from 'purejsimage/codecs/web'
+import { variants } from 'purejsimage/variants'
+
+const photo = (await createImageLibrary(allWebCodecs).open('galaxy.jpg')).autoOrient()
+const files = await variants(photo, {
+  thumb: { width: 160, format: 'webp' },
+  large: { width: 640, format: 'webp', options: { quality: 82 } },
+})
+console.log(files.thumb.length < files.large.length) // true
+```
+
+## Uploads and limits
+
+`limits` protects a server from files that would use too much memory. A picture over a limit fails
+before its pixels are read, when its result or its metadata is requested.
+
+```js
+import { createImageLibrary, ImageError } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const images = createImageLibrary([jpegCodec])
+try {
+  const photo = await images.open('galaxy.jpg', { limits: { maxPixels: 100_000 } })
+  await photo.resize({ width: 100 }).toFile('small.jpg')
+} catch (error) {
+  if (!(error instanceof ImageError)) throw error
+  console.log(error.code) // LIMIT_EXCEEDED
+}
+```
+
+| `code` | Cause |
+| --- | --- |
+| `UNSUPPORTED_FORMAT` | No codec in the library recognizes the file. |
+| `UNSUPPORTED_OPERATION` | The codec is missing for the output, or cannot do this step. |
+| `LIMIT_EXCEEDED` | A limit was reached. The message names it. |
+| `INVALID_INPUT` | An option has a wrong value. The message says which. |
+
+The defaults are 268,435,456 pixels, 256 MiB of input and 1 GiB of decoded data.
+
+## In a browser
+
+The same code works with a bundler. The input is a `File`, `Blob` or `Uint8Array`, and `toBlob()`
+gives a file to show or send.
+
+```js
+import { createImageLibrary } from 'purejsimage'
+import { allWebCodecs } from 'purejsimage/codecs/web'
+
+const images = createImageLibrary(allWebCodecs)
+const picker = document.querySelector('input[type=file]')
+picker.onchange = async () => {
+  const photo = (await images.open(picker.files[0])).autoOrient()
+  const blob = await photo.resize({ width: 1024, withoutEnlargement: true }).webp().toBlob()
+  document.querySelector('img').src = URL.createObjectURL(blob)
+}
+```
+
+A page without a build step can load a ready module from a CDN, in versions after 0.28.0. Photo
+formats are included. `inspect` loads the rest on first use.
+
+```html
+<!doctype html>
+<input type="file" accept="image/*">
+<img alt="">
+<script type="module">
+  import { allWebCodecs, createImageLibrary } from 'https://cdn.jsdelivr.net/npm/purejsimage'
+
+  const images = createImageLibrary(allWebCodecs)
+  document.querySelector('input').onchange = async ({ target }) => {
+    const photo = (await images.open(target.files[0])).autoOrient()
+    const blob = await photo.resize({ width: 480 }).webp().toBlob()
+    document.querySelector('img').src = URL.createObjectURL(blob)
+  }
+</script>
+```
+
+`https://unpkg.com/purejsimage` works too. A site in use is safer with a fixed version, such as
+`purejsimage@1.2.3`, in the address.
+
+The [method reference](https://purejsimage.com/docs/api/) describes every option. The
+[image pipeline guide](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md)
+covers drawing, animation, HDR, metadata and memory use in detail.

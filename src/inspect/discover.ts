@@ -30,7 +30,7 @@ export interface PhotoMetadata extends ImageMetadata {
   readonly unsupportedPreview?: string
 }
 
-interface Photo {
+export interface Photo {
   kind: 'image'
   metadata: PhotoMetadata
   codec: ImageCodec

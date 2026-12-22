@@ -95,8 +95,8 @@ const generatedMarkdown = (manifest: GeoCapabilityManifest): string => {
   ].join('\n')
 }
 
-// The README table uses plain words. The generated compatibility page keeps the exact states.
-const readmeStates: Readonly<Record<GeoCapabilityState, string>> = {
+// The table in docs/scientific-datasets.md uses plain words. The generated compatibility page keeps the exact states.
+const plainStates: Readonly<Record<GeoCapabilityState, string>> = {
   'implemented-tested': 'Yes',
   'implemented-fixture-limited': 'Limited',
   'metadata-only': 'Metadata only',
@@ -105,9 +105,11 @@ const readmeStates: Readonly<Record<GeoCapabilityState, string>> = {
   'intentionally-out-of-scope': 'No',
 }
 
-const readmeBlock = (manifest: GeoCapabilityManifest): string => {
-  if (manifest.formats.some(({ capabilities }) => readmeStates[capabilities.writer.state] !== 'No'))
-    throw new Error('A geo format can write. Add a Write column to the README table.')
+const compatibilityBlock = (manifest: GeoCapabilityManifest): string => {
+  if (manifest.formats.some(({ capabilities }) => plainStates[capabilities.writer.state] !== 'No'))
+    throw new Error(
+      'A geo format can write. Add a Write column to the table in docs/scientific-datasets.md.',
+    )
   return [
     '<!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->',
     '### Geographic raster compatibility',
@@ -122,12 +124,12 @@ const readmeBlock = (manifest: GeoCapabilityManifest): string => {
         'multiscale',
         'reprojection',
       ]
-      return `| ${format.name} | ${ids.map((id) => readmeStates[format.capabilities[id].state]).join(' | ')} |`
+      return `| ${format.name} | ${ids.map((id) => plainStates[format.capabilities[id].state]).join(' | ')} |`
     }),
     '',
     '“Limited” means the feature works and is tested on a small set of files. The geographic API reads',
-    'these formats and does not write them. See the [full geographic support table](docs/generated/geo-compatibility.md)',
-    'and the [machine-readable manifest](docs-astro/public/geo-capabilities.json).',
+    'these formats and does not write them. See the [full geographic support table](generated/geo-compatibility.md)',
+    'and the [machine-readable manifest](../docs-astro/public/geo-capabilities.json).',
   ].join('\n')
 }
 
@@ -232,8 +234,11 @@ outputs.set('docs/generated/geo-compatibility.md', generatedMarkdown(manifest))
 outputs.set('docs-astro/public/geo-capabilities.json', fullJson(manifest))
 outputs.set('docs-astro/src/data/geo-capabilities.json', compactJson(manifest))
 outputs.set('tests/generated/geo-capability-expectations.json', expectationsJson(manifest))
-const readme = await readFile('README.md', 'utf8')
-outputs.set('README.md', replaceRegion(readme, 'readme', readmeBlock(manifest)))
+const guide = 'docs/scientific-datasets.md'
+outputs.set(
+  guide,
+  replaceRegion(await readFile(guide, 'utf8'), 'compatibility', compatibilityBlock(manifest)),
+)
 
 const jsonEquivalent = (actual: string, expected: string): boolean => {
   try {

@@ -17,6 +17,7 @@ import {
   scientificReaderTargetId,
 } from '../scripts/bundle-size-config.ts'
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
+import { isPublic } from '../scripts/package-exports.ts'
 import {
   parsePackageJsonSurface,
   validatePackageAndBundleSurfaces,
@@ -31,11 +32,12 @@ const targetIds = new Set(metrics.targets.map(({ id }) => id))
 describe('generated package metrics contract', () => {
   it('lists every format after installation and usage, with compact codec and geo tables', () => {
     const readme = readFileSync('README.md', 'utf8')
-    const start = readme.indexOf('<!-- capabilities:readme:start -->')
-    const end = readme.indexOf('<!-- capabilities:readme:end -->')
+    const formats = readFileSync('docs/formats.md', 'utf8')
+    const start = formats.indexOf('<!-- capabilities:formats:start -->')
+    const end = formats.indexOf('<!-- capabilities:formats:end -->')
     expect(start).toBeGreaterThan(0)
     expect(end).toBeGreaterThan(start)
-    const quickStart = readme.slice(0, start)
+    const quickStart = readme.slice(0, readme.indexOf('## Formats'))
     expect(quickStart).toContain('<a id="installation"></a>')
     expect(quickStart).toContain('<a id="usage"></a>')
     expect(readme.match(/^npm install purejsimage$/gm)).toHaveLength(1)
@@ -45,7 +47,7 @@ describe('generated package metrics contract', () => {
     const counts = quickStart
       .slice(0, quickStart.indexOf('npm install purejsimage'))
       .replaceAll('&nbsp;', ' ')
-    const table = readme.slice(start, end)
+    const table = formats.slice(start, end)
     const publicCodecs = manifest.codecs.filter(({ packageFormat }) => packageFormat !== undefined)
     const stableCodecs = publicCodecs.filter(({ experimental }) => !experimental)
     expect(table).toContain(`reads **${stableCodecs.length} image formats**`)
@@ -72,16 +74,17 @@ describe('generated package metrics contract', () => {
     expect(table).toContain('| Format | Read | Write | Animation | Optional WASM |')
     for (const codec of publicCodecs) {
       expect(codec.readmeSummary, codec.id).toBeTruthy()
+      const page = codec.supportFile.replace('docs/', '')
       let availability = `${codec.read.label} | ${codec.write.label}`
       if (codec.id === 'avif' || codec.id === 'jpegxl') availability = 'Yes | Yes'
       if (codec.id === 'heif') availability = 'Yes | No'
       expect(table).toContain(
-        `| [${codec.name}](${codec.supportFile}) | ${availability} | ${codec.readmeAnimation ?? 'No'} |`,
+        `| [${codec.name}](${page}) | ${availability} | ${codec.readmeAnimation ?? 'No'} |`,
       )
-      expect(table).toContain(`- **[${codec.name}](${codec.supportFile}):** ${codec.readmeSummary}`)
-      const hasWasm = Object.hasOwn(
+      expect(table).toContain(`- **[${codec.name}](${page}):** ${codec.readmeSummary}`)
+      const hasWasm = isPublic(
         packageJson.exports,
-        `./accelerators/wasm/${codec.packageFormat}`,
+        `purejsimage/accelerators/wasm/${codec.packageFormat}`,
       )
       expect(Boolean(codec.wasmSummary), codec.id).toBe(hasWasm)
       if (codec.wasmSummary) {
@@ -91,10 +94,13 @@ describe('generated package metrics contract', () => {
         )
       }
     }
-    const geo = readme.slice(readme.indexOf('<!-- geo-capabilities:readme:start -->'))
+    const guide = readFileSync('docs/scientific-datasets.md', 'utf8')
+    const geo = guide.slice(guide.indexOf('<!-- geo-capabilities:compatibility:start -->'))
     expect(geo).toContain('| Format | Local | Remote | Region | Multiscale | Reprojection |\n')
     expect(geo).toContain('| GeoTIFF | Yes | Yes | Yes | Yes | Yes |')
-    expect(readme.indexOf('## Geographic rasters')).toBeLessThan(readme.indexOf(geo.slice(0, 40)))
+    expect(guide.indexOf('## Geographic rasters')).toBeLessThan(guide.indexOf(geo.slice(0, 40)))
+    expect(readme).toContain(`| Scientific readers | ${manifest.scientificReaders.length} |`)
+    expect(readme).toContain(`| Geographic raster readers | ${geoFormats.length} |`)
   })
 
   it('keeps scientific reader exports, all-readers, and measured targets aligned', async () => {
@@ -301,7 +307,7 @@ describe('generated package metrics contract', () => {
     ).toBe(true)
   })
 
-  it('keeps the checked-in copies and README generated regions synchronized', () => {
+  it('keeps the checked-in copies and generated guide regions synchronized', () => {
     const expected = serializePackageMetrics(metrics)
     for (const path of [packageMetricsPath, 'docs-astro/src/data/package-metrics.json']) {
       expect(
@@ -309,16 +315,20 @@ describe('generated package metrics contract', () => {
       ).toBe(expected)
     }
 
-    const readme = readFileSync('README.md', 'utf8')
-    for (const id of ['scientific-readers', 'bundle']) {
-      expect(readme).toContain(`<!-- package-metrics:${id}:start -->`)
-      expect(readme).toContain(`<!-- package-metrics:${id}:end -->`)
+    const datasets = readFileSync('docs/scientific-datasets.md', 'utf8')
+    const sizes = readFileSync('docs/performance-and-size.md', 'utf8')
+    for (const [page, id] of [
+      [datasets, 'scientific-readers'],
+      [sizes, 'bundle'],
+    ] as const) {
+      expect(page).toContain(`<!-- package-metrics:${id}:start -->`)
+      expect(page).toContain(`<!-- package-metrics:${id}:end -->`)
     }
-    expect(readme).toContain(`**${metrics.scientificReaders.length} scientific readers**`)
-    expect(readme).toContain(
+    expect(datasets).toContain(`**${metrics.scientificReaders.length} scientific readers**`)
+    expect(sizes).toContain(
       `${metrics.wasmAssets.length} optional AVIF, JPEG, PNG, WebP, and resize accelerator assets`,
     )
-    expect(readme).toContain('Complete size and footprint tables')
+    expect(sizes).toContain('Complete size and footprint tables')
     expect(packageJson.scripts['package-metrics:check']).toBe(
       'node scripts/render-package-metrics.ts --check',
     )

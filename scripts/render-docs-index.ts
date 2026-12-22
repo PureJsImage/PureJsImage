@@ -1,0 +1,140 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import geoManifest from '../capabilities/geo-manifest.json' with { type: 'json' }
+import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
+import { describeBlocks } from '../src/blocks/index.ts'
+import type { SizeTargetOptions } from '../src/encode-to-size.ts'
+import type { PointOptions, SelectionOptions } from '../src/inspect/index.ts'
+import type { PreviewOptions } from '../src/inspect/preview.ts'
+import type { InspectionOptions } from '../src/inspect/types.ts'
+import type {
+  AvifEncodeOptions,
+  CompositeOptions,
+  CropOptions,
+  GifEncodeOptions,
+  JpegEncodeOptions,
+  ModulateOptions,
+  PngEncodeOptions,
+  ResizeOptions,
+  RotateOptions,
+  SharpenOptions,
+  TiffEncodeOptions,
+  WebpEncodeOptions,
+} from '../src/pipeline.ts'
+import { parseCapabilityManifest } from './capability-manifest.ts'
+
+const path = 'docs/index.md'
+
+// The type checks each option name against the library.
+const options = <T>(...names: (T extends unknown ? keyof T & string : never)[]) => names.join(' ')
+
+const blocks = describeBlocks().map(({ name, purpose, parameters }) => {
+  const names = Object.keys(parameters.properties).join(' ')
+  const sentence = purpose.split(/\. (?=[A-Z])/u)[0]?.replace(/\.$/u, '')
+  return `- ${name}(${names}): ${sentence}.`
+})
+
+const inspectCalls = [
+  `- inspect(${options<InspectionOptions>('reader', 'dataset', 'companions', 'name', 'limits', 'signal')}): Say what a file is.`,
+  `- preview(${options<PreviewOptions>('width', 'height', 'format', 'quality', 'region', 'range', 'palette', 'contactSheet')}): PNG or JPEG for viewing.`,
+  `- readPoint(${options<PointOptions>('x', 'y')}): One original value with its unit.`,
+  `- extract(${options<SelectionOptions>('region')}): Original values as a NumPy file.`,
+  `- All but inspect also take ${options<SelectionOptions>('dataset', 'axes', 'at', 'channel', 'frame', 'level')} to pick a plane.`,
+  '- scan(files), scanDirectory(path), openInspection(file): Many files, or many reads of one.',
+]
+
+const imageCalls = [
+  '- autoOrient(): Apply the EXIF rotation.',
+  `- resize(${options<ResizeOptions>('width', 'height', 'fit', 'position', 'kernel', 'background', 'withoutEnlargement')}): Change the size.`,
+  `- crop(${options<CropOptions>('x', 'y', 'width', 'height')}): Keep a rectangle.`,
+  `- rotate(degrees, ${options<RotateOptions>('background')}), flip(), flop(): Turn or mirror.`,
+  `- blur(${options<SharpenOptions>('sigma')}), sharpen(${options<SharpenOptions>('sigma', 'amount', 'threshold')}): Filter.`,
+  `- grayscale(), modulate(${options<ModulateOptions>('brightness', 'saturation', 'hue', 'lightness')}): Change colors.`,
+  `- composite(image, ${options<CompositeOptions>('left', 'top', 'gravity', 'blend', 'opacity')}): Add a watermark.`,
+  '- keepExif(), keepIcc(), keepXmp(): Copy metadata, which is dropped otherwise.',
+  `- jpeg(${options<JpegEncodeOptions>('quality', 'optimize', 'progressive', 'background', 'chromaSubsampling')})`,
+  `- webp(${options<WebpEncodeOptions>('quality', 'lossless', 'nearLossless', 'effort', 'lowMemory')})`,
+  `- png(${options<PngEncodeOptions>('compressionLevel', 'optimize', 'palette', 'quantize')})`,
+  `- avif(${options<AvifEncodeOptions>('quality', 'effort', 'lossless', 'bitDepth', 'chromaSubsampling')})`,
+  `- tiff(${options<TiffEncodeOptions>('compression', 'layout', 'format')}), gif(${options<GifEncodeOptions>('dither', 'loop')})`,
+  '- toFile(path), toUint8Array(), toBuffer(), toBlob(), toSink(sink), toRaw(): Write the result.',
+  '- metadata(): Size, format, orientation and color of the input.',
+  `- encodeToSize(image, ${options<SizeTargetOptions>('maxBytes', 'minQuality', 'fallbackWidth')}): Fit a byte limit. purejsimage/encode-to-size.`,
+  '- variants(image, sizes): Several sizes from one decode. purejsimage/variants.',
+]
+
+const manifest = parseCapabilityManifest(manifestJson)
+const codecs = manifest.codecs.flatMap(({ id, name, experimental, packageFormat, write }) => {
+  if (packageFormat === undefined) return []
+  const uses = write.status === 'unsupported' ? 'read' : 'read write'
+  return experimental
+    ? [
+        `- experimental/heic: ${uses}. ${name}. Opt-in only. The MIT license grants no patent rights for HEVC.`,
+      ]
+    : [`- ${id}: ${uses}. ${name}`]
+})
+
+const codecIds = new Set(manifest.codecs.map(({ id }) => id))
+const formatLine = (entry: string, name: string, extensions: readonly string[] = []) => {
+  const id = entry.split('/').at(-1) ?? entry
+  const known = `${id} ${name}`.toLowerCase()
+  const more = extensions.filter((extension) => !known.includes(extension.toLowerCase()))
+  const details = [
+    ...(name.toLowerCase() === id ? [] : [name]),
+    ...more.map((extension) => `.${extension}`),
+  ]
+  return `- ${[id, details.join(' ')].filter(Boolean).join(': ')}`
+}
+const scientific = manifest.scientificReaders
+  .filter(({ packageExport }) => !codecIds.has(packageExport.split('/').at(-1) ?? ''))
+  .map(({ packageExport, format, extensions }) => formatLine(packageExport, format, extensions))
+const geographic = geoManifest.formats
+  .filter(({ id }) => id !== 'cog')
+  .map(({ publicEntry, name }) => formatLine(publicEntry, name))
+
+const text = `<!-- Generated by scripts/render-docs-index.ts. Do not edit. -->
+# Index of blocks, options and formats
+
+One line each, for searching: \`grep -i svs node_modules/purejsimage/docs/index.md\`
+
+## Blocks
+
+Chained after \`open(file)\` from \`purejsimage/blocks\`. See [blocks.md](blocks.md).
+
+${blocks.join('\n')}
+- table(), file(), pixels(), look(), toJSON(): Results.
+
+## Inspect
+
+From \`purejsimage/inspect\`. See [inspect.md](inspect.md).
+
+${inspectCalls.join('\n')}
+
+## Convert
+
+Chained after \`images.open(file)\`. See [convert.md](convert.md).
+
+${imageCalls.join('\n')}
+
+## Image formats
+
+Codecs in \`purejsimage/codecs/NAME\`.
+
+${codecs.join('\n')}
+
+## Scientific formats
+
+\`inspect\`, \`preview\`, \`extract\` and \`open\` find the reader. Direct use: \`purejsimage/scientific/readers/NAME\`.
+
+${scientific.join('\n')}
+
+## Geographic formats
+
+\`purejsimage/geo/readers/NAME\`
+
+${geographic.join('\n')}
+`
+
+if (process.argv.includes('--check')) {
+  if ((await readFile(path, 'utf8').catch(() => '')) !== text)
+    throw new Error(`${path} is stale. Run npm run capabilities:generate`)
+} else await writeFile(path, text)

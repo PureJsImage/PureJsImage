@@ -4,6 +4,7 @@ import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import packageJson from '../package.json' with { type: 'json' }
 import { canonicalJson } from '../src/analysis/canonical-json.ts'
 import { recordValue } from '../src/scientific/dataset.ts'
 import { sparseBcf, uncalibratedBcf } from './helpers/bcf.ts'
@@ -55,6 +56,8 @@ describe('measurement command line', () => {
       expect(usage.commands).toContainEqual(expect.stringMatching(`^${action} `))
     }
     expect(success('-h')).toEqual(usage)
+    for (const flag of ['--version', '-v'])
+      expect(run(flag)).toMatchObject({ status: 0, stdout: `${packageJson.version}\n`, stderr: '' })
     expect(failure('run', '--help', '--embed-subset')).toMatchObject({ code: 'INVALID_INPUT' })
     expect(
       success('inspect', '--input', 'tests/fixtures/scientific-containers/raman.wdf'),

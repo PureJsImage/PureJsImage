@@ -321,6 +321,17 @@ describe('portable file inspection', () => {
 })
 
 describe('select, preview and extract', () => {
+  it('says that a browser cannot open a path', async () => {
+    const portable = await import('../src/inspect/index.ts')
+    const { open } = await import('../src/blocks/index.ts')
+    const path: unknown = 'photo.jpg'
+    const calls = [portable.inspect, portable.openInspection, portable.preview, open]
+    for (const call of calls)
+      await expect(Reflect.apply(call, undefined, [path])).rejects.toThrow(
+        'A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.',
+      )
+  })
+
   it('keeps the plane origin for crops across OME-TIFF files', async () => {
     const primary = `${fixtures}a.ome.tif`
     for (const z of [0, 1]) {
@@ -363,10 +374,17 @@ describe('select, preview and extract', () => {
         { id: 'y', start: 1 },
         { id: 'x', start: 0 },
       ],
-      dtype: '>f4',
+      dtype: '<f4',
     })
     const view = new DataView(npy.buffer, npy.byteOffset + npy.length - 12)
-    expect([view.getFloat32(0), view.getFloat32(4), view.getFloat32(8)]).toEqual([8, Number.NaN, 8])
+    expect([0, 4, 8].map((offset) => view.getFloat32(offset, true))).toEqual([8, Number.NaN, 8])
+    const region = { x: 0, y: 1, width: 3, height: 1 }
+    const misspelled = Object.assign({ region }, { chanel: 1 })
+    await expect(extract(surface, misspelled)).rejects.toThrow(
+      'Unknown extract option "chanel". Use at, axes, channel',
+    )
+    const output = Object.assign({ region }, { output: 'a.npy' })
+    await expect(extract(surface, output)).rejects.toThrow('extract returns the file as "npy"')
   })
 
   it('asks before picking a band, returns the native coordinate and maps the sheet', async () => {

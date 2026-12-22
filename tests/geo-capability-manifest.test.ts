@@ -1,23 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import packageJson from '../package.json' with { type: 'json' }
 import {
   geoCapabilityIds,
   parseGeoCapabilityManifest,
   readGeoCapabilityManifest,
 } from '../scripts/geo-capability-manifest.ts'
+import { isPublic } from '../scripts/package-exports.ts'
 import { geoReaders } from '../src/geo/readers/all.ts'
-
-const packageExports = (): ReadonlyMap<string, unknown> => {
-  const parsed: unknown = JSON.parse(readFileSync('package.json', 'utf8'))
-  if (typeof parsed !== 'object' || parsed === null || !('exports' in parsed)) {
-    throw new Error('package.json does not contain exports')
-  }
-  const exportsValue = parsed.exports
-  if (typeof exportsValue !== 'object' || exportsValue === null || Array.isArray(exportsValue)) {
-    throw new Error('package.json exports must be an object')
-  }
-  return new Map(Object.entries(exportsValue))
-}
 
 describe('generated geo capability contract', () => {
   it('covers every public geo reader and the separate COG behavior profile', async () => {
@@ -35,9 +25,7 @@ describe('generated geo capability contract', () => {
     expect(manifestIds).toContain('cog')
     expect(manifestIds.filter((id) => id !== 'cog').sort()).toEqual(runtimeIds.sort())
     for (const format of manifest.formats) {
-      expect(
-        packageExports().get(`./${format.publicEntry.replace('purejsimage/', '')}`),
-      ).toBeDefined()
+      expect(isPublic(packageJson.exports, format.publicEntry), format.publicEntry).toBe(true)
       expect(Object.keys(format.capabilities).sort()).toEqual([...geoCapabilityIds].sort())
     }
   })
