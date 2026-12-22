@@ -1,0 +1,22 @@
+docs/pdf.md
+  s_6b52d8b3a14cb4::t_d9a9439c8ef7a8 91-111
+  s_6b52d8b3a14cb4::t_55d844a7eb51fd 1-90
+CHANGELOG.md
+  s_6b52d8b3a14cb4::t_a2da2315a28b06 7-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ee322c7dd7a7b8464c2f961cd2d9b078b4b2cc36",
+  "prompts": {},
+  "sessions": {
+    "s_6b52d8b3a14cb4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a011-10a7-7bf2-abb7-dc08bca8f08e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
