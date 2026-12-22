@@ -1,0 +1,51 @@
+scripts/program-checks/make.py
+  s_2e5ebeda0985de::t_dcd805863415f5 302
+scripts/program-checks/shapes.py
+  s_2e5ebeda0985de::t_40454ff7196dee 1-89
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_733447fdd65ecc 6-19,21-25,27,36-39
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_ddca7db7deb1e1 8,32-36,38-42,44-72,76,80-81,85,88
+src/blocks/shared/histogram.ts
+  s_2e5ebeda0985de::t_4341ec3c8c52a6 5,110,115,139,173
+src/blocks/shared/levels.ts
+  s_2e5ebeda0985de::t_4f55026310d9d9 1-221
+src/blocks/threshold/block.ts
+  s_2e5ebeda0985de::t_d3b6eae061ed9d 4-17,21,23-30,33,35-37,40
+src/blocks/threshold/kernel.ts
+  s_2e5ebeda0985de::t_00c38473df9caa 2-4,10,12,17-19,23-26,34-36,41,45-53,57-76,87,90-93,98
+tests/blocks-engine.test.ts
+  s_2e5ebeda0985de::t_89f6dbde43f967 396-397
+tests/blocks-shapes.test.ts
+  s_2e5ebeda0985de::t_727aaaf1d8745b 1-68
+tests/fixtures/program-checks/threshold-hela-z.check.json
+  s_2e5ebeda0985de::t_af143f3d2bf3aa 1-52
+tests/fixtures/program-checks/threshold-holes.check.json
+  s_2e5ebeda0985de::t_da8ed826bad65f 1-89
+tests/fixtures/program-checks/threshold-levels.check.json
+  s_2e5ebeda0985de::t_dfdfcbae647ee8 1-70
+tests/fixtures/program-checks/threshold-m51-f814w.check.json
+  s_2e5ebeda0985de::t_da5737d1ffb7d7 1-52
+tests/support/blocks-run.ts
+  s_2e5ebeda0985de::t_7a0bc4ba91f996 1-80
+tests/support/programs/programs-engine.ts
+  s_2e5ebeda0985de::t_a9b4df9bae251a 14,16-18,21,36-37,42-45
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_7394ca73a85b44 369-373,380,388-394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "10085e0dd0f7cdc5e89d40008a6ec49661687524",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
