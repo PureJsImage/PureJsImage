@@ -119,6 +119,7 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
   if (kind === 'CalGray' || kind === 'CalRGB' || kind === 'Lab') {
     const params = dict(d)
     const white = file.nums(params.get('WhitePoint'), 3)
+    if (white.some((n) => n <= 0) || white[1] !== 1) bad()
     if (kind === 'Lab')
       return {
         channels: 3,
@@ -127,13 +128,15 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
       }
     if (kind === 'CalGray') {
       const gamma = file.get(params.get('Gamma')) ?? 1
-      if (typeof gamma !== 'number') bad()
+      if (typeof gamma !== 'number' || gamma <= 0) bad()
       return { channels: 1, kind, gamma: [gamma] }
     }
     const matrix = file.nums(params.get('Matrix') ?? [1, 0, 0, 0, 1, 0, 0, 0, 1], 9)
     for (let i = 0; i < 9; i++)
       matrix[i] = ((matrix[i] ?? 0) * ([0.95047, 1, 1.08883][i % 3] ?? 0)) / (white[i % 3] ?? 0)
-    return { channels: 3, kind, gamma: file.nums(params.get('Gamma') ?? [1, 1, 1], 3), matrix }
+    const gamma = file.nums(params.get('Gamma') ?? [1, 1, 1], 3)
+    if (gamma.some((n) => n <= 0)) bad()
+    return { channels: 3, kind, gamma, matrix }
   }
   if (kind === 'Indexed' || kind === 'I') {
     const base = await color(file, d, res, depth + 1)

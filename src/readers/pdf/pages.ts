@@ -22,6 +22,7 @@ export interface Picture {
   width: number
   height: number
   bits: number
+  mask?: string
   encoding: string
   stencil: boolean
 }
@@ -129,6 +130,8 @@ function inline(l: Lexer, file: File) {
       l.p++
   }
   const data = b.subarray(start, l.p)
+  file.budget.inline -= data.length
+  bound(file.budget.inline >= 0)
   if (l.word() !== 'EI') bad()
   return { dict: d, start: 0, id: 0, gen: 0, inline: Uint8Array.from(data) }
 }
@@ -143,7 +146,15 @@ export function info(file: File, s: Stream) {
     1,
   )
   bound(width <= 100000 && height <= 100000)
-  return { width, height, bits, encoding, stencil }
+  const mask = stream(file.get(d.get('SMask'))) ?? stream(file.get(d.get('Mask')))
+  return {
+    width,
+    height,
+    bits,
+    encoding,
+    stencil,
+    ...(mask ? { mask: file.filters(mask.dict).at(-1) ?? 'raw' } : {}),
+  }
 }
 function visible(s: State) {
   const [x, y, r, b] = s.clip
@@ -167,6 +178,9 @@ async function content(
       args: Value[] = []
     let rectangles: Box[] = [],
       complex = false
+    // The same array of empty content streams can appear on many pages.
+    file.budget.tokens -= streams.length
+    bound(file.budget.tokens >= 0)
     for (const item of streams) {
       const src = stream(file.get(item)) ?? bad()
       if (active.has(src)) bad()
@@ -280,7 +294,7 @@ async function content(
   if (contents) await run(Array.isArray(contents) ? contents : [contents], res, initial, 0)
 }
 // Measure the union, so repeated logos cannot add up to a scan.
-function classify(page: Page, figures: Figure[]) {
+function classify(file: File, page: Page, figures: Figure[]) {
   if (page.text || page.drawings) return
   const grid = new Uint8Array(64 * 64)
   let covered = 0
@@ -290,7 +304,14 @@ function classify(page: Page, figures: Figure[]) {
     if (x >= r || y >= b) continue
     const [a, c, d, e] = fig.matrix
     if (fig.unsafe || !((!a && !e) || (!c && !d))) return
-    const scale = Math.max(fig.width / Math.hypot(a, c), fig.height / Math.hypot(d, e))
+    const source = fig.source.dict
+    const mask =
+      fig.mask && (stream(file.get(source.get('SMask'))) ?? stream(file.get(source.get('Mask'))))
+    const w = mask ? Math.max(fig.width, integer(file.get(mask.dict.get('Width')), 1)) : fig.width
+    const h = mask
+      ? Math.max(fig.height, integer(file.get(mask.dict.get('Height')), 1))
+      : fig.height
+    const scale = Math.max(w / Math.hypot(a, c), h / Math.hypot(d, e))
     if (!Number.isFinite(scale)) return
     page.scale = Math.max(scale, page.scale)
     for (let j = Math.round((y / page.height) * 64); j < Math.round((b / page.height) * 64); j++) {
@@ -339,6 +360,7 @@ export async function readPages(file: File, root: Dict) {
           : rotation === 180
             ? [-1, 0, 0, 1, r, -y]
             : [0, -1, -1, 0, b, r]
+    bound(Number.isFinite((r - x) * (b - y)) && r - x <= 10000000 && b - y <= 10000000)
     const width = rotation % 180 ? b - y : r - x,
       height = rotation % 180 ? r - x : b - y
     const page: Page = {
@@ -362,7 +384,7 @@ export async function readPages(file: File, root: Dict) {
       dict(attrs.get('Resources') ?? new Map()),
       { matrix, clip: [0, 0, width, height], color: [0], mode: 0, unsafe: false },
     )
-    classify(page, figures)
+    classify(file, page, figures)
   }
   await visit(dict(file.get(root.get('Pages'))), new Map(), 0)
   if (!pages.length) bad()

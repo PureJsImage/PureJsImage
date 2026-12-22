@@ -13,7 +13,7 @@ import { createImageSource, type ImageInput, readExactly, withSourceSession } fr
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, readPages } from './pdf/pages.ts'
 import { compose, decode, pageSize, plain } from './pdf/pixels.ts'
-import { bad, bound, name, stream } from './pdf/syntax.ts'
+import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }
 export const pdfReaderDescriptor = {
@@ -33,7 +33,16 @@ export interface PdfReport {
 }
 function picture(fig: Figure): Picture {
   const { page, width, height, bits, encoding, matrix, stencil } = fig
-  return { page, width, height, bits, encoding, matrix, stencil }
+  return {
+    page,
+    width,
+    height,
+    bits,
+    encoding,
+    matrix,
+    stencil,
+    ...(fig.mask ? { mask: fig.mask } : {}),
+  }
 }
 function refuse(page: Page): never {
   const { firstDataset: first, count } = page
@@ -67,11 +76,12 @@ function dataset(
   const first = layers[0] ?? bad()
   const direct = !page || (layers.length === 1 && plain(page, first))
   const { width, height } = page ? pageSize(page) : first
+  const color = file.get(first.source.dict.get('ColorSpace'))
   const jpeg =
     direct &&
     (first.encoding === 'DCTDecode' ||
       (first.encoding === 'JPXDecode' &&
-        name(first.source.dict.get('ColorSpace')) !== 'DeviceCMYK'))
+        (!color || name(color) === 'DeviceGray' || name(color) === 'DeviceRGB')))
   const axes = [
     { id: 'x', name: 'X', kind: 'space', length: width, coordinates: { type: 'index' } },
     { id: 'y', name: 'Y', kind: 'space', length: height, coordinates: { type: 'index' } },
@@ -162,12 +172,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
   try {
     const { pages, figures } = await readPages(file, await file.open())
     for (const fig of figures) {
-      const d = fig.source.dict
-      const mask = stream(file.get(d.get('SMask'))) ?? stream(file.get(d.get('Mask')))
-      if (
-        fig.encoding === 'JBIG2Decode' ||
-        (mask && file.filters(mask.dict).includes('JBIG2Decode'))
-      ) {
+      if (fig.encoding === 'JBIG2Decode' || fig.mask === 'JBIG2Decode') {
         const page = pages[fig.page - 1]
         if (page) page.unsupported = 'JBIG2'
       }
@@ -184,9 +189,9 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
     )
     const report: PdfReport = {
       pageCount: pages.length,
-      pages,
+      pages: pages.map((p) => ({ ...p })),
       rebuilt: file.rebuilt,
-      omittedDatasets: Math.max(0, figures.length - 8),
+      omittedDatasets: 0,
       ...(file.security ? { permissions: file.security.permissions } : {}),
     }
     const pdf = {

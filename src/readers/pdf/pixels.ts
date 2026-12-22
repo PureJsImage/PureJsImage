@@ -10,6 +10,7 @@ import { MemorySource } from '../../source.ts'
 import { paint, rgb, spaceOf, unsupported } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, type Figure, info, type Page } from './pages.ts'
+import { placeRgb } from './place.ts'
 import { bad, bound, integer, stream } from './syntax.ts'
 
 type Scale = 1 | 2 | 4 | 8
@@ -173,7 +174,7 @@ export function plain(page: Page, fig: Figure) {
   const { dict: d } = fig.source
   const [a, b, c, e, x, y] = fig.matrix
   const box = bounds(fig)
-  const close = (a: number, b: number) => Math.abs(a - b) * page.scale < 0.01
+  const close = (a: number, b: number) => Math.abs(a - b) * page.scale < 1e-8
   return (
     !fig.stencil &&
     !d.has('SMask') &&
@@ -226,6 +227,10 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
       mask && spec
         ? (await decode(file, { ...fig, ...spec, source: mask }, true)).pixels
         : undefined
+    if (!opacity && !alpha && !fig.stencil && a > 0 && e < 0 && !b && !c) {
+      placeRgb(out, width, pixels, fig, sx, sy, x0, y0, x1, y1)
+      continue
+    }
     const color = fig.stencil ? paint(fig.color) : 0
     for (let y = y0; y < y1; y++) {
       const dy = (y + 0.5) / sy - ty

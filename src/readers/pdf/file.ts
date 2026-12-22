@@ -48,6 +48,7 @@ export class File {
       this.rebuild()
     }
     const encryption = this.get(this.trailer.get('Encrypt'))
+    if (this.trailer.has('Encrypt') && !encryption) bad()
     if (encryption) {
       const ids = this.get(this.trailer.get('ID'))
       this.security = await security(dict(encryption), Array.isArray(ids) ? ids[0] : undefined)
@@ -255,6 +256,7 @@ export class File {
       if (end > this.bytes.length || !/^\s*endstream/u.test(ascii(this.bytes, end, end + 20))) bad()
       b = this.bytes.subarray(start, end)
     }
+    bound(b.length <= max)
     this.budget.charge(b.length)
     const filters = this.filters(d)
     if (this.security && !s.inline) b = await this.security.decrypt(s, b)
