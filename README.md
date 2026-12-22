@@ -57,7 +57,7 @@ npm install purejsimage
 ```
 
 Coding agents: `node_modules/purejsimage/AGENTS.md` is a short guide to the installed version.
-Examples marked with * need a version after 0.28.0.
+Jobs marked with * need a version after 0.28.0.
 
 | Job | Call | Guide |
 | --- | --- | --- |
