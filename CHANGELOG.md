@@ -11,12 +11,11 @@ All notable changes to PureJsImage are documented in this file.
   files or bytes, and also local paths in Node.js. Explicit measurement commands keep
   their existing JSON.
 - Convert any image with one flat recipe: `convert(file, { format: 'webp', width: 1024 })` from
-  `purejsimage/convert`, or `purejsimage convert INPUT OUTPUT`. It takes photos and every file that
+  `purejsimage`, or `purejsimage convert INPUT OUTPUT`. It takes photos and every file that
   `inspect` opens. Measured values become a picture with a `range` and a `palette`, or keep their
   numbers and their place on a map in TIFF, COG and NPY. `accept` picks the format from the pixels,
   `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no longer
-  holds. `convertMany` makes several files from one read. See the
-  [convert guide](docs/convert-recipe.md).
+  holds. `convertMany` makes several files from one read. See the [convert guide](docs/convert.md).
 - Find, measure and draw objects in any file that `inspect` opens with `open`
   from `purejsimage/blocks`. Chain `region`, `gray`,
   `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
@@ -24,7 +23,7 @@ All notable changes to PureJsImage are documented in this file.
   saves as JSON for `run`. Colors are measured in gray unless a step names a
   component. See the [blocks guide](docs/blocks.md).
 - Import the library in a page without a build step or an import map:
-  `import { createImageLibrary } from 'https://cdn.jsdelivr.net/npm/purejsimage'`. The same
+  `import { convert } from 'https://cdn.jsdelivr.net/npm/purejsimage'`. The same
   works with `https://unpkg.com/purejsimage`. Other parts load when you use them.
 - Read `node_modules/purejsimage/AGENTS.md` for a short guide to the installed version. The
   package also has `docs/index.md` with one line per block, option and format, and guides to

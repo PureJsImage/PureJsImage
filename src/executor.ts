@@ -772,6 +772,7 @@ export const executePipeline = async (
     const { exif, icc, xmp } = await readPreserved(context, operations, signal)
     const sourceOrientation = await readOrientation(context, operations, signal)
     reportOperation(evidence, 'decoder-open', 'start')
+    const raw = sink instanceof RawOutput
     const planning = prepareDecode(codec.format, operations, sourceOrientation)
     const decoder: ImageDecoder & GainMapSource = await codec.createDecoder(source, limits, {
       preserveIcc: icc !== undefined,
@@ -781,12 +782,11 @@ export const executePipeline = async (
       ...metadataSelection(context, signal),
       ...(alphaOutput !== undefined && { alphaOutput }),
       ...(hdrOutput !== undefined && { hdrOutput }),
-      ...decodeColorOptions(codec.format, operations, colorOutput),
+      ...decodeColorOptions(codec.format, operations, colorOutput, raw ? 'raw' : undefined),
       ...(evidence && { evidence }),
     })
     reportOperation(evidence, 'decoder-open', 'complete')
     const { output, decoderRegion, scaleDenominator, fallback } = planning.resolve(decoder)
-    const raw = sink instanceof RawOutput
     const outputBinding = raw ? undefined : context.registry.getPixelOutput(output.format)
     const outputCodec = outputBinding?.codec
     if (!raw && !outputCodec?.createEncoder)

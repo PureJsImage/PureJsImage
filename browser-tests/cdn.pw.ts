@@ -53,8 +53,8 @@ for (const [name, path] of Object.entries(cdns)) {
     const cdn = await startCdn(
       (address) => `<!doctype html>
 <script type="module">
-  import { allWebCodecs, createImageLibrary, ImageError, inspect } from '${address}${path}'
-  window.api = { allWebCodecs, createImageLibrary, ImageError, inspect }
+  import { allWebCodecs, convert, createImageLibrary, ImageError, inspect } from '${address}${path}'
+  window.api = { allWebCodecs, convert, createImageLibrary, ImageError, inspect }
 </script>`,
     )
     try {
@@ -81,6 +81,17 @@ for (const [name, path] of Object.entries(cdns)) {
         [...photo],
       )
       expect(thumbnail).toEqual(['webp', 64, true])
+      const changed = cdn.requests.length
+      const recipe = await page.evaluate(
+        async (bytes) => {
+          const { api } = window as unknown as { api: typeof import('purejsimage/browser') }
+          const photo = new Blob([Uint8Array.from(bytes)])
+          const small = await api.convert(photo, { format: 'webp', width: 64 })
+          return [small.mimeType, small.width]
+        },
+        [...photo],
+      )
+      expect(recipe).toEqual(['image/webp', 64])
       const converted = cdn.requests.length
       expect(cdn.requests.filter((file) => file.includes('/dist/inspect/'))).toEqual([])
       const reader = await page.evaluate(
@@ -92,11 +103,20 @@ for (const [name, path] of Object.entries(cdns)) {
         [...raman],
       )
       expect(reader).toBe('purejsimage/wdf')
+      // This error comes from a file outside the bundle.
+      const refused = await page.evaluate(() => {
+        const { api } = window as unknown as { api: typeof import('purejsimage/browser') }
+        return api
+          .convert(new Blob(['text']), { format: 'webp' })
+          .then(() => 'converted')
+          .catch((error: unknown) => error instanceof api.ImageError)
+      })
+      expect(refused).toBe(true)
       expect(cdn.requests.some((file) => file.endsWith('/dist/inspect/index.js'))).toBe(true)
       expect(errors).toEqual([])
       test.info().annotations.push({
         type: 'requests',
-        description: `${loaded} to load, ${converted - loaded} to convert, ${cdn.requests.length - converted} to inspect`,
+        description: `${loaded} to load, ${changed - loaded} to resize, ${converted - changed} more for convert, ${cdn.requests.length - converted} to inspect`,
       })
     } finally {
       cdn.close()
@@ -114,7 +134,8 @@ test('the page in the convert guide works from a CDN', async ({ page }) => {
     await page.goto(cdn.page)
     await expect.poll(() => cdn.requests.length).toBeGreaterThan(1)
     await page.waitForFunction(() => document.querySelector('input')?.onchange != null)
-    await page.locator('input').setInputFiles(photoPath)
+    // convert never enlarges, so this photo must be wider than the 480 pixels in the guide.
+    await page.locator('input').setInputFiles('docs-astro/public/assets/readme/hubble-galaxy.jpg')
     await expect(page.locator('img')).toHaveJSProperty('naturalWidth', 480)
   } finally {
     cdn.close()

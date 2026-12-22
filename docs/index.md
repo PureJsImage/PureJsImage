@@ -29,7 +29,13 @@ From `purejsimage/inspect`. See [inspect.md](inspect.md).
 
 ## Convert
 
-Chained after `images.open(file)`. See [convert.md](convert.md).
+From `purejsimage`. See [convert.md](convert.md).
+
+- convert(file, recipe): New size, format or byte limit. Recipe: format accept width height fit maxPixels region frame background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
+- convertMany(file, recipes): Several files from one decode.
+- explainConvert(file, recipe): Size, losses and memory without decoding.
+
+Other steps, chained after `createImageLibrary(codecs).open(file)`:
 
 - autoOrient(): Apply the EXIF rotation.
 - resize(width height fit position kernel background withoutEnlargement): Change the size.
@@ -53,19 +59,19 @@ Chained after `images.open(file)`. See [convert.md](convert.md).
 
 Codecs in `purejsimage/codecs/NAME`.
 
-- jpeg: read write. JPEG
-- png: read write. PNG
-- webp: read write. WebP
-- bmp: read write. BMP
-- tiff: read write. TIFF
-- gif: read write. GIF
-- ico: read write. ICO
+- jpeg: read write
+- png: read write
+- webp: read write
+- bmp: read write
+- tiff: read write
+- gif: read write
+- ico: read write
 - jpeg2000: read. JPEG 2000 / JP2
-- avif: read write. AVIF
+- avif: read write
 - experimental/heic: read. HEIF / HEIC (experimental). Opt-in only. The MIT license grants no patent rights for HEVC.
 - jpegxl: read write. JPEG XL
 - hdr: read write. Radiance HDR / RGBE
-- qoi: read write. QOI
+- qoi: read write
 - netpbm: read write. Netpbm and PFM
 - tga: read write. TGA / TARGA
 
