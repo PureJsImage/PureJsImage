@@ -1,0 +1,123 @@
+scripts/program-checks/combine.py
+  s_2e5ebeda0985de::t_8fb40cb04e7bf3 15-16,18-19,22,46-53,88,90,96-120,123,125,134,139-145
+scripts/program-checks/shapes.py
+  s_2e5ebeda0985de::t_abe9ccaa18eb08 3,18,47-100,107-112,114-120,153-193,197
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_9bc6ce3d885652 5
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_c0415a8dbc7fae 58-59,62
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_5e3342f9d4b0e6 19,21-23,25,29,32,35,38-60,137-139,142-145,176,180-187,239
+src/blocks/connect.ts
+  s_2e5ebeda0985de::t_0cb1142b9e263b 79
+src/blocks/fillHoles/block.ts
+  s_2e5ebeda0985de::t_28fd32c5aff4cf 1-20
+src/blocks/fillHoles/kernel.ts
+  s_2e5ebeda0985de::t_eff4d3d3e47591 1-92
+src/blocks/keep/block.ts
+  s_2e5ebeda0985de::t_045b82096a8c8a 1-26
+src/blocks/keep/kernel.ts
+  s_2e5ebeda0985de::t_852dc8694c8aa0 1-109
+src/blocks/mask/block.ts
+  s_2e5ebeda0985de::t_e9ab27e8df4fdf 1-18
+src/blocks/mask/kernel.ts
+  s_2e5ebeda0985de::t_40d6f22a09adde 1-126
+src/blocks/match/block.ts
+  s_2e5ebeda0985de::t_783ff867a80f4c 1-17
+src/blocks/match/kernel.ts
+  s_2e5ebeda0985de::t_6d06d9bed27fdb 1-279
+src/blocks/morphology/block.ts
+  s_2e5ebeda0985de::t_d6b1568e68d5e8 1-37
+src/blocks/morphology/kernel.ts
+  s_2e5ebeda0985de::t_70326d853ec757 1-123
+src/blocks/nested.ts
+  s_2e5ebeda0985de::t_b440f4bdf34d25 19-28,57-58,60-61,65-68,70,80
+src/blocks/other.ts
+  s_2e5ebeda0985de::t_4a134827b1f603 15-18
+src/blocks/outline/kernel.ts
+  s_2e5ebeda0985de::t_c4e196465e0ce2 76-89
+src/blocks/photo.ts
+  s_2e5ebeda0985de::t_adae5d3d3876e4 1-76
+src/blocks/pieces.ts
+  s_2e5ebeda0985de::t_d424cfa6296091 2,13-30
+src/blocks/project/block.ts
+  s_2e5ebeda0985de::t_af90dab9679808 1-17
+src/blocks/project/kernel.ts
+  s_2e5ebeda0985de::t_e63108f55e76d0 1-205
+src/blocks/shared/align.ts
+  s_2e5ebeda0985de::t_61e084c4da5b43 14-15,17-19,50,52,54,56,61,66-67
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_9f21dc5c255cbc 28-29
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_cdd37a9f35a738 38-65,70,72-73,76,135
+src/blocks/split/block.ts
+  s_2e5ebeda0985de::t_4f5ae5cee127fb 1-26
+src/blocks/split/kernel.ts
+  s_2e5ebeda0985de::t_493a8e75e72324 1-405
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_47c3e08b97aca3 80-81
+src/blocks/subtractBackground/block.ts
+  s_2e5ebeda0985de::t_085aebca6b2eeb 1-48
+src/blocks/subtractBackground/kernel.ts
+  s_2e5ebeda0985de::t_047841e8cedd89 1-381
+tests/blocks-second-image.test.ts
+  s_2e5ebeda0985de::t_72261bc157f33e 3-10,16-48,128-340
+tests/blocks-shapes.test.ts
+  s_2e5ebeda0985de::t_3a7300cb59b09a 3,122-386
+tests/fixtures/program-checks/fill-holes-hela-z.check.json
+  s_2e5ebeda0985de::t_4f358c66d7c659 1-52
+tests/fixtures/program-checks/fill-holes-levels.check.json
+  s_2e5ebeda0985de::t_44a9ff7811ef92 1-102
+tests/fixtures/program-checks/keep-levels.check.json
+  s_2e5ebeda0985de::t_7651d8f4f5f537 1-123
+tests/fixtures/program-checks/morphology-hela-z.check.json
+  s_2e5ebeda0985de::t_f885497c1adbe0 1-55
+tests/fixtures/program-checks/morphology-levels.check.json
+  s_2e5ebeda0985de::t_dfc0e8a2b10b02 1-117
+tests/fixtures/program-checks/planes.check.json
+  s_2e5ebeda0985de::t_5599c65f1e5d6a 1-126
+tests/fixtures/program-checks/second-colors.check.json
+  s_2e5ebeda0985de::t_282e86dd503525 14-50
+tests/fixtures/program-checks/second-grid.check.json
+  s_2e5ebeda0985de::t_90882733199d95 1-178
+tests/fixtures/program-checks/second-holes.check.json
+  s_2e5ebeda0985de::t_59c313a2960304 14-50
+tests/fixtures/program-checks/split-hela-z.check.json
+  s_2e5ebeda0985de::t_424d24ba147b0e 1-39
+tests/fixtures/program-checks/split-levels.check.json
+  s_2e5ebeda0985de::t_f3139e35ce41f4 1-69
+tests/fixtures/program-checks/subtract-background-hela-z.check.json
+  s_2e5ebeda0985de::t_5579d33222e843 1-52
+tests/fixtures/program-checks/subtract-background-holes.check.json
+  s_2e5ebeda0985de::t_5d07c60d82db58 1-89
+tests/fixtures/program-checks/subtract-background-levels.check.json
+  s_2e5ebeda0985de::t_28f9b4e974b1fa 1-89
+tests/fixtures/program-checks/subtract-background-m51-f814w.check.json
+  s_2e5ebeda0985de::t_16963d02dfcee0 1-52
+tests/fixtures/program-checks/two-dates.check.json
+  s_2e5ebeda0985de::t_939177dae64d55 14-60
+tests/image-engine.test.ts
+  s_2e5ebeda0985de::t_fde75d72d7a605 142-144
+tests/second-image.test.ts
+  s_2e5ebeda0985de::t_c90b9922676d2e 164-168,194-200,220-254
+tests/support/programs/programs-engine.ts
+  s_2e5ebeda0985de::t_91c0b4f21b677c 90-91
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_4f2218169c6892 201-202,402-408,418,585-586
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a3802ad726581f66fca7d38f6aa4199b76818e34",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
