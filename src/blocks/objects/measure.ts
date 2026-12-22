@@ -2,7 +2,7 @@ import type { EngineValue, Tile } from '../../engine/types.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
 import { Runs } from '../shared/runs.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
-import { type Context, derived, given, ownValue, type Step } from '../step.ts'
+import { type Advice, type Context, derived, given, ownValue, type Step } from '../step.ts'
 import { Table } from '../table.ts'
 
 /** The samples of another image inside each object. */
@@ -70,7 +70,7 @@ export function measure(
   shapes: EngineValue<Table>,
   other: Step,
 ) {
-  const { step, image, channel, missing, component } = measured(other, {}, context)
+  const { image, channel, missing, component } = measured(other, {}, context)
   const reading: Reading = { channel, missing }
   const brightness = ownValue(context, {
     key: `${key}:brightness`,
@@ -114,5 +114,15 @@ export function measure(
       axes,
     )
   })
-  return { table, notes: [...step.notes.slice(other.notes.length), ...digitsNote(image, context)] }
+  const { step, block } = context
+  const advice: Advice[] =
+    other.image.kind === 'color'
+      ? [
+          {
+            kind: 'gray',
+            text: `Step ${step} (${block}) measured the colors of "measure" as gray. Use component on that image for red, green or blue.`,
+          },
+        ]
+      : []
+  return { table, notes: digitsNote(image, context), advice }
 }
