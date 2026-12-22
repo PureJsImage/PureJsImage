@@ -98,7 +98,7 @@ export interface Step {
 
 /** A `CHECK` line of the report. */
 export interface Advice {
-  readonly kind: 'empty' | 'small' | 'large' | 'marked' | 'clipped' | 'gray' | 'missing'
+  readonly kind: 'plane' | 'empty' | 'small' | 'large' | 'marked' | 'clipped' | 'gray' | 'missing'
   readonly text: string
 }
 

@@ -426,6 +426,12 @@ async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  const open = request.fixedIndices.flatMap(({ axisId }, i) => {
+    const key = selection.fixed[i]?.axis ?? axisId
+    const { length } = axis(axisId)
+    return length > 1 && selection.defaults.includes(key) ? [{ key, length }] : []
+  })
+  if (open.length) step = { ...step, advice: [planeAdvice(open)] }
   if (all !== undefined) {
     const index = selection.fixed.findIndex((item) => item.axis === all)
     const axisId = request.fixedIndices[index]?.axisId
@@ -453,6 +459,12 @@ async function nativeSource(
     async close() {},
   }
 }
+
+/** Said when a file holds more images than the one that is used, and nobody chose it. */
+const planeAdvice = (axes: readonly { readonly key: string; readonly length: number }[]) => ({
+  kind: 'plane' as const,
+  text: `The file has ${axes.map(({ key, length }) => `${length} positions along ${key}`).join(' and ')}, and none was chosen. This is position 0. Choose one with "at", such as { "${axes[0]?.key}": 1 }.`,
+})
 
 const photoComponents = (channels: number): Component[] =>
   (channels === 1 ? (['intensity'] as const) : (['red', 'green', 'blue', 'alpha'] as const))
@@ -589,8 +601,21 @@ async function photoSource(
     },
     kind,
   )
+  const { frames = 1 } = photo.metadata
+  const first: Step =
+    frames > 1 && select.frame === undefined
+      ? {
+          ...read,
+          advice: [
+            {
+              kind: 'plane',
+              text: `The file has ${frames} frames, and none was chosen. This is frame 0. Choose one with "frame".`,
+            },
+          ],
+        }
+      : read
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
-  const stored = kind === 'mask' || kind === 'labels' ? read : { ...read, smaller }
+  const stored = kind === 'mask' || kind === 'labels' ? first : { ...first, smaller }
   const turned = forward && (swap || flipY)
   return {
     turned,
