@@ -1,0 +1,49 @@
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_a2388536d9b168 302,310
+src/blocks/entry.ts
+  s_2e5ebeda0985de::t_73352b69b8f3c0 48
+src/blocks/options.ts
+  s_2e5ebeda0985de::t_fdc3a71abbe8cd 17-21
+src/blocks/other.ts
+  s_2e5ebeda0985de::t_82e4d7702ca563 13-22,67,109,121-124
+src/blocks/photo-source.ts
+  s_2e5ebeda0985de::t_a0e39fdea8fa94 1,15,40-44,48-52,56-99,135,137-140,157-158,162-163,204,224,227,258-262,290,295
+src/blocks/photo.ts
+  s_2e5ebeda0985de::t_d379ba4da88a2d 2-3,11-12,17-62,66,76,78,93
+src/blocks/smaller-photo.ts
+  s_2e5ebeda0985de::t_6f7fcc63a2eeb2 2,30-39
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_03356b9a441047 34-35,40
+src/codecs/jpeg2000-codestream.ts
+  s_2e5ebeda0985de::t_9cede5d3bd8513 10,60,64
+src/codecs/jpeg2000-decode.ts
+  s_2e5ebeda0985de::t_c53c2af705d589 6-11,20,225-226,235,238,254,256,266,276-278,287,332,350-354,358-360,374,383,386,401,415,424,433,442,444-455,467,476,478-481,488-505,522-523,595,605-613
+src/codecs/jpeg2000-metadata.ts
+  s_2e5ebeda0985de::t_7db10d15e4bfec 897,899-900,905-915,941-944,946,948-949,952-974
+src/codecs/jpeg2000.ts
+  s_2e5ebeda0985de::t_697cf3135f2ae0 19-21
+src/codecs/netpbm.ts
+  s_2e5ebeda0985de::t_4ab8851a9c3dc0 334-336
+src/convert/photo.ts
+  s_2e5ebeda0985de::t_e1526a0c3f094b 158-163,166,174-176
+src/scientific/image-codec-reader.ts
+  s_2e5ebeda0985de::t_1852ffd2c3aedd 8-13,75-85,100,109-110,129-130,132-133
+src/scientific/readers/jp2.ts
+  s_2e5ebeda0985de::t_cccc36996fd1e2 7,15,22-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2216114294e1e5975beb8311a9c55529174c5e27",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
