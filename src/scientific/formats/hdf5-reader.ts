@@ -36,6 +36,7 @@ export const imageDataset = (
   volume = false,
   meaning: ReturnType<typeof storedUnit> = {},
   missing: ReturnType<typeof storedMissing> = {},
+  place?: Awaited<ReturnType<typeof imsPlaces>>,
 ) => {
   const base = levels[0]
   if (!base) throw invalidInput('Missing HDF5 base level')
@@ -48,6 +49,7 @@ export const imageDataset = (
     kind: volume ? ('space' as const) : ('index' as const),
     length,
     coordinates: { type: 'index' as const },
+    ...place?.(length, index),
   }))
   const paths = levels.map(({ object }) => object.path)
   const descriptor = normalizeScientificDatasetDescriptor({
@@ -98,16 +100,37 @@ export const attributeMap = async (
   options: AbortOptions,
 ) => new Map((await file.attributes(path, names, options))?.map((a) => [a.name, a]))
 
-// Imaris stores some numeric attributes as arrays of one-byte ASCII strings.
+// Imaris stores some attributes as arrays of one-byte ASCII strings.
+const imsText = (attr: Hdf5Attribute) =>
+  attr.datatype.kind === 'fixed-string' && attr.datatype.byteLength === 1
+    ? new TextDecoder().decode(attr.data).replace(/\0+$/, '')
+    : hdf5StringAttributeValue(attr)
 const imsLength = (attr: Hdf5Attribute | undefined, max: number) => {
   if (!attr) return max
-  const text =
-    attr.datatype.kind === 'fixed-string' && attr.datatype.byteLength === 1
-      ? new TextDecoder().decode(attr.data).replace(/\0+$/, '')
-      : hdf5StringAttributeValue(attr)
-  const n = Number(text)
+  const n = Number(imsText(attr))
   if (!Number.isSafeInteger(n) || n < 1 || n > max) throw invalidInput('Invalid Imaris image size')
   return n
+}
+
+/** The extents of an Imaris image reach from the outer edge of its first sample to its last one. */
+const imsPlaces = async (file: Hdf5File, options: AbortOptions) => {
+  const names = ['ExtMin2', 'ExtMax2', 'ExtMin1', 'ExtMax1', 'ExtMin0', 'ExtMax0']
+  const attrs = await attributeMap(file, '/DataSetInfo/Image', [...names, 'Unit'], options)
+  const extents = names.map((name) => {
+    const attr = attrs.get(name)
+    return attr && imsText(attr).trim() ? Number(imsText(attr)) : Number.NaN
+  })
+  const unit = attrs.get('Unit')
+  const stored = unit ? imsText(unit).trim() : ''
+  // Imaris works in micrometers and often leaves the unit empty.
+  const name = stored === '' || stored === 'um' ? 'µm' : stored
+  return (length: number, index: number) => {
+    const start = extents[2 * index] ?? Number.NaN
+    const step = ((extents[2 * index + 1] ?? Number.NaN) - start) / length
+    return step > 0 && Number.isFinite(step)
+      ? { unit: name, coordinates: { type: 'linear' as const, origin: start + step / 2, step } }
+      : undefined
+  }
 }
 
 export const hdf5NumericArrays = async (
@@ -284,6 +307,7 @@ export const hdf5NumericArrays = async (
       )
     }
   }
+  const place = pyramids.size ? await imsPlaces(file, options) : undefined
   for (const [id, map] of pyramids) {
     const levels: Level[] = []
     for (let i = 0; i < map.size; i++) {
@@ -291,7 +315,7 @@ export const hdf5NumericArrays = async (
       if (!level) throw invalidInput('Missing Imaris resolution level')
       levels.push(level)
     }
-    entries.push(imageDataset(file, id, levels, {}, true))
+    entries.push(imageDataset(file, id, levels, {}, true, {}, {}, place))
   }
   return entries.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }

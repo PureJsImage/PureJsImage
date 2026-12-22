@@ -1338,7 +1338,7 @@
     },
     {
       "id": "purejsimage/ims",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Imaris IMS",
       "packageExport": "purejsimage/scientific/readers/ims",
       "extensions": ["ims"],
@@ -1347,7 +1347,10 @@
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
       "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/pyramid.ims"]
+      "fixtures": [
+        "tests/fixtures/scientific-containers/pyramid.ims",
+        "tests/fixtures/scientific-containers/placed.ims"
+      ]
     },
     {
       "id": "purejsimage/lif",

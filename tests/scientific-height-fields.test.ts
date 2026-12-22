@@ -148,6 +148,16 @@ describe('scientific height fields', () => {
     await doc.close?.()
   })
 
+  it('reports the lateral resolution of a DATX surface as its pixel size', async () => {
+    const data = instrumentFile('surface-placed.datx')
+    const doc = await datxReader.open(resource('surface-placed.datx', data))
+    expect(doc.datasets[0]?.descriptor.axes).toMatchObject([
+      { id: 'y', length: 2, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 2.5e-6 } },
+      { id: 'x', length: 3, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 2.5e-6 } },
+    ])
+    expect(doc.datasets[0]?.descriptor.components[0]?.unit).toBe('nm')
+    await doc.close?.()
+  })
   it('reads the Unit attribute on a DATX surface', async () => {
     const data = Uint8Array.from(instrumentFile('surface.datx'))
     const v = new DataView(data.buffer)

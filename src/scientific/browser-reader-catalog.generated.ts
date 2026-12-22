@@ -703,7 +703,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ims",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Imaris IMS",
     "packageExport": "purejsimage/scientific/readers/ims",
     "extensions": [
@@ -719,7 +719,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "pyramid"
     ],
     "directRangeReads": true,
-    "boundary": "Read Imaris HDF5 DataSet pyramids with one Z/Y/X dataset per time point and channel. ImageSize attributes exclude storage padding. Requires consecutive levels with matching scalar types."
+    "boundary": "Read Imaris HDF5 DataSet pyramids with one Z/Y/X dataset per time point and channel. ImageSize attributes exclude storage padding. ExtMin and ExtMax give the pixel size and position, in µm unless Unit says otherwise. Requires consecutive levels with matching scalar types."
   },
   {
     "id": "purejsimage/lif",
@@ -2658,7 +2658,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "surface"
     ],
     "directRangeReads": true,
-    "boundary": "Read a single double precision Zygo DATX surface in /Data/Surface. Return stored values, including any invalid-value sentinel, with indexed axes. No unit conversion or mask."
+    "boundary": "Read a single double precision Zygo DATX surface in /Data/Surface. Return stored heights in the unit of the file. The No Data value marks heights that were not measured. Lateral Resolution gives the pixel size in meters."
   },
   {
     "id": "purejsimage/lext",

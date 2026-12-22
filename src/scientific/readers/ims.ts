@@ -4,5 +4,6 @@ export const imsReader = createHdf5ContainerReader(
   'Imaris IMS',
   ['ims'],
   ['application/x-imaris'],
+  '1.1.0',
 )
 export const imsReaderDescriptor = imsReader.descriptor

@@ -96,12 +96,12 @@ All notable changes to PureJsImage are documented in this file.
   use. Version 0.28.0 wrote them big-endian. NumPy reads both to the same values.
 - These readers have a new `version`, because they give other samples, components, coordinates,
   no-data values, units or another place than 0.28.0 for some files. Version 1.1.0: Aperio, CZI,
-  DATX, DICOM, Digital Surf, DM3 and DM4, ENVI, FITS, FLIR, FRT, Hamamatsu IMG, HDF5, Igor, ISIS3,
-  JPEG, MIRAX, NanoScope, NDPI, NetCDF-4, NID, NRRD, ODIM, OPD, PDS3, PDS4, Philips, SCN, Velox EMD
-  and Ventana, and the geographic readers for BAG, EHdr, ENVI, GeoTIFF, NetCDF, NetCDF-4, NITF,
-  PCIDSK, RMF, SRTM HGT, USGS DEM and world files. Version 1.2.0: JP2, OME-TIFF, OME-Zarr
-  and TIFF. Results that you stored under the old version do not match
-  these datasets. Code that passes `readerVersion` for them needs the new number.
+  DATX, DICOM, Digital Surf, DM3 and DM4, ENVI, FITS, FLIR, FRT, Hamamatsu IMG, HDF5, Igor, Imaris,
+  ISIS3, JPEG, MIRAX, NanoScope, NDPI, NetCDF-4, NID, NRRD, ODIM, OPD, PDS3, PDS4, Philips, SCN,
+  Velox EMD and Ventana, and the geographic readers for BAG, EHdr, ENVI, GeoTIFF, NetCDF, NetCDF-4,
+  NITF, PCIDSK, RMF, SRTM HGT, USGS DEM and world files. Version 1.2.0: JP2, OME-TIFF, OME-Zarr and
+  TIFF. Results that you stored under the old version do not match these datasets. Code that passes
+  `readerVersion` for them needs the new number.
 - The package has a shorter README and `package.json`. The longer README sections are now
   pages in [docs](docs/README.md). The import paths of 0.28.0 are the same.
 
@@ -159,6 +159,8 @@ All notable changes to PureJsImage are documented in this file.
 - Report the map position and no-data value of a GeoTIFF with long text tags, such as MODIS
   files from GDAL. The text no longer uses up the metadata budget.
 - Report the pixel size and Z spacing of CZI files.
+- Report the pixel size, Z spacing and position of Imaris files, and the pixel size of Zygo DATX
+  height maps.
 - Refuse to read N5, Neuroglancer or Zarr metadata that was opened without its chunks. The
   result was an image of zeros. An unwritten chunk of a Zarr store keeps its fill value.
 - Open BSB, HFA, NetCDF, NITF and RMF files without a map grid by pixel index. `inspect` said

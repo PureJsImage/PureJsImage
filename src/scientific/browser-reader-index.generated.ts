@@ -39,7 +39,7 @@ purejsimage/nifti 1.0.0 nii,gz application/x-nifti
 purejsimage/dicom 1.1.0 dcm,dicom application/dicom
 purejsimage/hdf5 1.1.0 h5,hdf5,hdf,he5 application/x-hdf5,application/x-hdf
 purejsimage/npz 1.0.0 npz application/x-npz
-purejsimage/ims 1.0.0 ims application/x-imaris
+purejsimage/ims 1.1.0 ims application/x-imaris
 purejsimage/lif 1.0.0 lif application/x-leica-lif
 purejsimage/nd2 1.0.0 nd2 application/x-nd2
 purejsimage/czi 1.1.0 czi application/x-czi

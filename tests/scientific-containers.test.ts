@@ -137,6 +137,16 @@ describe('numeric container readers', () => {
       await read(imsReader, 'pyramid.ims', 'TimePoint 0/Channel 0', ['x', 'y'], { z: 0 }, 1),
     ).toEqual([91, 92])
   })
+  it('places Imaris samples between the outer edges of the image', async () => {
+    const doc = await imsReader.open(context('placed.ims'))
+    expect(doc.datasets[0]?.descriptor.axes).toMatchObject([
+      // The file has no extent for z.
+      { id: 'z', length: 1, coordinates: { type: 'index' } },
+      { id: 'y', length: 2, unit: 'µm', coordinates: { type: 'linear', origin: -4.5, step: 1 } },
+      { id: 'x', length: 4, unit: 'µm', coordinates: { type: 'linear', origin: 10.25, step: 0.5 } },
+    ])
+    await doc.close?.()
+  })
   it('reads unscaled NetCDF-4 variables and skips dimension placeholders', async () => {
     const doc = await netcdf4Reader.open(context('climate.nc'))
     expect(doc.datasets.map((d) => d.id)).toEqual(['/temp'])
