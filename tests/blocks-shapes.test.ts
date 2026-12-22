@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
-import { npy, pixels } from './support/blocks-run.ts'
+import { drawing, npy, pixels, textOf } from './support/blocks-run.ts'
 
 const problem = (...steps: readonly unknown[]) => {
   try {
@@ -117,5 +117,38 @@ describe('median', () => {
       const tiles = await pixels(npy(across, values), steps, { options: { size: 11 } })
       expect(tiles.data).toEqual(data)
     }
+  })
+})
+
+const marks = [{ threshold: { above: 0 } }]
+
+describe('morphology', () => {
+  const change = async (text: string, operation: string, radius: number, size?: number) => {
+    const steps = [...marks, { morphology: { operation, radius } }]
+    return textOf(await pixels(drawing(text).file, steps, { options: size ? { size } : {} }))
+  }
+  it('grows with a disc and shrinks the other way round', async () => {
+    const dot = '....... ....... ....... ...#... ....... ....... .......'
+    const grown = ['.......', '...1...', '..111..', '.11111.', '..111..', '...1...', '.......']
+    expect(await change(dot, 'dilate', 2)).toEqual(grown)
+    expect(await change(dot, 'dilate', 2, 3)).toEqual(grown)
+    const square = '....... .#####. .#####. .#####. .#####. .#####. .......'
+    expect(await change(square, 'erode', 2)).toEqual([
+      '.......',
+      '.......',
+      '.......',
+      '...1...',
+      '.......',
+      '.......',
+      '.......',
+    ])
+  })
+
+  it('does not wear an object away at the edge of the image', async () => {
+    expect(await change('##.. ##.. ....', 'erode', 1)).toEqual(['1...', '....', '....'])
+    expect(await change('#### #### ####', 'erode', 5)).toEqual(['1111', '1111', '1111'])
+    // A gap at the edge closes, because nothing outside is background.
+    expect(await change('#.# #.# ###', 'close', 1)).toEqual(['111', '111', '111'])
+    expect(await change('.... .### .... ....', 'open', 1)).toEqual(['....', '....', '....', '....'])
   })
 })
