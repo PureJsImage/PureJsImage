@@ -1,0 +1,19 @@
+browser-tests/image-app.pw.ts
+  s_64fd526a2b74e9::t_e230df0ef2497a 20-22,25,200,341,455,486,502,537,561,598
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8cba81a08d153ed739c0bd7b857475d30bf61e03",
+  "prompts": {},
+  "sessions": {
+    "s_64fd526a2b74e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e46-e759-7700-95a8-8be936b2c26f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
