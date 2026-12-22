@@ -439,3 +439,38 @@ it('reads a whole slide in a browser with few reads', async () => {
     slices.mockRestore()
   }
 })
+
+it('stops before requesting another JPEG row after cancellation', async () => {
+  const jpeg = await import('../src/codecs/jpeg-baseline.ts')
+  const decode = jpeg.decodeBaselineJpeg
+  let decoded = 0
+  const spy = vi.spyOn(jpeg, 'decodeBaselineJpeg').mockImplementation(async function* (...args) {
+    for await (const block of decode(...args)) {
+      decoded++
+      yield block
+    }
+  })
+  try {
+    const doc = await ndpiReader.open(input(new MemorySource(ndpiBlocks(4, 16, () => false))))
+    const image = await doc.openDataset('image')
+    const stop = new AbortController()
+    const stream = image
+      .readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        x: 0,
+        y: 0,
+        width: 8,
+        height: 128,
+        signal: stop.signal,
+      })
+      [Symbol.asyncIterator]()
+    expect((await stream.next()).done).toBe(false)
+    expect(decoded).toBe(1)
+    stop.abort(new Error('gone'))
+    await expect(stream.next()).rejects.toThrow()
+    expect(decoded).toBe(1)
+  } finally {
+    spy.mockRestore()
+  }
+})

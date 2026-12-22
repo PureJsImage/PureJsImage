@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import type { BaselineJpeg } from '../../codecs/jpeg-baseline.ts'
+import { nextTurn } from '../../engine/turn.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type ImageLimits, validateImageDimensions, validateInputSize } from '../../limits.ts'
 import type { DecodeCounter } from '../../raster.ts'
@@ -250,6 +251,7 @@ export async function* readNdpiRestartRegion(
           strip.data = await readStrip(source, start + begin, start + end)
       }
       const entropy = await readSpans(strip.data ?? source, start, spans)
+      throwIfAborted(request.signal)
       // Renumber the markers of the intervals that now follow each other.
       for (const [i, end] of ends.entries()) {
         const interval = first + Math.floor(i / count) * columns + (i % count)
@@ -277,10 +279,17 @@ export async function* readNdpiRestartRegion(
         width: Math.min(left + patchWidth, right) - x,
         height: Math.min(top + patchHeight, bottom) - y,
       }
-      counter.tiles += ends.length
+      // Process queued worker messages before starting a tile. Yielding in
+      // the middle discards rows shared with the next screen.
+      if (request.signal) {
+        await nextTurn()
+        throwIfAborted(request.signal)
+      }
       for await (const block of decodeBaselineJpeg(patch, region)) {
         throwIfAborted(request.signal)
+        counter.tiles += count
         yield Object.freeze({ ...block, x: x + block.x, y: y + block.y, format: rgb })
+        throwIfAborted(request.signal)
       }
     }
     row = next
