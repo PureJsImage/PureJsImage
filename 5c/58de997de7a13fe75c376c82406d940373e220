@@ -1,0 +1,19 @@
+scripts/bundle-size-budgets.ts
+  s_a1afa9a192687a::t_65b35e87361c0f 130,132-133,137-139,158-160,231-233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c58de997de7a13fe75c376c82406d940373e220",
+  "prompts": {},
+  "sessions": {
+    "s_a1afa9a192687a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9ca4-7151-b84f-8b7d1b63239c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
