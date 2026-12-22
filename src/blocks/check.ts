@@ -10,6 +10,7 @@ import { blur } from './blur/block.ts'
 import { calculate } from './calculate/block.ts'
 import { compare } from './compare/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
+import { expect } from './expect/block.ts'
 import { gray } from './gray/block.ts'
 import { mask } from './mask/block.ts'
 import { match } from './match/block.ts'
@@ -37,6 +38,7 @@ export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
     match,
     project,
     compare,
+    expect,
   }),
 )
 

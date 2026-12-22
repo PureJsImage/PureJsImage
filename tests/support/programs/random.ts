@@ -393,6 +393,9 @@ const special: Readonly<
       : color
         ? 'source'
         : { steps: [{ blur: { sigma: 1.5, component: 0 } }] },
+  // The program must pass. The rules compare results, not failures.
+  rows: async () => ({ min: 0 }),
+  marked: async () => ({ min: 0, max: 100 }),
   formula: async ({ random }, { with: others }) =>
     others === undefined
       ? pick(random, ['image / 7 - 1', 'pow(abs(image), 0.5)', 'max(image, 3) * image'])
