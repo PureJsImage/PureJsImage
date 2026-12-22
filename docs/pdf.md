@@ -1,0 +1,111 @@
+# Pictures in a PDF
+
+Use `dataset` for a figure and `page` for a scan. Page 1 is the first page.
+Dataset 0 is the first picture drawn in the file. A page with text or
+drawings needs a PDF program to render it. You can still read its figures.
+
+This feature needs a version after 0.29.0.
+
+## Save one picture
+
+Save this as `picture.mjs` in a Node.js project with PureJsImage installed.
+Run `node picture.mjs scan.pdf` with a scan or a paper that contains a figure.
+The script saves the first supported scan or the first figure. Open
+`picture.png` and compare it with the page or figure the script prints.
+
+```js
+import { inspect, convert } from 'purejsimage'
+import { writeFile } from 'node:fs/promises'
+
+const file = process.argv[2]
+const report = await inspect(file)
+if (!report.pdf) throw new Error(report.message)
+const scan = report.pdf.pages.find(p => p.scan && !p.unsupported)
+if (!scan && !report.datasetCount) throw new Error(report.message)
+const choice = scan ? { page: scan.page } : { dataset: 0 }
+const { bytes } = await convert(file, { ...choice, format: 'png' })
+await writeFile('picture.png', bytes, { flag: 'wx' })
+console.log(choice)
+```
+
+For OCR, pass the saved scan to a text recognition tool. With Tesseract
+installed, run `tesseract picture.png stdout` to print the text.
+
+The CLI takes the same numbers. Choose a page or figure that the first
+command lists.
+
+```sh
+purejsimage inspect paper.pdf
+purejsimage inspect paper.pdf --page 3
+purejsimage convert paper.pdf scan.png --page 3
+purejsimage convert paper.pdf figure.png --dataset 4
+```
+
+## Read the report
+
+- `pdf.pageCount` counts all pages. Each entry in `pdf.pages` gives the
+  page number, rotation, width and height in PDF user units, and whether
+  the page has a scan, visible text or drawings. `firstDataset` and
+  `count` give its range of figures. Pass `{ page: 3 }` to inspect one page.
+- `datasetCount` counts placements. Repeated pictures count each time.
+  A mask attached to a picture stays with it. A stencil drawn separately
+  gets its own index.
+- `datasets` lists up to eight figures. `pdf.omittedDatasets` counts the
+  others. Pass `{ dataset: report.nextDataset }` to `inspect` when
+  `nextDataset` is present. All indices work for conversion.
+- Each dataset has a `pdf` field. It gives the page, source dimensions,
+  encoding, bits per component, stencil flag, mask encoding and matrix.
+  For `[a,b,c,d,e,f]`, the position of a point `(u,v)` in the unit image
+  square is `(a*u+c*v+e, b*u+d*v+f)`. The image starts at its bottom
+  left. The displayed page starts at its top left, after cropping and rotation.
+- `pdf.permissions` is the signed permission word from a protected PDF.
+  The reader checks the empty user password. For a file that needs a password,
+  open it with a PDF program and save a copy you can read. AES needs Web Crypto.
+- `pdf.rebuilt` means the reader recovered damaged cross-reference data.
+  Check the page and figure numbers before using them.
+
+## Choose the pixels
+
+`openImage(file, { page: 3 })` and `preview(file, { dataset: 4 })` accept the
+same choices. Import `preview` from `purejsimage/inspect`. In a browser pass
+a File, Blob or bytes. For direct access, import `openPdf` from
+`purejsimage/readers/pdf`. Call `await openPdf(bytes)`, then
+`await pdf.select({ page: 1 })` to get a dataset with `readPlane`.
+
+Figures give 8-bit RGB at their stored size. A scan uses a white background
+and the sharpest layer. It includes page rotation, rectangular clips, strips,
+stencils, color keys and image masks. A scan must cover at least 90% of the
+page on a 64 by 64 sampling grid. Hidden OCR text in render mode 3 is allowed.
+With no choice, a single page opens as a scan. Several pages need a choice.
+
+JPEG rounding, JPEG 2000 reconstruction, color profiles and the way a viewer
+samples image edges can change the pixel values. Keep the PDF for the original
+samples. The reader handles one-ink Type 2 tint functions. More complex
+DeviceN and Separation functions, skewed scans, preblended masks, JBIG2 and
+general page graphics need a PDF program.
+
+Inspection reads the file into memory. The default metadata budget is 64 MiB.
+The reader limits input to 256 MiB, pages to 10,000, figures to 20,000 and a
+decoded image to 24 million pixels. It can read smaller JPEG and JPEG 2000
+levels and small regions of single pictures. Other scans can need a full RGB
+page, one decoded layer and its mask. The reader caches one decoded plane
+or strip. Split large files into smaller PDFs when a limit is reached.
+
+For large scans, pass an `ImageSink` as `{ sink }` in the third argument of
+`convert`. Collecting a PNG in memory can take more than 128 MiB above
+the input file. With a sink, the result gives the file size and report
+and the sink receives the bytes as the encoder produces them.
+
+## Check a collection
+
+In a source checkout with Poppler installed, run
+`node benchmark/pdf/compare.ts < paths.txt`. Put one local file path on
+each line. The first file has index 0. The report uses indices and counts
+so it can be shared without file names or document text.
+
+The check compares every RGB channel of a figure to `pdfimages -png`.
+It counts an attached mask as part of the figure. For a scan it asks
+`pdftoppm` for the same crop and pixel dimensions. It flags a mean absolute
+channel difference above 5 on a scale of 0 to 255. This allows for differences
+in calibrated whites and fractional image edges. A mean can hide a local
+error. Check fine text and marks before using the result.
