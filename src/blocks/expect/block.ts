@@ -2,7 +2,7 @@ import { type BlockDefinition, everyKind } from '../block.ts'
 
 export const expect = {
   purpose:
-    'Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. Missing pixels do not count as marked.',
+    'Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked.',
   parameters: {
     rows: {
       type: 'span',
@@ -10,7 +10,7 @@ export const expect = {
     },
     marked: {
       type: 'span',
-      description: 'Percent of the pixels that a mask or numbered objects mark, from 0 to 100.',
+      description: 'Percent of all pixels that a mask or numbered objects mark, from 0 to 100.',
     },
   },
   optional: ['rows', 'marked'],

@@ -32,6 +32,24 @@ describe('expect', () => {
     await expect(run({ marked: { min: 90 } })).rejects.toThrow(text)
   })
 
+  it('counts missing pixels as not marked', async () => {
+    const data = await fixture('holes.tif')
+    // Every sample that is present is above 0. The numbers of a labels file can miss some too.
+    const open = { kind: 'labels' } as const
+    const source = await pixels({ data, steps: [] })
+    const { missing = [] } = source.components[0] ?? {}
+    const holds = (value: number | bigint) =>
+      !missing.includes(value) && Number.isFinite(Number(value))
+    const present = [...source.data].filter(holds)
+    const percent = Number(((100 * present.length) / source.data.length).toPrecision(4))
+    const check = { expect: { marked: { max: 0 } } }
+    const text = `${percent}% of the pixels are marked, expected at most 0%.`
+    expect(percent).toBeLessThan(99)
+    await expect(pixels({ data, open, steps: [check] })).rejects.toThrow(text)
+    const steps = [{ threshold: { above: 0 } }, check]
+    await expect(pixels({ data, steps })).rejects.toThrow(text)
+  })
+
   it('runs inside the program of a second image', async () => {
     const check = { expect: { marked: { min: 99 } } }
     await expect(

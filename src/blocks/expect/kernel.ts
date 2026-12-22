@@ -26,10 +26,12 @@ const text = ({ min, max }: Span, unit = '') =>
       ? `at least ${min.toLocaleString('en-US')}${unit}`
       : `${min.toLocaleString('en-US')} to ${max.toLocaleString('en-US')}${unit}`
 
-/** Marked pixels, and all pixels that are present. */
+/** Marked pixels of all pixels, in percent. */
 class Marked {
-  marked = 0
-  present = 0
+  readonly percent: number
+  constructor(percent: number) {
+    this.percent = percent
+  }
 }
 
 function markedPixels(context: Context, key: string, { image, components }: Step) {
@@ -40,23 +42,18 @@ function markedPixels(context: Context, key: string, { image, components }: Step
     block: 256,
     bytes: 0,
     begin() {
-      const found = new Marked()
+      let marked = 0
       const buffer = scratch()
       const reading = { channel: 0, missing: components[0]?.missing ?? [] }
       return {
         add(tile) {
           const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
-          let marked = 0
-          let missing = 0
-          for (let i = 0; i < samples.length; i++) {
-            const sample = samples[i] ?? 0
-            if (Number.isNaN(sample)) missing++
-            else if (sample) marked++
-          }
-          found.marked += marked
-          found.present += samples.length - missing
+          let found = 0
+          // NaN stands for a missing sample, and it is not marked.
+          for (let i = 0; i < samples.length; i++) if (samples[i]) found++
+          marked += found
         },
-        finish: () => found,
+        finish: () => new Marked((100 * marked) / (image.width * image.height)),
       }
     },
   })
@@ -89,8 +86,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
         )
     }
     if (marked) {
-      const { marked: count, present } = given(made.at(-1), Marked)
-      const percent = present ? (100 * count) / present : 0
+      const { percent } = given(made.at(-1), Marked)
       if (!fits(percent, marked))
         problems.push(
           `${digits(percent)}% of the pixels are marked, expected ${text(marked, '%')}.`,
