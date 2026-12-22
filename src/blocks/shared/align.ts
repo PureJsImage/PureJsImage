@@ -35,9 +35,14 @@ function common(first: number, step: number, length: number, other: number, othe
   return { shift, start, otherStart: start - whole, length: end - start }
 }
 
+/** Both hold the same rows and columns of their files, at the same scale. */
+const sameCut = ({ layout: a }: Step, { layout: b }: Step) =>
+  a.x === b.x && a.y === b.y && a.scaleX === b.scaleX && a.scaleY === b.scaleY
+
 /**
  * The same place in two images, without resampling: both are cut to the area that they share. Their
- * positions decide. Pictures without a position must have the same size.
+ * positions decide. When one of them has none, both must have the same size and the same crop, and
+ * the first image gets a note about it.
  */
 export function shared(
   context: Context,
@@ -49,10 +54,18 @@ export function shared(
   const b = other.image.place
   const match = `Put "${id}" on the grid of this image with match first, or match this image to "${id}".`
   if (a.space !== b.space) {
-    if (hasPosition(a) !== hasPosition(b))
-      throw invalidInput(
-        `Only one of the two images has a position (${hasPosition(a) ? a.space : b.space}), so they cannot be laid over each other. ${match}`,
-      )
+    if (hasPosition(a) !== hasPosition(b)) {
+      const only = `nly one of the two images has a position (${hasPosition(a) ? a.space : b.space})`
+      const equal = sizeOf(input) === sizeOf(other)
+      if (!equal || !sameCut(input, other))
+        throw invalidInput(
+          equal
+            ? `O${only}, and they hold different parts or levels of their files, so they cannot be laid over each other. Open the same region and level of both. ${match}`
+            : `O${only}, and their sizes differ: ${sizeOf(input)} and ${sizeOf(other)}. Use an image of the same size, or open the same region and level of both.`,
+        )
+      const note = `Step ${context.step} (${context.block}) joined this image and "${id}" by pixel position, because o${only} and both are ${sizeOf(input)}.`
+      return [{ ...input, notes: [...input.notes, note] }, other]
+    }
     if (hasPosition(a))
       throw invalidInput(
         `The two images use different coordinate systems or units: ${a.space} and ${b.space}. match needs the same one as well.`,

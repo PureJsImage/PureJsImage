@@ -62,18 +62,22 @@ export async function answerFrom(
   file.beginRead()
   const running = engine.run(wanted(told))
   let next = 0
+  const made = programs.map(async (item, i): Promise<Answer> => {
+    const request = requests[i]
+    if (item.status === 'rejected') throw item.reason
+    const { facts, ...program } = item.value
+    const numbers = (await running[next++]) ?? []
+    return answerOf(
+      request ?? { steps: [] },
+      { ...program, facts: told ? facts : [] },
+      numbers,
+      job,
+    )
+  })
   const answers = await Promise.allSettled(
-    programs.map(async (item, i): Promise<Answer> => {
-      const request = requests[i]
-      if (item.status === 'rejected') throw item.reason
-      const { facts, ...program } = item.value
-      const numbers = (await running[next++]) ?? []
-      return answerOf(
-        request ?? { steps: [] },
-        { ...program, facts: told ? facts : [] },
-        numbers,
-        job,
-      )
+    made.map((answer, i) => {
+      const item = programs[i]
+      return (item?.status === 'fulfilled' && item.value.held?.after(answer)) || answer
     }),
   )
   await engine.idle()

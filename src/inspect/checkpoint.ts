@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { throwIfAborted } from '../abort.ts'
 import { readBounded } from '../analysis/measurements/directory.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
-import { recordValue } from '../scientific/dataset.ts'
+import { recordValue } from '../scientific/input-values.ts'
 import { checkedEntry } from './cache-entry.ts'
 import {
   type InventoryEntry,

@@ -3,7 +3,6 @@ import { rasterSampleBytes } from '../../raster.ts'
 import type { ImageSource } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
-  readScientificSeriesFromPlane,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificMetadataObject,
@@ -12,6 +11,7 @@ import {
 import { sameStorage } from '../plane-storage.ts'
 import { createContiguousArrayDataset } from '../readers/interchange-shared.ts'
 import { indexAxis, microscopyLimits } from '../readers/microscopy-shared.ts'
+import { readScientificSeriesFromPlane } from '../series.ts'
 
 interface CameraSequence {
   readonly source: ImageSource

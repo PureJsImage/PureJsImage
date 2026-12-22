@@ -1,4 +1,4 @@
-import { type BlockDefinition, everyKind } from '../block.ts'
+import { type BlockDefinition, type BlockText, everyKind } from '../block.ts'
 import type { Block, BlockParameter } from '../definitions.ts'
 
 function exampleValue(field: BlockParameter) {
@@ -22,10 +22,9 @@ export function customDefinition(block: Block): BlockDefinition {
   if (found) return found
   // Two blocks can have the same name, and their pixels must never be mixed up.
   const id = ++count
-  const { name, purpose, parameters } = block
+  const { name, parameters } = block
   const values = Object.entries(parameters).map(([key, field]) => [key, exampleValue(field)])
   const definition: BlockDefinition = {
-    purpose,
     parameters,
     accepts: everyKind,
     gives: 'numbers',
@@ -36,3 +35,5 @@ export function customDefinition(block: Block): BlockDefinition {
   known.set(block, definition)
   return definition
 }
+
+export const customText = ({ purpose }: Block): BlockText => ({ purpose, parameters: {} })

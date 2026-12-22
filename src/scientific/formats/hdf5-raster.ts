@@ -5,7 +5,6 @@ import {
   type NormalizedScientificDatasetDescriptor,
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
   type ScientificPlaneStorage,
@@ -15,6 +14,7 @@ import {
   type ScientificStoragePlane,
 } from '../dataset.ts'
 import { storageCounter } from '../plane-storage.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import type { Hdf5Datatype } from './hdf5-dataset.ts'
 import type { Hdf5File } from './hdf5-file.ts'
 
