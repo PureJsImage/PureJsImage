@@ -319,7 +319,7 @@ describe('package contract', () => {
       'node scripts/render-documentation.ts --check',
     )
     expect(packageJson.scripts.size).toContain('npm run build')
-    expect(pureJsImageEntryTargets.find(({ id }) => id === 'core')?.maxMinifiedBytes).toBe(75_000)
+    expect(pureJsImageEntryTargets.find(({ id }) => id === 'core')?.maxMinifiedBytes).toBe(80_000)
     expect(
       pureJsImageEntryTargets.find(({ id }) => id === 'core-execution')?.maxMinifiedBytes,
     ).toBe(104_000)

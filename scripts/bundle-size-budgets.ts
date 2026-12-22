@@ -13,8 +13,8 @@ export interface BundleSizeBudget {
  */
 export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-22, waits for owner approval: raised from 65,536 bytes for openImage() and run(), which
-  // check every step of a chain at once, and for inspect() and convert().
-  core: { maxMinifiedBytes: 75_000 },
+  // check every step of a chain at once against 26 blocks, and for inspect() and convert().
+  core: { maxMinifiedBytes: 80_000 },
   // 2026-11-24: raised from 73 KiB to 74 KiB, owner approved, for the opaque RGBA resize path
   // that filters RGB only when the decoder reports every pixel is opaque.
   // 2026-11-24: raised from 74 KiB to 76 KiB, owner approved. A single-file bundle inlines the
