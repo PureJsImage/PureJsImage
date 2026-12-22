@@ -1,0 +1,33 @@
+docs-astro/src/data/docs/start.ts
+  s_2e5ebeda0985de::t_7421889ec769cf 1-457
+docs-astro/src/data/docs/catalog.ts
+  s_2e5ebeda0985de::t_2be927bf6bc513 15,29,52,93,109,111-113
+docs-astro/src/data/docs/overview.ts
+  s_2e5ebeda0985de::t_517859d30b3487 43-45
+docs-astro/src/data/docs/workflows.ts
+  s_2e5ebeda0985de::t_c4c82f38d7a89c 100,102,104-135,138-139,146
+docs-astro/src/data/llms-full.txt
+  s_2e5ebeda0985de::t_41c2b1438af841 21-67
+docs-astro/src/pages/api.astro
+  s_2e5ebeda0985de::t_447142b042b972 132,137-148
+docs-astro/src/pages/docs/blocks.md.ts
+  s_2e5ebeda0985de::t_eaa39d2bbeb2ee 1-10
+scripts/check-docs-examples.ts
+  s_2e5ebeda0985de::t_36c52054e421b3 133,162-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ca977336ce802892bc577a252e35691e73b71b40",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
