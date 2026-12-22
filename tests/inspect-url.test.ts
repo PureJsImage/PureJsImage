@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
+import { open } from '../src/blocks/index.ts'
 import * as portable from '../src/inspect/index.ts'
 import * as node from '../src/inspect/node.ts'
 import { encodeFits } from '../src/scientific/formats/fits-writer.ts'
@@ -118,6 +119,14 @@ for (const api of [node, portable]) {
     }
   })
 }
+
+it('keeps the address of a chain when the URL object changes', async () => {
+  const input = url('/map.gsf')
+  const chain = await open(input)
+  input.pathname = '/grid.asc'
+  expect(await chain.pixels()).toMatchObject({ width: 512, height: 256 })
+  expect(requests.map(({ path }) => path)).not.toContain('/grid.asc')
+})
 
 it('explains how to pass a URL without echoing or fetching a Node path string', async () => {
   for (const path of [

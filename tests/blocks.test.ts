@@ -393,6 +393,19 @@ describe('changes to objects outside a chain', () => {
     expect(await results()).toEqual(before)
   })
 
+  it('keeps the name and input of each companion', async () => {
+    const header = new TextEncoder().encode(
+      'ENVI\nsamples = 2\nlines = 1\nbands = 1\nheader offset = 0\nfile type = ENVI Standard\ndata type = 1\ninterleave = bsq\nbyte order = 0\n',
+    )
+    const entry = { name: 'map.dat', input: Uint8Array.of(3, 5) }
+    const file = new File([entry.input], 'map.dat')
+    const chains = await Promise.all(
+      [entry, file].map((item) => open(header, { name: 'map.hdr', companions: [item] })),
+    )
+    Object.assign(entry, { name: 'other.dat', input: Uint8Array.of(9, 9) })
+    for (const chain of chains) expect((await chain.pixels()).data).toEqual(Uint8Array.of(3, 5))
+  })
+
   it('checks steps by its own rules after a description or definition is changed', async () => {
     const image = await open(data())
     const [first] = describeBlocks()

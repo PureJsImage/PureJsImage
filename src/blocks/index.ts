@@ -10,7 +10,7 @@ import {
 
 export * from './public.ts'
 
-const entry = createEntry<ImageInput | URL>(
+const entry = createEntry<ImageInput>(
   inspectionInput,
   async () => (await import('../browser-platform.ts')).browserPlatform,
 )

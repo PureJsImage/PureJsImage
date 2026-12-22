@@ -214,40 +214,49 @@ export class Chain {
 
 /** Build `open` and `run` for one platform. */
 export function createEntry<Source>(
-  resolve: (input: Source, options: SelectionOptions) => ReturnType<Input['resolve']>,
+  resolve: (input: Source | URL, options: SelectionOptions) => ReturnType<Input['resolve']>,
   platform: Input['platform'],
 ) {
   async function start(
-    source: Source,
+    input: Source | URL,
     options: SelectionOptions,
     blocks: ReadonlyMap<string, Block>,
     steps: readonly OperationJsonObject[],
   ) {
     // Later results open the input again, so changes to the caller's objects must not reach them.
+    // The image data itself is shared, not copied.
+    const source = input instanceof URL ? new URL(input.href) : input
     const { axes, at, region, companions, limits } = options
     const select: SelectionOptions = {
       ...options,
       ...(axes && { axes: [...axes] }),
       ...(at && { at: { ...at } }),
       ...(region && { region: { ...region } }),
-      ...(companions && { companions: 'resolve' in companions ? companions : [...companions] }),
+      ...(companions && {
+        companions:
+          'resolve' in companions
+            ? companions
+            : companions.map((file) =>
+                'input' in file ? { name: file.name, input: file.input } : file,
+              ),
+      }),
       ...(limits && { limits: { ...limits } }),
     }
-    const input: Input = { select, platform, resolve: (options) => resolve(source, options) }
+    const opener: Input = { select, platform, resolve: (options) => resolve(source, options) }
     // Build the chain first, so a wrong program fails before the input is opened.
-    const chain = new Chain(input, blocks, steps)
+    const chain = new Chain(opener, blocks, steps)
     const { checkInput } = await import('./engine.ts')
-    await checkInput(input)
+    await checkInput(opener)
     return chain
   }
 
   return {
-    async open(source: Source, options: OpenOptions = {}): Promise<Chain> {
+    async open(source: Source | URL, options: OpenOptions = {}): Promise<Chain> {
       checkKeys(options, [...savedKeys, 'name', 'companions', 'limits', 'signal'], 'open field')
       return start(source, options, new Map(), [])
     },
 
-    async run(source: Source, program: Program, options: RunOptions = {}): Promise<Chain> {
+    async run(source: Source | URL, program: Program, options: RunOptions = {}): Promise<Chain> {
       checkKeys(options, ['blocks', 'name', 'companions', 'limits', 'signal'], 'run option')
       if (typeof program !== 'object' || program === null)
         throw invalidInput('Pass a program object. Parse JSON text first.')
