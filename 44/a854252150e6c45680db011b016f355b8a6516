@@ -1,0 +1,37 @@
+src/inspect/sampling.ts
+  s_2e5ebeda0985de::t_dfd669dae43bca 2-6,75-81,83,86,115-151
+src/scientific/dataset.ts
+  s_2e5ebeda0985de::t_8693380d0baf89 261,276
+src/scientific/readers/asdf.ts
+  s_2e5ebeda0985de::t_d02e2a96f75f0f 108
+src/scientific/readers/ebsd-text.ts
+  s_2e5ebeda0985de::t_c9a1516b0edc19 388
+src/scientific/readers/interchange-shared.ts
+  s_2e5ebeda0985de::t_b8075d6a553f1d 8,52-53,197-210,303-315,337,342,388-408
+src/scientific/readers/mat5.ts
+  s_2e5ebeda0985de::t_a58a12454ca17e 70,75-76
+src/scientific/readers/npy.ts
+  s_2e5ebeda0985de::t_679cbca2abfd90 278
+tests/large-array-files.test.ts
+  s_2e5ebeda0985de::t_9a9964bcd0ebaf 2,76-77,82,156-157,180-196
+tests/plane-storage.test.ts
+  s_2e5ebeda0985de::t_3eb9928ac209b8 130-135
+tests/scientific-interchange-formats.test.ts
+  s_2e5ebeda0985de::t_cde1357c2fc7b1 19,251-296
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "44a854252150e6c45680db011b016f355b8a6516",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
