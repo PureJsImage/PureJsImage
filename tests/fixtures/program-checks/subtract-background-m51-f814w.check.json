@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "galaxy-bent-twice",
-      "rules": "programs",
       "open": {},
       "steps": [{ "subtractBackground": { "surface": 3 } }],
       "expect": {

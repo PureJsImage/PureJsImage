@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "spots",
-      "rules": "programs",
       "open": {},
       "steps": [{ "threshold": { "above": 1100 } }, { "split": {} }, { "objects": {} }],
       "expect": {
@@ -31,7 +30,6 @@
     },
     {
       "name": "spots-level-1",
-      "rules": "programs",
       "open": { "level": 1 },
       "steps": [{ "threshold": { "above": 1100 } }, { "split": { "depth": 2 } }, { "objects": {} }],
       "expect": {

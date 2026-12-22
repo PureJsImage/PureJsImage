@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
-import { invalidInput, unsupportedFormat } from '../errors.ts'
+import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterReader } from '../geo/readers/index.ts'
 import { resolveLimits, validateInputSize } from '../limits.ts'
 import type {
@@ -147,4 +147,72 @@ export function openedArrays(document: ScientificDocument, state: Discovery): Op
     )
   if (notes.length) state.note = notes.join(' ')
   return { kind: 'native', document }
+}
+
+export async function tiffPicture(
+  context: ScientificOpenContext,
+  header: Uint8Array,
+  state: Discovery,
+  open: () => Promise<ScientificDocument>,
+  tiffCodec: ImageCodec,
+): Promise<Opened> {
+  const { getTiffScientificDocumentBridge, picturePage, pictureFailures } = await import(
+    '../scientific/readers/tiff-bridge.ts'
+  )
+  let document: ScientificDocument
+  try {
+    document = await open()
+  } catch (error) {
+    if (!(error instanceof ImageError) || !pictureFailures.get(error)?.every(picturePage))
+      throw error
+    return image(context, header, state, tiffCodec)
+  }
+  const pages = getTiffScientificDocumentBridge(document)?.document.topLevelDirectories
+  const descriptor = document.datasets[0]?.descriptor
+  if (
+    document.datasets.length !== 1 ||
+    !descriptor ||
+    !pages?.every(picturePage) ||
+    descriptor.components.at(-1)?.associatedAlpha ||
+    descriptor.levels.length !== 1 ||
+    descriptor.spatialReference ||
+    descriptor.axes.some((axis) => !['x', 'y', 'page'].includes(axis.id)) ||
+    (document.metadata.calibrationProfile &&
+      document.metadata.calibrationProfile !== 'standard-tiff-calibration') ||
+    document.metadata.calibrationWarning ||
+    document.metadata.calibrationDetectionFailures ||
+    (pages[0]?.photometric !== 5 &&
+      [2, 4].includes(descriptor.components.length) &&
+      descriptor.components.at(-1)?.kind !== 'alpha')
+  )
+    return tiffArray(document, state)
+  const reader = state.selected
+  let photo: Photo
+  try {
+    photo = await image(context, header, state, tiffCodec)
+  } catch (error) {
+    // Color metadata (for example a missing palette) can be unreadable
+    // even when the native samples are intact.
+    throwIfAborted(context.signal)
+    if (!(error instanceof ImageError)) throw error
+    // The samples of a gray or RGB picture can be shown as they are, so read a large one by region.
+    const plain = pages.every(({ photometric }) => photometric === 1 || photometric === 2)
+    if (error.code === 'LIMIT_EXCEEDED' && !plain) throw error
+    if (reader) state.selected = reader
+    return tiffArray(document, state)
+  }
+  for (const page of pages) {
+    // JPEG decoders expand chroma. In byte strips or tiles, the raster
+    // reader requires a complete YCbCr triple per pixel (TIFF defaults to 2x2).
+    if (page.photometric !== 6 || [6, 7, 33003, 33005].includes(page.compression)) continue
+    const sampling = await page.getTag(530, { maxBytes: 8 })
+    if (sampling?.kind !== 'numbers' || sampling.values[0] !== 1 || sampling.values[1] !== 1)
+      return photo
+  }
+  photo.native = {
+    reader: document.reader.id,
+    components: descriptor.components.length,
+    open: async () => document,
+  }
+  return photo
 }

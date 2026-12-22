@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "maximum-over-depth",
-      "rules": "programs",
       "open": { "at": { "channel": 0, "z": "all" } },
       "steps": [{ "project": { "axis": "z", "method": "maximum" } }],
       "expect": {
@@ -50,7 +49,6 @@
     },
     {
       "name": "minimum-over-depth",
-      "rules": "programs",
       "open": { "at": { "channel": 0, "z": "all" } },
       "steps": [{ "project": { "axis": "z", "method": "minimum" } }],
       "expect": {
@@ -87,7 +85,6 @@
     },
     {
       "name": "mean-over-depth",
-      "rules": "programs",
       "open": { "at": { "channel": 0, "z": "all" } },
       "steps": [{ "project": { "axis": "z", "method": "mean" } }],
       "expect": {
@@ -124,7 +121,6 @@
     },
     {
       "name": "brightness-inside-objects",
-      "rules": "programs",
       "open": { "at": { "channel": 0, "z": "all" } },
       "steps": [
         { "project": { "axis": "z", "method": "maximum" } },
@@ -154,7 +150,6 @@
     },
     {
       "name": "objects-against-drawn-ones",
-      "rules": "programs",
       "open": { "at": { "channel": 0, "z": "all" } },
       "inputs": { "drawn": "tests/fixtures/program-checks/cells.tif" },
       "steps": [

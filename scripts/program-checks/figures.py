@@ -138,7 +138,7 @@ def main():
                 made = answer(a)
                 expect = made if isinstance(made, dict) else pixels(made)
                 others = {'inputs': {key: HERE + name for key, name in files_[0].items()}} if files_ else {}
-                out.append({'name': title, 'rules': 'programs', 'open': open_, **others, 'steps': steps, 'expect': expect, 'tolerance': {'value': near, 'mean': near, 'share': 0}})
+                out.append({'name': title, 'open': open_, **others, 'steps': steps, 'expect': expect, 'tolerance': {'value': near, 'mean': near, 'share': 0}})
             by = {'reader': reader, 'steps': f'Pillow {PIL.__version__}, NumPy {np.__version__}, SciPy {scipy.__version__}, scikit-image {skimage.__version__}', 'script': 'scripts/program-checks/figures.py'}
             text = json.dumps({'schemaVersion': 1, 'input': {'path': path, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}, 'answeredBy': by, 'checks': out}, allow_nan=False)
             name = f'{block}-{Path(path).stem}.check.json'

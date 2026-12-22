@@ -12,6 +12,7 @@ interface Entry {
 export class NoRoom extends ImageError {
   constructor(message: string) {
     super('LIMIT_EXCEEDED', message)
+    this.name = 'NoRoom'
   }
 }
 

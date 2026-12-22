@@ -211,7 +211,7 @@ def main():
                 size = 2 ** open_.get('level', 0)
                 a = READERS[path](ROOT / path, open_)[0] if size > 1 else full
                 expect = run(Plane(a, size), steps, integers)
-                out.append({'name': title, 'rules': 'programs', 'open': open_, 'steps': steps, 'expect': expect, 'tolerance': {'value': near, 'mean': near, 'share': 0}})
+                out.append({'name': title, 'open': open_, 'steps': steps, 'expect': expect, 'tolerance': {'value': near, 'mean': near, 'share': 0}})
             by = {'reader': reader, 'steps': f'NumPy {np.__version__}, SciPy {scipy.__version__}, scikit-image {skimage.__version__}', 'script': 'scripts/program-checks/shapes.py'}
             text = json.dumps({'schemaVersion': 1, 'input': {'path': path, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}, 'answeredBy': by, 'checks': out}, allow_nan=False)
             name = f'{block}-{Path(path).stem}.check.json'

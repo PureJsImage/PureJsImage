@@ -19,6 +19,7 @@ export type CelestialProjection = 'TAN' | 'SIN' | 'CAR' | 'ZEA' | 'AIT' | 'MOL' 
 export class WcsDomainError extends ImageError {
   constructor(projection: CelestialProjection) {
     super('INVALID_INPUT', `Coordinate outside FITS ${projection} projection`)
+    this.name = 'WcsDomainError'
   }
 }
 

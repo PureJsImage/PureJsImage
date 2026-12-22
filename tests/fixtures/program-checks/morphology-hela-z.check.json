@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "heights-erode",
-      "rules": "programs",
       "open": {},
       "steps": [
         { "threshold": { "above": 1.36e-6 } },

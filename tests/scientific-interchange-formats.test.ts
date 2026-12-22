@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { openImage } from '../src/blocks/index.ts'
 import { loadCandidateScientificBrowserReaders } from '../src/scientific/browser.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
+import { copyNativePlane } from '../src/scientific/native-plane.ts'
 import { scientificDatasetToNumericTileSource } from '../src/scientific/numeric-tile.ts'
 import type {
   ScientificOpenContext,
@@ -16,7 +18,6 @@ import { createEmsaReader, emsaReader } from '../src/scientific/readers/emsa.ts'
 import { metaImageReader } from '../src/scientific/readers/meta-image.ts'
 import { mibReader } from '../src/scientific/readers/mib.ts'
 import { niftiReader } from '../src/scientific/readers/nifti.ts'
-import { copyNativePlane } from '../src/scientific/native-plane.ts'
 import { createNpyReader, npyReader } from '../src/scientific/readers/npy.ts'
 import { createNrrdReader, nrrdReader } from '../src/scientific/readers/nrrd.ts'
 import { rplReader } from '../src/scientific/readers/rpl.ts'
@@ -1043,3 +1044,65 @@ it.each(['a.raw', 'a.bin'])(
     }
   },
 )
+
+function colorNrrd(kind: string, channels: number, depth = 1) {
+  const header = text(`NRRD0005
+type: uchar
+dimension: ${depth === 1 ? 3 : 4}
+sizes: ${channels} 3 2${depth === 1 ? '' : ` ${depth}`}
+kinds: ${kind} space space${depth === 1 ? '' : ' space'}
+encoding: raw
+
+`)
+  return Uint8Array.from([...header, ...Array.from({ length: channels * 6 * depth }, (_, i) => i)])
+}
+
+it.each(['RGB-color', 'RGBA-color'])(
+  'reads a leading NRRD %s axis as interleaved components',
+  async (kind) => {
+    const n = kind === 'RGB-color' ? 3 : 4
+    const input = colorNrrd(kind, n)
+    const dataset = await openDataset(nrrdReader, context('color.nrrd', input))
+    expect(dataset.descriptor.axes.map((a) => a.id)).toEqual(['axis1', 'axis2'])
+    expect(dataset.descriptor.components.map((c) => c.kind)).toEqual(
+      ['red', 'green', 'blue', 'alpha'].slice(0, n),
+    )
+    expect(await planeValues(dataset)).toEqual(Array.from({ length: n * 6 }, (_, i) => i))
+  },
+)
+
+it('offers the picture planes of an NRRD volume without treating vectors as RGB', async () => {
+  const vector = await openDataset(nrrdReader, context('vector.nrrd', colorNrrd('vector', 3)))
+  expect(vector.descriptor.components).toHaveLength(1)
+  expect(await planeValues(vector, ['axis1', 'axis2'], [{ axisId: 'axis0', index: 2 }])).toEqual([
+    2, 5, 8, 11, 14, 17,
+  ])
+  const rgb = await openDataset(nrrdReader, context('volume.nrrd', colorNrrd('RGB-color', 3, 2)))
+  expect(await planeValues(rgb, ['axis1', 'axis3'], [{ axisId: 'axis2', index: 1 }])).toEqual([
+    9, 10, 11, 12, 13, 14, 15, 16, 17, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+  ])
+})
+
+it('rejects the wrong number of NRRD color samples', async () => {
+  await expect(
+    nrrdReader.open(context('bad.nrrd', colorNrrd('RGB-color', 4))),
+  ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+})
+
+it('keeps unnamed NRRD colors distinct without assigning red, green and blue', async () => {
+  const dataset = await openDataset(nrrdReader, context('colors.nrrd', colorNrrd('3-color', 3)))
+  expect(dataset.descriptor.components.map((c) => c.kind)).toEqual(['scalar', 'scalar', 'scalar'])
+})
+
+it('offers all three NRRD picture planes with the fastest axis across first', async () => {
+  const volume = colorNrrd('RGB-color', 3, 2)
+  await expect(openImage(volume)).rejects.toMatchObject({
+    code: 'CHOOSE_PLANE',
+    suggested: { open: { axes: ['axis1', 'axis2'] } },
+    choices: expect.arrayContaining([
+      { axes: ['axis1', 'axis2'], size: [3, 2] },
+      { axes: ['axis1', 'axis3'], size: [3, 2] },
+      { axes: ['axis2', 'axis3'], size: [2, 2] },
+    ]),
+  })
+})

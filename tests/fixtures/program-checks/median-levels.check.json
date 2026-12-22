@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "spots-7-level-1",
-      "rules": "programs",
       "open": { "level": 1 },
       "steps": [{ "median": { "radius": 7 } }],
       "expect": {

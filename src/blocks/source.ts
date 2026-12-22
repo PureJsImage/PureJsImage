@@ -1,6 +1,7 @@
 import type { Area, EngineImage, ImageKind, Place, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
+import { fixedPhotoAxes } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
@@ -202,6 +203,7 @@ export function usesCodec({ opened }: Session, { at, axes, channel, level }: Sel
   const plane = at || axes || channel !== undefined || level !== undefined
   if (!plane) return opened
   if (opened.native) return
+  if (axes) throw fixedPhotoAxes()
   throw invalidInput('Use a frame and an optional crop for an ordinary image')
 }
 

@@ -84,7 +84,6 @@
     },
     {
       "name": "crop-blur",
-      "rules": "programs",
       "open": {},
       "steps": [
         { "region": { "x": 211, "y": 130, "width": 401, "height": 257 } },
@@ -124,7 +123,6 @@
     },
     {
       "name": "smooth-count",
-      "rules": "programs",
       "open": {},
       "steps": [
         { "blur": { "sigma": 2 } },

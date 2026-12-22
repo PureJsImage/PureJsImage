@@ -208,12 +208,15 @@ export function selectedIndex(
 export function planeAxes(session: Session, descriptor: Descriptor, options: SelectionOptions) {
   if (descriptor.axes.length > 16)
     throw limitExceeded('Use the reader directly for datasets with more than sixteen axes')
+  const names = descriptor.axes
+    .map((axis, index) => `"${axisKey(axis, index)}" (${axis.length})`)
+    .join(', ')
   if (options.axes) {
     if (!Array.isArray(options.axes) || options.axes.length !== 2)
       throw invalidInput('Select two display axes')
     const resolve = (key: string) => {
       const axis = descriptor.axes.find((axis, index) => axisKey(axis, index) === key)
-      if (!axis) throw invalidInput('Select axes from the inspection result')
+      if (!axis) throw invalidInput(`Set "axes" to two of ${names}.`)
       return axis.id
     }
     return [resolve(options.axes[0]), resolve(options.axes[1])] as const
@@ -223,7 +226,11 @@ export function planeAxes(session: Session, descriptor: Descriptor, options: Sel
     choose(
       session,
       'CHOOSE_PLANE',
-      'There is no unambiguous X/Y image. Select an ordered pair with "axes" or use a measurement reader.',
+      `There is no unambiguous X/Y image. ${
+        descriptor.axes.length < 2
+          ? 'Use a measurement reader.'
+          : `Set "axes" to two of ${names}: first the one that runs across, then the one that runs down.`
+      }`,
     )
   return axes
 }

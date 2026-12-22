@@ -10,7 +10,6 @@ The rules follow docs/architecture/image-programs.md:
 - Blur uses the default window of scikit-image: int(4 * sigma + 0.5) pixels, edges repeated.
 - A missing sample stays missing. A window uses the samples that it has.
 - Window sizes and positions count full-resolution pixels, also at a smaller level.
-A check that needs these rules has `"rules": "programs"` and runs only on an engine that has them.
 
 A check with `"defect": n` shows a known defect, row n in docs/architecture/image-programs-evidence.md.
 Its test must fail until the defect is fixed. Remove it from KNOWN below when that is done.
@@ -255,10 +254,6 @@ FILES = [
     ('tiff-levels', 'tests/fixtures/program-checks/levels.tif', raster, tiff_levels, True),
 ]
 
-def new_rules(steps, open_, holes):
-    """True when `src/blocks` before image programs answers differently, or does not say which samples are missing."""
-    return any('blur' in s for s in steps) or ('level' in open_ and 'region' in open_) or (holes and not steps)
-
 def tolerance(steps, expect, largest, lossy):
     if lossy:
         # Two JPEG decoders round differently, but neither may be darker or brighter on average.
@@ -289,7 +284,6 @@ def main():
             if 'region' in open_: p = crop(p, **open_['region'])
             expect = run(p, steps, integers)
             check = {'name': title}
-            if new_rules(steps, open_, np.isnan(full).any()): check['rules'] = 'programs'
             if (name, title) in KNOWN: check['defect'] = KNOWN[name, title]
             checks.append({**check, 'open': open_, 'steps': steps, 'expect': expect, 'tolerance': tolerance(steps, expect, float(np.nanmax(np.abs(full))), lossy)})
         out = {'schemaVersion': 1, 'input': {'path': path, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}, 'answeredBy': by, 'checks': checks}

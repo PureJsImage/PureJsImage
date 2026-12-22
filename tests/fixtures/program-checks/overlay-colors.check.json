@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "mask",
-      "rules": "programs",
       "open": {},
       "steps": [
         {
