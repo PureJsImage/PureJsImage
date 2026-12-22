@@ -275,6 +275,7 @@ export const createNpyReader = (options: Readonly<NpyReaderOptions> = {}): Scien
         sourceSampleType: parsed.sampleType,
         sourceLittleEndian: parsed.littleEndian,
         axes: axesFor(parsed),
+        planePairs: 'any',
         components: [Object.freeze({ id: 'value', name: 'Value', kind: 'scalar' })],
         metadata,
         limits,

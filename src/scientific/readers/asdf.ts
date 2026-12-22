@@ -105,6 +105,7 @@ export const createAsdfReader = (options: Readonly<AsdfReaderOptions> = {}): Sci
             sourceSampleType: entry.datatype,
             sourceLittleEndian: entry.byteorder === 'little',
             axes: axesFor(entry.shape),
+            planePairs: 'any',
             components: [{ id: 'value', name: 'Value', kind: 'scalar' }],
             metadata: normalizeScientificMetadataObject({
               ...entry,

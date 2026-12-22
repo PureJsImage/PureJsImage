@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extract, readPoint } from '../src/inspect/index.ts'
+import { extract, preview, readPoint } from '../src/inspect/index.ts'
 import { openSer } from '../src/scientific/astronomy/ser.ts'
 import { openMrc } from '../src/scientific/formats/mrc.ts'
 import type { ScientificReader } from '../src/scientific/reader.ts'
@@ -73,13 +73,13 @@ const nifti = header(544, (view, data) => {
   view.setFloat64(176, 1, true)
 })
 
-const npy = (() => {
-  const shape = `{'descr': '<f4', 'fortran_order': False, 'shape': (${height}, ${width}), }`
+const npyHeader = (type: string, columns: 'True' | 'False', height: number, width: number) => {
+  const shape = `{'descr': '${type}', 'fortran_order': ${columns}, 'shape': (${height}, ${width}), }`
   const bytes = text(`\0NUMPY\x01\0\0\0${shape.padEnd(117)}\n`)
   bytes[0] = 0x93
   bytes[8] = 118
   return bytes
-})()
+}
 
 const gsf = (() => {
   const fields = `Gwyddion Simple Field 1.0\nXRes = ${width}\nYRes = ${height}\n`
@@ -153,7 +153,8 @@ interface Case {
 const cases: readonly Case[] = [
   { name: 'a.mrc', head: mrc },
   { name: 'a.nii', head: nifti },
-  { name: 'a.npy', head: npy, axes: ['axis1', 'axis0'] },
+  { name: 'a.npy', head: npyHeader('<f4', 'False', height, width), axes: ['axis1', 'axis0'] },
+  { name: 'columns.npy', head: npyHeader('<f4', 'True', height, width), axes: ['axis1', 'axis0'] },
   { name: 'a.gsf', head: gsf },
   { name: 'a.nrrd', head: text(nrrd), axes: ['axis0', 'axis1'] },
   { name: 'a.mha', head: text(metaImage) },
@@ -174,6 +175,23 @@ describe('arrays in files larger than memory', () => {
         : readPoint(text(pair), { ...at, companions: [{ name: data, input: source }] })
     expect(await point).toMatchObject({ value: 2 })
     expect(read.bytes).toBeLessThan(2 ** 21)
+  })
+
+  it('are drawn from single columns when NumPy stored them in column order', async () => {
+    const [w, h] = [2300, 1900]
+    const value = (x: number, y: number) => (x >> 4) * 3 + (y >> 5) * 7
+    const stored = (columns: boolean) => {
+      const samples = Uint8Array.from({ length: w * h }, (_, i) =>
+        columns ? value(Math.floor(i / h), i % h) : value(i % w, Math.floor(i / w)),
+      )
+      return hugeFile(npyHeader('|u1', columns ? 'True' : 'False', h, w), w * h, samples)
+    }
+    const options = { name: 'a.npy', axes: ['axis1', 'axis0'], width: 230, height: 190 } as const
+    const [rows, columns] = [stored(false), stored(true)]
+    const picture = await preview(columns.source, options)
+    expect(picture.display).toMatchObject({ sampling: 'nearest' })
+    expect(picture.bytes).toEqual((await preview(rows.source, options)).bytes)
+    expect(columns.read.bytes).toBeLessThan(230 * h + 2 ** 17)
   })
 
   it('shows a plain RGB photo of 4 GB from one uncompressed strip', async () => {

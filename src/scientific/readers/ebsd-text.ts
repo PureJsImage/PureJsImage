@@ -385,7 +385,7 @@ export const createEbsdTextReader = (
         axes: axesFor(parsed, context.primary.id),
         components: parsed.components,
         metadata: parsed.metadata,
-        planePairs: [Object.freeze(['x', 'y'])],
+        planePairs: [['x', 'y']],
         limits,
       })
       return singleDatasetDocument({

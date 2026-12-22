@@ -16,6 +16,7 @@ import { createEmsaReader, emsaReader } from '../src/scientific/readers/emsa.ts'
 import { metaImageReader } from '../src/scientific/readers/meta-image.ts'
 import { mibReader } from '../src/scientific/readers/mib.ts'
 import { niftiReader } from '../src/scientific/readers/nifti.ts'
+import { copyNativePlane } from '../src/scientific/native-plane.ts'
 import { createNpyReader, npyReader } from '../src/scientific/readers/npy.ts'
 import { createNrrdReader, nrrdReader } from '../src/scientific/readers/nrrd.ts'
 import { rplReader } from '../src/scientific/readers/rpl.ts'
@@ -245,6 +246,52 @@ describe('Milestone H interchange and detector readers', () => {
       context('fortran.npy', npy([3, 2], [1, 2, 3, 4, 5, 6], true)),
     )
     await expect(planeValues(f)).resolves.toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it('reads any two axes of a column-order array in either order', async () => {
+    // NumPy 2.5.5: np.save(file, np.asfortranarray(v)), v = arange(24) * 257 - 3000 in shape 2, 3, 4.
+    const dictionary = "{'descr': '>i2', 'fortran_order': True, 'shape': (2, 3, 4), }"
+    const data = '9EgAVPhMBFj8UAhc9UkBVflNBVn9UQld9koCVvpOBlr+Ugpe90sDV/tPB1v/Uwtf'
+    const head = text(`\0NUMPY\x01\0v\0${dictionary.padEnd(117)}\n`)
+    head[0] = 0x93
+    const bytes = Uint8Array.from([...head, ...Buffer.from(data, 'base64')])
+    const dataset = await openDataset(npyReader, context('volume.npy', bytes))
+    const rows = async (
+      displayAxes: readonly [string, string],
+      axisId: string,
+      index: number,
+      region: readonly [number, number, number, number],
+    ) => {
+      const [x, y, width, height] = region
+      const output = new Uint8Array(width * height * 2)
+      const fixedIndices = [{ axisId, index }]
+      const request = { displayAxes, fixedIndices, resolutionLevel: 0, x, y, width, height }
+      await copyNativePlane(dataset, request, output, width)
+      const view = new DataView(output.buffer)
+      return Array.from({ length: height }, (_, row) =>
+        Array.from({ length: width }, (_, column) => view.getInt16((row * width + column) * 2)),
+      )
+    }
+    // v[1], v[:, 2].T, v[:, 2] and v[1, 1:, 2:]
+    expect(await rows(['axis2', 'axis1'], 'axis0', 1, [0, 0, 4, 3])).toEqual([
+      [84, 341, 598, 855],
+      [1112, 1369, 1626, 1883],
+      [2140, 2397, 2654, 2911],
+    ])
+    const last = [
+      [-944, 2140],
+      [-687, 2397],
+      [-430, 2654],
+      [-173, 2911],
+    ]
+    expect(await rows(['axis0', 'axis2'], 'axis1', 2, [0, 0, 2, 4])).toEqual(last)
+    expect(await rows(['axis2', 'axis0'], 'axis1', 2, [0, 0, 4, 2])).toEqual(
+      [0, 1].map((column) => last.map((row) => row[column])),
+    )
+    expect(await rows(['axis2', 'axis1'], 'axis0', 1, [2, 1, 2, 2])).toEqual([
+      [1626, 1883],
+      [2654, 2911],
+    ])
   })
 
   it('reads sequential packed NPY rows of several output blocks at once', async () => {

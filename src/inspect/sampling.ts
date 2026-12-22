@@ -1,8 +1,9 @@
 import { throwIfAborted } from '../abort.ts'
-import type {
-  ScientificDataset,
-  ScientificMetadataObject,
-  ScientificMetadataValue,
+import {
+  type ScientificDataset,
+  type ScientificMetadataObject,
+  type ScientificMetadataValue,
+  supportsScientificPlaneRead,
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { Session } from './inspect.ts'
@@ -71,21 +72,18 @@ function storageRows(session: Session, { dataset, request, selection }: NativeSe
   }
 }
 
+interface Layout {
+  readonly width: number
+  readonly height: number
+  readonly pixelBytes: number
+  readonly maxBandRows: number
+}
+
 /** Sample pixel centers from each intersecting band into the packed display grid. */
-export async function sampleGrid(
-  session: Session,
-  native: NativeSelection,
-  layout: {
-    width: number
-    height: number
-    pixelBytes: number
-    maxBandRows: number
-  },
-) {
+async function samples(session: Session, native: NativeSelection, layout: Layout) {
   const { width, height, pixelBytes, maxBandRows } = layout
   const { dataset, request } = native
-  const { x, y, signal } = request
-  const { descriptor } = dataset
+  const { y, signal } = request
   const rows = storageRows(session, native)
   const tileHeight = typeof rows === 'number' && Number.isSafeInteger(rows) && rows > 0 ? rows : 1
   const bandRows = Math.min(tileHeight, maxBandRows, request.height)
@@ -114,6 +112,43 @@ export async function sampleGrid(
       }
     }
   }
+  return data
+}
+
+/** Sample the columns of a file that stores its samples column by column. */
+async function columns(session: Session, native: NativeSelection, layout: Layout) {
+  const { dataset, request } = native
+  const { x, y, width: across, height: down } = request
+  const { width, height, pixelBytes } = layout
+  const [horizontal, vertical] = request.displayAxes
+  const displayAxes = [vertical, horizontal] as const
+  const stored = await dataset.storage?.plane(request)
+  if (
+    stored?.tile[0] !== 1 ||
+    stored.tile[1] < down ||
+    down * pixelBytes > 8 * 1024 * 1024 ||
+    !supportsScientificPlaneRead(dataset.descriptor, displayAxes)
+  )
+    return
+  const turned = { ...request, displayAxes, x: y, y: x, width: down, height: across }
+  const size = { ...layout, width: height, height: width }
+  const from = await samples(session, { ...native, request: turned }, size)
+  const data = new Uint8Array(from.length)
+  let out = 0
+  for (let j = 0; j < height; j++)
+    for (let i = 0; i < width; i++) {
+      const at = (i * height + j) * pixelBytes
+      for (let b = 0; b < pixelBytes; b++) data[out++] = from[at + b] ?? 0
+    }
+  return data
+}
+
+export async function sampleGrid(session: Session, native: NativeSelection, layout: Layout) {
+  const { dataset, request } = native
+  const { x, y } = request
+  const { width, height, pixelBytes } = layout
+  const { descriptor } = dataset
+  const data = (await columns(session, native, layout)) ?? (await samples(session, native, layout))
   // Reuse the scalar renderer's validity, range and palette logic on the sampled bytes.
   const sampled: ScientificDataset = {
     descriptor,
