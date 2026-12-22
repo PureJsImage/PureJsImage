@@ -17,7 +17,7 @@ import type { PixelsResult } from './results/pixels.ts'
 import { Finding } from './shared/findings.ts'
 import { count } from './shared/words.ts'
 import type { Decoded, SourceOptions } from './source.ts'
-import { type FileInput, type Input, type Inputs, withSources } from './sources.ts'
+import { type FileInput, firstOf, type Input, type Inputs, withSources } from './sources.ts'
 import { type Context, isExact, type Step, Unmet } from './step.ts'
 import type { Table } from './table.ts'
 
@@ -34,6 +34,8 @@ export interface Wanted {
   readonly steps: readonly ProgramStep[]
   /** The files that second images name in `open.file`. */
   readonly inputs?: Inputs
+  /** What this program reads, in place of the selection of the input. */
+  readonly open?: SourceOptions
   readonly want: Want
   readonly signal?: AbortSignal
 }
@@ -172,7 +174,7 @@ export async function runTogether(
             checkFlat(step)
             const result = await resultOf(request, step, platform, {
               trail,
-              overview: (side) => sources.overview(main, side, band),
+              overview: (side) => sources.overview(firstOf(main, request), side, band),
             })
             const values = [
               result,
@@ -254,7 +256,8 @@ export async function runTogether(
             const program = programs[i]
             if (!program || !isAnswer(value)) throw invalidInput('The program gave no result')
             const { step, trail, facts } = program
-            const { steps } = requests[group[i] ?? 0] ?? { steps: [] }
+            const request = requests[group[i] ?? 0] ?? { steps: [] }
+            const { steps } = request
             const used = savedProgram(steps, step, numbers)
             const findings = new Map<number, Finding[]>()
             for (const [at, fact] of facts.entries()) {
@@ -263,10 +266,11 @@ export async function runTogether(
               findings.set(fact.step, [...(findings.get(fact.step) ?? []), finding])
             }
             const changes = 'changes' in value && 'output' in value ? value.changes : []
-            const { region: _region, ...whole } = options
+            const { file, select } = firstOf(main, request)
+            const { region: _region, ...whole } = select
             const told = {
               ...{ trail, steps, used, findings },
-              input: sources.start({ ...main, select: whole }, way.band),
+              input: sources.start({ file, select: whole }, way.band),
             }
             const unmet = numbers.find((made) => made instanceof Unmet)
             if (unmet) throw unmet.failure(reportOf({ ...told, more: [] }))

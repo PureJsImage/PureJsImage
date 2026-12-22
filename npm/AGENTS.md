@@ -31,7 +31,8 @@ Shell: `npx purejsimage inspect FILE`, `npx purejsimage convert FILE NEW.webp --
 
 - Ask for results together, as above, to read the file once.
 - A browser takes a File, Blob, Uint8Array or URL, not a path.
-- `convert` turns photos upright and never enlarges. `changes` lists what the new file lost.
+- `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF,
+  COG and NPY keep measured values.
 - `inspect` reports a problem in `status` and `message` instead of throwing.
 - `look()` shows every step, and `CHECK` lines in `report` name likely mistakes.
 - Previews change colors. Exact numbers come from `table()`, `readPoint()` and `extract()`.
