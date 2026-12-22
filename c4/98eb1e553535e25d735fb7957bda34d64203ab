@@ -1,0 +1,153 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_916581b8f39333 18-20
+docs/architecture/count-nuclei.md
+  s_2e5ebeda0985de::t_8b497a932e9c06 1-47
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_96bfa6103d669c 596-604,608-626
+docs/blocks.md
+  s_2e5ebeda0985de::t_7ff02142334063 61,74,77-79
+scripts/program-checks/combine.py
+  s_2e5ebeda0985de::t_afba9a9c6e2afb 16,18-19,25,29,58-65,96-105,110-113,116,119,169-195,197
+scripts/program-checks/figures.py
+  s_2e5ebeda0985de::t_4875d7bfb4aee4 1-62
+scripts/program-checks/shapes.py
+  s_2e5ebeda0985de::t_d8106695c21022 20,101-108,110,113,128,141-142,177,192-196,207
+src/analysis/measurements/cli.ts
+  s_2e5ebeda0985de::t_ff8c701d4498b7 29-34,193-196,218
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_f9e1bf2fd974b1 45-50,53
+src/blocks/calculate/kernel.ts
+  s_2e5ebeda0985de::t_171b65e464a2b8 16
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_f364dd4fd58596 17,20,22,31,47,64-65,98-101
+src/blocks/compare/block.ts
+  s_2e5ebeda0985de::t_caffe769a4b83d 1-22
+src/blocks/compare/changes.ts
+  s_2e5ebeda0985de::t_7d159e48c0ec56 1-264
+src/blocks/compare/cli.ts
+  s_2e5ebeda0985de::t_2d2297865b2f1e 1-86
+src/blocks/compare/difference.ts
+  s_2e5ebeda0985de::t_85efcabbceb3ed 1-222
+src/blocks/compare/kernel.ts
+  s_2e5ebeda0985de::t_b358d6754e06e1 1-176
+src/blocks/compare/objects.ts
+  s_2e5ebeda0985de::t_a46d4a3c3ca212 1-70
+src/blocks/compare/picture.ts
+  s_2e5ebeda0985de::t_6bc3bc2dea389e 1-283
+src/blocks/definitions.ts
+  s_2e5ebeda0985de::t_31ce27a4859d2e 253-254
+src/blocks/expect/block.ts
+  s_2e5ebeda0985de::t_f8f728da5354d7 1-26
+src/blocks/expect/kernel.ts
+  s_2e5ebeda0985de::t_d2b927448d3e9e 1-93,95-98
+src/blocks/fillHoles/kernel.ts
+  s_2e5ebeda0985de::t_bde55b3f2979b1 4,83
+src/blocks/flip/block.ts
+  s_2e5ebeda0985de::t_03ecd390470418 1-19
+src/blocks/flip/kernel.ts
+  s_2e5ebeda0985de::t_59d2fc9b76d609 1-14
+src/blocks/match/kernel.ts
+  s_2e5ebeda0985de::t_d3329915a2eae4 198-201,205-206,257-258,277
+src/blocks/median/block.ts
+  s_2e5ebeda0985de::t_a9aa7fdd1fbd69 13
+src/blocks/median/kernel.ts
+  s_2e5ebeda0985de::t_8eba46690f181a 250
+src/blocks/objects/block.ts
+  s_2e5ebeda0985de::t_1e5b499bee22fc 5,13-17,19,23-29
+src/blocks/objects/kernel.ts
+  s_2e5ebeda0985de::t_a90df5afd2ca8d 2,10,13,17,87-88,141-143,154-155,161-162,166-169,172-173,176-178,181,184,189-192,194,197
+src/blocks/objects/measure.ts
+  s_2e5ebeda0985de::t_2baa1bec40a827 1-122
+src/blocks/outline/block.ts
+  s_2e5ebeda0985de::t_7fb00ec3ed9e06 5,20-28
+src/blocks/outline/kernel.ts
+  s_2e5ebeda0985de::t_8ac12c0991af5a 77-79,83-90,101-106,109,114,131-140
+src/blocks/region/kernel.ts
+  s_2e5ebeda0985de::t_35af83d38a00b6 4,15-20,24-25
+src/blocks/report.ts
+  s_2e5ebeda0985de::t_8999bb0c95204d 50
+src/blocks/resize/kernel.ts
+  s_2e5ebeda0985de::t_ccfb2068e3b13b 319
+src/blocks/results/look.ts
+  s_2e5ebeda0985de::t_bd22bda4e61d28 15-24,163-164,166
+src/blocks/results/picture.ts
+  s_2e5ebeda0985de::t_61a8acc619b6d4 8,10,69
+src/blocks/results/samples.ts
+  s_2e5ebeda0985de::t_e47f341b346b4d 9-10,76
+src/blocks/shared/findings.ts
+  s_2e5ebeda0985de::t_0e5e3199d77ae7 10,114,120
+src/blocks/shared/orient.ts
+  s_2e5ebeda0985de::t_3112b7677d396c 19-25
+src/blocks/shared/turn.ts
+  s_2e5ebeda0985de::t_aaca38ef07ecc0 1-150
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_8ae6a24b5c6f46 40-43,50-51,357-361,375,387-391,393-412,423-428
+src/blocks/subtractBackground/block.ts
+  s_2e5ebeda0985de::t_90c2131ae2c773 13
+src/engine/engine.ts
+  s_2e5ebeda0985de::t_ee60946bacb291 82
+src/errors.ts
+  s_2e5ebeda0985de::t_030c4a45ca3f92 14-15
+src/inspect/action-cli.ts
+  s_2e5ebeda0985de::t_2b37da299539a2 10,97
+src/inspect/cli.ts
+  s_2e5ebeda0985de::t_f1b0d6718b8b86 3,101-126
+src/view/trace.ts
+  s_2e5ebeda0985de::t_641818f35646db 6,8,93
+src/view/view.ts
+  s_2e5ebeda0985de::t_7ca8716467efaa 6,262-263,276,385,387-388
+tests/blocks-compare.test.ts
+  s_2e5ebeda0985de::t_ddafeaa7b8252d 1-143
+tests/blocks-expect.test.ts
+  s_2e5ebeda0985de::t_741192706678a6 1-72
+tests/blocks-figures.test.ts
+  s_2e5ebeda0985de::t_35883f0d6180b5 1-54
+tests/blocks-measure.test.ts
+  s_2e5ebeda0985de::t_442f56f66a6d1c 1-27
+tests/blocks-second-image.test.ts
+  s_2e5ebeda0985de::t_96fafe14cf0823 11,13,183-202
+tests/blocks-shapes.test.ts
+  s_2e5ebeda0985de::t_502de3b1382cc1 1-2,82-83,101,112,156-202,436-480
+tests/compare-command.test.ts
+  s_2e5ebeda0985de::t_afc92f1733c198 1-57
+tests/fixtures/program-checks/fill-holes-levels.check.json
+  s_2e5ebeda0985de::t_1ccd6f00855953 15,17,21,23
+tests/fixtures/program-checks/flip-colors.check.json
+  s_2e5ebeda0985de::t_e4153fc7a6b6c9 4-6,9-11,15,18,20-22,24-28,31-46
+tests/fixtures/program-checks/flip-holes.check.json
+  s_2e5ebeda0985de::t_9017ce0a36b48b 4-6,9-11,15,18,20-21,24-28,31-46
+tests/fixtures/program-checks/flip-levels.check.json
+  s_2e5ebeda0985de::t_945c4eefc6bd71 4-6,9-11,15,17,19-20,24-25,28-31,34
+tests/fixtures/program-checks/keep-levels.check.json
+  s_2e5ebeda0985de::t_9309a8ea4fb26b 59,61,69-70,74-77,80-95
+tests/fixtures/program-checks/outline-noise-upsampling.source.check.json
+  s_2e5ebeda0985de::t_76f093175b6da6 4-6,9,15,18-22,24-26,28-32,35-50
+tests/fixtures/program-checks/page.check.json
+  s_2e5ebeda0985de::t_e86db7e00f15b4 4-6,9-11,15,18-19,21-27,30-61
+tests/fixtures/program-checks/planes.check.json
+  s_2e5ebeda0985de::t_e586b92b41c328 124-173
+tests/fixtures/program-checks/two-dates.check.json
+  s_2e5ebeda0985de::t_86950ecffc68ff 61-76,167-211
+tests/helpers/second-image.ts
+  s_2e5ebeda0985de::t_bdf710b9782d4b 68-73
+tests/support/programs/programs-engine.ts
+  s_2e5ebeda0985de::t_c690de59ba029d 24-25
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_91889d3e85a48e 190-191,199-200,202,314-328,427,436-444,454
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c498eb1e553535e25d735fb7957bda34d64203ab",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
