@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { openImage } from '../../../src/blocks/node.ts'
@@ -11,7 +12,8 @@ import {
   dicomUInt16Bytes,
   writeDicomPart10,
 } from '../../dicom/part10-writer.ts'
-import { type SampleType, tiff } from './files.ts'
+import { pngWithChunk, pngWithIcc } from '../../helpers/jpegxl-untagged-input.ts'
+import { png as makePng, type SampleType, tiff } from './files.ts'
 import { readTiff } from './read-values.ts'
 
 // What a file says about its samples must reach the numbers, the pictures and the report.
@@ -189,6 +191,33 @@ export function fileFacts() {
     const result = await openImage(encode('P2\n3 1\n100\n0 20 100\n')).pixels()
     expect(Array.from(result.data, Number)).toEqual([0, 51, 255])
     expect(result.report).toContain('multiplied by 2.55')
+  })
+
+  const levels = [0, 64, 128, 255]
+  const plainGray = makePng({
+    width: 4,
+    height: 1,
+    type: 'uint8',
+    channels: 1,
+    sample: (x) => levels[x] ?? 0,
+  }).bytes
+  it('reports an explicit gray gamma close to sRGB once', async () => {
+    const gamma = Buffer.alloc(4)
+    gamma.writeUInt32BE(45_455)
+    const result = await openImage(pngWithChunk(plainGray, 'gAMA', gamma)).pixels()
+    expect(Array.from(result.data, Number)).toEqual(levels)
+    expect(result.report.match(/gamma/gu)).toHaveLength(1)
+  })
+
+  it('uses the gray ICC curve only for pictures', async () => {
+    const profile = await readFile(
+      new URL('../../fixtures/jpegxl/m8-native/gray.icc', import.meta.url),
+    )
+    const image = openImage(pngWithIcc(plainGray, profile))
+    expect(Array.from((await image.pixels()).data, Number)).toEqual(levels)
+    const picture = await image.file({ format: 'png' })
+    // The independent profile reference in tests/png.test.ts.
+    expect(Array.from(await pixels(picture.bytes), Number)).toEqual([0, 112, 170, 255])
   })
 
   // Pillow PNG with gAMA 100000. The sRGB curve maps 64 and 128 to 137 and 188.

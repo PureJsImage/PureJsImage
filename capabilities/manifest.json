@@ -309,7 +309,7 @@
       "directRangeReads": false,
       "boundary": "Low-confidence codec adapter for the first-party JP2 decoder subset. Gray with more than 8 bits or with a sign keeps its stored numbers as uint16, int8 or int16. Color with more than 8 bits becomes uint16 from 0 to 65535. Other pictures are uint8.",
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts"
       ],
@@ -327,7 +327,7 @@
       "directRangeReads": true,
       "boundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/scientific-tiff-reader.test.ts",
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
@@ -2665,7 +2665,7 @@
       },
       "evidence": [
         "browser-tests/blocks.pw.ts",
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/png.test.ts",
         "tests/canvas-color.test.ts",
         "browser-tests/canvas-color.pw.ts",
@@ -3415,7 +3415,7 @@
         ]
       },
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/tiff.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
@@ -4023,7 +4023,7 @@
         "evidence": ["tests/jpeg2000.test.ts", "benchmark/jpeg2000/verify-corpus.ts"]
       },
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/jpeg2000.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/geometry.pw.ts",
@@ -4493,7 +4493,7 @@
         ]
       },
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/avif.test.ts",
         "tests/avif-animation.test.ts",
         "tests/avif-inter.test.ts",
@@ -6082,7 +6082,7 @@
         ]
       },
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/jpegxl.test.ts",
         "tests/jpegxl-bitstream.test.ts",
         "tests/jpegxl-modular-sort.test.ts",
@@ -7065,7 +7065,7 @@
       },
       "evidence": [
         "browser-tests/blocks.pw.ts",
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/netpbm.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
