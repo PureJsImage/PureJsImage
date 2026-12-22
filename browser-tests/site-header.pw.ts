@@ -347,10 +347,10 @@ test('marks the current page and its containing group', async ({ page }) => {
     'true',
   )
   await page.locator('.nav-summary', { hasText: 'Tools' }).click()
-  const converter = page.getByRole('link', { name: 'Image converter' })
+  const viewer = page.getByRole('link', { name: 'Image viewer', exact: true })
   const explorer = page.getByRole('link', { name: 'Scientific explorer' })
-  await expect(converter).toHaveAttribute('aria-current', 'page')
-  await expect(converter).not.toHaveCSS(
+  await expect(viewer).toHaveAttribute('aria-current', 'page')
+  await expect(viewer).not.toHaveCSS(
     'color',
     await explorer.evaluate((node) => getComputedStyle(node).color),
   )

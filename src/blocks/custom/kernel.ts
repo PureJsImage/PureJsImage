@@ -72,8 +72,10 @@ export function customConnect({ neighbours, apply }: Block, id: number): Connect
       ...rest,
       // The loop can compute anything, so units and markers of the input no longer hold.
       components: components.map(({ id, kind, name }) => ({
-        ...{ id, kind, missing: [] },
+        id,
+        kind,
         ...(name ? { name } : {}),
+        missing: [],
       })),
       image: ownImage(context, {
         // Two blocks can have the same name.

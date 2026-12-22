@@ -376,6 +376,11 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     )
   }
   // The difference has the unit of the input, and its black and white are not known.
-  const result = oneComponent(from, make(), { ...component, missing: [] })
+  const { conversion } = component
+  const result = oneComponent(from, make(), {
+    ...component,
+    missing: [],
+    ...(conversion ? { conversion: { ...conversion, offset: 0 } } : {}),
+  })
   return { ...result, notes: [...result.notes, ...notes] }
 }

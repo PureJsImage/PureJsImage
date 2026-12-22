@@ -215,6 +215,10 @@ export interface ScientificDatasetDescriptor {
   readonly components: readonly ScientificComponentDescriptor[]
   readonly levels?: readonly ScientificResolutionLevel[]
   readonly noDataValue?: number
+  /** Further stored values that mark a missing sample, besides `noDataValue`. */
+  readonly otherNoDataValues?: readonly number[]
+  /** Smallest and largest valid sample, in stored numbers. A sample outside is missing. */
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly spatialReference?: ScientificSpatialReference
   readonly metadata?: ScientificMetadataObject
   readonly capabilities: ScientificDatasetCapabilities
@@ -1046,6 +1050,8 @@ const parseDescriptor = (
       'components',
       'levels',
       'noDataValue',
+      'otherNoDataValues',
+      'validRange',
       'spatialReference',
       'metadata',
       'capabilities',
@@ -1218,6 +1224,24 @@ const parseDescriptor = (
     }
     noDataValue = input.noDataValue
   }
+  const label = 'Scientific dataset'
+  const others =
+    input.otherNoDataValues === undefined
+      ? undefined
+      : arrayValue(input.otherNoDataValues, `${label} otherNoDataValues`)
+  if (others && others.length > 256)
+    throw invalidInput(`${label} otherNoDataValues exceed 256 values`)
+  const otherNoDataValues = others?.map((marker) =>
+    finiteNumber(marker, `${label} otherNoDataValues`),
+  )
+  const range =
+    input.validRange === undefined ? undefined : arrayValue(input.validRange, `${label} validRange`)
+  const [minimum, maximum] = range?.map((limit) => finiteNumber(limit, `${label} validRange`)) ?? []
+  if (
+    range &&
+    (range.length !== 2 || minimum === undefined || maximum === undefined || minimum > maximum)
+  )
+    throw invalidInput(`${label} validRange must hold a minimum and a maximum`)
   const spatialReference =
     input.spatialReference === undefined
       ? undefined
@@ -1238,6 +1262,10 @@ const parseDescriptor = (
     levels,
     capabilities,
     ...(noDataValue === undefined ? {} : { noDataValue }),
+    ...(otherNoDataValues?.length ? { otherNoDataValues: Object.freeze(otherNoDataValues) } : {}),
+    ...(minimum === undefined || maximum === undefined
+      ? {}
+      : { validRange: Object.freeze([minimum, maximum] as const) }),
     ...(spatialReference === undefined ? {} : { spatialReference }),
     ...(metadata === undefined ? {} : { metadata }),
   })

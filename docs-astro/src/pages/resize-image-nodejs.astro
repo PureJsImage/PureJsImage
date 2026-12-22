@@ -1,5 +1,6 @@
 ---
 import thumbnail from '../../../examples/jpeg-upload/thumbnail.ts?raw'
+import ImageApp from '../components/app/ImageApp.astro'
 import RecipeCode from '../components/RecipeCode.astro'
 import ResizeFitDiagram from '../components/ResizeFitDiagram.astro'
 import SiteLayout from '../layouts/SiteLayout.astro'
@@ -17,6 +18,11 @@ await image.autoOrient()
   .resize({ width: 320, height: 320, fit: 'inside', withoutEnlargement: true })
   .jpeg({ quality: 82 })
   .toFile('thumb.jpg')`
+const start = {
+  sample: 'landscape',
+  steps: [],
+  recipe: { format: 'jpeg', width: 320, height: 320, quality: 82 },
+}
 const responsive = `import { writeFile } from 'node:fs/promises'
 import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
@@ -77,10 +83,14 @@ export async function handler(event: { body: string, isBase64Encoded: boolean })
       <p class="eyebrow">Node.js image processing · <a href="/recipes/thumbnail.md" type="text/markdown">Example in Markdown</a></p>
       <h1>Resize a JPEG in Node.js without native addons</h1>
       <p class="page-lede">Read a file or a Buffer, apply the camera orientation and make a thumbnail that fits inside 320 × 320 pixels.</p>
+      <p><a class="button" href="#try">Try your own photo</a> <a class="button secondary" href="#file">Copy the Node.js example</a></p>
     </div></header>
+    <div id="try">
+      <ImageApp state="convert" title="Resize a photo" embedded language="node" start={start} />
+    </div>
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Thumbnail examples"><div class="nav-group">
-        <strong>On this page</strong><a href="#file">File to file</a><a href="#crop">Compare fit modes</a>
+        <strong>On this page</strong><a href="#try">Try a photo</a><a href="#file">File to file</a><a href="#crop">Compare fit modes</a>
         <a href="#buffer">Buffer to Buffer</a><a href="#srcset">Responsive images</a><a href="#lambda">AWS Lambda</a>
       </div></nav>
       <article class="content">

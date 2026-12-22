@@ -1,4 +1,5 @@
 import type { ImageShape, Tile } from '../engine/types.ts'
+import type { ScientificConversion } from '../scientific/dataset.ts'
 import type { Change } from './types.ts'
 
 /** What a writer that keeps values needs to know before the first tile. */
@@ -10,6 +11,8 @@ export interface WrittenImage extends ImageShape {
   readonly description?: string
   /** 0 is white, so a TIFF tells other software to show larger samples darker. */
   readonly whiteIsZero?: true
+  /** What the samples of each channel stand for: `sample * scale + offset`, in this unit. */
+  readonly conversions?: readonly ScientificConversion[]
   /** Axes of a stack besides y and x, slowest first. Without them there is one plane. */
   readonly axes?: readonly WrittenAxis[]
 }

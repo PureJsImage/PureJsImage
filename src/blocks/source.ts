@@ -124,7 +124,8 @@ export function queue() {
   }
 }
 
-const engineType = (type: RasterSampleType): SampleType => (type === 'float16' ? 'float32' : type)
+export const engineType = (type: RasterSampleType): SampleType =>
+  type === 'float16' ? 'float32' : type
 
 /** Big-endian samples without gaps, as a tile in the byte order of this machine. */
 export function nativeTile(
@@ -160,7 +161,7 @@ interface Shape {
 /** The first step of every program. */
 export function sourceStep(
   { key, width, height, type, place, components, layout, ranges, inside }: Shape,
-  stored: Pick<EngineImage, 'compute' | 'tile' | 'forward' | 'ahead'>,
+  stored: Pick<EngineImage, 'compute' | 'tile' | 'forward' | 'ahead' | 'missing' | 'scratch'>,
   kind: ImageKind | undefined,
 ): Step {
   const color = /^red,green,blue(?:,alpha)?$/u.test(components.map((item) => item.kind).join())

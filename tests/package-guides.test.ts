@@ -16,7 +16,7 @@ describe('packed guides', () => {
       'AGENTS.md': 2,
       'CLAUDE.md': 2,
       'README.md': 15,
-      'docs/block-reference.md': 16,
+      'docs/block-reference.md': 20,
       'docs/blocks.md': 10,
       'docs/convert.md': 10,
       'docs/index.md': 12,
