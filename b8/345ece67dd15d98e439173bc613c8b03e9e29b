@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_677949f700417f 7-13
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_09258a2ef27b9b 20,56-57,178
+src/inspect/failure.ts
+  s_2e5ebeda0985de::t_41088fb8dd826b 109-110
+src/inspect/stray.ts
+  s_2e5ebeda0985de::t_1a3d9b795c29da 1-14
+src/pipeline.ts
+  s_2e5ebeda0985de::t_fc9dce16c87921 617-621
+tests/crop-options.test.ts
+  s_2e5ebeda0985de::t_80b13d593d613f 1-15
+tests/inspect-stray.test.ts
+  s_2e5ebeda0985de::t_3494729b738eb5 1-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b8345ece67dd15d98e439173bc613c8b03e9e29b",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
