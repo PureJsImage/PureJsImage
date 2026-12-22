@@ -21,6 +21,7 @@ import {
   type ScientificSpatialReference,
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
+import { storesSouthFirst } from '../scientific/north-up.ts'
 import { nativeView } from '../scientific/numeric-tile.ts'
 import { sampleNoData } from '../scientific/scalar-no-data.ts'
 import type { Inside } from './definitions.ts'
@@ -35,6 +36,7 @@ import {
   type Component,
   type Context,
   type Layout,
+  type MapPlace,
   ownImage,
   type Range,
   type SmallerPhoto,
@@ -216,6 +218,20 @@ function meant(full: number, level: number) {
 
 type Axes = Layout['axes']
 
+/** The coordinate system of a file that lies on a map. */
+function mapOf(reference: ScientificSpatialReference | undefined): MapPlace | undefined {
+  if (!reference) return
+  const { crs, pixelToModel: map, metadata } = reference
+  const { authority, code, kind, name } = crs
+  if (kind === 'unknown' && !authority && !name && !map) return
+  const wkt = metadata?.wkt
+  return {
+    ...(authority?.toUpperCase() === 'EPSG' && Number(code) > 0 ? { epsg: Number(code) } : {}),
+    ...(typeof wkt === 'string' ? { wkt } : {}),
+    straight: map !== undefined && map[1] === 0 && map[3] === 0,
+  }
+}
+
 /** The grid of a map. A turned map counts along its own rows and columns. */
 function mapPlace(reference: ScientificSpatialReference | undefined): Place | undefined {
   const { crs, pixelToModel, pixelInterpretation } = reference ?? {}
@@ -312,8 +328,12 @@ async function nativeSource(
   const factorX = meant(fullWidth, width)
   const factorY = meant(fullHeight, height)
   // A map transform describes the plane of its own two axes only.
-  const map = xyAxes(descriptor)
-  const mapped = displayAxes.every((id) => map?.includes(id))
+  const usual = xyAxes(descriptor)
+  const mapped = displayAxes.every((id) => usual?.includes(id))
+  const map = mapped
+    ? mapOf(referenceAt(resolutionLevel) ?? descriptor.spatialReference)
+    : undefined
+  const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
   const placeAt = (level: number) =>
     (mapped ? mapPlace(referenceAt(level) ?? descriptor.spatialReference) : undefined) ??
     axisPlace([axis(horizontal, level), axis(vertical, level)])
@@ -377,7 +397,12 @@ async function nativeSource(
       },
       kind,
     )
-    return { step, known: stored !== undefined }
+    const known = stored !== undefined
+    if (!map && !southFirst) return { step, known }
+    return {
+      step: { ...step, ...(map ? { map } : {}), ...(southFirst ? { southFirst } : {}) },
+      known,
+    }
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
@@ -481,9 +506,13 @@ async function photoSource(
     const { channels, bytesPerSample } = pixelStorage(format)
     const type = bytesPerSample === 1 ? 'uint8' : 'uint16'
     const input = { codec, source, limits: codecLimits, options, geometry, platform }
-    const rows = new RowReader(width * channels * bytesPerSample, () =>
-      smallerRows(input, area, resize, format),
-    )
+    // The next step of rows that nobody has asked for yet.
+    let next = 0
+    const rows = new RowReader(width * channels * bytesPerSample, () => {
+      next = 0
+      counter.starts++
+      return smallerRows(input, area, resize, format)
+    })
     active.push(rows)
     return {
       type,
@@ -496,9 +525,13 @@ async function photoSource(
         (): Range => [0, bytesPerSample === 1 ? 255 : 65535],
       ),
       compute: (area, _inputs, _values, signal) =>
-        alone(async () =>
-          nativeTile(area, channels, type, await rows.read(area.y, area.height, signal)),
-        ),
+        alone(async () => {
+          const data = await rows.read(area.y, area.height, signal)
+          const done = Math.ceil((area.y + area.height) / photoRows)
+          counter.tiles += done - next
+          next = done
+          return nativeTile(area, channels, type, data)
+        }),
     }
   }
 

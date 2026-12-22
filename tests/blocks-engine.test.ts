@@ -69,7 +69,9 @@ function bytesOf(answer: PromiseSettledResult<Answer> | undefined) {
   if (answer?.status !== 'fulfilled') throw answer?.reason
   const { value } = answer.value
   if (value instanceof Table) return JSON.stringify(value)
-  const { buffer, byteOffset, byteLength } = 'data' in value ? value.data : value.bytes
+  const data = 'data' in value ? value.data : 'bytes' in value ? value.bytes : undefined
+  if (!data) throw Error('There are no bytes')
+  const { buffer, byteOffset, byteLength } = data
   return Buffer.from(buffer, byteOffset, byteLength).toString('latin1')
 }
 

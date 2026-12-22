@@ -1,8 +1,14 @@
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
+import type { FileRequest } from '../src/blocks/results/file.ts'
+import type { SourceOptions } from '../src/blocks/source.ts'
 import { allCodecs } from '../src/codec-entries/all.ts'
 import { createImageLibrary } from '../src/index.ts'
+import type { Change } from '../src/programs/types.ts'
+import { scientificPaletteTable } from '../src/scientific/palettes.ts'
+import { type ImageSink, Uint8ArraySink } from '../src/sink.ts'
 import { answerOf, npyFile, npyPlane, pixelsOf } from './helpers/engine-job.ts'
+import { readNpy, readTiff } from './support/programs/read-values.ts'
 
 const images = createImageLibrary(allCodecs)
 const wide = 40
@@ -186,5 +192,126 @@ describe('resize', () => {
     const mixed = await pixelsOf(png, [{ resize: { width: 32 } }])
     expect(mixed.data[3]).toBeGreaterThan(100)
     expect(mixed.data[0]).toBeGreaterThan(190)
+  })
+})
+
+describe('file', () => {
+  /** Heights with two missing samples. The first row is far from the rest. */
+  const heights = Float32Array.from({ length: 50 * 40 }, (_, i) =>
+    i < 10 ? 9000 : i === 777 || i === 778 ? Number.NaN : (i * 7919) % 2003,
+  )
+  const file = npyFile(50, heights)
+  const write = async (
+    data: Parameters<typeof answerOf>[0],
+    options: FileRequest,
+    select: SourceOptions = npyPlane,
+    steps: readonly unknown[] = [],
+  ) => {
+    const { value } = await answerOf(data, steps, { kind: 'file', ...options }, select)
+    if (!('output' in value)) throw Error('There is no file')
+    return value
+  }
+  const read = async (bytes: Uint8Array | undefined, channels: 'gray' | 'rgb') => {
+    const picture = sharp(bytes).removeAlpha()
+    return channels === 'gray'
+      ? picture.extractChannel(0).raw().toBuffer()
+      : picture.toColourspace('srgb').raw().toBuffer()
+  }
+  const codes = ({ changes }: { changes: readonly Change[] }) => changes.map(({ code }) => code)
+
+  it('writes the five picture formats, and the finished options give the same file', async () => {
+    for (const options of [
+      { format: 'png' },
+      { format: 'jpeg', quality: 95 },
+      { format: 'webp', quality: 95 },
+      { format: 'webp', lossless: true },
+      { format: 'avif', quality: 90 },
+      { format: 'gif' },
+    ] as const) {
+      const made = await write(file, { range: 'auto', ...options })
+      const { format, channels } = await sharp(made.bytes).metadata()
+      expect(format === 'heif' ? 'avif' : format).toBe(options.format)
+      // Three equal channels only make a gray JPEG larger.
+      if (format === 'jpeg') expect(channels).toBe(1)
+      const { range } = made.output
+      if (!Array.isArray(range)) throw Error('The range is missing')
+      const values = [...heights].filter((v) => !Number.isNaN(v)).sort((a, b) => a - b)
+      const at = (share: number) => values[Math.round(share * (values.length - 1))]
+      expect(range).toEqual([at(0.01), at(0.99)])
+      expect((await write(file, made.output)).bytes).toEqual(made.bytes)
+      expect(codes(made)).toEqual(['VALUES_TO_COLORS', 'PRECISION_REDUCED', 'UNITS_DROPPED'])
+      const outside = values.filter((v) => v < range[0] || v > range[1]).length
+      expect(made.changes[0]?.message).toBe(
+        `Values from ${range.join(' to ')} are shown as black to white. ${Number(((100 * outside) / values.length).toFixed(1))}% of the samples lie outside.`,
+      )
+    }
+  })
+
+  it('shows a range in the unit of the samples, with a palette and a color for no value', async () => {
+    const range = [0, 1000] as const
+    const gray = (value: number) => Math.max(0, Math.min(255, Math.round((value / 1000) * 255)))
+    const plain = await write(file, { range })
+    const expected = Uint8Array.from(heights, (v) => (Number.isNaN(v) ? 0 : gray(v)))
+    expect(new Uint8Array(await read(plain.bytes, 'gray'))).toEqual(expected)
+    const table = scientificPaletteTable('viridis')
+    const colored = await write(file, { range, palette: 'viridis', background: '#ff8000' })
+    const wanted = Uint8Array.from(
+      [...heights].flatMap((v) => {
+        const at = 3 * gray(v)
+        return Number.isNaN(v) ? [255, 128, 0] : [...table.subarray(at, at + 3)]
+      }),
+    )
+    expect(new Uint8Array(await read(colored.bytes, 'rgb'))).toEqual(wanted)
+    const png = await colorPng()
+    await expect(write(png, { palette: 'magma' }, {})).rejects.toThrow(/Add gray or component/u)
+    const brighter = await write(png, { range: [0, 100] }, {})
+    expect(new Uint8Array(await read(brighter.bytes, 'rgb'))).toEqual(
+      colors.map((v) => Math.min(255, Math.round(2.55 * v))),
+    )
+  })
+
+  it('keeps the numbers in NPY, TIFF and COG', async () => {
+    for (const format of ['npy', 'tiff', 'cog'] as const) {
+      const { bytes, size, changes } = await write(file, { format })
+      if (!bytes) throw Error('There are no bytes')
+      expect(size).toBe(bytes.length)
+      const back = (format === 'npy' ? readNpy : readTiff)(bytes)
+      expect(back).toMatchObject({ width: 50, height: 40, channels: 1, type: 'float32' })
+      expect(Float32Array.from(back.data)).toEqual(heights)
+      expect(changes).toEqual([])
+    }
+    await expect(write(file, { format: 'npy', range: 'auto' })).rejects.toThrow(/no effect/u)
+  })
+
+  it('writes to a sink in order, and stays below a byte limit', async () => {
+    const png = await colorPng()
+    for (const options of [
+      { format: 'png' },
+      { format: 'tiff' },
+      { format: 'webp', maxBytes: 900 },
+    ] as const) {
+      const memory = new Uint8ArraySink()
+      let closed = 0
+      const sink: ImageSink = {
+        write: (chunk) => memory.write(chunk),
+        patch: (offset, bytes) => memory.patch(offset, bytes),
+        async close() {
+          closed++
+        },
+        abort: (reason) => memory.abort(reason),
+      }
+      const written = await write(png, { ...options, sink }, {})
+      expect(written.bytes).toBeUndefined()
+      expect(closed).toBe(1)
+      const bytes = memory.toUint8Array()
+      expect(bytes).toHaveLength(written.size)
+      expect(Buffer.compare(bytes, (await write(png, options, {})).bytes ?? new Uint8Array())).toBe(
+        0,
+      )
+      if ('maxBytes' in options) {
+        expect(bytes.length).toBeLessThanOrEqual(900)
+        expect(written.quality).toBeLessThan(82)
+      }
+    }
   })
 })
