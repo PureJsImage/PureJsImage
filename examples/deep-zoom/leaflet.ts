@@ -1,3 +1,12 @@
+// The page loads the viewer. Then a few lines show a view:
+//
+//   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+//   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+//
+//   const view = await openView(worker, { input: file })
+//   const map = L.map(element, { crs: L.CRS.Simple, minZoom: 1 - view.levels.length })
+//   map.fitBounds([[-view.height, 0], [0, view.width]])
+//   leafletLayer(L, view).addTo(map)
 import type { WorkerView } from './client.ts'
 
 interface Coordinates {
