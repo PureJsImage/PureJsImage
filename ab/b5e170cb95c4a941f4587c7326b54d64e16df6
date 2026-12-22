@@ -1,0 +1,337 @@
+CHANGELOG.md
+  s_f73ea0b0ce306b::t_46ab715ed9cc10 28-35,70-72
+README.md
+  s_f73ea0b0ce306b::t_62235624d6474b 69,75,86-87,122,128-129,131
+browser-tests/blocks.pw.ts
+  s_f73ea0b0ce306b::t_79350e2ed2539d 116-125,138-144,180-185
+browser-tests/image-app.pw.ts
+  s_f73ea0b0ce306b::t_5f1d52c99a1285 1-2,4-34,36,39,41-65,67-85,88-91,93-95,97-204,206,208-232,234-283,286-300,302-386,388-417
+browser-tests/site-header.pw.ts
+  s_f73ea0b0ce306b::t_9969079356fda3 350,352-353
+browser-tests/site/measurement-discovery.spec.ts
+  s_f73ea0b0ce306b::t_710a62e3335695 164,168-171,173-176,178,180-198
+docs-astro/astro.config.ts
+  s_f73ea0b0ce306b::t_877c0d694823f5 34-35
+docs-astro/public/demo-data/app/SOURCES.md
+  s_f73ea0b0ce306b::t_99cb594c1b0b15 1-42
+docs-astro/src/components/SiteHeader.astro
+  s_f73ea0b0ce306b::t_b9c58c010d676f 18,21-22
+docs-astro/src/components/app/ImageApp.astro
+  s_f73ea0b0ce306b::t_00e8c6a916432d 1-288
+docs-astro/src/components/docs/Contents.astro
+  s_f73ea0b0ce306b::t_af367f73e6820f 45
+docs-astro/src/data/docs/catalog.ts
+  s_f73ea0b0ce306b::t_39c399e90fc615 11,211-213
+docs-astro/src/data/docs/playground.ts
+  s_f73ea0b0ce306b::t_95de07abb01252 1-46
+docs-astro/src/data/docs/workflows.ts
+  s_f73ea0b0ce306b::t_70cec19fa95936 120
+docs-astro/src/pages/convert.astro
+  s_f73ea0b0ce306b::t_35c0ae5c238f7b 1-33
+docs-astro/src/pages/demo.astro
+  s_f73ea0b0ce306b::t_e2d75ecdd2fec4 112
+docs-astro/src/pages/docs/blocks.astro
+  s_f73ea0b0ce306b::t_48fddc5e83c707 1-7,9-20,22-84
+docs-astro/src/pages/playground.astro
+  s_f73ea0b0ce306b::t_754e41a67a61ae 2,7-8,12-33
+docs-astro/src/pages/resize-image-nodejs.astro
+  s_f73ea0b0ce306b::t_b7aa9a2330ca9b 3,21-25,86,88-90,93
+docs-astro/src/pages/search.json.ts
+  s_f73ea0b0ce306b::t_a2b4c570d3a33c 154-167
+docs-astro/src/pages/tools/image-inspector.astro
+  s_f73ea0b0ce306b::t_d96fa0cfddadae 2-4,6-7,10-29,31-32
+docs-astro/src/pages/tools/index.astro
+  s_f73ea0b0ce306b::t_608a6a76afc6a1 7-9
+docs-astro/src/scripts/app/agent.ts
+  s_f73ea0b0ce306b::t_d69814fd31ad7c 1-55
+docs-astro/src/scripts/app/client.ts
+  s_f73ea0b0ce306b::t_2e64a99ca87912 1-127
+docs-astro/src/scripts/app/controls.ts
+  s_f73ea0b0ce306b::t_3282b780b66e5d 1-133
+docs-astro/src/scripts/app/dom.ts
+  s_f73ea0b0ce306b::t_5303afe450f3be 1-77
+docs-astro/src/scripts/app/facts.ts
+  s_f73ea0b0ce306b::t_c0ed4af84b51a5 1-279
+docs-astro/src/scripts/app/fields.ts
+  s_f73ea0b0ce306b::t_f9ae32de12b093 1-4,6-8,11-24,27-28,30-36,39-41,43-46,49-54,57,59-65,67-76,78-112,114-138,140-143,145-221,223-224,226-230,232-245,247-338,341-342,344-355,357-370,372-375,377-408,410-424
+docs-astro/src/scripts/app/files.ts
+  s_f73ea0b0ce306b::t_a95470fe78d2b4 1-57
+docs-astro/src/scripts/app/gallery.ts
+  s_f73ea0b0ce306b::t_e8afa5e2850b13 1-136
+docs-astro/src/scripts/app/histogram.ts
+  s_f73ea0b0ce306b::t_82713879b4d2af 1-23,27-45,48-63,65-98,100-134
+docs-astro/src/scripts/app/legend.ts
+  s_f73ea0b0ce306b::t_45b20f8204a9ab 1-61
+docs-astro/src/scripts/app/library.ts
+  s_f73ea0b0ce306b::t_1f3cf519dbfb60 1-12,15,17,22-41,44-57,60-62,65-66,68-70,73-85,87,90-106,109-115,117,119-124,128-132,134-145,149-159,162-190,194-254,256,258-462,465-467
+docs-astro/src/scripts/app/link.ts
+  s_f73ea0b0ce306b::t_90189531cbebe9 1-140
+docs-astro/src/scripts/app/main.ts
+  s_f73ea0b0ce306b::t_97038d67b9d545 1-1422
+docs-astro/src/scripts/app/numbers.ts
+  s_f73ea0b0ce306b::t_766ac7e2e69fa5 1-63
+docs-astro/src/scripts/app/old-settings.ts
+  s_f73ea0b0ce306b::t_68deabd43910a8 1-3,5,15-16,21-25,27-28,31-35,38-42,46,48-49,54
+docs-astro/src/scripts/app/output.ts
+  s_f73ea0b0ce306b::t_fc04855fdcc6bb 1-442
+docs-astro/src/scripts/app/picture.ts
+  s_f73ea0b0ce306b::t_e21c75ad9551e3 1-7,10-48,50-111,113-125,127-144,146-171,173-183,185-207,210-222,224,226-239,243-255,257-264,266-269,271-287,289,293-295,297-306,308-319,321-328,330-391,393-426,428-430,432-438,440-442,444-465,467-538
+docs-astro/src/scripts/app/png-program.ts
+  s_f73ea0b0ce306b::t_d55dbef700da3b 1-30
+docs-astro/src/scripts/app/program.ts
+  s_f73ea0b0ce306b::t_d2eb6d2ab39319 1-472
+docs-astro/src/scripts/app/protocol.ts
+  s_f73ea0b0ce306b::t_4fdabc3c7c0c70 1-210
+docs-astro/src/scripts/app/runtime.ts
+  s_f73ea0b0ce306b::t_71bf276588e6ee 1-3,5,7-30,32-35,37,39-41,43-51
+docs-astro/src/scripts/app/samples.ts
+  s_f73ea0b0ce306b::t_85b6cd75cf461c 1-306
+docs-astro/src/scripts/app/selection.ts
+  s_f73ea0b0ce306b::t_b7c919ea796732 1-156
+docs-astro/src/scripts/app/steps.ts
+  s_f73ea0b0ce306b::t_0854bee79e004e 1-404
+docs-astro/src/scripts/app/table.ts
+  s_f73ea0b0ce306b::t_d9b87c32d6d445 1-5,7-12,15,17-22,24-44,47,50-60,63-66,69-70,72-89,91-101,103-109,112-116,119-121,124-135,138-145,147-148,151-153,155-167,169-173,176-213,215-244
+docs-astro/src/scripts/app/worker.ts
+  s_f73ea0b0ce306b::t_f798eeee388bc4 2,4
+docs-astro/src/styles/image-app.css
+  s_f73ea0b0ce306b::t_330d6f6d0bf27a 1-56,58-122,125-128,130,132-144,146-155,157-166,168-173,175-178,180-181,183-186,188-191,193-202,204-215,218-221,223-227,229-235,237-240,242-249,251-281,283-292,294-297,299-300,302-303,305-318,320-333,335,337-339,341-342,344-356,358-359,361-379,382-384,387-407,409,411-424,426-448,450-451,453-479,481-512,515,517,519-559,562-618,620,622-626,628-634,636-640,643,645,647-648,650-653,655-656,658,660-661,663-665,667-668,670-672,674-677,679,681-683,686-696,698,700-701,703-706,708-709,711-712,714-715,717-718,720-723,725-727,729-731,733,735-742,744,746-747,749,752-754,756-762,764-769,771-772,774,776,778-785,787-789,791-795,797-805,807-809,811-812,814-818,820-821,823-825,827-830,832-833,835-837,839-843,845,847-854,856-858,860-861,863-864,866-870,872-873,875-876,878-879,881-890,892-895,897,900-917,920-922,924-933,935,937-938,940-945,948-956,958-959,961-963,965-981,983-999,1001-1006,1008-1012,1014-1024,1026,1028-1029,1031-1032,1034-1035,1037-1039,1041-1043,1045-1046,1048-1050,1052-1054,1056-1063,1065,1068-1070,1072-1073,1075-1076,1078-1083,1085-1088,1090-1092,1094-1096,1098-1101,1104-1113,1115-1118,1120-1124,1126-1136,1138-1142,1144-1145,1147-1148,1150-1152,1154-1161,1163-1166,1168-1170,1172-1175,1177-1179,1181-1182,1184-1185,1187-1188,1190-1192,1194-1195,1197-1199,1201-1207,1209-1212,1214-1217,1219-1221,1223-1224,1226-1230,1232-1235,1237-1251,1253-1256,1258-1261,1263-1265,1267-1268,1270-1273,1276-1279,1281-1285,1287-1299,1301-1303,1305-1307,1309-1310,1312-1314,1316-1318,1320-1323,1327-1353
+docs/architecture/image-programs-evidence.md
+  s_f73ea0b0ce306b::t_09599c37f9d35d 189-230
+docs/architecture/image-programs.md
+  s_f73ea0b0ce306b::t_4208c4dae213d9 315-316,506,573-575,691-695,1225,1227,1329-1331
+docs/block-reference.md
+  s_f73ea0b0ce306b::t_0741357406187e 60-105,112-167,209-217
+docs/blocks.md
+  s_f73ea0b0ce306b::t_baf9f506bbd232 12-13,20,27-29,33-34,36,38-40,42-43,48-50,58,61,77,80,87-89,98,121-125,132,137-138,141,147,153-155,166-167,176-181,185,187-188,192-214,249-251
+docs/convert.md
+  s_f73ea0b0ce306b::t_4e2a2853bc601a 40,45,119,125,151-153,162
+docs/inspect.md
+  s_f73ea0b0ce306b::t_50692b05ea1ac3 169
+npm/AGENTS.md
+  s_f73ea0b0ce306b::t_e0416265d66766 4,23-24,26,31-32,34,38-40,42
+scripts/check-package-guides.ts
+  s_f73ea0b0ce306b::t_f382d656fb3c8e 13
+scripts/docs-dev-assets.ts
+  s_f73ea0b0ce306b::t_067b8e6b265e77 121-126
+scripts/program-checks/combine.py
+  s_f73ea0b0ce306b::t_ad3a37156adf12 21,108-109,117,125,127,138-139,144-146
+src/analysis/measurements/build-id.generated.ts
+  s_f73ea0b0ce306b::t_273cc708e8e20d 5
+src/analysis/measurements/cli.ts
+  s_f73ea0b0ce306b::t_19e998d75a4f97 2-10,45-65,67-69,77,86,187,193,197,199,207,215-219,223
+src/blocks/chain.ts
+  s_f73ea0b0ce306b::t_6970f969cba40f 27-28,36-42,68-71,74-77,240-258,292-295
+src/blocks/choice.ts
+  s_f73ea0b0ce306b::t_eeb0bf71dd67cf 39-42,46,52-53,63-64
+src/blocks/cli/blocks.ts
+  s_f73ea0b0ce306b::t_220de24230bf0e 1-31
+src/blocks/cli/look.ts
+  s_f73ea0b0ce306b::t_fa28d4054c6801 1-44
+src/blocks/cli/program.ts
+  s_f73ea0b0ce306b::t_993af79630de68 1-31,36-91,94-110
+src/blocks/cli/run.ts
+  s_f73ea0b0ce306b::t_4f0d74c061add3 1-11,13-18,20-31,34-71,74,77-80,82-92,94-99,102-117,119-121,123-204
+src/blocks/color-planes.ts
+  s_f73ea0b0ce306b::t_5ff24efc938073 1-59
+src/blocks/compare/cli.ts
+  s_f73ea0b0ce306b::t_86aea3e6627d6a 2,31-32,71
+src/blocks/connect.ts
+  s_f73ea0b0ce306b::t_1a47e8e2a74592 44-53,130
+src/blocks/custom/kernel.ts
+  s_f73ea0b0ce306b::t_c4983365d55b08 74-77
+src/blocks/described.ts
+  s_f73ea0b0ce306b::t_1e1299c9919208 1-5,7-8,10-14,17,19-35,38-52,55,58-61,63-75
+src/blocks/entry.ts
+  s_f73ea0b0ce306b::t_82659a5fb9ecea 48
+src/blocks/facts.ts
+  s_f73ea0b0ce306b::t_01bea58a719d4e 44-50,56,61-70,73-76,78
+src/blocks/index.ts
+  s_f73ea0b0ce306b::t_dfd136beba05e2 1,4,6-7,11-16,32-50
+src/blocks/many/folder.ts
+  s_f73ea0b0ce306b::t_f1aa683aba6480 1-43
+src/blocks/many/run.ts
+  s_f73ea0b0ce306b::t_23d09bc64e0c79 1-276
+src/blocks/many/table.ts
+  s_f73ea0b0ce306b::t_a1ebc5a1aa766f 1-179
+src/blocks/matchColor/kernel.ts
+  s_f73ea0b0ce306b::t_b1d7400014c07d 106-112
+src/blocks/native-source.ts
+  s_f73ea0b0ce306b::t_f8f58b5f0db343 3,19,57,61-62,73-76,78-82,142,144-150,156,169-172,183-184,187-193,202,204,209-210,212-218,248-249,253-261,264-265,271-272,277,283,287,291-292,320,343-345
+src/blocks/node.ts
+  s_f73ea0b0ce306b::t_96a60e8a4b1c58 1,4,6-7,11-16,32-54
+src/blocks/objects/kernel.ts
+  s_f73ea0b0ce306b::t_320892bec3f8a9 191,194,197
+src/blocks/objects/measure.ts
+  s_f73ea0b0ce306b::t_f5efbcca7962eb 2,15-17,31,33-34,62-66,74-75,130-140,151
+src/blocks/options.ts
+  s_f73ea0b0ce306b::t_a936283dcfb0f9 17-22
+src/blocks/other.ts
+  s_f73ea0b0ce306b::t_3a4506cfa73452 13-22,67,109,121-124
+src/blocks/photo-source.ts
+  s_f73ea0b0ce306b::t_425394618de08b 67
+src/blocks/public.ts
+  s_f73ea0b0ce306b::t_279cfc7cb1d224 23,36-37,41
+src/blocks/report.ts
+  s_f73ea0b0ce306b::t_dad6d5aa7b6120 57,74,106-108,110-120,134
+src/blocks/results/look-program.ts
+  s_f73ea0b0ce306b::t_cb2076e54724ad 1-21
+src/blocks/results/model-options.ts
+  s_f73ea0b0ce306b::t_4292e5c58df292 1-32
+src/blocks/results/model.ts
+  s_f73ea0b0ce306b::t_4775418f5ae968 1-228
+src/blocks/results/pixels.ts
+  s_f73ea0b0ce306b::t_4e118dc218e19d 4,18-19,50,53
+src/blocks/results/samples.ts
+  s_f73ea0b0ce306b::t_78558f05ba12d9 59,76-86,114-121
+src/blocks/results/table-file.ts
+  s_f73ea0b0ce306b::t_1c2e668ffb2a33 4-18,21-22
+src/blocks/session.ts
+  s_f73ea0b0ce306b::t_32e28fc1a7d34e 15-16,37,55,114-115,230-231
+src/blocks/shared/align.ts
+  s_f73ea0b0ce306b::t_12105fb505541b 59-62
+src/blocks/shared/findings.ts
+  s_f73ea0b0ce306b::t_27e8080c905cc9 2,23-25,28,32-33,79-82,88,94,107,113,118,126,131-132,134-144,146-176,205-206,211-215,258-319,324,365,367,378,380-386,399-400,404,407-409,415-423
+src/blocks/source.ts
+  s_f73ea0b0ce306b::t_fb9540f4dfd03d 32-33,38,125-126,162
+src/blocks/sources.ts
+  s_f73ea0b0ce306b::t_9c22e105e0f27f 9,286,303-307,312-313
+src/blocks/statistics/kernel.ts
+  s_f73ea0b0ce306b::t_f7ba24bfc8a9f4 3,8-9,27-35,45,60-64,87,93,123-125,134,138-144,146
+src/blocks/step.ts
+  s_f73ea0b0ce306b::t_e0d58cb762e7cf 18,21,35-36,88-89,102-103,121-130,156-157,335
+src/blocks/subtractBackground/kernel.ts
+  s_f73ea0b0ce306b::t_689ddcc6fad805 379-384
+src/browser.ts
+  s_f73ea0b0ce306b::t_f26f1204a9333b 135
+src/cli/arguments.ts
+  s_f73ea0b0ce306b::t_ae569e18bc19db 1-100
+src/cli/files.ts
+  s_f73ea0b0ce306b::t_cc3ae33e95c9ee 1-34
+src/cli/help.ts
+  s_f73ea0b0ce306b::t_8b6567bd92b69a 1-258
+src/convert/choice.ts
+  s_f73ea0b0ce306b::t_cc06fc9d570efd 3,5-14,17,49,51-57,85,98-99,103-104,121,129-134,144-148,150,153,162,182,219-224,243,248,335-339
+src/convert/cli.ts
+  s_f73ea0b0ce306b::t_a20c722f676435 2-3,27-28,71,83-91,94-101,115-116,125,131
+src/convert/convert.ts
+  s_f73ea0b0ce306b::t_d2dc7786c0af3b 69-79
+src/convert/data.ts
+  s_f73ea0b0ce306b::t_5cfe2c3cdb37e6 15,65-66,94-95,154,168-169,176-177,202-204,216,218,223-228,374-377,421-422,425-432,456,593
+src/convert/recipe.ts
+  s_f73ea0b0ce306b::t_e78d7cfd2962a1 20-25,90,178-183,267-271,309-318
+src/engine/engine.ts
+  s_f73ea0b0ce306b::t_b89f0067103d21 432-434
+src/engine/plan.ts
+  s_f73ea0b0ce306b::t_db599dc6de987d 190-192
+src/engine/types.ts
+  s_f73ea0b0ce306b::t_736e49cae028b7 79
+src/index.ts
+  s_f73ea0b0ce306b::t_f58cab2324ff7d 10
+src/inspect/action-cli.ts
+  s_f73ea0b0ce306b::t_f931ef229ee27e 1,39-44,68-70,72-77,79-80
+src/inspect/describe-dataset.ts
+  s_f73ea0b0ce306b::t_60512846f486f8 111-121
+src/inspect/inspect.ts
+  s_f73ea0b0ce306b::t_fb47f4e190d6a5 105-106
+src/inspect/native.ts
+  s_f73ea0b0ce306b::t_185634df7df21f 46-47,99-101,106,111-114
+src/inspect/planes.ts
+  s_f73ea0b0ce306b::t_1905a378035021 1-176
+src/inspect/scan-cli.ts
+  s_f73ea0b0ce306b::t_95e95b22571c9c 1,21-22
+src/inspect/selection.ts
+  s_f73ea0b0ce306b::t_e21e31e34b80cb 67-68,77
+src/programs/types.ts
+  s_f73ea0b0ce306b::t_bf599e9812d188 64-66
+src/programs/writer.ts
+  s_f73ea0b0ce306b::t_dc3755ff96c075 2,12-13
+src/scientific/scalar-no-data.ts
+  s_f73ea0b0ce306b::t_d6c7c692a56c29 8-11,60-70,74-77,83,110
+src/view/levels.ts
+  s_f73ea0b0ce306b::t_2c97d6d33c0757 9,149-150
+src/view/place.ts
+  s_f73ea0b0ce306b::t_0ab33e0c4811d2 1-24
+src/view/trace.ts
+  s_f73ea0b0ce306b::t_e9d651b30f1c3e 26,60,100-101,161-163,203
+src/view/view.ts
+  s_f73ea0b0ce306b::t_8896a648146e28 18,77,272,275,552
+src/writers/tiff.ts
+  s_f73ea0b0ce306b::t_88c562963ade1f 7-25,30
+tests/array-files.test.ts
+  s_f73ea0b0ce306b::t_0d122f715838ab 1-6,8-17,19-26,28-43,46-54,57-88,91-112,115-120,123-130
+tests/blocks-chain.test.ts
+  s_f73ea0b0ce306b::t_53a6ba871f0269 3,203,237-249
+tests/blocks-compare.test.ts
+  s_f73ea0b0ce306b::t_03d3190d92e459 1-2,6,73,75-78,86,90,92,94,191-311
+tests/blocks-engine.test.ts
+  s_f73ea0b0ce306b::t_222073cd53aa89 14,58
+tests/blocks-every-format.test.ts
+  s_f73ea0b0ce306b::t_f9ce5f4d4dc07f 154,160,163-182,198,213,229
+tests/blocks-many.test.ts
+  s_f73ea0b0ce306b::t_056066dff07fab 1-152
+tests/blocks-output.test.ts
+  s_f73ea0b0ce306b::t_d53e192fc0a0b5 3,12,352-437
+tests/blocks-report.test.ts
+  s_f73ea0b0ce306b::t_175ca0773c3d2c 4,7,93-206
+tests/blocks-second-image.test.ts
+  s_f73ea0b0ce306b::t_13eaa5beef32c6 5-6,8,10-12,15,17,113-114,161,164-166,169,172,220,232-251,270,422-692
+tests/blocks.test.ts
+  s_f73ea0b0ce306b::t_7143948619e169 1055
+tests/described-values.test.ts
+  s_f73ea0b0ce306b::t_017efe2550a5ea 1-163
+tests/fixtures/arrays/make.py
+  s_f73ea0b0ce306b::t_3108002bd19463 1-29
+tests/fixtures/levels/make.py
+  s_f73ea0b0ce306b::t_bc303955a060fb 1-37
+tests/fixtures/levels/rasterio.json
+  s_f73ea0b0ce306b::t_d848364b66d517 1-74
+tests/fixtures/program-checks/second-grid.check.json
+  s_f73ea0b0ce306b::t_ffcd15f5a6a2bb 27-29,32-47,50,65-67,70-85,88,111,113-114,116-123,125-126,152-200,203-204,207-218,221
+tests/fixtures/values/make.py
+  s_f73ea0b0ce306b::t_1658d6f22b8b01 1-67
+tests/fixtures/values/packed.zarr/zarr.json
+  s_f73ea0b0ce306b::t_02bd499b4cd7de 1-51
+tests/helpers/engine-job.ts
+  s_f73ea0b0ce306b::t_54f66cde2b4406 42
+tests/helpers/second-image.ts
+  s_f73ea0b0ce306b::t_012ab49abe44c4 60
+tests/image-app.test.ts
+  s_f73ea0b0ce306b::t_555dc83798e732 1-41,43-44,46-66,68-75,78-98,101-122,125-143,145-161,163-171,173-178,182-190,192-219,221-228,230,232-255,257-267,271-292,294-311,314-320,322-328,330,333-377
+tests/inspect.test.ts
+  s_f73ea0b0ce306b::t_604acc6e6cca9b 448
+tests/level-place.test.ts
+  s_f73ea0b0ce306b::t_d0b3edb7c49186 1-5,7-13,15,17-23,25-27,30-65
+tests/measurement-cli.test.ts
+  s_f73ea0b0ce306b::t_d15fb0887e3d63 48-51
+tests/package-guides.test.ts
+  s_f73ea0b0ce306b::t_3224df599b0fba 19
+tests/program-commands.test.ts
+  s_f73ea0b0ce306b::t_4a33617a27968d 2,6-8,10-14,17-200,203-206,216,220
+tests/program-second-image.test.ts
+  s_f73ea0b0ce306b::t_6df916c0047d2a 2,4,24-67
+tests/support/blocks-run.ts
+  s_f73ea0b0ce306b::t_cbc78daa4ad1e9 66
+tests/support/programs/programs-engine.ts
+  s_f73ea0b0ce306b::t_fd3e263b62d3ce 132
+tests/view.test.ts
+  s_f73ea0b0ce306b::t_1e2cfc902633e7 614-615,617-618,624-642
+tsconfig.browser.json
+  s_f73ea0b0ce306b::t_7bac5835bf3b87 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "abb5e170cb95c4a941f4587c7326b54d64e16df6",
+  "prompts": {},
+  "sessions": {
+    "s_f73ea0b0ce306b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9e76-7100-8b2c-0a35e78c46a3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
