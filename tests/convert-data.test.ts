@@ -33,6 +33,7 @@ const map = tiledGeoTiff({
   epsg: 32631,
   sample: slope,
 })
+const containers = 'tests/fixtures/scientific-containers'
 const codes = ({ changes }: Pick<ConvertResult, 'changes'>) => changes.map(({ code }) => code)
 const same = (a: Uint8Array | undefined, b: Uint8Array) => a && Buffer.compare(a, b) === 0
 
@@ -168,6 +169,21 @@ describe('convert for measured values', () => {
     expect(Array.from(readTiff(part.bytes).data)).toEqual([100, 100, 0, 0])
   })
 
+  it('keeps the place of a map that is only written in its axes', async () => {
+    const { bytes, changes } = await convert(`${containers}/root-scales.nc`, {
+      format: 'tiff',
+      dataset: 2,
+      at: { axis0: 0 },
+    })
+    // The numbers that GDAL gives for this file.
+    const { datasets } = await inspect(bytes)
+    const pixelToWorld = [0.25, 0, 0, 0, -0.25, -89.25]
+    expect(datasets[0]?.spatialReference).toMatchObject({ pixelToWorld })
+    expect(changes.at(-1)?.message).toBe(
+      'The file holds the map position, and only the name of its coordinate system, geographic.',
+    )
+  })
+
   it('reads the pixels once for several outputs', async () => {
     const count = async (use: (source: ImageSource) => Promise<unknown>) => {
       const memory = new MemorySource(map)
@@ -229,7 +245,6 @@ describe('convert for measured values', () => {
   })
 
   it('asks only when a file holds more than one image', async () => {
-    const containers = 'tests/fixtures/scientific-containers'
     // A table of 3 x 4 numbers without names for its axes.
     const { recipe } = await convert(`${containers}/climate.nc`, { format: 'npy' })
     expect(recipe).toMatchObject({ axes: ['axis1', 'axis0'] })
