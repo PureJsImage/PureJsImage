@@ -12,6 +12,53 @@
   },
   "checks": [
     {
+      "name": "bright-before",
+      "rules": "programs",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
+      "steps": [
+        {
+          "mask": {
+            "with": {
+              "open": { "file": "before" },
+              "steps": [{ "threshold": { "above": 19961.0 } }]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "width": 131,
+        "height": 99,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [null] },
+          { "at": [130, 0], "values": [null] },
+          { "at": [65, 49], "values": [null] },
+          { "at": [43, 98], "values": [16614.0] },
+          { "at": [130, 98], "values": [10688.0] }
+        ],
+        "parts": [
+          [134, 1540250.0],
+          [35, 609022.0],
+          [60, 1144121.0],
+          [1, 20083.0],
+          [47, 736674.0],
+          [59, 649595.0],
+          [299, 5642834.0],
+          [366, 6801079.0],
+          [367, 7304455.0],
+          [470, 7827497.0],
+          [325, 3576613.0],
+          [482, 7737772.0],
+          [228, 4306433.0],
+          [404, 6537604.0],
+          [507, 7394296.0],
+          [575, 7143323.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 2.4266e-8, "share": 0 }
+    },
+    {
       "name": "change",
       "rules": "programs",
       "open": {},

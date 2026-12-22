@@ -16,6 +16,16 @@ const isObject = (value: OperationJsonValue | undefined): value is OperationJson
 const equal = (a: OperationJsonValue | undefined, b: OperationJsonValue) =>
   JSON.stringify(a) === JSON.stringify(b)
 
+/** Whether a program opens the input of its own run again. */
+const mentionsSource = (value: OperationJsonValue): boolean =>
+  Array.isArray(value)
+    ? value.some((item: OperationJsonValue) => mentionsSource(item))
+    : isObject(value) &&
+      Object.entries(value).some(
+        ([key, item]) =>
+          (key === 'open' && isObject(item) && item.file === 'source') || mentionsSource(item),
+      )
+
 /** Give files other names, wherever a program opens them. */
 function renamed(
   value: OperationJsonValue,
@@ -44,13 +54,20 @@ export function nestedProgram(
 ): { readonly value: OperationJsonObject; readonly inputs: Inputs } {
   const inputs = new Map(outer.inputs)
   const add = (wanted: string, file: FileInput) => {
+    if (file.resolve === outer.file.resolve) return 'source'
+    const [, stem = wanted, number = '1'] = /^(.*?)(\d*)$/u.exec(wanted) ?? []
     let name = wanted
-    for (let i = 2; inputs.has(name) && inputs.get(name)?.resolve !== file.resolve; i++)
-      name = `${wanted}${i}`
+    for (let i = Number(number || 1) + 1; name === 'source' || taken(name, file); i++)
+      name = `${stem}${i}`
     inputs.set(name, file)
     return name
   }
+  const taken = (name: string, { resolve }: FileInput) =>
+    inputs.has(name) && inputs.get(name)?.resolve !== resolve
+  // In the inner program, `source` is the file of the inner chain.
+  const own = id === 'with' || id === 'measure' ? 'input2' : id
   const names = new Map(Array.from(inner.inputs ?? [], ([name, file]) => [name, add(name, file)]))
+  if (mentionsSource(inner.steps)) names.set('source', add(own, inner.file))
   const steps = renamed(inner.steps, names)
   // An inner program takes over what it does not name, so it cannot take a field back.
   const same =
@@ -60,8 +77,6 @@ export function nestedProgram(
       (axis) => isObject(inner.open.at) && Object.hasOwn(inner.open.at, axis),
     )
   const changed = Object.entries(inner.open).filter(([key, item]) => !equal(outer.open[key], item))
-  const open = same
-    ? Object.fromEntries(changed)
-    : { ...inner.open, file: add(id === 'with' || id === 'measure' ? 'other' : id, inner.file) }
+  const open = same ? Object.fromEntries(changed) : { ...inner.open, file: add(own, inner.file) }
   return { value: { ...(Object.keys(open).length ? { open } : {}), steps }, inputs }
 }

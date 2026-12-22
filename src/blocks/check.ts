@@ -17,6 +17,7 @@ import { calculate } from './calculate/block.ts'
 import { component } from './component/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { gray } from './gray/block.ts'
+import { mask } from './mask/block.ts'
 import { median } from './median/block.ts'
 import { morphology } from './morphology/block.ts'
 import { objects } from './objects/block.ts'
@@ -39,6 +40,7 @@ export const builtIn = {
   median,
   subtractBackground,
   calculate,
+  mask,
   threshold,
   morphology,
   objects,
