@@ -247,7 +247,12 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
     return reduceSelectedSpectra(
       plan,
       samples,
-      { sample: missingSamples[0] ?? Number.NaN, spatial: Number.NaN },
+      {
+        sample: missingSamples[0] ?? Number.NaN,
+        spatial: Number.NaN,
+        low: Number.NaN,
+        high: Number.NaN,
+      },
       options.signal,
     )
   }

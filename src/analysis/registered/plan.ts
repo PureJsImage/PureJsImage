@@ -53,8 +53,9 @@ function spatial(reference: ScientificSpatialReference | undefined) {
 
 // Keep calibration and layout. Drop free-text microscopy metadata and channel names.
 function describe(plane: BoundPlane) {
-  const { axes, sampleType, components, levels, capabilities, noDataValue, spatialReference } =
+  const { axes, sampleType, components, levels, capabilities, spatialReference } =
     plane.dataset.descriptor
+  const { noDataValue, noDataRange } = plane.dataset.descriptor
   return {
     identity: plane.identity,
     descriptor: {
@@ -70,6 +71,7 @@ function describe(plane: BoundPlane) {
       levels: levels.map(({ spatialReference: ref, ...level }) => ({ ...level, ...spatial(ref) })),
       capabilities,
       ...(noDataValue === undefined ? {} : { noDataValue: jsonNoDataValue(noDataValue) }),
+      ...(noDataRange === undefined ? {} : { noDataRange }),
     },
   }
 }

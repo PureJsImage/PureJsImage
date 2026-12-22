@@ -379,6 +379,7 @@ export async function planPatches(
     ...(descriptor.noDataValue === undefined
       ? {}
       : { noDataValue: String(descriptor.noDataValue) }),
+    ...(descriptor.noDataRange ? { noDataRange: descriptor.noDataRange } : {}),
     components: components.map(({ id, kind, unit }) => ({
       id,
       kind,

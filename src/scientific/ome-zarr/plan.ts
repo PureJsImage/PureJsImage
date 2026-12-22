@@ -51,6 +51,7 @@ export interface OmeZarrStackPlan {
     readonly axes: readonly ScientificAxisDescriptor[]
     readonly component: ScientificComponentDescriptor
     readonly noDataValue?: number | 'NaN' | '-0'
+    readonly noDataRange?: readonly [low: number, high: number]
   }
 }
 
@@ -508,6 +509,7 @@ export function prepareStack(
                 ? '-0'
                 : noDataValue,
           }),
+      ...(d.noDataRange ? { noDataRange: d.noDataRange } : {}),
     },
   }
   if (!fitsPlan(plan)) {

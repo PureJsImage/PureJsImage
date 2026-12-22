@@ -5,6 +5,9 @@ import { writeRasterSample } from './samples.ts'
 export interface ScalarNoData {
   readonly sample: number
   readonly spatial: number
+  /** Samples from `low` through `high` are missing too. NaN when the file declares no range. */
+  readonly low: number
+  readonly high: number
 }
 
 /** Markers for samples kept in native storage. 64-bit samples never compare as rounded numbers. */
@@ -17,7 +20,7 @@ export interface SampleNoData extends ScalarNoData {
 
 type NoDataDescriptor = Pick<
   ScientificDatasetDescriptor,
-  'sampleType' | 'noDataValue' | 'levels' | 'spatialReference'
+  'sampleType' | 'noDataValue' | 'noDataRange' | 'levels' | 'spatialReference'
 >
 
 const spatialMarker = (
@@ -52,11 +55,16 @@ export const scalarNoData = (
   return {
     sample: marker(descriptor.noDataValue),
     spatial: marker(level === undefined ? undefined : spatialMarker(descriptor, level, component)),
+    low: descriptor.noDataRange?.[0] ?? Number.NaN,
+    high: descriptor.noDataRange?.[1] ?? Number.NaN,
   }
 }
 
 export const usableScalar = (value: number, missing: ScalarNoData): boolean =>
-  Number.isFinite(value) && value !== missing.sample && value !== missing.spatial
+  Number.isFinite(value) &&
+  value !== missing.sample &&
+  value !== missing.spatial &&
+  !(value >= missing.low && value <= missing.high)
 
 const exactMarker = (input: number | string | undefined): bigint | undefined => {
   if (typeof input === 'number') return Number.isSafeInteger(input) ? BigInt(input) : undefined
@@ -79,7 +87,9 @@ export const sampleNoData = (descriptor: NoDataDescriptor, component: number): S
 
 export const usableSample = (value: number | bigint, missing: SampleNoData): boolean =>
   typeof value === 'bigint'
-    ? value !== missing.exactSample && value !== missing.exactSpatial
+    ? value !== missing.exactSample &&
+      value !== missing.exactSpatial &&
+      !(value >= missing.low && value <= missing.high)
     : usableScalar(value, missing)
 
 /** JSON has no NaN. Descriptors read this spelling back as NaN. */

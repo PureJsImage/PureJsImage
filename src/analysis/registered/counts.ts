@@ -178,6 +178,7 @@ export function planRegisteredSpectrum(
   const exact =
     Number.isNaN(missing.sample) &&
     Number.isNaN(missing.spatial) &&
+    Number.isNaN(missing.low) &&
     region.candidates <= Math.floor(Number.MAX_SAFE_INTEGER / (2 ** (8 * bytes) - 1))
   const costs = {
     access,
