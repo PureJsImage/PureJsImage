@@ -7,7 +7,9 @@ import type { SampleWriter, WrittenAxis, WrittenImage } from '../../programs/wri
 import { type ImageSink, Uint8ArraySink } from '../../sink.ts'
 import type { EntrySink } from '../../writers/entries.ts'
 import { createEntryWriter, createSampleWriter } from '../../writers/index.ts'
-import { onlyDown, reversed } from '../shared/north-up.ts'
+import { lengthUnit } from '../../writers/units.ts'
+import { onlyDown } from '../shared/north-up.ts'
+import { northFirst } from '../shared/turn.ts'
 import { type Context, given, imageBytes, ownValue, type Step } from '../step.ts'
 import { northMessage, sizeChanges } from './changes.ts'
 import type { WrittenFile } from './file.ts'
@@ -88,10 +90,19 @@ const folderType = 'application/vnd.zarr'
 export const mimeTypeOf = (format: SampleFormat, sink?: Target) =>
   sink && 'put' in sink ? folderType : mimeTypes[format]
 
+/** Size of a pixel in a unit of length. */
+function lengthOf({ layout: { axes } }: Step): WrittenImage['pixelSize'] {
+  const [{ unit, coordinates: x }, { unit: other, coordinates: y }] = axes
+  if (!unit || unit !== other || !lengthUnit(unit)) return
+  if (x.type !== 'linear' || y.type !== 'linear') return
+  return { unit, x: Math.abs(x.step), y: Math.abs(y.step) }
+}
+
 /** What the file cannot say, besides the changes that its writer reports. */
 function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
   const unit = components.find((component) => component.unit)?.unit
+  const own = !map && image.place.space.startsWith('pixels') && !lengthOf(step)
   return [
     ...(turned ? [northMessage] : []),
     ...(format === 'npy' && step.southFirst
@@ -105,21 +116,25 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
           ),
         ]
       : []),
-    ...(!map && image.place.space.startsWith('pixels') ? sizeChanges(step) : []),
+    ...(own ? sizeChanges(step) : []),
     ...(unit ? [change('UNITS_DROPPED', `The unit of the values, ${unit}, was left out.`)] : []),
   ]
 }
 
-function writtenImage({ image, map }: Step, axes: readonly WrittenAxis[]): WrittenImage {
+function writtenImage(step: Step, axes: readonly WrittenAxis[]): WrittenImage {
+  const { image, map } = step
   const { width, height, channels, type, kind, place, missing } = image
+  // A turned grid must not look like a straight one.
+  const straight = map ? map.straight : !step.layout.swapped && !place.space.startsWith('pixels')
+  const size = map || straight ? undefined : lengthOf(step)
   return {
     width,
     height,
     channels,
     type,
     kind,
-    // A turned grid must not look like a straight one.
-    place: map && !map.straight ? { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 } : place,
+    place: straight ? place : { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 },
+    ...(size ? { pixelSize: size } : {}),
     ...(missing ? { missing } : {}),
     ...(map?.straight && (map.epsg || map.wkt)
       ? {
@@ -145,7 +160,7 @@ export async function samplesOf(
     throw invalidInput(`A folder takes "ome-zarr" only. "${format}" is one file.`)
   const turned = input.southFirst === true && format !== 'npy' && !onlyDown(input.image)
   const planes = (input.planes?.steps ?? [input]).map((step) =>
-    turned ? reversed(context, step) : step,
+    turned ? northFirst(context, step) : step,
   )
   const [step] = planes
   if (!step) throw invalidInput('The image has no planes.')

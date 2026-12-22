@@ -61,7 +61,7 @@ function inputLine({ image, layout, components }: Step, start: Step) {
     kind === 'values'
       ? `${type} image${components.length > 1 ? ` with ${components.length} values per pixel` : ''}`
       : kinds[kind]
-  const { scaleX, scaleY } = layout
+  const [scaleX, scaleY] = [Math.abs(layout.scaleX), Math.abs(layout.scaleY)]
   const part = sourceArea(start.layout, wholeArea(start.image))
   return [
     `Input ${width} x ${height} ${what}.`,

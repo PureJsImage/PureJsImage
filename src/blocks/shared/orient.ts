@@ -16,6 +16,13 @@ export function orient(stored: Tile, { width, height }: Area, turn: Turn, output
   const across = (turn.swap ? row : size) * (turn.flipX ? -1 : 1)
   const down = (turn.swap ? size : row) * (turn.flipY ? -1 : 1)
   const start = (turn.flipX ? -across * (width - 1) : 0) + (turn.flipY ? -down * (height - 1) : 0)
+  if (across === size) {
+    for (let y = 0; y < height; y++) {
+      const from = start + y * down
+      output.set(input.subarray(from, from + width * size), y * width * size)
+    }
+    return
+  }
   // Small squares, so that a turned picture is not read across the whole memory for every pixel.
   const side = 64
   for (let top = 0; top < height; top += side)

@@ -16,8 +16,8 @@ import {
   derived,
   given,
   kindNames,
-  type Layout,
   ownValue,
+  pictureLayout,
   type Range,
   type Step,
   stepKey,
@@ -153,12 +153,6 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     readings: readingsOf(colors({ image, ...step })),
   })
   const picture = pictureOf(context, key, drawn(a), drawn(b), panels, scale)
-  const axis = (id: string, length: number): Layout['axes'][0] => ({
-    id,
-    length,
-    kind: 'space',
-    coordinates: { type: 'index' },
-  })
   const { planes: _planes, map: _map, earlier: _earlier, ...rest } = withoutObjects(a)
   const byte: Range = [0, 255]
   return {
@@ -166,12 +160,11 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     image: picture,
     components: (['red', 'green', 'blue'] as const).map((id) => ({ id, kind: id, missing: [] })),
     ranges: [byte, byte, byte],
-    sheet: true,
-    // The scale says whether the numbers come from all pixels of the file.
     layout: {
-      ...a.layout,
-      ...{ x: 0, y: 0 },
-      axes: [axis('x', panels.width), axis('y', panels.height)],
+      ...pictureLayout(key, panels.width, panels.height),
+      // The scale says whether the numbers come from all pixels of the file.
+      scaleX: a.layout.scaleX,
+      scaleY: a.layout.scaleY,
     },
     table,
     notes,

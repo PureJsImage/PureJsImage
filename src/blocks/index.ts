@@ -10,6 +10,8 @@ export * from './public.ts'
 const entry = createEntry<ImageInput>(
   async (input, options) => (await import('../inspect/source.ts')).inspectionInput(input, options),
   async () => (await import('../browser-platform.ts')).browserPlatform,
+  undefined,
+  async () => (await import('../view/browser-disk.ts')).browserDisk(),
 )
 
 /**

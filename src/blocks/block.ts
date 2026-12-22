@@ -42,8 +42,15 @@ export interface SpanParameter {
   readonly description?: string
   readonly type: 'span'
 }
+/** A color as `#rrggbb`. */
+export interface ColorParameter {
+  readonly description?: string
+  readonly type: 'color'
+  readonly default?: string
+}
 export type Parameter =
   | BlockParameter
+  | ColorParameter
   | NumberOrRule
   | NumbersParameter
   | ImageParameter

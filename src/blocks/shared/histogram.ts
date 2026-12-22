@@ -180,12 +180,13 @@ export function histogramOf(context: Context, image: EngineImage, readings: read
     image,
     block: 256,
     bytes: histogramBytes,
+    summary: true,
     begin: () => countValues(readings, whole),
   })
 }
 
-/** The black and white that the opacity of a color has. */
-const opaque = (type: EngineImage['type']): Range =>
+/** Black and white of colors of a type, and nothing and all of their opacity. */
+export const opaque = (type: EngineImage['type']): Range =>
   type.startsWith('float') ? [0, 1] : [0, 2 ** (8 * arrays[type].BYTES_PER_ELEMENT) - 1]
 
 /**

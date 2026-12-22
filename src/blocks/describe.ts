@@ -57,6 +57,12 @@ function schemaOf(field: Parameter): OperationJsonObject {
       minProperties: 1,
       additionalProperties: false,
     }
+  if (field.type === 'color')
+    return normalizeOperationJsonObject({
+      ...field,
+      type: 'string',
+      pattern: '^#[0-9a-fA-F]{6}$',
+    })
   return normalizeOperationJsonObject(field)
 }
 

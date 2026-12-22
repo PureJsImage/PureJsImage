@@ -108,6 +108,11 @@ export interface EngineValue<T = unknown> {
   readonly block: number
   /** Expected memory. `grow` reports what is needed beyond it. */
   readonly bytes: number
+  /**
+   * Numbers about the whole image and not about places in it, such as how often each value occurs.
+   * A smaller copy gives nearly the same ones, so a viewer finds them once for all zoom levels.
+   */
+  readonly summary?: boolean
   begin(needs: readonly unknown[], grow: (bytes: number) => void): Scan<T>
   /** Called when nobody needs the finished value any more, also after a failure. */
   drop?(made: T): void
