@@ -250,7 +250,7 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
   // Include the independent decode and lossy encode workers and gain map edits.
   // Owner approved scientific format growth in the shared TIFF reader.
-  // 2026-12-22, waits for owner approval: raised by 4,000 bytes for JPEG XL metadata,
+  // 2026-12-22, owner approved: raised by 4,000 bytes for JPEG XL metadata,
   // deflate without CompressionStream and the new PNG and TIFF reads.
   const budgetBytes = 1_244_000
   if (total > budgetBytes)
