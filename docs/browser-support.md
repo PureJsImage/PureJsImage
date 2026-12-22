@@ -124,6 +124,96 @@ disable the sample cache. Each quality attempt then decodes and resizes the
 input again. A smaller positive limit allows reuse when the resized samples fit.
 Codec buffers use additional memory. Cancellation discards the active worker.
 
+## Build a page that is one file
+
+**Unreleased.** The short imports load the code for a format when a file needs it. A page that
+people open from disk, or that must be a single file, cannot load code later. For such a page, pass
+the formats to `createTools`. It returns `openImage`, `run` and `convert` for these formats only.
+All of their code is in the bundle.
+
+Save this as `app.js`. It counts the grains of a GSF height map and shows the map.
+
+```js
+import { pngCodec } from 'purejsimage/codecs/png'
+import { gsfReader } from 'purejsimage/scientific/readers/gsf'
+import { createTools } from 'purejsimage/tools'
+
+const { openImage, convert } = createTools({ codecs: [pngCodec], readers: [gsfReader] })
+
+document.querySelector('input').onchange = async ({ target }) => {
+  const [file] = target.files
+  const marked = openImage(file).blur({ sigma: 1 }).threshold({ above: 'otsu' })
+  const grains = await marked.objects().table()
+  const { bytes } = await convert(file, { format: 'png' })
+  document.querySelector('p').textContent = `${grains.rowCount} grains`
+  document.querySelector('img').src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))
+}
+```
+
+Bundle it with `npx esbuild app.js --bundle --minify --format=esm --outfile=app.min.js`. Then put the
+text of `app.min.js` in the page, because a browser does not load a module file from disk.
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<input type="file" accept=".gsf"><p></p><img alt="Height map">
+<script type="module">/* the text of app.min.js */</script>
+```
+
+- `codecs` read and write pictures. `readers` open scientific files and maps. A file of another
+  format fails with a message that names what to pass.
+- A reader goes before the codecs. Leave out `tiffReader` when `tiffCodec` is enough for your files.
+- Some codecs and readers, such as `tiffCodec`, load a part of themselves on use. esbuild puts these
+  parts in the same file. In Vite set `build.rolldownOptions.output.codeSplitting` to `false`. In
+  webpack set `module.parser.javascript.dynamicImportMode` to `'eager'`.
+- With `threads`, the JPEG XL codec starts a worker from a second file. Leave `threads` unset here.
+
+### Make a smaller page
+
+Use the reader and the codec directly when a page only draws one map. This is all the code for a
+gray PNG from the lowest to the highest value.
+
+```js
+import { createImageLibrary } from 'purejsimage/browser'
+import { pngCodec } from 'purejsimage/codecs/png'
+import { createScientificFileContext } from 'purejsimage/scientific/browser'
+import { gsfReader } from 'purejsimage/scientific/readers/gsf'
+
+export async function mapToPng(file) {
+  const map = await gsfReader.open(createScientificFileContext(file))
+  const surface = await map.openDataset('surface')
+  const [width, height] = ['x', 'y'].map(
+    (id) => surface.descriptor.axes.find((axis) => axis.id === id).length,
+  )
+  const values = new Float32Array(width * height)
+  const plane = { displayAxes: ['x', 'y'], fixedIndices: [], x: 0, y: 0, width, height }
+  for await (const block of surface.readPlane(plane)) {
+    const view = new DataView(block.data.buffer, block.data.byteOffset)
+    for (let y = 0; y < block.height; y++)
+      for (let x = 0; x < width; x++)
+        values[(block.y + y) * width + x] = view.getFloat32(y * block.stride + 4 * x, true)
+  }
+  let low = Infinity
+  let high = -Infinity
+  for (const value of values) {
+    if (value < low) low = value
+    if (value > high) high = value
+  }
+  const gray = Uint8Array.from(values, (value) => (255 * (value - low)) / (high - low || 1))
+  const image = createImageLibrary([pngCodec]).fromRaw(gray, { width, height, format: 'gray8' })
+  return image.encode('png').toBlob('image/png')
+}
+```
+
+Draw `gray` on a canvas and leave out `createImageLibrary` and `pngCodec` for the smallest page.
+
+| Page for a GSF map, built with esbuild | Minified | Gzip |
+| --- | ---: | ---: |
+| Reader and canvas | 47 KB | 15 KB |
+| Reader and PNG codec | 265 KB | 94 KB |
+| `createTools` with the reader and the PNG codec | 711 KB | 270 KB |
+| `openImage`, `run` and `convert` from `purejsimage`, all formats | 4.25 MB | 1.45 MB |
+
 ## Compatibility coverage
 
 The browser suite imports the real browser entry and first-party JPEG and PNG

@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
@@ -65,4 +65,59 @@ test('one HTML file from disk opens a map and asks for no other file', async ({
   )
   expect(problems).toEqual([])
   expect(requests.filter((url) => url !== address && !/^(?:blob|data):/u.test(url))).toEqual([])
+})
+
+test('the examples of the guide work as written', async ({ page }, testInfo) => {
+  const guide = await readFile('docs/browser-support.md', 'utf8')
+  const [, section = ''] = guide.split('## Build a page that is one file')
+  const [app = '', mapToPng = ''] = [...section.matchAll(/```js\n(.*?)```/gsu)].map(
+    ([, code]) => code,
+  )
+  const markup = /```html\n(.*?)```/su.exec(section)?.[1] ?? ''
+  const bundle = async (contents: string) => {
+    const { outputFiles } = await build({
+      stdin: { contents, resolveDir: process.cwd() },
+      bundle: true,
+      minify: true,
+      format: 'esm',
+      write: false,
+    })
+    return outputFiles[0]?.text ?? ''
+  }
+  const width = 60
+  // Two round grains on a flat ground, and a height of 0 to 4 for the picture.
+  const values = Float32Array.from({ length: width * 40 }, (_, i) => {
+    const [x, y] = [i % width, Math.floor(i / width)]
+    return Math.hypot(x - 15, y - 12) < 6 || Math.hypot(x - 42, y - 26) < 8 ? 4 : 0
+  })
+  const buffer = Buffer.from(encodeGsf({ width, height: 40, values }))
+  const map = { name: 'map.gsf', mimeType: '', buffer }
+
+  const html = testInfo.outputPath('guide.html')
+  const script = await bundle(app)
+  await writeFile(
+    html,
+    markup.replace(/\/\*.*?\*\//u, () => script),
+  )
+  await page.goto(pathToFileURL(html).href)
+  await page.setInputFiles('input', map)
+  await expect(page.locator('p')).toHaveText('2 grains')
+  await expect(page.locator('img')).toHaveJSProperty('naturalWidth', width)
+
+  const small = await bundle(`${mapToPng}
+    document.querySelector('input').onchange = async ({ target }) => {
+      const picture = await createImageBitmap(await mapToPng(target.files[0]))
+      const canvas = new OffscreenCanvas(picture.width, picture.height)
+      const context = canvas.getContext('2d')
+      context.drawImage(picture, 0, 0)
+      const at = (x, y) => [...context.getImageData(x, y, 1, 1).data]
+      document.querySelector('p').textContent = JSON.stringify([picture.width, at(15, 12), at(1, 1)])
+    }`)
+  await writeFile(
+    html,
+    markup.replace(/\/\*.*?\*\//u, () => small),
+  )
+  await page.goto(pathToFileURL(html).href)
+  await page.setInputFiles('input', map)
+  await expect(page.locator('p')).toHaveText('[60,[255,255,255,255],[0,0,0,255]]')
 })
