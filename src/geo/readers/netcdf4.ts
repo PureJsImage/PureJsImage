@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { cfPixelToModel } from '../../netcdf/cf.ts'
 import {
   normalizeScientificMetadataObject,
   type ScientificAxisDescriptor,
@@ -31,7 +32,7 @@ import { createGeoDatasetFromScientific, satelliteWindow } from './shared.ts'
 
 const descriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/netcdf4',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'NetCDF-4 rectilinear CF grids',
   extensions: Object.freeze(['nc', 'nc4', 'netcdf']),
   mediaTypes: Object.freeze(['application/x-netcdf']),
@@ -112,6 +113,13 @@ const reader: GeoRasterReader = {
         const [authority, code] = (wkt && wktAuthority(wkt)) || []
         if (links && crsType !== 'geographic') continue
         const conflict = links?.find((link) => link.conflictingName)
+        const grid = cfPixelToModel(
+          [x.coordinates, x.unit],
+          [y.coordinates, y.unit],
+          projection,
+          { kind: crsType === 'projected' ? crsType : 'unknown' },
+          wkt,
+        )
         const evidence = normalizeScientificMetadataObject({
           variable: id,
           ...(links
@@ -142,8 +150,8 @@ const reader: GeoRasterReader = {
           formalAxes: [],
           ...(geographic
             ? { horizontalUnit: { name: 'degree', symbol: '°' } }
-            : x.unit && x.unit === y.unit
-              ? { horizontalUnit: { name: x.unit } }
+            : grid.unit
+              ? { horizontalUnit: { name: grid.unit } }
               : {}),
           ...(authority && code ? { authority, code } : {}),
           ...(mappingName ? { name: mappingName } : {}),
@@ -190,14 +198,7 @@ const reader: GeoRasterReader = {
             yAxisId: y.id,
             axisKinds,
             spatialReference,
-            pixelToWorld: [
-              x.coordinates.step,
-              0,
-              x.coordinates.origin,
-              0,
-              y.coordinates.step,
-              y.coordinates.origin,
-            ],
+            pixelToWorld: grid.pixelToModel,
             pixelRegistration: 'pixel-is-point',
             ...(marker === undefined ? {} : { noData: { kind: 'scalar', value: marker } }),
             bands: [

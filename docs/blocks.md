@@ -81,7 +81,7 @@ an example for each block. It also lists names from other tools in `otherNames`,
 `region`. A call to such a name fails with the right one.
 
 Blocks that work on one value per pixel use the gray of a color image, unless `component` picks one.
-The report says so. In the galaxy photo above, gray gives 7 spots and
+The report says so. In the galaxy photo, gray gives 7 spots and
 [blue gives 20](block-reference.md#colors-and-other-values-per-pixel).
 
 ## Results
@@ -125,7 +125,7 @@ you pass `range: [black, white]`.
 
 Read the report before you trust a count:
 
-```text
+```text printed
 Input 696 x 472 color image. Read at full size.
 1 blur sigma 1
 2 threshold above 200: 0.5% marked
@@ -202,7 +202,7 @@ const { bytes } = await convert('galaxy.jpg', { format: 'jpeg', quality: 30 })
 const before = openImage('galaxy.jpg').gray()
 const formula = 'abs(image - before)'
 const change = openImage(bytes).gray().calculate({ formula, with: { before } })
-console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.19
+console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.16
 ```
 
 Map coordinates or a pixel size decide which pixels belong together. When one image has neither, the

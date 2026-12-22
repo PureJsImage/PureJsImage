@@ -1,6 +1,7 @@
 import { GainMap, Image } from 'imagescript'
 import { describe, expect, it } from 'vitest'
 import { jpegxlCodec } from '../src/codec-entries/jpegxl.ts'
+import { convert } from '../src/convert/index.ts'
 import { createImageLibrary } from '../src/index.ts'
 import {
   embedJpegXlGainMap,
@@ -46,6 +47,13 @@ describe('JPEG XL ISO 21496-1 gain maps', () => {
     })
     const pixels = await (await images.open(extracted.codestream)).toRaw({ format: 'rgba8' })
     expect([...pixels.data]).toEqual([...image.bitmap])
+    // The map is no frame, and a converted file does not have it.
+    const file = await images.open(input)
+    expect(await file.metadata()).toMatchObject({ frames: 1, auxiliaryImages: 1 })
+    expect(await file.jpegxl().metadata()).not.toHaveProperty('auxiliaryImages')
+    expect(await file.jpegxl({ gainMap: true }).metadata()).toMatchObject({ auxiliaryImages: 1 })
+    const { changes } = await convert(input, { format: 'jpeg' })
+    expect(changes.map(({ code }) => code)).toContain('PICTURES_DROPPED')
     const rendered = await renderJpegXlGainMap(input, { displayBoost: 8 })
     expect(rendered.metadata.container).toBe('jpegxl')
     expect(rendered.colorSemantics.transfer.kind).toBe('linear')

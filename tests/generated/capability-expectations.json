@@ -168,6 +168,7 @@
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
+        "tests/tiff-raster-rows.test.ts",
         "tests/scientific-aperio-reader.test.ts",
         "tests/scientific-whole-slide-bridge.test.ts",
         "tests/scientific-sentinel1.test.ts",
@@ -773,7 +774,7 @@
     },
     {
       "id": "purejsimage/fits",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FITS",
       "packageExport": "purejsimage/scientific/readers/fits",
       "extensions": ["fits", "fit", "fts", "fz", "gz"],
@@ -915,7 +916,7 @@
     },
     {
       "id": "purejsimage/jpeg",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "JPEG",
       "packageExport": "purejsimage/scientific/readers/jpeg",
       "extensions": ["jpg", "jpeg", "jpe"],
@@ -976,7 +977,7 @@
     },
     {
       "id": "purejsimage/tiff",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "TIFF",
       "packageExport": "purejsimage/scientific/readers/tiff",
       "extensions": ["tif", "tiff"],
@@ -1003,7 +1004,7 @@
     },
     {
       "id": "purejsimage/ome-tiff",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "OME-TIFF",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "extensions": ["tif", "tiff"],
@@ -1049,7 +1050,7 @@
     },
     {
       "id": "purejsimage/aperio-svs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Aperio SVS",
       "packageExport": "purejsimage/scientific/readers/aperio-svs",
       "extensions": ["svs"],
@@ -1062,7 +1063,7 @@
     },
     {
       "id": "purejsimage/digital-micrograph",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Gatan DigitalMicrograph",
       "packageExport": "purejsimage/scientific/readers/digital-micrograph",
       "extensions": ["dm3", "dm4"],
@@ -1154,7 +1155,7 @@
     },
     {
       "id": "purejsimage/velox-emd",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FEI/Thermo Velox EMD",
       "packageExport": "purejsimage/scientific/readers/velox-emd",
       "extensions": ["emd"],
@@ -1252,7 +1253,7 @@
     },
     {
       "id": "purejsimage/dicom",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "DICOM Part 10 Image",
       "packageExport": "purejsimage/scientific/readers/dicom",
       "extensions": ["dcm", "dicom"],
@@ -1374,7 +1375,7 @@
     },
     {
       "id": "purejsimage/czi",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Zeiss CZI",
       "packageExport": "purejsimage/scientific/readers/czi",
       "extensions": ["czi"],
@@ -1394,7 +1395,7 @@
     },
     {
       "id": "purejsimage/netcdf4",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NetCDF-4",
       "packageExport": "purejsimage/scientific/readers/netcdf4",
       "extensions": ["nc", "nc4", "netcdf"],
@@ -1431,7 +1432,7 @@
     },
     {
       "id": "purejsimage/ndpi",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Hamamatsu NDPI",
       "packageExport": "purejsimage/scientific/readers/ndpi",
       "extensions": ["ndpi"],
@@ -1601,7 +1602,7 @@
     },
     {
       "id": "purejsimage/scn",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Leica SCN",
       "packageExport": "purejsimage/scientific/readers/scn",
       "extensions": ["scn"],
@@ -1655,7 +1656,7 @@
     },
     {
       "id": "purejsimage/flir",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FLIR radiometric JPEG",
       "packageExport": "purejsimage/scientific/readers/flir",
       "extensions": ["jpg", "jpeg"],
@@ -1743,7 +1744,7 @@
     },
     {
       "id": "purejsimage/philips-tiff",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Philips TIFF",
       "packageExport": "purejsimage/scientific/readers/philips-tiff",
       "extensions": ["tif", "tiff"],
@@ -2331,7 +2332,7 @@
     },
     {
       "id": "purejsimage/ventana",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Ventana BIF",
       "packageExport": "purejsimage/scientific/readers/ventana",
       "extensions": ["bif"],
@@ -2344,7 +2345,7 @@
     },
     {
       "id": "purejsimage/mirax",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "MIRAX MRXS",
       "packageExport": "purejsimage/scientific/readers/mirax",
       "extensions": ["mrxs"],
@@ -2857,7 +2858,7 @@
     },
     {
       "id": "purejsimage/datx",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Zygo DATX",
       "packageExport": "purejsimage/scientific/readers/datx",
       "extensions": ["datx"],

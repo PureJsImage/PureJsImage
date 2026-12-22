@@ -134,11 +134,14 @@ work still uses the caller-supplied `GeoCoordinateTransformer` contract from `pu
 
 ### Geostationary satellites
 
-The fixed grid of a satellite such as GOES-16 stores scan angles in radians. The affine and the
-axes use the same unit. To get metres in the projection plane, multiply an angle by
-`perspective_point_height`. GDAL reports those metres. The projection needs the longitude of the
-satellite and `sweep_angle_axis` to reach latitude and longitude. The readers do not do that
-conversion. `inspect` lists the numbers under `spatialReference.projection.parameters`.
+The fixed grid of a satellite such as GOES-16 stores scan angles in radians. The axes keep those
+angles. `pixelToWorld` is in meters in the projection plane, which is the angle times
+`perspective_point_height`. GDAL reports the same meters. In the same way, `pixelToWorld` is in
+meters for a projected map with coordinates in kilometers.
+
+The projection needs the longitude of the satellite and `sweep_angle_axis` to reach latitude and
+longitude. The readers do not do that conversion. `inspect` lists the numbers under
+`spatialReference.projection.parameters`.
 
 For `OR_ABI-L2-CMIPC-M6C13_G16_s20241771801172`, the step is 0.000056 radians. Times the
 height of 35,786,023 m this is 2,004 m.

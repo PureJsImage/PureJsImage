@@ -135,6 +135,8 @@ describe('portable file inspection', () => {
     const geo = await inspect(mapped(''), { companions: [payload] })
     expect(geo.datasets[0]?.spatialReference).toEqual({
       kind: 'geographic',
+      authority: 'EPSG',
+      code: 4326,
       pixelRegistration: 'pixel-is-area',
       pixelToWorld: [0.01, 0, -120, 0, -0.01, 45],
     })

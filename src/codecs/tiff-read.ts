@@ -1312,7 +1312,7 @@ const describeTiffIfd = async (
       baseSampleFormat === sampleFormatUnsigned
         ? [8, 16, 32, 64].includes(baseBitDepth)
         : baseSampleFormat === sampleFormatSigned
-          ? [8, 16, 32].includes(baseBitDepth)
+          ? [8, 16, 32, 64].includes(baseBitDepth)
           : [16, 32, 64].includes(baseBitDepth)
     if (!validRasterDepth) {
       throw unsupportedOperation(
@@ -1401,7 +1401,7 @@ const describeTiffIfd = async (
       ? [2, 4, 6, 8, 10, 12, 14, 16, 24, 32, 64].includes(baseBitDepth)
       : baseSampleFormat === sampleFormatSigned
         ? mode === 'raster'
-          ? [8, 16, 32].includes(baseBitDepth)
+          ? [8, 16, 32, 64].includes(baseBitDepth)
           : baseBitDepth === 8 || baseBitDepth === 16
         : baseBitDepth === 16 || baseBitDepth === 32 || baseBitDepth === 64
   if (predictor === 2 && !supportedHorizontalDepth) {
@@ -3751,6 +3751,7 @@ const rasterSampleType = (description: TiffDescription): RasterSampleType => {
     if (bits === 8) return 'int8'
     if (bits === 16) return 'int16'
     if (bits === 32) return 'int32'
+    if (bits === 64) return 'int64'
   } else if (format === sampleFormatFloat) {
     if (bits === 16) return 'float16'
     if (bits === 32) return 'float32'
@@ -4857,13 +4858,12 @@ const readPublicTag = async (
     if (bytes.subarray(0, end).includes(0)) {
       throw invalidInput(`TIFF ASCII tag ${tag} contains NUL`)
     }
+    const text = bytes.subarray(0, end)
     try {
-      return {
-        kind: 'ascii',
-        value: new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, end)),
-      }
+      return { kind: 'ascii', value: new TextDecoder('utf-8', { fatal: true }).decode(text) }
     } catch {
-      throw invalidInput(`TIFF ASCII tag ${tag} is not valid UTF-8`)
+      // Older programs write one byte for each character, such as B5 for the micro sign.
+      return { kind: 'ascii', value: new TextDecoder('latin1').decode(text) }
     }
   }
   if (entry.fieldType === 7) return { kind: 'bytes', value: bytes }

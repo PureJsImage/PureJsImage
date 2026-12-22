@@ -502,9 +502,10 @@ const createBadge = (label: string): HTMLElement => {
 }
 
 const countLabel = (metadata: ImageMetadata): string | undefined => {
-  const count = metadata.format === 'jpeg' ? 1 + (metadata.auxiliaryImages ?? 0) : metadata.frames
+  const still = metadata.format === 'jpeg' || metadata.format === 'ico'
+  const count = still ? 1 + (metadata.auxiliaryImages ?? 0) : metadata.frames
   if (count === undefined) return undefined
-  const noun = metadata.format === 'jpeg' ? 'image' : 'frame'
+  const noun = still ? 'image' : 'frame'
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
@@ -1231,10 +1232,10 @@ const inspectFile = async (file: File): Promise<void> => {
     convertButton.disabled = false
     if (metadata.auxiliaryImages) {
       operationStatus.textContent =
-        'Ready. This MPF JPEG contains auxiliary images; conversion uses its supported primary image.'
+        'Ready. This file holds more than one picture. Conversion uses the main one.'
       addLog(
         'warning',
-        'MPF JPEG detected. Conversion uses the primary JPEG image; auxiliary images and gain maps are not preserved.',
+        `${metadata.format.toUpperCase()} holds ${metadata.auxiliaryImages} more ${metadata.auxiliaryImages === 1 ? 'picture' : 'pictures'}, such as a gain map or a smaller size. Conversion uses the main one.`,
       )
     } else if (multipleImages) {
       operationStatus.textContent =

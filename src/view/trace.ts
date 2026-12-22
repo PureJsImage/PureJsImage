@@ -4,7 +4,7 @@ import { isObject } from '../blocks/other.ts'
 import { Histogram, histogramOf, rangeOf } from '../blocks/shared/histogram.ts'
 import { measured } from '../blocks/shared/measured.ts'
 import { onlyDown } from '../blocks/shared/north-up.ts'
-import { painter, shownChannels } from '../blocks/shared/paint.ts'
+import { isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { firstOf, type Request } from '../blocks/sources.ts'
 import {
@@ -101,7 +101,7 @@ function pictureOf(context: Context, made: Step, range: EngineValue<Float64Array
   const step = onlyDown(made.image) ? made : northFirst(context, made)
   const { image } = step
   const { width, height } = image
-  const channels = shownChannels(image)
+  const channels = shownChannels(step)
   return ownValue(context, {
     key: `${image.key}:picture`,
     name: 'trace',
@@ -199,7 +199,7 @@ export async function* traceOf(
         width,
         height,
         rgba: painted.rgba,
-        ...(shownChannels(made.image) === 1 ? { range: [black, white] as const } : {}),
+        ...(isGray(made) ? { range: [black, white] as const } : {}),
         scale,
         exact,
         ...(table ? { table } : {}),

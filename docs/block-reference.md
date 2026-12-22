@@ -113,7 +113,7 @@ const chain = openImage('galaxy.jpg')
   .use(localContrast, { radius: 6 })
   .threshold({ above: 20 })
   .objects()
-console.log((await chain.table()).rowCount) // 2188
+console.log((await chain.table()).rowCount) // 2177
 ```
 
 - `neighbours` is how far the loop reads from each pixel, from 0 to 192.
