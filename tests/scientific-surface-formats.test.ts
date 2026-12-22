@@ -593,7 +593,7 @@ describe('Digital Surf and X3P surface readers', () => {
       [1, 'counts'],
     ] as const) {
       const table = await openImage(bytes, { name, channel }).statistics().table()
-      expect(table.column('mean')?.unit).toBe(unit)
+      expect(table.columns.find(({ name }) => name === 'mean')?.unit).toBe(unit)
     }
   })
   it('selects the requested RGB plane instead of the first stored record', async () => {

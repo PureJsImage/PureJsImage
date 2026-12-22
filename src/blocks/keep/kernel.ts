@@ -28,7 +28,7 @@ function atEdge({ width, height, first, from, to, object, count }: Runs) {
 function fitting(table: Table, limits: readonly Limits[]) {
   const fits = new Uint8Array(table.rowCount).fill(1)
   for (const { column, min, max } of limits) {
-    const { values } = table.column(column)
+    const values = table.column(column)
     for (let i = 0; i < fits.length; i++) {
       const value = values[i] ?? Number.NaN
       if (!(value >= min && value <= max)) fits[i] = 0

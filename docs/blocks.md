@@ -84,7 +84,7 @@ The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
 
 | Call | What you get |
 | --- | --- |
-| `table()` | Measurements with units. Use `rows()`, `column(name)`, `toCSV()` or `toJSON()`. |
+| `table()` | Measurements with units. `rows()`, `column(name)` for its values, `columns` with the units, `toCSV()` and `toJSON()`. |
 | `file({ format, quality, maxBytes })` | A picture. PNG unless `format` or `accept` says otherwise. `maxBytes` lowers the JPEG or WebP quality until the file fits, or fails. With `sink`, the file goes there and the result has no `bytes`. |
 | `pixels()` | The exact samples in one typed array, or [numbers for a model](block-reference.md#numbers-for-a-model). |
 | `look()` | One PNG with a small labelled picture of every step. |

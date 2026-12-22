@@ -228,8 +228,8 @@ it.each(everyFormat)('$id', async (item) => {
       count: width * height,
       finiteCount: usable.length,
       invalidCount: width * height - usable.length,
-      minimum,
-      maximum,
+      min: minimum,
+      max: maximum,
     })
     const near = Math.max(1e-12, Math.abs(maximum), Math.abs(minimum)) * 1e-9
     expect(Math.abs((row.mean ?? Number.NaN) - mean)).toBeLessThan(near)

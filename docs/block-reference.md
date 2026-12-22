@@ -1,6 +1,6 @@
 # Block reference
 
-See the [blocks guide](blocks.md) for a complete program. Import `openImage`, `run`,
+See [blocks.md](blocks.md) for a complete program. Import `openImage`, `run`,
 `defineBlock` and `describeBlocks` from `purejsimage/blocks`.
 
 ## Blocks
@@ -36,7 +36,7 @@ pixels to 0. Use `kind: 'mask'` to read a mask with gaps directly.
 | `split` | Separate round objects that touch, and number the parts. An object is cut where it is narrow: each part has its own middle, and the cut follows the lowest distance to the edge between them. Works best on round objects of similar size, so check the outline. Holes and rough edges make extra parts: use blur and fillHoles first. Numbered objects are never joined. | `depth` = 1 |
 | `objects` | Find groups of touching marked pixels and measure each one. Use threshold first. Numbered objects stay apart, even where they touch. Gives a table with one row per object, and a picture of the numbers. Missing samples of a measured image are left out. | `connectivity` = 8, `measure` |
 | `keep` | Keep the objects that fit, in the table and in the picture. Use it after objects. The limits themselves fit. The objects that stay have the same numbers as before. Every column of the table can have limits, such as aspectRatio: { max: 2 }. When several are set, an object must fit all of them. | `area`, `touchingEdge` |
-| `statistics` | Measure one component: sample counts, minimum, maximum, mean and population standard deviation of the samples that are present. Gives a table with one row. The image goes on to the next step. | `component` |
+| `statistics` | Measure one component: `count`, `finiteCount`, `invalidCount`, `min`, `max`, `mean` and `populationStandardDeviation` of the samples that are present. Gives a table with one row and passes the image on. | `component` |
 | `outline` | Draw the edges of marked pixels or numbered objects on the source picture or on a named earlier image. Use it after threshold, objects or keep, and look at the result before you trust a count. | `on` = source, `width` = 1, `color` = #00ff00, `fill` = 0 |
 | `merge` | Add single channels as colored light. Name each image, including the previous one. Missing samples add no light. | `red`, `green`, `blue`, `cyan`, `magenta`, `yellow`, `gray`, `ranges` |
 | `overlay` | Blend a mask, numbered objects or a heat map over the image. Missing and unmarked pixels leave the image unchanged. | `with`, `opacity` = 0.5, `color`, `palette`, `range` |

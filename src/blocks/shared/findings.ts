@@ -153,8 +153,8 @@ export const objectSizes = (
 function lumps(table: Table, pixel: number) {
   const { rowCount } = table
   if (rowCount < 10) return 0
-  const [areas, major, minor] = ['area', 'majorAxisLength', 'minorAxisLength'].map(
-    (name) => table.column(name).values,
+  const [areas, major, minor] = ['area', 'majorAxisLength', 'minorAxisLength'].map((name) =>
+    table.column(name),
   )
   if (!areas || !major || !minor) return 0
   const middle = Float64Array.from(areas).sort()[rowCount >> 1] ?? 0
@@ -228,8 +228,8 @@ function sizes(
 }
 
 const named: Readonly<Record<string, string>> = {
-  minimum: 'minimum',
-  maximum: 'maximum',
+  min: 'min',
+  max: 'max',
   mean: 'mean',
   populationStandardDeviation: 'deviation',
   largest: 'largest',

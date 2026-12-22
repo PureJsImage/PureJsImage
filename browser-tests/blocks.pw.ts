@@ -80,10 +80,10 @@ test('counts only detected radar returns and applies the gain in a browser', asy
       })
       const table = await radar.statistics().table()
       return {
-        count: table.column('finiteCount').values[0],
-        min: table.column('minimum').values[0],
-        max: table.column('maximum').values[0],
-        unit: table.column('mean').unit,
+        count: table.column('finiteCount')[0],
+        min: table.column('min')[0],
+        max: table.column('max')[0],
+        unit: table.columns.find(({ name }) => name === 'mean')?.unit,
       }
     },
     { path: '/blocks/index.js', data: Array.from(bytes) },
@@ -185,14 +185,14 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       return {
         names,
         rows: table.rows().map(({ x, y, width, height, area }) => ({ x, y, width, height, area })),
-        unit: table.column('physicalArea').unit,
+        unit: table.columns.find(({ name }) => name === 'physicalArea')?.unit,
         same: JSON.stringify(again) === JSON.stringify(table),
         report: table.report,
         bitmap: [bitmap.width, bitmap.height],
         sheet: sheet.width === look.width && sheet.height === look.height,
         captions: look.panels.map(({ caption }) => caption),
         inner: inner.rows().map(({ x, y, area }) => [x, y, area]),
-        joined: joined.rows().map(({ file, count, maximum }) => ({ file, count, maximum })),
+        joined: joined.rows().map(({ file, count, max }) => ({ file, count, max })),
         failed: joined.failed.map(({ file, code }) => [file, code]),
         model: [
           model.data.constructor.name,
@@ -235,8 +235,8 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       [251, 246, 324],
     ],
     joined: [
-      { file: 'squares.gsf', count: width * height, maximum: 5 },
-      { file: 'drawn.png', count: width * height, maximum: 255 },
+      { file: 'squares.gsf', count: width * height, max: 5 },
+      { file: 'drawn.png', count: width * height, max: 255 },
     ],
     failed: [
       ['heights.gsf', 'OTHER_UNIT'],
@@ -341,8 +341,8 @@ test('measures gray samples above eight bits without display conversion', async 
       const ranges = []
       for (const { bytes, name } of files) {
         const image = api.openImage(new File([Uint8Array.from(bytes)], name))
-        const { minimum, maximum } = (await image.statistics().table()).row(0)
-        ranges.push([minimum, maximum])
+        const { min, max } = (await image.statistics().table()).row(0)
+        ranges.push([min, max])
       }
       return ranges
     },

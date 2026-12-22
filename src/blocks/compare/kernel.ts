@@ -55,9 +55,7 @@ function extentOf(context: Context, key: string, steps: readonly Step[]): Engine
           },
           async finish() {
             const all = await Promise.all(scans.map((scan) => scan.finish()))
-            const ends = all.flatMap(({ finiteCount, minimum, maximum }) =>
-              finiteCount ? [minimum, maximum] : [],
-            )
+            const ends = all.flatMap(({ finiteCount, min, max }) => (finiteCount ? [min, max] : []))
             return ends.length ? new Extent(Math.min(...ends), Math.max(...ends)) : undefined
           },
         }

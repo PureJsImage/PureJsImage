@@ -129,7 +129,8 @@ heights = numpy.load("heights.npy")  # float32, shape (2, 3)
 
 ## Many reads of one file
 
-`openInspection` keeps the header in memory between calls.
+`openInspection` keeps the header in memory between calls. It has `preview`, `readPoint` and
+`extract`, with the options above.
 
 ```js
 import { openInspection } from 'purejsimage/inspect'

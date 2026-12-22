@@ -14,6 +14,6 @@ export const statistics = {
 
 export const text = {
   purpose:
-    'Measure one component: sample counts, minimum, maximum, mean and population standard deviation of the samples that are present. Gives a table with one row. The image goes on to the next step.',
+    'Measure one component: `count`, `finiteCount`, `invalidCount`, `min`, `max`, `mean` and `populationStandardDeviation` of the samples that are present. Gives a table with one row and passes the image on.',
   parameters: {},
 } as const satisfies BlockText<typeof statistics>

@@ -137,8 +137,8 @@ export function measure(
           'mean',
           sums.map((sum, i) => meanOf(origins[i] ?? 0, sum, counts[i] ?? 0)),
         ),
-        column('minimum', minima),
-        column('maximum', maxima),
+        column('min', minima),
+        column('max', maxima),
       ],
       axes,
     )

@@ -30,6 +30,6 @@ export const text = {
   parameters: {
     connectivity: 'Neighbours that touch in a mask: 4 for sides only, 8 to include corners.',
     measure:
-      'An image of the same place, such as another channel. Adds its mean, minimum and maximum inside each object to the table. Colors are measured as gray.',
+      'An image of the same place, such as another channel. Adds its `mean`, `min` and `max` inside each object to the table. Colors are measured as gray.',
   },
 } as const satisfies BlockText<typeof objects>

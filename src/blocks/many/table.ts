@@ -164,13 +164,16 @@ export class ManyTable {
     this.report = reportOf(parts, run, this.rowCount)
   }
 
-  column(name: string): ManyColumn {
+  /** The values of one column: names for `file`, numbers for every other one. */
+  column(name: 'file'): readonly string[]
+  column(name: string): Float64Array | Uint32Array
+  column(name: string) {
     const column = this.columns.find((item) => item.name === name)
     if (!column)
       throw invalidInput(
         `There is no column "${name}". Columns: ${this.columns.map((item) => item.name).join(', ')}.`,
       )
-    return column
+    return column.values
   }
 
   /** Rows by column name, all of them or the first ones. */

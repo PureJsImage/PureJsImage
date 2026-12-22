@@ -141,6 +141,11 @@ export async function extract(
   input: ImageInput,
   options: SelectionOptions = {},
 ): Promise<ExtractResult> {
+  checkExtract(options)
+  return withInput(input, options, (session) => extractIn(session, options), discover)
+}
+
+function checkExtract(options: SelectionOptions) {
   for (const key of Object.keys(options)) {
     if (Object.hasOwn(extractOptions, key)) continue
     const hint = /^(?:output|path|file)$/iu.test(key)
@@ -150,39 +155,43 @@ export async function extract(
       `Unknown extract option "${key.slice(0, 64)}". ${hint}Use ${validNames(key, Object.keys(extractOptions))}.`,
     )
   }
-  const execute = async (session: Session): Promise<ExtractResult> => {
-    const dataset = await selectedDataset(session, options)
-    const { request, selection } = selectPlane(session, dataset, options)
-    const { descriptor } = dataset
-    const components = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
-    const bytes =
-      request.width *
-      request.height *
-      descriptor.components.length *
-      rasterSampleBytes(descriptor.sampleType)
-    if (
-      !Number.isSafeInteger(bytes) ||
-      bytes + 4 * request.height > session.inspection.limits.maxWorkingBytes
-    )
-      throw limitExceeded('The NPY selection exceeds maxWorkingBytes. Choose a smaller "region".')
-    const { npy, sidecar } = await exportScientificNpy(dataset, request)
-    return {
-      schemaVersion: 1,
+}
+
+export async function extractIn(
+  session: Session,
+  options: SelectionOptions,
+): Promise<ExtractResult> {
+  checkExtract(options)
+  const dataset = await selectedDataset(session, options)
+  const { request, selection } = selectPlane(session, dataset, options)
+  const { descriptor } = dataset
+  const components = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
+  const bytes =
+    request.width *
+    request.height *
+    descriptor.components.length *
+    rasterSampleBytes(descriptor.sampleType)
+  if (
+    !Number.isSafeInteger(bytes) ||
+    bytes + 4 * request.height > session.inspection.limits.maxWorkingBytes
+  )
+    throw limitExceeded('The NPY selection exceeds maxWorkingBytes. Choose a smaller "region".')
+  const { npy, sidecar } = await exportScientificNpy(dataset, request)
+  return {
+    schemaVersion: 1,
+    selection,
+    sampleType: descriptor.sampleType,
+    ...(components.length === 1 ? componentUnit(components[0]) : {}),
+    npy,
+    sidecar: JSON.stringify({
+      ...recordValue(JSON.parse(sidecar), 'NPY sidecar'),
       selection,
-      sampleType: descriptor.sampleType,
-      ...(components.length === 1 ? componentUnit(components[0]) : {}),
-      npy,
-      sidecar: JSON.stringify({
-        ...recordValue(JSON.parse(sidecar), 'NPY sidecar'),
-        selection,
-        spatialNoData:
-          descriptor.levels.find((level) => level.level === request.resolutionLevel)
-            ?.spatialReference?.noData ?? descriptor.spatialReference?.noData,
-        validity:
-          'Exclude nonfinite values and declared no-data markers at the source precision, values outside validRange and values inside noDataRange.',
-      }),
-      reads: session.meter.snapshot(),
-    }
+      spatialNoData:
+        descriptor.levels.find((level) => level.level === request.resolutionLevel)?.spatialReference
+          ?.noData ?? descriptor.spatialReference?.noData,
+      validity:
+        'Exclude nonfinite values and declared no-data markers at the source precision, values outside validRange and values inside noDataRange.',
+    }),
+    reads: session.meter.snapshot(),
   }
-  return withInput(input, options, execute, discover)
 }

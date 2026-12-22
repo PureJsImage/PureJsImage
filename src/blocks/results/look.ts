@@ -169,7 +169,7 @@ function writeRows(
   { image, layout, southFirst }: Step,
   area: CropOptions,
 ) {
-  const values = (name: string) => table.column(name).values
+  const values = (name: string) => table.column(name)
   const across = values('centroidX')
   const down = values('centroidY')
   const areas = values('area')

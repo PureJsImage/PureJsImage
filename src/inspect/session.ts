@@ -2,8 +2,15 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { withSourceSession } from '../source.ts'
 import type { acquire, Session } from './inspect.ts'
-import { type PointOptions, type PointResult, pointIn } from './native.ts'
+import {
+  type ExtractResult,
+  extractIn,
+  type PointOptions,
+  type PointResult,
+  pointIn,
+} from './native.ts'
 import type { PreviewOptions, PreviewPlatform, PreviewResult } from './preview.ts'
+import type { SelectionOptions } from './selection.ts'
 import type { Inspection } from './types.ts'
 
 type Selection<T> = Omit<T, 'name' | 'companions' | 'reader' | 'limits'>
@@ -13,6 +20,7 @@ export interface InspectionSession {
   readonly inspection: Inspection
   preview(options?: Selection<PreviewOptions>): Promise<PreviewResult>
   readPoint(options: Selection<PointOptions>): Promise<PointResult>
+  extract(options?: Selection<SelectionOptions>): Promise<ExtractResult>
   close(): Promise<void>
 }
 
@@ -65,6 +73,9 @@ export function interactive(
     },
     readPoint(options) {
       return run(options, (current) => pointIn(current, options))
+    },
+    extract(options = {}) {
+      return run(options, (current) => extractIn(current, options))
     },
     async close() {
       if (!active) return

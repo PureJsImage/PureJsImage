@@ -171,6 +171,9 @@ export async function openUrlSession(
     readPoint(options) {
       return run(options.signal, (current) => current.readPoint(options))
     },
+    extract(options) {
+      return run(options?.signal, (current) => current.extract(options))
+    },
     async close() {
       if (!active) return
       if (busy) throw invalidInput('Inspection is busy')

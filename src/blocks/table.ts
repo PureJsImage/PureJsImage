@@ -52,13 +52,14 @@ export class Table implements ResultFacts {
     this.changes = facts.changes
   }
 
-  column(name: string): TableColumn {
+  /** The values of one column. Its unit is in `columns`. */
+  column(name: string): Float64Array | Uint32Array {
     const column = this.columns.find((item) => item.name === name)
     if (!column)
       throw invalidInput(
         `There is no column "${name}". Columns: ${this.columns.map((item) => item.name).join(', ')}.`,
       )
-    return column
+    return column.values
   }
 
   row(index: number): TableRow {
@@ -68,7 +69,7 @@ export class Table implements ResultFacts {
           ? `Choose a row from 0 through ${this.rowCount - 1}.`
           : 'This table has no rows.',
       )
-    const value = (name: string) => this.column(name).values[index] ?? Number.NaN
+    const value = (name: string) => this.column(name)[index] ?? Number.NaN
     return {
       ...Object.fromEntries(this.columns.map(({ name }) => [name, value(name)])),
       x: value('x'),

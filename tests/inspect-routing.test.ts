@@ -167,6 +167,8 @@ describe('picture and data inspection', () => {
       expect(full.display?.method).toBe('image')
       expect([...(await pixels(full.bytes))]).toEqual([255, 0, 0, 0, 255, 0])
       expect((await session.readPoint({ x: 1, y: 0 })).value).toBe(2)
+      expect(await session.extract()).toMatchObject({ npy: (await extract(input)).npy })
+      await expect(session.extract({ dataset: 1 })).rejects.toThrow('This file has 1 dataset')
       expect(await session.preview({ palette: 'viridis' })).toMatchObject({
         reader: 'purejsimage/tiff',
         display: { method: 'percentile', palette: 'viridis' },

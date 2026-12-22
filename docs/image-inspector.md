@@ -49,7 +49,7 @@ import also accepts a path and can find sibling files.
 | `readPoint(file, { x, y })` | One native scalar value, its validity, coordinates and unit when known. For stored counts, `conversion` gives the scale, offset and unit, and `described` is the value after them. |
 | `extract(file, { region })` | Original samples in a NumPy array and a JSON sidecar. |
 | `scan(files)` | An inventory of related files, missing companions and differences between groups. Use `scanDirectory(path)` for a Node folder. |
-| `openInspection(file)` | A session that reuses metadata for previews and points. Await each read and call `close()` when finished. |
+| `openInspection(file)` | A session that reuses metadata. It has `preview`, `readPoint` and `extract`. Await each read and call `close()` when finished. |
 
 The [interactive inspector](/tools/image-inspector/) shows the selected dataset
 and copies the same options into JavaScript or a CLI command.

@@ -212,7 +212,7 @@ describe('chains', () => {
     expect(expected.length).toBeGreaterThan(20)
     expect(boxes(table)).toEqual(expected)
     // One pixel is one square micrometre.
-    expect(table.column('physicalArea').unit).toBe('m²')
+    expect(table.columns.find(({ name }) => name === 'physicalArea')?.unit).toBe('m²')
     for (const row of table.rows())
       expect(row.physicalArea).toBeCloseTo((row.area ?? 0) * 1e-12, 18)
 
@@ -243,7 +243,7 @@ describe('chains', () => {
     const nested = image.region({ x: 100, y: 50, width: 450, height: 340 }).region(area)
     const twice = await find(nested).table()
     expect(boxes(twice)).toEqual(boxes(cropped))
-    for (const [i, value] of twice.column('physicalCentroidY').values.entries())
+    for (const [i, value] of [...twice.column('physicalCentroidY')].entries())
       expect(value).toBeCloseTo(cropped.row(i).physicalCentroidY ?? 0, 12)
     const mask = hills(width, height).map((value, i) => {
       const x = i % width
@@ -458,8 +458,8 @@ describe('files that store large parts', () => {
   const summary = {
     count: width * height,
     finiteCount: width * height,
-    minimum: values.reduce((a, b) => Math.min(a, b)),
-    maximum: values.reduce((a, b) => Math.max(a, b)),
+    min: values.reduce((a, b) => Math.min(a, b)),
+    max: values.reduce((a, b) => Math.max(a, b)),
     mean: expect.closeTo(values.reduce((a, b) => a + b, 0) / values.length, 6),
   }
   // The reader takes a complete strip or tile for any pixel in it, and a strip twice.
@@ -676,7 +676,7 @@ describe('photos', () => {
       const mean = values.reduce((sum, value) => sum + value, 0) / values.length
       const row = (await image.statistics(options).table()).row(0)
       expect(row.mean).toBeCloseTo(mean, 8)
-      expect(row.maximum).toBe(Math.max(...values))
+      expect(row.max).toBe(Math.max(...values))
       const objects = image.threshold({ above: 120, ...options }).objects()
       const mask = values.map((value) => Number(value > 120))
       expect(boxes(await objects.table())).toEqual(plainObjects(mask, width, height))
@@ -958,8 +958,8 @@ describe('outlines, files and look', () => {
 
 describe('statistics without usable samples', () => {
   const missing = {
-    minimum: Number.NaN,
-    maximum: Number.NaN,
+    min: Number.NaN,
+    max: Number.NaN,
     mean: Number.NaN,
     populationStandardDeviation: Number.NaN,
   }
@@ -976,8 +976,8 @@ describe('statistics without usable samples', () => {
     const [row] = JSON.parse(JSON.stringify(table)).rows
     expect(row).toEqual({
       ...counts,
-      minimum: null,
-      maximum: null,
+      min: null,
+      max: null,
       mean: null,
       populationStandardDeviation: null,
     })
@@ -996,8 +996,8 @@ describe('statistics without usable samples', () => {
     expect((await image.statistics().table()).row(0)).toMatchObject({
       count: 4,
       finiteCount: 4,
-      minimum: 1,
-      maximum: huge,
+      min: 1,
+      max: huge,
       populationStandardDeviation: Number.NaN,
     })
   })

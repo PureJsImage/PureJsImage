@@ -146,7 +146,7 @@ describe('runMany', () => {
     // NumPy: tifffile.imread('stack.tif')[1].mean(axis=(1, 2))
     const numpy = [870.021484375, 1174.2610677083333, 1280.7532552083333, 1184.5065104166667]
     for (const [z, value] of [...numpy, 914.689453125].entries())
-      expect(table.column('mean').values[z]).toBeCloseTo(value, 9)
+      expect(table.column('mean')[z]).toBeCloseTo(value, 9)
     expect(table.results[2]).toMatchObject({ position: 2, program: { open: { at: { z: 2 } } } })
 
     // Describe the same five planes as times instead of depths.
@@ -185,7 +185,7 @@ describe('runMany', () => {
     )
     expect(means.length).toBeGreaterThan(1)
     expect(new Set(means).size).toBeGreaterThan(1)
-    expect([...table.column('mean').values]).toEqual(means)
+    expect([...table.column('mean')]).toEqual(means)
   })
 
   it('lists a file once when it needs a choice or has no such axis', async () => {
@@ -214,13 +214,13 @@ describe('runMany', () => {
     )
 
     const reversed = await runMany(files.toReversed(), one)
-    expect(reversed.column('physicalArea')).toEqual(
+    expect(reversed.columns.find(({ name }) => name === 'physicalArea')).toEqual(
       columns.find(({ name }) => name === 'physicalArea'),
     )
     expect(reversed.failed).toMatchObject([{ file: 'image 3', code: 'OTHER_UNIT' }])
 
     const tie = await runMany([decametres, micrometres, micrometres, decametres], one)
-    expect(tie.column('physicalArea').unit).toBe('dam²')
+    expect(tie.columns.find(({ name }) => name === 'physicalArea')?.unit).toBe('dam²')
     expect(tie.results.map(({ file }) => file)).toEqual(['image 1', 'image 4'])
     expect(tie.failed.map(({ file }) => file)).toEqual(['image 2', 'image 3'])
   })
@@ -231,15 +231,15 @@ describe('runMany', () => {
     const mean = { version: 1, steps: [{ statistics: {} }] } as const
     const kelvin = await runMany([squares(0), packed, classic], mean)
     expect(kelvin.failed).toMatchObject([{ file: 'image 1', code: 'OTHER_UNIT' }])
-    expect(kelvin.column('mean').unit).toBe('K')
-    expect(kelvin.rows().map(({ minimum, invalidCount }) => [minimum, invalidCount])).toEqual([
+    expect(kelvin.columns.find(({ name }) => name === 'mean')?.unit).toBe('K')
+    expect(kelvin.rows().map(({ min, invalidCount }) => [min, invalidCount])).toEqual([
       [287, 3],
       [287, 3],
     ])
 
     const counts = await runMany([packed, squares(0), squares(1)], mean)
     expect(counts.failed).toMatchObject([{ file: packed, code: 'OTHER_UNIT' }])
-    expect(counts.column('mean').unit).toBeUndefined()
+    expect(counts.columns.find(({ name }) => name === 'mean')?.unit).toBeUndefined()
     expect(counts.rowCount).toBe(2)
   })
 

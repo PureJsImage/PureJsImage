@@ -29,7 +29,7 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - split(depth): Separate round objects that touch, and number the parts.
 - objects(connectivity measure): Find groups of touching marked pixels and measure each one.
 - keep(area touchingEdge): Keep the objects that fit, in the table and in the picture.
-- statistics(component): Measure one component: sample counts, minimum, maximum, mean and population standard deviation of the samples that are present.
+- statistics(component): Measure one component: `count`, `finiteCount`, `invalidCount`, `min`, `max`, `mean` and `populationStandardDeviation` of the samples that are present.
 - outline(on width color fill): Draw the edges of marked pixels or numbered objects on the source picture or on a named earlier image.
 - merge(red green blue cyan magenta yellow gray ranges): Add single channels as colored light.
 - overlay(with opacity color palette range): Blend a mask, numbered objects or a heat map over the image.

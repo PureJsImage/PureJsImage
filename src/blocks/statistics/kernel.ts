@@ -20,8 +20,8 @@ export interface Summary {
   readonly count: number
   readonly finiteCount: number
   readonly invalidCount: number
-  readonly minimum: number
-  readonly maximum: number
+  readonly min: number
+  readonly max: number
   readonly mean: number
   readonly populationStandardDeviation: number
   /** How many samples have the largest value. */
@@ -111,12 +111,12 @@ export function summarize(reading: Reading): Scan<Summary> {
       count,
       finiteCount: present,
       invalidCount: count - present,
-      minimum: present
+      min: present
         ? typeof origin.value === 'bigint'
           ? origin.restore(minimum)
           : minimum
         : Number.NaN,
-      maximum: present
+      max: present
         ? typeof origin.value === 'bigint'
           ? origin.restore(maximum)
           : maximum
@@ -181,8 +181,8 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     statisticsTable(given(made, Scanned).summary, layout, area, component.unit),
   )
   const found = derived(context, `${key}:clipped`, [scanned], ([made]) => {
-    const { maximum, atMaximum, finiteCount } = given(made, Scanned).summary
-    return new Finding('', clippedAdvice(maximum, atMaximum, finiteCount))
+    const { max, atMaximum, finiteCount } = given(made, Scanned).summary
+    return new Finding('', clippedAdvice(max, atMaximum, finiteCount))
   })
   const notes = [...step.notes, ...digitsNote(image, context)]
   return { ...input, table, found, notes, ...(step.advice ? { advice: step.advice } : {}) }
