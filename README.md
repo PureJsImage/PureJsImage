@@ -54,7 +54,7 @@ The same library reads microscopy, astronomy and satellite data in the browser.<
 npm install purejsimage
 ```
 
-`convert` needs a version after 0.28.0. Those versions also bring `AGENTS.md`, a guide for coding agents.
+`convert` needs version 0.29.0 or newer. These versions also bring `AGENTS.md`, a guide for coding agents.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -76,7 +76,7 @@ Paste this into your coding agent and add your task.
 Use purejsimage for the images in this project (npm install purejsimage). It reads, converts
 and measures images in Node.js and browsers, with no native code.
 
-First check the installed version with "npm ls purejsimage". After 0.28.0, start with
+First check the installed version with "npm ls purejsimage". From 0.29.0 on, start with
 node_modules/purejsimage/AGENTS.md, because it matches that version. Then read the guide for
 the task before you write code:
 
@@ -119,7 +119,7 @@ The first two rows cover 59 attempts each. The cost covers 12 tasks, run once wi
 | Look into medical images | [DICOM and NIfTI](https://purejsimage.com/docs/medical-images/) | [Explorer](https://purejsimage.com/scientific/) |
 | Read satellite images and maps | [GeoTIFF](https://purejsimage.com/docs/maps/) · [All map formats](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |
 
-`inspect`, `convert` and blocks need a version after 0.28.0. [Every option in one page](docs/index.md)
+`inspect`, `convert` and blocks need version 0.29.0 or newer. [Every option in one page](docs/index.md)
 
 ## Supported formats
 

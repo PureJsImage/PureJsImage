@@ -795,7 +795,7 @@ describe('package contract', () => {
     expect(summary).toContain(tiffReport.generatedAt.slice(0, 10))
     expect(summary).toContain('PureJsImage decoded 104 of 106 TIFF display images')
     expect(summary).toContain(
-      '58 matched the reference pixels exactly and 46 had pixel differences',
+      '64 matched the reference pixels exactly and 40 had pixel differences',
     )
     expect(summary).not.toContain('<table')
     expect(summary).not.toContain('comparison-mobile-summary')
@@ -810,7 +810,7 @@ describe('package contract', () => {
     expect(sizeGuide).not.toContain('104/106 decoded<br>')
     expect(sizeGuide).not.toContain('0.8.0 workspace')
     expect(comparison).toContain(
-      '<strong>104/106 decoded</strong><small>58 exact · 46 pixel mismatches</small>',
+      '<strong>104/106 decoded</strong><small>64 exact · 40 pixel mismatches</small>',
     )
     expect(comparison).toContain('This table covers TIFF, OME microscopy')
     expect(docsHome).toContain('assets/whole-slide-viewer-showcase.jpg')
@@ -822,7 +822,7 @@ describe('package contract', () => {
     expect(wholeSlidePosition).toBeLessThan(benchmarkPosition)
     expect(benchmarkPosition).toBeLessThan(memoryModelPosition)
     expect(memoryModelPosition).toBeLessThan(tiffComparisonPosition)
-    expect(comparison).toContain('37 at or above 40 dB PSNR')
+    expect(comparison).toContain('31 at or above 40 dB PSNR')
     expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')
     expect(comparison).toContain(`benchmark snapshot at commit ${tiffReport.purejsimage.gitCommit}`)

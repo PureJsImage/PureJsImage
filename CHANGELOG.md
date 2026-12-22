@@ -4,6 +4,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-22
+
 ### Added
 
 - Inspect files, companion pairs and Zarr directories with `purejsimage inspect FILE`.
@@ -3139,4 +3141,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.26.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.25.0...v0.26.0
 [0.27.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.26.0...v0.27.0
 [0.28.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.27.0...v0.28.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.28.0...HEAD
+[0.29.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.28.0...v0.29.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.29.0...HEAD

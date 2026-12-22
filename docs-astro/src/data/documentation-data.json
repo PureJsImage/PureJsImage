@@ -235,8 +235,8 @@
       "minifiedBytes": 964462
     },
     "core": {
-      "brotliBytes": 22098,
-      "gzipBytes": 24517,
+      "brotliBytes": 22039,
+      "gzipBytes": 24518,
       "minifiedBytes": 68718
     },
     "geoPlatform": {
@@ -245,10 +245,10 @@
       "minifiedBytes": 160756
     },
     "installedPackage": {
-      "bytes": 20767133,
+      "bytes": 20767139,
       "productionPackageCount": 1
     },
-    "packageVersion": "0.28.0",
+    "packageVersion": "0.29.0",
     "scientificPlatform": {
       "brotliBytes": 81138,
       "gzipBytes": 95680,
