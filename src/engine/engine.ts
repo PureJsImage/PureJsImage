@@ -265,16 +265,20 @@ export class Engine {
     const values = [...valuesOf(image)]
     for (const { key } of values) this.#claim(key, 1)
     let open = true
+    /** Make the values before the first rectangle. */
+    const ready = async (signal?: AbortSignal) => {
+      if (!open) throw limitExceeded('This view is closed.')
+      const missing = values.filter(({ key }) => !this.#ready.has(key))
+      if (!missing.length) return
+      const key = missing.map((value) => value.key).join('\n')
+      await this.#share(key, signal, async (shared) => {
+        await this.run([{ values: missing, signal: shared }])[0]
+      })
+    }
     return {
+      ready,
       read: async (area: Area, signal?: AbortSignal): Promise<Tile> => {
-        if (!open) throw limitExceeded('This view is closed.')
-        const missing = values.filter(({ key }) => !this.#ready.has(key))
-        if (missing.length) {
-          const key = missing.map((value) => value.key).join('\n')
-          await this.#share(key, signal, async (shared) => {
-            await this.run([{ values: missing, signal: shared }])[0]
-          })
-        }
+        await ready(signal)
         const lease = await this.#read(image, area, signal)
         this.#return(lease)
         this.memory.sweep()

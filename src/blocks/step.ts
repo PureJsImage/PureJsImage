@@ -140,6 +140,7 @@ export const derived = <T>(
     needs,
     block: 0,
     bytes,
+    ...(needs.length && needs.every(({ summary }) => summary) ? { summary: true } : {}),
     begin: (made) => ({ finish: () => make(made) }),
   })
 

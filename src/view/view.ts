@@ -1,0 +1,499 @@
+import { combineAbortSignals, throwIfAborted } from '../abort.ts'
+import type { ProgramStep } from '../blocks/check.ts'
+import type { PixelsResult } from '../blocks/engine.ts'
+import { rangeOf } from '../blocks/shared/histogram.ts'
+import { painter, shownChannels } from '../blocks/shared/paint.ts'
+import { type Context, cut, given, type Step, sourceArea, wholeArea } from '../blocks/step.ts'
+import { refusalOf } from '../engine/engine.ts'
+import { valuesOf } from '../engine/plan.ts'
+import { blankTile, copyTile } from '../engine/tile.ts'
+import type { Area, EngineImage, EngineValue, ImageKind, Tile } from '../engine/types.ts'
+import { invalidInput, limitExceeded } from '../errors.ts'
+import { stripRows } from './copies.ts'
+import { halfOf, halved } from './halve.ts'
+import { type FileInput, OpenFile } from './open-file.ts'
+import { follow, marked, replaceValues, summariesOf } from './program.ts'
+
+export interface ViewOptions {
+  /** Side of a tile in pixels, from 64 to 4096. Defaults to 256. */
+  readonly tileSize?: number
+  /**
+   * Where the smaller copies go that the file does not store. `memory` is the default. `disk` uses
+   * private storage of the browser, or a temporary file in Node.js, and removes it on `close()`.
+   * Tiles then take a little longer, and memory stays small. A browser offers this to workers only.
+   */
+  readonly store?: 'memory' | 'disk'
+  /** Closes the view. */
+  readonly signal?: AbortSignal
+}
+
+export interface ViewLevel {
+  readonly width: number
+  readonly height: number
+  /** Full-resolution pixels under one pixel. */
+  readonly scale: number
+  readonly columns: number
+  readonly rows: number
+  /** `stored` comes from the file. `reduced` was made from a larger level. */
+  readonly source: 'stored' | 'reduced'
+  /** False when a program ran on smaller samples. The picture is a preview then. */
+  readonly exact: boolean
+}
+
+export interface ViewTile {
+  readonly width: number
+  readonly height: number
+  /** For the screen. */
+  readonly rgba: Uint8ClampedArray<ArrayBuffer>
+  /** The values that became black and white. Omitted for colors and numbered objects. */
+  readonly range?: readonly [black: number, white: number]
+  /** The exact samples. */
+  pixels(): PixelsResult
+}
+
+export interface TileRequest {
+  readonly level: number
+  readonly x: number
+  readonly y: number
+  readonly signal?: AbortSignal
+}
+
+/** One image at any zoom, in tiles. */
+export interface ImageView {
+  readonly width: number
+  readonly height: number
+  readonly tileSize: number
+  readonly kind: ImageKind
+  readonly pixelSize?: { readonly x: number; readonly y: number; readonly unit: string }
+  /** Level 0 is full size. Each next level is half. Missing levels are filled in. */
+  readonly levels: readonly ViewLevel[]
+  /** What was decided, as plain sentences. */
+  readonly notes: readonly string[]
+  tile(at: TileRequest): Promise<ViewTile>
+  /** Stop all work, and close the file and every temporary file. */
+  close(): Promise<void>
+}
+
+const context: Context = { step: 0, block: 'view', images: new Map() }
+
+/** An automatic value comes from the largest level with at most this many pixels. */
+const valuePixels = 2 ** 25
+/** The range of the display needs less care than a threshold, and the first picture waits for it. */
+const rangePixels = 2 ** 20
+/** A step that needs a whole level reads at most this many pixels of it. */
+const passPixels = 2 ** 28
+/** Tiles that are worked on at the same time, while others wait for bytes. */
+const mostActive = 4
+
+/** The next free place goes to the newest request, because it is what the screen shows. */
+class Turns {
+  readonly #most: number
+  readonly #waiting: (() => void)[] = []
+  #active = 0
+  constructor(most: number) {
+    this.#most = most
+  }
+  async take(signal: AbortSignal | undefined) {
+    signal?.throwIfAborted()
+    if (this.#active < this.#most) {
+      this.#active++
+      return
+    }
+    await new Promise<void>((resolve, reject) => {
+      const start = () => {
+        signal?.removeEventListener('abort', leave)
+        this.#active++
+        resolve()
+      }
+      const leave = () => {
+        this.#waiting.splice(this.#waiting.indexOf(start), 1)
+        reject(signal?.reason)
+      }
+      signal?.addEventListener('abort', leave, { once: true })
+      this.#waiting.push(start)
+    })
+  }
+  leave() {
+    this.#active--
+    this.#waiting.pop()?.()
+  }
+}
+
+/** The program on one level. */
+interface Shown {
+  readonly step: Step
+  readonly exact: boolean
+  readonly source: 'stored' | 'reduced'
+}
+
+/** The largest level with at most `pixels` pixels, or the smallest level. */
+const levelWith = (steps: readonly Step[], pixels: number) => {
+  const found = steps.findIndex(({ image }) => image.width * image.height <= pixels)
+  return found < 0 ? steps.length - 1 : found
+}
+
+const levelCount = ({ width, height }: EngineImage, tileSize: number) => {
+  let count = 1
+  for (let side = Math.max(width, height); side > tileSize; side = halfOf(side)) count++
+  return count
+}
+
+/**
+ * Run the program on every level. Numbers about the whole image come from one level for all, so
+ * that tiles fit together at every zoom. When the program cannot give a level the right size, the
+ * larger result is halved.
+ */
+export async function runOnLevels(
+  steps: readonly ProgramStep[],
+  levels: readonly { readonly step: Step; readonly origin: 'stored' | 'reduced' }[],
+): Promise<readonly Shown[]> {
+  // A crop changes no samples.
+  const plain = steps.every(({ block }) => block === 'region')
+  const sources = levels.map(({ step }) => (plain ? step : marked(step)))
+  const decider = levelWith(sources, valuePixels)
+  const found: (readonly EngineValue[])[] = []
+  const deciding = sources[decider]
+  if (deciding && !plain)
+    // A program that cannot run on this level decides on each level.
+    await follow(steps, deciding, (next, index, known) => {
+      found[index] = summariesOf(next, known)
+      return next
+    }).catch(() => {})
+  const decided = found.some((values) => values.length)
+  const shown: Shown[] = []
+  for (const [level, source] of sources.entries()) {
+    const upper = shown[level - 1]
+    const run = async () => {
+      const made = await follow(steps, source, (next, index, known) => {
+        const own = level === decider ? [] : summariesOf(next, known)
+        const other = found[index] ?? []
+        if (own.length !== other.length) return next
+        const pairs = own.flatMap((value, i) => {
+          const from = other[i]
+          return from ? [[value, from] as const] : []
+        })
+        return replaceValues(next, new Map(pairs), ` as level ${decider}`)
+      })
+      return made.at(-1) ?? source
+    }
+    const step = await run().catch((error: unknown) => {
+      if (!upper) throw error
+      return undefined
+    })
+    // A region can start in the middle of a pixel, and then it covers one more.
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1
+    const fits =
+      step &&
+      (!upper ||
+        (near(step.image.width, halfOf(upper.step.image.width)) &&
+          near(step.image.height, halfOf(upper.step.image.height))))
+    if (step && fits) {
+      const full = source.layout.factorX === 1 && source.layout.factorY === 1
+      shown.push({
+        step,
+        exact: plain || (full && (decider === 0 || !decided)),
+        source: levels[level]?.origin ?? 'reduced',
+      })
+    } else if (upper)
+      shown.push({ step: halved(upper.step), exact: upper.exact, source: 'reduced' })
+  }
+  return shown
+}
+
+/** An image of one rectangle, to plan what a single tile costs. */
+function probe(image: EngineImage, area: Area): EngineValue {
+  const { tile: _tile, forward: _forward, ...shape } = image
+  const { width, height } = area
+  return {
+    key: `${image.key}:probe`,
+    name: 'view',
+    needs: [],
+    block: Math.max(width, height),
+    bytes: 0,
+    image: {
+      ...shape,
+      key: `${image.key} probe`,
+      width,
+      height,
+      keep: false,
+      inputs: [image],
+      values: [],
+      needs: (part) => ({ ...part, x: part.x + area.x, y: part.y + area.y }),
+      compute: () => blankTile(image, area),
+    },
+    begin: () => ({ finish: () => undefined }),
+  }
+}
+
+/** A rectangle of a level. Tiles at the right and lower edge are smaller. */
+const tileArea = ({ width, height }: EngineImage, size: number, x: number, y: number): Area => ({
+  x: x * size,
+  y: y * size,
+  width: Math.min(size, width - x * size),
+  height: Math.min(size, height - y * size),
+})
+
+function toRgba(bytes: Uint8Array, channels: number) {
+  const pixels = bytes.length / channels
+  const rgba = new Uint8ClampedArray(4 * pixels)
+  if (channels === 4) rgba.set(bytes)
+  else {
+    const green = channels === 1 ? 0 : 1
+    const blue = channels === 1 ? 0 : 2
+    for (let i = 0, from = 0, to = 0; i < pixels; i++, from += channels, to += 4) {
+      rgba[to] = bytes[from] ?? 0
+      rgba[to + 1] = bytes[from + green] ?? 0
+      rgba[to + 2] = bytes[from + blue] ?? 0
+      rgba[to + 3] = 255
+    }
+  }
+  return rgba
+}
+
+/** The samples of a tile with their meaning, as `pixels()` gives them for a whole image. */
+function samplesOf(step: Step, tile: Tile, full: Area): PixelsResult {
+  const { components, image } = step
+  const { x, y, width, height, data } = tile
+  const { layout } = cut(context, step, 'tile', { x, y, width, height })
+  const area = sourceArea(layout, { x: 0, y: 0, width, height })
+  return {
+    width,
+    height,
+    data,
+    sampleType: image.type,
+    components: components.map(({ id, unit, missing }) => ({
+      id,
+      ...(unit ? { unit } : {}),
+      ...(missing.length ? { missing } : {}),
+    })),
+    axes: layout.axes,
+    region: {
+      x: area.x,
+      y: area.y,
+      // The last pixel of a halved odd side covers less than the others.
+      width: Math.min(area.width, full.x + full.width - area.x),
+      height: Math.min(area.height, full.y + full.height - area.y),
+    },
+  }
+}
+
+function pixelSizeOf({ layout: { axes } }: Step) {
+  const [{ coordinates: x, unit }, { coordinates: y, unit: other }] = axes
+  if (!unit || unit !== other || x.type !== 'linear' || y.type !== 'linear') return
+  return { x: Math.abs(x.step), y: Math.abs(y.step), unit }
+}
+
+const listed = (names: readonly string[]) => [...new Set(names)].join(' and ')
+
+/** Why a level has no tiles: one of its steps needs all of it, and that is too much. */
+function passRefusal(file: OpenFile, picture: EngineImage, area: Area) {
+  const passes = [...valuesOf(picture)].filter(({ image, summary }) => image && !summary)
+  if (!passes.length) return
+  const large = passes.some(({ image }) => image && image.width * image.height > passPixels)
+  if (!large && !file.engine.plan([{ values: [probe(picture, area)] }]).refusal) return
+  const { width, height } = picture
+  const size = `${width.toLocaleString('en-US')} x ${height.toLocaleString('en-US')}`
+  return limitExceeded(
+    `${listed(passes.map(({ name }) => name))} must read this whole level first, and ${size} pixels are over the limits. Add a region before it, or look at a smaller level.`,
+  )
+}
+
+function checkOptions({ tileSize, store }: Pick<Required<ViewOptions>, 'tileSize' | 'store'>) {
+  if (!Number.isInteger(tileSize) || tileSize < 64 || tileSize > 4096)
+    throw invalidInput('Set "tileSize" to a whole number from 64 to 4096.')
+  if (store !== 'memory' && store !== 'disk')
+    throw invalidInput('Set "store" to "memory" or "disk".')
+}
+
+/** Photos above this size are better kept in a file while they are shown. */
+const largeCopies = 160 * 2 ** 20
+
+/** Tiles of a program on an open file. `end` runs when the view closes. */
+export async function viewOf(
+  file: OpenFile,
+  steps: readonly ProgramStep[],
+  { tileSize = 256, store = 'memory', signal }: ViewOptions = {},
+  end: () => Promise<void> = async () => {},
+): Promise<ImageView> {
+  const { engine } = file
+  const { memory } = engine
+  checkOptions({ tileSize, store })
+  // Nothing is read for this. It gives the size of the result, and a wrong program fails here.
+  const [first = file.first] = (await follow(steps, file.cut(file.first))).slice(-1)
+  const count = levelCount(first.image, tileSize)
+  const sources = await file.levels({ count, largest: 0, store })
+  const shown = await runOnLevels(steps, sources.levels.slice(0, count))
+  const results = shown.map(({ step }) => step)
+  const range = rangeOf(context, results[levelWith(results, rangePixels)] ?? first)
+  let displayed = Float64Array.of()
+
+  const levels = shown.map(({ step, exact, source }) => {
+    const { image, layout } = step
+    const { tile: _tile, forward: _forward, scratch: _scratch, ...shape } = image
+    /** The result, once the range of the display is known. */
+    const picture: EngineImage = {
+      ...shape,
+      key: `${image.key} shown`,
+      name: 'view',
+      keep: false,
+      inputs: [image],
+      values: [range],
+      needs: (area) => area,
+      compute(_area, [tile], [found]) {
+        if (!tile) throw invalidInput('A tile needs an image')
+        displayed = given(found, Float64Array)
+        return tile
+      },
+    }
+    const { width, height } = image
+    const facts: ViewLevel = Object.freeze({
+      width,
+      height,
+      scale: layout.factorX,
+      columns: Math.ceil(width / tileSize),
+      rows: Math.ceil(height / tileSize),
+      source,
+      exact,
+    })
+    // A tile in the middle has neighbours on all sides.
+    const middle = tileArea(image, tileSize, (facts.columns - 1) >> 1, (facts.rows - 1) >> 1)
+    const refusal = passRefusal(file, picture, middle)
+    return {
+      step,
+      picture,
+      middle,
+      facts,
+      refusal,
+      paint: painter(step),
+      reader: engine.view(picture),
+    }
+  })
+  const [full] = levels
+  if (!full) throw invalidInput('This image has no pixels')
+
+  // Find out before the first tile whether everything fits.
+  const largest = levels.find(({ refusal }) => !refusal)
+  const strips = sources.strips.map((image) =>
+    probe(image, { x: 0, y: 0, width: image.width, height: Math.min(stripRows, image.height) }),
+  )
+  const tile = largest ? [probe(largest.picture, largest.middle)] : []
+  const plan = engine.plan([{ values: [...tile, ...strips] }])
+  const refused = refusalOf(plan, memory.limit)
+  if (refused) {
+    for (const { reader } of levels) reader.close()
+    throw refused
+  }
+  const work = Math.max(1, plan.peakBytes - memory.busy - memory.idle)
+  const free = (memory.limit * 7) / 8 - memory.busy
+  const turns = new Turns(Math.min(mostActive, Math.max(1, Math.floor(free / work))))
+
+  const stop = new AbortController()
+  const running = new Set<Promise<unknown>>()
+  const area = sourceArea(file.first.layout, wholeArea(file.first.image))
+  const { step: result } = full
+  const { kind } = result.image
+  const gray = shownChannels(result.image) === 1
+
+  async function draw({ level, x, y, signal: own }: TileRequest): Promise<ViewTile> {
+    const wanted = levels[level]
+    if (!wanted) throw invalidInput(`There is no level ${level}. Use 0 to ${levels.length - 1}.`)
+    const { step, picture, reader, refusal, facts, paint } = wanted
+    const { columns, rows } = facts
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= columns || y >= rows)
+      throw invalidInput(
+        `Level ${level} has no tile ${x}, ${y}. It has ${columns} columns and ${rows} rows.`,
+      )
+    if (refusal) throw refusal
+    const both = combineAbortSignals(combineAbortSignals(stop.signal, file.signal), own)
+    throwIfAborted(both)
+    const place = tileArea(picture, tileSize, x, y)
+    file.beginRead()
+    // Tiles that wait for a pass must not keep the others from being drawn.
+    await reader.ready(both)
+    await sources.ready(picture, place, both)
+    await turns.take(both)
+    let read: Tile
+    try {
+      read = await reader.read(place, both)
+    } finally {
+      turns.leave()
+    }
+    const { width, height } = place
+    const samples = blankTile(picture, place)
+    copyTile(read, samples)
+    const [black = 0, white = 1] = displayed
+    return {
+      width,
+      height,
+      rgba: toRgba(paint(samples, displayed), shownChannels(picture)),
+      ...(gray ? { range: [black, white] as const } : {}),
+      pixels: () => samplesOf(step, samples, area),
+    }
+  }
+
+  let closing: Promise<void> | undefined
+  const close = () => {
+    closing ??= (async () => {
+      signal?.removeEventListener('abort', close)
+      stop.abort(limitExceeded('This view is closed.'))
+      await Promise.allSettled(running)
+      for (const { reader } of levels) reader.close()
+      await end()
+    })()
+    return closing
+  }
+  signal?.addEventListener('abort', close)
+  if (signal?.aborted) {
+    await close()
+    signal.throwIfAborted()
+  }
+
+  const pixelSize = pixelSizeOf(result)
+  const { width, height } = result.image
+  const notes = [...result.notes]
+  if (sources.memoryBytes > largeCopies)
+    notes.push(
+      `Smaller copies of this image take ${Math.ceil(sources.memoryBytes / 2 ** 20)} MiB of memory. Set "store" to "disk" to keep them in a temporary file.`,
+    )
+  return Object.freeze({
+    width,
+    height,
+    tileSize,
+    kind,
+    ...(pixelSize ? { pixelSize } : {}),
+    levels: Object.freeze(levels.map(({ facts }) => facts)),
+    notes: Object.freeze(notes),
+    async tile(at: TileRequest) {
+      const made = draw(at)
+      running.add(made)
+      try {
+        return await made
+      } finally {
+        running.delete(made)
+      }
+    },
+    close,
+  })
+}
+
+/** Open a file and show a program on it. The view closes the file. */
+export async function openView(
+  input: FileInput,
+  steps: readonly ProgramStep[],
+  options: ViewOptions = {},
+): Promise<ImageView> {
+  // A region at the start is read as if it were the whole image, so less must be kept.
+  const [first, ...rest] = steps
+  const { x, y, width, height } = first?.values ?? {}
+  const early = !input.select.region && first?.block === 'region' && !first.name
+  const region = { x: Number(x), y: Number(y), width: Number(width), height: Number(height) }
+  const select = early ? { ...input.select, region } : input.select
+  throwIfAborted(options.signal)
+  const file = await OpenFile.open({ ...input, select })
+  try {
+    return await viewOf(file, early ? rest : steps, options, () => file.close())
+  } catch (error) {
+    await file.close()
+    throw error
+  }
+}

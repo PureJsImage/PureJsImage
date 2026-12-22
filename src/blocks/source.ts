@@ -1,9 +1,10 @@
 import { throwIfAborted } from '../abort.ts'
+import type { ImageDecoder } from '../codec.ts'
 import { blankTile } from '../engine/tile.ts'
 import type { Area, EngineImage, ImageKind, Place, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
-import { xyAxes } from '../inspect/describe.ts'
+import { photoGeometry, xyAxes } from '../inspect/describe.ts'
 import type { Session } from '../inspect/inspect.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
@@ -48,9 +49,23 @@ export interface SourceOptions extends SelectionOptions {
   readonly kind?: ImageKind
 }
 
+/** Other ways to decode a photo, for a view. */
+export interface PhotoDecode {
+  /** Decode at 1 / 8 of the size, which costs much less than decoding all of it. */
+  readonly smaller?: 8
+  /** A smaller copy that the file stores. */
+  readonly level?: number
+  /** Start at the first row that is read, if the decoder can. The rows above cost less then. */
+  readonly jumps?: boolean
+}
+
 export interface Source {
   /** The complete plane. `band` is the part of a turned photo that is in memory at once. */
   step(band: number): Step
+  /** A photo as it lies in the file, before it is turned. */
+  readonly stored?: Step
+  /** True when a photo can be decoded from any row on. */
+  readonly regions?: boolean
   /** True when a smaller band needs less memory. */
   readonly turned: boolean
   /** Bytes that the reader keeps for itself, taken from the working memory. */
@@ -151,9 +166,12 @@ export async function openSource(
   session: Session,
   select: SourceOptions,
   platform: PreviewPlatform,
+  decode: PhotoDecode = {},
 ): Promise<Source> {
   const photo = usesCodec(session, select)
-  return photo ? photoSource(session, photo, select, platform) : nativeSource(session, select)
+  return photo
+    ? photoSource(session, photo, select, platform, decode)
+    : nativeSource(session, select)
 }
 
 /** 7981 / 3991 is meant to be 2, because the lengths of levels are rounded. */
@@ -305,6 +323,21 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
 /** Rows of one step of a decoder that does not say how the file is stored. */
 const photoRows = 16
 
+/** The same picture at 1 / `scale` of its size, straight from the decoder. */
+function smallerDecoder(decoder: ImageDecoder, scale: 8): ImageDecoder {
+  const { storage } = decoder
+  const width = Math.ceil(decoder.width / scale)
+  const tall = Math.max(1, Math.floor((storage?.tile[1] ?? scale) / scale))
+  return {
+    width,
+    height: Math.ceil(decoder.height / scale),
+    pixelFormat: decoder.pixelFormat,
+    capabilities: decoder.capabilities,
+    ...(storage ? { storage: { ...storage, tile: [width, tall] } } : {}),
+    decode: (request) => decoder.decode({ ...request, scaleDenominator: scale }),
+  }
+}
+
 /**
  * Read a photo in the stored tiles that its decoder states. Most photos can only be decoded from
  * top to bottom, and a tile above the last one starts the decoder again.
@@ -314,13 +347,22 @@ async function photoSource(
   photo: NonNullable<ReturnType<typeof usesCodec>>,
   select: SourceOptions,
   platform: PreviewPlatform,
+  { smaller, level, jumps }: PhotoDecode,
 ): Promise<Source> {
-  const { codec, source } = photo
+  const { codec, source, metadata } = photo
   const { region: _region, kind, ...choice } = select
   const { signal: lifetime } = select
   if (!codec.createDecoder) throw unsupportedOperation('This codec has no pixel decoder.')
-  const { geometry, decoder: options, codecLimits } = await photoPlane(session, photo, choice)
-  const decoder = await codec.createDecoder(source, codecLimits, options)
+  const plane = await photoPlane(session, photo, choice)
+  const { codecLimits } = plane
+  const options = { ...plane.decoder, ...(level === undefined ? {} : { resolutionLevel: level }) }
+  const full = await codec.createDecoder(source, codecLimits, options)
+  const decoder = smaller ? smallerDecoder(full, smaller) : full
+  const { orientation } = plane.geometry
+  const geometry =
+    smaller || level
+      ? photoGeometry({ ...metadata, orientation, width: decoder.width, height: decoder.height })
+      : plane.geometry
   const { width, height, swap, flipX, flipY } = geometry
   if (decoder.width !== (swap ? height : width) || decoder.height !== (swap ? width : height))
     throw invalidInput('The decoded picture does not match its header')
@@ -334,7 +376,8 @@ async function photoSource(
   const rowBytes = decoder.width * channels * storage.bytesPerSample
   const { tile = [decoder.width, photoRows], forward = true } = decoder.storage ?? {}
   const counter = { tiles: 0, starts: 0 }
-  // The next row that the decoder gives.
+  // The first row that the decoder gives, and the next one.
+  let top = 0
   let position = 0
   let rows: AsyncGenerator<PixelBlock> | undefined
   let block: PixelBlock | undefined
@@ -344,7 +387,7 @@ async function photoSource(
     block?.release?.()
     block = undefined
     rows = undefined
-    position = 0
+    top = position = 0
     await active?.return(undefined)
   }
   function decode(area: Area, signal: AbortSignal | undefined) {
@@ -365,7 +408,12 @@ async function photoSource(
     const bytes = new Uint8Array(area.height * rowBytes)
     try {
       if (area.y < position) await stop()
-      rows ??= decode(whole, lifetime)
+      if (jumps && decoder.capabilities.regionDecode && area.y > position + area.height) {
+        await stop()
+        top = area.y
+        position = top
+      }
+      rows ??= decode({ ...whole, y: top, height: decoder.height - top }, lifetime)
       while (position < area.y + area.height) {
         if (!block) {
           throwIfAborted(signal)
@@ -373,7 +421,8 @@ async function photoSource(
           if (next.done) throw invalidInput('Incomplete pixel rows')
           block = next.value
         }
-        const { y, height, stride, data } = block
+        const { height, stride, data } = block
+        const y = top + block.y
         const end = Math.min(y + height, area.y + area.height)
         for (let row = Math.max(position, area.y); row < end; row++) {
           const from = (row - y) * stride
@@ -438,6 +487,8 @@ async function photoSource(
   const turned = forward && (swap || flipY)
   return {
     turned,
+    stored,
+    regions: decoder.capabilities.regionDecode,
     readerBytes: 0,
     ...(decoder.storage ? { decoded: () => counter } : {}),
     close: stop,

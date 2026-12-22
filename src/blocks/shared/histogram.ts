@@ -179,6 +179,7 @@ function histogramOf(context: Context, image: EngineImage, readings: readonly Re
     image,
     block: 256,
     bytes: histogramBytes,
+    summary: true,
     begin: () => countValues(readings, whole),
   })
 }
