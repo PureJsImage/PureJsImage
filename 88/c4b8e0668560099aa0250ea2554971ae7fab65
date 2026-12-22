@@ -1,0 +1,21 @@
+scripts/bundle-size-budgets.ts
+  s_a1afa9a192687a::t_7416d91affd920 82-84,131,133-134,140-142,201
+scripts/jpegxl-showcase-assets.ts
+  s_a1afa9a192687a::t_275a5777d085d5 253-255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "88c4b8e0668560099aa0250ea2554971ae7fab65",
+  "prompts": {},
+  "sessions": {
+    "s_a1afa9a192687a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9ca4-7151-b84f-8b7d1b63239c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
