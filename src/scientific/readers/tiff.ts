@@ -588,7 +588,8 @@ const scientificSpatialReference = (
   componentCount: number,
 ): ScientificSpatialReference => {
   const projected = profile.projectedCrs
-  const geographic = profile.geographicCrs
+  const geographic =
+    profile.modelType === 1 || projected !== undefined ? undefined : profile.geographicCrs
   const epsg =
     projected !== undefined && projected > 0 && projected !== 32_767
       ? projected

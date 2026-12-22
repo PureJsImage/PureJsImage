@@ -20,6 +20,7 @@ import type {
   ScientificPlaneReadRequest,
   ScientificPlaneStorage,
   ScientificResolutionLevel,
+  ScientificSpatialReference,
   ScientificStorage,
 } from './dataset.ts'
 import {
@@ -233,6 +234,7 @@ const datasetDescriptor = (
   codec: ImageCodec,
   metadata: ScientificMetadataObject,
   frame: FrameDescription,
+  spatialReference?: ScientificSpatialReference,
 ): NormalizedScientificDatasetDescriptor => {
   const base = frame.levels[0]
   if (base === undefined) throw invalidInput(`${codec.format} exposes no base resolution level`)
@@ -245,6 +247,7 @@ const datasetDescriptor = (
     sampleType: rasterFormats[frame.pixelFormat].sampleType,
     components: componentsFor(frame.pixelFormat),
     levels: scientificLevels(frame),
+    ...(spatialReference ? { spatialReference } : {}),
     metadata: normalizeScientificMetadataObject({
       'purejsimage:image-codec': {
         format: codec.format,
@@ -515,6 +518,14 @@ export const createImageCodecScientificReader = (
         limits,
         context.signal,
       )
+      const spatialReference =
+        codec.format === 'jp2'
+          ? await (await import('./formats/jp2-map.ts')).jp2Map(
+              context.primary.source,
+              metadata.width,
+              metadata.height,
+            )
+          : undefined
       const normalizedMetadata = normalizeScientificMetadataObject(metadata)
       const summaries: ScientificDatasetSummary[] = []
       const datasets = new Map<string, ScientificDataset>()
@@ -527,7 +538,7 @@ export const createImageCodecScientificReader = (
         const dataset = identifyScientificDataset(
           new ImageCodecScientificDataset({
             codec,
-            descriptor: datasetDescriptor(codec, normalizedMetadata, frame),
+            descriptor: datasetDescriptor(codec, normalizedMetadata, frame, spatialReference),
             frame,
             limits,
             source: context.primary.source,

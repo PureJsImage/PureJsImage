@@ -228,7 +228,7 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
         ? await attributeMap(
             file,
             mappingPath,
-            [...gridMappingAttributes, 'crs_wkt', 'spatial_ref'],
+            [...gridMappingAttributes, 'crs_wkt', 'spatial_ref', 'proj4', 'proj4text'],
             options,
           )
         : undefined
@@ -236,7 +236,10 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
       if (group && mappingName !== 'latitude_longitude') continue
       const wkt =
         mappingAttrs &&
-        (stringValue(mappingAttrs, 'crs_wkt') ?? stringValue(mappingAttrs, 'spatial_ref'))
+        (stringValue(mappingAttrs, 'crs_wkt') ??
+          stringValue(mappingAttrs, 'spatial_ref') ??
+          stringValue(mappingAttrs, 'proj4') ??
+          stringValue(mappingAttrs, 'proj4text'))
       const object = await file.get(path, options)
       if (object?.kind !== 'dataset') throw invalidInput('Missing NetCDF-4 variable')
       const noData = packing?.marker
@@ -329,11 +332,15 @@ async function placeOf(
   const declared = await attributeMap(
     file,
     path,
-    [...gridMappingAttributes, 'crs_wkt', 'spatial_ref'],
+    [...gridMappingAttributes, 'crs_wkt', 'spatial_ref', 'proj4', 'proj4text'],
     options,
   )
   const projection = projectionOf(declared)
-  const wkt = stringValue(declared, 'crs_wkt') ?? stringValue(declared, 'spatial_ref')
+  const wkt =
+    stringValue(declared, 'crs_wkt') ??
+    stringValue(declared, 'spatial_ref') ??
+    stringValue(declared, 'proj4') ??
+    stringValue(declared, 'proj4text')
   const crs = cfReferenceSystem(wkt, projection?.name)
   const [column, row] = [regularAxis(x)?.coordinates, regularAxis(y)?.coordinates]
   const grid =
@@ -344,9 +351,12 @@ async function placeOf(
     crs,
     pixelInterpretation: 'pixel-is-point',
     ...(grid ? { pixelToModel: grid.pixelToModel } : {}),
-    metadata: projection
-      ? { gridMapping: { grid_mapping_name: projection.name, ...projection.parameters } }
-      : {},
+    metadata: {
+      ...(wkt ? { wkt } : {}),
+      ...(projection
+        ? { gridMapping: { grid_mapping_name: projection.name, ...projection.parameters } }
+        : {}),
+    },
   }
 }
 

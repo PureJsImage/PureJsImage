@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
+import { coordinateType, type EnviMapInfo, knownCode, list, parseMapInfo } from '../../envi-map.ts'
 import { invalidInput } from '../../errors.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import type {
@@ -13,7 +14,6 @@ import { wktAuthority } from '../../wkt.ts'
 import type { GeoBandDescriptor, GeoMetadataObject, GeoSpatialReference } from '../contracts.ts'
 import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contracts.ts'
 import { geoCoordinateSystemTypeFromWkt } from '../crs.ts'
-import { coordinateType, type EnviMapInfo, list, parseMapInfo } from '../../envi-map.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
 
@@ -57,12 +57,14 @@ const enviSpatialReference = (
   const wktType = wktCoordinateType(coordinateSystemString)
   const conflictingTypes = wktType !== undefined && type !== 'unknown' && wktType !== type
   const authority =
-    coordinateSystemString === undefined ? undefined : wktAuthority(coordinateSystemString)
+    coordinateSystemString === undefined
+      ? (['EPSG', knownCode(map)] as const)
+      : wktAuthority(coordinateSystemString)
   const units = extraValue(map, 'units')
   return normalizeGeoSpatialReference({
     schemaVersion: geoRasterSchemaVersion,
-    coordinateSystemType: type,
-    ...(authority?.[0] === undefined ? {} : { authority: authority[0] }),
+    coordinateSystemType: wktType ?? type,
+    ...(authority?.[1] === undefined ? {} : { authority: authority[0] }),
     ...(authority?.[1] === undefined ? {} : { code: authority[1] }),
     name: map.projection,
     ...(coordinateSystemString !== undefined && isWkt2(coordinateSystemString)
@@ -205,6 +207,7 @@ const createDocument = async (
     byteOrder: scientificDocument.metadata.byteOrder ?? null,
     headerOffset: scientificDocument.metadata.headerOffset ?? null,
     mapInfo: fields['map info'] ?? null,
+    projectionInfo: fields['projection info'] ?? null,
     coordinateSystemString: fields['coordinate system string'] ?? null,
     acquisition,
   })

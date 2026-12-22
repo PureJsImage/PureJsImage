@@ -118,7 +118,7 @@ export interface InspectedDataset {
     readonly pixelRegistration: string
     /** Position of a pixel in the units of the axes: x = a*column + b*row + c, y = d*column + e*row + f. */
     readonly pixelToWorld?: readonly number[]
-    /** CF grid mapping, with the names and numbers of the file. */
+    /** Projection method and numeric parameters, when recognized. */
     readonly projection?: CfProjection
   }
   readonly levels?: readonly { readonly level: number; readonly lengths: readonly number[] }[]

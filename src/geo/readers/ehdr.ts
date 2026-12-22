@@ -9,6 +9,7 @@ import {
 } from '../../scientific/reader.ts'
 import { createContiguousArrayDataset } from '../../scientific/readers/interchange-shared.ts'
 import { readExactly } from '../../source.ts'
+import { wktAuthority } from '../../wkt.ts'
 import {
   type GeoAffineTransform,
   type GeoSpatialReference,
@@ -22,7 +23,7 @@ import { decimal, gridSize } from './terrain-grid.ts'
 
 const descriptor = Object.freeze({
   id: 'purejsimage/geo/ehdr',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'EHdr',
   extensions: Object.freeze(['bil']),
   mediaTypes: Object.freeze([]),
@@ -155,7 +156,9 @@ function reference(
   prj: ScientificResource | undefined,
   wkt: string | undefined,
 ): GeoSpatialReference {
+  const [authority, code] = (wkt && wktAuthority(wkt)) || []
   return normalizeGeoSpatialReference({
+    ...(authority && code ? { authority, code } : {}),
     schemaVersion: geoRasterSchemaVersion,
     coordinateSystemType: geoCoordinateSystemTypeFromWkt(wkt),
     applicationAxes: { x: { name: 'X' }, y: { name: 'Y' } },
@@ -178,16 +181,18 @@ function reference(
           ]
         : []),
     ],
-    state: wkt ? 'incomplete' : 'unknown',
-    diagnostics: [
-      {
-        severity: 'warning',
-        code: wkt ? 'incomplete-crs' : 'unknown-crs',
-        message: wkt
-          ? 'The PRJ text is preserved without resolving its datum or authority.'
-          : 'No EHdr coordinate reference was supplied.',
-      },
-    ],
+    state: code ? 'complete' : wkt ? 'incomplete' : 'unknown',
+    diagnostics: code
+      ? []
+      : [
+          {
+            severity: 'warning',
+            code: wkt ? 'incomplete-crs' : 'unknown-crs',
+            message: wkt
+              ? 'The PRJ text is preserved without resolving its datum or authority.'
+              : 'No EHdr coordinate reference was supplied.',
+          },
+        ],
   })
 }
 

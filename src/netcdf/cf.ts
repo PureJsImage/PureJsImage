@@ -122,14 +122,19 @@ export const cfReferenceSystem = (
   wkt: string | undefined,
   name: string | undefined,
 ): ScientificCoordinateReferenceSystem => {
+  const proj = /^\s*\+?proj=([a-z0-9_]+)/iu.exec(wkt ?? '')?.[1]
   const root = /^\s*(PROJ|GEOG|GEOD)/iu.exec(wkt ?? '')?.[1]?.toUpperCase()
   const [authority, code] = (wkt && wktAuthority(wkt)) || []
   return {
-    kind: root
-      ? root === 'PROJ'
-        ? 'projected'
-        : 'geographic'
-      : (cfGridMappings.find((entry) => entry.name === name)?.coordinateSystemType ?? 'unknown'),
+    kind: proj
+      ? /^(?:latlong|longlat|lonlat)$/iu.test(proj)
+        ? 'geographic'
+        : 'projected'
+      : root
+        ? root === 'PROJ'
+          ? 'projected'
+          : 'geographic'
+        : (cfGridMappings.find((entry) => entry.name === name)?.coordinateSystemType ?? 'unknown'),
     ...(authority && code ? { authority, code } : {}),
     ...(name ? { name } : {}),
   }

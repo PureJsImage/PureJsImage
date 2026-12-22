@@ -322,7 +322,9 @@ const spatialReference = (
     mappingVariable === undefined
       ? undefined
       : (netCdfAttributeString(mappingVariable.attributes, 'crs_wkt') ??
-        netCdfAttributeString(mappingVariable.attributes, 'spatial_ref'))
+        netCdfAttributeString(mappingVariable.attributes, 'spatial_ref') ??
+        netCdfAttributeString(mappingVariable.attributes, 'proj4') ??
+        netCdfAttributeString(mappingVariable.attributes, 'proj4text'))
   const coordinateType =
     wkt === undefined
       ? (definition?.coordinateSystemType ??

@@ -11,7 +11,7 @@ import { tiledRasterDocument } from './tiled-raster.ts'
 const signature = 'PCIDSK  '
 const descriptor = Object.freeze({
   id: 'purejsimage/geo/pcidsk',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'PCIDSK',
   extensions: Object.freeze(['pix']),
   mediaTypes: Object.freeze([]),
@@ -189,6 +189,9 @@ const reader: GeoRasterReader = {
     }
     if (!map || map.capacity < 3072) throw unsupportedOperation('Missing PCIDSK georeferencing')
     const { transform, projection } = georeference(await text(map.start, 3072))
+    // In the PCI map units field the letter is a latitude band. A negative zone is southern.
+    const zone = Number(/^UTM +([0-9]{1,2}) +(?:[C-X] +)?E000$/u.exec(projection)?.[1])
+    const epsg = zone >= 1 && zone <= 22 ? 26700 + zone : undefined
     throwIfAborted(context.signal)
     if (layout === 'FILE' && !dir) throw unsupportedOperation('Missing PCIDSK tile directory')
     const storage =
@@ -203,6 +206,7 @@ const reader: GeoRasterReader = {
       bandNames: Array.from({ length: bands }, (_, i) => `band-${i + 1}`),
       noData: undefined,
       transform,
+      ...(epsg ? { epsg } : {}),
       compression: 'none',
       metadata: normalizeScientificMetadataObject({
         projection,

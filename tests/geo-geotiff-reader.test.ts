@@ -262,6 +262,19 @@ describe('GeoTIFF geo reader', () => {
     expect(reference.diagnostics.some(({ code }) => code === 'unknown-crs')).toBe(false)
   })
 
+  it('keeps the base datum separate from a custom projection', async () => {
+    const custom = setInlineGeoKeyValue(
+      await fixture('classic-deflate-rgb-nodata.tif'),
+      3072,
+      32767,
+    )
+    const bytes = replaceGeoKeyWithInlineValue(custom, 3073, 2048, 4326)
+    const reference = (await (await openGeo(bytes)).openDataset('series-0')).descriptor
+      .spatialReference
+    expect(reference.code).toBeUndefined()
+    expect(reference.coordinateSystemType).toBe('projected')
+  })
+
   it('preserves user-defined projected unit evidence without inventing an EPSG CRS', async () => {
     const userDefined = setInlineGeoKeyValue(
       await fixture('classic-deflate-rgb-nodata.tif'),

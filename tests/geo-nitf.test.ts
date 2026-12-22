@@ -213,6 +213,11 @@ describe('NITF 2.1', () => {
       },
     })
     const ds = await doc.openDataset('grid')
+    expect(ds.descriptor.spatialReference).toMatchObject({
+      coordinateSystemType: 'geographic',
+      authority: 'EPSG',
+      code: 4326,
+    })
     expect(ds.descriptor.grid.pixelToWorld).toEqual([
       1 / 3600,
       0,

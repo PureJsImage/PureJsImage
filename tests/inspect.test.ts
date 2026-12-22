@@ -140,9 +140,42 @@ describe('portable file inspection', () => {
       pixelRegistration: 'pixel-is-area',
       pixelToWorld: [0.01, 0, -120, 0, -0.01, 45],
     })
+    const albers = new File(
+      [
+        header,
+        'map info = {Albers Equal Area, 1, 1, -936408, 2423902, 28.5, 28.5}\n',
+        'projection info = {9, 6378206.4, 6356583.8, 23, -96, 0, 0, 29.5, 45.5, Albers Equal Area}\n',
+      ],
+      header.name,
+    )
+    expect(
+      (await inspect(albers, { companions: [payload] })).datasets[0]?.spatialReference,
+    ).toMatchObject({
+      projection: {
+        name: 'albers_conical_equal_area',
+        parameters: { standard_parallel: [29.5, 45.5], longitude_of_central_meridian: -96 },
+      },
+    })
+    for (const definition of [
+      '+proj=aea +lat_1=29.5 +lat_2=45.5 +datum=NAD83',
+      'PROJCS["Private",PROJECTION["Albers"],PARAMETER["Standard_Parallel_1",29.5]]',
+    ]) {
+      const custom = new File(
+        [mapped(''), `coordinate system string = {${definition}}\n`],
+        header.name,
+      )
+      const place = (await inspect(custom, { companions: [payload] })).datasets[0]?.spatialReference
+      expect(place?.code).toBeUndefined()
+      expect(place?.projection).toEqual(
+        definition.startsWith('+')
+          ? { name: 'aea', parameters: { lat_1: 29.5, lat_2: 45.5 } }
+          : { name: 'albers', parameters: { standard_parallel_1: 29.5 } },
+      )
+    }
     const rotated = mapped(', rotation = 30')
     const pixels = await inspect(rotated, { companions: [payload] })
-    expect(pixels.datasets[0]?.spatialReference).toBeUndefined()
+    expect(pixels.datasets[0]?.spatialReference).toMatchObject({ kind: 'unknown' })
+    expect(pixels.datasets[0]?.spatialReference?.pixelToWorld).toBeUndefined()
     expect(pixels.datasets[0]?.width).toBe(3)
     expect(await inspect(rotated, { companions: [payload], reader: 'geo/envi' })).toMatchObject({
       status: 'unsupported',

@@ -286,13 +286,13 @@ const spatialReference = (
   const projected = epsgCode(profile.projectedCrs)
   const geographic = epsgCode(profile.geographicCrs)
   const vertical = epsgCode(profile.verticalCrs)
-  const code = projected ?? geographic
   const coordinateSystemType =
     profile.modelType === 1 || profile.projectedCrs !== undefined
       ? ('projected' as const)
       : profile.modelType === 2 || profile.geographicCrs !== undefined
         ? ('geographic' as const)
         : ('unknown' as const)
+  const code = coordinateSystemType === 'projected' ? projected : geographic
   const horizontalUnit =
     coordinateSystemType === 'projected'
       ? linearUnit(profile.projectedLinearUnits, profile.projectedLinearUnitSize)
