@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
 import { connect as mask } from '../src/blocks/mask/kernel.ts'
+import { connect as project } from '../src/blocks/project/kernel.ts'
 import { pixelPlace } from '../src/blocks/shared/align.ts'
 import type { Markers } from '../src/blocks/shared/window.ts'
 import type { Layout, Step } from '../src/blocks/step.ts'
+import { Engine } from '../src/engine/engine.ts'
 import type { ImageKind, Samples, SampleType } from '../src/engine/types.ts'
 import type { ScientificAxisDescriptor } from '../src/scientific/dataset.ts'
 import { files, fixture, pixels } from './helpers/second-image.ts'
@@ -255,5 +257,83 @@ describe('match', () => {
     const [first, ...rest] = steps
     const drawn = await run([{ ...first, name: 'small' }, ...rest, { outline: { on: 'small' } }])
     expect([drawn.width, drawn.height]).toEqual([71, 56])
+  })
+})
+
+describe('project', () => {
+  /** Three planes of three pixels. The second pixel is missing in one, the third in all. */
+  const run = async (method: string, type: 'int16' | 'int64' | 'float32') => {
+    const marker = -32768
+    const list = [
+      [-5, marker, marker],
+      [-7, -2, marker],
+      [-6, -3, marker],
+    ]
+    const make = (values: readonly number[]) =>
+      type === 'int64'
+        ? BigInt64Array.from(values.map(BigInt))
+        : type === 'int16'
+          ? Int16Array.from(values)
+          : Float32Array.from(values, (value) => (value === marker ? Number.NaN : value))
+    const missing = type === 'int64' ? [BigInt(marker)] : type === 'int16' ? [marker] : []
+    let reading = () => {}
+    const steps = list.map((values, i) => {
+      const step = threePixels(make(values), 'values', type, missing, `plane ${i}`)
+      const { compute } = step.image
+      const watched: typeof compute = (...given) => {
+        if (i === 1) reading()
+        return compute(...given)
+      }
+      return { ...step, image: { ...step.image, compute: watched } }
+    })
+    const [first] = steps
+    if (!first) throw Error('There is no plane')
+    const context = { step: 1, block: 'project', images: new Map() }
+    const input = { ...first, planes: { axis: 'z', steps } }
+    const { image, components, notes } = await project(input, { method }, context)
+    const engine = new Engine(2 ** 20, { size: 256 })
+    const answer = () => engine.run([{ values: image.values }])[0]
+    // A second result starts at the second plane. It shares the sums and must not add a plane twice.
+    let second: Promise<unknown> | undefined
+    reading = () => {
+      second ??= answer()
+    }
+    const view = engine.view(image)
+    await answer()
+    await second
+    const { data } = await view.read(area)
+    view.close()
+    const [marked] = components[0]?.missing ?? []
+    const samples = [...data].map((sample) =>
+      sample === marked || Number.isNaN(Number(sample)) ? null : Number(sample),
+    )
+    return { type: image.type, samples, notes }
+  }
+
+  it('leaves out missing samples, and keeps the type of a maximum and a minimum', async () => {
+    expect(await run('maximum', 'int16')).toMatchObject({ type: 'int16', samples: [-5, -2, null] })
+    expect(await run('minimum', 'int16')).toMatchObject({ type: 'int16', samples: [-7, -3, null] })
+    expect(await run('mean', 'int16')).toMatchObject({ type: 'float64', samples: [-6, -2.5, null] })
+    expect(await run('maximum', 'float32')).toMatchObject({ samples: [-5, -2, null] })
+    const wide = await run('minimum', 'int64')
+    expect(wide).toMatchObject({ type: 'float64', samples: [-7, -3, null] })
+    expect(wide.notes[0]).toContain('calculates in float64')
+  })
+
+  it('reads every plane once, and says how to open them', async () => {
+    const data = await fixture('stack.tif')
+    const open = { at: { z: 'all', channel: 1 } } as const
+    const steps = [{ project: { method: 'maximum' } }]
+    const { cost, sampleType } = await pixels({ data, open, steps })
+    expect([sampleType, cost.work.stored]).toEqual(['uint16', cost.plan.work.stored])
+    expect(Object.values(cost.work.stored)).toEqual(Array(5).fill({ tiles: 4, starts: 0 }))
+    const flat = { at: { z: 0, channel: 1 } }
+    await expect(pixels({ data, open: flat, steps })).rejects.toThrow(
+      'Open the file with "at": { "z": "all" }',
+    )
+    await expect(pixels({ data, open, steps: [{ blur: { sigma: 1 } }] })).rejects.toThrow('"z"')
+    await expect(
+      pixels({ data, open, steps: [{ project: { method: 'mean', axis: 'time' } }] }),
+    ).rejects.toThrow('The file was opened with every position along "z", not "time".')
   })
 })

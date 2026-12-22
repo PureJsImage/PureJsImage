@@ -77,7 +77,8 @@ export function programsEngine(): Engine {
   return {
     name: 'programs',
     rules: 'programs',
-    blocks: [...blocks].map(description),
+    // Random files are opened at one position, so blocks that need a whole axis are left out.
+    blocks: [...blocks].filter(([, { planes }]) => !planes).map(description),
     check: (steps) => void checkProgram(steps),
     async run({ data, name, companions, inputs }, requests, { tile, maxWorkingBytes } = {}) {
       const [first] = requests

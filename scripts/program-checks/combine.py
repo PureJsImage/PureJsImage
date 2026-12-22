@@ -12,7 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import numpy as np, rasterio
+import numpy as np, rasterio, tifffile
+from scipy import ndimage
 from rasterio.enums import Resampling
 from rasterio.transform import Affine, from_origin
 from rasterio.warp import reproject
@@ -42,6 +43,14 @@ def write_inputs(corpus):
                        transform=from_origin(37, -2, 1 / 1200, 1 / 1200)) as f:
         f.update_tags(AREA_OR_POINT='Point')
         f.write(np.arange(108, dtype='i2').reshape(9, 12), 1)
+    # Round cells at different depths. The second channel is brighter in some of them.
+    random = np.random.default_rng(7); z, y, x = np.mgrid[:5, :48, :64]
+    cells = [(3, 9, 12, 6), (1, 12, 40, 7), (2, 34, 20, 8), (4, 36, 50, 6), (0, 28, 37, 4)]
+    shape = lambda dz, dy, dx, r: np.clip(1.5 - np.sqrt(((x - dx) ** 2 + (y - dy) ** 2) / r ** 2 + ((z - dz) / 2) ** 2), 0, 1)
+    marks = sum(shape(*cell) for cell in cells) * 9000; other = sum(shape(*cell) * i for i, cell in enumerate(cells, 1)) * 2500
+    stack = np.stack([marks, other]) + random.poisson(300, (2, *z.shape)) // 8 * 8
+    tifffile.imwrite(OUT / 'stack.tif', stack.astype('u2'), ome=True, metadata={'axes': 'CZYX', 'PhysicalSizeX': .5, 'PhysicalSizeY': .5, 'PhysicalSizeXUnit': 'µm', 'PhysicalSizeYUnit': 'µm', 'UUID': '00000000-0000-0000-0000-000000000001'},
+                     tile=(32, 32), compression='zlib', predictor=True, software='combine.py')
 
 
 # Images. A plane of samples as float64 with NaN for missing, and the corner of its first pixel.
@@ -127,7 +136,13 @@ def holes():
         program('logarithm', {}, [{'calculate': {'formula': 'log(image) * exp(-image / 1e3)'}}], np.log(a) * np.exp(-a / 1e3), value=1e-15 * 8),
     ]
 
-FILES = [('two-dates', 'after.tif', two_dates), ('second-grid', 'after.tif', grids), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
+def stack():
+    a = tifffile.imread(OUT / 'stack.tif').astype('f8')
+    planes = lambda channel: {'at': {'channel': channel, 'z': 'all'}}
+    make = lambda name, method, answer: program(name, planes(0), [{'project': {'axis': 'z', 'method': method}}], answer)
+    return [make('maximum-over-depth', 'maximum', a[0].max(0)), make('minimum-over-depth', 'minimum', a[0].min(0)), make('mean-over-depth', 'mean', a[0].mean(0))]
+
+FILES = [('two-dates', 'after.tif', two_dates), ('second-grid', 'after.tif', grids), ('planes', 'stack.tif', stack), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
 
 
 def main():
