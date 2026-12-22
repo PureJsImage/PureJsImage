@@ -1,15 +1,17 @@
-// The root entry takes these two from here. purejsimage/blocks has more, which would load with them.
-
+import type { SelectionOptions } from '../inspect/selection.ts'
 import type { Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
-import type { Opening } from './chain.ts'
+import type { Chain, Opening } from './chain.ts'
 import { createEntry, type OpenOptions, type RunOptions } from './entry.ts'
+import type { ManyInput, ManyOptions } from './many/run.ts'
+import type { ManyTable } from './many/table.ts'
 
-const entry = createEntry<ImageInput>(
-  async (input, options) => (await import('../inspect/source.ts')).inspectionInput(input, options),
-  async () => (await import('../browser-platform.ts')).browserPlatform,
-  undefined,
-  async () => (await import('../view/browser-disk.ts')).browserDisk(),
+const resolve = async (input: ImageInput | URL, options: SelectionOptions) =>
+  (await import('../inspect/source.ts')).inspectionInput(input, options)
+const platform = async () => (await import('../browser-platform.ts')).browserPlatform
+
+const entry = createEntry<ImageInput>(resolve, platform, undefined, async () =>
+  (await import('../view/browser-disk.ts')).browserDisk(),
 )
 
 /**
@@ -25,3 +27,22 @@ export const run: (
   program: Program,
   options?: RunOptions<ImageInput | URL>,
 ) => Opening = entry.run
+
+/**
+ * Run one program, or the steps of a chain, over many files. The tables of all files become one,
+ * with the name of the file first. With `each`, it runs at every position of an axis. A file that
+ * cannot be read or measured is listed in `failed`, and the others go on.
+ */
+export const runMany = async (
+  input: ManyInput<ImageInput> | Iterable<ManyInput<ImageInput>>,
+  program: Program | Chain,
+  options?: ManyOptions<ImageInput | URL>,
+): Promise<ManyTable> =>
+  (await import('./many/run.ts')).runMany<ImageInput>(
+    {
+      ...{ run, resolve, platform },
+    },
+    input,
+    program,
+    options,
+  )

@@ -64,8 +64,8 @@ export function choose(
   throw new InspectionError({ ...session.inspection, status: 'ambiguous', code, message })
 }
 
-const defaultDataset = ({ opened }: Session) =>
-  opened.kind === 'native' ? (mainDatasetIndex(opened.document.datasets) ?? 0) : 0
+const defaultDataset = ({ opened, main }: Session) =>
+  main ?? (opened.kind === 'native' ? (mainDatasetIndex(opened.document.datasets) ?? 0) : 0)
 
 export async function selectedDataset(session: Session, options: SelectionOptions) {
   const { opened } = session
@@ -74,7 +74,7 @@ export async function selectedDataset(session: Session, options: SelectionOption
     throw unsupportedOperation(
       'Use preview for ordinary images. A numeric operation needs a native dataset.',
     )
-  const index = options.dataset ?? mainDatasetIndex(document.datasets)
+  const index = options.dataset ?? session.main ?? mainDatasetIndex(document.datasets)
   if (index === undefined)
     choose(
       session,

@@ -24,6 +24,8 @@ import type { BlockMethods } from './options.ts'
 import { checkFileOptions, checkOutputs, isTableOutput, stepsFor } from './outputs.ts'
 import type { ProgramPlan } from './plan.ts'
 import { checkLook, type LookOptions, type LookPanel, stepsUpTo } from './results/look-options.ts'
+import type { ModelNumbers } from './results/model.ts'
+import { type ModelOptions, modelKeys } from './results/model-options.ts'
 import type { PixelsResult as Pixels } from './results/pixels.ts'
 import type { Answer, Want } from './session.ts'
 import type { Request } from './sources.ts'
@@ -31,6 +33,13 @@ import type { Table } from './table.ts'
 
 /** Exact samples, with the facts that give them a meaning. */
 export interface PixelsResult extends Pixels, ResultFacts {}
+/** The numbers that a model takes. `shape` has the length of each axis. */
+export interface ModelInput<Type extends ModelOptions['type'] = ModelOptions['type']>
+  extends ModelNumbers,
+    ResultFacts {
+  readonly type: Type
+  readonly data: { readonly float32: Float32Array; readonly uint8: Uint8Array }[Type]
+}
 
 export interface LookResult extends FileResult {
   readonly mimeType: 'image/png'
@@ -56,9 +65,16 @@ export interface Chain extends BlockMethods<Chain> {
   /** Encode the image of the last step. PNG unless `format` or `accept` says otherwise. */
   file(options?: OutputOptions & ResultOptions): Promise<FileResult>
   file(options: OutputOptions & SinkOptions): Promise<FileFacts>
+  /** With a `type`, the samples in the type, order and scale that a model takes. */
+  pixels<Type extends ModelOptions['type']>(
+    options: ModelOptions & ResultOptions & { readonly type: Type },
+  ): Promise<ModelInput<Type>>
   /** The exact samples of the last step in one typed array. */
   pixels(options?: ResultOptions): Promise<PixelsResult>
-  /** One PNG with a small picture of every step, or one step at full size. */
+  /**
+   * One PNG with a small picture of every step, or one step at full size. It carries the program as
+   * text.
+   */
   look(options?: LookOptions & ResultOptions): Promise<LookResult>
   /** The outputs of the program, or the ones given here, all from one read. */
   results(outputs?: Outputs, options?: ResultOptions): Promise<Readonly<Record<string, FileResult>>>
@@ -222,12 +238,25 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     return { steps, want: { kind: 'table' } }
   }
 
-  async pixels(options: ResultOptions = {}): Promise<PixelsResult> {
-    checkKeys(options, ['signal'], 'option')
-    const answer = await this.#ask(
-      { steps: this.#checked, want: { kind: 'pixels' } },
-      options.signal,
-    )
+  pixels<Type extends ModelOptions['type']>(
+    options: ModelOptions & ResultOptions & { readonly type: Type },
+  ): Promise<ModelInput<Type>>
+  pixels(options?: ResultOptions): Promise<PixelsResult>
+  async pixels(
+    options: Partial<ModelOptions> & ResultOptions = {},
+  ): Promise<PixelsResult | ModelInput> {
+    const { signal, type, ...rest } = options
+    checkKeys(options, ['signal', ...modelKeys], 'option')
+    if (type !== undefined) {
+      const want = { kind: 'model', ...rest, type } as const
+      const answer = await this.#ask({ steps: this.#checked, want }, signal)
+      const { value } = answer
+      if (!('shape' in value)) throw invalidInput('This program gave no pixels')
+      return { ...value, ...this.#facts(answer) }
+    }
+    const [first] = Object.keys(rest)
+    if (first) throw invalidInput(`"${first}" needs a type. Set "type" to float32 or uint8.`)
+    const answer = await this.#ask({ steps: this.#checked, want: { kind: 'pixels' } }, signal)
     const { value } = answer
     if (!('sampleType' in value)) throw invalidInput('This program gave no pixels')
     return { ...value, ...this.#facts(answer) }
@@ -261,7 +290,10 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     const answer = await this.#ask({ steps, want: { kind: 'look', ...want, single } }, signal)
     const { value } = answer
     if (!('panels' in value)) throw invalidInput('This program gave no picture')
-    return { ...value, size: value.bytes.length, ...this.#facts(answer) }
+    const { withProgram } = await import('./results/look-program.ts')
+    const facts = this.#facts(answer)
+    const bytes = withProgram(value.bytes, facts.program)
+    return { ...value, bytes, size: bytes.length, ...facts }
   }
 
   #outputs(outputs: unknown = this.#state.outputs): Outputs {

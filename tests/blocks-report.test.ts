@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { builtIn } from '../src/blocks/check.ts'
-import { run } from '../src/blocks/index.ts'
+import { type Chain, openImage, run } from '../src/blocks/index.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { answerOf, npyFile, npyPlane } from './helpers/engine-job.ts'
+import { type Raster, tiff } from './support/programs/files.ts'
 
 const width = 70
 const height = 70
@@ -87,5 +88,119 @@ describe('the report of a program', () => {
         ends.add(made.report.includes(' found. ') ? 'told' : (made.report.split('\n').at(-1) ?? ''))
     }
     expect([...ends]).toEqual(['told', expect.stringContaining('had no room')])
+  })
+})
+
+const side = 96
+type Sample = (x: number, y: number, channel: number) => number
+const image = (sample: Sample, raster: Partial<Raster> = {}) =>
+  openImage(tiff({ width: side, height: side, channels: 1, type: 'uint8', sample, ...raster }))
+const color = (sample: Sample) => image(sample, { channels: 3 })
+
+const checks = ({ report }: { readonly report: string }) =>
+  report.split('\n').flatMap((line) => (line.startsWith('CHECK ') ? [line.slice(6)] : []))
+
+/** The advice in the report, which is the same for a picture of the steps. */
+async function advice(chain: Chain, table = true) {
+  const found = checks(await (table ? chain.table() : chain.pixels()))
+  expect(checks(await chain.look({ panelSize: 64 }))).toEqual(found)
+  return found
+}
+
+/** 16 discs of radius 5. With `join`, four of them touch two more. */
+const discs =
+  (join: boolean): Sample =>
+  (x, y) => {
+    const near = (dx: number, dy: number) => Math.hypot((x % 24) - 6 - dx, (y % 24) - 6 - dy) < 5
+    const joined = join && Math.floor(x / 24) === Math.floor(y / 24)
+    return near(0, 0) || (joined && (near(9, 0) || near(0, 9))) ? 200 : 20
+  }
+/** Bright in the first `rows` rows. */
+const top =
+  (rows: number): Sample =>
+  (_, y) =>
+    y < rows ? 200 : 20
+
+describe('advice in a report', () => {
+  it('names a mask that covers most of the image, sooner when objects are counted', async () => {
+    const marked = [expect.stringContaining('of the pixels are marked. Check the value')]
+    expect(await advice(image(top(52)).threshold({ above: 99 }), false)).toEqual([])
+    expect(await advice(image(top(52)).threshold({ above: 99 }).objects())).toEqual(marked)
+    expect(await advice(image(top(60)).threshold({ above: 99 }), false)).toEqual(marked)
+  })
+
+  it('names one object with much of the area only when there are enough objects', async () => {
+    const boxes = (count: number) => (x: number, y: number) =>
+      (y < 30 && x < 30) || (y >= 40 && y < 50 && x % 14 < 10 && x < 14 * count) ? 200 : 20
+    const found = (count: number) => advice(image(boxes(count)).threshold({ above: 99 }).objects())
+    // 900 of 1,200 pixels in 4 objects is just three times the even share.
+    expect(await found(3)).toEqual([])
+    expect(await found(6)).toEqual([expect.stringMatching(/^One object holds 60%/u)])
+  })
+
+  it('names large objects with dents, which split takes apart', async () => {
+    const chain = (join: boolean) => image(discs(join)).threshold({ above: 99 })
+    expect(await advice(chain(false).objects())).toEqual([])
+    const touching = [expect.stringMatching(/of the marked area is in large objects with dents/u)]
+    expect(await advice(chain(true).objects())).toEqual(touching)
+    expect(
+      await advice(
+        chain(true)
+          .objects()
+          .keep({ area: { min: 20 } }),
+      ),
+    ).toEqual(touching)
+    expect(await advice(chain(true).split().objects())).toEqual([])
+  })
+
+  it('names clipped samples only when they are measured', async () => {
+    // A 12-bit camera in a file with 16 bits.
+    const bright = image(
+      (x, y) => (discs(false)(x, y, 0) > 99 ? (x % 24 < 4 ? 4095 : 3000) : 100),
+      {
+        type: 'uint16',
+      },
+    )
+    const objects = bright.threshold({ above: 999 }).objects()
+    expect(await advice(objects)).toEqual([])
+    const measured = bright.threshold({ above: 999 }).objects({ measure: 'source' })
+    const clipped = [expect.stringMatching(/% of the measured samples are 4,095, the largest/u)]
+    expect(await advice(measured)).toEqual(clipped)
+    expect(await advice(measured.keep({ area: { min: 20 } }))).toEqual(clipped)
+    expect(await advice(bright.statistics())).toEqual(clipped)
+    // One bright pixel does not count, and a fact about the file is no advice.
+    expect(await advice(image((x, y) => (x + y ? 9 : 255)).statistics())).toEqual([])
+    const { report } = await image((x) => (x < 9 ? 255 : 100 + (x % 9)))
+      .threshold({ above: 104 })
+      .pixels()
+    expect(report).toMatch(/^Input .* 9\.4% of the samples are 255, the largest value/u)
+    expect(report).not.toContain('CHECK')
+  })
+
+  it('says that colors were read as gray, and warns when gray hides them', async () => {
+    const read = async (sample: Sample) => {
+      const { report } = await color(sample).threshold({ above: 120 }).pixels()
+      return report.split('\n').slice(2)
+    }
+    const fact = 'Step 1 (threshold) read the colors as gray. Set "component" to use red'
+    expect(await read((x) => 2 * x)).toEqual([expect.stringMatching(/^Step 1 \(threshold\)/u)])
+    // One stain: all colors lie on a line.
+    const stain = await read((x, _, channel) => 180 - (x % 60) * ([1, 3, 1.5][channel] ?? 0))
+    expect(stain).toEqual([expect.stringContaining(fact)])
+    // Red and green of the same brightness.
+    const hidden = await read(
+      (x, y, channel) => [x < 48 ? 200 : 40, x < 48 ? 100 : 148, y][channel] ?? 0,
+    )
+    expect(hidden).toEqual([expect.stringMatching(/^CHECK Step 1 .* Some colors look the same/u)])
+  })
+
+  it('names missing samples sooner when the result is a share of the image', async () => {
+    const gaps = image((x, y) => (y < 20 ? Number.NaN : x), { type: 'float32' })
+    expect(await advice(gaps.threshold({ above: 50 }), false)).toEqual([
+      expect.stringMatching(
+        /^20\.8% of the samples are missing and count as not marked\..* 0\.79/u,
+      ),
+    ])
+    expect(await advice(gaps.threshold({ above: 50 }).objects())).toEqual([])
   })
 })

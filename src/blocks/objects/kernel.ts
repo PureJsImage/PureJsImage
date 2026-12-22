@@ -188,11 +188,13 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   })
   const {
     table,
+    found,
     notes = [],
     advice = [],
-  } = bright ? measure(context, key, runs, shapes, bright) : { table: shapes }
+  } = bright ? measure(context, key, runs, shapes, bright) : { table: shapes, found: undefined }
   const result = {
     ...{ runs, table, measured: table },
+    ...(found ? { found } : {}),
     notes: [...input.notes, ...notes],
     ...(advice.length ? { advice: [...(input.advice ?? []), ...advice] } : {}),
   }

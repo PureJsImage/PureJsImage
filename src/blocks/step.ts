@@ -7,8 +7,10 @@ import type {
   ScientificAxisCoordinates,
   ScientificAxisDescriptor,
   ScientificComponentKind,
+  ScientificConversion,
 } from '../scientific/dataset.ts'
 import { type Inside, stepFailure } from './definitions.ts'
+import type { Finding } from './shared/findings.ts'
 import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
 import type { Table } from './table.ts'
@@ -24,6 +26,8 @@ export interface Component {
   readonly name?: string
   readonly unit?: string
   readonly missing: Markers
+  /** Set when the samples are the numbers of the file, which stand for other values. */
+  readonly conversion?: ScientificConversion
 }
 
 /** Where the pixels of a step lie in the source. */
@@ -75,6 +79,8 @@ export interface Step {
   readonly ranges?: readonly Range[]
   /** The table of the last step that measures. */
   readonly table?: EngineValue<Table>
+  /** What the last step that measures found beside its numbers, for the report. */
+  readonly found?: EngineValue<Finding>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
   /** The marked pixels or numbered objects as parts of rows. Later steps need no pass over them. */
@@ -87,6 +93,8 @@ export interface Step {
   readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
   /** Type of the samples in the file, whatever the steps made of them. */
   readonly stored?: SampleType
+  /** How the file turns its numbers into values, as a sentence for the report. */
+  readonly meaning?: string
   /** The place on a map that the file states. */
   readonly map?: MapPlace
   /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */
@@ -104,7 +112,16 @@ export interface Step {
 
 /** A `CHECK` line of the report. */
 export interface Advice {
-  readonly kind: 'plane' | 'empty' | 'small' | 'large' | 'marked' | 'clipped' | 'gray' | 'missing'
+  readonly kind:
+    | 'plane'
+    | 'empty'
+    | 'small'
+    | 'large'
+    | 'touching'
+    | 'marked'
+    | 'clipped'
+    | 'gray'
+    | 'missing'
   readonly text: string
 }
 
@@ -130,6 +147,8 @@ export interface Context {
   readonly images: ReadonlyMap<string, Step>
   /** The second images of the step, by parameter or by their name in a formula. */
   readonly others?: ReadonlyMap<string, Step>
+  /** The JSON of a second image as the program writes it, for an error that says what to add. */
+  readonly written?: (id: string) => string | undefined
   /** The step that uses this program, when it belongs to a second image. */
   readonly inside?: Inside
 }
@@ -307,6 +326,7 @@ function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) 
 export function withoutObjects(step: Step) {
   const {
     table: _table,
+    found: _found,
     objects: _objects,
     runs: _runs,
     measured: _measured,
