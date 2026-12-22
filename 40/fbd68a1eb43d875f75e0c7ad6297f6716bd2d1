@@ -1,0 +1,57 @@
+src/convert/choice-error.ts
+  s_2e5ebeda0985de::t_582cd6d8c20736 10-11,15-16
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_a9f4850be353a8 242-244,248-260,299-300,534-538
+tests/blocks-chain.test.ts
+  s_496cfeb0f9e8b0::t_843637a258ccc4 13,326-373
+tests/array-files.test.ts
+  s_2e5ebeda0985de::t_2710d3faeb55d5 5-7,136-152
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_440540a706ee4e 309-310
+docs/blocks.md
+  s_2e5ebeda0985de::t_6782cf3cd065ba 60-63,65
+src/inspect/planes.ts
+  s_2e5ebeda0985de::t_7d27a60a75cdcd 58-64
+docs/image-inspector.md
+  s_496cfeb0f9e8b0::t_c96b9714fc02d6 49
+src/convert/choice.ts
+  s_2e5ebeda0985de::t_93b01e38d8c416 3,19,26,34-35,47-100,107-113,118,306-308,312,314,316,329,351-361,380-398
+tests/fixtures/datasets/make.py
+  s_2e5ebeda0985de::t_9217637929d59b 1-35
+CHANGELOG.md
+  s_2e5ebeda0985de::t_28d6f093623f01 28-30
+docs/convert.md
+  s_0874a150a581ab::t_278ea83b022f7b 61,65-66,129-130,153,170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40fbd68a1eb43d875f75e0c7ad6297f6716bd2d1",
+  "prompts": {},
+  "sessions": {
+    "s_0874a150a581ab": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9c1f-7c03-8636-0fdffff4a1a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_496cfeb0f9e8b0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e06-0e02-7073-b7b9-fc402899f7ec",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
