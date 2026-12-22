@@ -1,0 +1,33 @@
+scripts/program-checks/combine.py
+  s_2e5ebeda0985de::t_7ba5f1727fb538 20,78,80,88,90,99
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_21b57e15ec2e29 13,33
+src/blocks/mask/block.ts
+  s_2e5ebeda0985de::t_a292ad7de07288 1-18
+src/blocks/mask/kernel.ts
+  s_2e5ebeda0985de::t_999778e1ba9c44 1-126
+tests/blocks-second-image.test.ts
+  s_2e5ebeda0985de::t_2405e74a2649dd 3-8,14-20,100-164
+tests/fixtures/program-checks/second-colors.check.json
+  s_2e5ebeda0985de::t_b0d5be61a92d33 14-50
+tests/fixtures/program-checks/second-holes.check.json
+  s_2e5ebeda0985de::t_02db413f65c3fd 14-50
+tests/fixtures/program-checks/two-dates.check.json
+  s_2e5ebeda0985de::t_b9ebd1e73c5a92 14-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ee0bff5e2c8c90460ea42216cec729caf466d4e1",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
