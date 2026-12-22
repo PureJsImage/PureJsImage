@@ -6,6 +6,7 @@ import type {
   ScientificDataset,
   ScientificMetadataObject,
   ScientificPlaneReadRequest,
+  ScientificSpatialReference,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -49,6 +50,7 @@ export const descriptorWithFormatMetadata = (
   dataset: ScientificDataset,
   key: string,
   formatMetadata: ScientificMetadataObject,
+  spatialReference?: ScientificSpatialReference,
 ): ScientificDataset => {
   const readSeries = dataset.readSeries
   const metadata = normalizeScientificMetadataObject({
@@ -57,6 +59,7 @@ export const descriptorWithFormatMetadata = (
   })
   const descriptor: NormalizedScientificDatasetDescriptor = normalizeScientificDatasetDescriptor({
     ...dataset.descriptor,
+    ...(spatialReference ? { spatialReference } : {}),
     metadata,
   })
   const wrapped = Object.freeze({
