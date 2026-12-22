@@ -141,14 +141,15 @@ FFT comes after this set.
 ## What is built
 
 `purejsimage/blocks` and `purejsimage/blocks/node` have `open`, `run`, `defineBlock`,
-`describeBlocks` and the blocks `region`, `blur`, `threshold`, `objects`, `statistics` and
+`describeBlocks` and the blocks `region`, `gray`, `blur`, `threshold`, `objects`, `statistics` and
 `outline`. The [blocks guide](../blocks.md) describes them. The other blocks, the
 `purejsimage run` command and the MCP package on this page do not exist yet. Neither do
 `split()` and `threshold({ below: 'auto' })` from the first example.
 
-The four prototype files give the same counts through the public API with no special cases, and
-counting objects in a 24 MP JPEG takes 2.5 s with about 205 MiB of peak process memory. That meets
-the stage 1 target.
+The four prototype files give the same counts through the public API with no special cases. The
+prototype measured the red component, so the two color files need `component: 0` for that. Counting
+objects in a 24 MP color JPEG takes 2.8 s with about 210 MiB of peak process memory. That meets the
+stage 1 target.
 
 These points differ from the design or are still open:
 
@@ -158,7 +159,10 @@ These points differ from the design or are still open:
 - Blur is slow on large photos. At 24 MP it took 6.5 s with sigma 1 and about 60 s with sigma 20.
 - `look()` on a 24 MP photo takes about 8 s.
 - `maxBytes` lowers the quality but cannot make a picture smaller, because there is no `resize`.
-- Color images use the red component unless the step sets `component`. There is no gray conversion.
+- Without `component`, color images are measured in gray. Images with several other values per pixel
+  need a choice, and `look()` names the one that was used.
+- Each result opens the file again. One call that returns the table, the outline and the picture
+  together would save that work on large files.
 - Tables give positions in pixels and in the physical unit of the file. They have no map
   coordinate columns.
 

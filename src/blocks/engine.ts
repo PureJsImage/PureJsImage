@@ -26,6 +26,8 @@ import {
   displayChannels,
   displayRows,
   type Found,
+  grayGrid,
+  measured,
   outlineGrid,
   whole,
 } from './tiles.ts'
@@ -68,10 +70,12 @@ export interface FileResult {
   readonly quality?: number
 }
 
-type Value =
+/** `used` says which value of each pixel a step took, when there was a choice. */
+type Value = { readonly used?: string } & (
   | { readonly kind: 'image'; readonly grid: Grid }
   | { readonly kind: 'objects'; readonly found: Found; readonly connectivity: number }
   | { readonly kind: 'statistics'; readonly grid: Grid; readonly component: number }
+)
 
 const mib = 1024 * 1024
 const widestLine = 64
@@ -107,16 +111,6 @@ function gridRectangle(grid: Grid, { x, y, width, height }: CropOptions): CropOp
     width: Math.min(grid.width, Math.ceil((x + width) / grid.scaleX) - grid.x) - left,
     height: Math.min(grid.height, Math.ceil((y + height) / grid.scaleY) - grid.y) - top,
   }
-}
-
-function checkedComponent(grid: Grid, values: OperationJsonObject) {
-  const component = number(values, 'component')
-  const { components } = grid.dataset.descriptor
-  if (component >= components.length)
-    throw invalidInput(
-      `There is no component ${component}. Choose one of: ${components.map(({ id }, i) => `${i} (${id})`).join(', ')}.`,
-    )
-  return component
 }
 
 /** Pixels that the steps together read above and below one tile. */
@@ -211,20 +205,27 @@ export async function evaluate<T>(
           }
           return image(await graph.crop(grid, gridRectangle(grid, rectangle)))
         }
-        const component = checkedComponent(grid, values)
-        if (block === 'blur')
-          return image(await graph.blur(grid, number(values, 'sigma'), component))
+        if (block === 'gray') return image(grayGrid(grid, budget))
+        const chosen = 'component' in values ? number(values, 'component') : undefined
+        const { grid: input, component, used } = measured(grid, chosen, budget)
+        const base = used ? { used } : {}
+        if (block === 'blur') {
+          const sigma = number(values, 'sigma')
+          return { ...base, ...image(await graph.blur(input, sigma, component)) }
+        }
         if (block === 'threshold') {
           const mode = 'above' in values ? 'above' : 'below'
-          return image(await graph.threshold(grid, mode, number(values, mode), component))
+          const value = number(values, mode)
+          return { ...base, ...image(await graph.threshold(input, mode, value, component)) }
         }
         if (block === 'objects')
           return {
+            ...base,
             kind: 'objects',
-            found: { grid, component },
+            found: { grid: input, component },
             connectivity: number(values, 'connectivity'),
           }
-        return { kind: 'statistics', grid, component }
+        return { ...base, kind: 'statistics', grid: input, component }
       }
 
       for (const [index, step] of steps.entries()) {

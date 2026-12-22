@@ -89,7 +89,7 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
     { x: 250, y: 245, width: 20, height: 20, pixelCount: 400 },
   ]
   expect(result).toEqual({
-    names: ['region', 'blur', 'threshold', 'objects', 'statistics', 'outline'],
+    names: ['region', 'gray', 'blur', 'threshold', 'objects', 'statistics', 'outline'],
     rows,
     area: 'm²',
     same: true,

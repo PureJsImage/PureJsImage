@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { numericTileSourceToTileSource } from '../analysis/tile-source.ts'
 import { invalidInput } from '../errors.ts'
+import { rec709Luma } from '../luma.ts'
 import type { CropOptions } from '../pipeline.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { rasterSampleBytes } from '../raster.ts'
@@ -16,6 +17,7 @@ import {
   nativeView,
   resolveNumericTileSource,
 } from '../scientific/numeric-tile.ts'
+import { writeRasterSample } from '../scientific/samples.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from '../scientific/scalar-no-data.ts'
 import type { Block, CheckedStep } from './definitions.ts'
 import type { Budget, Grid, Range } from './grid.ts'
@@ -239,10 +241,110 @@ export function customGrid(
   return { ...rest, dataset }
 }
 
-const isColor = (grid: Grid) =>
+export const isColor = (grid: Grid) =>
   ['red,green,blue', 'red,green,blue,alpha'].includes(
     grid.dataset.descriptor.components.map(({ kind }) => kind).join(),
   )
+
+/**
+ * Turn colors into one gray component, with the same weights and rounding as `grayscale()`. A pixel
+ * is missing only when all three colors are, because one color often equals the marker by chance.
+ */
+export function grayGrid(grid: Grid, budget: Budget): Grid {
+  const { spatialReference, noDataValue, components, ...source } = grid.dataset.descriptor
+  const color = isColor(grid)
+  if (!color && components.length === 1) return grid
+  if (!color && !(components.length === 2 && components[1]?.kind === 'alpha'))
+    throw invalidInput(
+      `Gray needs red, green and blue. This image has ${componentList(components)}. Set "component" in the next step instead.`,
+    )
+  const { noData, ...reference } = spatialReference ?? {}
+  const from = nativeType(grid)
+  const integers = !from.startsWith('float')
+  // A gray value can equal the marker by chance too, so mark missing pixels with NaN.
+  const marked = noDataValue !== undefined || noData !== undefined
+  const sampleType = marked || from.endsWith('int64') ? 'float64' : from
+  const descriptor = normalizeScientificDatasetDescriptor({
+    ...source,
+    sampleType,
+    components: [{ id: 'gray', name: 'Gray', kind: 'intensity' }],
+    ...(spatialReference ? { spatialReference: reference } : {}),
+  })
+  const read = areaReader(grid)
+  const missing = [0, 1, 2].map((c) => scalarNoData(grid.dataset.descriptor, 0, c))
+  const bytes = rasterSampleBytes(sampleType)
+
+  function convert({ data, width, height, rowStrideElements, componentCount }: NumericTile) {
+    const output = new Uint8Array(width * height * bytes)
+    const view = new DataView(output.buffer)
+    const usable = (at: number, c: number) => {
+      const marker = missing[c]
+      return marker !== undefined && usableScalar(Number(data[at + c]), marker)
+    }
+    for (let row = 0, to = 0; row < height; row++) {
+      let at = row * rowStrideElements
+      for (let column = 0; column < width; column++, at += componentCount, to += bytes) {
+        let value = Number(data[at])
+        if (color) value = rec709Luma(value, Number(data[at + 1]), Number(data[at + 2]))
+        if (integers) value = Math.round(value)
+        if (marked && !usable(at, 0) && !(color && (usable(at, 1) || usable(at, 2))))
+          value = Number.NaN
+        if (bytes === 1) output[to] = value
+        else writeRasterSample(view, to, sampleType, value)
+      }
+    }
+    return output
+  }
+
+  const dataset: ScientificDataset = {
+    descriptor,
+    async *readPlane(input) {
+      const { x, y, width, height, signal } = normalizeScientificPlaneReadRequest(descriptor, input)
+      const area = { x, y, width, height }
+      yield await budget.use(width * height * (pixelBytes(grid) + bytes), async () => {
+        const tile = await read(area, signal)
+        try {
+          const format = { sampleType, channels: 1, planar: false } as const
+          return { ...area, stride: width * bytes, format, data: convert(tile) }
+        } finally {
+          tile.release()
+        }
+      })
+    },
+  }
+  const { ranges, ...rest } = grid
+  return { ...rest, dataset, ...(ranges?.[0] ? { ranges: [ranges[0]] } : {}) }
+}
+
+const componentList = (components: Grid['dataset']['descriptor']['components']) =>
+  components.map(({ id }, i) => `${i} (${id})`).join(', ')
+
+export interface Measured {
+  readonly grid: Grid
+  readonly component: number
+  /** What was chosen, when the image has more than one value per pixel. */
+  readonly used?: string
+}
+
+/** Choose the one value per pixel that a step works on. Colors give gray unless a step says more. */
+export function measured(grid: Grid, component: number | undefined, budget: Budget): Measured {
+  const { components } = grid.dataset.descriptor
+  if (component !== undefined) {
+    const chosen = components[component]
+    if (!chosen)
+      throw invalidInput(
+        `There is no component ${component}. Choose one of: ${componentList(components)}.`,
+      )
+    const used = `component ${component}: ${chosen.id}`
+    return { grid, component, ...(components.length > 1 ? { used } : {}) }
+  }
+  if (isColor(grid)) return { grid: grayGrid(grid, budget), component: 0, used: 'gray' }
+  if (components.length === 1 || (components.length === 2 && components[1]?.kind === 'alpha'))
+    return { grid, component: 0 }
+  throw invalidInput(
+    `This image has ${components.length} values per pixel and is not a plain color picture. Set "component" to one of: ${componentList(components)}.`,
+  )
+}
 
 /** Colors keep their channels. Any other image shows its first component in gray. */
 export const displayChannels = (grid: Grid) =>

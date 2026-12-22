@@ -7,7 +7,15 @@ import { type Evaluation, evaluate, type Input } from './engine.ts'
 import { sourceRectangle } from './graph.ts'
 import type { Grid } from './grid.ts'
 import type { Table } from './table.ts'
-import { areaReader, displayChannels, displayRange, paint, tilesOf, whole } from './tiles.ts'
+import {
+  areaReader,
+  displayChannels,
+  displayRange,
+  isColor,
+  paint,
+  tilesOf,
+  whole,
+} from './tiles.ts'
 
 export interface LookOptions {
   /** Longest side of each picture in pixels, from 64 to 1024. Defaults to 320. */
@@ -253,13 +261,21 @@ async function overview(evaluation: Evaluation, kept: Grid, width: number, heigh
 const words = (name: string) => name.replace(/[A-Z]/gu, (letter) => ` ${letter.toLowerCase()}`)
 const short = (value: number) => String(Number(value.toPrecision(6)))
 
-function describe({ block, values }: CheckedStep, table?: Table) {
-  if (block === 'objects') return `${table?.rowCount ?? 0} found`
+function describe({ block, values }: CheckedStep, used?: string, table?: Table) {
   if (block === 'region') return `${values.width} x ${values.height} at ${values.x}, ${values.y}`
-  return Object.entries(values)
-    .filter(([key, value]) => key !== 'component' || value !== 0)
+  const settings = Object.entries(values)
+    .filter(([key]) => key !== 'component')
     .map(([key, value]) => `${key} ${String(value)}`)
-    .join(', ')
+  const parts = block === 'objects' ? [`${table?.rowCount ?? 0} found`] : settings
+  return [...parts, ...(used ? [used] : [])].join(', ')
+}
+
+/** Pictures without colors show one value per pixel. Name it when there are more. */
+function openedAs(grid: Grid) {
+  const { components } = grid.dataset.descriptor
+  const size = `${Math.round(grid.width * grid.scaleX)} x ${Math.round(grid.height * grid.scaleY)}`
+  const first = components[0]?.id
+  return components.length === 1 || isColor(grid) ? size : `${size}, component 0: ${first}`
 }
 
 /** Draw every step over the same area. All pictures are made in one pass over the image. */
@@ -333,9 +349,7 @@ async function draw(
     const block = step?.block ?? 'open'
     const name = step?.name
     const title = `${index} ${block}${name ? ` as ${name}` : ''}`
-    const detail = step
-      ? describe(step, table)
-      : `${Math.round(opened.width * opened.scaleX)} x ${Math.round(opened.height * opened.scaleY)}`
+    const detail = step ? describe(step, values[index - 1]?.used, table) : openedAs(opened)
     const x = gap + (index % across) * cell.width
     const y = gap + Math.floor(index / across) * cell.height
     canvas.text(title, x, y, scale, size)

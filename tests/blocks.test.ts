@@ -181,6 +181,14 @@ function photo(width: number, height: number) {
   return images.fromRaw(data, { width, height, format: 'rgb8' }).png().toBuffer()
 }
 
+/** The same picture in gray, with integer arithmetic. */
+function photoGray(width: number, height: number) {
+  return Float64Array.from(hills(width, height), (value, i) => {
+    const [red, green, blue] = [Math.floor(value), (i % width) % 256, Math.floor(i / width) % 256]
+    return Math.floor((2126 * red + 7152 * green + 722 * blue + 5000) / 10000)
+  })
+}
+
 describe('chains', () => {
   it('finds the same objects as a plain whole-image search, tile by tile', async () => {
     const [width, height] = [700, 540]
@@ -335,6 +343,80 @@ describe('chains', () => {
   })
 })
 
+describe('changes to objects outside a chain', () => {
+  const [width, height] = [64, 48]
+  const data = () => gsf(width, height)
+  const area = { x: 8, y: 8, width: 32, height: 24 }
+
+  it('saves a copy that can be edited without changing the chain', async () => {
+    const chain = (await open(data(), { region: area })).blur({ sigma: 1 }).threshold({ above: 99 })
+    const text = JSON.stringify(chain)
+    const before = (await chain.pixels()).data
+    // The types say read-only. JavaScript callers edit it anyway.
+    const saved: { open: object; steps: object[] } = JSON.parse('{"open":{},"steps":[]}')
+    Object.assign(saved, chain.toJSON())
+    saved.steps[1] = { threshold: { above: 200 } }
+    Object.assign(Object.values(saved.steps[0] ?? {})[0], { sigma: 9 })
+    Object.assign(saved.open, { region: { ...area, x: 0 } })
+    saved.steps.push({ statistics: {} })
+    expect(JSON.stringify(chain)).toBe(text)
+    expect(JSON.stringify(chain.objects())).toContain('"above":99')
+    expect((await chain.pixels()).data).toEqual(before)
+    expect((await (await run(data(), JSON.parse(text))).pixels()).data).toEqual(before)
+  })
+
+  it('keeps the options that were passed to open and run', async () => {
+    const at = { x: 8, y: 8, width: 32, height: 24 }
+    const limits = { maxWorkingBytes: 16 * 1024 * 1024 }
+    const companions: File[] = []
+    // Browser frameworks wrap such objects in proxies.
+    const region = new Proxy(at, {})
+    const options = { name: 'map.gsf', dataset: 0, region, limits, companions }
+    const opened = await open(data(), options)
+    const program = {
+      version: 1 as const,
+      open: { region: at },
+      steps: [{ threshold: { above: 99 } }],
+    }
+    const ran = await run(data(), program, { limits })
+    const results = async () => [
+      JSON.stringify([opened, ran]),
+      await opened.pixels(),
+      await ran.pixels(),
+    ]
+    const before = await results()
+    at.x = 0
+    limits.maxWorkingBytes = 1
+    companions.push(new File([], 'other.gsf'))
+    Object.assign(options, { name: 'x.png', dataset: 7 })
+    program.steps[0] = { threshold: { above: 0 } }
+    expect(await results()).toEqual(before)
+  })
+
+  it('checks steps by its own rules after a description or definition is changed', async () => {
+    const image = await open(data())
+    const [first] = describeBlocks()
+    const text = JSON.stringify(describeBlocks())
+    for (const { parameters, example } of describeBlocks()) {
+      for (const field of Object.values(parameters.properties))
+        Object.assign(field, { minimum: 1e6, enum: [] })
+      Object.assign(example[0] ?? {}, { extra: 1 })
+    }
+    expect(JSON.stringify(describeBlocks())).toBe(text)
+    expect(first?.name).toBe('region')
+    expect(() => image.region(area).blur({ sigma: 2 }).threshold({ above: 1 })).not.toThrow()
+
+    const sizes = [1, 2]
+    const parameters = { size: { type: 'integer' as const, enum: sizes } }
+    const block = defineBlock({ name: 'test.size', neighbours: 0, parameters, run() {} })
+    sizes.push(3)
+    parameters.size.enum = [4]
+    expect(() => image.use(block, { size: 2 })).not.toThrow()
+    expect(() => image.use(block, { size: 3 })).toThrow('one of 1, 2')
+    expect(() => Object.assign(block.parameters.size, { enum: [3] })).toThrow()
+  })
+})
+
 describe('files that store large parts', () => {
   const [width, height] = [2000, 1700]
   const values = hills(width, height).map(Math.round)
@@ -452,8 +534,7 @@ describe('photos', () => {
     const table = await chain.table()
     // The tiles need 20 separate decodes without the band.
     expect(source.bytes).toBeLessThan(1.5 * data.length)
-    const red = hills(width, height).map((value) => Math.floor(value))
-    const smooth = plainBlur(red, width, height, 3)
+    const smooth = plainBlur(photoGray(width, height), width, height, 3)
     expect(boxes(table)).toEqual(
       plainObjects(
         smooth.map((value) => Number(value > 120)),
@@ -486,6 +567,87 @@ describe('photos', () => {
         expect(blurred.data[at]).toBeCloseTo(expected[at] ?? 0, 3)
     },
   )
+
+  it('measures colors in gray, or in the color that is chosen', async () => {
+    const [width, height] = [300, 280]
+    const file = await photo(width, height)
+    const image = await open(file)
+    const gray = photoGray(width, height)
+    const library = await (await images.open(file)).grayscale().toRaw()
+    const pixels = await image.gray().pixels()
+    expect(pixels).toMatchObject({ sampleType: 'uint8', components: [{ id: 'gray' }] })
+    expect(pixels.data).toEqual(Uint8Array.from(gray))
+    expect(pixels.data).toEqual(library.data)
+    const area = { x: 250, y: 200, width: 40, height: 60 }
+    const part = (await image.region(area).statistics().table()).row(0)
+    const kept = gray.filter((_, i) => i % width >= 250 && i % width < 290 && i >= 200 * width)
+    const inside = kept.filter((_, i) => i < 40 * 60)
+    expect(part.mean).toBeCloseTo(inside.reduce((sum, value) => sum + value, 0) / inside.length, 8)
+    // A second gray step, and any step after it, sees the same single value.
+    expect((await image.gray().gray().pixels()).data).toEqual(pixels.data)
+
+    const { data: colors } = await image.pixels()
+    const channel = (c: number) => gray.map((_, i) => Number(colors[i * 3 + c]))
+    for (const [component, values] of [
+      [undefined, gray],
+      [0, channel(0)],
+      [1, channel(1)],
+      [2, channel(2)],
+    ] as const) {
+      const options = component === undefined ? {} : { component }
+      const mean = values.reduce((sum, value) => sum + value, 0) / values.length
+      const row = (await image.statistics(options).table()).row(0)
+      expect(row.mean).toBeCloseTo(mean, 8)
+      expect(row.maximum).toBe(Math.max(...values))
+      const objects = image.threshold({ above: 120, ...options }).objects()
+      const mask = values.map((value) => Number(value > 120))
+      expect(boxes(await objects.table())).toEqual(plainObjects(mask, width, height))
+      expect(objects.toJSON().steps[0]).toEqual({ threshold: { above: 120, ...options } })
+    }
+  })
+
+  it('names the value that a step used in the labelled picture', async () => {
+    const image = await open(await photo(90, 70))
+    const captions = async (chain: Chain) =>
+      (await chain.look({ panelSize: 64 })).panels.map(({ caption }) => caption)
+    expect(await captions(image.blur({ sigma: 1 }).threshold({ above: 99 }).objects())).toEqual([
+      '0 open: 90 x 70',
+      '1 blur: sigma 1, gray',
+      '2 threshold: above 99',
+      expect.stringMatching(/^3 objects: \d+ found$/u),
+    ])
+    expect(await captions(image.threshold({ below: 99, component: 0 }))).toContain(
+      '1 threshold: below 99, component 0: red',
+    )
+    expect(await captions(image.objects())).toContain('1 objects: 1 found, gray')
+    expect(await captions(image.gray().statistics())).toEqual([
+      '0 open: 90 x 70',
+      '1 gray',
+      '2 statistics',
+    ])
+  })
+
+  it('leaves alpha out of gray and keeps the range of 16-bit colors', async () => {
+    const rgba = Uint16Array.of(65535, 0, 0, 0, 0, 65535, 0, 65535, 1000, 2000, 3000, 9)
+    const file = await images
+      .fromRaw(rgba, { width: 3, height: 1, format: 'rgba16' })
+      .png()
+      .toBuffer()
+    const chain = (await open(file)).gray()
+    const { data, sampleType } = await chain.pixels()
+    expect(sampleType).toBe('uint16')
+    expect(data).toEqual(Uint16Array.of(13933, 46871, 1860))
+    const shown = await (await images.open((await chain.file()).bytes)).toRaw()
+    expect(Array.from(shown.data, Number)).toEqual([54, 182, 7])
+    const partly = await sharp(Buffer.of(7, 0, 9, 255), {
+      raw: { width: 2, height: 1, channels: 2 },
+    })
+      .png()
+      .toBuffer()
+    const opened = await open(partly)
+    expect((await opened.gray().pixels()).data).toEqual(Uint8Array.of(7, 9))
+    expect((await opened.statistics().table()).row(0).mean).toBe(8)
+  })
 
   it('keeps 16-bit samples', async () => {
     const values = Uint16Array.from({ length: 300 * 270 }, (_, i) => (i * 257) % 65536)
@@ -586,7 +748,7 @@ describe('custom blocks', () => {
     expect((await chain.pixels()).data).toEqual(
       Float64Array.of(245, 235, 225, 40, 205, 195, 185, 80),
     )
-    const table = await chain.threshold({ above: 240 }).objects().table()
+    const table = await chain.threshold({ above: 230 }).objects().table()
     expect(table.row(0)).toMatchObject({ x: 0, y: 0, width: 1, height: 1 })
     // @ts-expect-error The parameter has no default.
     expect(() => chain.use(invert)).toThrow('Missing "white". Set it to a number.')
@@ -768,7 +930,7 @@ describe('checks and errors', () => {
     [
       'block',
       { version: 1, steps: [{ blurr: { sigma: 1 } }] },
-      'Step 1 (blurr) failed. There is no block "blurr". Available blocks: region, blur, threshold, objects, statistics, outline.',
+      'Step 1 (blurr) failed. There is no block "blurr". Available blocks: region, gray, blur, threshold, objects, statistics, outline.',
     ],
     [
       'parameter',
@@ -943,6 +1105,7 @@ describe('descriptions', () => {
     expect(JSON.parse(JSON.stringify(blocks))).toEqual(blocks)
     expect(blocks.map(({ name }) => name)).toEqual([
       'region',
+      'gray',
       'blur',
       'threshold',
       'objects',
@@ -950,7 +1113,7 @@ describe('descriptions', () => {
       'outline',
       'test.copy',
     ])
-    expect(blocks[1]).toMatchObject({
+    expect(blocks[2]).toMatchObject({
       inputs: ['image'],
       outputs: ['image'],
       parameters: {

@@ -70,7 +70,7 @@ export class Chain {
   ) {
     this.#input = input
     this.#blocks = blocks
-    this.#steps = steps
+    this.#steps = Object.freeze([...steps])
     this.#checked = checkSteps(steps, blocks)
   }
 
@@ -85,6 +85,11 @@ export class Chain {
    */
   region({ x, y, width, height }: Readonly<CropOptions>): Chain {
     return this.#add('region', { x, y, width, height })
+  }
+
+  /** Turn colors into one gray component, with the weights of `grayscale()`. */
+  gray(): Chain {
+    return this.#add('gray', {})
   }
 
   /** Smooth one component with a Gaussian. */
@@ -192,15 +197,18 @@ export class Chain {
     return look(this.#input, this.#checked, panelSize, options.signal)
   }
 
-  /** The chain as a program for `run`. Names, companions, limits and signals are not saved. */
+  /**
+   * The chain as a program for `run`. Names, companions, limits and signals are not saved. The
+   * result is a separate copy. You can edit it and run it, and this chain stays the same.
+   */
   toJSON(): { version: 1; open: OperationJsonObject; steps: readonly OperationJsonObject[] } {
     const { select } = this.#input
     const open = Object.fromEntries(savedKeys.map((key) => [key, select[key]]))
-    return {
+    return structuredClone({
       version: 1,
       open: normalizeOperationJsonObject(defined(open)),
       steps: this.#steps,
-    }
+    })
   }
 }
 
@@ -211,10 +219,20 @@ export function createEntry<Source>(
 ) {
   async function start(
     source: Source,
-    select: SelectionOptions,
+    options: SelectionOptions,
     blocks: ReadonlyMap<string, Block>,
     steps: readonly OperationJsonObject[],
   ) {
+    // Later results open the input again, so changes to the caller's objects must not reach them.
+    const { axes, at, region, companions, limits } = options
+    const select: SelectionOptions = {
+      ...options,
+      ...(axes && { axes: [...axes] }),
+      ...(at && { at: { ...at } }),
+      ...(region && { region: { ...region } }),
+      ...(companions && { companions: 'resolve' in companions ? companions : [...companions] }),
+      ...(limits && { limits: { ...limits } }),
+    }
     const input: Input = { select, platform, resolve: (options) => resolve(source, options) }
     // Build the chain first, so a wrong program fails before the input is opened.
     const chain = new Chain(input, blocks, steps)

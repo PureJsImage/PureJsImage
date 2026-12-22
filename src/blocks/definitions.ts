@@ -77,9 +77,11 @@ export interface Block<F extends BlockParameters = BlockParameters> {
 const component = {
   type: 'integer',
   minimum: 0,
-  default: 0,
-  description: 'Zero-based value within each pixel. In a color image 0 is red.',
+  description:
+    'Zero-based value within each pixel. In a color image 0 is red, 1 is green and 2 is blue. Without it, colors are measured in gray. An image with several other values per pixel needs it.',
 } as const
+/** Leaving out `component` has a meaning of its own, so it has no default value. */
+const optional = ['component'] as const
 
 interface Definition {
   readonly purpose: string
@@ -88,6 +90,8 @@ interface Definition {
   readonly parameters: BlockParameters
   /** Exactly one of these parameters is required. */
   readonly choose?: readonly string[]
+  /** These parameters may be left out, although they have no default. */
+  readonly optional?: readonly string[]
   readonly example: readonly OperationJsonObject[]
 }
 
@@ -106,6 +110,14 @@ export const definitions = {
     },
     example: [{ region: { x: 0, y: 0, width: 64, height: 64 } }],
   },
+  gray: {
+    purpose:
+      'Turn colors into one gray component with Rec. 709 weights, as grayscale() does. Alpha is left out. A gray image stays as it is.',
+    inputs: ['image'],
+    outputs: ['image'],
+    parameters: {},
+    example: [{ gray: {} }],
+  },
   blur: {
     purpose:
       'Smooth one component with a Gaussian. The result has that one component. Pixels near missing samples become missing.',
@@ -120,6 +132,7 @@ export const definitions = {
       },
       component,
     },
+    optional,
     example: [{ blur: { sigma: 1 } }],
   },
   threshold: {
@@ -132,6 +145,7 @@ export const definitions = {
       below: { type: 'number', description: 'Mark values less than this.' },
       component,
     },
+    optional,
     choose: ['above', 'below'],
     example: [{ threshold: { above: 100 } }],
   },
@@ -149,6 +163,7 @@ export const definitions = {
       },
       component,
     },
+    optional,
     example: [{ threshold: { above: 100 } }, { objects: {} }],
   },
   statistics: {
@@ -157,6 +172,7 @@ export const definitions = {
     inputs: ['image'],
     outputs: ['table'],
     parameters: { component },
+    optional,
     example: [{ statistics: {} }],
   },
   outline: {
@@ -186,12 +202,13 @@ export type BuiltIn = keyof typeof definitions
 type Parameters<K extends BuiltIn> = (typeof definitions)[K]['parameters']
 /** Parameters of one built-in block. */
 export type BlockOptions<K extends BuiltIn> = K extends 'threshold'
-  ? Omit<BlockArguments<Parameters<'threshold'>>, 'above' | 'below'> &
-      (
-        | { readonly above: number; readonly below?: never }
-        | { readonly below: number; readonly above?: never }
-      )
-  : BlockArguments<Parameters<K>>
+  ? { readonly component?: number } & (
+      | { readonly above: number; readonly below?: never }
+      | { readonly below: number; readonly above?: never }
+    )
+  : 'component' extends keyof Parameters<K>
+    ? Omit<BlockArguments<Parameters<K>>, 'component'> & { readonly component?: number }
+    : BlockArguments<Parameters<K>>
 
 const isBuiltIn = (name: string): name is BuiltIn => Object.hasOwn(definitions, name)
 
@@ -246,16 +263,21 @@ function matches<F extends BlockParameters>(
 
 /** Check names, fill in defaults, then check every value. */
 function resolve(
-  parameters: BlockParameters,
+  {
+    parameters,
+    choose = [],
+    optional = [],
+  }: Pick<Definition, 'parameters' | 'choose' | 'optional'>,
   raw: OperationJsonObject,
-  choose: readonly string[] = [],
 ) {
   checkKeys(raw, Object.keys(parameters), 'parameter')
   const chosen = choose.filter((key) => Object.hasOwn(raw, key))
   if (choose.length && chosen.length !== 1)
     throw invalidInput(`Set exactly one of ${choose.join(' or ')}.`)
   const used = Object.fromEntries(
-    Object.entries(parameters).filter(([key]) => !choose.includes(key) || chosen.includes(key)),
+    Object.entries(parameters).filter(
+      ([key]) => Object.hasOwn(raw, key) || ![...choose, ...optional].includes(key),
+    ),
   )
   const values: Record<string, OperationJsonValue> = { ...raw }
   for (const [key, field] of Object.entries(used))
@@ -308,14 +330,17 @@ export function defineBlock<const F extends BlockParameters>(definition: {
   if (!Number.isSafeInteger(neighbours) || neighbours < 0 || neighbours > maximumNeighbours)
     throw invalidInput(`Set neighbours to a whole number from 0 to ${maximumNeighbours}.`)
   if (typeof run !== 'function') throw invalidInput('Supply the pixel loop as "run".')
-  const { parameters } = definition
-  for (const [key, field] of Object.entries(parameters)) {
+  for (const [key, field] of Object.entries(definition.parameters)) {
     if (!/^[a-zA-Z][a-zA-Z0-9_]*$/u.test(key) || !Object.hasOwn(fieldKeys, field.type))
       throw invalidInput(
         `Give the parameter "${key}" a plain name and one type from ${Object.keys(fieldKeys).join(', ')}.`,
       )
     checkKeys(field, ['type', 'description', 'default', ...fieldKeys[field.type]], 'schema field')
     if (field.default !== undefined) matches({ [key]: field }, { [key]: field.default })
+  }
+  const parameters = structuredClone(definition.parameters)
+  for (const field of Object.values(parameters)) {
+    if ('enum' in field) Object.freeze(field.enum)
     Object.freeze(field)
   }
   Object.freeze(parameters)
@@ -371,25 +396,32 @@ function customDefinition({ name, purpose, parameters }: Block): Definition {
   }
 }
 
-/** Describe every built-in block, then the custom blocks you pass. */
+/** Describe every built-in block, then the custom blocks you pass. The result is yours to change. */
 export function describeBlocks(blocks: readonly Block[] = []): readonly BlockDescription[] {
   const all: [string, Definition][] = [
     ...Object.entries(definitions),
     ...blocks.map((block): [string, Definition] => [block.name, customDefinition(block)]),
   ]
-  return all.map(([name, { choose, parameters, ...definition }]) => ({
-    name,
-    ...definition,
-    parameters: {
-      type: 'object',
-      properties: parameters,
-      required: Object.entries(parameters)
-        .filter(([key, field]) => field.default === undefined && !choose?.includes(key))
-        .map(([key]) => key),
-      additionalProperties: false,
-      ...(choose ? { oneOf: choose.map((key) => ({ required: [key] })) } : {}),
-    },
-  }))
+  const described: BlockDescription[] = all.map(
+    ([name, { choose, optional = [], parameters, ...definition }]) => ({
+      name,
+      ...definition,
+      parameters: {
+        type: 'object',
+        properties: parameters,
+        required: Object.entries(parameters)
+          .filter(
+            ([key, field]) =>
+              field.default === undefined && ![...(choose ?? []), ...optional].includes(key),
+          )
+          .map(([key]) => key),
+        additionalProperties: false,
+        ...(choose ? { oneOf: choose.map((key) => ({ required: [key] })) } : {}),
+      },
+    }),
+  )
+  // These are the rules that check every step, so hand out a copy.
+  return structuredClone(described)
 }
 
 /** A failed step. `step` counts from 1. Step 0 is opening and reading the input. */
@@ -487,20 +519,15 @@ export function checkSteps(steps: unknown, blocks: ReadonlyMap<string, Block>): 
     if (extra !== undefined)
       throw invalidInput(`Use one block in each step. This step also has "${extra}".`)
     const custom = blocks.get(block)
-    const definition: Pick<Definition, 'parameters' | 'choose'> | undefined = isBuiltIn(block)
-      ? definitions[block]
-      : custom
+    const definition: Pick<Definition, 'parameters' | 'choose' | 'optional'> | undefined =
+      isBuiltIn(block) ? definitions[block] : custom
     if (!definition)
       throw invalidInput(
         block.includes('.')
           ? `The custom block "${block}" was not supplied. Pass it in "blocks". ${available}`
           : `There is no block "${block}". ${available}`,
       )
-    const values = resolve(
-      definition.parameters,
-      normalizeOperationJsonObject(rest[block]),
-      definition.choose,
-    )
+    const values = resolve(definition, normalizeOperationJsonObject(rest[block]))
     if (block === 'outline') {
       if (previous !== 'objects')
         throw invalidInput('outline draws found objects. Use it directly after objects.')

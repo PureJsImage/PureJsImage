@@ -24,8 +24,8 @@ const image = await open('galaxy.jpg')
 const spots = image.blur({ sigma: 1 }).threshold({ above: 200 }).objects()
 
 const table = await spots.table()
-console.log(table.rowCount) // 4
-console.log(table.row(0)) // { label: 1, x: 579, y: 130, width: 30, height: 29, ... }
+console.log(table.rowCount) // 8
+console.log(table.row(0)) // { label: 1, x: 580, y: 134, width: 23, height: 24, ... }
 
 const picture = await spots.outline().file({ format: 'jpeg', quality: 85 })
 await writeFile('spots.jpg', picture.bytes)
@@ -36,8 +36,9 @@ await writeFile('steps.png', steps.bytes)
 
 `steps.png` shows every step side by side. Look at it before you trust a count.
 
-A chain is a value. Each call returns a new chain and reads no pixels, so
-`image` above can start several chains. The file is opened again for each
+A chain never changes. Each call returns a new chain and reads no pixels, so
+`image` above can start several chains. Changing an options object or the result
+of `toJSON()` later does not change the chain. The file is opened again for each
 result and closed before the result is returned.
 
 ## Choose what to open
@@ -59,10 +60,11 @@ const cells = await open('stack.lif', { dataset: 0, at: { z: 3 }, channel: 1 })
 | Block | What it does | Parameters |
 | --- | --- | --- |
 | `region` | Keep a rectangle. Positions count from the top left of the source image at full resolution, also after an earlier region. | `x`, `y`, `width`, `height` |
-| `blur` | Smooth one component with a Gaussian. The result has that one component. Pixels near missing samples become missing. | `sigma`, `component` = 0 |
-| `threshold` | Mark pixels strictly above or strictly below a value. The result is 1 where the test passes and 0 elsewhere, including missing samples. | `above`, `below`, `component` = 0 |
-| `objects` | Find groups of touching nonzero pixels and measure each one. Use threshold first. The table has one row per object. | `connectivity` = 8, `component` = 0 |
-| `statistics` | Measure one component: sample counts, minimum, maximum, mean and population standard deviation. The table has one row. | `component` = 0 |
+| `gray` | Turn colors into one gray component with Rec. 709 weights, as grayscale() does. Alpha is left out. A gray image stays as it is. |  |
+| `blur` | Smooth one component with a Gaussian. The result has that one component. Pixels near missing samples become missing. | `sigma`, `component` |
+| `threshold` | Mark pixels strictly above or strictly below a value. The result is 1 where the test passes and 0 elsewhere, including missing samples. | `above`, `below`, `component` |
+| `objects` | Find groups of touching nonzero pixels and measure each one. Use threshold first. The table has one row per object. | `connectivity` = 8, `component` |
+| `statistics` | Measure one component: sample counts, minimum, maximum, mean and population standard deviation. The table has one row. | `component` |
 | `outline` | Draw the edges of the found objects in green on the source picture or on a named earlier image. Use it after objects. | `on` = source, `width` = 1 |
 
 An area without valid samples gives a `statistics` row with `finiteCount` 0 and
@@ -70,12 +72,26 @@ An area without valid samples gives a `statistics` row with `finiteCount` 0 and
 also `NaN` when the samples are too large to add up. JSON has no `NaN`, so
 `JSON.stringify(table)` writes `null`.
 
-`threshold` needs exactly one of `above` or `below`. `component` selects one
-value of each pixel, such as red (0), green (1) or blue (2).
+`threshold` needs exactly one of `above` or `below`.
 
 `describeBlocks()` returns the same facts as JSON, with a JSON Schema and an
 example for each block. Pass it to a coding agent or build tool definitions
 from it.
+
+## Colors and other values per pixel
+
+`component` is optional and selects one value of each pixel.
+
+| Image | Without `component` |
+| --- | --- |
+| Gray, or one measured value | That value is used. |
+| Red, green and blue | Gray is used, with the Rec. 709 weights of `grayscale()`. Alpha is left out. |
+| Several other values, such as elevation and uncertainty | The step fails and lists the values to choose from. |
+
+The choice changes the result. In the galaxy photo above, gray gives 8 spots,
+red (0) gives 4, green (1) gives 8 and blue (2) gives 20. `look()` writes the
+choice next to the step. Set `component`, or add `gray()` first, to make it
+visible in the saved program too.
 
 ## Results
 
@@ -113,7 +129,7 @@ import { run } from 'purejsimage/blocks/node'
 
 const text = JSON.stringify(spots)
 const again = await run('galaxy.jpg', JSON.parse(text))
-console.log((await again.table()).rowCount) // 4
+console.log((await again.table()).rowCount) // 8
 ```
 
 The program holds the plane from `open` and the steps.
@@ -201,5 +217,5 @@ allocates, and the message says which limit to raise.
 - The process uses more than this limit. Decoders, the encoder and JavaScript
   itself also need memory.
 
-Counting objects in a 24 MP JPEG took 2.5 seconds and about 205 MiB of peak process
+Counting objects in a 24 MP color JPEG took 2.8 seconds and about 210 MiB of peak process
 memory on a desktop with Node.js 26.

@@ -104,7 +104,7 @@ In Node.js, pass a path to `inspect` from `purejsimage/inspect/node` or run `pur
 in the [CLI](docs/image-inspector.md).
 
 To count or measure objects in the same files, chain steps with `open` from `purejsimage/blocks/node`.
-The [blocks guide](docs/blocks.md) counts four bright spots in the galaxy photo.
+The [blocks guide](docs/blocks.md) counts eight bright spots in the galaxy photo.
 
 <a id="measure-a-scientific-file"></a>
 
@@ -1961,7 +1961,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Scientific platform | 269.6 KiB | 88.7 KiB | 75.5 KiB |
 | All scientific readers | 1887.4 KiB | 596.7 KiB | 470.2 KiB |
 | Geo raster platform | 154.3 KiB | 43.9 KiB | 37.5 KiB |
-| All Geo readers | 962.8 KiB | 298.1 KiB | 241.2 KiB |
+| All Geo readers | 962.8 KiB | 298.2 KiB | 240.9 KiB |
 
 The extracted npm package is 14.8 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->

@@ -10,10 +10,11 @@ All notable changes to PureJsImage are documented in this file.
   Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
   with local paths. Explicit measurement commands keep their existing JSON.
 - Find, measure and draw objects in any file that `inspect` opens with `open`
-  from `purejsimage/blocks` or `purejsimage/blocks/node`. Chain `region`,
+  from `purejsimage/blocks` or `purejsimage/blocks/node`. Chain `region`, `gray`,
   `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
   then ask for a table, a file, the pixels or a picture of every step. A chain
-  saves as JSON for `run`. See the [blocks guide](docs/blocks.md).
+  saves as JSON for `run`. Colors are measured in gray unless a step names a
+  component. See the [blocks guide](docs/blocks.md).
 - Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
 - Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
   for the current selection. Use `openInspection` to reuse metadata across interactive reads.
@@ -54,6 +55,10 @@ All notable changes to PureJsImage are documented in this file.
 - Leave missing samples out of statistics, histograms, profiles, blur and labels when the
   marker is in the map metadata, differs between components or is a decimal stored as float32.
   Threshold masks no longer carry the source markers.
+- Change the build fingerprint of the analysis and 4D-STEM reference providers to `v2`,
+  because the fixes in this list change results. A project pinned to the `v1` fingerprint
+  no longer finds a provider. Pin it to `v2` after you check its results.
+- Mark the red, green and blue bands of NITF and RMF maps as colors.
 - Place the overviews of point GeoTIFFs, such as Landsat, at the center of the pixels they cover.
   Version 0.28.0 kept the full-resolution origin, which was half a pixel off at the first
   overview and about 31 pixels off at the seventh level. Recheck map coordinates read from

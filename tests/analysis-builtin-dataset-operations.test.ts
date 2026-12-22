@@ -12,6 +12,7 @@ import {
   createBuiltInAnalysisOperationRegistry,
   createBuiltInAnalysisValueTypeRegistry,
   createReferenceAnalysisProvider,
+  referenceAnalysisBuildFingerprint,
   scientificDatasetCharacteristics,
   scientificDatasetValueTypeId,
 } from '../src/analysis/index.ts'
@@ -1320,6 +1321,47 @@ describe('built-in dataset analysis operations', () => {
       },
     )
     expect(planned.summary.nodes[0]?.provider.id).toBe('purejsimage.analysis.reference')
+    runtime.clear()
+  })
+
+  it('refuses a project that is pinned to the results of 0.28.0', async () => {
+    const tracking: SourceTracking = { reads: [], releases: 0 }
+    const source = sourceDataset(tracking, () => 1, { sampleType: 'float32' })
+    const runtime = createTileRuntime()
+    const controller = createAnalysisController({
+      operations: createBuiltInAnalysisOperationRegistry(),
+      valueTypes: createBuiltInAnalysisValueTypeRegistry(source.descriptor),
+      providers: [createReferenceAnalysisProvider({ runtime, sessionId: 'pinned' })],
+      library: { version: '0.9.0', buildFingerprint: 'pinned-test' },
+    })
+    const plan = (buildFingerprint: string) =>
+      controller.planGraph(
+        graph(analysisThresholdOperationId, { mode: 'greater-than', threshold: 0 }),
+        {
+          bindings: {
+            source: {
+              value: source,
+              identity: {
+                kind: 'application-defined',
+                namespace: 'purejsimage.tests.scientific-dataset',
+                value: 'pinned-fixture',
+              },
+              characteristics: scientificDatasetCharacteristics(source),
+            },
+          },
+          policy: {
+            mode: 'pinned',
+            providerId: 'purejsimage.analysis.reference',
+            providerVersion: 1,
+            buildFingerprint,
+          },
+        },
+      )
+    // Crops, missing samples and map positions changed after this build.
+    await expect(plan('typescript-reference-v1')).rejects.toThrow(/provider/iu)
+    const planned = await plan(referenceAnalysisBuildFingerprint)
+    expect(planned.summary.nodes[0]?.provider.id).toBe('purejsimage.analysis.reference')
+    await planned.dispose()
     runtime.clear()
   })
 

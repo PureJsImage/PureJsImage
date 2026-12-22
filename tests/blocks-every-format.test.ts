@@ -164,15 +164,31 @@ it.each(everyFormat)('$id', async (item) => {
     expect(pixels.components).toHaveLength(channels)
     expect(Array.from(pixels.data, Number)).toEqual(values)
 
-    // Component 0 with loops over the values.
-    const usable: number[] = []
-    for (let i = 0; i < values.length; i += channels)
-      if (valid[i]) usable.push(values[i] ?? Number.NaN)
+    // Colors are measured in gray. Other images with several values need a choice.
+    const kinds = direct.dataset.descriptor.components.map(({ kind }) => kind).join()
+    const color = /^red,green,blue(?:,alpha)?$/u.test(kinds)
+    const names = pixels.components.map(({ id }) => id).join()
+    expect(color).toBe(/^red,green,blue(?:,alpha)?$/u.test(names))
+    const single = channels === 1 || (channels === 2 && kinds.endsWith(',alpha'))
+    if (!color && !single)
+      await expect(image.statistics().table()).rejects.toThrow('Set "component" to one of: 0 (')
+    const component = color || single ? 0 : channels - 1
+    const choice = color || single ? {} : { component }
+    const samples = Array.from({ length: width * height }, (_, i) => {
+      const at = i * channels
+      const [first, green, blue] = [0, 1, 2].map((c) => values[at + component + c] ?? Number.NaN)
+      if (!color) return valid[at + component] ? (first ?? Number.NaN) : Number.NaN
+      const known = valid[at] || valid[at + 1] || valid[at + 2]
+      const gray = (2126 * (first ?? 0) + 7152 * (green ?? 0) + 722 * (blue ?? 0)) / 10000
+      if (!known) return Number.NaN
+      return direct.dataset.descriptor.sampleType.startsWith('float') ? gray : Math.round(gray)
+    })
+    const usable = samples.filter((value) => !Number.isNaN(value))
     const minimum = usable.reduce((a, b) => Math.min(a, b), Number.POSITIVE_INFINITY)
     const maximum = usable.reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY)
     const mean = usable.reduce((a, b) => a + b, 0) / usable.length
     const squares = usable.reduce((a, b) => a + (b - mean) ** 2, 0) / usable.length
-    const row = (await image.statistics().table()).row(0)
+    const row = (await image.statistics(choice).table()).row(0)
     expect(row).toMatchObject({
       count: width * height,
       finiteCount: usable.length,
@@ -187,11 +203,8 @@ it.each(everyFormat)('$id', async (item) => {
     ).toBeLessThan(near)
 
     const middle = minimum / 2 + maximum / 2
-    const mask = Array.from({ length: width * height }, (_, i) => {
-      const value = values[i * channels] ?? Number.NaN
-      return valid[i * channels] === true && value > middle
-    })
-    const chain = image.threshold({ above: middle }).objects()
+    const mask = samples.map((value) => value > middle)
+    const chain = image.threshold({ above: middle, ...choice }).objects()
     const table = await chain.table()
     const found = table.rows().map((o) => [o.x, o.y, o.width, o.height, o.pixelCount].join())
     expect(found.sort()).toEqual(groups(mask, width, height))

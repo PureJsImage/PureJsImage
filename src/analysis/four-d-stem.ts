@@ -1098,7 +1098,7 @@ export const createFourDStemAnalysisBundle = (
       id: fourDStemReferenceProviderId,
       version: 1,
       kind: 'reference',
-      buildFingerprint: 'typescript-4d-stem-reference-v1',
+      buildFingerprint: 'typescript-4d-stem-reference-v2',
       title: 'PureJsImage 4D-STEM TypeScript reference provider',
     },
     prepare: async () =>
