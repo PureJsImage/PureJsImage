@@ -727,7 +727,11 @@ async function randomCase(
     } catch (error) {
       if (!(error instanceof ImageError)) throw error
       // The description does not say which kinds a block takes. This one is right to refuse.
-      if (/the step before it gives|Use gray or component on one of them/u.test(error.message))
+      if (
+        /the step before it gives|that image holds numbered|Use gray or component on one of them/u.test(
+          error.message,
+        )
+      )
         return
       // A second image that starts from the file is turned with the first, but only by right angles.
       const turned = steps.some((step) => Number(parametersOf(step).degrees ?? 0) % 90)
