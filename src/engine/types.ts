@@ -109,4 +109,6 @@ export interface EngineValue<T = unknown> {
   /** Expected memory. `grow` reports what is needed beyond it. */
   readonly bytes: number
   begin(needs: readonly unknown[], grow: (bytes: number) => void): Scan<T>
+  /** Called when nobody needs the finished value any more, also after a failure. */
+  drop?(made: T): void
 }
