@@ -445,7 +445,7 @@ describe('select, preview and extract', () => {
       await writeFile(source, encoded)
       const target = join(dir, 'crop.npy')
       const select = (...args: string[]) => selectionCommand('extract', [source, ...args], signal)
-      await expect(select('--point', '1,0', '--point', '0,0')).rejects.toThrow('duplicate')
+      await expect(select('--point', '1,0', '--point', '0,0')).rejects.toThrow('Duplicate --point')
       expect(await select('--point', '1,0')).toMatchObject({ value: 2 })
       await symlink(source, `${target}.json`)
       await expect(select('--output', target)).rejects.toThrow('exists already')

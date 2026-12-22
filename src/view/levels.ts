@@ -6,6 +6,7 @@ import { type Context, cut, eachPlane, ownImage, type Step } from '../blocks/ste
 import { blankTile } from '../engine/tile.ts'
 import type { Area, EngineImage } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { arrayAxes } from '../inspect/describe-dataset.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { Copies, fileStore, memoryStore, type Shape, stripRows } from './copies.ts'
@@ -144,8 +145,9 @@ async function storedLevels({ sources }: OpenFile, opening: Opening, base: Step,
   }
   const { region: _region, level: first = 0, kind: _kind, ...choice } = select
   const dataset = await selectedDataset(session, choice)
-  const { request } = selectPlane(session, dataset, choice)
   const { descriptor } = dataset
+  const axes = choice.axes ?? (await arrayAxes(descriptor, choice))
+  const { request } = selectPlane(session, dataset, { ...choice, ...(axes ? { axes } : {}) })
   const [across, down] = request.displayAxes
   const lengths = (level: number) => {
     const sizes = descriptor.levels.find((item) => item.level === level)?.axisLengths ?? []

@@ -118,6 +118,12 @@ export const loadDocsDevAsset = async (pathname: string): Promise<DocsDevAsset |
     return { body: await jpegXlAnimationExample(), contentType: 'image/jxl' }
   }
 
+  // Vite answers a request for the first byte with the whole file.
+  if (pathname === '/demo-data/app/satellite.tif') {
+    const body = await readFile(resolve(repositoryRoot, 'docs-astro/public', pathname.slice(1)))
+    return { body, contentType: 'image/tiff', rangeCapable: true }
+  }
+
   const jpegXlDemoAsset = jpegXlDemoAssets[pathname]
   if (jpegXlDemoAsset !== undefined) {
     return {

@@ -108,6 +108,17 @@ export function xyAxes(descriptor: Descriptor): readonly [string, string] | unde
   return undefined
 }
 
+/** The axes of an array that holds one picture, when the file does not say which one runs across. */
+export async function arrayAxes(
+  descriptor: Descriptor,
+  { at }: { readonly at?: Readonly<Record<string, number>> },
+) {
+  return xyAxes(descriptor) ? undefined : (await import('./planes.ts')).flatAxes(descriptor, at)
+}
+
+export const rowsByColumns = ([across, down]: readonly [string, string]) =>
+  `The file does not say which axis runs across. The array is read as rows by columns: "${across}" runs across and "${down}" runs down.`
+
 export async function describeDataset(
   descriptor: Descriptor,
   index: number,
@@ -159,6 +170,10 @@ export async function describeDataset(
     ...(frames ? { frames } : {}),
     ...(channels ? { channels } : {}),
     ...(await spatial(descriptor, geo)),
+    ...(descriptor.otherNoDataValues
+      ? { otherNoData: descriptor.otherNoDataValues.slice(0, maximum).map(nativeNumber) }
+      : {}),
+    ...(descriptor.validRange ? { validRange: descriptor.validRange } : {}),
     ...(levels.length > 1
       ? {
           levels: levels.slice(0, maximum).map((level) => ({
