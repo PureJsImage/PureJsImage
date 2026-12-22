@@ -69,7 +69,7 @@ export async function answerFrom(
     const numbers = (await running[next++]) ?? []
     return answerOf(
       request ?? { steps: [] },
-      { ...program, facts: told ? facts : [] },
+      { ...program, facts: told ? facts : [], untold: !told && facts.length > 0 },
       numbers,
       job,
     )

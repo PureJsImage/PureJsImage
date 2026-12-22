@@ -53,7 +53,7 @@ also `NaN` when the samples are too large to add up. JSON has no `NaN`, so
 | Red, green and blue | Gray is used, with the Rec. 709 weights of `grayscale()`. Alpha is left out. |
 | Several other values, such as elevation and uncertainty | The step fails and lists the values to choose from. |
 
-The choice changes the result. In the galaxy photo of the guide, gray gives 8 spots, red (0) gives 4,
+The choice changes the result. In the galaxy photo of the guide, gray gives 7 spots, red (0) gives 4,
 green (1) gives 8 and blue (2) gives 20. The report says when gray was used. Set `component`, or add
 `gray()` first, to make the choice visible in the saved program too.
 
@@ -92,7 +92,7 @@ const chain = openImage('galaxy.jpg')
   .use(localContrast, { radius: 6 })
   .threshold({ above: 20 })
   .objects()
-console.log((await chain.table()).rowCount) // 2188
+console.log((await chain.table()).rowCount) // 2177
 ```
 
 - `neighbours` is how far the loop reads from each pixel, from 0 to 192.

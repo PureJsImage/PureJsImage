@@ -37,7 +37,11 @@ function common(first: number, step: number, length: number, other: number, othe
 
 /** Both hold the same rows and columns of their files, at the same scale. */
 const sameCut = ({ layout: a }: Step, { layout: b }: Step) =>
-  a.x === b.x && a.y === b.y && a.scaleX === b.scaleX && a.scaleY === b.scaleY
+  a.x === b.x &&
+  a.y === b.y &&
+  a.scaleX === b.scaleX &&
+  a.scaleY === b.scaleY &&
+  a.swapped === b.swapped
 
 /**
  * The same place in two images, without resampling: both are cut to the area that they share. Their

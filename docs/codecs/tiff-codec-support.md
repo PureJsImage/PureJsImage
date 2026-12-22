@@ -63,6 +63,7 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] Chunky subsampled YCbCr and planar 1x1 YCbCr
 - [x] 8-/16-bit RGB, indexed, and JPEG-backed ICC-profile color conversion
 - [x] Signed 8- and 16-bit grayscale and RGB with raw numeric preservation
+- [x] Signed 64-bit samples through native raster output, exact above JavaScript's safe-integer range. Display decoding is unsupported
 - [x] IEEE float16, float32, and float64 grayscale and RGB with raw numeric preservation
 - [x] Signed 8-/16-bit and float16/float32/float64 CMYK with deterministic display-range normalization and direct RGB output
 - [x] Unsigned 24-/32-bit samples preserved in `gray32` / `rgb32` blocks and unsigned 64-bit samples preserved in `gray64` / `rgb64` blocks

@@ -127,7 +127,7 @@ import { openImage } from 'purejsimage'
 
 const spots = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 }).objects()
 const [table, steps] = await Promise.all([spots.table(), spots.outline().look()])
-console.log(table.rowCount) // 8
+console.log(table.rowCount) // 7
 console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```

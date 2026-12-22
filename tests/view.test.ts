@@ -20,6 +20,7 @@ import { OpenFile, type OpenInput } from '../src/view/open-file.ts'
 import type { StepReport } from '../src/view/trace.ts'
 import { type ImageView, type ViewOptions, viewOf } from '../src/view/view.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
+import { tiff } from './support/programs/files.ts'
 
 const fileInput = (data: ImageInput, select: SourceOptions = {}): OpenInput => ({
   select,
@@ -270,6 +271,19 @@ describe('view', () => {
     expect(axes[1]?.coordinates).toEqual({ type: 'linear', origin: 52, step: -1 })
     const [first, , , , last] = [0, 4, 8, 12, 16].map((at) => tile.rgba[at])
     expect(first).toBeGreaterThan(last ?? 0)
+    await view.close()
+  })
+
+  it('draws the opacity next to 16-bit samples, and names the range of the samples', async () => {
+    const pairs = [100, 65535, 220, 30000, 300, 0]
+    const file = tiff({
+      ...{ width: 3, height: 1, channels: 2, type: 'uint16' },
+      sample: (x, _y, c) => pairs[2 * x + c] ?? 0,
+    })
+    const drawn = { range: [100, 300], rgba: [0, 0, 0, 255, 153, 153, 153, 117, 255, 255, 255, 0] }
+    const view = await show(file)
+    const { range, rgba } = await view.tile({ level: 0, x: 0, y: 0 })
+    expect({ range, rgba: [...rgba] }).toEqual(drawn)
     await view.close()
   })
 
@@ -554,6 +568,23 @@ describe('trace', () => {
     expect(objects?.result?.table?.rowCount).toBeGreaterThan(20)
     expect(failed?.error).toContain('Step 4 (blur) failed. There is no component 3.')
   })
+  it('draws the opacity next to 16-bit samples', async () => {
+    const pairs = [100, 65535, 300, 30000]
+    const file = tiff({
+      ...{ width: 2, height: 1, channels: 2, type: 'uint16' },
+      sample: (x, _y, c) => pairs[2 * x + c] ?? 0,
+    })
+    const found: unknown[] = []
+    for await (const { result } of trace(fileInput(file), []))
+      found.push([result?.range, [...(result?.rgba ?? [])]])
+    expect(found).toEqual([
+      [
+        [100, 300],
+        [0, 0, 0, 255, 255, 255, 255, 117],
+      ],
+    ])
+  })
+
   it('checks a condition only at full size', async () => {
     const program = [
       { threshold: { above: 400 } },

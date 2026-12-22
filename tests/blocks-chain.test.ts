@@ -267,7 +267,9 @@ describe('look', () => {
       expect(png.data[((y + row) * png.width + x + column) * 4]).toBe(marked)
     }
     const { report } = await open().threshold({ above: 0 }).pixels()
-    expect(look.report).toBe(report)
+    expect((await chain.look({ step: 1 })).report).toBe(report)
+    // The other pixels are not read, so the share is about this part.
+    expect(look.report).toBe(`${report} in the part that is shown`)
     await expect(chain.look({ step: 5 })).rejects.toThrow('There is no step 5. Use 0 to 2.')
     await expect(chain.look({ panelSize: 9 })).rejects.toThrow('from 64 to 1024')
   })
