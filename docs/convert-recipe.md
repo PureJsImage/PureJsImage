@@ -1,4 +1,4 @@
-# Convert a photo to the size and format you need
+# Convert any image to the size and format you need
 
 ## Quick Answer
 
@@ -6,11 +6,13 @@ Import `convert` from `purejsimage/convert`. Pass a file and one flat object, th
 new bytes, the size, the settings that were used and a list of what the new file no longer holds.
 The same import takes a path in Node.js and a `File` in a browser.
 
+- Photos: JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, JPEG XL and the other
+  [supported formats](https://purejsimage.com/codecs/).
+- Measured values: 16-bit gray, FITS, GeoTIFF, NetCDF, microscope files and every other format that
+  [`inspect`](inspect.md) opens. A picture shows them from black to white, or with a palette. TIFF,
+  COG and NPY keep the numbers.
+
 **Unreleased.** `purejsimage/convert` needs a [local build](image-inspector.md#install-the-local-build).
-Photos work now: JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, JPEG XL and the other
-[supported formats](https://purejsimage.com/codecs/). Files with measured values, such as 16-bit gray, microscope
-stacks and elevation models, give an error that says "Not built yet". Use
-[`preview`](image-inspector.md) for those.
 
 ## Make a small WebP
 
@@ -35,18 +37,64 @@ purejsimage convert galaxy.jpg galaxy.webp --width 400 --max-bytes 8000
 Photos are turned upright. Nothing is enlarged. EXIF, XMP and the color profile are never copied, and
 the colors are changed to sRGB first.
 
+## Make a picture of measured values
+
+Download the [galaxy sample](https://purejsimage.com/fixtures/astronomy/galaxy.fits). It holds three
+planes, so the recipe says which one to use.
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage/convert'
+
+const { bytes, recipe, report } = await convert('galaxy.fits', {
+  format: 'png',
+  width: 400,
+  at: { 'axis-2': 0 },
+})
+await writeFile('galaxy.png', bytes)
+console.log(recipe.range)
+console.log(report)
+```
+
+Black is the 1st percentile and white is the 99th, measured on the pixels of the output. The report
+states both numbers, the unit and the share of the samples outside. Set `range: [0, 1000]` to use the
+same scale for several files. `palette: 'viridis'` shows the values in color.
+
+Pixels are averaged from the samples that exist. Missing samples stay out of the average and are
+black, or have the color in `background`. When the file holds a smaller copy with enough pixels, that
+copy is read, and `changes` has `LEVEL_USED`.
+
+## Keep the numbers
+
+```js
+await convert('galaxy.fits', { format: 'tiff', at: { 'axis-2': 0 } })
+```
+
+| Format | What it holds |
+| --- | --- |
+| `tiff` | The samples in their own type, the place on a map, the pixel size and the missing value |
+| `cog` | The same, in tiles and with smaller copies. For maps on a web server |
+| `npy` | The samples only, for `numpy.load`. The first row is the first row of the file |
+
+Pictures, TIFF and COG have north at the top. When a file stores the southern row first, its rows are
+turned, and `region` counts from the southern row.
+
 ## Recipe
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `jpeg`, `png`, `webp`, `avif` or `gif`. The command takes it from the output name |
+| `dataset`, `at`, `channel`, `component` | Which image, plane, channel or value of each pixel. Needed only when the file has several |
+| `axes` | The two axes that become x and y, for example `['x', 'z']` |
+| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, `tiff`, `cog` or `npy`. The command takes it from the output name |
 | `accept` | The formats that the receiver takes, instead of `format` |
 | `width`, `height` | The largest size. The shape stays the same |
 | `fit` | With both sides set: `inside` (default), `cover`, `contain` or `fill` |
 | `maxPixels` | The largest number of pixels |
-| `region` | `{ x, y, width, height }` in pixels of the upright picture |
+| `region` | `{ x, y, width, height }` in pixels of the upright picture, before it gets smaller |
 | `frame` | One frame of an animation or one page |
-| `background` | A color such as `#ffffff` for transparent areas in a JPEG |
+| `range` | The values that become black and white, such as `[0, 1000]`. The default for measured values is `'auto'` |
+| `palette` | `grayscale`, `viridis`, `magma`, `inferno` or `plasma` |
+| `background` | A color such as `#ffffff` for transparent areas in a JPEG and for missing samples |
 | `quality` | 1 to 100. The default is 80 for JPEG and WebP and 72 for AVIF |
 | `lossless` | Exact pixels in WebP or AVIF. PNG is always exact |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text |
@@ -90,9 +138,13 @@ only one format.
 | `METADATA_NOT_CHECKED` | This format was not checked for them |
 | `ALPHA_FLATTENED` | Transparent areas were filled |
 | `FRAMES_DROPPED` | The file has more frames than the output |
+| `VALUES_TO_COLORS` | Values became colors. The message has the range, the unit and the share outside |
 | `PRECISION_REDUCED` | The file has more bits for each sample |
+| `LEVEL_USED` | The pixels come from a smaller copy in the file |
+| `DATASETS_DROPPED`, `PLANES_DROPPED` | The file holds more images or planes than the output |
+| `UNITS_DROPPED` | The pixel size, the unit of the values or missing samples were left out |
 | `QUALITY_CHOSEN` | A size limit lowered the quality or the size |
-| `POSITION_DROPPED` | The file has a place on a map |
+| `POSITION_DROPPED` | The file has a place on a map, and the output has none or not all of it |
 | `BLANK_OUTPUT` | Every pixel is the same or transparent |
 
 The gain map of an HDR photo and the second picture of a phone photo are left out without a code.
@@ -115,6 +167,18 @@ const { small, square } = await convertMany('galaxy.jpg', {
 })
 ```
 
+Measured values are also read once for all outputs.
+
+A chain from [`purejsimage/blocks`](blocks.md) can be the input. The recipe then has the size and the
+output:
+
+```js
+import { open } from 'purejsimage/blocks'
+
+const bright = (await open('galaxy.fits', { at: { 'axis-2': 0 } })).threshold({ above: 500 })
+await convert(bright, { format: 'png', width: 400 })
+```
+
 `explainConvert` takes the same arguments as `convert` and tells the size, the losses and the memory
 without decoding pixels. Pass `{ sink }` as the third argument to write to a sink instead of memory.
 With `accept` or a size limit, the finished file is held in memory first.
@@ -123,7 +187,8 @@ With `accept` or a size limit, the finished file is held in memory first.
 
 `convert` does not guess. It throws a `ChoiceError` with a code such as `CHOOSE_DATASET`, the
 `choices`, and `suggested`, a full recipe that would run. Set `choose: 'suggested'` to accept the
-suggestion at once. The command prints the same facts with exit code 2. Exit code 0 is success and 1
+suggestion at once. A slide with a label and a photo of the glass gives its main picture without a
+question. The command prints the same facts with exit code 2. Exit code 0 is success and 1
 is a failure.
 
 HEIC needs an explicit choice, because it can be covered by patents. Pass `experimentalHeicCodec` from

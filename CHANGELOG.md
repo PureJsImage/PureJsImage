@@ -10,11 +10,13 @@ All notable changes to PureJsImage are documented in this file.
   In code, `inspect` comes from `purejsimage` or `purejsimage/inspect`. It takes browser
   files or bytes, and also local paths in Node.js. Explicit measurement commands keep
   their existing JSON.
-- Convert a photo with one flat recipe: `convert(file, { format: 'webp', width: 1024 })` from
-  `purejsimage/convert`, or `purejsimage convert INPUT OUTPUT`. `accept` picks the format from the
-  pixels, `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no
-  longer holds. `convertMany` makes several files from one decode. Files with measured values are
-  not converted yet. See the [convert guide](docs/convert-recipe.md).
+- Convert any image with one flat recipe: `convert(file, { format: 'webp', width: 1024 })` from
+  `purejsimage/convert`, or `purejsimage convert INPUT OUTPUT`. It takes photos and every file that
+  `inspect` opens. Measured values become a picture with a `range` and a `palette`, or keep their
+  numbers and their place on a map in TIFF, COG and NPY. `accept` picks the format from the pixels,
+  `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no longer
+  holds. `convertMany` makes several files from one read. See the
+  [convert guide](docs/convert-recipe.md).
 - Find, measure and draw objects in any file that `inspect` opens with `open`
   from `purejsimage/blocks`. Chain `region`, `gray`,
   `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
@@ -84,6 +86,8 @@ All notable changes to PureJsImage are documented in this file.
   column order could only be read as its transposed view.
 - Preview MATLAB level 5 arrays of more than 8 MiB with `axes: ['column', 'row']`. They failed
   with `Tiles exceed maxTileBandBytes`.
+- Open Velox EMD files with many frames faster. A file with 77 frames took 12 seconds and now takes
+  one.
 - Say that a file is cut off when it ends before the data that it declares. Many readers now
   throw `TRUNCATED_INPUT` in this case. Most of them threw `INVALID_INPUT` before.
 - Read short JPEG regions within the planned tile memory limit, including
