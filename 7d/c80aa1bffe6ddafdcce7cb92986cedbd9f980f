@@ -1,0 +1,113 @@
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_a3f44821b8c4c8 600,679-683
+docs/block-reference.md
+  s_2e5ebeda0985de::t_5929ed78db2e2a 17,21-22
+docs/index.md
+  s_2e5ebeda0985de::t_bc73a886062e74 14-15,19-20,30,33-35,53
+scripts/program-checks/figures.py
+  s_2e5ebeda0985de::t_27893bf172d3fd 13,15-17,23-24,35-48,50-73,82-97,108,112-114
+src/blocks/blur/kernel.ts
+  s_2e5ebeda0985de::t_3363d695bc8a3f 7,114-124,129,155
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_7c99a3d4ce12f2 27,37-38,51,55-56
+src/blocks/compare/kernel.ts
+  s_2e5ebeda0985de::t_f2f3de7f532cd6 20,164-167
+src/blocks/describe.ts
+  s_2e5ebeda0985de::t_262388ab5463c4 18,26-27,38,42-43,116-123
+src/blocks/facts.ts
+  s_2e5ebeda0985de::t_75b6c1df0276f5 20-23,28,36-40,43-44,53-55,58-59
+src/blocks/matchColor/block.ts
+  s_2e5ebeda0985de::t_57c37f3ec4d79b 1-26
+src/blocks/matchColor/kernel.ts
+  s_2e5ebeda0985de::t_0f9fbf2a9a4f3b 1-146
+src/blocks/options.ts
+  s_2e5ebeda0985de::t_5fb2b751f224dc 58
+src/blocks/outline/kernel.ts
+  s_2e5ebeda0985de::t_402e8212021c76 77-80
+src/blocks/report.ts
+  s_2e5ebeda0985de::t_206f262cc60a22 101-104
+src/blocks/results/look.ts
+  s_2e5ebeda0985de::t_bebc3a0a0619d6 258-260,310-312,318-322
+src/blocks/results/samples.ts
+  s_2e5ebeda0985de::t_24f4f26879ffb5 9,48-55,60-61,92-94,101-102
+src/blocks/rotate/block.ts
+  s_2e5ebeda0985de::t_4cd8797be43afb 1-22
+src/blocks/rotate/kernel.ts
+  s_2e5ebeda0985de::t_fefa8676e5cc96 1-314
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_20f0a4f6ef1963 128-129,191-192,204-212,239,297-302
+src/blocks/shared/align.ts
+  s_2e5ebeda0985de::t_dfee1cb5c66fe4 40-44
+src/blocks/shared/findings.ts
+  s_2e5ebeda0985de::t_b5a2b627b15267 34,37,74-80,82,85,98,104,112,114
+src/blocks/shared/histogram.ts
+  s_2e5ebeda0985de::t_41a173888159d4 188-189
+src/blocks/shared/turn.ts
+  s_2e5ebeda0985de::t_2911a368d7fcbd 2,5-14,42-47,66,84,88-123,134,141
+src/blocks/sharpen/block.ts
+  s_2e5ebeda0985de::t_ba7ea8ce2e4102 1-32
+src/blocks/sharpen/kernel.ts
+  s_2e5ebeda0985de::t_cf876811cf45b4 1-69
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_d9d4936d6fe121 52-56,398,438-451
+src/scientific/forward-rows.ts
+  s_2e5ebeda0985de::t_abfd40efc19a23 50-51,65,71-72
+src/scientific/tiff-rows.ts
+  s_2e5ebeda0985de::t_be9c0c280ed633 25,29-31
+src/tools-parts.ts
+  s_2e5ebeda0985de::t_d64ccd8865018d 13,32,34,90,109,111
+src/view/answers.ts
+  s_2e5ebeda0985de::t_d825dbb0eec214 72
+src/view/halve.ts
+  s_2e5ebeda0985de::t_26ebf9873fde7f 297
+tests/blocks-chain.test.ts
+  s_2e5ebeda0985de::t_e80c0ad4d3af8e 256-258
+tests/blocks-figures.test.ts
+  s_2e5ebeda0985de::t_baa623e296c773 1,3-6,59-147
+tests/blocks-report.test.ts
+  s_2e5ebeda0985de::t_bcf9139b724c33 1-91
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_9845a5371ff763 18,422-429
+tests/fixtures/program-checks/match-color-after.check.json
+  s_2e5ebeda0985de::t_2c5205ff8a86af 1-53
+tests/fixtures/program-checks/match-color-colors.check.json
+  s_2e5ebeda0985de::t_99125f29e4a7d2 1-53
+tests/fixtures/program-checks/rotate-colors.check.json
+  s_2e5ebeda0985de::t_90e5e647ce2dd1 1-89
+tests/fixtures/program-checks/rotate-holes.check.json
+  s_2e5ebeda0985de::t_dbc9b5f44e2e54 1-89
+tests/fixtures/program-checks/rotate-levels.check.json
+  s_2e5ebeda0985de::t_6ef2ad8b5e08ae 1-37
+tests/fixtures/program-checks/sharpen-colors.check.json
+  s_2e5ebeda0985de::t_223906bd9443ec 1-52
+tests/fixtures/program-checks/sharpen-holes.check.json
+  s_2e5ebeda0985de::t_cfc2dd511d9c69 1-52
+tests/fixtures/program-checks/sharpen-levels.check.json
+  s_2e5ebeda0985de::t_6b2edeeee921b7 1-52
+tests/plane-reads.test.ts
+  s_2e5ebeda0985de::t_adcf07d7610620 146,150,178-190
+tests/plane-storage.test.ts
+  s_2e5ebeda0985de::t_fd5b93d1b379a4 117-125
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_bdddaea9594e20 3,178-179,215,311-313,321-328,330-336,338,456,478,591-594,596,626-631,638-640,656-666
+tests/tools.test.ts
+  s_2e5ebeda0985de::t_5860ba2cadabf6 57-58
+tests/view.test.ts
+  s_2e5ebeda0985de::t_b9831e6231c09b 225-244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7dc80aa1bffe6ddafdcce7cb92986cedbd9f980f",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
