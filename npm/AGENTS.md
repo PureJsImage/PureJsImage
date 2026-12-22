@@ -1,6 +1,6 @@
 # purejsimage
 
-Node.js 22+ and browsers. No dependencies. These calls need a version after 0.28.0.
+Node.js 22+ and browsers. No dependencies. For this version.
 
 | Task | Import | Guide |
 | --- | --- | --- |
