@@ -67,6 +67,26 @@ describe('createTools', () => {
     expect(made.report).toContain('44.4% of the samples are missing.')
   })
 
+  it('gives the values that a file describes, in their unit', async () => {
+    const file = new File([await readFile('tests/fixtures/values/packed.nc')], 'packed.nc')
+    const more = createTools({ codecs: [pngCodec], readers: [netcdf4Reader] })
+    const image = more.openImage(file)
+    const pixels = await image.pixels()
+    // Values = 0.005 x number + 290, in K.
+    expect([pixels.sampleType, pixels.data[0], pixels.components[0]?.unit]).toEqual([
+      'float32',
+      287,
+      'K',
+    ])
+    expect(pixels.data).toEqual((await openImage(file).pixels()).data)
+    const { data } = await more.openImage(file, { stored: true }).pixels()
+    expect(data[0]).toBe(-600)
+    const [row] = (await image.statistics().table()).rows()
+    expect(row?.maximum).toBeGreaterThan(287)
+    const recipe = { format: 'npy' } as const
+    expect(await more.convert(file, recipe)).toEqual(await convert(file, recipe))
+  })
+
   it('names what is missing', async () => {
     const jpeg = await sharp({
       create: { width: 9, height: 7, channels: 3, background: '#336699' },

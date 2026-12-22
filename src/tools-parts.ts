@@ -4,6 +4,7 @@ import * as colorPlanes from './blocks/color-planes.ts'
 import * as compareBlock from './blocks/compare/kernel.ts'
 import * as componentBlock from './blocks/component/kernel.ts'
 import * as customBlock from './blocks/custom/kernel.ts'
+import * as described from './blocks/described.ts'
 import * as expectBlock from './blocks/expect/kernel.ts'
 import * as fillHolesBlock from './blocks/fillHoles/kernel.ts'
 import * as flipBlock from './blocks/flip/kernel.ts'
@@ -26,6 +27,7 @@ import * as regionBlock from './blocks/region/kernel.ts'
 import * as resizeBlock from './blocks/resize/kernel.ts'
 import * as file from './blocks/results/file.ts'
 import * as look from './blocks/results/look.ts'
+import * as lookProgram from './blocks/results/look-program.ts'
 import * as modelResult from './blocks/results/model.ts'
 import * as once from './blocks/results/once.ts'
 import * as picture from './blocks/results/picture.ts'
@@ -83,6 +85,7 @@ export const parts: readonly object[] = [
   compareBlock,
   componentBlock,
   customBlock,
+  described,
   expectBlock,
   fillHolesBlock,
   flipBlock,
@@ -104,6 +107,7 @@ export const parts: readonly object[] = [
   regionBlock,
   resizeBlock,
   file,
+  lookProgram,
   look,
   modelResult,
   once,

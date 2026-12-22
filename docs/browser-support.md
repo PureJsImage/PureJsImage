@@ -162,6 +162,9 @@ text of `app.min.js` in the page, because a browser does not load a module file 
 
 - `codecs` read and write pictures. `readers` open scientific files and maps. A file of another
   format fails with a message that names what to pass.
+- Some readers recognize a file by its name. For bytes without one, set `name`, as in
+  `openImage(bytes, { name: 'air.nc' })`.
+- A file with a scale and an offset gives values in their unit, as with the short imports.
 - A reader goes before the codecs. Leave out `tiffReader` when `tiffCodec` is enough for your files.
 - Some codecs and readers, such as `tiffCodec`, load a part of themselves on use. esbuild puts these
   parts in the same file. In Vite set `build.rolldownOptions.output.codeSplitting` to `false`. In
