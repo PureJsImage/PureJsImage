@@ -1,0 +1,23 @@
+src/envi-map.ts
+  s_f73ea0b0ce306b::t_af7a44783fb0a9 84-93,100-102
+src/wkt.ts
+  s_f73ea0b0ce306b::t_af7a44783fb0a9 75-76
+tests/envi.test.ts
+  s_f73ea0b0ce306b::t_af7a44783fb0a9 935-940,950-951
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "efb7dcaea03ac47f71dd4d5778093187e829f4c3",
+  "prompts": {},
+  "sessions": {
+    "s_f73ea0b0ce306b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9e76-7100-8b2c-0a35e78c46a3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
