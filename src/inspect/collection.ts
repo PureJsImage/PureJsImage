@@ -407,15 +407,17 @@ export async function scan(
 ): Promise<Inventory> {
   return (await scanInputs(files, options)).inventory
 }
-/** Use the lower middle index for a gallery, only when a single X/Y dataset is known. */
+/** Use the lower middle index for a gallery, only when a single X/Y dataset or main picture is known. */
 export function thumbnailSelection(
   entry: Pick<Inspection, 'datasets' | 'datasetCount' | 'image' | 'status'>,
   width: number,
 ) {
-  const dataset = entry.datasets[0]
+  // Compare roles only when the entry lists every dataset of the file.
+  const complete = entry.datasets.length === entry.datasetCount
+  const mains = complete ? entry.datasets.filter(({ role }) => role === 'main') : []
+  const dataset = entry.datasetCount === 1 ? entry.datasets[0] : mains[1] ? undefined : mains[0]
   if (
     entry.status !== 'open' ||
-    entry.datasetCount !== 1 ||
     !dataset?.width ||
     !dataset.height ||
     !dataset.operations.includes('preview')

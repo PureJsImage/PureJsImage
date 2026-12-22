@@ -275,6 +275,7 @@ export function nextStep(
   reader: string,
   limits: Inspection['limits'],
   explicitReader?: string,
+  isDefault = false,
 ): Pick<Inspection, 'next' | 'message'> {
   if (dataset.operations.includes('preview')) {
     const maxBytes = limits.maxWorkingBytes
@@ -340,7 +341,10 @@ export function nextStep(
       next: ['preview', 'INPUT', ...args, '--output', 'preview.png'],
       ...(choices.length || count > 1
         ? {
-            message: `This file has ${count} dataset${count === 1 ? '' : 's'}. The example uses "dataset" ${dataset.index} and index 0 on each extra axis.`,
+            message:
+              count > 1 && isDefault
+                ? `This file has ${count} datasets. "dataset" ${dataset.index} is the main picture and the default.${choices.length ? ' The example uses index 0 on each extra axis.' : ''}`
+                : `This file has ${count} dataset${count === 1 ? '' : 's'}. The example uses "dataset" ${dataset.index} and index 0 on each extra axis.`,
           }
         : {}),
     }

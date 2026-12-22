@@ -192,6 +192,7 @@ export const scnReader: ScientificReader = Object.freeze({
       images.map((image) => ({
         id: image.id,
         name: image.name,
+        role: image.macro ? 'overview' : 'main',
         dataset: imageDataset(context.primary.id, image, document.topLevelDirectories),
       })),
       { scn: metadata },

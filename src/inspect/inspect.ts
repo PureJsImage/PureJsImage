@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import type { ScientificOpenContext } from '../scientific/reader.ts'
+import { mainDatasetIndex, type ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
   type ImageInput,
@@ -86,6 +86,7 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
         ['thermal', 'preview', 'visible'].includes(item.id)
       datasets.push({
         ...describeDataset(item.descriptor, index),
+        ...('role' in item && item.role ? { role: item.role } : {}),
         ...(grid ? { spatialReference: grid } : {}),
         ...(opaque || cameraRole ? { id: item.id } : {}),
       })
@@ -222,7 +223,15 @@ async function prepare(
           : undefined
       const reports = await describe(opened, options, !issue)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
-      const first = reports.datasets[0]
+      const main =
+        opened.kind === 'native' && dataset === undefined
+          ? mainDatasetIndex(opened.document.datasets)
+          : undefined
+      // Several main pictures leave the choice open. The example still skips a thumbnail.
+      const first =
+        reports.datasets.find(({ index, role }) =>
+          main === undefined ? dataset === undefined && role === 'main' : index === main,
+        ) ?? reports.datasets[0]
       const id = state.selected?.id ?? ''
       const content =
         storeReader.test(id) && /^\s*\{/u.test(prefix)
@@ -232,7 +241,9 @@ async function prepare(
       const unwritten = content === 'metadata-only' && id.endsWith('zarr')
       const incomplete = content !== 'data' && !unwritten
       const step: Pick<Inspection, 'next' | 'message'> =
-        first && !incomplete ? nextStep(first, reports.datasetCount, id, limits, reader) : {}
+        first && !incomplete
+          ? nextStep(first, reports.datasetCount, id, limits, reader, first.index === main)
+          : {}
       const notes = [
         ...(state.note ? [state.note] : []),
         ...(unwritten ? ['This store holds no chunks. Every sample has the fill value.'] : []),

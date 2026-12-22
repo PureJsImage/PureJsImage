@@ -129,9 +129,14 @@ export interface ScientificProbeResult {
   readonly reason?: string
 }
 
+/** What a picture is for, when a file stores its main picture beside smaller ones. */
+export type ScientificDatasetRole = 'main' | 'label' | 'overview' | 'thumbnail'
+
 export interface ScientificDatasetSummary {
   readonly id: string
   readonly name?: string
+  /** Set by readers of files that name their pictures, such as whole slides. */
+  readonly role?: ScientificDatasetRole
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly identity: ScientificDatasetIdentity
   readonly metadata?: ScientificMetadataObject
@@ -162,6 +167,17 @@ export interface ScientificDocument {
   readonly datasets: readonly ScientificDatasetSummary[]
   openDataset(id: string, options?: Readonly<AbortOptions>): Promise<ScientificDataset>
   close?(): void | Promise<void>
+}
+
+/** The index to read when a caller names no dataset. Undefined when the file leaves a choice. */
+export const mainDatasetIndex = (
+  datasets: readonly Pick<ScientificDatasetSummary, 'id' | 'role'>[],
+): number | undefined => {
+  if (datasets.length === 1) return 0
+  const main = datasets.findIndex(({ role }) => role === 'main')
+  return main < 0 || datasets.some(({ role }, i) => role === 'main' && i !== main)
+    ? undefined
+    : main
 }
 
 const datasetIdentities = new WeakMap<ScientificDataset, ScientificDatasetIdentity>()
@@ -217,21 +233,24 @@ export const getScientificDatasetIdentity = (
 ): ScientificDatasetIdentity | undefined => datasetIdentities.get(dataset)
 
 /** Attach each array to its container resource, even when its bytes come from a subrange. */
+export interface ArrayDocumentEntry {
+  readonly id: string
+  readonly name: string
+  readonly role?: ScientificDatasetRole
+  readonly dataset: ScientificDataset
+  readonly resources?: readonly Pick<ScientificResource, 'id' | 'source'>[]
+}
+
 export const arrayDocument = async (
   context: Readonly<ScientificOpenContext>,
   reader: ScientificReaderDescriptor,
-  datasets: readonly {
-    readonly id: string
-    readonly name: string
-    readonly dataset: ScientificDataset
-    readonly resources?: readonly Pick<ScientificResource, 'id' | 'source'>[]
-  }[],
+  datasets: readonly ArrayDocumentEntry[],
   metadata: ScientificMetadataObject = {},
   close?: () => void | Promise<void>,
 ): Promise<ScientificDocument> => {
   const byId = new Map<string, ScientificDataset>()
   const summaries = []
-  for (const { id, name, dataset, resources } of datasets) {
+  for (const { id, name, role, dataset, resources } of datasets) {
     throwIfAborted(context.signal)
     if (byId.has(id)) throw invalidInput(`Duplicate dataset ${id}`)
     const identity = await createScientificDatasetIdentity({
@@ -240,7 +259,15 @@ export const arrayDocument = async (
       resources: resources ?? [context.primary],
     })
     byId.set(id, identifyScientificDataset(dataset, identity))
-    summaries.push(Object.freeze({ id, name, descriptor: dataset.descriptor, identity }))
+    summaries.push(
+      Object.freeze({
+        id,
+        name,
+        ...(role ? { role } : {}),
+        descriptor: dataset.descriptor,
+        identity,
+      }),
+    )
   }
   return Object.freeze({
     reader: Object.freeze({ id: reader.id, version: reader.version }),

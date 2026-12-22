@@ -41,10 +41,11 @@ function dataset(value: unknown) {
   if (
     !fields(
       value,
-      'index id axes plane width height channels frames regionReads operations sampleType noData components spatialReference levels omitted',
+      'index id role axes plane width height channels frames regionReads operations sampleType noData components spatialReference levels omitted',
     ) ||
     !count(value.index) ||
     !optional(value.id, short) ||
+    !optional(value.role, (v) => oneOf(v, 'main label overview thumbnail')) ||
     !optional(value.regionReads, (v) => typeof v === 'boolean') ||
     !list(value.axes, 16, axis) ||
     !optional(value.plane, (v) => list(v, 2, short)) ||

@@ -29,6 +29,7 @@ import type {
 } from '../formats/digital-micrograph.ts'
 import { indexDigitalMicrograph } from '../formats/digital-micrograph.ts'
 import type {
+  ScientificDatasetRole,
   ScientificDocument,
   ScientificOpenContext,
   ScientificReader,
@@ -533,6 +534,19 @@ const calibrationAxis = (
   })
 }
 
+// The file lists the images that are only previews of its other images.
+const thumbnailImages = (index: DigitalMicrographIndex): ReadonlySet<number> => {
+  const values = metadataMap(index)
+  const images = new Set<number>()
+  const list = child(index.root, 'Thumbnails')
+  for (const entry of list?.kind === 'group' ? list.children : []) {
+    if (entry.kind !== 'group') continue
+    const image = finiteMetadataNumber(metadataValue(values, valueChild(entry, 'ImageIndex')))
+    if (image !== undefined) images.add(image)
+  }
+  return images
+}
+
 const imageLayouts = (
   index: DigitalMicrographIndex,
   resourceId: string,
@@ -1017,6 +1031,7 @@ export const createDigitalMicrographReader = (
             : `DigitalMicrograph ImageList entry ${first.index} ${first.reason}`,
         )
       }
+      const thumbnails = thumbnailImages(index)
       const entries = await Promise.all(
         discovery.layouts.map(async (layout) => {
           const id = `image-${layout.index}`
@@ -1029,7 +1044,8 @@ export const createDigitalMicrographReader = (
             new DigitalMicrographScientificDataset(context.primary.source, layout, index, limits),
             identity,
           )
-          return Object.freeze({ id, name: layout.title, identity, dataset })
+          const role: ScientificDatasetRole = thumbnails.has(layout.index) ? 'thumbnail' : 'main'
+          return Object.freeze({ id, name: layout.title, role, identity, dataset })
         }),
       )
       return Object.freeze({
@@ -1050,8 +1066,8 @@ export const createDigitalMicrographReader = (
           })),
         }),
         datasets: Object.freeze(
-          entries.map(({ id, name, identity, dataset }) =>
-            Object.freeze({ id, name, identity, descriptor: dataset.descriptor }),
+          entries.map(({ id, name, role, identity, dataset }) =>
+            Object.freeze({ id, name, role, identity, descriptor: dataset.descriptor }),
           ),
         ),
         async openDataset(id: string, options?: Readonly<AbortOptions>) {

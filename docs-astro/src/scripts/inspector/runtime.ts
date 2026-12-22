@@ -213,10 +213,15 @@ async function open(
   }
   signal.throwIfAborted()
   const entry = listing?.entries.find((e) => e.primary === primary)
-  const dataset =
-    datasetIndex !== undefined || inspection.datasetCount === 1
-      ? inspection.datasets.find((d) => d.index === (datasetIndex ?? 0))
-      : undefined
+  const mains = inspection.datasets.filter(({ role }) => role === 'main')
+  const index =
+    datasetIndex ??
+    (inspection.datasetCount === 1
+      ? 0
+      : inspection.nextDataset === undefined && mains.length === 1
+        ? mains[0]?.index
+        : undefined)
+  const dataset = inspection.datasets.find((d) => d.index === index)
   const item: Item = {
     primary,
     inspection,

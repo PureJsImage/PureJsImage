@@ -9,7 +9,7 @@ import {
   type ScientificDataset,
 } from '../dataset.ts'
 import { hasVentanaSignature, readVentana } from '../formats/ventana.ts'
-import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import type { ArrayDocumentEntry, ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const ventanaReaderDescriptor = Object.freeze({
@@ -141,15 +141,22 @@ export const ventanaReader: ScientificReader = Object.freeze({
     })
     const { levels, associated, metadata } = await readVentana(doc, context)
     const id = context.primary.id
-    const datasets = [
-      { id: 'pyramid', name: 'Ventana slide', dataset: image(id, levels, metadata.spacing) },
+    const datasets: ArrayDocumentEntry[] = [
+      {
+        id: 'pyramid',
+        name: 'Ventana slide',
+        role: 'main',
+        dataset: image(id, levels, metadata.spacing),
+      },
     ]
     for (const item of associated) {
       const { directory } = item
       const { width, height } = directory
+      const role = item.id === 'macro' ? 'overview' : item.id === 'thumbnail' ? item.id : undefined
       datasets.push({
         id: item.id,
         name: item.name,
+        ...(role ? { role } : {}),
         dataset: image(id, [
           {
             directory,

@@ -7,6 +7,7 @@ import type {
   ScientificComponentKind,
 } from '../scientific/dataset.ts'
 import type {
+  ScientificDatasetRole,
   ScientificCompanionResolver,
   ScientificDocumentReaderInfo,
 } from '../scientific/reader.ts'
@@ -82,6 +83,8 @@ export interface InspectedDataset {
   /** Suitable short identifiers from formats that provide opaque dataset keys. */
   readonly id?: string
   readonly index: number
+  /** What the picture is for. Operations use the only `main` dataset when `dataset` is not set. */
+  readonly role?: ScientificDatasetRole
   readonly width?: number
   readonly height?: number
   /** Horizontal and vertical axis of the picture that preview draws without `axes`. */

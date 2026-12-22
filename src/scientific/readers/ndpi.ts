@@ -16,7 +16,7 @@ import {
   type ScientificResolutionAxisCoordinates,
 } from '../dataset.ts'
 import { type NdpiRestartTable, readNdpiRestartRegion } from '../formats/ndpi-restart.ts'
-import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import type { ArrayDocumentEntry, ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { checkFileExtent, uint64, viewOf } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
@@ -279,7 +279,7 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
         groups.set(id, layers)
       }
       if (!groups.size) throw invalidInput('No NDPI images')
-      const arrays = []
+      const arrays: ArrayDocumentEntry[] = []
       for (const [id, layers] of groups) {
         layers.sort((a, b) => b.width - a.width || b.height - a.height)
         // Never expose a second full-resolution acquisition as a reduced level.
@@ -382,7 +382,8 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
             }
           },
         }
-        arrays.push({ id, name: id, dataset })
+        const role = id === 'image' ? 'main' : id === 'macro' ? 'overview' : undefined
+        arrays.push({ id, name: id, ...(role ? { role } : {}), dataset })
       }
       return arrayDocument(context, ndpiReaderDescriptor, arrays)
     },

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { extract, inspect } from '../src/inspect/index.ts'
 import type {
   DigitalMicrographByteOrder,
   DigitalMicrographGroupNode,
@@ -1391,6 +1392,46 @@ describe('DigitalMicrograph scientific reader', () => {
       'dimension-2',
       'dimension-3',
     ])
+  })
+
+  it('tells the thumbnail that the file lists from its main image', async () => {
+    const byteOrder = 'little-endian' as const
+    const images = readerImages(
+      [1, 5].map((value) => ({
+        dataType: 6,
+        dimensions: [2, 2],
+        type: 'uint8',
+        values: [value, 2, 3, 4],
+      })),
+      byteOrder,
+    )
+    const index: FixtureValue = {
+      kind: 'value',
+      name: 'ImageIndex',
+      info: [5n],
+      payload: int32Payload(0, byteOrder),
+    }
+    const thumbnails: FixtureGroup = {
+      kind: 'group',
+      name: 'Thumbnails',
+      children: [{ kind: 'group', name: '', children: [index] }],
+    }
+    const roles = async (children: readonly FixtureNode[]) => {
+      const bytes = encodedFile(3, byteOrder, children)
+      const primary = { id: 'dm', name: 'image.dm3', source: new MemorySource(bytes) }
+      return (await digitalMicrographReader.open({ primary })).datasets.map(({ role }) => role)
+    }
+    expect(await roles([...images, thumbnails])).toEqual(['thumbnail', 'main'])
+    expect(await roles(images)).toEqual(['main', 'main'])
+
+    const file = encodedFile(3, byteOrder, [...images, thumbnails])
+    const { message, next } = await inspect(file, { name: 'image.dm3' })
+    expect(message).toBe(
+      'This file has 2 datasets. "dataset" 1 is the main picture and the default.',
+    )
+    expect(next).toEqual(expect.arrayContaining(['--dataset', '1']))
+    const { npy } = await extract(file, { name: 'image.dm3' })
+    expect([...npy.slice(-4)]).toEqual([5, 2, 3, 4])
   })
 
   it('exposes offset signal windows independently of the image thumbnail', async () => {
