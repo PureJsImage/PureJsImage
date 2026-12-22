@@ -14,6 +14,7 @@ import {
   readSafeManifest,
   utcMicros,
 } from '../formats/sentinel1.ts'
+import { sameStorage } from '../plane-storage.ts'
 import {
   normalizeScientificRelativeName,
   type ScientificOpenContext,
@@ -165,6 +166,7 @@ const openMeasurement = async (
   })
   const dataset: ScientificDataset = {
     descriptor,
+    ...sameStorage(image),
     readPlane(request) {
       return image.readPlane(normalizeScientificPlaneReadRequest(descriptor, request))
     },

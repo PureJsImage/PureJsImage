@@ -3,7 +3,7 @@ import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { EvidenceContext, EvidenceSession } from '../../evidence.ts'
 import { positiveInteger, recordValue } from '../../scientific/dataset.ts'
 import type { ScientificDatasetResourceIdentity } from '../../scientific/reader.ts'
-import { type ImageSource, readLength } from '../../source.ts'
+import { type ImageSource, readLength, sameSourceBuffers } from '../../source.ts'
 import { hashImageSource } from '../../source-identity.ts'
 import { maxChannels, maxPixels, maxSubsetBytes, measurementKeys } from './request.ts'
 
@@ -188,7 +188,7 @@ export class ReadMeter {
         throw truncatedInput('Measurement source returned a short read')
       return data
     }
-    return Object.freeze({ size, read })
+    return Object.freeze({ ...sameSourceBuffers(source), size, read })
   }
 }
 

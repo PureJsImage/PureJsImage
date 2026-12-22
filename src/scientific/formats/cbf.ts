@@ -9,6 +9,7 @@ import {
   type ImageSourceReadOptions,
   readExactly,
 } from '../../source.ts'
+import type { ScientificPlaneStorage } from '../dataset.ts'
 import type {
   MultidimensionalRasterDataset,
   RasterChannelInfo,
@@ -439,6 +440,11 @@ class CbfRasterDataset implements CbfDataset {
     return this.#source.bytesRead
   }
 
+  async storage(): Promise<ScientificPlaneStorage> {
+    // One byte stream. Every read decodes and checks it to the end.
+    return { tile: [this.sizeX, this.sizeY], forward: false }
+  }
+
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
     const region = validateRequest(request, this.sizeX, this.sizeY)
     const bytesPerSample = rasterSampleBytes(this.sampleType)
@@ -450,6 +456,7 @@ class CbfRasterDataset implements CbfDataset {
       this.#rowsPerBlock,
       Math.max(1, Math.floor(this.#limits.maxDecodedBytes / rowBytes)),
     )
+    if (request.counter) request.counter.tiles++
     const [minimum, maximum] = sampleRange(this.sampleType)
     let base = 0
     let window: DataView = new DataView(new ArrayBuffer(0))

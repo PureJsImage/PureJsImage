@@ -7,6 +7,7 @@ import type {
   ScientificPlaneReadRequest,
 } from '../dataset.ts'
 import { type Pds4Image, parsePds4Label, pds4LabelLimit } from '../formats/pds4-label.ts'
+import { sameStorage } from '../plane-storage.ts'
 import {
   normalizeScientificRelativeName,
   type ScientificOpenContext,
@@ -95,6 +96,7 @@ const imageDataset = (
   // the offset is large enough to collapse distinct stored codes.
   return Object.freeze({
     descriptor: dataset.descriptor,
+    ...sameStorage(dataset),
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       for await (const block of dataset.readPlane(request)) {
         const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)

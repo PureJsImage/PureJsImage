@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import type { RasterBlock, RasterSampleType } from '../../raster.ts'
+import type { DecodeCounter, RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import type {
@@ -12,12 +12,16 @@ import type {
   ScientificPlaneReadRequest,
   ScientificSeriesBlock,
   ScientificSeriesReadRequest,
+  ScientificStorage,
+  ScientificStoragePlane,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   normalizeScientificSeriesReadRequest,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
+import { rawRows } from '../raw-rows.ts'
 
 export interface ContiguousArrayLimits {
   readonly maxRegionBytes: number
@@ -46,6 +50,10 @@ export interface ContiguousArrayDefinition {
   readonly spectralSeries?: boolean
   readonly planePairs?: readonly (readonly [horizontal: string, vertical: string])[]
   readonly limits: ContiguousArrayLimits
+  /** Counts for a dataset that opens one of these arrays for every plane. */
+  readonly counter?: DecodeCounter
+  /** The source decodes compressed blocks while it is read, so the stored shape is not rows. */
+  readonly decodesOnRead?: boolean
 }
 
 const checkedProduct = (values: readonly number[], label: string): number => {
@@ -207,9 +215,15 @@ class ContiguousArrayDataset implements ScientificDataset {
   readonly #axisStrides: readonly number[]
   readonly #sourcePixelBytes: number
   readonly #outputPixelBytes: number
+  readonly #counts: DecodeCounter
+  readonly storage?: ScientificStorage
 
   constructor(definition: ContiguousArrayDefinition) {
     this.#definition = definition
+    this.#counts = definition.counter ?? storageCounter()
+    if (!definition.decodesOnRead) {
+      this.storage = { counts: this.#counts, plane: async (plane) => this.#rows(plane) }
+    }
     positiveLimit(definition.limits.maxRegionBytes, 'Interchange maxRegionBytes')
     positiveLimit(definition.limits.maxReadOperations, 'Interchange maxReadOperations')
     positiveLimit(definition.limits.rowsPerBlock, 'Interchange rowsPerBlock')
@@ -299,6 +313,15 @@ class ContiguousArrayDataset implements ScientificDataset {
     })
   }
 
+  #rows({ displayAxes: [horizontal, vertical] }: Readonly<ScientificStoragePlane>) {
+    const axis = (id: string) => this.descriptor.axes.findIndex((axis) => axis.id === id)
+    const width = this.descriptor.axes[axis(horizontal)]?.length ?? 0
+    const step = Math.abs(this.#axisStrides[axis(horizontal)] ?? Number.NaN)
+    const rowStep = Math.abs(this.#axisStrides[axis(vertical)] ?? Number.NaN)
+    // Otherwise the samples of one row lie between those of other rows.
+    if (rowStep >= width * step) return { tile: [width, 1] as const, forward: false }
+  }
+
   #fixedPixelOffset(fixedIndices: readonly { readonly axisId: string; readonly index: number }[]) {
     let offset = 0
     for (const fixed of fixedIndices) {
@@ -376,9 +399,6 @@ class ContiguousArrayDataset implements ScientificDataset {
       throw limitExceeded('Interchange source row span exceeds maxRegionBytes')
     }
     const fixedOffset = this.#fixedPixelOffset(selected.fixedIndices)
-    // Packed full-width rows share one source span. Windowed rows stay per-row so a
-    // selected column does not pull unread samples from the rest of each stored row.
-    const packedRows = horizontalStride === 1 && verticalStride === selected.width
     let operations = 0
     const countRead = (): void => {
       operations += 1
@@ -392,62 +412,46 @@ class ContiguousArrayDataset implements ScientificDataset {
       channels: this.#definition.transform === undefined ? this.descriptor.components.length : 1,
       planar: false,
     })
+    const pixel =
+      fixedOffset +
+      selected.y * verticalStride +
+      selected.x * horizontalStride +
+      Math.min(horizontalStride, 0) * (selected.width - 1)
+    const rows = rawRows(
+      this.#definition.source,
+      {
+        offset: this.#definition.dataOffset + pixel * this.#sourcePixelBytes,
+        rowBytes: sourceRowBytes,
+        step: verticalStride * this.#sourcePixelBytes,
+        rows: selected.height,
+        maxBytes: this.#definition.limits.maxRegionBytes,
+      },
+      readOptions,
+    )
+    // Rows that touch each other are one run of samples.
+    const packed = horizontalStride === 1 && rows.joined
     let reusable: Uint8Array | undefined
     for (let localY = 0; localY < selected.height; localY += blockRows) {
       throwIfAborted(selected.signal)
       const height = Math.min(blockRows, selected.height - localY)
       const length = outputRowBytes * height
       const output = reusable?.byteLength === length ? reusable : new Uint8Array(length)
-      if (packedRows) {
+      const together = packed ? height : 1
+      for (let top = 0; top < height; top += together) {
         countRead()
-        const pixel = fixedOffset + (selected.y + localY) * verticalStride + selected.x
-        const span = await readExactly(
-          this.#definition.source,
-          this.#definition.dataOffset + pixel * this.#sourcePixelBytes,
-          checkedProduct([height, sourceRowBytes], 'Interchange packed block bytes'),
-          readOptions,
-        )
+        const span = await rows.read(localY + top, together)
         copyCanonicalInto(
-          span,
+          horizontalStride === 1
+            ? span
+            : compactStridedSamples(span, selected.width, horizontalStride, this.#sourcePixelBytes),
           output,
-          0,
+          top * outputRowBytes,
           this.#definition.sourceSampleType,
           this.#definition.sourceLittleEndian,
           this.#definition.transform,
         )
-      } else {
-        for (let row = 0; row < height; row += 1) {
-          countRead()
-          const pixel =
-            fixedOffset +
-            (selected.y + localY + row) * verticalStride +
-            selected.x * horizontalStride +
-            Math.min(horizontalStride, 0) * (selected.width - 1)
-          const span = await readExactly(
-            this.#definition.source,
-            this.#definition.dataOffset + pixel * this.#sourcePixelBytes,
-            sourceRowBytes,
-            readOptions,
-          )
-          const compact =
-            horizontalStride === 1
-              ? span
-              : compactStridedSamples(
-                  span,
-                  selected.width,
-                  horizontalStride,
-                  this.#sourcePixelBytes,
-                )
-          copyCanonicalInto(
-            compact,
-            output,
-            row * outputRowBytes,
-            this.#definition.sourceSampleType,
-            this.#definition.sourceLittleEndian,
-            this.#definition.transform,
-          )
-        }
       }
+      this.#counts.tiles += height
       // A late release must not authorize reuse of a newer block.
       let released = false
       yield {

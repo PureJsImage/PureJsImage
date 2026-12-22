@@ -7,6 +7,7 @@ import {
   type ScientificDataset,
   type ScientificMetadataObject,
 } from '../../scientific/dataset.ts'
+import { oneTileShape } from '../../scientific/plane-storage.ts'
 import {
   arrayDocument,
   type ScientificOpenContext,
@@ -70,8 +71,10 @@ export function tileDataset(grid: TiledRaster, band?: number): ScientificDataset
   const bytes = rasterSampleBytes(type)
   const channels = descriptor.components.length
   const format = Object.freeze({ sampleType: type, channels, planar: false })
+  const storage = oneTileShape(tw, th)
   return {
     descriptor,
+    storage,
     async *readPlane(request) {
       const { x, y, width: w, height: h } = normalizeScientificPlaneReadRequest(descriptor, request)
       const xEnd = x + w,
@@ -91,6 +94,7 @@ export function tileDataset(grid: TiledRaster, band?: number): ScientificDataset
           const tileWidth = Math.min(tw, width - left),
             tileHeight = Math.min(th, height - top)
           const data = await grid.readTile(ty * cols + tx, tileWidth, tileHeight, request)
+          storage.counts.tiles++
           throwIfAborted(request.signal)
           const pixelBytes = bands.length * bytes
           if (data.byteLength !== tileWidth * tileHeight * pixelBytes)

@@ -7,6 +7,7 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 import { singleDatasetDocument } from './shared.ts'
@@ -225,6 +226,7 @@ export const sfrmReader: ScientificReader = Object.freeze({
         planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
       },
     })
+    const storage = oneTileShape(width, 1)
     return singleDatasetDocument({
       context,
       reader: sfrmReaderDescriptor,
@@ -233,6 +235,7 @@ export const sfrmReader: ScientificReader = Object.freeze({
       datasetName: 'Detector image',
       dataset: Object.freeze({
         descriptor,
+        storage,
         async *readPlane(
           request: Readonly<ScientificPlaneReadRequest>,
         ): AsyncIterable<RasterBlock> {
@@ -245,6 +248,7 @@ export const sfrmReader: ScientificReader = Object.freeze({
               await readExactly(source, headerBytes + start * bytes, plane.width * bytes, plane),
             )
             throwIfAborted(plane.signal)
+            storage.counts.tiles++
             const data = new Uint8Array(plane.width * 4)
             const out = viewOf(data)
             for (let i = 0; i < plane.width; i++) {

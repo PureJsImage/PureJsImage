@@ -8,6 +8,7 @@ import {
   type ScientificAxisDescriptor,
   type ScientificDataset,
 } from '../../dataset.ts'
+import { oneTileShape } from '../../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReaderDescriptor } from '../../reader.ts'
 import { singleDatasetDocument } from '../../readers/shared.ts'
 import { jpegLimits, requireDicomJpegCodestream } from './codestream.ts'
@@ -215,8 +216,10 @@ export const openDicomWsi = async (
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
+  const storage = oneTileShape(slide.columns, slide.rows)
   const dataset: ScientificDataset = {
     descriptor,
+    storage,
     async *readPlane(request) {
       const selected = normalizeScientificPlaneReadRequest(descriptor, request)
       const { x, y, width, height, signal } = selected
@@ -249,6 +252,7 @@ export const openDicomWsi = async (
             stride,
             ...(signal ? { signal } : {}),
           })
+          storage.counts.tiles++
           left += columns
         }
         throwIfAborted(signal)

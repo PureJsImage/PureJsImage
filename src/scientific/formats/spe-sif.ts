@@ -9,6 +9,7 @@ import {
   type ScientificMetadataObject,
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
+import { sameStorage } from '../plane-storage.ts'
 import { createContiguousArrayDataset } from '../readers/interchange-shared.ts'
 import { indexAxis, microscopyLimits } from '../readers/microscopy-shared.ts'
 
@@ -57,6 +58,7 @@ export const cameraSequence = (camera: CameraSequence): ScientificDataset => {
   })
   return Object.freeze({
     descriptor,
+    ...sameStorage(image),
     readPlane: image.readPlane.bind(image),
     readSeries(request: Readonly<ScientificSeriesReadRequest>) {
       return readScientificSeriesFromPlane(image, ['x', 'y'], request)

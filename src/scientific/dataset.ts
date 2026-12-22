@@ -243,9 +243,55 @@ export interface ScientificSeriesBlock {
   readonly release?: () => void
 }
 
+/** One displayed plane at one resolution level. A complete read request is also accepted. */
+export type ScientificStoragePlane = Pick<
+  ScientificPlaneReadRequest,
+  'displayAxes' | 'fixedIndices' | 'resolutionLevel'
+>
+
+/** How a file stores the samples of one plane. Sizes are pixels of that plane at its own level. */
+export interface ScientificPlaneStorage {
+  /**
+   * Smallest area that is decoded as one piece. Tiles start at pixel 0, 0, and the last column and
+   * row can be smaller. Reading any part of a tile decodes the complete tile.
+   *
+   * A strip is as wide as the plane. Samples without compression are `[width, 1]`: a read can
+   * start at any row. `[width, height]` means that every read decodes the complete plane.
+   */
+  readonly tile: readonly [width: number, height: number]
+  /**
+   * False when tiles can be decoded alone, in any order.
+   *
+   * True when they can only be decoded from top to bottom. A read of full rows that starts at or
+   * below the end of the read before it continues there. Every other read starts the decoder at the
+   * first tile again, so the tiles above it are decoded again as well.
+   */
+  readonly forward: boolean
+}
+
+/** Work that really happened since the dataset was opened. The numbers only grow. */
+export interface ScientificStorageCounts {
+  /** Stored tiles decoded, or rows read when nothing is compressed. Twice decoded counts twice. */
+  readonly tiles: number
+  /** Times that a decoder started at the first tile of a plane with `forward` storage. */
+  readonly starts: number
+}
+
+export interface ScientificStorage {
+  /**
+   * How one plane is stored. It may read file headers and never decodes pixels. `undefined` means
+   * not known.
+   */
+  plane(plane: Readonly<ScientificStoragePlane>): Promise<ScientificPlaneStorage | undefined>
+  /** Compare the numbers before and after a job. All planes and callers of a dataset share them. */
+  readonly counts: ScientificStorageCounts
+}
+
 /** A lazy labeled-axis dataset whose bounded reads remain at portable canonical-byte boundaries. */
 export interface ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
+  /** How the file stores its samples. Absent when the reader does not know. Never guess it. */
+  readonly storage?: ScientificStorage
   readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock>
   /** Optional one-axis reads, advertised exactly by descriptor.capabilities.seriesReads. */
   readSeries?(request: Readonly<ScientificSeriesReadRequest>): AsyncIterable<ScientificSeriesBlock>
