@@ -1,0 +1,63 @@
+scripts/conversions.ts
+  s_2e5ebeda0985de::t_ac25f0d0878d5e 19,45
+src/blocks/chain.ts
+  s_2e5ebeda0985de::t_1c94b7627f439e 51-53,80-84
+src/blocks/connect.ts
+  s_2e5ebeda0985de::t_cef8c9d9dbf83d 7-14,128-129
+src/blocks/results/changes.ts
+  s_2e5ebeda0985de::t_70362e5c2d2d4b 1,4,39,41-45,48-49,70,72,87-88
+src/blocks/results/file.ts
+  s_2e5ebeda0985de::t_cdc13138f4d048 6,32-33,146,166,183,201,247-248,251
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_5be01dba3df901 30-31
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_41d0dcdf5a0921 56-57,192
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_b8033c5e9eb716 6,82-83,85-89,97-102,120,258-267
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_326c5eb6d02163 84-85
+src/convert/choice.ts
+  s_2e5ebeda0985de::t_35a7d42af56e2e 5,11,13,74-75,108-109,163-167,180-181,205-210,273-274,276,281,289-293,295-296
+src/convert/convert.ts
+  s_2e5ebeda0985de::t_8bb57b910c45d1 25,115,398-401,412-420
+src/convert/data.ts
+  s_2e5ebeda0985de::t_9ee7ce0fb8ead6 2-9,11-13,15-23,25-37,56,58-500,503,505-547
+src/convert/encode.ts
+  s_2e5ebeda0985de::t_477f7657469d96 67-73
+src/convert/metadata.ts
+  s_2e5ebeda0985de::t_a50c6e09da64f8 5,9-12
+src/convert/photo.ts
+  s_2e5ebeda0985de::t_dd7caa94778615 23,33-42,244-245,251-253
+src/convert/recipe.ts
+  s_2e5ebeda0985de::t_e8d12ae089b31e 316-318,329
+src/convert/report.ts
+  s_2e5ebeda0985de::t_94bc26d80ed8c7 1,3-4,31-33,39-88
+src/programs/types.ts
+  s_2e5ebeda0985de::t_597018d460e08e 41-42
+tests/conversions-all.test.ts
+  s_2e5ebeda0985de::t_645562feedeea4 2,7
+tests/conversions.test.ts
+  s_2e5ebeda0985de::t_2ca72f1cf17854 2,5-6,11-27
+tests/convert.test.ts
+  s_2e5ebeda0985de::t_aed25bef9de651 380-383,460-462
+tests/support/programs/convert-adapter.ts
+  s_2e5ebeda0985de::t_eaf1e34cc8a847 1-44
+tests/support/programs/converters.ts
+  s_2e5ebeda0985de::t_dba484318b3cc5 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b25a21851498a8d141f2d230c49956acf341fc8",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
