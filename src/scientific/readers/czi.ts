@@ -1,11 +1,13 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { decodeZstd } from '../../compression/zstd/decode.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
+import { parseXmlDocument, type XmlElement, xmlChild, xmlChildren } from '../../xml.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
+  type ScientificAxisDescriptor,
   type ScientificPlaneReadRequest,
 } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -40,6 +42,34 @@ const segment = (bytes: Uint8Array, name: string, position: number, size: number
 }
 
 type Layout = ReturnType<typeof cziLayout>
+type Spacing = ReadonlyMap<string, number>
+const maxMetadataBytes = 16_777_216
+
+/** Read the sample spacing in metres from Metadata/Scaling/Items. The file can leave it out. */
+const readSpacing = async (
+  source: ImageSource,
+  position: number,
+  options: AbortOptions,
+): Promise<Spacing> => {
+  const head = await readExactly(source, position, 288, options)
+  const used = segment(head, 'ZISRAWMETADATA', position, source.size)
+  const length = viewOf(head).getUint32(32, true)
+  if (length > used - 256) throw invalidInput('CZI metadata exceeds its segment')
+  if (length > maxMetadataBytes) throw limitExceeded('CZI metadata exceeds 16 MiB')
+  const text = new TextDecoder().decode(await readExactly(source, position + 288, length, options))
+  let node: XmlElement | undefined = parseXmlDocument(text.replace(/\0+$/u, ''), {
+    maxCharacters: maxMetadataBytes,
+    maxElements: 500_000,
+  })
+  for (const name of ['Metadata', 'Scaling', 'Items']) node = node && xmlChild(node, name)
+  const spacing = new Map<string, number>()
+  for (const item of node ? xmlChildren(node, 'Distance') : []) {
+    const value = Number(xmlChild(item, 'Value')?.text)
+    if (item.attributes.Id && value > 0 && Number.isFinite(value))
+      spacing.set(item.attributes.Id.toLowerCase(), value)
+  }
+  return spacing
+}
 
 const decompress = (
   tile: CziTile,
@@ -126,13 +156,33 @@ const tileDataset = async (
   })
 }
 
-const sceneDataset = (source: ImageSource, scene: number, layout: Layout) => {
+const sceneDataset = (
+  source: ImageSource,
+  scene: number,
+  layout: Layout,
+  spacing: Spacing,
+  resourceId: string,
+) => {
   const { levels, sampleType, channels, depth, times, left, top } = layout
   const base = levels[0]
   if (!base) throw invalidInput('Missing CZI base level')
-  const axes = [indexAxis('x', base.width, 'space'), indexAxis('y', base.height, 'space')]
+  const spaceAxis = (id: 'x' | 'y' | 'z', length: number): ScientificAxisDescriptor => {
+    const step = spacing.get(id)
+    if (step === undefined) return indexAxis(id, length, 'space')
+    return {
+      ...indexAxis(id, length, 'space'),
+      unit: 'µm',
+      coordinates: { type: 'linear', origin: 0, step: step * 1e6 },
+      calibration: {
+        kind: 'embedded',
+        resourceId,
+        locator: `Metadata/Scaling/Items/Distance[@Id="${id.toUpperCase()}"]`,
+      },
+    }
+  }
+  const axes = [spaceAxis('x', base.width), spaceAxis('y', base.height)]
   if (channels > 1) axes.push(indexAxis('channel', channels, 'channel'))
-  if (depth > 1) axes.push(indexAxis('z', depth, 'space'))
+  if (depth > 1) axes.push(spaceAxis('z', depth))
   if (times > 1) axes.push(indexAxis('time', times, 'time'))
   const metadata = {
     czi: {
@@ -172,12 +222,22 @@ const sceneDataset = (source: ImageSource, scene: number, layout: Layout) => {
     axes,
     sampleType,
     components: [{ id: 'value', kind: 'intensity' }],
-    levels: levels.map(({ width, height }, level) => ({
+    levels: levels.map(({ width, height, scale }, level) => ({
       level,
       axisLengths: axes.map(({ id, length }) => ({
         axisId: id,
         length: id === 'x' ? width : id === 'y' ? height : length,
       })),
+      axisCoordinates: axes.flatMap(({ id, coordinates }) =>
+        coordinates.type === 'linear' && id !== 'z'
+          ? [
+              {
+                axisId: id,
+                coordinates: { ...coordinates, step: coordinates.step * scale },
+              },
+            ]
+          : [],
+      ),
     })),
     metadata,
     capabilities: {
@@ -282,15 +342,31 @@ export const cziReader: ScientificReader = Object.freeze({
       throw limitExceeded('Unsupported CZI directory size')
     const bytes = Uint8Array.from(await readExactly(source, offset + 160, length, context))
     const scenes = cziScenes(bytes, count)
+    let spacing: Spacing = new Map()
+    let calibrationWarning: string | undefined
+    const metadataOffset = uint64(view, 92)
+    if (metadataOffset > 0) {
+      try {
+        spacing = await readSpacing(source, metadataOffset, context)
+      } catch (error) {
+        // Unreadable text must not block the pixels.
+        throwIfAborted(context.signal)
+        if (!(error instanceof ImageError)) throw error
+        calibrationWarning = error.message
+      }
+    }
     const arrays = []
     for (const [scene, tiles] of [...scenes].sort(([a], [b]) => a - b)) {
       const id = scenes.size === 1 ? 'image' : `scene-${scene}`
       arrays.push({
         id,
         name: `Scene ${scene}`,
-        dataset: sceneDataset(source, scene, cziLayout(tiles)),
+        dataset: sceneDataset(source, scene, cziLayout(tiles), spacing, context.primary.id),
       })
     }
-    return arrayDocument(context, cziReaderDescriptor, arrays, { subblocks: count })
+    return arrayDocument(context, cziReaderDescriptor, arrays, {
+      subblocks: count,
+      ...(calibrationWarning === undefined ? {} : { calibrationWarning }),
+    })
   },
 })
