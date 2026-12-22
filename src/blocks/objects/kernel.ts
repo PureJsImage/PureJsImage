@@ -1,4 +1,5 @@
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
+import { shared } from '../shared/align.ts'
 import { drawn, needKind, objectsOf } from '../shared/drawn.ts'
 import { Runs } from '../shared/runs.ts'
 import {
@@ -11,6 +12,7 @@ import {
   stepKey,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
+import { measure } from './measure.ts'
 
 /** Sums over the pixels of each object. Positions count from its first pixel, so they stay exact. */
 export function moments({ height, first, from, to, object, count }: Runs) {
@@ -163,20 +165,26 @@ export function objectTable(runs: Runs, layout: Layout): Table {
   return new Table(count, columns, [axes[0].id, axes[1].id])
 }
 
-export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
+export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
+  const other = context.others?.get('measure')
+  const [input, bright] = other ? shared(context, whole, other, 'measure') : [whole]
   const { image, layout } = input
   needKind(context, image, ['mask', 'labels'])
-  const key = stepKey(input, context, values)
+  const key = stepKey(whole, context, values)
   const corners = values.connectivity === 8
   const runs = objectsOf(context, input, corners)
-  const table = derived(context, `${key}:table`, [runs], ([made], grow) => {
+  const shapes = derived(context, `${key}:table`, [runs], ([made], grow) => {
     const found = given(made, Runs)
     grow(tableBytes(found, layout))
     return objectTable(found, layout)
   })
+  const { table, notes } = bright
+    ? measure(context, key, runs, shapes, bright)
+    : { table: shapes, notes: [] }
+  const result = { runs, table, measured: table, notes: [...input.notes, ...notes] }
   // The numbers that a file stores are the numbers in the table.
-  if (image.kind === 'labels') return { ...input, runs, table, measured: table }
+  if (image.kind === 'labels') return { ...input, ...result }
   // Objects of a mask never touch when corners join, so their edges are the edges of the mask.
   const objects = corners ? { objects: input } : {}
-  return { ...drawn(context, input, key, runs, 'labels'), table, measured: table, ...objects }
+  return { ...drawn(context, input, key, runs, 'labels'), ...result, ...objects }
 }

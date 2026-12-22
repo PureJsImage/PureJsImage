@@ -14,8 +14,10 @@ import type {
 } from './block.ts'
 import { blur } from './blur/block.ts'
 import { calculate } from './calculate/block.ts'
+import { compare } from './compare/block.ts'
 import { component } from './component/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
+import { expect } from './expect/block.ts'
 import { fillHoles } from './fillHoles/block.ts'
 import { gray } from './gray/block.ts'
 import { keep } from './keep/block.ts'
@@ -25,7 +27,7 @@ import { median } from './median/block.ts'
 import { morphology } from './morphology/block.ts'
 import { blockMeantBy } from './names.ts'
 import { objects } from './objects/block.ts'
-import { checkOther, type Other, type OtherProgram } from './other.ts'
+import { checkOther, isObject, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
 import { project } from './project/block.ts'
 import { region } from './region/block.ts'
@@ -57,6 +59,8 @@ export const builtIn = {
   keep,
   statistics,
   outline,
+  compare,
+  expect,
 } as const satisfies Record<string, BlockDefinition>
 export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(Object.entries(builtIn))
 
@@ -69,9 +73,6 @@ export interface ProgramStep {
   /** The other images that the step uses. `values` holds them as they are saved. */
   readonly others?: readonly Other[]
 }
-
-const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isSpan = (value: OperationJsonValue | undefined) => {
   if (!isObject(value)) return false

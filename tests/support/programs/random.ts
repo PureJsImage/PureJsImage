@@ -416,6 +416,15 @@ const special: Readonly<
   percentile: async ({ random }, { surface }) =>
     surface === undefined ? whole(random, 0, 100) : undefined,
   with: async (draft, _values, block) => second[block]?.(draft),
+  measure: async ({ random, file: { color } }) =>
+    random() < 0.4
+      ? undefined
+      : color
+        ? 'source'
+        : { steps: [{ blur: { sigma: 1.5, component: 0 } }] },
+  // The program must pass. The rules compare results, not failures.
+  rows: async () => ({ min: 0 }),
+  marked: async () => ({ min: 0, max: 100 }),
   formula: async ({ random }, { with: others }) =>
     others === undefined
       ? pick(random, ['image / 7 - 1', 'pow(abs(image), 0.5)', 'max(image, 3) * image'])
@@ -425,6 +434,7 @@ const special: Readonly<
 /** A second image for the parameter `with` of each block. It covers at least the working area. */
 const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
   match: ({ random, names }) => pick(random, ['source', ...names]),
+  compare: () => 'source',
   calculate({ random, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }

@@ -2,18 +2,15 @@ import { parseArgs } from 'node:util'
 import { invalidInput } from '../errors.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
 import {
-  atArgument,
   cliReport,
   commandInput,
   indexArgument,
   inputArgument,
-  inspectionOptions,
   pair,
-  regionArgument,
+  selectionOptions,
 } from './cli.ts'
 import { extract, InspectionError, preview, readPoint } from './node.ts'
 import { writeNewFiles } from './output.ts'
-import type { SelectionOptions } from './selection.ts'
 
 const string = { type: 'string' } as const
 const options = {
@@ -97,17 +94,7 @@ export async function selectionCommand(
     if (token.kind === 'option' && token.name !== 'at' && !accepted.delete(token.name))
       throw invalidInput(`Unexpected or duplicate --${token.name}`)
   }
-  const selection: SelectionOptions = {
-    ...(await inspectionOptions(values, signal)),
-    ...(values.axes !== undefined ? { axes: pair(values.axes, 'axes') } : {}),
-    ...(values.at ? { at: atArgument(values.at) } : {}),
-    ...(values.level !== undefined ? { level: indexArgument(values.level, '--level') } : {}),
-    ...(values.frame !== undefined ? { frame: indexArgument(values.frame, '--frame') } : {}),
-    ...(values.channel !== undefined
-      ? { channel: indexArgument(values.channel, '--channel') }
-      : {}),
-    ...(values.region !== undefined ? { region: regionArgument(values.region) } : {}),
-  }
+  const selection = await selectionOptions(values, signal)
   const output = values.output
   try {
     if (values.point !== undefined) {

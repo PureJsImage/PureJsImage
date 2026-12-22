@@ -51,7 +51,6 @@ async function answer({ data, open = {}, inputs, steps, options = {} }: Job, wan
   )
   const [first] = answers
   if (first?.status !== 'fulfilled') throw first?.reason
-  if (!cost) throw Error('There is no cost')
   const made: Answer & { cost: Cost } = { ...first.value, cost }
   return made
 }
@@ -65,4 +64,10 @@ export async function table(job: Job) {
   const { value, ...rest } = await answer(job, { kind: 'table' })
   if (!(value instanceof Table)) throw Error('There is no table')
   return { rows: value.rows(), columns: value.columns, ...rest }
+}
+/** The image of the last step as a PNG file. */
+export async function png(job: Job) {
+  const { value } = await answer(job, { kind: 'file', format: 'png' })
+  if (!('bytes' in value) || !value.bytes) throw Error('There is no file')
+  return value.bytes
 }

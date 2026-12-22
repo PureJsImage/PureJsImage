@@ -59,6 +59,22 @@
       "tolerance": { "value": 0, "mean": 2.4266e-8, "share": 0 }
     },
     {
+      "name": "changed-dates",
+      "rules": "programs",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
+      "steps": [{ "compare": { "with": { "open": { "file": "before" } } } }],
+      "expect": {
+        "rowCount": 2,
+        "columns": ["x", "y", "width", "height", "different", "mean", "largest"],
+        "rows": [
+          [0.0, 0.0, 131.0, 99.0, 1.0, 4523.16846572562, 16591.0],
+          [0.0, 0.0, 131.0, 99.0, 1.0, 4523.16846572562, 16591.0]
+        ]
+      },
+      "tolerance": { "value": 1e-8, "mean": 1e-8, "share": 0 }
+    },
+    {
       "name": "change",
       "rules": "programs",
       "open": {},
@@ -147,6 +163,51 @@
         ]
       },
       "tolerance": { "value": 0, "mean": 1.592e-8, "share": 0 }
+    },
+    {
+      "name": "ratio",
+      "rules": "programs",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
+      "steps": [
+        {
+          "calculate": {
+            "formula": "image / before",
+            "with": { "before": { "open": { "file": "before" } } }
+          }
+        }
+      ],
+      "expect": {
+        "width": 131,
+        "height": 99,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [null] },
+          { "at": [130, 0], "values": [null] },
+          { "at": [65, 49], "values": [0.8639322916666666] },
+          { "at": [43, 98], "values": [0.687608641668736] },
+          { "at": [130, 98], "values": [0.4993925801326979] }
+        ],
+        "parts": [
+          [568, 455.9970412390937],
+          [380, 331.6718366237919],
+          [191, 168.98025808034137],
+          [25, 21.258219019301464],
+          [825, 704.090870696928],
+          [825, 619.1500914329548],
+          [825, 711.9775404681928],
+          [781, 769.8856742619544],
+          [825, 763.4853709471623],
+          [825, 631.0168186387825],
+          [825, 511.2992088097629],
+          [800, 651.4560958280811],
+          [792, 675.5154963321235],
+          [792, 606.0190579060142],
+          [792, 542.9850628329945],
+          [768, 455.3621531326379]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 1.7097914457405443e-12, "share": 0 }
     },
     {
       "name": "index",

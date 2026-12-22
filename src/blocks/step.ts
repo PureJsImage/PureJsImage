@@ -383,6 +383,12 @@ export const imageBytes = (image: EngineImage) => image.width * image.height * p
 export const componentList = (components: readonly Component[]) =>
   components.map(({ id }, i) => `${i} (${id})`).join(', ')
 
+/** The components without transparency. */
+export const colors = ({ components }: Step) =>
+  components.at(-1)?.kind === 'alpha' && components.length > 1
+    ? components.slice(0, -1)
+    : components
+
 export const isWide = (type: SampleType) => type === 'int64' || type === 'uint64'
 
 /** A step that keeps the position of its input and has one component. */
