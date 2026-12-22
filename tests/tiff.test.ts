@@ -1993,7 +1993,27 @@ describe('TIFF codec', () => {
 
     const decoded = await decodeDirect(input)
     expect(decoded.format).toBe('rgb8')
-    expect(decoded.data).toEqual(Uint8Array.of(0, 255, 0, 170, 204, 238, 255, 0, 0))
+    expect(decoded.data).toEqual(Uint8Array.of(0, 255, 0, 171, 205, 239, 255, 0, 0))
+  })
+
+  it('takes the high byte of 16-bit palette colors, as libtiff does', async () => {
+    const steps = Array.from({ length: 256 }, (_, index) => index)
+    const input = tiffFixture({
+      width: 256,
+      height: 1,
+      bitsPerSample: [8],
+      compression: 1,
+      photometric: 3,
+      // Writers make 16-bit colors from 8 bits as v * 257 or v * 256. Others use all 16 bits.
+      colorMap: [
+        ...steps.map((value) => value * 257),
+        ...steps.map((value) => value * 256),
+        ...steps.map((value) => value * 256 + 255 - value),
+      ],
+      strips: [Uint8Array.from(steps)],
+    })
+    const { data } = await decodeDirect(input)
+    expect([...data]).toEqual(steps.flatMap((value) => [value, value, value]))
   })
 
   it('preserves unsigned 24-bit and 32-bit RGB with native Predictor 2 reversal', async () => {
