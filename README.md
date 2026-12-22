@@ -54,15 +54,30 @@ The same library reads microscopy, astronomy and satellite data in the browser.<
 npm install purejsimage
 ```
 
+`convert` needs a version after 0.28.0. Those versions also bring `AGENTS.md`, a guide for coding agents.
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage'
+
+const photo = await convert('photo.jpg', { format: 'webp', width: 1024, maxBytes: 100_000 })
+await writeFile('photo.webp', photo.bytes)
+console.log(photo.report) // the size, the quality and what was lost
+```
+
+[More about `convert`](docs/convert.md) · [In the browser](docs/convert.md#in-a-browser) · [All guides](#guides-and-examples)
+
 ## Quickstart with agents
 
-Paste this into your coding agent and add your task. Versions after 0.28.0 also bring their own guide, `node_modules/purejsimage/AGENTS.md`.
+Paste this into your coding agent and add your task.
 
 ```text
 Use purejsimage for the images in this project (npm install purejsimage). It reads, converts
-and measures images in Node.js and browsers, with no native code. Read the guide for the task
-before you write code. If node_modules/purejsimage/AGENTS.md exists, start there, because it
-matches the installed version.
+and measures images in Node.js and browsers, with no native code.
+
+First check the installed version with "npm ls purejsimage". After 0.28.0, start with
+node_modules/purejsimage/AGENTS.md, because it matches that version. Then read the guide for
+the task before you write code:
 
 - Any task, versions and recipes: https://purejsimage.com/docs/agents.md
 - Resize and crop photos: https://purejsimage.com/docs/resize-and-crop.md
@@ -75,14 +90,26 @@ matches the installed version.
 My task:
 ```
 
+### Benchmarked with coding agents
+
+We gave a coding agent (Claude Sonnet 5.6) 40 image tasks: web images, unusual formats and scientific data.
+
+| Benchmark | Result |
+| --- | ---: |
+| Tasks solved with common image tools | 80% |
+| Tasks solved with PureJsImage 0.28.0 available | 97% |
+| Lower agent cost with the new API and agent guide than with 0.28.0 | 31% |
+
+The first two rows cover 59 attempts each. The cost covers 12 tasks, run once with each version, where the agent was told to use PureJsImage. The new version has not solved more tasks than 0.28.0 so far. [Method and all results](https://github.com/PureJsImage/PureJsImage/blob/main/docs/architecture/image-programs-evidence.md#agent-test-with-40-tasks)
+
 <a id="usage"></a>
 
 ## Start here
 
 | You want to | Read | Try it online |
 | --- | --- | --- |
-| Make a thumbnail in Node.js | [Resize and crop photos](https://purejsimage.com/resize-image-nodejs/) | [Converter](https://purejsimage.com/demo/) |
-| Change the size, format or byte count of an image | [Convert](docs/convert.md) | [Converter](https://purejsimage.com/demo/) |
+| Make a thumbnail in Node.js | [Resize and crop photos](https://purejsimage.com/resize-image-nodejs/) | [Converter](https://purejsimage.com/convert/) |
+| Change the size, format or byte count of an image | [Convert](docs/convert.md) | [Converter](https://purejsimage.com/convert/) |
 | Find out what a file is and read its values | [Inspect](docs/inspect.md) | [Inspector](https://purejsimage.com/tools/image-inspector/) |
 | Count and measure objects | [Blocks](docs/blocks.md) | [Playground](https://purejsimage.com/playground/) |
 | Crop, draw, add text or animate | [Image pipeline](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md) | [Save Canvas pixels as PNG](https://purejsimage.com/raw-pixels/) |
@@ -292,7 +319,7 @@ Import only what you use. Sizes are for one import on its own, bundled for brows
 | [All stable codecs](https://github.com/PureJsImage/PureJsImage/blob/main/docs/formats.md#image-codecs) | `purejsimage/codecs/all` | Every codec in the table above except HEIC | 1779.8&nbsp;KiB | 641.6&nbsp;KiB |
 | [Web Worker](https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker) | `purejsimage/worker` | Resize and encode away from the page | 93.4&nbsp;KiB | 34.3&nbsp;KiB |
 | [Byte limits](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#fit-a-file-under-a-byte-limit) | `purejsimage/encode-to-size` | JPEG and WebP files under a size you choose | 84.3&nbsp;KiB | 31.2&nbsp;KiB |
-| [Several sizes](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#make-several-sizes-from-one-upload) | `purejsimage/variants` | Many outputs from one read of the source | 71.6&nbsp;KiB | 26.0&nbsp;KiB |
+| [Several sizes](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#make-several-sizes-from-one-upload) | `purejsimage/variants` | Many outputs from one read of the source | 71.7&nbsp;KiB | 26.0&nbsp;KiB |
 | [Smart crop](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#pick-a-crop-or-trim-transparent-borders) | `purejsimage/smart-crop` | Pick a crop or trim transparent borders | 20.7&nbsp;KiB | 8.2&nbsp;KiB |
 | [Text](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#add-text) | `purejsimage/text` | Draw text with a TrueType font | 42.9&nbsp;KiB | 18.1&nbsp;KiB |
 | [HDR](https://github.com/PureJsImage/PureJsImage/blob/main/docs/hdr-surgery.md) | `purejsimage/hdr` | Gain maps, PQ and HLG output | 695.7&nbsp;KiB | 263.5&nbsp;KiB |

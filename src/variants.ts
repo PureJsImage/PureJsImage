@@ -244,6 +244,9 @@ const planVariant = (
     let pixels = sourceFormat
     for (const stage of stages) {
       if (stage.type === 'resize') {
+        // Filtering at the same size would only clear the color of transparent pixels.
+        const { width, height, fit, colorSpace } = stage
+        if (width === w && height === h && fit === 'fill' && !colorSpace) continue
         const resize = createResizeTransform(
           w,
           h,

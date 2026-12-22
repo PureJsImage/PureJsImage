@@ -8,6 +8,7 @@ import { type GuideProgram, guideCommands, guidePrograms } from './package-guide
 // The guides name these files.
 const samples = {
   'galaxy.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
+  'photo.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
   'hela-z.gsf': 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf',
   'raman.wdf': 'tests/fixtures/scientific-containers/raman.wdf',
   'ct-phantom.dcm': 'docs-astro/public/demo-data/scientific/ct-phantom.dcm',

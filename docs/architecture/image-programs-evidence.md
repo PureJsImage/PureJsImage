@@ -86,15 +86,17 @@ turns and time.
 | 0.28.0, told | 12, 12 | 11 | 0 | 1 | $0.456 | 22.2 | 12 of 12 |
 | This branch, told | 12, 12 | 11 | 0 | 1 | $0.313 | 17.5 | 12 of 12 |
 
-- With the package, agents gave a right answer in 97% of attempts. Without it, 80%. The difference
-  comes from formats that common tools cannot open: HEIC, JPEG XL, JPEG 2000 and old formats. On the
-  science tasks and on requests that should be refused, both groups did the same.
+- With 0.28.0, agents gave a right answer in 97% of attempts. Without the package, 80%. This is a
+  result of 0.28.0 and not of this branch, which ran only 25 of the tasks. The difference comes from
+  formats that common tools cannot open: HEIC, JPEG XL, JPEG 2000 and old formats. On the science
+  tasks and on requests that should be refused, both groups did the same.
 - Agents that were told about it reached the same answers for 31% less with this branch than with
   0.28.0. It cost less in 10 of 12 tasks and was faster in 6. The median time was 95 s against 121 s.
 - Agents that were not told did no better with this branch than with 0.28.0: 22 of 25 tasks against
   23.5. They used it more often, 68% against 59% of attempts on the same tasks.
 - Being told about 0.28.0 made these tasks dearer, $0.456 against $0.316. Its README has 121 KB. The
-  README is now 15 KB, and `AGENTS.md` has 2.5 KB.
+  installed `AGENTS.md` has 2.5 KB. The README had 15 KB during these runs. It has about 45 KB now,
+  because it got its tables back afterwards. No run used the README as it is now.
 - Three answers were wrong. In the volume task, one agent with each version imported internal Zarr
   files and took big-endian numbers for little-endian ones. The third agent decoded a gain map
   without our code.

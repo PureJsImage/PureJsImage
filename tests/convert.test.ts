@@ -408,6 +408,40 @@ describe('convert outputs', () => {
     )
   })
 
+  it('keeps more than 8 bits in a PNG next to outputs that cannot hold them', async () => {
+    const deep = 'benchmark/corpus/files/avif/coded-lossless-12bpc-yuv420-32x24.avif'
+    const recipes = {
+      original: { format: 'png' },
+      half: { format: 'png', width: 16 },
+      thumbnail: { format: 'jpeg', width: 10 },
+      small: { format: 'webp', width: 20 },
+    } as const satisfies Record<string, ConvertRecipe>
+    const many = await convertMany(deep, recipes)
+    for (const name of ['original', 'half', 'thumbnail', 'small'] as const) {
+      expect(many[name]).toEqual(await convert(deep, recipes[name]))
+      // The saved recipe gives the same file again.
+      expect((await convert(deep, many[name].recipe)).bytes).toEqual(many[name].bytes)
+    }
+    for (const { bytes, changes } of [many.original, many.half]) {
+      // Byte 24 of a PNG is its bit depth.
+      expect(bytes[24]).toBe(16)
+      expect(changes.map(({ code }) => code)).not.toContain('PRECISION_REDUCED')
+    }
+  })
+
+  it('keeps the color of transparent pixels in an output of the same size', async () => {
+    const file = 'benchmark/corpus/files/webp-lossless-tux-386x395.webp'
+    const pixels = async (bytes: Uint8Array) =>
+      (await (await images.open(bytes)).toRaw({ format: 'rgba8' })).data
+    const alone = await convert(file, { format: 'png' })
+    const { full } = await convertMany(file, {
+      full: { format: 'png' },
+      small: { format: 'jpeg', width: 40 },
+    })
+    expect(await pixels(full.bytes)).toEqual(await pixels(alone.bytes))
+    expect(full.exact).toBe(true)
+  })
+
   it('writes to a sink, and aborts it once when it fails', async () => {
     const calls: string[] = []
     const chunks: Uint8Array[] = []

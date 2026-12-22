@@ -109,11 +109,13 @@ All notable changes to PureJsImage are documented in this file.
   old version do not match these datasets. Code that passes `readerVersion` for them needs the new
   number.
 - The README is now tables, charts and lists of links: formats, codec support, speed and memory,
-  components with their sizes, guides, references and citation. Its code examples are now pages in
-  [docs](docs/README.md). `package.json` is shorter, with the import paths of 0.28.0.
+  components with their sizes, guides, references and citation. It has one short code example. The
+  others are now pages in [docs](docs/README.md). `package.json` is shorter, with the import paths of 0.28.0.
 
 ### Fixed
 
+- `variants()` with `fit: 'fill'` at the size of the picture keeps the color of fully transparent
+  pixels. It set them to black.
 - Decode color JPEG files as bright as libjpeg-turbo does. Red, green and blue came out
   about a third of a level too dark on average, on the scale of 0 to 255. For example,
   200, 100, 50 decoded as 199, 99, 49. Some flat dark areas were one level too dark in

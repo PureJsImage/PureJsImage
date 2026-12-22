@@ -149,6 +149,13 @@ async function planPhoto(
   }
 }
 
+/** Only a PNG takes more than 8 bits. These decoders give them when no other format is asked for. */
+const keepsDepth = ({ file: { codec, metadata }, animated }: Plan, format: PictureFormat) =>
+  format === 'png' &&
+  !animated &&
+  storedBits(metadata) > 8 &&
+  ['avif', 'jp2', 'jpegxl'].includes(codec.format)
+
 /** The picture as displayed: the region cut out and turned upright. */
 async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: PhotoJob) {
   const { file, recipe, frame, frames, animated, geometry, hasAlpha, signal } = plan
@@ -159,12 +166,7 @@ async function openPicture(plan: Plan, formats: readonly PictureFormat[], job: P
   )
   const library: Library = createImageLibraryForPlatform([codec, ...outputs], job.platform)
   const jpegXl = codec.format === 'jpegxl'
-  // Only a PNG takes more than 8 bits. These decoders give them when no bytes are asked for.
-  const deep =
-    !animated &&
-    formats.every((format) => format === 'png') &&
-    storedBits(metadata) > 8 &&
-    ['avif', 'jp2', 'jpegxl'].includes(codec.format)
+  const deep = formats.every((format) => keepsDepth(plan, format))
   let image: Picture = await library.open(source, {
     limits: imageLimits(limits, codec.format),
     colorOutput: deep && !jpegXl ? 'preserve' : 'srgb',
@@ -419,7 +421,7 @@ export async function convertPhoto(
   return written.bytes ? { ...result, bytes: written.bytes } : result
 }
 
-/** Several outputs. The plain ones share one decode. */
+/** Several outputs. The plain ones share one decode, or two when some keep more than 8 bits. */
 export async function convertPhotos(
   file: PhotoFile,
   recipes: Readonly<Record<string, ConvertRecipe>>,
@@ -446,13 +448,15 @@ export async function convertPhotos(
     )
       shared.push({ name, plan, encoding: encodingFor(format, recipe), format })
   }
-  const [first] = shared
-  if (first && shared.length > 1) {
+  for (const deep of [true, false]) {
+    const group = shared.filter(({ plan, format }) => keepsDepth(plan, format) === deep)
+    const [first] = group
+    if (!first || group.length === 1) continue
     const { variants } = await import('../variants.ts')
     const seen = new Map<string, SeenRows>()
-    const image = await openPicture(first.plan, [...new Set(shared.map((s) => s.format))], job)
+    const image = await openPicture(first.plan, [...new Set(group.map((s) => s.format))], job)
     const requests: Record<string, ImageVariant> = {}
-    for (const { name, plan, encoding, format } of shared) {
+    for (const { name, plan, encoding, format } of group) {
       const { width, height } = plan.size
       requests[name] = {
         ...(plan.size.resize ?? { width, height, fit: 'fill' }),
@@ -468,7 +472,7 @@ export async function convertPhotos(
       },
     })
     const metadata = await held(first.plan)
-    for (const { name, plan, encoding } of shared) {
+    for (const { name, plan, encoding } of group) {
       const data = files[name]
       const rows = seen.get(name)
       if (!data) throw invalidInput('An output is missing')

@@ -1040,7 +1040,7 @@ An agent meets the package in this order, so each layer has a budget:
 | `AGENTS.md` and an identical `CLAUDE.md` in the package | The formats by name, one import, three examples, the commands, three checks | 2.5 KB |
 | `docs/index.md` | One line per block, option and format, made for `grep` | 8 KB |
 | `docs/convert.md`, `docs/blocks.md`, `docs/inspect.md` | One complete program first, then options | 10 KB each |
-| README | For people: tables of formats, capabilities, speed and components, two charts, lists of links, references and citation. No code examples. The maintainer asked for this on 2026-12-22 after seeing a 15 KB version with four examples. The section for agents is a short text to paste into an agent, with a link to a Markdown guide for each kind of image | 45 KB, from 123 KB |
+| README | For people: tables of formats, capabilities, speed and components, two charts, lists of links, references and citation. One code example, which converts a photo, and the results of the agent test. The maintainer asked for tables on 2026-12-22 after seeing a 15 KB version with four examples, and for the example and the test results after a review. The section for agents is a short text to paste into an agent, with a link to a Markdown guide for each kind of image | 45 KB, from 123 KB |
 | `llms.txt` on the website | Links in the same order | 8 KB, from 122 KB |
 
 Every example in these files runs in CI from the packed tarball. The files describe the library and
@@ -1415,7 +1415,8 @@ A box is ticked when the "Done when" checks of that milestone pass on the branch
 - [x] M2: convert. All 451 corpus files that hold a picture convert, in at most 13.5 s and 278 MiB.
   See the [last run](image-programs-evidence.md#independent-audits). The
   [agent test](image-programs-evidence.md#agent-test-with-40-tasks) meets the stop rule: 97% right
-  answers against 80%. The third group ran 25 of the 40 tasks, once.
+  answers with 0.28.0 against 80% with common tools. This branch ran 25 of the 40 tasks, once, and
+  got 22 right.
 - [x] M3: blocks that give right answers
 - [ ] M4: any size, live. The [fling check](#counting-work-during-a-fling) still exceeds 10%. All other checks pass.
 - [ ] M5: one website app. [Desktop checks passed](image-programs-evidence.md#website-checks). No real phone was measured.

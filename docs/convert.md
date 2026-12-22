@@ -145,8 +145,8 @@ original byte limit. Program output may differ in size.
 
 ## Several files from one photo
 
-`convertMany` decodes the photo once. `explainConvert` tells the size, the losses and the memory
-of one recipe without decoding pixels.
+`convertMany` decodes the photo once, or twice when a PNG keeps more than 8 bits.
+`explainConvert` tells the size, losses and memory of one recipe without decoding pixels.
 
 ```js
 import { convertMany } from 'purejsimage'

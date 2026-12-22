@@ -132,9 +132,11 @@ describe('packed guides', () => {
     }
   })
 
-  it('keep code examples out of the README, which links to them', () => {
+  it('keep one short example in the README, which links to the others', () => {
     const readme = text['README.md'] ?? ''
-    expect(guidePrograms('README.md', readme)).toEqual([])
+    const programs = guidePrograms('README.md', readme)
+    expect(programs).toHaveLength(1)
+    expect(programs[0]?.code).toContain("import { convert } from 'purejsimage'")
     for (const guide of ['convert', 'inspect', 'blocks', 'index'])
       expect(readme).toContain(`](docs/${guide}.md)`)
   })

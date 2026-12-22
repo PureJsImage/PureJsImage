@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.28.0",
-    "unpackedPackageBytes": 20764835,
+    "unpackedPackageBytes": 20767106,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1557,13 +1557,13 @@
         "packageExports": ["purejsimage/variants"],
         "sourceEntries": ["./src/variants.ts"]
       },
-      "gzipBytes": 26597,
+      "gzipBytes": 26648,
       "id": "variants",
       "implementation": "package-core",
-      "minifiedJsBytes": 73352,
+      "minifiedJsBytes": 73436,
       "name": "Multiple image outputs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 23439
+      "brotliBytes": 23480
     },
     {
       "category": "purejsimage-entry",
@@ -1713,7 +1713,7 @@
       "minifiedJsBytes": 9226,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3657
+      "brotliBytes": 3660
     },
     {
       "category": "purejsimage-entry",

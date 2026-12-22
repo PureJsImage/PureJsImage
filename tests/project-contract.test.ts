@@ -301,7 +301,7 @@ describe('package contract', () => {
     expect(section).toContain(`\`\`\`ts\n${gsfHeights}\n\`\`\``)
     expect(section).toContain(`\`\`\`text\n${gsfHeightsOutput}\n\`\`\``)
     expect(readFileSync('docs/inspect.md', 'utf8')).toContain("'nm') // 7.81 nm")
-    // The README has no code. People scan formats, speed and sizes first, then follow a link.
+    // The README has one short example. People scan formats, speed and sizes, then follow a link.
     const headings = [
       '## Start here',
       '## Supported formats',
