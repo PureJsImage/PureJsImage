@@ -134,7 +134,8 @@ test('the page in the convert guide works from a CDN', async ({ page }) => {
     await page.goto(cdn.page)
     await expect.poll(() => cdn.requests.length).toBeGreaterThan(1)
     await page.waitForFunction(() => document.querySelector('input')?.onchange != null)
-    await page.locator('input').setInputFiles(photoPath)
+    // convert never enlarges, so this photo must be wider than the 480 pixels in the guide.
+    await page.locator('input').setInputFiles('docs-astro/public/assets/readme/hubble-galaxy.jpg')
     await expect(page.locator('img')).toHaveJSProperty('naturalWidth', 480)
   } finally {
     cdn.close()
