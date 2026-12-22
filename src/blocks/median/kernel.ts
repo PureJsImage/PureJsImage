@@ -247,7 +247,7 @@ function addRow(
 }
 
 /**
- * A median that costs the same for every radius. Each column keeps counts of its samples in 16, 256
+ * A median whose cost hardly depends on the radius. Each column keeps counts of its samples in 16, 256
  * and 4096 bins. Whole numbers with a small range have a bin for each value. Other samples are
  * sorted once for the whole rectangle, and the last few of a bin are compared by their position.
  */
