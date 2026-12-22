@@ -1,0 +1,31 @@
+.github/workflows/ci.yml
+  s_a1afa9a192687a::t_c48cf687fa2176 56,323-328
+scripts/ci-scope.ts
+  s_a1afa9a192687a::t_c48cf687fa2176 29,33-36,163,171,184-186,437-439
+tests/ci-scope.test.ts
+  s_a1afa9a192687a::t_c48cf687fa2176 8,228,242-249,260
+tests/blocks.test.ts
+  s_a1afa9a192687a::t_414b2bb0a2cdc8 455,477
+tests/conversions-all.test.ts
+  s_a1afa9a192687a::t_9a7f03abc7ac94 1-5,9,12
+tests/conversions.test.ts
+  s_a1afa9a192687a::t_3b6156373e9192 3-7,13
+tests/support/programs/conversion-tests.ts
+  s_a1afa9a192687a::t_264d93d6634997 10-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "573556e2e3af60890498ac7eb9dabcac046f6417",
+  "prompts": {},
+  "sessions": {
+    "s_a1afa9a192687a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9ca4-7151-b84f-8b7d1b63239c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
