@@ -1,0 +1,47 @@
+scripts/program-checks/combine.py
+  s_2e5ebeda0985de::t_faf14b91eaf92a 15-16,18-19,46-53,96-120,139-145
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_67b7d4e6f32f53 23,29,48-49
+src/blocks/match/block.ts
+  s_2e5ebeda0985de::t_4d6860f824aaf7 1-17
+src/blocks/match/kernel.ts
+  s_2e5ebeda0985de::t_791a62968e4cf7 1-279
+src/blocks/outline/kernel.ts
+  s_2e5ebeda0985de::t_9c9398993783c6 76-89
+src/blocks/project/block.ts
+  s_2e5ebeda0985de::t_fde772bd5afebf 1-17
+src/blocks/project/kernel.ts
+  s_2e5ebeda0985de::t_2282376208f5ac 1-205
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_f0a0fd18af3dd4 14
+src/blocks/shared/align.ts
+  s_2e5ebeda0985de::t_ec86f930d98fa5 14-15,17-19,50,52,54,56,61,66-67
+tests/blocks-second-image.test.ts
+  s_2e5ebeda0985de::t_8d70a844a28f77 4,8,23-48,131-132,176-340
+tests/fixtures/program-checks/planes.check.json
+  s_2e5ebeda0985de::t_e6dcd5ec3545b0 1-126
+tests/fixtures/program-checks/second-grid.check.json
+  s_2e5ebeda0985de::t_c68323610dc47b 1-178
+tests/image-engine.test.ts
+  s_2e5ebeda0985de::t_6a5f7d4cf5db31 142-144
+tests/support/programs/programs-engine.ts
+  s_2e5ebeda0985de::t_6774dd2d7a3bc6 90-91
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_e1a93311d69e05 201-202,418
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d60f368705e2601056292417083fac09acb8fcd8",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
