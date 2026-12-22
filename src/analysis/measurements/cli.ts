@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { cliMessage, inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
 import { inspectionLimits } from '../../inspect/limits.ts'
+import { measurementBuild } from './build-id.generated.ts'
 import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
 import { resolveMeasurementLimits, savedLimits } from './source.ts'
@@ -106,7 +107,9 @@ function help(action?: keyof typeof usage) {
     schemaVersion: 1,
     commands: entries.flatMap((entry) => entry.commands),
     examples: entries.flatMap((entry) => entry.examples),
-    result: action ? usage[action].result : 'Use purejsimage COMMAND --help for details.',
+    result: action
+      ? usage[action].result
+      : 'Use purejsimage COMMAND --help for details and purejsimage --version for the version.',
     inputs:
       'Inspect, preview and extract accept HTTP and HTTPS URLs with byte range support. Download companion files and their primary file together for local inspection.',
     readers:
@@ -124,6 +127,7 @@ function help(action?: keyof typeof usage) {
 const string = { type: 'string' } as const
 const flags = {
   help: { type: 'boolean', short: 'h' },
+  version: { type: 'boolean', short: 'v' },
   registered: { type: 'boolean' },
   spc: string,
   ipr: string,
@@ -171,6 +175,7 @@ async function command(args: string[], signal: AbortSignal) {
     )
   }
   const { values, positionals, tokens } = argumentsFor(args)
+  if (values.version && args.length === 1) return measurementBuild.packageVersion
   if (values.help && args.length === 1) return help()
   const [action] = positionals
   if (
@@ -305,15 +310,19 @@ process.once('SIGTERM', stop)
 try {
   const result = await command(process.argv.slice(2), cancellation.signal)
   const json =
-    'commands' in result
-      ? JSON.stringify(result, null, 2)
-      : 'entries' in result
-        ? JSON.stringify(result)
-        : measurementJson(result)
+    typeof result === 'string'
+      ? result
+      : 'commands' in result
+        ? JSON.stringify(result, null, 2)
+        : 'entries' in result
+          ? JSON.stringify(result)
+          : measurementJson(result)
   process.stdout.write(`${json}\n`)
-  if ('verified' in result && result.verified === false) process.exitCode = 1
-  // A registered measurement may successfully report MISSING_ALIGNMENT.
-  if ('status' in result && 'code' in result && result.status !== 'open') process.exitCode = 2
+  if (typeof result !== 'string') {
+    if ('verified' in result && result.verified === false) process.exitCode = 1
+    // A registered measurement may successfully report MISSING_ALIGNMENT.
+    if ('status' in result && 'code' in result && result.status !== 'open') process.exitCode = 2
+  }
 } catch (error) {
   const aborted = cancellation.signal.aborted
   const code = aborted ? 'ABORTED' : error instanceof ImageError ? error.code : 'IO_ERROR'

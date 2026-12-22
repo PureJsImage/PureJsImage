@@ -374,10 +374,17 @@ describe('select, preview and extract', () => {
         { id: 'y', start: 1 },
         { id: 'x', start: 0 },
       ],
-      dtype: '>f4',
+      dtype: '<f4',
     })
     const view = new DataView(npy.buffer, npy.byteOffset + npy.length - 12)
-    expect([view.getFloat32(0), view.getFloat32(4), view.getFloat32(8)]).toEqual([8, Number.NaN, 8])
+    expect([0, 4, 8].map((offset) => view.getFloat32(offset, true))).toEqual([8, Number.NaN, 8])
+    const region = { x: 0, y: 1, width: 3, height: 1 }
+    const misspelled = Object.assign({ region }, { chanel: 1 })
+    await expect(extract(surface, misspelled)).rejects.toThrow(
+      'Unknown extract option "chanel". Use at, axes, channel',
+    )
+    const output = Object.assign({ region }, { output: 'a.npy' })
+    await expect(extract(surface, output)).rejects.toThrow('extract returns the file as "npy"')
   })
 
   it('asks before picking a band, returns the native coordinate and maps the sheet', async () => {
