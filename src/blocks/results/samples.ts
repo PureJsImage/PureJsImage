@@ -6,7 +6,8 @@ import type { Change } from '../../programs/types.ts'
 import type { SampleWriter, WrittenImage } from '../../programs/writer.ts'
 import { type ImageSink, Uint8ArraySink } from '../../sink.ts'
 import { createSampleWriter } from '../../writers/index.ts'
-import { onlyDown, reversed } from '../shared/north-up.ts'
+import { onlyDown } from '../shared/north-up.ts'
+import { northFirst } from '../shared/turn.ts'
 import { type Context, given, imageBytes, ownValue, type Step } from '../step.ts'
 import { northMessage, pixelSize } from './changes.ts'
 import type { WrittenFile } from './file.ts'
@@ -72,7 +73,7 @@ export async function samplesOf(
   { runtime }: PreviewPlatform,
 ): Promise<EngineValue<WrittenFile>> {
   const turned = input.southFirst === true && format !== 'npy' && !onlyDown(input.image)
-  const step = turned ? reversed(context, input) : input
+  const step = turned ? northFirst(context, input) : input
   const { image, map } = step
   const { width, height, channels, type, kind, place, missing } = image
   const written: WrittenImage = {

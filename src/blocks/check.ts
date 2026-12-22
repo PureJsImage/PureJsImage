@@ -19,6 +19,7 @@ import { component } from './component/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { expect } from './expect/block.ts'
 import { fillHoles } from './fillHoles/block.ts'
+import { flip } from './flip/block.ts'
 import { gray } from './gray/block.ts'
 import { keep } from './keep/block.ts'
 import { mask } from './mask/block.ts'
@@ -43,6 +44,7 @@ export const builtIn = {
   region,
   component,
   resize,
+  flip,
   gray,
   blur,
   median,

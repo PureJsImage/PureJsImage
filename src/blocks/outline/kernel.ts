@@ -74,9 +74,19 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   if (!named) throw invalidInput(`There is no earlier image named "${String(values.on)}".`)
   const picture = under(context, objects, named)
   if (!picture) {
-    if (layout.scaleX !== named.layout.scaleX || layout.scaleY !== named.layout.scaleY)
+    const same = (scale: 'scaleX' | 'scaleY') =>
+      Math.abs(layout[scale]) === Math.abs(named.layout[scale])
+    if (!same('scaleX') || !same('scaleY'))
       throw invalidInput(
         `"${String(values.on)}" has another size than the objects. Name the step that resizes, and set "on" to that name.`,
+      )
+    if (
+      layout.scaleX !== named.layout.scaleX ||
+      layout.scaleY !== named.layout.scaleY ||
+      layout.swapped !== named.layout.swapped
+    )
+      throw invalidInput(
+        `"${String(values.on)}" is turned in another way than the objects. Set "on" to the name of the step that uses flip or rotate.`,
       )
     if (
       !Number.isInteger(layout.x - named.layout.x) ||

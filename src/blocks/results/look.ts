@@ -12,7 +12,16 @@ import { settingsOf } from '../report.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { painter, shownChannels } from '../shared/paint.ts'
 import { count, short } from '../shared/words.ts'
-import { type Context, cut, given, ownValue, type Step, sourceArea, wholeArea } from '../step.ts'
+import {
+  type Context,
+  cut,
+  given,
+  ownValue,
+  type Step,
+  sourceArea,
+  stepPoint,
+  wholeArea,
+} from '../step.ts'
 import { Table } from '../table.ts'
 import { Canvas, type Colors } from './canvas.ts'
 import { type LookPanel, largestSide } from './look-options.ts'
@@ -151,10 +160,10 @@ function writeRows(
   const across = values('centroidX')
   const down = values('centroidY')
   const areas = values('area')
-  const x = (row: number) =>
-    ((across[row] ?? 0) / layout.scaleX - layout.x) * (area.width / image.width)
+  const point = (row: number) => stepPoint(layout, across[row] ?? 0, down[row] ?? 0)
+  const x = (row: number) => point(row)[0] * (area.width / image.width)
   const y = (row: number) => {
-    const from = ((down[row] ?? 0) / layout.scaleY - layout.y) * (area.height / image.height)
+    const from = point(row)[1] * (area.height / image.height)
     return southFirst ? area.height - from : from
   }
   const inside = (row: number) => {
