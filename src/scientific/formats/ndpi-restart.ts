@@ -49,7 +49,7 @@ const bandBytes = 1048576
 /** Complete rows with so few encoded bytes are read at once, even for one tile. */
 const smallStripBytes = 262144
 /** The same when a sixteenth of the row was asked for, as in a pass over the whole image. */
-const stripBytes = 4194304
+const stripBytes = 8388608
 const tableWords = 65536
 const parallelReads = 8
 
