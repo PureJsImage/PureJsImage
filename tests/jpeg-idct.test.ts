@@ -1,8 +1,12 @@
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
+import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { decodeJpegCoefficientImage } from '../src/codecs/jpeg-baseline.ts'
+import { defaultImageLimits } from '../src/limits.ts'
+import { MemorySource } from '../src/source.ts'
 
-// Evaluate the two cosine sums independently, preserving frequency order.
-// The full-resolution path must round the same way even at half-byte ties.
+// Evaluate the two cosine sums independently. The small extra term covers the
+// binary64 error, so that every exact half rounds up as in libjpeg.
 function referenceBlock(coefficients: Int16Array, table: Int32Array) {
   const basis = (k: number, x: number) =>
     0.5 * (k === 0 ? Math.SQRT1_2 : 1) * Math.cos(((2 * x + 1) * k * Math.PI) / 16)
@@ -18,7 +22,7 @@ function referenceBlock(coefficients: Int16Array, table: Int32Array) {
         }
         value += sum * basis(v, y)
       }
-      pixels[8 * y + x] = Math.max(0, Math.min(255, Math.floor(value + 128 + 0.5)))
+      pixels[8 * y + x] = Math.max(0, Math.min(255, Math.floor(value + 128.5 + 1e-9)))
     }
   }
   return pixels
@@ -34,7 +38,7 @@ it('matches full JPEG reconstruction at every frequency, including ties and satu
     const block = coefficients.subarray(64 * i, 64 * (i + 1))
     if (i < 64) block[i] = i % 2 ? -383 : 383
     else if (i === 64) {
-      // The (4,4) basis lands on opposite sides of a half tie in binary64.
+      // Every bright sample is exactly 128.5. In binary64 some sums land just below it.
       block[0] = -1019
       block[36] = -1023
     } else if (i === 65) {
@@ -76,3 +80,28 @@ it('matches full JPEG reconstruction at every frequency, including ties and satu
   }
   expect(actual).toEqual(expected)
 })
+
+it.each([80, 90])(
+  'rounds half levels in flat blocks up like libjpeg at quality %i',
+  async (quality) => {
+    // One block for every gray level. Every other column is one level brighter, so the
+    // average is a half and only the first coefficient survives quantization.
+    const gray = Uint8Array.from(
+      { length: 128 * 128 },
+      (_, i) => Math.min(254, (i >> 10) * 16 + ((i & 127) >> 3)) + (i & 1),
+    )
+    const input = await sharp(gray, { raw: { width: 128, height: 128, channels: 1 } })
+      .jpeg({ quality })
+      .toBuffer()
+    const { data: expected, info } = await sharp(input).raw().toBuffer({ resolveWithObject: true })
+    const decoder = await jpegCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+    if (!decoder) throw new Error('JPEG decoder is unavailable')
+    const actual = new Uint8Array(expected.length)
+    for await (const block of decoder.decode()) {
+      expect(block.stride).toBe(128 * info.channels)
+      actual.set(block.data.subarray(0, block.height * block.stride), block.y * block.stride)
+      block.release?.()
+    }
+    expect(Buffer.compare(actual, expected)).toBe(0)
+  },
+)

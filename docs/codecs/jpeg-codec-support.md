@@ -55,6 +55,8 @@ supported until its output is independently validated.
   `tiff:Orientation` from one standard UTF-8 XMP APP1 packet.
 - [x] Four-component CMYK JPEG decode with an explicit Adobe transform marker
 - [x] Adobe YCCK JPEG decode and Adobe color-transform detection
+- [x] Interpolation of subsampled components in RGB, CMYK and YCCK images, checked
+  against libjpeg-turbo for 4:2:0 and 4:2:2
 - [x] Three-component JPEGs explicitly encoded as RGB rather than YCbCr
 - [x] Ordered multi-segment ICC profile assembly and color-managed conversion
   to sRGB for RGB matrix/TRC and ICC v4 `mAB` LUT `A2B0` profiles plus CMYK
@@ -82,7 +84,7 @@ supported until its output is independently validated.
   self-contained Android-style Ultra HDR gain-map JPEG fixtures without
   misreading their appended secondary images
 - [x] Header-only MPF image-count inspection; the pinned Apple gain-map fixture
-  reports its two constituent images
+  reports one frame and one auxiliary image, because only the primary can be opened
 - [x] Explicit `purejsimage/hdr` Ultra HDR XMP and ISO 21496-1:2025 gain-map
   discovery, exact metadata normalization, caller-selected linear HDR
   reconstruction, extraction, paired transforms, and compound JPEG output

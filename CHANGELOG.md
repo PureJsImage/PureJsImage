@@ -59,6 +59,21 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Decode color JPEG files as bright as libjpeg-turbo does. Red, green and blue came out
+  about a third of a level too dark on average, on the scale of 0 to 255. For example,
+  200, 100, 50 decoded as 199, 99, 49. Some flat dark areas were one level too dark in
+  gray files too. The JavaScript and WASM decoders both change, and so do JPEG tiles in
+  TIFF, NDPI, Philips, MIRAX and DICOM files. Most samples stay the same or gain one level.
+  Saved pixel hashes of decoded JPEG files will differ, and a thumbnail made from a JPEG
+  can change by a few bytes. CMYK files stored as YCCK were about a third of a level too
+  bright and now match as well.
+- Interpolate half-size color channels in RGB, CMYK and YCCK JPEG files, as YCbCr files
+  already did. Each stored sample was repeated over a 2 by 2 square, so sharp edges could be
+  wrong by up to 111 levels in one channel.
+- Report one frame for a JPEG that holds a second picture, such as an Ultra HDR photo.
+  `metadata()` said 2 frames, but `Image.open()` can only read the first one. The number of
+  extra pictures is now in `auxiliaryImages`. Code that compared `frames` with 1 to find
+  these files should read the new field.
 - `inspect` and its command follow symbolic links in the path that you name, for input files,
   output folders and scans. On macOS, `/tmp` is a link. Companion files that are links are still
   refused, and the message says so. A path that does not exist gives "There is no file at ...".
