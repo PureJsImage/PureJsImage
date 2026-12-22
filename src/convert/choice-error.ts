@@ -7,9 +7,13 @@ type ChoiceCode = Extract<ImageErrorCode, `CHOOSE_${string}`>
 export type Choice =
   | {
       readonly dataset: number
+      /** The name that the file gives it. */
+      readonly name?: string
       readonly size?: readonly [width: number, height: number]
       /** The length of each axis that needs an index. */
       readonly axes: Readonly<Record<string, number>>
+      /** What one value is measured in. */
+      readonly unit?: string
     }
   | { readonly axes: readonly [string, string]; readonly size: readonly [number, number] }
   | { readonly axis: string; readonly length: number }

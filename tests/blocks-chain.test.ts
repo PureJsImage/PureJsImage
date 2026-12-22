@@ -10,6 +10,7 @@ import {
   type Program,
   run,
 } from '../src/blocks/node.ts'
+import { ChoiceError, convert } from '../src/convert/node.ts'
 import type { ImageSource } from '../src/source.ts'
 import { npy, plane } from './support/blocks-run.ts'
 
@@ -323,6 +324,54 @@ describe('other names', () => {
 })
 
 describe('files with several images', () => {
+  // tests/fixtures/datasets/make.py writes these with netCDF4, h5py and tifffile.
+  it.each([
+    [
+      'product.nc',
+      'This file has 2 images. Set "dataset" to 0 (flags, 24 x 18) or 1 (temperature, 24 x 18, K). 2 other datasets hold one line or one value: x and y.',
+      [
+        { dataset: 0, name: 'flags', size: [24, 18], axes: {} },
+        { dataset: 1, name: 'temperature', size: [24, 18], axes: {}, unit: 'K' },
+      ],
+      // The measurement and not its flags: 0.5 x 74 + 200.
+      { dataset: 1, maximum: 237 },
+    ],
+    [
+      'volumes.h5',
+      'This file has 2 images. Set "dataset" to 0 (first/image, 24 x 18) or 1 (second/image, 10 x 9). Another dataset holds one line or one value: wavelength.',
+      [
+        { dataset: 0, name: 'first/image', size: [24, 18], axes: { axis0: 5 } },
+        { dataset: 1, name: 'second/image', size: [10, 9], axes: {} },
+      ],
+      { dataset: 0, maximum: 74 },
+    ],
+    [
+      'sizes.tif',
+      'This file has 2 images. Set "dataset" to 0 (TIFF image series 1, 24 x 18) or 1 (TIFF image series 2, 10 x 9).',
+      [
+        { dataset: 0, name: 'TIFF image series 1', size: [24, 18], axes: {} },
+        { dataset: 1, name: 'TIFF image series 2', size: [10, 9], axes: {} },
+      ],
+      { dataset: 0, maximum: 74 },
+    ],
+  ])('names the images of %s and suggests one', async (name, message, choices, right) => {
+    const file = `tests/fixtures/datasets/${name}`
+    const chain = openImage(file).statistics()
+    const error: unknown = await chain.table().catch((reason: unknown) => reason)
+    if (!(error instanceof OpenChoiceError)) throw error
+    expect(error).toMatchObject({ code: 'CHOOSE_DATASET', message, choices })
+    expect(error.suggested).toMatchObject({ open: { dataset: right.dataset } })
+    expect((await run(file, error.suggested).table()).row(0).maximum).toBe(right.maximum)
+
+    const asked: unknown = await convert(file, { format: 'npy' }).catch((reason: unknown) => reason)
+    if (!(asked instanceof ChoiceError) || !asked.suggested) throw asked
+    expect(asked).toMatchObject({ code: 'CHOOSE_DATASET', message, choices })
+    expect((await convert(file, asked.suggested)).recipe.dataset).toBe(right.dataset)
+
+    const second = openImage(file, error.suggested.open).mask({ with: openImage(file) })
+    await expect(second.pixels()).rejects.toThrow(message)
+  })
+
   it('suggests a program that runs', async () => {
     const stack = await readFile('tests/fixtures/program-checks/stack.tif')
     const image = openImage(stack, { name: 'stack.tif' })

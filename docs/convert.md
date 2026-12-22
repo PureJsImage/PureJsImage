@@ -28,7 +28,7 @@ other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) c
 | Field | Meaning |
 | --- | --- |
 | `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. The command takes it from the output name. |
-| `accept` | Instead of `format`: a list of formats that the receiver takes. |
+| `accept` | Instead of `format`: a list of formats the receiver takes. |
 | `width`, `height` | The largest size. The shape stays the same. |
 | `fit` | With both sides set: `inside` (default), `cover` cuts, `contain` pads, `fill` stretches. |
 | `maxPixels` | The largest number of pixels. |
@@ -56,10 +56,12 @@ const plane = { at: { shift: 0 }, format: 'png', palette: 'viridis' }
 console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 ```
 
-- `range`: the values that become black and white. The default is the 1st and 99th percentile.
+- `range`: the values of black and white. The default is the 1st and 99th percentile.
 - `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
 - `tiff` and `cog` keep the samples, the place on a map and the missing value. `cog` adds tiles and
   smaller copies for the web. `npy` keeps only the samples.
+- Numbers with a scale and an offset become the values that they mean. `stored: true` keeps them,
+  and `tiff` and `cog` then carry the rule.
 - Missing samples are black or `background`, and left out of averages.
 - Maps get north at the top, except in `npy`. `region` counts from the first row of the file.
 
@@ -116,20 +118,20 @@ AVIF in the list. An animation gives its first frame, unless `accept` has only o
 
 ## See what was lost
 
-`changes` has a `code` and a `message` for each loss. `report` holds the same facts as text.
+`changes` has a `code` and a `message` for each loss. `report` is the same as text.
 
 | Code | Meaning |
 | --- | --- |
-| `TURNED` | The file stores the picture on its side, or a map upside down. |
-| `METADATA_DROPPED` | The file held EXIF, a GPS position, a color profile or XMP. |
+| `TURNED` | The picture was stored on its side, or a map upside down. |
+| `METADATA_DROPPED` | EXIF, a GPS position, a color profile or XMP. |
 | `METADATA_NOT_CHECKED` | This format was not checked for them. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
-| `FRAMES_DROPPED` | The file has more frames than the output. |
+| `FRAMES_DROPPED` | The file has more frames. |
 | `VALUES_TO_COLORS` | Measured values became colors. |
 | `PRECISION_REDUCED` | The file has more bits for each sample. |
-| `LEVEL_USED` | Made from a smaller copy in the file. |
+| `LEVEL_USED` | Made from a smaller copy. |
 | `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more images or planes. |
-| `PICTURES_DROPPED` | The file has a gain map, second picture or more icon sizes. |
+| `PICTURES_DROPPED` | A gain map, second picture or more icon sizes. |
 | `UNITS_DROPPED` | Units or missing samples were left out. |
 | `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
 | `POSITION_DROPPED` | The file has a place on a map. |
@@ -137,8 +139,8 @@ AVIF in the list. An animation gives its first frame, unless `accept` has only o
 
 HEIC gives no `PICTURES_DROPPED`.
 
-`recipe` holds every setting that was used. Run it on the same file, version and runtime to get the
-same picture again. A PNG can then differ by a few bytes, with the same pixels.
+`recipe` holds every setting that was used. The same file, version and runtime give the same
+pixels again, and the same bytes except in PNG.
 
 ## Several files from one photo
 
@@ -158,7 +160,7 @@ console.log(small.height, square.height) // 271 200
 ## When a file holds several images
 
 A slide gives its scan. Otherwise `convert` asks. The error has a `code` that starts with
-`CHOOSE_`, the `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.
+`CHOOSE_`, `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.
 For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
 
 ```js
@@ -175,7 +177,7 @@ The command prints the same facts. Its exit code is 2, or 1 for a failure. The c
 
 | Option | Use |
 | --- | --- |
-| `limits` | Refuse files that need too much memory: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The error code is `LIMIT_EXCEEDED`. |
+| `limits` | Refuse large files: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The error code is `LIMIT_EXCEEDED`. |
 | `signal` | An `AbortSignal` that stops the work. |
 | `sink` | Write there and return no `bytes`, such as `new FileSink('out.webp')` from `purejsimage`. With `accept` or a size limit, the finished file is in memory first. |
 | `codecs` | Extra codecs, such as HEIC. |

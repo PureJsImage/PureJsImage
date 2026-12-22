@@ -39,6 +39,17 @@ with netcdf_file(here / "classic.nc", "w") as file:
         setattr(made, name, value)
     made[:] = numbers
 
+# Two more markers and a range of valid numbers. All three are stored numbers.
+with netCDF4.Dataset(here / "ranged.nc", "w") as file:
+    for name, (unit, values) in degrees.items():
+        file.createDimension(name, len(values))
+        file.createVariable(name, "f8", (name,))[:] = values
+        file[name].units = unit
+    made = file.createVariable("temperature", "i2", ("y", "x"), fill_value=-32768, zlib=True)
+    made.set_auto_maskandscale(False)
+    made.setncatts(packing | {"missing_value": np.array([-365, 120], np.int16), "valid_range": np.array([-500, 700], np.int16)})
+    made[:] = numbers
+
 # 32-bit numbers with the largest value that they have, and a negative scale.
 with netCDF4.Dataset(here / "wide.nc", "w") as file:
     file.createDimension("row", 2)
@@ -59,7 +70,7 @@ array = zarr.create_array(
     overwrite=True,
 )
 
-for name in ("packed", "classic"):
+for name in ("packed", "classic", "ranged"):
     with netCDF4.Dataset(here / f"{name}.nc") as file:
         values = np.ma.filled(file["temperature"][:].astype(np.float64), np.nan)
     np.save(here / f"{name}.npy", values.astype(np.float32))

@@ -57,8 +57,12 @@ console.log((await band.statistics().table()).row(0).mean) // 23.5
 `kind` says what the samples are when the file does not: `color`, `values`, `mask` or `labels`.
 Use `labels` for a file of object numbers or classes. Its objects need no threshold.
 
+Some files store numbers with a scale, an offset and a unit. Steps use the values, so
+`threshold({ above: 240 })` can mean 240 K. `stored: true` keeps the numbers. Samples that the file
+marks as missing or invalid are left out.
+
 When a file holds several images and none is chosen, the first result fails. The error lists them in
-`choices`, and `suggested` is a program that would run.
+`choices` with name, size and unit, and `suggested` is a program that runs.
 
 ## Blocks
 
