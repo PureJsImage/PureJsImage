@@ -44,6 +44,7 @@ export interface Raster {
 
 /** Half floats without `DataView.setFloat16`, which Node.js 22 does not have. Normal numbers only. */
 function half(value: number) {
+  if (Number.isNaN(value)) return 0x7e00
   if (!value) return 0
   const sign = value < 0 ? 0x8000 : 0
   const exponent = Math.floor(Math.log2(Math.abs(value)))
