@@ -2,6 +2,7 @@ import { combineAbortSignals, throwIfAborted } from '../../abort.ts'
 import { limitExceeded } from '../../errors.ts'
 import { type RasterBlock, rasterSampleBytes } from '../../raster.ts'
 import type { ZarrArrayMetadata, ZarrStore, ZarrStoreLimits } from '../../zarr/core.ts'
+import { readZarrPlane, zarrPlaneStorage } from '../../zarr/plane.ts'
 import {
   type NormalizedScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
@@ -14,7 +15,6 @@ import {
   type ScientificStoragePlane,
 } from '../dataset.ts'
 import { storageCounter } from '../plane-storage.ts'
-import { readZarrPlane, zarrPlaneStorage } from './zarr-plane.ts'
 
 export const createZarrRasterDataset = (
   store: ZarrStore,
