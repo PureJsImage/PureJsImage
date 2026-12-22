@@ -393,8 +393,8 @@ describe('blocks on the engine', () => {
     )
     expect(problem({ gaussian: { sigma: 1 } })).toContain('Use "blur"')
     expect(problem({ blur: { sigma: 1, radius: 3 } })).toContain('radius')
-    expect(problem({ threshold: { above: 1, below: 2 } })).toContain('exactly one')
-    expect(problem({ threshold: { above: 'mean' } })).toContain("a number or 'otsu'")
+    expect(problem({ threshold: {} })).toContain('Set above, below or both')
+    expect(problem({ threshold: { above: 'mean' } })).toContain("a number, 'otsu'")
     expect(problem({ threshold: { above: 1 } }, { outline: { on: 'smooth' } })).toContain(
       'Available images: source',
     )

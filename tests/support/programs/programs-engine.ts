@@ -11,12 +11,14 @@ import { inspectionInput } from '../../../src/inspect/source.ts'
 import { nodePlatform } from '../../../src/node-platform.ts'
 import type { Answer, Engine, Pixels } from './engine.ts'
 
-/** A number or a word is described as a number. The checks write the words themselves. */
+/** A rule or an object is described as a number. `special` in random.ts writes the others. */
 const plain = (field: Parameter): BlockParameter =>
-  'anyOf' in field ? { type: 'number', description: field.description ?? '' } : field
+  'anyOf' in field || field.type === 'object'
+    ? { type: 'number', description: field.description ?? '' }
+    : field
 
 function description([name, definition]: [string, BlockDefinition]): BlockDescription {
-  const { purpose, parameters, choose = [], optional = [], example, table } = definition
+  const { purpose, parameters, choose = [], some = [], optional = [], example, table } = definition
   const properties = Object.fromEntries(
     Object.entries(parameters).map(([key, field]) => [key, plain(field)]),
   )
@@ -31,11 +33,16 @@ function description([name, definition]: [string, BlockDefinition]): BlockDescri
       properties,
       required: Object.entries(properties)
         .filter(
-          ([key, field]) => field.default === undefined && ![...choose, ...optional].includes(key),
+          ([key, field]) =>
+            field.default === undefined && ![...choose, ...some, ...optional].includes(key),
         )
         .map(([key]) => key),
       additionalProperties: false,
       ...(choose.length ? { oneOf: choose.map((key) => ({ required: [key] })) } : {}),
+      // One of them, or all.
+      ...(some.length
+        ? { oneOf: [...some.map((key) => ({ required: [key] })), { required: some }] }
+        : {}),
     },
     example,
   }

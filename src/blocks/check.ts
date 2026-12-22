@@ -5,7 +5,7 @@ import {
   type OperationJsonObject,
   type OperationJsonValue,
 } from '../operations/descriptor.ts'
-import type { BlockDefinition, Parameter } from './block.ts'
+import type { BlockDefinition, NumbersParameter, Parameter } from './block.ts'
 import { blur } from './blur/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { gray } from './gray/block.ts'
@@ -29,32 +29,63 @@ export interface ProgramStep {
   readonly name?: string
 }
 
-function checkValue(key: string, field: Parameter, value: OperationJsonValue | undefined) {
+const example = ({ properties }: NumbersParameter) =>
+  `{ ${Object.keys(properties)[0]}: ${Object.values(properties)[0]?.enum?.[0] ?? 3} }`
+
+/** Say what is wrong with a value, or nothing. */
+function problem(field: Parameter, value: OperationJsonValue | undefined): string | undefined {
   if ('anyOf' in field) {
-    const [number, { enum: words }] = field.anyOf
-    if (typeof value === 'string' ? words.includes(value) : accepts(number, value)) return
-    throw invalidInput(
-      `Invalid "${key}". Set it to a number${words.map((word) => ` or '${word}'`).join('')}.`,
-    )
+    const [number, { enum: words }, rule] = field.anyOf
+    if (typeof value === 'string' && words.includes(value)) return
+    if (typeof value === 'number' && accepts(number, value)) return
+    if (isNumbers(value) && !problem(rule, value)) return
+    return `Set it to a number, ${words.map((word) => `'${word}'`).join(', ')} or ${example(rule)}.`
   }
-  if (!accepts(field, value))
-    throw invalidInput(
-      `${value === undefined ? 'Missing' : 'Invalid'} "${key}". Set it to ${expected(field)}.`,
-    )
+  if (field.type !== 'object')
+    return accepts(field, value) ? undefined : `Set it to ${expected(field)}.`
+  const { properties, required = [], minProperties } = field
+  const names = Object.keys(properties)
+  const text = `Set it to an object with ${names.join(minProperties ? ' or ' : ' and ')}, such as ${example(field)}.`
+  if (!isNumbers(value)) return text
+  const keys = Object.keys(value)
+  if (keys.some((key) => !names.includes(key)) || required.some((key) => !keys.includes(key)))
+    return text
+  if (minProperties && !keys.length) return text
+  for (const [key, number] of Object.entries(properties))
+    if (keys.includes(key) && !accepts(number, value[key]))
+      return `Set "${key}" to ${expected(number)}.`
+  return
+}
+
+const isNumbers = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function checkValue(
+  { refused }: BlockDefinition,
+  key: string,
+  field: Parameter,
+  value: OperationJsonValue | undefined,
+) {
+  const wrong = problem(field, value)
+  if (!wrong) return
+  const known = typeof value === 'string' && Object.hasOwn(refused ?? {}, value) && refused?.[value]
+  throw invalidInput(known || `${value === undefined ? 'Missing' : 'Invalid'} "${key}". ${wrong}`)
 }
 
 function resolve(definition: BlockDefinition, raw: OperationJsonObject) {
-  const { parameters, choose = [], optional = [] } = definition
+  const { parameters, choose = [], some = [], optional = [] } = definition
   checkKeys(raw, Object.keys(parameters), 'parameter')
   if (choose.length && choose.filter((key) => Object.hasOwn(raw, key)).length !== 1)
     throw invalidInput(`Set exactly one of ${choose.join(' or ')}.`)
+  if (some.length && !some.some((key) => Object.hasOwn(raw, key)))
+    throw invalidInput(`Set ${some.join(', ')} or both.`)
   const values: Record<string, OperationJsonValue> = { ...raw }
   for (const [key, field] of Object.entries(parameters)) {
     if (!Object.hasOwn(raw, key)) {
-      if (choose.includes(key) || optional.includes(key)) continue
+      if ([...choose, ...some, ...optional].includes(key)) continue
       if ('default' in field && field.default !== undefined) values[key] = field.default
     }
-    checkValue(key, field, values[key])
+    checkValue(definition, key, field, values[key])
   }
   return Object.freeze(values)
 }

@@ -366,15 +366,18 @@ async function quantile({ random, samples }: Draft, { component }: Json) {
   return values[Math.floor((0.02 + 0.96 * random()) * values.length)] ?? 0
 }
 
-const level = async (draft: Draft, values: Json) =>
-  draft.rules === 'programs' && draft.random() < 0.25 ? 'otsu' : quantile(draft, values)
+const level = async (draft: Draft, values: Json) => {
+  const { random, rules } = draft
+  if (rules !== 'programs' || random() < 0.6) return quantile(draft, values)
+  return pick(random, ['otsu', 'li', { deviations: whole(random, 0, 4) }])
+}
 
 /**
  * Values that a range cannot describe, by parameter name. A new block needs an entry here only
  * when its parameter has no range, no list, no default and no value in the example.
  */
 const special: Readonly<
-  Record<string, (draft: Draft, values: Json) => Promise<number | string | undefined>>
+  Record<string, (draft: Draft, values: Json) => Promise<Json[string] | undefined>>
 > = {
   async component({ random, file, samples }) {
     const { components } = await samples()
@@ -382,7 +385,13 @@ const special: Readonly<
     return whole(random, 0, components - 1)
   },
   above: level,
-  below: level,
+  // With two levels, everything between a number and the largest sample is marked.
+  below: async (draft, values) =>
+    values.above === undefined
+      ? level(draft, values)
+      : typeof values.above === 'number'
+        ? values.above + Math.abs(await quantile(draft, values)) + 1
+        : Number.MAX_VALUE,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
 }
 
