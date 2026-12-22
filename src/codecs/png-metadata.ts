@@ -16,6 +16,7 @@ import {
   createPngColorTransform,
   createPngGrayTransform,
   describesColorSpace,
+  isSrgbGamma,
   MAX_ICC_PROFILE_BYTES,
   ownRgbIccTransform,
   parseGrayIccAsRgbTransform,
@@ -459,10 +460,13 @@ export const parsePng = async (
   // H.273 value 2 means unspecified. A full-range cICP with unspecified primaries and transfer
   // signals nothing, so the other chunks apply; partly specified values keep their explicit checks.
   const signaledCicp = cicp && !(cicp[0] === 2 && cicp[1] === 2 && cicp[3] === 1) ? cicp : undefined
+  // 16-bit samples keep their gAMA value for PNG output.
+  const srgbGamma =
+    bitDepth < 16 && chromaticities === undefined && gamma !== undefined && isSrgbGamma(gamma)
   const colorSignal = effectivePngColorSignal(
     signaledCicp,
     iccProfile,
-    srgbIntent,
+    srgbIntent ?? (srgbGamma ? 0 : undefined),
     chromaticities,
     encodedGamma,
   )
@@ -476,7 +480,7 @@ export const parsePng = async (
     else if ((rawColorType === 0 || rawColorType === 4) && isGrayProfile(iccProfile))
       colorTransform = parseGrayIccAsRgbTransform(iccProfile)
     else colorTransform = ownRgbIccTransform(parseRgbIccTransform(iccProfile))
-  } else if (!foundSrgb && gamma !== undefined) {
+  } else if (!foundSrgb && !srgbGamma && gamma !== undefined) {
     if (rawColorType === 0 && !hasAlpha) {
       grayTransform = createPngGrayTransform(gamma)
     } else {

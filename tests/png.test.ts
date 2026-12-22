@@ -684,6 +684,57 @@ describe('PNG pixel pipeline', () => {
     expect(Array.from(srgbDecoded.data)).toEqual([128, 128, 128, 91])
   })
 
+  it.each([
+    ['8-bit gray', 8, 0],
+    ['16-bit gray', 16, 0],
+    ['8-bit palette', 8, 3],
+    ['8-bit RGB', 8, 2],
+    ['16-bit RGB', 16, 2],
+    ['8-bit gray with alpha', 8, 4],
+    ['16-bit RGBA', 16, 6],
+  ] as const)(
+    'gives %s samples the gAMA colors that Chrome and WebKit show',
+    async (_name, depth, colorType) => {
+      const levels = [0, 16, 64, 128, 200, 255]
+      const color = colorType === 0 || colorType === 4 ? 1 : 3
+      const alpha = colorType === 4 || colorType === 6
+      const pixels = levels.flatMap((level, index) =>
+        colorType === 3 ? [index] : [...new Array(color).fill(level), ...(alpha ? [255] : [])],
+      )
+      const row = Uint8Array.from([
+        0,
+        ...(depth === 16 ? pixels.flatMap((value) => [value, value]) : pixels),
+      ])
+      const palette = Uint8Array.from(levels.flatMap((level) => [level, level, level]))
+      const read = async (gamma: number, colorOutput?: 'preserve') => {
+        const input = specializedPng(
+          6,
+          1,
+          depth,
+          colorType,
+          row,
+          colorType === 3 ? palette : undefined,
+          [pngChunk('gAMA', pngGamma(gamma))],
+        )
+        const raw = await (await Image.open(input, colorOutput && { colorOutput })).toRaw()
+        const channels = raw.data.length / levels.length
+        const divisor = depth === 16 ? 257 : 1
+        const samples = levels.map((_, x) => Math.round((raw.data[x * channels] ?? -1) / divisor))
+        return { samples, transfer: raw.colorSemantics?.transfer.kind }
+      }
+      // Read back from a canvas in Chrome 159. A gAMA value near 1/2.2 means sRGB.
+      expect(await read(100_000)).toEqual({
+        samples: [0, 71, 137, 188, 229, 255],
+        transfer: 'srgb',
+      })
+      expect(await read(48_000)).toEqual({ samples: [0, 10, 67, 134, 204, 255], transfer: 'srgb' })
+      for (const gamma of [43_300, 45_455, 47_000])
+        expect(await read(gamma)).toEqual({ samples: levels, transfer: 'srgb' })
+      if (depth === 16)
+        expect(await read(100_000, 'preserve')).toEqual({ samples: levels, transfer: 'gamma' })
+    },
+  )
+
   it('allows rounding in cHRM and ignores coordinates that describe no color space', async () => {
     const gamma = pngChunk('gAMA', pngGamma(100_000))
     const open = (points: readonly number[], signal: readonly Buffer[] = [gamma]) => {

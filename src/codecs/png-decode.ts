@@ -19,6 +19,7 @@ import {
   createPngGrayTransform16,
   type DeepColorTransform,
   GrayColorManagedDecoder,
+  isSrgbGamma,
   parseGrayIccAsRgbTransform,
   parseGrayIccTransform16,
   parseRgbIccTransform16,
@@ -1022,12 +1023,14 @@ class PngDecoder implements ImageDecoder {
 }
 
 /**
- * 16-bit ICC profiles and cHRM plus gAMA convert to sRGB like 8-bit samples. 16-bit gAMA-only,
- * sRGB and cICP samples stay native unless the destination needs sRGB pixels.
+ * 16-bit ICC profiles and cHRM plus gAMA convert to sRGB like 8-bit samples. gAMA alone also
+ * converts for raw pixels. PNG output keeps the samples with their gAMA value. sRGB and cICP
+ * samples stay native unless the destination needs sRGB pixels.
  */
 const deepPngColorTransform = (
   description: PngDescription,
   srgb: boolean,
+  raw: boolean,
 ): DeepColorTransform | undefined => {
   const gray = grayOnly(description)
   const signal = description.colorSignal
@@ -1051,8 +1054,13 @@ const deepPngColorTransform = (
     }
   // A single curve suffices when no change of RGB primaries is required.
   let gamma: number | undefined
-  if (signal.kind === 'chromaticities' || (srgb && signal.kind === 'gamma'))
+  if (signal.kind === 'chromaticities' || ((srgb || raw) && signal.kind === 'gamma'))
     gamma = description.gamma
+  if (gamma !== undefined && signal.kind === 'gamma' && isSrgbGamma(gamma))
+    return {
+      kind: gray ? 'gray' : 'rgb',
+      table: Uint16Array.from({ length: 65_536 }, (_, value) => value),
+    }
   if (srgb && signal.kind === 'cicp' && signal.value[1] === 8) gamma = 1
   return gamma === undefined
     ? undefined
@@ -1067,14 +1075,15 @@ const pngColorRenderer = (
   const { outputFormat } = options
   const signal = description.colorSignal
   const keep = options.preserveIcc && description.iccProfile
-  if (keep && signal.kind === 'cicp' && outputFormat && outputFormat !== 'png')
+  const raw = outputFormat === 'raw'
+  if (keep && signal.kind === 'cicp' && outputFormat && outputFormat !== 'png' && !raw)
     throw unsupportedOperation(
       'Only PNG output can keep both PNG cICP and its fallback ICC profile',
     )
   if (keep || (options.displayWindow && grayOnly(description))) return
   const srgb = renderSrgb(options)
   if (description.bitDepth === 16) {
-    const deep = deepPngColorTransform(description, srgb)
+    const deep = deepPngColorTransform(description, srgb, raw && options.colorOutput !== 'preserve')
     return deep && ((decoder) => new ColorManagedDecoder16(decoder, deep))
   }
   let rgb = description.colorTransform
