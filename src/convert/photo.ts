@@ -635,7 +635,8 @@ async function fittingFile(plan: Plan): Promise<Uint8Array | undefined> {
     (codec.format === 'jpeg' && bitDepth > 8)
   )
     return
-  const bytes = (await readExactly(source, 0, source.size, signal)).slice()
+  // The result must not share memory with the input. `slice` of a Node.js Buffer does.
+  const bytes = Uint8Array.from(await readExactly(source, 0, source.size, signal))
   const limits = imageLimits(file.limits, codec.format)
   return (await mayHoldPosition(codec, bytes, limits)) ? undefined : bytes
 }
