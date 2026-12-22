@@ -90,6 +90,8 @@
   "module": "./dist/index.js",
   "browser": "./dist/browser.js",
   "types": "./dist/index.d.ts",
+  "unpkg": "./dist/cdn/index.js",
+  "jsdelivr": "./dist/cdn/index.js",
   "bin": {
     "purejsimage": "dist/analysis/measurements/cli.js"
   },
@@ -226,7 +228,7 @@
     "check": "npm run capabilities:check && npm run scientific:reader-catalog:check && npm run bench:geo:check && npm run comparison:check && npm run analysis:api:check && npm run size:check && npm run package-metrics:check && npm run documentation:check && npm run docs:build && npm run docs:examples && npm run typecheck && npm run package:types && npm run profile:example:check && npm run platform:example:check && npm run browser:check && npm run lint && npm run format:check && npm test",
     "check:full": "npm run check && npm run test:slow",
     "compare:release": "node scripts/compare-release.ts",
-    "build": "npm run measurement:build-id:check && node scripts/clean-dist.ts && tsc -p tsconfig.build.json && node scripts/copy-wasm-artifacts.ts && node scripts/prepare-cli.ts && node scripts/stage-package.ts",
+    "build": "npm run measurement:build-id:check && node scripts/clean-dist.ts && tsc -p tsconfig.build.json && node scripts/copy-wasm-artifacts.ts && node scripts/prepare-cli.ts && node scripts/build-cdn.ts && node scripts/stage-package.ts",
     "browser:check": "tsc -p tsconfig.browser.json && node scripts/check-browser-build.ts",
     "package:types": "node scripts/check-package-types.ts",
     "profile:example:check": "node scripts/check-external-tiff-profile.ts && tsc -p examples/tiff-profile-leica/tsconfig.json",
