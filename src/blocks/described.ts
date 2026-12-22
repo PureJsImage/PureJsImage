@@ -77,6 +77,23 @@ function describe(
   return { ...place, data }
 }
 
+/** Largest stored number of the types whose values can fit in float32. */
+const largest: Partial<Record<SampleType, number>> = {
+  uint8: 255,
+  int8: 128,
+  uint16: 65535,
+  int16: 32768,
+}
+
+/** Two neighbouring numbers must stay two values. float32 holds 24 bits. */
+function fitsFloat32(stored: SampleType, { conversion }: Component) {
+  const { scale = 1, offset = 0 } = conversion ?? {}
+  // Nobody knows how close the samples of a float32 file are, so only a scale is safe.
+  if (stored === 'float32') return offset === 0
+  const top = largest[stored]
+  return top !== undefined && Math.abs(offset) / Math.abs(scale) + top <= 2 ** 23
+}
+
 /** An image of values instead of the numbers that a file stores. */
 export function valuesOf(
   stored: SampleType,
@@ -84,8 +101,7 @@ export function valuesOf(
   missing: readonly SampleNoData[],
   ranged: boolean,
 ) {
-  // 16 bits and float32 fit in float32. Larger numbers need float64.
-  const type = /^(?:u?int(?:8|16)|float32)$/u.test(stored) ? 'float32' : 'float64'
+  const type = components.every((item) => fitsFloat32(stored, item)) ? 'float32' : 'float64'
   return {
     type,
     components: components.map(({ conversion, unit = conversion?.unit, ...item }) => ({

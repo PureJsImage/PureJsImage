@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { meaningOf, numbersOf } from '../src/blocks/described.ts'
+import { meaningOf, numbersOf, valuesOf } from '../src/blocks/described.ts'
 import { type OpenOptions, openImage } from '../src/blocks/node.ts'
 import type { Component } from '../src/blocks/step.ts'
 import type { SampleType, Tile } from '../src/engine/types.ts'
@@ -101,6 +101,36 @@ describe('the number for a sample outside a range', () => {
   ] as const)('fits %s with the valid range %j', (type, validRange, data, expected) => {
     const made = numbersOf(type, [component()], [ruleOf(type, { validRange })])
     expect(listOf(made.convert(tile(data)))).toEqual(expected)
+  })
+})
+
+describe('the type of the values', () => {
+  const made = (type: SampleType, scale: number, offset: number) =>
+    valuesOf(type, [component({ scale, offset })], [ruleOf(type, {})], false)
+
+  it.each([
+    ['int16', 0.005, 290, 'float32'],
+    ['uint16', 0.0615, 89.62, 'float32'],
+    // (1,000,000 / 0.01 + 65,535) steps from 0 are more than the 24 bits of float32.
+    ['uint16', 0.01, 1_000_000, 'float64'],
+    ['int16', -0.001, 10_000, 'float64'],
+    ['float32', 0.1, 0, 'float32'],
+    ['float32', 0.1, 5, 'float64'],
+    ['int32', 0.5, 0, 'float64'],
+  ] as const)('%s x %f + %f is %s', (type, scale, offset, expected) => {
+    expect(made(type, scale, offset).type).toBe(expected)
+  })
+
+  it('keeps every step of the numbers', () => {
+    for (const [scale, offset] of [
+      [0.01, 1_000_000],
+      [0.01, 83_000],
+      [0.0615, 89.62],
+    ] as const) {
+      const numbers = Uint16Array.from({ length: 65536 }, (_, i) => i)
+      const values = made('uint16', scale, offset).convert(tile(numbers))
+      expect(new Set(listOf(values)).size).toBe(65536)
+    }
   })
 })
 
