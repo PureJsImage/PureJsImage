@@ -261,6 +261,7 @@
     "examples/jimp-webp/format.ts",
     "examples/react-upload/photo.ts",
     "examples/migrations/**/*.ts",
+    "examples/deep-zoom/**/*.ts",
     "examples/recipes/**/*.ts",
     "examples/verified-measurements/**/*.ts",
     "examples/registered-measurements/**/*.ts",
