@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_698abfd32023a8 72-83
+docs-astro/src/pages/scientific/fits.astro
+  s_2e5ebeda0985de::t_0d254717cb4e3f 82
+docs/astronomy-fits.md
+  s_2e5ebeda0985de::t_8419d55beb0b94 63-70
+docs/astronomy-xisf.md
+  s_2e5ebeda0985de::t_4ca030b2b501e2 47-48
+docs/image-inspector.md
+  s_2e5ebeda0985de::t_e943725259b24a 346
+docs/scientific-interchange-formats.md
+  s_2e5ebeda0985de::t_5df453c9f47a54 27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "15956bfbd1e0162dc2a3236990f9b4f7bdf7abd5",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
