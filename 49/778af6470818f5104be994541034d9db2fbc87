@@ -1,0 +1,23 @@
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_ad190ced2b1732 1189
+scripts/bundle-size-budgets.ts
+  s_2e5ebeda0985de::t_d75f022312173b 15,39,82,131,136,140,155,161,174,232
+scripts/jpegxl-showcase-assets.ts
+  s_2e5ebeda0985de::t_8733562e4da6ea 253
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "49778af6470818f5104be994541034d9db2fbc87",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
