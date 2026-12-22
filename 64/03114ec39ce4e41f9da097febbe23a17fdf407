@@ -1,0 +1,19 @@
+docs/index.md
+  s_7de604652521f5::t_412cdd455d86c5 14-15,19-20,34-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6403114ec39ce4e41f9da097febbe23a17fdf407",
+  "prompts": {},
+  "sessions": {
+    "s_7de604652521f5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9dc7-7a30-96a2-98436c0f755f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
