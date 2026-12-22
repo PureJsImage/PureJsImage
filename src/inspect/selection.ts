@@ -1,7 +1,8 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { resolveLimits } from '../limits.ts'
-import { type CropOptions, calculateResizeDimensions } from '../pipeline.ts'
+import type { CropOptions } from '../pipeline.ts'
 import { rasterSampleBytes } from '../raster.ts'
+import { calculateResizeDimensions } from '../resize-dimensions.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
   type NormalizedScientificPlaneReadRequest,
@@ -110,12 +111,13 @@ function orientedTiff(dataset: ScientificDataset, orientation: number, budget: n
   const { sampleType } = descriptor
   const channels = descriptor.components.length
   const pixelBytes = channels * rasterSampleBytes(sampleType)
+  const { storage } = dataset
+  /** The size and the turn of one level. */
   const geometryAt = (level: number) => {
     const size = (id: string) =>
       resolveScientificAxisAtResolutionLevel(dataset.descriptor, id, level).length
     return photoGeometry({ width: size('x'), height: size('y'), orientation })
   }
-  const { storage } = dataset
   // Counted from the other side, stored tiles only form the same grid when they fit exactly.
   const fits = (flip: boolean, size: number, tile: number) =>
     !flip || tile >= size || size % tile === 0
@@ -126,18 +128,18 @@ function orientedTiff(dataset: ScientificDataset, orientation: number, budget: n
         counts: storage.counts,
         async plane(plane) {
           const stored = await storage.plane(plane)
-          const { swap, flipX, flipY, width, height } = geometryAt(plane.resolutionLevel ?? 0)
+          const { width, height, swap, flipX, flipY } = geometryAt(plane.resolutionLevel ?? 0)
           if (!stored || (stored.forward && (swap || flipY))) return
           const [across, down] = swap ? [stored.tile[1], stored.tile[0]] : stored.tile
           if (!fits(flipX, width, across) || !fits(flipY, height, down)) return
-          return { tile: [across, down], forward: stored.forward }
+          return { ...stored, tile: [across, down] }
         },
       },
     }),
     async *readPlane(request) {
       const region = normalizeScientificPlaneReadRequest(descriptor, request)
-      const { x, y, width, height } = region
-      const geometry = geometryAt(region.resolutionLevel)
+      const { x, y, width, height, resolutionLevel: level } = region
+      const geometry = geometryAt(level)
       const { swap, flipX, flipY } = geometry
       const stored = { ...region, ...geometry.stored(region) }
       if (width === 1 && height === 1) {

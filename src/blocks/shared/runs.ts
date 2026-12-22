@@ -3,32 +3,42 @@ import { invalidInput } from '../../errors.ts'
 import { type Reading, readWindow, scratch } from './window.ts'
 
 /**
- * Objects as parts of rows. Run `i` covers columns `from[i]` up to `to[i]`. The runs of row `y` are
- * `first[y]` up to `first[y + 1]`.
+ * Marked pixels as parts of rows. Run `i` covers columns `from[i]` up to `to[i]`. The runs of row
+ * `y` are `first[y]` up to `first[y + 1]`.
  */
-export class Runs {
+export class Rows {
   readonly width: number
   readonly height: number
   readonly first: Uint32Array
   readonly from: Uint32Array
   readonly to: Uint32Array
-  /** The object of each run. Counts from 1. */
-  readonly object: Uint32Array
-  readonly count: number
-  /** The number that the image stores for each object. Omitted when objects count from 1. */
-  readonly numbers?: Uint32Array
   constructor(
     { width, height }: { readonly width: number; readonly height: number },
-    { first, from, to }: Pick<Runs, 'first' | 'from' | 'to'>,
-    object: Uint32Array,
-    count: number,
-    numbers?: Uint32Array,
+    { first, from, to }: Pick<Rows, 'first' | 'from' | 'to'>,
   ) {
     this.width = width
     this.height = height
     this.first = first
     this.from = from
     this.to = to
+  }
+}
+
+/** Numbered objects. Touching runs of one row belong to different objects. */
+export class Runs extends Rows {
+  /** The object of each run. Counts from 1. */
+  readonly object: Uint32Array
+  readonly count: number
+  /** The number that the image stores for each object. Omitted when objects count from 1. */
+  readonly numbers?: Uint32Array
+  constructor(
+    size: { readonly width: number; readonly height: number },
+    rows: Pick<Rows, 'first' | 'from' | 'to'>,
+    object: Uint32Array,
+    count: number,
+    numbers?: Uint32Array,
+  ) {
+    super(size, rows)
     this.object = object
     this.count = count
     if (numbers) this.numbers = numbers
@@ -39,7 +49,8 @@ export class Runs {
 export const runBytes = (width: number, height: number) =>
   Math.ceil(width * height * 0.25) + width * 256 * 4 + height * 4
 
-class Numbers {
+/** A list of numbers that says how much memory it takes. */
+export class Numbers {
   data = new Uint32Array(4096)
   length = 0
   readonly #more: (bytes: number) => void
@@ -62,19 +73,17 @@ class Numbers {
 }
 
 /**
- * Collect the objects of a mask or a label image in one pass. In a mask, touching pixels are one
- * object, and objects are numbered in reading order. Stored labels keep their numbers and stay
- * apart, even where two of them touch.
+ * Collect the marked pixels of a mask, or the objects of a label image, in one pass. Stored labels
+ * keep their numbers and stay apart, even where two of them touch.
  */
 export function collectRuns(
-  width: number,
-  height: number,
+  { width, height }: { readonly width: number; readonly height: number },
   reading: Reading,
-  { stored, corners }: { readonly stored: boolean; readonly corners: boolean },
+  labels: boolean,
   grow: (bytes: number) => void,
-): Scan<Runs> {
+): Scan<Rows> {
   const first = new Uint32Array(height + 1)
-  const line = new Uint32Array(width * 256)
+  const line = labels ? new Uint32Array(width * 256) : new Uint8Array(width * 256)
   let used = line.byteLength + first.byteLength
   let reserved = runBytes(width, height)
   const more = (bytes: number) => {
@@ -87,17 +96,24 @@ export function collectRuns(
   const to = new Numbers(more)
   const value = new Numbers(more)
   const buffer = scratch()
+  const plain = !labels && reading.channel === 0 && !reading.missing.length
 
   function add(tile: Tile) {
-    const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
-    for (let row = 0, i = 0; row < tile.height; row++)
-      for (let x = 0, at = row * width + tile.x; x < tile.width; x++, i++) {
-        const sample = samples[i] ?? 0
-        const number = stored ? (Number.isNaN(sample) ? 0 : sample) : sample ? 1 : 0
-        if (number < 0 || number > 0xffffffff || !Number.isInteger(number))
-          throw invalidInput('Numbered objects need whole numbers from 0 to 4,294,967,295.')
-        line[at + x] = number
-      }
+    const { data, stride } = tile
+    if (plain && data instanceof Uint8Array && tile.channels === 1)
+      for (let row = 0; row < tile.height; row++)
+        line.set(data.subarray(row * stride, row * stride + tile.width), row * width + tile.x)
+    else {
+      const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
+      for (let row = 0, i = 0; row < tile.height; row++)
+        for (let x = 0, at = row * width + tile.x; x < tile.width; x++, i++) {
+          const sample = samples[i] ?? 0
+          const number = labels ? (Number.isNaN(sample) ? 0 : sample) : sample ? 1 : 0
+          if (number < 0 || number > 0xffffffff || !Number.isInteger(number))
+            throw invalidInput('Numbered objects need whole numbers from 0 to 4,294,967,295.')
+          line[at + x] = Number.isNaN(sample) ? 0 : number
+        }
+    }
     if (tile.x + tile.width < width) return
     for (let row = 0; row < tile.height; row++) {
       const start = row * width
@@ -107,10 +123,10 @@ export function collectRuns(
         const number = line[i] ?? 0
         const left = i++
         if (!number) continue
-        while (i < end && line[i] === number) i++
+        while (i < end && (labels ? line[i] === number : line[i])) i++
         from.push(left - start)
         to.push(i - start)
-        value.push(number)
+        if (labels) value.push(number)
       }
     }
   }
@@ -119,19 +135,18 @@ export function collectRuns(
     add,
     finish() {
       first[height] = from.length
-      const runs = { first, from: from.used, to: to.used }
+      const rows = { first, from: from.used, to: to.used }
+      if (!labels) return new Rows({ width, height }, rows)
       more(4 * from.length)
-      return stored
-        ? numbered({ width, height }, runs, value.used)
-        : joined({ width, height }, runs, corners)
+      return numbered({ width, height }, rows, value.used)
     },
   }
 }
 
-type Rows = Pick<Runs, 'first' | 'from' | 'to'>
-type Size = Pick<Runs, 'width' | 'height'>
+type Parts = Pick<Rows, 'first' | 'from' | 'to'>
+type Size = Pick<Rows, 'width' | 'height'>
 
-function numbered(size: Size, runs: Rows, values: Uint32Array) {
+function numbered(size: Size, runs: Parts, values: Uint32Array) {
   const numbers = Uint32Array.from(new Set(values)).sort()
   const order = new Map<number, number>()
   numbers.forEach((number, i) => {
@@ -141,9 +156,9 @@ function numbered(size: Size, runs: Rows, values: Uint32Array) {
   return new Runs(size, runs, object, numbers.length, numbers)
 }
 
-/** Join runs of neighbouring rows that touch. */
-function joined(size: Size, runs: Rows, corners: boolean) {
-  const { first, from, to } = runs
+/** Join runs of neighbouring rows that touch, and number the objects in reading order. */
+export function joinRuns(runs: Rows, corners: boolean): Runs {
+  const { height, first, from, to } = runs
   const parent = new Uint32Array(from.length)
   for (let i = 0; i < parent.length; i++) parent[i] = i
   const root = (run: number) => {
@@ -155,7 +170,7 @@ function joined(size: Size, runs: Rows, corners: boolean) {
     return i
   }
   const reach = corners ? 1 : 0
-  for (let y = 1; y < size.height; y++) {
+  for (let y = 1; y < height; y++) {
     const start = first[y] ?? 0
     const end = first[y + 1] ?? 0
     let above = first[y - 1] ?? 0
@@ -178,15 +193,17 @@ function joined(size: Size, runs: Rows, corners: boolean) {
     const up = object[i] ?? 0
     object[i] = up === i ? ++count : (object[up] ?? 0)
   }
-  return new Runs(size, runs, object, count)
+  return new Runs(runs, runs, object, count)
 }
 
-/** Draw the objects with their numbers. */
+/** Draw a mask as ones, or objects with their numbers. */
 export function drawRuns(
-  { first, from, to, object, numbers }: Runs,
+  runs: Rows,
   { x, y, width, height }: Area,
-  output: Uint32Array,
+  output: Uint8Array | Uint32Array,
 ) {
+  const { first, from, to } = runs
+  const { object, numbers } = runs instanceof Runs ? runs : {}
   const right = x + width
   for (let row = 0; row < height; row++) {
     const end = first[y + row + 1] ?? 0
@@ -200,7 +217,7 @@ export function drawRuns(
     }
     const at = row * width - x
     for (let i = low; i < end && (from[i] ?? 0) < right; i++) {
-      const number = object[i] ?? 0
+      const number = object ? (object[i] ?? 0) : 1
       const value = numbers ? (numbers[number - 1] ?? 0) : number
       output.fill(value, at + Math.max(x, from[i] ?? 0), at + Math.min(right, to[i] ?? 0))
     }

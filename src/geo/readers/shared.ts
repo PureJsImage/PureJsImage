@@ -91,11 +91,20 @@ const levelAffine = (
   ])
 }
 
+/** The text that defines a coordinate system without a code. */
+const definition = ({ wkt2, evidence }: GeoScientificDatasetOptions['spatialReference']) => {
+  if (wkt2 !== undefined) return wkt2
+  for (const { metadata } of evidence ?? [])
+    if (typeof metadata?.originalWkt === 'string') return metadata.originalWkt
+  return
+}
+
 const scientificReference = (
   options: Readonly<GeoScientificDatasetOptions>,
   affine: GeoAffineTransform,
 ): ScientificSpatialReference => {
   const noData = scientificNoData(options.noData)
+  const wkt = definition(options.spatialReference)
   return Object.freeze({
     crs: Object.freeze({
       kind: scientificCrsKind(options.spatialReference.coordinateSystemType),
@@ -115,6 +124,7 @@ const scientificReference = (
     metadata: Object.freeze({
       adapter: 'purejsimage/geo/readers',
       sourceFormat: options.sourceFormat.id,
+      ...(wkt === undefined ? {} : { wkt }),
     }),
   })
 }

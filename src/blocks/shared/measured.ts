@@ -3,6 +3,7 @@ import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { gray } from '../gray/kernel.ts'
 import {
+  type Advice,
   type Component,
   type Context,
   componentList,
@@ -20,6 +21,11 @@ export interface Measured extends Reading {
   readonly component: Component
   readonly range?: Range
 }
+
+const grayAdvice = ({ step, block }: Context): Advice => ({
+  kind: 'gray',
+  text: `Step ${step} (${block}) read the colors as gray. Set "component" to use red (0), green (1) or blue (2).`,
+})
 
 /** Choose the value that a step works on. Colors give gray unless the step names a component. */
 export function measured(input: Step, values: OperationJsonObject, context: Context): Measured {
@@ -41,12 +47,15 @@ export function measured(input: Step, values: OperationJsonObject, context: Cont
   const component = step.components[channel]
   if (!component) throw invalidInput('This image has no components')
   const notes: string[] = []
-  if (color) notes.push(`Step ${context.step} (${context.block}) read the colors as gray.`)
   if (known && components.length > 1)
     notes.push(`Step ${context.step} (${context.block}) read component ${channel}, ${known.id}.`)
   const range = step.ranges?.[channel]
   return {
-    step: { ...step, notes: [...step.notes, ...notes] },
+    step: {
+      ...step,
+      notes: [...step.notes, ...notes],
+      ...(color ? { advice: [...(step.advice ?? []), grayAdvice(context)] } : {}),
+    },
     image: step.image,
     channel,
     missing: component.missing,

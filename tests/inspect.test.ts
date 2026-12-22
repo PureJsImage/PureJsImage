@@ -323,9 +323,9 @@ describe('portable file inspection', () => {
 describe('select, preview and extract', () => {
   it('says that a browser cannot open a path', async () => {
     const portable = await import('../src/inspect/index.ts')
-    const { open } = await import('../src/blocks/index.ts')
+    const { openImage } = await import('../src/blocks/index.ts')
     const path: unknown = 'photo.jpg'
-    const calls = [portable.inspect, portable.openInspection, portable.preview, open]
+    const calls = [portable.inspect, portable.openInspection, portable.preview, openImage]
     for (const call of calls)
       await expect(Reflect.apply(call, undefined, [path])).rejects.toThrow(
         'A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.',
@@ -446,12 +446,12 @@ describe('select, preview and extract', () => {
       await expect(select('--point', '1,0', '--point', '0,0')).rejects.toThrow('duplicate')
       expect(await select('--point', '1,0')).toMatchObject({ value: 2 })
       await symlink(source, `${target}.json`)
-      await expect(select('--output', target)).rejects.toThrow('new output')
+      await expect(select('--output', target)).rejects.toThrow('exists already')
       const png = join(dir, 'image.png')
       await selectionCommand('preview', ['--input', source, '--output', png], signal)
       expect((await inspectPath(png)).image?.width).toBe(2)
       await expect(selectionCommand('preview', [source, '--output', png], signal)).rejects.toThrow(
-        'new output',
+        'exists already',
       )
       expect((await readdir(dir)).sort()).toEqual(['crop.npy.json', 'image.png', 'source.gsf'])
       expect(Uint8Array.from(await readFile(source))).toEqual(encoded)

@@ -1,9 +1,10 @@
+import { arrays } from '../../engine/tile.ts'
 import type { EngineImage, Scan, Tile } from '../../engine/types.ts'
+import type { OutputOptions } from '../../programs/types.ts'
 import { type Context, derived, given, ownValue, type Range, type Step } from '../step.ts'
-import type { Measured } from './measured.ts'
 import { type Reading, readWindow, scratch } from './window.ts'
 
-const bins = 65536
+export const bins = 65536
 
 /**
  * How often each value occurs. Bin `i` holds values above `(first + i) * width`, up to and
@@ -108,12 +109,12 @@ export function countValues(readings: readonly Reading[], whole: boolean): Scan<
 }
 
 /** The upper end of a bin. Each of its values is at most this. */
-const end = ({ first, width }: Histogram, bin: number) => (first + bin + 1) * width
+export const binEnd = ({ first, width }: Histogram, bin: number) => (first + bin + 1) * width
 
 const float = new Float64Array(1)
 const bits = new BigInt64Array(float.buffer)
 /** The next float64 above a value. */
-function nextAbove(value: number) {
+export function nextAbove(value: number) {
   if (value === 0) return Number.MIN_VALUE
   float[0] = value
   bits[0] = (bits[0] ?? 0n) + (value > 0 ? 1n : -1n)
@@ -137,7 +138,7 @@ export function otsu(histogram: Histogram, below: boolean) {
     if (!here) continue
     count += here
     sum += sums[i] ?? 0
-    const value = end(histogram, i)
+    const value = binEnd(histogram, i)
     // Everything is in one group. Nothing can be marked.
     if (count === total)
       return best < 0 ? value : below ? (whole ? level + 1 : nextAbove(level)) : level
@@ -171,7 +172,7 @@ export function displayRange({ counts, sums, total }: Histogram): Range {
 }
 
 /** One pass over some components of an image. */
-function histogramOf(context: Context, image: EngineImage, readings: readonly Reading[]) {
+export function histogramOf(context: Context, image: EngineImage, readings: readonly Reading[]) {
   const whole = /^u?int(?:8|16)$/u.test(image.type)
   return ownValue(context, {
     key: `${image.key}:histogram ${readings.map(({ channel }) => channel).join()}`,
@@ -183,23 +184,34 @@ function histogramOf(context: Context, image: EngineImage, readings: readonly Re
   })
 }
 
-/** The Otsu level of the whole image. */
-export function levelOf(context: Context, { image, channel, missing }: Measured, below: boolean) {
-  const histogram = histogramOf(context, image, [{ channel, missing }])
-  const key = `${histogram.key}:otsu ${below ? 'below' : 'above'}`
-  return derived(context, key, [histogram], ([made]) => otsu(given(made, Histogram), below))
-}
+/** The black and white that the opacity of a color has. */
+const opaque = (type: EngineImage['type']): Range =>
+  type.startsWith('float') ? [0, 1] : [0, 2 ** (8 * arrays[type].BYTES_PER_ELEMENT) - 1]
 
-/** Black and white of each component, one pair after the other. */
-export function rangeOf(context: Context, { image, components, ranges }: Step) {
-  const key = `${image.key}:range`
+/**
+ * Black and white of each component, one pair after the other. `wanted` is a pair in the unit of
+ * the samples, or `auto` to measure them. Without it, measured samples are measured, and all others
+ * have the range of their type.
+ */
+export function rangeOf(
+  context: Context,
+  { image, components, ranges }: Step,
+  wanted?: OutputOptions['range'],
+) {
+  const { kind, type } = image
+  const key = `${image.key}:range${wanted ? ` ${wanted}` : ''}`
+  const fixed = (pairs: readonly Range[]) =>
+    derived(context, key, [], () => Float64Array.from(pairs.flat()))
+  /** One pair for all components, but not for the opacity. */
+  const each = (range: Range) =>
+    components.map((_, i) => (kind === 'color' && i === 3 ? (ranges?.[3] ?? opaque(type)) : range))
+  if (wanted && wanted !== 'auto') return fixed(each(wanted))
   // Numbered objects have colors of their own.
-  const known = ranges ?? (image.kind === 'labels' ? [[0, 1]] : undefined)
-  if (known) return derived(context, key, [], () => Float64Array.from(known.flat()))
-  const shown = image.kind === 'color' ? 3 : 1
+  if (kind === 'labels') return fixed([[0, 1]])
+  if (ranges && (!wanted || kind === 'mask')) return fixed(ranges)
+  const shown = kind === 'color' ? 3 : 1
   const readings = components.slice(0, shown).map(({ missing }, channel) => ({ channel, missing }))
   return derived(context, key, [histogramOf(context, image, readings)], ([made]) => {
-    const range = displayRange(given(made, Histogram))
-    return Float64Array.from(components.flatMap(() => range))
+    return Float64Array.from(each(displayRange(given(made, Histogram))).flat())
   })
 }

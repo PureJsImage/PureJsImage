@@ -105,10 +105,11 @@ One line each, for searching: \`grep -i svs node_modules/purejsimage/docs/index.
 
 ## Blocks
 
-Chained after \`open(file)\` from \`purejsimage/blocks\`. See [blocks.md](blocks.md).
+Chained after \`openImage(file)\` from \`purejsimage\`. See [blocks.md](blocks.md) and
+[block-reference.md](block-reference.md).
 
 ${blocks.join('\n')}
-- table(), file(), pixels(), look(), toJSON(): Results.
+- table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
 
 ## Inspect
 
@@ -134,7 +135,7 @@ ${codecs.join('\n')}
 
 ## Scientific formats
 
-\`inspect\`, \`preview\`, \`extract\` and \`open\` find the reader. Direct use: \`purejsimage/scientific/readers/NAME\`.
+\`inspect\`, \`preview\`, \`extract\` and \`openImage\` find the reader. Direct use: \`purejsimage/scientific/readers/NAME\`.
 
 ${scientific.join('\n')}
 

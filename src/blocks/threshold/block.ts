@@ -1,21 +1,43 @@
 import { type BlockDefinition, everyKind } from '../block.ts'
 import { component } from '../definitions.ts'
 
-const level = [{ type: 'number' }, { enum: ['otsu'] }] as const
+const level = [
+  { type: 'number' },
+  { enum: ['otsu', 'li'] },
+  {
+    type: 'object',
+    properties: { deviations: { type: 'number', minimum: 0 } },
+    required: ['deviations'],
+    additionalProperties: false,
+  },
+] as const
+
+const rules = `'otsu' cuts the image into two groups of values that are as far apart as possible. It always cuts, even when there are no objects.
+'li' also makes two groups and gives small or dim objects more room.
+{ deviations: 3 } marks what lies 3 noise deviations from the median. It suits a few objects on a flat background.`
 
 export const threshold = {
   purpose:
-    "Mark pixels strictly above or strictly below a value. 'otsu' finds the value that separates two groups best in the whole image. The result is 1 where the test passes and 0 elsewhere, including missing samples.",
+    "Mark pixels strictly above or strictly below a value, or between two values when both are set. 'otsu' and 'li' find the value that separates two groups in the whole image. { deviations: n } is n noise deviations above the median, or below it for \"below\". The deviation is 1.4826 times the median distance from the median. The result is 1 where the test passes and 0 elsewhere, including missing samples.",
   parameters: {
-    above: { anyOf: level, description: "Mark values greater than this number, or 'otsu'." },
-    below: { anyOf: level, description: "Mark values less than this number, or 'otsu'." },
+    above: {
+      anyOf: level,
+      description: "Mark values greater than this number, 'otsu', 'li' or { deviations: n }.",
+    },
+    below: {
+      anyOf: level,
+      description: "Mark values less than this number, 'otsu', 'li' or { deviations: n }.",
+    },
     component,
   },
-  choose: ['above', 'below'],
+  some: ['above', 'below'],
   optional: ['component'],
+  refused: {
+    auto: `'auto' is not a rule, because no rule suits every image. Use one of these:\n${rules}`,
+  },
   accepts: everyKind,
   gives: 'mask',
-  otherNames: ['binarize', 'segment', 'otsu'],
+  otherNames: ['binarize', 'segment', 'otsu', 'li', 'inRange'],
   example: [{ threshold: { above: 100 } }],
   load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition

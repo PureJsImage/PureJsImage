@@ -1,7 +1,16 @@
-import type { BlockDescription, BlockParameter } from '../../../src/blocks/definitions.ts'
+import type { BlockParameter } from '../../../src/blocks/definitions.ts'
 import { ImageError } from '../../../src/errors.ts'
 import type { CropOptions } from '../../../src/pipeline.ts'
-import type { Answer, Engine, EngineOptions, Json, Pixels, Request, TestInput } from './engine.ts'
+import type {
+  Answer,
+  Engine,
+  EngineOptions,
+  Json,
+  Pixels,
+  Request,
+  TestBlock,
+  TestInput,
+} from './engine.ts'
 import { counted } from './files.ts'
 
 /**
@@ -73,7 +82,7 @@ const descriptionOf = ({ blocks }: Engine, step: Json) =>
   blocks.find(({ name }) => name === blockName(step))
 const wanted = (engine: Engine, steps: readonly Json[]): Request['want'] => {
   const last = steps.at(-1)
-  return last && descriptionOf(engine, last)?.outputs[0] === 'table' ? 'table' : 'pixels'
+  return last && descriptionOf(engine, last)?.gives === 'table' ? 'table' : 'pixels'
 }
 
 const refusal = (error: unknown) =>
@@ -193,11 +202,13 @@ const rules = {
   },
 
   /** `open.region` reads the same pixels as a first `region` step. */
-  async open({ engine, test, one, request, alone }) {
+  async open({ test, one, request, alone }) {
     const [first, ...rest] = request.steps
     if (!first || blockName(first) !== 'region' || 'region' in test.open) return ''
-    // Before image programs, `open.region` counted pixels of the level.
-    if (test.open.level && engine.rules === 'blocks') return ''
+    // A later step can use the region by its name.
+    if ('name' in first && JSON.stringify(rest).includes(JSON.stringify(first.name))) return ''
+    // A second image starts from the opened image, so it would be smaller or have other neighbours.
+    if (/"steps"|"match"/u.test(JSON.stringify(rest))) return ''
     const open = { ...request.open, region: parametersOf(first) }
     return difference(await one({ ...request, open, steps: rest }), alone)
   },
@@ -242,14 +253,6 @@ const rules = {
     return ''
   },
 
-  /** The plan says how much work is done. */
-  async work({ run, request }) {
-    const { work } = await run([request])
-    if (!work) return ''
-    const [planned, real] = [JSON.stringify(work.planned), JSON.stringify(work.real)]
-    return planned === real ? '' : `Planned ${planned}, but did ${real}`
-  },
-
   /** Reading stays within three times the size of the file. */
   async reads({ engine, file, request }) {
     const { data, name } = file.input
@@ -270,6 +273,8 @@ const rules = {
     if ('component' in parametersOf(last)) return ''
     const before = request.steps.slice(0, -1)
     if (blockName(before.at(-1) ?? {}) !== 'threshold') return ''
+    // The table counts full-resolution pixels, and the scale of a resized image is not whole.
+    if (before.some((step) => blockName(step) === 'resize')) return ''
     const { result: mask } = await one({ ...request, steps: before, want: 'pixels' })
     if (mask.kind !== 'pixels') return 'no mask'
     let marked = 0
@@ -311,7 +316,17 @@ async function judge(
   test: Case,
   names: readonly RuleName[],
 ): Promise<readonly Failure[]> {
-  const run: Trial['run'] = (requests, options) => engine.run(file.input, requests, options)
+  // The plan says how much work is done, for every run of every rule.
+  const run: Trial['run'] = async (requests, options) => {
+    const result = await engine.run(file.input, requests, options)
+    if (result.work) {
+      const { planned, real } = result.work
+      const [expected, done] = [JSON.stringify(planned), JSON.stringify(real)]
+      if (expected !== done)
+        throw Error(`Planned ${expected}, but did ${done} with ${JSON.stringify(options ?? {})}`)
+    }
+    return result
+  }
   const one: Trial['one'] = async (request, options) => {
     const answer = (await run([request], options)).answers[0]
     if (!answer) throw Error('The engine gave no answer')
@@ -343,13 +358,14 @@ async function judge(
 /** What a value may depend on. */
 interface Draft {
   readonly random: Random
-  readonly rules: Engine['rules']
   readonly file: RandomFile
   /** The widest range for a parameter. */
   readonly largest: number
   /** The part of the image that is left, in full-resolution pixels. */
   readonly area: CropOptions
   readonly names: readonly string[]
+  /** The steps that give another image the size of this one. */
+  readonly grid: readonly Json[]
   /** The image that the next step receives. */
   samples(): Promise<Pixels>
 }
@@ -366,15 +382,18 @@ async function quantile({ random, samples }: Draft, { component }: Json) {
   return values[Math.floor((0.02 + 0.96 * random()) * values.length)] ?? 0
 }
 
-const level = async (draft: Draft, values: Json) =>
-  draft.rules === 'programs' && draft.random() < 0.25 ? 'otsu' : quantile(draft, values)
+const level = async (draft: Draft, values: Json) => {
+  const { random } = draft
+  if (random() < 0.6) return quantile(draft, values)
+  return pick(random, ['otsu', 'li', { deviations: whole(random, 0, 4) }])
+}
 
 /**
  * Values that a range cannot describe, by parameter name. A new block needs an entry here only
  * when its parameter has no range, no list, no default and no value in the example.
  */
 const special: Readonly<
-  Record<string, (draft: Draft, values: Json) => Promise<number | string | undefined>>
+  Record<string, (draft: Draft, values: Json, block: string) => Promise<Json[string] | undefined>>
 > = {
   async component({ random, file, samples }) {
     const { components } = await samples()
@@ -382,8 +401,59 @@ const special: Readonly<
     return whole(random, 0, components - 1)
   },
   above: level,
-  below: level,
+  // With two levels, everything between a number and the largest sample is marked.
+  below: async (draft, values) =>
+    values.above === undefined
+      ? level(draft, values)
+      : typeof values.above === 'number'
+        ? values.above + Math.abs(await quantile(draft, values)) + 1
+        : Number.MAX_VALUE,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
+  area: async ({ random }) => ({
+    min: whole(random, 0, 60),
+    ...(random() < 0.3 ? { max: 900 } : {}),
+  }),
+  // It belongs to the cells of a size, and a surface has none.
+  percentile: async ({ random }, { surface }) =>
+    surface === undefined ? whole(random, 0, 100) : undefined,
+  with: async (draft, _values, block) => second[block]?.(draft),
+  measure: async ({ random, grid, file: { color } }) =>
+    random() < 0.4
+      ? undefined
+      : color
+        ? 'source'
+        : { steps: [...grid, { blur: { sigma: 1.5, component: 0 } }] },
+  // The program must pass. The rules compare results, not failures.
+  rows: async () => ({ min: 0 }),
+  marked: async () => ({ min: 0, max: 100 }),
+  formula: async ({ random }, { with: others }) =>
+    others === undefined
+      ? pick(random, ['image / 7 - 1', 'pow(abs(image), 0.5)', 'max(image, 3) * image'])
+      : pick(random, ['image - b * 0.5', '(image - b) / (image + b)', 'min(b, image)']),
+}
+
+/** A second image starts at the size of the source, so it needs the same steps after a resize. */
+const gridOf = (steps: readonly Json[]) =>
+  steps.some((step) => blockName(step) === 'resize')
+    ? steps
+        .filter((step) => ['region', 'resize'].includes(blockName(step)))
+        .map(({ name: _, ...step }) => step)
+    : []
+
+/** A second image for the parameter `with` of each block. It covers at least the working area. */
+const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
+  match: ({ random, names }) => pick(random, ['source', ...names]),
+  compare: () => 'source',
+  calculate({ random, grid, file: { color } }) {
+    if (random() < 0.3) return undefined
+    const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }
+    return { b: random() < 0.4 ? 'source' : { steps: [...grid, smooth] } }
+  },
+  mask({ random, grid, file: { color } }) {
+    const side = random() < 0.5 ? 'above' : 'below'
+    const threshold = { [side]: 'otsu', ...(color ? {} : { component: 0 }) }
+    return { steps: [...grid, { threshold }] }
+  },
 }
 
 /** A value inside the declared range. A window much larger than the working area shows nothing new. */
@@ -408,6 +478,14 @@ function ranged(
     : Number(value.toPrecision(3))
 }
 
+/** It needs one side, and the fits that cut or fill need both. */
+function randomSize({ random, area }: Draft): Json {
+  const width = whole(random, 1, area.width)
+  if (random() < 0.5) return { resize: { width } }
+  const height = whole(random, 1, area.height)
+  return { resize: { width, height, fit: pick(random, ['inside', 'cover', 'contain', 'fill']) } }
+}
+
 function randomRegion({ random, area }: Draft): Json {
   const width = whole(random, Math.ceil(area.width / 2), area.width)
   const height = whole(random, Math.ceil(area.height / 2), area.height)
@@ -417,27 +495,26 @@ function randomRegion({ random, area }: Draft): Json {
 }
 
 async function randomStep(
-  { name, parameters, example }: BlockDescription,
+  { name, properties, choices, required, example }: TestBlock,
   draft: Draft,
 ): Promise<Json> {
   if (name === 'region') return randomRegion(draft)
+  if (name === 'resize') return randomSize(draft)
   const { random } = draft
   const shown = parametersOf(example.find((step) => blockName(step) === name) ?? {})
-  const { oneOf, required, properties } = parameters
-  const chosen = oneOf ? pick(random, oneOf).required : []
-  const others = oneOf?.flatMap((item) => item.required).filter((key) => !chosen.includes(key))
+  const chosen = choices.length ? pick(random, choices) : []
+  const others = choices.flat().filter((key) => !chosen.includes(key))
   const values: Record<string, Json[string]> = {}
-  // Other values depend on the component, so choose that first.
-  const fields = Object.entries(properties).sort(
-    ([a], [b]) => Number(b === 'component') - Number(a === 'component'),
-  )
+  // Other values depend on these, so choose them first.
+  const first = (key: string) => Number(key === 'component' || key === 'with')
+  const fields = Object.entries(properties).sort(([a], [b]) => first(b) - first(a))
   for (const [key, field] of fields) {
-    if (others?.includes(key)) continue
+    if (others.includes(key)) continue
     const needed = required.includes(key) || chosen.includes(key)
     const make = special[key]
     if (!make && !needed && random() < 0.4) continue
     const value = make
-      ? await make(draft, values)
+      ? await make(draft, values, name)
       : (ranged(random, field, draft.largest) ?? shown[key])
     if (value !== undefined) values[key] = value
     else if (needed)
@@ -487,7 +564,7 @@ async function randomCase(
   }
 
   /** Add one block with the steps before it in its example. */
-  async function add(chosen: BlockDescription) {
+  async function add(chosen: TestBlock) {
     const next = [...steps]
     const known = [...names]
     let left = area
@@ -502,17 +579,17 @@ async function randomCase(
       }
       const step = await randomStep(description, {
         random,
-        rules: engine.rules,
         file,
         // A blur reaches four times this far, which leaves room for tiles without an image edge.
         largest: Math.ceil(side / 24),
         area: left,
         names: known,
+        grid: gridOf(before),
         samples,
       })
       if (blockName(step) === 'region') left = rectangle(parametersOf(step))
       const name = `step ${next.length + 1}`
-      const named = description.outputs[0] === 'image' && random() < 0.3
+      const named = description.gives === 'image' && random() < 0.3
       if (named) known.push(name)
       next.push(named ? { ...step, name } : step)
       engine.check(next)
@@ -522,14 +599,19 @@ async function randomCase(
   }
 
   const refused: string[] = []
-  const images = engine.blocks.filter(({ outputs }) => outputs[0] === 'image')
+  const images = engine.blocks.filter(({ gives }) => gives === 'image')
   const final = block ? engine.blocks.filter(({ name }) => name === block) : engine.blocks
   if (!final.length) throw Error(`There is no block "${block}"`)
-  const attempt = async (chosen: BlockDescription) => {
+  const attempt = async (chosen: TestBlock) => {
+    // Several measured values without colors have no gray.
+    if (chosen.name === 'gray' && !file.color && (latest ?? (await image(steps))).components > 1)
+      return
     try {
       await add(chosen)
     } catch (error) {
       if (!(error instanceof ImageError)) throw error
+      // The description does not say which kinds a block takes. This one is right to refuse.
+      if (error.message.includes('the step before it gives')) return
       // The description allows what the engine refuses. The caller counts these.
       refused.push(`${chosen.name}: ${error.message}`)
     }
@@ -593,11 +675,11 @@ function* smaller(engine: Engine, { width, height }: RandomFile, test: Case): Ge
     }
     const { name, ...plain } = step
     if (name !== undefined) yield { ...test, steps: replaced(steps, index, plain) }
-    const fields = descriptionOf(engine, step)?.parameters
+    const fields = descriptionOf(engine, step)?.properties
     for (const [key, value] of Object.entries(values)) {
       const { [key]: _, ...others } = values
       yield { ...test, steps: replaced(steps, index, { ...step, [block]: others }) }
-      const field = fields?.properties[key]
+      const field = fields?.[key]
       if (typeof value !== 'number' || (field?.type !== 'integer' && field?.type !== 'number'))
         continue
       const low = field.minimum ?? field.exclusiveMinimum ?? 0

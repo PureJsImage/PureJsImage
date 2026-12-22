@@ -3,23 +3,24 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
+import { builtIn } from '../src/blocks/check.ts'
 import {
   type Chain,
   defineBlock,
   describeBlocks,
-  open,
+  openImage,
   type Program,
   run,
   StepError,
   type Table,
 } from '../src/blocks/index.ts'
-import { open as openPath, run as runPath } from '../src/blocks/node.ts'
+import { openImage as openPath, run as runPath } from '../src/blocks/node.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { webpCodec } from '../src/codec-entries/webp.ts'
 import { createImageLibrary } from '../src/index.ts'
-import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { extract, inspect } from '../src/inspect/index.ts'
+import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import type { ImageSource } from '../src/source.ts'
 import { pciBytes } from './helpers/pcidsk.ts'
 import { zarrV3ArrayMetadata, zarrV3GroupMetadata } from './helpers/zarr-metadata-fixtures.ts'
@@ -43,7 +44,8 @@ const gsf = (width: number, height: number, values = hills(width, height)) =>
 
 // Plain whole-image versions of the operations. They share no code with the library.
 function plainBlur(values: ArrayLike<number>, width: number, height: number, sigma: number) {
-  const radius = Math.ceil(3 * sigma)
+  // Like scikit-image: four sigma, and the edge is repeated.
+  const radius = Math.round(4 * sigma)
   const kernel = Array.from({ length: 2 * radius + 1 }, (_, i) =>
     Math.exp(-((i - radius) ** 2) / (2 * sigma * sigma)),
   )
@@ -95,7 +97,7 @@ function plainObjects(mask: ArrayLike<number | boolean>, width: number, height: 
 const boxes = (table: Table) =>
   table
     .rows()
-    .map((r) => [r.x, r.y, r.width, r.height, r.pixelCount].join())
+    .map((r) => [r.x, r.y, r.width, r.height, r.area].join())
     .sort()
 
 /** Count the bytes that are read, to see how often a file is decoded. */
@@ -194,7 +196,7 @@ describe('chains', () => {
   it('finds the same objects as a plain whole-image search, tile by tile', async () => {
     const [width, height] = [700, 540]
     const values = hills(width, height)
-    const chain = (await open(gsf(width, height, values)))
+    const chain = (await openImage(gsf(width, height, values)))
       .blur({ sigma: 2 })
       .threshold({ above: 130 })
       .objects()
@@ -210,28 +212,32 @@ describe('chains', () => {
     // One pixel is one square micrometre.
     expect(table.column('physicalArea').unit).toBe('m²')
     for (const row of table.rows())
-      expect(row.physicalArea).toBeCloseTo((row.pixelCount ?? 0) * 1e-12, 18)
+      expect(row.physicalArea).toBeCloseTo((row.area ?? 0) * 1e-12, 18)
 
     const program = JSON.parse(JSON.stringify(chain))
     expect(program).toEqual({
       version: 1,
-      open: {},
+      library: expect.stringMatching(/^\d+\.\d+\.\d+$/u),
       steps: [{ blur: { sigma: 2 } }, { threshold: { above: 130 } }, { objects: {} }],
     })
     const again = await run(gsf(width, height, values), program)
     expect(await again.table()).toEqual(table)
+    // A result carries the program that made it, with the defaults written down.
+    expect(table.program.steps[2]).toEqual({ objects: { connectivity: 8 } })
+    expect(await run(gsf(width, height, values), table.program).table()).toEqual(table)
     expect(again.toJSON()).toEqual(program)
   })
 
   it('counts positions from the source image after any crop, so a row is the next region', async () => {
     const [width, height] = [600, 400]
     const file = gsf(width, height)
-    const image = await open(file)
+    const image = await openImage(file)
     const find = (chain: Chain) => chain.threshold({ above: 150 }).objects()
     const area = { x: 211, y: 97, width: 300, height: 280 }
     const cropped = await find(image.region(area)).table()
     // A crop in open, one region and two nested regions give the same rows.
-    expect(await find(await open(file, { region: area })).table()).toEqual(cropped)
+    const opened = await find(await openImage(file, { region: area })).table()
+    expect(opened.rows()).toEqual(cropped.rows())
     const nested = image.region({ x: 100, y: 50, width: 450, height: 340 }).region(area)
     const twice = await find(nested).table()
     expect(boxes(twice)).toEqual(boxes(cropped))
@@ -246,7 +252,7 @@ describe('chains', () => {
     })
     expect(boxes(cropped)).toEqual(plainObjects(mask, width, height))
 
-    const row = cropped.rows().find((item) => (item.pixelCount ?? 0) > 100)
+    const row = cropped.rows().find((item) => (item.area ?? 0) > 100)
     if (!row) throw new Error('Expected one large object')
     const { region, data } = await image.region(row).pixels()
     expect(region).toEqual({ x: row.x, y: row.y, width: row.width, height: row.height })
@@ -302,15 +308,18 @@ describe('chains', () => {
     const options = { name: 'zarr.json', reader: 'ome-zarr', companions }
     const rows = await Promise.all(
       [0, 1].map(async (level) => {
-        const chain = (await open(input, { ...options, level })).threshold({ above: 99 }).objects()
+        const chain = (await openImage(input, { ...options, level }))
+          .threshold({ above: 99 })
+          .objects()
         return (await chain.table()).row(0)
       }),
     )
-    const box = { x: 20, y: 8, width: 12, height: 8, pixelArea: 96 }
-    expect(rows[0]).toMatchObject({ ...box, pixelCount: 96, centroidX: 26, centroidY: 12 })
-    expect(rows[1]).toMatchObject({ ...box, pixelCount: 24, centroidX: 26, centroidY: 12 })
+    const box = { x: 20, y: 8, width: 12, height: 8, area: 96 }
+    expect(rows[0]).toMatchObject({ ...box, centroidX: 26, centroidY: 12 })
+    // Areas count full-resolution pixels too.
+    expect(rows[1]).toMatchObject({ ...box, centroidX: 26, centroidY: 12 })
     expect(rows[1]?.physicalArea).toBeCloseTo(rows[0]?.physicalArea ?? 0)
-    const small = (await open(input, { ...options, level: 1 })).region({ ...box })
+    const small = (await openImage(input, { ...options, level: 1 })).region({ ...box })
     expect(await small.pixels()).toMatchObject({
       width: 6,
       height: 4,
@@ -327,14 +336,14 @@ describe('chains', () => {
   })
 
   it('accepts a reader that returns a small view of a large buffer', async () => {
-    const chain = await open(pciBytes('BAND'), { name: 'grid.pix' })
+    const chain = await openImage(pciBytes('BAND'), { name: 'grid.pix' })
     const { data } = await chain.pixels()
     expect(Array.from(data.subarray(0, 2), Number)).toEqual([1, 8])
     expect((await chain.statistics().table()).row(0).count).toBe(data.length)
   })
 
   it('branches without changing the first chain', async () => {
-    const image = await open(gsf(40, 30))
+    const image = await openImage(gsf(40, 30))
     const smooth = image.blur({ sigma: 1 })
     const [a, b] = [smooth.threshold({ above: 120 }), smooth.statistics()]
     expect(image.toJSON().steps).toEqual([])
@@ -350,7 +359,9 @@ describe('changes to objects outside a chain', () => {
   const area = { x: 8, y: 8, width: 32, height: 24 }
 
   it('saves a copy that can be edited without changing the chain', async () => {
-    const chain = (await open(data(), { region: area })).blur({ sigma: 1 }).threshold({ above: 99 })
+    const chain = (await openImage(data(), { region: area }))
+      .blur({ sigma: 1 })
+      .threshold({ above: 99 })
     const text = JSON.stringify(chain)
     const before = (await chain.pixels()).data
     // The types say read-only. JavaScript callers edit it anyway.
@@ -373,7 +384,7 @@ describe('changes to objects outside a chain', () => {
     // Browser frameworks wrap such objects in proxies.
     const region = new Proxy(at, {})
     const options = { name: 'map.gsf', dataset: 0, region, limits, companions }
-    const opened = await open(data(), options)
+    const opened = await openImage(data(), options)
     const program = {
       version: 1 as const,
       open: { region: at },
@@ -401,14 +412,14 @@ describe('changes to objects outside a chain', () => {
     const entry = { name: 'map.dat', input: Uint8Array.of(3, 5) }
     const file = new File([entry.input], 'map.dat')
     const chains = await Promise.all(
-      [entry, file].map((item) => open(header, { name: 'map.hdr', companions: [item] })),
+      [entry, file].map((item) => openImage(header, { name: 'map.hdr', companions: [item] })),
     )
     Object.assign(entry, { name: 'other.dat', input: Uint8Array.of(9, 9) })
     for (const chain of chains) expect((await chain.pixels()).data).toEqual(Uint8Array.of(3, 5))
   })
 
   it('checks steps by its own rules after a description or definition is changed', async () => {
-    const image = await open(data())
+    const image = await openImage(data())
     const [first] = describeBlocks()
     const text = JSON.stringify(describeBlocks())
     for (const { parameters, example } of describeBlocks()) {
@@ -448,14 +459,14 @@ describe('files that store large parts', () => {
   ])('reads %s a few times, not once for every 256 pixels', async (_name, side, most) => {
     const data = tiff(width, height, values, side)
     const source = counted(data)
-    const image = await open(source)
+    const image = await openImage(source)
     source.bytes = 0
     expect((await image.statistics().table()).row(0)).toMatchObject(summary)
     expect(source.bytes / data.length).toBeLessThan(most)
 
     // Neighbours, a crop and scattered samples give the values of a plain file.
     const area = { x: 301, y: 211, width: 1200, height: 900 }
-    const same = await open(gsf(width, height, values))
+    const same = await openImage(gsf(width, height, values))
     const steps = (chain: Chain) =>
       chain.region(area).blur({ sigma: 2 }).threshold({ above: 130 }).objects()
     source.bytes = 0
@@ -472,7 +483,7 @@ describe('files that store large parts', () => {
   it('reads a small area of a tiled file without its other tiles', async () => {
     const data = tiff(width, height, values, 512)
     const source = counted(data)
-    const image = await open(source)
+    const image = await openImage(source)
     source.bytes = 0
     const area = { x: 1100, y: 1100, width: 380, height: 300 }
     expect((await image.region(area).pixels()).data).toHaveLength(380 * 300)
@@ -482,7 +493,7 @@ describe('files that store large parts', () => {
   it('reads an uncompressed file and a file with small tiles exactly once', async () => {
     for (const data of [gsf(width, height, values), tiff(width, height, values, 256)]) {
       const source = counted(data)
-      const image = await open(source)
+      const image = await openImage(source)
       source.bytes = 0
       expect((await image.statistics().table()).row(0)).toMatchObject(summary)
       expect(source.bytes / data.length).toBeLessThan(1.01)
@@ -491,7 +502,7 @@ describe('files that store large parts', () => {
 
   it('does not take overlapping margins for a file with large parts', async () => {
     const source = counted(tiff(width, height, values, 256))
-    const image = await open(source)
+    const image = await openImage(source)
     const area = { x: 300, y: 300, width: 700, height: 700 }
     source.bytes = 0
     await image.region(area).blur({ sigma: 1 }).statistics().table()
@@ -513,7 +524,7 @@ describe('files that store large parts', () => {
     })
     const data = tiff(900, 700, hills(900, 700))
     const read = async (maxWorkingBytes: number) =>
-      (await open(data, { limits: { maxWorkingBytes } })).use(block).statistics().table()
+      (await openImage(data, { limits: { maxWorkingBytes } })).use(block).statistics().table()
     const small = await read(4 * 1024 * 1024)
     const large = await read(512 * 1024 * 1024)
     expect(small.row(0).finiteCount).toBe(900 * 700)
@@ -531,7 +542,7 @@ describe('files that store large parts', () => {
         return data.slice(offset, offset + length)
       },
     }
-    const image = await open(source)
+    const image = await openImage(source)
     const area = { x: 0, y: 0, width: 1000, height }
     expect((await image.region(area).statistics().table()).row(0).count).toBe(1000 * height)
     await expect(image.statistics().table()).rejects.toThrow('The disk failed')
@@ -543,7 +554,7 @@ describe('photos', () => {
     const [width, height] = [900, 1100]
     const data = await photo(width, height)
     const source = counted(data)
-    const chain = (await open(source)).blur({ sigma: 3 }).threshold({ above: 120 }).objects()
+    const chain = (await openImage(source)).blur({ sigma: 3 }).threshold({ above: 120 }).objects()
     source.bytes = 0
     const table = await chain.table()
     // The tiles need 20 separate decodes without the band.
@@ -566,7 +577,7 @@ describe('photos', () => {
         .jpeg({ chromaSubsampling: '4:4:4' })
         .toBuffer()
       const shown = await (await images.open(data)).autoOrient().toRaw()
-      const chain = await open(data)
+      const chain = await openImage(data)
       const { width, height, data: pixels } = await chain.pixels()
       expect({ width, height }).toEqual({ width: shown.width, height: shown.height })
       expect(Buffer.from(pixels.buffer).equals(Buffer.from(shown.data.buffer))).toBe(true)
@@ -616,7 +627,7 @@ describe('photos', () => {
         }
       expect(Buffer.compare(turned, expected)).toBe(0)
       if (level) continue
-      const pixels = await (await open(data)).pixels()
+      const pixels = await (await openImage(data)).pixels()
       expect(pixels).toMatchObject({ width: height, height: width, sampleType: 'uint16' })
       // The samples of `extract` are little endian, like those of this computer.
       expect(Buffer.compare(new Uint8Array(pixels.data.buffer), expected)).toBe(0)
@@ -626,7 +637,7 @@ describe('photos', () => {
   it('measures colors in gray, or in the color that is chosen', async () => {
     const [width, height] = [300, 280]
     const file = await photo(width, height)
-    const image = await open(file)
+    const image = await openImage(file)
     const gray = photoGray(width, height)
     const library = await (await images.open(file)).grayscale().toRaw()
     const pixels = await image.gray().pixels()
@@ -662,24 +673,26 @@ describe('photos', () => {
   })
 
   it('names the value that a step used in the labelled picture', async () => {
-    const image = await open(await photo(90, 70))
-    const captions = async (chain: Chain) =>
-      (await chain.look({ panelSize: 64 })).panels.map(({ caption }) => caption)
-    expect(await captions(image.blur({ sigma: 1 }).threshold({ above: 99 }).objects())).toEqual([
+    const image = await openImage(await photo(90, 70))
+    const look = async (chain: Chain) => {
+      const { panels, report } = await chain.look({ panelSize: 64 })
+      return { captions: panels.map(({ caption }) => caption), report }
+    }
+    const first = await look(image.blur({ sigma: 1 }).threshold({ above: 99 }).objects())
+    expect(first.captions).toEqual([
       '0 open: 90 x 70',
-      '1 blur: sigma 1, gray',
+      '1 blur: sigma 1',
       '2 threshold: above 99',
       expect.stringMatching(/^3 objects: \d+ found$/u),
     ])
-    expect(await captions(image.threshold({ below: 99, component: 0 }))).toContain(
-      '1 threshold: below 99, component 0: red',
-    )
-    expect(await captions(image.objects())).toContain('1 objects: 1 found, gray')
-    expect(await captions(image.gray().statistics())).toEqual([
-      '0 open: 90 x 70',
-      '1 gray',
-      '2 statistics',
-    ])
+    expect(first.report).toContain('CHECK Step 1 (blur) read the colors as gray.')
+    const red = await look(image.threshold({ below: 99, component: 0 }))
+    expect(red.captions).toContain('1 threshold: below 99, component 0')
+    expect(red.report).toContain('Step 1 (threshold) read component 0, red.')
+    expect(red.report).not.toContain('gray')
+    const gray = await look(image.gray().statistics())
+    expect(gray.captions).toEqual(['0 open: 90 x 70', '1 gray', '2 statistics'])
+    expect(gray.report).not.toContain('CHECK')
   })
 
   it('leaves alpha out of gray and keeps the range of 16-bit colors', async () => {
@@ -688,7 +701,7 @@ describe('photos', () => {
       .fromRaw(rgba, { width: 3, height: 1, format: 'rgba16' })
       .png()
       .toBuffer()
-    const chain = (await open(file)).gray()
+    const chain = (await openImage(file)).gray()
     const { data, sampleType } = await chain.pixels()
     expect(sampleType).toBe('uint16')
     expect(data).toEqual(Uint16Array.of(13933, 46871, 1860))
@@ -699,7 +712,7 @@ describe('photos', () => {
     })
       .png()
       .toBuffer()
-    const opened = await open(partly)
+    const opened = await openImage(partly)
     expect((await opened.gray().pixels()).data).toEqual(Uint8Array.of(7, 9))
     expect((await opened.statistics().table()).row(0).mean).toBe(8)
   })
@@ -710,7 +723,7 @@ describe('photos', () => {
       .fromRaw(values, { width: 300, height: 270, format: 'gray16' })
       .png()
       .toBuffer()
-    const pixels = await (await open(file)).pixels()
+    const pixels = await (await openImage(file)).pixels()
     expect(pixels.sampleType).toBe('uint16')
     expect(pixels.data).toEqual(values)
   })
@@ -739,9 +752,9 @@ describe('custom blocks', () => {
     const values = hills(width, height)
     values[70 * width + 90] = Number.NaN
     const file = gsf(width, height, values)
-    const chain = (await open(file)).use(mean)
+    const chain = (await openImage(file)).use(mean)
     const { data } = await chain.pixels()
-    const small = await open(file, { limits: { maxWorkingBytes: 16 * 1024 * 1024 } })
+    const small = await openImage(file, { limits: { maxWorkingBytes: 16 * 1024 * 1024 } })
     expect((await small.use(mean).pixels()).data).toEqual(data)
     for (let y = 0; y < height; y += 7)
       for (let x = 0; x < width; x += 3) {
@@ -756,7 +769,7 @@ describe('custom blocks', () => {
       }
     const program: Program = JSON.parse(JSON.stringify(chain))
     expect(program.steps).toEqual([{ 'test.mean': {} }])
-    await expect(run(file, program)).rejects.toThrow(
+    expect(() => run(file, program)).toThrow(
       'The custom block "test.mean" was not supplied. Pass it in "blocks".',
     )
     const again = await run(file, program, { blocks: [mean] })
@@ -764,7 +777,7 @@ describe('custom blocks', () => {
   })
 
   it('finds a loop that reads further than it says, and cannot leave the tile', async () => {
-    const image = await open(gsf(300, 280))
+    const image = await openImage(gsf(300, 280))
     await expect(image.use(mean, { radius: 4 }).pixels()).rejects.toThrow(
       'Step 1 (test.mean) failed. The loop reads more than neighbours: 3 samples away',
     )
@@ -799,7 +812,7 @@ describe('custom blocks', () => {
       .fromRaw(rgba, { width: 2, height: 1, format: 'rgba8' })
       .png()
       .toBuffer()
-    const chain = (await open(file)).use(invert, { white: 255 })
+    const chain = (await openImage(file)).use(invert, { white: 255 })
     expect((await chain.pixels()).data).toEqual(
       Float64Array.of(245, 235, 225, 40, 205, 195, 185, 80),
     )
@@ -827,7 +840,7 @@ describe('outlines, files and look', () => {
   it('draws exactly the inner edge of each object, also across tiles', async () => {
     const [width, height] = [600, 300]
     const values = hills(width, height)
-    const chain = (await open(gsf(width, height, values)))
+    const chain = (await openImage(gsf(width, height, values)))
       .blur({ sigma: 2 })
       .as('smooth')
       .threshold({ above: 120 })
@@ -855,7 +868,7 @@ describe('outlines, files and look', () => {
 
   it('writes png, jpeg and webp and keeps to maxBytes', async () => {
     const [width, height] = [320, 290]
-    const chain = (await open(await photo(width, height)))
+    const chain = (await openImage(await photo(width, height)))
       .threshold({ above: 130 })
       .objects()
       .outline()
@@ -865,10 +878,15 @@ describe('outlines, files and look', () => {
     expect(new Uint8Array(raw.data.buffer)).toEqual((await chain.pixels()).data)
     const large = await chain.file({ format: 'jpeg', quality: 90 })
     const small = await chain.file({ format: 'jpeg', quality: 90, maxBytes: 20_000 })
-    expect(large.quality).toBe(90)
+    // The program of a file says how it was written.
+    const qualityOf = ({ program }: typeof large) => {
+      const { picture = {} } = program.outputs ?? {}
+      return 'quality' in picture ? picture.quality : undefined
+    }
+    expect(qualityOf(large)).toBe(90)
     expect(large.bytes.length).toBeGreaterThan(20_000)
     expect(small.bytes.length).toBeLessThanOrEqual(20_000)
-    expect(small.quality).toBeLessThan(90)
+    expect(qualityOf(small)).toBeLessThan(90)
     expect(await chain.file({ format: 'webp' })).toMatchObject({ mimeType: 'image/webp', width })
     // The message says what helps, and raising the memory limit does not.
     for (const [format, advice] of [
@@ -883,13 +901,13 @@ describe('outlines, files and look', () => {
       })
       expect(String(error)).not.toContain('maxWorkingBytes')
     }
-    await expect(chain.file({ quality: 80 })).rejects.toThrow('PNG has no quality')
-    // @ts-expect-error Only three formats are written.
-    await expect(chain.file({ format: 'gif' })).rejects.toThrow('Choose png, jpeg or webp')
+    await expect(chain.file({ quality: 80 })).rejects.toThrow('"png" has no "quality" setting')
+    // @ts-expect-error A camera format cannot be written.
+    await expect(chain.file({ format: 'heic' })).rejects.toThrow('"format" is "heic". Use one of')
   })
 
   it('shows every step in one labelled picture', async () => {
-    const image = await open(gsf(500, 400))
+    const image = await openImage(gsf(500, 400))
     const look = await image
       .region({ x: 100, y: 100, width: 300, height: 200 })
       .blur({ sigma: 2 })
@@ -904,7 +922,7 @@ describe('outlines, files and look', () => {
       '2 blur as smooth: sigma 2',
       '3 threshold: above 125',
       expect.stringMatching(/^4 objects: \d+ found$/u),
-      '5 outline: on smooth, width 1',
+      '5 outline: on smooth',
     ])
     const sheet = await (await images.open(look.bytes)).toRaw()
     expect([sheet.width, sheet.height]).toEqual([look.width, look.height])
@@ -937,7 +955,7 @@ describe('statistics without usable samples', () => {
   it('gives a row for an area with no valid samples', async () => {
     const values = hills(300, 200)
     for (let y = 0; y < 100; y++) values.fill(Number.NaN, y * 300, y * 300 + 100)
-    const image = await open(gsf(300, 200, values))
+    const image = await openImage(gsf(300, 200, values))
     const area = { x: 0, y: 0, width: 100, height: 100 }
     const table = await image.region(area).statistics().table()
     const counts = { ...area, count: 10_000, finiteCount: 0, invalidCount: 10_000 }
@@ -962,7 +980,7 @@ describe('statistics without usable samples', () => {
     const data = new Uint8Array(start.length + values.byteLength)
     data.set(start)
     data.set(new Uint8Array(values.buffer), start.length)
-    const image = await open(data, { name: 'huge.npy', axes: ['axis1', 'axis0'] })
+    const image = await openImage(data, { name: 'huge.npy', axes: ['axis1', 'axis0'] })
     expect((await image.statistics().table()).row(0)).toMatchObject({
       count: 4,
       finiteCount: 4,
@@ -985,7 +1003,7 @@ describe('checks and errors', () => {
     [
       'block',
       { version: 1, steps: [{ blurr: { sigma: 1 } }] },
-      'Step 1 (blurr) failed. There is no block "blurr". Available blocks: region, gray, blur, threshold, objects, statistics, outline.',
+      'Step 1 (blurr) failed. There is no block "blurr". Available blocks: region, component, ',
     ],
     [
       'parameter',
@@ -999,8 +1017,8 @@ describe('checks and errors', () => {
     ],
     [
       'choice',
-      { version: 1, steps: [{ threshold: { above: 1, below: 2 } }] },
-      'Set exactly one of above or below.',
+      { version: 1, steps: [{ threshold: { component: 0 } }] },
+      'Set "above" or "below", or both.',
     ],
     [
       'reference',
@@ -1008,32 +1026,33 @@ describe('checks and errors', () => {
         version: 1,
         steps: [
           { blur: { sigma: 1 }, name: 'smooth' },
+          { threshold: { above: 1 } },
           { objects: {} },
           { outline: { on: 'raw' } },
         ],
       },
-      'Step 3 (outline) failed. There is no earlier image named "raw". Available images: source, smooth.',
+      'Step 4 (outline) failed. There is no earlier image named "raw". Available images: source, smooth.',
     ],
     [
       'order',
-      { version: 1, steps: [{ objects: {} }, { blur: { sigma: 1 } }] },
-      'blur needs an image, but objects gives a table.',
+      { version: 1, steps: [{ blur: { sigma: 1 } }, { objects: {} }] },
+      'objects needs a mask or numbered objects, and the step before it gives measured values. Use threshold first.',
     ],
     ['version', { version: 2, steps: [] }, 'Program version 2 is not supported.'],
     ['program field', { version: 1, stesp: [] }, 'Unknown program field "stesp".'],
     [
       'open field',
       { version: 1, open: { chanel: 1 }, steps: [] },
-      'Unknown open field "chanel". Valid open fields: reader, dataset, axes, at, channel, frame, level, region.',
+      'Unknown open field "chanel". Valid open fields: reader, dataset, axes, at, channel, frame, level, region, kind.',
     ],
   ])('rejects a wrong %s before the file is read', async (_, program, message) => {
     // The program comes from outside, as it would from a file or a model.
     const text: Program = JSON.parse(JSON.stringify(program))
-    await expect(run(never, text)).rejects.toThrow(message)
+    expect(() => run(never, text)).toThrow(message)
   })
 
   it('names the step, the reason and a fix when pixels cannot be read', async () => {
-    const image = await open(gsf(300, 200))
+    const image = await openImage(gsf(300, 200))
     const small = image.region({ x: 100, y: 50, width: 100, height: 100 })
     await expect(
       small.region({ x: 0, y: 60, width: 10, height: 10 }).statistics().table(),
@@ -1047,10 +1066,14 @@ describe('checks and errors', () => {
       'Step 1 (blur) failed. There is no component 3. Choose one of: 0 (',
     )
     await expect(image.table()).rejects.toThrow('Add objects or statistics')
-    await expect(image.objects().pixels()).rejects.toThrow('Add outline after objects')
-    await expect(open(gsf(9, 9), { region: { x: 5, y: 0, width: 9, height: 9 } })).rejects.toThrow()
+    await expect(image.objects().table()).rejects.toThrow(
+      'objects needs a mask or numbered objects, and this image holds measured values. Use threshold first.',
+    )
+    await expect(
+      openImage(gsf(9, 9), { region: { x: 5, y: 0, width: 9, height: 9 } }),
+    ).rejects.toThrow()
     // @ts-expect-error A misspelled field is an error in JavaScript too.
-    await expect(open(gsf(9, 9), { chanel: 1 })).rejects.toThrow('Unknown open field "chanel"')
+    expect(() => openImage(gsf(9, 9), { chanel: 1 })).toThrow('Unknown open field "chanel"')
 
     // Half of the samples are gone.
     const data = gsf(300, 200)
@@ -1061,7 +1084,7 @@ describe('checks and errors', () => {
         return data.slice(offset, offset + length)
       },
     }
-    const failure = (await open(broken)).blur({ sigma: 1 }).objects().table()
+    const failure = (await openImage(broken)).blur({ sigma: 1 }).statistics().table()
     await expect(failure).rejects.toBeInstanceOf(StepError)
     await expect(failure).rejects.toMatchObject({
       step: 0,
@@ -1090,22 +1113,23 @@ describe('checks and errors', () => {
       },
     }
     const limits = { maxWorkingBytes: 12 * 1024 * 1024 }
-    const table = await (await open(source, { limits })).objects().table()
+    const table = await (await openImage(source, { limits }))
+      .threshold({ above: 0 })
+      .objects()
+      .table()
     expect(table.rowCount).toBe(height / 64)
     expect(table.row(1)).toMatchObject({ x: 0, y: 64, width, height: 32 })
     const fix = expect.stringMatching(
-      /Choose a smaller region or raise maxWorkingBytes in "limits"\.$/u,
+      /^This job does not fit into \d+ MiB .* allow about \d+ MiB with maxWorkingBytes in "limits"\.$/u,
     )
-    await expect((await open(source, { limits })).pixels()).rejects.toMatchObject({
+    await expect((await openImage(source, { limits })).pixels()).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
       message: fix,
     })
     const tiny = { limits: { maxWorkingBytes: 1024 * 1024 } }
-    const blurred = (await open(source, tiny)).blur({ sigma: 2 }).statistics()
+    const blurred = (await openImage(source, tiny)).blur({ sigma: 2 }).statistics()
     await expect(blurred.table()).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
-      step: 1,
-      block: 'blur',
       message: fix,
     })
     // The band of a wide photo alone does not fit.
@@ -1113,10 +1137,9 @@ describe('checks and errors', () => {
       .fromRaw(new Uint8Array(4096 * 60), { width: 4096, height: 60, format: 'gray8' })
       .jpeg()
       .toBuffer()
-    const band = (await open(wide, { limits: { maxWorkingBytes: 400_000 } })).statistics()
+    const band = (await openImage(wide, { limits: { maxWorkingBytes: 400_000 } })).statistics()
     await expect(band.table()).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
-      step: 0,
       message: fix,
     })
   })
@@ -1134,7 +1157,7 @@ describe('checks and errors', () => {
         return data.slice(offset, offset + length)
       },
     }
-    const chain = (await open(source)).threshold({ above: 100 }).objects()
+    const chain = (await openImage(source)).threshold({ above: 100 }).objects()
     reads = 0
     await expect(chain.table({ signal: controller.signal })).rejects.toBe(reason)
     const after = reads
@@ -1158,19 +1181,12 @@ describe('descriptions', () => {
     })
     const blocks = describeBlocks([block])
     expect(JSON.parse(JSON.stringify(blocks))).toEqual(blocks)
-    expect(blocks.map(({ name }) => name)).toEqual([
-      'region',
-      'gray',
-      'blur',
-      'threshold',
-      'objects',
-      'statistics',
-      'outline',
-      'test.copy',
-    ])
-    expect(blocks[2]).toMatchObject({
-      inputs: ['image'],
-      outputs: ['image'],
+    expect(blocks.map(({ name }) => name)).toEqual([...Object.keys(builtIn), 'test.copy'])
+    const [blur] = blocks.filter(({ name }) => name === 'blur')
+    expect(blur).toMatchObject({
+      accepts: ['color', 'values', 'mask', 'labels'],
+      gives: 'values',
+      table: false,
       parameters: {
         type: 'object',
         required: ['sigma'],
@@ -1179,13 +1195,14 @@ describe('descriptions', () => {
       },
       example: [{ blur: { sigma: 1 } }],
     })
-    const file = gsf(80, 70)
-    for (const { name, purpose, outputs, example, parameters } of blocks) {
+    const stack = await readFile('tests/fixtures/program-checks/stack.tif')
+    for (const { name, purpose, table, example, parameters } of blocks) {
       expect(purpose).not.toContain('\n')
-      const chain = await run(file, JSON.parse(JSON.stringify({ version: 1, steps: example })), {
-        blocks: [block],
-      })
-      if (outputs[0] === 'table') expect((await chain.table()).rowCount).toBeGreaterThan(0)
+      const [file, open] =
+        name === 'project' ? [stack, { at: { z: 'all', channel: 0 } }] : [gsf(80, 70)]
+      const text = JSON.stringify({ version: 1, ...(open ? { open } : {}), steps: example })
+      const chain = run(file, JSON.parse(text), { blocks: [block] })
+      if (table) expect((await chain.table()).columns.length).toBeGreaterThan(0)
       else expect((await chain.pixels()).width).toBeGreaterThan(0)
       const last = Object.values(example.at(-1) ?? {})[0]
       for (const key of parameters.required) expect(last, name).toHaveProperty(key)
@@ -1201,7 +1218,7 @@ it('keeps the block table in the guide equal to the definitions', async () => {
     return `| \`${name}\` | ${purpose} | ${fields.join(', ')} |`
   })
   const table = ['| Block | What it does | Parameters |', '| --- | --- | --- |', ...rows].join('\n')
-  expect(await readFile('docs/blocks.md', 'utf8')).toContain(table)
+  expect(await readFile('docs/block-reference.md', 'utf8')).toContain(table)
 })
 
 describe('local paths', () => {

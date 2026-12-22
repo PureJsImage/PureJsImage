@@ -1,33 +1,56 @@
 import type { ImageCodec } from '../../codec.ts'
+import {
+  type Encoding,
+  encode,
+  encodingFor,
+  outputCodec,
+  Renderer,
+  writeWithinLimit,
+} from '../../convert/encode.ts'
+import {
+  byteLimit,
+  type ConvertRecipe,
+  checkRecipe,
+  isPictureFormat,
+} from '../../convert/recipe.ts'
 import type { EngineValue } from '../../engine/types.ts'
 import { ImageError, limitExceeded } from '../../errors.ts'
 import { createImageLibraryForPlatform } from '../../image-core.ts'
 import type { PreviewPlatform } from '../../inspect/preview.ts'
 import type { PixelBlock } from '../../pixel.ts'
-import type { FileOptions, FileResult } from '../engine.ts'
-import { rangeOf } from '../shared/histogram.ts'
-import { painter, shownChannels } from '../shared/paint.ts'
+import type { Change, OutputOptions, PictureFormat } from '../../programs/types.ts'
+import type { ImageSink } from '../../sink.ts'
 import { type Context, given, ownValue, type Step } from '../step.ts'
+import { pictureChanges } from './changes.ts'
+import { onceOnly } from './once.ts'
+import { type Drawing, drawingOf, Painting } from './picture.ts'
 
-const formats = { 1: 'gray8', 3: 'rgb8', 4: 'rgba8' } as const
-
-async function outputCodec(format: 'png' | 'jpeg' | 'webp') {
-  if (format === 'png') return (await import('../../codec-entries/png.ts')).pngCodec
-  if (format === 'jpeg') return (await import('../../codec-entries/jpeg.ts')).jpegCodec
-  return (await import('../../codec-entries/webp.ts')).webpCodec
+export interface FileRequest extends OutputOptions {
+  /** Write the file here. The result then has no bytes. */
+  readonly sink?: ImageSink
 }
 
-const tooLarge = (reason: string, others: string) =>
-  limitExceeded(
-    `${reason} Raise maxBytes${others ? `, choose a smaller region or use ${others}` : ' or choose a smaller region'}.`,
-  )
-
-type Channels = keyof typeof formats
-interface Picture {
+/** A written file, with what was chosen for it and what it does not hold. */
+export interface WrittenFile {
+  readonly bytes?: Uint8Array
+  readonly size: number
+  readonly mimeType: string
   readonly width: number
   readonly height: number
-  readonly channels: Channels
+  readonly quality?: number
+  /** With every default and every measured value. The same options give the same file again. */
+  readonly output: OutputOptions
+  readonly changes: readonly Change[]
 }
+
+const mimeTypes: Readonly<Record<PictureFormat, string>> = {
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  gif: 'image/gif',
+}
+
 // The engine has checked the size of the picture and keeps the memory.
 const limits = {
   maxPixels: Number.MAX_SAFE_INTEGER,
@@ -39,7 +62,8 @@ const limits = {
  * The encoders ask for rows, and the engine hands them over when they are ready. Each side waits
  * for the other, so only one row of tiles is in memory.
  */
-function feed({ width, height, channels }: Picture) {
+function feed({ step, format, hasAlpha }: Drawing) {
+  const { width, height } = step.image
   let next = Promise.withResolvers<PixelBlock | undefined>()
   let taken = Promise.withResolvers<void>()
   const mimeType = 'application/octet-stream'
@@ -49,13 +73,13 @@ function feed({ width, height, channels }: Picture) {
     minimumBytes: 0,
     detect: () => true,
     async metadata() {
-      return { width, height, format: 'blocks', mimeType, hasAlpha: channels === 4, channels }
+      return { width, height, format: 'blocks', mimeType, hasAlpha }
     },
     async createDecoder() {
       return {
         width,
         height,
-        pixelFormat: formats[channels],
+        pixelFormat: format,
         capabilities: {
           sequential: true,
           regionDecode: false,
@@ -90,101 +114,161 @@ function feed({ width, height, channels }: Picture) {
   }
 }
 
-async function encode(
-  input: { readonly codec: ImageCodec } | { readonly data: Uint8Array },
-  picture: Picture,
-  { format = 'png', quality = 82, maxBytes }: FileOptions,
-  codec: ImageCodec,
-  platform: PreviewPlatform,
-): Promise<FileResult> {
-  const { width, height, channels } = picture
-  const library = createImageLibraryForPlatform(
-    'codec' in input ? [input.codec, codec] : [codec],
-    platform,
-  )
-  const image =
-    'codec' in input
-      ? await library.open(new Uint8Array(1), { limits })
-      : library.fromRaw(input.data, {
-          width,
-          height,
-          format: formats[channels],
-          limits,
-          ownership: 'borrow',
-        })
-  if (format === 'png') {
-    const bytes = await image.png().toBuffer({})
-    if (maxBytes !== undefined && bytes.length > maxBytes)
-      throw tooLarge(
-        `The PNG has ${bytes.length} bytes and maxBytes is ${maxBytes}.`,
-        'webp or jpeg',
-      )
-    return { bytes, mimeType: 'image/png', width, height }
-  }
-  const mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/webp'
-  // A gray JPEG keeps its one channel. Only transparent pixels need a background.
-  const flat = channels === 4 && format === 'jpeg'
-  const opaque = flat ? image.flatten({ background: '#ffffff' }) : image
-  const encoded = format === 'jpeg' ? opaque.jpeg({ quality }) : opaque.webp({ quality })
-  if (maxBytes === undefined)
-    return { bytes: await encoded.toBuffer({}), mimeType, width, height, quality }
-  const { encodeToSize } = await import('../../encode-to-size.ts')
-  const result = await encodeToSize(encoded, { maxBytes }).catch((error: unknown) => {
-    if (!(error instanceof ImageError) || !error.message.startsWith('No output fit')) throw error
-    throw tooLarge(`${error.message}.`, format === 'jpeg' ? 'webp' : '')
-  })
-  return { bytes: result.data, mimeType, width, height, quality: result.quality }
+const formatsBelow: Readonly<Partial<Record<PictureFormat, string>>> = {
+  png: 'webp or jpeg',
+  gif: 'webp or jpeg',
+  jpeg: 'webp',
 }
 
-/** An encoded picture, made while the rows arrive. */
+/** Say what helps when a file does not fit. */
+function tooLarge(error: unknown, format: PictureFormat | undefined) {
+  if (!(error instanceof ImageError) || error.code !== 'LIMIT_EXCEEDED') return error
+  const others = format && formatsBelow[format]
+  const [reason] = error.message.split(' Raise the limit')
+  return limitExceeded(
+    `${reason} Raise maxBytes${others ? `, choose a smaller region or use ${others}` : ' or choose a smaller region'}.`,
+  )
+}
+
+/** Blocks write a JPEG or WebP a little finer than `convert` does. */
+const fineQuality = 82
+
+function checked(options: OutputOptions): ConvertRecipe {
+  const recipe = checkRecipe(options.accept ? options : { format: 'png', ...options })
+  const { format, quality, lossless } = recipe
+  const lossy = (format === 'jpeg' || format === 'webp') && !lossless
+  return lossy && quality === undefined ? { ...recipe, quality: fineQuality } : recipe
+}
+
+const background = (color = '#ffffff') => `#${color.slice(1)}` as const
+
+/** Encode complete rows until the file fits, or until a format is found that the receiver takes. */
+async function fitted(
+  drawing: Drawing,
+  painting: Painting,
+  recipe: ConvertRecipe,
+  sink: ImageSink | undefined,
+  platform: PreviewPlatform,
+) {
+  const { step, format, hasAlpha } = drawing
+  const { width, height } = step.image
+  const size = { width, height, recipe: {} }
+  const settings = {
+    animated: false,
+    hasAlpha,
+    background: background(recipe.background),
+    signal: {},
+  }
+  return writeWithinLimit({
+    ...settings,
+    // The size is part of the program, so only the quality can go down.
+    recipe: { ...recipe, fit: 'fill' },
+    size,
+    limit: byteLimit(recipe),
+    ...(sink ? { sink } : {}),
+    async render(wanted) {
+      const library = createImageLibraryForPlatform([await outputCodec(wanted, [])], platform)
+      const { data } = painting
+      const pixels = { width, height, format, limits, ownership: 'borrow' as const }
+      return new Renderer(settings, library.fromRaw(data, pixels), size)
+    },
+  }).catch((error: unknown) => {
+    throw tooLarge(
+      error,
+      recipe.format && isPictureFormat(recipe.format) ? recipe.format : undefined,
+    )
+  })
+}
+
+/** An encoded picture, or a file that keeps the values. Made while the rows arrive. */
 export async function fileOf(
   context: Context,
   step: Step,
-  options: FileOptions,
+  { sink, ...options }: FileRequest,
   platform: PreviewPlatform,
-): Promise<EngineValue<FileResult>> {
-  const { image } = step
+): Promise<EngineValue<WrittenFile>> {
+  const recipe = checked(options)
+  const { format } = recipe
+  if (format && !isPictureFormat(format)) {
+    const { samplesOf } = await import('./samples.ts')
+    return samplesOf(context, step, format, sink, platform)
+  }
+  const open = onceOnly(sink)
+  const deep = format === 'png' || (recipe.accept?.length === 1 && recipe.accept[0] === 'png')
+  const drawing = await drawingOf(context, step, { ...recipe, deep })
+  const { image } = drawing.step
   const { width, height } = image
-  const channels = shownChannels(image)
-  const { format = 'png', quality, maxBytes } = options
-  const codec = await outputCodec(format)
-  const stride = width * channels
+  const { stride, backwards } = drawing
   // Every quality that is tried needs all rows again, so they are kept.
-  const whole = maxBytes !== undefined && format !== 'png'
+  const whole = !format || backwards || byteLimit(recipe) < Number.POSITIVE_INFINITY
+  const encoding = format && encodingFor(format, recipe)
+  const codec = format && (await outputCodec(format, []))
   const rows = whole ? height : Math.min(256, height)
+
+  /** Encode the rows of `input` in one go. */
+  async function stream(input: ImageCodec, codec: ImageCodec, encoding: Encoding) {
+    const library = createImageLibraryForPlatform([input, codec], platform)
+    const opened = await library.open(new Uint8Array(1), { limits })
+    const settings = { hasAlpha: drawing.hasAlpha, background: background(recipe.background) }
+    const picture = encode(opened, encoding, settings)
+    const target = open()
+    if (!target) {
+      const bytes = await picture.toBuffer({})
+      return { encoding, length: bytes.length, bytes }
+    }
+    let length = 0
+    await picture.toSink({
+      write(chunk) {
+        length += chunk.length
+        return target.write(chunk)
+      },
+      close: () => target.close(),
+      abort: (reason) => target.abort(reason),
+    })
+    return { encoding, length }
+  }
+
   return ownValue(context, {
-    key: `${image.key}:${JSON.stringify([format, quality, maxBytes])}`,
-    name: `${format} file`,
-    needs: [rangeOf(context, step)],
+    key: `${image.key}:${JSON.stringify(recipe)}${sink ? ' to a sink' : ''}`,
+    name: `${format ?? 'picture'} file`,
+    needs: [drawing.range],
     image,
     block: 256,
     // The rows, the same again inside the encoder, and about as much as a file usually has.
     bytes: rows * stride + Math.min(256, height) * stride + Math.ceil((height * stride) / 8),
     begin([range]) {
-      const levels = given(range, Float64Array)
-      const paint = painter(step)
-      const picture: Picture = { width, height, channels }
-      const input = feed(picture)
-      let data = new Uint8Array(rows * stride)
-      const done = whole ? undefined : encode(input, picture, options, codec, platform)
+      const painting = new Painting(drawing, given(range, Float64Array), rows)
+      const input = feed(drawing)
+      const done = whole || !codec || !encoding ? undefined : stream(input.codec, codec, encoding)
       done?.catch(() => {})
       return {
         async add(tile) {
-          const { x, y, width: columns, height: count } = tile
-          const bytes = paint(tile, levels)
-          const row = columns * channels
-          const top = whole ? y : 0
-          for (let i = 0; i < count; i++)
-            data.set(bytes.subarray(i * row, (i + 1) * row), (top + i) * stride + x * channels)
-          if (!done || x + columns < width) return
-          const format = formats[channels]
-          await input.send({ x: 0, y, width, height: count, stride, format, data }, done)
-          // An encoder may keep the last rows that it received.
-          data = new Uint8Array(rows * stride)
+          const block = painting.add(tile)
+          if (block && done) await input.send(block, done)
         },
-        finish() {
+        async finish(): Promise<WrittenFile> {
           input.end()
-          return done ?? encode({ data }, picture, options, codec, platform)
+          const written = await (done ?? fitted(drawing, painting, recipe, open(), platform))
+          const { encoding, length, bytes } = written
+          const { accept: _accept, format: _format, ...kept } = recipe
+          const output: OutputOptions = {
+            ...kept,
+            ...(painting.range ? { range: painting.range } : {}),
+            ...(drawing.hasAlpha && encoding.format === 'jpeg'
+              ? { background: background(recipe.background) }
+              : {}),
+            ...encoding,
+          }
+          return {
+            ...(bytes ? { bytes } : {}),
+            size: length,
+            mimeType: mimeTypes[encoding.format],
+            width,
+            height,
+            ...(encoding.quality === undefined ? {} : { quality: encoding.quality }),
+            output,
+            changes: pictureChanges(drawing, painting, output),
+          }
         },
         stop: () => input.stop(limitExceeded('The file is no longer needed.')),
       }
