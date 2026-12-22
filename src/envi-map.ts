@@ -1,6 +1,6 @@
 import { ImageError, invalidInput, unsupportedFormat, unsupportedOperation } from './errors.ts'
 import type { ScientificAffineTransform, ScientificSpatialReference } from './scientific/dataset.ts'
-import { wktAuthority } from './wkt.ts'
+import { geographicCode, projectedCode, utmCode, wktAuthority } from './wkt.ts'
 
 export interface EnviMapInfo {
   readonly projection: string
@@ -80,43 +80,62 @@ export const coordinateType = (projection: string) =>
       ? 'projected'
       : 'unknown'
 
-/** The EPSG code of longitudes and latitudes or of a UTM zone, for three common datums. */
-const knownCode = ({ projection, extras }: EnviMapInfo): number | undefined => {
-  const words = extras.map((extra) => extra.toLowerCase().replace(/[^a-z0-9]/gu, ''))
-  const datum = (['wgs84', 'northamerica1983', 'northamerica1927'] as const).find((name) =>
-    words.includes(name),
+export function knownCode({ projection, extras }: EnviMapInfo) {
+  const datum = geographicCode(projection)
+  if (datum || /^geographic\b/iu.test(projection)) {
+    if (
+      extras.some(
+        (item) => /^units\s*=/iu.test(item) && !/^units\s*=\s*(?:decimal )?degrees?$/iu.test(item),
+      )
+    )
+      return
+    return datum ?? extras.map(geographicCode).find((code) => code !== undefined)
+  }
+  if (
+    extras.some(
+      (item) => /^units\s*=/iu.test(item) && !/^units\s*=\s*(?:m|meters?|metres?)$/iu.test(item),
+    )
   )
-  if (!datum) return
-  if (/^geographic\b/iu.test(projection))
-    return { wgs84: 4326, northamerica1983: 4269, northamerica1927: 4267 }[datum]
-  if (!/^utm$/iu.test(projection)) return
-  const zone = Number(extras[0])
-  const north = words[1] === 'north'
-  if (!Number.isInteger(zone) || zone < 1 || zone > 60 || (!north && words[1] !== 'south')) return
-  if (datum === 'wgs84') return (north ? 32600 : 32700) + zone
-  if (!north) return
-  if (datum === 'northamerica1983') return zone <= 23 ? 26900 + zone : undefined
-  return zone <= 22 ? 26700 + zone : undefined
+    return
+  const name = projectedCode(projection)
+  if (name) return name
+  if (!/^utm$/iu.test(projection) || !/^(north|south)$/iu.test(extras[1] ?? '')) return
+  return utmCode(
+    geographicCode(extras[2] ?? ''),
+    Number(extras[0]),
+    extras[1]?.toLowerCase() === 'south',
+  )
 }
 
 /** The place on a map that an ENVI header states, when it can be interpreted. */
 export const enviPlace = (
   fields: Readonly<Record<string, string>>,
 ): ScientificSpatialReference | undefined => {
-  if (fields['map info'] === undefined) return
+  const wkt = fields['coordinate system string']?.replace(/^\s*\{|\}\s*$/gu, '').trim()
+  const unplaced: ScientificSpatialReference = {
+    crs: { kind: 'unknown', name: 'ENVI map' },
+    pixelInterpretation: 'unspecified',
+    ...(wkt ? { metadata: { wkt } } : {}),
+  }
+  if (fields['map info'] === undefined) return wkt ? unplaced : undefined
   let map: EnviMapInfo
   try {
     map = parseMapInfo(fields['map info'])
   } catch (error) {
     // Keep the image available even when its map cannot be interpreted.
-    if (error instanceof ImageError) return
+    if (error instanceof ImageError) return unplaced
     throw error
   }
-  const wkt = fields['coordinate system string']?.replace(/^\s*\{|\}\s*$/gu, '').trim()
   // The text defines the system. The words of `map info` count only without it.
   const [authority, code] = (wkt ? wktAuthority(wkt) : ['EPSG', knownCode(map)]) ?? []
   const type = /^(?:PROJ(?:CS|CRS)|(GEOG(?:CS|CRS)|GEODCRS))\s*\[/iu.exec(wkt ?? '')
-  const kind = coordinateType(map.projection)
+  const kind =
+    code && authority === 'EPSG'
+      ? [4326, 4267, 4269, 4258].includes(Number(code))
+        ? 'geographic'
+        : 'projected'
+      : coordinateType(map.projection)
+  const projectionInfo = fields['projection info']
   return {
     crs: {
       kind: type ? (type[1] ? 'geographic' : 'projected') : kind,
@@ -125,6 +144,8 @@ export const enviPlace = (
     },
     pixelInterpretation: 'pixel-is-area',
     pixelToModel: map.pixelToWorld,
-    ...(wkt ? { metadata: { wkt } } : {}),
+    ...(wkt || projectionInfo
+      ? { metadata: { ...(wkt ? { wkt } : {}), ...(projectionInfo ? { projectionInfo } : {}) } }
+      : {}),
   }
 }

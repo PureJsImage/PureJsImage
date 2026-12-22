@@ -2,7 +2,7 @@ import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.t
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { heightField } from './surface-array.ts'
-export const frtReaderDescriptor = instrument('frt', 'FRT MicroProf', ['frt'])
+export const frtReaderDescriptor = instrument('frt', 'FRT MicroProf', ['frt'], '1.1.0')
 export const frtReader = arrayReader(
   frtReaderDescriptor,
   (b) => new TextDecoder().decode(b.subarray(0, 16)) === 'FRTM_GLIDERV1.00',
@@ -36,7 +36,8 @@ export const frtReader = arrayReader(
       payload.length !== 2 * w * h
     )
       throw unsupportedOperation('Expected a 16-bit FRT height profile')
-    return heightField(
+    const scale = sensor.getFloat64(4, true)
+    const field = heightField(
       w,
       h,
       dimensions.getFloat64(0, true) / w,
@@ -44,8 +45,9 @@ export const frtReader = arrayReader(
       'm',
       payload,
       'uint16',
-      sensor.getFloat64(4, true),
+      scale,
       'bottom-up',
     )
+    return { ...field, noDataValue: scale }
   },
 )

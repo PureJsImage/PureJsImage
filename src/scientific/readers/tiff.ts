@@ -4,6 +4,7 @@ import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type GeoTiffKey, type GeoTiffProfile, openGeoTiffDirectory } from '../../geotiff.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import {
   type RasterBlock,
   type RasterDecoder,
@@ -23,6 +24,7 @@ import {
   type TiffDirectoryCalibration,
   type TiffPageAxisCalibration,
 } from '../../tiff/calibration-profiles.ts'
+import { gdalValues } from '../../tiff/gdal-values.ts'
 import { createTiffProfileRegistry, type TiffProfile } from '../../tiff/profiles.ts'
 import type {
   TiffDirectory,
@@ -586,7 +588,8 @@ const scientificSpatialReference = (
   componentCount: number,
 ): ScientificSpatialReference => {
   const projected = profile.projectedCrs
-  const geographic = profile.geographicCrs
+  const geographic =
+    profile.modelType === 1 || projected !== undefined ? undefined : profile.geographicCrs
   const epsg =
     projected !== undefined && projected > 0 && projected !== 32_767
       ? projected
@@ -848,7 +851,15 @@ const describePage = async (
       )
     }
   }
-  const components = await componentsFor(directory, base.format)
+  const profile = base.geoTiffProfile
+  const native = await componentsFor(directory, base.format)
+  const components =
+    profile?.gdalMetadata.length && !isComplex(directory)
+      ? native.map((component, i) => {
+          const { unit, scale, offset } = gdalValues(profile, i)
+          return { ...component, ...storedUnit(unit, scale, offset) }
+        })
+      : native
   return Object.freeze({
     page,
     directory,
@@ -1103,7 +1114,12 @@ const describeSeries = (
     levels: scientificLevels(pages, pageAxes),
     ...(noDataValue === undefined ? {} : { noDataValue }),
     ...(base.spatialReference === undefined ? {} : { spatialReference: base.spatialReference }),
-    metadata: { 'purejsimage:tiff': metadata },
+    metadata: {
+      'purejsimage:tiff': metadata,
+      ...(base.geoTiffProfile && gdalValues(base.geoTiffProfile, 0).corrected
+        ? { modisVegetation: true }
+        : {}),
+    },
     capabilities: {
       regionReads: true,
       resolutionLevels: first.levels.length > 1,

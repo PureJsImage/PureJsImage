@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { imageAxes, imageRecords, imageStrides, scaleImage } from '../formats/planetary-image.ts'
 import {
@@ -13,13 +14,14 @@ import {
   unquotePvl,
 } from '../formats/planetary-pvl.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { storedMissing } from '../scalar-no-data.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { microscopyLimits } from './microscopy-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 export const pds3ReaderDescriptor = Object.freeze({
   id: 'purejsimage/pds3',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'NASA PDS3',
   extensions: Object.freeze(['img', 'lbl']),
   mediaTypes: Object.freeze(['application/x-pds3']),
@@ -136,7 +138,7 @@ export const createPds3Reader = (options: Readonly<Pds3ReaderOptions> = {}): Sci
   const descriptor = physical
     ? Object.freeze({
         ...pds3ReaderDescriptor,
-        version: '1.0.0+physical',
+        version: `${pds3ReaderDescriptor.version}+physical`,
         capabilities: Object.freeze({ ...pds3ReaderDescriptor.capabilities, values }),
       })
     : pds3ReaderDescriptor
@@ -241,12 +243,16 @@ export const createPds3Reader = (options: Readonly<Pds3ReaderOptions> = {}): Sci
           {
             id: 'value',
             kind: 'scalar',
-            ...(unit && (physical || (scale === 1 && valueOffset === 0)) ? { unit } : {}),
+            ...(physical
+              ? storedUnit(unit ?? undefined)
+              : storedUnit(unit === 'METER' ? 'm' : (unit ?? undefined), scale, valueOffset)),
           },
         ],
         limits: microscopyLimits,
         metadata,
-        ...(noDataValue === undefined ? {} : { noDataValue }),
+        ...(physical
+          ? storedMissing(noDataValue)
+          : storedMissing(noDataValue, Object.values(constants), minimum, maximum)),
         ...(physical
           ? { transform: hasMask ? { scale: 1, offset: 0 } : { scale, offset: valueOffset } }
           : {}),

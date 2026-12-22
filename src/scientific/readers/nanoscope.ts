@@ -9,7 +9,7 @@ import { arrayDocument } from './shared.ts'
 
 export const nanoscopeReaderDescriptor = Object.freeze({
   id: 'purejsimage/nanoscope',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Bruker NanoScope raw images',
   extensions: Object.freeze(['spm']),
   mediaTypes: Object.freeze(['application/x-bruker-nanoscope']),
@@ -259,40 +259,43 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
       const axes = [axis('x', width, extent, resourceId), axis('y', height, extent, resourceId)]
       // The full-scale voltage spans the signed ADC range. Keep raw channels
       // in storage order alongside the bottom-up SurfaceTopography convention.
-      if (
+      const volts = Number(/\)\s+([\d.]+) V$/u.exec(z.scale)?.[1])
+      const sensitivity = Number(/^V ([\d.]+) nm\/V$/u.exec(z.sensitivity)?.[1])
+      const scale = (volts * sensitivity) / 2 ** (8 * bytes)
+      const heightScale =
         (channel === 'Height' || channel === 'Height Sensor') &&
+        Number.isFinite(scale) &&
+        scale > 0 &&
+        /\)\s+0(?:\.0+)? V$/u.test(z.offset)
+      if (
+        heightScale &&
         image.get('start context') === 'OL' &&
         file.get('start context') !== 'OL' &&
         ['0x05120000', '0x05310001', '0x07200000', '0x10000102'].includes(version)
       ) {
-        const volts = Number(/\)\s+([\d.]+) V$/u.exec(z.scale)?.[1])
-        const sensitivity = Number(/^V ([\d.]+) nm\/V$/u.exec(z.sensitivity)?.[1])
-        const scale = (volts * sensitivity) / 2 ** (8 * bytes)
-        if (Number.isFinite(scale) && scale > 0 && /\)\s+0(?:\.0+)? V$/u.test(z.offset)) {
-          const calibrated = createContiguousArrayDataset({
-            source,
-            dataOffset: dataOffset + (height - 1) * width * bytes,
-            sourceSampleType,
-            sourceLittleEndian: true,
-            axes,
-            axisStrides: [1, -width],
-            components: [{ id: 'height', kind: 'scalar', unit: 'nm' }],
-            transform: { scale, offset: 0 },
-            limits: microscopyLimits,
-            metadata: {
-              nanoscope: {
-                version,
-                label,
-                lineDirection,
-                frameDirection,
-                rawChannel: `channel/${index}`,
-                z: { ...z, applied: true, scaleNm: scale },
-                rowsReversed: true,
-              },
+        const calibrated = createContiguousArrayDataset({
+          source,
+          dataOffset: dataOffset + (height - 1) * width * bytes,
+          sourceSampleType,
+          sourceLittleEndian: true,
+          axes,
+          axisStrides: [1, -width],
+          components: [{ id: 'height', kind: 'scalar', unit: 'nm' }],
+          transform: { scale, offset: 0 },
+          limits: microscopyLimits,
+          metadata: {
+            nanoscope: {
+              version,
+              label,
+              lineDirection,
+              frameDirection,
+              rawChannel: `channel/${index}`,
+              z: { ...z, applied: true, scaleNm: scale },
+              rowsReversed: true,
             },
-          })
-          datasets.push({ id: `height/${index}`, name: `${name} nm`, dataset: calibrated })
-        }
+          },
+        })
+        datasets.push({ id: `height/${index}`, name: `${name} nm`, dataset: calibrated })
       }
       const dataset = createContiguousArrayDataset({
         source,
@@ -300,7 +303,16 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
         sourceSampleType,
         sourceLittleEndian: true,
         axes,
-        components: [{ id: 'counts', kind: 'scalar', name: channel, unit: 'counts' }],
+        components: [
+          {
+            id: 'counts',
+            kind: 'scalar',
+            name: channel,
+            ...(heightScale
+              ? { conversion: { scale, offset: 0, unit: 'nm' } }
+              : { unit: 'counts' }),
+          },
+        ],
         limits: microscopyLimits,
         metadata: {
           nanoscope: {

@@ -33,3 +33,12 @@ export const defaultFill: Partial<Record<RasterSampleType, number>> = {
   float32: 9.969209968386869e36,
   float64: 9.969209968386869e36,
 }
+
+/** Python netCDF4 ignores a validity attribute that cannot be cast to the stored type. */
+export function fitsStoredSample(value: number, type: RasterSampleType) {
+  if (type === 'float64' || Number.isNaN(value)) return true
+  if (type === 'float32') return Math.fround(value) === value
+  const unsigned = type.startsWith('u')
+  const limit = 2 ** (Number(type.replace(/^u?int/u, '')) - (unsigned ? 0 : 1))
+  return Number.isInteger(value) && value >= (unsigned ? 0 : -limit) && value < limit
+}

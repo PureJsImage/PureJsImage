@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { expect, type Page, test } from '@playwright/test'
@@ -65,6 +66,29 @@ test('downloads at most 100 KiB before the first table of a photo, without codec
   const bytes = others.reduce((sum, name) => sum + gzipSync(scripts.get(name) ?? '').length, 0)
   expect(bytes).toBeGreaterThan(50 * 1024)
   expect(bytes).toBeLessThanOrEqual(100 * 1024)
+})
+
+test('counts only detected radar returns and applies the gain in a browser', async ({ page }) => {
+  await servedBlocks(page)
+  const bytes = await readFile('tests/fixtures/scientific-containers/radar.pvol.h5')
+  const result = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/blocks') = await import(path)
+      const radar = api.openImage(new File([Uint8Array.from(data)], 'radar.pvol.h5'), {
+        dataset: 0,
+        axes: ['range', 'azimuth'],
+      })
+      const table = await radar.statistics().table()
+      return {
+        count: table.column('finiteCount').values[0],
+        min: table.column('minimum').values[0],
+        max: table.column('maximum').values[0],
+        unit: table.column('mean').unit,
+      }
+    },
+    { path: '/blocks/index.js', data: Array.from(bytes) },
+  )
+  expect(result).toEqual({ count: 18, min: -31, max: -13, unit: 'dBZ' })
 })
 
 test('runs, saves and draws a chain on local files in a browser', async ({ page }) => {

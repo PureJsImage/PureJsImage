@@ -22,6 +22,7 @@ import {
 } from '../dataset.ts'
 import { storageCounter } from '../plane-storage.ts'
 import { rawRows } from '../raw-rows.ts'
+import { noDataFields } from '../scalar-no-data.ts'
 import { normalizeScientificSeriesReadRequest } from '../series.ts'
 
 export interface ContiguousArrayLimits {
@@ -46,6 +47,8 @@ export interface ContiguousArrayDefinition {
   readonly components: readonly ScientificComponentDescriptor[]
   readonly metadata?: ScientificMetadataObject
   readonly noDataValue?: number
+  readonly otherNoDataValues?: readonly number[]
+  readonly validRange?: readonly [number, number]
   readonly transform?: ContiguousValueTransform
   /** The first axis contains one spectrum per fixed coordinate. */
   readonly spectralSeries?: boolean
@@ -319,7 +322,7 @@ class ContiguousArrayDataset implements ScientificDataset {
       sampleType: definition.transform === undefined ? definition.sourceSampleType : 'float64',
       components: definition.components,
       ...(definition.metadata === undefined ? {} : { metadata: definition.metadata }),
-      ...(definition.noDataValue === undefined ? {} : { noDataValue: definition.noDataValue }),
+      ...noDataFields(definition),
       capabilities: {
         regionReads: true,
         resolutionLevels: false,

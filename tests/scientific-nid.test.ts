@@ -40,13 +40,18 @@ describe('Nanosurf NID', () => {
     ])
     const left = await doc.openDataset('channel/1/forward')
     const right = await doc.openDataset('channel/1/backward')
+    expect(left.descriptor.components[0]?.conversion).toEqual({
+      scale: 1e-5 / 2 ** 32,
+      offset: 0,
+      unit: 'm',
+    })
     expect(left.descriptor).toMatchObject({
       sampleType: 'int32',
       axes: [
         { id: 'x', length: 3, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 2e-6 } },
         { id: 'y', length: 2, unit: 'm', coordinates: { type: 'linear', origin: 0, step: 4e-6 } },
       ],
-      components: [{ id: 'counts', unit: 'counts', name: 'Z-Axis' }],
+      components: [{ id: 'counts', name: 'Z-Axis' }],
       metadata: {
         nid: {
           direction: 'forward',

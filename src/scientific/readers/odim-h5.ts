@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
 import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
@@ -9,7 +10,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const odimH5ReaderDescriptor = Object.freeze({
   id: 'purejsimage/odim-h5',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'ODIM_H5 radar',
   extensions: Object.freeze(['h5', 'hdf5']),
   mediaTypes: Object.freeze(['application/x-hdf5']),
@@ -74,8 +75,22 @@ export const odimH5Reader: ScientificReader = Object.freeze({
             schemaVersion: 1,
             axes,
             sampleType,
-            components: [{ id: 'code', kind: 'scalar', name: packing.quantity }],
+            components: [
+              {
+                id: 'code',
+                kind: 'scalar',
+                name: packing.quantity,
+                ...storedUnit(
+                  /^DBZ[HV]$/.test(packing.quantity) ? 'dBZ' : undefined,
+                  packing.gain,
+                  packing.offset,
+                ),
+              },
+            ],
             noDataValue: packing.nodata,
+            ...(packing.undetect === packing.nodata
+              ? {}
+              : { otherNoDataValues: [packing.undetect] }),
             metadata: { odim: { ...site, ...metadata, ...packing, sweep } },
             capabilities: {
               regionReads: true,

@@ -6,14 +6,21 @@ import {
   identifyScientificDataset,
 } from '../../scientific/reader.ts'
 import { openBagArrays, probeBag } from '../../scientific/readers/bag-bridge.ts'
-import { parseXmlDocument, type XmlElement, xmlChildren, xmlLocalName } from '../../xml.ts'
+import { geographicCode, utmCode, wktAuthority } from '../../wkt.ts'
+import {
+  parseXmlDocument,
+  type XmlElement,
+  xmlChild,
+  xmlChildren,
+  xmlLocalName,
+} from '../../xml.ts'
 import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contracts.ts'
 import type { GeoRasterReader } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
 
 const descriptor = Object.freeze({
   id: 'purejsimage/geo/bag',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Bathymetric Attributed Grid',
   extensions: Object.freeze(['bag']),
   mediaTypes: Object.freeze([]),
@@ -41,6 +48,35 @@ function decimal(text: string) {
   )
     throw invalidInput('Expected finite BAG coordinates and spacing')
   return Number(text)
+}
+
+function bagSystem(root: XmlElement) {
+  const info = xmlChild(root, 'referenceSystemInfo')
+  if (!info) return
+  const path = (...tags: string[]) => {
+    let item: XmlElement | undefined = info
+    for (const tag of tags) item = item && xmlChild(item, tag)
+    return item?.text.trim()
+  }
+  const wkt = path(
+    'MD_ReferenceSystem',
+    'referenceSystemIdentifier',
+    'RS_Identifier',
+    'code',
+    'CharacterString',
+  )
+  if (wkt && /^(?:PROJCS|PROJCRS|GEOGCS|GEOGCRS)\s*\[/iu.test(wkt)) {
+    const [authority, code] = wktAuthority(wkt) ?? []
+    return { wkt, authority, code }
+  }
+  if (path('MD_CRS', 'projection', 'RS_Identifier', 'code') !== 'UTM') return
+  const datum = path('MD_CRS', 'datum', 'RS_Identifier', 'code')
+  const param = (name: string) =>
+    path('MD_CRS', 'projectionParameters', 'MD_ProjectionParameters', name)
+  const northing = Number(param('falseNorthing'))
+  if (northing !== 0 && northing !== 10000000) return
+  const code = utmCode(geographicCode(datum ?? ''), Number(param('zone')), northing !== 0)
+  if (code) return { authority: 'EPSG', code, wkt: undefined }
 }
 
 function gridMetadata(xml: string, width: number, height: number) {
@@ -85,7 +121,7 @@ function gridMetadata(xml: string, width: number, height: number) {
   const mismatch =
     Math.abs(east - (west + dx * (width - 1))) > dx * 1e-6 ||
     Math.abs(reportedNorth - north) > dy * 1e-6
-  return { west, south, north, dx, dy, mismatch }
+  return { west, south, north, dx, dy, mismatch, system: bagSystem(root) }
 }
 
 const reader: GeoRasterReader = {
@@ -95,7 +131,7 @@ const reader: GeoRasterReader = {
     const file = await openBagArrays(context)
     try {
       const { width, height, bands, dataset } = file
-      const { west, south, north, dx, dy, mismatch } = gridMetadata(file.xml, width, height)
+      const { west, south, north, dx, dy, mismatch, system } = gridMetadata(file.xml, width, height)
       const metadata = normalizeScientificMetadataObject({
         version: file.version,
         southwestNode: [west, south],
@@ -105,26 +141,35 @@ const reader: GeoRasterReader = {
       })
       const spatialReference = normalizeGeoSpatialReference({
         schemaVersion: geoRasterSchemaVersion,
-        coordinateSystemType: 'unknown',
+        coordinateSystemType: system
+          ? system.wkt?.startsWith('GEOG')
+            ? 'geographic'
+            : 'projected'
+          : 'unknown',
+        ...(system?.authority && system.code
+          ? { authority: system.authority, code: system.code }
+          : {}),
         formalAxes: [],
         applicationAxes: { x: { name: 'X' }, y: { name: 'Y' } },
-        state: 'unknown',
-        confidence: 0,
+        state: system?.code ? 'complete' : 'unknown',
+        confidence: system?.code ? 1 : 0,
         evidence: [
           {
             kind: 'embedded',
             sourceId: context.primary.id,
             locator: '/BAG_root/metadata',
-            metadata,
+            metadata: system?.wkt ? { ...metadata, originalWkt: system.wkt } : metadata,
           },
         ],
-        diagnostics: [
-          {
-            severity: 'warning',
-            code: 'unknown-crs',
-            message: 'The BAG grid is located in source coordinates. The CRS is unresolved.',
-          },
-        ],
+        diagnostics: system?.code
+          ? []
+          : [
+              {
+                severity: 'warning',
+                code: 'unknown-crs',
+                message: 'The BAG grid is located in source coordinates. The CRS is unresolved.',
+              },
+            ],
       })
       const id = 'grid'
       identifyScientificDataset(
