@@ -1,0 +1,173 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_69af59d97ae06c 61-66,115-132
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_87dbab0bfd1038 105,254,319,347,395,409,505,609,737,758,766,797,977,1034,1128,1594,1754,1768,2318
+docs-astro/public/capabilities.json
+  s_2e5ebeda0985de::t_d9f2f8ce08b78a 8195,8344,8409,8437,8485,8499,8595,8699,8827,8848,8856,8887,9067,9124,9218,9684,9844,9858,10408
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_a5ffdbb9e45e6b 1343,2293
+docs/image-inspector.md
+  s_2e5ebeda0985de::t_41a74b82c0d8e0 328-329,332-335
+docs/netcdf-cf.md
+  s_2e5ebeda0985de::t_3284ce93c88c31 137-144
+docs/roi-geometry-and-sampling.md
+  s_2e5ebeda0985de::t_a96ff682e7e707 27,29-30
+docs/scientific-reader-registry.md
+  s_2e5ebeda0985de::t_b46e3261d3b3fe 130-131,198,201,401-406,786-790
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_035e3809ebd660 5
+src/analysis/registered/patch-plan.ts
+  s_2e5ebeda0985de::t_c4ecad4ee8393e 10,223
+src/analysis/roi.ts
+  s_2e5ebeda0985de::t_b07b02ae414162 11,494,709
+src/blocks/native-source.ts
+  s_2e5ebeda0985de::t_ec59f3b47e9913 112-118
+src/blocks/resize/kernel.ts
+  s_2e5ebeda0985de::t_03d1a4ad8f941c 79,99-101
+src/blocks/results/samples.ts
+  s_2e5ebeda0985de::t_82c94131355eb8 60,92-93
+src/codecs/tiff-read.ts
+  s_2e5ebeda0985de::t_5b7a38aa26ad2a 4861,4863,4865-4866
+src/envi-map.ts
+  s_2e5ebeda0985de::t_f980e657df07a7 1-3,14,76,82-130
+src/geo/readers/envi.ts
+  s_2e5ebeda0985de::t_bc8d39be170595 16,22
+src/geo/readers/esri-ascii-grid.ts
+  s_2e5ebeda0985de::t_c027fa1f56443f 340
+src/geo/readers/geotiff.ts
+  s_2e5ebeda0985de::t_c8050272f9a21d 137
+src/geo/readers/netcdf.ts
+  s_2e5ebeda0985de::t_b60b1e07959313 4-9,89,308-314,345-353,372,404-408,915,950
+src/geo/readers/netcdf4.ts
+  s_2e5ebeda0985de::t_f1b30bb8fa9649 3,35,116-122,153-154,201
+src/geo/readers/nitf.ts
+  s_2e5ebeda0985de::t_3045c9c555f501 20
+src/geo/readers/rmf.ts
+  s_2e5ebeda0985de::t_89c44722b4b4bb 13
+src/geo/readers/srtm-hgt.ts
+  s_2e5ebeda0985de::t_d11b3a44d5d297 91-96,110-111,119-120,170,273-278
+src/geo/readers/world-file.ts
+  s_2e5ebeda0985de::t_a747d4031aac04 53
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_e4b70038082d82 504,526-543,612,637
+src/inspect/inspect.ts
+  s_2e5ebeda0985de::t_38c0995ac035fa 2
+src/netcdf/cf.ts
+  s_2e5ebeda0985de::t_f39d90dd47b895 2-3,137-179
+src/scientific/browser-reader-catalog.generated.ts
+  s_2e5ebeda0985de::t_e19c364dcc23cb 129,269,345,367,410,430,521,642,764,784,802,828,1029,1088,1203,1773,1934,1953,2647
+src/scientific/browser-reader-index.generated.ts
+  s_2e5ebeda0985de::t_1c201aba5fade7 98,105,109-110,112-113,117,123,129-130,132,142,145,151,189-190,227
+src/scientific/dataset.ts
+  s_2e5ebeda0985de::t_1ea65f719cdcb0 4,390-394,503,523,609,662,677
+src/scientific/formats/hdf5-reader.ts
+  s_2e5ebeda0985de::t_7b45ec1e2179ff 261,265
+src/scientific/formats/zarr-coordinates.ts
+  s_2e5ebeda0985de::t_a6991efe57e572 3-9,19,95-96,101-104,165,209,229-232,236
+src/scientific/formats/zarr-group.ts
+  s_2e5ebeda0985de::t_88aa0ee432037a 18
+src/scientific/reader.ts
+  s_2e5ebeda0985de::t_da08f5b59f4ff9 123-127,549,552
+src/scientific/readers/aperio-svs.ts
+  s_2e5ebeda0985de::t_fada0c384ec95a 23
+src/scientific/readers/czi.ts
+  s_2e5ebeda0985de::t_e6b50e7711e197 30
+src/scientific/readers/datx.ts
+  s_2e5ebeda0985de::t_d02a749246375d 11-14
+src/scientific/readers/dicom.ts
+  s_2e5ebeda0985de::t_382292338bd667 45
+src/scientific/readers/digital-micrograph.ts
+  s_2e5ebeda0985de::t_c5816858834326 44
+src/scientific/readers/envi.ts
+  s_2e5ebeda0985de::t_72ae9e448c863b 2,173,189
+src/scientific/readers/fits.ts
+  s_2e5ebeda0985de::t_91a30badc75208 53,99-101,129-162,164,178-185,203,207,210,214-215
+src/scientific/readers/flir.ts
+  s_2e5ebeda0985de::t_821b17e6995224 24
+src/scientific/readers/jpeg.ts
+  s_2e5ebeda0985de::t_c16f6e5dbffc1e 7
+src/scientific/readers/mirax.ts
+  s_2e5ebeda0985de::t_2ec3ac14b841d3 22
+src/scientific/readers/ndpi.ts
+  s_2e5ebeda0985de::t_a94159fb64ec2f 34
+src/scientific/readers/netcdf4-bridge.ts
+  s_2e5ebeda0985de::t_faaded5fe7777a 5,313,336,338-341,343,345
+src/scientific/readers/netcdf4.ts
+  s_2e5ebeda0985de::t_73d1da3180d32c 12
+src/scientific/readers/ome-tiff.ts
+  s_2e5ebeda0985de::t_5c3e7e11691b32 30
+src/scientific/readers/philips-tiff.ts
+  s_2e5ebeda0985de::t_31b02a62258770 36
+src/scientific/readers/scn.ts
+  s_2e5ebeda0985de::t_b771bdf263c8b8 25
+src/scientific/readers/shared.ts
+  s_2e5ebeda0985de::t_c1f4527177fca6 9,44,53
+src/scientific/readers/tiff.ts
+  s_2e5ebeda0985de::t_7d9e5f650f492b 170
+src/scientific/readers/velox-emd.ts
+  s_2e5ebeda0985de::t_d0b4646cc7cf6e 391
+src/scientific/readers/ventana.ts
+  s_2e5ebeda0985de::t_8f2fe0e6b1857a 19
+src/scientific/spectral-window-plan.ts
+  s_2e5ebeda0985de::t_a151b610dd18ff 2,142
+src/tiff/calibration-profiles.ts
+  s_2e5ebeda0985de::t_c733f19b6daabb 3,165-166,371-375
+src/units.ts
+  s_2e5ebeda0985de::t_ac5bb504defac3 1-6
+src/writers/units.ts
+  s_2e5ebeda0985de::t_3d9e0851a3d76a 2,39
+src/zarr/core.ts
+  s_2e5ebeda0985de::t_322d2f6a89c6c7 207-213,813,874
+tests/analysis-roi-sampling.test.ts
+  s_2e5ebeda0985de::t_223c8376362317 208
+tests/analysis-roi.test.ts
+  s_2e5ebeda0985de::t_c1fe04b159442d 99
+tests/convert-data.test.ts
+  s_2e5ebeda0985de::t_65820d8b43ece7 188-204
+tests/envi.test.ts
+  s_2e5ebeda0985de::t_8c65150e744fe3 890-949
+tests/fits.test.ts
+  s_2e5ebeda0985de::t_d187f03de776f6 516,559-573,643-678
+tests/fixtures/analysis-formats.txt
+  s_2e5ebeda0985de::t_717bed018a8269 36,95
+tests/generated/capability-expectations.json
+  s_2e5ebeda0985de::t_ff17731ad9e632 777,919,980,1007,1053,1066,1158,1256,1378,1398,1435,1605,1659,1747,2335,2348,2861
+tests/geo-contained-readers.test.ts
+  s_2e5ebeda0985de::t_d1d7f4e487c056 399-402,440-454
+tests/inspect-cut-off.test.ts
+  s_2e5ebeda0985de::t_912e277caee911 55-57
+tests/inspect-reason.test.ts
+  s_2e5ebeda0985de::t_ca46bca36fbbae 1-37
+tests/inspect-routing.test.ts
+  s_2e5ebeda0985de::t_ff69b004d49c99 44,72-73,202-217
+tests/inspect.test.ts
+  s_2e5ebeda0985de::t_e176cdba7ce01c 138-139
+tests/netcdf-conventions.test.ts
+  s_2e5ebeda0985de::t_d97e137d42afa3 54-62,108,129,134,141-181,184,209-229
+tests/scientific-dataset.test.ts
+  s_2e5ebeda0985de::t_a0435690aef706 261-277
+tests/scientific-n5.test.ts
+  s_2e5ebeda0985de::t_739b46bd4e2858 39-41
+tests/scientific-ome-zarr.test.ts
+  s_2e5ebeda0985de::t_0802f55a197ea0 342
+tests/tiff.test.ts
+  s_2e5ebeda0985de::t_8fe5a011f96ea5 4226
+tests/zarr-groups.test.ts
+  s_2e5ebeda0985de::t_37f672e6d8cdf1 1-224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "840a6d056378e079743ce34ecd6630ea861c66c4",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
