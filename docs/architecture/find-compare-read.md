@@ -100,7 +100,7 @@ page as far as it places pictures. `pdfimages` from Poppler was the reference.
 Among the 35 files with pictures that the prototype could read:
 
 - 26 hold JPEG, 17 Deflate, 4 JPEG 2000 and 4 CCITT fax. We decode all of these. None holds JBIG2,
-  which we do not decode.
+  which we do not decode. Scanned books are another matter, see milestone 5.
 - Only 7 have a page that is one large picture. In the others, pictures are figures between text. The
   list of figures with their page and place is therefore as useful as the scanned page.
 
@@ -257,7 +257,8 @@ openImage('scan.pdf', { page: 3 }).straighten().evenLight().threshold({ below: '
 3. **Page clean-up as steps**, for photos of paper too: `straighten` (small angles), `evenLight`,
    removal of specks and black borders, `flatten` for a page photographed at an angle, empty pages
    and double pages.
-4. **JBIG2**, when we have files from real scanners.
+4. **JBIG2**, a decoder of its own that the PDF reader uses. None of the 62 files needs it, but scanned
+   books do: two public botany books of 208 pages hold their text as JBIG2 masks over JPEG 2000.
 
 It is no PDF renderer. A page with text or drawings is reported with what would be missing, and
 `convert` refuses the page. Its figures can still be converted one by one. Files that need a password
