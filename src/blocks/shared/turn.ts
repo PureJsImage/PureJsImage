@@ -91,6 +91,7 @@ function turnedLayout(layout: Layout, { swap, flipX, flipY }: Turn): Layout {
  * decoder again for every row of tiles.
  */
 export function readDown(context: Context, image: EngineImage, area: Area): readonly EngineValue[] {
+  if (!area.width || !area.height) return []
   if (!image.forward)
     return image.inputs.flatMap((input, i) => readDown(context, input, image.needs(area, i)))
   const { x, y, width, height } = area

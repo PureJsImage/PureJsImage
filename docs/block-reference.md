@@ -35,6 +35,9 @@ Every step that can follow `openImage`, and how to write your own. Start with th
 | `outline` | Draw the edges of marked pixels or numbered objects on the source picture or on a named earlier image. Use it after threshold, objects or keep, and look at the result before you trust a count. | `on` = source, `width` = 1, `color` = #00ff00, `fill` = 0 |
 | `merge` | Draw images with one value per pixel in one color each and add them up, such as the channels of a microscope or the bands of a satellite. Every image is named, also the one before this step: use "source" or its name. The report says which values are drawn as black and as full color, and how many lie outside. The images must have the same pixels. A missing sample adds no light. | `red`, `green`, `blue`, `cyan`, `magenta`, `yellow`, `gray`, `ranges` |
 | `overlay` | Draw another image over this one, partly transparent: marked pixels of a mask in one color, numbered objects in a color each, or measured values in a palette. Both images must have the same pixels. Where the other image is missing, not marked or background, this image stays as it is. The report says which values the palette covers and how many lie outside. | `with`, `opacity` = 0.5, `color`, `palette`, `range` |
+| `montage` | Put pictures in rows, centered in equal cells. Include the preceding image by name. Missing values are black. | `images`, `columns`, `labels`, `gap`, `size`, `background` = #ffffff |
+| `text` | Write a label in one corner on a contrasting background. Missing pixels are black. | `text`, `position` = top-left, `size`, `color` = #ffffff |
+| `scaleBar` | Draw a horizontal bar with its length in the unit of the image, or in pixels without a known scale. Missing pixels are black. | `length`, `position` = bottom-right, `size`, `color` = #ffffff |
 | `compare` | Find out how two images of the same place differ. The first row of the table describes the whole image: the share of pixels that differ, the mean and the largest difference, and the structural similarity, which is 1 for equal images. Up to five more rows give the largest changed rectangles. Numbered objects are matched instead: matched, missed and extra objects, and F1. The picture shows "with", this image and the difference, where red is higher and blue is lower than in "with". A pixel that is missing in only one image differs. | `with`, `size` = 1568 |
 | `expect` | Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked. When it fails, a file that goes to a sink is aborted and not closed. | `rows`, `marked` |
 
@@ -44,6 +47,32 @@ also `NaN` when the samples are too large to add up. JSON has no `NaN`, so
 `JSON.stringify(table)` writes `null`.
 
 `threshold` needs `above`, `below` or both.
+
+## Figures
+
+With a single channel at least 160 by 100 pixels, each line after `mask` makes a picture.
+Call `.file({ format: 'png' })` on any of them to get the PNG bytes in `result.bytes`.
+
+```ts
+import { openImage } from 'purejsimage/blocks'
+
+const file = await openImage('signal.tif', { dataset: 0 })
+const mask = file.threshold({ above: 40 })
+const channels = file.merge({ red: 'source', green: mask })
+const marked = file.overlay({ with: mask, color: '#ff8000' })
+const pair = file.montage({ images: ['source', mask], labels: ['Signal', 'Mask'] })
+const panel = file.text({ text: 'A' })
+const scaled = file.scaleBar()
+const result = await scaled.file({ format: 'png' })
+```
+
+In `channels`, red shows the signal and green shows the mask. In `marked`, orange covers
+half of each marked pixel. Labels sit below the panels in `pair`. Use `scaleBar` on each
+image before making a montage. A montage has no common scale.
+
+`length` uses the horizontal pixel size in the file after any resize or turn. The bar rounds
+to the nearest pixel. Without a known length unit it counts output pixels and says `px`.
+Check the unit and pixel count in the report. A label that cannot fit gives an error.
 
 ## Colors and other values per pixel
 

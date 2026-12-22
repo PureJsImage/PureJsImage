@@ -6,6 +6,7 @@ import { isObject } from '../other.ts'
 import { sharedAll } from '../shared/align.ts'
 import { clippedShare } from '../shared/findings.ts'
 import { chosenRange, colored } from '../shared/rgb.ts'
+import { northFirst } from '../shared/turn.ts'
 import { readWindow, scratch } from '../shared/window.ts'
 import { type Context, colors, given, kindNames, ownImage, type Step, stepKey } from '../step.ts'
 
@@ -94,7 +95,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   })
   return {
     // A cut to the shared part drops the table, and its rows still name places in the source.
-    ...colored(whole.table ? { ...input, table: whole.table } : input, image),
+    ...northFirst(context, colored(whole.table ? { ...input, table: whole.table } : input, image)),
     automatic: [...input.automatic, ...channels.flatMap(({ automatic }) => automatic)],
     counted: [
       ...(input.counted ?? []),

@@ -11,6 +11,7 @@ import {
   type Opening,
   openingOf,
   type Request,
+  type SourceSet,
   type Sources,
 } from './sources.ts'
 import { type Context, failureAt, type Step } from './step.ts'
@@ -71,12 +72,18 @@ export interface ConnectOptions {
  * Nothing is read here.
  */
 export function connector(
-  sources: Pick<Sources, 'start'>,
+  sources: Pick<Sources, 'start'> & Partial<Pick<SourceSet, 'panel'>>,
   main: Opening,
   { band = 1, skip = 0, adapt }: ConnectOptions = {},
 ) {
   // The same text can name other files in another request.
   const all = new Map<Inputs | undefined, Map<string, Promise<Step>>>()
+
+  const opened = new Map<Step, Opening>()
+  async function panel(step: Step, side: number) {
+    const opening = opened.get(step)
+    if (opening) return sources.panel?.(opening, side, band)
+  }
 
   async function follow(
     { steps, inputs }: Request,
@@ -92,6 +99,7 @@ export function connector(
     try {
       opening = find()
       current = sources.start(opening, band)
+      opened.set(current, opening)
       seen?.(current)
     } catch (error) {
       throw failureAt(openContext(inside), error)
@@ -159,6 +167,7 @@ export function connector(
         step: index + 1,
         block,
         images: new Map(images),
+        panel,
         ...(inside ? { inside } : {}),
       }
       const next = made.get(key) ?? connected(item, index, context)
@@ -201,7 +210,7 @@ function changed(
   if (key === undefined) return change(value)
   if (Array.isArray(value))
     return value.map((item: OperationJsonValue, i) =>
-      i === key ? changed(item, rest, change) : item,
+      String(i) === String(key) ? changed(item, rest, change) : item,
     )
   if (!isObject(value)) return value
   return Object.fromEntries(

@@ -8,6 +8,7 @@ import { clippedShare } from '../shared/findings.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { painter, shownChannels } from '../shared/paint.ts'
 import { chosenRange, colored } from '../shared/rgb.ts'
+import { northFirst } from '../shared/turn.ts'
 import { readWindow, scratch } from '../shared/window.ts'
 import {
   type Context,
@@ -130,7 +131,10 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       return output
     },
   })
-  const step = colored(whole.table ? { ...input, table: whole.table } : input, image)
+  const step = northFirst(
+    context,
+    colored(whole.table ? { ...input, table: whole.table } : input, image),
+  )
   if (!chosen) return step
   return {
     ...step,

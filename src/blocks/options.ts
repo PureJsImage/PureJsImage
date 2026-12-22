@@ -59,17 +59,19 @@ type Value<F, Other> = F extends { readonly anyOf: readonly (infer Item)[] }
         ? Span
         : F extends { readonly type: 'spans'; readonly names: readonly (infer Name)[] }
           ? { readonly [K in Name & string]?: Span }
-          : F extends { readonly type: 'image' }
-            ? Other
-            : F extends { readonly type: 'images' }
-              ? Readonly<Record<string, Other>>
-              : F extends { readonly type: 'string' | 'color' }
-                ? string
-                : F extends { readonly type: 'boolean' }
-                  ? boolean
-                  : F extends { readonly type: 'number' | 'integer' }
-                    ? number
-                    : never
+          : F extends { readonly type: 'array'; readonly items: infer Item }
+            ? readonly (Item extends 'image' ? Other : string)[]
+            : F extends { readonly type: 'image' }
+              ? Other
+              : F extends { readonly type: 'images' }
+                ? Readonly<Record<string, Other>>
+                : F extends { readonly type: 'string' | 'color' }
+                  ? string
+                  : F extends { readonly type: 'boolean' }
+                    ? boolean
+                    : F extends { readonly type: 'number' | 'integer' }
+                      ? number
+                      : never
 
 type Listed<D, Field extends string> = D extends {
   readonly [K in Field]: readonly (infer Name)[]

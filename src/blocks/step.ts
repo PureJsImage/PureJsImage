@@ -164,6 +164,8 @@ export interface Context {
   readonly images: ReadonlyMap<string, Step>
   /** The second images of the step, by parameter or by their name in a formula. */
   readonly others?: ReadonlyMap<string, Step>
+  /** A smaller stored level for an opened image in a montage. */
+  readonly panel?: (step: Step, side: number) => Promise<{ step: Step; level: number } | undefined>
   /** The JSON of a second image as the program writes it, for an error that says what to add. */
   readonly written?: (id: string) => string | undefined
   /** The step that uses this program, when it belongs to a second image. */

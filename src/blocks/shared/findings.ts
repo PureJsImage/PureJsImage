@@ -46,6 +46,7 @@ export function readBy(values: readonly Pick<EngineValue, 'key' | 'needs' | 'ima
     if (image) follow(image, { x: 0, y: 0, width: image.width, height: image.height })
   }
   function follow(image: EngineImage, area: Area) {
+    if (!area.width || !area.height) return
     const known = areas.get(image.key)
     const x = Math.min(known?.x ?? area.x, area.x)
     const y = Math.min(known?.y ?? area.y, area.y)

@@ -54,7 +54,15 @@ export interface ColorParameter {
   readonly type: 'color'
   readonly default?: string
 }
+export interface ListParameter {
+  readonly type: 'array'
+  readonly items: 'image' | 'string'
+  readonly minItems: number
+  readonly maxItems: number
+  readonly description?: string
+}
 export type Parameter =
+  | ListParameter
   | BlockParameter
   | ColorParameter
   | NumberOrRule

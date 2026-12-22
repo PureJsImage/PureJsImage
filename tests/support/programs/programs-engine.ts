@@ -24,6 +24,7 @@ function plain(field: Parameter): BlockParameter {
   if (field.type === 'color')
     return { type: 'string', ...text, ...(field.default ? { default: field.default } : {}) }
   if (
+    field.type === 'array' ||
     field.type === 'image' ||
     field.type === 'images' ||
     field.type === 'span' ||

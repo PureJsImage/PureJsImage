@@ -9,6 +9,7 @@ import type {
   BlockDefinition,
   ImageParameter,
   ImagesParameter,
+  ListParameter,
   NumbersParameter,
   Parameter,
 } from './block.ts'
@@ -27,6 +28,7 @@ import { match } from './match/block.ts'
 import { matchColor } from './matchColor/block.ts'
 import { median } from './median/block.ts'
 import { merge } from './merge/block.ts'
+import { montage } from './montage/block.ts'
 import { morphology } from './morphology/block.ts'
 import { blockMeantBy } from './names.ts'
 import { objects } from './objects/block.ts'
@@ -37,11 +39,13 @@ import { project } from './project/block.ts'
 import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
 import { rotate } from './rotate/block.ts'
+import { scaleBar } from './scaleBar/block.ts'
 import { sharpen } from './sharpen/block.ts'
 import { split } from './split/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
 import { subtractBackground } from './subtractBackground/block.ts'
+import { text } from './text/block.ts'
 import { threshold } from './threshold/block.ts'
 
 /** The built-in blocks. One folder each. Types, checks, docs and tool definitions come from here. */
@@ -71,6 +75,9 @@ export const builtIn = {
   outline,
   merge,
   overlay,
+  montage,
+  text,
+  scaleBar,
   compare,
   expect,
 } as const satisfies Record<string, BlockDefinition>
@@ -99,7 +106,7 @@ const isSpan = (value: OperationJsonValue | undefined) => {
 const example = ({ properties }: NumbersParameter) =>
   `{ ${Object.keys(properties)[0]}: ${Object.values(properties)[0]?.enum?.[0] ?? 3} }`
 
-type PlainParameter = Exclude<Parameter, ImageParameter | ImagesParameter>
+type PlainParameter = Exclude<Parameter, ImageParameter | ImagesParameter | ListParameter>
 
 /** Say what is wrong with a value, or nothing. */
 function problem(field: PlainParameter, value: OperationJsonValue | undefined): string | undefined {
@@ -188,7 +195,18 @@ function resolve(
     }
     const value = values[key]
     if (field.type === 'image') values[key] = image(field, [key], value)
-    else if (field.type === 'images') {
+    else if (field.type === 'array') {
+      if (!Array.isArray(value) || value.length < field.minItems || value.length > field.maxItems)
+        throw invalidInput(
+          `Set "${key}" to a list of ${field.minItems} to ${field.maxItems} items.`,
+        )
+      values[key] = value.map((item: OperationJsonValue, index) => {
+        if (field.items === 'image') return image({ type: 'image' }, [key, String(index)], item)
+        if (typeof item !== 'string')
+          throw invalidInput(`Set item ${index + 1} of "${key}" to text.`)
+        return item
+      })
+    } else if (field.type === 'images') {
       if (!isObject(value)) throw invalidInput(`Set "${key}" to an object of named images.`)
       const saved: Record<string, OperationJsonValue> = {}
       for (const [name, item] of Object.entries(value)) {
