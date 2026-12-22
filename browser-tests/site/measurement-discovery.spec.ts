@@ -86,8 +86,9 @@ test('publish measurement guides with the current reference and preserve the pre
   expect(current).toMatchObject({ measurementGuides })
   const versioned: unknown = await (await request.get(`/docs/v/${docsVersion}/index.json`)).json()
   expect(versioned).toMatchObject({ measurementGuides })
-  const previous: unknown = await (await request.get('/docs/v/0.27.0/index.json')).json()
-  expect(previous).not.toHaveProperty('measurementGuides')
+  const previous: unknown = await (await request.get('/docs/v/0.28.0/index.json')).json()
+  expect(previous).toMatchObject({ version: '0.28.0' })
+  expect(previous).not.toHaveProperty('packageGuide')
   for (const guide of measurementGuides) {
     expect(map).toContain(`https://purejsimage.com${guide.href}`)
     expect(llms).toContain(guide.markdown)

@@ -175,7 +175,7 @@ try {
   show(error.name, error.code, error.message)
 }`,
 )
-export const htmlJpegOutput = '640 x 395 87677 bytes'
+export const htmlJpegOutput = '640 x 395 87611 bytes'
 
 export const htmlGsf = htmlPage(
   'Measure two heights',

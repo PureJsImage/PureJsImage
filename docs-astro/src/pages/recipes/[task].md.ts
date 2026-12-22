@@ -143,13 +143,13 @@ const photo = form.get('photo')
 if (photo instanceof File) console.log(file.size, photo.size, photo.type)`,
 )}
 
-Expect \`231879 87677 image/jpeg\`. The output is 640 × 395. The 100,000-byte cap applies to the JPEG alone. A multipart request adds overhead. To upload, send the returned FormData as the POST body and check the file again on the server.
+Expect \`231879 87611 image/jpeg\`. The output is 640 × 395. The 100,000-byte cap applies to the JPEG alone. A multipart request adds overhead. To upload, send the returned FormData as the POST body and check the file again on the server.
 
 Try \`await prepareUpload(file, 1)\`. Expect \`LIMIT_EXCEEDED\` and skip the upload. Ask for a smaller photo or raise the output limit. The input limits are separate (12,000,000 bytes and 24 million pixels).
 
 ## Fit a browser upload into 500 KB
 
-Use \`await prepareUpload(file, 500_000)\` to match the starter. The sample grows to 318,616 bytes on the first attempt. If the original already fits and needs no edits, you can keep it.
+Use \`await prepareUpload(file, 500_000)\` to match the starter. The sample grows to 318,665 bytes on the first attempt. If the original already fits and needs no edits, you can keep it.
 
 [Try it locally](https://purejsimage.com/compress-image-before-upload/#try) · [Worker](https://purejsimage.com/compress-image-before-upload/#worker) · [encodeToSize options](https://purejsimage.com/docs/api/encode-to-size.md).`
 }

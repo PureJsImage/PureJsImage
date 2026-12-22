@@ -44,7 +44,7 @@ Download the [original ceria WDF (12 MB)](https://zenodo.org/records/21018471/fi
 
 Pin **(24, 10)** to see the highest ratio, **1.708858**. Swap X and Y to get **0.1604363** at (10, 24). The first point is at (−271, −15) µm on the stage. Both companion text maps, `Map3-Ratio` and `Map11-IF2gtoD550`, peak there too. Their values differ from this illustrative window ratio.
 
-To repeat the calculation in a POSIX shell, [install PureJsImage 0.28.0](/cli/#install-from-npm) and put the WDF in the same directory. Use a new output directory for each run.
+To repeat the calculation in a POSIX shell, [install PureJsImage 0.29.0](/cli/#install-from-npm) and put the WDF in the same directory. Use a new output directory for each run.
 
 ```sh
 file=CPGO3-mapping-50x50micron-100x-5p-60s.wdf

@@ -5,7 +5,6 @@ export const scientific: readonly Method[] = [
     id: 'read-scientific-value',
     name: 'readScientificValue',
     runtime: 'Node.js',
-    unreleased: true,
     signature:
       'readScientificValue(dataset: ScientificDataset, request: { x: number; y: number; plane?: ScientificPlaneSelection; signal?: AbortSignal }): Promise<number>',
     summary:

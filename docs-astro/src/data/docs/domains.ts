@@ -2,10 +2,6 @@ import type { Chapter } from './types.ts'
 
 const repository = 'https://github.com/PureJsImage/PureJsImage/blob/main/'
 
-/** For a later package these guides point to the guide inside it, which has shorter calls. */
-const newer =
-  'If `node_modules/purejsimage/AGENTS.md` exists, your version is newer than this page. Follow that file. It has shorter calls for the same work.'
-
 export const medical: Chapter = {
   id: 'medical-images',
   title: 'Medical images: DICOM and NIfTI',
@@ -14,9 +10,38 @@ export const medical: Chapter = {
   runtime: 'Node.js',
   sections: [
     {
-      id: 'ct',
+      id: 'quick',
       title: 'Measure a CT slice and save a picture',
-      text: `Install \`purejsimage@0.28.0\`, save the sample below as ct-phantom.dcm and save the code as an \`.mjs\` file. DICOM samples are stored numbers, so apply the slope and intercept yourself. In a region, \`x\` and \`y\` are the top left corner, counted from 0. ${newer}`,
+      text: 'Install `purejsimage@0.29.0`, save the sample below as ct-phantom.dcm and save the code as an `.mjs` file. `described` and the statistics are in Hounsfield units, by the slope and intercept in the file. In a region, `x` and `y` are the top left corner, counted from 0. In a browser, pass a File in place of the path.',
+      code: `import { writeFile } from 'node:fs/promises'
+import { openImage } from 'purejsimage'
+import { preview, readPoint } from 'purejsimage/inspect'
+
+const bone = await readPoint('ct-phantom.dcm', { x: 84, y: 64 })
+console.log(bone.value, bone.described, bone.conversion.unit)
+
+// The mean of 9 × 9 pixels.
+const region = { x: 80, y: 60, width: 9, height: 9 }
+const table = await openImage('ct-phantom.dcm').region(region).statistics().table()
+console.log('Mean', table.row(0).mean)
+
+// A soft tissue window with center 40 and width 400: -160 HU is black and 240 HU is white.
+const tissue = await preview('ct-phantom.dcm', { range: [-160, 240] })
+await writeFile('slice.png', tissue.bytes)`,
+      expected:
+        'The code prints `2024 1000 HU`, the stored number and the value of the bone insert, then `Mean 1000`. In slice.png the bone is white, water is dark gray and air is black.',
+      links: [
+        {
+          href: '/demo-data/scientific/ct-phantom.dcm',
+          label: 'Sample CT slice, 33 KB, computed and without patient data',
+        },
+        { href: '/docs/image-inspector/', label: 'All options of preview, readPoint and extract' },
+      ],
+    },
+    {
+      id: 'ct',
+      title: 'Read the axes and the stored numbers',
+      text: 'Use the reader itself when you need the axes, the metadata or many reads from one open file. It gives the stored numbers, so apply the slope and intercept yourself. This also works in 0.28.0.',
       code: `import { createImageLibrary } from 'purejsimage'
 import { pngCodec } from 'purejsimage/codecs/png'
 import { measureScientificPlane, renderScientificPlane } from 'purejsimage/scientific'
@@ -68,7 +93,7 @@ try {
     {
       id: 'missing',
       title: 'Check what your file states',
-      text: 'Without a rescale rule, the numbers have no unit and `storedValueTransform` is missing. Without pixel spacing, the axes have no `step` and no `unit`, so there is no size in millimetres. Many X-ray files store white as 0. For these, `metadata.monochromeInverted` is true and `renderScientificPlane()` of 0.28.0 draws a negative. Replace each byte with `255 - byte`.',
+      text: 'Without a rescale rule, the numbers have no unit and `storedValueTransform` is missing. Without pixel spacing, the axes have no `step` and no `unit`, so there is no size in millimetres. Many X-ray files store white as 0. For these, `metadata.monochromeInverted` is true. From 0.29.0 on, pictures show them the right way round. In 0.28.0, `renderScientificPlane()` draws a negative, so replace each byte with `255 - byte` there.',
     },
     {
       id: 'series',
@@ -144,9 +169,36 @@ export const maps: Chapter = {
   runtime: 'Node.js',
   sections: [
     {
-      id: 'window',
+      id: 'ndvi',
       title: 'Calculate NDVI for a field',
-      text: `NDVI compares near-infrared with red light and shows how green a field is. Install \`purejsimage@0.28.0\` and save the two sample bands below as red.tif and nir.tif. ${newer}`,
+      text: 'NDVI compares near-infrared with red light and shows how green a field is. Install `purejsimage@0.29.0` and save the two sample bands below as red.tif and nir.tif. The formula runs on every pixel of the two files, which must cover the same place with the same pixels. If they do not, use `match` first.',
+      code: `import { writeFile } from 'node:fs/promises'
+import { openImage } from 'purejsimage'
+
+const ndvi = openImage('nir.tif').calculate({
+  formula: '(image - red) / (image + red)',
+  with: { red: openImage('red.tif') },
+})
+
+// Pixels, counted from the top left corner of the image.
+const field = ndvi.region({ x: 96, y: 192, width: 32, height: 32 })
+const table = await field.statistics().table()
+console.log('Mean NDVI', table.row(0).mean.toFixed(3))
+
+const map = await ndvi.file({ format: 'tiff' })
+await writeFile('ndvi.tif', map.bytes)`,
+      expected:
+        'The code prints `Mean NDVI 0.489`. The file ndvi.tif holds the NDVI of all 512 × 512 pixels with the map position of the input.',
+      links: [
+        { href: '/demo-data/app/vegetation/red.tif', label: 'Red band, Landsat 9, 2024' },
+        { href: '/demo-data/app/vegetation/nir.tif', label: 'Near-infrared band, Landsat 9, 2024' },
+        { href: '/docs/blocks/', label: 'All steps, such as match, mask and threshold' },
+      ],
+    },
+    {
+      id: 'window',
+      title: 'Read the values of a window',
+      text: 'Use the reader itself when you need the numbers and the map coordinates in your own code. It reads only the parts of the file that the window needs. This also works in 0.28.0.',
       code: `import { geoTiffReader } from 'purejsimage/geo/readers/geotiff'
 import { createScientificPathContext } from 'purejsimage/scientific/node'
 

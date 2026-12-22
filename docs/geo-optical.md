@@ -84,7 +84,7 @@ For a Sentinel-2 scene found with STAC, open its band COGs with
 [Calculate NDVI or a cloud mask from a STAC item](satellite-archives.md#calculate-ndvi-or-a-cloud-mask-from-a-stac-item).
 
 To [save and verify an NDVI job](https://purejsimage.com/scientific/measurements/#ndvi),
-use the unreleased [measurement CLI](measurement-jobs.md#measure-a-sentinel-2-ndvi-region)
+use the [measurement CLI](measurement-jobs.md#measure-a-sentinel-2-ndvi-region)
 with one local Level-2A SAFE product. It needs the metadata file and band files
 in their original relative paths. STAC items are unsupported as job inputs.
 

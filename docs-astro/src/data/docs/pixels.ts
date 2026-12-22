@@ -181,7 +181,7 @@ const start = y * pixels.stride + x * 4
 console.log(pixels.width, pixels.height, pixels.stride)
 console.log([...pixels.data.subarray(start, start + 4)])`,
     expected:
-      'The sample prints `320 197 1280` and then `[209, 209, 209, 255]` for the pixel at (10, 20). The JPEG has no transparency, so alpha is 255.',
+      'The sample prints `320 197 1280` and then `[207, 209, 208, 255]` for the pixel at (10, 20). The JPEG has no transparency, so alpha is 255.',
     pitfall:
       'Use a still image or select one frame. Call `toRaw()` before choosing an encoder or preserving metadata. For floating point input, map the range with `convertPixelFormat()` before requesting rgba8.',
     memory:

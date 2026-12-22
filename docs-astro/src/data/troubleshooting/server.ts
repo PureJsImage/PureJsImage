@@ -1,9 +1,9 @@
 import type { Problem } from './types.ts'
 
 const setup =
-  'In an empty folder with Node.js 22 or newer, run `npm install purejsimage@0.22.0`. Save the code as `check.mjs` and run `node check.mjs`.'
+  'In an empty folder with Node.js 22 or newer, run `npm install purejsimage@0.29.0`. Save the code as `check.mjs` and run `node check.mjs`.'
 const withPhoto =
-  'Save the sample JPEG as `photo.jpg` in an empty folder. With Node.js 22 or newer, run `npm install purejsimage@0.22.0`. Save the code as `check.mjs` and run `node check.mjs`.'
+  'Save the sample JPEG as `photo.jpg` in an empty folder. With Node.js 22 or newer, run `npm install purejsimage@0.29.0`. Save the code as `check.mjs` and run `node check.mjs`.'
 
 export const server: readonly Problem[] = [
   {
@@ -42,7 +42,7 @@ const result = await images.open(bytes)
 const { width, height } = await result.metadata()
 console.log(width, height, bytes.length)`,
     check:
-      'The local JavaScript example prints `320 197 16784` for width, height and JPEG bytes. For the Sharp fix, confirm the deployed handler can load Sharp and process a sample image.',
+      'The local JavaScript example prints `320 197 16684` for width, height and JPEG bytes. For the Sharp fix, confirm the deployed handler can load Sharp and process a sample image.',
     links: [
       {
         href: '/blog/sharp-aws-lambda/#sharp',
@@ -174,7 +174,7 @@ async function preview(bytes) {
 const jpeg = await preview(await readFile('photo.jpg'))
 console.log(jpeg.byteLength)`,
     check:
-      'The sample returns a 37,296-byte JPEG. Change `maxPixels` to `1_000_000` to see a controlled `LIMIT_EXCEEDED` error for this 1400 × 864 image. That error comes from the library before the resize.',
+      'The sample returns a 36,158-byte JPEG. Change `maxPixels` to `1_000_000` to see a controlled `LIMIT_EXCEEDED` error for this 1400 × 864 image. That error comes from the library before the resize.',
     links: [
       {
         href: '/guides/upgrade-from-0-17/#limit',

@@ -10,7 +10,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 </section>
 <h2 id="apple">Compare two apple spectra</h2>
 <p><a href="/scientific/?sample=apple">Open the apple sample</a> from <a href="https://doi.org/10.5281/zenodo.20719557">Jurewicz et al.</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Point B is higher at band 32. Move to band 70 and A is higher. Each preview has its own stretch. The graph shares one scale across all 120 bands.</p>
-<p>Save <a href="/demo-data/scientific/apple/square.bin" download="square">square</a> without an extension, <a href="/demo-data/scientific/apple/square.hdr" download>square.hdr</a> and this code as <code>apple.mts</code> together. Run <code>npm install purejsimage@0.28.0</code> and <code>node apple.mts</code> with Node.js 26.</p>
+<p>Save <a href="/demo-data/scientific/apple/square.bin" download="square">square</a> without an extension, <a href="/demo-data/scientific/apple/square.hdr" download>square.hdr</a> and this code as <code>apple.mts</code> together. Run <code>npm install purejsimage@0.29.0</code> and <code>node apple.mts</code> with Node.js 26.</p>
 <pre><code>import &#123; readRegionSpectrum &#125; from 'purejsimage/scientific'
 import &#123; createScientificPathContext &#125; from 'purejsimage/scientific/node'
 import &#123; enviReader &#125; from 'purejsimage/scientific/readers/envi'

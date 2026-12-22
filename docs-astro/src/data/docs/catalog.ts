@@ -16,7 +16,7 @@ import type { Chapter, Method } from './types.ts'
 import { workflows } from './workflows.ts'
 
 // The examples target a published package, even when main has newer exports.
-export const docsVersion = '0.28.0'
+export const docsVersion = '0.29.0'
 export const nodeSetup = 'Use Node.js 26 LTS for new projects. Node.js 22 and 24 also work.'
 export const versionPath = `/docs/v/${docsVersion}/`
 export const sample = '/assets/readme/whole-slide-viewer.jpg'
@@ -33,8 +33,7 @@ export const methodGroups = [
   { label: 'Output', items: io.filter((item) => item.id.startsWith('to-')) },
   { label: 'Image helpers', items: helpers },
   { label: 'Editing and output', items: editing },
-  // Source-only methods. Move each one to its group when it ships in a release.
-  { label: 'Unreleased', items: scientific },
+  { label: 'Scientific files', items: scientific },
 ]
 export const methods = methodGroups.flatMap((group) => group.items)
 export function methodById(id: string): Method {
@@ -81,13 +80,26 @@ const agents: Chapter = {
     'In an existing project, run `npm ls purejsimage` first. Match the installed version before copying code.',
   sections: [
     {
+      id: 'package',
+      title: 'Read the guide in the package',
+      text: 'From 0.29.0 on, start with `node_modules/purejsimage/AGENTS.md`. It has the shortest calls and always matches the installed version. `docs/index.md` beside it lists every block, option and format. Older versions do not have these files.',
+      links: [
+        {
+          href: `https://unpkg.com/purejsimage@${docsVersion}/AGENTS.md`,
+          label: `The same guide for ${docsVersion} on unpkg`,
+        },
+        { href: '/convert/', label: 'Convert, resize or shrink an image' },
+        { href: '/docs/blocks/', label: 'Count and measure objects' },
+      ],
+    },
+    {
       id: 'versions',
       title: 'Check the package version',
-      text: `These recipes use \`purejsimage@${docsVersion}\`. For older versions look for \`/docs/v/<version>/index.json\` or check the installed types. The versioned reference omits unreleased methods. Main can be ahead of npm.`,
+      text: `These recipes use \`purejsimage@${docsVersion}\`. For older versions look for \`/docs/v/<version>/index.json\` or check the installed types. Main can be ahead of npm.`,
       links: [
         { href: `${versionPath}index.json`, label: `${docsVersion} signatures and defaults` },
         { href: `${versionPath}api.md`, label: `${docsVersion} methods (Markdown)` },
-        { href: '/docs/v/0.27.0/index.json', label: '0.27.0 reference' },
+        { href: '/docs/v/0.28.0/index.json', label: '0.28.0 reference' },
       ],
     },
     {
@@ -105,13 +117,13 @@ const agents: Chapter = {
     },
     {
       id: 'inspect',
-      title: 'Identify an unknown file with the local build',
-      text: 'The inspection entry points are unreleased. Import `inspect` from `purejsimage/inspect`. It takes a File in a browser and also a path in Node.js. Check `status` and `datasets[].operations` before choosing `preview`, `readPoint` or `extract`. Use `scan` for related files and `openInspection` for repeated reads.',
+      title: 'Identify an unknown file',
+      text: 'Import `inspect` from `purejsimage/inspect`. It takes a File in a browser and also a path in Node.js. Check `status` and `datasets[].operations` before choosing `preview`, `readPoint` or `extract`. Use `scan` for related files and `openInspection` for repeated reads.',
       links: [
         { href: '/tools/image-inspector/', label: 'Open a local file and copy JavaScript' },
         {
           href: '/docs/image-inspector.md',
-          label: 'Build, install and use the inspection API and CLI',
+          label: 'Use the inspection API and CLI',
         },
       ],
     },
