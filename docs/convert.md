@@ -21,23 +21,23 @@ A photo is turned upright and changed to sRGB. Nothing is enlarged. EXIF, XMP an
 are not copied, so the place where a photo was taken stays private. The input file is never changed.
 
 It reads JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, JPEG XL and the other image formats in
-[index.md](index.md). It also reads [measured values](#measured-values): FITS, GeoTIFF, NetCDF,
-microscope files and every other file that [`inspect`](inspect.md) opens.
+[index.md](index.md), and the FITS, GeoTIFF, NetCDF, microscope and other files that
+[`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
 
 ## Recipe
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `jpeg`, `png`, `webp`, `avif` or `gif`. `tiff`, `cog` and `npy` keep numbers. The command takes it from the output name. |
+| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy` for numbers. The command takes it from the output name. |
 | `accept` | Instead of `format`: a list of formats that the receiver takes. |
 | `width`, `height` | The largest size. The shape stays the same. |
 | `fit` | With both sides set: `inside` (default), `cover` cuts, `contain` pads, `fill` stretches. |
 | `maxPixels` | The largest number of pixels. |
-| `region` | `{ x, y, width, height }` in pixels of the upright picture, before it gets smaller. |
+| `region` | `{ x, y, width, height }` in pixels of the upright picture. |
 | `frame` | One frame of an animation or one page, from 0. |
-| `background` | A color such as `#ffffff` for transparent parts in a JPEG, for `contain` and for missing samples. |
+| `background` | A color such as `#ffffff` for transparent parts in a JPEG, `contain` and missing samples. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
-| `dataset`, `axes`, `at`, `channel`, `component` | Which image, plane or value, in a [file that holds several](#when-a-file-holds-several-images). |
+| `dataset`, `axes`, `at`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. The default is 80 for JPEG and WebP and 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
@@ -47,37 +47,23 @@ animated when `format` is `gif`, `webp`, `png` or `avif`.
 
 ## Measured values
 
-A file is measured data when it holds more than 8 bits of gray, a map, a stack or physical values.
-The [Raman map](https://github.com/PureJsImage/PureJsImage/raw/main/tests/fixtures/scientific-containers/raman.wdf)
-in this example has four planes, and `at` takes the first one.
+Gray with more than 8 bits, maps, stacks and physical values are measured data. The
+[Raman map](https://github.com/PureJsImage/PureJsImage/raw/main/tests/fixtures/scientific-containers/raman.wdf)
+has four planes.
 
 ```js
-import { writeFile } from 'node:fs/promises'
 import { convert } from 'purejsimage'
 
-const map = { at: { shift: 0 } }
-const picture = await convert('raman.wdf', { ...map, format: 'png', palette: 'viridis' })
-await writeFile('raman.png', picture.bytes)
-console.log(picture.kind, picture.recipe.range.length) // values 2
-
-const numbers = await convert('raman.wdf', { ...map, format: 'npy' })
-console.log(numbers.exact) // true
+const plane = { at: { shift: 0 }, format: 'png', palette: 'viridis' }
+console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 ```
 
-- `range` holds the values that become black and white, such as `[0, 1000]`. By default they are the
-  1st and the 99th percentile of the output. `changes` states them with the unit and the share of the
-  samples outside. Set the same range to compare files.
-- `palette` is `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
-- A smaller output is averaged from the samples that exist. Missing samples are black, or have the
-  color in `background`. When the file holds a smaller copy with enough pixels, that copy is read.
-- Pictures, TIFF and COG have north at the top. When a map stores its southern row first, its rows
-  are turned, and `region` counts from the southern row.
-
-| Format | What it keeps |
-| --- | --- |
-| `tiff` | The samples in their own type, the place on a map and the missing value. |
-| `cog` | The same, in tiles and with smaller copies, for maps on a web server. |
-| `npy` | The samples only, for `numpy.load`. The rows are in the order of the file. |
+- `range`: the values that become black and white. The default is the 1st and 99th percentile.
+- `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
+- `tiff` and `cog` keep the samples, the place on a map and the missing value. `cog` adds tiles and
+  smaller copies for the web. `npy` keeps only the samples.
+- Missing samples are black or `background`, and left out of averages.
+- Maps get north at the top, except in `npy`. `region` counts from the first row of the file.
 
 ## Stay under a size limit
 
@@ -121,16 +107,16 @@ has only one format.
 
 | Code | Meaning |
 | --- | --- |
-| `TURNED` | The file stores the picture on its side, or a map with its southern row first. |
+| `TURNED` | The file stores the picture on its side, or a map upside down. |
 | `METADATA_DROPPED` | The file held EXIF, a GPS position, a color profile or XMP. |
 | `METADATA_NOT_CHECKED` | This format was not checked for them. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
 | `FRAMES_DROPPED` | The file has more frames than the output. |
 | `VALUES_TO_COLORS` | Measured values became colors. |
 | `PRECISION_REDUCED` | The file has more bits for each sample. |
-| `LEVEL_USED` | The pixels come from a smaller copy in the file. |
-| `DATASETS_DROPPED`, `PLANES_DROPPED` | The file holds more images or planes than the output. |
-| `UNITS_DROPPED` | The pixel size, the unit of the values or missing samples were left out. |
+| `LEVEL_USED` | Made from a smaller copy in the file. |
+| `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more images or planes. |
+| `UNITS_DROPPED` | Units or missing samples were left out. |
 | `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
 | `POSITION_DROPPED` | The file has a place on a map. |
 | `BLANK_OUTPUT` | Every pixel is the same or transparent. |
@@ -143,7 +129,7 @@ same pixels, but its size can differ by a few bytes.
 
 ## Several files from one photo
 
-`convertMany` decodes the photo once, and reads measured values once. `explainConvert` tells the size, the losses and the memory
+`convertMany` decodes the photo once. `explainConvert` tells the size, the losses and the memory
 of one recipe without decoding pixels.
 
 ```js
@@ -172,20 +158,7 @@ console.log(error.code, error.choices[0].axis, error.choices[0].length) // CHOOS
 ```
 
 The command prints the same facts and ends with exit code 2. Exit code 1 is a failure. The class
-`ChoiceError` and all types also come from `purejsimage/convert`.
-
-## Convert the result of blocks
-
-A chain from [`purejsimage/blocks`](blocks.md) can be the input. The recipe then has the size and the
-output, and the chain has everything that chooses an image.
-
-```js
-import { convert } from 'purejsimage'
-import { openImage } from 'purejsimage/blocks'
-
-const bright = (await openImage('raman.wdf', { at: { shift: 0 } })).threshold({ above: 'otsu' })
-console.log((await convert(bright, { format: 'png' })).mimeType) // image/png
-```
+`ChoiceError` and all types come from `purejsimage/convert`.
 
 ## Third argument
 

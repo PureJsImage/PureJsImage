@@ -29,7 +29,8 @@ await writeFile('steps.png', (await spots.outline().look()).bytes)
 Shell: `npx purejsimage inspect FILE`, `npx purejsimage convert FILE NEW.webp --width 480`.
 
 - Each call returns a promise. A browser takes a File, Blob, Uint8Array or URL, not a path.
-- `convert` turns photos upright and never enlarges. `changes` lists what the new file lost.
+- `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF,
+  COG and NPY keep measured values.
 - `inspect` reports a problem in `status` and `message` instead of throwing.
 - `look()` shows every step, so a wrong threshold is visible there.
 - Previews change colors. Exact numbers come from `table()`, `readPoint()` and `extract()`.
