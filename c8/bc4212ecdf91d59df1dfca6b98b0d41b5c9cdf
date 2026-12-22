@@ -1,0 +1,45 @@
+src/blocks/region/kernel.ts
+  s_2e5ebeda0985de::t_83efdf25e492aa 15-17,21-22
+src/blocks/shared/histogram.ts
+  s_2e5ebeda0985de::t_e1e4aa49653de7 182
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_3876d2c3cfa21d 2,7,52-61,65-68,169,172-174,326-340,350,352,356-365,379-380,390,411-416,424-425,490-491
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_95b0f4ca28e44f 143
+src/engine/engine.ts
+  s_2e5ebeda0985de::t_0119512e31cea5 268-277,279,281
+src/engine/types.ts
+  s_2e5ebeda0985de::t_7e04ebaa5b9e8b 109-113
+src/inspect/describe.ts
+  s_2e5ebeda0985de::t_592de0a2346557 172-174
+src/view/copies.ts
+  s_2e5ebeda0985de::t_18580da4989b90 1-309
+src/view/halve.ts
+  s_2e5ebeda0985de::t_cac25881e8e139 1-342
+src/view/levels.ts
+  s_2e5ebeda0985de::t_4b1a0375b45747 1-412
+src/view/open-file.ts
+  s_2e5ebeda0985de::t_10fee1c88b143e 1-148
+src/view/program.ts
+  s_2e5ebeda0985de::t_d0833b95e4fed5 1-137
+src/view/view.ts
+  s_2e5ebeda0985de::t_ce13dd922f7505 1-499
+tests/view.test.ts
+  s_2e5ebeda0985de::t_b681b44402fb6d 1-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8bc4212ecdf91d59df1dfca6b98b0d41b5c9cdf",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
