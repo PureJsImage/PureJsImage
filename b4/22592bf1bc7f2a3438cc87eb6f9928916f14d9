@@ -1,0 +1,23 @@
+docs-astro/src/pages/performance.astro
+  s_2e5ebeda0985de::t_a7282ab5159bf1 420
+scripts/bundle-size.ts
+  s_2e5ebeda0985de::t_e357f49c60a9df 510-519
+scripts/render-package-metrics.ts
+  s_2e5ebeda0985de::t_3849059941dd8a 54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b422592bf1bc7f2a3438cc87eb6f9928916f14d9",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
