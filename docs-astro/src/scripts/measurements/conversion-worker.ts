@@ -13,6 +13,7 @@ import {
 import { lifReader } from '../../../../src/scientific/readers/lif.ts'
 import { readRasterSample, validateRasterBlock } from '../../../../src/scientific/samples.ts'
 import { BufferedSource } from '../../../../src/source.ts'
+import { plainUnit } from '../../../../src/units.ts'
 import { isDedicatedWorkerMessage } from '../worker-message.ts'
 import { storeZip } from './archive.ts'
 import { folderDestination, isStackChunk } from './conversion-folder.ts'
@@ -184,6 +185,7 @@ async function compare(
   if (axes.length !== 4 || sampleType !== plan.sampleType)
     throw new Error('Reopened dimensions or sample type differ.')
   for (const [i, id] of ['c', 'z', 'y', 'x'].entries()) {
+    const unit = plan.spaceUnits[i - 1]
     const axis = axes[i]
     const grid = axis?.coordinates
     if (
@@ -192,7 +194,7 @@ async function compare(
       grid?.type !== 'linear' ||
       grid.origin !== plan.translation[i] ||
       grid.step !== plan.scale[i] ||
-      (i !== 0 && axis.unit !== plan.spaceUnits[i - 1])
+      (unit !== undefined && axis.unit !== plainUnit(unit))
     )
       throw new Error(`Reopened ${id} axis or physical positions differ.`)
   }
