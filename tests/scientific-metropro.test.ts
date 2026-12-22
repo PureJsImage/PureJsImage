@@ -156,7 +156,9 @@ describe('Zygo MetroPro format 1', () => {
       changed(164, 0),
       changed(184, 0),
     ])
-      await expect(read(input)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(read(input)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
   })
   it('checks the content signature and rejects other encodings', async () => {
     for (const input of [changed(2, 0x0370), changed(4, 2), changed(8, 0)])

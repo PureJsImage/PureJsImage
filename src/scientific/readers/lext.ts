@@ -1,5 +1,5 @@
 import { readTiffDocument } from '../../codecs/tiff-read.ts'
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { bindImageSourceSignal, MemorySource } from '../../source.ts'
 import type { TiffDirectory } from '../../tiff/types.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
@@ -56,8 +56,9 @@ export const lextReader = arrayReader(
       throw unsupportedOperation('Expected an uncompressed unsigned 16-bit LEXT HEIGHT strip')
     const offset = await scalar(page, 273),
       length = await scalar(page, 279)
-    if (length !== sampleCount(page.width, page.height) * 2 || offset + length > bytes.length)
+    if (length !== sampleCount(page.width, page.height) * 2)
       throw invalidInput('Invalid LEXT strip extent')
+    checkFileEnd(offset + length, bytes.length)
     // Lateral tag values are nominal. Do not infer corrected distances without device settings.
     return {
       axes: [indexAxis('x', page.width, 'space'), indexAxis('y', page.height, 'space')],

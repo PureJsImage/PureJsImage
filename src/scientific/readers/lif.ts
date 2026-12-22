@@ -11,7 +11,14 @@ import {
 } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
-import { checkExtent, indexAxis, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
+import {
+  checkExtent,
+  checkFileExtent,
+  indexAxis,
+  microscopyLimits,
+  uint64,
+  viewOf,
+} from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
 
 export const lifReaderDescriptor = Object.freeze({
@@ -278,7 +285,7 @@ export const lifReader: ScientificReader = Object.freeze({
       const id = decode(await readExactly(source, position + fields.length, bytes, context))
       if (!id || blocks.has(id)) throw invalidInput('Invalid or duplicate LIF memory identifier')
       const offset = position + fields.length + bytes
-      checkExtent(offset, size, source.size)
+      checkFileExtent(offset, size, source.size)
       blocks.set(id, { offset, size })
       position = offset + size
     }

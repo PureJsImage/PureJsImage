@@ -880,7 +880,7 @@ encoding: gzip
 
     await expect(
       npyReader.open(context('truncated.npy', npy([2, 2], [1, 2, 3, 4]).slice(0, -1))),
-    ).rejects.toThrow(/exactly one complete array/u)
+    ).rejects.toThrow(/cut off/u)
     await expect(
       blockfileReader.open(context('truncated.blo', blockfile().slice(0, -1))),
     ).rejects.toThrow(/file size/u)

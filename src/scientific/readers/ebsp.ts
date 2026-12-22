@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -43,8 +43,8 @@ const indexPatterns = async (context: Readonly<ScientificOpenContext>) => {
       cursor += 8
       if (offset === 0) missingPatterns.push(offsets.length)
       else {
-        if (offset < cursor || offset > source.size - 16)
-          throw invalidInput('EBSP offset outside record area')
+        if (offset < cursor) throw invalidInput('EBSP offset outside record area')
+        checkFileEnd(offset + 16, source.size)
         first = Math.min(first, offset)
       }
       offsets.push(offset)
@@ -64,6 +64,7 @@ const indexPatterns = async (context: Readonly<ScientificOpenContext>) => {
   const sampleType: 'uint8' | 'uint16' = bytes === width * height ? 'uint8' : 'uint16'
   // Each stored record has a 16-byte header and an 18-byte X/Y position footer.
   const stride = 16 + bytes + 18
+  checkFileEnd(first + count * stride, source.size)
   if (source.size - first !== count * stride)
     throw invalidInput('Expected contiguous EBSP records with beam positions')
   const slotByRecord = new Int32Array(count).fill(-1)

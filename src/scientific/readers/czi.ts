@@ -14,7 +14,7 @@ import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { type CziTile, cziLayout, cziScenes, cziLabel as label } from './czi-layout.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import {
-  checkExtent,
+  checkFileExtent,
   indexAxis,
   indexedPlaneSource,
   microscopyLimits,
@@ -36,7 +36,7 @@ const segment = (bytes: Uint8Array, name: string, position: number, size: number
   const view = viewOf(bytes)
   const allocated = uint64(view, 16)
   const used = uint64(view, 24) || allocated
-  checkExtent(position + 32, allocated, size)
+  checkFileExtent(position + 32, allocated, size)
   if (used > allocated || used < bytes.length - 32) throw invalidInput('Invalid CZI segment extent')
   return used
 }

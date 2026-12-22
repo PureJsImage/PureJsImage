@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { MemorySource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -46,8 +46,9 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
     if (!header(indicator)) throw invalidInput('Invalid GRIB2 message header')
     const discipline = view(indicator).getUint8(6)
     const size = Number(view(indicator).getBigUint64(8))
-    if (!Number.isSafeInteger(size) || size < 179 || size > source.size - cursor)
+    if (!Number.isSafeInteger(size) || size < 179)
       throw invalidInput('Invalid GRIB2 message length')
+    checkFileEnd(cursor + size, source.size)
     const end = cursor + size - 4
     cursor += 16
 
@@ -251,7 +252,7 @@ export const grib2Reader: ScientificReader = Object.freeze({
     const prefix = await source.read(0, 16, context)
     if (!header(prefix)) return { confidence: 0 }
     const size = Number(view(prefix).getBigUint64(8))
-    return { confidence: size >= 179 && size <= source.size ? 1 : 0 }
+    return { confidence: size >= 179 ? 1 : 0 }
   },
   open: fields,
 })

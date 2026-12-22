@@ -17,7 +17,7 @@ import {
 } from '../dataset.ts'
 import { type NdpiRestartTable, readNdpiRestartRegion } from '../formats/ndpi-restart.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
-import { checkExtent, uint64, viewOf } from './microscopy-shared.ts'
+import { checkFileExtent, uint64, viewOf } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const ndpiReaderDescriptor = Object.freeze({
@@ -45,7 +45,7 @@ interface Table {
 const readDirectory = async (context: ScientificOpenContext, offset: number) => {
   const source = context.primary.source
   if (offset < 12) throw invalidInput('Invalid NDPI directory offset')
-  checkExtent(offset, 2, source.size)
+  checkFileExtent(offset, 2, source.size)
   const count = viewOf(await readExactly(source, offset, 2, context)).getUint16(0, true)
   if (count > 512) throw limitExceeded('NDPI directory exceeds 512 tags')
   // NDPI appends one high word per directory entry after the 64-bit next IFD.
@@ -91,7 +91,7 @@ const readDirectory = async (context: ScientificOpenContext, offset: number) => 
       if (!Number.isSafeInteger(value)) throw limitExceeded('NDPI offset exceeds safe integers')
       if (length * bytes > 4) {
         if (value < 12) throw invalidInput('Invalid NDPI table offset')
-        checkExtent(value, length * bytes, source.size)
+        checkFileExtent(value, length * bytes, source.size)
       }
       tables.set(tag, { count: length, bytes, value })
       continue
@@ -254,7 +254,7 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
           const start = offsets[i] ?? 0
           const length = sizes[i] ?? 0
           if (start < 12 || length < 4) throw invalidInput('Invalid NDPI strip')
-          checkExtent(start, length, source.size)
+          checkFileExtent(start, length, source.size)
         }
         const low = tables.get(65426)
         const high = tables.get(65432)

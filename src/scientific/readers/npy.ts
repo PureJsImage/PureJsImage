@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
@@ -198,6 +198,7 @@ const parseNpy = async (
   }
   const payloadBytes = elements * rasterSampleBytes(dtype.sampleType)
   if (!Number.isSafeInteger(payloadBytes)) throw limitExceeded('NPY payload exceeds safe integers')
+  checkFileEnd(dataOffset + payloadBytes, context.primary.source.size)
   if (dataOffset + payloadBytes !== context.primary.source.size) {
     throw invalidInput('NPY file must contain exactly one complete array')
   }

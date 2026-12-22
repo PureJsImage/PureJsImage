@@ -174,7 +174,9 @@ describe('VICAR system labels and binary records', () => {
       changed('EOL=0', 'EOL=1'),
       input(sample.subarray(0, -1)),
     ])
-      await expect(registry.open(source)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(registry.open(source)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
     await expect(
       registry.open(
         context({

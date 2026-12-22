@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { checkExtent, indexAxis, viewOf } from './microscopy-shared.ts'
 
@@ -22,7 +22,8 @@ export const grib1Reader = arrayReader(
     const view = viewOf(bytes)
     const u24 = (offset: number) => view.getUint16(offset) * 256 + view.getUint8(offset + 2)
     const end = u24(4) - 4
-    if (end < 8 || end + 4 > bytes.length || view.getUint32(end) !== 0x37373737)
+    checkFileEnd(end + 4, bytes.length)
+    if (end < 8 || view.getUint32(end) !== 0x37373737)
       throw invalidInput('Invalid GRIB1 message extent')
     let cursor = 8
     function section(min: number) {
