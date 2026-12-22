@@ -2,6 +2,7 @@ import { basename } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
+import { openImage } from '../src/blocks/node.ts'
 import { readNpy, readTiff } from '../tests/support/programs/read-values.ts'
 
 test('converts local photos and offers a choice in a browser', async ({ page }) => {
@@ -111,10 +112,32 @@ test('converts local photos and offers a choice in a browser', async ({ page }) 
         tiff: { format: 'tiff', at: { axis0: 2 } },
         cog: { format: 'cog', at: { axis0: 3 } },
         png: { format: 'png', at: { axis0: 1 }, range: [0, 4], width: 3 },
+        zarr: { format: 'ome-zarr' },
       })
+      const root = await navigator.storage.getDirectory()
+      const name = `stack-${crypto.randomUUID()}`
+      const folder = await root.getDirectoryHandle(name, { create: true })
+      const write = () =>
+        api.convert(file, { format: 'ome-zarr' }, { sink: api.folderSink(folder) }).then(
+          ({ mimeType }) => mimeType,
+          (caught: unknown) => String(caught),
+        )
+      const written = [await write(), await write()]
+      const names: string[] = []
+      for await (const entry of folder.keys()) names.push(entry)
+      let chunk: number[] = []
+      if (names.length) {
+        let at = folder
+        for (const part of ['0', 'c', '2', '0']) at = await at.getDirectoryHandle(part)
+        const stored = await (await at.getFileHandle('0')).getFile()
+        const plain = stored.stream().pipeThrough(new DecompressionStream('gzip'))
+        chunk = Array.from(new Float32Array(await new Response(plain).arrayBuffer()).slice(0, 7))
+      }
+      await root.removeEntry(name, { recursive: true })
       return {
         error,
         files: Object.values(outputs).map(({ bytes }) => Array.from(bytes)),
+        folder: { written, names: names.sort(), chunk },
       }
     },
     { path: '/convert/index.js', values },
@@ -125,11 +148,21 @@ test('converts local photos and offers a choice in a browser', async ({ page }) 
   expect(loaded).toBeGreaterThan(photoOnly)
 
   // The files hold the samples, also when a browser compresses them in its own way.
-  const [npy = [], tiff = [], cog = [], png = []] = choice.files
+  const [npy = [], tiff = [], cog = [], png = [], zarr = []] = choice.files
   const plane = (value: number) => Array.from({ length: 30 }, () => value)
   expect(Array.from(readNpy(Uint8Array.from(npy)).data)).toEqual(plane(2))
   expect(Array.from(readTiff(Uint8Array.from(tiff)).data)).toEqual(plane(3))
   expect(Array.from(readTiff(Uint8Array.from(cog)).data)).toEqual(plane(4))
+  const stack = openImage(Uint8Array.from(zarr), { name: 'stack.ozx', at: { t: 3 } })
+  expect(Array.from((await stack.pixels()).data, Number)).toEqual(plane(4))
+  // A folder that was written once is not empty the second time.
+  if (choice.folder.names.length)
+    expect(choice.folder).toEqual({
+      written: ['application/vnd.zarr', expect.stringContaining('is not empty')],
+      names: ['0', 'zarr.json'],
+      chunk: [3, 3, 3, 3, 3, 3, 0],
+    })
+  else expect(choice.folder.written[0]).toContain('This browser cannot write into a folder.')
   const { data, info } = await sharp(Uint8Array.from(png))
     .extractChannel(0)
     .raw()

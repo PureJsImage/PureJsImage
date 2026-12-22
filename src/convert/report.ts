@@ -89,6 +89,9 @@ export function limitChanges({
 }
 
 /** EXIF, the color profile and XMP are never copied. Say which ones the file had. */
+export const framesChange = (frames: number, frame: number) =>
+  change('FRAMES_DROPPED', `The file has ${count(frames)} frames. The output holds frame ${frame}.`)
+
 export function metadataChanges({ exif, icc, xmp, position }: Held): Change[] {
   const dropped = [
     ...(exif ? ['EXIF'] : []),

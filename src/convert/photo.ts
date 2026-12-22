@@ -37,6 +37,7 @@ import {
   count,
   dimensions,
   formatName,
+  framesChange,
   limitChanges,
   metadataChanges,
 } from './report.ts'
@@ -226,14 +227,7 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
           ),
         ]
       : []),
-    ...(frames > 1 && !animated
-      ? [
-          change(
-            'FRAMES_DROPPED',
-            `The file has ${count(frames)} frames. The output holds frame ${frame}.`,
-          ),
-        ]
-      : []),
+    ...(frames > 1 && !animated ? [framesChange(frames, frame)] : []),
     ...(file.placed
       ? [change('POSITION_DROPPED', 'The file has a place on a map. The output has none.')]
       : []),

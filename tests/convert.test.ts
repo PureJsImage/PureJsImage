@@ -299,6 +299,8 @@ describe('convert animations', () => {
     expect(codes(still)).toContain('FRAMES_DROPPED')
     expect(still.report).not.toContain('"program"')
     expect(still.recipe.frame).toBe(0)
+    const numbers = await convert(animation, { format: 'tiff', frame: 1 })
+    expect(numbers.report).toContain('The file has 3 frames. The output holds frame 1.')
     const last = await convert(animation, { format: 'png', frame: 2 })
     expect([...(await sharp(last.bytes).raw().toBuffer()).subarray(0, 3)]).toEqual([0, 255, 0])
     await expect(convert(animation, { format: 'png', frame: 3 })).rejects.toThrow('Use 0 to 2')

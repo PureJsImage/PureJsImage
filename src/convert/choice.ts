@@ -12,7 +12,7 @@ import { mainDatasetIndex } from '../scientific/reader.ts'
 import { ChoiceError } from './choice-error.ts'
 import { omeAxes } from './ome-axes.ts'
 import { type ConvertRecipe, holdsPlanes, isPictureFormat } from './recipe.ts'
-import { change, count, listed } from './report.ts'
+import { change, count, framesChange, listed } from './report.ts'
 
 /** An image inside a dataset: two axes, and one index for each other axis. */
 interface Plane {
@@ -249,12 +249,7 @@ function droppedParts(total: number, recipe: ConvertRecipe, image: Listed, plane
       ),
     )
   for (const { key, axis } of frames)
-    changes.push(
-      change(
-        'FRAMES_DROPPED',
-        `The file has ${count(axis.length)} frames. The output holds frame ${recipe.frame ?? recipe.at?.[key] ?? 0}.`,
-      ),
-    )
+    changes.push(framesChange(axis.length, recipe.frame ?? Number(recipe.at?.[key] ?? 0)))
   return changes
 }
 

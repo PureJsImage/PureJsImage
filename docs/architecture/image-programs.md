@@ -874,9 +874,11 @@ Rules:
 A plain canvas viewer took 112 lines plus 82 for its worker. OpenSeadragon, deck.gl and Leaflet took
 14 to 20 lines each. All four ship as tested examples. MapLibre waits for a `reproject` block.
 
-In M6 a view can also act as an OME-Zarr store, without writing files. A 51-line prototype served a
-blurred JPEG that GDAL read with no difference at full size and less than 0.00003 on smaller levels.
-Viv, zarr-python and similar tools would then read the real values of any file and program.
+A view is also an OME-Zarr store, without writing files: `zarrStore(view)` from
+`purejsimage/blocks`. GDAL 3.12.2 and zarr-python 3.4.2 read the 88 programs of the check files
+through it with no difference at full size, and GDAL a window of a blurred 1.4 gigapixel slide.
+Smaller levels are previews. One case differs: when the first step is `resize` on a photo, the view
+averages and `pixels()` uses the filter of the photo pipeline.
 
 ## The website
 

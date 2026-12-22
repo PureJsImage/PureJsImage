@@ -18,17 +18,16 @@ npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
 A photo is turned upright and changed to sRGB. Nothing is enlarged. EXIF, XMP and the color profile
-are not copied, so the place where a photo was taken stays private. The input file is never changed.
+are not copied, so the place where a photo was taken stays private.
 
-It reads JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, JPEG XL and the other image formats in
-[index.md](index.md), and the FITS, GeoTIFF, NetCDF, microscope and other files that
-[`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
+It reads the image formats in [index.md](index.md), and the FITS, GeoTIFF, NetCDF, microscope and
+other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) can also be the input.
 
 ## Recipe
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy` for numbers. The command takes it from the output name. |
+| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. The command takes it from the output name. |
 | `accept` | Instead of `format`: a list of formats that the receiver takes. |
 | `width`, `height` | The largest size. The shape stays the same. |
 | `fit` | With both sides set: `inside` (default), `cover` cuts, `contain` pads, `fill` stretches. |
@@ -42,8 +41,7 @@ It reads JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, JPEG XL and the other image form
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
 
-A wrong field name gives an error that names the right one. An animated GIF, WebP or PNG stays
-animated when `format` is `gif`, `webp`, `png` or `avif`.
+An animated GIF, WebP or PNG stays animated when `format` is `gif`, `webp`, `png` or `avif`.
 
 ## Measured values
 
@@ -65,6 +63,23 @@ console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 - Missing samples are black or `background`, and left out of averages.
 - Maps get north at the top, except in `npy`. `region` counts from the first row of the file.
 
+## Stacks
+
+`ome-tiff` and `ome-zarr` keep every plane along time, channel and depth, with the sample type, the
+pixel sizes and the channel names. Other formats hold one plane.
+
+```js
+import { convert, folderSink } from 'purejsimage/convert'
+
+const sink = folderSink('raman.ome.zarr')
+const { report } = await convert('raman.wdf', { format: 'ome-zarr' }, { sink })
+console.log(report.includes('4 planes')) // true
+```
+
+OME-Zarr 0.5 also holds smaller levels. Without `sink` you get one ZIP file. In a browser, give
+`folderSink` an empty folder from `showDirectoryPicker()`. The command writes a folder for
+`out.ome.zarr`, a ZIP for `out.zarr.zip` and OME-TIFF for `out.ome.tif`.
+
 ## Stay under a size limit
 
 ```js
@@ -72,7 +87,6 @@ import { convert } from 'purejsimage'
 
 const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes: 8_000 })
 console.log(small.size <= 8_000, small.recipe.quality) // true 63
-console.log(small.changes[0].message) // Quality 63 to stay within 8,000 bytes.
 ```
 
 A limit is never passed. The quality goes down to 50 first, then the picture gets smaller. With
@@ -96,10 +110,9 @@ console.log(mimeType, unchanged) // image/jpeg true
 ```
 
 A file that already fits comes back unchanged. For that it needs an accepted format, one frame,
-upright pixels and no GPS position. Otherwise the pixels decide. When more than half of them
-equal their left neighbour, as in most screenshots, PNG and lossless WebP come first. A photo becomes
-the first of JPEG, WebP and AVIF in the list. An animation gives its first frame, unless `accept`
-has only one format.
+upright pixels and no GPS position. Otherwise the pixels decide. Screenshots, where most pixels
+equal their left neighbour, become PNG or lossless WebP. A photo becomes the first of JPEG, WebP and
+AVIF in the list. An animation gives its first frame, unless `accept` has only one format.
 
 ## See what was lost
 
@@ -124,8 +137,7 @@ has only one format.
 The gain map of an HDR photo and the second picture of a phone photo are left out without a code.
 
 `recipe` holds every setting that was used. Run it on the same file, version and runtime to get the
-same picture again. JPEG, WebP, AVIF and GIF files are then the same byte for byte. A PNG holds the
-same pixels, but its size can differ by a few bytes.
+same picture again. A PNG can then differ by a few bytes, with the same pixels.
 
 ## Several files from one photo
 
@@ -133,22 +145,20 @@ same pixels, but its size can differ by a few bytes.
 of one recipe without decoding pixels.
 
 ```js
-import { convertMany, explainConvert } from 'purejsimage'
+import { convertMany } from 'purejsimage'
 
 const { small, square } = await convertMany('galaxy.jpg', {
   small: { format: 'webp', width: 400 },
   square: { format: 'jpeg', width: 200, height: 200, fit: 'cover' },
 })
 console.log(small.height, square.height) // 271 200
-
-const plan = await explainConvert('galaxy.jpg', { format: 'avif', width: 400 })
-console.log(plan.width, plan.height) // 400 271
 ```
 
 ## When a file holds several images
 
-A slide gives its scan and not the picture of its label. Otherwise `convert` does not guess. The error has a `code` that starts with `CHOOSE_`, the possible `choices`
-and `suggested`, a full recipe. Set `choose: 'suggested'` to take the suggestion at once.
+A slide gives its scan and not the picture of its label. Otherwise `convert` does not guess. The
+error has a `code` that starts with `CHOOSE_`, the possible `choices` and `suggested`, a full recipe.
+Set `choose: 'suggested'` to take the suggestion at once.
 
 ```js
 import { convert } from 'purejsimage'
@@ -166,7 +176,7 @@ The command prints the same facts and ends with exit code 2. Exit code 1 is a fa
 | --- | --- |
 | `limits` | Refuse files that need too much memory: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The error code is `LIMIT_EXCEEDED`. |
 | `signal` | An `AbortSignal` that stops the work. |
-| `sink` | Write there and return no `bytes`, for example `new FileSink('out.webp')` from `purejsimage`. With `accept` or a size limit, the finished file is in memory first. |
+| `sink` | Write there and return no `bytes`, such as `new FileSink('out.webp')` from `purejsimage`. With `accept` or a size limit, the finished file is in memory first. |
 | `codecs` | Extra codecs, such as HEIC. |
 
 HEIC is experimental and read only. Import `experimentalHeicCodec` from
@@ -175,7 +185,7 @@ by patents. The MIT license of this package grants no patent rights for it.
 
 ## In a browser
 
-The input is a `File`, `Blob`, `Uint8Array` or `URL`. This page needs no build step:
+The input is a `File`, `Blob`, `Uint8Array` or `URL`. No build step is needed:
 
 ```html
 <!doctype html>
@@ -191,13 +201,12 @@ The input is a `File`, `Blob`, `Uint8Array` or `URL`. This page needs no build s
 </script>
 ```
 
-`https://unpkg.com/purejsimage` works too. A site in use is safer with a fixed version in the
-address, such as `purejsimage@1.2.3`. With a bundler, import from `purejsimage`.
+A site in use is safer with a fixed version in the address, such as `purejsimage@1.2.3`. With a
+bundler, import from `purejsimage`.
 
 ## Other steps: createImageLibrary
 
-Use it to filter, turn, draw or keep metadata. It contains only the codecs that you pass, which
-keeps browser bundles small.
+Use it to filter, turn, draw or keep metadata. It contains only the codecs that you pass.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
@@ -213,12 +222,9 @@ console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
 - Codecs: `jpegCodec` from `purejsimage/codecs/jpeg` and so on. `purejsimage/codecs/all` has all.
 - Steps run in the order in which they are written: `crop()`, `rotate(90)`, `flip()`, `flop()`,
   `modulate()`, `blur()`, `composite()` for a watermark, `text()`.
-- `resize({ width, height })` fills the box and cuts off the rest, unlike `convert`. It enlarges
-  small images unless you add `withoutEnlargement: true`.
-- `toFile()`, `toUint8Array()` and `toBlob()` write the result. `toRaw({ format: 'rgba8' })` gives
-  pixels.
-
-- `encodeToSize` and `variants` do the work of `maxBytes` and `convertMany` for these images.
+- `resize({ width, height })` fills the box, cuts off the rest and enlarges small images, unlike
+  `convert`. `withoutEnlargement: true` stops that.
+- `toFile()`, `toUint8Array()` and `toBlob()` write the result.
 
 [index.md](index.md) lists every step and option. The
 [image pipeline guide](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md)

@@ -18,6 +18,7 @@ import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
+import { axisKey } from '../inspect/describe.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageLimits } from '../inspect/limits.ts'
@@ -31,6 +32,7 @@ import {
 } from '../scientific/dataset.ts'
 import type { ImageSink } from '../sink.ts'
 import type { EntrySink } from '../writers/entries.ts'
+import { sampleBytes } from '../writers/tiles.ts'
 import {
   type ConvertPlatform,
   encodingFor,
@@ -42,7 +44,15 @@ import {
 } from './encode.ts'
 import { heldMetadata, isGray } from './metadata.ts'
 import { byteLimit, type ConvertRecipe, isPictureFormat, outputOf, toProgram } from './recipe.ts'
-import { change, count, dimensions, formatName, limitChanges, metadataChanges } from './report.ts'
+import {
+  change,
+  count,
+  dimensions,
+  formatName,
+  framesChange,
+  limitChanges,
+  metadataChanges,
+} from './report.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
 
@@ -78,6 +88,8 @@ interface Place {
   readonly open: SourceOptions
   /** All pixels, when the image is known before it is opened. */
   readonly full?: Box
+  /** How many planes go into the output, when it is a stack. */
+  readonly planes?: number
   /** A smaller copy in the file that has enough pixels for the output. */
   readonly level?: Level
   /** What becomes black and white when the recipe does not say it. Not for colors. */
@@ -176,6 +188,8 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         : metadata
     const { orientation } = page
     const { width, height } = photoGeometry(page)
+    // The pages of a TIFF are planes of its reader, which counts them.
+    const frames = opened.kind === 'image' && !opened.native ? (metadata.frames ?? 1) : 1
     const gray = isGray(metadata) || component !== undefined
     return {
       open,
@@ -183,6 +197,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
       full: { width, height },
       changes: [
         ...(orientation !== undefined && orientation > 1 ? [turnedChange(orientation)] : []),
+        ...(frames > 1 ? [framesChange(frames, frame ?? 0)] : []),
         ...metadataChanges(await heldMetadata(codec, source, limits, frame ?? 0, signal)),
       ],
       from: formatName(metadata.format),
@@ -207,6 +222,14 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   return {
     open: { ...open, ...(level ? { level: level.level } : {}) },
     full: { width, height },
+    ...(all.length
+      ? {
+          planes: descriptor.axes.reduce(
+            (count, axis, i) => count * (all.includes(axisKey(axis, i)) ? axis.length : 1),
+            1,
+          ),
+        }
+      : {}),
     ...(level ? { level } : {}),
     ...(show === 'range' && !color ? { range: 'auto' } : gray ? { range: [0, 255] } : {}),
     changes: [
@@ -553,9 +576,11 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
     ? { ...output, ...(isPictureFormat(format) ? first : { format }) }
     : outputOf(recipe)
   const changes = [...request.changes, ...place.changes]
-  const { full = input.image, level } = place
+  const { full = input.image, level, planes } = place
   const region = recipe.region ?? { x: 0, y: 0, width: full.width, height: full.height }
-  const channels = Math.min(4, input.components.length)
+  const pictures = !format || isPictureFormat(format)
+  const { channels, type } = input.image
+  const pixelBytes = pictures ? Math.min(4, channels) : channels * sampleBytes(type)
   return {
     ...(format
       ? { mimeType: isPictureFormat(format) ? mimeTypes[format] : mimeTypeOf(format) }
@@ -568,7 +593,7 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
     exact: !size.resize && !level,
     changes,
     report: [
-      `${format ? formatName(format) : 'The format depends on the pixels'}, ${dimensions(size)} pixels.`,
+      `${format ? formatName(format) : 'The format depends on the pixels'}, ${dimensions(size)} pixels${planes ? `, ${count(planes)} planes` : ''}.`,
       sourceLine(job),
       ...changes.map(({ message }) => message),
     ].join('\n'),
@@ -579,7 +604,7 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
     },
     memory: {
       decoderBytes: cost.runs[0]?.plan.peakBytes ?? null,
-      outputPixelBytes: size.width * size.height * channels,
+      outputPixelBytes: size.width * size.height * pixelBytes * (planes ?? 1),
       wholePicture: job.wanted.want.kind === 'picture',
     },
   }

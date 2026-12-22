@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { openImage, run } from '../src/blocks/node.ts'
 import { convertCommand } from '../src/convert/cli.ts'
-import { type ConvertRecipe, convert, folderSink } from '../src/convert/node.ts'
+import { type ConvertRecipe, convert, explainConvert, folderSink } from '../src/convert/node.ts'
 import { inspect } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import type { WrittenAxis, WrittenImage } from '../src/programs/writer.ts'
@@ -64,6 +64,9 @@ describe('stacks as OME files', () => {
       const { bytes, changes, report, recipe, program } = await convert(source, { format })
       expect(changes).toEqual([])
       expect(report).toContain('40 x 34 pixels, 12 planes')
+      const plan = await explainConvert(source, { format })
+      expect(plan.report).toContain('40 x 34 pixels, 12 planes')
+      expect(plan.memory.outputPixelBytes).toBe(12 * 40 * 34 * 2)
       const found = await axesOf(bytes, format)
       const by = (id: string) => found.find((axis) => axis.id.toLowerCase().startsWith(id))
       expect(by('x')).toMatchObject({ length: 40, coordinates: { step: 0.25 } })
