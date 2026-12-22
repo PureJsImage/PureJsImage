@@ -167,7 +167,12 @@ ${gsfHeightsBrowser}`,
   const png = syntheticPhotoPng(96, 64)
   for (const name of ['logo.png', 'scan.png', 'photo.png']) inputs.set(name, png)
   inputs.set('clip.gif', syntheticAnimatedGif())
+  inputs.set(
+    'galaxy.jpg',
+    readFileSync(join(root, 'docs-astro/public/assets/readme/hubble-galaxy.jpg')),
+  )
   for (const title of [
+    'Make a JPEG thumbnail',
     'Create a canvas and add a border',
     'Trim a background and export a channel',
     'Get encoded output details or a data URL',
@@ -180,7 +185,7 @@ ${gsfHeightsBrowser}`,
     'Edit a range of animation frames',
   ]) {
     const section = guide.find((part) => part.startsWith(`${title}\n`))
-    const code = section?.match(/^```ts\n([\s\S]+?)\n```$/mu)?.[1]
+    const code = section?.match(/^```[jt]s\n([\s\S]+?)\n```$/mu)?.[1]
     if (!code) throw new Error(`docs/image-pipeline.md has no example for ${title}`)
     run(`Image pipeline: ${title}`, code)
   }

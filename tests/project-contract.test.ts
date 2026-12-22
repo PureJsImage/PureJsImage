@@ -181,11 +181,15 @@ describe('package contract', () => {
     expect(docsHome).toMatch(/<h1>.*[Ll]ow-memory.*JavaScript/u)
     expect(docsHome).toMatch(/class="hero-lede".*Node\.js.*browsers.*Lambda/u)
     expect(readme).toContain('https://purejsimage.com/recipes/lambda.md')
-    const opening = readme.split('## Formats')[0]
-    expect(opening).toContain('https://purejsimage.com/docs/agents.md')
-    expect(opening).toContain("images.open('galaxy.jpg')")
-    expect(opening).toContain("import { jpegCodec } from 'purejsimage/codecs/jpeg'")
-    expect(opening).toContain('node resize.mjs')
+    expect(readme.split('## Supported formats')[0]).toContain(
+      'https://purejsimage.com/docs/agents.md',
+    )
+    const thumbnail = readFileSync('docs/image-pipeline.md', 'utf8')
+      .split('### Make a JPEG thumbnail')[1]
+      ?.split('\n### ')[0]
+    expect(thumbnail).toContain("images.open('galaxy.jpg')")
+    expect(thumbnail).toContain("import { jpegCodec } from 'purejsimage/codecs/jpeg'")
+    expect(thumbnail).toContain('node resize.mjs')
     expect(docsHome).not.toMatch(/first-party/i)
     expect(docsHome).toContain('headline.memoryReductionPercent')
     expect(docsHome).toContain('documentation.support.scientificReaderCount')
@@ -296,14 +300,20 @@ describe('package contract', () => {
     expect(section).toBeDefined()
     expect(section).toContain(`\`\`\`ts\n${gsfHeights}\n\`\`\``)
     expect(section).toContain(`\`\`\`text\n${gsfHeightsOutput}\n\`\`\``)
-    expect(readme).toContain("'nm') // 7.81 nm")
-    expect(readme.indexOf('## Make a thumbnail')).toBeLessThan(
-      readme.indexOf('## Measure objects and heights'),
-    )
-    expect(readme.indexOf('## Measure objects and heights')).toBeLessThan(
-      readme.indexOf('## More examples'),
-    )
-    expect(readme).toContain('- **Scientific data** · ')
+    expect(readFileSync('docs/inspect.md', 'utf8')).toContain("'nm') // 7.81 nm")
+    // The README has no code. People scan formats, speed and sizes first, then follow a link.
+    const headings = [
+      '## Start here',
+      '## Supported formats',
+      '## Performance',
+      '## Components',
+      '## Guides and examples',
+      '## Research references',
+      '## Citation',
+    ].map((heading) => readme.indexOf(`\n${heading}\n`))
+    expect(headings.every((position) => position > 0)).toBe(true)
+    expect(headings).toEqual([...headings].sort((a, b) => a - b))
+    expect(readme).toContain('https://purejsimage.com/scientific/gsf/#cell')
   })
 
   it('keeps bundle and deployment size reporting in the full check gate', () => {
@@ -713,6 +723,8 @@ describe('package contract', () => {
     const docsHome = readFileSync('docs-astro/src/pages/index.astro', 'utf8')
     const docsPerformance = readFileSync('docs-astro/src/pages/performance.astro', 'utf8')
     expect(readme).toContain('https://purejsimage.com/performance/')
+    for (const kind of ['speed', 'memory'])
+      expect(readme).toContain(`src="https://purejsimage.com/assets/readme/web-codec-${kind}.svg"`)
     const guide = readFileSync('docs/performance-and-size.md', 'utf8')
     expect(guide).toContain('**Web codec benchmarks')
     expect(guide).toContain('../docs-astro/public/assets/readme/web-codec-speed.svg')

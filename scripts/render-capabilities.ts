@@ -73,10 +73,14 @@ const canWrite = ({ write }: CodecCapability): boolean =>
 
 const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`
 
+/** Turns a path of the repository into a link for one page. */
+type Link = (path: string) => string
 // The format page is in docs, next to the codec checklists.
-const fromDocs = (path: string) => path.replace(/^docs\//u, '')
+const fromDocs: Link = (path) => path.replace(/^docs\//u, '')
+// The npm package holds the README without these files.
+const fromReadme: Link = (path) => `https://github.com/PureJsImage/PureJsImage/blob/main/${path}`
 
-const codecTable = (codecs: readonly CodecCapability[]): readonly string[] => [
+const codecTable = (codecs: readonly CodecCapability[], link: Link): readonly string[] => [
   '| Format | Read | Write | Animation | Optional WASM |',
   '| --- | --- | --- | --- | --- |',
   ...codecs.map((codec) => {
@@ -93,7 +97,7 @@ const codecTable = (codecs: readonly CodecCapability[]): readonly string[] => [
       codec.readmeAvailabilityLabel && (level.status === 'supported' || level.status === 'limited')
         ? codec.readmeAvailabilityLabel
         : level.label
-    return `| [${codec.name}](${fromDocs(codec.supportFile)}) | ${label(codec.read)} | ${label(codec.write)} | ${codec.readmeAnimation ?? 'No'} | ${wasm} |`
+    return `| [${codec.name}](${link(codec.supportFile)}) | ${label(codec.read)} | ${label(codec.write)} | ${codec.readmeAnimation ?? 'No'} | ${wasm} |`
   }),
 ]
 
@@ -167,27 +171,12 @@ const readmeStrip = (
     '</p>',
   ].join('\n')
 
-// A short table for the README. docs/formats.md has every name.
-const readmeSummary = (
-  stableCodecs: readonly CodecCapability[],
-  readers: readonly ScientificReaderCapability[],
-  geoReaders: GeoCapabilityManifest['formats'],
-): string => {
-  const some = (names: readonly string[]) => names.slice(0, 8).join(', ')
-  return [
-    '| Kind | Formats | Examples |',
-    '| --- | ---: | --- |',
-    `| Ordinary images | ${stableCodecs.length}, ${stableCodecs.filter(canWrite).length} with writing | ${stableCodecs.map(displayName).join(', ')} |`,
-    `| Scientific readers | ${readers.length} | ${some(['FITS', 'DICOM Part 10 Image', 'OME-TIFF', 'Aperio SVS', 'Zeiss CZI', 'NIfTI-1/2', 'HDF5', 'Gwyddion Simple Field'].filter((name) => readers.some(({ format }) => format === name)))} |`,
-    `| Geographic raster readers | ${geoReaders.length} | ${some(geoReaders.map(({ name }) => name))} |`,
-  ].join('\n')
-}
-
 const formatsBlock = (
   stableCodecs: readonly CodecCapability[],
   experimentalCodecs: readonly CodecCapability[],
   readers: readonly ScientificReaderCapability[],
   geoReaders: GeoCapabilityManifest['formats'],
+  link: Link,
 ): string => {
   const web = webCodecs(stableCodecs)
   const other = otherCodecs(stableCodecs)
@@ -205,16 +194,16 @@ const formatsBlock = (
       ({ label, anchor, formats }) =>
         `| [${label}](https://purejsimage.com/scientific-formats/#${anchor}) | ${formats.length} | ${formats.join(', ')} |`,
     ),
-    `| [Geographic rasters](scientific-datasets.md#geographic-rasters) | ${geoReaders.length} | ${geoReaders.map(({ name }) => name).join(', ')} |`,
+    `| [Geographic rasters](${link('docs/scientific-datasets.md#geographic-rasters')}) | ${geoReaders.length} | ${geoReaders.map(({ name }) => name).join(', ')} |`,
     '',
-    'The first three rows are codecs for the [image pipeline](image-pipeline.md#ordinary-image-pipeline). The next seven are [scientific readers](scientific-datasets.md#scientific-datasets) that return the original numeric samples. The last row uses the [geographic API](scientific-datasets.md#geographic-rasters). A format can appear in more than one row, so the counts do not add up to a number of unique formats.',
+    `The first three rows are codecs for the [image pipeline](${link('docs/image-pipeline.md#ordinary-image-pipeline')}). The next ${scientificFamilies(readers).length} are [scientific readers](${link('docs/scientific-datasets.md#scientific-datasets')}) that return the original numeric samples. The last row uses the [geographic API](${link('docs/scientific-datasets.md#geographic-rasters')}). A format can appear in more than one row, so the counts do not add up to a number of unique formats.`,
     '',
     '<a id="stable-ordinary-codecs"></a>',
     '<a id="experimental-codecs"></a>',
     '',
     '### Image codecs',
     '',
-    ...codecTable(codecs),
+    ...codecTable(codecs, link),
     '',
     'Click a format for its full support list, or see the [codec support matrix](https://purejsimage.com/codecs/). Read and write cover the cases listed there. Experimental codecs need a separate import and are excluded from `allCodecs`.',
     '',
@@ -225,7 +214,7 @@ const formatsBlock = (
     '',
     ...codecs.map((codec) => {
       if (!codec.readmeSummary) throw new Error(`Missing README summary for ${codec.id}`)
-      return `- **[${codec.name}](${fromDocs(codec.supportFile)}):** ${codec.readmeSummary}`
+      return `- **[${codec.name}](${link(codec.supportFile)}):** ${codec.readmeSummary}`
     }),
     '',
     '</details>',
@@ -434,8 +423,14 @@ outputs.set(
       'readme-strip',
       readmeStrip(stableCodecs, manifest.scientificReaders, geoReaders),
     ),
-    'readme-summary',
-    readmeSummary(stableCodecs, manifest.scientificReaders, geoReaders),
+    'readme-formats',
+    formatsBlock(
+      stableCodecs,
+      experimentalCodecs,
+      manifest.scientificReaders,
+      geoReaders,
+      fromReadme,
+    ),
   ),
 )
 outputs.set(
@@ -443,7 +438,13 @@ outputs.set(
   replaceRegion(
     await readFile('docs/formats.md', 'utf8'),
     'formats',
-    formatsBlock(stableCodecs, experimentalCodecs, manifest.scientificReaders, geoReaders),
+    formatsBlock(
+      stableCodecs,
+      experimentalCodecs,
+      manifest.scientificReaders,
+      geoReaders,
+      fromDocs,
+    ),
   ),
 )
 

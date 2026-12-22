@@ -29,6 +29,8 @@ const pureTargets = createPureJsImageEntryTargets(manifest)
 const competitorTargets = createCompetitorBundleTargets(manifest)
 const targetIds = new Set(metrics.targets.map(({ id }) => id))
 
+const repository = 'https://github.com/PureJsImage/PureJsImage/blob/main'
+
 describe('generated package metrics contract', () => {
   it('lists every format after installation and usage, with compact codec and geo tables', () => {
     const readme = readFileSync('README.md', 'utf8')
@@ -37,12 +39,12 @@ describe('generated package metrics contract', () => {
     const end = formats.indexOf('<!-- capabilities:formats:end -->')
     expect(start).toBeGreaterThan(0)
     expect(end).toBeGreaterThan(start)
-    const quickStart = readme.slice(0, readme.indexOf('## Formats'))
+    const quickStart = readme.slice(0, readme.indexOf('## Supported formats'))
     expect(quickStart).toContain('<a id="installation"></a>')
     expect(quickStart).toContain('<a id="usage"></a>')
     expect(readme.match(/^npm install purejsimage$/gm)).toHaveLength(1)
     expect(quickStart.indexOf('npm install purejsimage')).toBeLessThan(
-      quickStart.indexOf('node resize.mjs'),
+      quickStart.indexOf('## Start here'),
     )
     const counts = quickStart
       .slice(0, quickStart.indexOf('npm install purejsimage'))
@@ -78,9 +80,9 @@ describe('generated package metrics contract', () => {
       let availability = `${codec.read.label} | ${codec.write.label}`
       if (codec.id === 'avif' || codec.id === 'jpegxl') availability = 'Yes | Yes'
       if (codec.id === 'heif') availability = 'Yes | No'
-      expect(table).toContain(
-        `| [${codec.name}](${page}) | ${availability} | ${codec.readmeAnimation ?? 'No'} |`,
-      )
+      const support = `| ${availability} | ${codec.readmeAnimation ?? 'No'} |`
+      expect(table).toContain(`| [${codec.name}](${page}) ${support}`)
+      expect(readme).toContain(`| [${codec.name}](${repository}/${codec.supportFile}) ${support}`)
       expect(table).toContain(`- **[${codec.name}](${page}):** ${codec.readmeSummary}`)
       const hasWasm = isPublic(
         packageJson.exports,
@@ -99,8 +101,24 @@ describe('generated package metrics contract', () => {
     expect(geo).toContain('| Format | Local | Remote | Region | Multiscale | Reprojection |\n')
     expect(geo).toContain('| GeoTIFF | Yes | Yes | Yes | Yes | Yes |')
     expect(guide.indexOf('## Geographic rasters')).toBeLessThan(guide.indexOf(geo.slice(0, 40)))
-    expect(readme).toContain(`| Scientific readers | ${manifest.scientificReaders.length} |`)
-    expect(readme).toContain(`| Geographic raster readers | ${geoFormats.length} |`)
+    // The README has the same tables. Its links also work in the npm package.
+    for (const reader of manifest.scientificReaders) expect(readme).toContain(reader.format)
+    expect(readme).toContain(`${geoFormats.length} | ${geoFormats.map((f) => f.name).join(', ')} |`)
+    expect(readme).toContain('| GeoTIFF | Yes | Yes | Yes | Yes | Yes |')
+  })
+
+  it('lists components in the README with their import and measured size', () => {
+    const readme = readFileSync('README.md', 'utf8')
+    const components = readme.split('\n## Components\n')[1]?.split('\n## ')[0] ?? ''
+    const rows = [...components.matchAll(/^\| \[[^|]+\| `([^`]+)` \|.+\| ([\d.]+)&nbsp;KiB \|$/gmu)]
+    expect(rows.length).toBeGreaterThan(15)
+    for (const [, path = '', gzip] of rows) {
+      expect(isPublic(packageJson.exports, path), path).toBe(true)
+      const sizes = metrics.targets
+        .filter(({ entry }) => entry.packageExports?.includes(path))
+        .map(({ gzipBytes }) => (gzipBytes / 1024).toFixed(1))
+      expect(sizes, path).toContain(gzip)
+    }
   })
 
   it('keeps scientific reader exports, all-readers, and measured targets aligned', async () => {

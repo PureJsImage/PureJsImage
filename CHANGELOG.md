@@ -103,8 +103,9 @@ All notable changes to PureJsImage are documented in this file.
   world files. Version 1.2.0: JP2, OME-TIFF, OME-Zarr and TIFF. Results that you stored under the
   old version do not match these datasets. Code that passes `readerVersion` for them needs the new
   number.
-- The package has a shorter README and `package.json`. The longer README sections are now
-  pages in [docs](docs/README.md). The import paths of 0.28.0 are the same.
+- The README is now tables, charts and lists of links: formats, codec support, speed and memory,
+  components with their sizes, guides, references and citation. Its code examples are now pages in
+  [docs](docs/README.md). `package.json` is shorter, with the import paths of 0.28.0.
 
 ### Fixed
 

@@ -105,15 +105,12 @@ const plainStates: Readonly<Record<GeoCapabilityState, string>> = {
   'intentionally-out-of-scope': 'No',
 }
 
-const compatibilityBlock = (manifest: GeoCapabilityManifest): string => {
+const geographicTable = (manifest: GeoCapabilityManifest): readonly string[] => {
   if (manifest.formats.some(({ capabilities }) => plainStates[capabilities.writer.state] !== 'No'))
     throw new Error(
       'A geo format can write. Add a Write column to the table in docs/scientific-datasets.md.',
     )
   return [
-    '<!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->',
-    '### Geographic raster compatibility',
-    '',
     '| Format | Local | Remote | Region | Multiscale | Reprojection |',
     '| --- | --- | --- | --- | --- | --- |',
     ...manifest.formats.map((format) => {
@@ -126,12 +123,40 @@ const compatibilityBlock = (manifest: GeoCapabilityManifest): string => {
       ]
       return `| ${format.name} | ${ids.map((id) => plainStates[format.capabilities[id].state]).join(' | ')} |`
     }),
+  ]
+}
+
+const notice = '<!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->'
+
+const compatibilityBlock = (manifest: GeoCapabilityManifest): string =>
+  [
+    notice,
+    '### Geographic raster compatibility',
+    '',
+    ...geographicTable(manifest),
     '',
     '“Limited” means the feature works and is tested on a small set of files. The geographic API reads',
     'these formats and does not write them. See the [full geographic support table](generated/geo-compatibility.md)',
     'and the [machine-readable manifest](../docs-astro/public/geo-capabilities.json).',
   ].join('\n')
-}
+
+// The npm package holds the README without the other files, so its links are absolute.
+const readmeBlock = (manifest: GeoCapabilityManifest): string =>
+  [
+    notice,
+    '### Geographic rasters',
+    '',
+    '<details>',
+    '<summary>Which geographic formats read remote files, regions, overviews and other projections</summary>',
+    '',
+    ...geographicTable(manifest),
+    '',
+    '“Limited” means that the feature works and is tested on a small set of files.',
+    '',
+    '</details>',
+    '',
+    'The geographic formats are read only. [Every feature and its tests](https://github.com/PureJsImage/PureJsImage/blob/main/docs/generated/geo-compatibility.md) · [Support as JSON](https://purejsimage.com/geo-capabilities.json)',
+  ].join('\n')
 
 const replaceRegion = (source: string, name: string, replacement: string): string => {
   const start = `<!-- geo-capabilities:${name}:start -->`
@@ -249,6 +274,10 @@ const guide = 'docs/scientific-datasets.md'
 outputs.set(
   guide,
   replaceRegion(await readFile(guide, 'utf8'), 'compatibility', compatibilityBlock(manifest)),
+)
+outputs.set(
+  'README.md',
+  replaceRegion(await readFile('README.md', 'utf8'), 'readme', readmeBlock(manifest)),
 )
 
 const jsonEquivalent = (actual: string, expected: string): boolean => {

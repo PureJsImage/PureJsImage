@@ -19,7 +19,8 @@ describe('packed guides', () => {
     const limits: Record<string, number> = {
       'AGENTS.md': 2.5,
       'CLAUDE.md': 2.5,
-      'README.md': 15,
+      // For people: tables, charts and links. Agents start at AGENTS.md.
+      'README.md': 45,
       'docs/block-reference.md': 20,
       'docs/blocks.md': 10,
       'docs/convert.md': 10,
@@ -124,10 +125,18 @@ describe('packed guides', () => {
   })
 
   it('open with a complete program', () => {
-    for (const guide of guides.filter((name) => name !== 'docs/index.md')) {
+    const listings = ['README.md', 'docs/index.md']
+    for (const guide of guides.filter((name) => !listings.includes(name))) {
       const [first] = guidePrograms(guide, text[guide] ?? '')
       expect(first?.code, guide).toMatch(/^import .+ from 'purejsimage/mu)
     }
+  })
+
+  it('keep code examples out of the README, which links to them', () => {
+    const readme = text['README.md'] ?? ''
+    expect(guidePrograms('README.md', readme)).toEqual([])
+    for (const guide of ['convert', 'inspect', 'blocks', 'index'])
+      expect(readme).toContain(`](docs/${guide}.md)`)
   })
 
   it('describe HEIC as experimental and separate from the MIT license', () => {

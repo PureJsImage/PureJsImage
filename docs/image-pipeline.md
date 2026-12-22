@@ -31,6 +31,25 @@ of coefficients to choose Huffman codes before it starts writing scan data. For 
 can keep the standard codes when the first blocks show little potential for savings. Adding
 `progressive: true` uses full-image coefficient storage. Both optimized modes use TypeScript.
 
+### Make a JPEG thumbnail
+
+Download the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as
+`galaxy.jpg`. Save this as `resize.mjs`:
+
+```js
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+
+const images = createImageLibrary([jpegCodec])
+const photo = await images.open('galaxy.jpg')
+await photo.autoOrient()
+  .resize({ width: 480, withoutEnlargement: true })
+  .jpeg({ quality: 82 })
+  .toFile('thumb.jpg')
+```
+
+Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail.
+
 ### Choose codecs, steps and an output
 
 `open` returns a promise. Each later step returns a new image and reads no pixels until the result

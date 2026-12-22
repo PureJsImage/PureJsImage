@@ -26,6 +26,15 @@ await writeFile('heights.npy', npy)
 The sample is a [height map of a HeLa cell](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf)
 in metres. `purejsimage` itself also exports `inspect`, for code that needs nothing else.
 
+A photo has its size in `image`:
+
+```js
+import { inspect } from 'purejsimage'
+
+const { status, format, image } = await inspect('galaxy.jpg')
+console.log(status, format, image.width, image.height) // open JPEG 696 472
+```
+
 These calls need a version after 0.28.0.
 
 ## Inputs

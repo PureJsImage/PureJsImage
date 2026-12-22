@@ -1378,6 +1378,64 @@ const benchmarkBlock = [
   .filter((line, index, lines) => line.length > 0 || lines[index - 1]?.length !== 0)
   .join('\n')
 
+const readmeJobs = [
+  { workflow: 'jpeg-resize-1200', label: '12 MP JPEG to a 1200 px JPEG' },
+  { workflow: 'jpeg-progressive-resize-1200', label: '12 MP progressive JPEG to a 1200 px JPEG' },
+  { workflow: 'png-resize-1000', label: '12 MP PNG to a 1000 px PNG' },
+  { workflow: 'stress-100mp-downscale', label: '100 MP PNG to a 1000 px PNG' },
+  { workflow: 'webp-large-resize-jpeg', label: '3.2 MP WebP to an 800 px JPEG' },
+  { workflow: 'avif-fox-resize-jpeg', label: '1 MP AVIF to an 800 px JPEG' },
+  { workflow: 'tiff-large-resize-jpeg', label: '12 MP TIFF to a 1000 px JPEG' },
+]
+const readmeEngines = [
+  { engine: 'purejsimage', label: 'PureJsImage' },
+  { engine: 'purejsimage-wasm', label: 'With optional WASM' },
+  { engine: 'sharp', label: 'Sharp (native)' },
+  { engine: 'jimp', label: 'Jimp' },
+]
+const engineVersion = (engine: string): string => {
+  const version = ordinary.startup.find(({ id }) => id === engine)?.version
+  if (version === undefined) throw new Error(`Benchmark report has no version for ${engine}`)
+  return version.replace(' (workspace)', '')
+}
+const timeAndMemory = (workflow: string, engine: string): string => {
+  const result = ordinary.results.find((row) => row.workflow === workflow && row.engine === engine)
+  if (result === undefined) throw new Error(`Benchmark report has no ${workflow} for ${engine}`)
+  if (result.status !== 'pass' || result.wallMilliseconds === null || result.peakRssBytes === null)
+    return 'Unsupported'
+  const milliseconds = Math.round(result.wallMilliseconds).toLocaleString('en-US')
+  return `${milliseconds} ms<br>${Math.round(result.peakRssBytes / 1024 ** 2)} MiB`
+}
+const readmeChart = (kind: 'speed' | 'memory', summary: string): readonly string[] => [
+  '<details open>',
+  `<summary><strong>${summary}</strong></summary>`,
+  '',
+  '<a href="https://purejsimage.com/performance/#web-codec-benchmarks">',
+  // The npm package holds the README without the chart files.
+  `  <img src="https://purejsimage.com/assets/readme/web-codec-${kind}.svg" alt="Chart: ${summary}" width="100%">`,
+  '</a>',
+  '',
+  '</details>',
+]
+const readmeBlock = [
+  'Each cell has the median time and the peak memory of the whole process. Lower is better for both.',
+  '',
+  `| Job | ${readmeEngines.map(({ label }) => label).join(' | ')} |`,
+  `| --- |${' ---: |'.repeat(readmeEngines.length)}`,
+  ...readmeJobs.map(
+    ({ workflow, label }) =>
+      `| ${label} | ${readmeEngines.map(({ engine }) => timeAndMemory(workflow, engine)).join(' | ')} |`,
+  ),
+  '',
+  `Recorded on ${ordinary.createdAt.slice(0, 10)} with PureJsImage ${engineVersion('purejsimage')}, Sharp ${engineVersion('sharp')}, Jimp ${engineVersion('jimp')} and Node.js ${ordinary.environment.node.replace(/^v/u, '')} on ${ordinary.environment.os.split(' ')[0]}, ${ordinary.environment.cpu}. Sharp runs native code. PureJsImage and Sharp resize with Lanczos 3, Jimp with bilinear. Every output was checked before its time counted. [Full report](https://github.com/PureJsImage/PureJsImage/blob/main/${portablePath(ordinaryPath)})`,
+  '',
+  ...readmeChart('speed', 'Time for each job and library, lower is better'),
+  '',
+  ...readmeChart('memory', 'Peak memory for each job and library, lower is better'),
+].join('\n')
+
+const readmePath = join(repositoryDirectory, 'README.md')
+const expectedReadme = replaceRegion(await readFile(readmePath, 'utf8'), 'performance', readmeBlock)
 const guidePath = join(repositoryDirectory, 'docs', 'performance-and-size.md')
 const currentGuide = await readFile(guidePath, 'utf8')
 const expectedGuide = replaceRegion(
@@ -1452,6 +1510,7 @@ const compareOrWrite = async (
 
 await compareOrWrite(dataPath, expectedData, true)
 await compareOrWrite(guidePath, expectedGuide)
+await compareOrWrite(readmePath, expectedReadme)
 for (const chart of [...ordinaryCharts, ...gifCharts]) {
   await compareOrWrite(join(publicAssetsDirectory, chart.filename), await readFile(chart.source))
 }
@@ -1468,6 +1527,7 @@ if (checkOnly && stale.length > 0) {
 if (!checkOnly) {
   console.log(`Wrote ${portablePath(dataPath)}`)
   console.log(`Updated ${portablePath(guidePath)}`)
+  console.log(`Updated ${portablePath(readmePath)}`)
   for (const chart of [...ordinaryCharts, ...gifCharts, ...scientificCharts]) {
     console.log(`Wrote docs-astro/public/assets/${chart.filename}`)
   }
