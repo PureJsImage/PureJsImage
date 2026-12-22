@@ -1405,14 +1405,16 @@ lands.
 A box is ticked when the "Done when" checks of that milestone pass on the branch.
 
 - [ ] M0: right answers first. All defects are fixed. Defect 7 is a loss of speed, so its test cannot
-  fail on the old code. The last check, whether new agents find the guide, waits for the
-  [agent test](#agent-tests).
+  fail on the old code. The last check is not met: 17 of 25 agents, not six of eight, used the
+  package when nothing told them to. All 12 did with one line in the notes of their project.
 - [ ] M1: one engine. The first table of a photo from `purejsimage/blocks` downloads less than
   100 KiB without codecs, and a browser test holds that limit. The first pixels of a GSF height map
   need 103,503 bytes without codecs and format readers, 1% over the limit of 102,400. The short
   import from `purejsimage` needs 121,012. All other checks pass.
-- [ ] M2: convert. All 451 corpus files that hold a picture convert, in at most 13.5 s and 278 MiB.
-  See the [last run](image-programs-evidence.md#independent-audits). The full agent test is open.
+- [x] M2: convert. All 451 corpus files that hold a picture convert, in at most 13.5 s and 278 MiB.
+  See the [last run](image-programs-evidence.md#independent-audits). The
+  [agent test](image-programs-evidence.md#agent-test-with-40-tasks) meets the stop rule: 97% right
+  answers against 80%. The third group ran 25 of the 40 tasks, once.
 - [x] M3: blocks that give right answers
 - [ ] M4: any size, live. The [fling check](#counting-work-during-a-fling) still exceeds 10%. All other checks pass.
 - [ ] M5: one website app. [Desktop checks passed](image-programs-evidence.md#website-checks). No real phone was measured.

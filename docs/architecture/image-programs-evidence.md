@@ -66,6 +66,50 @@ All 21 answers were right. Costs, turns and the entries used were read again fro
 - One participant measured our WebP at 33.9 dB and Chrome's at 34.7 dB for similar sizes on one
   photo. This needs a proper comparison.
 
+## Agent test with 40 tasks
+
+Run on 22 December 2026 with `claude-sonnet-5-6` in Claude Code: 173 attempts, $48.56. The 40 tasks
+are not public, so that no model learns them. Each shell command ran in a box with Node.js, common
+npm packages for images, no network and 3 GB of memory. A separate script graded the files.
+[Every attempt](../../benchmark/agent-tasks/results/2026-12-22.json) is listed with its result, cost,
+turns and time.
+
+"Told" means that the request ended with one line: "For images, use purejsimage and read
+`node_modules/purejsimage/AGENTS.md` first" (the README for 0.28.0, which has no `AGENTS.md`).
+
+| Group | Attempts, tasks | Right | Wrong | No answer | Mean cost | Turns | Ran our code |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Common tools | 59, 40 | 47 | 0 | 12 | $0.250 | 15.4 | - |
+| With 0.28.0 | 59, 40 | 57 | 1 | 1 | $0.265 | 18.4 | 30 of 59 |
+| With this branch | 25, 25 | 22 | 2 | 1 | $0.300 | 20.1 | 17 of 25 |
+| The same, formats listed in `AGENTS.md` | 6, 6 | 6 | 0 | 0 | $0.239 | 17.3 | 2 of 6 |
+| 0.28.0, told | 12, 12 | 11 | 0 | 1 | $0.456 | 22.2 | 12 of 12 |
+| This branch, told | 12, 12 | 11 | 0 | 1 | $0.313 | 17.5 | 12 of 12 |
+
+- With the package, agents gave a right answer in 97% of attempts. Without it, 80%. The difference
+  comes from formats that common tools cannot open: HEIC, JPEG XL, JPEG 2000 and old formats. On the
+  science tasks and on requests that should be refused, both groups did the same.
+- Agents that were told about it reached the same answers for 31% less with this branch than with
+  0.28.0. It cost less in 10 of 12 tasks and was faster in 6. The median time was 95 s against 121 s.
+- Agents that were not told did no better with this branch than with 0.28.0: 22 of 25 tasks against
+  23.5. They used it more often, 68% against 59% of attempts on the same tasks.
+- Being told about 0.28.0 made these tasks dearer, $0.456 against $0.316. Its README has 121 KB. The
+  README is now 15 KB, and `AGENTS.md` has 2.5 KB.
+- Three answers were wrong. In the volume task, one agent with each version imported internal Zarr
+  files and took big-endian numbers for little-endian ones. The third agent decoded a gain map
+  without our code.
+- One attempt took 22 minutes. `inspect` ignored an option that does not exist, so a loop over the
+  pages of datasets never ended. It refuses unknown options now.
+- No agent with the package could read one CT series, which is compressed with HTJ2K.
+
+Changes that came from reading these attempts: format names in `AGENTS.md`, `min` and `max` as column
+names, `table.column()` as a list of values, `extract()` on a session, a clearer message of `keep`,
+12-bit JPEG 2000 in DICOM, and the refusal of unknown options.
+
+Limits: one model, tasks that we wrote, and one attempt per task in the last four groups. The third
+group ran 25 of the 40 tasks once, to save cost. The grader of one task was corrected after the first
+run, and all attempts were graded again.
+
 ## Accuracy on labelled nuclei
 
 StarDist `image76`, 209 nuclei drawn by people, matched when overlap is above half. Scored twice
@@ -331,4 +375,3 @@ code. The times in the table of defects show the change.
 - Any program on remote files, apart from tile reads with 50 ms of added delay.
 - Camera RAW, ICC accuracy and lossless JPEG XL.
 - AI models reading converted pictures. The text result comes from one OCR tool.
-- Whether any of this raises the share of right answers from agents. The pilot was too easy to tell.
