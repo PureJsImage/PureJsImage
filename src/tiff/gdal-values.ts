@@ -7,10 +7,12 @@ export const gdalItem = (
 ): string | undefined => {
   const selected =
     profile.gdalMetadata.find(
-      ({ name, sample }) => sample === component && names.includes(name.toUpperCase()),
+      ({ name, role, sample }) =>
+        sample === component && names.includes((role ?? name).toUpperCase()),
     ) ??
     profile.gdalMetadata.find(
-      ({ name, sample }) => sample === undefined && names.includes(name.toUpperCase()),
+      ({ name, role, sample }) =>
+        sample === undefined && names.includes((role ?? name).toUpperCase()),
     )
   return selected?.value.trim() || undefined
 }

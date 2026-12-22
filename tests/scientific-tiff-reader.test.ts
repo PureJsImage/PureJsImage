@@ -1225,6 +1225,21 @@ describe('ordinary TIFF scientific reader', () => {
     })
   })
 
+  it('uses GDAL sample roles even when the item names differ', async () => {
+    const xml =
+      '<GDALMetadata><Item name="a" role="scale" sample="0">0.5</Item><Item name="b" role="offset" sample="0">7</Item><Item name="c" role="unittype" sample="0">m</Item></GDALMetadata>'
+    const doc = await open(
+      geoTiffFixture({
+        width: 2,
+        height: 1,
+        pixels: Uint8Array.of(1, 2),
+        extraEntries: [geoAsciiEntry(42112, xml)],
+      }),
+    )
+    const ds = await doc.openDataset('series-0')
+    expect(ds.descriptor.components[0]?.conversion).toEqual({ scale: 0.5, offset: 7, unit: 'm' })
+  })
+
   it.each([
     ['MOD13Q1', 0.0001],
     ['MYD13A1', 0.0001],

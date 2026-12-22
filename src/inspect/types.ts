@@ -97,6 +97,9 @@ export interface InspectedDataset {
   readonly sampleType?: RasterSampleType
   readonly components?: readonly {
     readonly kind: ScientificComponentKind
+    /** The radar quantity and the code for a return below the detection limit. */
+    readonly quantity?: string
+    readonly undetect?: number
     readonly unit?: string
     /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
     readonly conversion?: ScientificConversion

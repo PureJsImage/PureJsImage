@@ -144,6 +144,14 @@ export async function describeDataset(
   geo?: GeoRasterDescriptor,
 ): Promise<InspectedDataset> {
   const { axes, levels, components, sampleType } = descriptor
+  const odim = descriptor.metadata?.odim
+  const radar =
+    isFields(odim) &&
+    typeof odim.quantity === 'string' &&
+    /^[A-Z][A-Z0-9_]{0,15}$/u.test(odim.quantity) &&
+    typeof odim.undetect === 'number'
+      ? { quantity: odim.quantity, undetect: odim.undetect }
+      : {}
   const xy = xyAxes(descriptor)
   const [column, row] = [xy?.[0], xy?.[1]].map((id) => axes.findIndex((axis) => axis.id === id))
   const across = axes[column ?? -1]
@@ -185,6 +193,7 @@ export async function describeDataset(
     regionReads: descriptor.capabilities.regionReads,
     components: components.slice(0, maximum).map((component) => ({
       kind: component.kind,
+      ...radar,
       ...componentUnit(component),
       ...(component.valueTable ? { valueTable: component.valueTable } : {}),
       ...(component.whiteIsZero ? { whiteIsZero: true } : {}),
