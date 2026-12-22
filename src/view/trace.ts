@@ -6,6 +6,7 @@ import { measured } from '../blocks/shared/measured.ts'
 import { onlyDown } from '../blocks/shared/north-up.ts'
 import { blackAndWhite, isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
+import { absolute } from '../blocks/shared/window.ts'
 import { firstOf, type Request } from '../blocks/sources.ts'
 import {
   type Context,
@@ -81,7 +82,7 @@ export interface StepReport {
 
 const bars = 256
 
-function barsOf({ counts, first, width }: Histogram, component: string): ValueHistogram {
+function barsOf({ origin, counts, first, width }: Histogram, component: string): ValueHistogram {
   let low = counts.findIndex((count) => count > 0)
   if (low < 0) low = 0
   const high = Math.max(
@@ -94,7 +95,8 @@ function barsOf({ counts, first, width }: Histogram, component: string): ValueHi
     const at = Math.floor((i - low) / each)
     grouped[at] = (grouped[at] ?? 0) + (counts[i] ?? 0)
   }
-  return { component, low: (first + low) * width, step: each * width, counts: grouped }
+  const start = absolute(origin, (first + low) * width)
+  return { component, low: start, step: each * width, counts: grouped }
 }
 
 /** The picture of a step, in one array. */

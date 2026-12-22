@@ -249,6 +249,8 @@ export function savedProgram(
   let program: OperationJsonValue = steps.map(savedStep)
   for (const [i, { step, parameter, within = [] }] of automatic.entries())
     program = changed(program, [...within, step - 1], (saved) => {
+      // JSON cannot hold an exact integer between adjacent float64 values. Replay the rule.
+      if (typeof found[i] === 'bigint') return saved
       // The block comes first in a saved step, before its name.
       const [[block, values] = [], ...rest] = isObject(saved) ? Object.entries(saved) : []
       if (block === undefined || !isObject(values)) return saved

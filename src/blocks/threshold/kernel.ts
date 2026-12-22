@@ -62,8 +62,8 @@ export function markWide(
   { data, channels, stride }: Tile,
   { width, height }: Area,
   { channel, missing }: Reading,
-  above: number,
-  below: number,
+  above: number | bigint,
+  below: number | bigint,
   output: Marks,
 ) {
   for (let row = 0, i = 0; row < height; row++)
@@ -74,7 +74,7 @@ export function markWide(
 }
 
 function ruleOf(value: OperationJsonValue): Rule {
-  if (value === 'otsu' || value === 'li') return value
+  if (value === 'otsu' || value === 'li' || value === 'triangle') return value
   if (typeof value === 'object' && value !== null && 'deviations' in value)
     return { deviations: Number(value.deviations) }
   throw invalidInput('This threshold has no such rule')
@@ -100,7 +100,8 @@ export async function connect(
   const levels = (found: readonly unknown[]) => {
     const number = (parameter: 'above' | 'below', open: number) => {
       const index = automatic.findIndex((item) => item.parameter === parameter)
-      return Number((index < 0 ? values[parameter] : found[index]) ?? open)
+      const value = (index < 0 ? values[parameter] : found[index]) ?? open
+      return typeof value === 'bigint' ? value : Number(value)
     }
     const above = number('above', Number.NEGATIVE_INFINITY)
     const below = number('below', Number.POSITIVE_INFINITY)
@@ -127,7 +128,7 @@ export async function connect(
     (tile, area, output, found) => {
       const [above, below] = levels(found)
       if (wide) markWide(tile, area, reading, above, below, output)
-      else mark(tile, area, reading, above, below, output, buffer)
+      else mark(tile, area, reading, Number(above), Number(below), output, buffer)
     },
   )
   const component = { id: 'mask', kind: 'scalar', missing: [] } as const

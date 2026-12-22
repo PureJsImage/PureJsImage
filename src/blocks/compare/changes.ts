@@ -85,7 +85,7 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
         const line = Math.floor(y / size) * across
         for (let column = 0, i = row * stride; column < width; column++, i += channels) {
           const likeness = Number(data[i + 2])
-          if (!Number.isNaN(likeness)) {
+          if (Number.isFinite(likeness)) {
             tileSimilar += likeness
             windows++
           }
@@ -135,7 +135,7 @@ export function countChanges(image: EngineImage, grow: (bytes: number) => void):
           ...{ left: 0, top: 0, right: image.width, bottom: image.height },
           ...{ pixels, measured, different, sum, largest },
         },
-        similarity: windows ? similar / windows : Number.NaN,
+        similarity: different === 0 ? 1 : windows ? similar / windows : Number.NaN,
         rectangles: largestOf(
           join(across, down, count, (cell) => ({
             left: left[cell] ?? 0,

@@ -4,7 +4,7 @@ import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { Finding } from '../shared/findings.ts'
 import { binEnd, bins, Histogram, histogramOf, opaque, percentile } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
-import { readWindow, scratch } from '../shared/window.ts'
+import { absolute, readWindow, scratch } from '../shared/window.ts'
 import { count, short } from '../shared/words.ts'
 import {
   type Context,
@@ -20,13 +20,20 @@ import {
 
 /** The new values of the lowest and of the highest sample in every bin of a histogram. */
 class Curve {
+  readonly origin: number | bigint
   readonly first: number
   readonly width: number
   readonly values: Float64Array
   /** How many samples have only an estimate, and the most that one of them can be off. */
   readonly rough: number
   readonly off: number
-  constructor(first: number, width: number, values: Float64Array, rough: number, off: number) {
+  constructor(
+    { origin, first, width }: Histogram,
+    values: Float64Array,
+    rough: number,
+    off: number,
+  ) {
+    this.origin = origin
     this.first = first
     this.width = width
     this.values = values
@@ -64,7 +71,7 @@ function curveOf(from: Histogram, to: Histogram, scale: number) {
       ;[low, below, high, above] = [high, above, mean(bin), counted / to.total]
     }
     const part = above > below ? Math.max(0, (share - below) / (above - below)) : 1
-    return (share >= above ? high : low + (high - low) * part) * scale
+    return absolute(to.origin, share >= above ? high : low + (high - low) * part) * scale
   }
   // A hundredth of what separates the usual values cannot be seen.
   const limit = ((percentile(to, 99) - percentile(to, 1)) * scale) / 100
@@ -83,7 +90,7 @@ function curveOf(from: Histogram, to: Histogram, scale: number) {
     rough += here
     off = Math.max(off, spread + step)
   }
-  return new Curve(from.first, from.width, values, rough, off)
+  return new Curve(from, values, rough, off)
 }
 
 /** Samples of one bin get new values between those of its lowest and its highest one. */
@@ -174,8 +181,16 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       (tile, area, output, made) => {
         const { width, height } = area
         for (const [channel, { missing }] of components.entries()) {
-          const { samples } = readWindow(tile, area, { channel, missing }, 0, 0, buffer)
           const curve = channel < own.length ? given(made[channel], Curve) : undefined
+          const { samples } = readWindow(
+            tile,
+            area,
+            { channel, missing },
+            0,
+            0,
+            buffer,
+            curve?.origin,
+          )
           for (let row = 0, i = 0, to = channel; row < height; row++) {
             let from = row * tile.stride + channel
             for (let x = 0; x < width; x++, i++, to += channels, from += channels) {

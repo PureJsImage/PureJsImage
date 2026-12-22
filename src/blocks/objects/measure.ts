@@ -1,13 +1,14 @@
-import type { EngineValue, Tile } from '../../engine/types.ts'
+import type { EngineValue, SampleType, Tile } from '../../engine/types.ts'
 import { clippedAdvice, Finding } from '../shared/findings.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
 import { Runs } from '../shared/runs.ts'
-import { type Reading, readWindow, scratch } from '../shared/window.ts'
+import { difference, meanOf, type Reading, readWindow, scratch } from '../shared/window.ts'
 import { type Advice, type Context, derived, given, ownValue, type Step } from '../step.ts'
 import { Table } from '../table.ts'
 
 /** The samples of another image inside each object. */
 class Brightness {
+  readonly origins: Float64Array | BigInt64Array | BigUint64Array
   readonly sums: Float64Array
   readonly counts: Float64Array
   readonly minima: Float64Array
@@ -15,7 +16,10 @@ class Brightness {
   /** The largest sample in all objects, and how many samples have it. */
   top = Number.NEGATIVE_INFINITY
   atTop = 0
-  constructor(objects: number) {
+  constructor(objects: number, type: SampleType) {
+    const Type =
+      type === 'int64' ? BigInt64Array : type === 'uint64' ? BigUint64Array : Float64Array
+    this.origins = new Type(objects)
     this.sums = new Float64Array(objects)
     this.counts = new Float64Array(objects)
     this.minima = new Float64Array(objects).fill(Number.POSITIVE_INFINITY)
@@ -26,11 +30,13 @@ class Brightness {
 /** Add the samples of a tile to the objects under them. Missing samples are left out. */
 function collect(
   { first, from, to, object }: Runs,
-  { x, y, width, height }: Tile,
+  { x, y, width, height, data, channels, stride }: Tile,
+  channel: number,
   samples: Float64Array,
   found: Brightness,
 ) {
-  const { sums, counts, minima, maxima } = found
+  const { origins, sums, counts, minima, maxima } = found
+  const wide = data instanceof BigInt64Array || data instanceof BigUint64Array
   let { top, atTop } = found
   const right = x + width
   for (let row = 0; row < height; row++) {
@@ -47,15 +53,19 @@ function collect(
     for (let run = low; run < end && (from[run] ?? 0) < right; run++) {
       const i = (object[run] ?? 0) - 1
       const last = line + Math.min(right, to[run] ?? 0)
-      // Short sums first, which keeps more digits in large objects.
-      let sum = 0
-      let count = 0
+      let sum = sums[i] ?? 0
+      let count = counts[i] ?? 0
+      let origin = origins[i] ?? 0
       let least = minima[i] ?? 0
       let most = maxima[i] ?? 0
       for (let at = line + Math.max(x, from[run] ?? 0); at < last; at++) {
         const sample = samples[at] ?? 0
         if (Number.isNaN(sample)) continue
-        sum += sample
+        const value = wide
+          ? (data[row * stride + (at - row * width) * channels + channel] ?? 0n)
+          : sample
+        if (!count) origins[i] = origin = value
+        sum += difference(value, origin)
         count++
         if (sample < least) least = sample
         if (sample > most) most = sample
@@ -65,8 +75,8 @@ function collect(
         }
         if (sample === top) atTop++
       }
-      sums[i] = (sums[i] ?? 0) + sum
-      counts[i] = (counts[i] ?? 0) + count
+      sums[i] = sum
+      counts[i] = count
       minima[i] = least
       maxima[i] = most
     }
@@ -93,19 +103,25 @@ export function measure(
     bytes: 0,
     begin([made], grow) {
       const objects = given(made, Runs)
-      grow(objects.count * 4 * 8)
-      const found = new Brightness(objects.count)
+      grow(objects.count * 5 * 8)
+      const found = new Brightness(objects.count, image.type)
       const buffer = scratch()
       return {
         add: (tile) =>
-          collect(objects, tile, readWindow(tile, tile, reading, 0, 0, buffer).samples, found),
+          collect(
+            objects,
+            tile,
+            channel,
+            readWindow(tile, tile, reading, 0, 0, buffer).samples,
+            found,
+          ),
         finish: () => found,
       }
     },
   })
   const table = derived(context, `${key}:measured`, [shapes, brightness], ([one, two]) => {
     const { rowCount, columns, axes } = given(one, Table)
-    const { sums, counts, minima, maxima } = given(two, Brightness)
+    const { origins, sums, counts, minima, maxima } = given(two, Brightness)
     const { unit } = component
     const column = (name: string, values: Float64Array) => ({
       name,
@@ -119,7 +135,7 @@ export function measure(
         ...columns,
         column(
           'mean',
-          sums.map((sum, i) => sum / (counts[i] ?? 0)),
+          sums.map((sum, i) => meanOf(origins[i] ?? 0, sum, counts[i] ?? 0)),
         ),
         column('minimum', minima),
         column('maximum', maxima),
