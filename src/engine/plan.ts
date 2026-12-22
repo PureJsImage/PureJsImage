@@ -242,6 +242,10 @@ function rehearse(
   return { uses: seen, work }
 }
 
+/** When each tile is needed by the work that is left. */
+export const usesOf = (passes: readonly Pass[], memory: Memory, keys: Keys): Uses =>
+  rehearse(passes, memory.copy(Number.POSITIVE_INFINITY), new Map(), keys).uses
+
 const pixelSum = ({ pixels }: Work) => Object.values(pixels).reduce((sum, n) => sum + n, 0)
 
 /** With more decodes than this, a job reads the file again for almost every row of tiles. */

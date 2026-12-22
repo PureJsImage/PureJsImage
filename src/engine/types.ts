@@ -96,7 +96,7 @@ export interface Scan<T> {
   stop?(): void
 }
 
-/** Needs one pass over a whole image: a threshold level, objects, a table or an output file. */
+/** Needs one pass over a whole image: a level, a table or an output file. */
 export interface EngineValue<T = unknown> {
   readonly key: string
   readonly name: string

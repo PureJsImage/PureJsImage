@@ -1,7 +1,18 @@
 import { waitForPromise } from '../abort.ts'
 import { limitExceeded } from '../errors.ts'
 import { Course, Memory } from './memory.ts'
-import { before, claim, Keys, makePlan, order, type Plan, valuesOf, Work } from './plan.ts'
+import {
+  before,
+  claim,
+  Keys,
+  makePlan,
+  order,
+  type Pass,
+  type Plan,
+  usesOf,
+  valuesOf,
+  Work,
+} from './plan.ts'
 import { blankTile, copyTile, part, pixelBytes, tilesOf } from './tile.ts'
 import type { Area, EngineImage, EngineValue, Scan, Tile } from './types.ts'
 
@@ -41,7 +52,7 @@ export function refusalOf({ refusal }: Plan, limit: number) {
   if (!refusal) return
   const enough = refusal.enough()
   return limitExceeded(
-    `This job does not fit into ${mib(limit)} of working memory. ${refusal.problem} Choose a smaller region${enough ? ` or allow about ${mib(enough)}` : ''}.`,
+    `This job does not fit into ${mib(limit)} of working memory. ${refusal.problem} Choose a smaller part of the image${enough ? ` or allow about ${mib(enough)}` : ''}.`,
   )
 }
 
@@ -146,19 +157,33 @@ export class Engine {
     leave: (request: number, reason: unknown) => void,
   ) {
     const { memory } = this
-    const course = new Course(uses)
+    let course = new Course(uses)
     memory.courses.add(course)
     claim(this.#claims, passes)
+    /** End the work that nobody wants any more, and find out again when the rest needs its tiles. */
+    const settle = (rest: () => readonly Pass[]) => {
+      const gone = [...tasks.values()].filter(({ over, requests }) => !over && !requests.size)
+      if (!gone.length) return
+      for (const task of gone) this.#end(task)
+      const wanted = ({ key }: EngineValue) => tasks.get(key)?.over === false
+      const left = rest().map(({ scans, derived, steps }) => ({
+        scans: scans.filter(wanted),
+        derived: derived.filter(wanted),
+        steps: steps.filter(({ value }) => wanted(value)),
+      }))
+      memory.courses.delete(course)
+      course = new Course(usesOf(left, memory, this.#keys))
+      memory.courses.add(course)
+    }
     /** Do a part of the work of one value. A failure goes to every request that needs it. */
     const attempt = async ({ key }: EngineValue, work: (task: Task) => void | Promise<void>) => {
       const task = tasks.get(key)
-      if (!task || task.over) return
+      if (!task || task.over || !task.requests.size) return
       try {
-        if (task.requests.size) await work(task)
+        await work(task)
       } catch (error) {
         for (const request of [...task.requests]) leave(request, error)
       }
-      if (!task.requests.size) this.#end(task)
     }
     const begin = (task: Task) => {
       const { value } = task
@@ -180,13 +205,14 @@ export class Engine {
       this.#end(task)
       this.#claim(key, 0)
     }
-    for (const { scans, derived, steps } of passes) {
+    for (const [i, { scans, derived, steps }] of passes.entries()) {
       for (const value of scans) await attempt(value, begin)
-      for (const { value, area, last } of steps) {
+      for (const [j, { value, area, last }] of steps.entries()) {
+        settle(() => [{ scans: [], derived, steps: steps.slice(j) }, ...passes.slice(i + 1)])
+        const { image } = value
+        if (!image || tasks.get(value.key)?.over !== false) continue
         course.step++
         memory.sweep(true)
-        const { image } = value
-        if (!image) continue
         await attempt(value, async (task) => {
           const lease = await this.#read(image, area, task.stop.signal)
           try {
@@ -202,6 +228,7 @@ export class Engine {
         await attempt(value, finish)
       }
     }
+    settle(() => [])
     memory.courses.delete(course)
     memory.sweep()
   }
