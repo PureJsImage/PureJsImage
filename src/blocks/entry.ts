@@ -3,6 +3,7 @@ import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionLimits, InspectionOptions } from '../inspect/types.ts'
 import { normalizeOperationJsonObject } from '../json-value.ts'
 import type { Program } from '../programs/types.ts'
+import type { OpenInput } from '../view/open-file.ts'
 import { createOpening, defined, isChain, type Opening } from './chain.ts'
 import { type Block, checkKeys } from './definitions.ts'
 import { Host } from './host.ts'
@@ -10,10 +11,24 @@ import type { OpenSelection } from './options.ts'
 import { checkOpen } from './other.ts'
 import type { FileInput, Input } from './sources.ts'
 
-/** What to read from the file. */
-export interface OpenOptions extends Omit<InspectionOptions, 'dataset'>, OpenSelection {}
+/** What stays open between the results of one opening. */
+export interface KeepOptions {
+  /**
+   * Bytes of finished work that stay in memory for the next result, such as decoded tiles and the
+   * images between the steps. Then a program with another last step runs only that step. The file
+   * stays open too, so call `close()` at the end. At most half of `maxWorkingBytes` is used. It is 0
+   * without this option: nothing stays, and each result opens the file again.
+   */
+  readonly cacheBytes?: number
+}
 
-export interface RunOptions<Source> extends Omit<InspectionOptions, 'dataset'> {
+/** What to read from the file. */
+export interface OpenOptions
+  extends Omit<InspectionOptions, 'dataset'>,
+    OpenSelection,
+    KeepOptions {}
+
+export interface RunOptions<Source> extends Omit<InspectionOptions, 'dataset'>, KeepOptions {
   /** The other files that the program names in "open.file". */
   readonly inputs?: Readonly<Record<string, Source>>
   /** The custom blocks that the program names. */
@@ -42,7 +57,7 @@ const limitNames = [
   'maxExecutionBytes',
   'maxExecutionReads',
 ] as const satisfies readonly (keyof InspectionLimits)[]
-const inputOptions = ['name', 'companions', 'limits', 'signal'] as const
+const inputOptions = ['name', 'companions', 'limits', 'signal', 'cacheBytes'] as const
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
 
@@ -50,12 +65,14 @@ const isObject = (value: unknown): value is object => typeof value === 'object' 
  * The options that belong to a call and not to a program. A result can be asked for much later, so
  * changes to the objects of the caller must not reach it. Image data is shared, not copied.
  */
-function inputOf(options: InspectionOptions) {
-  const { name, companions, limits, signal } = options
+function inputOf(options: InspectionOptions & KeepOptions) {
+  const { name, companions, limits, signal, cacheBytes: keep } = options
   if (name !== undefined && (typeof name !== 'string' || !name))
     throw invalidInput('Set "name" to the file name, such as "scan.tif".')
   if (signal !== undefined && !(signal instanceof AbortSignal))
     throw invalidInput('Set "signal" to the signal of an AbortController.')
+  if (keep !== undefined && (!Number.isSafeInteger(keep) || keep < 0))
+    throw invalidInput('Set "cacheBytes" to a whole number of bytes, or to 0 to keep nothing.')
   if (companions !== undefined && !isObject(companions))
     throw invalidInput('Set "companions" to a list of files, or to { resolve }.')
   if (limits !== undefined) {
@@ -78,6 +95,7 @@ function inputOf(options: InspectionOptions) {
       }),
     },
     run: { ...(limits && { limits: { ...limits } }), ...(signal && { signal }) },
+    keep,
   }
 }
 
@@ -89,11 +107,15 @@ function checkedOpen(value: object) {
   return open
 }
 
-/** Build `openImage` and `run` for one platform. Tests also choose the tile size. */
+/**
+ * Build `openImage` and `run` for one platform. `disk` makes temporary storage for `view()`. Tests
+ * also choose the tile size.
+ */
 export function createEntry<Source>(
   resolve: (input: Source | URL, options: SelectionOptions) => ReturnType<Input['resolve']>,
   platform: Input['platform'],
   tileSize?: number,
+  disk?: OpenInput['disk'],
 ) {
   /** One `resolve` stands for one file, however often a program names it. */
   function fileOf(source: Source | URL, what: string): FileInput {
@@ -108,13 +130,14 @@ export function createEntry<Source>(
 
   function start(
     source: Source | URL,
-    options: InspectionOptions,
+    options: InspectionOptions & KeepOptions,
     open: ReturnType<typeof checkedOpen>,
     program: Pick<Parameters<typeof createOpening>[0], 'steps' | 'blocks' | 'inputs' | 'outputs'>,
   ): Opening {
-    const { file, run } = inputOf(options)
+    const { file, run, keep } = inputOf(options)
     const { resolve } = fileOf(source, 'the first argument')
-    const host = new Host({ resolve, platform, select: { ...open, ...file, ...run } }, tileSize)
+    const input = { resolve, platform, select: { ...open, ...file, ...run } }
+    const host = new Host({ ...input, ...(disk ? { disk } : {}) }, { size: tileSize, keep })
     return createOpening({
       host,
       file: { resolve, select: file },
@@ -127,7 +150,7 @@ export function createEntry<Source>(
     openImage(source: Source | URL, options: OpenOptions = {}): Opening {
       if (!isObject(options)) throw invalidInput('Pass the options as an object.')
       checkKeys(options, [...selection, ...inputOptions], 'open field')
-      const { name: _name, companions, limits, signal, ...open } = options
+      const { name: _name, companions, limits, signal, cacheBytes, ...open } = options
       return start(source, options, checkedOpen(open), { steps: [], blocks: new Map() })
     },
 

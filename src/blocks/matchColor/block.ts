@@ -1,0 +1,22 @@
+import type { BlockDefinition } from '../block.ts'
+
+export const matchColor = {
+  purpose:
+    'Give an image the brightness and colors of another one, so that both can be compared by eye: each channel gets the histogram of the same channel in "with". The other image can show another place and have another size. Do not measure brightness after it. A missing sample stays missing.',
+  parameters: {
+    with: {
+      type: 'image',
+      accepts: ['color', 'values'],
+      description:
+        'The image whose colors are taken: the name of an earlier step, or a program of its own.',
+    },
+  },
+  accepts: ['color', 'values'],
+  gives: 'numbers',
+  otherNames: ['matchHistograms', 'histogramMatch', 'colorTransfer'],
+  example: [
+    { blur: { sigma: 20, component: 0 } },
+    { matchColor: { with: { steps: [{ component: { index: 0 } }] } } },
+  ],
+  load: () => import('./kernel.ts'),
+} as const satisfies BlockDefinition

@@ -1,7 +1,7 @@
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { drawn, needKind, rowsOf } from '../shared/drawn.ts'
 import { joinRuns, Rows } from '../shared/runs.ts'
-import { type Context, derived, given, type Step, stepKey } from '../step.ts'
+import { type Context, derived, given, pixelArea, type Step, stepKey } from '../step.ts'
 
 /** The background as parts of rows. */
 function gaps(marks: Rows): Rows {
@@ -78,10 +78,9 @@ export function fill(marks: Rows, maxPixels: number, grow: (bytes: number) => vo
 
 export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
   needKind(context, input.image, ['mask'])
-  const { scaleX, scaleY } = input.layout
   const { maxArea } = values
   const limit =
-    maxArea === undefined ? Number.POSITIVE_INFINITY : Number(maxArea) / (scaleX * scaleY)
+    maxArea === undefined ? Number.POSITIVE_INFINITY : Number(maxArea) / pixelArea(input.layout)
   const key = stepKey(input, context, values)
   const runs = derived(context, `${key}:runs`, [rowsOf(context, input)], ([made], grow) => {
     const marks = given(made, Rows)

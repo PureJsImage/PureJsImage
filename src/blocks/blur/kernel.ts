@@ -4,6 +4,7 @@ import { digitsNote, measured } from '../shared/measured.ts'
 import { readWindow, scratch, type Window } from '../shared/window.ts'
 import {
   type Context,
+  type Layout,
   type NumberSamples,
   oneComponent,
   pixelImage,
@@ -110,17 +111,22 @@ export function blur(
 const single = Float64Array.of(1)
 const small = /^u?int(?:8|16)$/u
 
+/**
+ * The kernels along both axes. A window counts full-resolution pixels. Below half a sample of a
+ * smaller level it does nothing.
+ */
+export const blurKernels = ({ factorX, factorY }: Layout, sigma: number) =>
+  [factorX, factorY].map((factor) =>
+    factor > 1 && sigma / factor < 0.5 ? single : gaussian(sigma / factor),
+  )
+export const skippedNote = ({ step, block }: Context, sigma: number) =>
+  `Step ${step} (${block}) was skipped. Its sigma of ${sigma} is less than half a pixel of the level that was read.`
+
 export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
   const chosen = measured(input, values, context)
   const { image, component, range } = chosen
-  const { factorX, factorY } = input.layout
   const sigma = Number(values.sigma)
-  const { step, block } = context
-  // A window counts full-resolution pixels. Below half a sample of a smaller level it does nothing.
-  const kernel = (factor: number) =>
-    factor > 1 && sigma / factor < 0.5 ? single : gaussian(sigma / factor)
-  const across = kernel(factorX)
-  const down = kernel(factorY)
+  const [across = single, down = single] = blurKernels(input.layout, sigma)
   const type: SampleType =
     small.test(image.type) || image.type === 'float32' ? 'float32' : 'float64'
   const read = scratch()
@@ -146,11 +152,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       ),
   )
   const skipped = across === single && down === single
-  const notes = skipped
-    ? [
-        `Step ${step} (${block}) was skipped. Its sigma of ${sigma} is less than half a pixel of the level that was read.`,
-      ]
-    : digitsNote(image, context)
+  const notes = skipped ? [skippedNote(context, sigma)] : digitsNote(image, context)
   const { step: from } = chosen
   if (skipped && from.components.length === 1) return { ...from, notes: [...from.notes, ...notes] }
   const result = oneComponent(from, made, { ...component, missing: [] }, range)

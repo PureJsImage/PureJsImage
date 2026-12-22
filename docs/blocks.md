@@ -67,7 +67,7 @@ When a file holds several images and none is chosen, the first result fails. The
 
 | Job | Blocks |
 | --- | --- |
-| Choose a part | `region`, `component`, `resize`, `project` |
+| Choose a part | `region`, `component`, `resize`, `flip`, `project` |
 | Clean | `gray`, `blur`, `median`, `subtractBackground` |
 | Combine two images | `calculate`, `match`, `mask` |
 | Find objects | `threshold`, `morphology`, `fillHoles`, `split` |
@@ -135,12 +135,12 @@ CHECK One object holds 74.6% of the marked area. It may be background or several
 CHECK Step 1 (blur) read the colors as gray. Set "component" to use red (0), green (1) or blue (2).
 ```
 
-`CHECK` names something that is often a mistake. The large object here is the core of the
-galaxy, so it is right.
+`CHECK` names something that is often a mistake. Here the large object is the core of the galaxy,
+so it is right.
 
 `look()` numbers up to 60 objects with their `label` in the table. No side is longer than 1,568
-pixels, so a model can read the picture without making it smaller. For a closer view, show one step,
-one place or both:
+pixels, so a model can read the picture without shrinking it. For a closer view, show one step, one
+place or both:
 
 ```js continued
 const { x, y } = table.row(0)
