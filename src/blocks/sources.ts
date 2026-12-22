@@ -6,6 +6,7 @@ import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { ProgramStep } from './check.ts'
+import { openChoice } from './choice.ts'
 import type { Inside } from './definitions.ts'
 import type { OtherOpen } from './other.ts'
 import { connect as cutRegion } from './region/kernel.ts'
@@ -251,9 +252,15 @@ export async function withSources<T>(
           opened.set(key, known ?? source)
         } catch (error) {
           throwIfAborted(signal)
-          const plain = !inside && error instanceof InspectionError
-          const failure = plain ? error : failureAt(openContext(inside), error)
-          if (!inside) throw failure
+          if (!inside) {
+            const session = sessions.get(sessionKey(opening))
+            const choice =
+              session && !('error' in session) ? await openChoice(session, select) : undefined
+            throw (
+              choice ?? (error instanceof InspectionError ? error : failureAt(openContext(), error))
+            )
+          }
+          const failure = failureAt(openContext(inside), error)
           opened.set(key, { error: failure })
         }
       }

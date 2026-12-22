@@ -4,7 +4,7 @@ import {
   normalizeOperationJsonObject,
   type OperationJsonObject,
   type OperationJsonValue,
-} from '../operations/descriptor.ts'
+} from '../json-value.ts'
 import type {
   BlockDefinition,
   ImageParameter,
