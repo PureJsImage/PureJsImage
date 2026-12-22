@@ -5,9 +5,11 @@ import { writeRasterSample } from './samples.ts'
 export interface ScalarNoData {
   readonly sample: number
   readonly spatial: number
-  /** Samples from `low` through `high` are missing too. NaN when the file declares no range. */
-  readonly low: number
-  readonly high: number
+  /** Further markers. Whole numbers are also held as `bigint` for 64-bit samples. */
+  readonly others?: ReadonlySet<number | bigint>
+  readonly excluded?: readonly [number, number]
+  readonly minimum?: number
+  readonly maximum?: number
 }
 
 /** Markers for samples kept in native storage. 64-bit samples never compare as rounded numbers. */
@@ -20,7 +22,13 @@ export interface SampleNoData extends ScalarNoData {
 
 type NoDataDescriptor = Pick<
   ScientificDatasetDescriptor,
-  'sampleType' | 'noDataValue' | 'noDataRange' | 'levels' | 'spatialReference'
+  | 'sampleType'
+  | 'noDataValue'
+  | 'otherNoDataValues'
+  | 'validRange'
+  | 'noDataRange'
+  | 'levels'
+  | 'spatialReference'
 >
 
 const spatialMarker = (
@@ -52,19 +60,39 @@ export const scalarNoData = (
     }
     return value
   }
+  const { otherNoDataValues, validRange, noDataRange } = descriptor
   return {
     sample: marker(descriptor.noDataValue),
     spatial: marker(level === undefined ? undefined : spatialMarker(descriptor, level, component)),
-    low: descriptor.noDataRange?.[0] ?? Number.NaN,
-    high: descriptor.noDataRange?.[1] ?? Number.NaN,
+    ...(otherNoDataValues
+      ? {
+          others: new Set(
+            otherNoDataValues.flatMap((value) => {
+              const own = marker(value)
+              return Number.isSafeInteger(own) ? [own, BigInt(own)] : [own]
+            }),
+          ),
+        }
+      : {}),
+    ...(noDataRange ? { excluded: [marker(noDataRange[0]), marker(noDataRange[1])] as const } : {}),
+    ...(validRange ? { minimum: marker(validRange[0]), maximum: marker(validRange[1]) } : {}),
   }
 }
+
+const listed = (
+  value: number | bigint,
+  { others, minimum, maximum, excluded }: ScalarNoData,
+): boolean =>
+  (minimum !== undefined && value < minimum) ||
+  (maximum !== undefined && value > maximum) ||
+  (excluded !== undefined && value >= excluded[0] && value <= excluded[1]) ||
+  (others !== undefined && others.has(value))
 
 export const usableScalar = (value: number, missing: ScalarNoData): boolean =>
   Number.isFinite(value) &&
   value !== missing.sample &&
   value !== missing.spatial &&
-  !(value >= missing.low && value <= missing.high)
+  !listed(value, missing)
 
 const exactMarker = (input: number | string | undefined): bigint | undefined => {
   if (typeof input === 'number') return Number.isSafeInteger(input) ? BigInt(input) : undefined
@@ -72,11 +100,15 @@ const exactMarker = (input: number | string | undefined): bigint | undefined => 
   return digits && /^[+-]?\d{1,20}$/u.test(digits) ? BigInt(digits) : undefined
 }
 
-/** Markers of one component at level zero, for operations that read native tiles. */
-export const sampleNoData = (descriptor: NoDataDescriptor, component: number): SampleNoData => {
-  const spatial = spatialMarker(descriptor, 0, component)
+/** Markers of one component, for operations that read native tiles. */
+export const sampleNoData = (
+  descriptor: NoDataDescriptor,
+  component: number,
+  level = 0,
+): SampleNoData => {
+  const spatial = spatialMarker(descriptor, level, component)
   return {
-    ...scalarNoData(descriptor, 0, component),
+    ...scalarNoData(descriptor, level, component),
     exactSample: exactMarker(descriptor.noDataValue),
     exactSpatial: exactMarker(spatial),
     nan: [descriptor.noDataValue, spatial].some(
@@ -87,10 +119,24 @@ export const sampleNoData = (descriptor: NoDataDescriptor, component: number): S
 
 export const usableSample = (value: number | bigint, missing: SampleNoData): boolean =>
   typeof value === 'bigint'
-    ? value !== missing.exactSample &&
-      value !== missing.exactSpatial &&
-      !(value >= missing.low && value <= missing.high)
+    ? value !== missing.exactSample && value !== missing.exactSpatial && !listed(value, missing)
     : usableScalar(value, missing)
+
+/** The markers and limits of a descriptor, for a dataset that keeps the stored samples. */
+export const noDataFields = ({
+  noDataValue,
+  otherNoDataValues,
+  validRange,
+  noDataRange,
+}: Pick<
+  ScientificDatasetDescriptor,
+  'noDataValue' | 'otherNoDataValues' | 'validRange' | 'noDataRange'
+>) => ({
+  ...(noDataValue === undefined ? {} : { noDataValue }),
+  ...(otherNoDataValues ? { otherNoDataValues } : {}),
+  ...(noDataRange ? { noDataRange } : {}),
+  ...(validRange ? { validRange } : {}),
+})
 
 /** JSON has no NaN. Descriptors read this spelling back as NaN. */
 export const jsonNoDataValue = (value: number | undefined): number | 'NaN' | undefined =>

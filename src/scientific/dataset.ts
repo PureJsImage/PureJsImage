@@ -218,9 +218,14 @@ export interface ScientificDatasetDescriptor {
   readonly sampleType: RasterSampleType
   readonly components: readonly ScientificComponentDescriptor[]
   readonly levels?: readonly ScientificResolutionLevel[]
+  /** A stored sample equal to this value is missing. */
   readonly noDataValue?: number
-  /** Every sample from the first number through the second is missing too. */
+  /** A stored sample inside this range, including either end, is missing. */
   readonly noDataRange?: readonly [low: number, high: number]
+  /** Further stored values that mark a missing sample, besides `noDataValue`. */
+  readonly otherNoDataValues?: readonly number[]
+  /** A stored sample outside this range is missing. Both ends are valid. */
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly spatialReference?: ScientificSpatialReference
   readonly metadata?: ScientificMetadataObject
   readonly capabilities: ScientificDatasetCapabilities
@@ -1061,6 +1066,8 @@ const parseDescriptor = (
       'levels',
       'noDataValue',
       'noDataRange',
+      'otherNoDataValues',
+      'validRange',
       'spatialReference',
       'metadata',
       'capabilities',
@@ -1233,14 +1240,28 @@ const parseDescriptor = (
     }
     noDataValue = input.noDataValue
   }
-  let noDataRange: readonly [number, number] | undefined
-  if (input.noDataRange !== undefined) {
-    const label = 'Scientific dataset noDataRange'
-    const [low, high, ...rest] = arrayValue(input.noDataRange, label)
-    noDataRange = Object.freeze([finiteNumber(low, label), finiteNumber(high, label)] as const)
-    if (rest.length || noDataRange[0] > noDataRange[1])
-      throw invalidInput(`${label} must hold a low and a high number, in this order`)
+  const limits = (value: unknown, name: string) => {
+    if (value === undefined) return
+    const label = `Scientific dataset ${name}`
+    const pair = arrayValue(value, label)
+    if (pair.length !== 2) throw invalidInput(`${label} must hold two numbers`)
+    const low = finiteNumber(pair[0], label)
+    const high = finiteNumber(pair[1], label)
+    if (low > high) throw invalidInput(`${label} must be in ascending order`)
+    return Object.freeze([low, high] as const)
   }
+  const noDataRange = limits(input.noDataRange, 'noDataRange')
+  const validRange = limits(input.validRange, 'validRange')
+  const label = 'Scientific dataset'
+  const others =
+    input.otherNoDataValues === undefined
+      ? undefined
+      : arrayValue(input.otherNoDataValues, `${label} otherNoDataValues`)
+  if (others && others.length > 256)
+    throw invalidInput(`${label} otherNoDataValues exceed 256 values`)
+  const otherNoDataValues = others?.map((marker) =>
+    finiteNumber(marker, `${label} otherNoDataValues`),
+  )
   const spatialReference =
     input.spatialReference === undefined
       ? undefined
@@ -1262,6 +1283,8 @@ const parseDescriptor = (
     capabilities,
     ...(noDataValue === undefined ? {} : { noDataValue }),
     ...(noDataRange === undefined ? {} : { noDataRange }),
+    ...(otherNoDataValues?.length ? { otherNoDataValues: Object.freeze(otherNoDataValues) } : {}),
+    ...(validRange ? { validRange } : {}),
     ...(spatialReference === undefined ? {} : { spatialReference }),
     ...(metadata === undefined ? {} : { metadata }),
   })

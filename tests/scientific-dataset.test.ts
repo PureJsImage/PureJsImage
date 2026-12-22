@@ -299,6 +299,37 @@ describe('ScientificDataset descriptors', () => {
       ).toThrow('must be')
   })
 
+  it('keeps further missing values and the range of valid samples', () => {
+    const input = descriptorInput([axis('x', 'space', 5), axis('y', 'space', 3)], {
+      sampleType: 'int16',
+      noDataValue: -999,
+    })
+    const descriptor = normalizeScientificDatasetDescriptor({
+      ...input,
+      otherNoDataValues: [-998, -997],
+      validRange: [-50, 400],
+    })
+    expect(descriptor).toMatchObject({
+      noDataValue: -999,
+      otherNoDataValues: [-998, -997],
+      validRange: [-50, 400],
+    })
+    expect(normalizeScientificDatasetDescriptor(input)).not.toHaveProperty('validRange')
+    expect(
+      normalizeScientificDatasetDescriptor({ ...input, otherNoDataValues: [] }),
+    ).not.toHaveProperty('otherNoDataValues')
+    for (const wrong of [
+      { otherNoDataValues: [Number.NaN] },
+      { otherNoDataValues: Array.from({ length: 257 }, (_, i) => i) },
+      { validRange: [1] },
+      { validRange: [2, 1] },
+      { validRange: [0, Number.POSITIVE_INFINITY] },
+    ])
+      expect(() => normalizeScientificDatasetDescriptor({ ...input, ...wrong })).toThrow(
+        expect.objectContaining({ code: 'INVALID_INPUT' }),
+      )
+  })
+
   it('writes micrometers in one way, whatever the reader gives', () => {
     const same = '\u00b5m'
     const spellings = ['um', '\u00b5m', '\u03bcm', 'micron', 'Microns', 'micrometer', 'micrometres']

@@ -26,6 +26,7 @@ import type {
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
 import { storageCounter } from './plane-storage.ts'
+import { noDataFields } from './scalar-no-data.ts'
 import { inheritSpectralStorage } from './spectra-source.ts'
 
 const xAxisId = 'x'
@@ -350,7 +351,7 @@ class FixedAxisScientificDataset implements ScientificDataset {
       sampleType: source.sampleType,
       components: components(model.samplesPerPixel, source.channels),
       ...(levels === undefined ? {} : { levels }),
-      ...(source.noDataValue === undefined ? {} : { noDataValue: source.noDataValue }),
+      ...noDataFields(source),
       metadata: legacyMetadata(source),
       capabilities: {
         regionReads: options.regionReads ?? true,
@@ -640,6 +641,9 @@ class ScientificFixedAxisDataset implements MultidimensionalRasterDataset {
   readonly originY?: PhysicalPixelSize
   readonly originZ?: PhysicalPixelSize
   readonly noDataValue?: number
+  readonly noDataRange?: readonly [low: number, high: number]
+  readonly otherNoDataValues?: readonly number[]
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly metadata?: Readonly<Record<string, string>>
   readonly #source: ScientificDataset
 
@@ -675,7 +679,6 @@ class ScientificFixedAxisDataset implements MultidimensionalRasterDataset {
     const originX = compatibilityPhysical(compatibility, 'originX') ?? physicalOrigin(x)
     const originY = compatibilityPhysical(compatibility, 'originY') ?? physicalOrigin(y)
     const originZ = compatibilityPhysical(compatibility, 'originZ') ?? physicalOrigin(z)
-    const noDataValue = source.descriptor.noDataValue
     const metadata = sourceMetadata(source.descriptor)
     if (physicalX !== undefined) this.physicalSizeX = physicalX
     if (physicalY !== undefined) this.physicalSizeY = physicalY
@@ -683,7 +686,7 @@ class ScientificFixedAxisDataset implements MultidimensionalRasterDataset {
     if (originX !== undefined) this.originX = originX
     if (originY !== undefined) this.originY = originY
     if (originZ !== undefined) this.originZ = originZ
-    if (noDataValue !== undefined) this.noDataValue = noDataValue
+    Object.assign(this, noDataFields(source.descriptor))
     if (metadata !== undefined) this.metadata = metadata
   }
 

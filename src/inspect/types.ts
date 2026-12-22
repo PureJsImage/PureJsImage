@@ -113,6 +113,10 @@ export interface InspectedDataset {
   readonly noData?: number | string | readonly (number | string)[]
   /** Samples from the first number through the second are missing too. */
   readonly noDataRange?: readonly [low: number, high: number]
+  /** Further values of missing samples, besides `noData`. */
+  readonly otherNoData?: readonly (number | string)[]
+  /** Smallest and largest valid sample, in stored numbers. A sample outside is missing. */
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly spatialReference?: {
     readonly kind: string
     readonly authority?: string

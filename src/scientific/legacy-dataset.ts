@@ -63,6 +63,9 @@ export interface MultidimensionalRasterDataset {
   readonly originY?: PhysicalPixelSize
   readonly originZ?: PhysicalPixelSize
   readonly noDataValue?: number
+  readonly noDataRange?: readonly [low: number, high: number]
+  readonly otherNoDataValues?: readonly number[]
+  readonly validRange?: readonly [minimum: number, maximum: number]
   readonly metadata?: Readonly<Record<string, string>>
 
   /** How the file stores a plane. A dataset that states it also raises `counter` of a request. */

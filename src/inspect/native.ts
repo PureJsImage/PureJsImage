@@ -8,7 +8,12 @@ import {
 import { recordValue } from '../scientific/input-values.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { exportScientificNpy } from '../scientific/npy-export.ts'
-import { scalarNoData, usableScalar } from '../scientific/scalar-no-data.ts'
+import {
+  sampleNoData,
+  scalarNoData,
+  usableSample,
+  usableScalar,
+} from '../scientific/scalar-no-data.ts'
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
 import { componentUnit, nativeNumber } from './describe.ts'
@@ -61,14 +66,9 @@ async function sample({ dataset, request }: NativeSelection) {
     const bytes = new Uint8Array(8)
     await copyNativePlane(dataset, request, bytes, 1)
     const view = new DataView(bytes.buffer)
-    const value = String(
-      descriptor.sampleType === 'uint64' ? view.getBigUint64(0) : view.getBigInt64(0),
-    )
-    const missing =
-      descriptor.levels.find((l) => l.level === request.resolutionLevel)?.spatialReference
-        ?.noData ?? descriptor.spatialReference?.noData
-    const marker = missing?.kind === 'scalar' ? missing.value : missing?.values[0]
-    return { value, valid: value !== String(descriptor.noDataValue) && value !== String(marker) }
+    const value = descriptor.sampleType === 'uint64' ? view.getBigUint64(0) : view.getBigInt64(0)
+    const missing = sampleNoData(descriptor, 0, request.resolutionLevel)
+    return { value: String(value), valid: usableSample(value, missing) }
   }
   const value = await readScientificValue(dataset, { x: request.x, y: request.y, plane: request })
   return {
@@ -166,7 +166,8 @@ export async function extract(
         spatialNoData:
           descriptor.levels.find((level) => level.level === request.resolutionLevel)
             ?.spatialReference?.noData ?? descriptor.spatialReference?.noData,
-        validity: 'Exclude nonfinite values and declared no-data markers at the source precision.',
+        validity:
+          'Exclude nonfinite values and declared no-data markers at the source precision, values outside validRange and values inside noDataRange.',
       }),
       reads: session.meter.snapshot(),
     }

@@ -11,7 +11,7 @@ import {
 } from './dataset.ts'
 import { copyNativePlane, numpyDtypes } from './native-plane.ts'
 import { getScientificDatasetIdentity } from './reader.ts'
-import { jsonNoDataValue } from './scalar-no-data.ts'
+import { jsonNoDataValue, noDataFields } from './scalar-no-data.ts'
 
 export interface ScientificNpyExport {
   /** Complete NumPy v1.0 file, little-endian and in row-major order. */
@@ -100,8 +100,8 @@ const describe = (
     axes: [axis(displayAxes[1], y, height), axis(displayAxes[0], x, width)],
     fixedAxes: fixedIndices.map(({ axisId, index }) => axis(axisId, index, 1)),
     components: resolveScientificPlaneComponents(descriptor, fixedIndices),
+    ...noDataFields(descriptor),
     noDataValue: jsonNoDataValue(descriptor.noDataValue),
-    noDataRange: descriptor.noDataRange,
     omitted: ['source metadata', 'spatial transforms', 'display settings'],
   })
   if (text.length > 4_194_304) throw limitExceeded('NPY sidecar exceeds 4,194,304 characters')

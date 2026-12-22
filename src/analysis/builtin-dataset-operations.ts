@@ -10,8 +10,8 @@ import type {
 } from '../operations/descriptor.ts'
 import { normalizeOperationJsonObject } from '../operations/descriptor.ts'
 import type {
-  OperationExecutionRequest,
   OperationCostEstimate,
+  OperationExecutionRequest,
   OperationImplementation,
   OperationOwnedOutput,
   OperationPlanningRequest,
@@ -22,7 +22,7 @@ import type {
 } from '../operations/provider.ts'
 import type { OperationDefinition } from '../operations/registry.ts'
 import { createOperationDefinition } from '../operations/registry.ts'
-import { rasterSampleBytes, type RasterBlock, type RasterSampleType } from '../raster.ts'
+import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   NormalizedScientificPlaneReadRequest,
@@ -57,17 +57,23 @@ import {
 import { writeRasterSample } from '../scientific/samples.ts'
 import {
   jsonNoDataValue,
+  noDataFields,
   type SampleNoData,
   sampleNoData,
   usableSample,
 } from '../scientific/scalar-no-data.ts'
 import { type AxisRegrid, derivedSpatialReference } from '../scientific/spatial-reference.ts'
-import type { TileAddress, TileDatasetIdentity, TileRequest, TileSource } from './tile-runtime.ts'
+import type {
+  TileAddress,
+  TileDatasetIdentity,
+  TileRequest,
+  TileRuntime,
+  TileSource,
+} from './tile-runtime.ts'
 import {
   createDerivedTileDatasetIdentity,
   createTileDatasetIdentityForScientificDataset,
 } from './tile-runtime.ts'
-import type { TileRuntime } from './tile-runtime.ts'
 import { createDerivedTileSource, numericTileSourceToTileSource } from './tile-source.ts'
 
 export const scientificDatasetValueTypeId = 'purejsimage.scientific.dataset'
@@ -564,7 +570,7 @@ const twoDimensionalDescriptor = (
     sampleType,
     components: resolveScientificPlaneComponents(source, fixedIndices),
     levels: levelZero(axes),
-    ...(keepNoData ? { noDataValue: source.noDataValue, noDataRange: source.noDataRange } : {}),
+    ...(keepNoData ? noDataFields(source) : {}),
     spatialReference: derivedSpatialReference(source, axes, { keepNoData }),
     metadata: { ...(source.metadata ?? {}), analysisOperation: operation },
     capabilities: {
@@ -753,7 +759,7 @@ const inferResampleDescriptor = (
     sampleType,
     components: resolveScientificPlaneComponents(source, parameters.fixedIndices),
     levels: levelZero(axes),
-    ...(keepNoData ? { noDataValue: source.noDataValue, noDataRange: source.noDataRange } : {}),
+    ...(keepNoData ? noDataFields(source) : {}),
     spatialReference: derivedSpatialReference(source, axes, { keepNoData, regrid }),
     metadata: {
       ...(source.metadata ?? {}),
@@ -929,6 +935,8 @@ const inferThresholdDescriptor = (
     },
     noDataValue: undefined,
     noDataRange: undefined,
+    otherNoDataValues: undefined,
+    validRange: undefined,
   })
 }
 
