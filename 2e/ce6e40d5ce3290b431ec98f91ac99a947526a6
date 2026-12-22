@@ -1,0 +1,40 @@
+docs/codecs/ico-codec-support.md
+  s_5476533962d4aa::t_3451816adccc55 68
+docs/codecs/avif-codec-support.md
+  s_5476533962d4aa::t_3451816adccc55 725
+docs-astro/public/capabilities.json
+  s_5476533962d4aa::t_3451816adccc55 476-477,691-692,694,1946,2162-2165,2996-2999,3212,3509-3512,3602-3603,3873,5308-5311,6252,6507-6510,7896-7897,7934-7937,8436,8438,8456
+  s_5476533962d4aa::t_5970bd9bfd5184 693
+docs/codecs/jpegxl-codec-support.md
+  s_5476533962d4aa::t_3451816adccc55 61
+docs/codecs/tiff-codec-support.md
+  s_5476533962d4aa::t_3451816adccc55 60
+docs/codecs/png-codec-support.md
+  s_5476533962d4aa::t_5970bd9bfd5184 83
+tests/generated/capability-expectations.json
+  s_5476533962d4aa::t_3451816adccc55 60-61,155,242,266,426,659-660,981,998
+docs/codecs/netpbm-codec-support.md
+  s_5476533962d4aa::t_3451816adccc55 14
+docs/codecs/jpeg2000-codec-support.md
+  s_5476533962d4aa::t_3451816adccc55 173,221
+src/scientific/browser-reader-catalog.generated.ts
+  s_5476533962d4aa::t_44321d5c2cee33 341
+src/scientific/browser-reader-signatures.generated.ts
+  s_5476533962d4aa::t_b9d2ea0f56dc0e 1-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ece6e40d5ce3290b431ec98f91ac99a947526a6",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
