@@ -76,7 +76,7 @@ function resizeAxis(
   axis: ScientificAxisDescriptor,
   { size, border, step, skipped }: Side,
 ): ScientificAxisDescriptor {
-  const { entries: _entries, coordinates, ...rest } = axis
+  const { entries: _entries, coordinates, unit, ...rest } = axis
   const first = (0.5 - border + skipped) * step - 0.5
   const near = (values: readonly unknown[], i: number) =>
     values[Math.max(0, Math.min(values.length - 1, Math.round(first + i * step)))]
@@ -96,7 +96,9 @@ function resizeAxis(
       coordinates.type === 'linear' ? coordinates : { origin: 0, step: 1 }
     made = { type: 'linear', origin: origin + first * old, step: step * old }
   }
-  return { ...rest, length: size, coordinates: made }
+  // Plain indices have no step in that unit, so their steps now count source pixels.
+  const measured = unit !== undefined && coordinates.type !== 'index'
+  return { ...rest, ...(measured ? { unit } : {}), length: size, coordinates: made }
 }
 
 /** Above this many source pixels a side for each output pixel, one pass makes the whole result. */

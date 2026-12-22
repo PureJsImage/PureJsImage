@@ -556,6 +556,21 @@ describe('FITS scientific image arrays', () => {
     await expect(direct.openImage(0)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
   })
 
+  const skyAxes = async (header: Record<string, number | string>) => {
+    const sky = { CTYPE1: 'RA---TAN', CTYPE2: 'DEC--TAN', CRVAL1: 10, CRVAL2: 20, CRPIX1: 3 }
+    const bytes = hduBytes({
+      primary: true,
+      bitpix: 8,
+      dimensions: [4, 3],
+      values: new Array<number>(12).fill(0),
+      extraCards: Object.entries({ ...sky, CRPIX2: 1.5, ...header }).map(([key, value]) =>
+        card(key, value),
+      ),
+    })
+    const doc = await fitsReader.open({ primary: { id: 'sky', source: new MemorySource(bytes) } })
+    return (await doc.openDataset('hdu-0')).descriptor
+  }
+
   const wavelengthCube = async (matrix: Record<string, number | string>) => {
     const bytes = await encodeFitsCompressed({
       compression: 'RICE_1',
@@ -623,6 +638,42 @@ describe('FITS scientific image arrays', () => {
       expect(dataset.descriptor.axes[2]?.calibration).toBeUndefined()
       expect(() => nearestSpectralChannel(dataset, 530, 'axis-3')).toThrow(/calibration/)
     }
+  })
+
+  // Expected steps are `proj_plane_pixel_scales` of Astropy 8.
+  it.each([
+    [
+      'a turned CD matrix beside CDELT',
+      { CDELT1: 1, CDELT2: 1, CD1_1: -9.0786e-6, CD1_2: 6.4e-6, CD2_1: 6.4e-6, CD2_2: 9.0786e-6 },
+      [1.1107699039855195e-5, 1.1107699039855195e-5],
+      'deg',
+    ],
+    [
+      'a PC matrix',
+      { CDELT1: -2e-3, CDELT2: 3e-3, PC1_1: 0.6, PC1_2: -0.8, PC2_1: 0.8, PC2_2: 0.6 },
+      [0.002683281572999748, 0.002408318915758459],
+      'deg',
+    ],
+    ['CROTA', { CDELT1: -2e-3, CDELT2: 3e-3, CROTA2: 30 }, [2e-3, 3e-3], 'deg'],
+    ['arcseconds', { CDELT1: -2, CDELT2: 3, CUNIT1: 'arcsec', CUNIT2: 'arcsec' }, [2, 3], 'arcsec'],
+  ] as const)('states the pixel size on the sky for %s', async (_, header, steps, unit) => {
+    const { axes } = await skyAxes(header)
+    for (const [i, reference] of [3, 1.5].entries()) {
+      const { coordinates, ...axis } = axes[i] ?? {}
+      expect(axis).toMatchObject({ unit, name: i ? 'Y offset' : 'X offset' })
+      if (coordinates?.type !== 'linear') throw new Error('The axis has no step')
+      expect(coordinates.step).toBeCloseTo(steps[i] ?? 0, 16)
+      expect(coordinates.origin).toBeCloseTo((1 - reference) * (steps[i] ?? 0), 15)
+    }
+  })
+
+  it('gives no unit to a pixel whose size on the sky is unknown', async () => {
+    for (const header of [
+      { CUNIT1: 'deg', CUNIT2: 'deg' },
+      { CDELT1: 1, CDELT2: 1, CUNIT1: 'deg', CUNIT2: 'arcsec', PC1_2: 0.1, PC2_1: 0.1 },
+    ])
+      for (const { coordinates, unit } of (await skyAxes(header)).axes)
+        expect([coordinates, unit]).toEqual([{ type: 'index' }, undefined])
   })
 
   it('does not fall back to CDELT for invalid or unsupported WCS', async () => {

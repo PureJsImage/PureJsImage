@@ -96,6 +96,9 @@ const fitsAxisKind = (name: string | undefined, index: number) => {
   return index < 2 ? ('space' as const) : ('other' as const)
 }
 
+// Longitudes and latitudes of FITS WCS paper II.
+const skyAxis = /^(?:RA--|DEC-|.LON|.LAT|..LN|..LT)-/u
+
 // Only independent linear axes can be represented in the ranked descriptor.
 // Parse their scale factors once, leaving full sky projections to astronomy.
 const linearAxes = (hdu: FitsHdu) => {
@@ -123,7 +126,42 @@ const linearAxes = (hdu: FitsHdu) => {
   }
   const axes = values.get('WCSAXES') ?? 999
   if (!Number.isInteger(axes) || axes > 999) return
+
+  /**
+   * The size of a pixel on the sky is the length of its column in the matrix. The image can be
+   * turned, so the coordinate is the distance from the reference pixel and no right ascension.
+   */
+  const pixelScale = (pixelAxis: number) => {
+    const keys: string[] = []
+    const units = new Set<string>()
+    let sum = 0
+    for (let axis = 1; axis <= Math.min(axes, hdu.dimensions.length); axis++) {
+      const element = `${matrix ?? 'PC'}${axis}_${pixelAxis}`
+      const delta = `CDELT${axis}`
+      const factor = values.get(element) ?? (matrix !== 'CD' && axis === pixelAxis ? 1 : 0)
+      const scale = factor * (matrix === 'CD' ? 1 : (values.get(delta) ?? 1))
+      if (scale === 0) continue
+      if (!skyAxis.test(cardString(hdu, `CTYPE${axis}`) ?? '')) return
+      units.add(cardString(hdu, `CUNIT${axis}`) ?? 'deg')
+      keys.push(...[matrix === 'CD' ? '' : delta, element].filter((key) => values.has(key)))
+      sum += scale * scale
+    }
+    const step = Math.sqrt(sum)
+    const [unit, ...others] = units
+    if (!keys.length || !unit || others.length || !Number.isFinite(step) || step === 0) return
+    const origin = (1 - (values.get(`CRPIX${pixelAxis}`) ?? 1)) * step
+    if (!Number.isFinite(origin)) return
+    return {
+      coordinates: { type: 'linear' as const, origin, step },
+      unit,
+      name: pixelAxis === 1 ? 'X offset' : pixelAxis === 2 ? 'Y offset' : `Offset ${pixelAxis}`,
+      formula: 'fits-pixel-scale-v1',
+      keys: [`CRPIX${pixelAxis}`, ...keys].filter((key) => values.has(key)),
+    }
+  }
+
   return (axis: number, name: string) => {
+    if (skyAxis.test(name)) return pixelScale(axis)
     if (axis > axes || coupled.has(axis) || values.has(`CROTA${axis}`) || /^....-/u.test(name))
       return
     const reference = values.get(`CRVAL${axis}`)
@@ -137,7 +175,14 @@ const linearAxes = (hdu: FitsHdu) => {
     const step = keys.reduce((scale, key) => scale * (values.get(key) ?? 1), 1)
     const origin = reference + (1 - referencePixel) * step
     if (!Number.isFinite(origin) || !Number.isFinite(step) || step === 0) return
-    return { coordinates: { type: 'linear' as const, origin, step }, keys }
+    const unit = cardString(hdu, `CUNIT${axis}`)
+    return {
+      coordinates: { type: 'linear' as const, origin, step },
+      ...(unit === undefined ? {} : { unit }),
+      name,
+      formula: 'fits-linear-wcs-v1',
+      keys: [`CRVAL${axis}`, `CRPIX${axis}`, ...keys, `CUNIT${axis}`],
+    }
   }
 }
 
@@ -152,22 +197,22 @@ const fitsAxis = (
   const id = index === 0 ? 'x' : index === 1 ? 'y' : `axis-${sourceAxis}`
   const fallbackName = index === 0 ? 'X' : index === 1 ? 'Y' : `Axis ${sourceAxis}`
   const name = cardString(hdu, `CTYPE${sourceAxis}`) ?? fallbackName
-  const unit = cardString(hdu, `CUNIT${sourceAxis}`)
   const linear = calibrate?.(sourceAxis, name)
   return {
     id,
-    name,
+    name: linear?.name ?? name,
     kind: fitsAxisKind(name, index),
     length,
     coordinates: linear?.coordinates ?? { type: 'index' },
-    ...(unit === undefined ? {} : { unit }),
+    // A unit without a step would say that a pixel is one unit wide.
     ...(linear
       ? {
+          ...(linear.unit === undefined ? {} : { unit: linear.unit }),
           calibration: {
             kind: 'derived',
             resourceId,
-            locator: `fits:hdu:${hdu.index}/header:CRVAL${sourceAxis},CRPIX${sourceAxis},${[...linear.keys, `CUNIT${sourceAxis}`].join(',')}`,
-            formula: 'fits-linear-wcs-v1',
+            locator: `fits:hdu:${hdu.index}/header:${linear.keys.join(',')}`,
+            formula: linear.formula,
           } as const,
         }
       : {}),

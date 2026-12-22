@@ -396,6 +396,10 @@ describe('SRTM HGT geo reader', () => {
         latitude + 1,
       ])
       expect(dataset.descriptor.grid.pixelRegistration).toBe('pixel-is-point')
+      expect(dataset.scientificDataset.descriptor.axes).toMatchObject([
+        { direction: 'east', coordinates: { origin: longitude, step: 1 / 1_200 } },
+        { direction: 'north', coordinates: { origin: latitude + 1, step: -1 / 1_200 } },
+      ])
       expect(dataset.descriptor.spatialReference).toMatchObject({ authority: 'EPSG', code: 4326 })
       expect(await values(dataset, { x: 0, y: 0, width: 2, height: 1 })).toEqual([-123, -32_768])
     },
