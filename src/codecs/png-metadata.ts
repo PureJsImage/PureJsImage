@@ -357,9 +357,12 @@ export const parsePng = async (
       if (imageDataState !== 'before' || foundPalette)
         throw invalidInput('PNG gAMA must precede the palette and image data')
       if (length !== 4) throw invalidInput('PNG gAMA chunk must contain four bytes')
-      encodedGamma = uint32BigEndian(await readExactly(source, dataOffset, length), 0)
-      if (encodedGamma === 0) throw invalidInput('PNG gAMA value must be positive')
-      gamma = encodedGamma / 100_000
+      const encoded = uint32BigEndian(await readExactly(source, dataOffset, length), 0)
+      // Zero describes no curve. libpng and browsers ignore the chunk too.
+      if (encoded) {
+        encodedGamma = encoded
+        gamma = encoded / 100_000
+      }
       foundGamma = true
     } else if (type === 'cHRM') {
       if (foundChromaticities) throw invalidInput('PNG contains multiple cHRM chunks')

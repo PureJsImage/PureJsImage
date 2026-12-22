@@ -1,0 +1,258 @@
+import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
+import { invalidInput } from '../errors.ts'
+import { inspectionLimits } from '../inspect/limits.ts'
+import { nearest } from './arguments.ts'
+
+const sourceFlags = '--reader wdf|bcf|envi|sentinel2 --input FILE [--limits LIMITS.json]'
+const registeredFlags =
+  '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
+const exampleInput = '--reader wdf --input raman.wdf'
+const selectionFlags =
+  '[--reader ID] [--dataset N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N] [--frame N] [--limits FILE]'
+const programFlags = `[--input NAME=FILE] ${selectionFlags}`
+
+interface Usage {
+  /** The line of `purejsimage --help`. */
+  readonly line: string
+  readonly commands: readonly string[]
+  readonly examples: readonly string[]
+  readonly result: string
+  /** What else its page says. */
+  readonly about?: readonly ('urls' | 'readers' | 'measurement' | 'inspection')[]
+}
+
+// The most used commands come first.
+const usage = {
+  inspect: {
+    line: 'inspect FILE: what is in the file, such as its size, planes and units',
+    commands: [
+      'inspect FILE|URL [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
+      'inspect --input FILE|URL [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
+      `inspect ${sourceFlags} [--verbose]`,
+      `inspect ${registeredFlags}`,
+      'inspect --reader mla-xpoints --input FILE [--jkf FILE]',
+      'inspect --reader tofwerk --input FILE',
+    ],
+    examples: [
+      'purejsimage inspect old-faithful.jpg',
+      `purejsimage inspect ${exampleInput} --verbose`,
+    ],
+    result: 'Check datasets, calibration, raw reads, missing companions and available operations.',
+    about: ['urls', 'readers', 'measurement', 'inspection'],
+  },
+  look: {
+    line: 'look PROGRAM.json FILE NEW.png: one picture of what each step of a program made',
+    commands: [
+      `look PROGRAM.json FILE|URL NEW.png [--step N|NAME] [--region X,Y,W,H] [--panel-size N] ${programFlags}`,
+    ],
+    examples: [
+      'purejsimage look cells.json slide.ndpi look.png',
+      'purejsimage look cells.json slide.ndpi marks.png --step 2 --region 0,0,800,600',
+    ],
+    result:
+      'Write one PNG with a small picture of every step, and print the place of each picture and the report. With --step or --region it shows one step at full size. Look at it before you trust the numbers.',
+    about: ['inspection'],
+  },
+  convert: {
+    line: 'convert INPUT OUTPUT: another format, size or byte limit',
+    commands: [
+      'convert INPUT OUTPUT [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--dataset N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
+    ],
+    examples: [
+      'purejsimage convert photo.jpg photo.webp --width 1024 --max-bytes 100000',
+      'purejsimage convert screenshot.png small.jpg --max-pixels 1200000 --max-base64-bytes 400000',
+    ],
+    result:
+      'Write one new file and print what it no longer carries. The format comes from the output name. A size limit is never exceeded. When the file holds several images, exit code 2 comes with the choices and a suggested recipe.',
+  },
+  run: {
+    line: 'run PROGRAM.json FILE: the steps of a program, on one file, many files or a folder',
+    commands: [
+      `run PROGRAM.json FILE|URL [--out NAME=NEW_FILE] ${programFlags} [--region X,Y,W,H]`,
+      `run PROGRAM.json FILE FILE|DIRECTORY [--out table=NEW.csv|NEW.json] [--each AXIS] ${programFlags} [--region X,Y,W,H]`,
+      `run ${sourceFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`,
+      `run ${registeredFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`,
+    ],
+    examples: [
+      'purejsimage run cells.json slide.ndpi --out table=cells.csv --out picture=cells.webp',
+      'purejsimage run cells.json plates --out table=cells.csv',
+      'purejsimage run cells.json stack.ome.tif --each z --out table=cells.csv',
+      `purejsimage run ${exampleInput} --plan job.json --output result --embed-subset`,
+    ],
+    result:
+      'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --plan the command runs a measurement plan and creates a new result directory.',
+    about: ['measurement', 'inspection'],
+  },
+  compare: {
+    line: 'compare BEFORE AFTER: how much of an image changed, and where',
+    commands: [`compare BEFORE AFTER [--output NEW.png] ${selectionFlags} [--region X,Y,W,H]`],
+    examples: ['purejsimage compare before.png after.png --output difference.png'],
+    result:
+      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to five changed rectangles. The picture shows BEFORE, AFTER and the difference. Images that differ exit 0. The selection applies to both files.',
+  },
+  blocks: {
+    line: 'blocks [NAME]: the steps for a program, or everything about one of them',
+    commands: ['blocks', 'blocks NAME'],
+    examples: ['purejsimage blocks', 'purejsimage blocks threshold'],
+    result:
+      'Print every block with its purpose, or the parameters of one block as JSON Schema with an example. A name from another tool, such as erode, finds the block that does it.',
+  },
+  preview: {
+    line: 'preview FILE --output NEW.png: a small picture of any image or plane',
+    commands: [
+      `preview FILE|URL --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+    ],
+    examples: [
+      'purejsimage preview hela-z.gsf --output surface.png',
+      'purejsimage preview square.hdr --channel 35 --output band.png',
+      'purejsimage preview stack.ome.tif --contact-sheet --axis z --output planes.png',
+    ],
+    result:
+      'Fit inside 512 by 512 by default. Select axes by zero-based index. Use --input FILE in place of FILE. PNG displays are separate from native samples.',
+    about: ['urls', 'inspection'],
+  },
+  extract: {
+    line: 'extract FILE: stored samples, one with --point or many with --output NEW.npy',
+    commands: [
+      `extract FILE|URL --point X,Y ${selectionFlags}`,
+      `extract FILE|URL --output NEW.npy [--region X,Y,W,H] ${selectionFlags}`,
+    ],
+    examples: [
+      'purejsimage extract hela-z.gsf --point 144,81',
+      'purejsimage extract square.hdr --channel 35 --region 2,3,4,5 --output band.npy',
+    ],
+    result:
+      'Read a zero-based scalar point or write a native NumPy array and .npy.json sidecar. Use --input FILE in place of FILE.',
+    about: ['urls', 'inspection'],
+  },
+  scan: {
+    line: 'scan DIRECTORY: a list of the images in a folder',
+    commands: [
+      'scan DIRECTORY [--strict] [--limits LIMITS.json]',
+      'scan DIRECTORY --output INVENTORY.json [--resume] [--thumbnails] [--contact-sheet OVERVIEW.png] [--width PIXELS] [--point X,Y --like RELATIVE_NAME] [--strict] [--limits LIMITS.json]',
+    ],
+    examples: [
+      'purejsimage scan ./experiment --output inventory.json',
+      'purejsimage scan ./experiment --output inventory.json --contact-sheet overview.png --resume',
+    ],
+    result:
+      'Return an inventory or write it outside the input folder and print counts. Mixed results exit 0. Fatal errors exit 1. Use --resume with the original output names.',
+    about: ['inspection'],
+  },
+  plan: {
+    line: 'plan --input FILE --request REQUEST.json: a measurement plan, for run --plan',
+    commands: [
+      `plan ${sourceFlags} --request REQUEST.json`,
+      `plan ${registeredFlags} --request REQUEST.json`,
+    ],
+    examples: [
+      `purejsimage plan ${exampleInput} --request raman.json > job.json 2> diagnostic.json`,
+    ],
+    result:
+      'On success review the region, channels, read budgets and both identity passes in job.json. On failure read diagnostic.json. The plan file will be empty.',
+    about: ['readers', 'measurement'],
+  },
+  verify: {
+    line: 'verify --bundle DIRECTORY: check the files of a finished measurement plan',
+    commands: [
+      'verify --bundle DIRECTORY --mode integrity|subset',
+      `verify --bundle DIRECTORY --mode original ${registeredFlags}`,
+      `verify --bundle DIRECTORY --mode original ${sourceFlags}`,
+    ],
+    examples: [
+      'purejsimage verify --bundle result --mode integrity',
+      'purejsimage verify --bundle result --mode subset',
+      `purejsimage verify --bundle result --mode original ${exampleInput}`,
+    ],
+    result:
+      'Check saved files, recompute embedded samples or compare with the original acquisition.',
+    about: ['readers', 'measurement'],
+  },
+} as const satisfies Record<string, Usage>
+export type Command = keyof typeof usage
+
+const isCommand = (name: string): name is Command => Object.hasOwn(usage, name)
+
+/** The command that was asked for. */
+export function commandOf(name = ''): Command {
+  if (isCommand(name)) return name
+  const names = Object.keys(usage)
+  if (!name || name.startsWith('-'))
+    throw invalidInput(`Choose ${names.slice(0, -1).join(', ')} or ${names.at(-1)}. Use --help.`)
+  const known = nearest(name, names)
+  throw invalidInput(
+    `Unknown command "${name}". ${known ? `Did you mean ${known}?` : `Commands: ${names.join(', ')}.`}`,
+  )
+}
+
+export const programFirst =
+  'Put the program first: purejsimage run PROGRAM.json FILE --out NAME=FILE.'
+
+/** `run` has two forms. A measurement plan has only flags, and a program comes before them. */
+export function runsProgram(args: readonly string[]): boolean {
+  if (!args[0]?.startsWith('-')) return true
+  if (args.some((flag) => /^--(?:out|each)(?:=|$)/u.test(flag))) throw invalidInput(programFirst)
+  return false
+}
+
+/** Flags in the help of a command. */
+export const flagsOf = (command: Command) => [
+  ...new Set(
+    usage[command].commands.flatMap((text) =>
+      Array.from(text.matchAll(/--([a-z][a-z0-9-]*)/gu), ([, name = '']) => name),
+    ),
+  ),
+]
+
+const output =
+  'Read one JSON result on stdout. Errors use JSON on stderr. A comparison that differs returns verified=false on stdout.'
+const exitCodes = {
+  success: 0,
+  errorOrMismatch: 1,
+  inspectionNeedsAttention: 2,
+  choiceNeeded: 2,
+  expectFailed: 3,
+  cancelled: 130,
+}
+
+/** `purejsimage --help`: one line for each command. */
+export const commandList = () => ({
+  schemaVersion: 1,
+  commands: Object.values(usage).map(({ line }) => line),
+  help: 'Use purejsimage COMMAND --help for the flags and examples of one command, and --version for the version.',
+  output,
+  exitCodes,
+})
+
+/** `purejsimage COMMAND --help`. */
+export function commandHelp(command: Command) {
+  const { commands, examples, result, about = [] }: Usage = usage[command]
+  return {
+    schemaVersion: 1,
+    commands,
+    examples,
+    result,
+    ...(about.includes('urls')
+      ? {
+          inputs:
+            'Inspect, preview and extract accept HTTP and HTTPS URLs with byte range support. Download companion files and their primary file together for local inspection.',
+        }
+      : {}),
+    ...(about.includes('readers')
+      ? {
+          readers:
+            'Inspect uses automatic detection. Use --reader with --input for a measurement profile. Open an ENVI .hdr beside its data file or Sentinel-2 MTD_MSIL2A.xml with its SAFE companions.',
+        }
+      : {}),
+    ...(about.includes('measurement')
+      ? {
+          limits:
+            'Use --limits for a JSON object of positive integers. A measurement plan and original replay restore the saved limits. To change them, plan again.',
+          defaults: resolveMeasurementLimits(undefined),
+        }
+      : {}),
+    ...(about.includes('inspection') ? { inspectionDefaults: inspectionLimits(undefined) } : {}),
+    output,
+    exitCodes,
+  }
+}

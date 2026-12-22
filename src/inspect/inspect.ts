@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
-import { ImageError, invalidInput } from '../errors.ts'
+import { invalidInput } from '../errors.ts'
 import { mainDatasetIndex } from '../scientific/names.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
@@ -26,24 +26,6 @@ export { InspectionError }
 
 const pageSize = 8
 
-async function enviGrid(fields: unknown) {
-  if (!fields || typeof fields !== 'object' || !('map info' in fields)) return
-  const value = fields['map info']
-  if (typeof value !== 'string') return
-  const { parseMapInfo, coordinateType } = await import('../geo/envi-map.ts')
-  try {
-    const map = parseMapInfo(value)
-    return {
-      kind: coordinateType(map.projection),
-      pixelRegistration: 'pixel-is-area',
-      pixelToWorld: map.pixelToWorld,
-    }
-  } catch (error) {
-    // Keep the scientific image available even when its map cannot be interpreted.
-    if (!(error instanceof ImageError)) throw error
-  }
-}
-
 async function describe(opened: Opened, options: InspectionOptions, available: boolean) {
   const start = options.dataset ?? 0
   const count = opened.kind === 'native' ? opened.document.datasets.length : 1
@@ -67,10 +49,6 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
     } else {
       const opaque =
         document.reader.id === 'purejsimage/velox-emd' && /^[0-9a-f]{32}$/iu.test(item.id)
-      const grid =
-        document.reader.id === 'purejsimage/envi'
-          ? await enviGrid(document.metadata.fields)
-          : undefined
       const cameraRole =
         document.reader.id === 'purejsimage/flir' &&
         ['thermal', 'preview', 'visible'].includes(item.id)
@@ -82,7 +60,6 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
         )),
         ...(orientation ? { orientation } : {}),
         ...('role' in item && item.role ? { role: item.role } : {}),
-        ...(grid ? { spatialReference: grid } : {}),
         ...(opaque || cameraRole ? { id: item.id } : {}),
       })
     }

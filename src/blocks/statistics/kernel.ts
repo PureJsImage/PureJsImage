@@ -1,9 +1,12 @@
 import type { Scan, Tile } from '../../engine/types.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
+import { clippedAdvice, Finding } from '../shared/findings.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
 import {
   type Context,
+  derived,
+  given,
   type Layout,
   ownValue,
   type Step,
@@ -21,6 +24,15 @@ export interface Summary {
   readonly maximum: number
   readonly mean: number
   readonly populationStandardDeviation: number
+  /** How many samples have the largest value. */
+  readonly atMaximum: number
+}
+
+class Scanned {
+  readonly summary: Summary
+  constructor(summary: Summary) {
+    this.summary = summary
+  }
 }
 
 /** Measure the samples that are present. Without any, only the counts have a value. */
@@ -30,6 +42,7 @@ export function summarize(reading: Reading): Scan<Summary> {
   let present = 0
   let minimum = Number.POSITIVE_INFINITY
   let maximum = Number.NEGATIVE_INFINITY
+  let atMaximum = 0
   let mean = 0
   let squares = 0
   return {
@@ -44,7 +57,11 @@ export function summarize(reading: Reading): Scan<Summary> {
         n++
         sum += value
         if (value < minimum) minimum = value
-        if (value > maximum) maximum = value
+        if (value > maximum) {
+          maximum = value
+          atMaximum = 0
+        }
+        if (value === maximum) atMaximum++
       }
       count += samples.length
       if (!n) return
@@ -67,12 +84,13 @@ export function summarize(reading: Reading): Scan<Summary> {
       maximum: present ? maximum : Number.NaN,
       mean: present ? mean : Number.NaN,
       populationStandardDeviation: present ? Math.sqrt(squares / present) : Number.NaN,
+      atMaximum,
     }),
   }
 }
 
 function statisticsTable(
-  summary: Summary,
+  { atMaximum: _, ...summary }: Summary,
   layout: Layout,
   area: ReturnType<typeof wholeArea>,
   unit?: string,
@@ -102,8 +120,9 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   const { step, image, channel, missing, component } = measured(input, values, context)
   const { layout } = input
   const area = wholeArea(image)
-  const table = ownValue(context, {
-    key: `${stepKey(input, context, values)}:table`,
+  const key = stepKey(input, context, values)
+  const scanned = ownValue(context, {
+    key: `${key}:summary`,
     needs: [],
     image,
     block: 256,
@@ -112,10 +131,17 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       const scan = summarize({ channel, missing })
       return {
         ...scan,
-        finish: async () => statisticsTable(await scan.finish(), layout, area, component.unit),
+        finish: async () => new Scanned(await scan.finish()),
       }
     },
   })
+  const table = derived(context, `${key}:table`, [scanned], ([made]) =>
+    statisticsTable(given(made, Scanned).summary, layout, area, component.unit),
+  )
+  const found = derived(context, `${key}:clipped`, [scanned], ([made]) => {
+    const { maximum, atMaximum, finiteCount } = given(made, Scanned).summary
+    return new Finding('', clippedAdvice(maximum, atMaximum, finiteCount))
+  })
   const notes = [...step.notes, ...digitsNote(image, context)]
-  return { ...input, table, notes, ...(step.advice ? { advice: step.advice } : {}) }
+  return { ...input, table, found, notes, ...(step.advice ? { advice: step.advice } : {}) }
 }

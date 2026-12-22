@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { PixelColorSemantics } from '../src/color.ts'
 import { encodeJpegXlAnimation, encodeJpegXlNative } from '../src/jpegxl.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { leaveOutLoadedOnUse } from './loads-on-use.ts'
 
 const semantics: PixelColorSemantics = {
   family: 'rgb',
@@ -226,18 +227,7 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
       'jpegxl-tools': 'docs-astro/src/scripts/jpegxl-tools.ts',
       'jpegxl-progressive-workbench': 'docs-astro/src/scripts/jpegxl-progressive-workbench.ts',
     },
-    // The library entry can load inspect(), convert() and the blocks on use. These tools never
-    // call them, but esbuild would still write 3 MB of files for them.
-    external: [
-      './src/convert/index.ts',
-      './src/convert/choice*',
-      './src/inspect/index.ts',
-      './src/inspect/source.ts',
-      './src/blocks/*/kernel.ts',
-      './src/blocks/results/table-file.ts',
-      './src/blocks/plan.ts',
-      './src/blocks/session.ts',
-    ],
+    plugins: [leaveOutLoadedOnUse],
     outdir: join(directory, 'assets'),
     entryNames: '[name]',
     // Keep the prefix short. Each shared import repeats the filename.
@@ -260,7 +250,9 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
   // Include the independent decode and lossy encode workers and gain map edits.
   // Owner approved scientific format growth in the shared TIFF reader.
-  const budgetBytes = 1_240_000
+  // 2026-12-22, waits for owner approval: raised by 11,000 bytes for deflate without
+  // CompressionStream, the new PNG and TIFF reads and the faster PNG resize.
+  const budgetBytes = 1_251_000
   if (total > budgetBytes)
     throw new Error(`JPEG XL tool assets exceed ${budgetBytes} bytes: ${total}`)
   await writeFile(

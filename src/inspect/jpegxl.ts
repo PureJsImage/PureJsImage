@@ -55,6 +55,7 @@ export async function jpegXlMetadata(
     hasAlpha: info.alpha !== 'none',
     channels: info.colorChannels + info.extraChannels,
     frames: info.frameCount,
+    ...(info.boxes.some(({ type }) => type === 'jhgm') ? { auxiliaryImages: 1 } : {}),
     animation: info.animation,
     decodedBytes: info.resourceEstimates.nativeSampleBytes,
     decoderBytes: decoderBytes(header, info.jpegReconstruction === 'metadata-valid'),

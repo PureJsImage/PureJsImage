@@ -19,7 +19,7 @@ import { singleDatasetDocument } from './shared.ts'
 
 export const miraxReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/mirax',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'MIRAX MRXS',
   extensions: Object.freeze(['mrxs']),
   mediaTypes: Object.freeze(['application/x-mirax']),

@@ -2,7 +2,7 @@ import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import { type ConnectOptions, checkFlat, connector } from '../blocks/connect.ts'
 import type { PixelsResult } from '../blocks/results/pixels.ts'
 import { rangeOf } from '../blocks/shared/histogram.ts'
-import { painter, shownChannels } from '../blocks/shared/paint.ts'
+import { isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { firstOf, type Opening, type Request } from '../blocks/sources.ts'
 import { type Context, cut, given, type Step, sourceArea, wholeArea } from '../blocks/step.ts'
@@ -15,6 +15,7 @@ import { stripRows } from './copies.ts'
 import { halfOf, halved } from './halve.ts'
 import { tooLarge } from './levels.ts'
 import type { OpenFile } from './open-file.ts'
+import { type PicturePlace, placeOf } from './place.ts'
 import {
   levelsOf,
   marked,
@@ -73,7 +74,7 @@ export interface TileRequest {
 }
 
 /** One image at any zoom, in tiles. */
-export interface ImageView {
+export interface ImageView extends PicturePlace {
   readonly width: number
   readonly height: number
   readonly tileSize: number
@@ -452,7 +453,7 @@ async function show(
   const area = sourceArea(whole.layout, wholeArea(whole.image))
   const { step: result } = full
   const { kind } = result.image
-  const gray = shownChannels(result.image) === 1
+  const gray = isGray(result)
 
   type Level = (typeof levels)[number]
 
@@ -510,7 +511,7 @@ async function show(
     return {
       width,
       height,
-      rgba: toRgba(paint(samples, displayed), shownChannels(picture)),
+      rgba: toRgba(paint(samples, displayed), shownChannels(step)),
       ...(gray ? { range: [black, white] as const } : {}),
       pixels: () => samplesOf(step, samples, area),
     }
@@ -548,6 +549,7 @@ async function show(
     height,
     tileSize,
     kind,
+    ...placeOf(result),
     ...(pixelSize ? { pixelSize } : {}),
     levels: Object.freeze(levels.map(({ facts }) => facts)),
     notes: Object.freeze(notes),

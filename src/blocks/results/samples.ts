@@ -57,7 +57,7 @@ function lengthOf({ layout: { axes } }: Step): WrittenImage['pixelSize'] {
 function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
   const { unit, conversion } = components.find((item) => item.unit || item.conversion) ?? {}
-  const own = !map && image.place.space.startsWith('pixels') && !lengthOf(step)
+  const own = !map && !lengthUnit(image.place.space) && !lengthOf(step)
   const size = own ? pixelSize(step) : undefined
   return [
     ...(turned ? [northMessage] : []),
@@ -99,8 +99,8 @@ export async function samplesOf(
   const step = turned ? northFirst(context, input) : input
   const { image, map } = step
   const { width, height, channels, type, kind, place, missing } = image
-  // A turned grid must not look like a straight one.
-  const straight = map ? map.straight : !step.layout.swapped && !place.space.startsWith('pixels')
+  // A turned grid must not look like a straight one, and other units are no coordinate system.
+  const straight = map ? map.straight : !step.layout.swapped && lengthUnit(place.space)
   const size = map || straight ? undefined : lengthOf(step)
   const written: WrittenImage = {
     width,

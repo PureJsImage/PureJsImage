@@ -204,6 +204,13 @@ const integerArray = (value: unknown, label: string, allowZero: boolean): readon
   )
 }
 
+const arrayShape = (value: unknown, path: string) => {
+  // Zarr allows arrays without axes, for example to hold the attributes of a grid mapping.
+  if (Array.isArray(value) && value.length === 0)
+    throw unsupportedOperation(`Zarr ${path} is a single value and no image`)
+  return integerArray(value, `Zarr ${path} shape`, true)
+}
+
 const checkedProduct = (values: readonly number[], label: string): number => {
   let result = 1
   for (const value of values) {
@@ -803,7 +810,7 @@ const fortranOrder = (rank: number): readonly number[] =>
 const parseV2ArrayMetadata = (value: unknown, path: string): ZarrArrayMetadata => {
   if (!isRecord(value)) throw invalidInput(`Zarr v2 array metadata at ${path} is not an object`)
   if (value.zarr_format !== 2) throw invalidInput(`Zarr array at ${path} is not Zarr v2`)
-  const shape = integerArray(value.shape, `Zarr ${path} shape`, true)
+  const shape = arrayShape(value.shape, path)
   if (shape.length > 16) throw limitExceeded(`Zarr ${path} rank exceeds 16`)
   const chunkShape = integerArray(value.chunks, `Zarr ${path} chunks`, false)
   if (chunkShape.length !== shape.length) {
@@ -864,7 +871,7 @@ export const parseZarrArrayMetadata = (value: unknown, path: string): ZarrArrayM
   if (value.node_type !== 'array') {
     throw invalidInput(`Zarr node at ${path} is not an array`)
   }
-  const shape = integerArray(value.shape, `Zarr ${path} shape`, true)
+  const shape = arrayShape(value.shape, path)
   if (shape.length > 16) throw limitExceeded(`Zarr ${path} rank exceeds 16`)
   const dataType = parseDataType(value.data_type)
   const chunkShape = parseRegularChunkShape(value.chunk_grid, shape.length)

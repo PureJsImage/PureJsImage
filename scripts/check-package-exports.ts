@@ -170,12 +170,12 @@ export async function checkPackageExports(consumerDirectory: string) {
 /** `purejsimage/inspect` and `purejsimage/blocks` open a path in Node.js and stay portable elsewhere. */
 export async function checkOneImport(consumerDirectory: string, imagePath: string) {
   const directory = await realpath(consumerDirectory)
-  const source = `import { open } from 'purejsimage/blocks'
+  const source = `import { openImage } from 'purejsimage/blocks'
 import { inspect } from 'purejsimage/inspect'
 
 export const facts = async (input: string | File) => {
   const { reader } = await inspect(input)
-  const { width } = await (await open(input)).region({ x: 0, y: 0, width: 2, height: 2 }).pixels()
+  const { width } = await (await openImage(input)).region({ x: 0, y: 0, width: 2, height: 2 }).pixels()
   return { reader: reader?.id, width }
 }
 `
@@ -231,10 +231,10 @@ export const facts = async (input: string | File) => {
   })
   await writeFile(
     join(directory, 'one-import-run.mjs'),
-    `import { open } from 'purejsimage/blocks'
+    `import { openImage } from 'purejsimage/blocks'
 import { inspect } from 'purejsimage/inspect'
 const { reader } = await inspect(process.argv[2])
-const { width } = await (await open(process.argv[2])).region({ x: 0, y: 0, width: 2, height: 2 }).pixels()
+const { width } = await (await openImage(process.argv[2])).region({ x: 0, y: 0, width: 2, height: 2 }).pixels()
 console.log(JSON.stringify({ reader: reader?.id, width }))`,
   )
   for (const file of ['one-import-run.mjs', 'one-import-bundle.mjs']) {

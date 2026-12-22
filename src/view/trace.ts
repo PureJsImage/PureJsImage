@@ -4,7 +4,7 @@ import { isObject } from '../blocks/other.ts'
 import { Histogram, histogramOf, rangeOf } from '../blocks/shared/histogram.ts'
 import { measured } from '../blocks/shared/measured.ts'
 import { onlyDown } from '../blocks/shared/north-up.ts'
-import { painter, shownChannels } from '../blocks/shared/paint.ts'
+import { isGray, painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
 import { firstOf, type Request } from '../blocks/sources.ts'
 import {
@@ -23,6 +23,7 @@ import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 import { kept } from './answers.ts'
 import type { OpenFile } from './open-file.ts'
+import { type PicturePlace, placeOf } from './place.ts'
 import { levelsOf, marked, startOf } from './program.ts'
 import { toRgba } from './rgba.ts'
 import { levelCount } from './view.ts'
@@ -56,7 +57,7 @@ export interface StepReport {
   /** Names of the parameters whose number was found in the image. */
   readonly found: readonly string[]
   /** What the step gives. Omitted when it failed. */
-  readonly result?: {
+  readonly result?: PicturePlace & {
     readonly kind: ImageKind
     readonly width: number
     readonly height: number
@@ -96,12 +97,11 @@ function barsOf({ counts, first, width }: Histogram, component: string): ValueHi
   return { component, low: (first + low) * width, step: each * width, counts: grouped }
 }
 
-/** The picture of a step, in one array. A map has its northern row first. */
-function pictureOf(context: Context, made: Step, range: EngineValue<Float64Array>) {
-  const step = onlyDown(made.image) ? made : northFirst(context, made)
+/** The picture of a step, in one array. */
+function pictureOf(context: Context, step: Step, range: EngineValue<Float64Array>) {
   const { image } = step
   const { width, height } = image
-  const channels = shownChannels(image)
+  const channels = shownChannels(step)
   return ownValue(context, {
     key: `${image.key}:picture`,
     name: 'trace',
@@ -158,7 +158,9 @@ export async function* traceOf(
   async function report(step: number, made: Step, before: Step, begun: number) {
     const { block = 'open', definition, values = {}, name } = steps[step - 1] ?? {}
     const context: Context = { step, block, images: new Map() }
-    const picture = pictureOf(context, made, rangeOf(context, made))
+    // A map has its northern row first.
+    const drawn = onlyDown(made.image) ? made : northFirst(context, made)
+    const picture = pictureOf(context, drawn, rangeOf(context, made))
     const { automatic } = made
     const chosen = automatic.filter((item) => !item.within && item.step === step)
     const { factorX: scale } = made.layout
@@ -198,8 +200,9 @@ export async function* traceOf(
         kind,
         width,
         height,
+        ...placeOf(drawn),
         rgba: painted.rgba,
-        ...(shownChannels(made.image) === 1 ? { range: [black, white] as const } : {}),
+        ...(isGray(made) ? { range: [black, white] as const } : {}),
         scale,
         exact,
         ...(table ? { table } : {}),

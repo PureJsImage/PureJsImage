@@ -2,6 +2,7 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
 import {
   cfProjection,
+  cfPixelToModel,
   cfReferenceSystem,
   gridMappingAttributes,
   storedUnit,
@@ -309,7 +310,7 @@ function unwrittenMarker({ metadata }: Hdf5DatasetObject, sampleType: RasterSamp
   return value === marker ? marker : undefined
 }
 
-/** Where a stored variable lies, when it names a CF grid mapping. The transform uses the axis units. */
+/** Where a stored variable lies, when it names a CF grid mapping. */
 async function placeOf(
   file: Hdf5File,
   id: string,
@@ -332,13 +333,16 @@ async function placeOf(
   )
   const projection = projectionOf(declared)
   const wkt = stringValue(declared, 'crs_wkt') ?? stringValue(declared, 'spatial_ref')
+  const crs = cfReferenceSystem(wkt, projection?.name)
   const [column, row] = [regularAxis(x)?.coordinates, regularAxis(y)?.coordinates]
+  const grid =
+    column?.type === 'linear' && row?.type === 'linear'
+      ? cfPixelToModel([column, x.unit], [row, y.unit], projection, crs, wkt)
+      : undefined
   return {
-    crs: cfReferenceSystem(wkt, projection?.name),
+    crs,
     pixelInterpretation: 'pixel-is-point',
-    ...(column?.type === 'linear' && row?.type === 'linear'
-      ? { pixelToModel: [column.step, 0, column.origin, 0, row.step, row.origin] as const }
-      : {}),
+    ...(grid ? { pixelToModel: grid.pixelToModel } : {}),
     metadata: projection
       ? { gridMapping: { grid_mapping_name: projection.name, ...projection.parameters } }
       : {},

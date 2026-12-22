@@ -6,7 +6,7 @@ import type { Program } from '../programs/types.ts'
 import type { OpenInput } from '../view/open-file.ts'
 import { createOpening, defined, isChain, type Opening } from './chain.ts'
 import { type Block, checkKeys } from './definitions.ts'
-import { Host } from './host.ts'
+import type { Host } from './host.ts'
 import type { OpenSelection } from './options.ts'
 import { checkOpen } from './other.ts'
 import type { FileInput, Input } from './sources.ts'
@@ -138,7 +138,18 @@ export function createEntry<Source>(
     const { file, run, keep } = inputOf(options)
     const { resolve } = fileOf(source, 'the first argument')
     const input = { resolve, platform, select: { ...open, ...file, ...run } }
-    const host = new Host({ ...input, ...(disk ? { disk } : {}) }, { size: tileSize, keep })
+    let loading: Promise<Host> | undefined
+    // Results of one turn wait for the same promise, so that they still share their reads.
+    const host = () => {
+      loading ??= import('./host.ts').then(
+        ({ Host }) => new Host({ ...input, ...(disk ? { disk } : {}) }, { size: tileSize, keep }),
+      )
+      // After a lost connection the next result tries again.
+      loading.catch(() => {
+        loading = undefined
+      })
+      return loading
+    }
     return createOpening({
       host,
       file: { resolve, select: file },
