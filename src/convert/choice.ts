@@ -288,6 +288,11 @@ export async function chooseImage(
   readonly note?: string
 }> {
   const { opened } = session
+  if (opened.kind === 'native' && opened.pdf) {
+    const { choose: _choose, ...rest } = recipe
+    return { recipe: rest, changes: [] }
+  }
+  if (recipe.page !== undefined) throw invalidInput('Use "page" only for PDF scans.')
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document) {
     const { choose, ...rest } = recipe

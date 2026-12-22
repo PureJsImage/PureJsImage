@@ -9,7 +9,15 @@ type Names<T> = Readonly<Record<keyof T, true>>
 
 const file = { companions: true, limits: true, name: true, reader: true } as const
 const inspect: Names<InspectionOptions> = { dataset: true, ...file, signal: true }
-const place = { at: true, axes: true, channel: true, frame: true, level: true, ...inspect } as const
+const place = {
+  at: true,
+  page: true,
+  axes: true,
+  channel: true,
+  frame: true,
+  level: true,
+  ...inspect,
+} as const
 const extract: Names<SelectionOptions> = { region: true, ...place }
 const readPoint: Names<PointOptions> = { x: true, y: true, ...place }
 const preview: Names<PreviewOptions> = {

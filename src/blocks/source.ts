@@ -213,6 +213,8 @@ export async function openSource(
   settings: SourceSettings,
   decode: PhotoDecode = {},
 ): Promise<Source> {
+  if (options.page !== undefined && !session.inspection.pdf)
+    throw invalidInput('Use "page" only for PDF scans.')
   const { select, all } = planeChoice(options)
   const photo = usesCodec(session, select)
   if (photo) {

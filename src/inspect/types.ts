@@ -84,6 +84,7 @@ export interface InspectedAxis {
 }
 
 export interface InspectedDataset {
+  readonly pdf?: import('../readers/pdf.ts').PdfPicture
   /** Suitable short identifiers from formats that provide opaque dataset keys. */
   readonly id?: string
   readonly index: number
@@ -137,6 +138,7 @@ export interface InspectedDataset {
 }
 
 export interface Inspection {
+  readonly pdf?: import('../readers/pdf.ts').PdfReport
   readonly schemaVersion: 1
   readonly status: InspectionStatus
   readonly code: InspectionCode

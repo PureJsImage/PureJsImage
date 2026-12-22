@@ -6,7 +6,10 @@ import type { builtIn } from './check.ts'
 
 /** The part of an opening that a saved program keeps. */
 export interface OpenSelection
-  extends Pick<SelectionOptions, 'reader' | 'dataset' | 'axes' | 'channel' | 'frame' | 'level'> {
+  extends Pick<
+    SelectionOptions,
+    'reader' | 'page' | 'dataset' | 'axes' | 'channel' | 'frame' | 'level'
+  > {
   /** Full-resolution pixels of the source, even with an explicit level. */
   readonly region?: NonNullable<SelectionOptions['region']>
   /** One index for each other axis. `all` opens every plane of one axis. */

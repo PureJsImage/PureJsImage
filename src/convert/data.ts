@@ -165,6 +165,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     recipe.format !== undefined &&
     !isPictureFormat(recipe.format)
   const open = {
+    ...(recipe.page === undefined ? {} : { page: recipe.page }),
     ...(dataset === undefined ? {} : { dataset }),
     ...(axes ? { axes } : {}),
     ...(at || two ? { at: at ?? {} } : {}),

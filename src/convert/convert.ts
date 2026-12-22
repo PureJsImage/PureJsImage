@@ -68,6 +68,7 @@ interface Place {
 
 const optionNames = ['name', 'companions', 'reader', 'limits', 'signal', 'codecs']
 const selection = [
+  'page',
   'dataset',
   'axes',
   'at',

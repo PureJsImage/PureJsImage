@@ -27,6 +27,7 @@ const string = { type: 'string' } as const
 const options = {
   reader: string,
   limits: string,
+  page: string,
   dataset: string,
   axes: string,
   at: { type: 'string', multiple: true },
@@ -53,6 +54,7 @@ const options = {
 } as const
 
 const numbers = {
+  page: 'page',
   dataset: 'dataset',
   channel: 'channel',
   component: 'component',

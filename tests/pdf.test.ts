@@ -1,0 +1,171 @@
+import { deflateSync } from 'node:zlib'
+import sharp from 'sharp'
+import { expect, it } from 'vitest'
+import { ImageError } from '../src/errors.ts'
+import { convert, inspect, openImage } from '../src/index.ts'
+import { preview } from '../src/inspect/node.ts'
+import { openPdf } from '../src/readers/pdf.ts'
+import { draw, gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
+
+async function samples(
+  file: Uint8Array,
+  choice: { page: number } | { dataset: number } = { page: 1 },
+) {
+  const d = await (await openPdf(file)).select(choice)
+  for await (const b of d.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] }))
+    return [...b.data]
+  throw new Error('Missing picture')
+}
+const blackWhite = [0, 0, 0, 255, 255, 255]
+it('shares the PDF choice across public readers and preserves rotation and hidden OCR', async () => {
+  const input = pdf(`${draw} BT 3 Tr (hidden) Tj ET`, undefined, '/Rotate 90')
+  const report = await inspect(input)
+  expect(report.pdf).toMatchObject({
+    pageCount: 1,
+    pages: [{ scan: true, text: false, rotation: 90 }],
+  })
+  expect(report.datasets[0]).toMatchObject({
+    width: 2,
+    height: 1,
+    sampleType: 'uint8',
+    pdf: { page: 1, bits: 8, encoding: 'raw', matrix: [0, 2, 1, 0, 0, 0] },
+  })
+  const converted = await convert(input, { page: 1, format: 'png' })
+  const result = await sharp(converted.bytes)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  expect(result.info).toMatchObject({ width: 1, height: 2 })
+  expect([...result.data]).toEqual(blackWhite)
+  const figure = await convert(input, { dataset: 0, format: 'png' })
+  expect(await sharp(figure.bytes).metadata()).toMatchObject({ width: 2, height: 1 })
+  expect((await preview(input, { page: 1 })).selection?.page).toBe(1)
+  const chain = await openImage(input, { page: 1 }).file({ format: 'png' })
+  expect(await sharp(chain.bytes).metadata()).toMatchObject({ width: 1, height: 2 })
+  await expect(convert(input, { dataset: 0, page: 1, format: 'png' })).rejects.toThrow(/either/)
+  await expect(convert(input, { page: 0, format: 'png' })).rejects.toThrow(/page/)
+  await expect(convert(figure.bytes, { page: 1, format: 'png' })).rejects.toThrow(/PDF/)
+})
+it('lists eight at a time and refuses visible marks without losing the figures', async () => {
+  const file = pdf(`${(`q ${draw} Q `).repeat(12)}BT (visible) Tj ET 0 0 1 1 re f`)
+  expect(await inspect(file)).toMatchObject({
+    datasetCount: 12,
+    nextDataset: 8,
+    pdf: { omittedDatasets: 4, pages: [{ scan: false, text: true, drawings: true }] },
+  })
+  expect((await inspect(file, { dataset: 8 })).datasets).toHaveLength(4)
+  expect(await samples(file, { dataset: 11 })).toEqual(blackWhite)
+  await expect(convert(file, { page: 1, format: 'png' })).rejects.toThrow(
+    /text and drawings.*dataset.*0 through 11.*PDF program/,
+  )
+  const text = pdf('BT (text) Tj ET')
+  expect(await inspect(text)).toMatchObject({ status: 'open', datasetCount: 0 })
+  await expect(convert(text, { page: 1, format: 'png' })).rejects.toThrow(/no figures/)
+})
+it('composes strips, nested forms, inline images and masks', async () => {
+  const form = streamObject('/Subtype/Form/BBox[0 0 1 1]/Matrix[2 0 0 1 0 0]', '/Y Do')
+  expect(await samples(pdf('/X Do', form, '', [gray('\0\xff')]))).toEqual(blackWhite)
+  expect(
+    await samples(pdf('q /X Do Q 1 0 0 1 1 0 cm /Y Do', gray('\0\xff'), '', [gray('\xff\0')])),
+  ).toEqual([...blackWhite, 255, 255, 255, 0, 0, 0, ...blackWhite, 255, 255, 255, 0, 0, 0])
+  const inline = '2 0 0 1 0 0 cm BI /W 2 /H 1 /BPC 8 /CS /G ID \0\xff EI'
+  expect(await samples(pdf(inline))).toEqual(blackWhite)
+  const stencil = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
+  expect(await samples(pdf(`1 0 0 rg ${draw}`, stencil))).toEqual([255, 0, 0, 255, 255, 255])
+  expect(await samples(pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [gray('\x80\0')]))).toEqual([
+    127, 127, 127, 255, 255, 255,
+  ])
+  expect(await samples(pdf(draw, gray('\0\0', '/Mask 6 0 R'), '', [stencil]))).toEqual(blackWhite)
+  expect(await samples(pdf(draw, gray('\0\x11', '/Mask [17 17]')))).toEqual(blackWhite)
+})
+it('unpacks samples, indexed color, tints and PDF stream filters', async () => {
+  for (const [bits, bytes] of [
+    [1, '\x40'],
+    [2, '\x30'],
+    [4, '\x0f'],
+    [16, '\0\0\xff\xff'],
+  ] as const)
+    expect(await samples(pdf(draw, gray(bytes, `/BitsPerComponent ${bits}`)))).toEqual(blackWhite)
+  const flate = deflateSync(Buffer.from([1, 0, 255])).toString('latin1')
+  for (const [filter, data] of [
+    ['/ASCIIHexDecode', '00ff>'],
+    ['/ASCII85Decode', '!<3~>'],
+    ['/RunLengthDecode', '\x01\0\xff\x80'],
+    ['/FlateDecode /DecodeParms <</Predictor 15/Columns 2>>', flate],
+    ['/LZWDecode', '\x80\0\x1f\xf0\x10'],
+  ] as const)
+    expect(await samples(pdf(draw, gray(data, `/Filter ${filter}`))), filter).toEqual(blackWhite)
+  expect(await samples(pdf(draw, gray('\xff\0', '/Decode [1 0]')))).toEqual(blackWhite)
+  expect(
+    await samples(pdf(draw, gray('\0\x01', '/ColorSpace [/Indexed /DeviceRGB 1 <ff00000000ff>]'))),
+  ).toEqual([255, 0, 0, 0, 0, 255])
+  expect(
+    await samples(
+      pdf(
+        draw,
+        gray('\0\xff', '/ColorSpace [/Separation /Ink /DeviceGray <</FunctionType 2/N 1>>]'),
+      ),
+    ),
+  ).toEqual(blackWhite)
+  await expect(samples(pdf(draw, gray('', '/Filter /JBIG2Decode')))).rejects.toThrow(/JBIG2/)
+})
+it('honors the last update and recovers damaged tables', async () => {
+  const old = pdf()
+  const prev = Number(/startxref\n(\d+)/u.exec(old.toString())?.[1])
+  const update = `5 0 obj\n${gray('\xff\0')}\nendobj\n`
+  const end = old.length + update.length
+  const tail = `xref\n5 1\n${String(old.length).padStart(10, '0')} 00000 n \ntrailer\n<</Size 6/Prev ${prev}>>\nstartxref\n${end}\n%%EOF`
+  expect(await samples(Buffer.concat([old, Buffer.from(update + tail, 'latin1')]))).toEqual([
+    255, 255, 255, 0, 0, 0,
+  ])
+  const broken = old.subarray(0, prev)
+  expect((await inspect(broken)).pdf?.rebuilt).toBe(true)
+  expect(await samples(broken)).toEqual(blackWhite)
+})
+it('stops page, form and trailer cycles', async () => {
+  const items = parts()
+  items[2] = '<</Kids[2 0 R]>>'
+  await expect(openPdf(objects(items))).rejects.toBeInstanceOf(ImageError)
+  await expect(
+    openPdf(pdf('/X Do', streamObject('/Subtype/Form', '/X Do'))),
+  ).rejects.toBeInstanceOf(ImageError)
+  expect(await samples(objects(parts(), `/Prev ${pdf().indexOf('xref')}`))).toEqual(blackWhite)
+})
+it('bounds 512 seeded mutations through the public PDF entry', async () => {
+  let seed = 317
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  for (let i = 0; i < 512; i++) {
+    const b = pdf()
+    for (let j = 0; j <= i % 6; j++) {
+      const p = 5 + (next() % (b.length - 5))
+      b[p] = (b[p] ?? 0) ^ (1 << (next() % 8))
+    }
+    try {
+      await samples(i % 8 ? b : b.subarray(0, next() % b.length))
+    } catch (e) {
+      expect(e).toBeInstanceOf(ImageError)
+    }
+  }
+}, 2500)
+
+import { encrypted } from './helpers/pdf-encrypted.ts'
+
+it('checks an empty user password and returns permission flags for revisions 2 through 6', async () => {
+  const fromHex = (s: string) => Buffer.from(s, 'hex').toString('latin1')
+  for (const [revision, security, contents, pixels] of encrypted) {
+    const items = parts('', gray(fromHex(pixels)), '', [security])
+    items[3] = streamObject('', fromHex(contents))
+    const trailer =
+      '/ID [<00000000000000000000000000000000><00000000000000000000000000000000>]/Encrypt 6 0 R'
+    const file = objects(items, trailer)
+    expect((await inspect(file)).pdf?.permissions, String(revision)).toBe(-4)
+    expect(await samples(file)).toEqual(blackWhite)
+    items[5] = security.replace(/\/U<../u, '/U<ff')
+    await expect(convert(objects(items, trailer), { page: 1, format: 'png' })).rejects.toThrow(
+      /password/,
+    )
+  }
+})

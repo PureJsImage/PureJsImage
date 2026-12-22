@@ -21,6 +21,7 @@ import { InspectionError, type Session } from './inspect.ts'
 import type { InspectionOptions } from './types.ts'
 
 export interface SelectionOptions extends InspectionOptions {
+  readonly page?: number
   readonly axes?: readonly [string, string]
   readonly at?: Readonly<Record<string, number>>
   readonly level?: number
@@ -38,6 +39,7 @@ export interface SelectedIndex {
 }
 
 export interface Selection {
+  readonly page?: number
   readonly dataset: number
   readonly level: number
   readonly axes: readonly [string, string]
@@ -69,6 +71,8 @@ const defaultDataset = ({ opened, main }: Session) =>
 
 export async function selectedDataset(session: Session, options: SelectionOptions) {
   const { opened } = session
+  if (opened.kind === 'native' && opened.pdf) return opened.pdf.select(options)
+  if (options.page !== undefined) throw invalidInput('Use "page" only for PDF scans.')
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document)
     throw unsupportedOperation(
@@ -365,6 +369,9 @@ export function selectPlane(
     request,
     ...(reduced && region ? { previewSize: reduced.target } : {}),
     selection: {
+      ...(session.inspection.pdf && options.dataset === undefined
+        ? { page: options.page ?? 1 }
+        : {}),
       dataset: options.dataset ?? defaultDataset(session),
       level,
       axes: [publicKey(descriptor, displayAxes[0]), publicKey(descriptor, displayAxes[1])],

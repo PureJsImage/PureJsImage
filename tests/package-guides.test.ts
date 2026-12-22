@@ -93,6 +93,7 @@ describe('packed guides', () => {
       maxPixels: 1,
       region: 1,
       dataset: 1,
+      page: 1,
       axes: 1,
       at: 1,
       kind: 1,

@@ -18,6 +18,7 @@ const options = {
   output: string,
   reader: string,
   limits: string,
+  page: string,
   dataset: string,
   level: string,
   frame: string,
@@ -37,7 +38,7 @@ const options = {
 } as const
 
 const common = [
-  ...['input', 'output', 'reader', 'limits', 'dataset'],
+  ...['input', 'output', 'reader', 'limits', 'page', 'dataset'],
   ...['axes', 'at', 'level', 'channel', 'frame', 'region'],
 ]
 const drawing = ['width', 'height', 'quality', 'palette', 'range', 'contact-sheet']

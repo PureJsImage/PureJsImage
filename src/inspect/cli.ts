@@ -65,7 +65,7 @@ export function cliMessage(message: string) {
     .replaceAll('"contactSheet.axis"', '--axis')
     .replaceAll('"point.reference"', '--like')
     .replace(/"at\.([a-z][a-z0-9-]*)"/giu, '--at $1=INDEX')
-    .replace(/"(dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
+    .replace(/"(page|dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
 }
 
 export function cliReport<T extends { readonly message?: string }>(report: T) {
@@ -99,6 +99,7 @@ export async function inspectionOptions(
 }
 
 interface SelectionFlags extends SourceFlags {
+  page?: string | undefined
   axes?: string | undefined
   at?: string[] | undefined
   level?: string | undefined
@@ -116,6 +117,7 @@ export async function selectionOptions(
     ...(values.axes !== undefined ? { axes: pair(values.axes, 'axes') } : {}),
     ...(values.at ? { at: atArgument(values.at) } : {}),
     ...(values.level !== undefined ? { level: indexArgument(values.level, '--level') } : {}),
+    ...(values.page !== undefined ? { page: indexArgument(values.page, '--page') } : {}),
     ...(values.frame !== undefined ? { frame: indexArgument(values.frame, '--frame') } : {}),
     ...(values.channel !== undefined
       ? { channel: indexArgument(values.channel, '--channel') }

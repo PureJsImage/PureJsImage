@@ -16,6 +16,8 @@ export interface ConvertRecipe extends OutputOptions {
   readonly version?: 1
   /** Zero-based index of the image in the file, as `inspect` lists it. */
   readonly dataset?: number
+  /** One-based PDF scan. */
+  readonly page?: number
   /** The axes that run across and down. */
   readonly axes?: readonly [string, string]
   /** One index for each other axis. `all` for the colors, or for every plane of an OME file. */
@@ -81,7 +83,6 @@ const otherNames: Readonly<Record<string, string>> = {
   rect: 'region',
   bbox: 'region',
   extract: 'region',
-  page: 'frame',
   index: 'dataset',
   image: 'dataset',
   z: 'at',
@@ -166,6 +167,7 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
     if (value !== 1) throw invalidInput(`Recipe version ${show(value)} is not supported. Use 1.`)
   },
   dataset: (value) => wholeNumber('dataset', value, 0),
+  page: (value) => wholeNumber('page', value, 1),
   axes(value) {
     if (
       !Array.isArray(value) ||
@@ -304,12 +306,14 @@ export function byteLimit({ maxBytes = Infinity, maxBase64Bytes = Infinity }: Co
 
 /** Fields that only make sense for measured values. */
 export const needsValues = (recipe: ConvertRecipe) =>
+  recipe.page !== undefined ||
   recipe.range !== undefined ||
   recipe.palette !== undefined ||
   recipe.component !== undefined ||
   (recipe.format !== undefined && !isPictureFormat(recipe.format))
 
 const openFields = [
+  'page',
   'dataset',
   'axes',
   'at',
