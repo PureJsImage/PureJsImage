@@ -1,5 +1,14 @@
 // Links that hold a program. Reading one runs nothing and fetches nothing.
-import { fromJson, isValues, type Program, plainValues, toJson, type Values } from './program.ts'
+import { recipeOfSettings } from './old-settings.ts'
+import {
+  emptyProgram,
+  fromJson,
+  isValues,
+  type Program,
+  plainValues,
+  toJson,
+  type Values,
+} from './program.ts'
 
 export interface Shared {
   readonly program: Program
@@ -62,7 +71,23 @@ export async function writeLink({ program, sample, address, recipe }: Shared): P
 
 export const holdsProgram = (hash: string) => /^#(?:v1|program)=/u.test(hash)
 
+/** What a recipe says about the file, next to what it says about the new file. */
+const plane = ['dataset', 'axes', 'at', 'channel', 'frame']
+
+/** A recipe for `convert`, without steps. */
+export function sharedOfRecipe(given: Values) {
+  const { version: _version, ...fields } = plainValues(given)
+  const part = (wanted: boolean) =>
+    Object.fromEntries(Object.entries(fields).filter(([key]) => plane.includes(key) === wanted))
+  return { program: { ...emptyProgram, open: part(true) }, recipe: part(false) }
+}
+
 function sharedOf(value: unknown): Shared {
+  if (isValues(value) && !('steps' in value)) {
+    // The JSON of the page that was here before had a focal point.
+    if ('x' in value || 'y' in value) return sharedOfRecipe(recipeOfSettings(value))
+    if ('format' in value || 'accept' in value) return sharedOfRecipe(value)
+  }
   const program = fromJson(value)
   if (!isValues(value)) return { program }
   const { sample, address, recipe } = value

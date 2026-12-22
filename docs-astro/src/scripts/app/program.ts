@@ -362,7 +362,12 @@ export function commandText(program: Program, wants: Wants): string {
 }
 
 export function textOf(language: Language, program: Program, wants: Wants, library?: string) {
-  if (language === 'json') return jsonText(toJson(program, library))
+  if (language === 'json') {
+    const { recipe } = wants
+    return recipe && !program.steps.length && !program.outputs
+      ? JSON.stringify(recipeOf(program, recipe), null, 2)
+      : jsonText(toJson(program, library))
+  }
   if (language === 'command') return commandText(program, wants)
   if (language === 'html') return htmlText(program, wants)
   return language === 'node' ? nodeText(program, wants) : browserText(program, wants)

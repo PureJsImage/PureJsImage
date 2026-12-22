@@ -2,7 +2,7 @@
 import type { InspectedAxis, InspectedDataset, Inspection } from 'purejsimage/inspect'
 import { h, option } from './dom.ts'
 import { fieldOf, inside, type Surroundings } from './fields.ts'
-import { short } from './numbers.ts'
+import { shown, unitFor } from './numbers.ts'
 import type { Json, Values } from './program.ts'
 
 const nothing: Surroundings = {
@@ -22,7 +22,8 @@ export function shownAxes({ axes }: InspectedDataset, open: Values): readonly st
 
 function placeOn({ coordinates, unit }: InspectedAxis, index: number) {
   if (coordinates.type !== 'linear' || !unit) return ''
-  return `${short(coordinates.origin + coordinates.step * index)} ${unit}`
+  const value = coordinates.origin + coordinates.step * index
+  return shown(value, unitFor(unit, Math.abs(value)))
 }
 
 const names: Readonly<Record<string, string>> = {

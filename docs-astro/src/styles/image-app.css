@@ -1023,14 +1023,22 @@
 .load .row {
   margin: 8px 0;
 }
-.outcome {
+.outcome,
+.outcome > div {
   display: grid;
   gap: 10px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
 }
-.outcome[data-busy] {
+/* The new file stays in view while its settings change. */
+.outcome {
+  position: sticky;
+  z-index: 2;
+  bottom: -20px;
+  margin: 16px -14px -20px;
+  padding: 12px 14px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.outcome[data-busy] > div {
   opacity: 0.55;
 }
 .new-size {
@@ -1116,7 +1124,6 @@
     position: sticky;
     z-index: 3;
     top: var(--header-height);
-    height: 42vh;
     height: 42dvh;
   }
   .app-picture:has(#start:not([hidden])),
@@ -1140,8 +1147,26 @@
   .app-bar {
     flex-wrap: wrap;
   }
+  .app-actions {
+    gap: 0;
+  }
   .app-actions #copy-link {
-    margin: 0;
+    margin: 0 6px 0 0;
+  }
+  .outcome {
+    display: contents;
+  }
+  .made {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+    margin: 16px -14px 0;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .losses {
+    margin-top: 12px;
   }
   .app-file {
     order: 3;
@@ -1203,7 +1228,6 @@
       "steps picture" minmax(0, 1fr)
       "steps tabs" 41px
       "steps panel" minmax(0, 40%) / 296px minmax(0, 1fr);
-    height: calc(100vh - var(--header-height));
     height: calc(100dvh - var(--header-height));
     min-height: 620px;
   }

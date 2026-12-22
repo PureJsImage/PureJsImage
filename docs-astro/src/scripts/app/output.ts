@@ -84,6 +84,26 @@ export function outputName(name: string, blob: Blob, format: Json | undefined) {
   return `${base}-new.${ending}`
 }
 
+/** What the new file no longer holds. `convert` tells what it left out, and not that it compressed. */
+export function lossesOf(
+  { width, height, unchanged, changes, recipe }: Omit<Converted, 'blob'>,
+  { source, steps }: Pick<OutputState, 'source' | 'steps'>,
+): readonly string[] {
+  if (unchanged) return ['The file already fits. You get the same bytes.']
+  const { quality, region } = recipe
+  const smaller = !steps && !region && source && width * height < source.width * source.height
+  const lines = [
+    ...(smaller
+      ? [`${size(source.width, source.height)} pixels became ${size(width, height)}.`]
+      : []),
+    ...(typeof quality === 'number'
+      ? [`Compressed with quality ${quality}. Pixels change a little.`]
+      : []),
+    ...changes.map(({ message }) => message),
+  ]
+  return lines.length ? lines : ['Nothing is lost.']
+}
+
 export function createOutput(panel: HTMLElement, events: OutputEvents) {
   const form = h('div', { class: 'controls' })
   const told = h('div', { class: 'outcome' })
@@ -311,6 +331,7 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
     if (link) URL.revokeObjectURL(link)
     link = undefined
     const parts: (HTMLElement | false | undefined)[] = []
+    const losses: HTMLElement[] = []
     if (problem)
       parts.push(
         h(
@@ -321,7 +342,7 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
         ),
       )
     if (converted) {
-      const { blob, width, height, unchanged, changes } = converted
+      const { blob, width, height, unchanged } = converted
       link = URL.createObjectURL(blob)
       const share = before ? Math.round(100 * (blob.size / before - 1)) : undefined
       const save = h(
@@ -360,21 +381,10 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
           save,
           h('label', { class: 'check' }, box, 'Show it in the picture'),
         ),
+      )
+      losses.push(
         h('h3', {}, unchanged ? 'Nothing was changed' : 'What changes in the new file'),
-        h(
-          'ul',
-          { id: 'changes' },
-          ...(changes.length
-            ? changes
-            : [
-                {
-                  message: unchanged
-                    ? 'The file already fits. You get the same bytes.'
-                    : 'Nothing is lost.',
-                },
-              ]
-          ).map(({ message }) => h('li', {}, message)),
-        ),
+        h('ul', { id: 'changes' }, ...lossesOf(converted, state).map((text) => h('li', {}, text))),
       )
     } else if (!problem)
       parts.push(
@@ -387,7 +397,10 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
         button('Make and download them', events.results),
       )
     told.toggleAttribute('data-busy', busy)
-    told.replaceChildren(...parts.filter((part) => part instanceof HTMLElement))
+    told.replaceChildren(
+      h('div', { class: 'made' }, ...parts.filter((part) => part instanceof HTMLElement)),
+      h('div', { class: 'losses' }, ...losses),
+    )
   }
 
   return {

@@ -151,7 +151,14 @@ export function GET(): Response {
     {
       title: 'Image playground',
       href: '/playground/',
-      keywords: 'try resize crop focal point quality change image code browser interactive example',
+      keywords:
+        'try resize crop focal point quality change image code browser interactive example threshold count objects measure steps program',
+    },
+    {
+      title: 'Convert an image',
+      href: '/convert/',
+      keywords:
+        'converter webp avif jpeg png gif tiff size limit KB base64 AI model screenshot compress download',
     },
     {
       title: 'Troubleshooting',

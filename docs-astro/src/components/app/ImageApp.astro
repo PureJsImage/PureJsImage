@@ -15,7 +15,7 @@ const tabs = [
   { id: 'facts', label: 'File' },
 ]
 const side = { inspect: 'facts', convert: 'output', playground: 'code' }[state]
-const samples = [
+const all = [
   {
     id: 'galaxy',
     title: 'Find bright spots',
@@ -59,6 +59,12 @@ const samples = [
     image: '/demo-data/old-faithful-preview.jpg',
   },
   {
+    id: 'hela',
+    title: 'Height map',
+    detail: 'float32 heights in a GSF file',
+    image: '/demo-data/scientific/hela/thumb.webp',
+  },
+  {
     id: 'apple',
     title: 'Apple spectrum',
     detail: '120 bands, ENVI',
@@ -89,6 +95,12 @@ const samples = [
     image: '/demo-data/scientific/leica/thumb.webp',
   },
 ]
+const wanted = {
+  inspect: ['photo', 'hela', 'apple', 'leica', 'animation', 'header', 'collection'],
+  convert: ['photo', 'screenshot', 'animation', 'hela', 'leica', 'apple'],
+  playground: ['galaxy', 'screenshot', 'heights', 'nuclei', 'satellite', 'vegetation', 'photo', 'leica', 'animation'],
+}[state]
+const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
 ---
 <section class="app" id="app" data-state={state} data-side={side} data-tab={state === 'playground' ? 'steps' : side} aria-label={title}>
   <header class="app-bar">
@@ -177,7 +189,7 @@ const samples = [
 
   <section class="app-results panel" id="panel-results" aria-label="Results">
     <ul id="checks" class="checks" aria-label="Advice"></ul>
-    <div class="results-head">
+    <div class="results-head" id="table-head">
       <h2 id="table-title">Table</h2>
       <span id="table-note" class="hint"></span>
       <div class="row" id="table-actions" hidden>

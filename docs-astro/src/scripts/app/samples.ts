@@ -230,6 +230,15 @@ export const samples: Readonly<Record<string, Sample>> = {
       ['How', `${site}/old-faithful.md`],
     ],
   },
+  hela: {
+    title: 'Height map of a cell',
+    points: [
+      { x: 144, y: 81 },
+      { x: 81, y: 144 },
+    ],
+    place: one(`${site}/scientific/hela/hela-z.gsf`),
+    credit: credits.hela,
+  },
   apple: {
     title: 'Apple spectrum',
     open: { at: { channel: 78 } },

@@ -1,7 +1,6 @@
 // The page: what the person has chosen, and what runs because of it.
 import type { BlockDescription } from 'purejsimage/blocks'
 import type { InspectedDataset, PointResult } from 'purejsimage/inspect'
-import { settingsFromHash } from '../playground/settings.ts'
 import { type Agent, offerAgent } from './agent.ts'
 import { Client, Newest, wasStopped } from './client.ts'
 import { holdsRectangle } from './controls.ts'
@@ -10,9 +9,17 @@ import { lineOf, renderFacts } from './facts.ts'
 import { chosen, dropped, lacksZarrFiles } from './files.ts'
 import { type GalleryState, renderGallery } from './gallery.ts'
 import { renderLegend } from './legend.ts'
-import { holdsProgram, parseShared, readLink, type Shared, writeLink } from './link.ts'
+import {
+  holdsProgram,
+  parseShared,
+  readLink,
+  type Shared,
+  sharedOfRecipe,
+  writeLink,
+} from './link.ts'
 import { plural, short, unitFor } from './numbers.ts'
-import { createOutput, firstRecipe, regionAround, showIn } from './output.ts'
+import { recipeOfHash } from './old-settings.ts'
+import { createOutput, firstRecipe, showIn } from './output.ts'
 import { createViewer, type Viewer } from './picture.ts'
 import { programIn } from './png-program.ts'
 import {
@@ -603,6 +610,7 @@ export function startApp() {
     el('panel-results').toggleAttribute('data-stale', false)
     table.show(rows)
     el('table-actions').hidden = !rows
+    el('table-head').hidden = page !== 'playground' && !program.steps.length
     const none = measures()
       ? large()
         ? 'This image is large. The table needs all of it.'
@@ -673,7 +681,9 @@ export function startApp() {
     kind.disabled = id === 'json'
     el('code-note').textContent =
       id === 'json'
-        ? 'Run it with run(file, program), or paste it on this page.'
+        ? program.steps.length || !wants.recipe
+          ? 'Run it with run(file, program), or paste it on this page.'
+          : 'Run it with convert(file, recipe), or paste it on this page.'
         : id === 'command'
           ? 'Needs Node.js. Put the file into the folder where you run it.'
           : 'First run npm install purejsimage.'
@@ -780,7 +790,7 @@ export function startApp() {
       h(
         'p',
         {},
-        `${plural(program.steps.length, 'step')}. Nothing has run yet. Choose what to run it on.`,
+        `${program.steps.length ? plural(program.steps.length, 'step') : 'Settings for a new file'}. Nothing has run yet. Choose what to run it on.`,
       ),
       ...(address ? [h('p', { class: 'address-text' }, address)] : []),
       h('div', { class: 'row' }, ...actions),
@@ -839,11 +849,9 @@ export function startApp() {
     },
     suggest(next) {
       const { palette: _palette, range: _range, ...others } = next
-      const plane = ['dataset', 'axes', 'at', 'channel', 'frame']
-      const part = (wanted: boolean) =>
-        Object.fromEntries(Object.entries(others).filter(([key]) => plane.includes(key) === wanted))
-      program = { ...program, open: { ...program.open, ...part(true) } }
-      recipe = part(false)
+      const { program: chosen, recipe: rest } = sharedOfRecipe(others)
+      program = { ...program, open: { ...program.open, ...chosen.open } }
+      recipe = rest
       output.reset()
       renderAll()
       changed({ structure: true })
@@ -949,6 +957,7 @@ export function startApp() {
   function renderFile() {
     el('file-name').textContent = opened?.name ?? 'No file yet'
     el('file-facts').textContent = opened ? lineOf(opened, dataset()) : ''
+    copyLink.disabled = !opened && !program.steps.length
   }
   function renderWhich() {
     const { length } = program.steps
@@ -1064,7 +1073,7 @@ export function startApp() {
     if (/\.json$/iu.test(file.name) && file.size < 1_000_000) return parseShared(await file.text())
     return programIn(file)
   }
-  async function openMany(next: Place) {
+  async function openMany(next: Place, start: Start = {}) {
     const signal = forgetFile()
     place = next
     opener(false)
@@ -1074,7 +1083,7 @@ export function startApp() {
       const [only] = inventory.entries
       if (inventory.entries.length === 1 && only) {
         gallery = undefined
-        return await openPlace({ ...next, primary: only.primary })
+        return await openPlace({ ...next, primary: only.primary }, start)
       }
       gallery = { inventory, place: next, page: 0, hiddenFiles: lacksZarrFiles(next.files) }
       openGallery()
@@ -1111,13 +1120,15 @@ export function startApp() {
       const next = await from.place(signal)
       sample = { id, from }
       gallery = undefined
+      showConverted = from.output ?? page === 'convert'
       if (from.folder) return await openMany(next)
       const own: Shared = {
         program: programOfSample(from),
         ...(from.recipe ? { recipe: from.recipe } : {}),
       }
       const more = from.points ? { points: from.points } : {}
-      await openPlace(next, { shared: shared ?? own, ...more })
+      const start = { shared: shared ?? own, ...more }
+      await (next.files.length > 1 ? openMany(next, start) : openPlace(next, start))
       if (!shared && from.output) tab('output')
     } catch (error) {
       if (wasStopped(error)) return
@@ -1302,9 +1313,9 @@ export function startApp() {
       item.hidden = names.some((name) => !describe(name))
     }
     app.dataset.ready = ''
-    await followLink()
+    await followLink(true)
   }
-  async function followLink() {
+  async function followLink(first = false) {
     const { hash } = location
     if (holdsProgram(hash)) {
       try {
@@ -1316,21 +1327,11 @@ export function startApp() {
       return
     }
     if (page !== 'playground') return
-    if (!hash.includes('=')) return startSample('galaxy')
+    // Another part of the page, such as the skip link, keeps the open file.
+    if (!hash.includes('=')) return first ? startSample('galaxy') : undefined
     // Links of the page that was here before.
     try {
-      const { width, height, fit, format, quality: level, x, y } = settingsFromHash(hash)
-      const given: Values = {
-        format,
-        width,
-        height,
-        ...(fit === 'inside' ? {} : { fit }),
-        ...(format === 'jpeg' ? { quality: level } : {}),
-        ...(fit === 'cover' && (x !== 50 || y !== 50)
-          ? { region: regionAround({ width: 384, height: 256 }, { width, height }, { x, y }) }
-          : {}),
-      }
-      await startSample('landscape', { program: emptyProgram, recipe: given })
+      await startSample('landscape', { program: emptyProgram, recipe: recipeOfHash(hash) })
       tab('output')
     } catch (error) {
       problem(`This settings link does not work. ${messageOf(error)}`)

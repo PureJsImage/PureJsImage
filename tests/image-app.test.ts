@@ -6,6 +6,8 @@ import { type Surroundings, trackFor } from '../docs-astro/src/scripts/app/field
 import { keptBars } from '../docs-astro/src/scripts/app/histogram.ts'
 import { parseShared, readLink, writeLink } from '../docs-astro/src/scripts/app/link.ts'
 import { short, unitFor } from '../docs-astro/src/scripts/app/numbers.ts'
+import { recipeOfHash } from '../docs-astro/src/scripts/app/old-settings.ts'
+import { lossesOf } from '../docs-astro/src/scripts/app/output.ts'
 import { shownAt, storedAt } from '../docs-astro/src/scripts/app/picture.ts'
 import { programIn } from '../docs-astro/src/scripts/app/png-program.ts'
 import {
@@ -63,6 +65,30 @@ describe('programs of the page', () => {
     const byHand = `#program=${encodeURIComponent(JSON.stringify(program))}`
     expect(toJson((await readLink(byHand)).program)).toEqual(program)
     expect(toJson(parseShared(textOf('json', parsed, wants)).program)).toEqual(program)
+  })
+
+  it('reads recipes, and links and JSON of the page that was here before', () => {
+    expect(parseShared('{"version":1,"format":"webp","width":800,"at":{"z":3}}')).toEqual({
+      program: { open: { at: { z: 3 } }, steps: [] },
+      recipe: { format: 'webp', width: 800 },
+    })
+    const recipe = { format: 'jpeg', width: 160, height: 160, fit: 'cover', quality: 82 }
+    expect(recipeOfHash('#width=160&height=160')).toEqual(recipe)
+    expect(recipeOfHash('#format=png')).toEqual({
+      format: 'png',
+      width: 240,
+      height: 240,
+      fit: 'cover',
+    })
+    expect(parseShared('{"width":64,"height":64,"format":"png","x":100}').recipe).toEqual({
+      format: 'png',
+      width: 64,
+      height: 64,
+      fit: 'cover',
+      region: { x: 128, y: 0, width: 256, height: 256 },
+    })
+    for (const link of ['#width=320&width=16', '#width=2049', '#other=1'])
+      expect(() => recipeOfHash(link)).toThrow()
   })
 
   it('refuses a hostile link and fetches nothing', async () => {
@@ -246,6 +272,16 @@ describe('results', () => {
     expect(textOf('html', program, more)).toContain(
       "const [labels] = document.querySelector('#other-1').files",
     )
+  })
+
+  it('says that a smaller or compressed file lost something', () => {
+    const made = { width: 100, height: 50, unchanged: false, report: '', changes: [], recipe: {} }
+    const from = { source: { width: 200, height: 100 }, steps: false }
+    expect(lossesOf({ ...made, recipe: { quality: 80 } }, from)).toEqual([
+      '200 × 100 pixels became 100 × 50.',
+      'Compressed with quality 80. Pixels change a little.',
+    ])
+    expect(lossesOf({ ...made, width: 200, height: 100 }, from)).toEqual(['Nothing is lost.'])
   })
 
   it('colors the values between the limits', () => {

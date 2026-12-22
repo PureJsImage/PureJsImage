@@ -22,8 +22,6 @@ export interface Viewer {
   goTo(area: Area): void
   /** Let the person draw a rectangle. It gives nothing when they press Escape. */
   draw(): Promise<Area | undefined>
-  /** The part of the file on the screen. */
-  visible(): Area | undefined
   /** The screen shows each pixel of the picture larger than it is. */
   coarse(): boolean
   /** True when every pixel on the screen comes from the full computation. */
@@ -521,19 +519,6 @@ export function createViewer(canvas: HTMLCanvasElement, events: ViewerEvents): V
           },
         }
       })
-    },
-    visible() {
-      const area = spread()
-      if (!area) return undefined
-      const [x, y] = [Math.max(area.x, left), Math.max(area.y, top)]
-      const right = Math.min(area.x + area.width, left + canvas.width / scale)
-      const bottom = Math.min(area.y + area.height, top + canvas.height / scale)
-      return {
-        x: Math.floor(x),
-        y: Math.floor(y),
-        width: Math.max(1, Math.round(right - x)),
-        height: Math.max(1, Math.round(bottom - y)),
-      }
     },
     coarse: () => !!picture && picture.scale * scale > 1.1,
     scale: () => scale / ratio,
