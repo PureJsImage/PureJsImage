@@ -4,7 +4,7 @@ import { type CropOptions, createCropOperation } from '../src/pipeline.ts'
 it('names the options of crop when another library is meant', () => {
   const sharp: unknown = { left: 10, top: 20, width: 30, height: 40 }
   expect(() => createCropOperation(sharp as CropOptions)).toThrow(
-    'Crop needs x. Use crop({ x, y, width, height }) with whole pixels.',
+    'Crop x is missing. Use crop({ x, y, width, height }) with whole pixels.',
   )
 })
 

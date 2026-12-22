@@ -1,0 +1,361 @@
+# Find, compare and read: the plan after 0.29
+
+Status: being built on the local branch `inprogress-30` since 22 December 2026. The maintainer chose
+the order, put PDF before PSD, and asked for an ambitious pull request that holds all of it. Names of
+functions can still change until then. The [progress list](#progress) says what is finished.
+
+It builds on [image programs](image-programs.md) and lists what it
+[changes in earlier plans](#changes-to-earlier-plans).
+
+## Summary
+
+0.29 answers questions about one picture: what is it, make it smaller, count what is in it. The next
+questions of agents and developers are about several pictures, and about pictures too large to look
+at in one go:
+
+| Question | Today | After this plan |
+| --- | --- | --- |
+| Which of these files are the same picture? | A hash that finds resized copies | Also crops, turned and mirrored copies, and pictures inside screenshots |
+| What changed between these two? | Needs two pictures of equal size | Lines them up first, then lists the changed places |
+| What does this large picture show? | One view of at most 1,568 pixels | An overview, sharp views of any part, and positions in pixels of the file |
+| What is in this PDF? | `PDF: The header is recognized` | Its figures and scanned pages as pictures, straightened and cleaned |
+| What is in this PSD? | `PSD: The header is recognized` | The picture, and each layer with its name and place |
+
+The first three rest on one piece that we do not have: finding where one picture sits in another.
+The prototype of that piece works, so it comes first.
+
+## What was measured
+
+### Finding one picture in another
+
+A prototype of about 200 lines of TypeScript describes corners of a picture at eight sizes, matches
+them, and looks for one shift, turn and size on which most of them agree. Then it compares the
+pixels under that position. I ran it on 62 photos and 24 screenshots. Each was changed in 12 ways and
+saved again as a JPEG, except the last way.
+
+| Change | Hash of 0.29 | Prototype |
+| --- | ---: | ---: |
+| Half size | 85 of 86 | 85 of 86 |
+| Quarter size, JPEG quality 50 | 85 | 86 |
+| Brighter with more contrast | 85 | 85 |
+| 18% of the picture covered | 31 | 85 |
+| Cropped to 80% of each side | 1 | 86 |
+| Cropped to 50% of each side | 0 | 85 |
+| Cropped to 25% of each side | 0 | 82 |
+| Turned by 90 degrees | 0 | 85 |
+| Turned by 7 degrees | 1 | 86 |
+| Mirrored | 0 | 86 |
+| Gray, cropped to 70% and half size | 0 | 86 |
+| Placed in a screenshot of another page | 0 | 81 |
+| **All 1,032 copies** | **288** | **1,018** |
+| 602 pairs of unrelated pictures, wrongly found | 0 | 0 |
+
+The hash counts as found at 10 or fewer different bits of 64. The prototype was in the right place,
+within 1% of the longer side, for 1,012 copies. The median error was between 0.004% and 0.17%.
+
+What this does not show:
+
+- I chose the limits of the prototype after seeing these pictures. The numbers for the real thing
+  must come from pictures that nobody tuned on.
+- Two of the "unrelated" pairs share real content. Two Wikipedia pages have the same header, and two
+  news sites show the same photo. A yes or no is therefore not enough. The answer has to say which
+  part agrees.
+- A plain sky or an empty page has nothing to match. "Cannot tell" must be its own answer.
+
+### Finding one picture among many
+
+Describing a picture takes about 0.1 s and matching a pair 0.08 s, or 1 s with the finer look for
+small crops. All pairs of 1,000 pictures would take 11 hours. An index has to name a few candidates.
+I built one over 336 pictures and asked for the source of each copy:
+
+| Copy | Source is first | Source is in the first 20 |
+| --- | ---: | ---: |
+| Cropped to 80% | 85 of 86 | 85 |
+| Cropped to 50% | 76 | 83 |
+| Gray, cropped to 70% and half size | 81 | 85 |
+| Cropped to 25% | 30 | 53 |
+| Placed in a screenshot | 20 | 63 |
+
+A lookup took 0.5 s, and the index 0.5 MB per picture. The seven easier changes were in the first 20
+for 599 of 602 with a simpler form of the index. Small crops and screenshots are open work, and so
+is the memory for 10,000 pictures.
+
+### Looking at a large picture
+
+Being measured: the same questions about four large pictures, answered with one shrunken view, with all
+parts at once, with an overview and zoom, and with common tools.
+
+### What real PDFs hold
+
+I looked at 62 PDF files that were at hand, by structure and without reading their content. A
+prototype of about 130 lines finds the objects, reads the page tree and follows the content of each
+page as far as it places pictures. `pdfimages` from Poppler was the reference.
+
+| | Files |
+| --- | ---: |
+| Opened by both, and both name the same pictures on the same pages | 40 of 41 |
+| Protected against changes, but open without a password. The prototype refuses them | 16 |
+| Cannot be opened by one of the two: damaged tables, or LZW streams that the prototype lacks | 5 |
+
+Among the 35 files with pictures that the prototype could read:
+
+- 26 hold JPEG, 17 Deflate, 4 JPEG 2000 and 4 CCITT fax. We decode all of these. None holds JBIG2,
+  which we do not decode.
+- Only 7 have a page that is one large picture. In the others, pictures are figures between text. The
+  list of figures with their page and place is therefore as useful as the scanned page.
+
+## Milestones
+
+The order is the order of work. Everything lands on `inprogress-30` and goes out in one pull request.
+The version number and the release are decided separately.
+
+| | Milestone | A user can then |
+| ---: | --- | --- |
+| 1 | [Right answers and findable functions](#1-right-answers-and-findable-functions) | Trust the readers, and find `convert()` in the docs |
+| 2 | [Where is this picture?](#2-where-is-this-picture) | Get the place of one picture in another |
+| 3 | [Look closely](#3-look-closely) | Give a model an overview and sharp parts, and get positions back |
+| 4 | [Copies and changes](#4-copies-and-changes) | Find copies in a folder, and see what changed |
+| 5 | [Pictures of a PDF](#5-pictures-of-a-pdf) | Get figures and scanned pages without a PDF program |
+| 6 | [PSD, HTJ2K, OpenEXR and DNG](#6-psd-htj2k-openexr-and-dng) | Open four more kinds of files |
+| 7 | [Three website tools](#7-three-website-tools) | Do 3, 4 and 5 in a browser tab with their own files |
+| 8 | [Proof](#8-proof) | Read honest numbers for all of it |
+
+2 has to come before 4. 3, 5 and 6 run next to the others. 7 follows the parts that it shows.
+
+### 1. Right answers and findable functions
+
+- [x] MAR345: values above 65,535 were stored one pixel too early.
+- [x] The online reference, the convert guide and `llms-full.txt` show `convert`, `convertMany`,
+  `inspect`, `openImage`, `run`, `runMany` and the inspection functions, with checked examples.
+- [ ] The page with the agent benchmark, with all 40 tasks and every miss.
+- [x] `inspect()` names files that are no picture at all: a Git LFS pointer ("run `git lfs pull`"),
+  an HTML page or a JSON error saved under a picture name, and an empty file.
+- [x] `crop({ left, top, width, height })` failed with "Crop x is invalid". The message says which
+  names to use, because agents bring the names of sharp.
+
+Done when: each has a test, and `npm run check` passes.
+
+### 2. Where is this picture?
+
+```js
+import { locate } from 'purejsimage'
+
+const found = await locate('cutout.png', { in: 'poster.tif' })
+if (found.answer === 'yes') {
+  found.corners      // the four corners of the cutout, in pixels of the poster
+  found.turn         // 90
+  found.scale        // 0.42
+  found.mirrored     // false
+  found.same         // 0.97: share of the cutout that looks the same there
+  found.toWhole(10, 20)
+}
+```
+
+`answer` is `yes`, `no` or `unclear`, and `reason` says why it is unclear: too little detail, or
+several places that fit equally well, as on tiles or wallpaper.
+
+First comes the set of pictures that says whether it works. It is made by a script from openly
+licensed files, so nothing large is committed. Each pair has its true position:
+
+- copies: 12 or more kinds of change, one by one and combined
+- pairs that look alike and are not copies: burst photos, pages with the same header, two pictures
+  of the same place, repeated patterns, pictures with little detail
+- scientific pairs: neighboring slices, two channels, two exposures
+
+One third of the sources is set aside and only used for the published numbers.
+
+Done when, on the pictures set aside:
+
+- at least 98% of single changes are found and placed within 1%, except 25% crops and screenshots,
+  which need 90%
+- at most 1 of 1,000 pairs that share nothing gets `yes`
+- pairs with shared parts report those parts, with the share of the picture they cover
+- a pair takes at most 0.5 s and 64 MiB of buffers for two photos of 12 megapixels, without the
+  decoding, in Node.js and in a browser
+
+### 3. Look closely
+
+```js
+import { openView } from 'purejsimage'
+
+const view = await openView('site-plan.tif', { for: 'claude' })
+view.overview                       // { bytes, width, height, tokens }
+view.hidden                         // 'One pixel shows 3.8 pixels of the file.'
+const part = await view.zoom({ x: 2100, y: 900, width: 800, height: 600 })
+part.toFile(412, 230)               // [2415, 1072]: pixels of the file
+```
+
+- The same from a shell, because agents work there: `npx purejsimage view plan.tif` writes the
+  overview, and `--zoom 2100,900,800,600` a part. Both print how to get back to pixels of the file.
+- Works on everything `inspect()` opens. Measured values get a display range, and `zoom` keeps the
+  range of the overview unless told otherwise, so that brightness can be compared.
+- `for` picks the size limits and the token estimate of a model family. They are one table with a
+  date and a link to the vendor's page. `maxEdge` and `maxTokens` work for every other model. The
+  estimate says that it is an estimate.
+- `view.tiles()` returns all parts at full size, for callers that cannot ask twice.
+- It never calls a model and needs no key.
+
+
+Done when: on pictures and questions that were not used here, agents with `openView` answer at least
+as many questions right as with every other way we test, positions are within 1% of the longer side,
+and a GeoTIFF or slide of 1 gigapixel gives its overview from stored levels in under 256 MiB.
+
+### 4. Copies and changes
+
+```js
+import { findCopies } from 'purejsimage'
+
+const result = await findCopies('photos', { index: 'photos.index' })
+result.groups[0]
+// { files: ['a.jpg', 'a-small.webp', 'poster.png'],
+//   links: [{ from: 'a-small.webp', to: 'a.jpg', kind: 'resized', scale: 0.25, same: 1 },
+//           { from: 'a.jpg', to: 'poster.png', kind: 'inside', corners: [...], same: 0.98 }] }
+```
+
+- Four steps from cheap to costly: equal bytes, equal pixels, the hash, then `locate` for the
+  candidates of an index. `kind` names the step and the change.
+- It reports and never deletes, moves or picks "the best". It gives the facts for that choice:
+  size, format, bytes and quality.
+- `index` keeps the work, so a second run reads only new and changed files. A browser passes `File`
+  objects.
+- Memory is limited and stated for each 1,000 pictures.
+
+Changes between two pictures need no new function. `compare` learns to line them up:
+
+```js
+const changes = openImage('after.png').compare({ with: 'before.png', align: 'auto' })
+const [table, picture] = await Promise.all([changes.table(), changes.look()])
+```
+
+- `align: 'auto'` uses `locate`, so size, crop, shift, turn and mirroring do not matter. The result
+  says what it did. Without `align` two different sizes stay an error, as today.
+- New columns: color difference that matches what people see (CIEDE2000), and each changed place in
+  pixels of both pictures.
+- `ignore` takes regions, such as a clock in a screenshot. `tolerance` absorbs JPEG noise.
+
+Done when: 1,000 photos with 200 known copies finish in 10 minutes and 1 GiB on 4 cores, with at
+least 95% of the copies and no wrong group. For 100 pairs of screenshots with known changes, every
+change of at least 8 x 8 pixels is listed, and equal pictures saved again as JPEG give none.
+
+### 5. Pictures of a PDF
+
+The maintainer asked for this before PSD: more people have PDFs.
+
+```js
+await inspect('report.pdf')         // 12 pages, 9 figures: page, place, size and encoding of each
+await convert('report.pdf', { dataset: 4, format: 'png' })              // one figure
+await convert('scan.pdf', { page: 3, format: 'png' })                   // one scanned page
+openImage('scan.pdf', { page: 3 }).straighten().evenLight().threshold({ below: 'local' })
+```
+
+1. **The container.** Page tree, cross-reference tables and streams, object streams, page rotation,
+   and pictures with their position on the page. CCITT, JPEG, JPEG 2000, Deflate and LZW go to the
+   decoders that we have. Damaged tables are rebuilt by a bounded scan. Files that open without a
+   password are read, as every viewer does, and their permission flags are reported.
+2. **Layered scans.** Background, mask and foreground are put together at the size of the sharpest
+   layer. That is one picture per page, as people see it.
+3. **Page clean-up as steps**, for photos of paper too: `straighten` (small angles), `evenLight`,
+   removal of specks and black borders, `flatten` for a page photographed at an angle, empty pages
+   and double pages.
+4. **JBIG2**, when we have files from real scanners.
+
+It is no PDF renderer. A page with text or drawings is reported with what would be missing, and
+`convert` refuses the page. Its figures can still be converted one by one. Files that need a password
+are refused. Text recognition stays with other tools, and one example shows how to hand a page to one.
+
+It is a separate import, `purejsimage/readers/pdf`, that the short functions load when they see a
+PDF, so nothing else grows.
+
+Done when: figures equal the output of `pdfimages` pixel for pixel, scanned pages equal the picture of
+`pdftoppm` at the same size within a stated tolerance, 512 damaged files end in an error and not in a crash or a hang, and a
+page needs at most 128 MiB. Straightening is within 0.2 degrees on pages turned by known angles.
+
+### 6. PSD, HTJ2K, OpenEXR and DNG
+
+Four readers that do not depend on each other. Each is a separate import, checked against software
+that is not ours, with limits and a fuzz test.
+
+| Format | First step | Then | Files to test with |
+| --- | --- | --- | --- |
+| PSD and PSB | The merged picture: 8, 16 and 32 bits, gray, RGB, CMYK and indexed, raw and PackBits | The list of layers with name, place, opacity and blend mode, and each layer as its own picture | ImageMagick writes simple files. Real files with layers are still needed |
+| HTJ2K | Lossless DICOM slices, because one of the 40 agent tasks needs it and none of ten attempts solved it | Lossy, and JPH files | One DICOM series is here. A second encoder is still needed |
+| OpenEXR | Half, float and integer channels in scan lines and tiles, with ZIP, RLE and PIZ, as values | Several parts, smaller levels | The Academy Software Foundation publishes sample files |
+| DNG | The full-size preview that cameras store | Linear and lossless JPEG raw data, with black level, white balance and demosaicing | raw.pixls.us offers files under CC0 |
+
+A PSD without its merged picture gets a message that says so. Layer effects, text and adjustment
+layers are named in the list and not drawn. The merged picture that Photoshop stored is what people
+see, so it is the default.
+
+A format is published as supported when at least five real files from different programs open, under a
+license that allows tests. Until then its page says "experimental".
+
+DDS, KTX2, XCF, ORA, SVG and other camera raw formats wait for someone who needs them.
+
+### 7. Three website tools
+
+One page each, on the user's own files, without an upload:
+
+- **Find copies**: drop a folder, see the groups with the reason for each.
+- **What changed**: drop two pictures, see them lined up, with a list of changed places.
+- **What a model sees**: drop a picture, see the overview at the size of a model, what gets lost, the
+  tokens, and zoom.
+
+Each shows the program or the few lines of code that do the same. The PDF pages open in the inspector.
+
+Done when: each works in Chrome, Firefox and Safari's engine with files from the test set, on a
+screen of 390 pixels too, and has a Quick Answer, a title and a description.
+
+### 8. Proof
+
+- The agent test runs again on the finished package with the same 40 tasks, and with new tasks for
+  copies, changes, large pictures and PDFs. Common tools get the same questions.
+- The deterministic checks of milestones 2 to 5 become scripts with pinned inputs. The long ones run
+  by hand or once a week, and never in the normal checks of a pull request.
+- Milestone M7 of image programs, the promise that a saved program keeps working, is finished here.
+
+Done when: the published page has the numbers of this package, with every miss.
+
+## Changes to earlier plans
+
+- "PDF input" is listed under what [image programs](image-programs.md) leaves out. It is reopened for
+  the pictures inside a PDF. Rendering text and drawings stays out.
+- `perceptualHash` stays as it is. It becomes the first step of `findCopies`.
+- The block `match`, which resamples by known positions, keeps its name. `locate` finds positions.
+
+## Left out
+
+- Choosing the best photo of a group, and any judgment of beauty.
+- Running or calling a model, text recognition, and an MCP server beyond the notes in the package.
+- Depth maps and other extras of HEIC. HEIC stays experimental and opt-in.
+- Removing print that shows through from the back of a page.
+- A renderer for PDF or SVG, a layer editor, and GPU code across the library.
+- Finding the same person, or the same object from another side. `locate` finds the same picture.
+
+## Risks
+
+| Risk | What we do |
+| --- | --- |
+| Limits tuned on the pictures that we measure | One third of the sources is set aside before the work starts |
+| The index grows too large for 10,000 pictures | Fewer descriptions per picture, measured in milestone 4 before the interface is fixed |
+| Repeated patterns give a wrong place | Compare the pixels, and answer `unclear` when two places fit |
+| PDF files are hostile input | Limits for objects, depth, stream size and decoded pixels, and the fuzz test that codecs have |
+| Vendor limits change | One dated table, and `maxEdge` and `maxTokens` for the caller |
+| Many functions at the root | Three new names: `locate`, `openView` and `findCopies`. `compare` and PDF pages need none. The import stays under its size limit |
+
+## Open for the maintainer
+
+1. The names `locate`, `openView` and `findCopies` on the root import.
+2. `compare` with `align: 'auto'` in place of a new function for changes.
+3. `convert` refuses PDF pages with text or drawings, and takes their figures one by one.
+4. Real files for PSD, OpenEXR, DNG and HTJ2K, under licenses that allow tests.
+
+## Progress
+
+- [ ] 1: right answers and findable functions
+- [ ] 2: `locate` and its test set
+- [ ] 3: `openView`
+- [ ] 4: `findCopies` and `compare` with `align`
+- [ ] 5: pictures of a PDF
+- [ ] 6: PSD, HTJ2K, OpenEXR and DNG
+- [ ] 7: three website tools
+- [ ] 8: proof

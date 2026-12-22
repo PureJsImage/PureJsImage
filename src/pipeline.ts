@@ -616,7 +616,7 @@ export const createCropOperation = (options: CropOptions): PipelineOperation => 
     if (!Number.isSafeInteger(value) || (name === 'x' || name === 'y' ? value < 0 : value < 1)) {
       throw invalidInput(
         value === undefined
-          ? `Crop needs ${name}. Use crop({ x, y, width, height }) with whole pixels.`
+          ? `Crop ${name} is missing. Use crop({ x, y, width, height }) with whole pixels.`
           : `Crop ${name} is invalid. Use whole pixels: x and y from 0, width and height from 1.`,
       )
     }
