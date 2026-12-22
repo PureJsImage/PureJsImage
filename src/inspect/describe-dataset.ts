@@ -91,13 +91,26 @@ async function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
           ref?.metadata?.projectionInfo ?? geo?.formatEvidence?.projectionInfo,
         )
       : undefined)
+  const kind = geo?.spatialReference.coordinateSystemType ?? ref?.crs.kind ?? 'unknown'
+  const pixelRegistration = geo?.grid.pixelRegistration ?? ref?.pixelInterpretation ?? 'unspecified'
+  // A GDAL no-data tag alone gives no position.
+  if (
+    fill &&
+    kind === 'unknown' &&
+    pixelRegistration === 'unspecified' &&
+    !authority &&
+    code === undefined &&
+    !transform &&
+    !projection
+  )
+    return mask
   return {
     ...mask,
     spatialReference: {
-      kind: geo?.spatialReference.coordinateSystemType ?? ref?.crs.kind ?? 'unknown',
+      kind,
       ...(authority && /^[a-z0-9_-]{1,12}$/iu.test(authority) ? { authority } : {}),
       ...(typeof code === 'number' || (code && /^[a-z0-9_.-]{1,20}$/iu.test(code)) ? { code } : {}),
-      pixelRegistration: geo?.grid.pixelRegistration ?? ref?.pixelInterpretation ?? 'unspecified',
+      pixelRegistration,
       ...(transform ? { pixelToWorld: transform } : {}),
       ...(projection ? { projection } : {}),
     },

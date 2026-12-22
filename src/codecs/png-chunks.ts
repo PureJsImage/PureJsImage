@@ -50,13 +50,17 @@ export class PngChunkBudget {
       this.#dataChunks >
       smallFileChunks + this.#rows + Math.floor(this.#dataBytes / bytesPerDataChunk)
     )
-      throw limitExceeded('PNG image data is split into too many small chunks')
+      throw limitExceeded(
+        `PNG image data is split into too many small chunks. The limit is 10,000 plus one per row and one per ${bytesPerDataChunk} bytes of image data. Save the PNG with larger chunks.`,
+      )
   }
 
   addOther(): void {
     this.#otherChunks += 1
     if (this.#otherChunks > smallFileChunks)
-      throw invalidInput('PNG contains too many chunks besides its image data')
+      throw invalidInput(
+        'PNG contains too many chunks besides its image data. The limit is 10,000.',
+      )
   }
 }
 

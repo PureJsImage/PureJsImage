@@ -1,7 +1,6 @@
 # purejsimage
 
-Reads, converts, measures and draws images in Node.js 22+ and browsers. No native code, no
-dependencies. For this version.
+Node.js 22+ and browsers. No dependencies. These calls need a version after 0.28.0.
 
 | Task | Import | Guide |
 | --- | --- | --- |
@@ -35,8 +34,8 @@ Shell: `npx purejsimage inspect FILE`, `convert FILE NEW.webp --width 480`,
 - A browser takes a File, Blob, Uint8Array or URL, not a path.
 - `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF,
   COG and NPY keep measured values.
-- `inspect` reports a problem in `status` and `message`.
+- `inspect` throws for a missing path. Otherwise check `status`.
 - `look()` shows every step. `CHECK` lines in `report` name likely mistakes.
-- Exact numbers come from `table()`, `readPoint()` and `extract()`.
+- Block regions and areas use full-resolution pixels at every level.
 
-`docs/index.md` has one line per block and option. Use `grep`.
+[Index of blocks and options](docs/index.md).

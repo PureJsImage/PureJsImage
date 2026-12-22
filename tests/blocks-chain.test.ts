@@ -169,6 +169,8 @@ describe('results', () => {
     expect(() => run(grid, { ...saved, outputs: { a: { from: 'dark' } } })).toThrow(
       'Output "a" takes "dark", and no step has that name. Named steps: "bright".',
     )
+    const list = JSON.parse(JSON.stringify({ ...saved, outputs: [{ format: 'webp' }] }))
+    expect(() => run(grid, list)).toThrow('Set "outputs" to an object of named outputs')
     await expect(open().results({ a: { format: 'csv' } })).rejects.toThrow('needs a table')
     await expect(chain.file({ format: 'csv' } as never)).rejects.toThrow('results({ table:')
   })

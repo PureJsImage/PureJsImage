@@ -409,17 +409,20 @@ function saved(
   }
   const { from } = request
   const resize = fit.resize ? [{ resize: fit.resize }] : []
-  const { outputs } = toProgram(recipe)
+  const { outputs, open: selection } = toProgram(recipe)
+  const component =
+    recipe.component === undefined ? [] : [{ component: { index: recipe.component } }]
   const { open } = 'chain' in from ? stateOf(from.chain) : { open: {} }
-  const { level } = place.open
+  const { level, at } = place.open
   const program = programOf(
     normalizeOperationJsonObject({
       ...open,
-      ...toProgram(recipe).open,
+      ...selection,
+      ...(at ? { at } : {}),
       ...(level === undefined ? {} : { level }),
     }),
     // The last step is the one that made the size.
-    [...(steps?.slice(0, -1) ?? []), ...resize],
+    [...component, ...(steps?.slice(0, -1) ?? []), ...resize],
     outputs,
   )
   return { recipe, program }

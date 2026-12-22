@@ -50,11 +50,11 @@ function isOutputs(value: OperationJsonObject): value is OperationJsonObject & O
 
 /** Check the outputs of a program from their text alone, and give back a copy. */
 export function checkOutputs(value: unknown, steps: readonly ProgramStep[]): Outputs {
+  const example =
+    'Set "outputs" to an object of named outputs, such as { "picture": { "format": "webp" } }.'
+  if (Array.isArray(value)) throw invalidInput(example)
   const outputs = normalizeOperationJsonObject(value)
-  if (!isOutputs(outputs))
-    throw invalidInput(
-      'Set "outputs" to an object of named outputs, such as { "picture": { "format": "webp" } }.',
-    )
+  if (!isOutputs(outputs)) throw invalidInput(example)
   if (!Object.keys(outputs).length) throw invalidInput('Name at least one output.')
   for (const [name, output] of Object.entries(outputs)) {
     const used = stepsFor(steps, output, name)

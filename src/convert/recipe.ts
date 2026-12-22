@@ -356,7 +356,10 @@ export function toProgram(
 ): Program {
   const open = { ...(reader ? { reader } : {}), ...pick(recipe, openFields) }
   const { component, width, height, fit } = recipe
-  const size = fit ? { fit } : {}
+  const size = {
+    ...(fit ? { fit } : {}),
+    ...(fit === 'contain' && recipe.background ? { background: recipe.background } : {}),
+  }
   const output: Output = outputOf(recipe)
   return {
     version: 1,

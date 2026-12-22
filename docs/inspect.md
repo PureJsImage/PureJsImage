@@ -43,7 +43,8 @@ These calls need a version after 0.28.0.
 
 ## The report from inspect
 
-`inspect` does not throw for a file that it cannot read. `status` says what happened.
+If a path does not exist, `inspect` throws an `ImageError` before it can return a report.
+Once the file opens, check `status` for problems reading its contents.
 
 | `status` | Meaning |
 | --- | --- |
@@ -101,7 +102,7 @@ console.log(point.selection.fixed[0].coordinate) // 575
 | --- | --- | --- |
 | `width`, `height` | 512 | The box to fit in, up to 4,096. A small image is not enlarged. |
 | `format`, `quality` | `png` | `jpeg` for photos |
-| `region` | All | `{ x, y, width, height }` in full-size pixels |
+| `region` | All | `{ x, y, width, height }` in pixels of the chosen `level` (full size by default) |
 | `palette` | `grayscale` | `viridis`, `magma` and others, for one measured value per pixel |
 | `range` | Percentiles 1 and 99 | `[low, high]` for black and white, in the unit of the data |
 | `contactSheet` | Off | `true` or `{ axis: 'z', count: 9 }` for several planes in one picture |
@@ -118,8 +119,8 @@ not measurements.
   `[height, width, components]`. `sidecar` is JSON text with the axes, units and source.
 - `extract` writes no file and refuses option names that it does not know. One call covers up to
   64 MiB of samples.
-- Photos have `preview` only. For their pixels, use `toRaw()` in [convert.md](convert.md) or
-  `pixels()` in [blocks.md](blocks.md).
+- Photos have `preview` only. For their pixels, use [`toRaw()`](index.md#convert) or
+  [`pixels()`](blocks.md#results).
 
 ```py
 import numpy

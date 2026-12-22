@@ -37,7 +37,7 @@ export const threshold = {
 
 export const text = {
   purpose:
-    "Mark pixels strictly above or strictly below a value, or between two values when both are set. 'otsu' and 'li' find the value that separates two groups in the whole image. { deviations: n } is n noise deviations above the median, or below it for \"below\". The deviation is 1.4826 times the median distance from the median. The result is 1 where the test passes and 0 elsewhere, including missing samples.",
+    "Mark pixels strictly above or below a value, or between two when both are set. 'otsu', 'li' and 'triangle' find the value from the whole image. { deviations: n } is n noise deviations above the median, or below it for \"below\". The deviation is 1.4826 times the median distance from the median. It turns missing samples into background (0), which dilation can mark.",
   parameters: {
     above: "Mark values greater than this number, 'otsu', 'li', 'triangle' or { deviations: n }.",
     below: "Mark values less than this number, 'otsu', 'li', 'triangle' or { deviations: n }.",

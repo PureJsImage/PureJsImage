@@ -242,7 +242,7 @@ describe('file', () => {
       const at = (share: number) => values[Math.round(share * (values.length - 1))]
       expect(range).toEqual([at(0.01), at(0.99)])
       expect((await write(file, made.output)).bytes).toEqual(made.bytes)
-      expect(codes(made)).toEqual(['VALUES_TO_COLORS', 'PRECISION_REDUCED', 'UNITS_DROPPED'])
+      expect(codes(made)).toEqual(['VALUES_TO_COLORS', 'PRECISION_REDUCED', 'MISSING_SAMPLES'])
       const outside = values.filter((v) => v < range[0] || v > range[1]).length
       expect(made.changes[0]?.message).toBe(
         `Values from ${range.join(' to ')} are shown as black to white. ${Number(((100 * outside) / values.length).toFixed(1))}% of the samples lie outside.`,
