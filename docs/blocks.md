@@ -166,6 +166,7 @@ const localContrast = defineBlock({
 
 const image = await open('galaxy.jpg')
 const chain = image.use(localContrast, { radius: 6 }).threshold({ above: 20 }).objects()
+console.log((await chain.table()).rowCount) // 2188
 ```
 
 - `neighbours` is how far the loop reads from each pixel, from 0 to 192.
