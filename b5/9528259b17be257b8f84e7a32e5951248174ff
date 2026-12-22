@@ -1,0 +1,239 @@
+tests/analysis-builtin-dataset-operations.test.ts
+  s_2e5ebeda0985de::t_8f02524a20663e 2,5,21,28,41
+tests/analysis-builtin-result-operations.test.ts
+  s_2e5ebeda0985de::t_5439f385e78e25 2,15-16
+tests/analysis-builtins-workflow.test.ts
+  s_2e5ebeda0985de::t_67b62c934b37e6 2-3,15-16
+tests/analysis-connected-components.test.ts
+  s_2e5ebeda0985de::t_0fbf5ec4fe8337 2-7
+tests/analysis-graph.test.ts
+  s_2e5ebeda0985de::t_cbe979e16c4383 2
+tests/analysis-plane-read-capabilities.test.ts
+  s_2e5ebeda0985de::t_91969da2e92dee 4,17
+tests/analysis-project.test.ts
+  s_2e5ebeda0985de::t_828094a61efe59 3-4
+tests/analysis-raster-operations.test.ts
+  s_2e5ebeda0985de::t_7d92d47266564f 14-15
+tests/analysis-raster-validation.test.ts
+  s_2e5ebeda0985de::t_7458efa9cec449 17,30-35
+tests/analysis-roi-sampling.test.ts
+  s_2e5ebeda0985de::t_fc9fc00b0642f4 2
+tests/analysis-runtime.test.ts
+  s_2e5ebeda0985de::t_925319dd54b1b6 2,10-11
+tests/analysis-tile-identity.test.ts
+  s_2e5ebeda0985de::t_e202dfd008136a 3,17
+tests/analysis-tile-runtime.test.ts
+  s_2e5ebeda0985de::t_cb92e64f33e6db 9-15
+tests/analysis-tile-source.test.ts
+  s_2e5ebeda0985de::t_52f6db4d40b964 2-4
+tests/analysis-workspace-migrations.test.ts
+  s_2e5ebeda0985de::t_4a01f56fec11b7 2,8
+tests/benchmark-published-regression.test.ts
+  s_2e5ebeda0985de::t_990fecc40d1f07 9
+tests/benchmark-tiff.test.ts
+  s_2e5ebeda0985de::t_bb17c736efb0ee 2,5
+tests/corruption-fuzz.test.ts
+  s_2e5ebeda0985de::t_ff794113f7a527 8
+tests/dicom-codestream.test.ts
+  s_2e5ebeda0985de::t_70ae8287c15756 9
+tests/dicom-dictionary.test.ts
+  s_2e5ebeda0985de::t_077d9667ca29aa 5
+tests/dicom-parser.test.ts
+  s_2e5ebeda0985de::t_360a1923c7e664 38
+tests/evidence.test.ts
+  s_2e5ebeda0985de::t_f69d53ba8b09c6 2-3,6,10,20
+tests/exercise-corpus.test.ts
+  s_2e5ebeda0985de::t_95a08d4ed399dc 1
+tests/extensions.test.ts
+  s_2e5ebeda0985de::t_23a4313372c4ba 2
+tests/four-d-stem-analysis.test.ts
+  s_2e5ebeda0985de::t_f6a58177e80034 5-6,9,16,35-36
+tests/four-d-stem-worker-protocol.test.ts
+  s_2e5ebeda0985de::t_8e86cfd73c183f 3-4
+tests/geo-architecture.test.ts
+  s_2e5ebeda0985de::t_f5fc57d2f67ca3 32,44
+tests/geo-geozarr-conventions.test.ts
+  s_2e5ebeda0985de::t_eca2ad5e1b1fac 4-7
+tests/geo-ranges.test.ts
+  s_2e5ebeda0985de::t_2ed5d02ee3e344 1
+tests/gif.test.ts
+  s_2e5ebeda0985de::t_8792ad953dee58 2,4
+tests/hdf5-chunks.test.ts
+  s_2e5ebeda0985de::t_a2d5e9446c02e9 2,4-5,11-12,14
+tests/hdf5-dataset-metadata.test.ts
+  s_2e5ebeda0985de::t_0653c6d4f557a0 16
+tests/hdf5-dataset-storage.test.ts
+  s_2e5ebeda0985de::t_caa5d8ba6af2ca 17
+tests/hdf5-dense-group.test.ts
+  s_2e5ebeda0985de::t_ff50e062fc05a0 10,14-18
+tests/hdf5-filters.test.ts
+  s_2e5ebeda0985de::t_572b364f22495a 4-5,7-10
+tests/hdf5-legacy-group.test.ts
+  s_2e5ebeda0985de::t_f42252734398fa 2,12,16
+tests/hdf5-object-graph.test.ts
+  s_2e5ebeda0985de::t_85e0f0df518196 4
+tests/hdf5-object-header.test.ts
+  s_2e5ebeda0985de::t_70486db852cdbf 13
+tests/hdr-iso.test.ts
+  s_2e5ebeda0985de::t_5cce9b47c6b2c6 6
+tests/hdr-jpeg-output.test.ts
+  s_2e5ebeda0985de::t_67e03e472ce727 1,5,8,10,20-21
+tests/hdr-model.test.ts
+  s_2e5ebeda0985de::t_7f0ea7dbc9ccb8 8
+tests/hdr.test.ts
+  s_2e5ebeda0985de::t_3e174f198b277d 3
+tests/helpers/jpegxl-ac-entropy-floor.ts
+  s_2e5ebeda0985de::t_050d437965b479 1,7-12
+tests/helpers/jpegxl-dct16-orders.ts
+  s_2e5ebeda0985de::t_1fa8a7108662a5 2,7
+tests/helpers/jpegxl-effort9.ts
+  s_2e5ebeda0985de::t_6956f747269e04 4
+tests/helpers/jpegxl-group-contexts.ts
+  s_2e5ebeda0985de::t_8cdfe6f3b66138 2,13
+tests/helpers/released-blocks.ts
+  s_2e5ebeda0985de::t_fbb8d752744cb0 2
+tests/helpers/stripmap.ts
+  s_2e5ebeda0985de::t_4d56f0fa79b646 2
+tests/http-range-source.test.ts
+  s_2e5ebeda0985de::t_191d7d698cf901 4
+tests/jpeg-lossless-transform.test.ts
+  s_2e5ebeda0985de::t_268015c959862b 7,10
+tests/jpeg-lossless.test.ts
+  s_2e5ebeda0985de::t_483cd3cdbb6258 3
+tests/jpeg-optimize.test.ts
+  s_2e5ebeda0985de::t_59197bc001dfbe 6
+tests/jpeg-reference-parity.test.ts
+  s_2e5ebeda0985de::t_abe4c47c683d81 7,10-12
+tests/jpeg2000.test.ts
+  s_2e5ebeda0985de::t_ecf662e809c6d4 6,9
+tests/jpegxl-ac-model-reuse.test.ts
+  s_2e5ebeda0985de::t_d4f18c6f27d678 8,10
+tests/jpegxl-comparison.test.ts
+  s_2e5ebeda0985de::t_38e266509e4667 11
+tests/jpegxl-effort9.test.ts
+  s_2e5ebeda0985de::t_7d01177be3105b 2-4
+tests/jpegxl-evidence.test.ts
+  s_2e5ebeda0985de::t_fd983ef1e74989 34
+tests/jpegxl-flat-palette.test.ts
+  s_2e5ebeda0985de::t_02d491c644fb99 4,9
+tests/jpegxl-float-display.test.ts
+  s_2e5ebeda0985de::t_084268acd4e382 7
+tests/jpegxl-gap-completion.test.ts
+  s_2e5ebeda0985de::t_bfbe22e865f9e2 2,4,9,11,17
+tests/jpegxl-grayscale-exact.test.ts
+  s_2e5ebeda0985de::t_71b3e897765692 13
+tests/jpegxl-icc16.test.ts
+  s_2e5ebeda0985de::t_767ba82d39e300 8,10
+tests/jpegxl-jpeg-reconstruction.test.ts
+  s_2e5ebeda0985de::t_0f1d8fc6bded17 8,19
+tests/jpegxl-large-original-budget.test.ts
+  s_2e5ebeda0985de::t_a8bc7a72d55547 6
+tests/jpegxl-large-select.test.ts
+  s_2e5ebeda0985de::t_40a2a9d5dbfc5a 3
+tests/jpegxl-lossy-lab-output-directory.test.ts
+  s_2e5ebeda0985de::t_4bd877cc558df3 2
+tests/jpegxl-m6-cohort.test.ts
+  s_2e5ebeda0985de::t_2188dd97b43e2f 4
+tests/jpegxl-m6-report.test.ts
+  s_2e5ebeda0985de::t_7e63f6a4454788 7
+tests/jpegxl-opaque-color-tools.test.ts
+  s_2e5ebeda0985de::t_40680ccebd15fb 12
+tests/jpegxl-palette-public.test.ts
+  s_2e5ebeda0985de::t_41f40fadc9c008 3
+tests/jpegxl-remediation.test.ts
+  s_2e5ebeda0985de::t_39e45518454e80 2
+tests/kyfromabove-live.test.ts
+  s_2e5ebeda0985de::t_e92b4d587dd411 7
+tests/lossy-codec-quality.test.ts
+  s_2e5ebeda0985de::t_3d112f49505efa 4,8,14-17,20,23
+tests/mib-flagship.test.ts
+  s_2e5ebeda0985de::t_db35e96b652f7c 4,6
+tests/mrc.test.ts
+  s_2e5ebeda0985de::t_b80c79d2977a3b 2,4
+tests/ncem-emd-reader.test.ts
+  s_2e5ebeda0985de::t_b3c69ab8606392 5
+tests/ncem-emd.test.ts
+  s_2e5ebeda0985de::t_84aa2d1df8d364 6
+tests/netpbm.test.ts
+  s_2e5ebeda0985de::t_c71fc8d365ef7f 3
+tests/ome-zarr-compatibility.test.ts
+  s_2e5ebeda0985de::t_eabb95f939477b 9
+tests/pinned-download.test.ts
+  s_2e5ebeda0985de::t_78e09d97cb48fa 8
+tests/png-parallel.test.ts
+  s_2e5ebeda0985de::t_cd1659f4c6bc97 14-15
+tests/program-random.test.ts
+  s_2e5ebeda0985de::t_dbc9f4c06d280d 19
+tests/raster.test.ts
+  s_2e5ebeda0985de::t_3d905aded42091 2
+tests/scientific-analysis-results.test.ts
+  s_2e5ebeda0985de::t_0cbf85f45e2c84 2,9
+tests/scientific-aperio-reader.test.ts
+  s_2e5ebeda0985de::t_983f6465666457 9
+tests/scientific-dataset-adapters.test.ts
+  s_2e5ebeda0985de::t_6a3b0ca7aeea4b 13-17
+tests/scientific-format-readers.test.ts
+  s_2e5ebeda0985de::t_a041426abbdb0b 4,7-8,17
+tests/scientific-library.test.ts
+  s_2e5ebeda0985de::t_0756c6a731014b 6-8
+tests/scientific-minc2.test.ts
+  s_2e5ebeda0985de::t_c87e47755b0268 3
+tests/scientific-netcdf4.test.ts
+  s_2e5ebeda0985de::t_1c6e78c0f917bb 4
+tests/scientific-npy-export.test.ts
+  s_2e5ebeda0985de::t_8987287e6aae9a 10-11
+tests/scientific-reader-benchmark.test.ts
+  s_2e5ebeda0985de::t_c28a52c4dceb9b 22
+tests/scientific-reader-registry.test.ts
+  s_2e5ebeda0985de::t_6abac1e10fbc0b 22-27
+tests/scientific-region-spectrum.test.ts
+  s_2e5ebeda0985de::t_191d95adf4f18e 12-14
+tests/scientific-render.test.ts
+  s_2e5ebeda0985de::t_f8489c2ffe238d 14
+tests/scientific-sentinel1.test.ts
+  s_2e5ebeda0985de::t_775a199363c6c2 10,13,18-19
+tests/scientific-tiff-jpeg.test.ts
+  s_2e5ebeda0985de::t_c6cda66bd91183 14
+tests/scientific-tiff-reader.test.ts
+  s_2e5ebeda0985de::t_76554e73dbf997 10
+tests/scientific-volume.test.ts
+  s_2e5ebeda0985de::t_b6907d96ad383e 2,14-18
+tests/scientific-whole-slide-bridge.test.ts
+  s_2e5ebeda0985de::t_5055c0067630ca 7,10
+tests/source-identity.test.ts
+  s_2e5ebeda0985de::t_b90e74d9384fa5 7
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_f0d9c39cfd2c12 343,366-368,381-382,502
+tests/text.test.ts
+  s_2e5ebeda0985de::t_140fa29477c4d5 10
+tests/tga.test.ts
+  s_2e5ebeda0985de::t_b3a79cb654a401 3
+tests/tia-emi-reader.test.ts
+  s_2e5ebeda0985de::t_3df069755b4958 4,9,17-18
+tests/tia-ser-reader.test.ts
+  s_2e5ebeda0985de::t_6dcc40082abad8 6,9
+tests/tiff-page-recipe.test.ts
+  s_2e5ebeda0985de::t_6029b84b3b682b 7
+tests/tooldesk-workflows.test.ts
+  s_2e5ebeda0985de::t_bce8296121f090 2
+tests/transform.test.ts
+  s_2e5ebeda0985de::t_67aab705228036 3
+tests/velox-emd-spectra.test.ts
+  s_2e5ebeda0985de::t_40cbbacfdeddfc 8-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b59528259b17be257b8f84e7a32e5951248174ff",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
