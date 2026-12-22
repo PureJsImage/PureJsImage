@@ -168,7 +168,7 @@ export const netcdf4VariableLayouts = async (
       return undefined
     }
   }
-  const entries = await hdf5NumericArrays(file, 'netcdf4', options)
+  const entries = await hdf5NumericArrays(file, 'netcdf4', options, false)
   const dimensions = new Map<number, ScientificAxisDescriptor>()
   const scales = new Map<bigint, ScientificAxisDescriptor>()
   const variables = []

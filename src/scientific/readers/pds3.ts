@@ -14,6 +14,7 @@ import {
   unquotePvl,
 } from '../formats/planetary-pvl.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { storedMissing } from '../scalar-no-data.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { microscopyLimits } from './microscopy-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
@@ -249,7 +250,9 @@ export const createPds3Reader = (options: Readonly<Pds3ReaderOptions> = {}): Sci
         ],
         limits: microscopyLimits,
         metadata,
-        ...(noDataValue === undefined ? {} : { noDataValue }),
+        ...(physical
+          ? storedMissing(noDataValue)
+          : storedMissing(noDataValue, Object.values(constants), minimum, maximum)),
         ...(physical
           ? { transform: hasMask ? { scale: 1, offset: 0 } : { scale, offset: valueOffset } }
           : {}),

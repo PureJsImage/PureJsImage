@@ -11,6 +11,7 @@ import { scaleImage } from '../formats/planetary-image.ts'
 import { sameStorage } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { readRasterSample } from '../samples.ts'
+import { storedMissing } from '../scalar-no-data.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { microscopyLimits } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
@@ -138,7 +139,9 @@ export const createIsis3Reader = (options: Readonly<Isis3ReaderOptions> = {}): S
             ],
             limits: microscopyLimits,
             metadata: { isis3: { ...metadata, values: scaled ? 'physical' : 'raw' } },
-            noDataValue: scaled ? Number.NaN : nullPixel.stored,
+            ...(scaled
+              ? { noDataValue: Number.NaN }
+              : storedMissing(nullPixel.stored, classes.keys())),
             ...(scaled ? { transform: { scale: 1, offset: 0 } } : {}),
           }),
           tileWidth,

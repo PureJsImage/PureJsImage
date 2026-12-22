@@ -41,6 +41,19 @@ describe('scientific height fields', () => {
     const bytes = bcrfFixture()
     expect((await inspect(bcrfReader, 'height.bcrf', bytes)).values).toEqual([0, 1250, 0, 0, 0, 0])
   })
+  it('leaves out FRT code 1 and the OPD bad pixel after scaling', async () => {
+    const frt = frtFixture()
+    new DataView(frt.buffer).setUint16(frt.length - 12, 1, true)
+    const opd = opdFixture()
+    new DataView(opd.buffer).setFloat32(140, 2 ** 127, true)
+    for (const [bytes, name, maximum] of [
+      [frt, 'a.frt', 5],
+      [opd, 'a.opd', 2.5],
+    ] as const) {
+      const image = openImage(bytes, { name })
+      expect((await image.statistics().table()).row(0)).toMatchObject({ finiteCount: 5, maximum })
+    }
+  })
   it('applies FRT vertical scale and reverses row order', async () => {
     const bytes = frtFixture()
     expect((await inspect(frtReader, 'x.frt', bytes)).values).toEqual([0, 5, 0, 0, 0, 2.5])

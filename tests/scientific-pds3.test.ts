@@ -88,6 +88,21 @@ describe('NASA PDS3 image objects', () => {
       await read(ds, { displayAxes: ['x', 'y'], fixedIndices: [{ axisId: 'band', index: 0 }] }),
     ).toEqual([-32768, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22, 23])
   })
+  it('keeps all missing codes and the stored limits', async () => {
+    const doc = await raw.open(
+      context(
+        label.replace(
+          'END_OBJECT',
+          'NULL = -999\nVALID_MINIMUM = -80\nVALID_MAXIMUM = 200\nEND_OBJECT',
+        ),
+      ),
+    )
+    expect((await doc.openDataset('image')).descriptor).toMatchObject({
+      noDataValue: -32768,
+      otherNoDataValues: [-999],
+      validRange: [-80, 200],
+    })
+  })
   it('honors explicit byte pointers and masks before applying the declared scale and offset', async () => {
     const text = label
       .replace('", 2)', '",\n13 <BYTES>)')

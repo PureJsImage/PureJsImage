@@ -1,5 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { unsignedNumber } from '../../netcdf/samples.ts'
+import { fitsStoredSample, unsignedNumber } from '../../netcdf/samples.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { readRasterSample } from '../samples.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
@@ -45,7 +45,8 @@ export const packingFor = (attrs: Attributes, type: RasterSampleType, stored: Ra
   // Markers and range limits use the stored type, also when `_Unsigned` changes the samples.
   const samples = (key: string, expected?: number) => {
     const values = numbers(attrs, key, expected)
-    return type === stored ? values : values?.map((value) => unsignedNumber(value, type))
+    const samples = type === stored ? values : values?.map((value) => unsignedNumber(value, type))
+    return samples?.every((v) => fitsStoredSample(v, type)) ? samples : undefined
   }
   const scale = scalar(attrs, 'scale_factor')
   const offset = scalar(attrs, 'add_offset')

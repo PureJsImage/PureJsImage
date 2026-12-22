@@ -38,6 +38,19 @@ describe('NetCDF-4 CF variables', () => {
     })
     await doc.close?.()
   })
+  it.each([hdf5Reader, netcdf4Reader, createNetcdf4Reader({ coordinates: true })])(
+    'keeps limits and all stored codes in $descriptor.id',
+    async (reader) => {
+      const doc = await reader.open(context())
+      expect((await doc.openDataset('/air')).descriptor).toMatchObject({
+        noDataValue: -32768,
+        otherNoDataValues: [-999, -998],
+      })
+      for (const key of ['/quality', '/quality_bounds'])
+        expect((await doc.openDataset(key)).descriptor.validRange).toEqual([-100, 100])
+      await doc.close?.()
+    },
+  )
   it('keeps packed samples and dimension indices by default', async () => {
     expect(createNetcdf4Reader()).toBe(netcdf4Reader)
     const doc = await netcdf4Reader.open(context())

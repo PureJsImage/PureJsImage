@@ -16,6 +16,7 @@ import {
   type ScientificReaderDescriptor,
   type ScientificResource,
 } from '../reader.ts'
+import { storedMissing } from '../scalar-no-data.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
@@ -68,7 +69,9 @@ const imageDataset = (
         ...storedUnit(unit ?? undefined, physical ? 1 : scalingFactor, physical ? 0 : valueOffset),
       },
     ],
-    ...(noDataValue === undefined ? {} : { noDataValue }),
+    ...(physical
+      ? storedMissing(noDataValue)
+      : storedMissing(noDataValue, excluded, minimum, maximum)),
     ...(physical
       ? {
           transform: masked

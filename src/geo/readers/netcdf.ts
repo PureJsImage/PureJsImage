@@ -2,9 +2,9 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedFormat } from '../../errors.ts'
 import {
+  cfGridMappings as cfMappings,
   cfPixelToModel,
   cfProjection,
-  cfGridMappings as cfMappings,
   storedUnit,
 } from '../../netcdf/cf.ts'
 import {
@@ -18,7 +18,7 @@ import {
   readNetCdfVariableSection,
   readNetCdfVariableValues,
 } from '../../netcdf/classic.ts'
-import { defaultFill, unsignedNumber } from '../../netcdf/samples.ts'
+import { defaultFill, fitsStoredSample, unsignedNumber } from '../../netcdf/samples.ts'
 import type { RasterBlock } from '../../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
@@ -40,6 +40,7 @@ import {
   createScientificDatasetIdentity,
   identifyScientificDataset,
 } from '../../scientific/reader.ts'
+import { storedMissing } from '../../scientific/scalar-no-data.ts'
 import { wktAuthority } from '../../wkt.ts'
 import type {
   GeoAffineTransform,
@@ -195,7 +196,9 @@ const reinterpreted = ({ type, sampleType }: NetCdfVariable) =>
 const sampleNumbers = (variable: NetCdfVariable, name: string): readonly number[] | undefined => {
   const values = netCdfAttributeNumbers(variable.attributes, name)
   const unsigned = reinterpreted(variable)
-  return unsigned ? values?.map((value) => unsignedNumber(value, unsigned)) : values
+  const samples = unsigned ? values?.map((value) => unsignedNumber(value, unsigned)) : values
+  const type = variable.sampleType
+  return type && samples?.some((v) => !fitsStoredSample(v, type)) ? undefined : samples
 }
 
 const validRange = (variable: NetCdfVariable): readonly [number, number] | undefined => {
@@ -205,9 +208,7 @@ const validRange = (variable: NetCdfVariable): readonly [number, number] | undef
   }
   const minimum = finiteScalar(sampleNumbers(variable, 'valid_min'))
   const maximum = finiteScalar(sampleNumbers(variable, 'valid_max'))
-  return minimum === undefined || maximum === undefined
-    ? undefined
-    : Object.freeze([minimum, maximum])
+  return storedMissing(undefined, undefined, minimum, maximum).validRange
 }
 
 const noDataValue = (variable: NetCdfVariable): GeoNoDataValue | undefined => {
@@ -868,6 +869,7 @@ const createReaderDocument = async (
         if (calendar !== undefined) diagnostics.push(calendar)
       }
     }
+    const range = validRange(variable)
     const noData = noDataValue(variable)
     const unit = netCdfAttributeString(variable.attributes, 'units')
     const scale = scalarAttribute(variable.attributes, 'scale_factor')
@@ -887,7 +889,12 @@ const createReaderDocument = async (
           ...storedUnit(unit, scale, offset),
         },
       ],
-      ...(typeof noData !== 'number' ? {} : { noDataValue: noData }),
+      ...storedMissing(
+        noData === undefined ? undefined : Number(noData),
+        sampleNumbers(variable, 'missing_value'),
+        range?.[0],
+        range?.[1],
+      ),
       metadata: normalizeScientificMetadataObject({
         'purejsimage:netcdf': variableMetadata(variable),
         ...(grid ? { 'purejsimage:curvilinear': grid } : {}),
@@ -922,7 +929,6 @@ const createReaderDocument = async (
         resources: [context.primary],
       }),
     )
-    const range = validRange(variable)
     const standardName = netCdfAttributeString(variable.attributes, 'standard_name')
     const band: GeoBandDescriptor = Object.freeze({
       sourceComponentIndex: 0,

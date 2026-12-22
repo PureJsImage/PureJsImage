@@ -100,6 +100,7 @@ describe('USGS ISIS3 core images', () => {
       { id: 'band', length: 2 },
     ])
     expect(ds.descriptor.components[0]?.conversion).toEqual({ scale: 0.5, offset: -2 })
+    expect(ds.descriptor.otherNoDataValues).toEqual([-32767, -32766, -32765, -32764])
     expect(ds.descriptor.noDataValue).toBe(-32768)
     expect(doc.metadata.isis3).toMatchObject({
       tileWidth: 2,

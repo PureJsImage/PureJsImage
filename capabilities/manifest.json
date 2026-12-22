@@ -2161,7 +2161,7 @@
     },
     {
       "id": "purejsimage/frt",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FRT MicroProf",
       "packageExport": "purejsimage/scientific/readers/frt",
       "extensions": ["frt"],
@@ -2203,7 +2203,7 @@
     },
     {
       "id": "purejsimage/opd",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Wyko OPD",
       "packageExport": "purejsimage/scientific/readers/opd",
       "extensions": ["opd"],

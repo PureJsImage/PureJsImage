@@ -1,8 +1,8 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
 import {
-  cfProjection,
   cfPixelToModel,
+  cfProjection,
   cfReferenceSystem,
   gridMappingAttributes,
   storedUnit,
@@ -26,6 +26,7 @@ import {
 import { legacyNetcdf4Arrays } from '../formats/netcdf4-legacy.ts'
 import type { ScientificOpenContext } from '../reader.ts'
 import { readRasterSample } from '../samples.ts'
+import { storedMissing } from '../scalar-no-data.ts'
 
 export { probeHdf5Container } from '../formats/hdf5-reader.ts'
 
@@ -238,7 +239,7 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
         (stringValue(mappingAttrs, 'crs_wkt') ?? stringValue(mappingAttrs, 'spatial_ref'))
       const object = await file.get(path, options)
       if (object?.kind !== 'dataset') throw invalidInput('Missing NetCDF-4 variable')
-      const noData = packing?.mask.values().next().value
+      const noData = packing?.marker
       const descriptor = normalizeScientificDatasetDescriptor({
         schemaVersion: 1,
         axes: (links?.map((link) => link.axis) ?? axes).map((a) => ({ ...a, id: a.name })),
@@ -246,7 +247,7 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
           { id: 'value', kind: 'scalar', ...storedUnit(unit, packing?.scale, packing?.offset) },
         ],
         sampleType: raw.descriptor.sampleType,
-        ...(noData === undefined ? {} : { noDataValue: noData }),
+        ...storedMissing(noData, packing?.mask, packing?.lower, packing?.upper),
         metadata: raw.descriptor.metadata,
         capabilities: {
           regionReads: true,
@@ -398,7 +399,7 @@ export async function storedNetcdf4Variables(
           ...(packed && !packing ? {} : storedUnit(unit, packing?.scale, packing?.offset)),
         },
       ],
-      ...(marker === undefined ? {} : { noDataValue: marker }),
+      ...storedMissing(marker, packing?.mask, packing?.lower, packing?.upper),
       ...(spatialReference ? { spatialReference } : {}),
     })
     variables.push({
