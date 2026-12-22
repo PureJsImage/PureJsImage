@@ -73,8 +73,20 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   const named = context.images.get(String(values.on))
   if (!named) throw invalidInput(`There is no earlier image named "${String(values.on)}".`)
   const picture = under(context, objects, named)
-  if (!picture)
-    throw invalidInput('Draw on an image that covers every object and has pixels of the same size.')
+  if (!picture) {
+    if (layout.scaleX !== named.layout.scaleX || layout.scaleY !== named.layout.scaleY)
+      throw invalidInput(
+        `"${String(values.on)}" has another size than the objects. Name the step that resizes, and set "on" to that name.`,
+      )
+    if (
+      !Number.isInteger(layout.x - named.layout.x) ||
+      !Number.isInteger(layout.y - named.layout.y)
+    )
+      throw invalidInput(
+        `The pixels of "${String(values.on)}" lie between those of the objects. Set "on" to the name of the step that uses match.`,
+      )
+    throw invalidInput('Draw on an image that covers every object.')
+  }
   const { width, height, place } = image
   const { width: wanted = 1, color = '#00ff00', fill = 0 } = values
   const packed = Number.parseInt(String(color).slice(1), 16)

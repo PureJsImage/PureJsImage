@@ -11,7 +11,7 @@ import type { Input, PixelsResult } from './engine.ts'
 import type { FileRequest, WrittenFile } from './results/file.ts'
 import type { LookOptions, Picture } from './results/picture.ts'
 import type { Decoded, SourceOptions } from './source.ts'
-import { type Inputs, withSources } from './sources.ts'
+import { type FileInput, type Inputs, withSources } from './sources.ts'
 import { type Context, isExact, type Step } from './step.ts'
 import type { Table } from './table.ts'
 
@@ -113,7 +113,7 @@ function ranOut(error: unknown) {
 }
 
 /** What a run needs from an input. */
-export interface RunInput extends Pick<Input, 'resolve' | 'platform'> {
+export interface RunInput extends Pick<Input, 'resolve' | 'platform'>, Pick<FileInput, 'session'> {
   readonly select: SourceOptions
 }
 
@@ -124,14 +124,14 @@ export interface RunInput extends Pick<Input, 'resolve' | 'platform'> {
  * smaller groups run one after another.
  */
 export async function runTogether(
-  { select, resolve, platform: load }: RunInput,
+  { select, resolve, session, platform: load }: RunInput,
   requests: readonly Wanted[],
   { signal, size: fixed, dry, answered }: SessionOptions = {},
 ): Promise<{ readonly answers: PromiseSettledResult<Answer>[]; readonly cost: Cost }> {
   const lifetime = combineAbortSignals(select.signal, signal)
   const options = { ...select, ...(lifetime ? { signal: lifetime } : {}) }
   throwIfAborted(lifetime)
-  const main = { file: { resolve }, select: options }
+  const main = { file: { resolve, ...(session ? { session } : {}) }, select: options }
   return withSources(main, requests, load, async (sources, platform) => {
     try {
       const limit = sources.workingBytes

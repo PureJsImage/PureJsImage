@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/after.tif",
+    "bytes": 30100,
+    "sha256": "dcba6b391cb1144c3baaa166b8fb85a5498fa7cc53fbb5a16a56a1bcc34948f2"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5",
+    "script": "scripts/program-checks/combine.py"
+  },
+  "checks": [
+    {
+      "name": "larger-pixels",
+      "rules": "programs",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
+      "steps": [{ "match": { "with": { "open": { "file": "before", "level": 1 } } } }],
+      "expect": {
+        "width": 71,
+        "height": 56,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [null] },
+          { "at": [70, 0], "values": [null] },
+          { "at": [35, 28], "values": [10588.96875] },
+          { "at": [23, 55], "values": [17546.453125] },
+          { "at": [70, 55], "values": [10688.609375] }
+        ],
+        "parts": [
+          [104, 1063362.6364795917],
+          [117, 1718835.266268136],
+          [61, 1048162.0664409874],
+          [10, 145727.9843106247],
+          [182, 1991946.5937499998],
+          [252, 3159068.390625],
+          [252, 4092934.796875],
+          [235, 4459443.948183466],
+          [182, 2656573.774553572],
+          [252, 3888307.0625],
+          [252, 2969969.296875],
+          [238, 3974079.078125],
+          [182, 2387289.40625],
+          [252, 4190242.859375],
+          [252, 3430176.421875],
+          [238, 3053143.8125]
+        ]
+      },
+      "tolerance": { "value": 0.002, "mean": 0.00200002375478125, "share": 0 }
+    },
+    {
+      "name": "smaller-pixels",
+      "rules": "programs",
+      "open": { "level": 1 },
+      "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
+      "steps": [{ "match": { "with": { "open": { "file": "before", "level": 0 } } } }],
+      "expect": {
+        "width": 141,
+        "height": 111,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [null] },
+          { "at": [140, 0], "values": [null] },
+          { "at": [70, 55], "values": [10444.8125] },
+          { "at": [47, 110], "values": [17335.1875] },
+          { "at": [140, 110], "values": [10676.3125] }
+        ],
+        "parts": [
+          [416, 4251519.1875],
+          [470, 6867649.243269231],
+          [258, 4436045.597115384],
+          [56, 846943.2528846154],
+          [728, 7961897.625],
+          [980, 12339239.375],
+          [980, 15621797.3125],
+          [974, 18631790.191346154],
+          [728, 10560627.1875],
+          [980, 15198280.0625],
+          [980, 11559464.0625],
+          [980, 15984658.6875],
+          [702, 9364475.0],
+          [945, 15987918.75],
+          [945, 12782063.3125],
+          [945, 12109707.9375]
+        ]
+      },
+      "tolerance": { "value": 0.002, "mean": 0.0020000237376250002, "share": 0 }
+    },
+    {
+      "name": "mask-larger-pixels",
+      "rules": "programs",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
+      "steps": [
+        { "threshold": { "above": 15906.5 } },
+        { "match": { "with": { "open": { "file": "before", "level": 1 } } } }
+      ],
+      "expect": {
+        "width": 71,
+        "height": 56,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [0.0] },
+          { "at": [70, 0], "values": [0.0] },
+          { "at": [35, 28], "values": [0.0] },
+          { "at": [23, 55], "values": [1.0] },
+          { "at": [70, 55], "values": [0.0] }
+        ],
+        "parts": [
+          [252, 3.0],
+          [252, 42.0],
+          [252, 31.0],
+          [238, 2.0],
+          [252, 15.0],
+          [252, 35.0],
+          [252, 135.0],
+          [238, 173.0],
+          [252, 81.0],
+          [252, 120.0],
+          [252, 10.0],
+          [238, 134.0],
+          [252, 58.0],
+          [252, 190.0],
+          [252, 66.0],
+          [238, 31.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 1e-12, "share": 0 }
+    },
+    {
+      "name": "change-after-match",
+      "rules": "programs",
+      "open": {},
+      "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
+      "steps": [
+        { "match": { "with": { "open": { "file": "before", "level": 1 } } } },
+        {
+          "calculate": {
+            "formula": "image - before",
+            "with": { "before": { "open": { "file": "before", "level": 1 } } }
+          }
+        }
+      ],
+      "expect": {
+        "width": 71,
+        "height": 56,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [null] },
+          { "at": [70, 0], "values": [null] },
+          { "at": [35, 28], "values": [-6082.03125] },
+          { "at": [23, 55], "values": [-6549.546875] },
+          { "at": [70, 55], "values": [-10588.390625] }
+        ],
+        "parts": [
+          [62, -286934.859375],
+          [39, -67101.140625],
+          [0, 0.0],
+          [0, 0.0],
+          [182, -420162.40625],
+          [252, -906711.609375],
+          [234, -500757.34375],
+          [169, -159722.5625],
+          [182, -234497.22544642858],
+          [252, -983487.9375],
+          [252, -1643855.703125],
+          [238, -770321.921875],
+          [182, -442720.59375000006],
+          [252, -1183785.140625],
+          [252, -1654184.578125],
+          [238, -1933664.1875]
+        ]
+      },
+      "tolerance": { "value": 0.002, "mean": 0.0020000158200625, "share": 0 }
+    }
+  ]
+}

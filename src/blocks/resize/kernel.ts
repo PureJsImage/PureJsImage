@@ -30,6 +30,7 @@ import {
   stepKey,
   under,
   wholeArea,
+  withoutObjects,
 } from '../step.ts'
 import { averageColors, averageValues, cellEdges, middles, pickMiddles } from './average.ts'
 
@@ -331,7 +332,8 @@ function shrink(input: Step, values: OperationJsonObject, context: Context): Ste
     stepX: place.stepX * across.step,
     stepY: place.stepY * down.step,
   }
-  const { smaller, table: _table, objects: _objects, ranges, ...rest } = input
+  const { smaller } = input
+  const { ranges, ...rest } = withoutObjects(input)
   const result = {
     ...rest,
     layout: newLayout,

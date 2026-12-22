@@ -98,6 +98,8 @@ export interface InspectedDataset {
   readonly frames?: number
   readonly channels?: number
   readonly regionReads?: boolean
+  /** TIFF Orientation tag. The width, height, axes and pixels are already those of the turned picture. */
+  readonly orientation?: number
   readonly noData?: number | string | readonly (number | string)[]
   readonly spatialReference?: {
     readonly kind: string
