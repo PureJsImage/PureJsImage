@@ -17,6 +17,7 @@ import type { ImageSource } from '../source.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
 import { imageCodec } from './image-codec.ts'
 import { bestReader, image, openedArrays, openGeo, tiffPicture } from './open-with.ts'
+import type { Pictures } from './pictures.ts'
 import { strayFile } from './stray.ts'
 import type { InspectedDataset, Inspection, InspectionLimits } from './types.ts'
 
@@ -25,6 +26,12 @@ export interface PhotoMetadata extends ImageMetadata {
   readonly decodedBytes?: number
   readonly decoderBytes?: number
   readonly unsupportedPreview?: string
+  /** What the caller must know about a file that opened. */
+  readonly note?: string
+  /** What the pixels leave out, as one sentence. */
+  readonly notDrawn?: () => Promise<string | undefined>
+  /** Set when the file holds more pictures, such as layers. */
+  readonly pictures?: Pictures
 }
 
 export interface Photo {

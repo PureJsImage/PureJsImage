@@ -1,0 +1,358 @@
+import type { AbortOptions } from '../abort.ts'
+import { type DecoderOptions, type ImageCodec, type ImageDecoder, sourceFacts } from '../codec.ts'
+import { invalidInput } from '../errors.ts'
+import type { PhotoMetadata } from '../inspect/discover.ts'
+import type { Pictures } from '../inspect/pictures.ts'
+import type { InspectedLayer, InspectedLayers } from '../inspect/types.ts'
+import { type ImageLimits, validateImageDimensions } from '../limits.ts'
+import type { ImageSource } from '../source.ts'
+import { hasMergedAlpha, maximize, mergedIssue, type PsdOpened, psdCodec } from './psd.ts'
+import { colorChannels, type PsdFile, resource, uint32 } from './psd-file.ts'
+import { type PsdLayer, readLayers } from './psd-layers.ts'
+import { createPictureDecoder, type PsdPicture } from './psd-pixels.ts'
+import { layerPlane, mergedPlanes, type Plane } from './psd-planes.ts'
+
+/** Decode the merged picture. */
+export async function createMergedDecoder(
+  source: ImageSource,
+  { file, start }: PsdOpened,
+  options: Readonly<DecoderOptions>,
+): Promise<ImageDecoder> {
+  const { mode, width, height } = file
+  const colors = colorChannels[mode]
+  const transparent = hasMergedAlpha(file, start)
+  const wanted = Array.from({ length: colors + Number(transparent) }, (_, channel) => channel)
+  const planes = await mergedPlanes(source, file, wanted, options)
+  const alpha = transparent ? planes[colors] : undefined
+  const color = planes.slice(0, colors)
+  const picture = { width, height, mode, color, onWhite: true, ...(alpha ? { alpha } : {}) }
+  return createPictureDecoder(source, file, picture, options)
+}
+
+const hasPixels = ({ mode }: PsdFile, { kind, width, height, channels }: PsdLayer): boolean =>
+  kind !== 'group' &&
+  width > 0 &&
+  height > 0 &&
+  colorChannels[mode] > 0 &&
+  Array.from({ length: colorChannels[mode] }, (_, id) => id).every((id) =>
+    channels.some((channel) => channel.id === id && channel.length > 2),
+  )
+
+async function createLayerDecoder(
+  source: ImageSource,
+  file: PsdFile,
+  layer: PsdLayer,
+  limits: ImageLimits,
+  options: Readonly<DecoderOptions>,
+): Promise<ImageDecoder> {
+  const { width, height, mask, maskDisabled, channels } = layer
+  const { depth, big, mode } = file
+  validateImageDimensions(width, height, 1, limits)
+  const open = async (id: number, size: { width: number; height: number }) => {
+    const channel = channels.find((item) => item.id === id)
+    return channel ? layerPlane(source, channel, { ...size, depth }, big) : undefined
+  }
+  const color: Plane[] = []
+  for (let id = 0; id < colorChannels[mode]; id++) {
+    const plane = await open(id, layer)
+    if (plane) color.push(plane)
+  }
+  const alpha = await open(-1, layer)
+  const picture: PsdPicture = {
+    width,
+    height,
+    mode,
+    color,
+    onWhite: false,
+    ...(alpha ? { alpha } : {}),
+    ...(mask && !maskDisabled
+      ? { mask: { settings: mask, origin: layer, ...(await maskPlane(file, layer, open)) } }
+      : {}),
+  }
+  return createPictureDecoder(source, file, picture, options)
+}
+
+async function maskPlane(
+  { width, height }: PsdFile,
+  { mask, index }: PsdLayer,
+  open: (id: number, size: { width: number; height: number }) => Promise<Plane | undefined>,
+): Promise<{ plane?: Plane }> {
+  if (!mask || !mask.place.width || !mask.place.height) return {}
+  // A mask can reach over the canvas, but not by any size that a file claims.
+  if (mask.place.width > 4 * width + 65_536 || mask.place.height > 4 * height + 65_536)
+    throw invalidInput(`The mask of layer ${index} in this PSD has an impossible size`)
+  const plane = await open(-2, mask.place)
+  return plane ? { plane } : {}
+}
+
+/** A picture of its own inside of the file, with the codec that opens it. */
+const pictureCodec = (
+  metadata: PhotoMetadata,
+  createDecoder: NonNullable<ImageCodec['createDecoder']>,
+): ImageCodec => ({
+  ...psdCodec,
+  metadata: async () => metadata,
+  createDecoder,
+  [sourceFacts]: { picture: async () => metadata },
+})
+
+const blendNames: Readonly<Record<string, string>> = {
+  norm: 'normal',
+  pass: 'pass-through',
+  diss: 'dissolve',
+  dark: 'darken',
+  'mul ': 'multiply',
+  idiv: 'color-burn',
+  lbrn: 'linear-burn',
+  dkCl: 'darker-color',
+  lite: 'lighten',
+  scrn: 'screen',
+  'div ': 'color-dodge',
+  lddg: 'linear-dodge',
+  lgCl: 'lighter-color',
+  over: 'overlay',
+  sLit: 'soft-light',
+  hLit: 'hard-light',
+  vLit: 'vivid-light',
+  lLit: 'linear-light',
+  pLit: 'pin-light',
+  hMix: 'hard-mix',
+  diff: 'difference',
+  smud: 'exclusion',
+  fsub: 'subtract',
+  fdiv: 'divide',
+  'hue ': 'hue',
+  'sat ': 'saturation',
+  colr: 'color',
+  'lum ': 'luminosity',
+}
+
+const blendName = ({ blend }: PsdLayer): string =>
+  Object.hasOwn(blendNames, blend) ? (blendNames[blend] ?? blend) : 'unknown'
+
+/** Text of the file without marks that change how other text is shown. */
+function clean(value: string, length: number): string {
+  const text = value
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/gu, ' ')
+    .replace(/\p{Cs}/gu, '\ufffd')
+    .trim()
+  const letters = Array.from(text.slice(0, 2 * length + 2))
+  return letters.length > length ? `${letters.slice(0, length - 1).join('')}…` : letters.join('')
+}
+
+const share = (value: number): number => Math.round((value / 255) * 100) / 100
+
+/** Layers in one page of the list. The others are not described, so a long list costs little. */
+const pageSize = 40
+const nameLength = 100
+const maximumGroups = 10
+
+function groupsOf(layer: PsdLayer): string[] {
+  const names: string[] = []
+  for (let group = layer.group; group && names.length < maximumGroups; group = group.group)
+    names.unshift(clean(group.name, nameLength))
+  return names
+}
+
+async function describeLayer(
+  source: ImageSource,
+  layer: PsdLayer,
+  dataset: number | undefined,
+): Promise<InspectedLayer> {
+  const { index, kind, adjustment, left, top, width, height, fill, mask, maskDisabled } = layer
+  const { layerEffects, layerText } = await import('./psd-descriptor.ts')
+  const words = layer.text && (await layerText(source, layer.text))
+  const effects = layer.effects ? await layerEffects(source, layer.effects) : []
+  const groups = groupsOf(layer)
+  return {
+    index,
+    ...(dataset === undefined ? {} : { dataset }),
+    name: clean(layer.name, nameLength),
+    kind,
+    ...(adjustment ? { adjustment } : {}),
+    ...(words ? { text: clean(words, 500) } : {}),
+    ...(groups.length ? { groups } : {}),
+    visible: layer.visible && layer.shown,
+    ...(width && height ? { x: left, y: top, width, height } : {}),
+    opacity: share(layer.opacity),
+    ...(fill === 255 ? {} : { fillOpacity: share(fill) }),
+    blend: blendName(layer),
+    ...(layer.clipped ? { clipped: true } : {}),
+    ...(mask ? { mask: maskDisabled ? 'off' : 'on' } : {}),
+    ...(effects.length ? { effects } : {}),
+  }
+}
+
+/** What a layer looks like only together with the others. */
+async function notDrawn(source: ImageSource, layer: PsdLayer): Promise<string | undefined> {
+  const { mask, maskDisabled } = layer
+  const { layerEffects } = await import('./psd-descriptor.ts')
+  const effects = layer.effects ? await layerEffects(source, layer.effects) : []
+  const parts = [
+    ...(layer.opacity < 255 ? [`the opacity of ${Math.round(layer.opacity / 2.55)}%`] : []),
+    ...(layer.fill < 255 ? [`the fill opacity of ${Math.round(layer.fill / 2.55)}%`] : []),
+    ...(layer.blend === 'norm' ? [] : [`the blend mode ${blendName(layer)}`]),
+    ...(layer.clipped ? ['the clipping to the layer below'] : []),
+    ...(mask && !maskDisabled && mask.feather > 0 ? ['the soft edge of the mask'] : []),
+    ...effects.map((effect) => `the effect ${effect}`),
+  ]
+  if (!parts.length) return undefined
+  return `This layer is drawn alone. Not applied: ${parts.join(', ')}.`
+}
+
+function layerPicture(
+  source: ImageSource,
+  { file, metadata }: PsdOpened,
+  layer: PsdLayer,
+): ReturnType<Pictures['open']> {
+  const { width, height, mask, maskDisabled, channels } = layer
+  const hasAlpha = channels.some(({ id }) => id === -1) || (!!mask && !maskDisabled)
+  const facts: PhotoMetadata = {
+    ...metadata,
+    width,
+    height,
+    hasAlpha,
+    channels: hasAlpha ? 4 : metadata.colorSpace === 'gray' ? 1 : 3,
+    notDrawn: () => notDrawn(source, layer),
+  }
+  const codec = pictureCodec(facts, (source, limits, options = {}) =>
+    createLayerDecoder(source, file, layer, limits, options),
+  )
+  return { source, codec, metadata: facts }
+}
+
+/** A channel without a color of its own, as gray. */
+function channelPicture(
+  source: ImageSource,
+  { file, metadata }: PsdOpened,
+  channel: number,
+): ReturnType<Pictures['open']> {
+  const { width, height } = file
+  const facts: PhotoMetadata = { ...metadata, colorSpace: 'gray', components: 1, channels: 1 }
+  const codec = pictureCodec(facts, async (source, _limits, options = {}) => {
+    const color = await mergedPlanes(source, file, [channel], options)
+    const picture = { width, height, mode: 'channel' as const, color, onWhite: false }
+    return createPictureDecoder(source, file, picture, options)
+  })
+  return { source, codec, metadata: facts }
+}
+
+/** The bytes of a JPEG inside of the file. */
+const part = (source: ImageSource, offset: number, size: number): ImageSource => ({
+  size,
+  read: (at, length, options) => source.read(offset + at, Math.min(length, size - at), options),
+})
+
+/** The small picture for file lists. It shows the whole drawing even when nothing else does. */
+async function thumbnail(
+  source: ImageSource,
+  file: PsdFile,
+  limits: ImageLimits,
+  options: AbortOptions,
+): Promise<ReturnType<Pictures['open']> | undefined> {
+  const span = file.resources.get(resource.thumbnail)
+  if (!span || span.length <= 28) return undefined
+  const head = await source.read(span.offset, 28, options)
+  if (uint32(head, 0) !== 1) return undefined
+  const { jpegCodec } = await import('../codec-entries/jpeg.ts')
+  const jpeg = part(source, span.offset + 28, span.length - 28)
+  try {
+    return {
+      source: jpeg,
+      codec: jpegCodec,
+      metadata: await jpegCodec.metadata(jpeg, limits, options),
+      role: 'thumbnail',
+    }
+  } catch {
+    options.signal?.throwIfAborted()
+    return undefined
+  }
+}
+
+const listed = (first: number, last: number) =>
+  first === last ? `"dataset" ${first}` : `"dataset" ${first} to ${last}`
+
+/** Every picture of the file: the merged one, its thumbnail when that one is missing, the layers. */
+export async function listPictures(
+  source: ImageSource,
+  opened: PsdOpened,
+  limits: ImageLimits,
+  options: Readonly<AbortOptions>,
+): Promise<PhotoMetadata> {
+  const { file, start, metadata } = opened
+  const issue = mergedIssue(opened)
+  if (file.mode === 'multichannel') {
+    const pictures: Pictures = {
+      count: file.channels + 1,
+      open: (dataset) => channelPicture(source, opened, dataset - 1),
+    }
+    const unsupportedPreview = `${issue} Open each channel as a gray picture with ${listed(1, file.channels)}.`
+    return { ...metadata, unsupportedPreview, pictures }
+  }
+  const small = issue ? await thumbnail(source, file, limits, options) : undefined
+  const layers = await readLayers(source, file, start, options)
+  const drawn = layers.filter((layer) => hasPixels(file, layer))
+  const first = small ? 2 : 1
+  const last = first + drawn.length - 1
+  const numbers = new Map(drawn.map((layer, i) => [layer, first + i]))
+  const listLayers = async (dataset: number): Promise<InspectedLayers> => {
+    // A page starts with the layers above the last one of the page before.
+    const from = dataset > first ? (drawn[dataset - first - 1]?.index ?? -1) + 1 : 0
+    const page = layers.slice(from, from + pageSize)
+    const items: InspectedLayer[] = []
+    for (const layer of page) items.push(await describeLayer(source, layer, numbers.get(layer)))
+    const next = drawn.find(({ index }) => index >= from + page.length)
+    const nextDataset = next && numbers.get(next)
+    return {
+      count: layers.length,
+      items,
+      ...(nextDataset && nextDataset > dataset ? { nextDataset } : {}),
+    }
+  }
+  const pictures: Pictures = {
+    count: last + 1,
+    open(dataset) {
+      const layer = drawn[dataset - first]
+      if (small && dataset === 1) return small
+      if (!layer) throw invalidInput('This PSD has no such picture')
+      return layerPicture(source, opened, layer)
+    },
+    ...(layers.length ? { layers: listLayers } : {}),
+  }
+  const extra = file.channels - colorChannels[file.mode] - Number(hasMergedAlpha(file, start))
+  const notes = [
+    ...(drawn.length
+      ? [
+          drawn.length === 1
+            ? `The only layer with pixels is ${listed(first, last)}.`
+            : `The layers with pixels are ${listed(first, last)}, from the bottom up.`,
+        ]
+      : []),
+    ...(file.mode === 'duotone'
+      ? ['The inks of this duotone are not applied. It is shown in gray.']
+      : []),
+    ...(file.depth === 32 ? ['Values brighter than white are cut off when it is shown.'] : []),
+    ...(extra > 0
+      ? [
+          `The file has ${extra} more channel${extra === 1 ? '' : 's'}, such as a saved selection or a spot color. ${extra === 1 ? 'It is' : 'They are'} not drawn.`,
+        ]
+      : []),
+  ]
+  const offers = [
+    ...(small
+      ? [
+          `"dataset" 1 is a small preview of the whole drawing, ${small.metadata.width} x ${small.metadata.height} pixels.`,
+        ]
+      : []),
+    ...notes,
+  ]
+  return {
+    ...metadata,
+    ...(last ? { pictures } : layers.length ? { pictures: { ...pictures, count: 1 } } : {}),
+    ...(issue
+      ? { unsupportedPreview: [issue, ...offers, maximize].join(' ') }
+      : notes.length
+        ? { note: notes.join(' ') }
+        : {}),
+  }
+}

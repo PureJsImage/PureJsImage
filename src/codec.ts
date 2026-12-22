@@ -27,6 +27,7 @@ export type BuiltInFormat =
   | 'jp2'
   | 'netpbm'
   | 'png'
+  | 'psd'
   | 'qoi'
   | 'tga'
   | 'tiff'

@@ -10,6 +10,7 @@ type RegisteredFormat =
   | 'jpegxl'
   | 'netpbm'
   | 'png'
+  | 'psd'
   | 'qoi'
   | 'tga'
   | 'tiff'
@@ -47,6 +48,8 @@ const magicFormats: readonly SignatureEntry[] = [
     ],
   ],
   ['QOI', 'qoi', [[0x71, 0x6f, 0x69, 0x66]]],
+  ['PSD', 'psd', [[56, 66, 80, 83, 0, 1]]],
+  ['PSB', 'psd', [[56, 66, 80, 83, 0, 2]]],
   [
     'Netpbm',
     'netpbm',

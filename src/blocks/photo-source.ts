@@ -192,7 +192,7 @@ export async function photoSource(
   const place = pixelPlace(file, width, height)
   const read = sourceStep(
     {
-      key: keyOf(JSON.stringify(['photo', select.frame ?? 0])),
+      key: keyOf(JSON.stringify(['photo', select.frame ?? 0, select.dataset ?? 0])),
       inside,
       width: decoder.width,
       height: decoder.height,

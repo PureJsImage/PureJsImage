@@ -24,6 +24,7 @@ import { discover } from './discover.ts'
 import { checkedRegion, fixedPhotoAxes, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
+import { pictureAt } from './pictures.ts'
 import {
   choose,
   fixedChoices,
@@ -183,8 +184,8 @@ async function ordinary(
   options: PreviewOptions,
   bounds: Bounds,
 ) {
-  const { opened } = session
-  if (opened.kind !== 'image') throw invalidInput('Expected a still image')
+  if (session.opened.kind !== 'image') throw invalidInput('Expected a still image')
+  const opened = pictureAt(session.opened, options.dataset)
   if (opened.native && (options.range || options.palette)) {
     return {
       reader: opened.native.reader,
@@ -228,7 +229,7 @@ async function ordinary(
     throw invalidInput('Crop is outside the displayed image')
   if (options.region) image = image.crop(stored(region))
   const selection: Selection = {
-    dataset: 0,
+    dataset: options.dataset ?? 0,
     level: 0,
     axes: ['x', 'y'],
     region,
@@ -561,7 +562,7 @@ export async function previewIn(
   const library = await previewLibrary(
     platform,
     options.format ?? 'png',
-    opened.kind === 'image' ? opened.codec : undefined,
+    opened.kind === 'image' ? pictureAt(opened, options.dataset).codec : undefined,
   )
   const result =
     opened.kind === 'image'

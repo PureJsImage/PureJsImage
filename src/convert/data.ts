@@ -179,9 +179,8 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const { select, all } = planeChoice(open)
   const photo = usesCodec(session, select)
   if (photo) {
-    if (dataset)
-      throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
-    const { codec, source, metadata } = photo
+    const { codec, source, metadata, native } = photo
+    const missing = await metadata.notDrawn?.()
     const limits = imageLimits(inspection.limits, codec.format)
     const page =
       frame && codec.format === 'tiff'
@@ -190,7 +189,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     const { orientation } = page
     const { width, height } = photoGeometry(page)
     // The pages of a TIFF are planes of its reader, which counts them.
-    const frames = opened.kind === 'image' && !opened.native ? (metadata.frames ?? 1) : 1
+    const frames = native ? 1 : (metadata.frames ?? 1)
     const gray = isGray(metadata) || component !== undefined
     return {
       open,
@@ -200,6 +199,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         ...(orientation !== undefined && orientation > 1 ? [turnedChange(orientation)] : []),
         ...(frames > 1 ? [framesChange(frames, frame ?? 0)] : []),
         ...extraPictures(metadata),
+        ...(missing ? [change('PARTS_NOT_DRAWN', missing)] : []),
         ...metadataChanges(await heldMetadata(codec, source, limits, frame ?? 0, signal)),
       ],
       from: formatName(metadata.format),

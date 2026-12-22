@@ -30,6 +30,8 @@ export async function imageCodec(format: string): Promise<ImageCodec | undefined
       return (await import('../codec-entries/netpbm.ts')).netpbmCodec
     case 'tga':
       return (await import('../codec-entries/tga.ts')).tgaCodec
+    case 'psd':
+      return (await import('../codec-entries/psd.ts')).psdCodec
     case 'qoi':
       return (await import('../codec-entries/qoi.ts')).qoiCodec
     default:

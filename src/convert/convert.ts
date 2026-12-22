@@ -116,10 +116,12 @@ const pictureOnly = [
   'netpbm',
   'tga',
   'qoi',
+  'psd',
 ]
 
 /** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
-const holdsValues = (metadata: PhotoMetadata) => isGray(metadata) && (metadata.bitDepth ?? 8) > 8
+const holdsValues = (metadata: PhotoMetadata) =>
+  isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && metadata.format !== 'psd'
 
 async function pictureMetadata(
   codec: ImageCodec,
