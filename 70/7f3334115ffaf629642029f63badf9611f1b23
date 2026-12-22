@@ -1,0 +1,83 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_7964e8097f2b30 49
+src/geo/readers/byn.ts
+  s_2e5ebeda0985de::t_758660db428c52 1,51-53
+src/geo/readers/iris.ts
+  s_2e5ebeda0985de::t_599d623cd22d63 2,62
+src/geo/readers/lan.ts
+  s_2e5ebeda0985de::t_bc8aa06b83a397 2,38-40
+src/geo/readers/lcp.ts
+  s_2e5ebeda0985de::t_b07cf5d1d27f24 1,66-68
+src/geo/readers/leveller.ts
+  s_2e5ebeda0985de::t_2badad9cbdd14b 1,26
+src/geo/readers/nitf-header.ts
+  s_2e5ebeda0985de::t_7b11120e2f006f 1,202
+src/geo/readers/ntv2.ts
+  s_2e5ebeda0985de::t_98f55ef52bf4aa 1,80,83-85
+src/geo/readers/nwt-grd.ts
+  s_2e5ebeda0985de::t_3a8d95560edfa0 2,151
+src/geo/readers/pcraster.ts
+  s_2e5ebeda0985de::t_372d90436f9f67 1,65
+src/geo/readers/surfer.ts
+  s_2e5ebeda0985de::t_0f143bd68cdc0d 81-85
+src/geo/readers/terragen.ts
+  s_2e5ebeda0985de::t_17313b302dc60b 1,26
+src/scientific/readers/blockfile.ts
+  s_2e5ebeda0985de::t_1717f33d096b7b 3,116
+src/scientific/readers/fit2d-mask.ts
+  s_2e5ebeda0985de::t_4cab8f41823102 1,13
+src/scientific/readers/frt.ts
+  s_2e5ebeda0985de::t_09b352d7a256fd 1,17
+src/scientific/readers/hamamatsu-img.ts
+  s_2e5ebeda0985de::t_2fc612ef127a1b 1,22
+src/scientific/readers/mib.ts
+  s_2e5ebeda0985de::t_23e4dfb5bfab2e 2,393
+src/scientific/readers/nifti.ts
+  s_2e5ebeda0985de::t_b366255902e2f0 2,222
+src/scientific/readers/semper.ts
+  s_2e5ebeda0985de::t_199607399ba5e9 1,41
+src/scientific/readers/sfrm.ts
+  s_2e5ebeda0985de::t_6cbac9ed7ea575 109
+src/scientific/readers/vicar.ts
+  s_2e5ebeda0985de::t_c3dfeca062d4cc 2,36-37
+tests/geo-iris.test.ts
+  s_2e5ebeda0985de::t_bb0939b6d1eeac 140-142
+tests/geo-lan.test.ts
+  s_2e5ebeda0985de::t_254f8be65a6537 191-193
+tests/geo-lcp.test.ts
+  s_2e5ebeda0985de::t_29d13401cb7d7c 156-158
+tests/geo-nitf.test.ts
+  s_2e5ebeda0985de::t_640f8e61e69e71 103,283
+tests/geo-nwt-grd.test.ts
+  s_2e5ebeda0985de::t_a6340b19649d2c 170-175
+tests/geo-pcraster.test.ts
+  s_2e5ebeda0985de::t_0343b85822dd80 152-155,157
+tests/geo-terrain-grids.test.ts
+  s_2e5ebeda0985de::t_b4e6d0482ce737 174
+tests/scientific-height-fields.test.ts
+  s_2e5ebeda0985de::t_8d61ac57054b85 47
+tests/scientific-instrument-arrays.test.ts
+  s_2e5ebeda0985de::t_7e4aa106ae69c7 127-129
+tests/scientific-interchange-formats.test.ts
+  s_2e5ebeda0985de::t_a10c3f8140ba62 886
+tests/scientific-sfrm.test.ts
+  s_2e5ebeda0985de::t_08f1220ab0b6e3 152-154
+tests/scientific-vicar.test.ts
+  s_2e5ebeda0985de::t_36166c93ecb307 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "707f3334115ffaf629642029f63badf9611f1b23",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
