@@ -10,9 +10,10 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
-import numpy as np, PIL, scipy
+import numpy as np, PIL, scipy, skimage
 from PIL import Image
 from scipy.ndimage import map_coordinates
+from skimage.filters import gaussian, unsharp_mask
 
 from make import OUT, ROOT, Plane, bands, pixels, raster, table
 
@@ -44,6 +45,15 @@ def slant(a, degrees):
     have = np.isfinite(a); share = mix(have)
     return np.where(mix(have, 0) > 0, mix(np.where(have, a, 0)) / np.where(share > 0, share, 1), np.nan)
 
+def sharpen(a, sigma, amount):
+    """unsharp_mask mirrors the image outside, so repeat the edge first. With gaps, do its steps with the samples present."""
+    n = int(4 * sigma + .5) + 1; pad = lambda v: np.pad(v, n, mode='edge')
+    if a.ndim == 3:
+        one = lambda c: unsharp_mask(pad(c / 65535), radius=sigma, amount=amount)[n:-n, n:-n]
+        return np.floor(np.stack([one(a[..., i]) for i in range(3)], 2) * 65535 + .5)
+    have = np.isfinite(a); smooth = lambda v: gaussian(v, sigma, mode='nearest', truncate=4, preserve_range=True)
+    return np.where(have, a + amount * (a - smooth(np.where(have, a, 0)) / np.maximum(smooth(have * 1.), 1e-300)), np.nan)
+
 
 # A name, the file, what is opened, the steps, the answer, and how far one number may be off.
 
@@ -61,6 +71,11 @@ CHECKS = {
         ('holes-30', HOLES, {}, [{'rotate': {'degrees': 30}}], lambda a: slant(a, 30), 1e-3),
         ('colors-slightly', DEEP, {}, [{'rotate': {'degrees': -2.5}}], lambda a: slant(a, -2.5), 1),
     ],
+    'sharpen': [
+        ('holes', HOLES, {}, [{'sharpen': {'sigma': 1.5, 'amount': 2}}], lambda a: sharpen(a, 1.5, 2), 1e-3),
+        ('colors', DEEP, {}, [{'sharpen': {}}], lambda a: sharpen(a, 1, 1), 1),
+        ('spots-level-1', SPOTS, {'level': 1}, [{'sharpen': {'sigma': 6, 'amount': 0.5}}], lambda a: sharpen(a, 3, .5), 1e-2),
+    ],
 }
 
 
@@ -76,7 +91,7 @@ def main():
                 made = answer(a)
                 expect = made if isinstance(made, dict) else pixels(made)
                 out.append({'name': title, 'rules': 'programs', 'open': open_, 'steps': steps, 'expect': expect, 'tolerance': {'value': near, 'mean': near, 'share': 0}})
-            by = {'reader': reader, 'steps': f'Pillow {PIL.__version__}, NumPy {np.__version__}, SciPy {scipy.__version__}', 'script': 'scripts/program-checks/figures.py'}
+            by = {'reader': reader, 'steps': f'Pillow {PIL.__version__}, NumPy {np.__version__}, SciPy {scipy.__version__}, scikit-image {skimage.__version__}', 'script': 'scripts/program-checks/figures.py'}
             text = json.dumps({'schemaVersion': 1, 'input': {'path': path, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}, 'answeredBy': by, 'checks': out}, allow_nan=False)
             name = f'{block}-{Path(path).stem}.check.json'
             (OUT / name).write_text(text + '\n'); print(name, len(out), 'checks')

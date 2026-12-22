@@ -1,9 +1,10 @@
-import { arrays, blankTile } from '../../engine/tile.ts'
+import { blankTile } from '../../engine/tile.ts'
 import type { Area, EngineImage, SampleType, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { normalizedRotation, rotationDimensions } from '../../pipeline.ts'
 import { lengthUnit } from '../../writers/units.ts'
+import { opaque } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
 import { northFirst, readDown, turned, withEarlier, withoutTiles } from '../shared/turn.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
@@ -13,7 +14,6 @@ import {
   type Layout,
   ownImage,
   pictureLayout,
-  type Range,
   type Step,
   stepKey,
   wholeArea,
@@ -142,7 +142,7 @@ function mixColors(
   angle: Angle,
   input: Tile,
   components: readonly Component[],
-  opaque: number,
+  full: number,
   buffers: readonly ReturnType<typeof scratch>[],
   output: Tile,
 ) {
@@ -180,7 +180,7 @@ function mixColors(
         const weight =
           (tap & 1 ? shareX : 1 - shareX) *
           (tap < 2 ? 1 - shareY : shareY) *
-          (alphas ? (alphas[at] ?? 0) / opaque : 1)
+          (alphas ? (alphas[at] ?? 0) / full : 1)
         alpha += weight
         for (let c = 0; c < 3; c++) sums[c] = (sums[c] ?? 0) + (planes[c]?.[at] ?? 0) * weight
       }
@@ -189,7 +189,7 @@ function mixColors(
         const value = (sums[c] ?? 0) / alpha
         data[i + c] = whole ? Math.round(value) : value
       }
-      data[i + 3] = whole ? Math.round(alpha * opaque) : alpha * opaque
+      data[i + 3] = whole ? Math.round(alpha * full) : alpha * full
     }
   }
 }
@@ -244,11 +244,8 @@ function slanted(context: Context, input: Step, key: string, degrees: number): S
   const marks = kind === 'mask' || kind === 'labels'
   const color = kind === 'color'
   const alpha: Component = components[3] ?? { id: 'alpha', kind: 'alpha', missing: [] }
-  const opaque =
-    ranges?.[3]?.[1] ??
-    (image.type.startsWith('float') ? 1 : 2 ** (8 * arrays[image.type].BYTES_PER_ELEMENT) - 1)
+  const full = ranges?.[3] ?? opaque(image.type)
   const plain = components.map((component) => ({ ...component, missing: [] }))
-  const full: Range = [0, opaque]
   const [red, green, blue] = ranges ?? []
   const space = turnedSpace(image, degrees)
   const buffers = components.map(() => scratch())
@@ -286,7 +283,7 @@ function slanted(context: Context, input: Step, key: string, degrees: number): S
         const output = blankTile({ type, channels }, area)
         if (!tile) throw invalidInput('There are no pixels to turn')
         if (marks) pickNearest(angle, tile, output)
-        else if (color) mixColors(angle, tile, components, opaque, buffers, output)
+        else if (color) mixColors(angle, tile, components, full[1], buffers, output)
         else
           for (const [channel, { missing }] of components.entries())
             mixValues(angle, tile, { channel, missing }, buffer, output)

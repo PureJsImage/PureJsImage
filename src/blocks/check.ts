@@ -34,6 +34,7 @@ import { project } from './project/block.ts'
 import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
 import { rotate } from './rotate/block.ts'
+import { sharpen } from './sharpen/block.ts'
 import { split } from './split/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
@@ -50,6 +51,7 @@ export const builtIn = {
   gray,
   blur,
   median,
+  sharpen,
   subtractBackground,
   calculate,
   match,

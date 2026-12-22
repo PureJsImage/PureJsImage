@@ -1,5 +1,8 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { jpegCodec } from '../src/codec-entries/jpeg.ts'
+import { pngCodec } from '../src/codec-entries/png.ts'
+import { createImageLibrary } from '../src/index.ts'
 import { drawing, npy, pixels, run, table, textOf } from './support/blocks-run.ts'
 
 // `program-checks.test.ts` compares the numbers of these blocks with other software.
@@ -92,5 +95,33 @@ describe('rotate', () => {
     const file = join(import.meta.dirname, '../docs-astro/public/demo-data/old-faithful.jpg')
     const { cost } = await run(file, [rotate(180)], 'pixels', { select: {}, options: { size: 97 } })
     expect(cost.decoded?.starts).toBe(1)
+  })
+})
+
+describe('sharpen', () => {
+  it('gives the pixels of the photo pipeline, one level apart at most', async () => {
+    const file = join(import.meta.dirname, '../docs-astro/public/demo-data/old-faithful.jpg')
+    const region = { x: 600, y: 500, width: 90, height: 70 }
+    const library = createImageLibrary([jpegCodec])
+    const photo = await library.open(file)
+    const { data } = await photo.sharpen({ sigma: 1.5, amount: 2 }).crop(region).toRaw()
+    const steps = [{ sharpen: { sigma: 1.5, amount: 2 } }, { region }]
+    const made = await pixels(file, steps, { select: {} })
+    const apart = Array.from(data, (value, i) => Math.abs(value - Number(made.data[i])))
+    expect(made.data).toHaveLength(data.length)
+    expect(Math.max(...apart)).toBeLessThanOrEqual(1)
+  })
+
+  it('keeps missing samples and the opacity, and lets measured values leave their range', async () => {
+    const row = npy(4, Float32Array.from([0, 0, 10, Number.NaN]))
+    const { data } = await pixels(row, [{ sharpen: { sigma: 0.5, amount: 1 } }])
+    expect(data[1]).toBeLessThan(0)
+    expect(data[2]).toBeGreaterThan(10)
+    expect(data[3]).toBeNaN()
+    const pixel = { data: Uint8Array.from([9, 9, 9, 80, 200, 200, 200, 7]), width: 2, height: 1 }
+    const image = createImageLibrary([pngCodec]).fromRaw(pixel.data, { ...pixel, format: 'rgba8' })
+    const png = await image.png().toUint8Array()
+    const clear = await pixels(png, [{ sharpen: {} }], { select: {} })
+    expect([clear.data[3], clear.data[7]]).toEqual([80, 7])
   })
 })

@@ -637,7 +637,13 @@ async function randomCase(
       if (error.message.includes('the step before it gives')) return
       // A second image that starts from the file is not turned.
       const turned = steps.some((step) => ['flip', 'rotate'].includes(blockName(step)))
-      if (turned && /opposite directions|different sizes|covers? every/u.test(error.message)) return
+      if (
+        turned &&
+        /opposite directions|different (?:sizes|places|coordinate)|has a position|covers? every/u.test(
+          error.message,
+        )
+      )
+        return
       // The description allows what the engine refuses. The caller counts these.
       refused.push(`${chosen.name}: ${error.message}`)
     }
