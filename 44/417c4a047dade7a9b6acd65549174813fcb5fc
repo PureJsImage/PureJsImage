@@ -1,0 +1,24 @@
+tests/jpeg-lossless.test.ts
+  s_496cfeb0f9e8b0::t_3fcfef85555927 45-53,60
+  s_496cfeb0f9e8b0::t_978197bd4062a1 3,54-59,61
+src/codecs/jpeg-lossless.ts
+  s_496cfeb0f9e8b0::t_7dc81f2650685b 205-206
+tests/dicom/jpeg-lossless-encode.ts
+  s_496cfeb0f9e8b0::t_e8a719e74689b2 170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "44417c4a047dade7a9b6acd65549174813fcb5fc",
+  "prompts": {},
+  "sessions": {
+    "s_496cfeb0f9e8b0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e06-0e02-7073-b7b9-fc402899f7ec",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
