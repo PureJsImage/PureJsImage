@@ -1,0 +1,57 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_10825bb497efab 13,16-17,58-61
+README.md
+  s_2e5ebeda0985de::t_f4a10d86841dbe 107,1964
+benchmark/generated/package-metrics.json
+  s_2e5ebeda0985de::t_d4d38e434e4d08 179,1665,1668,1671,1701,1710,1713,1716,1725,1728,1731,1740,1746
+browser-tests/blocks.pw.ts
+  s_2e5ebeda0985de::t_ab4a4f4806dd1f 92
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_f86ca2c0390f1c 218-220,248
+docs-astro/src/data/package-metrics.json
+  s_2e5ebeda0985de::t_da8feeab956296 179,1665,1668,1671,1701,1710,1713,1716,1725,1728,1731,1740,1746
+docs/architecture/blocks.md
+  s_2e5ebeda0985de::t_00406bb370542c 144,149-152,162-165
+docs/blocks.md
+  s_2e5ebeda0985de::t_537c90c5c17302 27-28,39-41,63-67,75,81-95,132,220
+src/analysis/builtins.ts
+  s_2e5ebeda0985de::t_fdc9a6a629db9d 32-33
+src/analysis/four-d-stem.ts
+  s_2e5ebeda0985de::t_5d75b8af2153ee 1101
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_f3467f6377a2a7 5
+src/blocks/chain.ts
+  s_2e5ebeda0985de::t_cd08a237e237c4 73,90-94,200-203,207,211,222,226-235
+src/blocks/definitions.ts
+  s_2e5ebeda0985de::t_63586a1102347b 80-81,83-84,93-94,113-120,135,148,166,175,205-211,266-270,278-280,333,340-343,399,405-424,522-523,530
+src/blocks/engine.ts
+  s_2e5ebeda0985de::t_a2e569b5b317fe 29-30,73-74,78,208-215,218-219,223,225,228
+src/blocks/look.ts
+  s_2e5ebeda0985de::t_9db58774e8f8e4 10-18,264,266-267,269-278,352
+src/blocks/tiles.ts
+  s_2e5ebeda0985de::t_03c79d3bfc6e73 4,20,244,249-348
+src/geo/readers/tiled-raster.ts
+  s_2e5ebeda0985de::t_bf5a694dc59aad 56-60
+tests/analysis-builtin-dataset-operations.test.ts
+  s_2e5ebeda0985de::t_03273627581ed3 15,1327-1367
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_8f985c23ace4cf 184-191,346-419,537,571-651,751,933,1108,1116
+tests/blocks-every-format.test.ts
+  s_2e5ebeda0985de::t_c8cb5d29b408e9 167-186,191,206-207
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "acc0983cca5ef6c63974ece808e6993da68ff8c2",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
