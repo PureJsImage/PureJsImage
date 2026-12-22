@@ -61,6 +61,16 @@ export interface ImageLibrary extends RuntimeImageLibrary<ImageInput, Uint8Array
   fromCanvas(input: BrowserCanvas, options?: Omit<BrowserPixelOptions, 'ownership'>): Image
 }
 export type { BrowserPixelOptions } from './browser-pixels.ts'
+export type {
+  Change,
+  ChangeCode,
+  ConvertFacts,
+  ConvertInput,
+  ConvertOptions,
+  ConvertPlan,
+  ConvertRecipe,
+  ConvertResult,
+} from './convert/public.ts'
 export type { Inspection, InspectionOptions } from './inspect/types.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
 export { defaultImageLimits } from './limits.ts'
@@ -122,7 +132,7 @@ export const createImageLibrary = (registration: ImageLibraryRegistration): Imag
   return Object.freeze({ ...library, ...browserPixels(library) })
 }
 
-export { inspect } from './browser-functions.ts'
+export { convert, convertMany, explainConvert, inspect } from './browser-functions.ts'
 export type {
   CreateImageOptions,
   ImageChannel,
