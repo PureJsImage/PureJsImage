@@ -1,0 +1,42 @@
+src/convert/metadata.ts
+  s_8f6efe482c93a6::t_ca3c03d0adbbd0 154-158,166,237-242
+  s_8f6efe482c93a6::t_ed44bd1dc38cbe 26,30,124,244,246,248-250
+src/convert/data.ts
+  s_8f6efe482c93a6::t_ca3c03d0adbbd0 413-414
+  s_8f6efe482c93a6::t_c00df26f29079c 412,416,420-421,425
+src/convert/photo.ts
+  s_8f6efe482c93a6::t_ca3c03d0adbbd0 13,31,308,322-326,328,348-354,357-360,372,378-380,388,408-409,411,509,524
+src/convert/recipe.ts
+  s_8f6efe482c93a6::t_ca3c03d0adbbd0 359-362
+tests/support/programs/convert-adapter.ts
+  s_8f6efe482c93a6::t_ca3c03d0adbbd0 8-26,40,51-56
+  s_8f6efe482c93a6::t_2e1b54a3678557 1-2,7
+tests/convert.test.ts
+  s_8f6efe482c93a6::t_ca3c03d0adbbd0 296-340,378-381,582
+  s_8f6efe482c93a6::t_43c4b746f9541f 7
+tests/ome-outputs.test.ts
+  s_8f6efe482c93a6::t_ca3c03d0adbbd0 87
+  s_8f6efe482c93a6::t_c4700cbe08c452 105
+browser-tests/convert.pw.ts
+  s_8f6efe482c93a6::t_ca3c03d0adbbd0 54-56,75-79,93
+src/convert/cli.ts
+  s_8f6efe482c93a6::t_f3b3976136efe7 162,165
+src/convert/types.ts
+  s_8f6efe482c93a6::t_241f40fd61845e 4,17-19,24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aa4916dde695ce94b6b16cb79dfc108efb0d4d8a",
+  "prompts": {},
+  "sessions": {
+    "s_8f6efe482c93a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e46-8043-7dd1-83ef-9e084c911d9e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
