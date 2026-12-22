@@ -55,9 +55,11 @@ export interface BlockDefinition {
   /** One line that says when to use the block, and its rule for missing samples. */
   readonly purpose: string
   readonly parameters: Readonly<Record<string, Parameter>>
+  /** Every column of the table is a parameter too, and it has this form. */
+  readonly columns?: SpanParameter
   /** Exactly one of these parameters is required. */
   readonly choose?: readonly string[]
-  /** At least one of these parameters is required. */
+  /** At least one of these parameters or a column is required. */
   readonly some?: readonly string[]
   /** Values that people try and that have no single meaning, with what to use in their place. */
   readonly refused?: Readonly<Record<string, string>>

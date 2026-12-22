@@ -399,6 +399,13 @@ const special: Readonly<
         ? values.above + Math.abs(await quantile(draft, values)) + 1
         : Number.MAX_VALUE,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
+  area: async ({ random }) => ({
+    min: whole(random, 0, 60),
+    ...(random() < 0.3 ? { max: 900 } : {}),
+  }),
+  // It belongs to the cells of a size, and a surface has none.
+  percentile: async ({ random }, { surface }) =>
+    surface === undefined ? whole(random, 0, 100) : undefined,
   with: async (draft, _values, block) => second[block]?.(draft),
   formula: async ({ random }, { with: others }) =>
     others === undefined
@@ -574,6 +581,8 @@ async function randomCase(
       await add(chosen)
     } catch (error) {
       if (!(error instanceof ImageError)) throw error
+      // The description does not say which kinds a block takes. This one is right to refuse.
+      if (error.message.includes('the step before it gives')) return
       // The description allows what the engine refuses. The caller counts these.
       refused.push(`${chosen.name}: ${error.message}`)
     }

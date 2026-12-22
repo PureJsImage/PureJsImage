@@ -15,7 +15,7 @@ import numpy as np, scipy, skimage
 # A window without samples gives NaN, which is the right answer here.
 warnings.filterwarnings('ignore', 'All-NaN')
 from scipy import ndimage, stats
-from skimage import filters
+from skimage import filters, measure, morphology as shapes, segmentation
 
 from make import OUT, ROOT, Plane, blur, crop, fits_image, gsf, pixels, raster, table
 
@@ -73,6 +73,31 @@ def surface(a, order):
     have = np.isfinite(a); mean = a[have].mean()
     return terms @ np.linalg.lstsq(terms[have], a[have] - mean, rcond=None)[0] + mean
 
+def fill_holes(a, max_area, scale):
+    m = a > 0; holes = ndimage.binary_fill_holes(m) & ~m
+    labels, _ = ndimage.label(holes)
+    area = np.bincount(labels.ravel()) * scale ** 2
+    return (m | (holes & (area <= max_area)[labels])).astype('f8')
+
+def split(a, depth, scale):
+    """Peaks of the distance to the background that stand `depth` above the way to a higher one, and a watershed."""
+    m = a > 0; near = np.ones((3, 3)); d = ndimage.distance_transform_edt(m)
+    # A low background keeps an object that is flatter than `depth` apart from the others.
+    low = np.where(m, d, -1e6)
+    tops = shapes.local_maxima(shapes.reconstruction(low - depth / scale * (1 - 1e-9), low, footprint=near), connectivity=2)
+    return segmentation.watershed(-d, measure.label(tops & m, connectivity=2), mask=m, connectivity=2).astype('f8')
+
+def keep(labels, scale, **limits):
+    """The objects that fit every limit, with the numbers that they had."""
+    t = measure.regionprops_table(labels, properties=('label', 'area', 'bbox', 'axis_major_length'))
+    columns = {'area': t['area'] * scale ** 2, 'width': (t['bbox-3'] - t['bbox-1']) * scale}
+    fits = np.ones(len(t['label']), bool)
+    h, w = labels.shape
+    for name, limit in limits.items():
+        if name == 'touchingEdge': fits &= ((t['bbox-0'] == 0) | (t['bbox-1'] == 0) | (t['bbox-2'] == h) | (t['bbox-3'] == w)) == limit
+        else: fits &= (columns[name] >= limit.get('min', -np.inf)) & (columns[name] <= limit.get('max', np.inf))
+    return np.where(np.isin(labels, t['label'][fits]), labels, 0)
+
 def run(p, steps, integers):
     for step in steps:
         (name, v), = step.items()
@@ -80,11 +105,19 @@ def run(p, steps, integers):
         elif name == 'blur': p, integers = p.like(blur(p.a, v['sigma'] / p.scale).astype('f4').astype('f8')), False
         elif name == 'median': p, integers = p.like(median(p.a, v['radius'], p.scale)), False
         elif name == 'morphology': p = p.like(morphology(p.a, v['operation'], v['radius'], p.scale))
+        elif name == 'split': p = p.like(split(p.a, v.get('depth', 1), p.scale))
+        elif name == 'fillHoles': p = p.like(fill_holes(p.a, v.get('maxArea', np.inf), p.scale))
         elif name == 'subtractBackground':
             back = surface(p.a, v['surface']) if 'surface' in v else mesh(p.a, v['size'] / p.scale, v.get('percentile', 50))
             p, integers = p.like(p.a - back), False
         elif name == 'threshold': p = threshold(p, integers, **v)
-        elif name == 'objects': return table(p, 2)
+        elif name == 'objects':
+            # The next step works on the numbers of the objects. Otherwise the table is the result.
+            if step is steps[-1]: return table(p, 2)
+            p = p.like(measure.label(p.a, connectivity=2))
+        elif name == 'keep':
+            p = p.like(keep(p.a, p.scale, **v))
+            if step is steps[-1]: return table(p, 2)
         else: raise ValueError(name)
     return pixels(p.a)
 
@@ -132,6 +165,30 @@ CHECKS['subtract-background'] = [
     ('holes-plane', HOLES, {}, [{'subtractBackground': {'surface': 1}}], 1e-4),
     ('heights-bent', HEIGHTS, {}, [{'subtractBackground': {'surface': 2}}], 1e-13),
     ('galaxy-bent-twice', GALAXY, {}, [{'subtractBackground': {'surface': 3}}], 1e-4),
+]
+
+CHECKS['fill-holes'] = [
+    ('spots-all', SPOTS, {}, [{'threshold': {'below': 1500}}, {'fillHoles': {}}, {'objects': {}}], 1e-6),
+    ('spots-small', SPOTS, {}, [{'threshold': {'below': 1500}}, {'fillHoles': {'maxArea': 60}}], 0),
+    ('spots-small-level-1', SPOTS, {'level': 1}, [{'threshold': {'below': 1500}}, {'fillHoles': {'maxArea': 60}}], 0),
+    ('heights-noise', HEIGHTS, {}, [{'threshold': {'above': 1.355e-6}}, {'fillHoles': {'maxArea': 9}}], 0),
+]
+
+LOW = {'threshold': {'above': 1100}}
+# Pixels at the same distance from two middles may go to either part, so sizes may differ a little.
+CHECKS['split'] = [
+    ('spots', SPOTS, {}, [LOW, {'split': {}}, {'objects': {}}], 6),
+    ('spots-deep', SPOTS, {}, [LOW, {'split': {'depth': 4}}, {'objects': {}}], 6),
+    ('spots-level-1', SPOTS, {'level': 1}, [LOW, {'split': {'depth': 2}}, {'objects': {}}], 12),
+    ('heights', HEIGHTS, {}, [{'blur': {'sigma': 2}}, {'threshold': {'above': 1.36e-6}}, {'fillHoles': {}}, {'split': {'depth': 2}}, {'objects': {}}], 20),
+]
+
+CHECKS['keep'] = [
+    ('spots-area', SPOTS, {}, [MARK, {'objects': {}}, {'keep': {'area': {'min': 50, 'max': 400}}}], 1e-6),
+    ('spots-inside', SPOTS, {}, [MARK, {'objects': {}}, {'keep': {'touchingEdge': False, 'width': {'max': 20}}}], 1e-6),
+    ('spots-edge-level-1', SPOTS, {'level': 1}, [MARK, {'objects': {}}, {'keep': {'touchingEdge': True}}], 1e-6),
+    # The picture holds the numbers from before keep.
+    ('spots-numbers', SPOTS, {}, [MARK, {'objects': {}}, {'keep': {'area': {'min': 200}}}, {'threshold': {'above': 40}}], 0),
 ]
 
 def main():

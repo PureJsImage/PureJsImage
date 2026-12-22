@@ -16,7 +16,9 @@ import { blur } from './blur/block.ts'
 import { calculate } from './calculate/block.ts'
 import { component } from './component/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
+import { fillHoles } from './fillHoles/block.ts'
 import { gray } from './gray/block.ts'
+import { keep } from './keep/block.ts'
 import { mask } from './mask/block.ts'
 import { median } from './median/block.ts'
 import { morphology } from './morphology/block.ts'
@@ -25,6 +27,7 @@ import { checkOther, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
 import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
+import { split } from './split/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
 import { subtractBackground } from './subtractBackground/block.ts'
@@ -43,7 +46,10 @@ export const builtIn = {
   mask,
   threshold,
   morphology,
+  fillHoles,
+  split,
   objects,
+  keep,
   statistics,
   outline,
 } as const satisfies Record<string, BlockDefinition>
@@ -124,12 +130,15 @@ function resolve(
   raw: OperationJsonObject,
   checkImage: (field: ImageParameter, other: Other) => void,
 ) {
-  const { parameters, choose = [], some = [], optional = [] } = definition
-  checkKeys(raw, Object.keys(parameters), 'parameter')
+  const { parameters, columns, choose = [], some = [], optional = [] } = definition
+  const extra = Object.keys(raw).filter((key) => columns && !Object.hasOwn(parameters, key))
+  checkKeys(raw, [...Object.keys(parameters), ...extra], 'parameter')
   if (choose.length && choose.filter((key) => Object.hasOwn(raw, key)).length !== 1)
     throw invalidInput(`Set exactly one of ${choose.join(' or ')}.`)
-  if (some.length && !some.some((key) => Object.hasOwn(raw, key)))
-    throw invalidInput(`Set ${some.map((key) => `"${key}"`).join(' or ')}, or both.`)
+  if (some.length && !extra.length && !some.some((key) => Object.hasOwn(raw, key))) {
+    const last = columns ? 'or a column of the table' : 'or both'
+    throw invalidInput(`Set ${some.map((key) => `"${key}"`).join(' or ')}, ${last}.`)
+  }
   const values: Record<string, OperationJsonValue> = { ...raw }
   const others: Other[] = []
   /** Check a second image and give back how it is saved. */
@@ -160,8 +169,17 @@ function resolve(
       values[key] = saved
     } else checkValue(definition, key, field, value)
   }
+  if (columns) for (const key of extra) checkValue(definition, key, columns, raw[key])
   return { values: Object.freeze(values), others }
 }
+
+/** The block that gives the kind that is missing. */
+const firstUse = (accepts: readonly ImageKind[]) =>
+  accepts.includes('mask')
+    ? ' Use threshold first.'
+    : accepts.includes('labels')
+      ? ' Use objects first.'
+      : ''
 
 const maximumSteps = 64
 
@@ -214,7 +232,7 @@ export function checkProgram(steps: unknown): readonly ProgramStep[] {
     })
     if (kind && !definition.accepts.includes(kind))
       throw invalidInput(
-        `${block} needs ${definition.accepts.map((item) => kindNames[item]).join(' or ')}, and the step before it gives ${kindNames[kind]}. Use threshold first.`,
+        `${block} needs ${definition.accepts.map((item) => kindNames[item]).join(' or ')}, and the step before it gives ${kindNames[kind]}.${firstUse(definition.accepts)}`,
       )
     kind = kindAfter(definition, kind)
     if (typeof values.on === 'string' && !names.has(values.on))
