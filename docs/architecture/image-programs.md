@@ -1229,6 +1229,7 @@ Done when:
 - `maxBytes` is never exceeded. A fitting file without a GPS position comes back unchanged.
 - A one-file page for a GSF map with `openImage`, `run` and `convert` from `createTools` is under
   320 KB gzipped. It is 304 KB. The limit was 300 KB until the last blocks came in.
+  The owner approved the new limit on 2026-12-22.
   The first limit was 200 KB raw. It came from a page of 98 KB where an agent picked the parts by
   hand. That page had none of these three functions, so `createTools` could not reach the limit. The
   short import gives 1,501 KB gzipped (4,383 KB raw).

@@ -231,8 +231,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // coordinates and operations read every kind of missing-value marker.
   // 2026-12-22, owner approved: raised by 12,000 bytes for ENVI and derived map coordinates,
   // swapped plane axes, larger joined reads, sample conversions and missing ranges.
-  // 2026-12-22: 495,000 is owner approved. The last 1,000 bytes wait for owner approval. They
-  // hold the smaller copies in Sentinel-2 products, which make a preview 50 times faster.
+  // 2026-12-22, owner approved: raised by another 1,000 bytes for the smaller copies in
+  // Sentinel-2 products, which make a preview 50 times faster.
   'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 496_000 },
   'analysis-results': { baselineMinifiedBytes: 55_713, maxMinifiedBytes: 72_427 },
   'analysis-roi': { baselineMinifiedBytes: 32_622, maxMinifiedBytes: 42_409 },
