@@ -1,0 +1,22 @@
+src/blocks/compare/align.ts
+  s_56e80925a5f3b1::t_b240e5f6b274a7 28,31,45-46,56
+  s_56e80925a5f3b1::t_7807cc10510778 35-36,44,47-55
+tests/compare-aligned.test.ts
+  s_56e80925a5f3b1::t_7807cc10510778 106-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1138dd2e0775e64a1fe274bc23c33262dab9f175",
+  "prompts": {},
+  "sessions": {
+    "s_56e80925a5f3b1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a011-10a7-7581-84f2-81b1b331fd77",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
