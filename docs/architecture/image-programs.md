@@ -929,8 +929,50 @@ A plain canvas viewer took 112 lines plus 82 for its worker. OpenSeadragon, deck
 A view is also an OME-Zarr store, without writing files: `zarrStore(view)` from
 `purejsimage/blocks`. GDAL 3.12.2 and zarr-python 3.4.2 read the 88 programs of the check files
 through it with no difference at full size, and GDAL a window of a blurred 1.4 gigapixel slide.
-Smaller levels are previews. One case differs: when the first step is `resize` on a photo, the view
-averages and `pixels()` uses the filter of the photo pipeline.
+When a photo starts with `resize`, the full-size view uses the same filter as `pixels()`. Smaller
+levels are previews. A turned photo groups pixels in storage order before turning, so an odd edge
+can move.
+
+### What a smaller copy keeps
+
+The view copies the source `Step` before running the blocks. It starts with the whole step so a new
+field stays with the copy by default.
+
+| Fields | What happens to them |
+| --- | --- |
+| `image` | Change the size, key, reader and pixel spacing. A mask becomes a share. The copy has its own pixels, with no reference to the original strips or associated colors. |
+| `layout` | Change the lengths, centres, offsets, scale and step of each axis. Keep the axis order and units. |
+| `components`, `ranges` | Keep both except for mask shares. These run from 0 to 1 and use NaN for missing samples. |
+| `stored`, `meaning`, `map`, `southFirst`, `others` | Keep the file's sample type, interpretation, map, row order and other axes. |
+| `notes`, `advice`, `automatic`, `counted`, `checks` | Keep the source report and conditions. Later blocks make their own choices and counts. |
+| `table`, `found`, `objects`, `runs`, `measured` | Drop results that describe a different grid. |
+| `earlier`, `planes` | Drop references to other images at the old size. The view handles each plane separately. |
+| `smaller` | Drop the file's photo reader. Only the full level can use it for a first resize. |
+
+For example, on a 2 m grid a 40 m bar covers 20, 10 and 5 pixels at the first three levels.
+Each note names the level where the bar was drawn.
+
+### Counting work during a fling
+
+The M4 goal counts all decodes, including useful ones. It gives no route or frame spacing.
+The second audit requested 30 screens of 4 by 3 tiles on Hamamatsu-1, starting at tile (5, 8)
+and moving four tiles to the right each time. Each tile was 256 pixels square at full size.
+The next screen cancelled the previous one. Without cancellation the 360 tiles needed 864 JPEG
+restart intervals. Each interval covers 3,840 by 8 pixels, so several tiles can share one.
+
+These are three runs at each spacing. An interval was useful if any delivered tile used it,
+even on a later screen. Waste is the share of decoded intervals that no delivered tile used.
+Every last screen delivered all 12 tiles.
+
+| Runtime | Spacing | Tiles delivered out of 360 | Intervals decoded out of 864 | Useful | Wasted | Waste |
+| --- | --- | --- | --- | --- | --- | --- |
+| Node.js | 16 ms | 246 to 247 | 800 | 800 | 0 | 0% |
+| Node.js | 50 ms | 326 to 334 | 864 | 864 | 0 | 0% |
+| Chromium worker | 16 ms | 26 to 40 | 416 to 448 | 224 to 256 | 160 to 224 | 38.5% to 50% |
+| Chromium worker | 50 ms | 231 to 245 | 832 | 800 | 32 | 3.8% |
+
+Node.js can finish work before its timer runs. A worker can finish a tile before receiving a
+cancellation while the page has already moved on. No run met the 10% goal on this route.
 
 ## The website
 
@@ -1366,8 +1408,7 @@ A box is ticked when the "Done when" checks of that milestone pass on the branch
 - [ ] M1: one engine
 - [ ] M2: convert
 - [ ] M3: blocks that give right answers
-- [x] M4: any size, live. In Node.js without a worker, a fling decodes 12% to 13% of the requested
-  tiles, because decoding blocks the timer. In Chrome with the worker it is 3%.
+- [ ] M4: any size, live. The [fling check](#counting-work-during-a-fling) still exceeds 10%.
 - [ ] M5: one website app. [Desktop checks passed](image-programs-evidence.md#website-checks). No real phone was measured.
 - [ ] M6: values, stacks and figures. Items 1, 2 and 6 work: tifffile, zarr-python and ome-types read
   the OME files of CZI, ND2, LSM and OME-TIFF stacks with equal values, and GDAL reads programs through
