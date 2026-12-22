@@ -1,13 +1,18 @@
 import type { CropOptions } from '../pipeline.ts'
-import type { ScientificDataset, ScientificPlaneStorage } from './dataset.ts'
+import type { DecodeCounter } from '../raster.ts'
+import type { ScientificDataset, ScientificPlaneStorage, ScientificStorage } from './dataset.ts'
 
-/** Counts that a reader raises while it decodes. */
-export interface StorageCounter {
-  tiles: number
-  starts: number
-}
+export const storageCounter = (): DecodeCounter => ({ tiles: 0, starts: 0 })
 
-export const storageCounter = (): StorageCounter => ({ tiles: 0, starts: 0 })
+/** Storage of a dataset that decodes every plane in tiles of one size, and its counter. */
+export const oneTileShape = (
+  width: number,
+  height: number,
+  forward = false,
+): ScientificStorage & { readonly counts: DecodeCounter } => ({
+  counts: storageCounter(),
+  plane: async () => ({ tile: [width, height], forward }),
+})
 
 /** Stored tiles that an area touches. */
 export const storedTiles = (

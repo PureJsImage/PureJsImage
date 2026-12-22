@@ -42,6 +42,7 @@ import type {
   RasterFormat,
   RasterSampleType,
 } from '../raster.ts'
+import type { ScientificPlaneStorage } from '../scientific/dataset.ts'
 import { imageSourceIdentity, inheritImageSourceIdentity } from '../source-identity-contract.ts'
 import {
   type ImageSource,
@@ -125,6 +126,8 @@ const withDefaultTiffLimits = (
 ): Readonly<TiffLimits> =>
   Object.freeze({ ...limits, ...defaultTiffStructuralLimits, openJpegXlSequence })
 const blockRows = 32
+/** Uncompressed rows are read together up to this size. */
+const plainRowReadBytes = 1_048_576
 const compressionNone = 1
 const compressionCcittModifiedHuffman = 2
 const compressionCcittGroup3 = 3
@@ -2588,7 +2591,8 @@ class TiffEncodedCacheSource implements ImageSource {
   ): Promise<void> {
     const pending: TiffEncodedSpan[] = []
     for (const span of spans) {
-      if (span.length < 1) continue
+      // The cache cannot keep a longer one, so it would be read twice.
+      if (span.length < 1 || span.length > tiffEncodedCacheMaxBytes) continue
       if (this.#cached(span.offset, span.length) === undefined) pending.push(span)
     }
     pending.sort((left, right) => left.offset - right.offset)
@@ -2614,7 +2618,7 @@ class TiffEncodedCacheSource implements ImageSource {
       const span = await readExactly(this.#source, spanStart, spanEnd - spanStart, options)
       for (let spanIndex = index; spanIndex <= last; spanIndex += 1) {
         const item = pending[spanIndex]
-        if (item === undefined || item.length > tiffEncodedCacheMaxBytes) continue
+        if (item === undefined) continue
         const start = item.offset - spanStart
         // MemorySource already holds the entire input. For other stable reads, only
         // keep exact buffers so a small tile cannot pin a large read-ahead page.
@@ -3766,6 +3770,9 @@ class TiffRasterDecoder implements RasterDecoder {
   readonly #description: TiffDescription
   readonly #limits: TiffLimits
   readonly #bytesPerSample: 1 | 2 | 4 | 8
+  /** Uncompressed strips whose rows can be read alone. */
+  readonly #plainRows: boolean
+  readonly storage: ScientificPlaneStorage
 
   constructor(source: ImageSource, description: TiffDescription, limits: TiffLimits) {
     this.#source =
@@ -3781,6 +3788,15 @@ class TiffRasterDecoder implements RasterDecoder {
       channels: description.samplesPerPixel,
       planar: description.planarConfiguration === 2,
     })
+    const { tiled, compression, fillOrder, predictor, segmentWidth, segmentHeight } = description
+    this.#plainRows =
+      !tiled && compression === compressionNone && fillOrder === 1 && predictor === 1
+    // One compressed strip holds the complete picture, so its decoder can only move down.
+    const forward = !tiled && !this.#plainRows && description.segmentsDown === 1
+    this.storage = {
+      tile: [segmentWidth, this.#plainRows || forward ? 1 : segmentHeight],
+      forward,
+    }
   }
 
   // Sparse TIFF profiles can skip absent tiles without bypassing the lazy
@@ -3821,9 +3837,144 @@ class TiffRasterDecoder implements RasterDecoder {
     return present
   }
 
+  /** Copy rows out of decoded segments. `planes[0]` starts at `segmentX`, `segmentY`. */
+  #output(
+    region: Region,
+    imageY: number,
+    rows: number,
+    segments: readonly (readonly Uint8Array[])[],
+    firstSegmentColumn: number,
+    segmentY: number,
+  ): RasterBlock {
+    const { segmentWidth } = this.#description
+    const { channels, planar } = this.format
+    const pixelBytes = this.#bytesPerSample * (planar ? 1 : channels)
+    const rowBytes = region.width * pixelBytes
+    const planeStride = rowBytes * rows
+    const outputBytes = planeStride * (planar ? channels : 1)
+    if (!Number.isSafeInteger(outputBytes) || outputBytes > this.#limits.maxDecodedBytes) {
+      throw limitExceeded(
+        `TIFF raster block needs ${outputBytes} bytes; maxDecodedBytes is ${this.#limits.maxDecodedBytes}`,
+      )
+    }
+    const output = new Uint8Array(outputBytes)
+    for (const [index, planes] of segments.entries()) {
+      const segmentX = (firstSegmentColumn + index) * segmentWidth
+      const copyStart = Math.max(region.x, segmentX)
+      const copyEnd = Math.min(region.x + region.width, segmentX + segmentWidth, this.width)
+      for (let localY = 0; localY < rows; localY += 1)
+        writeRawRow(
+          output,
+          localY * rowBytes + (copyStart - region.x) * pixelBytes,
+          planes,
+          this.#description,
+          imageY + localY - segmentY,
+          copyStart - segmentX,
+          copyEnd - copyStart,
+          channels,
+          this.#bytesPerSample,
+          planar ? planeStride : 0,
+        )
+    }
+    return {
+      x: 0,
+      y: imageY - region.y,
+      width: region.width,
+      height: rows,
+      stride: rowBytes,
+      ...(planar ? { planeStride } : {}),
+      format: this.format,
+      data: output,
+    }
+  }
+
+  /** Fill `target` with complete rows of uncompressed strips. Strips that touch are one read. */
+  async #readRows(
+    sample: number,
+    top: number,
+    target: Uint8Array,
+    options: Readonly<ImageSourceReadOptions>,
+  ): Promise<void> {
+    const { segments, segmentHeight, segmentsPerPlane, rowBytes } = this.#description
+    const bytes = rowBytes[sample] ?? 0
+    const bottom = top + target.byteLength / bytes
+    let start = 0
+    let end = 0
+    let filled = 0
+    for (let row = top; row < bottom; ) {
+      const strip = Math.floor(row / segmentHeight)
+      const stripTop = strip * segmentHeight
+      const index = sample * segmentsPerPlane + strip
+      const expected = Math.min(segmentHeight, this.height - stripTop) * bytes
+      if (segments.byteCount(index) !== expected)
+        throw invalidInput(
+          `TIFF uncompressed strip has ${segments.byteCount(index)}, expected ${expected} bytes`,
+        )
+      const from = segments.offset(index) + (row - stripTop) * bytes
+      const next = Math.min(bottom, stripTop + segmentHeight)
+      if (from !== end) {
+        if (end > start)
+          await this.#source.copyStrip(
+            start,
+            target.subarray(filled, filled + end - start),
+            options,
+          )
+        filled += end - start
+        start = from
+      }
+      end = from + (next - row) * bytes
+      row = next
+    }
+    await this.#source.copyStrip(start, target.subarray(filled), options)
+  }
+
+  async *#decodeRows(
+    region: Region,
+    { signal, counter }: RasterDecodeRequest,
+  ): AsyncGenerator<RasterBlock> {
+    const options = signal === undefined ? {} : { signal }
+    const { rowBytes, segmentHeight, segmentsPerPlane } = this.#description
+    const planes = this.format.planar ? this.format.channels : 1
+    let storedBytes = 0
+    for (let sample = 0; sample < planes; sample += 1) storedBytes += rowBytes[sample] ?? 0
+    const bandRows = Math.min(
+      region.height,
+      Math.max(1, Math.floor(plainRowReadBytes / storedBytes / blockRows)) * blockRows,
+    )
+    if (bandRows * storedBytes > this.#limits.maxDecodedBytes)
+      throw limitExceeded(
+        `TIFF rows need ${bandRows * storedBytes} bytes; maxDecodedBytes is ${this.#limits.maxDecodedBytes}`,
+      )
+    const band = Array.from(
+      { length: planes },
+      (_, sample) => new Uint8Array(bandRows * (rowBytes[sample] ?? 0)),
+    )
+    const bottom = region.y + region.height
+    for (let top = region.y; top < bottom; top += bandRows) {
+      const rows = Math.min(bandRows, bottom - top)
+      const strips: number[] = []
+      const last = Math.floor((top + rows - 1) / segmentHeight)
+      for (let sample = 0; sample < planes; sample += 1)
+        for (let strip = Math.floor(top / segmentHeight); strip <= last; strip += 1)
+          strips.push(sample * segmentsPerPlane + strip)
+      await this.#description.segments.ensure(this.#source, strips, options)
+      for (const [sample, data] of band.entries())
+        await this.#readRows(sample, top, data.subarray(0, rows * (rowBytes[sample] ?? 0)), options)
+      if (counter) counter.tiles += rows
+      for (let y = top; y < top + rows; y += blockRows) {
+        throwIfAborted(signal)
+        yield this.#output(region, y, Math.min(blockRows, top + rows - y), [band], 0, top)
+      }
+    }
+  }
+
   async *decode(request: RasterDecodeRequest = {}): AsyncGenerator<RasterBlock> {
     throwIfAborted(request.signal)
     const region = regionFor(this.#description, request)
+    if (this.#plainRows) {
+      yield* this.#decodeRows(region, request)
+      return
+    }
     const firstSegmentRow = Math.floor(region.y / this.#description.segmentHeight)
     const lastSegmentRow = Math.floor(
       (region.y + region.height - 1) / this.#description.segmentHeight,
@@ -3833,8 +3984,8 @@ class TiffRasterDecoder implements RasterDecoder {
       (region.x + region.width - 1) / this.#description.segmentWidth,
     )
     const segmentColumns = lastSegmentColumn - firstSegmentColumn + 1
-    const pixelBytes = this.#bytesPerSample * (this.format.planar ? 1 : this.format.channels)
-    const rowBytes = region.width * pixelBytes
+    const rowBytes =
+      region.width * this.#bytesPerSample * (this.format.planar ? 1 : this.format.channels)
     if (!Number.isSafeInteger(rowBytes)) throw limitExceeded('TIFF raster row is too large')
 
     for (let segmentRow = firstSegmentRow; segmentRow <= lastSegmentRow; segmentRow += 1) {
@@ -3900,61 +4051,14 @@ class TiffRasterDecoder implements RasterDecoder {
           ),
         )
       }
-      for (let imageY = intersectionStart; imageY < intersectionEnd; imageY += blockRows) {
+      if (request.counter) {
+        request.counter.tiles += this.storage.forward ? segmentRows : segmentColumns
+        if (this.storage.forward) request.counter.starts += 1
+      }
+      for (let y = intersectionStart; y < intersectionEnd; y += blockRows) {
         throwIfAborted(request.signal)
-        const rows = Math.min(blockRows, intersectionEnd - imageY)
-        const planeStride = rowBytes * rows
-        const outputBytes = planeStride * (this.format.planar ? this.format.channels : 1)
-        if (!Number.isSafeInteger(outputBytes) || outputBytes > this.#limits.maxDecodedBytes) {
-          throw limitExceeded(
-            `TIFF raster block needs ${outputBytes} bytes; maxDecodedBytes is ${this.#limits.maxDecodedBytes}`,
-          )
-        }
-        const output = new Uint8Array(outputBytes)
-        for (
-          let segmentColumn = firstSegmentColumn;
-          segmentColumn <= lastSegmentColumn;
-          segmentColumn += 1
-        ) {
-          const planes = decodedSegments[segmentColumn - firstSegmentColumn]
-          if (!planes) throw truncatedInput('TIFF decoded raster segment is missing')
-          const segmentX = segmentColumn * this.#description.segmentWidth
-          const copyStart = Math.max(region.x, segmentX)
-          const copyEnd = Math.min(
-            region.x + region.width,
-            segmentX + this.#description.segmentWidth,
-            this.width,
-          )
-          const copyWidth = copyEnd - copyStart
-          const localStartX = copyStart - segmentX
-          const outputStartX = copyStart - region.x
-          for (let localY = 0; localY < rows; localY += 1) {
-            const rowWithinSegment = imageY + localY - segmentY
-            writeRawRow(
-              output,
-              localY * rowBytes + outputStartX * pixelBytes,
-              planes,
-              this.#description,
-              rowWithinSegment,
-              localStartX,
-              copyWidth,
-              this.format.channels,
-              this.#bytesPerSample,
-              this.format.planar ? planeStride : 0,
-            )
-          }
-        }
-        throwIfAborted(request.signal)
-        yield {
-          x: 0,
-          y: imageY - region.y,
-          width: region.width,
-          height: rows,
-          stride: rowBytes,
-          ...(this.format.planar ? { planeStride } : {}),
-          format: this.format,
-          data: output,
-        }
+        const rows = Math.min(blockRows, intersectionEnd - y)
+        yield this.#output(region, y, rows, decodedSegments, firstSegmentColumn, segmentY)
       }
     }
   }
@@ -3968,6 +4072,7 @@ class TiffDecoder implements ImageDecoder {
   readonly height: number
   readonly pixelFormat: PixelFormat
   readonly capabilities
+  readonly storage: ScientificPlaneStorage
   readonly #source: TiffEncodedCacheSource
   readonly #description: TiffDescription
   readonly #limits: TiffLimits
@@ -3990,6 +4095,11 @@ class TiffDecoder implements ImageDecoder {
     this.width = description.width
     this.height = description.height
     this.pixelFormat = description.pixelFormat
+    const { segmentWidth, segmentHeight, tiled } = description
+    this.storage = {
+      tile: [segmentWidth, tiled ? segmentHeight : Math.min(segmentHeight, this.height)],
+      forward: false,
+    }
     const bits = description.bitsPerSample[0]
     if (bits && bits % 8 !== 0 && (this.pixelFormat === 'gray8' || this.pixelFormat === 'gray16'))
       this.expandedGrayMax = 2 ** bits - 1
@@ -4252,6 +4362,7 @@ class TiffDecoder implements ImageDecoder {
         }
         decodedSegments.push(planes)
       }
+      if (request.counter) request.counter.tiles += segmentColumns
 
       for (let imageY = intersectionStart; imageY < intersectionEnd; imageY += blockRows) {
         const rows = Math.min(blockRows, intersectionEnd - imageY)
