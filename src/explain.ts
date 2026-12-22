@@ -115,7 +115,7 @@ const explainImageInSession = async (
   const { output, decoderRegion, scaleDenominator, regionDecode, fallback, cropped } =
     planning.resolve(decoder)
   const outputCodec = context.registry.get(output.format)
-  if (!outputCodec?.createEncoder) throw missingEncoder(output.format, outputCodec !== undefined)
+  if (!outputCodec?.createEncoder) throw missingEncoder(output.format, outputCodec)
   const width = decoderRegion.width / scaleDenominator
   const height = decoderRegion.height / scaleDenominator
   const precision = describePrecisionExecution({

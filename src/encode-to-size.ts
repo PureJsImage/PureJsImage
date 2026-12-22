@@ -98,7 +98,7 @@ export async function encodeToSize<Input, Output extends Uint8Array>(
   const ceiling = output.options.quality ?? 100
   positiveInteger(minQuality, 'minQuality', ceiling)
   const binding = context.registry.getPixelOutput(format)
-  if (!binding?.codec.createEncoder) throw missingEncoder(format, binding !== undefined)
+  if (!binding?.codec.createEncoder) throw missingEncoder(format, binding)
   const create = binding.encoder(binding.codec.createEncoder).bind(binding.codec)
   const source = bindImageSourceSignal(context.source, signal)
   const stages: PipelineOperation[] = operations.filter((op) => op.type !== 'encode')

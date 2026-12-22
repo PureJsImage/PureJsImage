@@ -795,8 +795,7 @@ export const executePipeline = async (
     const { output, decoderRegion, scaleDenominator, fallback } = planning.resolve(decoder)
     const outputBinding = raw ? undefined : context.registry.getPixelOutput(output.format)
     const outputCodec = outputBinding?.codec
-    if (!raw && !outputCodec?.createEncoder)
-      throw missingEncoder(output.format, outputCodec !== undefined)
+    if (!raw && !outputCodec?.createEncoder) throw missingEncoder(output.format, outputCodec)
     if (evidence) {
       reportOperation(
         evidence,
@@ -989,7 +988,7 @@ export const executePipeline = async (
     }
     validateImageDimensions(width, height, 1, limits)
     if (!outputBinding || !outputCodec?.createEncoder)
-      throw missingEncoder(output.format, outputCodec !== undefined)
+      throw missingEncoder(output.format, outputCodec)
     if (!encoderPixelFormats?.includes(pixelFormat)) {
       blocks = normalizePixelBlocks(blocks, pixelFormat, abortOptions)
       pixelFormat = normalizedPixelFormat(pixelFormat)

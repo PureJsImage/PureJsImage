@@ -10,7 +10,7 @@ const one = { width: 1, height: 1, format: 'rgba8' } as const
 it('explains how to register an encoder and request another raw format', async () => {
   const image = createImageLibrary([]).fromRaw(new Uint8Array(4), one)
   await expect(image.png().toBuffer()).rejects.toThrow(
-    'Add pngCodec from purejsimage/codecs/png to createImageLibrary()',
+    'Register pngCodec from purejsimage/codecs/png',
   )
   const invalid = { signal: new AbortController().signal }
   Object.assign(invalid, { format: 'rgb8' })

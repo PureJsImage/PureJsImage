@@ -150,7 +150,7 @@ const prepare = (
     }
     const encode = encoderOperation(request)
     const binding = context.registry.getPixelOutput(format)
-    if (!binding?.codec.createEncoder) throw missingEncoder(format, binding !== undefined)
+    if (!binding?.codec.createEncoder) throw missingEncoder(format, binding)
     const create = binding.encoder(binding.codec.createEncoder).bind(binding.codec)
     const operation = createResizeOperation(resize)
     if (operation.type !== 'resize') throw invalidInput('Invalid resize operation')

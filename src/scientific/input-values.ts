@@ -1,4 +1,5 @@
-import { invalidInput, validNames } from '../errors.ts'
+import { invalidInput } from '../errors.ts'
+import { validNames } from '../input-keys.ts'
 
 // Small checks for values that come from outside. They have a file of their own, so that a photo
 // does not load the scientific readers to check an option.

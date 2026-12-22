@@ -1,14 +1,9 @@
 import { throwIfAborted } from '../abort.ts'
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
-import {
-  checkKeys,
-  invalidInput,
-  limitExceeded,
-  truncatedInput,
-  unsupportedOperation,
-} from '../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { encodedGainMap } from '../gain-map-pipeline.ts'
+import { checkKeys } from '../input-keys.ts'
 import {
   defaultImageLimits,
   defaultOutputBytes,

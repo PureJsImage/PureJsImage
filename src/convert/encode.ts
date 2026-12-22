@@ -164,7 +164,7 @@ export class Renderer {
     const { context } = encode(this.image, encoding, this.plan)[imageExecutionPlanInput]()
     const binding = context.registry.getPixelOutput(encoding.format)
     const { options } = request
-    if (!binding?.codec.createEncoder) throw missingEncoder(encoding.format, binding !== undefined)
+    if (!binding?.codec.createEncoder) throw missingEncoder(encoding.format, binding)
     if (!options || typeof options !== 'object') throw invalidInput('Invalid encoder options')
     const encoder = await binding.encoder(binding.codec.createEncoder).call(binding.codec, sink, {
       ...request,

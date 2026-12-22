@@ -1,4 +1,5 @@
-import { checkKeys, ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { checkKeys } from '../input-keys.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 
 interface FieldText {

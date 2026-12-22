@@ -27,35 +27,6 @@ export class ImageError extends Error {
 export const invalidInput = (message: string): ImageError =>
   new ImageError('INVALID_INPUT', message)
 
-// Matching pairs of letters also find short names like "axes" in "displayAxes".
-export function validNames(key: string, allowed: readonly string[]): string {
-  const typed = key.slice(0, 64).toLowerCase()
-  const names = [...allowed]
-  let best = 0
-  let first = 0
-  for (const [index, name] of names.entries()) {
-    const lower = name.toLowerCase()
-    let score = 0
-    for (let i = 1; i < typed.length; i++) {
-      if (lower.includes(typed.slice(i - 1, i + 1))) score++
-    }
-    if (score > best) {
-      best = score
-      first = index
-    }
-  }
-  names.unshift(...names.splice(first, 1))
-  return names.join(', ') || 'none'
-}
-
-export function checkKeys(value: object, allowed: readonly string[], what = 'field') {
-  for (const key of Object.keys(value))
-    if (!allowed.includes(key))
-      throw invalidInput(
-        `Unknown ${what} "${key.slice(0, 64)}". Valid ${what}s: ${validNames(key, allowed)}.`,
-      )
-}
-
 export const limitExceeded = (message: string): ImageError =>
   new ImageError('LIMIT_EXCEEDED', message)
 
@@ -76,11 +47,11 @@ export const unsupportedFormat = (message: string): ImageError =>
 export const unsupportedOperation = (message: string): ImageError =>
   new ImageError('UNSUPPORTED_OPERATION', message)
 
-export const missingEncoder = (format: string, registered: boolean): ImageError =>
+export const missingEncoder = (format: string, registered: object | undefined): ImageError =>
   unsupportedOperation(
     registered
-      ? `The registered ${format} codec has no encoder.`
-      : `Add ${format}Codec from purejsimage/codecs/${format} to createImageLibrary() to encode ${format}.`,
+      ? `The ${format} codec has no encoder.`
+      : `Register ${format}Codec from purejsimage/codecs/${format}.`,
   )
 
 /** The code of an error for a log, without its message. */

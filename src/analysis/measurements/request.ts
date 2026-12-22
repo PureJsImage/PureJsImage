@@ -1,4 +1,5 @@
-import { invalidInput, limitExceeded, validNames } from '../../errors.ts'
+import { invalidInput, limitExceeded } from '../../errors.ts'
+import { validNames } from '../../input-keys.ts'
 import {
   finiteNumber,
   positiveInteger,
