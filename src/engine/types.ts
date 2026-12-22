@@ -16,6 +16,8 @@ export type Samples =
   | Int32Array
   | Float32Array
   | Float64Array
+  | BigInt64Array
+  | BigUint64Array
 
 export type SampleType =
   | 'uint8'
@@ -26,6 +28,8 @@ export type SampleType =
   | 'int32'
   | 'float32'
   | 'float64'
+  | 'int64'
+  | 'uint64'
 
 /** The kind decides which blocks accept an image, how it is drawn and how it is made smaller. */
 export type ImageKind = 'color' | 'values' | 'mask' | 'labels'
@@ -66,10 +70,12 @@ export interface EngineImage extends ImageShape {
   readonly name: string
   /** Store tiles. True only when computing costs more than copying. */
   readonly keep: boolean
-  /** The shape in which the file stores its pixels. */
+  /** The shape in which the file stores its pixels. A source without it is not known. */
   readonly tile?: readonly [width: number, height: number]
-  /** Going back means decoding again. */
+  /** Tiles can only be decoded from top to bottom. Going back means decoding again. */
   readonly forward?: boolean
+  /** Bytes that `compute` allocates for each input pixel, besides its result. */
+  readonly scratch?: number
   readonly inputs: readonly EngineImage[]
   /** Must be finished before the first tile. */
   readonly values: readonly EngineValue[]
@@ -86,6 +92,8 @@ export interface EngineImage extends ImageShape {
 export interface Scan<T> {
   add?(tile: Tile): void | Promise<void>
   finish(): T | Promise<T>
+  /** Called instead of `finish` when the result is no longer wanted. */
+  stop?(): void
 }
 
 /** Needs one pass over a whole image: a threshold level, objects, a table or an output file. */
@@ -96,7 +104,7 @@ export interface EngineValue<T = unknown> {
   readonly image?: EngineImage
   /** Tile size of the pass. The result never depends on the size of other tiles. */
   readonly block: number
-  /** Expected memory. `grow` reports the rest. */
+  /** Expected memory. `grow` reports the rest. A negative number gives memory back. */
   readonly bytes: number
   begin(needs: readonly unknown[], grow: (bytes: number) => void): Scan<T>
 }
