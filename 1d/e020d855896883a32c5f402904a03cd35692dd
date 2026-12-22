@@ -1,0 +1,109 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_ed55480251a2d6 28-35,67-69
+browser-tests/blocks.pw.ts
+  s_2e5ebeda0985de::t_0504fc6d7c1811 116-125,138-144,180-185
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_56420b5047c67b 315-316,506,573-575,1225,1227,1329-1331
+docs/block-reference.md
+  s_2e5ebeda0985de::t_3b9fd862ae2bbb 87-142,184-192
+docs/blocks.md
+  s_2e5ebeda0985de::t_6d0ca57bc3ea2e 29,33-34,36,38-40,42-43,48-50,77,89,98,141,153-155,166,185,187-188,192-214,249-251
+docs/inspect.md
+  s_2e5ebeda0985de::t_fa6c10c1f1d399 169
+npm/AGENTS.md
+  s_2e5ebeda0985de::t_35f1969f120a4d 4,31-32,34,38-40,42
+src/analysis/measurements/cli.ts
+  s_2e5ebeda0985de::t_bd1050e1638445 2-10,45-65,67-69,77,86,187,193,197,199,207,215-219,223
+src/blocks/chain.ts
+  s_2e5ebeda0985de::t_5525539477275b 27-28,36-42,68-71,237-255
+src/blocks/cli/blocks.ts
+  s_2e5ebeda0985de::t_0c8c1edf2ccdf4 1-31
+src/blocks/cli/look.ts
+  s_2e5ebeda0985de::t_a3a1ae14b09a34 1-44
+src/blocks/cli/program.ts
+  s_2e5ebeda0985de::t_71a46b13f2442e 1-31,36-91,94-110
+src/blocks/cli/run.ts
+  s_2e5ebeda0985de::t_4073c9a02239bc 1-206
+src/blocks/compare/cli.ts
+  s_2e5ebeda0985de::t_fee41a6f461f63 2,31-32,71
+src/blocks/index.ts
+  s_2e5ebeda0985de::t_77557c0e2425a8 1,4,6-7,11-16,32-50
+src/blocks/many/folder.ts
+  s_2e5ebeda0985de::t_63a589df3c93f9 1-43
+src/blocks/many/run.ts
+  s_2e5ebeda0985de::t_29fa9aae5d57e4 1-39,41-45,48-62,64-67,69-76,78-87,89-95,97,99-106,108-114,116-126,128-140,142-149,151-183,185-215,217-276
+src/blocks/many/table.ts
+  s_2e5ebeda0985de::t_8defe0ddddaceb 1-179
+src/blocks/node.ts
+  s_2e5ebeda0985de::t_825b4c9c893717 1,4,6-7,11-16,32-54
+src/blocks/public.ts
+  s_2e5ebeda0985de::t_b34da99b3f1e45 23,36-37,41
+src/blocks/results/model-options.ts
+  s_2e5ebeda0985de::t_1ea7ad8e5c5b74 1-32
+src/blocks/results/model.ts
+  s_2e5ebeda0985de::t_e83776b789bdf9 1-228
+src/blocks/results/table-file.ts
+  s_2e5ebeda0985de::t_72faa7fa080404 4-18,21-22
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_ce0cc73bba16fb 15-16,37,55,114-115,230-231
+src/browser.ts
+  s_2e5ebeda0985de::t_a8d88e7c99642c 135
+src/cli/arguments.ts
+  s_2e5ebeda0985de::t_9bf64165a2a79e 1-100
+src/cli/files.ts
+  s_2e5ebeda0985de::t_bcf74d532d64e7 1-34
+src/cli/help.ts
+  s_2e5ebeda0985de::t_9ff0f0621c1f12 1-258
+src/convert/cli.ts
+  s_2e5ebeda0985de::t_3531ba8cd60529 2-3,69,98-99,108,114
+src/index.ts
+  s_2e5ebeda0985de::t_94deac4b294195 10
+src/inspect/action-cli.ts
+  s_2e5ebeda0985de::t_f5990831f6412a 1,39-44,68-70,72-77,79-80
+src/inspect/scan-cli.ts
+  s_2e5ebeda0985de::t_aeee6b4315e091 1,21-22
+src/programs/types.ts
+  s_2e5ebeda0985de::t_a123edaa70f722 64-66
+tests/blocks-compare.test.ts
+  s_2e5ebeda0985de::t_2d87fea199e06d 1-2,6,73,75-78,86,90,92,94,191-311
+tests/blocks-engine.test.ts
+  s_2e5ebeda0985de::t_1c1284eb40abcd 14,58
+tests/blocks-many.test.ts
+  s_2e5ebeda0985de::t_e1a28c6b830c1e 1-152
+tests/blocks-output.test.ts
+  s_2e5ebeda0985de::t_c15ac3982e2789 3,12,352-437
+tests/blocks-second-image.test.ts
+  s_2e5ebeda0985de::t_ea2a203e54f5ab 5-6,8,10-12,15,17,113-114,161,164-166,169,172,402-671
+tests/helpers/engine-job.ts
+  s_2e5ebeda0985de::t_0cb33a19e1c90b 42
+tests/helpers/second-image.ts
+  s_2e5ebeda0985de::t_55187b0d4411b4 60
+tests/inspect.test.ts
+  s_2e5ebeda0985de::t_447e55333cb891 448
+tests/measurement-cli.test.ts
+  s_2e5ebeda0985de::t_68000776ffb9b1 48-51
+tests/program-commands.test.ts
+  s_2e5ebeda0985de::t_699430ac35ac88 2,6-8,10-14,17-200,203-206,216,220
+tests/program-second-image.test.ts
+  s_2e5ebeda0985de::t_340b3bc26e6122 2,4,24-67
+tests/support/blocks-run.ts
+  s_2e5ebeda0985de::t_2d031a2aea3766 66
+tests/support/programs/programs-engine.ts
+  s_2e5ebeda0985de::t_8c6fe83e9447b6 132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1de020d855896883a32c5f402904a03cd35692dd",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
