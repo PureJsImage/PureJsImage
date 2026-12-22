@@ -1,0 +1,21 @@
+src/blocks/gray-photo.ts
+  s_35c6ebef95b23d::t_0b167776689d0e 91
+tests/tiff.test.ts
+  s_35c6ebef95b23d::t_26b0e1a90df8fc 1289-1311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b3ec5c4b113438e1f99e6b21582420fc5b8314fc",
+  "prompts": {},
+  "sessions": {
+    "s_35c6ebef95b23d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e61-2e21-7933-b750-9e89a384216f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
