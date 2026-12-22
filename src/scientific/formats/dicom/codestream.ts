@@ -88,8 +88,10 @@ const storedBitMask = (bitsStored: number, bitsAllocated: 8 | 16): number => {
 
 const checkPrecision = (precision: number, description: DicomPixelDescription): void => {
   if (precision === description.bitsStored) return
-  if (description.encoding === 'jpeg-lossless-sv1' && precision === description.bitsAllocated)
-    return
+  // Archives that repack images often code all allocated bits. The unused ones are masked away.
+  const lossless =
+    description.encoding === 'jpeg-lossless-sv1' || description.encoding === 'jpeg2000-lossless'
+  if (lossless && precision === description.bitsAllocated) return
   throw invalidInput(
     `DICOM compressed precision ${precision} does not match Bits Stored ${description.bitsStored}`,
   )

@@ -159,6 +159,8 @@ All notable changes to PureJsImage are documented in this file.
 - Report the map position and no-data value of a GeoTIFF with long text tags, such as MODIS
   files from GDAL. The text no longer uses up the metadata budget.
 - Report the pixel size and Z spacing of CZI files.
+- Read DICOM files whose JPEG 2000 Lossless data uses all allocated bits, such as 16 for a 12-bit
+  image. JPEG Lossless files already worked.
 - Report the pixel size, Z spacing and position of Imaris files, and the pixel size of Zygo DATX
   height maps.
 - Refuse to read N5, Neuroglancer or Zarr metadata that was opened without its chunks. The

@@ -367,6 +367,26 @@ describe('DICOM JPEG and JPEG 2000 codestreams', () => {
     }
   })
 
+  it('masks the unused bits of JPEG 2000 Lossless samples coded with all allocated bits', async () => {
+    // OpenJPEG, 16 bits: 0, 2047, 2048, 4095, 0xf005 and 7.
+    const frame = Uint8Array.from(
+      Buffer.from(
+        '/0//UQApAAAAAAADAAAAAgAAAAAAAAAAAAAAAwAAAAIAAAAAAAAAAAABDwEB/1IADAAAAAEAAAQEAAH/XAAEQID/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAeAAH/k9/4kGAHokEM+V1L/v86qn//2Q==',
+        'base64',
+      ),
+    )
+    const dataset = await openBytes(
+      encapsulated(jpeg2000LosslessUid, {
+        bitsAllocated: 16,
+        bitsStored: 12,
+        rows: 2,
+        columns: 3,
+        frame: frame.byteLength % 2 ? Uint8Array.from([...frame, 0]) : frame,
+      }),
+    )
+    expect(await planeSamples(dataset)).toEqual([0, 2047, 2048, 4095, 5, 7])
+  })
+
   it('rejects JPEG precision that matches neither stored nor allocated bits', async () => {
     const dataset = await openBytes(
       encapsulated(jpegLosslessSv1Uid, {

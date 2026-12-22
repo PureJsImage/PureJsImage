@@ -119,6 +119,8 @@ not measurements.
   `[height, width, components]`. `sidecar` is JSON text with the axes, units and source.
 - `extract` writes no file and refuses option names that it does not know. One call covers up to
   64 MiB of samples.
+- For numbers in JavaScript, use `openImage(file, { channel, at }).pixels()`. It gives a typed array,
+  so there is no NumPy header to read. See [results](blocks.md#results).
 - Photos have `preview` only. For their pixels, use [`toRaw()`](index.md#convert) or
   [`pixels()`](blocks.md#results).
 
