@@ -149,6 +149,21 @@ describe('runMany', () => {
       expect(table.column('mean').values[z]).toBeCloseTo(value, 9)
     expect(table.results[2]).toMatchObject({ position: 2, program: { open: { at: { z: 2 } } } })
 
+    // Describe the same five planes as times instead of depths.
+    const series = Buffer.from(stack)
+      .toString('latin1')
+      .replace('XYZCT', 'XYTCZ')
+      .replace('SizeZ="5"', 'SizeZ="1"')
+      .replace('SizeT="1"', 'SizeT="5"')
+    const times = await runInBrowser(
+      [new File([Buffer.from(series, 'latin1')], 'times.ome.tif')],
+      mean,
+      { each: 'time' },
+    )
+    expect(times.rows()).toEqual(
+      table.rows().map(({ z, ...row }) => ({ file: 'times.ome.tif', time: z, ...row })),
+    )
+
     const two = [{ name: 'a, b', input: stack }, stack]
     const both = await runMany(two, mean, { each: 'z' })
     expect(both.rows().map(({ file, z }) => `${file} ${z}`)[5]).toBe('image 2 0')
@@ -208,6 +223,24 @@ describe('runMany', () => {
     expect(tie.column('physicalArea').unit).toBe('dam²')
     expect(tie.results.map(({ file }) => file)).toEqual(['image 1', 'image 4'])
     expect(tie.failed.map(({ file }) => file)).toEqual(['image 2', 'image 3'])
+  })
+
+  it('counts results without a unit alongside scaled values', async () => {
+    const packed = 'tests/fixtures/values/packed.nc'
+    const classic = 'tests/fixtures/values/classic.nc'
+    const mean = { version: 1, steps: [{ statistics: {} }] } as const
+    const kelvin = await runMany([squares(0), packed, classic], mean)
+    expect(kelvin.failed).toMatchObject([{ file: 'image 1', code: 'OTHER_UNIT' }])
+    expect(kelvin.column('mean').unit).toBe('K')
+    expect(kelvin.rows().map(({ minimum, invalidCount }) => [minimum, invalidCount])).toEqual([
+      [287, 3],
+      [287, 3],
+    ])
+
+    const counts = await runMany([packed, squares(0), squares(1)], mean)
+    expect(counts.failed).toMatchObject([{ file: packed, code: 'OTHER_UNIT' }])
+    expect(counts.column('mean').unit).toBeUndefined()
+    expect(counts.rowCount).toBe(2)
   })
 
   it('stops for a wrong program and for an abort', async () => {
