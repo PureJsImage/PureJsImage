@@ -1,0 +1,23 @@
+browser-tests/view.pw.ts
+  s_2e5ebeda0985de::t_77796b51ca3f46 175-178,242,253
+examples/deep-zoom/client.ts
+  s_2e5ebeda0985de::t_ab0c15190040cc 23-27
+tests/view.test.ts
+  s_2e5ebeda0985de::t_bea0cba30ea553 157-158,160,194,331,339-340,342
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ba0bab62ab2da13c072dd6db280f19b8596c0a58",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
