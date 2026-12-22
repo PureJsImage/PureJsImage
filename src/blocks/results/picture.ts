@@ -75,7 +75,7 @@ export async function drawingOf(
       : {}),
     ...(background ? { background } : {}),
   }
-  const channels = shownChannels(image, look)
+  const channels = shownChannels(step, look)
   const wide =
     deep === true &&
     kind === 'color' &&
@@ -102,7 +102,7 @@ export async function drawingOf(
  * With fewer, each row of tiles is a block of its own.
  */
 export class Painting {
-  readonly painted: Painted = { present: 0, clipped: 0 }
+  readonly painted: Painted = { present: 0, missing: 0, clipped: 0 }
   readonly seen: SeenRows
   /** Black and white in the unit of the samples. */
   readonly range: Range | undefined

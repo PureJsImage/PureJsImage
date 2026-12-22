@@ -204,7 +204,7 @@ export function rangeOf(
     derived(context, key, [], () => Float64Array.from(pairs.flat()))
   /** One pair for all components, but not for the opacity. */
   const each = (range: Range) =>
-    components.map((_, i) => (kind === 'color' && i === 3 ? (ranges?.[3] ?? opaque(type)) : range))
+    components.map((item, i) => (item.kind === 'alpha' ? (ranges?.[i] ?? opaque(type)) : range))
   if (wanted && wanted !== 'auto') return fixed(each(wanted))
   // Numbered objects have colors of their own.
   if (kind === 'labels') return fixed([[0, 1]])

@@ -91,7 +91,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   // The width counts full-resolution pixels. A line is at least one sample wide.
   const factor = Math.sqrt(layout.factorX * layout.factorY)
   const line = Math.max(1, Math.round(Number(values.width) / factor))
-  const channels = shownChannels(picture.image)
+  const channels = shownChannels(picture)
   const paint = painter(picture)
   const [green, blue] = channels === 1 ? [0, 0] : [1, 2]
   const drawn = ownImage(context, {

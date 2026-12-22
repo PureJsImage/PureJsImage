@@ -81,7 +81,7 @@ const sizeWithin = ({ width, height }: Pick<Area, 'width' | 'height'>, side: num
 function shrunk(context: Context, step: Step, side: number): EngineValue<Shown> {
   const { image, southFirst } = step
   const { width, height } = sizeWithin(image, side)
-  const channels = shownChannels(image)
+  const channels = shownChannels(step)
   const objects = image.kind === 'labels'
   const columns = Uint16Array.from({ length: image.width }, (_, i) =>
     Math.floor((i * width) / image.width),

@@ -1,6 +1,6 @@
-import type { EngineImage, Tile } from '../../engine/types.ts'
+import type { Tile } from '../../engine/types.ts'
 import type { OutputOptions } from '../../programs/types.ts'
-import type { Step } from '../step.ts'
+import { colors, type Step } from '../step.ts'
 import { type Markers, readWindow, scratch } from './window.ts'
 
 /** How values become colors. */
@@ -13,8 +13,8 @@ export interface Look {
 
 /** Counted while painting. */
 export interface Painted {
-  /** Samples that are not missing. */
   present: number
+  missing: number
   /** Samples below black or above white. */
   clipped: number
 }
@@ -25,12 +25,14 @@ const colorOf = (text: string) => {
   return [value >> 16, (value >> 8) & 255, value & 255] as const
 }
 
+/** One value for each pixel, with an opacity next to it. */
+const hasOpacity = (step: Step) => step.components.length === 2 && colors(step).length === 1
+
 /** Colors keep their channels. Values and masks are gray, and each numbered object has a color. */
-export const shownChannels = (
-  { kind, channels }: Pick<EngineImage, 'kind' | 'channels'>,
-  { palette, background = '#000000' }: Look = {},
-) => {
+export const shownChannels = (step: Step, { palette, background = '#000000' }: Look = {}) => {
+  const { kind, channels } = step.image
   if (kind === 'color') return channels === 4 ? 4 : 3
+  if (hasOpacity(step)) return 4
   const [red, green, blue] = colorOf(background)
   return kind === 'labels' || palette || red !== green || red !== blue ? 3 : 1
 }
@@ -53,9 +55,13 @@ function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array)
  * Turn samples into display bytes, row by row without gaps. `range` holds black and white of each
  * component.
  */
-export function painter({ image, components }: Step, look: Look = {}) {
-  const channels = shownChannels(image, look)
-  const missing: readonly Markers[] = components.map((component) => component.missing)
+export function painter(step: Step, look: Look = {}) {
+  const { image, components } = step
+  const channels = shownChannels(step, look)
+  // The marker of a file is a value, and an opacity can have the same number.
+  const missing: readonly Markers[] = components.map(({ kind, missing }) =>
+    kind === 'alpha' ? [] : missing,
+  )
   const plain = missing.every((markers) => !markers.length)
   const { palette } = look
   const behind = colorOf(look.background ?? '#000000')
@@ -67,6 +73,7 @@ export function painter({ image, components }: Step, look: Look = {}) {
     channel: number,
     range: Float64Array,
     output: Uint8Array,
+    first: number,
     step: number,
     empty: number,
     counts: Painted | undefined,
@@ -78,7 +85,7 @@ export function painter({ image, components }: Step, look: Look = {}) {
     const scale = 255 / (white - black)
     let present = 0
     let clipped = 0
-    for (let i = 0, to = channel; i < samples.length; i++, to += step) {
+    for (let i = 0, to = first; i < samples.length; i++, to += step) {
       const value = samples[i] ?? 0
       if (Number.isNaN(value)) {
         output[to] = empty
@@ -90,6 +97,7 @@ export function painter({ image, components }: Step, look: Look = {}) {
     }
     if (counts) {
       counts.present += present
+      counts.missing += samples.length - present
       counts.clipped += clipped
     }
   }
@@ -98,7 +106,7 @@ export function painter({ image, components }: Step, look: Look = {}) {
   function color(gray: Uint8Array, output: Uint8Array) {
     const samples = buffer(gray.length)
     const [red, green, blue] = behind
-    for (let i = 0, to = 0; i < gray.length; i++, to += 3) {
+    for (let i = 0, to = 0; i < gray.length; i++, to += channels) {
       if (Number.isNaN(samples[i])) {
         output[to] = red
         output[to + 1] = green
@@ -119,10 +127,11 @@ export function painter({ image, components }: Step, look: Look = {}) {
       paintNumbers(tile, output)
       return output
     }
-    if (image.kind !== 'color' && channels === 3) {
+    if (image.kind !== 'color' && channels > 1) {
       const gray = new Uint8Array(width * height)
-      shade(tile, 0, range, gray, 1, 0, counts)
+      shade(tile, 0, range, gray, 0, 1, 0, counts)
       color(gray, output)
+      if (channels === 4) shade(tile, 1, range, output, 3, 4, 0, undefined)
       return output
     }
     const same = range.every((value, i) => value === (i % 2 ? 255 : 0))
@@ -134,7 +143,7 @@ export function painter({ image, components }: Step, look: Look = {}) {
       return output
     }
     for (let channel = 0; channel < channels; channel++)
-      shade(tile, channel, range, output, channels, behind[channel] ?? 255, counts)
+      shade(tile, channel, range, output, channel, channels, behind[channel] ?? 255, counts)
     return output
   }
 }

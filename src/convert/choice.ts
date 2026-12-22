@@ -37,8 +37,9 @@ interface Axis {
 }
 
 const maximumListed = 64
-const isColor = ({ components }: Descriptor) =>
-  /^red,green,blue(?:,alpha)?$/u.test(components.map(({ kind }) => kind).join())
+/** Colors, or one value for each pixel. Both can have an opacity. */
+const isPicture = ({ components }: Descriptor) =>
+  /^(?:red,green,blue|[^,]+)(?:,alpha)?$/u.test(components.map(({ kind }) => kind).join())
 const isChannel = ({ axis }: Axis) => axis.kind === 'channel' || axis.kind === 'spectral'
 const isFrame = ({ axis }: Axis) => axis.id === 'page' || axis.id === 'frame'
 /** The axes that `frame` stands for. */
@@ -169,7 +170,7 @@ function complete(recipe: ConvertRecipe, image: Listed, plane: Plane, many: bool
   const { components } = image.descriptor
   // A file of numbers has room for all of them.
   const component =
-    components.length > 1 && !isColor(image.descriptor) && !holdsSamples(recipe)
+    components.length > 1 && !isPicture(image.descriptor) && !holdsSamples(recipe)
       ? 0
       : recipe.component
   const result: ConvertRecipe = {
@@ -214,7 +215,7 @@ function question(
   if (
     recipe.component === undefined &&
     components.length > 1 &&
-    !isColor(descriptor) &&
+    !isPicture(descriptor) &&
     !holdsSamples(recipe)
   )
     return [
