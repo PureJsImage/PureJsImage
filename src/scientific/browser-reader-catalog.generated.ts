@@ -43,7 +43,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/igor-binary-wave",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Igor Binary Wave v5",
     "packageExport": "purejsimage/scientific/readers/igor-binary-wave",
     "extensions": [
@@ -63,7 +63,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/digital-surf",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Digital Surf SUR/PRO",
     "packageExport": "purejsimage/scientific/readers/digital-surf",
     "extensions": [
@@ -103,7 +103,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/envi",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "ENVI",
     "packageExport": "purejsimage/scientific/readers/envi",
     "extensions": [
@@ -324,7 +324,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/jp2",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "JPEG 2000 / JP2",
     "packageExport": "purejsimage/scientific/readers/jp2",
     "extensions": [
@@ -659,7 +659,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/hdf5",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "HDF5",
     "packageExport": "purejsimage/scientific/readers/hdf5",
     "extensions": [
@@ -1045,7 +1045,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/pds4",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NASA PDS4",
     "packageExport": "purejsimage/scientific/readers/pds4",
     "extensions": [
@@ -1279,7 +1279,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/odim-h5",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "ODIM_H5 radar",
     "packageExport": "purejsimage/scientific/readers/odim-h5",
     "extensions": [
@@ -1502,7 +1502,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nanoscope",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Bruker NanoScope raw images",
     "packageExport": "purejsimage/scientific/readers/nanoscope",
     "extensions": [
@@ -1637,7 +1637,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/pds3",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NASA PDS3",
     "packageExport": "purejsimage/scientific/readers/pds3",
     "extensions": [
@@ -1718,7 +1718,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nid",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Nanosurf NID",
     "packageExport": "purejsimage/scientific/readers/nid",
     "extensions": [
@@ -1837,7 +1837,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/isis3",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "USGS ISIS3",
     "packageExport": "purejsimage/scientific/readers/isis3",
     "extensions": [
@@ -2274,7 +2274,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/hamamatsu-img",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Hamamatsu streak camera IMG",
     "packageExport": "purejsimage/scientific/readers/hamamatsu-img",
     "extensions": [
@@ -2437,7 +2437,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/frt",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "FRT MicroProf",
     "packageExport": "purejsimage/scientific/readers/frt",
     "extensions": [
@@ -2491,7 +2491,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/opd",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Wyko OPD",
     "packageExport": "purejsimage/scientific/readers/opd",
     "extensions": [

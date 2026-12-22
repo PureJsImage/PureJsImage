@@ -1357,10 +1357,23 @@ export const resolveScientificPlaneComponents = (
   { axes, components }: Pick<ScientificDatasetDescriptor, 'axes' | 'components'>,
   fixedIndices: readonly ScientificAxisIndex[],
 ): readonly ScientificComponentDescriptor[] => {
+  let channelUnit: string | undefined
   for (const { axisId, index } of fixedIndices) {
-    const conversion = axes.find(({ id }) => id === axisId)?.entries?.[index]?.conversion
+    const axis = axes.find(({ id }) => id === axisId)
+    const entry = axis?.entries?.[index]
+    const conversion = entry?.conversion
     if (conversion) return components.map(({ unit: _unit, ...item }) => ({ ...item, conversion }))
+    if (axis?.kind === 'channel') channelUnit = entry?.unit
   }
+  const [component] = components
+  if (
+    components.length === 1 &&
+    component &&
+    !component.unit &&
+    !component.conversion &&
+    channelUnit
+  )
+    return [{ ...component, unit: channelUnit }]
   return components
 }
 

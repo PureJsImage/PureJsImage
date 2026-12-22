@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs'
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 
+import { openImage } from '../src/blocks/index.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
+import { inspect } from '../src/inspect/index.ts'
 import { rasterSampleBytes } from '../src/raster.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { normalizeZipPath, openZipArchive } from '../src/scientific/formats/zip.ts'
@@ -179,7 +181,7 @@ const zip64Stored = (name: string, value: Uint8Array): Uint8Array<ArrayBuffer> =
 
 const digitalSurfFixture = (
   options: Readonly<{
-    readonly objectType: 1 | 2 | 5 | 10 | 12 | 20 | 21
+    readonly objectType: 1 | 2 | 5 | 10 | 12 | 13 | 20 | 21
     readonly width: number
     readonly height: number
     readonly layers?: number
@@ -460,6 +462,8 @@ describe('Igor Binary Wave v5 scientific reader', () => {
       { id: 'y', length: 512, unit: 'm', coordinates: { step: 1.5655577299412918e-9 } },
     ])
     expect(summary.descriptor.axes[2]).toMatchObject({ id: 'dim2', length: 8 })
+    expect(summary.descriptor.axes[2]?.entries?.[0]?.unit).toBe('m')
+    expect(summary.descriptor.axes[2]?.entries?.[4]?.unit).not.toBe('m')
     expect(summary.descriptor.axes[2]?.entries?.map(({ name }) => name)).toEqual([
       'HeightTrace',
       'HeightRetrace',
@@ -567,6 +571,31 @@ describe('Digital Surf and X3P surface readers', () => {
     ])
   })
 
+  it('keeps height units separate from Digital Surf color channels', async () => {
+    const bytes = Buffer.concat(
+      [10, 12, 14, 16].map((v, i) =>
+        digitalSurfFixture({
+          objectType: i === 0 ? 13 : 10,
+          width: 2,
+          height: 1,
+          objects: 4,
+          values: [v, v + 1],
+        }),
+      ),
+    )
+    const name = 'surface.sur'
+    const info = await inspect(bytes, { name })
+    expect(info.datasets[0]?.axes[2]).toMatchObject({
+      channelUnits: ['nm', 'counts', 'counts', 'counts'],
+    })
+    for (const [channel, unit] of [
+      [0, 'nm'],
+      [1, 'counts'],
+    ] as const) {
+      const table = await openImage(bytes, { name, channel }).statistics().table()
+      expect(table.column('mean')?.unit).toBe(unit)
+    }
+  })
   it('selects the requested RGB plane instead of the first stored record', async () => {
     const bytes = Buffer.concat(
       [10, 12, 14].map((v, i) =>

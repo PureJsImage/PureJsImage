@@ -25,5 +25,6 @@ export const hdf5Reader = createHdf5ContainerReader(
   'HDF5',
   ['h5', 'hdf5', 'hdf', 'he5'],
   ['application/x-hdf5', 'application/x-hdf'],
+  '1.1.0',
 )
 export const hdf5ReaderDescriptor = hdf5Reader.descriptor

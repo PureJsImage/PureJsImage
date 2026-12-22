@@ -12,6 +12,7 @@ import { pngCodec } from '../src/codecs/png.ts'
 import { pngRasterInput } from '../src/codecs/png-input.ts'
 import { qoiCodec } from '../src/codecs/qoi.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
+import { convert } from '../src/convert/node.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { type PixelBlock, pixelBytesPerPixel } from '../src/pixel.ts'
 import { type RasterBlock, rasterSampleBytes } from '../src/raster.ts'
@@ -140,6 +141,40 @@ const collectDataset = async (dataset: ScientificDataset): Promise<number[]> => 
 }
 
 describe('image-codec scientific readers', () => {
+  it('locates a GMLJP2 grid by pixel corners and checks its dimensions', async () => {
+    const box = (type: string, ...parts: Uint8Array[]) => {
+      const header = Buffer.alloc(8)
+      header.writeUInt32BE(8 + parts.reduce((n, a) => n + a.length, 0))
+      header.write(type, 4)
+      return Buffer.concat([header, ...parts])
+    }
+    for (const high of [17, 18]) {
+      const xml =
+        '<gml:RectifiedGrid dimension="2"><gml:limits><gml:GridEnvelope><gml:low>1 1</gml:low><gml:high>' +
+        high +
+        ' 13</gml:high></gml:GridEnvelope></gml:limits><gml:origin><gml:Point srsName="urn:ogc:def:crs:EPSG::32610"><gml:pos>505 995</gml:pos></gml:Point></gml:origin><gml:offsetVector>10 0</gml:offsetVector><gml:offsetVector>0 -10</gml:offsetVector></gml:RectifiedGrid>'
+      const assoc = box(
+        'asoc',
+        box('lbl ', Buffer.from('gml.data')),
+        box('asoc', box('lbl ', Buffer.from('gml.root-instance')), box('xml ', Buffer.from(xml))),
+      )
+      const file = jp2Fixture()
+      const bytes = Buffer.concat([file.subarray(0, 77), assoc, file.subarray(77)])
+      const source = new MemorySource(bytes)
+      const doc = await jp2Reader.open({ primary: { id: 'grid', source } })
+      const ref = doc.datasets[0]?.descriptor.spatialReference
+      if (high === 17)
+        expect(ref).toMatchObject({
+          crs: { code: 32610 },
+          pixelToModel: [10, 0, 500, 0, -10, 1000],
+        })
+      else expect(ref?.pixelToModel).toBeUndefined()
+      const output = await convert(bytes, { format: 'tiff' })
+      expect(output.changes.some((c) => c.code === 'POSITION_DROPPED')).toBe(high !== 17)
+      await doc.close?.()
+    }
+  })
+
   it.each([
     { name: 'PNG', bytes: pngFixture, codec: pngCodec, reader: pngReader, extension: 'sample.png' },
     {

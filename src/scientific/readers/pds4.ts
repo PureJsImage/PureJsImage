@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import { readExactly } from '../../source.ts'
 import type {
   ScientificAxisDescriptor,
@@ -15,13 +16,14 @@ import {
   type ScientificReaderDescriptor,
   type ScientificResource,
 } from '../reader.ts'
+import { storedMissing } from '../scalar-no-data.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const pds4ReaderDescriptor = Object.freeze({
   id: 'purejsimage/pds4',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'NASA PDS4',
   extensions: Object.freeze(['xml']),
   mediaTypes: Object.freeze(['application/x-pds4+xml']),
@@ -53,7 +55,6 @@ const imageDataset = (
   const { constants, excluded, minimum, maximum } = special
   const masked = physical && Object.keys(constants).length > 0
   const noDataValue = masked ? Number.NaN : constants.missing_constant
-  const hasUnit = unit !== null && (physical || (scalingFactor === 1 && valueOffset === 0))
   const dataset = createContiguousArrayDataset({
     source: resource.source,
     dataOffset: image.offset,
@@ -61,8 +62,16 @@ const imageDataset = (
     sourceLittleEndian: dataType.includes('LSB'),
     axes,
     axisStrides,
-    components: [{ id: 'value', kind: 'scalar', ...(hasUnit ? { unit } : {}) }],
-    ...(noDataValue === undefined ? {} : { noDataValue }),
+    components: [
+      {
+        id: 'value',
+        kind: 'scalar',
+        ...storedUnit(unit ?? undefined, physical ? 1 : scalingFactor, physical ? 0 : valueOffset),
+      },
+    ],
+    ...(physical
+      ? storedMissing(noDataValue)
+      : storedMissing(noDataValue, excluded, minimum, maximum)),
     ...(physical
       ? {
           transform: masked
