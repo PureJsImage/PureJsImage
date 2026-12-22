@@ -611,12 +611,34 @@ describe('trace', () => {
     const program = [{ region }, { threshold: { above: 100, component: 1 } }]
     const input = fileInput(pyramid, { dataset: 0 })
     const found: unknown[] = []
-    for await (const { result } of trace(input, program, { size: 256 }))
+    const areas: unknown[] = []
+    for await (const { result } of trace(input, program, { size: 256 })) {
       found.push([result?.width, result?.height, result?.scale, result?.exact, result?.table])
+      areas.push(result?.area)
+    }
     expect(found).toEqual([
       [256, 128, 8, false, undefined],
       [256, 128, 1, true, undefined],
       [256, 128, 1, true, undefined],
     ])
+    expect(areas).toEqual([{ x: 0, y: 0, width: 2048, height: 1024 }, region, region])
+    const view = await show(pyramid, program, { dataset: 0 })
+    expect(view.area).toEqual(region)
+    await view.close()
+  })
+  it('tells how a turned picture lies in the source', async () => {
+    const program = [
+      { region: { x: 20, y: 10, width: 60, height: 40 } },
+      { flip: { direction: 'horizontal' } },
+    ]
+    const area = { x: 20, y: 10, width: 60, height: 40 }
+    const results: unknown[] = []
+    for await (const { result } of trace(fileInput(numbers, plane), program)) results.push(result)
+    expect(results[1]).not.toHaveProperty('flipX')
+    expect(results[2]).toMatchObject({ area, flipX: true })
+    expect(results[2]).not.toHaveProperty('flipY')
+    const view = await show(numbers, program, plane)
+    expect(view).toMatchObject({ area, flipX: true })
+    await view.close()
   })
 })

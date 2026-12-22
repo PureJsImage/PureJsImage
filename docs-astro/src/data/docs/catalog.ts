@@ -8,6 +8,7 @@ import { integrations } from './integrations.ts'
 import { io } from './io.ts'
 import { introduction, science } from './overview.ts'
 import { pixels } from './pixels.ts'
+import { methodPrograms, playgroundLink } from './playground.ts'
 import { production } from './production.ts'
 import { scientific } from './scientific.ts'
 import type { Chapter, Method } from './types.ts'
@@ -207,12 +208,9 @@ export function linksFor(data: Method | Chapter) {
     }
   })
   if ('signature' in data) {
-    if (['resize', 'crop', 'jpeg', 'png', 'auto-orient', 'to-blob'].includes(data.id)) {
-      links.push({
-        href: data.id === 'png' ? '/playground/#format=png' : '/playground/',
-        label: 'Try the image playground',
-      })
-    }
+    const program = methodPrograms[data.id]
+    if (program)
+      links.push({ href: playgroundLink(program), label: 'Open this example in the playground' })
     if (data.guide) links.push(data.guide)
     links.push({ href: `/api/#${data.id}`, label: 'Full API reference' })
   }

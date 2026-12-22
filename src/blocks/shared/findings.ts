@@ -1,4 +1,5 @@
 import type { Area, EngineImage, EngineValue, Tile } from '../../engine/types.ts'
+import { rec709Luma } from '../../luma.ts'
 import {
   type Advice,
   type Context,
@@ -19,13 +20,17 @@ import { count, percent, short } from './words.ts'
 export class Finding {
   readonly text: string
   readonly advice: readonly Advice[]
-  constructor(text: string, advice: readonly Advice[] = []) {
+  /** The colors hold more than their gray shows. */
+  readonly colorful: boolean
+  constructor(text: string, advice: readonly Advice[] = [], colorful = false) {
     this.text = text
     this.advice = advice
+    this.colorful = colorful
   }
 }
 
-// The limits of all advice are guesses. They must be tested on new images.
+// The limits of all advice were chosen on 60 programs and tested on 60 others. The results are in
+// docs/architecture/image-programs-evidence.md. Test a change on programs that nobody used before.
 const small = 10
 
 const upper = (text: string) => `${text[0]?.toUpperCase()}${text.slice(1)}`
@@ -71,18 +76,22 @@ function partOf(context: Context, step: Step, part: Area) {
   return cut(context, step, `${step.image.key}/read ${x} ${y} ${width} ${height}`, part)
 }
 
-/** The share of marked pixels. `shown` is true when a result shows a part of the image only. */
+/**
+ * The share of marked pixels. `shown` is true when a result shows a part of the image only. `most`
+ * is the largest share without advice.
+ */
 export function markedShare(
   context: Context,
   mask: Step,
   part: Area,
   shown: boolean,
+  most: number,
 ): EngineValue<Finding> {
   const { image } = partOf(context, mask, part)
   const where = shown && !isWhole(mask.image, part) ? ' in the part that is shown' : ''
   const { channels } = image
   return ownValue(context, {
-    key: `${image.key}:marked${where}`,
+    key: `${image.key}:marked${where} ${most}`,
     name: 'marked share',
     needs: [],
     image,
@@ -95,18 +104,18 @@ export function markedShare(
           for (let y = 0; y < height; y++)
             for (let x = 0, i = y * stride; x < width; x++, i += channels) if (data[i]) marked++
         },
-        finish: () => marks(marked, image.width * image.height, where),
+        finish: () => marks(marked, image.width * image.height, where, most),
       }
     },
   })
 }
 
-function marks(marked: number, all: number, where: string): Finding {
+function marks(marked: number, all: number, where: string, most: number): Finding {
   const share = marked / all
   const advice: Advice[] = []
   if (!marked)
     advice.push({ kind: 'empty', text: 'Nothing is marked. Look at the values with statistics.' })
-  else if (share < 0.0001 || share > 0.9)
+  else if (share < 0.0001 || share > most)
     advice.push({
       kind: 'marked',
       text: `${upper(percent(share))} of the pixels are marked${where}. Check the value and the side that is marked.`,
@@ -114,19 +123,57 @@ function marks(marked: number, all: number, where: string): Finding {
   return new Finding(`${percent(share)} marked${where}`, advice)
 }
 
-/** How many objects there are and how large. */
+/** How many objects there are and how large. `apart` is true when touching objects were split. */
 export const objectSizes = (
   context: Context,
   layout: Layout,
   runs: EngineValue,
+  table: EngineValue<Table>,
+  apart: boolean,
 ): EngineValue<Finding> =>
-  derived(context, `${runs.key}:sizes`, [runs], ([made], grow) => {
-    const found = given(made, Runs)
-    grow(9 * found.count)
-    return sizes(found, pixelArea(layout))
-  })
+  derived(
+    context,
+    `${runs.key}:sizes${apart ? ' apart' : ''}`,
+    [runs, table],
+    ([made, rows], grow) => {
+      const found = given(made, Runs)
+      grow(9 * found.count)
+      const pixel = pixelArea(layout)
+      return sizes(found, pixel, apart ? 0 : lumps(given(rows, Table), pixel))
+    },
+  )
 
-function sizes({ width, height, first, from, to, object, count: total }: Runs, pixel: number) {
+/**
+ * The share of the marked area in objects that are large and not round or oval. A dent makes an
+ * object smaller than the ellipse with the same second moments, as two touching objects have it.
+ */
+function lumps(table: Table, pixel: number) {
+  const { rowCount } = table
+  if (rowCount < 10) return 0
+  const [areas, major, minor] = ['area', 'majorAxisLength', 'minorAxisLength'].map(
+    (name) => table.column(name).values,
+  )
+  if (!areas || !major || !minor) return 0
+  const middle = Float64Array.from(areas).sort()[rowCount >> 1] ?? 0
+  // A pixel has an extent of its own, which counts in small objects.
+  const own = (4 / 3) * pixel
+  let all = 0
+  let dented = 0
+  for (let i = 0; i < rowCount; i++) {
+    const area = areas[i] ?? 0
+    const oval =
+      (Math.PI / 4) * Math.sqrt(((major[i] ?? 0) ** 2 + own) * ((minor[i] ?? 0) ** 2 + own))
+    all += area
+    if (area > 1.5 * middle && area < 0.9 * oval) dented += area
+  }
+  return dented / all
+}
+
+function sizes(
+  { width, height, first, from, to, object, count: total }: Runs,
+  pixel: number,
+  touching: number,
+) {
   if (!total)
     return new Finding('none found', [
       { kind: 'empty', text: 'Nothing was found. Look at the threshold with look().' },
@@ -155,10 +202,16 @@ function sizes({ width, height, first, from, to, object, count: total }: Runs, p
       kind: 'small',
       text: `${upper(percent(tiny / total))} of the objects are under ${small} px. This is usually noise. Blur first, or use keep.`,
     })
-  if (total > 1 && largest > 0.4)
+  // A few objects always hold large shares, so the limit is three times the even one.
+  if (total > 1 && largest > Math.max(0.4, 3 / total))
     advice.push({
       kind: 'large',
       text: `One object holds ${percent(largest)} of the marked area. It may be background or several touching objects.`,
+    })
+  if (touching > 0.2)
+    advice.push({
+      kind: 'touching',
+      text: `${upper(percent(touching))} of the marked area is in large objects with dents. They may be several touching objects. Use split, and look at the outline.`,
     })
   const size = `${count(Math.round(median))} px`
   const text =
@@ -202,11 +255,73 @@ const largestSample: Readonly<Record<string, number>> = {
   int16: 2 ** 15 - 1,
 }
 
-/** Missing and clipped samples in the part of the input that a result reads. */
+/**
+ * Advice about samples that a mean or a maximum was made from. `held` of `all` samples have the
+ * largest value `top`. Cameras with 10, 12 or 14 bits write files with 16.
+ */
+export const clippedAdvice = (top: number, held: number, all: number): Advice[] =>
+  top >= 255 && Number.isInteger(top) && Number.isInteger(Math.log2(top + 1)) && held > 0.01 * all
+    ? [
+        {
+          kind: 'clipped',
+          text: `${upper(percent(held / all))} of the measured samples are ${count(top)}, the largest value that the file or the camera can hold. They were brighter, so a mean is too low and the order of objects can be wrong.`,
+        },
+      ]
+    : []
+
+/**
+ * Sums over one pixel in 16. They say how much of the colors a gray image does not show: 0 when all
+ * colors follow the brightness, as in a gray picture or a slide with one stain.
+ */
+class Colors {
+  readonly sums = new Float64Array(10)
+  add({ x, y, width, height, stride, channels, data }: Tile) {
+    const { sums } = this
+    for (let row = (4 - (y % 4)) % 4; row < height; row += 4)
+      for (let column = (4 - (x % 4)) % 4; column < width; column += 4) {
+        const i = row * stride + column * channels
+        const red = Number(data[i])
+        const green = Number(data[i + 1])
+        const blue = Number(data[i + 2])
+        const sum = red + green + blue
+        if (sum - sum !== 0) continue
+        sums[0] = (sums[0] ?? 0) + 1
+        sums[1] = (sums[1] ?? 0) + red
+        sums[2] = (sums[2] ?? 0) + green
+        sums[3] = (sums[3] ?? 0) + blue
+        sums[4] = (sums[4] ?? 0) + red * red
+        sums[5] = (sums[5] ?? 0) + green * green
+        sums[6] = (sums[6] ?? 0) + blue * blue
+        sums[7] = (sums[7] ?? 0) + red * green
+        sums[8] = (sums[8] ?? 0) + red * blue
+        sums[9] = (sums[9] ?? 0) + green * blue
+      }
+  }
+  /** The share of the color differences that a straight line through gray leaves over. */
+  lost() {
+    const [n = 0, r = 0, g = 0, b = 0, rr = 0, gg = 0, bb = 0, rg = 0, rb = 0, gb = 0] = this.sums
+    const [red, green, blue] = [rr - (r * r) / n, gg - (g * g) / n, bb - (b * b) / n]
+    const [redGreen, redBlue, greenBlue] = [rg - (r * g) / n, rb - (r * b) / n, gb - (g * b) / n]
+    const withGray = [
+      rec709Luma(red, redGreen, redBlue),
+      rec709Luma(redGreen, green, greenBlue),
+      rec709Luma(redBlue, greenBlue, blue),
+    ] as const
+    const gray = rec709Luma(...withGray)
+    const all = red + green + blue
+    return gray > 0 ? 1 - withGray.reduce((sum, value) => sum + value * value, 0) / gray / all : 0
+  }
+}
+
+/**
+ * Missing and clipped samples in the part of the input that a result reads. `share` is true when
+ * the result is a share of all pixels, and `gray` when a step reads the colors as gray.
+ */
 export function sampleQuality(
   context: Context,
   input: Step,
   part: Area,
+  { share, gray }: { readonly share: boolean; readonly gray: boolean },
 ): EngineValue<Finding> | undefined {
   const { image, components, ranges } = partOf(context, input, part)
   const { type, kind } = image
@@ -247,8 +362,9 @@ export function sampleQuality(
       else if (value > 0) state.between++
     }
   }
+  const colors = gray && kind === 'color' ? new Colors() : undefined
   return ownValue(context, {
-    key: `${image.key}:samples`,
+    key: `${image.key}:samples${share ? ' share' : ''}${colors ? ' gray' : ''}`,
     name: 'missing and clipped samples',
     needs: [],
     image,
@@ -259,8 +375,15 @@ export function sampleQuality(
         for (const state of states)
           if (plain && !state.missing.length) direct(state, tile)
           else careful(state, tile)
+        colors?.add(tile)
       },
-      finish: () => lost(states, image.width * image.height),
+      finish: () =>
+        lost(
+          states,
+          image.width * image.height,
+          share,
+          colors !== undefined && colors.lost() > 0.2,
+        ),
     }),
   })
 }
@@ -273,22 +396,29 @@ function lost(
     readonly holes: number
   }[],
   all: number,
+  share: boolean,
+  colorful: boolean,
 ): Finding {
   const advice: Advice[] = []
   const holes = Math.max(...states.map((state) => state.holes)) / all
-  if (holes > 0.5)
+  if (holes > 0.5 || (share && holes > 0.1))
     advice.push({
       kind: 'missing',
-      text: `${upper(percent(holes))} of the samples are missing. Choose a region that has values.`,
+      text: share
+        ? `${upper(percent(holes))} of the samples are missing and count as not marked. For the share of the samples that are present, divide by ${short(1 - holes)}, or choose a region without gaps.`
+        : `${upper(percent(holes))} of the samples are missing. Choose a region that has values.`,
     })
   // A picture of two values, such as a stored mask, is not clipped.
   const clipped = states
     .filter(({ white, between }) => white && between > 0.05 * all)
     .sort((a, b) => b.top - a.top)[0]
-  if (clipped && clipped.top > 0.01 * all)
-    advice.push({
-      kind: 'clipped',
-      text: `${upper(percent(clipped.top / all))} of the samples have the largest value that the file can hold, ${count(clipped.white)}. Differences above it are lost.`,
-    })
-  return new Finding(holes ? `${upper(percent(holes))} of the samples are missing.` : '', advice)
+  const text = [
+    ...(holes ? [`${upper(percent(holes))} of the samples are missing.`] : []),
+    ...(clipped && clipped.top > 0.01 * all
+      ? [
+          `${upper(percent(clipped.top / all))} of the samples are ${count(clipped.white)}, the largest value that the file can hold.`,
+        ]
+      : []),
+  ]
+  return new Finding(text.join(' '), advice, colorful)
 }

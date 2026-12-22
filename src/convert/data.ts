@@ -12,7 +12,7 @@ import { pictureChanges } from '../blocks/results/changes.ts'
 import { Picture } from '../blocks/results/picture.ts'
 import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/session.ts'
 import type { SourceOptions } from '../blocks/source.ts'
-import { usesCodec } from '../blocks/source.ts'
+import { planeChoice, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
@@ -62,6 +62,8 @@ export interface DataRequest extends AbortOptions {
   readonly show: 'stored' | 'range'
   /** What the choice of an image leaves out. Put these before the changes of the engine. */
   readonly changes: readonly Change[]
+  /** What the choice of an image decided. */
+  readonly note?: string
   readonly platform: ConvertPlatform
   readonly codecs: readonly ImageCodec[]
   /** Write the file here and return no bytes. */
@@ -89,6 +91,8 @@ interface Place {
   readonly level?: Level
   /** What becomes black and white when the recipe does not say it. Not for colors. */
   readonly range?: OutputOptions['range']
+  /** The file stores numbers that stand for values, so the output shows measured values. */
+  readonly measured?: true
   readonly changes: readonly Change[]
   /** How the report names the file. */
   readonly from: string
@@ -147,7 +151,7 @@ const turnedChange = (orientation: number) =>
 
 async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const { recipe, show, signal } = request
-  const { dataset, axes, at, channel, frame, component, region } = recipe
+  const { dataset, axes, at, kind, stored, channel, frame, component, region } = recipe
   const { opened, inspection } = session
   // As a photo, gray with opacity has four channels. The reader gives the two that are stored.
   const two =
@@ -161,13 +165,16 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     ...(dataset === undefined ? {} : { dataset }),
     ...(axes ? { axes } : {}),
     ...(at || two ? { at: at ?? {} } : {}),
+    ...(kind ? { kind } : {}),
+    ...(stored ? { stored } : {}),
     ...(channel === undefined ? {} : { channel }),
     ...(frame === undefined ? {} : { frame }),
     ...(component === undefined ? {} : { component }),
     ...(region ? { region } : {}),
   }
   const abort = signal ? { signal } : {}
-  const photo = usesCodec(session, open)
+  const { select } = planeChoice(open)
+  const photo = usesCodec(session, select)
   if (photo) {
     if (dataset)
       throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
@@ -192,9 +199,9 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
       from: formatName(metadata.format),
     }
   }
-  const image = await selectedDataset(session, { ...open, ...abort })
-  const { region: _region, component: _component, ...plane } = open
-  const { request: read } = selectPlane(session, image, { ...plane, at: at ?? {} })
+  const image = await selectedDataset(session, { ...select, ...abort })
+  const { region: _region, ...plane } = select
+  const { request: read } = selectPlane(session, image, { ...plane, at: select.at ?? {} })
   const { descriptor } = image
   const { width, height, displayAxes } = read
   const level = smallestLevel(descriptor, displayAxes, recipe)
@@ -206,13 +213,19 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         ? undefined
         : opened.metadata.orientation
   const [first] = descriptor.components
-  const color = first?.kind === 'red' && component === undefined
+  const color = (first?.kind === 'red' && component === undefined) || kind === 'color'
   const gray = !color && descriptor.sampleType === 'uint8'
+  const measured = !stored && descriptor.components.some(({ conversion }) => conversion)
   return {
     open: { ...open, ...(level ? { level: level.level } : {}) },
     full: { width, height },
     ...(level ? { level } : {}),
-    ...(show === 'range' && !color ? { range: 'auto' } : gray ? { range: [0, 255] } : {}),
+    ...(measured ? { measured } : {}),
+    ...((show === 'range' || measured) && !color
+      ? { range: 'auto' }
+      : gray
+        ? { range: [0, 255] }
+        : {}),
     changes: [
       ...(orientation === undefined ? [] : [turnedChange(orientation)]),
       ...(level
@@ -358,8 +371,10 @@ async function runJobs(jobs: readonly Job[], dry = false) {
   }
 }
 
-const kindOf = ({ request, fit }: Job) =>
-  request.show === 'stored' || fit.input?.image.kind === 'color' ? 'color' : 'values'
+const kindOf = ({ request, place, fit }: Job) =>
+  (request.show === 'stored' && !place.measured) || fit.input?.image.kind === 'color'
+    ? 'color'
+    : 'values'
 
 /** The recipe and the program that give this output again. */
 function saved(
@@ -403,12 +418,18 @@ interface Made {
   readonly changes: readonly Change[]
 }
 
-function sourceLine({ place, request: { recipe } }: Job) {
+/** What was read, and what its samples mean. */
+function sourceLines({ place, fit, request: { recipe, note } }: Job) {
   const { from, full } = place
   const { region } = recipe
-  return `From ${from}${full ? `, ${dimensions(full)} pixels` : ''}${
-    region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
-  }.`
+  const { meaning } = fit.input ?? {}
+  return [
+    `From ${from}${full ? `, ${dimensions(full)} pixels` : ''}${
+      region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
+    }.`,
+    ...(note ? [note] : []),
+    ...(meaning ? [meaning] : []),
+  ]
 }
 
 function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, made: Made): Output {
@@ -432,7 +453,7 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
       `${formatName(format)}, ${dimensions(size)} pixels, ${count(length)} bytes${
         quality === undefined ? '' : `, quality ${quality}`
       }${lossless ? ', lossless' : ''}.`,
-      sourceLine(job),
+      ...sourceLines(job),
       ...changes.map(({ message }) => message),
       ...answer.notes,
     ].join('\n'),
@@ -569,7 +590,7 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
     changes,
     report: [
       `${format ? formatName(format) : 'The format depends on the pixels'}, ${dimensions(size)} pixels.`,
-      sourceLine(job),
+      ...sourceLines(job),
       ...changes.map(({ message }) => message),
     ].join('\n'),
     reads: {

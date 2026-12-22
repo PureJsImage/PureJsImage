@@ -10,7 +10,16 @@ import { kindNames } from './step.ts'
 export interface OtherOpen
   extends Pick<
     SourceOptions,
-    'reader' | 'dataset' | 'axes' | 'at' | 'channel' | 'frame' | 'level' | 'region' | 'kind'
+    | 'reader'
+    | 'dataset'
+    | 'axes'
+    | 'at'
+    | 'channel'
+    | 'frame'
+    | 'level'
+    | 'region'
+    | 'kind'
+    | 'stored'
   > {
   /**
    * A file from `inputs`, or `source` for the input of the run. Nothing is taken from the program
@@ -55,6 +64,7 @@ const fields = [
   'level',
   'region',
   'kind',
+  'stored',
 ] as const
 
 function wrong(field: string, expected: string): never {
@@ -96,7 +106,7 @@ export function checkOpen(value: OperationJsonValue): OtherOpen {
       return wrong(field, field === 'file' ? 'a name in "inputs"' : 'a reader ID')
     open[field] = text
   }
-  const { axes, at, kind } = value
+  const { axes, at, kind, stored } = value
   if (axes !== undefined) {
     const [across, down] = Array.isArray(axes) && axes.length === 2 ? axes : []
     if (typeof across !== 'string' || typeof down !== 'string') return wrong('axes', 'two names')
@@ -107,6 +117,10 @@ export function checkOpen(value: OperationJsonValue): OtherOpen {
   if (kind !== undefined) {
     if (!isKind(kind)) return wrong('kind', `one of ${Object.keys(kindNames).join(', ')}`)
     open.kind = kind
+  }
+  if (stored !== undefined) {
+    if (typeof stored !== 'boolean') return wrong('stored', 'true or false')
+    open.stored = stored
   }
   return open
 }

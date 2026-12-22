@@ -1,0 +1,152 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import sharp from 'sharp'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { runMany as runInBrowser } from '../src/blocks/index.ts'
+import { openImage, runMany } from '../src/blocks/node.ts'
+import { syntheticAnimatedGif } from './helpers/animated-fixtures.ts'
+import { fixture } from './helpers/second-image.ts'
+
+const [width, height] = [24, 16]
+/** A dark image with `index % 5 + 1` bright squares of 2 by 3 pixels. */
+function squares(index: number) {
+  const head = new TextEncoder().encode(`P5\n${width} ${height}\n255\n`)
+  const data = new Uint8Array(head.length + width * height)
+  data.set(head)
+  for (let square = 0; square <= index % 5; square++)
+    for (let row = 4; row < 7; row++)
+      data.fill(
+        200,
+        head.length + row * width + 4 * square + 1,
+        head.length + row * width + 4 * square + 3,
+      )
+  return data
+}
+const steps = [{ threshold: { above: 100 } }, { objects: {} }]
+const program = { version: 1, steps } as const
+const good = Array.from({ length: 200 }, (_, index) => index)
+const nameOf = (index: number) => `${index % 2 ? 'odd/' : ''}${String(index).padStart(3, '0')}.pgm`
+const expected = good
+  .flatMap((index) => Array.from({ length: (index % 5) + 1 }, () => nameOf(index)))
+  .sort()
+
+describe('runMany', () => {
+  let folder = ''
+  beforeAll(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'purejsimage-many-'))
+    await mkdir(join(folder, 'odd'))
+    await Promise.all([
+      ...good.map((index) => writeFile(join(folder, nameOf(index)), squares(index))),
+      writeFile(join(folder, '100-bad.pgm'), squares(4).subarray(0, 60)),
+    ])
+  })
+  afterAll(() => rm(folder, { recursive: true, force: true }))
+
+  it('makes one table of a folder with 200 files and goes on after a bad one', async () => {
+    const table = await runMany(folder, program)
+    expect(table.columns.slice(0, 2).map(({ name }) => name)).toEqual(['file', 'label'])
+    expect(
+      table
+        .rows()
+        .map(({ file }) => file)
+        .sort(),
+    ).toEqual(expected)
+    expect(new Set(table.rows().map(({ area }) => area))).toEqual(new Set([6]))
+    expect(table.failed).toMatchObject([{ file: '100-bad.pgm', code: 'INVALID_INPUT' }])
+    expect(table.report).toMatch(
+      /^201 files: 200 read, 1 failed\. 600 rows\.\nFAILED 100-bad\.pgm: /u,
+    )
+    expect(table.toCSV().split('\r\n')[1]).toMatch(/^000\.pgm,1,/u)
+    expect(table.toJSON()).toMatchObject({ exact: true, failed: table.failed })
+  })
+
+  it('gives the same rows from a list, from a chain and from browser files', async () => {
+    const some = [3, 100, 4]
+    const bad = squares(4).subarray(0, 60)
+    const paths = [join(folder, nameOf(3)), join(folder, '100-bad.pgm'), join(folder, nameOf(4))]
+    const listed = await runMany(paths, program)
+    const chain = openImage(paths[1] ?? '')
+      .threshold({ above: 100 })
+      .objects()
+    const blobs = some.map(
+      (index) => new File([index === 100 ? bad : squares(index)], nameOf(index)),
+    )
+    const inBrowser = await runInBrowser(blobs, program)
+    const numbers = (table: typeof listed) => table.rows().map(({ file: _, ...row }) => row)
+    expect(numbers(listed)).toHaveLength(9)
+    expect(numbers(await runMany(paths, chain))).toEqual(numbers(listed))
+    expect(numbers(inBrowser)).toEqual(numbers(listed))
+    expect(inBrowser.failed).toEqual([{ ...listed.failed[0], file: '100.pgm' }])
+    expect(new Set(inBrowser.rows().map(({ file }) => file))).toEqual(
+      new Set(['odd/003.pgm', '004.pgm']),
+    )
+  })
+
+  it('runs at every position of an axis', async () => {
+    const stack = await fixture('stack.tif')
+    const mean = { version: 1, open: { at: { channel: 1 } }, steps: [{ statistics: {} }] } as const
+    const table = await runMany(stack, mean, { each: 'z' })
+    expect(table.columns[0]).toEqual({ name: 'z', values: Uint32Array.of(0, 1, 2, 3, 4) })
+    // NumPy: tifffile.imread('stack.tif')[1].mean(axis=(1, 2))
+    const numpy = [870.021484375, 1174.2610677083333, 1280.7532552083333, 1184.5065104166667]
+    for (const [z, value] of [...numpy, 914.689453125].entries())
+      expect(table.column('mean').values[z]).toBeCloseTo(value, 9)
+    expect(table.results[2]).toMatchObject({ position: 2, program: { open: { at: { z: 2 } } } })
+
+    const two = [{ name: 'a, b', input: stack }, stack]
+    const both = await runMany(two, mean, { each: 'z' })
+    expect(both.rows().map(({ file, z }) => `${file} ${z}`)[5]).toBe('image 2 0')
+    expect(both.toCSV().split('\r\n')[1]).toMatch(/^"a, b",0,/u)
+  })
+
+  it('runs on every frame of an animation', async () => {
+    const gif = syntheticAnimatedGif()
+    const mean = { version: 1, steps: [{ statistics: { component: 0 } }] } as const
+    const table = await runMany(gif, mean, { each: 'frame' })
+    const means = await Promise.all(
+      table.rows().map(async ({ frame }) => {
+        const { data, info } = await sharp(gif, { page: Number(frame) })
+          .raw()
+          .toBuffer({ resolveWithObject: true })
+        const red = data.filter((_, i) => i % info.channels === 0)
+        return red.reduce((sum, value) => sum + value, 0) / red.length
+      }),
+    )
+    expect(means.length).toBeGreaterThan(1)
+    expect(new Set(means).size).toBeGreaterThan(1)
+    expect([...table.column('mean').values]).toEqual(means)
+  })
+
+  it('lists a file once when it needs a choice or has no such axis', async () => {
+    const stack = { name: 'stack.tif', input: await fixture('stack.tif') }
+    const mean = { version: 1, steps: [{ statistics: {} }] } as const
+    const { failed } = await runMany([stack], mean, { each: 'z' })
+    expect(failed).toMatchObject([
+      { file: 'stack.tif', code: 'CHOOSE_PLANE', suggested: { steps: mean.steps } },
+    ])
+    const other = await runMany([stack], mean, { each: 'depth' })
+    expect(other.failed).toMatchObject([{ message: expect.stringContaining('It has z, channel') }])
+  })
+
+  it('keeps numbers of different units apart', async () => {
+    const micrometres = await fixture('stack.tif')
+    const text = Buffer.from(micrometres).toString('latin1').replaceAll('\u00c2\u00b5m"', 'dam"')
+    const decametres = Buffer.from(text, 'latin1')
+    const one = { version: 1, open: { at: { z: 0, channel: 0 } }, steps } as const
+    const { failed, results, columns } = await runMany([micrometres, decametres], one)
+    expect(columns.find(({ name }) => name === 'physicalArea')?.unit).toBe('\u00b5m\u00b2')
+    expect(results).toHaveLength(1)
+    expect(failed[0]?.message).toMatch(/^The column "physicalArea" is in dam² here, and in µm² /u)
+  })
+
+  it('stops for a wrong program and for an abort', async () => {
+    const none = { version: 1, steps: [{ gray: {} }] } as const
+    await expect(runMany([squares(0)], none)).rejects.toThrow('needs a step that measures')
+    const wrong = { version: 1, steps: [{ objects: { size: 3 } }] } as const
+    await expect(runMany([squares(0)], wrong)).rejects.toThrow('size')
+    await expect(runMany([], program)).rejects.toThrow('Pass at least one file')
+    const signal = AbortSignal.abort()
+    await expect(runMany([squares(0)], program, { signal })).rejects.toThrow('abort')
+  })
+})

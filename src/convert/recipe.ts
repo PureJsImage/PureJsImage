@@ -17,8 +17,12 @@ export interface ConvertRecipe extends OutputOptions {
   readonly dataset?: number
   /** The axes that run across and down. */
   readonly axes?: readonly [string, string]
-  /** One index for each other axis. */
-  readonly at?: Readonly<Record<string, number>>
+  /** One index for each other axis. `all` for the axis that holds the colors. */
+  readonly at?: Readonly<Record<string, number | 'all'>>
+  /** The positions along one axis are red, green and blue, and perhaps opacity. */
+  readonly kind?: 'color'
+  /** Use the numbers that the file stores, not the values that they stand for. */
+  readonly stored?: boolean
   readonly channel?: number
   /** One value of a pixel that holds several, such as the real part of a complex number. */
   readonly component?: number
@@ -83,6 +87,7 @@ const otherNames: Readonly<Record<string, string>> = {
   t: 'at',
   time: 'at',
   slice: 'at',
+  raw: 'stored',
   plane: 'at',
   band: 'channel',
   colormap: 'palette',
@@ -170,7 +175,12 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
   at(value) {
     if (!isObject(value))
       throw invalidInput('Set "at" to an index for each axis, such as { "z": 3 }.')
-    for (const [axis, index] of Object.entries(value)) wholeNumber(`at.${axis}`, index, 0)
+    for (const [axis, index] of Object.entries(value))
+      if (index !== 'all') wholeNumber(`at.${axis}`, index, 0)
+  },
+  kind: (value) => oneOf('kind', value, ['color']),
+  stored(value) {
+    if (typeof value !== 'boolean') throw invalidInput('Set "stored" to true or false.')
   },
   channel: (value) => wholeNumber('channel', value, 0),
   component: (value) => wholeNumber('component', value, 0),
@@ -254,6 +264,11 @@ export function checkRecipe(input: unknown): ConvertRecipe {
 
 function checkCombination(recipe: ConvertRecipe) {
   const { format, accept, quality, lossless, fit = 'inside', width, height } = recipe
+  const all = Object.values(recipe.at ?? {}).filter((index) => index === 'all').length
+  if (all !== (recipe.kind ? 1 : 0))
+    throw invalidInput(
+      'To read an axis as colors, set "kind" to "color" and the position of that axis in "at" to "all".',
+    )
   if (format && accept) throw invalidInput('Set "format" or "accept", not both.')
   if (!format && !accept)
     throw invalidInput('Set "format", or set "accept" to the formats that the receiver takes.')
@@ -291,7 +306,16 @@ export const needsValues = (recipe: ConvertRecipe) =>
   recipe.component !== undefined ||
   (recipe.format !== undefined && !isPictureFormat(recipe.format))
 
-const openFields = ['dataset', 'axes', 'at', 'channel', 'frame', 'region'] as const
+const openFields = [
+  'dataset',
+  'axes',
+  'at',
+  'kind',
+  'stored',
+  'channel',
+  'frame',
+  'region',
+] as const
 const outputFields = [
   'range',
   'palette',

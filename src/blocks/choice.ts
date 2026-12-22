@@ -36,17 +36,21 @@ export class OpenChoiceError extends ImageError {
   }
 }
 
-/** The answers that the file leaves open, with one that works. Nothing when that is not the cause. */
+/**
+ * The answers that the file leaves open, with one that works. The number of the dataset when only one
+ * holds an image, next to lines of coordinates. Nothing when a choice is not the cause.
+ */
 export async function openChoice(
   session: Session,
   { signal, companions: _files, name: _name, limits: _limits, ...select }: SourceOptions,
-): Promise<OpenChoiceError | undefined> {
+): Promise<OpenChoiceError | number | undefined> {
   const { chooseImage } = await import('../convert/choice.ts')
   const { ChoiceError } = await import('../convert/choice-error.ts')
   const { at = {}, dataset, axes, channel, frame } = select
   const all = Object.keys(at).filter((axis) => at[axis] === 'all')
   const recipe = {
-    format: 'png' as const,
+    // Steps can need values, so the suggestion never reads an axis as colors.
+    format: 'npy' as const,
     at: Object.fromEntries(
       Object.entries(at).map(([axis, index]) => [axis, index === 'all' ? 0 : index]),
     ),
@@ -56,7 +60,8 @@ export async function openChoice(
     ...(frame === undefined ? {} : { frame }),
   }
   try {
-    await chooseImage(session, recipe, signal ? { signal } : {})
+    const { recipe: found } = await chooseImage(session, recipe, signal ? { signal } : {})
+    return dataset === undefined ? found.dataset : undefined
   } catch (error) {
     throwIfAborted(signal)
     if (!(error instanceof ChoiceError) || error.code === 'CHOOSE_COMPONENT') return
@@ -75,5 +80,4 @@ export async function openChoice(
     }
     return new OpenChoiceError(code, message, choices, { version: 1, open, steps: [] })
   }
-  return
 }

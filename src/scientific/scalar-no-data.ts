@@ -5,15 +5,10 @@ import { writeRasterSample } from './samples.ts'
 export interface ScalarNoData {
   readonly sample: number
   readonly spatial: number
-  /** Further markers and the limits, only when the dataset states them. */
-  readonly more?: MoreNoData | undefined
-}
-
-interface MoreNoData {
-  /** Whole numbers are also held as `bigint` for 64-bit samples. */
-  readonly markers: ReadonlySet<number | bigint>
-  readonly minimum: number
-  readonly maximum: number
+  /** Further markers. Whole numbers are also held as `bigint` for 64-bit samples. */
+  readonly others?: ReadonlySet<number | bigint>
+  readonly minimum?: number
+  readonly maximum?: number
 }
 
 /** Markers for samples kept in native storage. 64-bit samples never compare as rounded numbers. */
@@ -62,30 +57,30 @@ export const scalarNoData = (
   return {
     sample: marker(descriptor.noDataValue),
     spatial: marker(level === undefined ? undefined : spatialMarker(descriptor, level, component)),
-    more:
-      otherNoDataValues || validRange
-        ? {
-            markers: new Set(
-              otherNoDataValues?.flatMap((value) => {
-                const own = marker(value)
-                return Number.isSafeInteger(own) ? [own, BigInt(own)] : [own]
-              }),
-            ),
-            minimum: marker(validRange?.[0] ?? -Infinity),
-            maximum: marker(validRange?.[1] ?? Infinity),
-          }
-        : undefined,
+    ...(otherNoDataValues
+      ? {
+          others: new Set(
+            otherNoDataValues.flatMap((value) => {
+              const own = marker(value)
+              return Number.isSafeInteger(own) ? [own, BigInt(own)] : [own]
+            }),
+          ),
+        }
+      : {}),
+    ...(validRange ? { minimum: marker(validRange[0]), maximum: marker(validRange[1]) } : {}),
   }
 }
 
-const listed = (value: number | bigint, { markers, minimum, maximum }: MoreNoData): boolean =>
-  value < minimum || value > maximum || markers.has(value)
+const listed = (value: number | bigint, { others, minimum, maximum }: ScalarNoData): boolean =>
+  (minimum !== undefined && value < minimum) ||
+  (maximum !== undefined && value > maximum) ||
+  (others !== undefined && others.has(value))
 
 export const usableScalar = (value: number, missing: ScalarNoData): boolean =>
   Number.isFinite(value) &&
   value !== missing.sample &&
   value !== missing.spatial &&
-  (missing.more === undefined || !listed(value, missing.more))
+  !listed(value, missing)
 
 const exactMarker = (input: number | string | undefined): bigint | undefined => {
   if (typeof input === 'number') return Number.isSafeInteger(input) ? BigInt(input) : undefined
@@ -112,9 +107,7 @@ export const sampleNoData = (
 
 export const usableSample = (value: number | bigint, missing: SampleNoData): boolean =>
   typeof value === 'bigint'
-    ? value !== missing.exactSample &&
-      value !== missing.exactSpatial &&
-      (missing.more === undefined || !listed(value, missing.more))
+    ? value !== missing.exactSample && value !== missing.exactSpatial && !listed(value, missing)
     : usableScalar(value, missing)
 
 /** The markers and limits of a descriptor, for a dataset that keeps the stored samples. */
