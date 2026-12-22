@@ -115,8 +115,9 @@ function checkedOpen(value: object) {
 export function createEntry<Source>(
   resolve: (input: Source | URL, options: SelectionOptions) => ReturnType<Input['resolve']>,
   platform: Input['platform'],
-  tileSize?: number,
+  loadHost: () => Promise<typeof import('./host.ts')>,
   disk?: OpenInput['disk'],
+  tileSize?: number,
 ) {
   /** One `resolve` stands for one file, however often a program names it. */
   function fileOf(source: Source | URL, what: string): FileInput {
@@ -141,7 +142,7 @@ export function createEntry<Source>(
     let loading: Promise<Host> | undefined
     // Results of one turn wait for the same promise, so that they still share their reads.
     const host = () => {
-      loading ??= import('./host.ts').then(
+      loading ??= loadHost().then(
         ({ Host }) => new Host({ ...input, ...(disk ? { disk } : {}) }, { size: tileSize, keep }),
       )
       // After a lost connection the next result tries again.

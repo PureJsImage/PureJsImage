@@ -10,8 +10,11 @@ const resolve = async (input: ImageInput | URL, options: SelectionOptions) =>
   (await import('../inspect/node-input.ts')).localInput(input, options)
 const platform = async () => (await import('../node-platform.ts')).nodePlatform
 
-const entry = createEntry<ImageInput>(resolve, platform, undefined, async (bytes) =>
-  (await import('../view/node-disk.ts')).nodeDisk(bytes),
+const entry = createEntry<ImageInput>(
+  resolve,
+  platform,
+  () => import('./host.ts'),
+  async (bytes) => (await import('../view/node-disk.ts')).nodeDisk(bytes),
 )
 
 /**

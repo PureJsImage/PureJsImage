@@ -10,8 +10,11 @@ const resolve = async (input: ImageInput | URL, options: SelectionOptions) =>
   (await import('../inspect/source.ts')).inspectionInput(input, options)
 const platform = async () => (await import('../browser-platform.ts')).browserPlatform
 
-const entry = createEntry<ImageInput>(resolve, platform, undefined, async () =>
-  (await import('../view/browser-disk.ts')).browserDisk(),
+const entry = createEntry<ImageInput>(
+  resolve,
+  platform,
+  () => import('./host.ts'),
+  async () => (await import('../view/browser-disk.ts')).browserDisk(),
 )
 
 /**
