@@ -151,7 +151,7 @@ def run(p, steps, integers):
         elif name == 'statistics':
             a = p.a[..., v['component']] if 'component' in v else gray(p, integers).a
             g = a[np.isfinite(a)]
-            row = dict(count=a.size, finiteCount=g.size, minimum=g.min(), maximum=g.max(), mean=g.mean(), populationStandardDeviation=g.std())
+            row = dict(count=a.size, finiteCount=g.size, min=g.min(), max=g.max(), mean=g.mean(), populationStandardDeviation=g.std())
             return {'rowCount': 1, 'columns': list(row), 'rows': [[float(n) for n in row.values()]]}
         elif name == 'objects': return table(p, 2 if v.get('connectivity', 8) == 8 else 1)
     return pixels(p.a)

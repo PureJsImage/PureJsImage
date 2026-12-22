@@ -53,14 +53,7 @@
       "steps": [{ "statistics": {} }],
       "expect": {
         "rowCount": 1,
-        "columns": [
-          "count",
-          "finiteCount",
-          "minimum",
-          "maximum",
-          "mean",
-          "populationStandardDeviation"
-        ],
+        "columns": ["count", "finiteCount", "min", "max", "mean", "populationStandardDeviation"],
         "rows": [[43200.0, 40407.0, 360.8125, 545.125, 454.7258797980548, 37.34757857632015]]
       },
       "tolerance": { "value": 5.45125e-7, "mean": 5.45125e-7, "share": 0 }

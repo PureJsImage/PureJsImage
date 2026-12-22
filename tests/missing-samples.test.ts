@@ -69,8 +69,8 @@ describe('more markers and a range of valid numbers', () => {
     const table = await openImage(file).statistics().table()
     expect(table.row(0)).toMatchObject({
       finiteCount: known.length,
-      minimum: Math.min(...known),
-      maximum: Math.max(...known),
+      min: Math.min(...known),
+      max: Math.max(...known),
     })
   })
 

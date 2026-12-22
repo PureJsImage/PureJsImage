@@ -40,8 +40,8 @@ it.each(['10.jxl', '12.jxl', '10.avif', '12.avif'])(
       Array.from({ length: 1024 }, (_, i) => Math.floor((i * maximum) / 1023)),
     )
     expect((await image.statistics().table()).row(0)).toMatchObject({
-      minimum: 0,
-      maximum,
+      min: 0,
+      max: maximum,
       mean: maximum === 1023 ? 511.5 : 2047.001953125,
     })
   },
@@ -71,8 +71,8 @@ describe('numbers with a scale and an offset', () => {
     const known = Array.from(values, Number).filter((value) => !Number.isNaN(value))
     expect(table.row(0)).toMatchObject({
       invalidCount: 3,
-      minimum: Math.min(...known),
-      maximum: Math.max(...known),
+      min: Math.min(...known),
+      max: Math.max(...known),
     })
     expect(table.columns.find(({ name }) => name === 'mean')?.unit).toBe('K')
     expect(Array.from(mask.data, Number)).toEqual(
@@ -110,8 +110,8 @@ describe('numbers with a scale and an offset', () => {
       })
       .statistics()
       .table()
-    expect(both.row(0).minimum).toBeCloseTo(290, 3)
-    expect(both.row(0).maximum).toBeCloseTo(290, 3)
+    expect(both.row(0).min).toBeCloseTo(290, 3)
+    expect(both.row(0).max).toBeCloseTo(290, 3)
     // @ts-expect-error It is on or off.
     expect(() => openImage(packed, { stored: 'yes' })).toThrow('stored')
   })

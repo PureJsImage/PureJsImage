@@ -46,12 +46,12 @@ describe('scientific height fields', () => {
     new DataView(frt.buffer).setUint16(frt.length - 12, 1, true)
     const opd = opdFixture()
     new DataView(opd.buffer).setFloat32(140, 2 ** 127, true)
-    for (const [bytes, name, maximum] of [
+    for (const [bytes, name, max] of [
       [frt, 'a.frt', 5],
       [opd, 'a.opd', 2.5],
     ] as const) {
       const image = openImage(bytes, { name })
-      expect((await image.statistics().table()).row(0)).toMatchObject({ finiteCount: 5, maximum })
+      expect((await image.statistics().table()).row(0)).toMatchObject({ finiteCount: 5, max })
     }
   })
   it('applies FRT vertical scale and reverses row order', async () => {
@@ -204,8 +204,8 @@ describe('scientific height fields', () => {
     expect((await image.statistics().table()).row(0)).toMatchObject({
       count: 6,
       finiteCount: 4,
-      minimum: 2,
-      maximum: 13,
+      min: 2,
+      max: 13,
       mean: 6.75,
     })
     const empty = image.region({ x: 0, y: 0, width: 1, height: 1 }).statistics()

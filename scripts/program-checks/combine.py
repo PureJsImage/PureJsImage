@@ -178,7 +178,7 @@ def stack():
     second = {'open': {'channel': 1}, 'steps': [project('maximum')]}
     return [
         make('maximum-over-depth', 'maximum', a[0].max(0)), make('minimum-over-depth', 'minimum', a[0].min(0)), make('mean-over-depth', 'mean', a[0].mean(0)),
-        program('brightness-inside-objects', planes(0), [*find, {'objects': {'measure': second}}], rows(['x', 'y', 'width', 'height', 'area', 'mean', 'minimum', 'maximum'], list(bright)), value=1e-8),
+        program('brightness-inside-objects', planes(0), [*find, {'objects': {'measure': second}}], rows(['x', 'y', 'width', 'height', 'area', 'mean', 'min', 'max'], list(bright)), value=1e-8),
         # The drawn cells state no pixel size, so match says that both images show the same place.
         program('objects-against-drawn-ones', planes(0), [*find, {'objects': {}}, *({block: {'with': {'open': {'file': 'drawn', 'kind': 'labels'}}}} for block in ('match', 'compare'))],
                 rows(['objects', 'matched', 'missed', 'extra', 'f1'], [overlap(labels, drawn)]), {'drawn': 'cells.tif'}, value=1e-15),

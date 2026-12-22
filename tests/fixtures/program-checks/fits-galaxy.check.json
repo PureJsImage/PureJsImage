@@ -17,14 +17,7 @@
       "steps": [{ "statistics": {} }],
       "expect": {
         "rowCount": 1,
-        "columns": [
-          "count",
-          "finiteCount",
-          "minimum",
-          "maximum",
-          "mean",
-          "populationStandardDeviation"
-        ],
+        "columns": ["count", "finiteCount", "min", "max", "mean", "populationStandardDeviation"],
         "rows": [
           [
             122880.0, 122880.0, 0.4069628119468689, 101.30286407470703, 1.926936038627658,
@@ -134,14 +127,7 @@
       ],
       "expect": {
         "rowCount": 1,
-        "columns": [
-          "count",
-          "finiteCount",
-          "minimum",
-          "maximum",
-          "mean",
-          "populationStandardDeviation"
-        ],
+        "columns": ["count", "finiteCount", "min", "max", "mean", "populationStandardDeviation"],
         "rows": [[30720.0, 30720.0, 0.0, 1.0, 0.005403645833333333, 0.07331061618238681]]
       },
       "tolerance": { "value": 1.0130286407470704e-7, "mean": 1.0130286407470704e-7, "share": 0 }

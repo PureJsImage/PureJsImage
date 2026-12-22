@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.28.0",
-    "unpackedPackageBytes": 20736177,
+    "unpackedPackageBytes": 20739710,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1512,13 +1512,13 @@
         "packageExports": ["purejsimage/worker"],
         "sourceEntries": ["./src/worker.ts"]
       },
-      "gzipBytes": 35000,
+      "gzipBytes": 35055,
       "id": "worker",
       "implementation": "package-core",
-      "minifiedJsBytes": 95486,
+      "minifiedJsBytes": 95603,
       "name": "Browser image worker",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 30600
+      "brotliBytes": 30621
     },
     {
       "category": "purejsimage-entry",
@@ -1707,7 +1707,7 @@
         "packageExports": ["purejsimage/convert"],
         "sourceEntries": ["./src/convert/index.ts"]
       },
-      "gzipBytes": 4102,
+      "gzipBytes": 4104,
       "id": "convert",
       "implementation": "package-core",
       "minifiedJsBytes": 9226,
@@ -1722,13 +1722,13 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 3070,
+      "gzipBytes": 3071,
       "id": "blocks",
       "implementation": "package-core",
       "minifiedJsBytes": 6754,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 2733
+      "brotliBytes": 2729
     },
     {
       "category": "purejsimage-entry",

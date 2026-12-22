@@ -479,7 +479,7 @@ describe('openImage and convert on DICOM files', () => {
     const table = await runMany(new File([Uint8Array.from(bytes)], 'scan.dcm'), program, {
       each: 'frame',
     })
-    expect(table.rows().map(({ maximum }) => maximum)).toEqual(right.map((values) => values[1]))
+    expect(table.rows().map(({ max }) => max)).toEqual(right.map((values) => values[1]))
   })
 
   it('says that a table of the file is not applied', async () => {
