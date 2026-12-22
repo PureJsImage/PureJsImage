@@ -142,15 +142,16 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   const scale = range
     ? derived(context, `${key}:scale`, [], () => new Scale(range, 1))
     : derived(context, `${key}:scale`, [rangeOf(context, a), changes], ([shown, made]) => {
-        const [black = 0, white = 1] = given(shown, Float64Array)
+        const [low = 0, high = 1] = given(shown, Float64Array)
         const { largest, sum, different } = given(made, Changes).whole
         // One extreme pixel must not hide all others.
         const usual = (3 * sum) / Math.max(1, different)
-        return new Scale([black, white], Math.min(largest, usual) || 1)
+        return new Scale([low, high], Math.min(largest, usual) || 1)
       })
   const drawn = ({ image, ...step }: Step) => ({
     image,
     readings: readingsOf(colors({ image, ...step })),
+    gray: step.components[0],
   })
   const picture = pictureOf(context, key, drawn(a), drawn(b), panels, scale)
   const { planes: _planes, map: _map, earlier: _earlier, ...rest } = withoutObjects(a)

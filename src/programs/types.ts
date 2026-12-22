@@ -11,7 +11,10 @@ export type OutputFormat = PictureFormat | 'tiff' | 'cog' | 'npy' | 'ome-tiff' |
 
 /** How values become a picture, and how the file is written. */
 export interface OutputOptions {
-  /** Values that become black and white, in the unit of the samples. `auto` is the 1st to 99th percentile. */
+  /**
+   * Values that become black and white, in the unit of the samples. `auto` is the 1st to 99th
+   * percentile. In a file where 0 is white, the first value becomes white and the second one black.
+   */
   readonly range?: 'auto' | readonly [black: number, white: number]
   readonly palette?: 'grayscale' | 'viridis' | 'magma' | 'plasma' | 'inferno'
   /** `#rrggbb` behind transparent pixels when the format has no transparency. */

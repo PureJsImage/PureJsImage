@@ -14,6 +14,7 @@ import {
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { storesSouthFirst } from '../scientific/north-up.ts'
 import { type SampleNoData, sampleNoData } from '../scientific/scalar-no-data.ts'
+import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { Budget, pieceReader } from './pieces.ts'
 import { pixelPlace } from './shared/align.ts'
 import type { Markers } from './shared/window.ts'
@@ -26,6 +27,7 @@ import {
   type Source,
   type SourceSettings,
   sourceStep,
+  whiteIsZero,
 } from './source.ts'
 import {
   type Component,
@@ -273,6 +275,15 @@ export async function nativeSource(
     stated || states?.spatialReference ? placeAt(resolutionLevel, scaleX, scaleY) : undefined
   const place = own ?? { ...full, stepX: full.stepX * scaleX, stepY: full.stepY * scaleY }
   const white = type === 'uint8' ? 255 : 65535
+  const associated =
+    !drawn &&
+    !numbers &&
+    hasAssociatedAlpha(descriptor.components) &&
+    (type === 'uint8' ||
+      type === 'uint16' ||
+      type === 'float16' ||
+      type === 'float32' ||
+      type === 'float64')
   const bytesOfColor = type === 'uint8' || type === 'uint16'
   // A reader that does not say how the file is stored may decode a large part for every tile.
   const { maxWorkingBytes } = session.inspection.limits
@@ -298,12 +309,21 @@ export async function nativeSource(
       }
       return { descriptor, readPlane: pieces }
     }
-    const read = async (area: Area, signal?: AbortSignal) => {
+    const read = async (area: Area, signal?: AbortSignal, straight = false) => {
       const { x, y, width, height } = area
       const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
       const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
       await copyNativePlane(await reader(), part, bytes, width)
       const tile = nativeTile(area, components.length, type, bytes)
+      const { data } = tile
+      if (
+        straight &&
+        (data instanceof Uint8Array ||
+          data instanceof Uint16Array ||
+          data instanceof Float32Array ||
+          data instanceof Float64Array)
+      )
+        straighten(data, components.length)
       return values ? values.convert(tile) : tile
     }
     const source = sourceStep(
@@ -332,8 +352,8 @@ export async function nativeSource(
           factorY,
           axes,
         },
-        ...(components[0]?.kind === 'red' && bytesOfColor && !scaled
-          ? { ranges: components.map((): Range => [0, white]) }
+        ...(((components[0]?.kind === 'red' && bytesOfColor) || associated) && !scaled
+          ? { ranges: components.map((): Range => [0, bytesOfColor ? white : 1]) }
           : {}),
       },
       {
@@ -346,6 +366,19 @@ export async function nativeSource(
     )
     const step: Step = {
       ...source,
+      ...(associated
+        ? {
+            image: {
+              ...source.image,
+              key: `${source.image.key} straight`,
+              associated: source.image,
+              compute: (area, _inputs, _values, signal) =>
+                stored && !stored.forward
+                  ? read(area, signal, true)
+                  : alone(() => read(area, signal, true)),
+            },
+          }
+        : {}),
       stored: engineType(type),
       ...(rule
         ? {
@@ -363,7 +396,10 @@ export async function nativeSource(
       ...(map ? { map } : {}),
       ...(southFirst ? { southFirst } : {}),
     }
-    return { step, known: stored !== undefined }
+    return {
+      step: descriptor.components[0]?.whiteIsZero ? whiteIsZero(step) : step,
+      known: stored !== undefined,
+    }
   }
 
   // A copy that is also smaller along another axis holds other planes.

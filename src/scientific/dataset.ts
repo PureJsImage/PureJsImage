@@ -118,6 +118,8 @@ export interface ScientificComponentDescriptor {
   readonly color?: number
   /** The file says that 0 is white, so a picture shows larger samples darker. */
   readonly whiteIsZero?: true
+  /** The file multiplied each color by this opacity. */
+  readonly associatedAlpha?: true
 }
 
 export interface ScientificResolutionAxisLength {
@@ -688,7 +690,17 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
   const input = recordValue(value, label)
   onlyKeys(
     input,
-    ['id', 'name', 'kind', 'unit', 'conversion', 'valueTable', 'color', 'whiteIsZero'],
+    [
+      'id',
+      'name',
+      'kind',
+      'unit',
+      'conversion',
+      'valueTable',
+      'color',
+      'whiteIsZero',
+      'associatedAlpha',
+    ],
     label,
   )
   const id = requiredString(input.id, `${label}.id`)
@@ -704,7 +716,9 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
   if (color !== undefined && color > 0xffffff) {
     throw invalidInput(`${label}.color must be an RGB integer from 0x000000 through 0xffffff`)
   }
-  const { whiteIsZero } = input
+  const { whiteIsZero, associatedAlpha } = input
+  if (associatedAlpha !== undefined && (associatedAlpha !== true || input.kind !== 'alpha'))
+    throw invalidInput(`${label}.associatedAlpha must be true on an alpha channel or left out`)
   if (whiteIsZero !== undefined && whiteIsZero !== true)
     throw invalidInput(`${label}.whiteIsZero must be true or left out`)
   return Object.freeze({
@@ -716,6 +730,7 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
     ...(valueTable === undefined ? {} : { valueTable }),
     ...(color === undefined ? {} : { color }),
     ...(whiteIsZero ? { whiteIsZero } : {}),
+    ...(associatedAlpha ? { associatedAlpha } : {}),
   })
 }
 

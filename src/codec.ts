@@ -137,6 +137,11 @@ export interface ImageDecoder {
    * any lossy conversion. Leave unset for rows already in source units.
    */
   readonly expandedGrayMax?: number
+  /**
+   * The file says that gray 0 is white. `inverted` gray8 or gray16 rows were turned round, so their
+   * largest number is white. `stored` rows have the numbers of the file.
+   */
+  readonly whiteIsZero?: 'inverted' | 'stored'
   /** All emitted RGBA8 samples have alpha 255, including cropped requests. */
   readonly opaqueRgba8?: boolean
   readonly execution?: DecoderExecutionDescription

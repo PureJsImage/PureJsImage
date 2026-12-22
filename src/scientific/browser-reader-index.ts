@@ -1,8 +1,9 @@
 import { invalidInput, unsupportedFormat } from '../errors.ts'
 import { xmlRootPrefix } from '../xml-prefix.ts'
-import { importReader, readerIndex, readerSignatures } from './browser-reader-index.generated.ts'
+import { importReader, readerIndex } from './browser-reader-index.generated.ts'
 import { scientificResourceHints } from './names.ts'
 import type { ScientificReader } from './reader.ts'
+import { signatureMatches } from './reader-signatures.ts'
 
 /** What a reader is found by. The catalog adds the text that people read. */
 export interface ReaderIndexEntry {
@@ -24,11 +25,7 @@ export interface ScientificBrowserReaderHints {
 
 const sharedHeaderReaders = (header: Uint8Array, leaf: string): readonly string[] | undefined => {
   // A valid container may also contain another format's marker at a fixed offset.
-  const matches: string[] = []
-  for (const [offset, bytes, ids] of readerSignatures) {
-    if (offset + bytes.length > header.length) continue
-    if (bytes.every((byte, index) => header[offset + index] === byte)) matches.push(...ids)
-  }
+  const matches = signatureMatches(header).flat()
   if (matches.length)
     return matches.filter(
       (id) =>

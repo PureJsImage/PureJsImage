@@ -30,6 +30,7 @@
       "!!src/scientific/formats/dicom/dictionary.generated.ts",
       "!!src/scientific/browser-reader-catalog.generated.ts",
       "!!src/scientific/browser-reader-index.generated.ts",
+      "!!src/scientific/browser-reader-signatures.generated.ts",
       "!!scripts/dicom/ps3.6-2026c-registry.json"
     ]
   },

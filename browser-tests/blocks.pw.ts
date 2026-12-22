@@ -220,6 +220,40 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
   expect(loaded.some((name) => /^(?:avif|jpeg|tiff|webp)-/u.test(name))).toBe(false)
 })
 
+test('measures stored gray and draws linear samples as sRGB', async ({ page }) => {
+  await servedBlocks(page)
+  const samples = await page.evaluate(async (path) => {
+    const api: typeof import('purejsimage/blocks') = await import(path)
+    const image = api.openImage(
+      Uint8Array.from(
+        atob(
+          'iVBORw0KGgoAAAANSUhEUgAAAAQAAAABCAAAAADcV1ARAAAABGdBTUEAAYagMeiWXwAAAA1JREFUeJxjYHBo+A8AAsQBwDi+YZEAAAAASUVORK5CYII=',
+        ),
+        (c) => c.charCodeAt(0),
+      ),
+    )
+    const { bytes } = await image.file({ format: 'png' })
+    if (!bytes) throw Error('Missing PNG')
+    const pgm = api.openImage(new TextEncoder().encode('P2\n2 1\n4095\n1024 4095\n'))
+    // tifffile wrote four rows of six 15-bit samples, with padding at each row end.
+    const tiff = api.openImage(
+      Uint8Array.from(
+        atob(
+          'SUkqAAgAAAANAAABBAABAAAABgAAAAEBBAABAAAABAAAAAIBAwABAAAADwAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAABEBBAABAAAA0AAAABUBAwABAAAAAQAAABYBBAABAAAABAAAABcBBAABAAAAMAAAABoBBQABAAAAqgAAABsBBQABAAAAsgAAACgBAwABAAAAAQAAADEBAgAMAAAAugAAAAAAAAABAAAAAQAAAAEAAAABAAAAdGlmZmZpbGUucHkAAAAAAAAAAAAAAAAAAAVVU////9//wAAAAAVVU////9//wAAAAAVVU////9//wAAAAAVVU////9//wA==',
+        ),
+        (c) => c.charCodeAt(0),
+      ),
+    )
+    return [
+      Number((await image.pixels()).data[1]),
+      Number((await api.openImage(bytes).pixels()).data[1]),
+      Number((await pgm.pixels()).data[1]),
+      Number((await tiff.pixels()).data[22]),
+    ]
+  }, '/blocks/index.js')
+  expect(samples).toEqual([64, 137, 4095, 32766])
+})
+
 test('draws labeled panels with a calibrated scale bar', async ({ page }) => {
   await servedBlocks(page)
   const width = 160,

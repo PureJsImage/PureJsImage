@@ -221,6 +221,17 @@ export async function openSource(
   return nativeSource(session, select, settings, all)
 }
 
+/** The numbers stay as they are. Pictures of them show small values bright. */
+export function whiteIsZero(step: Step): Step {
+  const { components, image, notes } = step
+  if (image.kind === 'mask' || image.kind === 'labels') return step
+  return {
+    ...step,
+    components: components.map((item, i) => (i ? item : { ...item, whiteIsZero: true })),
+    notes: [...notes, '0 is white in this file. Larger numbers are darker.'],
+  }
+}
+
 /** Said when a file holds more images than the one that is used, and nobody chose it. */
 export const planeAdvice = (axes: readonly OtherAxis[]) => ({
   kind: 'plane' as const,
