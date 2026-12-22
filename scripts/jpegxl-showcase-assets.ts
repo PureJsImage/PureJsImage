@@ -226,6 +226,9 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
       'jpegxl-tools': 'docs-astro/src/scripts/jpegxl-tools.ts',
       'jpegxl-progressive-workbench': 'docs-astro/src/scripts/jpegxl-progressive-workbench.ts',
     },
+    // The library entry can load inspect() on use. These tools never call it, but esbuild
+    // would still write 3 MB of files for it.
+    external: ['./src/inspect/index.ts'],
     outdir: join(directory, 'assets'),
     entryNames: '[name]',
     // Keep the prefix short. Each shared import repeats the filename.
