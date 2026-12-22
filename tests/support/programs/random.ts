@@ -210,7 +210,7 @@ const rules = {
     // A later step can use the region by its name.
     if ('name' in first && JSON.stringify(rest).includes(JSON.stringify(first.name))) return ''
     // A second image starts from the opened image, so it would be smaller or have other neighbours.
-    if (/"steps"|"match"/u.test(JSON.stringify(rest))) return ''
+    if (/"steps"|"match(?:Color)?"/u.test(JSON.stringify(rest))) return ''
     const open = { ...request.open, region: parametersOf(first) }
     return difference(await one({ ...request, open, steps: rest }), alone)
   },
@@ -463,6 +463,7 @@ const special: Readonly<
 const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
   match: ({ random, names }) => pick(random, ['source', ...names]),
   compare: () => 'source',
+  matchColor: () => 'source',
   calculate({ random, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }
@@ -634,7 +635,8 @@ async function randomCase(
     } catch (error) {
       if (!(error instanceof ImageError)) throw error
       // The description does not say which kinds a block takes. This one is right to refuse.
-      if (error.message.includes('the step before it gives')) return
+      if (/the step before it gives|Use gray or component on one of them/u.test(error.message))
+        return
       // A second image that starts from the file is not turned.
       const turned = steps.some((step) => ['flip', 'rotate'].includes(blockName(step)))
       if (

@@ -125,3 +125,23 @@ describe('sharpen', () => {
     expect([clear.data[3], clear.data[7]]).toEqual([80, 7])
   })
 })
+
+describe('matchColor', () => {
+  const light = npy(4, Float32Array.from([10, 20, 30, Number.NaN]))
+
+  it('gives each rank the value of the same rank in the other image', async () => {
+    const steps = [{ calculate: { formula: 'image * image' } }, { matchColor: { with: 'source' } }]
+    const { data } = await pixels(light, steps)
+    const [low, middle, high, gone] = Array.from(data, Number)
+    expect([low, middle, high]).toEqual([10, 20, 30].map((value) => expect.closeTo(value, 2)))
+    expect(gone).toBeNaN()
+  })
+
+  it('says what to do when one image has colors and the other one has not', async () => {
+    const file = join(import.meta.dirname, 'fixtures/program-checks/page-before.png')
+    const steps = [{ component: { index: 0 } }, { matchColor: { with: 'source' } }]
+    await expect(pixels(file, steps, { select: {} })).rejects.toThrow(
+      /measured values with 1 channel, and "with" holds colors with 3 channels. Use gray or component/u,
+    )
+  })
+})

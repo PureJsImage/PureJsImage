@@ -13,13 +13,15 @@ sys.path.insert(0, str(Path(__file__).parent))
 import numpy as np, PIL, scipy, skimage
 from PIL import Image
 from scipy.ndimage import map_coordinates
+from skimage.exposure import match_histograms
 from skimage.filters import gaussian, unsharp_mask
 
 from make import OUT, ROOT, Plane, bands, pixels, raster, table
 
 HERE = 'tests/fixtures/program-checks/'
 SPOTS, HOLES, DEEP = HERE + 'levels.tif', HERE + 'holes.tif', HERE + 'colors.tif'
-READERS = {SPOTS: raster, HOLES: raster, DEEP: bands}
+DATE = HERE + 'after.tif'
+READERS = {DATE: raster, SPOTS: raster, HOLES: raster, DEEP: bands}
 Turn = Image.Transpose
 
 
@@ -54,8 +56,21 @@ def sharpen(a, sigma, amount):
     have = np.isfinite(a); smooth = lambda v: gaussian(v, sigma, mode='nearest', truncate=4, preserve_range=True)
     return np.where(have, a + amount * (a - smooth(np.where(have, a, 0)) / np.maximum(smooth(have * 1.), 1e-300)), np.nan)
 
+def match_color(a, b):
+    """In float64 and one channel at a time, because the result of a color picture is cut to whole numbers."""
+    have = np.isfinite(a); out = np.full(a.shape, np.nan); out[have] = match_histograms(a[have], b[np.isfinite(b)]); return out
 
-# A name, the file, what is opened, the steps, the answer, and how far one number may be off.
+def match_dates(a):
+    # Two dates of one place. The other one has another size, and both have pixels without a value.
+    return match_color(a, raster(ROOT / HERE / 'before.tif', {})[0])
+
+def match_page(a):
+    b = np.asarray(Image.open(ROOT / HERE / 'page-before.png')).astype('f8')
+    # The page has 8 bits and the colors 16.
+    return np.stack([np.floor(match_color(a[..., i], b[..., i]) * 257 + .5) for i in range(3)], 2)
+
+
+# A name, the file, what is opened, the steps, the answer, how far one number may be off, and other files.
 
 CHECKS = {
     'flip': [
@@ -76,6 +91,10 @@ CHECKS = {
         ('colors', DEEP, {}, [{'sharpen': {}}], lambda a: sharpen(a, 1, 1), 1),
         ('spots-level-1', SPOTS, {'level': 1}, [{'sharpen': {'sigma': 6, 'amount': 0.5}}], lambda a: sharpen(a, 3, .5), 1e-2),
     ],
+    'match-color': [
+        ('dates', DATE, {}, [{'matchColor': {'with': {'open': {'file': 'before'}}}}], match_dates, 1e-3, {'before': 'before.tif'}),
+        ('page', DEEP, {}, [{'matchColor': {'with': {'open': {'file': 'page'}}}}], match_page, 0, {'page': 'page-before.png'}),
+    ],
 }
 
 
@@ -86,11 +105,12 @@ def main():
         for title, path, *rest in checks: files.setdefault(path, []).append((title, *rest))
         for path, programs in files.items():
             data, out = (ROOT / path).read_bytes(), []
-            for title, open_, steps, answer, near in programs:
+            for title, open_, steps, answer, near, *files_ in programs:
                 a, reader = READERS[path](ROOT / path, open_)
                 made = answer(a)
                 expect = made if isinstance(made, dict) else pixels(made)
-                out.append({'name': title, 'rules': 'programs', 'open': open_, 'steps': steps, 'expect': expect, 'tolerance': {'value': near, 'mean': near, 'share': 0}})
+                others = {'inputs': {key: HERE + name for key, name in files_[0].items()}} if files_ else {}
+                out.append({'name': title, 'rules': 'programs', 'open': open_, **others, 'steps': steps, 'expect': expect, 'tolerance': {'value': near, 'mean': near, 'share': 0}})
             by = {'reader': reader, 'steps': f'Pillow {PIL.__version__}, NumPy {np.__version__}, SciPy {scipy.__version__}, scikit-image {skimage.__version__}', 'script': 'scripts/program-checks/figures.py'}
             text = json.dumps({'schemaVersion': 1, 'input': {'path': path, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}, 'answeredBy': by, 'checks': out}, allow_nan=False)
             name = f'{block}-{Path(path).stem}.check.json'

@@ -24,6 +24,7 @@ import { gray } from './gray/block.ts'
 import { keep } from './keep/block.ts'
 import { mask } from './mask/block.ts'
 import { match } from './match/block.ts'
+import { matchColor } from './matchColor/block.ts'
 import { median } from './median/block.ts'
 import { morphology } from './morphology/block.ts'
 import { blockMeantBy } from './names.ts'
@@ -52,6 +53,7 @@ export const builtIn = {
   blur,
   median,
   sharpen,
+  matchColor,
   subtractBackground,
   calculate,
   match,
