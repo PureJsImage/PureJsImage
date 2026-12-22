@@ -1,0 +1,27 @@
+docs-astro/src/components/app/ImageApp.astro
+  s_2e5ebeda0985de::t_32a7acfdf24298 8-12,14-22,114-124,128,130,234
+docs-astro/src/pages/resize-image-nodejs.astro
+  s_2e5ebeda0985de::t_f82c704b5bef99 3,21-25,86,88-90,93
+docs-astro/src/scripts/app/main.ts
+  s_2e5ebeda0985de::t_2c0c41dd7622d4 747-748,1335-1339
+docs-astro/src/scripts/app/picture.ts
+  s_2e5ebeda0985de::t_0791b99ae04b2b 342-344
+docs-astro/src/styles/image-app.css
+  s_2e5ebeda0985de::t_ddbf83f9631603 168,1309-1313
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "60d1713c1e81fbbf6a07611646c7f2043c848453",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
