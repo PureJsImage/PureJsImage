@@ -639,7 +639,7 @@ describe('PNG pixel pipeline', () => {
     ['8-bit gray with alpha', 8, 4],
     ['16-bit RGBA', 16, 6],
   ] as const)(
-    'gives %s samples the gAMA colors that Chrome and WebKit show',
+    'gives %s samples the gAMA colors that browsers show',
     async (_name, depth, colorType) => {
       const levels = [0, 16, 64, 128, 200, 255]
       const color = colorType === 0 || colorType === 4 ? 1 : 3

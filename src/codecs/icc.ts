@@ -829,7 +829,7 @@ export const describesColorSpace = (chromaticities: RgbChromaticities): boolean 
   }
 }
 
-/** Chrome and WebKit show samples unchanged when gAMA alone is within 5% of 1/2.2. */
+/** Browsers show samples unchanged when gAMA alone is within 5% of 1/2.2. */
 export const isSrgbGamma = (gamma: number): boolean => Math.abs(gamma * 2.2 - 1) <= 0.05
 
 export const createPngColorTransform = (
