@@ -283,6 +283,12 @@ export const samples: Readonly<Record<string, Sample>> = {
       ['All sources', '/demo-data/scientific/'],
     ],
   },
+  // The picture that the examples of the docs use.
+  docs: {
+    title: 'Sample of the docs',
+    place: one('/assets/readme/whole-slide-viewer.jpg', 'photo.jpg'),
+    credit: ['A screenshot of ', ['the slide viewer of this site', '/wsi/'], '.'],
+  },
   // The picture that old links of the resize page use.
   landscape: {
     title: 'Landscape',

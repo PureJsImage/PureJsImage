@@ -1,6 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
+import { linksFor, methods } from '../docs-astro/src/data/docs/catalog.ts'
+import {
+  blockProgram,
+  methodPrograms,
+  playgroundLink,
+} from '../docs-astro/src/data/docs/playground.ts'
 import { startValues } from '../docs-astro/src/scripts/app/controls.ts'
 import { type Surroundings, trackFor } from '../docs-astro/src/scripts/app/fields.ts'
 import { keptBars } from '../docs-astro/src/scripts/app/histogram.ts'
@@ -23,6 +29,7 @@ import type { Placed } from '../docs-astro/src/scripts/app/protocol.ts'
 import { programOfSample, samples } from '../docs-astro/src/scripts/app/samples.ts'
 import { areaOf, inOrder, rowAt, tableText } from '../docs-astro/src/scripts/app/table.ts'
 import { describeBlocks, type Program, run } from '../src/blocks/node.ts'
+import { explainConvert } from '../src/convert/node.ts'
 
 const appFolder = new URL('../docs-astro/src/scripts/app/', import.meta.url)
 const blocks = describeBlocks()
@@ -65,6 +72,29 @@ describe('programs of the page', () => {
     const byHand = `#program=${encodeURIComponent(JSON.stringify(program))}`
     expect(toJson((await readLink(byHand)).program)).toEqual(program)
     expect(toJson(parseShared(textOf('json', parsed, wants)).program)).toEqual(program)
+  })
+
+  it('opens every example of the docs with the same steps and settings', async () => {
+    for (const block of blocks) {
+      const program = blockProgram(block)
+      const shared = await readLink(playgroundLink(program).slice('/playground/'.length))
+      expect(Object.keys(samples)).toContain(shared.sample)
+      expect(toJson(shared.program).steps).toEqual(block.example)
+    }
+    const photo = 'docs-astro/public/assets/readme/whole-slide-viewer.jpg'
+    for (const [id, program] of Object.entries(methodPrograms)) {
+      const method = methods.find((item) => item.id === id)
+      const link = method && linksFor(method).find(({ href }) => href.startsWith('/playground/'))
+      const shared = await readLink(link?.href.slice('/playground/'.length) ?? '')
+      expect(shared).toMatchObject({ sample: 'docs', recipe: program.recipe })
+      // The new file has the size that the text of the example promises.
+      const [step] = toJson(shared.program).steps
+      const recipe = JSON.parse(JSON.stringify({ ...shared.recipe, ...step }))
+      const { width, height } = await explainConvert(photo, recipe)
+      expect(`${method?.expected}${method?.example}`).toContain(
+        id === 'to-blob' ? `width: ${width}` : `${width} × ${height}`,
+      )
+    }
   })
 
   it('reads recipes, and links and JSON of the page that was here before', () => {

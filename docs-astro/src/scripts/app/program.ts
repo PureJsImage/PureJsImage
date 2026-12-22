@@ -122,6 +122,9 @@ function chain(steps: readonly Step[]) {
   })
 }
 
+/** Steps as they stand in JSON, written as a chain. */
+export const chainText = (steps: readonly Values[]) => chain(fromJson({ steps }).steps).join('\n')
+
 /** What the page asks for besides the picture. */
 export interface Wants {
   /** The steps measure something. */

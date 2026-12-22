@@ -757,7 +757,8 @@ export function startApp() {
         : {}),
       ...(low !== undefined && high !== undefined && low < high ? { range: [low, high] } : {}),
     }
-    if (given) recipe = Object.keys(others).length ? others : firstRecipe
+    if (Object.keys(others).length) recipe = others
+    else if (given || !keepOpen) recipe = firstRecipe
     const own = Object.keys(shared.program.open).length > 0
     program = { ...shared.program, open: keepOpen && !own ? program.open : shared.program.open }
     step = program.steps.length
@@ -1039,6 +1040,7 @@ export function startApp() {
       renderAll()
       keep()
       if (start.points) setPoints(start.points)
+      if (page === 'playground' && waiting && recipe !== firstRecipe) tab('output')
       if (!runnable()) {
         tab('facts')
         problem(answer.inspection.message)
@@ -1129,7 +1131,6 @@ export function startApp() {
       const more = from.points ? { points: from.points } : {}
       const start = { shared: shared ?? own, ...more }
       await (next.files.length > 1 ? openMany(next, start) : openPlace(next, start))
-      if (!shared && from.output) tab('output')
     } catch (error) {
       if (wasStopped(error)) return
       problem(messageOf(error))
