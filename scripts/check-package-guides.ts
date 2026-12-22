@@ -10,6 +10,7 @@ const samples = {
   'galaxy.jpg': 'docs-astro/public/assets/readme/hubble-galaxy.jpg',
   'hela-z.gsf': 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf',
   'raman.wdf': 'tests/fixtures/scientific-containers/raman.wdf',
+  'colors.npy': 'tests/fixtures/arrays/colors.npy',
 }
 
 // Enough of a page for an example that waits for a file from an input element.

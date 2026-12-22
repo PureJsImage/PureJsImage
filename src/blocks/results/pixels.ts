@@ -1,7 +1,7 @@
 import { arrays, copyTile } from '../../engine/tile.ts'
 import type { EngineValue } from '../../engine/types.ts'
 import type { CropOptions } from '../../pipeline.ts'
-import type { ScientificAxisDescriptor } from '../../scientific/dataset.ts'
+import type { ScientificAxisDescriptor, ScientificConversion } from '../../scientific/dataset.ts'
 import type { NumericArray, NumericSampleType } from '../../scientific/numeric-tile.ts'
 import { type Context, imageBytes, ownValue, type Step, sourceArea, wholeArea } from '../step.ts'
 
@@ -15,6 +15,8 @@ export interface PixelsResult {
   readonly components: readonly {
     readonly id: string
     readonly unit?: string
+    /** Set when the samples are the numbers of the file. The value is `sample * scale + offset`. */
+    readonly conversion?: ScientificConversion
     /** Stored numbers that mean "nothing was measured here". NaN always means it. */
     readonly missing?: readonly (number | bigint)[]
   }[]
@@ -45,9 +47,10 @@ export function pixelsOf(context: Context, step: Step): EngineValue<PixelsResult
           height,
           data,
           sampleType: type,
-          components: components.map(({ id, unit, missing }) => ({
+          components: components.map(({ id, unit, conversion, missing }) => ({
             id,
             ...(unit ? { unit } : {}),
+            ...(conversion ? { conversion } : {}),
             ...(missing.length ? { missing } : {}),
           })),
           axes: layout.axes,

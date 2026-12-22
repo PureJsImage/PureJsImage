@@ -64,7 +64,7 @@ export async function photoSource(
 ): Promise<Source> {
   const { codec, source, metadata } = photo
   const loaded = await platform()
-  const { region: _region, kind, ...choice } = select
+  const { region: _region, kind, stored: _stored, ...choice } = select
   const { signal: lifetime } = select
   if (!codec.createDecoder) throw unsupportedOperation('This codec has no pixel decoder.')
   const plane = await photoPlane(session, photo, choice)

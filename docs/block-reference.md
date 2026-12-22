@@ -78,6 +78,31 @@ The limits were tested on 60 programs that nobody used to choose them. The lines
 programs, and 3 of 30 right ones by mistake. They cannot see that the wrong channel or slice was
 read, or that a threshold is a little too low.
 
+## Arrays without axis names
+
+NumPy, MATLAB and many HDF5 files hold plain arrays. They do not say which axis runs across.
+`openImage` and `convert` use the same rules:
+
+| Array | What happens |
+| --- | --- |
+| 2D, or 2D with extra axes of length 1 | It is read as rows by columns, and the report says so. |
+| A stack, such as 100 x 480 x 640 | The error `CHOOSE_PLANE` asks for a position, such as `at: { axis0: 50 }`. |
+| Colors, such as 480 x 640 x 3 | `CHOOSE_PLANE` too. Choose one color, or read the axis as colors. |
+
+```js
+import { openImage } from 'purejsimage/blocks'
+
+// 12 rows, 16 columns and 3 colors, written by numpy.save
+const colors = await openImage('colors.npy', { at: { axis2: 'all' }, kind: 'color' }).pixels()
+console.log(colors.width, colors.height, colors.data.length) // 16 12 576
+const green = await openImage('colors.npy', { at: { axis2: 1 } }).pixels()
+console.log(green.data[0]) // 50
+```
+
+An axis that is read as colors needs 3 positions for red, green and blue, or 4 with opacity. NumPy
+and HDF5 axes are named `axis0`, `axis1` and so on. MATLAB axes are `row`, `column` and `dim3`. Add
+`axes: ['axis1', 'axis0']` to set the axes that run across and down yourself.
+
 ## Maps with the southern row first
 
 Some maps store their southern row first. `file()` and `look()` draw them with north at the top.
