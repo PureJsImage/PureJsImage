@@ -1,5 +1,6 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { drawing, npy, pixels, table, textOf } from './support/blocks-run.ts'
+import { drawing, npy, pixels, run, table, textOf } from './support/blocks-run.ts'
 
 // `program-checks.test.ts` compares the numbers of these blocks with other software.
 
@@ -50,5 +51,46 @@ describe('flip', () => {
     const between = await pixels(letter.file, [...find, flip('horizontal'), outline])
     expect(after.data).toEqual(before.data)
     expect(between.data).toEqual(before.data)
+  })
+})
+
+describe('rotate', () => {
+  const rotate = (degrees: number) => ({ rotate: { degrees } })
+  const mark = { threshold: { above: 0 } }
+
+  it('turns clockwise, and four quarter turns change nothing', async () => {
+    const quarter = await pixels(letter.file, [rotate(90)])
+    const rows = ['......', '.1111.', '..1.1.', '..1.1.', '....1.', '......', '......']
+    expect(textOf(quarter)).toEqual(rows)
+    const { data } = await pixels(letter.file, [90, 90, -90, 270, 0, 360].map(rotate))
+    expect(data).toEqual((await pixels(letter.file, [])).data)
+  })
+
+  it('keeps places and shapes of objects in the source after quarter turns', async () => {
+    const { rows } = await table(letter.file, [mark, { objects: {} }])
+    for (const degrees of [90, 180, 270]) {
+      const steps = [rotate(degrees), mark, { objects: {} }]
+      const [row] = (await table(letter.file, steps)).rows
+      for (const [name, value] of Object.entries(rows[0] ?? {}))
+        expect(row?.[name], `${name} at ${degrees}`).toBeCloseTo(value ?? 0, 9)
+    }
+  })
+
+  it('leaves empty corners after any other angle, and counts pixels of the new image', async () => {
+    const ones = npy(20, new Float32Array(400).fill(7))
+    const { data, width, notes } = await pixels(ones, [rotate(45)])
+    expect(width).toBe(29)
+    expect([data[0], data[14 * 29 + 14]]).toEqual([Number.NaN, 7])
+    expect(notes.join()).toContain('Positions count pixels of the image after step 1 (rotate)')
+    const cut = await pixels(ones, [rotate(45), { region: { x: 28, y: 14, width: 1, height: 1 } }])
+    expect(cut.data[0]).toBe(data[14 * 29 + 28])
+    const marks = await pixels(ones, [mark, rotate(45)])
+    expect([marks.data[0], marks.data[14 * 29 + 14]]).toEqual([0, 1])
+  })
+
+  it('starts a decoder once although the last rows come first', async () => {
+    const file = join(import.meta.dirname, '../docs-astro/public/demo-data/old-faithful.jpg')
+    const { cost } = await run(file, [rotate(180)], 'pixels', { select: {}, options: { size: 97 } })
+    expect(cost.decoded?.starts).toBe(1)
   })
 })

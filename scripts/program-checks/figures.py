@@ -10,8 +10,9 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
-import numpy as np, PIL
+import numpy as np, PIL, scipy
 from PIL import Image
+from scipy.ndimage import map_coordinates
 
 from make import OUT, ROOT, Plane, bands, pixels, raster, table
 
@@ -28,6 +29,21 @@ def turn(a, how):
 
 def flip(a, direction): return turn(a, Turn.FLIP_LEFT_RIGHT if direction == 'horizontal' else Turn.FLIP_TOP_BOTTOM)
 
+def slant(a, degrees):
+    """Four samples for each pixel, by their distance. The size is the box around the turned image."""
+    h, w = a.shape[:2]; r = np.radians(degrees % 360); c, s = np.cos(r), np.sin(r)
+    H, W = (int(np.ceil(v - 1e-9)) for v in (w * abs(s) + h * abs(c), w * abs(c) + h * abs(s)))
+    y, x = np.mgrid[:H, :W]; x = x + .5 - W / 2; y = y + .5 - H / 2
+    # Two empty pixels on every side, because SciPy has another rule for the last half of a pixel.
+    at = [-s * x + c * y + h / 2 + 1.5, c * x + s * y + w / 2 + 1.5]
+    mix = lambda v, order=1: map_coordinates(np.pad(v.astype('f8'), 2), at, order=order)
+    if a.ndim == 3:
+        share = mix(np.ones((h, w)))
+        rgb = [np.floor(mix(a[..., i]) / np.where(share > 0, share, 1) + .5) for i in range(3)]
+        return np.stack([*rgb, np.floor(share * 65535 + .5)], 2)
+    have = np.isfinite(a); share = mix(have)
+    return np.where(mix(have, 0) > 0, mix(np.where(have, a, 0)) / np.where(share > 0, share, 1), np.nan)
+
 
 # A name, the file, what is opened, the steps, the answer, and how far one number may be off.
 
@@ -37,6 +53,13 @@ CHECKS = {
         ('colors-vertical', DEEP, {}, [{'flip': {'direction': 'vertical'}}], lambda a: flip(a, 'vertical'), 0),
         # The table names places in the file, so it is the table of the image as it was.
         ('objects-level-1', SPOTS, {'level': 1}, [{'flip': {'direction': 'horizontal'}}, {'threshold': {'above': 1200}}, {'objects': {}}], lambda a: table(Plane((a > 1200) * 1., 2), 2), 1e-6),
+    ],
+    'rotate': [
+        ('holes-90', HOLES, {}, [{'rotate': {'degrees': 90}}], lambda a: turn(a, Turn.ROTATE_270), 0),
+        ('colors-270', DEEP, {}, [{'rotate': {'degrees': -90}}], lambda a: turn(a, Turn.ROTATE_90), 0),
+        ('objects-90', SPOTS, {'level': 1}, [{'threshold': {'above': 1200}}, {'rotate': {'degrees': 90}}, {'objects': {}}], lambda a: table(Plane((a > 1200) * 1., 2), 2), 1e-6),
+        ('holes-30', HOLES, {}, [{'rotate': {'degrees': 30}}], lambda a: slant(a, 30), 1e-3),
+        ('colors-slightly', DEEP, {}, [{'rotate': {'degrees': -2.5}}], lambda a: slant(a, -2.5), 1),
     ],
 }
 
@@ -53,7 +76,7 @@ def main():
                 made = answer(a)
                 expect = made if isinstance(made, dict) else pixels(made)
                 out.append({'name': title, 'rules': 'programs', 'open': open_, 'steps': steps, 'expect': expect, 'tolerance': {'value': near, 'mean': near, 'share': 0}})
-            by = {'reader': reader, 'steps': f'Pillow {PIL.__version__}, NumPy {np.__version__}', 'script': 'scripts/program-checks/figures.py'}
+            by = {'reader': reader, 'steps': f'Pillow {PIL.__version__}, NumPy {np.__version__}, SciPy {scipy.__version__}', 'script': 'scripts/program-checks/figures.py'}
             text = json.dumps({'schemaVersion': 1, 'input': {'path': path, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}, 'answeredBy': by, 'checks': out}, allow_nan=False)
             name = f'{block}-{Path(path).stem}.check.json'
             (OUT / name).write_text(text + '\n'); print(name, len(out), 'checks')

@@ -255,7 +255,9 @@ export async function lookOf(
     const { block = 'open', name } = steps[index - 1] ?? {}
     return { step: index, block, ...(name ? { name } : {}) }
   }
-  const numbered = trail.findLast(({ table, runs }) => table && runs)?.table
+  const measured = trail.findLast(({ table, runs }) => table && runs)
+  // The numbers belong to places that a new picture does not have.
+  const numbered = measured?.layout.picture === last.layout.picture ? measured?.table : undefined
   const { automatic } = last
   const found = automatic.map(({ value }) => value)
   const captionOf = (index: number, numbers: readonly unknown[], table?: unknown) => {
@@ -305,13 +307,19 @@ export async function lookOf(
     })
   }
 
-  const area = sourceArea(last.layout, wholeArea(last.image))
+  // A step that draws a new picture counts pixels of its own, so it is shown whole.
+  const inSource = trail.findLast(({ layout }) => !layout.picture) ?? opened
+  const area = sourceArea(inSource.layout, wholeArea(inSource.image))
   const cover = sourceArea(opened.layout, wholeArea(opened.image))
   const all = await overview(panelSize)
   const whole = all && sourceArea(all.layout, wholeArea(all.image))
   const kept = whole && (area.width < whole.width || area.height < whole.height)
   const shown = trail.map((step, i) =>
-    i === 0 && all && kept ? all : partOf(context, step, i ? area : cover),
+    i === 0 && all && kept
+      ? all
+      : step.layout.picture
+        ? step
+        : partOf(context, step, i ? area : cover),
   )
   // Without a picture of everything, the first one shows the same part as the others.
   if (!kept && shown[0]) shown[0] = partOf(context, opened, area)

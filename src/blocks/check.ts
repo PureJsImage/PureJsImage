@@ -33,6 +33,7 @@ import { outline } from './outline/block.ts'
 import { project } from './project/block.ts'
 import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
+import { rotate } from './rotate/block.ts'
 import { split } from './split/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
@@ -45,6 +46,7 @@ export const builtIn = {
   component,
   resize,
   flip,
+  rotate,
   gray,
   blur,
   median,
