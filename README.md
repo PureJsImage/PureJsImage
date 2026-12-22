@@ -62,7 +62,8 @@ import { convert } from 'purejsimage'
 
 const photo = await convert('photo.jpg', { format: 'webp', width: 1024, maxBytes: 100_000 })
 await writeFile('photo.webp', photo.bytes)
-console.log(photo.report) // the size, the quality and what was lost
+// The report gives the size, the quality and what the new file lost.
+console.log(photo.report)
 ```
 
 [More about `convert`](docs/convert.md) · [In the browser](docs/convert.md#in-a-browser) · [All guides](#guides-and-examples)
