@@ -15,10 +15,11 @@ import {
   resolveScientificPlaneComponents,
   type ScientificConversion,
 } from '../scientific/dataset.ts'
-import { jp2ColorRanges, stretchColor16 } from '../scientific/formats/jp2-colors.ts'
+import { stretchColor16 } from '../scientific/formats/jp2-colors.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
+import { sampleDisplay } from '../scientific/sample-display.ts'
 import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
 import { axisKey, componentUnit } from './describe.ts'
@@ -250,8 +251,8 @@ async function ordinary(
 }
 
 function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) {
-  const { components, sampleType, capabilities, metadata } = native.dataset.descriptor
-  const ranges = jp2ColorRanges(metadata?.jp2ColorRanges, components.length)
+  const { components, sampleType, capabilities } = native.dataset.descriptor
+  const ranges = sampleDisplay.get(native.dataset.descriptor)?.ranges
   const signed = ranges && (sampleType === 'int16' || sampleType === 'int32')
   if (
     components.length !== 1 &&

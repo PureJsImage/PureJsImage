@@ -1,4 +1,4 @@
-import type { Area, Place } from '../engine/types.ts'
+import type { Area, EngineImage, Place } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { arrayAxes, rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
@@ -11,15 +11,14 @@ import {
   type ScientificAxisDescriptor,
   type ScientificSpatialReference,
 } from '../scientific/dataset.ts'
-import { jp2ColorRanges } from '../scientific/formats/jp2-colors.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { storesSouthFirst } from '../scientific/north-up.ts'
+import { sampleDisplay } from '../scientific/sample-display.ts'
 import { type SampleNoData, sampleNoData } from '../scientific/scalar-no-data.ts'
 import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { Budget, pieceReader } from './pieces.ts'
 import { pixelPlace } from './shared/place.ts'
 import type { Markers } from './shared/window.ts'
-import { short } from './shared/words.ts'
 import {
   engineType,
   nativeTile,
@@ -201,10 +200,6 @@ export async function nativeSource(
   const fullWidth = axis(horizontal, 0).length
   const fullHeight = axis(vertical, 0).length
   const { sampleType: type } = descriptor
-  const referenceAt = (at: number) =>
-    descriptor.levels.find(({ level }) => level === at)?.spatialReference ??
-    (at === resolutionLevel ? descriptor.spatialReference : undefined)
-  const reference = referenceAt(resolutionLevel)
   const missing = descriptor.components.map((_, i) => sampleNoData(descriptor, i, resolutionLevel))
   const componentsAt = (fixed: Plane['fixedIndices']): readonly Component[] =>
     resolveScientificPlaneComponents(descriptor, fixed).map(
@@ -256,8 +251,10 @@ export async function nativeSource(
   // A map transform describes the plane of its own two axes only.
   const usual = xyAxes(descriptor)
   const mapped = displayAxes.every((id) => usual?.includes(id))
+  const states = descriptor.levels.find(({ level }) => level === resolutionLevel)
   const map =
-    (mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined) ?? compass(axes)?.map
+    (mapped ? mapOf(states?.spatialReference ?? descriptor.spatialReference) : undefined) ??
+    compass(axes)?.map
   const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
   const placeAt = (level: number, scaleX = 1, scaleY = 1) => {
     const own = descriptor.levels.find((item) => item.level === level)?.spatialReference
@@ -269,7 +266,6 @@ export async function nativeSource(
   // A smaller copy covers the same ground. So 7881 pixels in 247 are 31.907 each, and not 32.
   const [scaleX, scaleY] = [fullWidth / width, fullHeight / height]
   const full = placeAt(0) ?? pixelPlace(file, fullWidth, fullHeight)
-  const states = descriptor.levels.find(({ level }) => level === resolutionLevel)
   const stated = displayAxes.every((id) =>
     states?.axisCoordinates?.some(({ axisId }) => axisId === id),
   )
@@ -277,10 +273,7 @@ export async function nativeSource(
     stated || states?.spatialReference ? placeAt(resolutionLevel, scaleX, scaleY) : undefined
   const place = own ?? { ...full, stepX: full.stepX * scaleX, stepY: full.stepY * scaleY }
   const white = type === 'uint8' ? 255 : 65535
-  const colorRanges = jp2ColorRanges(
-    descriptor.metadata?.jp2ColorRanges,
-    descriptor.components.length,
-  )
+  const { ranges: colorRanges, note } = sampleDisplay.get(descriptor) ?? {}
   const associated =
     !drawn &&
     !numbers &&
@@ -315,7 +308,7 @@ export async function nativeSource(
       }
       return { descriptor, readPlane: pieces }
     }
-    const read = async (area: Area, signal?: AbortSignal, straight = false) => {
+    const read = async (area: Area, signal: AbortSignal | undefined, straight: boolean) => {
       const { x, y, width, height } = area
       const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
       const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
@@ -332,6 +325,12 @@ export async function nativeSource(
         straighten(data, components.length)
       return values ? values.convert(tile) : tile
     }
+    const compute =
+      (straight: boolean): EngineImage['compute'] =>
+      (area, _inputs, _values, signal) =>
+        stored && !stored.forward
+          ? read(area, signal, straight)
+          : alone(() => read(area, signal, straight))
     const source = sourceStep(
       {
         key: keyOf(
@@ -368,8 +367,7 @@ export async function nativeSource(
       {
         ...stored,
         ...values?.image,
-        compute: (area, _inputs, _values, signal) =>
-          stored && !stored.forward ? read(area, signal) : alone(() => read(area, signal)),
+        compute: compute(false),
       },
       colors ? undefined : kind,
     )
@@ -381,10 +379,7 @@ export async function nativeSource(
               ...source.image,
               key: `${source.image.key} straight`,
               associated: source.image,
-              compute: (area, _inputs, _values, signal) =>
-                stored && !stored.forward
-                  ? read(area, signal, true)
-                  : alone(() => read(area, signal, true)),
+              compute: compute(true),
             },
           }
         : {}),
@@ -432,23 +427,7 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
-  const max = descriptor.metadata?.expandedGrayMax
-  if (typeof max === 'number' && max > 0 && max < 255)
-    step = {
-      ...step,
-      notes: [
-        ...step.notes,
-        `The file stores numbers from 0 to ${max}. They were multiplied by ${short(255 / max)}, so white is 255.`,
-      ],
-    }
-  if (descriptor.metadata?.modisVegetation === true)
-    step = {
-      ...step,
-      notes: [
-        ...step.notes,
-        'NASA gives a multiplier of 0.0001 for this MODIS vegetation index. The file records the divisor 10000.',
-      ],
-    }
+  if (note) step = { ...step, notes: [...step.notes, note] }
   if (array && !choice.axes) step = { ...step, notes: [...step.notes, rowsByColumns(array)] }
   const keys = request.fixedIndices.map(({ axisId }, i) => selection.fixed[i]?.axis ?? axisId)
   for (const key of all)

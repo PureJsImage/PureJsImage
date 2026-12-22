@@ -18,6 +18,7 @@ import { jp2Map } from '../formats/jp2-map.ts'
 import { ForwardRows } from '../forward-rows.ts'
 import { storageCounter } from '../plane-storage.ts'
 import type { ScientificReader, ScientificReaderDescriptor } from '../reader.ts'
+import { sampleDisplay } from '../sample-display.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
@@ -123,17 +124,6 @@ export const jp2Reader: ScientificReader = {
       ...(reference ? { spatialReference: reference } : {}),
       metadata: {
         'purejsimage:image-codec': { format: 'jp2', frame: 0, image },
-        ...(deepColor
-          ? {
-              jp2ColorRanges: bitDepths.map((bits, i) => {
-                const half = 2 ** (bits - 1)
-                return signed[i] ? [-half, half - 1] : [0, Math.max(255, 2 * half - 1)]
-              }),
-            }
-          : {}),
-        ...(channels === 1 && !signed[0] && grayBits < 8
-          ? { expandedGrayMax: 2 ** grayBits - 1 }
-          : {}),
       },
       capabilities: {
         regionReads: true,
@@ -141,6 +131,19 @@ export const jp2Reader: ScientificReader = {
         planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
       },
     })
+    if (deepColor) {
+      sampleDisplay.set(descriptor, {
+        ranges: bitDepths.map((bits, i) => {
+          const half = 2 ** (bits - 1)
+          return signed[i] ? [-half, half - 1] : [0, Math.max(255, 2 * half - 1)]
+        }),
+      })
+    } else if (channels === 1 && !signed[0] && grayBits < 8) {
+      const max = 2 ** grayBits - 1
+      sampleDisplay.set(descriptor, {
+        note: `The file stores numbers from 0 to ${max}. They were multiplied by ${Number((255 / max).toPrecision(6))}, so white is 255.`,
+      })
+    }
     const counts = storageCounter()
     const rows = new ForwardRows<RasterBlock>()
     const dataset: ScientificDataset = {

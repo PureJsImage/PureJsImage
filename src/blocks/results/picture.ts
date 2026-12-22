@@ -4,7 +4,6 @@ import { invalidInput } from '../../errors.ts'
 import type { PixelBlock } from '../../pixel.ts'
 import type { OutputOptions } from '../../programs/types.ts'
 import { swapSampleBytes } from '../../sample-bytes.ts'
-import { stretchColor16 } from '../../scientific/formats/jp2-colors.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { onlyDown } from '../shared/north-up.ts'
 import { type Painted, painter, shownChannels } from '../shared/paint.ts'
@@ -45,7 +44,13 @@ function deepBytes({ data, width, height, stride, channels }: Tile, levels: Floa
   const samples = new Uint16Array(row * height)
   for (let y = 0; y < height; y++)
     samples.set(data.subarray(y * stride, y * stride + row) as Uint16Array, y * row)
-  stretchColor16(samples, channels, levels)
+  for (let c = 0; c < channels; c++) {
+    const white = levels[2 * c + 1] ?? 65535
+    if (white === 65535) continue
+    const factor = 65535 / white
+    for (let i = c; i < samples.length; i += channels)
+      samples[i] = Math.min(65535, Math.round((samples[i] ?? 0) * factor))
+  }
   const bytes = new Uint8Array(samples.buffer)
   swapSampleBytes(bytes, 2)
   return bytes
