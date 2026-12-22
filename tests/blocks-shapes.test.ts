@@ -429,8 +429,11 @@ describe('keep', () => {
     await expect(table(file, steps({ roundness: { min: 0.5 } }))).rejects.toThrow(
       /no column "roundness"\. Columns: label, x/u,
     )
+    // split numbers the parts again, so the table of the objects before it no longer fits.
+    const late = [...marks, { objects: {} }, { split: {} }, { keep: { area: { min: 5 } } }]
+    await expect(table(file, late)).rejects.toThrow(/Put objects just before keep/u)
     const early = [{ keep: { area: { min: 5 } } }]
-    await expect(table(file, early, { select })).rejects.toThrow(/Use objects first/u)
+    await expect(table(file, early, { select })).rejects.toThrow(/Put objects just before keep/u)
   })
 })
 

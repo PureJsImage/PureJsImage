@@ -82,7 +82,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   needKind(context, input.image, ['labels'], 'Use objects first.')
   const { runs, measured } = input
   if (!runs || !measured)
-    throw invalidInput('keep needs the table of the objects. Use objects first.')
+    throw invalidInput('keep needs the table of the objects. Put objects just before keep.')
   const { touchingEdge, ...rest } = values
   const limits = Object.entries(rest).map(([column, value]): Limits => {
     const { min = Number.NEGATIVE_INFINITY, max = Number.POSITIVE_INFINITY } =
