@@ -226,20 +226,27 @@ test('a limit typed while the format changes is kept', async ({ page }) => {
   await page.locator('#pick-files').setInputFiles(galaxy)
   await settled(page)
   await expect(page.locator('#output-size')).toContainText('WEBP, 696 × 472')
-  // All in one task, so that the form is drawn again before the browser reports the number.
-  await page.evaluate(() => {
-    const format = document.querySelector<HTMLSelectElement>('#output-format')
-    const limit = document.querySelector<HTMLInputElement>('#output-maxBytes')
-    if (!format || !limit) throw new Error('Missing controls')
-    format.value = 'jpeg'
-    format.dispatchEvent(new Event('change'))
-    limit.focus()
-    limit.value = '12'
-  })
+  await page.locator('#output-format').selectOption('jpeg')
+  await page.locator('#output-maxBytes').fill('12')
   await expect(page.locator('#output-size')).toContainText('JPEG')
   await expect(page.locator('#output-maxBytes')).toHaveValue('12')
   await page.locator('#output-maxBytes').blur()
   await expect(page.locator('#changes')).toContainText('12,000 bytes', { timeout: 20_000 })
+  await expect(page.locator('#output-quality')).toBeVisible()
+
+  // Leaving a box in a form that was drawn again must not convert the file once more.
+  await page.locator('#output-maxBytes').fill('')
+  await page.locator('#output-format').selectOption('webp')
+  await expect(page.locator('#output-size')).toContainText('WEBP')
+  await page.locator('#output-lossless').check()
+  await expect(page.locator('#changes')).toContainText('Nothing is lost', { timeout: 20_000 })
+  const kept = await page.evaluate(() => {
+    const box = document.querySelector<HTMLInputElement>('#output-lossless')
+    if (document.activeElement !== box) return 'no focus'
+    box?.blur()
+    return document.querySelector('#download') ? 'kept' : 'gone'
+  })
+  expect(kept).toBe('kept')
 })
 
 test('the page works by keyboard and offers the same to scripts', async ({ page }) => {

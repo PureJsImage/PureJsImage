@@ -114,6 +114,34 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
   panel.replaceChildren(form, told)
   let link: string | undefined
   let shape = ''
+  // A box with text that the browser has not reported as a change yet. The form is not built again
+  // while a hand types in it, because the text would be lost.
+  let typed: Element | undefined
+  let waiting: OutputState | undefined
+  form.addEventListener(
+    'input',
+    ({ target }) => {
+      if (target instanceof HTMLInputElement) typed = target
+    },
+    true,
+  )
+  // Every change leads to a new call of render(). A script can use another control without leaving
+  // the box, so take its text first.
+  form.addEventListener(
+    'change',
+    ({ target }) => {
+      waiting = undefined
+      const box = typed
+      typed = undefined
+      if (box && box !== target) box.dispatchEvent(new Event('change'))
+    },
+    true,
+  )
+  // The text can be the same as before. Then there is no change. Let a click on the form end first.
+  form.addEventListener('focusout', () => {
+    typed = undefined
+    setTimeout(() => waiting && render(waiting), 300)
+  })
 
   function renderForm(state: OutputState) {
     const { recipe, source, steps, values } = state
@@ -413,48 +441,39 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
     )
   }
 
+  function render(state: OutputState) {
+    const { recipe, source, steps, values } = state
+    // Only rebuild the form when it needs other controls. A hand may be on one of them.
+    const { width, height, format, fit, region, lossless, accept } = recipe
+    const next = JSON.stringify([
+      !!width,
+      !!height,
+      format,
+      fit,
+      !!accept,
+      lossless,
+      source,
+      steps,
+      values,
+      fit === 'cover' ? 0 : region,
+    ])
+    const active = document.activeElement
+    waiting = next !== shape && typed && typed === active ? state : undefined
+    if (next !== shape && !waiting) {
+      shape = next
+      renderForm(state)
+      if (active?.id) document.getElementById(active.id)?.focus({ preventScroll: true })
+    }
+    renderOutcome(state)
+  }
+
   return {
     clear,
-    render(state: OutputState) {
-      const { recipe, source, steps, values } = state
-      // Only rebuild the form when it needs other controls. A hand may be on one of them.
-      const { width, height, format, fit, region, lossless, accept } = recipe
-      const next = JSON.stringify([
-        !!width,
-        !!height,
-        format,
-        fit,
-        !!accept,
-        lossless,
-        source,
-        steps,
-        values,
-        fit === 'cover' ? 0 : region,
-      ])
-      if (next !== shape) {
-        shape = next
-        const active = document.activeElement
-        renderForm(state)
-        const again = active?.id ? document.getElementById(active.id) : null
-        again?.focus({ preventScroll: true })
-        // Keep what was typed since the last change. The browser reports only what is typed later.
-        if (
-          again !== active &&
-          active instanceof HTMLInputElement &&
-          again instanceof HTMLInputElement &&
-          active.value !== active.defaultValue
-        ) {
-          again.value = active.value
-          again.addEventListener('blur', () => again.dispatchEvent(new Event('change')), {
-            once: true,
-          })
-        }
-      }
-      renderOutcome(state)
-    },
+    render,
     /** Build the form again, after the recipe came from somewhere else. */
     reset() {
       shape = ''
+      typed = undefined
     },
   }
 }
