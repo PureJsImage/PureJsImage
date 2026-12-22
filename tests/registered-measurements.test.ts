@@ -21,6 +21,7 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../src/scientific/dataset.ts'
+import { packedSpectra } from '../src/scientific/spectra-source.ts'
 
 function grid(width: number, height: number, counts = false, calibrated = true) {
   return normalizeScientificDatasetDescriptor({
@@ -435,4 +436,29 @@ it('identical ratios cannot validate a registration on asymmetric intensities', 
       [80, 40],
     ],
   ])
+})
+
+it('checks ranges and extra markers before adding packed counts', async () => {
+  for (const fields of [
+    { noDataRange: [4, 6] },
+    { otherNoDataValues: [5] },
+    { validRange: [0, 4] },
+  ]) {
+    const dataset = {
+      ...target.dataset,
+      descriptor: normalizeScientificDatasetDescriptor({
+        ...target.dataset.descriptor,
+        noDataValue: undefined,
+        ...fields,
+      }),
+    }
+    packedSpectra.set(dataset, {
+      axisId: 'energy',
+      readCounts(_x, _y, _first, bins) {
+        bins.set([1, 5])
+      },
+    })
+    const plan = planRegisteredSpectrum({ dataset, binding: detector }, forward, recipe)
+    expect(await plan.run()).toMatchObject({ selected: 4, invalid: 4, included: 0 })
+  }
 })

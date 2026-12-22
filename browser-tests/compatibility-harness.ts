@@ -20,7 +20,6 @@ import {
 } from '../benchmark/tia-ser/generated-fixture.ts'
 import { createGeneratedVeloxEmdFixture } from '../benchmark/velox-emd/generated-fixture.ts'
 import { createGeneratedVeloxSpectrumFixture } from '../benchmark/velox-emd/generated-spectrum-fixture.ts'
-import { shuffledScaleOffsetChunk } from '../tests/fixtures/hdf5-shuffle.ts'
 import { createWasmAvifAccelerator } from '../src/accelerator-entries/wasm-avif-browser.ts'
 import { createWasmJpegAccelerator } from '../src/accelerator-entries/wasm-jpeg-browser.ts'
 import { createWasmPngAccelerator } from '../src/accelerator-entries/wasm-png-browser.ts'
@@ -68,7 +67,6 @@ import {
   parseDicomPart10,
 } from '../src/scientific/formats/dicom/parser.ts'
 import { openHdf5File } from '../src/scientific/formats/hdf5-file.ts'
-import { createNetcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import type { Hdf5FilterPipeline } from '../src/scientific/formats/hdf5-filter-message.ts'
 import { decodeHdf5ChunkFilters, hdf5Fletcher32 } from '../src/scientific/formats/hdf5-filters.ts'
 import {
@@ -87,6 +85,7 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificSeriesReadRequest,
   rasterToPixels,
+  renderScientificPlane,
   ScientificReaderRegistry,
 } from '../src/scientific/index.ts'
 import { blockfileReader } from '../src/scientific/readers/blockfile.ts'
@@ -102,6 +101,7 @@ import { metaImageReader } from '../src/scientific/readers/meta-image.ts'
 import { mibReader } from '../src/scientific/readers/mib.ts'
 import { nanonisSxmReader } from '../src/scientific/readers/nanonis-sxm.ts'
 import { createNcemEmdReader } from '../src/scientific/readers/ncem-emd.ts'
+import { createNetcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import { niftiReader } from '../src/scientific/readers/nifti.ts'
 import { npyReader } from '../src/scientific/readers/npy.ts'
 import { nrrdReader } from '../src/scientific/readers/nrrd.ts'
@@ -132,8 +132,10 @@ import {
   dicomIdentityElements,
   dicomMonochromePixelElements,
   dicomTextBytes,
+  dicomUInt16Bytes,
   writeDicomPart10,
 } from '../tests/dicom/part10-writer.ts'
+import { shuffledScaleOffsetChunk } from '../tests/fixtures/hdf5-shuffle.ts'
 import { createNetCdfClassicFixture } from '../tests/helpers/netcdf-classic-fixture.ts'
 import { stridedHdf5Bytes, stridedPlane } from '../tests/helpers/strided-hdf5.ts'
 import { skewedWebpRgba } from '../tests/helpers/webp-skewed-rgba.ts'
@@ -175,7 +177,14 @@ const dicomReaderFileSmoke = async (
     transferSyntax,
     dataset: [
       ...dicomIdentityElements(),
-      ...dicomMonochromePixelElements({ rows: 4, columns: 4, bitsAllocated: 8 }),
+      ...dicomMonochromePixelElements({
+        rows: 4,
+        columns: 4,
+        bitsAllocated: 8,
+        photometric: 'MONOCHROME1',
+      }),
+      { tag: dicomTag.pixelPaddingValue, vr: 'US', value: dicomUInt16Bytes(0) },
+      { tag: dicomTag.pixelPaddingRangeLimit, vr: 'US', value: dicomUInt16Bytes(2) },
       { tag: dicomTag.rescaleIntercept, vr: 'DS', value: dicomDecimalBytes(-1024) },
       { tag: dicomTag.rescaleSlope, vr: 'DS', value: dicomDecimalBytes(1) },
       { tag: dicomTag.windowCenter, vr: 'DS', value: dicomDecimalBytes(40) },
@@ -195,6 +204,28 @@ const dicomReaderFileSmoke = async (
   if (values.join(',') !== [...pixels].join(',')) {
     throw new Error(`Browser DICOM reader samples were ${values.join(',')}`)
   }
+  const { components, noDataValue, noDataRange } = dataset.descriptor
+  if (
+    components[0]?.conversion?.offset !== -1024 ||
+    !components[0].whiteIsZero ||
+    noDataValue !== 0 ||
+    noDataRange?.[0] !== 0 ||
+    noDataRange[1] !== 2
+  )
+    throw new Error('DICOM rescale, padding or grayscale order changed')
+  const preview = await renderScientificPlane(dataset, {
+    plane: { displayAxes: ['x', 'y'], fixedIndices: [] },
+    range: { mode: 'dataset' },
+  })
+  const gray: number[] = []
+  for await (const row of preview.pixels) {
+    for (let i = 0; i < row.width; i++) gray.push(row.data[i * 3] ?? -1)
+    row.release?.()
+  }
+  if (preview.finiteSamples !== 13 || gray[1] !== 0 || gray[3] !== 255 || gray[15] !== 0)
+    throw new Error(
+      'MONOCHROME1 must leave padding black and show the lowest valid sample in white',
+    )
   const transform = document.metadata.storedValueTransform
   const presets = document.metadata.voiPresets
   const firstPreset = Array.isArray(presets) ? presets[0] : undefined
