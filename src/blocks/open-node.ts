@@ -15,6 +15,8 @@ const entry = createEntry<ImageInput>(
   platform,
   () => import('./host.ts'),
   async (bytes) => (await import('../view/node-disk.ts')).nodeDisk(bytes),
+  undefined,
+  (path) => path,
 )
 
 /**

@@ -428,10 +428,11 @@ export class Engine {
     signal?.throwIfAborted()
     const { memory } = this
     const inputs: Lease[] = []
+    const values = this.#values(image.values)
     let scratch = 0
     try {
       for (const [i, input] of image.inputs.entries()) {
-        const needed = image.needs(area, i)
+        const needed = image.needs(area, i, values)
         scratch += needed.width * needed.height * (image.scratch ?? 0)
         inputs.push(
           needed.width && needed.height
@@ -446,7 +447,7 @@ export class Engine {
       try {
         this.work.add(image, area)
         const tiles = inputs.map(({ tile }) => tile)
-        const tile = await image.compute(area, tiles, this.#values(image.values), signal)
+        const tile = await image.compute(area, tiles, values, signal)
         memory.release(scratch)
         return { tile, bytes }
       } catch (error) {

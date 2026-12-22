@@ -104,6 +104,7 @@ export interface Opening extends Chain, Promise<Chain> {}
 
 /** Everything that a chain knows. */
 export interface ChainState extends ChainValue {
+  readonly pathFile?: (path: string) => ChainValue['file']
   /** Runs the results. It loads with the first one. */
   readonly host: () => Promise<Host>
   readonly blocks: ReadonlyMap<string, Block>
@@ -168,7 +169,18 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
       throw invalidInput(`Pass the parameters of ${block} as an object.`)
     let state: ChainState = this.#state
     const program = (id: string, value: unknown): unknown => {
-      const inner = Steps.stateOf(value)
+      const path =
+        block === 'compare' &&
+        'align' in parameters &&
+        parameters.align === 'auto' &&
+        id === 'with' &&
+        typeof value === 'string' &&
+        /[./\\]/u.test(value)
+          ? state.pathFile?.(value)
+          : undefined
+      const inner = path
+        ? { file: path, open: {}, steps: [], blocks: new Map<string, Block>() }
+        : Steps.stateOf(value)
       if (!inner) return value
       const { value: nested, inputs } = nestedProgram(state, id, inner)
       state = { ...state, inputs, blocks: joined(state.blocks, inner.blocks) }

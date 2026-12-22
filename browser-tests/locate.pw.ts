@@ -34,9 +34,13 @@ test('locates a mirrored measured plane in the browser as in Node', async ({ pag
       const result = await library.locate(new File([Uint8Array.from(p ?? [])], 'part.gsf'), {
         in: new File([Uint8Array.from(w ?? [])], 'whole.gsf'),
       })
-      return JSON.stringify(result)
+      const table = await library
+        .openImage(Uint8Array.from(p ?? []))
+        .compare({ with: library.openImage(Uint8Array.from(w ?? [])), align: 'auto' })
+        .table()
+      return { json: JSON.stringify(result), mirrored: table.row(0).mirrored }
     },
     [Array.from(part), Array.from(whole)],
   )
-  expect(actual).toBe(JSON.stringify(expected))
+  expect(actual).toEqual({ json: JSON.stringify(expected), mirrored: 1 })
 })
