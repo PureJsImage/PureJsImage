@@ -242,14 +242,6 @@ const rules = {
     return ''
   },
 
-  /** The plan says how much work is done. */
-  async work({ run, request }) {
-    const { work } = await run([request])
-    if (!work) return ''
-    const [planned, real] = [JSON.stringify(work.planned), JSON.stringify(work.real)]
-    return planned === real ? '' : `Planned ${planned}, but did ${real}`
-  },
-
   /** Reading stays within three times the size of the file. */
   async reads({ engine, file, request }) {
     const { data, name } = file.input
@@ -311,7 +303,17 @@ async function judge(
   test: Case,
   names: readonly RuleName[],
 ): Promise<readonly Failure[]> {
-  const run: Trial['run'] = (requests, options) => engine.run(file.input, requests, options)
+  // The plan says how much work is done, for every run of every rule.
+  const run: Trial['run'] = async (requests, options) => {
+    const result = await engine.run(file.input, requests, options)
+    if (result.work) {
+      const { planned, real } = result.work
+      const [expected, done] = [JSON.stringify(planned), JSON.stringify(real)]
+      if (expected !== done)
+        throw Error(`Planned ${expected}, but did ${done} with ${JSON.stringify(options ?? {})}`)
+    }
+    return result
+  }
   const one: Trial['one'] = async (request, options) => {
     const answer = (await run([request], options)).answers[0]
     if (!answer) throw Error('The engine gave no answer')

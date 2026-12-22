@@ -9,10 +9,10 @@ export class Work {
   readonly pixels: Record<string, number> = {}
   /** Stored tiles decoded and decoder starts, by the key of the source. */
   readonly stored: Record<string, { tiles: number; starts: number }> = {}
-  /** The next row that each forward decoder gives. */
-  readonly #rows = new Map<string, number>()
+  /** The next row that each forward decoder gives, and the rows of tiles that it has decoded. */
+  readonly #rows = new Map<string, { readonly next: number; readonly done: number }>()
 
-  add({ name, key, tile, forward, inputs, width }: EngineImage, area: Area) {
+  add({ name, key, tile, forward, ahead = 0, inputs, width, height }: EngineImage, area: Area) {
     this.pixels[name] = (this.pixels[name] ?? 0) + area.width * area.height
     if (!tile || inputs.length) return
     this.stored[key] ??= { tiles: 0, starts: 0 }
@@ -21,16 +21,17 @@ export class Work {
       stored.tiles += countTiles(tile, area)
       return
     }
-    // It also decodes the rows that nobody asked for, down to the ones that are needed.
-    const bottom = area.y + area.height
-    let row = this.#rows.get(key) ?? Number.POSITIVE_INFINITY
-    if (area.y < row) {
-      stored.starts++
-      row = 0
-    }
+    // It also decodes the rows that nobody asked for, and some below the ones that are needed.
     const [wide, tall] = tile
-    stored.tiles += (Math.ceil(bottom / tall) - Math.ceil(row / tall)) * Math.ceil(width / wide)
-    this.#rows.set(key, bottom)
+    const next = area.y + area.height
+    const done = Math.min(Math.ceil(height / tall), Math.ceil(next / tall) + ahead)
+    let row = this.#rows.get(key)
+    if (!row || area.y < row.next) {
+      stored.starts++
+      row = { next: 0, done: 0 }
+    }
+    stored.tiles += (done - row.done) * Math.ceil(width / wide)
+    this.#rows.set(key, { next, done })
   }
 }
 

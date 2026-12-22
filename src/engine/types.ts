@@ -74,6 +74,8 @@ export interface EngineImage extends ImageShape {
   readonly tile?: readonly [width: number, height: number]
   /** Tiles can only be decoded from top to bottom. Going back means decoding again. */
   readonly forward?: boolean
+  /** Tiles that such a decoder also decodes below the last one it gives. */
+  readonly ahead?: number
   /** Bytes that `compute` allocates for each input pixel, besides its result. */
   readonly scratch?: number
   readonly inputs: readonly EngineImage[]

@@ -109,7 +109,7 @@ interface Shape {
 /** The first step of every program. */
 function sourceStep(
   { key, width, height, type, place, components, layout, ranges }: Shape,
-  stored: Pick<EngineImage, 'compute' | 'tile' | 'forward'>,
+  stored: Pick<EngineImage, 'compute' | 'tile' | 'forward' | 'ahead'>,
   kind: ImageKind | undefined,
 ): Step {
   const color = /^red,green,blue(?:,alpha)?$/u.test(components.map((item) => item.kind).join())
@@ -280,7 +280,7 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
         : {}),
     },
     {
-      ...(stored ? { tile: stored.tile, forward: stored.forward } : {}),
+      ...stored,
       compute: (area, _inputs, _values, signal) =>
         stored && !stored.forward ? read(area, signal) : alone(() => read(area, signal)),
     },
@@ -332,7 +332,7 @@ async function photoSource(
   const type = sampleType(storage)
   const { channels } = storage
   const rowBytes = decoder.width * channels * storage.bytesPerSample
-  const { tile = [decoder.width, photoRows], forward = true } = decoder.storage ?? {}
+  const { tile = [decoder.width, photoRows], forward = true, ahead = 0 } = decoder.storage ?? {}
   const counter = { tiles: 0, starts: 0 }
   // The next row that the decoder gives.
   let position = 0
@@ -430,6 +430,7 @@ async function photoSource(
     {
       tile,
       forward,
+      ahead,
       compute: (area, _inputs, _values, signal) =>
         forward ? alone(() => readBelow(area, signal)) : readPart(area, signal),
     },
@@ -444,7 +445,7 @@ async function photoSource(
     step(band) {
       if (!swap && !flipX && !flipY) return stored
       const { image } = stored
-      const { forward: _forward, tile: _tile, ...shape } = image
+      const { forward: _forward, ahead: _ahead, tile: _tile, ...shape } = image
       return {
         ...stored,
         layout: { ...upright, axes: [axis('x', width), axis('y', height)] },
