@@ -7,14 +7,27 @@ All notable changes to PureJsImage are documented in this file.
 ### Added
 
 - Inspect files, companion pairs and Zarr directories with `purejsimage inspect FILE`.
-  Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
-  with local paths. Explicit measurement commands keep their existing JSON.
+  In code, `inspect` comes from `purejsimage` or `purejsimage/inspect`. It takes browser
+  files or bytes, and also local paths in Node.js. Explicit measurement commands keep
+  their existing JSON.
+- Convert a photo with one flat recipe: `convert(file, { format: 'webp', width: 1024 })` from
+  `purejsimage/convert`, or `purejsimage convert INPUT OUTPUT`. `accept` picks the format from the
+  pixels, `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no
+  longer holds. `convertMany` makes several files from one decode. Files with measured values are
+  not converted yet. See the [convert guide](docs/convert-recipe.md).
 - Find, measure and draw objects in any file that `inspect` opens with `open`
-  from `purejsimage/blocks` or `purejsimage/blocks/node`. Chain `region`, `gray`,
+  from `purejsimage/blocks`. Chain `region`, `gray`,
   `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
   then ask for a table, a file, the pixels or a picture of every step. A chain
   saves as JSON for `run`. Colors are measured in gray unless a step names a
   component. See the [blocks guide](docs/blocks.md).
+- Import the library in a page without a build step or an import map:
+  `import { createImageLibrary } from 'https://cdn.jsdelivr.net/npm/purejsimage'`. The same
+  works with `https://unpkg.com/purejsimage`. Other parts load when you use them.
+- Read `node_modules/purejsimage/AGENTS.md` for a short guide to the installed version. The
+  package also has `docs/index.md` with one line per block, option and format, and guides to
+  [inspecting](docs/inspect.md), [converting](docs/convert.md) and [measuring](docs/blocks.md).
+- Print the installed version with `purejsimage --version`.
 - Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
 - Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
   for the current selection. Use `openInspection` to reuse metadata across interactive reads.
@@ -28,8 +41,16 @@ All notable changes to PureJsImage are documented in this file.
   A two-axis dataset needs no plane. Other datasets take the same `plane`
   selection as `measureScientificPlane()`.
 
+### Changed
+
+- `exportScientificNpy()` writes little-endian numbers, the order that most programs
+  use. Version 0.28.0 wrote them big-endian. NumPy reads both to the same values.
+- The package has a shorter README and `package.json`. The longer README sections are now
+  pages in [docs](docs/README.md). The import paths of 0.28.0 are the same.
+
 ### Fixed
 
+- Opening an existing `FileSource` no longer copies each block that it reads.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.
@@ -401,17 +422,17 @@ All notable changes to PureJsImage are documented in this file.
 - Use `image.to8Bit()` to prepare higher-depth still images for byte-based edits
   while keeping grayscale, RGB and existing alpha channels.
 - Create canvases, trim borders, edit alpha and channels, and combine overlays,
-  shapes, gradients and bitmap text. See the [drawing examples](README.md#draw-a-badge-and-place-several-overlays).
-- Apply [warps](README.md#warp-an-image), row filters and color adjustments.
-  Use [statistics](README.md#measure-an-image-and-choose-a-threshold) to extract
+  shapes, gradients and bitmap text. See the [drawing examples](docs/image-pipeline.md#draw-a-badge-and-place-several-overlays).
+- Apply [warps](docs/image-pipeline.md#warp-an-image), row filters and color adjustments.
+  Use [statistics](docs/image-pipeline.md#measure-an-image-and-choose-a-threshold) to extract
   palettes, normalize contrast or choose an Otsu threshold.
-- Select and retime [animation frames](README.md#edit-a-range-of-animation-frames)
+- Select and retime [animation frames](docs/image-pipeline.md#edit-a-range-of-animation-frames)
   and apply compatible edits to each frame.
-- Read and write [photo metadata](README.md#copy-xmp-between-file-formats).
+- Read and write [photo metadata](docs/image-pipeline.md#copy-xmp-between-file-formats).
   Use Node or Web streams for input and output, or request encoded details with
-  [`resolveWithObject: true`](README.md#get-encoded-output-details-or-a-data-url).
+  [`resolveWithObject: true`](docs/image-pipeline.md#get-encoded-output-details-or-a-data-url).
   Existing calls to `toBuffer()` still return bytes.
-- Add resize kernels and [size constraints](README.md#resize-without-enlarging-small-uploads-and-write-a-stream).
+- Add resize kernels and [size constraints](docs/image-pipeline.md#resize-without-enlarging-small-uploads-and-write-a-stream).
   For small inputs, use `withoutEnlargement: 'clamp'` to cap the output box
   with cover or fill. The boolean option keeps its previous behavior.
 - Convert a still WebP logo to PNG for React PDF while preserving transparency

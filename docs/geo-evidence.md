@@ -3,7 +3,7 @@
 ## Quick Answer
 
 PureJsImage geo compatibility claims come from `capabilities/geo-manifest.json`. The same source
-generates the README summary, the complete Markdown table, the public JSON, and the compact website
+generates the table in `docs/scientific-datasets.md`, the complete Markdown table, the public JSON, and the compact website
 manifest. Required CI also runs six geo workloads against deterministic in-process range and object
 store servers.
 

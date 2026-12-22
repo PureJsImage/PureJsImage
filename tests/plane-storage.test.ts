@@ -78,6 +78,7 @@ const files: readonly Case[] = [
   [`${containers}/philips.tiff`, 0, 1, [16, 16]],
   [`${containers}/tiled-slide.dcm`, 0, 0, [3, 2]],
   [`${containers}/slice-a.dcm`, 0, 0, [3, 1]],
+  ['scientific-surface/nanonis-afm-generic4.sxm', 0, 0, [128, 1]],
 ]
 
 describe('stated storage of a plane', () => {
