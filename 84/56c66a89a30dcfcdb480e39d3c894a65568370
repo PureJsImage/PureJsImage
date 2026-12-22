@@ -1,0 +1,359 @@
+browser-tests/site/measurement-discovery.spec.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 164,168-171,173-176,178,180-198
+docs-astro/src/pages/docs/blocks.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-84
+src/blocks/many/run.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-276
+src/blocks/node.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1,4,6-7,11-16,32-54
+tests/package-guides.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 19
+src/engine/types.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 79
+src/scientific/legacy-dataset.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 66-67
+tests/blocks-every-format.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 154,160,163-182,198,213,229
+src/browser.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 135
+src/blocks/compare/cli.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 2,31-32,71
+docs-astro/src/scripts/app/controls.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-133
+src/engine/plan.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 190-192
+src/blocks/described.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-76
+src/blocks/many/table.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-179
+src/blocks/cli/look.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-44
+docs-astro/src/scripts/app/main.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-1422
+src/inspect/planes.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-176
+src/blocks/session.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 15-16,37,55,114-115,230-231
+docs-astro/src/scripts/app/files.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-57
+docs-astro/src/scripts/app/worker.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-4
+src/blocks/photo-source.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 67
+src/inspect/native.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 8-13,46-47,68-70,99-101,106,111-114,173-174
+src/inspect/collection.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 295-303,331
+tests/helpers/engine-job.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 42
+docs-astro/src/pages/playground.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 2,7-8,12-33
+tests/measurement-cli.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 48-51
+docs-astro/src/pages/convert.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-33
+tests/view.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 614-615,617-618,624-642
+docs-astro/src/data/docs/workflows.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 120
+docs-astro/src/scripts/app/library.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-467
+docs-astro/src/scripts/app/agent.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-55
+docs-astro/src/scripts/app/legend.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-61
+docs-astro/src/pages/resize-image-nodejs.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 3,21-25,86,88-90,93
+docs-astro/src/scripts/app/gallery.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-136
+src/view/view.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 18,77,272,275,552
+tests/blocks-second-image.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 5-6,8,10-12,15,17,113-114,161,164-166,169,172,220,232-251,270,422-692
+src/analysis/registered/plan.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 58,74-75
+tests/described-values.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-163
+src/inspect/inspect.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 105-106
+npm/AGENTS.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 4,23-24,26,31-32,34,38-40,42
+docs-astro/src/scripts/app/link.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-140
+src/blocks/report.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 57,74
+src/inspect/describe-dataset.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 111-121,173-176
+docs-astro/src/pages/search.json.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 154-167
+docs-astro/src/pages/tools/index.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 7-9
+docs-astro/src/scripts/app/histogram.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-136
+docs-astro/src/scripts/app/numbers.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-63
+src/blocks/source.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 32-33,38,125-126,162
+tests/blocks.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1055
+src/blocks/cli/program.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-110
+docs-astro/public/demo-data/app/SOURCES.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-42
+src/blocks/entry.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 48
+src/analysis/builtin-dataset-operations.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 59,564,753,928-929
+docs-astro/src/data/docs/playground.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-46
+src/blocks/public.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 23,36-37,41
+src/convert/choice.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 3,5-14,17,49,51-57,85,98-99,103-104,121,129-134,144-148,150,153,162,182,219-224,243,248,335-339
+docs/convert.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 40,45,119,125,151-153,162
+src/convert/convert.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 69-79
+src/engine/engine.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 432-434
+docs/inspect.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 169
+src/scientific/volume.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 23,196-197,227-228,456-459
+src/view/trace.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 26,60,100-101,161-163,203
+tests/fixtures/levels/make.py
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-37
+tests/helpers/second-image.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 60
+src/blocks/chain.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 27-28,36-42,68-71,74-77,240-258,292-295
+src/scientific/dataset.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 216-219,1047-1048,1221-1238,1259-1262
+docs-astro/src/scripts/app/selection.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-156
+scripts/program-checks/combine.py
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 21,108-109,117,125,127,138-139,144-146
+src/analysis/registered/patch-plan.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 383-384
+browser-tests/site-header.pw.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 350,352-353
+browser-tests/blocks.pw.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 116-125,138-144,180-185
+tests/fixtures/values/make.py
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-67
+src/blocks/results/model-options.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-32
+tests/fixtures/arrays/make.py
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-29
+docs-astro/src/scripts/app/steps.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-404
+src/blocks/shared/align.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 59-62
+src/blocks/custom/kernel.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 74-77
+src/blocks/subtractBackground/kernel.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 379-384
+src/convert/data.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 15,65-66,94-95,154,168-169,176-177,202-204,216,218,223-228,374-377,421-422,425-432,456,593
+tests/inspect.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 448
+src/blocks/index.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1,4,6-7,11-16,32-50
+tests/program-commands.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-248
+src/blocks/other.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 13-22,67,109,121-123
+  s_496cfeb0f9e8b0::t_1ba19f0b7cb98b 124
+docs-astro/src/scripts/app/program.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-472
+tests/blocks-output.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 3,12,352-436
+  s_496cfeb0f9e8b0::t_ab59ed070c09a5 437
+tests/scientific-dataset.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 261-291
+tests/support/programs/programs-engine.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 132
+tests/program-second-image.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 2,4,24-67
+src/blocks/color-planes.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-59
+src/blocks/cli/blocks.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-31
+src/blocks/results/model.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-228
+docs-astro/src/styles/image-app.css
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-1354
+src/inspect/cache-entry.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 44,58-60
+src/cli/files.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-34
+README.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 69,75,86-87,122,128-129,131
+scripts/check-package-guides.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 13
+src/writers/tiff.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 7-25,30
+src/programs/writer.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 2,12-13
+browser-tests/image-app.pw.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-418
+docs-astro/src/data/docs/catalog.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 11,211-213
+tests/fixtures/values/packed.zarr/zarr.json
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-51
+src/scientific/npy-export.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 103-104
+tests/fixtures/program-checks/second-grid.check.json
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 27-29,32-47,50,65-67,70-85,88,111,113-114,116-123,125-126,152-200,203-204,207-218,221
+tests/level-place.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-65
+docs-astro/src/pages/demo.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 112
+docs/blocks.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 12-13,20,27-29,33-34,36,38-40,42-43,48-50,58,61,77,87-89,98,121-125,137-138,141,147,153-155,166-167,176-181,185,187-188,192-214,249-251
+  s_496cfeb0f9e8b0::t_155930e95820b3 80
+src/blocks/options.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 17-22
+src/analysis/measurements/cli.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 2-10,45-65,67-69,77,86,187,193,197,199,207,215-219,223
+src/blocks/many/folder.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-43
+src/blocks/native-source.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 3,19,57,61-62,73-76,78-82,142,144-150,156,169-172,183-184,187-193,202,204,209-210,212-218,248-249,253-261,264-265,271-272,277,283,287,291-292,320,343-345
+src/convert/cli.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 2-3,27-28,71,83-91,94-101,115-116,125,131
+src/convert/recipe.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 20-25,90,178-183,267-271,309-318
+src/index.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 10
+tests/blocks-many.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-152
+docs-astro/src/scripts/app/runtime.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-51
+tests/image-app.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-379
+src/blocks/results/pixels.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 4,18-19,50,53
+docs-astro/src/components/SiteHeader.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 18,21-22
+docs-astro/src/scripts/app/picture.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-540
+tests/scalar-no-data.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-106
+CHANGELOG.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 28-35,62-64,70-72
+docs-astro/src/scripts/app/dom.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-77
+src/cli/arguments.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-100
+docs-astro/src/scripts/app/protocol.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-210
+src/inspect/scan-cli.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1,21-22
+docs-astro/src/scripts/app/samples.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-306
+docs-astro/src/scripts/app/table.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-246
+docs-astro/src/pages/tools/image-inspector.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 2-4,6-7,10-29,31-32
+src/blocks/cli/run.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-206
+src/blocks/matchColor/kernel.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 106-112
+src/blocks/sources.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 9,286,303-307,312-313
+src/view/place.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-24
+docs/architecture/image-programs.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 315-316,506,573-575,1225,1227,1329-1331
+tests/blocks-compare.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-2,6,73,75-78,86,90,92,94,191-310
+  s_496cfeb0f9e8b0::t_e6a37281ba5807 311
+tests/blocks-engine.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 14,58
+tests/fixtures/levels/rasterio.json
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-74
+docs-astro/src/scripts/app/fields.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-426
+src/scientific/dataset-adapters.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 29,354,644-645,681,690-691
+docs-astro/src/scripts/app/facts.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-279
+docs/image-inspector.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 131-134
+scripts/docs-dev-assets.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 121-126
+src/blocks/results/table-file.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 4-18,21-22
+src/blocks/results/samples.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 59,76-86,114-121
+docs/block-reference.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 81-105,112-167,209-217
+docs-astro/src/components/docs/Contents.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 45
+src/blocks/step.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 18,35-36,102-103,156-157
+src/blocks/connect.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 44-53,130
+src/scientific/scalar-no-data.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 8-11,24,56,60-70,74-78,80-83,91-97,99,110,113-122
+  s_496cfeb0f9e8b0::t_4e09ac34c76cbc 123
+src/view/levels.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 9,149-150
+tests/support/blocks-run.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 66
+docs-astro/src/scripts/app/old-settings.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-55
+src/programs/types.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 64-66
+src/inspect/action-cli.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1,39-44,68-70,72-77,79-80
+docs-astro/src/scripts/app/output.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-442
+tests/array-files.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-132
+docs-astro/src/scripts/app/png-program.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-30
+src/blocks/choice.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 39-42,46,52-53,63-64
+src/blocks/results/look-program.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-21
+src/cli/help.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-258
+tsconfig.browser.json
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 28
+docs-astro/astro.config.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 34-35
+docs-astro/src/components/app/ImageApp.astro
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-288
+src/inspect/types.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 108-111
+docs-astro/src/scripts/app/client.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 1-127
+tests/blocks-chain.test.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 3,237-247
+  s_496cfeb0f9e8b0::t_8e6cc84ce61352 248-249
+src/inspect/selection.ts
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 67-68,77
+docs/built-in-analysis-operations.md
+  s_496cfeb0f9e8b0::t_95c208c051e7eb 87-88,90
+src/analysis/measurements/build-id.generated.ts
+  s_496cfeb0f9e8b0::t_1848db35b31018 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8456c66a89a30dcfcdb480e39d3c894a65568370",
+  "prompts": {},
+  "sessions": {
+    "s_496cfeb0f9e8b0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e06-0e02-7073-b7b9-fc402899f7ec",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
