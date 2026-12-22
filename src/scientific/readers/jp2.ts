@@ -4,7 +4,7 @@ import type { ScientificReaderDescriptor } from '../reader.ts'
 
 export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/jp2',
-  version: '1.1.0',
+  version: '1.0.0',
   format: 'JPEG 2000 / JP2',
   extensions: Object.freeze(['jp2']),
   mediaTypes: Object.freeze(['image/jp2']),

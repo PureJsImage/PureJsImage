@@ -299,7 +299,7 @@
     },
     {
       "id": "purejsimage/jp2",
-      "version": "1.1.0",
+      "version": "1.0.0",
       "format": "JPEG 2000 / JP2",
       "packageExport": "purejsimage/scientific/readers/jp2",
       "extensions": ["jp2"],
@@ -309,6 +309,7 @@
       "directRangeReads": false,
       "boundary": "Low-confidence codec adapter for the first-party JP2 decoder subset. Gray with more than 8 bits or with a sign keeps its stored numbers as uint16, int8 or int16. Color with more than 8 bits becomes uint16 from 0 to 65535. Other pictures are uint8.",
       "evidence": [
+        "tests/file-facts.test.ts",
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts"
       ],
@@ -326,6 +327,7 @@
       "directRangeReads": true,
       "boundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
       "evidence": [
+        "tests/file-facts.test.ts",
         "tests/scientific-tiff-reader.test.ts",
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
@@ -2662,6 +2664,8 @@
         "evidence": ["tests/png-quantize.test.ts"]
       },
       "evidence": [
+        "browser-tests/blocks.pw.ts",
+        "tests/file-facts.test.ts",
         "tests/png.test.ts",
         "tests/canvas-color.test.ts",
         "browser-tests/canvas-color.pw.ts",
@@ -2774,6 +2778,7 @@
         "- [x] Convert 8-bit and 16-bit PNGs with `gAMA`, linear sRGB or Display P3 to",
         "  sRGB for JPEG, WebP, AVIF, GIF, BMP, TIFF, TGA, Netpbm and default QOI output.",
         "- [x] Apply `window()` in original grayscale units at 1, 2, 4, 8 and 16 bits.",
+        "- [x] Keep gray samples for measurements and apply the gray profile or gamma when drawing pictures.",
         "- [x] Match raw and encoded overlays to linear sRGB, gamma and Display P3 PNG canvases",
         "  after `to8Bit()`, leaving uncovered pixels unchanged.",
         "- [x] Interpret hex backgrounds as sRGB when flattening, padding, rotating or extending these canvases.",
@@ -3410,6 +3415,7 @@
         ]
       },
       "evidence": [
+        "tests/file-facts.test.ts",
         "tests/tiff.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
@@ -3497,6 +3503,7 @@
         "- [x] 8-bit grayscale plus alpha",
         "- [x] 8-bit RGBA",
         "- [x] Associated and unassociated alpha samples",
+        "- [x] Show straight colors for gray and RGB TIFF with associated alpha in image chains, views and conversion. Read unsigned 8-bit and 16-bit or floating point 16-bit, 32-bit and 64-bit samples. A selected component keeps its stored values.",
         "- [x] 16-bit grayscale-alpha and RGBA",
         "- [x] Unsigned four-component CMYK / `Separated`, including `DotRange`",
         "- [x] Five-sample unsigned CMYK plus associated or unassociated alpha",
@@ -3892,6 +3899,7 @@
         "- [x] Decode 16-bit RGB555/RGB565 and valid bitfield layouts",
         "- [x] Decode 24-bit BGR and 32-bit BGRA entries",
         "- [x] Decode the one-bit AND mask with its independent four-byte row padding",
+        "- [x] Read Pillow BMP icons with a 40-byte header, including 24-bit RGB with unpadded mask rows and 32-bit BGRA without a mask.",
         "- [x] Apply the AND mask to palette, 16-bit, and 24-bit entries",
         "- [x] Prefer explicit 32-bit alpha bitfields or nonzero BGRA alpha over a conflicting AND mask",
         "- [x] Handle legacy 32-bit icons whose alpha bytes are all zero using a pinned,",
@@ -4015,6 +4023,7 @@
         "evidence": ["tests/jpeg2000.test.ts", "benchmark/jpeg2000/verify-corpus.ts"]
       },
       "evidence": [
+        "tests/file-facts.test.ts",
         "tests/jpeg2000.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/geometry.pw.ts",
@@ -4196,6 +4205,7 @@
         "- [x] Convert high-precision samples to `gray8`, `rgb8`, or `rgba8` with a",
         "  documented rounding policy rather than truncating low bits accidentally",
         "- [x] Apply `window()` to grayscale JP2 samples before rounding to display bytes or resizing.",
+        "- [x] Keep signed and high precision gray samples in the JP2 reader. Report the scale for unsigned gray below 8 bits.",
         "- [x] Emit bounded, ordered pixel blocks into the existing crop, resize, and",
         "  encoder pipeline",
         "- [x] Support JP2-to-JPEG, JP2-to-PNG, JP2-to-WebP, crop, resize, and",
@@ -4243,7 +4253,7 @@
         "- [ ] Tile selection and tile-by-tile decode APIs for very large scientific,",
         "  medical, scanned-document, or geospatial images",
         "- [ ] Progressive preview decode by quality layer",
-        "- [ ] Optional 16-bit pipeline output when the shared pixel model supports it",
+        "- [x] Request 16-bit output for high precision JP2 with `colorOutput: 'preserve'`. The default display uses 8 bits.",
         "- [ ] Raw Part 1 codestream (`.j2k`, `.j2c`, or `image/j2c`) decode through a",
         "  separately detected public alias",
         "- [ ] Known EXIF, XMP, or application metadata carried in UUID/XML boxes, with",
@@ -4483,6 +4493,7 @@
         ]
       },
       "evidence": [
+        "tests/file-facts.test.ts",
         "tests/avif.test.ts",
         "tests/avif-animation.test.ts",
         "tests/avif-inter.test.ts",
@@ -5255,6 +5266,7 @@
         "  with clean-aperture cropping; match twelve libavif/dav1d native-YUV plus",
         "  independent BT.2020 equation samples within one code value and pin full RGBA",
         "  output in Node.js, Chromium, and Firefox",
+        "- [x] Measure 10-bit and 12-bit full range monochrome stills in file units. Show linear gray as sRGB even when the file omits the primaries.",
         "- [x] Reconstruct native 10-bit and 12-bit planes exactly for two",
         "  checksum-pinned coded-lossless YUV 4:4:4 fixtures and hold displayed RGB",
         "  maximum error to 1 against Sharp/libavif",
@@ -6070,6 +6082,7 @@
         ]
       },
       "evidence": [
+        "tests/file-facts.test.ts",
         "tests/jpegxl.test.ts",
         "tests/jpegxl-bitstream.test.ts",
         "tests/jpegxl-modular-sort.test.ts",
@@ -6246,6 +6259,7 @@
         "- [x] Compare RGB LUT8/LUT16 XYZ ICC output with LittleCMS and HLG/PQ/custom-primary associated-alpha forward output with pinned libjxl",
         "- [x] Preserve integer RGB ICC and integer GRAY ICC plus alpha through ordinary keepIcc JPEG XL output",
         "- [x] Apply `window()` in the original grayscale range, including low-bit-depth Modular images and grayscale ICC samples.",
+        "- [x] Keep the original gray sample range above 8 bits for measurements. Apply linear light conversion to pictures.",
         "  A window or extracted alpha channel cannot keep the source ICC profile.",
         "- [x] Keep orientation and intrinsic size when saving an extracted alpha mask",
         "  as JPEG XL without changing its geometry.",
@@ -7050,6 +7064,8 @@
         "rationale": "Supported Netpbm and PFM paths preserve their declared integer or float sample values, except explicit MAXVAL scaling to a canonical integer range"
       },
       "evidence": [
+        "browser-tests/blocks.pw.ts",
+        "tests/file-facts.test.ts",
         "tests/netpbm.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
@@ -7070,6 +7086,7 @@
         "- [x] PAM P7 `BLACKANDWHITE`, `BLACKANDWHITE_ALPHA`, `GRAYSCALE`, `GRAYSCALE_ALPHA`, `RGB`, and `RGB_ALPHA` tuples",
         "- [x] Comments and Netpbm whitespace between header tokens",
         "- [x] MAXVAL from 1 through 65535",
+        "- [x] Measure PGM above 255 in file units. For smaller ranges, report the factor used to expand samples to bytes.",
         "- [x] Apply `window()` in the original 0 to MAXVAL range for PGM and grayscale PAM.",
         "- [x] Native big-endian `gray16`, `rgb16`, and `rgba16` blocks for 16-bit samples",
         "- [x] Bounded row output",
