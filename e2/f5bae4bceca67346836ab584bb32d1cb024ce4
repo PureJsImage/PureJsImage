@@ -1,0 +1,71 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_b8896a740c970a 62-76
+benchmark/jpeg/reference-vectors.ts
+  s_2e5ebeda0985de::t_91736f4dac4d1b 46,58,70
+benchmark/jpeg/verify-corpus.ts
+  s_2e5ebeda0985de::t_33e5e668786558 22,36,113-114,136-138
+browser-tests/docs-preview.ts
+  s_2e5ebeda0985de::t_21673dbd12ed02 1,3
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_fd443edd066b37 2388-2389,2478-2479,2507
+docs-astro/public/capabilities.json
+  s_2e5ebeda0985de::t_f0c4ee384eeb26 24-25,184-187,230
+docs-astro/src/pages/api.astro
+  s_2e5ebeda0985de::t_d5fc74c0e32a2e 4,756,758
+docs-astro/src/pages/guides/find-duplicate-images.astro
+  s_2e5ebeda0985de::t_07d70a8b07ded7 56
+docs-astro/src/scripts/demo.ts
+  s_2e5ebeda0985de::t_df772b9721bb9f 505,1232
+docs/codecs/jpeg-codec-support.md
+  s_2e5ebeda0985de::t_de6102ae52dfd9 58-59,87
+scripts/program-checks/make.py
+  s_2e5ebeda0985de::t_b4e67d0fb98eb0 32
+scripts/render-documentation.ts
+  s_2e5ebeda0985de::t_22714e509ac129 1400-1401
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_553339f224f3fd 5
+src/codec.ts
+  s_2e5ebeda0985de::t_6190e095fc52a5 70,72-74
+src/codecs/jpeg-baseline.ts
+  s_2e5ebeda0985de::t_80a3da385ed5d3 1206-1210,1213,1637-1640,1820-1823,1826-1827,1830,1832-1833,1835-1848,1850-1852,1854-1875,1879-1880,1894,1896-1899,1940-1942,1950-1952,1972-1976,2013-2014,2020-2068,2083-2084,2091-2094,2103,2109,2179-2180,2194,2203,2205-2206,2208,2210-2211,2224,2242-2261,2270,2301-2321,2341-2343,2345-2347,2349-2352,2355-2358,2420,2424
+src/codecs/jpeg-input.ts
+  s_2e5ebeda0985de::t_eb103a802bb067 124,159-160,206-207
+src/pipeline.ts
+  s_2e5ebeda0985de::t_26202e20ffa829 1256
+tests/generated/capability-expectations.json
+  s_2e5ebeda0985de::t_7c34c2be505beb 13-14
+tests/jpeg-compatibility-fixtures.ts
+  s_2e5ebeda0985de::t_f0f93acdcb29eb 10-12
+tests/jpeg-idct.test.ts
+  s_2e5ebeda0985de::t_47b735e1752c54 1,3,5-6,8-9,25,41,83-107
+tests/jpeg-lossless-transform.test.ts
+  s_2e5ebeda0985de::t_0d2aa79f6b759a 7,10,291-294,333,508-509
+tests/jpeg-subsampled-components.test.ts
+  s_2e5ebeda0985de::t_f925aa49719aa0 1-153
+tests/jpeg-ycbcr.test.ts
+  s_2e5ebeda0985de::t_af2e6ce9ed9214 1-4,6-8,10-27,30-39,43-62,64-105
+tests/jpeg.test.ts
+  s_2e5ebeda0985de::t_0198f14708b59a 542-545,576-578,602-604,619-621,640-645,649-651,1356-1358,1362-1366,1368-1376
+tests/orient-transcode.test.ts
+  s_2e5ebeda0985de::t_ef643039f2b110 48
+tests/wasm-jpeg.test.ts
+  s_2e5ebeda0985de::t_d6ed3088ec5230 21,280-299,1035,1038-1039
+wasm/jpeg-decoder/src/lib.rs
+  s_2e5ebeda0985de::t_99bcfecb4acd17 918-921,924,1015,1101,1382,1640,1664-1676,1700,1706,1721,1732,1769-1770,1791-1800,1803-1812,1819-1822,1871-1872,1876-1877,1900,1907-1908,1932,1940-1941,1944-1950,1952-1956,1963,1965-1971,1974-1975,1978-1987,1989-1994,2067-2068,2072-2073,2125-2126,2190-2191,2215,2225,2235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e2f5bae4bceca67346836ab584bb32d1cb024ce4",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
