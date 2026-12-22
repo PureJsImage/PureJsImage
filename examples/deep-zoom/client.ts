@@ -20,6 +20,11 @@ export async function openView(worker: Worker, request: ViewRequest): Promise<Wo
     waiting.delete(data.id)
     reply?.(data)
   })
+  worker.addEventListener('error', ({ message }) => {
+    const error = message || 'The worker could not start.'
+    for (const [id, reply] of waiting) reply({ id, error })
+    waiting.clear()
+  })
   function ask(message: object, signal?: AbortSignal) {
     const id = ++last
     return new Promise<Reply>((resolve, reject) => {

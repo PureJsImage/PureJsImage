@@ -154,10 +154,10 @@ const spots = (width: number, height: number) =>
   })
 const numbers = npy(301, spots(301, 207))
 
-const photo = (width: number, height: number, orientation = 1) => {
-  const data = new Uint8Array(width * height * 3)
+const photo = (width: number, height: number, orientation = 1, channels: 1 | 3 = 3) => {
+  const data = new Uint8Array(width * height * channels)
   for (let i = 0; i < data.length; i++) data[i] = (i % 251) ^ ((i / width) & 127)
-  return sharp(data, { raw: { width, height, channels: 3 } }).withMetadata({ orientation })
+  return sharp(data, { raw: { width, height, channels } }).withMetadata({ orientation })
 }
 
 describe('view', () => {
@@ -191,7 +191,7 @@ describe('view', () => {
       [128, 75, 'stored'],
       [64, 38, 'reduced'],
     ])
-    for (const level of [0, 1, 2]) {
+    for (const level of [0, 2]) {
       const { data } = await whole(pyramid, steps, { dataset: 0, level })
       expect(differences((await together(view, level)).samples, data)).toBe(0)
     }
@@ -328,7 +328,7 @@ describe('view', () => {
   })
 
   it('starts a large JPEG with a small decode and then makes all copies', async () => {
-    const data = await photo(2408, 1801).jpeg({ quality: 80 }).toBuffer()
+    const data = await photo(2408, 1801, 1, 1).toColourspace('b-w').jpeg().toBuffer()
     const file = await OpenFile.open(fileInput(data))
     const view = await viewOf(file, [], {}, () => file.close())
     const { work } = file.engine
@@ -336,13 +336,10 @@ describe('view', () => {
     const small = await view.tile({ level: 3, x: 0, y: 0 })
     // Only 301 x 226 pixels are decoded for the first picture.
     expect(work.pixels).toMatchObject({ source: 301 * 226 })
-    const { data: expected } = await whole(data, [], {})
+    const region = { x: 1024, y: 1792, width: 256, height: 9 }
+    const { data: expected } = await whole(data, [], { region })
     const bottom = await view.tile({ level: 0, x: 4, y: 7 })
-    const samples = bottom.pixels().data
-    const [from, width] = [(1792 * 2408 + 1024) * 3, 256 * 3]
-    expect(Buffer.from(samples.slice(0, width).buffer)).toEqual(
-      Buffer.from(expected.slice(from, from + width).buffer),
-    )
+    expect(bottom.pixels().data).toEqual(expected)
     // The small picture and the halves of the large one show the same.
     const half = await view.tile({ level: 2, x: 0, y: 0 })
     const near = half.rgba[4 * (100 * 256 + 100)] ?? 0

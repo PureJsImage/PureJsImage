@@ -171,8 +171,11 @@ test('serves OpenSeadragon, Leaflet and deck.gl', async ({ page }) => {
     const osd: typeof import('../examples/deep-zoom/openseadragon.ts') = await load('openseadragon')
     const leaflet: typeof import('../examples/deep-zoom/leaflet.ts') = await load('leaflet')
     const deck: typeof import('../examples/deep-zoom/deck.ts') = await load('deck')
-    const worker = new Worker('/view/worker.js', { type: 'module' })
     const input = Reflect.get(globalThis, 'file')
+    const missing = await openView(new Worker('/view/none.js', { type: 'module' }), { input }).catch(
+      (error: Error) => typeof error.message === 'string',
+    )
+    const worker = new Worker('/view/worker.js', { type: 'module' })
     const program = { version: 1, open: { dataset: 0 }, steps: [] } as const
     const view = await openView(worker, { input, program })
 
@@ -236,6 +239,7 @@ test('serves OpenSeadragon, Leaflet and deck.gl', async ({ page }) => {
     const made = tiles.renderSubLayers({ id: 'a', data, tile })
     await view.close()
     return {
+      missing,
       osdSizes,
       osdStopped,
       leaflet: [Reflect.get(drawn, 'width'), Reflect.get(drawn, 'height'), gone],
@@ -246,6 +250,7 @@ test('serves OpenSeadragon, Leaflet and deck.gl', async ({ page }) => {
     }
   })
   expect(found).toEqual({
+    missing: true,
     osdSizes: [
       [256, 128],
       [256, 256],
