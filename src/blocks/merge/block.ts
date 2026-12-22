@@ -20,13 +20,13 @@ export const merge = {
   gives: 'color',
   otherNames: ['mergeChannels', 'composite', 'falseColor', 'rgb', 'stackChannels'],
   example: [
-    { blur: { sigma: 1, component: 0 }, name: 'smooth' },
-    { merge: { green: 'smooth', magenta: { steps: [{ component: { index: 0 } }] } } },
+    { gray: {}, name: 'gray' },
+    { merge: { green: 'gray', magenta: { steps: [{ blur: { sigma: 1 } }] } } },
   ],
   load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
-const given = 'An image with one value per pixel that is drawn in this color.'
+const given = 'Draw one value per pixel in this color.'
 
 export const text = {
   purpose:
@@ -40,6 +40,6 @@ export const text = {
     yellow: given,
     gray: given,
     ranges:
-      'The values that are drawn as black and as full color, for each color, such as { "red": { "min": 100, "max": 4000 } }. An end that is left out is percentile 1 or 99 of measured values, and the end of the type for others.',
+      'Black and full color, such as { "red": { "min": 100, "max": 4000 } }. Missing ends use percentiles 1 and 99 for measured values or the limits of the type.',
   },
 } as const satisfies BlockText<typeof merge>

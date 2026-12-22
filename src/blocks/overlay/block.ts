@@ -12,9 +12,7 @@ export const overlay = {
   accepts: everyKind,
   gives: 'color',
   otherNames: ['blend', 'heatmap', 'label2rgb', 'addWeighted', 'drawMask'],
-  example: [
-    { overlay: { with: { steps: [{ blur: { sigma: 8, component: 0 } }] }, palette: 'magma' } },
-  ],
+  example: [{ overlay: { with: { steps: [{ threshold: { above: 100 } }] } } }],
   load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
 
@@ -22,11 +20,10 @@ export const text = {
   purpose:
     'Blend a mask, numbered objects or a heat map over the image. Missing and unmarked pixels leave the image unchanged.',
   parameters: {
-    with: 'What to draw: the name of an earlier step, or a program of its own.',
-    opacity: 'How much of the other image covers this one: 1 hides it.',
-    color: 'Color of the marked pixels of a mask. Magenta (#ff00ff) when it is left out.',
-    palette: 'Colors of measured values. Viridis when it is left out.',
-    range:
-      'The measured values at both ends of the palette. An end that is left out is percentile 1 or 99.',
+    with: 'An earlier step name or a program.',
+    opacity: 'At 1 the overlay hides the image.',
+    color: 'Mask color. Magenta (#ff00ff) by default.',
+    palette: 'Colors for values. Viridis by default.',
+    range: 'Values at the ends of the palette. Missing ends use percentiles 1 and 99.',
   },
 } as const satisfies BlockText<typeof overlay>

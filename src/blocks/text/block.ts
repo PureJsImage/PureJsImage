@@ -22,9 +22,9 @@ export const text = {
 export const description = {
   purpose: 'Label one corner. Missing pixels are black.',
   parameters: {
-    text: 'One line of up to 256 characters. Use Latin letters, digits, common punctuation or symbols such as µ, Å and °.',
-    position: 'Corner of the picture for the label.',
-    size: 'Capital letter height in output pixels. By default it follows the shorter side and shrinks to fit.',
-    color: 'Letter color in #rrggbb. The background is black or white for contrast.',
+    text: 'Up to 256 Latin letters, digits, punctuation or symbols such as µ, Å and ° on one line.',
+    position: 'Corner for the label.',
+    size: 'Capital height in pixels. By default it follows the shorter side and shrinks to fit.',
+    color: 'Letter color in #rrggbb on black or white for contrast.',
   },
 } as const satisfies BlockText<typeof text>
