@@ -46,7 +46,7 @@ From `purejsimage/inspect`. See [inspect.md](inspect.md).
 
 From `purejsimage`. See [convert.md](convert.md).
 
-- convert(file, recipe): New size, format or byte limit. Recipe: format accept width height fit maxPixels region frame background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
+- convert(file, recipe): New size, format or byte limit. Recipe: format accept width height fit maxPixels region dataset axes at channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
 - convertMany(file, recipes): Several files from one decode.
 - explainConvert(file, recipe): Size, losses and memory without decoding.
 
