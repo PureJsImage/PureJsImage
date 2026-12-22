@@ -18,7 +18,7 @@ import type {
   ScientificConversion,
 } from '../scientific/dataset.ts'
 import { type Inside, stepFailure } from './definitions.ts'
-import type { Finding } from './shared/findings.ts'
+import type { Finding, Reads } from './shared/findings.ts'
 import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
 import type { Table } from './table.ts'
@@ -76,15 +76,25 @@ export interface MapPlace {
   readonly wkt?: string
   /** False when the grid is turned or bent, so that `Place` cannot state it. */
   readonly straight: boolean
+  /** A quarter turn swapped two straight axes. Their steps still have map units. */
+  readonly swapped?: boolean
 }
 
 /** An automatic choice. A saved program gets the number in its place. */
 export interface Automatic {
   readonly step: number
-  readonly parameter: string
+  /** Its name, or the names that lead to it. */
+  readonly parameter: string | readonly string[]
   readonly value: EngineValue<number>
   /** The path of a second image's `steps` in the program. Only the session sets it. */
   readonly within?: readonly (string | number)[]
+}
+
+/** Samples that a step counts for its line in the report. */
+export interface Counted {
+  readonly step: number
+  /** Nothing when the result does not read what this needs. */
+  readonly value: (reads: Reads) => EngineValue<Finding> | undefined
 }
 
 /** What one step gives to the next one: an image, and what is known about it. */
@@ -117,6 +127,8 @@ export interface Step {
   /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */
   readonly southFirst?: true
   readonly automatic: readonly Automatic[]
+  /** Counts over the pixels that a result reads. Later steps keep them, unlike `found`. */
+  readonly counted?: readonly Counted[]
   /** Conditions of every result. Each gives `Unmet` when it does not hold. */
   readonly checks?: readonly EngineValue<Unmet | undefined>[]
   /**
@@ -144,6 +156,7 @@ export interface Advice {
     | 'clipped'
     | 'gray'
     | 'missing'
+    | 'rough'
   readonly text: string
 }
 
@@ -169,6 +182,8 @@ export interface Context {
   readonly images: ReadonlyMap<string, Step>
   /** The second images of the step, by parameter or by their name in a formula. */
   readonly others?: ReadonlyMap<string, Step>
+  /** A smaller stored level for an opened image in a montage. */
+  readonly panel?: (step: Step, side: number) => Promise<{ step: Step; level: number } | undefined>
   /** The JSON of a second image as the program writes it, for an error that says what to add. */
   readonly written?: (id: string) => string | undefined
   /** The step that uses this program, when it belongs to a second image. */

@@ -54,7 +54,7 @@ export interface StepReport {
   readonly name?: string
   /** The parameters that were used, with the numbers that were found. */
   readonly used: OperationJsonObject
-  /** Names of the parameters whose number was found in the image. */
+  /** Names of the parameters whose number was found in the image, such as `ranges.red.min`. */
   readonly found: readonly string[]
   /** What the step gives. Omitted when it failed. */
   readonly result?: PicturePlace & {
@@ -195,7 +195,7 @@ export async function* traceOf(
       block,
       ...(name ? { name } : {}),
       used: isObject(used) ? used : values,
-      found: chosen.map(({ parameter }) => parameter),
+      found: chosen.map(({ parameter }) => [parameter].flat().join('.')),
       result: {
         kind,
         width,

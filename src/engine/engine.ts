@@ -433,7 +433,11 @@ export class Engine {
       for (const [i, input] of image.inputs.entries()) {
         const needed = image.needs(area, i)
         scratch += needed.width * needed.height * (image.scratch ?? 0)
-        inputs.push(await this.#read(input, needed, signal))
+        inputs.push(
+          needed.width && needed.height
+            ? await this.#read(input, needed, signal)
+            : { tile: blankTile(input, needed), bytes: 0 },
+        )
       }
       const pixels = area.width * area.height
       if (!inputs.length) scratch = pixels * (image.scratch ?? 0)

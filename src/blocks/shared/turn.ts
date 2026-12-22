@@ -35,7 +35,7 @@ function backwards(axis: ScientificAxisDescriptor): ScientificAxisDescriptor {
 
 const turnedSpace = ', turned'
 /** Images whose rows and columns changed places only fit each other. */
-const swappedSpace = (space: string) =>
+export const swappedSpace = (space: string) =>
   space.endsWith(turnedSpace) ? space.slice(0, -turnedSpace.length) : `${space}${turnedSpace}`
 
 /** Forget what only a reader knows about how an image is stored. */
@@ -90,6 +90,7 @@ function turnedLayout(layout: Layout, { swap, flipX, flipY }: Turn): Layout {
  * decoder again for every row of tiles.
  */
 export function readDown(context: Context, image: EngineImage, area: Area): readonly EngineValue[] {
+  if (!area.width || !area.height) return []
   if (!image.forward)
     return image.inputs.flatMap((input, i) => readDown(context, input, image.needs(area, i)))
   const { x, y, width, height } = area
@@ -155,8 +156,8 @@ export function turned(context: Context, step: Step, key: string, turn: Turn): S
     }),
     layout: turnedLayout(layout, turn),
     ...(table ? { table } : {}),
-    // The rows of a map run along its other axis now, and no file can say that.
-    ...(map && swap ? { map: { ...map, straight: false } } : {}),
+    // A second quarter turn puts both map axes back in their original order.
+    ...(map && swap ? { map: { ...map, straight: !!map.swapped, swapped: map.straight } } : {}),
   }
 }
 
