@@ -12,7 +12,9 @@ const resolve = async (input: ImageInput | URL, options: SelectionOptions) =>
   (await import('../inspect/node-input.ts')).localInput(input, options)
 const platform = async () => (await import('../node-platform.ts')).nodePlatform
 
-const entry = createEntry<ImageInput>(resolve, platform)
+const entry = createEntry<ImageInput>(resolve, platform, undefined, async (bytes) =>
+  (await import('../view/node-disk.ts')).nodeDisk(bytes),
+)
 
 /**
  * Choose one image in a local file, Zarr root, URL or bytes. Nothing is read until a result is asked

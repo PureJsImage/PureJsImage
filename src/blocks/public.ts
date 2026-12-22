@@ -12,6 +12,14 @@ export type {
   ResultOptions,
   SinkOptions,
 } from '../programs/types.ts'
+export type { StepReport, TraceOptions, ValueHistogram } from '../view/trace.ts'
+export type {
+  ImageView,
+  TileRequest,
+  ViewLevel,
+  ViewOptions,
+  ViewTile,
+} from '../view/view.ts'
 export type { Chain, LookResult, ModelInput, Opening, PixelsResult } from './chain.ts'
 export { OpenChoiceError } from './choice.ts'
 export {

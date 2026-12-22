@@ -44,7 +44,7 @@ export class Course {
 export class Memory {
   readonly limit: number
   /** Bytes of tiles that may stay when no plan needs them again. */
-  readonly keep: number
+  keep: number
   /** Bytes that cannot be dropped: work, results and tiles in use. */
   busy = 0
   /** Bytes of tiles that can be dropped. */

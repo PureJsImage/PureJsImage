@@ -11,6 +11,8 @@ import type {
   ResultOptions,
   SinkOptions,
 } from '../programs/types.ts'
+import type { StepReport, TraceOptions } from '../view/trace.ts'
+import type { ImageView, ViewOptions } from '../view/view.ts'
 import { blocks, builtIn, type CustomBlocks, checkProgram, type ProgramStep } from './check.ts'
 import { OpenChoiceError } from './choice.ts'
 import { customDefinition } from './custom/block.ts'
@@ -26,6 +28,7 @@ import type { ModelNumbers } from './results/model.ts'
 import { type ModelOptions, modelKeys } from './results/model-options.ts'
 import type { PixelsResult as Pixels } from './results/pixels.ts'
 import type { Answer, Want } from './session.ts'
+import type { Request } from './sources.ts'
 import { Table } from './table.ts'
 
 /** Exact samples, with the facts that give them a meaning. */
@@ -65,11 +68,24 @@ export interface Chain extends BlockMethods<Chain> {
   look(options?: LookOptions & ResultOptions): Promise<LookResult>
   /** The outputs of the program, or the ones given here, all from one read. */
   results(outputs?: Outputs, options?: ResultOptions): Promise<Readonly<Record<string, FileResult>>>
+  /**
+   * The image at any zoom, in tiles for a viewer. Smaller levels that the file does not store are
+   * made. The steps run on each level, so a small level is a preview. Close it at the end.
+   */
+  view(options?: ViewOptions): Promise<ImageView>
+  /**
+   * A small picture of the image and of what each step makes, with its numbers, as soon as it is
+   * finished. The steps run on a small copy, so counts are estimates unless `exact` is true.
+   */
+  trace(options?: TraceOptions): AsyncIterableIterator<StepReport>
   /** What will be read, how often and with how much memory. Reads the headers only. */
   explain(outputs?: Outputs): Promise<ProgramPlan>
   /** The chain as a program for `run`. The result is a separate copy. */
   toJSON(): Program
-  /** Stop everything that belongs to this opening. Other chains of it stop too. */
+  /**
+   * Stop everything that belongs to this opening, and close its file. Other chains and views of it
+   * stop too.
+   */
   close(): Promise<void>
 }
 
@@ -190,8 +206,11 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     try {
       return await work
     } catch (error) {
-      throw error instanceof OpenChoiceError ? error.within(this.toJSON()) : error
+      throw this.#suggested(error)
     }
+  }
+  #suggested(error: unknown) {
+    return error instanceof OpenChoiceError ? error.within(this.toJSON()) : error
   }
 
   #facts({ steps, exact, report, changes }: Answer, outputs?: Outputs): ResultFacts {
@@ -323,6 +342,25 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
       wanted.map(([name]) => name),
       await this.#suggest(host.plan(requests)),
     )
+  }
+
+  #request(): Request {
+    const { inputs } = this.#state
+    return { steps: this.#checked, ...(inputs ? { inputs } : {}) }
+  }
+
+  async view(options: ViewOptions = {}): Promise<ImageView> {
+    checkKeys(options, ['tileSize', 'store', 'signal'], 'option')
+    return this.#suggest(this.#state.host.view(this.#request(), options))
+  }
+
+  async *trace(options: TraceOptions = {}): AsyncGenerator<StepReport, void> {
+    checkKeys(options, ['size', 'signal'], 'option')
+    try {
+      yield* this.#state.host.trace(this.#request(), options)
+    } catch (error) {
+      throw this.#suggested(error)
+    }
   }
 
   toJSON(): Program {

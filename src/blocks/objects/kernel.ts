@@ -7,8 +7,10 @@ import {
   derived,
   given,
   type Layout,
+  pixelArea,
   type Step,
   sourceArea,
+  sourcePoint,
   stepKey,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
@@ -82,7 +84,8 @@ const tableBytes = ({ count }: Runs, { axes }: Layout) =>
 export function objectTable(runs: Runs, layout: Layout): Table {
   const { count, numbers } = runs
   const sums = moments(runs)
-  const { scaleX, scaleY, axes } = layout
+  const { scaleX, scaleY, axes, swapped } = layout
+  const covered = pixelArea(layout)
   const physical = physicalPixel(axes)
   const columns: TableColumn[] = []
   const add = (name: string, unit?: string) => {
@@ -135,8 +138,9 @@ export function objectTable(runs: Runs, layout: Layout): Table {
     const sumY = sums.y[i] ?? 0
     const meanX = (sums.startX[i] ?? 0) + sumX / n
     const meanY = top + sumY / n
-    centroidX[i] = (layout.x + meanX + 0.5) * scaleX
-    centroidY[i] = (layout.y + meanY + 0.5) * scaleY
+    const [middleX, middleY] = sourcePoint(layout, meanX + 0.5, meanY + 0.5)
+    centroidX[i] = middleX
+    centroidY[i] = middleY
     // Whole numbers, so nothing is lost before the division.
     const xx = (n * (sums.xx[i] ?? 0) - sumX * sumX) / (n * n)
     const yy = (n * (sums.yy[i] ?? 0) - sumY * sumY) / (n * n)
@@ -147,22 +151,26 @@ export function objectTable(runs: Runs, layout: Layout): Table {
       stepX: number,
       stepY: number,
     ) => {
-      const found = ellipse(xx * stepX * stepX, yy * stepY * stepY, xy * stepX * stepY)
+      const [a, b] = [xx * stepX * stepX, yy * stepY * stepY]
+      const found = ellipse(swapped ? b : a, swapped ? a : b, xy * stepX * stepY)
       ;[2 * Math.sqrt(pixelArea / Math.PI), ...found].forEach((value, c) => {
         const column = to[c]
         if (column) column[i] = value
       })
     }
-    area[i] = n * scaleX * scaleY
-    write(shape, n * scaleX * scaleY, scaleX, scaleY)
+    area[i] = n * covered
+    write(shape, n * covered, scaleX, scaleY)
     if (!measured) continue
     const size = n * Math.abs(measured.x.step * measured.y.step)
     measured.area[i] = size
-    measured.centroidX[i] = measured.x.origin + meanX * measured.x.step
-    measured.centroidY[i] = measured.y.origin + meanY * measured.y.step
+    const across = measured.x.origin + meanX * measured.x.step
+    const down = measured.y.origin + meanY * measured.y.step
+    measured.centroidX[i] = swapped ? down : across
+    measured.centroidY[i] = swapped ? across : down
     write(measured.shape, size, measured.x.step, measured.y.step)
   }
-  return new Table(count, columns, [axes[0].id, axes[1].id])
+  const [across, down] = swapped ? [axes[1], axes[0]] : axes
+  return new Table(count, columns, [across.id, down.id])
 }
 
 export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {

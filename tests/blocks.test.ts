@@ -15,6 +15,7 @@ import {
   type Table,
 } from '../src/blocks/index.ts'
 import { openImage as openPath, run as runPath } from '../src/blocks/node.ts'
+import type { BlockOptions } from '../src/blocks/options.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { webpCodec } from '../src/codec-entries/webp.ts'
@@ -416,6 +417,14 @@ describe('changes to objects outside a chain', () => {
     )
     Object.assign(entry, { name: 'other.dat', input: Uint8Array.of(9, 9) })
     for (const chain of chains) expect((await chain.pixels()).data).toEqual(Uint8Array.of(3, 5))
+  })
+
+  it('describes a color as text, for tools that read JSON Schema and for the types', () => {
+    const color: BlockOptions<'outline'>['color'] = '#ff8800'
+    const { properties } = describeBlocks().find(({ name }) => name === 'outline')?.parameters ?? {}
+    expect(properties?.color).toMatchObject({ type: 'string', default: '#00ff00' })
+    expect(color).toMatch(new RegExp(String(properties?.color?.pattern), 'u'))
+    expect('orange').not.toMatch(new RegExp(String(properties?.color?.pattern), 'u'))
   })
 
   it('checks steps by its own rules after a description or definition is changed', async () => {

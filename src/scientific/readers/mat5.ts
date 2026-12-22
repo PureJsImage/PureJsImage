@@ -4,11 +4,11 @@ import { rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificDataset,
 } from '../dataset.ts'
 import { isMat5, type Mat5Variable, mat5Order, mat5Variables } from '../formats/mat5.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'

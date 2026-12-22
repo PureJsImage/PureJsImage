@@ -15,11 +15,11 @@ import { copyNativePlane } from '../scientific/native-plane.ts'
 import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
 import type { ImageInput } from '../source.ts'
-import { axisKey, componentUnit, photoGeometry } from './describe.ts'
+import { axisKey, componentUnit } from './describe.ts'
+import { checkedRegion, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
 import {
-  checkedRegion,
   choose,
   fixedChoices,
   type NativeSelection,

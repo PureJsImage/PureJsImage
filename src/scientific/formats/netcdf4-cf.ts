@@ -6,7 +6,6 @@ import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
@@ -14,6 +13,7 @@ import {
 } from '../dataset.ts'
 import { sameStorage } from '../plane-storage.ts'
 import { readRasterSample } from '../samples.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
 import type { Hdf5File } from './hdf5-file.ts'
 import { type Hdf5ScientificDataset, hdf5SampleType } from './hdf5-raster.ts'

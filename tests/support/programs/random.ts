@@ -1,6 +1,6 @@
 import type { BlockParameter } from '../../../src/blocks/definitions.ts'
 import { ImageError } from '../../../src/errors.ts'
-import type { CropOptions } from '../../../src/pipeline.ts'
+import { type CropOptions, rotationDimensions } from '../../../src/pipeline.ts'
 import type {
   Answer,
   Engine,
@@ -187,7 +187,8 @@ const rules = {
       return found ? '' : `The object ${JSON.stringify(row)} is not found inside its own box`
     }
     const covered = coveredArea(test)
-    if (!covered || result.width !== covered.width || result.height !== covered.height) return ''
+    const turned = covered && turnedBy(test, { x: 0, y: 0, ...sizeOf(covered) }, covered)
+    if (!covered || result.width !== turned?.width || result.height !== turned.height) return ''
     const [fx, fy, fw, fh] = test.part
     const width = Math.max(1, Math.ceil(fw * covered.width))
     const height = Math.max(1, Math.ceil(fh * covered.height))
@@ -195,9 +196,10 @@ const rules = {
     const top = Math.floor(fy * (covered.height - height + 1))
     const region = { x: covered.x + left, y: covered.y + top, width, height }
     const { result: part } = await one({ open, steps: [...steps, { region }], want: 'pixels' })
-    if (part.kind !== 'pixels' || part.width !== width || part.height !== height)
+    const box = turnedBy(test, { x: left, y: top, width, height }, covered)
+    if (part.kind !== 'pixels' || part.width !== box?.width || part.height !== box.height)
       return `The part ${JSON.stringify(region)} has another size`
-    const found = pixelDifference(part, result, left, top, true)
+    const found = pixelDifference(part, result, box.x, box.y, true)
     return found && `The part ${JSON.stringify(region)}: ${found}`
   },
 
@@ -208,7 +210,7 @@ const rules = {
     // A later step can use the region by its name.
     if ('name' in first && JSON.stringify(rest).includes(JSON.stringify(first.name))) return ''
     // A second image starts from the opened image, so it would be smaller or have other neighbours.
-    if (/"steps"|"match"/u.test(JSON.stringify(rest))) return ''
+    if (/"steps"|"match(?:Color)?"/u.test(JSON.stringify(rest))) return ''
     const open = { ...request.open, region: parametersOf(first) }
     return difference(await one({ ...request, open, steps: rest }), alone)
   },
@@ -304,9 +306,34 @@ const rectangle = (value: Json): CropOptions => ({
 function coveredArea({ open, steps }: Case) {
   // At a level the edges fall between pixels. `tiles` covers those cases.
   if (open.level) return
+  // Positions count other pixels after a turn by any other angle.
+  if (steps.some((step) => blockName(step) === 'rotate' && Number(parametersOf(step).degrees) % 90))
+    return
   const regions = steps.filter((step) => blockName(step) === 'region')
   const last = regions.at(-1) ?? ('region' in open ? { region: open.region ?? null } : undefined)
   return last && rectangle(parametersOf(last))
+}
+
+const sizeOf = ({ width, height }: CropOptions) => ({ width, height })
+
+/** Where a rectangle of the covered area lies after every flip and every quarter turn. */
+function turnedBy({ steps }: Case, area: CropOptions, covered: CropOptions) {
+  let { x, y, width, height } = area
+  let [across, down] = [covered.width, covered.height]
+  const quarter = () => {
+    ;[x, y, width, height] = [down - y - height, x, height, width]
+    ;[across, down] = [down, across]
+  }
+  for (const step of steps) {
+    const { direction, degrees } = parametersOf(step)
+    if (blockName(step) === 'flip') {
+      if (direction === 'horizontal') x = across - x - width
+      else y = down - y - height
+    }
+    if (blockName(step) !== 'rotate') continue
+    for (let turns = (Number(degrees) / 90 + 4) % 4; turns > 0; turns--) quarter()
+  }
+  return { x, y, width, height }
 }
 
 /** Run the program alone, then check rules. The result names each rule that fails and why. */
@@ -409,6 +436,7 @@ const special: Readonly<
         ? values.above + Math.abs(await quantile(draft, values)) + 1
         : Number.MAX_VALUE,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
+  color: async ({ random }) => pick(random, ['#00ff00', '#FF8000', '#102030']),
   area: async ({ random }) => ({
     min: whole(random, 0, 60),
     ...(random() < 0.3 ? { max: 900 } : {}),
@@ -423,6 +451,7 @@ const special: Readonly<
       : color
         ? 'source'
         : { steps: [...grid, { blur: { sigma: 1.5, component: 0 } }] },
+  degrees: async ({ random }) => pick(random, [90, 180, 270, -90, 31, -7.5]),
   // The program must pass. The rules compare results, not failures.
   rows: async () => ({ min: 0 }),
   marked: async () => ({ min: 0, max: 100 }),
@@ -444,6 +473,7 @@ const gridOf = (steps: readonly Json[]) =>
 const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
   match: ({ random, names }) => pick(random, ['source', ...names]),
   compare: () => 'source',
+  matchColor: () => 'source',
   calculate({ random, grid, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }
@@ -588,6 +618,12 @@ async function randomCase(
         samples,
       })
       if (blockName(step) === 'region') left = rectangle(parametersOf(step))
+      const { degrees } = parametersOf(step)
+      if (typeof degrees === 'number' && degrees % 90) {
+        const { width, height } = rotationDimensions(left.width, left.height, degrees)
+        // A smaller level rounds its sizes.
+        left = { x: 0, y: 0, width: Math.max(1, width - 8), height: Math.max(1, height - 8) }
+      }
       const name = `step ${next.length + 1}`
       const named = description.gives === 'image' && random() < 0.3
       if (named) known.push(name)
@@ -611,7 +647,17 @@ async function randomCase(
     } catch (error) {
       if (!(error instanceof ImageError)) throw error
       // The description does not say which kinds a block takes. This one is right to refuse.
-      if (error.message.includes('the step before it gives')) return
+      if (/the step before it gives|Use gray or component on one of them/u.test(error.message))
+        return
+      // A second image that starts from the file is not turned.
+      const turned = steps.some((step) => ['flip', 'rotate'].includes(blockName(step)))
+      if (
+        turned &&
+        /opposite directions|different (?:sizes|places|coordinate)|has a position|covers? every/u.test(
+          error.message,
+        )
+      )
+        return
       // The description allows what the engine refuses. The caller counts these.
       refused.push(`${chosen.name}: ${error.message}`)
     }

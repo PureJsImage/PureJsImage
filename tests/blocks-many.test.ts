@@ -1,9 +1,11 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runMany as runInBrowser } from '../src/blocks/index.ts'
 import { openImage, runMany } from '../src/blocks/node.ts'
+import { syntheticAnimatedGif } from './helpers/animated-fixtures.ts'
 import { fixture } from './helpers/second-image.ts'
 
 const [width, height] = [24, 16]
@@ -96,6 +98,24 @@ describe('runMany', () => {
     const both = await runMany(two, mean, { each: 'z' })
     expect(both.rows().map(({ file, z }) => `${file} ${z}`)[5]).toBe('image 2 0')
     expect(both.toCSV().split('\r\n')[1]).toMatch(/^"a, b",0,/u)
+  })
+
+  it('runs on every frame of an animation', async () => {
+    const gif = syntheticAnimatedGif()
+    const mean = { version: 1, steps: [{ statistics: { component: 0 } }] } as const
+    const table = await runMany(gif, mean, { each: 'frame' })
+    const means = await Promise.all(
+      table.rows().map(async ({ frame }) => {
+        const { data, info } = await sharp(gif, { page: Number(frame) })
+          .raw()
+          .toBuffer({ resolveWithObject: true })
+        const red = data.filter((_, i) => i % info.channels === 0)
+        return red.reduce((sum, value) => sum + value, 0) / red.length
+      }),
+    )
+    expect(means.length).toBeGreaterThan(1)
+    expect(new Set(means).size).toBeGreaterThan(1)
+    expect([...table.column('mean').values]).toEqual(means)
   })
 
   it('lists a file once when it needs a choice or has no such axis', async () => {

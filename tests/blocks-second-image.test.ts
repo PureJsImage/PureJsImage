@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
+import { type OpenOptions, openImage } from '../src/blocks/index.ts'
 import { connect as mask } from '../src/blocks/mask/kernel.ts'
 import { nestedProgram } from '../src/blocks/nested.ts'
 import { checkOpen, checkOther } from '../src/blocks/other.ts'
@@ -252,19 +253,48 @@ describe('match', () => {
     expect([made.width, made.height]).toEqual([71, 56])
   })
 
-  it('takes the position of a picture of the same size, and refuses what cannot fit', async () => {
-    const data = smallTiff({
+  /** A picture without a position, as large as before.tif. */
+  const plain = () =>
+    smallTiff({
       width: 141,
       height: 111,
       bytesPerSample: 1,
-      samples: new Uint8Array(141 * 111).fill(7),
+      samples: Uint8Array.from({ length: 141 * 111 }, (_, i) => (i % 141 > 70 ? 7 : 0)),
     })
+
+  it('joins an image without a position by pixel position, and says so', async () => {
+    const data = await fixture('before.tif')
+    const plate = plain()
+    const said =
+      'Step 1 (mask) joined this image and "with" by pixel position, because only one of the two images has a position (EPSG 32610) and both are '
+    const region = { x: 60, y: 5, width: 30, height: 20 }
+    for (const open of [{}, { region }] satisfies OpenOptions[]) {
+      const image = openImage(data, open)
+      const flat = openImage(plate, { ...open, kind: 'labels' })
+      const masked = await image.mask({ with: flat }).pixels()
+      expect(masked.report).toContain(`${said}${open.region ? '30 x 20' : '141 x 111'}.`)
+      const matched = await image.mask({ with: flat.match({ with: image }) }).pixels()
+      expect(matched.report).not.toContain('by pixel position')
+      expect(masked.data).toEqual(matched.data)
+      // Either of them may be the one with the position.
+      const objects = flat.objects({ measure: image })
+      expect(await objects.table()).toMatchObject({ rowCount: 1 })
+    }
+    const pair = (open: OpenOptions, other: OpenOptions) =>
+      openImage(data, open)
+        .mask({ with: openImage(plate, { ...other, kind: 'labels' }) })
+        .pixels()
+    await expect(pair({ region }, { region: { ...region, x: 0 } })).rejects.toThrow(
+      'and they hold different parts or levels of their files',
+    )
+    await expect(pair({ region }, {})).rejects.toThrow('sizes differ: 30 x 20 and 141 x 111.')
+  })
+
+  it('takes the position of a picture of the same size, and refuses what cannot fit', async () => {
+    const data = plain()
     const others = await inputs()
     const with_ = { before: { open: { file: 'before' } } }
     const minus = { calculate: { formula: 'image - before', with: with_ } }
-    await expect(pixels({ data, inputs: others, steps: [minus] })).rejects.toThrow(
-      'Only one of the two images has a position',
-    )
     const made = await pixels({ data, inputs: others, steps: [onto(), minus] })
     expect([made.width, made.height]).toEqual([141, 111])
     await expect(pixels({ data, inputs: others, steps: [onto({ level: 1 })] })).rejects.toThrow(

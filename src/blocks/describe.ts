@@ -1,9 +1,62 @@
 import type { ImageKind } from '../engine/types.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
-import type { BlockDefinition, Parameter } from './block.ts'
-import { blocks as builtIn } from './check.ts'
-import { customDefinition } from './custom/block.ts'
+import type { BlockDefinition, BlockText, Parameter } from './block.ts'
+import { text as blur } from './blur/block.ts'
+import { text as calculate } from './calculate/block.ts'
+import { builtIn } from './check.ts'
+import { text as compare } from './compare/block.ts'
+import { text as component } from './component/block.ts'
+import { customDefinition, customText } from './custom/block.ts'
 import type { Block } from './definitions.ts'
+import { text as expect } from './expect/block.ts'
+import { text as fillHoles } from './fillHoles/block.ts'
+import { text as flip } from './flip/block.ts'
+import { text as gray } from './gray/block.ts'
+import { text as keep } from './keep/block.ts'
+import { text as mask } from './mask/block.ts'
+import { text as match } from './match/block.ts'
+import { text as matchColor } from './matchColor/block.ts'
+import { text as median } from './median/block.ts'
+import { text as morphology } from './morphology/block.ts'
+import { text as objects } from './objects/block.ts'
+import { text as outline } from './outline/block.ts'
+import { text as project } from './project/block.ts'
+import { text as region } from './region/block.ts'
+import { text as resize } from './resize/block.ts'
+import { text as rotate } from './rotate/block.ts'
+import { text as sharpen } from './sharpen/block.ts'
+import { text as split } from './split/block.ts'
+import { text as statistics } from './statistics/block.ts'
+import { text as subtractBackground } from './subtractBackground/block.ts'
+import { text as threshold } from './threshold/block.ts'
+
+const texts = {
+  region,
+  component,
+  resize,
+  flip,
+  rotate,
+  gray,
+  blur,
+  median,
+  sharpen,
+  matchColor,
+  subtractBackground,
+  calculate,
+  match,
+  project,
+  mask,
+  threshold,
+  morphology,
+  fillHoles,
+  split,
+  objects,
+  keep,
+  statistics,
+  outline,
+  compare,
+  expect,
+} satisfies { readonly [Name in keyof typeof builtIn]: BlockText<(typeof builtIn)[Name]> }
 
 /** Plain JSON for docs and for the tool definitions an AI model receives. */
 export interface BlockDescription {
@@ -45,8 +98,11 @@ const image = {
   ],
 }
 
-function schemaOf(field: Parameter): OperationJsonObject {
-  const text = field.description ? { description: field.description } : {}
+function schemaOf(
+  field: Parameter,
+  description: string | undefined = field.description,
+): OperationJsonObject {
+  const text = description ? { description } : {}
   if (field.type === 'image') return { ...text, ...image }
   if (field.type === 'images') return { ...text, type: 'object', additionalProperties: image }
   if (field.type === 'span')
@@ -57,11 +113,18 @@ function schemaOf(field: Parameter): OperationJsonObject {
       minProperties: 1,
       additionalProperties: false,
     }
-  return normalizeOperationJsonObject(field)
+  const plain = { ...field, ...text }
+  if (field.type === 'color')
+    return normalizeOperationJsonObject({
+      ...plain,
+      type: 'string',
+      pattern: '^#[0-9a-fA-F]{6}$',
+    })
+  return normalizeOperationJsonObject(plain)
 }
 
-function describe(name: string, definition: BlockDefinition): BlockDescription {
-  const { purpose, parameters, columns, choose, optional = [], accepts, gives, table } = definition
+function describe(name: string, definition: BlockDefinition, text: BlockText): BlockDescription {
+  const { parameters, columns, choose, optional = [], accepts, gives, table } = definition
   // Any column will do for a block that takes the columns of a table.
   const some = columns ? undefined : definition.some
   const open = [...(choose ?? []), ...(definition.some ?? []), ...optional]
@@ -69,18 +132,20 @@ function describe(name: string, definition: BlockDefinition): BlockDescription {
   const each = (keys: readonly string[]) => keys.map((key) => ({ required: [key] }))
   return {
     name,
-    purpose,
+    purpose: text.purpose,
     accepts,
     gives: gives === 'smaller' ? 'same' : gives === 'numbers' ? 'values' : gives,
     table: table === true,
     otherNames: definition.otherNames,
     parameters: {
       type: 'object',
-      properties: Object.fromEntries(fields.map(([key, field]) => [key, schemaOf(field)])),
+      properties: Object.fromEntries(
+        fields.map(([key, field]) => [key, schemaOf(field, text.parameters[key])]),
+      ),
       required: fields
         .filter(([key, field]) => !('default' in field) && !open.includes(key))
         .map(([key]) => key),
-      additionalProperties: columns ? schemaOf(columns) : false,
+      additionalProperties: columns ? schemaOf(columns, text.columns) : false,
       ...(choose ? { oneOf: each(choose) } : {}),
       ...(some ? { anyOf: each(some) } : {}),
     },
@@ -90,7 +155,14 @@ function describe(name: string, definition: BlockDefinition): BlockDescription {
 
 /** Describe every built-in block, then the custom blocks you pass. The result is yours to change. */
 export function describeBlocks(blocks: readonly Block[] = []): readonly BlockDescription[] {
-  const custom = blocks.map((block) => [block.name, customDefinition(block)] as const)
+  const known: Readonly<Record<string, BlockText>> = texts
+  const own = Object.entries<BlockDefinition>(builtIn).flatMap(([name, definition]) => {
+    const text = known[name]
+    return text ? [describe(name, definition, text)] : []
+  })
+  const custom = blocks.map((block) =>
+    describe(block.name, customDefinition(block), customText(block)),
+  )
   // These are the rules that check every step, so hand out a copy.
-  return structuredClone([...builtIn, ...custom].map((item) => describe(...item)))
+  return structuredClone([...own, ...custom])
 }

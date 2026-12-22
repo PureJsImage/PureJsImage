@@ -11,13 +11,12 @@ import {
   type ScientificAxisDescriptor,
   type ScientificDataset,
 } from '../scientific/dataset.ts'
+import { mainDatasetIndex } from '../scientific/names.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
-import {
-  getScientificDatasetIdentity,
-  identifyScientificDataset,
-  mainDatasetIndex,
-} from '../scientific/reader.ts'
-import { axisKey, orientedDescriptor, photoGeometry, unitField, xyAxes } from './describe.ts'
+import { getScientificDatasetIdentity, identifyScientificDataset } from '../scientific/reader.ts'
+import { axisKey, unitField } from './describe.ts'
+import { orientedDescriptor, xyAxes } from './describe-dataset.ts'
+import { checkedRegion, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session } from './inspect.ts'
 import type { InspectionOptions } from './types.ts'
 
@@ -308,20 +307,6 @@ function overview(
   if (!best) return
   const request = normalizeScientificPlaneReadRequest(descriptor, { ...source, ...best })
   return { request, target }
-}
-
-export function checkedRegion(region: SelectionOptions['region']) {
-  if (region === undefined) return
-  const { x, y, width, height } = region
-  if (
-    ![x, y, width, height].every(Number.isSafeInteger) ||
-    x < 0 ||
-    y < 0 ||
-    width <= 0 ||
-    height <= 0
-  )
-    throw invalidInput('Use a nonnegative origin and positive integer width and height')
-  return { x, y, width, height }
 }
 
 export function selectPlane(
