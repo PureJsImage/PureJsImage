@@ -130,7 +130,13 @@ export function omeZarrMetadata(
         },
         ...(gzip ? [{ name: 'gzip', configuration: { level: 6 } }] : []),
       ],
-      attributes: meaning(image),
+      // In Zarr v3 the fill of an unwritten chunk can also be a valid sample.
+      attributes: {
+        ...meaning(image),
+        ...(missing.marker !== undefined && Number.isFinite(missing.marker)
+          ? { _FillValue: missing.marker }
+          : {}),
+      },
       dimension_names: [...leading.map(({ name }) => name), 'y', 'x'],
     }
   }
