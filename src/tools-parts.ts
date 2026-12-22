@@ -50,6 +50,7 @@ import * as subtractBackgroundBlock from './blocks/subtractBackground/kernel.ts'
 import * as textKernel from './blocks/text/kernel.ts'
 import * as thresholdBlock from './blocks/threshold/kernel.ts'
 import * as turnPhoto from './blocks/turn-photo.ts'
+import * as browserTemporaryStore from './browser-temporary-store.ts'
 import * as pngAnimation from './codecs/png-animation.ts'
 import * as pngAnimationEncode from './codecs/png-animation-encode.ts'
 import * as pngDecode from './codecs/png-decode.ts'
@@ -140,6 +141,7 @@ export const parts: readonly object[] = [
   textKernel,
   thresholdBlock,
   turnPhoto,
+  browserTemporaryStore,
   pngAnimationEncode,
   pngAnimation,
   pngDecode,

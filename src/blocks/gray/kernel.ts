@@ -15,11 +15,12 @@ import {
 /** Rec. 709 gray of 8-bit colors without missing samples. */
 function grayBytes(input: Tile, output: NumberSamples) {
   const { stride, channels, width, height, data } = input
+  if (!(data instanceof Uint8Array) || !(output instanceof Uint8Array))
+    throw invalidInput('Gray of bytes needs bytes.')
   for (let row = 0, i = 0; row < height; row++)
     for (let x = 0, at = row * stride; x < width; x++, at += channels, i++)
-      output[i] = Math.round(
-        rec709Luma(Number(data[at]), Number(data[at + 1]), Number(data[at + 2])),
-      )
+      // The array cuts off the fraction, so this is the same as Math.round().
+      output[i] = rec709Luma(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0) + 0.5
 }
 
 /** A pixel is missing only when all of its colors are. One color often equals a marker by chance. */

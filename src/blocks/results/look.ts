@@ -91,8 +91,9 @@ function shrunk(context: Context, step: Step, side: number): EngineValue<Shown> 
   const { width, height } = sizeWithin(image, side)
   const channels = shownChannels(step)
   const objects = image.kind === 'labels'
-  const columns = Uint16Array.from({ length: image.width }, (_, i) =>
-    Math.floor((i * width) / image.width),
+  /** The first column that each picture pixel covers, and the end of the last one. */
+  const starts = Uint32Array.from({ length: width + 1 }, (_, i) =>
+    Math.ceil((i * image.width) / width),
   )
   const rows = Uint16Array.from({ length: image.height }, (_, i) => {
     const row = Math.floor((i * height) / image.height)
@@ -114,20 +115,32 @@ function shrunk(context: Context, step: Step, side: number): EngineValue<Shown> 
       return {
         add(tile) {
           const bytes = paint(tile, levels)
+          const right = tile.x + tile.width
+          const first = Math.floor((tile.x * width) / image.width)
           for (let y = 0, from = 0; y < tile.height; y++) {
             const row = (rows[tile.y + y] ?? 0) * width
-            for (let x = 0; x < tile.width; x++, from += channels) {
-              const to = row + (columns[tile.x + x] ?? 0)
-              // A picture pixel shows any object that touches it.
+            for (let column = first, x = tile.x; x < right; column++) {
+              const end = Math.min(right, starts[column + 1] ?? right)
+              const to = row + column
+              const next = from + (end - x) * channels
               if (objects) {
-                if (!(bytes[from] ?? 0)) continue
-                counts[to] = 1
-                for (let c = 0; c < channels; c++) sums[to * channels + c] = bytes[from + c] ?? 0
-                continue
+                // A picture pixel shows any object that touches it.
+                let found = -1
+                for (let at = from; at < next; at += channels) if (bytes[at]) found = at
+                if (found >= 0) {
+                  counts[to] = 1
+                  for (let c = 0; c < channels; c++) sums[to * channels + c] = bytes[found + c] ?? 0
+                }
+              } else {
+                counts[to] = (counts[to] ?? 0) + end - x
+                for (let c = 0; c < channels; c++) {
+                  let sum = 0
+                  for (let at = from + c; at < next; at += channels) sum += bytes[at] ?? 0
+                  sums[to * channels + c] = (sums[to * channels + c] ?? 0) + sum
+                }
               }
-              counts[to] = (counts[to] ?? 0) + 1
-              for (let c = 0; c < channels; c++)
-                sums[to * channels + c] = (sums[to * channels + c] ?? 0) + (bytes[from + c] ?? 0)
+              from = next
+              x = end
             }
           }
         },
