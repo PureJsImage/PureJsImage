@@ -677,6 +677,11 @@ CHECK 78% of the objects are under 10 px. This is usually noise. Blur first, or 
 CHECK One object holds 46% of the marked area. It may be background or several touching objects.
 ```
 
+The report depends on the steps alone. A table, a picture and a file of the same steps have the same
+lines. A file adds a line about its size and lines about what it no longer carries.
+`look({ region })` reads only that part, so its share of marked pixels says "in the part that is
+shown". When the working memory has no room for these findings, the report says that instead.
+
 `CHECK` lines are advice, at most one of each kind. The first set is: nothing found, most objects
 under 10 px, one object with over 40% of the marked area, over 90% or under 0.01% marked, clipped
 values, color read as gray, and missing samples over half of the image. Their limits are guesses
