@@ -216,7 +216,13 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
     const missing: Markers = wide
       ? [found.exactSample, found.exactSpatial].filter((marker) => marker !== undefined)
       : [found.sample, found.spatial].filter((marker) => !Number.isNaN(marker))
-    return { id, kind, missing, ...(name ? { name } : {}), ...(unit ? { unit } : {}) }
+    return {
+      id,
+      kind,
+      missing: [...new Set(missing)],
+      ...(name ? { name } : {}),
+      ...(unit ? { unit } : {}),
+    }
   })
   const factorX = meant(fullWidth, width)
   const factorY = meant(fullHeight, height)
