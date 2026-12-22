@@ -2090,16 +2090,17 @@ class LzwBitReader {
 
   read(width: number): number | undefined {
     if (this.#bitOffset + width > this.#data.byteLength * 8) return undefined
-    let value = 0
-    for (let bit = 0; bit < width; bit += 1) {
-      const absolute = this.#bitOffset + bit
-      const byte = this.#data[absolute >>> 3] ?? 0
-      const bitValue =
-        (byte >>> (this.#leastSignificantBitFirst ? absolute & 7 : 7 - (absolute & 7))) & 1
-      value = this.#leastSignificantBitFirst ? value | (bitValue << bit) : (value << 1) | bitValue
-    }
+    // A 9 to 12 bit code spans at most three bytes.
+    const index = Math.floor(this.#bitOffset / 8)
+    const shift = this.#bitOffset & 7
     this.#bitOffset += width
-    return value
+    const a = this.#data[index] ?? 0
+    const b = this.#data[index + 1] ?? 0
+    const c = this.#data[index + 2] ?? 0
+    const bits = this.#leastSignificantBitFirst
+      ? (a | (b << 8) | (c << 16)) >>> shift
+      : ((a << 16) | (b << 8) | c) >>> (24 - shift - width)
+    return bits & ((1 << width) - 1)
   }
 }
 
@@ -2110,9 +2111,10 @@ const decodeLzw = (
 ): Uint8Array => {
   const clearCode = 256
   const endCode = 257
-  const prefixes = new Uint16Array(4096)
-  const suffixes = new Uint8Array(4096)
-  const stack = new Uint8Array(4096)
+  // Each new entry is the previous string followed by the first byte of the
+  // current string. Those bytes already sit together in the decoded strip.
+  const starts = maximumBytes > 0x100000000 ? new Float64Array(4096) : new Uint32Array(4096)
+  const lengths = new Uint16Array(4096)
   const output = new Uint8Array(maximumBytes)
   const standardInitialCode = new LzwBitReader(encoded).read(9)
   const legacyInitialCode = new LzwBitReader(encoded, true).read(9)
@@ -2120,47 +2122,17 @@ const decodeLzw = (
   const reader = new LzwBitReader(encoded, legacyBitPacking)
   let nextCode = 258
   let codeWidth = 9
-  let previousCode = -1
+  let previousStart = -1
   let outputOffset = 0
   let ended = false
-
-  const reset = (): void => {
-    nextCode = 258
-    codeWidth = 9
-    previousCode = -1
-  }
-
-  const expand = (code: number): { first: number; length: number } => {
-    let current = code
-    let length = 0
-    while (current >= 256) {
-      if (current >= nextCode || length >= stack.byteLength) {
-        throw invalidInput('TIFF LZW dictionary reference is invalid')
-      }
-      stack[length] = suffixes[current] ?? 0
-      length += 1
-      current = prefixes[current] ?? 0
-    }
-    if (length >= stack.byteLength) throw invalidInput('TIFF LZW dictionary chain is invalid')
-    stack[length] = current
-    return { first: current, length: length + 1 }
-  }
-
-  const writeExpanded = (length: number): void => {
-    if (outputOffset + length > maximumBytes) {
-      throw invalidInput('TIFF LZW output exceeds the maximum strip size')
-    }
-    for (let index = length - 1; index >= 0; index -= 1) {
-      output[outputOffset] = stack[index] ?? 0
-      outputOffset += 1
-    }
-  }
 
   while (outputOffset < maximumBytes) {
     const code = reader.read(codeWidth)
     if (code === undefined) break
     if (code === clearCode) {
-      reset()
+      nextCode = 258
+      codeWidth = 9
+      previousStart = -1
       continue
     }
     if (code === endCode) {
@@ -2168,32 +2140,32 @@ const decodeLzw = (
       break
     }
 
-    let first: number
-    if (code < nextCode) {
-      const sequence = expand(code)
-      first = sequence.first
-      writeExpanded(sequence.length)
-    } else if (code === nextCode && previousCode >= 0) {
-      const sequence = expand(previousCode)
-      first = sequence.first
-      writeExpanded(sequence.length)
-      if (outputOffset >= maximumBytes) {
-        throw invalidInput('TIFF LZW special code exceeds the maximum strip size')
-      }
-      output[outputOffset] = first
-      outputOffset += 1
+    const start = outputOffset
+    if (code < 256) {
+      output[outputOffset++] = code
     } else {
-      throw invalidInput(`TIFF LZW code ${code} is invalid`)
+      const special = code === nextCode && previousStart >= 0
+      if (code >= nextCode && !special) throw invalidInput(`TIFF LZW code ${code} is invalid`)
+      const from = special ? previousStart : (starts[code] ?? 0)
+      const length = special ? start - previousStart : (lengths[code] ?? 0)
+      if (start + length + Number(special) > maximumBytes) {
+        throw invalidInput('TIFF LZW output exceeds the maximum strip size')
+      }
+      if (length < 16) {
+        for (let i = 0; i < length; i++) output[start + i] = output[from + i] ?? 0
+      } else output.copyWithin(start, from, from + length)
+      outputOffset += length
+      if (special) output[outputOffset++] = output[from] ?? 0
     }
 
-    if (previousCode >= 0 && nextCode < 4096) {
-      prefixes[nextCode] = previousCode
-      suffixes[nextCode] = first
+    if (previousStart >= 0 && nextCode < 4096) {
+      starts[nextCode] = previousStart
+      lengths[nextCode] = start - previousStart + 1
       nextCode += 1
       const widthLimit = legacyBitPacking ? 1 << codeWidth : (1 << codeWidth) - 1
       if (codeWidth < 12 && nextCode === widthLimit) codeWidth += 1
     }
-    previousCode = code
+    previousStart = start
   }
 
   if (outputOffset < expectedBytes) {

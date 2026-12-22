@@ -114,7 +114,7 @@ export interface OpticalBand {
   readonly id: string
   readonly dataset: ScientificDataset
   readonly resources: readonly ScientificResource[]
-  readonly storage: GeoRasterLevel['storage']
+  readonly storage: GeoRasterLevel['storage'] | ((level: number) => GeoRasterLevel['storage'])
   readonly spatialReference: GeoSpatialReference
   readonly transform: GeoAffineTransform
   readonly registration?: 'pixel-is-area' | 'pixel-is-point'

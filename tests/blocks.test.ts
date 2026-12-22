@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
 import { builtIn } from '../src/blocks/check.ts'
@@ -486,7 +487,9 @@ describe('files that store large parts', () => {
     source.bytes = 0
     const picture = await steps(image).outline().file()
     expect(source.bytes / data.length).toBeLessThan(1.5 * most)
-    expect(picture.bytes).toEqual((await steps(same).outline().file()).bytes)
+    // The compressed bytes of a PNG can depend on timing. Its pixels cannot.
+    const pixelsOf = ({ bytes }: { bytes: Uint8Array }) => PNG.sync.read(Buffer.from(bytes)).data
+    expect(pixelsOf(picture)).toEqual(pixelsOf(await steps(same).outline().file()))
   })
 
   it('reads a small area of a tiled file without its other tiles', async () => {

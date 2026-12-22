@@ -13,7 +13,7 @@ import {
   openTiffDocument,
   tiffCodec,
 } from '../src/codecs/tiff.ts'
-import { TiffEncodedCacheSource } from '../src/codecs/tiff-read.ts'
+import { decodeTiffLzw, TiffEncodedCacheSource } from '../src/codecs/tiff-read.ts'
 import { webpCodec } from '../src/codecs/webp.ts'
 import { geoTiffProfile } from '../src/geotiff.ts'
 import { defaultImageLimits } from '../src/limits.ts'
@@ -2565,6 +2565,20 @@ describe('TIFF codec', () => {
     await expect(Image.open(input).then((image) => image.png().toBuffer())).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     })
+  })
+
+  it('copies LZW strings, including the next code, and forgets them after clear', () => {
+    const encoded = packNineBitCodes([256, 65, 66, 258, 260, 256, 67, 258, 257])
+    expect(decodeTiffLzw(encoded, 10)).toEqual(new TextEncoder().encode('ABABABACCC'))
+    const repeated = packNineBitCodes([
+      256,
+      65,
+      ...Array.from({ length: 16 }, (_, i) => 258 + i),
+      257,
+    ])
+    expect(decodeTiffLzw(repeated, 153)).toEqual(new Uint8Array(153).fill(65))
+    expect(() => decodeTiffLzw(encoded, 9)).toThrow('maximum strip size')
+    expect(() => decodeTiffLzw(packNineBitCodes([256, 65, 66, 256, 258]), 4)).toThrow('invalid')
   })
 
   it('decodes legacy LSB-packed TIFF LZW through its late code-width transition', async () => {
