@@ -15,7 +15,7 @@ export interface ZarrGroupListing {
   readonly attributes: ReadonlyMap<string, Attributes>
 }
 
-const isRecord = (value: unknown): value is Attributes =>
+export const isRecord = (value: unknown): value is Attributes =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 // GeoZarr has a `multiscales` attribute too, but only in OME-Zarr it is a list.

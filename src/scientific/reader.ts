@@ -606,9 +606,10 @@ const boundCompanions = (
         ...(combinedSignal === undefined ? {} : { signal: combinedSignal }),
       })
       throwIfAborted(combinedSignal)
+      // A reader keeps the resource, so the signal of this one request must not end later reads.
       return resource === undefined
         ? undefined
-        : boundResource(resource, combinedSignal, budget, 'Scientific companion resource')
+        : boundResource(resource, signal, budget, 'Scientific companion resource')
     },
   })
 }
