@@ -26,7 +26,7 @@ To use the [original Project007.lif](https://zenodo.org/records/6606445/files/Pr
 Use Node.js 26 in a new directory. Download the [Node.js example](/measurements/v1/export-stack.ts) and the gzip file above. Save the files as `export-stack.ts` and `dendrites.lif.gz`. The example uses the public writer at `purejsimage/scientific/writers/ome-zarr`.
 
 ```sh
-npm install purejsimage@0.29.0
+npm install purejsimage
 gzip -dc dendrites.lif.gz > dendrites.lif
 node export-stack.ts plan lif dendrites.lif MemBlock_2642 --report
 ```
@@ -40,7 +40,7 @@ node -e "console.log([...require('node:fs').readFileSync('dendrites.zarr/0/1/3/1
 
 Expect `[85, 57, 98, 117]`. The output shape is `[4, 7, 512, 512]` with uncompressed uint8 chunks of shape `[1, 1, 256, 256]`. Chunk `0/1/3/1/1` starts at Y=256, X=256. Include the source credit above when sharing the result.
 
-See the [browser example](/measurements/v1/memory-zarr.ts) for a small in-memory export. The [writer guide](https://github.com/PureJsImage/PureJsImage/blob/v0.29.0/docs/ome-zarr-stack.md#write-from-an-open-dataset) covers `preflightOmeZarrStack(descriptor, options)`, `writeOmeZarrStack(dataset, sink, options)` and how to resume a directory export.
+See the [browser example](/measurements/v1/memory-zarr.ts) for a small in-memory export. The [writer guide](https://github.com/PureJsImage/PureJsImage/blob/main/docs/ome-zarr-stack.md#write-from-an-open-dataset) covers `preflightOmeZarrStack(descriptor, options)`, `writeOmeZarrStack(dataset, sink, options)` and how to resume a directory export.
 
 ## Practice with a reversed Z axis
 

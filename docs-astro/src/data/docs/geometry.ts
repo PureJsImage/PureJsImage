@@ -291,7 +291,7 @@ const { image, region } = await smartCrop(photo, { width: 160, height: 160 })
 console.log(region)
 await image.jpeg().toFile('avatar.jpg')`,
     expected:
-      'With the sample JPEG, 0.29.0 selects `{ x: 188, y: 0, width: 864, height: 864 }` and writes a 160 × 160 `avatar.jpg`.',
+      'With the sample JPEG, it selects `{ x: 188, y: 0, width: 864, height: 864 }` and writes a 160 × 160 `avatar.jpg`.',
     pitfall:
       'Attention can favor a textured background over a face. If you know the subject position, pass a focal point. Calling `autoOrient()` or `resize()` before this helper raises `UNSUPPORTED_OPERATION`.',
     memory:

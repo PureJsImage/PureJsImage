@@ -401,7 +401,7 @@ describe('generated codec capability contract', () => {
     expect(page).toContain('<summary>JPEG XL memory use</summary>')
     expect(page).not.toContain('Future WASM codec providers')
 
-    const llmsGuide = readFileSync('docs-astro/public/llms-full.txt', 'utf8')
+    const llmsGuide = readFileSync('docs-astro/src/data/llms-full.txt', 'utf8')
     expect(llmsGuide).toContain('### JPEG XL')
     expect(llmsGuide).toContain("from 'purejsimage/codecs/jpegxl'")
     expect(codecCapabilityExpectations.codecs).toContainEqual(

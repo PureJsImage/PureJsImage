@@ -1,3 +1,5 @@
+import { docsVersion } from './docs/version.ts'
+
 export type ComparisonStatus = 'yes' | 'partial' | 'no' | 'unknown'
 
 export interface ComparisonValue {
@@ -232,7 +234,7 @@ export const libraryComparisons: readonly LibraryComparison[] = Object.freeze([
   {
     id: 'purejsimage',
     name: 'PureJsImage',
-    version: '0.29.0',
+    version: docsVersion,
     packageName: 'purejsimage',
     url: 'https://github.com/PureJsImage/PureJsImage',
     implementation: 'pure-javascript',

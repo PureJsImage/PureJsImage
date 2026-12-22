@@ -21,10 +21,10 @@ export async function installAndCheckMeasurementCli(tarball: string, cwd: string
   )
   await copyFile(join(root, 'examples/verified-measurements/raman.json'), join(cwd, 'raman.json'))
   const npm = (args: string[], status = 0) => {
-    const line = [
-      'npm',
-      ...args.map((arg) => (arg.includes(' ') ? JSON.stringify(arg) : arg)),
-    ].join(' ')
+    const line = ['npm', ...args.map((arg) => (arg.includes(' ') ? JSON.stringify(arg) : arg))]
+      .join(' ')
+      // The guide names the tarball with a shell pattern, so it holds for every version.
+      .replace(filename, 'purejsimage-*.tgz')
     assert.ok(guide.includes(line), `Missing CLI example in the guide: ${line}`)
     const run = spawnSync('npm', args, {
       cwd,

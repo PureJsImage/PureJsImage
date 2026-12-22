@@ -16,7 +16,7 @@ Johanna Jukkala and Guillaume Jacquemet, [ZeroCostDL4Mic StarDist 2D light datas
 
 ## Reproduce the mask check
 
-Unpack the demo ZIP. With Node.js 26 and `npm install purejsimage@0.29.0`, save this as `check.mts` beside `labels.tif` and run `node check.mts`. This example uses the mask's single uncompressed strip at byte 1696 as an independent reference. Use that offset only with this exact file.
+Unpack the demo ZIP. With Node.js 26 and `npm install purejsimage`, save this as `check.mts` beside `labels.tif` and run `node check.mts`. This example uses the mask's single uncompressed strip at byte 1696 as an independent reference. Use that offset only with this exact file.
 
 ```ts
 import { readFile } from 'node:fs/promises'
@@ -64,7 +64,7 @@ Input 1 starts at (−2, −2) and has 196 valid locations. The first two usable
 
 ## Run the two examples
 
-Unpack the [TypeScript examples](/measurements/v1/registered-example.zip) next to the [PureJsImage 0.29.0 installation](/cli/#install-from-npm). Run with Node.js 26.
+Unpack the [TypeScript examples](/measurements/v1/registered-example.zip) next to the [PureJsImage installation](/cli/#install-from-npm). Run with Node.js 26.
 
 ```sh
 node control.ts

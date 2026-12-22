@@ -12,7 +12,7 @@ export const medical: Chapter = {
     {
       id: 'quick',
       title: 'Measure a CT slice and save a picture',
-      text: 'Install `purejsimage@0.29.0`, save the sample below as ct-phantom.dcm and save the code as an `.mjs` file. `described` and the statistics are in Hounsfield units, by the slope and intercept in the file. In a region, `x` and `y` are the top left corner, counted from 0. In a browser, pass a File in place of the path.',
+      text: 'Install `purejsimage`, save the sample below as ct-phantom.dcm and save the code as an `.mjs` file. `described` and the statistics are in Hounsfield units, by the slope and intercept in the file. In a region, `x` and `y` are the top left corner, counted from 0. In a browser, pass a File in place of the path.',
       code: `import { writeFile } from 'node:fs/promises'
 import { openImage } from 'purejsimage'
 import { preview, readPoint } from 'purejsimage/inspect'
@@ -171,7 +171,7 @@ export const maps: Chapter = {
     {
       id: 'ndvi',
       title: 'Calculate NDVI for a field',
-      text: 'NDVI compares near-infrared with red light and shows how green a field is. Install `purejsimage@0.29.0` and save the two sample bands below as red.tif and nir.tif. The formula runs on every pixel of the two files, which must cover the same place with the same pixels. If they do not, use `match` first.',
+      text: 'NDVI compares near-infrared with red light and shows how green a field is. Install `purejsimage` and save the two sample bands below as red.tif and nir.tif. The formula runs on every pixel of the two files, which must cover the same place with the same pixels. If they do not, use `match` first.',
       code: `import { writeFile } from 'node:fs/promises'
 import { openImage } from 'purejsimage'
 

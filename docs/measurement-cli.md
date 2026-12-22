@@ -3,7 +3,7 @@
 ## Quick Answer
 
 The `purejsimage` command inspects a local acquisition, plans a measurement
-and saves a result you can verify in another process. PureJsImage 0.29.0
+and saves a result you can verify in another process. The npm package
 includes the CLI and the JavaScript measurement APIs.
 
 To find a reader automatically, make a preview, extract native values or
@@ -18,7 +18,7 @@ the examples as ES modules. Start in an empty directory.
 ```sh
 npm init -y
 npm pkg set type=module
-npm install --save-exact purejsimage@0.29.0
+npm install --save-exact purejsimage
 npm exec --offline --yes=false -- purejsimage --help
 ```
 
@@ -29,7 +29,7 @@ in that directory. You can run the remaining commands offline.
 ## Install from a local tarball
 
 If you prefer to build the package yourself, use Node.js 26 and npm in a
-clean checkout of the `v0.29.0` tag.
+clean checkout of a release tag.
 These commands use a POSIX shell. They create a new directory outside the
 checkout and copy two small files into it.
 
@@ -49,7 +49,7 @@ If you already have the local tarball, put it in an empty directory with
 
 ```sh
 printf '%s\n' '{"private":true,"type":"module"}' > package.json
-npm install --offline --ignore-scripts --no-audit --no-fund ./purejsimage-0.29.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund ./purejsimage-*.tgz
 npm exec --offline --yes=false -- purejsimage --help
 ```
 

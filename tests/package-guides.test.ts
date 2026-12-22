@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
+import { llms } from '../docs-astro/src/data/llms.ts'
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
 import { anchors, guidePrograms, relativeLinks } from '../scripts/package-guides.ts'
 import { packedFiles, packedManifest } from '../scripts/stage-package.ts'
@@ -31,7 +32,7 @@ describe('packed guides', () => {
     for (const [name, limit] of Object.entries(limits))
       expect(bytes(text[name]), name).toBeLessThanOrEqual(limit * 1024)
     expect(bytes(await packedManifest())).toBeLessThanOrEqual(15 * 1024)
-    expect(bytes(readFileSync('docs-astro/public/llms.txt', 'utf8'))).toBeLessThanOrEqual(8 * 1024)
+    expect(bytes(llms)).toBeLessThanOrEqual(8 * 1024)
     expect(text['CLAUDE.md']).toBe(text['AGENTS.md'])
   })
 

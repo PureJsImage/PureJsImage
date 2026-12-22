@@ -43,6 +43,15 @@ Keep planning notes and contributor instructions in project documents.
 Review the page by following a real task from question to working result.
 Keep the detail a reader needs to make that decision or diagnose a failure.
 
+## Version numbers
+
+Do not write the current version in a page or a guide. Write `npm install purejsimage`. When a link
+needs the version, use `docsVersion` from `docs-astro/src/data/docs/version.ts`, or `{{version}}` in
+`docs-astro/src/data/llms.txt` and `llms-full.txt`.
+
+For work that npm does not have yet, set `unreleased: true` on the method and write "needs a version
+after 0.29.0" with the last released version. `npm run release:prepare` updates both.
+
 ## Voice
 
 Lead with the fact. Use short sentences. Prefer common words. Keep real format

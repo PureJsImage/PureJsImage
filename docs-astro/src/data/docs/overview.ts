@@ -75,7 +75,7 @@ export const science: Chapter = {
     {
       id: 'quick',
       title: 'Find out what a file is and measure it',
-      text: 'Install `purejsimage@0.29.0`, save the sample below as hela-z.gsf and save the code as an `.mjs` file. `inspect` finds the reader by itself. If the file holds several images or planes, `openImage` stops and lists the choices. In a browser, pass a File in place of the path.',
+      text: 'Install `purejsimage`, save the sample below as hela-z.gsf and save the code as an `.mjs` file. `inspect` finds the reader by itself. If the file holds several images or planes, `openImage` stops and lists the choices. In a browser, pass a File in place of the path.',
       code: `import { inspect, openImage } from 'purejsimage'
 
 const { format, datasets } = await inspect('hela-z.gsf')
@@ -181,7 +181,7 @@ try {
     {
       id: 'repeat',
       title: 'Save and repeat a measurement',
-      text: 'Move the peak boundaries on a Raman map and check how the ratio changes. Save the selected channels, result and validity mask. To run the examples locally, install `purejsimage@0.29.0`.',
+      text: 'Move the peak boundaries on a Raman map and check how the ratio changes. Save the selected channels, result and validity mask. To run the examples locally, install `purejsimage`.',
       links: [
         { href: '/scientific/measurements/', label: 'Plan a measurement and check its cost' },
         { href: '/scientific/registered/', label: 'Measure EDS counts on a microscope image' },

@@ -76,7 +76,7 @@ with version 0.29.0 or newer. The guide includes a small directory of real examp
 **Scientific measurements.** [Measure a Raman ratio](https://purejsimage.com/scientific/raman/),
 [verify the saved result](https://purejsimage.com/scientific/reproducibility/) or
 [convert a Leica LIF stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/).
-Install `purejsimage@0.29.0` and use the [CLI](https://purejsimage.com/cli/) or
+Install `purejsimage` and use the [CLI](https://purejsimage.com/cli/) or
 `purejsimage/analysis/measurements` to [plan, run and verify a measurement](https://purejsimage.com/scientific/measurements/).
 See the [offline examples](measurement-jobs.md).
 

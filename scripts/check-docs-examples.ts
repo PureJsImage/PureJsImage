@@ -71,10 +71,29 @@ const inputs = new Map<string, Uint8Array>([
   ['caption.ttf', textFontFixture()],
 ])
 const temp = mkdtempSync(join(tmpdir(), 'purejsimage-docs-'))
+
+// The pages promise sizes and other measured results without naming a version. A changed encoder
+// or decoder must update them. Shorter numbers are often settings, so check four digits and more.
+const stale: string[] = []
+const checkPromise = (label: string, promise: string | undefined, stdout: string) => {
+  const printed = stdout.replaceAll(',', '')
+  for (const quoted of promise?.match(/`[^`]+`/gu) ?? [])
+    for (const number of quoted.replaceAll(',', '').match(/\d{4,}/gu) ?? [])
+      if (!printed.includes(number))
+        stale.push(
+          `${label} promises ${quoted}. The example prints ${JSON.stringify(stdout.trim())}`,
+        )
+}
 let count = 0
 let development = 0
 try {
-  const run = (label: string, code: string, unreleased = false, file = 'example.mjs') => {
+  const run = (
+    label: string,
+    code: string,
+    unreleased = false,
+    file = 'example.mjs',
+    args: readonly string[] = [],
+  ) => {
     const cwd = join(temp, String(++count))
     if (unreleased) development++
     mkdirSync(join(cwd, 'node_modules'), { recursive: true })
@@ -89,7 +108,7 @@ try {
     }
     writeFileSync(join(cwd, file), code)
 
-    const result = spawnSync(process.execPath, [file], {
+    const result = spawnSync(process.execPath, [file, ...args], {
       cwd,
       encoding: 'utf8',
       timeout: 60_000,
@@ -123,6 +142,7 @@ try {
     if (data.runtime !== 'Node.js') continue
     if ('example' in data) {
       const { stdout } = run(path, data.example, data.unreleased)
+      checkPromise(path, data.expected, stdout)
       if (data.id === 'read-scientific-value' && stdout.trim() !== gsfHeightsOutput)
         throw new Error(`${path} printed ${JSON.stringify(stdout)}`)
       continue
@@ -130,6 +150,7 @@ try {
     for (const { id, code, expected } of data.sections) {
       if (code === undefined) continue
       const { stdout } = run(`${path}#${id}`, code)
+      checkPromise(`${path}#${id}`, expected, stdout)
       // The guides for medical images and maps state every line that their code prints.
       if (data.id !== 'medical-images' && data.id !== 'maps') continue
       for (const line of stdout.trim().split('\n'))
@@ -146,8 +167,22 @@ try {
         readFileSync(join(root, 'benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')),
       )
     }
-    run(problemUrl(problem.id), problem.code)
+    const { stdout } = run(problemUrl(problem.id), problem.code)
+    checkPromise(problemUrl(problem.id), problem.check, stdout)
     if (problem.id === 'heic-to-jpeg') inputs.delete('phone.heic')
+  }
+  // The compression page prints one result for each of these two limits.
+  const upload = readFileSync(join(root, 'examples/jpeg-upload/upload.ts'), 'utf8')
+  const uploadPage = readFileSync(
+    join(root, 'docs-astro/src/pages/compress-image-before-upload.astro'),
+    'utf8',
+  )
+  for (const code of [upload, upload.replace('500_000', '100_000')]) {
+    const { stdout } = run('/compress-image-before-upload/', code, false, 'upload.mjs', [
+      'photo.jpg',
+    ])
+    if (!uploadPage.includes(`<code>${stdout.trim()}</code>`))
+      stale.push(`/compress-image-before-upload/ does not have the result ${stdout.trim()}`)
   }
   run('FITS channel cutout', readFileSync(join(root, 'examples/recipes/fits-channel.ts'), 'utf8'))
   const preview = readFileSync(join(root, 'examples/recipes/fits-preview.ts'), 'utf8')
@@ -208,6 +243,7 @@ ${gsfHeightsBrowser}`,
     if (!code) throw new Error(`docs/image-pipeline.md has no example for ${title}`)
     run(`Image pipeline: ${title}`, code)
   }
+  if (stale.length) throw new Error(`Update these results:\n${stale.join('\n')}`)
   const target = published ? `npm ${docsVersion}` : 'checkout'
   console.log(
     `Passed ${count} Node.js docs examples (${count - development} on ${target}, ${development} unreleased on checkout).`,

@@ -12,7 +12,7 @@ The [ASDF extract](/demo-data/scientific/lunar/apollo-79221.asdf) preserves the 
 
 Katherine D. Burgess, Brittany A. Cymes and Rhonda M. Stroud, [Zenodo](https://doi.org/10.5281/zenodo.8403583), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [paper](https://doi.org/10.1038/s43247-023-01060-5) and [source, changes and checks](/demo-data/scientific/lunar/).
 
-With Node.js 26 and `purejsimage@0.29.0`, save this as `lunar.mts` beside the original. Run `node lunar.mts` to sum the same 20 stored channels.
+With Node.js 26 and `purejsimage`, save this as `lunar.mts` beside the original. Run `node lunar.mts` to sum the same 20 stored channels.
 
 ```ts
 import { readFile } from 'node:fs/promises'

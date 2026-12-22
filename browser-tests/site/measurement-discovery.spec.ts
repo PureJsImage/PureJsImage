@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { docsVersion } from '../../docs-astro/src/data/docs/catalog.ts'
+import { docsVersion, previousVersion } from '../../docs-astro/src/data/docs/version.ts'
 import { measurementGuides } from '../../docs-astro/src/data/measurement-guides.ts'
 import { measurementPages } from '../../docs-astro/src/data/measurement-pages.ts'
 
@@ -86,9 +86,10 @@ test('publish measurement guides with the current reference and preserve the pre
   expect(current).toMatchObject({ measurementGuides })
   const versioned: unknown = await (await request.get(`/docs/v/${docsVersion}/index.json`)).json()
   expect(versioned).toMatchObject({ measurementGuides })
-  const previous: unknown = await (await request.get('/docs/v/0.28.0/index.json')).json()
-  expect(previous).toMatchObject({ version: '0.28.0' })
-  expect(previous).not.toHaveProperty('packageGuide')
+  const previous: unknown = await (
+    await request.get(`/docs/v/${previousVersion}/index.json`)
+  ).json()
+  expect(previous).toMatchObject({ version: previousVersion })
   for (const guide of measurementGuides) {
     expect(map).toContain(`https://purejsimage.com${guide.href}`)
     expect(llms).toContain(guide.markdown)
