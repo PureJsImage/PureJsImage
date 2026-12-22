@@ -136,19 +136,15 @@ const ruleOf = (conversion: Rule): Pick<ScientificComponentDescriptor, 'unit' | 
   return scale !== 1 || offset !== 0 ? { conversion } : unit ? { unit } : {}
 }
 
-interface DicomIntensityFacts {
-  readonly monochromeInverted: boolean
-  readonly modalityLut?: 'not-applied'
-}
-
 export const dicomIntensity = (
   conversion: Rule,
-  { monochromeInverted, modalityLut }: DicomIntensityFacts,
+  monochromeInverted: boolean,
+  valueTable: boolean,
 ): ScientificComponentDescriptor => ({
   id: 'intensity',
   name: 'Stored intensity',
   kind: 'intensity',
-  // The results of a Modality LUT replace those of a linear rule.
-  ...(modalityLut ? { valueTable: modalityLut } : ruleOf(conversion)),
+  ...ruleOf(conversion),
+  ...(valueTable ? { valueTable: 'not-applied' } : {}),
   ...(monochromeInverted ? { whiteIsZero: true as const } : {}),
 })

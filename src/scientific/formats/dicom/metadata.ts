@@ -22,7 +22,7 @@ import {
   resolveDicomHomogeneousValue,
   validateDicomPixelSpacing,
 } from './functional-groups.ts'
-import { type DicomPixelPadding, dicomPixelPadding } from './meaning.ts'
+import { dicomPixelPadding } from './meaning.ts'
 import type { DicomPixelDescription } from './pixel-description.ts'
 import {
   type DicomStoredValueTransform,
@@ -52,11 +52,6 @@ export interface DicomTechnicalMetadata {
   readonly storedValueTransform?: DicomStoredValueTransform
   /** Frames, or the file and its functional groups, state different transforms. */
   readonly storedValueTransformConflict?: 'inhomogeneous'
-  /** The file has a Modality LUT for its values. Samples are the numbers before it. */
-  readonly modalityLut?: 'not-applied'
-  /** The file has a second mapping, from its numbers to a measured quantity. */
-  readonly realWorldValueMapping?: 'not-applied'
-  readonly pixelPadding?: DicomPixelPadding
   readonly voiPresets?: readonly DicomVoiPreset[]
   readonly voiPresetConflict?: 'inhomogeneous'
   readonly monochromeInverted: boolean
@@ -140,7 +135,7 @@ export const createDicomTechnicalMetadata = (
   fileMeta: DicomFileMetaInformation,
   dataset: DicomDataset,
   pixels: DicomPixelDescription,
-): DicomTechnicalMetadata => {
+) => {
   rejectUnsupportedLuts(dataset)
   const { sopClassUid, sopInstanceUid } = dicomIdentity(fileMeta, dataset)
   const modality = optionalText(dataset, dicomTag.modality, 'Modality')
@@ -152,8 +147,9 @@ export const createDicomTechnicalMetadata = (
   const pixelPadding = dicomPixelPadding(dataset, pixels)
   const shared = parseDicomSharedFunctionalGroup(dataset)
   const perFrame = parseDicomPerFrameFunctionalGroups(dataset, pixels.numberOfFrames)
+  const top = parseDicomStoredValueTransform(dataset.elements)
   const storedValueTransform = resolveDicomHomogeneousValue(
-    parseDicomStoredValueTransform(dataset.elements),
+    top,
     shared?.storedValueTransform,
     perFrame.map((group) => group.storedValueTransform),
     dicomStoredValueTransformsEqual,
@@ -199,7 +195,7 @@ export const createDicomTechnicalMetadata = (
   const orientation = resolvedValue(imageOrientationPatient)
   const transform = resolvedValue(storedValueTransform)
   const presets = resolvedValue(voiPresets)
-  return Object.freeze({
+  const technical: DicomTechnicalMetadata = Object.freeze({
     sopClassUid,
     ...(sopInstanceUid === undefined ? {} : { sopInstanceUid }),
     transferSyntaxUid: fileMeta.transferSyntaxUid,
@@ -218,13 +214,6 @@ export const createDicomTechnicalMetadata = (
     ...(storedValueTransform.status === 'conflict'
       ? { storedValueTransformConflict: 'inhomogeneous' as const }
       : {}),
-    ...(collectDicomElements(dataset.elements, dicomTag.modalityLutSequence).length > 0
-      ? { modalityLut: 'not-applied' as const }
-      : {}),
-    ...(datasetContainsTag(dataset.elements, dicomTag.realWorldValueMappingSequence)
-      ? { realWorldValueMapping: 'not-applied' as const }
-      : {}),
-    ...(pixelPadding === undefined ? {} : { pixelPadding }),
     ...(presets === undefined ? {} : { voiPresets: presets }),
     ...(voiPresets.status === 'conflict' ? { voiPresetConflict: 'inhomogeneous' as const } : {}),
     monochromeInverted: pixels.photometricInterpretation === 'MONOCHROME1',
@@ -232,19 +221,15 @@ export const createDicomTechnicalMetadata = (
     ...(orientation === undefined ? {} : { imageOrientationPatient: orientation }),
     ...(frameOfReferenceUid === undefined ? {} : { frameOfReferenceUid }),
   })
-}
-
-/** The transform of each frame. Functional groups come before the rest of the file. */
-export const dicomFrameTransforms = (
-  dataset: DicomDataset,
-  numberOfFrames: number,
-): readonly (DicomStoredValueTransform | undefined)[] => {
-  const common =
-    parseDicomSharedFunctionalGroup(dataset)?.storedValueTransform ??
-    parseDicomStoredValueTransform(dataset.elements)
-  const perFrame = parseDicomPerFrameFunctionalGroups(dataset, numberOfFrames)
-  return Array.from(
-    { length: numberOfFrames },
-    (_, frame) => perFrame[frame]?.storedValueTransform ?? common,
-  )
+  const modalityLut =
+    collectDicomElements(dataset.elements, dicomTag.modalityLutSequence).length > 0
+  const valueTable =
+    modalityLut || datasetContainsTag(dataset.elements, dicomTag.realWorldValueMappingSequence)
+  // A frame overrides the shared rule, which overrides the rule at the top level.
+  const common = shared?.storedValueTransform ?? top
+  const transforms =
+    storedValueTransform.status === 'conflict' && perFrame.length
+      ? perFrame.map((group) => group.storedValueTransform ?? common)
+      : [common ?? transform]
+  return { technical, pixelPadding, modalityLut, valueTable, transforms }
 }

@@ -88,13 +88,16 @@ const readSlice = async (
     throw unsupportedOperation('DICOM series require monochrome pixels')
   if (pixels.numberOfFrames !== 1)
     throw unsupportedOperation('DICOM series requires single-frame instances')
-  const technical = createDicomTechnicalMetadata(fileMeta, dataset, pixels)
+  const { technical, pixelPadding, modalityLut, valueTable } = createDicomTechnicalMetadata(
+    fileMeta,
+    dataset,
+    pixels,
+  )
   const { modality, sopClassUid, sopInstanceUid, frameOfReferenceUid, storedValueTransform } =
     technical
   if (seriesClasses.get(modality) !== sopClassUid)
     throw unsupportedOperation('DICOM series requires classic CT, MR or PET Image Storage')
-  if (technical.modalityLut)
-    throw unsupportedOperation('DICOM series with a Modality LUT are unsupported')
+  if (modalityLut) throw unsupportedOperation('DICOM series with a Modality LUT are unsupported')
   if (!sopInstanceUid || !frameOfReferenceUid)
     throw invalidInput('DICOM series requires SOP Instance and Frame of Reference UIDs')
 
@@ -166,7 +169,8 @@ const readSlice = async (
     frameOfReferenceUid,
     storedValueTransform,
     conversion: storedValueTransform && dicomConversion(dataset, sopClassUid)(storedValueTransform),
-    padding: technical.pixelPadding,
+    padding: pixelPadding,
+    valueTable,
     // Two PET units without a common name must not look the same.
     units: text(dicomTag.units),
     study: requiredUid(seriesTags.study, 'Study Instance UID'),
@@ -226,7 +230,12 @@ const checkCompatible = (a: Slice, b: Slice) => {
   // PET scanners write a slope for each slice. What the results are must be the same.
   const left = a.storedValueTransform
   const right = b.storedValueTransform
-  if (!left !== !right || left?.type !== right?.type || a.units !== b.units)
+  if (
+    Boolean(left) !== Boolean(right) ||
+    left?.type !== right?.type ||
+    a.units !== b.units ||
+    a.conversion?.unit !== b.conversion?.unit
+  )
     throw invalidInput('DICOM series has inconsistent rescale transforms or units')
   if (a.padding?.value !== b.padding?.value || a.padding?.limit !== b.padding?.limit)
     throw invalidInput('DICOM series has inconsistent Pixel Padding Values')
@@ -375,7 +384,13 @@ const volumeDataset = (slices: Slice[], limits: Readonly<DicomLimits>) => {
       axis('x', pixels.columns, sx, 'dicom:(0028,0030)[1]'),
     ],
     sampleType: pixels.sampleType,
-    components: [dicomIntensity(conversion, { monochromeInverted })],
+    components: [
+      dicomIntensity(
+        conversion,
+        monochromeInverted,
+        slices.some((slice) => slice.valueTable),
+      ),
+    ],
     ...dicomNoData(first.padding),
     metadata: { ...presentation, 'purejsimage:dicom': metadata },
     capabilities: {

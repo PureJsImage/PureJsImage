@@ -98,8 +98,6 @@ export interface InspectedDataset {
     readonly unit?: string
     /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
     readonly conversion?: ScientificConversion
-    /** Each index of this axis has a `conversion` of its own. Reading a point or a plane states it. */
-    readonly conversionAxis?: string
     /** The file has a table for the values of its samples. It is not applied. */
     readonly valueTable?: 'not-applied'
     /** 0 is white in this file. Pictures show larger samples darker. */

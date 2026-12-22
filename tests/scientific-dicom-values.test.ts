@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { extract, inspect, readPoint } from '../src/inspect/index.ts'
+import { pngCodec } from '../src/codec-entries/png.ts'
+import { createImageLibrary } from '../src/index.ts'
+import { extract, inspect, preview, readPoint } from '../src/inspect/index.ts'
 import type { ScientificAxisIndex, ScientificDataset } from '../src/scientific/dataset.ts'
 import { resolveScientificPlaneComponents } from '../src/scientific/dataset.ts'
 import { dicomTag, explicitVrLittleEndianUid } from '../src/scientific/formats/dicom/constants.ts'
 import { rasterBlockToNumericTile } from '../src/scientific/numeric-tile.ts'
 import { createDicomSeriesReader, dicomReader } from '../src/scientific/readers/dicom.ts'
 import { scalarNoData, usableScalar } from '../src/scientific/scalar-no-data.ts'
+import { projectScientificVolume, sliceScientificVolume } from '../src/scientific/volume.ts'
 import { MemorySource } from '../src/source.ts'
 import {
   type DicomWriteElement,
@@ -198,8 +201,8 @@ describe('What the samples of a DICOM file mean', () => {
     const bytes = file([padding('SS', -999), ...rescale(0.5, -20, 'HU')], {
       samples: [-999, 100, 276],
     })
-    const { dataset, metadata } = await open(bytes)
-    expect(metadata.pixelPadding).toEqual({ value: -999 })
+    const { dataset, descriptor } = await open(bytes)
+    expect(descriptor.noDataValue).toBe(-999)
     expect(await samples(dataset)).toEqual([-999, 100, 276])
     // The marker is a stored number, before the rule.
     expect((await inspect(input(bytes))).datasets[0]?.noData).toBe(-999)
@@ -225,6 +228,29 @@ describe('What the samples of a DICOM file mean', () => {
     const bytes = file(limits(-2000, -1000), made)
     expect((await inspect(input(bytes))).datasets[0]?.noDataRange).toEqual([-2000, -1000])
     expect((await open(file(limits(-2000, -2000)))).descriptor.noDataRange).toBeUndefined()
+  })
+
+  it('shows dark and light in MONOCHROME1 and keeps padding black', async () => {
+    const bytes = file(
+      [
+        { tag: dicomTag.pixelPaddingValue, vr: 'SS', value: dicomInt16Bytes(-10) },
+        { tag: dicomTag.pixelPaddingRangeLimit, vr: 'SS', value: dicomInt16Bytes(-8) },
+        ...rescale(2, -5, 'HU'),
+      ],
+      { photometric: 'MONOCHROME1', samples: [-10, -9, -8, 0, 50, 100] },
+    )
+    const padding = await readPoint(input(bytes), { x: 1, y: 0 })
+    expect(padding.valid).toBe(false)
+    expect(padding).not.toHaveProperty('described')
+    expect(JSON.parse((await extract(input(bytes))).sidecar)).toMatchObject({
+      noDataValue: -10,
+      noDataRange: [-10, -8],
+    })
+    const result = await preview(input(bytes), { format: 'png' })
+    expect(result.display).toMatchObject({ finite: 3, min: 0, max: 100 })
+    const image = await createImageLibrary([pngCodec]).open(result.bytes)
+    const { data } = await image.convertPixelFormat({ format: 'rgb8' }).toRaw()
+    expect([...data.filter((_, i) => i % 3 === 0)]).toEqual([0, 0, 0, 255, 127, 0])
   })
 
   it('says that 0 is white', async () => {
@@ -275,7 +301,7 @@ describe('DICOM frames and functional groups', () => {
       rules.map((conversion) => ({ conversion })),
     )
     const { datasets } = await inspect(input(bytes))
-    expect(datasets[0]?.components).toEqual([{ kind: 'intensity', conversionAxis: 'frame' }])
+    expect(datasets[0]?.components).toEqual([{ kind: 'intensity' }])
     for (const [frame, conversion] of rules.entries()) {
       const fixedIndices = [{ axisId: 'frame', index: frame }]
       expect(resolveScientificPlaneComponents(descriptor, fixedIndices)).toMatchObject([
@@ -284,7 +310,11 @@ describe('DICOM frames and functional groups', () => {
       expect(await samples(dataset, fixedIndices)).toEqual([2 * frame + 1, 2 * frame + 2])
       const at = { at: { frame } }
       const point = await readPoint(input(bytes), { ...at, x: 0, y: 0 })
-      expect(point).toMatchObject({ value: 2 * frame + 1, conversion })
+      expect(point).toMatchObject({
+        value: 2 * frame + 1,
+        conversion,
+        described: (2 * frame + 1) * conversion.scale + conversion.offset,
+      })
       const { npy, sidecar, ...stated } = await extract(input(bytes), at)
       expect(stated).toMatchObject({ conversion })
       expect(JSON.parse(sidecar)).toMatchObject({ components: [{ conversion }] })
@@ -300,7 +330,6 @@ describe('DICOM frames and functional groups', () => {
     ])
     const table = await open(file([lut]))
     expect(table.descriptor.components[0]).toMatchObject({ valueTable: 'not-applied' })
-    expect(table.metadata.modalityLut).toBe('not-applied')
     expect(await samples(table.dataset)).toEqual([100, 101, 276])
     expect((await inspect(input(file([lut])))).datasets[0]?.components).toEqual([
       { kind: 'intensity', valueTable: 'not-applied' },
@@ -313,11 +342,13 @@ describe('DICOM frames and functional groups', () => {
       [shared(mapping), frames],
       [perFrame([mapping], [], []), frames],
     ] as const) {
-      const { metadata, descriptor } = await open(file([extra], made))
-      expect(metadata.realWorldValueMapping).toBe('not-applied')
-      expect(descriptor.components[0]).not.toHaveProperty('valueTable')
+      const { descriptor } = await open(file([extra, ...rescale(2, -5, 'HU')], made))
+      expect(descriptor.components[0]).toMatchObject({
+        valueTable: 'not-applied',
+        conversion: { scale: 2, offset: -5, unit: 'HU' },
+      })
     }
-    expect((await open(file())).metadata).not.toHaveProperty('realWorldValueMapping')
+    expect(await component(file())).not.toHaveProperty('valueTable')
   })
 })
 
@@ -361,6 +392,19 @@ describe('DICOM series of PET slices', () => {
     expect(noDataValue).toBe(-5)
     // A plane across the slices would mix the rules.
     expect(capabilities.planeReads).toEqual({ kind: 'ordered-axis-pairs', pairs: [['x', 'y']] })
+    const plane = sliceScientificVolume(volume, {
+      displayAxes: ['x', 'y'],
+      fixedIndices: [{ axisId: 'z', index: 1 }],
+    })
+    expect(plane.descriptor.components[0]).toMatchObject(rule(0.5))
+    expect(() =>
+      projectScientificVolume(volume, {
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        axis: 'z',
+        mode: 'max',
+      }),
+    ).toThrow('different rules')
     expect(await samples(volume, [{ axisId: 'z', index: 2 }])).toEqual([20, 21])
   })
 

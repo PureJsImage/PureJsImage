@@ -68,10 +68,9 @@ function dataset(value: unknown) {
         v,
         16,
         (c) =>
-          fields(c, 'kind unit conversion conversionAxis valueTable whiteIsZero') &&
+          fields(c, 'kind unit conversion valueTable whiteIsZero') &&
           oneOf(c.kind, 'scalar intensity red green blue alpha vector other') &&
           optional(c.unit, short) &&
-          optional(c.conversionAxis, short) &&
           optional(c.valueTable, (v) => v === 'not-applied') &&
           optional(c.whiteIsZero, (v) => v === true) &&
           optional(
