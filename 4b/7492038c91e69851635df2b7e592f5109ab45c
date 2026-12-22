@@ -1,0 +1,155 @@
+tests/generated/capability-expectations.json
+  s_a1afa9a192687a::t_480cacbbd95130 60-61,155-156,243,267,427,660-661,982,999
+src/inspect/preview.ts
+  s_a1afa9a192687a::t_480cacbbd95130 5,21,254-257,268-270,367-407
+docs/codecs/avif-codec-support.md
+  s_a1afa9a192687a::t_480cacbbd95130 725
+src/convert/metadata.ts
+  s_a1afa9a192687a::t_480cacbbd95130 10-17
+tests/ico.test.ts
+  s_a1afa9a192687a::t_480cacbbd95130 349-371
+src/blocks/compare/kernel.ts
+  s_a1afa9a192687a::t_480cacbbd95130 145,149,154
+src/programs/types.ts
+  s_a1afa9a192687a::t_480cacbbd95130 14-17
+src/inspect/discover.ts
+  s_a1afa9a192687a::t_480cacbbd95130 9,15,128,267,411-422
+src/convert/photo.ts
+  s_a1afa9a192687a::t_480cacbbd95130 159-164,167,175-177
+src/codecs/jpeg2000.ts
+  s_a1afa9a192687a::t_480cacbbd95130 18-21
+src/scientific/dataset.ts
+  s_a1afa9a192687a::t_480cacbbd95130 121-122,693-703,719-721,733
+docs/codecs/jpegxl-codec-support.md
+  s_a1afa9a192687a::t_480cacbbd95130 61
+src/scientific/reader-signatures.ts
+  s_a1afa9a192687a::t_480cacbbd95130 1-21
+docs/codecs/netpbm-codec-support.md
+  s_a1afa9a192687a::t_480cacbbd95130 14
+src/codec.ts
+  s_a1afa9a192687a::t_480cacbbd95130 140-144
+src/codecs/jpeg2000-codestream.ts
+  s_a1afa9a192687a::t_480cacbbd95130 6,8,10,12,50,60,64,66,141
+tests/scientific-browser-reader-catalog.test.ts
+  s_a1afa9a192687a::t_480cacbbd95130 11,13,21-38
+browser-tests/blocks.pw.ts
+  s_a1afa9a192687a::t_480cacbbd95130 223-256
+src/scientific/render.ts
+  s_a1afa9a192687a::t_480cacbbd95130 802
+docs/codecs/jpeg2000-codec-support.md
+  s_a1afa9a192687a::t_480cacbbd95130 173,221
+docs/codecs/png-codec-support.md
+  s_a1afa9a192687a::t_480cacbbd95130 83
+src/blocks/gray-photo.ts
+  s_a1afa9a192687a::t_480cacbbd95130 1-171
+src/blocks/native-source.ts
+  s_a1afa9a192687a::t_480cacbbd95130 17,30,278-286,312,318-326,355-356,369-381,399-401
+  s_a1afa9a192687a::t_6bac968b613f17 402
+src/blocks/results/changes.ts
+  s_a1afa9a192687a::t_480cacbbd95130 61,64-68,72
+src/inspect/jpegxl.ts
+  s_a1afa9a192687a::t_480cacbbd95130 54
+src/writers/tiff-file.ts
+  s_a1afa9a192687a::t_480cacbbd95130 55,76
+src/view/trace.ts
+  s_a1afa9a192687a::t_480cacbbd95130 7,192,205
+src/codecs/png-metadata.ts
+  s_a1afa9a192687a::t_480cacbbd95130 533-535
+src/blocks/source.ts
+  s_a1afa9a192687a::t_480cacbbd95130 224-234
+src/blocks/photo.ts
+  s_a1afa9a192687a::t_480cacbbd95130 3,9,14-46,50,53,60,62-65,77
+src/blocks/compare/picture.ts
+  s_a1afa9a192687a::t_480cacbbd95130 5,56,80-81,84-87,103-104,263-264,280
+src/codecs/jpeg2000-metadata.ts
+  s_a1afa9a192687a::t_480cacbbd95130 7-8,898,900-904,909-919,945-948,950,952-953,956-999
+src/scientific/image-codec-reader.ts
+  s_a1afa9a192687a::t_480cacbbd95130 9-13,76-86,101,110-111,130-131,133-134
+  s_a1afa9a192687a::t_142c325f6e4681 8
+src/scientific/browser-reader-index.ts
+  s_a1afa9a192687a::t_480cacbbd95130 3,6,28
+src/codecs/tiff-read.ts
+  s_a1afa9a192687a::t_480cacbbd95130 1310-1314,1350,1406,2318,4127,4163-4165
+src/blocks/results/samples.ts
+  s_a1afa9a192687a::t_480cacbbd95130 149
+docs/codecs/ico-codec-support.md
+  s_a1afa9a192687a::t_480cacbbd95130 68
+biome.json
+  s_a1afa9a192687a::t_480cacbbd95130 33
+docs-astro/public/capabilities.json
+  s_a1afa9a192687a::t_480cacbbd95130 476-477,691-694,1946-1947,2137,2163-2166,2255-2258,3001-3004,3217,3514-3517,3607-3608,3878,5313-5316,6257,6512-6515,7901-7902,7939-7942,8441,8443,8461
+tests/scientific-image-codec-reader.test.ts
+  s_a1afa9a192687a::t_480cacbbd95130 17,114-118,120,135-137
+src/codecs/jpeg2000-decode.ts
+  s_a1afa9a192687a::t_480cacbbd95130 3-9,11,207-208,217,220,236,238,248,258-260,269,314,332-336,340-342,356,365,368,383,397,406,415,424,426-432,444,453,455-458,465-482,499-500
+src/codecs/ico.ts
+  s_a1afa9a192687a::t_480cacbbd95130 362,364-370
+src/blocks/photo-source.ts
+  s_a1afa9a192687a::t_480cacbbd95130 12,26,30-43,80,82-88,105-109,141,149,169,172,180,201,203-212,221,240,242-246,258-266
+scripts/render-scientific-browser-reader-catalog.ts
+  s_a1afa9a192687a::t_480cacbbd95130 195-214,218-219,224-229,258
+src/codecs/jpeg2000-file.ts
+  s_a1afa9a192687a::t_480cacbbd95130 1-52
+docs/codecs/tiff-codec-support.md
+  s_a1afa9a192687a::t_480cacbbd95130 53,60,86
+src/scientific/readers/tiff.ts
+  s_a1afa9a192687a::t_480cacbbd95130 253-256,264,327-332,337-342
+tests/support/programs/file-facts.ts
+  s_a1afa9a192687a::t_480cacbbd95130 1-355
+src/scientific/straight-alpha.ts
+  s_a1afa9a192687a::t_480cacbbd95130 1-25
+src/codecs/netpbm.ts
+  s_a1afa9a192687a::t_480cacbbd95130 334-336
+src/blocks/turn-photo.ts
+  s_a1afa9a192687a::t_480cacbbd95130 1-44
+src/codecs/ico-pixels.ts
+  s_a1afa9a192687a::t_480cacbbd95130 68,92-100
+tests/blocks-every-format.test.ts
+  s_a1afa9a192687a::t_480cacbbd95130 1,6,255-257
+src/scientific/readers/jp2.ts
+  s_a1afa9a192687a::t_480cacbbd95130 16,24-30
+capabilities/manifest.json
+  s_a1afa9a192687a::t_480cacbbd95130 310,312,330,2667-2668,2781,3418-3419,3500,3507,3533,3904,4028,4210,4258,4498,5271,6087,6265,7069-7070,7091
+src/codecs/avif-decode.ts
+  s_a1afa9a192687a::t_480cacbbd95130 84,2858-2870,3053-3064,3066-3067
+src/blocks/shared/paint.ts
+  s_a1afa9a192687a::t_480cacbbd95130 3,44-47,64,73-75,93-100,110-112
+tests/tiff.test.ts
+  s_a1afa9a192687a::t_480cacbbd95130 1703-1740
+src/programs/writer.ts
+  s_a1afa9a192687a::t_480cacbbd95130 12-13
+src/blocks/smaller-photo.ts
+  s_a1afa9a192687a::t_480cacbbd95130 2,30-39
+src/view/view.ts
+  s_a1afa9a192687a::t_480cacbbd95130 5,510,515
+src/blocks/shared/measured.ts
+  s_a1afa9a192687a::t_480cacbbd95130 59
+src/blocks/step.ts
+  s_a1afa9a192687a::t_480cacbbd95130 29-30,98-99,404,411-430
+src/convert/data.ts
+  s_a1afa9a192687a::t_480cacbbd95130 238-240
+tests/support/programs/files.ts
+  s_a1afa9a192687a::t_480cacbbd95130 235-238,268,288-290
+src/analysis/measurements/build-id.generated.ts
+  s_a1afa9a192687a::t_4dcfb4b3f6e01a 5
+src/scientific/browser-reader-catalog.generated.ts
+  s_a1afa9a192687a::t_ab6f1910348a55 341
+src/scientific/browser-reader-signatures.generated.ts
+  s_a1afa9a192687a::t_8c018ccaee95c8 1-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b7492038c91e69851635df2b7e592f5109ab45c",
+  "prompts": {},
+  "sessions": {
+    "s_a1afa9a192687a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9ca4-7151-b84f-8b7d1b63239c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
