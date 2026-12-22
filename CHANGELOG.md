@@ -16,6 +16,12 @@ All notable changes to PureJsImage are documented in this file.
   numbers and their place on a map in TIFF, COG and NPY. `accept` picks the format from the pixels,
   `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no longer
   holds. `convertMany` makes several files from one read. See the [convert guide](docs/convert.md).
+- Write stacks as OME-TIFF or OME-Zarr 0.5 with `convert`, the `convert` command or `file()`, with
+  every plane along time, channel and depth. Sample types, pixel sizes and channel names are kept.
+  OME-Zarr has smaller levels and goes to a folder with `folderSink()`, or to one ZIP file. In a
+  chain, `openImage(file, { at: { z: 'all' } })` runs each step on every plane.
+- Read any file and chain as an OME-Zarr image without writing it: `zarrStore(view)` from
+  `purejsimage/blocks` calculates each chunk when a program such as GDAL or zarr-python asks for it.
 - Compare two images with `purejsimage compare before.png after.png`. It prints the share of pixels
   that differ, the mean and largest difference, the similarity and the largest changed rectangles.
   `--output NEW.png` writes a picture of both images and the difference.
@@ -25,6 +31,9 @@ All notable changes to PureJsImage are documented in this file.
   asked for together read the file once. Each has a `report` that says what every step found and
   names likely mistakes. A chain saves as JSON for `run`. Colors are measured in gray unless a
   step names a component. See the [blocks guide](docs/blocks.md).
+- `openImage`, `run` and `convert` use the values that a file describes by its scale and offset, with
+  their unit in tables, reports and files. `stored: true` keeps the stored numbers, and TIFF and COG
+  then carry scale, offset and unit as GDAL reads them. `readPoint` gives the value as `described`.
 - Measure a folder, a list of files or every position of an axis with `runMany` from `purejsimage`.
   All rows go into one table with the file in the first column. A file that fails is listed with
   its code and message, and the run goes on.

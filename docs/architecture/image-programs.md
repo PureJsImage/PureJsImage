@@ -239,9 +239,24 @@ Two images must cover the same place:
   needs no resampling, and the common area is used.
 - If only one of them has coordinates, or neither, the sizes must match. Labels of a microscope image
   often have no pixel size. The report says that such a pair was joined by pixel position.
-- Otherwise the step fails and names the `match` block, which resamples one image onto the other.
+- Otherwise the step fails and gives the `match` step to add as JSON. It resamples one image onto the
+  other. Smaller copies of two dates need it when their widths differ, because the pixels of a copy
+  are as wide as the full width divided by its own.
 
 Nothing is resampled without being asked for. `calculate` works on each component of color images.
+
+### Values and stored numbers
+
+A file can store numbers with a scale, an offset and a unit. All steps, tables and written files use
+the values. A missing sample is left out first, so its marker is compared with the stored number:
+
+- A sample is missing when it equals any marker of the file or lies outside its valid range.
+- Numbers of up to 16 bits become float32. They become float64 when |offset| / |scale| plus the
+  largest number is over 2^23, because float32 would then join neighbouring numbers. float32 samples
+  with an offset and all wider numbers become float64 as well.
+- `stored: true` keeps the numbers. A sample outside the valid range then gets the marker of the
+  file, because a block or a TIFF knows single values and no range.
+- Labels and masks always keep their numbers.
 
 ### Automatic values are written down
 
@@ -281,6 +296,8 @@ export interface Opening extends Chain, Promise<Chain> {}
 
 export interface OpenOptions extends InspectionOptions, OpenSelection {
   readonly kind?: 'color' | 'values' | 'mask' | 'labels'
+  /** Use the numbers of the file, and not the values that they mean by its scale and offset. */
+  readonly stored?: boolean
   /** Keep the file open and up to this many bytes of finished work between calls. Default 0. */
   readonly cacheBytes?: number
 }
@@ -514,8 +531,11 @@ would work. `convert` returns all choices and a complete `suggested` recipe:
 ```json
 {
   "code": "CHOOSE_DATASET",
-  "message": "This file has 4 datasets. Set dataset to 0, 1, 2 or 3.",
-  "choices": [{ "dataset": 0, "size": [512, 512], "axes": { "z": 7, "channel": 4 } }],
+  "message": "This file has 2 images. Set \"dataset\" to 0 (cells, 512 x 512) or 1 (heights, 256 x 256, nm). Another dataset holds one line or one value: wavelength.",
+  "choices": [
+    { "dataset": 0, "name": "cells", "size": [512, 512], "axes": { "z": 7, "channel": 4 } },
+    { "dataset": 1, "name": "heights", "size": [256, 256], "axes": {}, "unit": "nm" }
+  ],
   "suggested": { "format": "webp", "dataset": 0, "at": { "z": 3 }, "channel": 0 }
 }
 ```
@@ -888,9 +908,11 @@ Rules:
 A plain canvas viewer took 112 lines plus 82 for its worker. OpenSeadragon, deck.gl and Leaflet took
 14 to 20 lines each. All four ship as tested examples. MapLibre waits for a `reproject` block.
 
-In M6 a view can also act as an OME-Zarr store, without writing files. A 51-line prototype served a
-blurred JPEG that GDAL read with no difference at full size and less than 0.00003 on smaller levels.
-Viv, zarr-python and similar tools would then read the real values of any file and program.
+A view is also an OME-Zarr store, without writing files: `zarrStore(view)` from
+`purejsimage/blocks`. GDAL 3.12.2 and zarr-python 3.4.2 read the 88 programs of the check files
+through it with no difference at full size, and GDAL a window of a blurred 1.4 gigapixel slide.
+Smaller levels are previews. One case differs: when the first step is `resize` on a photo, the view
+averages and `pixels()` uses the filter of the photo pipeline.
 
 ## The website
 
@@ -1326,7 +1348,8 @@ A box is ticked when the "Done when" checks of that milestone pass on the branch
 - [x] M4: any size, live. In Node.js without a worker, a fling decodes 12% to 13% of the requested
   tiles, because decoding blocks the timer. In Chrome with the worker it is 3%.
 - [ ] M5: one website app
-- [ ] M6: values, stacks and figures. Two parts are done: `runMany` over 212 files gave one table
-  with the same 18,819 areas as SciPy and listed the 2 bad files, and 51 model inputs equal NumPy
-  exactly.
+- [ ] M6: values, stacks and figures. Items 1, 2 and 6 work: tifffile, zarr-python and ome-types read
+  the OME files of CZI, ND2, LSM and OME-TIFF stacks with equal values, and GDAL reads programs through
+  the store. OME-TIFF has no smaller levels. `runMany` over 212 files gave one table with the same
+  18,819 areas as SciPy and listed the 2 bad files, and 51 model inputs equal NumPy exactly.
 - [ ] M7: proof and promises

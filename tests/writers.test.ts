@@ -329,6 +329,17 @@ describe('writers that keep values', () => {
     expect(changes[0]?.message).toContain('pixel size of 0.333333 x 0.333333 nm')
   })
 
+  it('states planes that go down as going up in OME-Zarr, and says so', async () => {
+    const down = { ...image, axes: [{ name: 'z', length: 3, start: 5, step: -0.5, unit: 'µm' }] }
+    const map = mapEntries()
+    const writer = await createEntryWriter('ome-zarr', map, down as WrittenImage, {
+      runtime: nodeRuntime,
+    })
+    expect(writer.changes.map(({ message }) => message)).toEqual([
+      expect.stringContaining('The planes along z go down.'),
+    ])
+  })
+
   it('writes two markers of missing samples as one', async () => {
     const small = { ...image, width: 3, height: 1, type: 'float32', missing: [-1, -2] } as const
     const sink = new Uint8ArraySink()

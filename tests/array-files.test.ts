@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { OpenChoiceError } from '../src/blocks/choice.ts'
 import { openImage, run } from '../src/blocks/node.ts'
 import { ChoiceError, convert } from '../src/convert/node.ts'
+import { axesOf, planesOf } from '../src/inspect/planes.ts'
+import { normalizeScientificDatasetDescriptor } from '../src/scientific/dataset.ts'
+import { indexAxis } from '../src/scientific/readers/microscopy-shared.ts'
 import { answerOf, pixelsOf } from './helpers/engine-job.ts'
 import { readNpy } from './support/programs/read-values.ts'
 
@@ -129,4 +132,21 @@ describe('an array without axis names', () => {
       convert(`${folder}colors.npy`, { format: 'png', at: { axis2: 'all' } }),
     ).rejects.toThrow('set "kind" to "color"')
   })
+})
+
+it('does not suggest steps of time as the height of a picture', () => {
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: [indexAxis('time', 9000), indexAxis('a', 70), indexAxis('b', 90)],
+    sampleType: 'float32',
+    components: [{ id: 'value', kind: 'scalar' }],
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'any-axis-pair' },
+      seriesReads: { kind: 'any-axis' },
+    },
+  })
+  const [best] = planesOf(descriptor, axesOf(descriptor), 0, false)
+  expect(best).toMatchObject({ axes: ['axis-2', 'axis-1'], size: [90, 70] })
 })

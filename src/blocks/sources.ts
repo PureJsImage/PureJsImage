@@ -290,7 +290,7 @@ export class SourceSet implements Sources {
       const source = await this.another(opening, {}, inside)
       this.#sessions.add(session)
       const { image, planes } = source.step(1)
-      const pixels = `${image.key} ${planes?.axis ?? ''}`
+      const pixels = `${image.key} ${planes?.axes.join() ?? ''}`
       const known = this.#byPixels.get(pixels)
       if (known) await source.close()
       else this.#byPixels.set(pixels, source)
@@ -306,7 +306,8 @@ export class SourceSet implements Sources {
         return this.#openOne(key, { opening, ...(inside ? { inside } : {}) })
       }
       if (inside) {
-        this.#opened.set(key, { error: failureAt(openContext(inside), error) })
+        const cause = choice instanceof OpenChoiceError ? choice : error
+        this.#opened.set(key, { error: failureAt(openContext(inside), cause) })
         return
       }
       if (choice instanceof OpenChoiceError) throw choice

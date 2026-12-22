@@ -182,14 +182,6 @@ function publicKey(descriptor: Descriptor, id: string) {
   return axisKey(axis, index)
 }
 
-export function channelUnit(descriptor: Descriptor, request: NormalizedScientificPlaneReadRequest) {
-  if (descriptor.components.length !== 1) return
-  for (const { axisId, index } of request.fixedIndices) {
-    const axis = descriptor.axes.find((a) => a.id === axisId)
-    if (axis?.kind === 'channel' && axis.entries?.[index]?.unit) return axis.entries[index]?.unit
-  }
-}
-
 export function selectedIndex(
   descriptor: Descriptor,
   id: string,
