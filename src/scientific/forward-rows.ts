@@ -47,7 +47,8 @@ async function close({ blocks }: Decode<Block>) {
 /**
  * Reads complete rows from a decoder that can only move down. A read below the last one continues
  * where it stopped. The dataset keeps one decoder and its small working memory between two reads.
- * It is given up at the last row, by a read further up, by an error and by a cancelled read.
+ * It is given up at the last row, by a read further up, by an error and by a cancelled read. With
+ * `alone`, tiles of that many rows can be decoded alone, and a read that skips one starts there.
  */
 export class ForwardRows<T extends Block> {
   #kept: Decode<T> | undefined
@@ -61,12 +62,14 @@ export class ForwardRows<T extends Block> {
     { y, height, signal }: Readonly<Pick<CropOptions, 'y' | 'height'> & AbortOptions>,
     planeHeight: number,
     start: (y: number, signal: AbortSignal) => AsyncIterable<T>,
+    alone = Number.POSITIVE_INFINITY,
   ): AsyncGenerator<T> {
     const bottom = y + height
     // A second read at the same time finds nothing here and starts its own decoder.
     let decode = this.#kept
     this.#kept = undefined
-    if (decode && (decode.key !== key || decode.row > y)) {
+    const skips = decode && Math.floor(y / alone) > Math.ceil(decode.row / alone)
+    if (decode && (decode.key !== key || decode.row > y || skips)) {
       await close(decode)
       decode = undefined
     }

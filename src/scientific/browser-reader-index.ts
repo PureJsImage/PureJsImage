@@ -1,8 +1,8 @@
 import { invalidInput, unsupportedFormat } from '../errors.ts'
 import { xmlRootPrefix } from '../xml-prefix.ts'
 import { importReader, readerIndex, readerSignatures } from './browser-reader-index.generated.ts'
+import { scientificResourceHints } from './names.ts'
 import type { ScientificReader } from './reader.ts'
-import { scientificResourceHints } from './readers/shared.ts'
 
 /** What a reader is found by. The catalog adds the text that people read. */
 export interface ReaderIndexEntry {

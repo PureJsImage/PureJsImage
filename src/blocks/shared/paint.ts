@@ -26,7 +26,8 @@ const colorOf = (text: string) => {
 }
 
 /** One value for each pixel, with an opacity next to it. */
-const hasOpacity = (step: Step) => step.components.length === 2 && colors(step).length === 1
+const hasOpacity = (step: Step) =>
+  step.image.kind === 'values' && step.components.length === 2 && colors(step).length === 1
 
 /** Colors keep their channels. Values and masks are gray, and each numbered object has a color. */
 export const shownChannels = (step: Step, { palette, background = '#000000' }: Look = {}) => {
@@ -36,6 +37,9 @@ export const shownChannels = (step: Step, { palette, background = '#000000' }: L
   const [red, green, blue] = colorOf(background)
   return kind === 'labels' || palette || red !== green || red !== blue ? 3 : 1
 }
+
+/** Drawn in gray between a black and a white value. */
+export const isGray = ({ image: { kind } }: Step) => kind === 'values' || kind === 'mask'
 
 /** A bright color for each number. Zero is the background. */
 function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array) {

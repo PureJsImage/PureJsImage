@@ -11,15 +11,14 @@ import {
   loadScientificBrowserReader,
   type ReaderIndexEntry,
 } from '../scientific/browser-reader-index.ts'
-import {
-  type ScientificDocument,
-  type ScientificOpenContext,
-  type ScientificReaderDescriptor,
-  ScientificReaderRegistry,
+import type {
+  ScientificDocument,
+  ScientificOpenContext,
+  ScientificReaderDescriptor,
 } from '../scientific/reader.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import type { TiffDirectory } from '../tiff/types.ts'
-import { geoCandidates } from './geo.generated.ts'
+import { geoExtensions } from './geo-extensions.generated.ts'
 import { imageCodec } from './image-codec.ts'
 import type { Inspection, InspectionLimits } from './types.ts'
 
@@ -144,6 +143,7 @@ async function selectReader(
     }),
   )
   throwIfAborted(context.signal)
+  const { ScientificReaderRegistry } = await import('../scientific/reader.ts')
   const registry = new ScientificReaderRegistry(readers)
   const { reader } = await registry.detect(context)
   return { reader, registry }
@@ -180,10 +180,13 @@ async function openGeo(
 const isClassicNetCdf = (header: Uint8Array) =>
   new TextDecoder().decode(header.subarray(0, 3)) === 'CDF'
 
+const geoReaders = async () => (await import('./geo.generated.ts')).geoCandidates
+
 async function geoByHint(context: ScientificOpenContext, state: Discovery, extension: string) {
+  if (!geoExtensions.includes(` ${extension} `)) return
   // The default scientific TIFF, ENVI and NetCDF-4 paths already inspect these
   // containers. An extension does not establish georeferencing.
-  const choices = geoCandidates.filter(
+  const choices = (await geoReaders()).filter(
     (item) =>
       item.extensions.includes(extension) &&
       !/\/(?:geotiff|world-file|geozarr|envi|netcdf4?)$/u.test(item.id),
@@ -407,7 +410,7 @@ export async function discover(
     return image(context, header, state, codec)
   }
   if (readerId?.startsWith('purejsimage/geo/')) {
-    const entry = geoCandidates.find((item) => item.id === readerId)
+    const entry = (await geoReaders()).find((item) => item.id === readerId)
     if (!entry) throw unsupportedFormat('Unknown geo reader')
     state.candidates = [readerId]
     return openGeo(await entry.load(), context, state)
@@ -441,7 +444,7 @@ export async function discover(
     },
   )
   if (!selected) {
-    const entry = geoCandidates.find((item) => item.id === 'purejsimage/geo/netcdf')
+    const entry = (await geoReaders()).find((item) => item.id === 'purejsimage/geo/netcdf')
     if (!entry) throw unsupportedFormat('Classic NetCDF has no reader')
     state.candidates.push(entry.id)
     return openGeo(await entry.load(), context, state)
@@ -460,7 +463,7 @@ export async function discover(
         context.signal ? { signal: context.signal } : {},
       )
       if (!member) continue
-      const sidecar = geoCandidates.find((item) => item.id === 'purejsimage/geo/world-file')
+      const sidecar = (await geoReaders()).find((item) => item.id === 'purejsimage/geo/world-file')
       if (sidecar) {
         state.candidates.push(sidecar.id)
         return openGeo(await sidecar.load(), context, state)

@@ -8,6 +8,8 @@ export * from './public.ts'
 const entry = createEntry<ImageInput>(
   async (input, options) => (await import('../inspect/node-input.ts')).localInput(input, options),
   async () => (await import('../node-platform.ts')).nodePlatform,
+  undefined,
+  async (bytes) => (await import('../view/node-disk.ts')).nodeDisk(bytes),
 )
 
 /**

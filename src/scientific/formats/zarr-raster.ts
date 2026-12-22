@@ -6,7 +6,6 @@ import { readZarrPlane, zarrPlaneStorage } from '../../zarr/plane.ts'
 import {
   type NormalizedScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisIndex,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
@@ -15,6 +14,7 @@ import {
   type ScientificStoragePlane,
 } from '../dataset.ts'
 import { storageCounter } from '../plane-storage.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 
 export const createZarrRasterDataset = (
   store: ZarrStore,
