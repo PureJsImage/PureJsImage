@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import { InspectionError, type Session, withInput } from '../inspect/inspect.ts'
-import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
 import type { ImageInput } from '../source.ts'
@@ -25,7 +25,7 @@ import { eachPlane, failureAt, type Step } from './step.ts'
 /** What is needed to open an input again. A chain keeps this and never keeps a file open. */
 export interface Input {
   resolve(options: SelectionOptions): Promise<{ input: ImageInput; options: InspectionOptions }>
-  platform(): Promise<PreviewPlatform>
+  platform(): Promise<FormatPlatform>
 }
 
 /** A file that a caller supplies. One `resolve` stands for one file, however often it is named. */
@@ -183,11 +183,19 @@ export interface Sources {
 /** Pixels of a level that are read only to show where a region lies. */
 const mostOverview = 64_000_000
 
+/** The bytes of a file, and what finds its reader. */
+export const inputOf = ({ file, select }: Opening, platform: Input['platform']) =>
+  Promise.all([
+    file.resolve(planeChoice(select).select),
+    platform().then(({ formats }) => formats.discover()),
+  ])
+
 /** Open the files one inside the other. One that fails is kept as its error. */
 async function withSessions<T>(
   main: Opening,
   files: readonly (readonly [key: string, opening: Opening])[],
   sessions: Map<string, Session | { readonly error: unknown }>,
+  platform: Input['platform'],
   work: () => Promise<T>,
 ): Promise<T> {
   const [first, ...rest] = files
@@ -196,22 +204,23 @@ async function withSessions<T>(
   // Another reader opens the first file again.
   if (file.session && !(sessions.size && file.resolve === main.file.resolve)) {
     sessions.set(key, file.session)
-    return withSessions(main, rest, sessions, work)
+    return withSessions(main, rest, sessions, platform, work)
   }
   let open = false
   try {
-    const input = await file.resolve(planeChoice(select).select)
-    return await withInput(input.input, input.options, (session) => {
+    const [input, discover] = await inputOf({ file, select }, platform)
+    const execute = (session: Session) => {
       open = true
       sessions.set(key, session)
-      return withSessions(main, rest, sessions, work)
-    })
+      return withSessions(main, rest, sessions, platform, work)
+    }
+    return await withInput(input.input, input.options, execute, discover)
   } catch (error) {
     // The first file is the input of every program.
     if (open || !sessions.size) throw error
     throwIfAborted(select.signal)
     sessions.set(key, { error })
-    return withSessions(main, rest, sessions, work)
+    return withSessions(main, rest, sessions, platform, work)
   }
 }
 
@@ -426,7 +435,7 @@ export class SourceSet implements Sources {
 export async function withSources<T>(
   main: Opening,
   requests: readonly Request[],
-  platform: () => Promise<PreviewPlatform>,
+  platform: Input['platform'],
   work: (sources: Sources) => Promise<T>,
 ): Promise<T> {
   const needed = neededBy(main, requests)
@@ -436,7 +445,7 @@ export async function withSources<T>(
     if (!files.has(key)) files.set(key, opening)
   }
   const sessions = new Map<string, Session | { readonly error: unknown }>()
-  return withSessions(main, [...files], sessions, async () => {
+  return withSessions(main, [...files], sessions, platform, async () => {
     const sources = new SourceSet(main, platform, (opening) => {
       const session = sessions.get(sessionKey(opening))
       if (!session || 'error' in session) throw session?.error

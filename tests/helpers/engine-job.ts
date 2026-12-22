@@ -7,8 +7,8 @@ import {
   type Want,
 } from '../../src/blocks/session.ts'
 import type { SourceOptions } from '../../src/blocks/source.ts'
+import { nodeFormats } from '../../src/inspect/node-formats.ts'
 import { localInput } from '../../src/inspect/node-input.ts'
-import { nodePlatform } from '../../src/node-platform.ts'
 import type { ImageInput } from '../../src/node-source.ts'
 
 /** Run one program on the engine and return its answer with the cost of the work. */
@@ -20,7 +20,7 @@ export async function answerOf(
   options: SessionOptions = {},
 ): Promise<Answer & { readonly cost: Cost }> {
   const { answers, cost } = await runTogether(
-    { select, resolve: (given) => localInput(data, given), platform: async () => nodePlatform },
+    { select, resolve: (given) => localInput(data, given), platform: async () => nodeFormats },
     [{ steps: checkProgram(steps), want }],
     options,
   )

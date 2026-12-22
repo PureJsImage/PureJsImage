@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
-import type { ImageCodec } from '../codec.ts'
+import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { walkJpegMarkers } from '../codecs/jpeg-marker-walk.ts'
 import { truncatedInput } from '../errors.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
@@ -172,14 +172,6 @@ async function readParts(
 // These have no place for EXIF, ICC or XMP.
 const plain = ['netpbm', 'qoi', 'hdr']
 
-async function tiffHeld(source: ImageSource, frame: number, signal?: AbortSignal): Promise<Held> {
-  const { openTiffDocument } = await import('../codec-entries/tiff.ts')
-  const document = await openTiffDocument(source, signal ? { signal } : {})
-  const page = document.topLevelDirectories[frame]
-  const has = (tag: number) => page?.getTagInfo?.(tag) !== undefined
-  return { exif: has(34665) || has(34853), icc: has(34675), xmp: has(700), position: has(34853) }
-}
-
 /** What the file says it holds, from its header blocks. */
 export async function heldMetadata(
   codec: ImageCodec,
@@ -193,7 +185,8 @@ export async function heldMetadata(
   const walk = containers[format]
   try {
     if (walk) return await readParts(walk, source, signal)
-    if (format === 'tiff') return await tiffHeld(source, frame, signal)
+    const facts = codec[sourceFacts]?.held
+    if (facts) return await facts(source, frame, signal ? { signal } : {})
     if (!codec.preservedMetadata) return {}
     if (format === 'jp2') {
       const { icc } = await codec.preservedMetadata(source, limits, { icc: true, exif: false })

@@ -1,7 +1,8 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import type { RunInput } from '../blocks/session.ts'
-import { planeChoice } from '../blocks/source.ts'
 import {
+  type Input,
+  inputOf,
   keyOf,
   type Needed,
   neededBy,
@@ -35,16 +36,18 @@ interface Held {
 }
 
 /** Keep a file open until `close`. */
-async function hold({ file, select }: Opening): Promise<Held> {
+async function hold(opening: Opening, platform: Input['platform']): Promise<Held> {
+  const { file } = opening
   // Whoever opened it closes it.
   if (file.session) return { session: file.session, async close() {} }
-  const { input, options } = await file.resolve(planeChoice(select).select)
+  const [{ input, options }, discover] = await inputOf(opening, platform)
   const opened = Promise.withResolvers<Session>()
   const finished = Promise.withResolvers<void>()
-  const closed = withInput(input, options, async (session) => {
+  const execute = async (session: Session) => {
     opened.resolve(session)
     await finished.promise
-  })
+  }
+  const closed = withInput(input, options, execute, discover)
   closed.catch(opened.reject)
   return {
     session: await opened.promise,
@@ -59,11 +62,13 @@ async function hold({ file, select }: Opening): Promise<Held> {
 /** The files that are open, by how they are opened. */
 class Files {
   readonly #main: Opening
+  readonly #platform: Input['platform']
   readonly #held = new Map<string, Promise<Held>>()
   readonly #sessions: Session[] = []
 
-  constructor(main: Opening) {
+  constructor(main: Opening, platform: Input['platform']) {
     this.#main = main
+    this.#platform = platform
   }
   async session(opening: Opening): Promise<Session> {
     const key = sessionKey(opening)
@@ -73,7 +78,7 @@ class Files {
     // Another reader opens the first file again.
     const again = this.#held.size && file.resolve === this.#main.file.resolve
     const { session: _session, ...closed } = file
-    const held = hold(again ? { file: closed, select } : opening)
+    const held = hold(again ? { file: closed, select } : opening, this.#platform)
     this.#held.set(key, held)
     try {
       const { session } = await held
@@ -150,7 +155,7 @@ export class OpenFile {
     const { resolve, session, select } = input
     const file = { resolve, ...(session ? { session } : {}) }
     const main: Opening = { file, select: { ...select, signal } }
-    const files = new Files(main)
+    const files = new Files(main, input.platform)
     try {
       await files.session(main)
       const sources = new SourceSet(main, input.platform, (opening) => files.session(opening))

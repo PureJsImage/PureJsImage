@@ -11,8 +11,8 @@ import {
 import type { SourceOptions } from '../../src/blocks/source.ts'
 import type { FileInput, Inputs, Opening } from '../../src/blocks/sources.ts'
 import { Table } from '../../src/blocks/table.ts'
+import { nodeFormats } from '../../src/inspect/node-formats.ts'
 import { localInput } from '../../src/inspect/node-input.ts'
-import { nodePlatform } from '../../src/node-platform.ts'
 import type { ImageInput } from '../../src/node-source.ts'
 
 const root = join(import.meta.dirname, '../..')
@@ -44,7 +44,7 @@ async function answer({ data, open = {}, inputs, steps, options = {} }: Job, wan
     {
       select: open,
       resolve: (given) => localInput(data, given),
-      platform: async () => nodePlatform,
+      platform: async () => nodeFormats,
     },
     [{ steps: checkProgram(steps), want, ...(inputs ? { inputs } : {}) }],
     options,

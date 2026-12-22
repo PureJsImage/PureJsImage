@@ -1,4 +1,5 @@
 import type { ImageCodec } from '../codec.ts'
+import type { Formats } from './formats.ts'
 
 /** Load one built-in codec. HEIF is never loaded here, because it needs an explicit choice. */
 export async function imageCodec(format: string): Promise<ImageCodec | undefined> {
@@ -34,4 +35,10 @@ export async function imageCodec(format: string): Promise<ImageCodec | undefined
     default:
       return undefined
   }
+}
+
+/** Every built-in codec and reader. */
+export const allFormats: Formats = {
+  codec: imageCodec,
+  discover: async () => (await import('./discover.ts')).discover,
 }

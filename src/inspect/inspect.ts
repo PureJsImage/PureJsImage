@@ -8,9 +8,11 @@ import {
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import { describeImage, nextStep, unitField } from './describe.ts'
-import { type Discovery, discover, failure, type Opened } from './discover.ts'
+import { describeImage, nextStep } from './describe.ts'
+import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
+import { failure } from './failure.ts'
+import type { Discover } from './formats.ts'
 import { imageConstraint, inspectionLimits } from './limits.ts'
 import {
   companionSet,
@@ -71,33 +73,6 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
   }
 }
 
-async function incompleteEnvi(context: ScientificOpenContext): Promise<InspectedDataset> {
-  const { readEnviHeader, enviSampleType } = await import('../scientific/formats/envi.ts')
-  const header = await readEnviHeader(context.primary.source, 4_194_304)
-  const { samples, lines, bands, wavelength, wavelengthUnit } = header
-  return {
-    index: 0,
-    width: samples,
-    height: lines,
-    channels: bands,
-    sampleType: enviSampleType(header.dataType),
-    axes: [
-      { id: 'x', kind: 'space', length: samples, coordinates: { type: 'index' } },
-      { id: 'y', kind: 'space', length: lines, coordinates: { type: 'index' } },
-      {
-        id: 'channel',
-        kind: wavelength ? 'spectral' : 'channel',
-        length: bands,
-        ...unitField(wavelengthUnit),
-        coordinates: wavelength
-          ? { type: 'lookup', first: wavelength[0] ?? 0, last: wavelength.at(-1) ?? 0 }
-          : { type: 'index' },
-      },
-    ],
-    operations: [],
-  }
-}
-
 export interface Session {
   opened: Opened
   inspection: Inspection
@@ -110,6 +85,7 @@ async function prepare(
   input: ImageInput,
   raw: ImageSource,
   options: InspectionOptions,
+  discover: Discover,
 ): Promise<Session> {
   const limits = inspectionLimits(options.limits)
   const { signal, dataset, reader } = options
@@ -259,13 +235,13 @@ async function prepare(
       if (
         context &&
         enviHeader &&
+        state.headerOnly &&
         (issue.code === 'MISSING_COMPANION' || issue.code === 'MULTIPLE_COMPANIONS')
       ) {
         try {
-          partial = await incompleteEnvi(context)
-          state.selected = (
-            await import('../scientific/readers/envi-descriptor.ts')
-          ).enviReaderDescriptor
+          const known = await state.headerOnly(context)
+          partial = known.dataset
+          state.selected = known.reader
         } catch (problem) {
           throwIfAborted(signal)
           issue = failure(problem, state)
@@ -305,10 +281,10 @@ async function prepare(
 // Arrays whose samples are in other files than their JSON metadata.
 const storeReader = /^purejsimage\/(?:n5|neuroglancer|zspy|(?:geo\/geo|ome-|astro-)?zarr)$/u
 
-export async function acquire(input: ImageInput, options: InspectionOptions) {
+export async function acquire(input: ImageInput, options: InspectionOptions, discover: Discover) {
   throwIfAborted(options.signal)
   const raw = await sourceFor(input, options.signal)
-  const session = await withSourceSession(raw, () => prepare(input, raw, options))
+  const session = await withSourceSession(raw, () => prepare(input, raw, options, discover))
   return { ...session, raw }
 }
 
@@ -316,11 +292,12 @@ export async function withInput<T>(
   input: ImageInput,
   options: InspectionOptions,
   execute: (session: Session) => Promise<T>,
+  discover: Discover,
 ): Promise<T> {
   throwIfAborted(options.signal)
   const raw = await sourceFor(input, options.signal)
   return withSourceSession(raw, async () => {
-    const session = await prepare(input, raw, options)
+    const session = await prepare(input, raw, options, discover)
     try {
       session.meter.beginExecution()
       const value = await execute(session)
@@ -336,10 +313,11 @@ export async function withInput<T>(
 /** Inspect headers and dataset descriptions. This does not verify every pixel. */
 export async function inspect(
   input: ImageInput,
-  options: InspectionOptions = {},
+  options: InspectionOptions,
+  discover: Discover,
 ): Promise<Inspection> {
   try {
-    return await withInput(input, options, async (session) => session.inspection)
+    return await withInput(input, options, async (session) => session.inspection, discover)
   } catch (error) {
     if (error instanceof InspectionError) return error.inspection
     throw error

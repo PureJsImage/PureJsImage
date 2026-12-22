@@ -1,5 +1,12 @@
 import type { Markers } from '../blocks/shared/window.ts'
-import { type Context, type Layout, ownImage, type Step, withoutObjects } from '../blocks/step.ts'
+import {
+  type Context,
+  type Layout,
+  movedAxis,
+  ownImage,
+  type Step,
+  withoutObjects,
+} from '../blocks/step.ts'
 import { blankTile } from '../engine/tile.ts'
 import type { Area, EngineImage, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
@@ -264,10 +271,11 @@ export const twice = (
 
 /** Positions of pixels that are `factor` pixels wide. A list of values keeps the middle ones. */
 function widerAxis(
-  { entries: _entries, coordinates: from, ...axis }: ScientificAxisDescriptor,
+  axis: ScientificAxisDescriptor,
   length: number,
   factor: number,
 ): ScientificAxisDescriptor {
+  const { coordinates: from } = axis
   const middle = <T>(values: readonly T[]) =>
     values.filter(
       (_, i) => i % factor === factor >> 1 || (i === values.length - 1 && i % factor < factor >> 1),
@@ -283,7 +291,7 @@ function widerAxis(
       step: step * factor,
     }
   }
-  return { ...axis, length, coordinates }
+  return movedAxis(axis, length, coordinates)
 }
 
 /** Where the pixels of a copy lie when each of them covers `factor` pixels a side. */

@@ -1,12 +1,12 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { Chain } from '../blocks/chain.ts'
-import type { ImageCodec } from '../codec.ts'
+import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
 import { ftypProbeLength, recognizeInputFormat } from '../input-format.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
-import { imageCodec } from '../inspect/image-codec.ts'
+import type { FormatPlatform, Formats } from '../inspect/formats.ts'
 import type { InspectionError, Session } from '../inspect/inspect.ts'
 import { imageLimits, inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
@@ -23,7 +23,6 @@ import {
 import type { EntrySink } from '../writers/entries.ts'
 import { ChoiceError } from './choice-error.ts'
 import type { DataRequest } from './data.ts'
-import type { ConvertPlatform } from './encode.ts'
 import { isGray } from './metadata.ts'
 import type { PhotoFile, PhotoJob } from './photo.ts'
 import { type ConvertRecipe, checkRecipe, needsValues } from './recipe.ts'
@@ -37,7 +36,7 @@ import type {
 
 /** What differs between the browser and Node.js. */
 export interface ConvertHost<Source> {
-  platform(): Promise<ConvertPlatform>
+  platform(): Promise<FormatPlatform>
   /** Open the bytes only. Nothing when the input is not one file, such as a Zarr folder. */
   file(input: Source, options: AbortOptions): Promise<RawFile | undefined>
   /** Resolve the input for `inspect`, with the files next to it. */
@@ -128,10 +127,8 @@ async function pictureMetadata(
   limits: PhotoFile['limits'],
   signal: AbortOptions,
 ): Promise<PhotoMetadata> {
-  if (codec.format === 'jpegxl') {
-    const { jpegXlMetadata } = await import('../inspect/jpegxl.ts')
-    return jpegXlMetadata(source, { limits: imageLimits(limits, 'jpegxl'), ...signal })
-  }
+  const facts = codec[sourceFacts]?.picture
+  if (facts) return facts(source, imageLimits(limits, codec.format), signal)
   return codec.metadata(source, imageLimits(limits, codec.format), signal)
 }
 
@@ -142,6 +139,7 @@ async function pictureMetadata(
 async function quickPhoto(
   file: RawFile,
   options: ConvertOptions,
+  formats: Formats,
   signal: AbortOptions,
 ): Promise<PhotoFile | undefined> {
   const { source } = file
@@ -166,7 +164,7 @@ async function quickPhoto(
     const { probeFlir } = await import('../scientific/formats/flir-fff.ts')
     if ((await probeFlir({ primary: { id: 'primary', source }, ...signal })).confidence) return
   }
-  const codec = supplied ?? (format ? await imageCodec(format) : undefined)
+  const codec = supplied ?? (format ? await formats.codec(format) : undefined)
   if (!codec) return
   validateInputSize(source.size, imageLimits(limits, codec.format))
   const metadata = await pictureMetadata(codec, source, limits, signal)
@@ -186,6 +184,7 @@ const mapReaders = ['purejsimage/tiff', 'purejsimage/jp2', 'purejsimage/geo/worl
 async function storedPicture(
   session: Session,
   source: ImageSource,
+  formats: Formats,
   signal: AbortOptions,
 ): Promise<{ readonly whole: boolean; readonly file?: PhotoFile } | undefined> {
   const { opened, inspection } = session
@@ -197,7 +196,7 @@ async function storedPicture(
   const header = await source.read(0, Math.min(headerBytes, source.size), signal)
   const format = recognizeInputFormat(header)?.registeredFormat
   if (format !== 'tiff' && format !== 'jp2') return
-  const codec = await imageCodec(format)
+  const codec = await formats.codec(format)
   if (!codec?.createDecoder) return
   const { limits } = inspection
   const codecLimits = imageLimits(limits, format)
@@ -297,6 +296,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
   ): Promise<T> {
     const { signal, reader } = options
     const abort = signal ? { signal } : {}
+    const { formats } = await host.platform()
     const remote = input instanceof URL ? await host.resolve(input, options) : undefined
     if (!values && reader === undefined) {
       const file = remote
@@ -306,16 +306,19 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         const source = bindImageSourceSignal(file.source, signal)
         const settings = codecs ? { ...options, codecs } : options
         const found = await withSourceSession(source, async () => {
-          const photo = await quickPhoto({ ...file, source }, settings, abort)
+          const photo = await quickPhoto({ ...file, source }, settings, formats, abort)
           return photo && { result: await use({ photo, stored: true }) }
         })
         if (found) return found.result
       }
     }
     const { input: source, options: settings } = remote ?? (await host.resolve(input, options))
-    const { withInput, InspectionError } = await import('../inspect/inspect.ts')
+    const [{ withInput, InspectionError }, discover] = await Promise.all([
+      import('../inspect/inspect.ts'),
+      formats.discover(),
+    ])
     try {
-      return await withInput(source, settings, async (session) => {
+      const execute = async (session: Session) => {
         const { opened, inspection } = session
         if (opened.kind === 'image') {
           const stored = !holdsValues(opened.metadata)
@@ -325,14 +328,15 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         const { sourceFor } = await import('../inspect/source.ts')
         const raw = bindImageSourceSignal(await sourceFor(source, signal), signal)
         return withSourceSession(raw, async () => {
-          const found = await storedPicture(session, raw, abort)
+          const found = await storedPicture(session, raw, formats, abort)
           return use({
             session,
             stored: found !== undefined,
             ...(found?.file ? { photo: found.file } : {}),
           })
         })
-      })
+      }
+      return await withInput(source, settings, execute, discover)
     } catch (error) {
       throw error instanceof InspectionError ? await readableError(error) : error
     }

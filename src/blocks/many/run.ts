@@ -280,6 +280,7 @@ export async function runMany<Source>(
     made.push({ ...place, rowCount, exact, report, table, program: saved })
   }
 
+  const discover = await (await platform()).formats.discover()
   for (const item of files) {
     const { file } = item
     const fail = (error: unknown, position?: number) => {
@@ -290,7 +291,7 @@ export async function runMany<Source>(
     throwIfAborted(signal)
     try {
       const source = await item.resolve(plane)
-      await withInput(source.input, source.options, async (session) => {
+      const execute = async (session: Session) => {
         if (each === undefined) return measure(session, item)
         const { length, open } = await axisOf(session, select, each)
         for (let position = 0; position < length; position++)
@@ -301,7 +302,8 @@ export async function runMany<Source>(
             if (error instanceof InspectionError || error instanceof OpenChoiceError) throw error
             fail(error, position)
           }
-      })
+      }
+      await withInput(source.input, source.options, execute, discover)
     } catch (error) {
       if (item.other && error instanceof InspectionError) {
         skipped.push({ file, reason: 'no-image' })

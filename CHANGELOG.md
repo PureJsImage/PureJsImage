@@ -45,6 +45,10 @@ All notable changes to PureJsImage are documented in this file.
 - Import the library in a page without a build step or an import map:
   `import { convert } from 'https://cdn.jsdelivr.net/npm/purejsimage'`. The same
   works with `https://unpkg.com/purejsimage`. Other parts load when you use them.
+- Build an app that is one file with `createTools` from `purejsimage/tools`. Pass the codecs and
+  readers that the app needs. It returns `openImage`, `run` and `convert` for these formats, and
+  loads no code later. A page for GSF maps with PNG output is 297 KB gzipped. See the
+  [browser guide](docs/browser-support.md#build-a-page-that-is-one-file).
 - Read `node_modules/purejsimage/AGENTS.md` for a short guide to the installed version. The
   package also has `docs/index.md` with one line per block, option and format, and guides to
   [inspecting](docs/inspect.md), [converting](docs/convert.md) and [measuring](docs/blocks.md).
@@ -121,6 +125,8 @@ All notable changes to PureJsImage are documented in this file.
   output folders and scans. On macOS, `/tmp` is a link. Companion files that are links are still
   refused, and the message says so. A path that does not exist gives "There is no file at ...".
 - Opening an existing `FileSource` no longer copies each block that it reads.
+- Read NDPI slides and tiled TIFF files with fewer small reads, which are slow in a browser and
+  over HTTP. A pass over a level of an NDPI slide of 127 MB took 80,101 reads and now takes 4,839.
 - Draw DM3 and DM4 color pictures of data type 23. They came out fully transparent, because
   an unused byte was read as alpha. They now have three components.
 - Draw NetCDF and GRIB maps north up in `preview`, `purejsimage/blocks` and the website viewers

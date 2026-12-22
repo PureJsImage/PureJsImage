@@ -2,9 +2,9 @@ import { extname } from 'node:path'
 import { commandArguments, onceEach } from '../../cli/arguments.ts'
 import { invalidInput } from '../../errors.ts'
 import { commandInput, selectionOptions } from '../../inspect/cli.ts'
+import { nodeFormats } from '../../inspect/node-formats.ts'
 import { fileInfo, localInput } from '../../inspect/node-input.ts'
 import { writeNewFiles } from '../../inspect/output.ts'
-import { nodePlatform } from '../../node-platform.ts'
 import { checkProgram } from '../check.ts'
 import { runTogether, type Want } from '../session.ts'
 import type { FileInput } from '../sources.ts'
@@ -49,7 +49,7 @@ export async function compareCommand(args: string[], signal: AbortSignal) {
   const inputs = new Map([['before', input(before)]])
   const wants: Want[] = [{ kind: 'table' }, ...(output ? [{ kind: 'file' } as const] : [])]
   const { answers } = await runTogether(
-    { ...input(after), select, platform: async () => nodePlatform },
+    { ...input(after), select, platform: async () => nodeFormats },
     wants.map((want) => ({ steps, inputs, want })),
     { signal },
   )

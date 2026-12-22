@@ -98,6 +98,7 @@
       "purejsimage/convert": ["./src/convert/node.ts"],
       "purejsimage/blocks": ["./src/blocks/index.ts"],
       "purejsimage/blocks/node": ["./src/blocks/node.ts"],
+      "purejsimage/tools": ["./src/tools.ts"],
       "purejsimage/scientific/browser": ["./src/scientific/browser.ts"],
       "purejsimage/scientific/node": ["./src/scientific/node.ts"],
       "purejsimage/scientific/readers/all": ["./src/scientific/readers/all.ts"],
