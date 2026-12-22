@@ -34,7 +34,12 @@ import { Table } from './table.ts'
 /** Exact samples, with the facts that give them a meaning. */
 export interface PixelsResult extends Pixels, ResultFacts {}
 /** The numbers that a model takes. `shape` has the length of each axis. */
-export interface ModelInput extends ModelNumbers, ResultFacts {}
+export interface ModelInput<Type extends ModelOptions['type'] = ModelOptions['type']>
+  extends ModelNumbers,
+    ResultFacts {
+  readonly type: Type
+  readonly data: { readonly float32: Float32Array; readonly uint8: Uint8Array }[Type]
+}
 
 export interface LookResult extends FileResult {
   readonly mimeType: 'image/png'
@@ -61,7 +66,9 @@ export interface Chain extends BlockMethods<Chain> {
   file(options?: OutputOptions & ResultOptions): Promise<FileResult>
   file(options: OutputOptions & SinkOptions): Promise<FileFacts>
   /** With a `type`, the samples in the type, order and scale that a model takes. */
-  pixels(options: ModelOptions & ResultOptions): Promise<ModelInput>
+  pixels<Type extends ModelOptions['type']>(
+    options: ModelOptions & ResultOptions & { readonly type: Type },
+  ): Promise<ModelInput<Type>>
   /** The exact samples of the last step in one typed array. */
   pixels(options?: ResultOptions): Promise<PixelsResult>
   /** One PNG with a small picture of every step, or one step at full size. */
@@ -231,7 +238,9 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     return { steps, want: { kind: 'table' } }
   }
 
-  pixels(options: ModelOptions & ResultOptions): Promise<ModelInput>
+  pixels<Type extends ModelOptions['type']>(
+    options: ModelOptions & ResultOptions & { readonly type: Type },
+  ): Promise<ModelInput<Type>>
   pixels(options?: ResultOptions): Promise<PixelsResult>
   async pixels(
     options: Partial<ModelOptions> & ResultOptions = {},

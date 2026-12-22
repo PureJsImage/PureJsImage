@@ -346,7 +346,9 @@ describe('pixels for a model', () => {
       image.pixels({ type: 'float32', ...scaled }),
     ])
     expect(planes).toMatchObject({ shape: [3, 3, 2], layout: 'chw', type: 'float32', missing: 0 })
-    expect([...planes.data]).toEqual(chw)
+    // The type of the array follows `type`, so a model takes it without a check.
+    const typed: Float32Array = planes.data
+    expect([...typed]).toEqual(chw)
     expect(planes.report).toContain('/ std, from -2.1179 to 2.64.')
     expect([batch.shape, [...batch.data]]).toEqual([[1, 3, 3, 2], chw])
     const turned = samples.map((_, i) => chw[6 * (i % 3) + Math.floor(i / 3)])

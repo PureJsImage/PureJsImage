@@ -106,14 +106,14 @@ function reportOf(
   })
   const [first] = warnings
   const empty = parts.filter((part) => !part.rowCount).length
-  const what = each === undefined ? 'files' : 'positions'
+  const what = each === undefined ? 'file' : 'position'
   return [
     `${count(files)} file${files === 1 ? '' : 's'}${each === undefined ? '' : `, each position of ${each}`}: ${count(parts.length)} read, ${count(failed.length)} failed. ${count(rowCount)} rows.`,
-    ...(empty ? [`${count(empty)} ${what} gave no rows.`] : []),
+    ...(empty ? [`${count(empty)} ${what}${empty === 1 ? '' : 's'} gave no rows.`] : []),
     ...failureLines(failed, each),
     ...(first
       ? [
-          `CHECK ${count(warnings.length)} of ${count(parts.length)} ${what} have a warning. The first, for ${first.place}: ${first.text}`,
+          `CHECK ${count(warnings.length)} of ${count(parts.length)} ${what}s have a warning. The first, for ${first.place}: ${first.text}`,
         ]
       : []),
   ].join('\n')

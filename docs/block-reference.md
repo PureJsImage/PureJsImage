@@ -53,7 +53,7 @@ also `NaN` when the samples are too large to add up. JSON has no `NaN`, so
 | Red, green and blue | Gray is used, with the Rec. 709 weights of `grayscale()`. Alpha is left out. |
 | Several other values, such as elevation and uncertainty | The step fails and lists the values to choose from. |
 
-The choice changes the result. In the galaxy photo of the guide, gray gives 8 spots, red (0) gives 4,
+The choice changes the result. In the galaxy photo of the guide, gray gives 7 spots, red (0) gives 4,
 green (1) gives 8 and blue (2) gives 20. The report says when gray was used. Set `component`, or add
 `gray()` first, to make the choice visible in the saved program too.
 
@@ -62,6 +62,62 @@ green (1) gives 8 and blue (2) gives 20. The report says when gray was used. Set
 Some maps store their southern row first. `file()` and `look()` draw them with north at the top.
 `region`, object positions and `pixels()` still count rows in the order of the file, so row 0 is at
 the bottom of the picture. The caption in `look()` says so.
+
+## Many files, or one axis
+
+`runMany(files, program, options)` runs a chain or a saved program on each file and joins the rows.
+Files are read one after another, so memory does not grow with their number. Only the rows stay.
+
+```js
+import { openImage, runMany } from 'purejsimage'
+
+const mean = openImage('raman.wdf').statistics()
+const spectrum = await runMany('raman.wdf', mean, { each: 'shift' })
+console.log(spectrum.rowCount) // 4
+console.log(spectrum.report)
+```
+
+- `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. For a name of your own,
+  use `{ name: 'left', input: file }`.
+- A folder is read with its subfolders. Its files are sorted by name.
+- `each` runs once for every position on an axis, such as `z`, `time` or `frame`. The table has
+  a column with that name.
+- `failed` lists each file or position without a result, with `file`, `code` and `message`. A file
+  with a different unit in a column is listed there as well.
+- `results` has the `program`, `report` and `rowCount` of each file. An automatic threshold is found
+  in each file again, and that `program` holds the number.
+- `toCSV()`, `toJSON()`, `rows()` and `column(name)` read the table.
+- An unknown block or parameter stops the run before the first file.
+
+## Numbers for a model
+
+`pixels` with a `type` gives the input of a neural network:
+
+```js
+import { openImage } from 'purejsimage'
+
+const input = await openImage('galaxy.jpg')
+  .resize({ width: 224, height: 224, fit: 'cover' })
+  .pixels({
+    type: 'float32',
+    layout: 'nchw',
+    scale: 1 / 255,
+    mean: [0.485, 0.456, 0.406],
+    std: [0.229, 0.224, 0.225],
+  })
+console.log(input.shape.join(' x ')) // 1 x 3 x 224 x 224
+```
+
+| Option | Meaning |
+| --- | --- |
+| `type` | `float32` or `uint8`. Whole numbers are rounded, and cut off at 0 and 255. |
+| `layout` | `hwc` (the default), `chw`, `nhwc` or `nchw`. `n` is a first axis of length 1. |
+| `scale`, `mean`, `std` | Each number is `(sample * scale - mean) / std`. `mean` and `std` take one number, or one for each component. |
+| `missing` | The number for a missing sample. Without it, `float32` holds `NaN` and `uint8` holds 0. |
+| `background` | The color behind transparent pixels. White by default. Alpha is left out. |
+
+`data` is the typed array and `shape` its size. `changes` says when values were cut off or missing.
+Without `type`, `pixels()` gives the samples as they are stored.
 
 ## Write your own block
 

@@ -312,6 +312,8 @@ export interface Chain {
   file(options?: OutputOptions & ResultOptions): Promise<FileResult>
   file(options: OutputOptions & SinkOptions): Promise<ResultFacts>
   pixels(options?: ResultOptions): Promise<PixelsResult>
+  /** Numbers for a model: `(sample * scale - mean) / std`. */
+  pixels(options: ModelOptions & ResultOptions): Promise<ModelInput> // data has the type asked for
   look(options?: LookOptions): Promise<LookResult>
   /** The named outputs of the program, or the ones given here, all from one read. */
   results(outputs?: Outputs): Promise<Readonly<Record<string, FileResult>>>
@@ -500,6 +502,7 @@ header twice.
 | `UNITS_DROPPED`, `POSITION_DROPPED` | Pixel size, map position or no-data value was left out |
 | `METADATA_DROPPED`, `METADATA_NOT_CHECKED` | EXIF, ICC and XMP. "Not checked" is used until every codec can say what it holds |
 | `LEVEL_USED`, `QUALITY_CHOSEN`, `TURNED` | What `convert` decided |
+| `VALUES_SCALED`, `VALUES_CLIPPED`, `MISSING_SAMPLES` | Only from `pixels` with a `type`: numbers were scaled, cut off at 0 or 255, or filled where no sample exists |
 | `BLANK_OUTPUT` | Every pixel has one value, or all are transparent |
 
 ### When a file needs a choice
@@ -565,6 +568,9 @@ purejsimage blocks split
 
 `run --plan` is a published command for measurement jobs. It keeps working. `run` with a program
 file as its first argument is the new form.
+
+`purejsimage --help` has one line for each command, and `purejsimage COMMAND --help` its flags. A
+wrong flag is named with the nearest one.
 
 Exit code 0 is success, 1 is failure, 2 means a choice is needed (with `suggested` on standard
 output) and 3 means that an [`expect`](#checking-a-result) step failed.
@@ -1209,9 +1215,9 @@ Release 0.32.
 | ---: | --- |
 | 1 | OME-TIFF writer |
 | 2 | OME-Zarr 0.5 writer with levels |
-| 3 | `run` over many files or one axis, with one table |
+| 3 | `runMany` over many files or one axis, with one table. In the command line it is `run` with several files, a folder or `--each AXIS` |
 | 4 | `merge`, `overlay`, `montage`, `text`, `scaleBar`, `rotate`, `flip`, `sharpen`, `matchColor`, one each |
-| 5 | Model input: `pixels({ type, layout, scale, mean, std })` |
+| 5 | Model input: `pixels({ type, layout, scale, mean, std, missing, background })` |
 | 6 | A view as an OME-Zarr store |
 
 Done when:
@@ -1313,5 +1319,7 @@ A box is ticked when the "Done when" checks of that milestone pass on the branch
 - [x] M4: any size, live. In Node.js without a worker, a fling decodes 12% to 13% of the requested
   tiles, because decoding blocks the timer. In Chrome with the worker it is 3%.
 - [ ] M5: one website app
-- [ ] M6: values, stacks and figures
+- [ ] M6: values, stacks and figures. Two parts are done: `runMany` over 212 files gave one table
+  with the same 18,819 areas as SciPy and listed the 2 bad files, and 51 model inputs equal NumPy
+  exactly.
 - [ ] M7: proof and promises

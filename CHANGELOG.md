@@ -25,6 +25,14 @@ All notable changes to PureJsImage are documented in this file.
   asked for together read the file once. Each has a `report` that says what every step found and
   names likely mistakes. A chain saves as JSON for `run`. Colors are measured in gray unless a
   step names a component. See the [blocks guide](docs/blocks.md).
+- Measure a folder, a list of files or every position of an axis with `runMany` from `purejsimage`.
+  All rows go into one table with the file in the first column. A file that fails is listed with
+  its code and message, and the run goes on.
+- Get the input of a neural network from any image with
+  `pixels({ type: 'float32', layout: 'nchw', scale, mean, std })`.
+- Run a saved program from a shell with `purejsimage run cells.json slide.ndpi --out table=cells.csv`,
+  on one file, many files or a folder. `purejsimage look` draws every step, and
+  `purejsimage blocks` lists the steps with their parameters. `run --plan` works as before.
 - Import the library in a page without a build step or an import map:
   `import { convert } from 'https://cdn.jsdelivr.net/npm/purejsimage'`. The same
   works with `https://unpkg.com/purejsimage`. Other parts load when you use them.
@@ -56,6 +64,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- `purejsimage --help` prints one short line for each command. The flags, examples and default
+  limits of a command are in `purejsimage COMMAND --help`. The command comes before its flags. A
+  wrong flag is named together with the nearest one that exists.
 - `exportScientificNpy()` writes little-endian numbers, the order that most programs
   use. Version 0.28.0 wrote them big-endian. NumPy reads both to the same values.
 - The package has a shorter README and `package.json`. The longer README sections are now

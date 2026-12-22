@@ -166,7 +166,7 @@ npx purejsimage extract hela-z.gsf --region 143,81,3,2 --output crop.npy
 npx purejsimage extract raman.wdf --at shift=2 --point 1,1
 ```
 
-`npx purejsimage --help` lists every option. An output file must not exist yet.
+`npx purejsimage extract --help` lists the options of a command. An output file must not exist yet.
 
 ## In a browser
 
