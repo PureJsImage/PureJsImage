@@ -12,7 +12,7 @@ export type {
   ResultOptions,
   SinkOptions,
 } from '../programs/types.ts'
-export type { Chain, LookResult, Opening, PixelsResult } from './chain.ts'
+export type { Chain, LookResult, ModelInput, Opening, PixelsResult } from './chain.ts'
 export { OpenChoiceError } from './choice.ts'
 export {
   type Block,
@@ -30,4 +30,5 @@ export type { ManyColumn, ManyFailure, ManyResult, ManyTable } from './many/tabl
 export type { BlockOptions, NestedProgram, OpenSelection, Step } from './options.ts'
 export type { PlannedRun, ProgramPlan } from './plan.ts'
 export type { LookOptions, LookPanel } from './results/look-options.ts'
+export type { ModelOptions } from './results/model-options.ts'
 export type { Table, TableColumn, TableRow } from './table.ts'

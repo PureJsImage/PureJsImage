@@ -50,7 +50,7 @@ describe('runMany', () => {
         .map(({ file }) => file)
         .sort(),
     ).toEqual(expected)
-    expect(new Set(table.column('area').values)).toEqual(new Set([6]))
+    expect(new Set(table.rows().map(({ area }) => area))).toEqual(new Set([6]))
     expect(table.failed).toMatchObject([{ file: '100-bad.pgm', code: 'INVALID_INPUT' }])
     expect(table.report).toMatch(
       /^201 files: 200 read, 1 failed\. 600 rows\.\nFAILED 100-bad\.pgm: /u,
@@ -76,7 +76,9 @@ describe('runMany', () => {
     expect(numbers(await runMany(paths, chain))).toEqual(numbers(listed))
     expect(numbers(inBrowser)).toEqual(numbers(listed))
     expect(inBrowser.failed).toEqual([{ ...listed.failed[0], file: '100.pgm' }])
-    expect(new Set(inBrowser.column('file').values)).toEqual(new Set(['odd/003.pgm', '004.pgm']))
+    expect(new Set(inBrowser.rows().map(({ file }) => file))).toEqual(
+      new Set(['odd/003.pgm', '004.pgm']),
+    )
   })
 
   it('runs at every position of an axis', async () => {
