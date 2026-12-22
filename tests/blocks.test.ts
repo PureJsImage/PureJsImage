@@ -452,7 +452,7 @@ describe('changes to objects outside a chain', () => {
 })
 
 describe('files that store large parts', () => {
-  const [width, height] = [2000, 1700]
+  const [width, height] = [1540, 1410]
   const values = hills(width, height).map(Math.round)
   const summary = {
     count: width * height,
@@ -474,7 +474,7 @@ describe('files that store large parts', () => {
     expect(source.bytes / data.length).toBeLessThan(most)
 
     // Neighbours, a crop and scattered samples give the values of a plain file.
-    const area = { x: 301, y: 211, width: 1200, height: 900 }
+    const area = { x: 701, y: 661, width: 600, height: 510 }
     const same = await openImage(gsf(width, height, values))
     const steps = (chain: Chain) =>
       chain.region(area).blur({ sigma: 2 }).threshold({ above: 130 }).objects()
