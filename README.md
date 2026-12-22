@@ -56,13 +56,13 @@ The same library reads microscopy, astronomy and satellite data in the browser.<
 npm install purejsimage
 ```
 
-Using a coding agent? Add this line to the `AGENTS.md` or `CLAUDE.md` of your project:
+For a coding agent, add this line to your project's `AGENTS.md` or `CLAUDE.md`:
 
 ```text
 For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.
 ```
 
-The calls in this table need a version after 0.28.0.
+These calls need a version after 0.28.0.
 
 | Job | Call | Guide |
 | --- | --- | --- |
@@ -118,13 +118,12 @@ const { status, format, image } = await inspect('galaxy.jpg')
 console.log(status, format, image.width, image.height) // open JPEG 696 472
 ```
 
-In a browser, pass a `File`, a `Blob` or a `URL`. From a shell, use `npx purejsimage inspect galaxy.jpg`.
-The [online inspector](https://purejsimage.com/tools/image-inspector/) does the same without
-uploading the file.
+In a browser, pass a `File`, a `Blob` or a `URL`. In a shell: `npx purejsimage inspect galaxy.jpg`.
+The [online inspector](https://purejsimage.com/tools/image-inspector/) also uploads nothing.
 
 ## Measure objects and heights
 
-Find the bright cores of two galaxies. Save a picture of every step.
+Find the bright cores of two galaxies and picture every step.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -138,7 +137,7 @@ console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-The report says what each step found and names likely mistakes.
+The report names likely mistakes.
 
 Scientific files keep their original numbers and units. In this
 [height map of a HeLa cell](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf)
@@ -166,7 +165,7 @@ const picture = await preview('hela-z.gsf', { width: 480, palette: 'viridis' })
 await writeFile('surface.png', picture.bytes)
 ```
 
-For files of several gigabytes, a browser can read only the visible part:
+A browser reads only the visible part of files of several gigabytes:
 [zoom into a 2.12 GB slide](https://purejsimage.com/wsi/),
 [open an OME-Zarr volume](https://purejsimage.com/ome-zarr/),
 [read a window of a satellite image](https://purejsimage.com/geo/#satellite) or
@@ -195,10 +194,10 @@ their own licensing obligations. [HEIC details](https://github.com/PureJsImage/P
 - Node.js 22 and newer. We test on 22, 24 and 26 and recommend 26.
 - Current Chromium, Firefox and WebKit, with the same imports. `purejsimage/browser` is the explicit
   browser entry.
-- No runtime dependencies, native addons or system executables.
+- The first-party TypeScript codecs have no runtime dependency tree, native addon or system executable.
 - Many operations process rows, strips, tiles or regions to avoid source-sized RGBA buffers. Some
   need the full image.
-- WASM accelerators are optional. You import and register them yourself.
+- WASM accelerators are optional. You import and register them yourself. The default TypeScript path never loads them.
 - Public APIs are before 1.0 and can still change.
 
 [Speed and memory](https://purejsimage.com/performance/) ·

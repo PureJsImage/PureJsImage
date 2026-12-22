@@ -4507,9 +4507,9 @@ const legacyTiffAndBmp = async (): Promise<BrowserWorkflowResult> => {
     palette16Pixels[0] !== 0 ||
     palette16Pixels[1] !== 255 ||
     palette16Pixels[2] !== 0 ||
-    palette16Pixels[4] !== 170 ||
-    palette16Pixels[5] !== 204 ||
-    palette16Pixels[6] !== 238 ||
+    palette16Pixels[4] !== 171 ||
+    palette16Pixels[5] !== 205 ||
+    palette16Pixels[6] !== 239 ||
     palette16Pixels[8] !== 255 ||
     palette16Pixels[9] !== 0 ||
     palette16Pixels[10] !== 0

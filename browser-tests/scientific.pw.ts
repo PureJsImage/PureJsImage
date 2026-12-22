@@ -487,16 +487,14 @@ for (const [file, prefix] of [
       await expect(range).toHaveText('384.000–767.000')
     }
 
-    if (file !== 'coordinates.npz') {
-      await horizontal.selectOption('axis0')
-      await expect(canvas).toHaveAttribute('width', '3')
-      await expect(dimensions).toHaveText('3 × 16')
-    }
+    await horizontal.selectOption('axis0')
+    await expect(canvas).toHaveAttribute('width', '3')
+    await expect(dimensions).toHaveText('3 × 16')
     if (file !== 'coordinates.nc') {
       await dataset.selectOption(`${prefix}mask`)
-      // The Fortran-order NPZ mask supports only axis0 horizontally.
-      await expect(dimensions).toHaveText(file === 'coordinates.npz' ? '5 × 7' : '7 × 5')
-      await expect(canvas).toHaveAttribute('width', file === 'coordinates.npz' ? '5' : '7')
+      // NumPy stored the NPZ mask by columns. It still has 5 rows and 7 columns.
+      await expect(dimensions).toHaveText('7 × 5')
+      await expect(canvas).toHaveAttribute('width', '7')
       await dataset.selectOption(`${prefix}image`)
       await expect(horizontal).toHaveValue('axis2')
       await expect(vertical).toHaveValue('axis1')
@@ -1000,8 +998,8 @@ test('exports a calibrated native NPY crop and invalidates both downloads on a n
   const samples = await download('#crop-array')
   expect(samples.toString('ascii', 10, 82)).toContain("'shape': (1, 2)")
   expect([
-    samples.readFloatBE(samples.length - 8),
-    samples.readFloatBE(samples.length - 4),
+    samples.readFloatLE(samples.length - 8),
+    samples.readFloatLE(samples.length - 4),
   ]).toEqual([25, 26])
   const metadata = await download('#crop-sidecar')
   expect(JSON.parse(metadata.toString())).toMatchObject({
