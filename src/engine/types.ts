@@ -104,7 +104,7 @@ export interface EngineValue<T = unknown> {
   readonly image?: EngineImage
   /** Tile size of the pass. The result never depends on the size of other tiles. */
   readonly block: number
-  /** Expected memory. `grow` reports the rest. A negative number gives memory back. */
+  /** Expected memory. `grow` reports what is needed beyond it. */
   readonly bytes: number
   begin(needs: readonly unknown[], grow: (bytes: number) => void): Scan<T>
 }

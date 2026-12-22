@@ -25,6 +25,8 @@ interface Task {
   readonly stop: AbortController
   scan?: Scan<unknown>
   bytes: number
+  /** Bytes beyond the expected ones. */
+  grown: number
   over: boolean
 }
 export interface Request {
@@ -62,7 +64,7 @@ export class Engine {
   /** What was really computed. Compare it with the work of a plan. */
   readonly work = new Work()
   readonly #keys: Keys
-  readonly #ready = new Map<string, { readonly value: unknown; readonly bytes: number }>()
+  readonly #ready = new Map<string, Pick<Task, 'bytes' | 'grown'> & { readonly made: unknown }>()
   /** How many unfinished values, requests and views need a value. The last one lets it go. */
   readonly #claims = new Map<string, number>()
   readonly #jobs = new Map<string | number, Job>()
@@ -103,6 +105,7 @@ export class Engine {
           requests: new Set(),
           stop: new AbortController(),
           bytes: 0,
+          grown: 0,
           over: false,
         }
         if (task.requests.has(request)) return
@@ -159,21 +162,20 @@ export class Engine {
     }
     const begin = (task: Task) => {
       const { value } = task
-      const grow = (bytes: number) => {
-        if (bytes > 0) memory.reserve(bytes)
-        else memory.release(-bytes)
-        task.bytes += bytes
-      }
-      grow(value.bytes)
-      task.scan = value.begin(this.#values(value.needs), grow)
+      memory.reserve(value.bytes)
+      task.bytes = value.bytes
+      task.scan = value.begin(this.#values(value.needs), (bytes) => {
+        memory.grow(bytes)
+        task.grown += bytes
+      })
     }
     const finish = async (task: Task) => {
       const { key } = task.value
-      const value = await task.scan?.finish()
+      const made = await task.scan?.finish()
       delete task.scan
       if (!this.#ready.has(key)) {
-        this.#ready.set(key, { value, bytes: task.bytes })
-        task.bytes = 0
+        this.#ready.set(key, { made, bytes: task.bytes, grown: task.grown })
+        task.bytes = task.grown = 0
       }
       this.#end(task)
       this.#claim(key, 0)
@@ -210,18 +212,22 @@ export class Engine {
     task.over = true
     task.scan?.stop?.()
     delete task.scan
-    this.memory.release(task.bytes)
+    this.#free(task)
     for (const { key } of before(task.value)) this.#claim(key, -1)
   }
   #claim(key: string, by: number) {
     const claims = (this.#claims.get(key) ?? 0) + by
     if (claims) return this.#claims.set(key, claims)
     this.#claims.delete(key)
-    this.memory.release(this.#ready.get(key)?.bytes ?? 0)
+    this.#free(this.#ready.get(key))
     return this.#ready.delete(key)
   }
+  #free({ bytes, grown } = { bytes: 0, grown: 0 }) {
+    this.memory.release(bytes)
+    this.memory.grow(-grown)
+  }
   #values(needs: readonly EngineValue[]) {
-    return needs.map(({ key }) => this.#ready.get(key)?.value)
+    return needs.map(({ key }) => this.#ready.get(key)?.made)
   }
 
   /**

@@ -42,6 +42,8 @@ export class Memory {
   busy = 0
   /** Bytes of tiles that can be dropped. */
   idle = 0
+  /** Bytes by which results are larger than expected. */
+  #grown = 0
   peak = 0
   readonly courses = new Set<Course>()
   readonly #tiles = new Map<number, Entry>()
@@ -50,6 +52,15 @@ export class Memory {
   constructor(limit: number, keep = 0) {
     this.limit = limit
     this.keep = keep
+  }
+
+  /**
+   * An eighth is left for results that turn out larger than expected. While they fit in there, no
+   * other tile is dropped than the plan says.
+   */
+  get #room() {
+    const spare = this.limit === Number.POSITIVE_INFINITY ? 0 : this.limit / 8
+    return this.limit - Math.max(spare, this.#grown)
   }
 
   #next(key: number) {
@@ -80,15 +91,36 @@ export class Memory {
     return true
   }
 
+  #makeRoom(bytes: number) {
+    const room = this.#room - bytes
+    while (this.busy + this.idle > room && this.#dropLast());
+    if (this.busy > room)
+      throw limitExceeded(
+        `This needs ${bytes.toLocaleString('en-US')} more bytes and ${Math.floor(this.#room - this.busy).toLocaleString('en-US')} are left within the working memory.`,
+      )
+  }
+
   /** Take memory that stays until `release`. */
   reserve(bytes: number) {
-    while (this.busy + this.idle + bytes > this.limit && this.#dropLast());
-    if (this.busy + bytes > this.limit)
-      throw limitExceeded(
-        `This needs ${bytes.toLocaleString('en-US')} more bytes and ${(this.limit - this.busy).toLocaleString('en-US')} are left within the working memory.`,
-      )
+    this.#makeRoom(bytes)
     this.busy += bytes
-    this.peak = Math.max(this.peak, this.busy + this.idle)
+    this.#measure()
+  }
+
+  /** A result needs more than expected. A negative number gives memory back. */
+  grow(bytes: number) {
+    this.#grown += bytes
+    try {
+      this.#makeRoom(0)
+    } catch (error) {
+      this.#grown -= bytes
+      throw error
+    }
+    this.#measure()
+  }
+
+  #measure() {
+    this.peak = Math.max(this.peak, this.busy + this.idle + this.#grown)
   }
 
   release(bytes: number) {
@@ -142,6 +174,7 @@ export class Memory {
     const copy = new Memory(limit, this.keep)
     copy.busy = this.busy
     copy.idle = this.idle
+    copy.#grown = this.#grown
     for (const [key, { bytes, users }] of this.#tiles)
       copy.#tiles.set(key, { tile: undefined, bytes, users })
     return copy

@@ -50,6 +50,8 @@ export interface SessionOptions {
   readonly signal?: AbortSignal
   /** Side of the tiles that are kept. Results do not depend on it. For tests. */
   readonly size?: number
+  /** Only plan the job. The headers are read and no pixels. There are no answers. */
+  readonly dry?: boolean
 }
 
 /** Follow the steps of one program. Programs that begin alike share their steps. */
@@ -126,7 +128,7 @@ const bands = [1, 1 / 3, 1 / 8]
 export async function runTogether(
   { select, resolve, platform: load }: Input & { readonly select: SourceOptions },
   requests: readonly Wanted[],
-  { signal, size: fixed }: SessionOptions = {},
+  { signal, size: fixed, dry }: SessionOptions = {},
 ): Promise<{ readonly answers: PromiseSettledResult<Answer>[]; readonly cost?: Cost }> {
   const lifetime = combineAbortSignals(select.signal, signal)
   const options = { ...select, ...(lifetime ? { signal: lifetime } : {}) }
@@ -179,10 +181,10 @@ export async function runTogether(
       if (!chosen) throw invalidInput('There is nothing to do')
       const { built, engine, plan, size } = chosen
       const refusal = refusalOf(plan, limit)
-      const running = refusal ? [] : engine.run(chosen.programs)
+      const running = refusal || dry ? [] : engine.run(chosen.programs)
       let next = 0
       const answers = await Promise.allSettled(
-        built.map(async (item, i): Promise<Answer> => {
+        (dry ? [] : built).map(async (item, i): Promise<Answer> => {
           if (item.status === 'rejected') throw item.reason
           if (refusal) throw refusal
           const { step } = item.value

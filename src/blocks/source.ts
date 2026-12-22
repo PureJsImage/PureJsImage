@@ -62,6 +62,11 @@ export interface Source {
 
 const context: Context = { step: 0, block: 'open', images: new Map() }
 const reading = 'source'
+/** Counted apart from `open.region`, which copies a part of it. */
+const sourceImage = (image: Omit<EngineImage, 'name'>): EngineImage => ({
+  ...ownImage(context, image),
+  name: reading,
+})
 const mib = 2 ** 20
 
 /** Only one read at a time, in the order of the calls. */
@@ -113,7 +118,7 @@ function sourceStep(
     throw invalidInput(`This image cannot be read as "${kind}".`)
   const known = kind === 'mask' ? ([[0, 1]] as const) : drawn ? undefined : ranges
   return {
-    image: ownImage(context, {
+    image: sourceImage({
       ...stored,
       key: kind ? `${key} as ${kind}` : key,
       width,
@@ -423,7 +428,7 @@ async function photoSource(
       return {
         ...stored,
         layout: { ...upright, axes: [axis('x', width), axis('y', height)] },
-        image: ownImage(context, {
+        image: sourceImage({
           ...shape,
           key: `${image.key} turned`,
           width,
