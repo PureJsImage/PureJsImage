@@ -1,0 +1,120 @@
+// The page side of the workers.
+import type { Calls, Message, Name, Reply } from './protocol.ts'
+
+export interface CallOptions<K extends Name> {
+  readonly signal?: AbortSignal
+  readonly part?: (part: Calls[K]['part']) => void
+}
+
+export class Client {
+  readonly #worker: Worker
+  readonly #waiting = new Map<
+    number,
+    { part?: (part: never) => void; resolve(value: never): void; reject(reason: unknown): void }
+  >()
+  #last = 0
+
+  constructor() {
+    this.#worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+    this.#worker.addEventListener('message', ({ data }: MessageEvent<Reply>) => {
+      const waiting = this.#waiting.get(data.id)
+      if (!waiting) return
+      if (data.part !== undefined) return waiting.part?.(data.part as never)
+      this.#waiting.delete(data.id)
+      if (data.error === undefined) waiting.resolve(data.give as never)
+      else waiting.reject(new Error(data.error))
+    })
+    this.#worker.addEventListener('error', (event) => {
+      event.preventDefault()
+      this.#fail(new Error('The image worker stopped. Try a smaller file, or reload the page.'))
+    })
+  }
+
+  #fail(reason: Error) {
+    for (const { reject } of this.#waiting.values()) reject(reason)
+    this.#waiting.clear()
+  }
+
+  call<K extends Name>(
+    name: K,
+    ask: Calls[K]['ask'],
+    { signal, part }: CallOptions<K> = {},
+  ): Promise<Calls[K]['give']> {
+    const id = ++this.#last
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) return reject(signal.reason)
+      const stop = () => {
+        if (!this.#waiting.delete(id)) return
+        this.#worker.postMessage({ id, stop: true } satisfies Message)
+        reject(signal?.reason)
+      }
+      signal?.addEventListener('abort', stop, { once: true })
+      const end = () => signal?.removeEventListener('abort', stop)
+      this.#waiting.set(id, {
+        ...(part ? { part } : {}),
+        resolve(value: Calls[K]['give']) {
+          end()
+          resolve(value)
+        },
+        reject(reason) {
+          end()
+          reject(reason)
+        },
+      })
+      this.#worker.postMessage({ id, name, ask })
+    })
+  }
+
+  close() {
+    this.#worker.terminate()
+    this.#fail(new Error('The file was closed.'))
+  }
+}
+
+export const wasStopped = (error: unknown) =>
+  error instanceof DOMException && error.name === 'AbortError'
+
+/** How long a run may still show an old value after a newer one has come. */
+const patience = 150
+
+/**
+ * Runs one job at a time and keeps only the newest one that waits. A short job may finish, so that
+ * a moving slider keeps showing pictures. Stopping at every change would show almost none.
+ */
+export class Newest {
+  #running: { stop: AbortController; since: number } | undefined
+  #waiting: ((signal: AbortSignal) => Promise<void>) | undefined
+  #timer: ReturnType<typeof setTimeout> | undefined
+
+  run(job: (signal: AbortSignal) => Promise<void>) {
+    this.#waiting = job
+    const running = this.#running
+    if (!running) return void this.#next()
+    this.#timer ??= setTimeout(
+      () => running.stop.abort(),
+      Math.max(0, patience - (performance.now() - running.since)),
+    )
+  }
+
+  stop() {
+    this.#waiting = undefined
+    this.#running?.stop.abort()
+  }
+
+  async #next() {
+    while (this.#waiting) {
+      const job = this.#waiting
+      this.#waiting = undefined
+      const stop = new AbortController()
+      this.#running = { stop, since: performance.now() }
+      try {
+        await job(stop.signal)
+      } catch (error) {
+        if (!stop.signal.aborted) reportError(error)
+      }
+      clearTimeout(this.#timer)
+      this.#timer = undefined
+      this.#running = undefined
+    }
+  }
+}
