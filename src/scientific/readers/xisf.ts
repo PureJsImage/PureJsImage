@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { type ImageLimitOptions, resolveLimits } from '../../limits.ts'
+import { type ImageLimitOptions, resolveDeclaredLimits, resolveLimits } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { createImageSource, type ImageInput, type ImageSource, readExactly } from '../../source.ts'
 import {
@@ -418,7 +418,8 @@ export const readXisfProperty = async (
     throw invalidInput('Invalid XISF property selection')
   const limits = resolveLimits(options)
   const maximum = Math.min(limits.maxDecodedBytes, maxPropertyBytes)
-  const source = await createImageSource(input, limits, { ...options, buffering: 'none' })
+  const declared = resolveDeclaredLimits(options)
+  const source = await createImageSource(input, declared, { ...options, buffering: 'none' })
   const { root, images, headerEnd } = await header(source, signal)
   const owner = image === undefined ? xmlChildren(root, 'Metadata') : [images[image]]
   const matches = owner

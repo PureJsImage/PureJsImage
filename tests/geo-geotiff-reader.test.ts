@@ -342,7 +342,7 @@ describe('GeoTIFF geo reader', () => {
     expect(ranges.every(([start, end]) => end - start + 1 < bytes.byteLength)).toBe(true)
   })
 
-  it('accepts an explicit range-backed object-size limit for large COGs', async () => {
+  it('opens a large COG by ranges and keeps an explicit object-size limit', async () => {
     const bytes = await fixture('classic-deflate-rgb-nodata.tif')
     const advertisedSize = 256 * 1_024 * 1_024 + 1
     const source: ImageSource = {
@@ -355,9 +355,9 @@ describe('GeoTIFF geo reader', () => {
       primary: { id: 'large-cog', name: 'large-cog.tif', source },
     } as const
 
-    await expect(geoTiffReader.open(context)).rejects.toThrow('maxInputBytes')
-    const reader = createGeoTiffReader({ limits: { maxInputBytes: advertisedSize } })
-    const document = await reader.open(context)
+    const limited = createGeoTiffReader({ limits: { maxInputBytes: advertisedSize - 1 } })
+    await expect(limited.open(context)).rejects.toThrow('maxInputBytes')
+    const document = await geoTiffReader.open(context)
     expect((await document.openDataset('series-0')).descriptor.grid).toMatchObject({
       width: 16,
       height: 16,

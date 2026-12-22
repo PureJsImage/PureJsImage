@@ -1,6 +1,11 @@
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
-import { defaultOutputBytes, resolveLimits, validateImageDimensions } from '../../limits.ts'
+import {
+  defaultOutputBytes,
+  resolveDeclaredLimits,
+  resolveLimits,
+  validateImageDimensions,
+} from '../../limits.ts'
 import type { RasterBlock } from '../../raster.ts'
 import {
   BufferedSource,
@@ -316,7 +321,7 @@ export const openGsf = async (
   input: ImageInput,
   options: Readonly<GsfOpenOptions> = {},
 ): Promise<GsfDataset> => {
-  const limits = resolveLimits(options)
+  const limits = resolveDeclaredLimits(options)
   const maxHeaderBytes = positiveIntegerOption(
     'maxHeaderBytes',
     options.maxHeaderBytes ?? 1_048_576,

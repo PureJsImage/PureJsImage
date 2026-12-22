@@ -493,7 +493,9 @@ const readVariables = async (
       Number.MAX_SAFE_INTEGER,
       `NetCDF variable ${name} byte length`,
     )
-    if (declaredSize < logicalBytes || declaredSize !== align4(logicalBytes)) {
+    // The 32 bits of versions 1 and 2 hold all ones for a variable of 4 GiB or more.
+    const tooLarge = version < 5 && align4(logicalBytes) > 0xffff_fffc
+    if (declaredSize !== (tooLarge ? 0xffff_ffff : align4(logicalBytes))) {
       throw invalidInput(`NetCDF variable ${name} size and aligned shape disagree`)
     }
     output.push(
