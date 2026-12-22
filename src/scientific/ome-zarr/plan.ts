@@ -14,6 +14,7 @@ import {
 } from '../dataset.ts'
 import { numpyDtypes } from '../native-plane.ts'
 import { ngffLengthUnit } from '../ngff-units.ts'
+import { noDataFields } from '../scalar-no-data.ts'
 
 export interface OmeZarrStackOptions {
   /** Strict (default) requires all scientific fields to fit in standard metadata. */
@@ -51,6 +52,9 @@ export interface OmeZarrStackPlan {
     readonly axes: readonly ScientificAxisDescriptor[]
     readonly component: ScientificComponentDescriptor
     readonly noDataValue?: number | 'NaN' | '-0'
+    readonly otherNoDataValues?: readonly number[]
+    readonly validRange?: readonly [minimum: number, maximum: number]
+    readonly noDataRange?: readonly [low: number, high: number]
   }
 }
 
@@ -357,9 +361,11 @@ export function prepareStack(
     report('labels', 'unsupported', 'Label images require a linked NGFF label hierarchy.')
   if (!d.capabilities.regionReads || !supportsScientificPlaneRead(d, ['x', 'y']))
     report('reads', 'unsupported', 'The dataset must support bounded XY rectangles.')
-  if (noDataValue !== undefined)
+  const markers = noDataFields(d)
+  const fieldsWithMarkers = Object.keys(markers)
+  for (const field of fieldsWithMarkers)
     report(
-      'noDataValue',
+      field,
       'sidecar-only',
       'Keep the original samples and record the marker separately. Standard metadata carries no mask.',
     )
@@ -368,7 +374,7 @@ export function prepareStack(
     'transformed',
     'Storage fill and edge padding are zero. A stored zero remains a valid value unless explicitly marked as missing.',
   )
-  if (noDataValue === undefined)
+  if (!fieldsWithMarkers.length)
     report(
       'missing data',
       'retained',
@@ -499,6 +505,7 @@ export function prepareStack(
     source: {
       axes: d.axes,
       component,
+      ...markers,
       ...(noDataValue === undefined
         ? {}
         : {

@@ -299,6 +299,7 @@ const meaning = (dataset: InventoryEntry['datasets'][number]) =>
     dataset.noData,
     dataset.otherNoData,
     dataset.validRange,
+    dataset.noDataRange,
   ])
 
 /** Compare single datasets from the same reader, without implying physical registration. */

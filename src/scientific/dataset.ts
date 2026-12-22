@@ -64,6 +64,8 @@ export interface ScientificAxisEntryDescriptor {
   readonly id?: string
   readonly name?: string
   readonly unit?: string
+  /** The rule of the samples at this index. It replaces the rule of the component. */
+  readonly conversion?: ScientificConversion
   readonly color?: number
   readonly spectral?: {
     readonly center: number
@@ -111,6 +113,8 @@ export interface ScientificComponentDescriptor {
   readonly unit?: string
   /** Set when the samples are not yet the values that the file describes. */
   readonly conversion?: ScientificConversion
+  /** The file has a table for the values of its samples. The reader does not apply it. */
+  readonly valueTable?: 'not-applied'
   readonly color?: number
   /** The file says that 0 is white, so a picture shows larger samples darker. */
   readonly whiteIsZero?: true
@@ -216,10 +220,13 @@ export interface ScientificDatasetDescriptor {
   readonly sampleType: RasterSampleType
   readonly components: readonly ScientificComponentDescriptor[]
   readonly levels?: readonly ScientificResolutionLevel[]
+  /** A stored sample equal to this value is missing. */
   readonly noDataValue?: number
+  /** A stored sample inside this range, including either end, is missing. */
+  readonly noDataRange?: readonly [low: number, high: number]
   /** Further stored values that mark a missing sample, besides `noDataValue`. */
   readonly otherNoDataValues?: readonly number[]
-  /** Smallest and largest valid sample, in stored numbers. A sample outside is missing. */
+  /** A stored sample below the minimum or above the maximum is missing. */
   readonly validRange?: readonly [minimum: number, maximum: number]
   readonly spatialReference?: ScientificSpatialReference
   readonly metadata?: ScientificMetadataObject
@@ -505,10 +512,11 @@ const normalizeAxisEntry = (
 ): ScientificAxisEntryDescriptor => {
   const entryLabel = `${label}[${index}]`
   const input = recordValue(value, entryLabel)
-  onlyKeys(input, ['id', 'name', 'unit', 'color', 'spectral'], entryLabel)
+  onlyKeys(input, ['id', 'name', 'unit', 'conversion', 'color', 'spectral'], entryLabel)
   const id = optionalString(input.id, `${entryLabel}.id`)
   const name = optionalString(input.name, `${entryLabel}.name`)
   const unit = optionalUnit(input.unit, `${entryLabel}.unit`)
+  const conversion = optionalConversion(input.conversion, `${entryLabel}.conversion`)
   const color =
     input.color === undefined ? undefined : finiteNumber(input.color, `${entryLabel}.color`)
   if (
@@ -546,6 +554,7 @@ const normalizeAxisEntry = (
     ...(id === undefined ? {} : { id }),
     ...(name === undefined ? {} : { name }),
     ...(unit === undefined ? {} : { unit }),
+    ...(conversion === undefined ? {} : { conversion }),
     ...(color === undefined ? {} : { color }),
     ...(spectral === undefined ? {} : { spectral }),
   })
@@ -664,7 +673,8 @@ const normalizeAxis = (
   })
 }
 
-const normalizeConversion = (value: unknown, label: string): ScientificConversion => {
+const optionalConversion = (value: unknown, label: string): ScientificConversion | undefined => {
+  if (value === undefined) return undefined
   const input = recordValue(value, label)
   onlyKeys(input, ['scale', 'offset', 'unit'], label)
   const unit = optionalUnit(input.unit, `${label}.unit`)
@@ -680,17 +690,17 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
   const input = recordValue(value, label)
   onlyKeys(
     input,
-    ['id', 'name', 'kind', 'unit', 'conversion', 'color', 'whiteIsZero', 'associatedAlpha'],
+    ['id', 'name', 'kind', 'unit', 'conversion', 'valueTable', 'color', 'whiteIsZero', 'associatedAlpha'],
     label,
   )
   const id = requiredString(input.id, `${label}.id`)
   const name = optionalString(input.name, `${label}.name`)
   const kind = enumValue(input.kind, componentKinds, `${label}.kind`)
   const unit = optionalUnit(input.unit, `${label}.unit`)
-  const conversion =
-    input.conversion === undefined
-      ? undefined
-      : normalizeConversion(input.conversion, `${label}.conversion`)
+  const conversion = optionalConversion(input.conversion, `${label}.conversion`)
+  const { valueTable } = input
+  if (valueTable !== undefined && valueTable !== 'not-applied')
+    throw invalidInput(`${label}.valueTable must be not-applied`)
   const color =
     input.color === undefined ? undefined : nonNegativeInteger(input.color, `${label}.color`)
   if (color !== undefined && color > 0xffffff) {
@@ -707,6 +717,7 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
     ...(name === undefined ? {} : { name }),
     ...(unit === undefined ? {} : { unit }),
     ...(conversion === undefined ? {} : { conversion }),
+    ...(valueTable === undefined ? {} : { valueTable }),
     ...(color === undefined ? {} : { color }),
     ...(whiteIsZero ? { whiteIsZero } : {}),
     ...(associatedAlpha ? { associatedAlpha } : {}),
@@ -1059,6 +1070,7 @@ const parseDescriptor = (
       'components',
       'levels',
       'noDataValue',
+      'noDataRange',
       'otherNoDataValues',
       'validRange',
       'spatialReference',
@@ -1233,6 +1245,18 @@ const parseDescriptor = (
     }
     noDataValue = input.noDataValue
   }
+  const limits = (value: unknown, name: string) => {
+    if (value === undefined) return
+    const label = `Scientific dataset ${name}`
+    const pair = arrayValue(value, label)
+    if (pair.length !== 2) throw invalidInput(`${label} must hold two numbers`)
+    const low = finiteNumber(pair[0], label)
+    const high = finiteNumber(pair[1], label)
+    if (low > high) throw invalidInput(`${label} must be in ascending order`)
+    return Object.freeze([low, high] as const)
+  }
+  const noDataRange = limits(input.noDataRange, 'noDataRange')
+  const validRange = limits(input.validRange, 'validRange')
   const label = 'Scientific dataset'
   const others =
     input.otherNoDataValues === undefined
@@ -1243,14 +1267,6 @@ const parseDescriptor = (
   const otherNoDataValues = others?.map((marker) =>
     finiteNumber(marker, `${label} otherNoDataValues`),
   )
-  const range =
-    input.validRange === undefined ? undefined : arrayValue(input.validRange, `${label} validRange`)
-  const [minimum, maximum] = range?.map((limit) => finiteNumber(limit, `${label} validRange`)) ?? []
-  if (
-    range &&
-    (range.length !== 2 || minimum === undefined || maximum === undefined || minimum > maximum)
-  )
-    throw invalidInput(`${label} validRange must hold a minimum and a maximum`)
   const spatialReference =
     input.spatialReference === undefined
       ? undefined
@@ -1271,10 +1287,9 @@ const parseDescriptor = (
     levels,
     capabilities,
     ...(noDataValue === undefined ? {} : { noDataValue }),
+    ...(noDataRange === undefined ? {} : { noDataRange }),
     ...(otherNoDataValues?.length ? { otherNoDataValues: Object.freeze(otherNoDataValues) } : {}),
-    ...(minimum === undefined || maximum === undefined
-      ? {}
-      : { validRange: Object.freeze([minimum, maximum] as const) }),
+    ...(validRange ? { validRange } : {}),
     ...(spatialReference === undefined ? {} : { spatialReference }),
     ...(metadata === undefined ? {} : { metadata }),
   })
@@ -1325,6 +1340,18 @@ export const getResolutionLevel = (
   const selected = descriptor.levels.find((candidate) => candidate.level === level)
   if (!selected) throw invalidInput(`Scientific dataset resolution level ${level} is unavailable`)
   return selected
+}
+
+/** The components of one plane. An index of a fixed axis can have a rule of its own. */
+export const resolveScientificPlaneComponents = (
+  { axes, components }: Pick<ScientificDatasetDescriptor, 'axes' | 'components'>,
+  fixedIndices: readonly ScientificAxisIndex[],
+): readonly ScientificComponentDescriptor[] => {
+  for (const { axisId, index } of fixedIndices) {
+    const conversion = axes.find(({ id }) => id === axisId)?.entries?.[index]?.conversion
+    if (conversion) return components.map(({ unit: _unit, ...item }) => ({ ...item, conversion }))
+  }
+  return components
 }
 
 /** Resolve one complete axis, including its length and coordinates, at a declared level. */

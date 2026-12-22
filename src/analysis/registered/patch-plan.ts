@@ -7,6 +7,7 @@ import {
   type ScientificDataset,
   type ScientificSpatialReference,
 } from '../../scientific/dataset.ts'
+import { noDataFields } from '../../scientific/scalar-no-data.ts'
 import { plainUnit } from '../../units.ts'
 import { canonicalJson, hashCanonicalJson } from '../canonical-json.ts'
 import type { RoiTileRegion } from '../roi-sampling.ts'
@@ -377,11 +378,10 @@ export async function planPatches(
     ...request,
     ...(level.resolutionLevel ? { levelToBase } : {}),
     ...(spatialNoData ? { spatialNoData } : {}),
+    ...noDataFields(descriptor),
     ...(descriptor.noDataValue === undefined
       ? {}
       : { noDataValue: String(descriptor.noDataValue) }),
-    ...(descriptor.otherNoDataValues ? { otherNoDataValues: descriptor.otherNoDataValues } : {}),
-    ...(descriptor.validRange ? { validRange: descriptor.validRange } : {}),
     components: components.map(({ id, kind, unit }) => ({
       id,
       kind,

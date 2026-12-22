@@ -15,6 +15,12 @@ import { readDicomEncapsulatedPlane } from '../formats/dicom/encapsulated-pixel.
 import type { DicomFileMetaConformance } from '../formats/dicom/file-meta.ts'
 import type { DicomLimitOptions, DicomLimits } from '../formats/dicom/limits.ts'
 import { defaultDicomLimits, resolveDicomLimits } from '../formats/dicom/limits.ts'
+import {
+  dicomConversion,
+  dicomIntensity,
+  dicomNoData,
+  dicomRules,
+} from '../formats/dicom/meaning.ts'
 import type {
   DicomStoredValueTransform,
   DicomTechnicalMetadata,
@@ -71,7 +77,12 @@ class DicomScientificDataset implements ScientificDataset {
   constructor(
     source: ImageSource,
     pixels: DicomPixelDescription,
-    metadata: DicomTechnicalMetadata,
+    {
+      technical: metadata,
+      pixelPadding,
+      valueTable,
+    }: ReturnType<typeof createDicomTechnicalMetadata>,
+    { conversion, entries }: ReturnType<typeof dicomRules>,
     resourceId: string,
     limits: Readonly<DicomLimits>,
   ) {
@@ -134,6 +145,7 @@ class DicomScientificDataset implements ScientificDataset {
       kind: 'index' as const,
       length: pixels.numberOfFrames,
       coordinates: Object.freeze({ type: 'index' as const }),
+      ...(entries ? { entries } : {}),
     })
     const axes =
       pixels.numberOfFrames > 1
@@ -150,13 +162,9 @@ class DicomScientificDataset implements ScientificDataset {
               name: 'Stored palette index',
               kind: 'scalar' as const,
             })
-          : Object.freeze({
-              id: 'intensity',
-              name: 'Stored intensity',
-              kind: 'intensity' as const,
-              ...(metadata.monochromeInverted ? { whiteIsZero: true as const } : {}),
-            }),
+          : dicomIntensity(conversion, metadata.monochromeInverted, valueTable),
       ]),
+      ...dicomNoData(pixelPadding),
       metadata: normalizeScientificMetadataObject({
         photometricInterpretation: pixels.photometricInterpretation,
         monochromeInverted: metadata.monochromeInverted,
@@ -261,13 +269,20 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
         limits,
         context.signal === undefined ? {} : { signal: context.signal },
       )
-      const technical = createDicomTechnicalMetadata(parsed.fileMeta, parsed.dataset, pixels)
-      const formatMetadata = normalizeScientificMetadataObject(technical)
+      const facts = createDicomTechnicalMetadata(parsed.fileMeta, parsed.dataset, pixels)
+      const formatMetadata = normalizeScientificMetadataObject(facts.technical)
+      const conversion = dicomConversion(parsed.dataset, facts.technical.sopClassUid)
+      // A Modality LUT takes the place of linear rescale. A separate real world mapping does not.
+      const transforms =
+        facts.modalityLut || pixels.photometricInterpretation === 'PALETTE COLOR'
+          ? []
+          : facts.transforms
       const dataset = descriptorWithFormatMetadata(
         new DicomScientificDataset(
           context.primary.source,
           pixels,
-          technical,
+          facts,
+          dicomRules(transforms.map((transform) => transform && conversion(transform))),
           context.primary.id,
           limits,
         ),
@@ -299,7 +314,7 @@ export type {
 }
 export { defaultDicomLimits, resolveDicomLimits }
 
-/** Select this reader explicitly in place of the single-file reader to open a CT or MR stack. */
+/** Select this reader explicitly in place of the single-file reader to open a CT, MR or PET stack. */
 export const createDicomSeriesReader = (
   options: Readonly<DicomSeriesReaderOptions>,
 ): ScientificReader => dicomSeriesReader(dicomReaderDescriptor, options)

@@ -67,6 +67,7 @@ export {
   normalizeScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
   resolveScientificDescriptorAtResolutionLevel,
+  resolveScientificPlaneComponents,
   supportsScientificPlaneRead,
   validateScientificDatasetDescriptor,
 } from './dataset.ts'

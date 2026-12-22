@@ -1,7 +1,10 @@
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
-import type { ScientificConversion } from '../scientific/dataset.ts'
+import {
+  resolveScientificPlaneComponents,
+  type ScientificConversion,
+} from '../scientific/dataset.ts'
 import { recordValue } from '../scientific/input-values.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { exportScientificNpy } from '../scientific/npy-export.ts'
@@ -96,7 +99,7 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
   })
   const { request, selection } = native
   const { descriptor } = dataset
-  const [component] = descriptor.components
+  const [component] = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
   const { conversion } = component ?? {}
   const found = await sample(native)
   return {
@@ -147,6 +150,7 @@ export async function extract(
     const dataset = await selectedDataset(session, options)
     const { request, selection } = selectPlane(session, dataset, options)
     const { descriptor } = dataset
+    const components = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
     const bytes =
       request.width *
       request.height *
@@ -162,7 +166,7 @@ export async function extract(
       schemaVersion: 1,
       selection,
       sampleType: descriptor.sampleType,
-      ...(descriptor.components.length === 1 ? componentUnit(descriptor.components[0]) : {}),
+      ...(components.length === 1 ? componentUnit(components[0]) : {}),
       npy,
       sidecar: JSON.stringify({
         ...recordValue(JSON.parse(sidecar), 'NPY sidecar'),
@@ -171,7 +175,7 @@ export async function extract(
           descriptor.levels.find((level) => level.level === request.resolutionLevel)
             ?.spatialReference?.noData ?? descriptor.spatialReference?.noData,
         validity:
-          'Exclude nonfinite values and declared no-data markers at the source precision, and values outside validRange.',
+          'Exclude nonfinite values and declared no-data markers at the source precision, values outside validRange and values inside noDataRange.',
       }),
       reads: session.meter.snapshot(),
     }

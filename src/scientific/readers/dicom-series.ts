@@ -16,6 +16,12 @@ import {
 } from '../formats/dicom/elements.ts'
 import { type DicomLimits, resolveDicomLimits } from '../formats/dicom/limits.ts'
 import {
+  dicomConversion,
+  dicomIntensity,
+  dicomNoData,
+  dicomRules,
+} from '../formats/dicom/meaning.ts'
+import {
   createDicomTechnicalMetadata,
   type DicomImageOrientationPatient,
   type DicomImagePositionPatient,
@@ -23,7 +29,6 @@ import {
 import { readDicomNativePlane } from '../formats/dicom/native-pixel.ts'
 import { decodeDicomUid, dicomTag, parseDicomPart10 } from '../formats/dicom/parser.ts'
 import { describeDicomPixels } from '../formats/dicom/pixel-description.ts'
-import { dicomStoredValueTransformsEqual } from '../formats/dicom/presentation.ts'
 import { storageCounter } from '../plane-storage.ts'
 import {
   normalizeScientificRelativeName,
@@ -40,7 +45,6 @@ export interface DicomSeriesReaderOptions extends DicomReaderOptions {
 }
 
 const seriesTags = {
-  imageType: 0x0008_0008,
   anatomicalOrientation: 0x0010_2210,
   echoTime: 0x0018_0081,
   echoNumbers: 0x0018_0086,
@@ -49,6 +53,13 @@ const seriesTags = {
   series: 0x0020_000e,
   temporalPosition: 0x0020_0100,
 }
+
+/** Classic single-frame images of one slice. */
+const seriesClasses: ReadonlyMap<string | undefined, string> = new Map([
+  ['CT', '1.2.840.10008.5.1.4.1.1.2'],
+  ['MR', '1.2.840.10008.5.1.4.1.1.4'],
+  ['PT', '1.2.840.10008.5.1.4.1.1.128'],
+])
 
 const readSlice = async (
   source: ImageSource,
@@ -77,16 +88,16 @@ const readSlice = async (
     throw unsupportedOperation('DICOM series require monochrome pixels')
   if (pixels.numberOfFrames !== 1)
     throw unsupportedOperation('DICOM series requires single-frame instances')
-  const technical = createDicomTechnicalMetadata(fileMeta, dataset, pixels)
+  const { technical, pixelPadding, modalityLut, valueTable } = createDicomTechnicalMetadata(
+    fileMeta,
+    dataset,
+    pixels,
+  )
   const { modality, sopClassUid, sopInstanceUid, frameOfReferenceUid, storedValueTransform } =
     technical
-  if (
-    !(
-      (modality === 'CT' && sopClassUid === '1.2.840.10008.5.1.4.1.1.2') ||
-      (modality === 'MR' && sopClassUid === '1.2.840.10008.5.1.4.1.1.4')
-    )
-  )
-    throw unsupportedOperation('DICOM series requires classic CT or MR Image Storage')
+  if (seriesClasses.get(modality) !== sopClassUid)
+    throw unsupportedOperation('DICOM series requires classic CT, MR or PET Image Storage')
+  if (modalityLut) throw unsupportedOperation('DICOM series with a Modality LUT are unsupported')
   if (!sopInstanceUid || !frameOfReferenceUid)
     throw invalidInput('DICOM series requires SOP Instance and Frame of Reference UIDs')
 
@@ -110,7 +121,7 @@ const readSlice = async (
   const anatomy = text(seriesTags.anatomicalOrientation)
   if (anatomy && anatomy !== 'BIPED')
     throw unsupportedOperation('DICOM series requires biped patient coordinates')
-  const imageType = text(seriesTags.imageType)
+  const imageType = text(dicomTag.imageType)
   if (imageType?.split('\\').includes('MOSAIC'))
     throw unsupportedOperation('DICOM mosaic instances are unsupported')
   if (!optional(dicomTag.imagePositionPatient) || !optional(dicomTag.imageOrientationPatient))
@@ -142,6 +153,8 @@ const readSlice = async (
   optional(dicomTag.rescaleSlope)
   optional(dicomTag.rescaleIntercept)
   optional(dicomTag.rescaleType)
+  optional(dicomTag.pixelPaddingValue)
+  optional(dicomTag.pixelPaddingRangeLimit)
   if (technical.storedValueTransformConflict || storedValueTransform?.slope === 0)
     throw invalidInput('DICOM series has an invalid rescale transform')
   return {
@@ -155,6 +168,11 @@ const readSlice = async (
     sopInstanceUid,
     frameOfReferenceUid,
     storedValueTransform,
+    conversion: storedValueTransform && dicomConversion(dataset, sopClassUid)(storedValueTransform),
+    padding: pixelPadding,
+    valueTable,
+    // Two PET units without a common name must not look the same.
+    units: text(dicomTag.units),
     study: requiredUid(seriesTags.study, 'Study Instance UID'),
     series: requiredUid(seriesTags.series, 'Series Instance UID'),
     imageType,
@@ -209,10 +227,18 @@ const checkCompatible = (a: Slice, b: Slice) => {
     x.photometricInterpretation !== y.photometricInterpretation
   )
     throw invalidInput('DICOM series has inconsistent pixel geometry or sample types')
+  // PET scanners write a slope for each slice. What the results are must be the same.
   const left = a.storedValueTransform
   const right = b.storedValueTransform
-  if (left && right ? !dicomStoredValueTransformsEqual(left, right) : left !== right)
-    throw invalidInput('DICOM series has inconsistent rescale transforms')
+  if (
+    Boolean(left) !== Boolean(right) ||
+    left?.type !== right?.type ||
+    a.units !== b.units ||
+    a.conversion?.unit !== b.conversion?.unit
+  )
+    throw invalidInput('DICOM series has inconsistent rescale transforms or units')
+  if (a.padding?.value !== b.padding?.value || a.padding?.limit !== b.padding?.limit)
+    throw invalidInput('DICOM series has inconsistent Pixel Padding Values')
   if (
     a.spacing.row !== b.spacing.row ||
     a.spacing.column !== b.spacing.column ||
@@ -271,12 +297,16 @@ const volumeDataset = (slices: Slice[], limits: Readonly<DicomLimits>) => {
   if (!primary) throw invalidInput('DICOM series has no images')
   const normal = sliceNormal(primary.orientation)
   const { first, step } = orderSlices(slices, normal)
-  const { position, pixels, orientation, spacing, storedValueTransform: transform } = first
+  const { position, pixels, orientation, spacing } = first
+  const { conversion, entries } = dicomRules(slices.map((slice) => slice.conversion))
+  const transform = entries ? undefined : first.storedValueTransform
+  const monochromeInverted = pixels.photometricInterpretation === 'MONOCHROME1'
   const [a, b, c, d, e, f] = orientation
   const { column: sx, row: sy } = spacing
   const presentation = {
     photometricInterpretation: pixels.photometricInterpretation,
-    monochromeInverted: pixels.photometricInterpretation === 'MONOCHROME1',
+    monochromeInverted,
+    ...(entries ? { storedValueTransformConflict: 'inhomogeneous' } : {}),
     ...(transform
       ? {
           storedValueTransform: {
@@ -346,30 +376,36 @@ const volumeDataset = (slices: Slice[], limits: Readonly<DicomLimits>) => {
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: [
-      axis('z', slices.length, step, 'dicom:(0020,0032),(0020,0037)'),
+      {
+        ...axis('z', slices.length, step, 'dicom:(0020,0032),(0020,0037)'),
+        ...(entries ? { entries } : {}),
+      },
       axis('y', pixels.rows, sy, 'dicom:(0028,0030)[0]'),
       axis('x', pixels.columns, sx, 'dicom:(0028,0030)[1]'),
     ],
     sampleType: pixels.sampleType,
     components: [
-      {
-        id: 'intensity',
-        name: 'Stored intensity',
-        kind: 'intensity',
-        ...(presentation.monochromeInverted ? { whiteIsZero: true } : {}),
-      },
+      dicomIntensity(
+        conversion,
+        monochromeInverted,
+        slices.some((slice) => slice.valueTable),
+      ),
     ],
+    ...dicomNoData(first.padding),
     metadata: { ...presentation, 'purejsimage:dicom': metadata },
     capabilities: {
       regionReads: true,
       resolutionLevels: false,
       planeReads: {
         kind: 'ordered-axis-pairs',
-        pairs: [
-          ['x', 'y'],
-          ['x', 'z'],
-          ['y', 'z'],
-        ],
+        // A plane across slices with different rules has no rule of its own.
+        pairs: entries
+          ? [['x', 'y']]
+          : [
+              ['x', 'y'],
+              ['x', 'z'],
+              ['y', 'z'],
+            ],
       },
     },
   })
