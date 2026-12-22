@@ -307,18 +307,29 @@ function subset(from: ScientificAxisCoordinates, start: number, length: number) 
   if (from.type === 'labels') return { ...from, values: from.values.slice(start, end) }
   if (from.type === 'lookup') return { ...from, values: from.values.slice(start, end) }
   const { origin, step } = from.type === 'linear' ? from : { origin: 0, step: 1 }
-  // An index axis that starts later has linear coordinates. They are positions without a unit.
+  // An index axis that starts later has linear coordinates.
   return start || from.type === 'linear'
     ? { type: 'linear' as const, origin: origin + start * step, step }
     : from
 }
 
+/**
+ * Give an axis other positions. The pixels of an index axis are counted, so their positions have no
+ * unit, also when the file names one.
+ */
+export function movedAxis(
+  { entries: _entries, unit, ...axis }: ScientificAxisDescriptor,
+  length: number,
+  coordinates: ScientificAxisCoordinates,
+): ScientificAxisDescriptor {
+  const counted = axis.coordinates.type === 'index' && coordinates.type === 'linear'
+  return { ...axis, ...(unit && !counted ? { unit } : {}), length, coordinates }
+}
+
 export function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) {
-  const { entries, ...rest } = axis
+  const { entries } = axis
   return {
-    ...rest,
-    length,
-    coordinates: subset(axis.coordinates, start, length),
+    ...movedAxis(axis, length, subset(axis.coordinates, start, length)),
     ...(entries ? { entries: entries.slice(start, start + length) } : {}),
   }
 }
