@@ -1035,9 +1035,9 @@ An agent meets the package in this order, so each layer has a budget:
 
 | Layer | Content | Budget |
 | --- | --- | ---: |
-| npm description | "Read, convert, measure and draw any image in Node.js and browsers. No native code. Read AGENTS.md first." | 200 characters |
+| npm description | "Read, convert, measure and draw images in Node.js and browsers: JPEG to DICOM, CZI, Zarr, FITS and GeoTIFF. No native code. Read AGENTS.md first." | 200 characters |
 | `package.json` | Exports as patterns, so that printing it does not hide everything else. It is 78 KB today | 15 KB |
-| `AGENTS.md` and an identical `CLAUDE.md` in the package | One import, three examples, the commands, three checks | 2 KB |
+| `AGENTS.md` and an identical `CLAUDE.md` in the package | The formats by name, one import, three examples, the commands, three checks | 2.5 KB |
 | `docs/index.md` | One line per block, option and format, made for `grep` | 8 KB |
 | `docs/convert.md`, `docs/blocks.md`, `docs/inspect.md` | One complete program first, then options | 10 KB each |
 | README | A thumbnail, the four jobs, links that work inside the package | 15 KB, from 123 KB |

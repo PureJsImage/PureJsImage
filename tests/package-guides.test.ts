@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
+import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
 import { anchors, guidePrograms, relativeLinks } from '../scripts/package-guides.ts'
 import { packedFiles, packedManifest } from '../scripts/stage-package.ts'
 import { describeBlocks } from '../src/blocks/index.ts'
@@ -15,8 +17,8 @@ const bytes = (value = '') => Buffer.byteLength(value)
 describe('packed guides', () => {
   it('stay small enough to read in one go', async () => {
     const limits: Record<string, number> = {
-      'AGENTS.md': 2,
-      'CLAUDE.md': 2,
+      'AGENTS.md': 2.5,
+      'CLAUDE.md': 2.5,
       'README.md': 15,
       'docs/block-reference.md': 20,
       'docs/blocks.md': 10,
@@ -30,6 +32,19 @@ describe('packed guides', () => {
     expect(bytes(await packedManifest())).toBeLessThanOrEqual(15 * 1024)
     expect(bytes(readFileSync('docs-astro/public/llms.txt', 'utf8'))).toBeLessThanOrEqual(8 * 1024)
     expect(text['CLAUDE.md']).toBe(text['AGENTS.md'])
+  })
+
+  it('name each reader in the index, and in the agent notes only formats that it has', () => {
+    const index = text['docs/index.md'] ?? ''
+    const listed = new Set(Array.from(index.matchAll(/^- ([a-z0-9-]+)/gmu), ([, id]) => id))
+    for (const { packageExport } of parseCapabilityManifest(manifestJson).scientificReaders)
+      expect.soft([...listed]).toContain(packageExport.split('/').at(-1))
+    // Agents search these notes for the name of their file format.
+    const [, names = ''] = /formats:\n([^[]+)and \[/u.exec(text['AGENTS.md'] ?? '') ?? []
+    const formats = names.split(/,\s+/u).filter((name) => name.trim())
+    expect(formats.length).toBeGreaterThan(30)
+    for (const name of formats)
+      expect.soft(index.toLowerCase()).toContain(name.trim().toLowerCase())
   })
 
   it('link only to files and headings inside the package', () => {

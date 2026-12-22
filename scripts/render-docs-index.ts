@@ -80,7 +80,9 @@ const codecs = manifest.codecs.flatMap(({ id, name, experimental, packageFormat,
     : [`- ${id}: ${uses}${name.toLowerCase() === id ? '' : `. ${name}`}`]
 })
 
-const codecIds = new Set(manifest.codecs.map(({ id }) => id))
+const codecIds = new Set(
+  manifest.codecs.flatMap(({ id, packageFormat }) => (packageFormat === undefined ? [] : [id])),
+)
 const formatLine = (entry: string, name: string, extensions: readonly string[] = []) => {
   const id = entry.split('/').at(-1) ?? entry
   const known = `${id} ${name}`.toLowerCase()

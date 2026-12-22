@@ -158,7 +158,7 @@ describe('package contract', () => {
     const roadmap = readFileSync('ROADMAP.md', 'utf8')
 
     expect(packageJson.description).toBe(
-      'Read, convert, measure and draw any image in Node.js and browsers. No native code. Read AGENTS.md first.',
+      'Read, convert, measure and draw images in Node.js and browsers: JPEG to DICOM, CZI, Zarr, FITS and GeoTIFF. No native code. Read AGENTS.md first.',
     )
     expect(readme).toContain('purejsimage/browser')
     expect(readme).toContain('first-party TypeScript codecs')

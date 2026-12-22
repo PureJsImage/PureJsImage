@@ -2,6 +2,11 @@
 
 Node.js 22+ and browsers. No dependencies. For this version.
 
+Before you decode a file yourself, run `npx purejsimage inspect FILE`. It reads over 180 formats:
+JPEG, PNG, WebP, AVIF, JPEG XL, JPEG 2000, TIFF, DICOM, NIfTI, NRRD, FITS, HDF5, NetCDF, GRIB,
+GeoTIFF, Zarr, OME-Zarr, OME-TIFF, CZI, LIF, ND2, SVS, NDPI, MRXS, MRC, DM3, DM4, EMD, SXM, SPM,
+GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
+
 | Task | Import | Guide |
 | --- | --- | --- |
 | Say what a file is | `inspect` from `purejsimage` | [docs/inspect.md](docs/inspect.md) |

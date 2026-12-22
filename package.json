@@ -2,7 +2,7 @@
   "name": "purejsimage",
   "version": "0.28.0",
   "private": true,
-  "description": "Read, convert, measure and draw any image in Node.js and browsers. No native code. Read AGENTS.md first.",
+  "description": "Read, convert, measure and draw images in Node.js and browsers: JPEG to DICOM, CZI, Zarr, FITS and GeoTIFF. No native code. Read AGENTS.md first.",
   "keywords": [
     "image",
     "image-codecs",

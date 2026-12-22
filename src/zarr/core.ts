@@ -107,6 +107,10 @@ export interface ZarrStore {
   openArray(relative: string, signal?: AbortSignal): Promise<ZarrArrayMetadata>
   openGroup(relative: string, signal?: AbortSignal): Promise<ZarrGroupMetadata>
   identityResources(paths: readonly string[], signal?: AbortSignal): Promise<readonly ZarrObject[]>
+  /**
+   * The samples of a region, last axis fastest. Samples of more than one byte are big-endian,
+   * whatever order the file stores. `openImage` and `extract` give typed numbers.
+   */
   readRegion(
     array: Readonly<ZarrArrayMetadata>,
     start: readonly number[],
