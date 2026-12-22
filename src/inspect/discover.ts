@@ -14,10 +14,9 @@ import type {
 } from '../scientific/reader.ts'
 import { photoCandidates } from '../scientific/reader-signatures.ts'
 import type { ImageSource } from '../source.ts'
-import type { TiffDirectory } from '../tiff/types.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
 import { imageCodec } from './image-codec.ts'
-import { bestReader, image, openedArrays, openGeo, tiffArray } from './open-with.ts'
+import { bestReader, image, openedArrays, openGeo, tiffPicture } from './open-with.ts'
 import type { InspectedDataset, Inspection, InspectionLimits } from './types.ts'
 
 export interface PhotoMetadata extends ImageMetadata {
@@ -128,106 +127,6 @@ async function geoByHint(context: ScientificOpenContext, state: Discovery, exten
   if (!choices.length) return
   const best = await bestReader(choices, context, state)
   if (best) return openGeo(best, context, state)
-}
-
-function picturePage(page: TiffDirectory) {
-  const { photometric, samplesPerPixel, bitsPerSample, sampleFormats } = page
-  // Retain the scientific scale for byte gray and RGB(A). For indexed,
-  // packed and other color models, plain scan DPI need not block display.
-  const scaled =
-    bitsPerSample[0] === 8 &&
-    ((photometric <= 1 && samplesPerPixel === 1) || photometric === 2) &&
-    (page.getTagInfo?.(282) || page.getTagInfo?.(283))
-  return (
-    !scaled &&
-    !page.subIfds.length &&
-    bitsPerSample.every((bits) => bits < 16) &&
-    sampleFormats.every((format) => format === 1) &&
-    ((photometric <= 1 && samplesPerPixel <= 2) ||
-      (photometric === 2 && (samplesPerPixel === 3 || samplesPerPixel === 4)) ||
-      (photometric === 3 && samplesPerPixel === 1) ||
-      (photometric === 5 && samplesPerPixel === 4) ||
-      ((photometric === 6 || photometric === 8) && samplesPerPixel === 3)) &&
-    ![286, 287, 33550, 33922, 34264, 34735, 34736, 34737, 42112, 42113, 50844].some((tag) =>
-      page.getTagInfo?.(tag),
-    )
-  )
-}
-
-async function tiffPicture(
-  context: ScientificOpenContext,
-  header: Uint8Array,
-  state: Discovery,
-  open: () => Promise<ScientificDocument>,
-): Promise<Opened> {
-  const { tiffCodec, openTiffDocument, createTiffProfileRegistry, defaultTiffCalibrationProfiles } =
-    await import('../codec-entries/tiff.ts')
-  let document: ScientificDocument
-  try {
-    document = await open()
-  } catch (error) {
-    // The raster reader cannot represent packed samples. Check the directories
-    // before falling back so a failed stack or map never becomes a plain photo.
-    if (!(error instanceof ImageError) || error.code !== 'UNSUPPORTED_OPERATION') throw error
-    const tiff = await openTiffDocument(
-      context.primary.source,
-      context.signal ? { signal: context.signal } : {},
-    )
-    if (!tiff.topLevelDirectories.every(picturePage)) throw error
-    const profiles = createTiffProfileRegistry(defaultTiffCalibrationProfiles)
-    const { matches, failures } = await profiles.detect(tiff)
-    if (failures.length || matches.some(({ id }) => id !== 'standard-tiff-calibration')) throw error
-    return image(context, header, state, tiffCodec)
-  }
-  const { getTiffScientificDocumentBridge } = await import('../scientific/readers/tiff-bridge.ts')
-  const pages = getTiffScientificDocumentBridge(document)?.document.topLevelDirectories
-  const descriptor = document.datasets[0]?.descriptor
-  if (
-    document.datasets.length !== 1 ||
-    !descriptor ||
-    !pages?.every(picturePage) ||
-    descriptor.components.at(-1)?.associatedAlpha ||
-    descriptor.levels.length !== 1 ||
-    descriptor.spatialReference ||
-    descriptor.axes.some((axis) => !['x', 'y', 'page'].includes(axis.id)) ||
-    (document.metadata.calibrationProfile &&
-      document.metadata.calibrationProfile !== 'standard-tiff-calibration') ||
-    document.metadata.calibrationWarning ||
-    document.metadata.calibrationDetectionFailures ||
-    (pages[0]?.photometric !== 5 &&
-      [2, 4].includes(descriptor.components.length) &&
-      descriptor.components.at(-1)?.kind !== 'alpha')
-  )
-    return tiffArray(document, state)
-  const reader = state.selected
-  let photo: Photo
-  try {
-    photo = await image(context, header, state, tiffCodec)
-  } catch (error) {
-    // Color metadata (for example a missing palette) can be unreadable
-    // even when the native samples are intact.
-    throwIfAborted(context.signal)
-    if (!(error instanceof ImageError)) throw error
-    // The samples of a gray or RGB picture can be shown as they are, so read a large one by region.
-    const plain = pages.every(({ photometric }) => photometric === 1 || photometric === 2)
-    if (error.code === 'LIMIT_EXCEEDED' && !plain) throw error
-    if (reader) state.selected = reader
-    return tiffArray(document, state)
-  }
-  for (const page of pages) {
-    // JPEG decoders expand chroma. In byte strips or tiles, the raster
-    // reader requires a complete YCbCr triple per pixel (TIFF defaults to 2x2).
-    if (page.photometric !== 6 || [6, 7, 33003, 33005].includes(page.compression)) continue
-    const sampling = await page.getTag(530, { maxBytes: 8 })
-    if (sampling?.kind !== 'numbers' || sampling.values[0] !== 1 || sampling.values[1] !== 1)
-      return photo
-  }
-  photo.native = {
-    reader: document.reader.id,
-    components: descriptor.components.length,
-    open: async () => document,
-  }
-  return photo
 }
 
 async function jp2Picture(context: ScientificOpenContext) {
@@ -359,7 +258,10 @@ export async function discover(
   if (codec) return image(context, header, state, codec)
   const open = () => registry.open({ ...context, readerId: reader.id })
   if (reader.id === 'purejsimage/tiff') {
-    if (!readerId) return tiffPicture(context, header, state, open)
+    if (!readerId) {
+      const { tiffCodec } = await import('../codec-entries/tiff.ts')
+      return tiffPicture(context, header, state, open, tiffCodec)
+    }
   } else if (reader.id === 'purejsimage/jp2') {
     // Opening the scientific adapter reads the entire codestream. Defer
     // that work until an operation actually requests native samples.

@@ -2,7 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { readTiffDocument, TiffEncodedCacheSource } from '../../codecs/tiff-read.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type GeoTiffKey, type GeoTiffProfile, openGeoTiffDirectory } from '../../geotiff.ts'
 import { storedUnit } from '../../netcdf/cf.ts'
 import {
@@ -64,6 +64,8 @@ import { affineBounds, regridSpatialReference } from '../spatial-reference.ts'
 import { TiffRows } from '../tiff-rows.ts'
 import { resourceHasHint } from './shared.ts'
 import {
+  pictureFailures,
+  picturePage,
   setTiffScientificDocumentBridge,
   type TiffScientificDocumentBridge,
 } from './tiff-bridge.ts'
@@ -1361,7 +1363,18 @@ const createDocument = async (
         budget,
         context.signal,
         extraOverviews,
-      ),
+      ).catch((error: unknown) => {
+        if (
+          error instanceof ImageError &&
+          error.code === 'UNSUPPORTED_OPERATION' &&
+          !calibration.warning &&
+          !calibration.detectionFailures.length &&
+          (!calibration.value || calibration.value.profileId === 'standard-tiff-calibration') &&
+          document.topLevelDirectories.every(picturePage)
+        )
+          pictureFailures.add(error)
+        throw error
+      }),
     )
   }
   if (pages.length === 0)
