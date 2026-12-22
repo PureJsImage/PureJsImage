@@ -1,6 +1,13 @@
 import { extname } from 'node:path'
 import { commandArguments, nearest, onceEach } from '../../cli/arguments.ts'
-import { checkNewFile, extensions, formatsOf, writeFiles } from '../../cli/files.ts'
+import {
+  checkNewFile,
+  endingOf,
+  endings,
+  formatsOf,
+  isZarrFolder,
+  writeFiles,
+} from '../../cli/files.ts'
 import { invalidInput } from '../../errors.ts'
 import { cliMessage, commandInput } from '../../inspect/cli.ts'
 import type { FileResult, OutputFormat, Outputs, Program } from '../../programs/types.ts'
@@ -32,12 +39,14 @@ const tables: Readonly<Record<string, readonly ('csv' | 'json')[]>> = {
 }
 
 function formatOf(path: string, wanted: string | undefined): Target['format'] {
-  const ending = extname(path).toLowerCase()
-  const known: readonly Target['format'][] = tables[ending] ?? extensions[ending] ?? []
+  if (isZarrFolder(path))
+    throw invalidInput(`This command writes OME-Zarr as one file. End "${path}" in .zarr.zip.`)
+  const ending = endingOf(path) ?? extname(path).toLowerCase()
+  const known: readonly Target['format'][] = tables[ending] ?? endings[ending] ?? []
   const [first] = known
   if (!first)
     throw invalidInput(
-      `End the name "${path}" in one of ${Object.keys({ ...extensions, ...tables }).join(', ')}.`,
+      `End the name "${path}" in one of ${Object.keys({ ...endings, ...tables }).join(', ')}.`,
     )
   const format = wanted === undefined ? first : known.find((name) => name === wanted)
   if (format) return format

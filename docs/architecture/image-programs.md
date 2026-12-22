@@ -888,9 +888,11 @@ Rules:
 A plain canvas viewer took 112 lines plus 82 for its worker. OpenSeadragon, deck.gl and Leaflet took
 14 to 20 lines each. All four ship as tested examples. MapLibre waits for a `reproject` block.
 
-In M6 a view can also act as an OME-Zarr store, without writing files. A 51-line prototype served a
-blurred JPEG that GDAL read with no difference at full size and less than 0.00003 on smaller levels.
-Viv, zarr-python and similar tools would then read the real values of any file and program.
+A view is also an OME-Zarr store, without writing files: `zarrStore(view)` from
+`purejsimage/blocks`. GDAL 3.12.2 and zarr-python 3.4.2 read the 88 programs of the check files
+through it with no difference at full size, and GDAL a window of a blurred 1.4 gigapixel slide.
+Smaller levels are previews. One case differs: when the first step is `resize` on a photo, the view
+averages and `pixels()` uses the filter of the photo pipeline.
 
 ## The website
 
@@ -1326,7 +1328,8 @@ A box is ticked when the "Done when" checks of that milestone pass on the branch
 - [x] M4: any size, live. In Node.js without a worker, a fling decodes 12% to 13% of the requested
   tiles, because decoding blocks the timer. In Chrome with the worker it is 3%.
 - [ ] M5: one website app
-- [ ] M6: values, stacks and figures. Two parts are done: `runMany` over 212 files gave one table
-  with the same 18,819 areas as SciPy and listed the 2 bad files, and 51 model inputs equal NumPy
-  exactly.
+- [ ] M6: values, stacks and figures. Items 1, 2 and 6 work: tifffile, zarr-python and ome-types read
+  the OME files of CZI, ND2, LSM and OME-TIFF stacks with equal values, and GDAL reads programs through
+  the store. OME-TIFF has no smaller levels. `runMany` over 212 files gave one table with the same
+  18,819 areas as SciPy and listed the 2 bad files, and 51 model inputs equal NumPy exactly.
 - [ ] M7: proof and promises

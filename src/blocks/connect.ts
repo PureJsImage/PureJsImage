@@ -112,7 +112,6 @@ export function connector(
                 parameter,
               )
         if (!other) throw invalidInput(`There is no earlier image named "${String(image)}".`)
-        if (other.planes) throw planesError(other.planes.axis, id)
         found.set(id, other)
       }
       return found
@@ -121,14 +120,20 @@ export function connector(
     async function connect(item: ProgramStep, input: Step, context: Context) {
       const { definition, values, others = [] } = item
       try {
-        if (input.planes && !definition.planes) throw planesError(input.planes.axis)
         const found = await second(item, context)
         const { connect } = await definition.load()
-        let next = await connect(
-          input,
-          values,
-          others.length ? { ...context, others: found, written: writtenIn(item) } : context,
-        )
+        const all = others.length
+          ? { ...context, others: found, written: writtenIn(item) }
+          : context
+        const { planes } = input
+        let next: Step
+        if (planes && !definition.planes) {
+          const { onEveryPlane } = await import('./every-plane.ts')
+          next = await onEveryPlane(input, planes, all, (plane, own) => connect(plane, values, own))
+        } else {
+          for (const [id, { planes }] of found) if (planes) throw planesError(planes, id)
+          next = await connect(input, values, all)
+        }
         for (const other of others) {
           const step = found.get(other.id)
           if (step && typeof other.image !== 'string') next = withOther(next, context, other, step)
@@ -179,14 +184,14 @@ export function connector(
     )
 }
 
-const planesError = (axis: string, id?: string) =>
+export const planesError = ({ axes }: NonNullable<Step['planes']>, id?: string) =>
   invalidInput(
-    `${id ? `"${id}"` : 'The image'} was opened with every position along "${axis}". Use project first, or choose one position.`,
+    `${id ? `"${id}"` : 'The image'} was opened with every position along ${axes.map((axis) => `"${axis}"`).join(' and ')}. Use project first, or choose one position.`,
   )
 
-/** Every result needs one picture. */
+/** Every result but an OME file needs one picture. */
 export function checkFlat({ planes }: Step) {
-  if (planes) throw planesError(planes.axis)
+  if (planes) throw planesError(planes)
 }
 
 /** Change one value inside a program, which stays as it is. */

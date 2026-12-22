@@ -12,7 +12,10 @@ const bitsOf = (type: SampleType) => 8 * arrays[type].BYTES_PER_ELEMENT
 /** Size of a pixel along both axes, for a file that states it. */
 export function pixelSize({ layout }: Step): string | undefined {
   const [across, down] = layout.axes.map(({ unit, coordinates }) =>
-    unit && coordinates.type === 'linear'
+    unit &&
+    coordinates.type === 'linear' &&
+    coordinates.step !== 0 &&
+    Number.isFinite(coordinates.step)
       ? { unit, step: short(Math.abs(coordinates.step)) }
       : undefined,
   )
@@ -23,6 +26,15 @@ export function pixelSize({ layout }: Step): string | undefined {
   return across.unit === down.unit
     ? `${across.step} x ${down.step} ${down.unit}`
     : `${across.step} ${across.unit} x ${down.step} ${down.unit}`
+}
+
+/** That the output has no pixel size. A size that only the format assumes is no loss. */
+export function sizeChanges(step: Step): Change[] {
+  const assumed = step.layout.axes.some(({ calibration = [] }) =>
+    [calibration].flat().some(({ kind }) => kind === 'format-default'),
+  )
+  const size = assumed ? undefined : pixelSize(step)
+  return size ? [change('UNITS_DROPPED', `The pixel size of ${size} was left out.`)] : []
 }
 
 export const northMessage = change(
@@ -75,10 +87,9 @@ export function pictureChanges(
         `${upper(percent(missing, painted.present + missing))} of the samples are missing. They have the color ${background ?? '#000000'}.`,
       ),
     )
-  const size = map ? undefined : pixelSize(step)
-  if (size) changes.push(change('UNITS_DROPPED', `The pixel size of ${size} was left out.`))
   if (map)
     changes.push(change('POSITION_DROPPED', 'The file has a place on a map. The output has none.'))
+  else changes.push(...sizeChanges(step))
   changes.push(...alphaChanges(seen, format, background ?? '#ffffff'))
   changes.push(...blankChanges(seen))
   return changes

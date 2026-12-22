@@ -13,6 +13,7 @@ import {
   type Component,
   type Context,
   type Layout,
+  type OtherAxis,
   ownImage,
   type Range,
   type Step,
@@ -31,27 +32,23 @@ export interface SourceOptions extends Omit<SelectionOptions, 'at'> {
   readonly component?: number
   /** Use the numbers that the file stores, not the values that they stand for. */
   readonly stored?: boolean
-  /** One index for each axis. `all` opens every plane of one axis, for `project`. */
+  /** One index for each axis. `all` opens every plane, for `project` and OME files. */
   readonly at?: Readonly<Record<string, number | 'all'>>
 }
 
 export type PlaneSelection = SelectionOptions & Pick<SourceOptions, 'kind' | 'stored'>
 
-/** One plane to read, and the axis whose planes are all read. */
+/** One plane to read, and the axes whose planes are all read. */
 export function planeChoice({ at, ...select }: SourceOptions): {
   readonly select: PlaneSelection
-  readonly all?: string
+  readonly all: readonly string[]
 } {
-  if (!at) return { select }
-  const one: Record<string, number> = {}
-  const all: string[] = []
-  for (const [axis, index] of Object.entries(at)) {
-    if (index === 'all') all.push(axis)
-    one[axis] = index === 'all' ? 0 : index
+  if (!at) return { select, all: [] }
+  const one = Object.entries(at).map(([axis, index]) => [axis, index === 'all' ? 0 : index])
+  return {
+    select: { ...select, at: Object.fromEntries(one) },
+    all: Object.keys(at).filter((axis) => at[axis] === 'all'),
   }
-  if (all.length > 1) throw invalidInput(`Set only one of ${all.join(' and ')} to "all".`)
-  const [axis] = all
-  return { select: { ...select, at: one }, ...(axis === undefined ? {} : { all: axis }) }
 }
 
 /** What a source needs to know about the run that it belongs to. */
@@ -225,9 +222,7 @@ export async function openSource(
 }
 
 /** Said when a file holds more images than the one that is used, and nobody chose it. */
-export const planeAdvice = (
-  axes: readonly { readonly key: string; readonly length: number }[],
-) => ({
+export const planeAdvice = (axes: readonly OtherAxis[]) => ({
   kind: 'plane' as const,
-  text: `The file has ${axes.map(({ key, length }) => `${length} positions along ${key}`).join(' and ')}, and none was chosen. This is position 0. Choose one with "at", such as { "${axes[0]?.key}": 1 }.`,
+  text: `The file has ${axes.map(({ key, unchosen }) => `${unchosen} positions along ${key}`).join(' and ')}, and none was chosen. This is position 0. Choose one with "at", such as { "${axes[0]?.key}": 1 }.`,
 })
