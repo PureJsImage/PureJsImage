@@ -19,7 +19,8 @@ const report = (page: Page) =>
   }) as Promise<Report>
 /** Wait until the full computation is over. */
 const settled = async (page: Page) => {
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  // The page is ready when its worker has loaded, which took over 5 s on a busy CI machine.
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', '', { timeout: 30_000 })
   await expect.poll(async () => (await report(page)).status, { timeout: 30_000 }).toBe('ready')
 }
 const step = (page: Page, number: number) => page.locator(`#steps [data-step="${number}"]`)
