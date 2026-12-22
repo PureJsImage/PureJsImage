@@ -273,7 +273,7 @@ interface Job {
 
 function stateOf(chain: Chain): ChainState {
   const state = chainState(chain)
-  if (!state) throw invalidInput('Pass a file, or a chain from "purejsimage/blocks".')
+  if (!state) throw invalidInput('Pass a file, or a chain that starts with openImage().')
   return state
 }
 
