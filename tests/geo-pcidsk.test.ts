@@ -51,6 +51,7 @@ describe('PCIDSK', () => {
       const ds = await doc.openDataset('grid')
       expect(ds.descriptor.grid.pixelToWorld).toEqual([2, 0, 500000, 0, -3, 4100000])
       expect(ds.descriptor.grid.noData.kind).toBe('none')
+      expect(ds.descriptor.spatialReference.code).toBe(26711)
       expect(ds.descriptor.formatEvidence?.projection).toBe('UTM    11   E000')
       expect(ds.descriptor.levels[0]?.storage?.byteOrder).toBe('not-applicable')
       expect(ds.descriptor.levels[0]?.storage?.organization).toBe(

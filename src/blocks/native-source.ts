@@ -387,6 +387,14 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  if (descriptor.metadata?.modisVegetation === true)
+    step = {
+      ...step,
+      notes: [
+        ...step.notes,
+        'NASA gives a multiplier of 0.0001 for this MODIS vegetation index. The file records the divisor 10000.',
+      ],
+    }
   if (array && !choice.axes) step = { ...step, notes: [...step.notes, rowsByColumns(array)] }
   const keys = request.fixedIndices.map(({ axisId }, i) => selection.fixed[i]?.axis ?? axisId)
   for (const key of all)

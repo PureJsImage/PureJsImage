@@ -38,6 +38,8 @@ function tiles(context: ScientificOpenContext, segment: Segment): TiledRaster {
     little: false,
     type: 'uint8',
     transform,
+    // The supported NITF 2.1 geographic corners use WGS 84.
+    ...(transform ? { epsg: 4326 } : {}),
     noData: undefined,
     compression,
     metadata: normalizeScientificMetadataObject({ compression, mode }),

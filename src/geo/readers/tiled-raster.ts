@@ -36,6 +36,7 @@ export interface TiledRaster {
   readonly transform: GeoAffineTransform | undefined
   readonly noData: number | undefined
   readonly unit?: string
+  readonly epsg?: number
   readonly compression: string
   /** Omit for samples with no byte order. */
   readonly little?: boolean
@@ -165,20 +166,24 @@ export async function tiledRasterDocument(
     pixelToWorld: transform,
     spatialReference: normalizeGeoSpatialReference({
       schemaVersion: geoRasterSchemaVersion,
-      coordinateSystemType: 'unknown',
+      coordinateSystemType: grid.epsg === 4326 ? 'geographic' : grid.epsg ? 'projected' : 'unknown',
+      ...(grid.epsg ? { authority: 'EPSG', code: grid.epsg } : {}),
       formalAxes: [],
       applicationAxes: { x: { name: 'X' }, y: { name: 'Y' } },
       evidence: [{ kind: 'embedded', sourceId: context.primary.id, locator: id, metadata }],
-      state: 'unknown',
-      confidence: 0,
-      diagnostics: [
-        {
-          severity: 'warning',
-          code: 'unknown-crs',
-          message: 'The raster has an affine but the coordinate reference has not been resolved.',
-          path: 'header',
-        },
-      ],
+      state: grid.epsg ? 'complete' : 'unknown',
+      confidence: grid.epsg ? 1 : 0,
+      diagnostics: grid.epsg
+        ? []
+        : [
+            {
+              severity: 'warning',
+              code: 'unknown-crs',
+              message:
+                'The raster has an affine but the coordinate reference has not been resolved.',
+              path: 'header',
+            },
+          ],
     }),
     ...(noData === undefined ? {} : { noData: { kind: 'scalar', value: noData } }),
     bands: bands.map((colorInterpretation, sourceComponentIndex) => ({

@@ -594,7 +594,9 @@ const reconstructJpegFromCoefficientImageInternal = (
         if (!metadata.xmp) throw invalidInput('JPEG reconstruction XMP box is missing')
         bytes = createMetadataMarker(marker, xmpPrefix, metadata.xmp, 0, descriptor.byteLength)
       } else {
-        throw unsupportedOperation('JPEG reconstruction ICC marker assembly is not implemented')
+        throw unsupportedOperation(
+          'Cannot restore the original JPEG because its ICC profile needs to be rebuilt',
+        )
       }
       if (bytes.byteLength !== descriptor.byteLength || bytes[0] !== marker) {
         throw invalidInput('JPEG reconstruction APP marker data does not match its descriptor')

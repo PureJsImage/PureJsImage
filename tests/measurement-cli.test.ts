@@ -224,12 +224,13 @@ wavelength units = nm
       await writeFile(file, JSON.stringify({ ...recipe, peakA: { [key]: 0 } }))
       expect(failure('plan', ...input, '--request', file)).toEqual({
         code: 'INVALID_INPUT',
-        message: 'Unknown property in peakA',
+        message: 'Unknown property in peakA. Use from, to.',
       })
       await writeFile(file, JSON.stringify({ [key]: 1 }))
       expect(failure('inspect', ...input, '--limits', file)).toEqual({
         code: 'INVALID_INPUT',
-        message: 'Unknown property in measurement limits',
+        message:
+          'Unknown property in measurement limits. Use maxMetadataBytes, maxMetadataReads, maxIdentityBytes, maxExecutionBytes, maxExecutionReads, maxWorkingBytes.',
       })
       await writeFile(file, JSON.stringify({ ...recipe, unit: key }))
       expect(failure('plan', ...input, '--request', file)).toEqual({

@@ -10,7 +10,7 @@ import {
   jpegWorkingFrame,
   plannedDecodeScale,
 } from './decode-scale.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import { invalidInput, limitExceeded, missingEncoder, unsupportedOperation } from './errors.ts'
 import {
   imageExecutionPlanInput,
   observeVariant,
@@ -150,8 +150,7 @@ const prepare = (
     }
     const encode = encoderOperation(request)
     const binding = context.registry.getPixelOutput(format)
-    if (!binding?.codec.createEncoder)
-      throw unsupportedOperation(`${format} encoding is not implemented`)
+    if (!binding?.codec.createEncoder) throw missingEncoder(format, binding)
     const create = binding.encoder(binding.codec.createEncoder).bind(binding.codec)
     const operation = createResizeOperation(resize)
     if (operation.type !== 'resize') throw invalidInput('Invalid resize operation')

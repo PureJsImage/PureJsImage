@@ -52,8 +52,7 @@ const isIndex = (value: OperationJsonValue | undefined): value is number =>
 const isKind = (value: OperationJsonValue | undefined): value is ImageKind =>
   typeof value === 'string' && Object.hasOwn(kindNames, value)
 
-const fields = [
-  'file',
+export const selection = [
   'reader',
   'dataset',
   'axes',
@@ -65,6 +64,8 @@ const fields = [
   'kind',
   'stored',
 ] as const
+
+const fields = ['file', ...selection]
 
 function wrong(field: string, expected: string): never {
   throw invalidInput(`Set "${field}" in "open" to ${expected}.`)

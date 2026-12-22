@@ -118,6 +118,31 @@ export const usableSample = (value: number | bigint, missing: SampleNoData): boo
     ? value !== missing.exactSample && value !== missing.exactSpatial && !listed(value, missing)
     : usableScalar(value, missing)
 
+// A one-sided limit leaves every finite sample on the other side in range.
+export function storedMissing(
+  marker: number | undefined,
+  codes?: Iterable<number>,
+  minimum = -Infinity,
+  maximum = Infinity,
+) {
+  const other = new Set(codes)
+  marker ??= other.values().next().value
+  if (marker !== undefined) other.delete(marker)
+  const others = [...other].filter(Number.isFinite)
+  return {
+    ...(marker === undefined ? {} : { noDataValue: marker }),
+    ...(others.length ? { otherNoDataValues: others } : {}),
+    ...(Number.isFinite(minimum) || Number.isFinite(maximum)
+      ? {
+          validRange: [
+            Math.max(-Number.MAX_VALUE, minimum),
+            Math.min(Number.MAX_VALUE, maximum),
+          ] as const,
+        }
+      : {}),
+  }
+}
+
 /** The markers and limits of a descriptor, for a dataset that keeps the stored samples. */
 export const noDataFields = ({
   noDataValue,

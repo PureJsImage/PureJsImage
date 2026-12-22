@@ -118,6 +118,7 @@ describe('NASA PDS4 detached image arrays', () => {
     expect(data.descriptor).toMatchObject({
       sampleType: 'int16',
       noDataValue: -32768,
+      otherNoDataValues: [-32767],
       metadata: {
         pds4: {
           fileName: 'mars.img',
@@ -130,6 +131,11 @@ describe('NASA PDS4 detached image arrays', () => {
           values: 'raw',
         },
       },
+    })
+    expect(data.descriptor.components[0]?.conversion).toEqual({
+      scale: 0.5,
+      offset: -10,
+      unit: 'K',
     })
     expect(data.descriptor.components[0]?.unit).toBeUndefined()
     expect(reads).toEqual([])

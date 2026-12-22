@@ -1,6 +1,7 @@
 import { unsupportedOperation } from '../../errors.ts'
 import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
+import { hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
 import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
 import { openHdf5Document } from '../formats/hdf5-reader.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -42,7 +43,15 @@ export const datxReader: ScientificReader = Object.freeze({
         throw unsupportedOperation('Expected a double precision DATX height map')
       // Heights that were not measured hold this value, usually the largest double. It is stored
       // as a list with one number.
-      const attributes = await file.attributes(path, ['No Data'], options)
+      const attributes = await file.attributes(path, ['No Data', 'Unit'], options)
+      const label = attributes?.find((a) => a.name === 'Unit')
+      const stated =
+        label &&
+        label.dataspace.elementCount === 1 &&
+        (label.datatype.kind === 'variable-string' || label.datatype.kind === 'fixed-string')
+          ? hdf5StringAttributeValue(label).trim()
+          : undefined
+      const unit = stated === 'NanoMeters' ? 'nm' : stated
       const missing = attributes?.find(({ name }) => name === 'No Data')
       const noDataValue =
         missing?.dataspace.elementCount === 1 &&
@@ -57,7 +66,7 @@ export const datxReader: ScientificReader = Object.freeze({
         schemaVersion: 1,
         axes: [indexAxis('y', height, 'space'), indexAxis('x', width, 'space')],
         sampleType: 'float64',
-        components: [{ id: 'height', kind: 'scalar' }],
+        components: [{ id: 'height', kind: 'scalar', ...(unit ? { unit } : {}) }],
         ...(noDataValue === undefined ? {} : { noDataValue }),
         metadata: {},
         capabilities: {

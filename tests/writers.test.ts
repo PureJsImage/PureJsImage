@@ -313,7 +313,7 @@ describe('writers that keep values', () => {
     expect(await codes('tiff', map)).toEqual(['METADATA_DROPPED'])
     expect(await codes('ome-tiff', map)).toEqual(['METADATA_DROPPED', 'POSITION_DROPPED'])
     expect(await codes('tiff', caseOf('tiff-heights-south-up').image)).toEqual(['POSITION_DROPPED'])
-    expect(await codes('tiff', caseOf('tiff-wkt-column').image)).toEqual([])
+    expect(await codes('tiff', caseOf('tiff-wkt-column').image)).toEqual(['POSITION_DROPPED'])
     const named = {
       ...map,
       missing: [],

@@ -281,6 +281,11 @@ class IbwDataset implements ScientificDataset {
     this.#header = header
     this.#rowsPerBlock = rowsPerBlock
     this.storage = oneTileShape(header.dimensions[0] ?? 0, 1)
+    // Asylum waves can mix heights in metres with other signals in one wave.
+    const afm =
+      !header.dataUnit &&
+      /^ScanSize:/mu.test(header.note) &&
+      /^Channel1DataType:/mu.test(header.note)
     const axes: ScientificAxisDescriptor[] = header.dimensions.map((length, index) => {
       const labels = header.labels[index] ?? []
       const elementLabels = labels.length === length + 1 ? labels.slice(1) : []
@@ -307,7 +312,13 @@ class IbwDataset implements ScientificDataset {
           : {
               entries: Object.freeze(
                 elementLabels.map((name, entry) =>
-                  Object.freeze({ id: `${axisId(index)}-${entry}`, name }),
+                  Object.freeze({
+                    id: `${axisId(index)}-${entry}`,
+                    name,
+                    ...(afm && index === 2 && /^(?:Height|ZSensor)(?:Re)?Trace$/iu.test(name)
+                      ? { unit: 'm' }
+                      : {}),
+                  }),
                 ),
               ),
             }),
@@ -400,7 +411,7 @@ class IbwDataset implements ScientificDataset {
 
 export const igorBinaryWaveReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/igor-binary-wave',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Igor Binary Wave v5',
   extensions: Object.freeze(['ibw']),
   mediaTypes: Object.freeze(['application/x-igor-binary-wave']),
