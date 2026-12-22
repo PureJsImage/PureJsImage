@@ -9,7 +9,9 @@ import {
   type ScientificDataset,
 } from '../dataset.ts'
 import { hasVentanaSignature, readVentana } from '../formats/ventana.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { TiffRows } from '../tiff-rows.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const ventanaReaderDescriptor = Object.freeze({
@@ -86,8 +88,19 @@ const image = (
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
+  const counts = storageCounter()
+  const rows = new TiffRows()
   return {
     descriptor,
+    storage: {
+      counts,
+      async plane({ resolutionLevel = 0 }) {
+        const level = levels[resolutionLevel]
+        // Seams between frames move the stored tiles away from a regular grid.
+        if (level?.spans.length !== 1) return
+        return (await level.directory.createRasterDecoder()).storage
+      },
+    },
     async *readPlane(request) {
       const selected = normalizeScientificPlaneReadRequest(descriptor, request)
       throwIfAborted(selected.signal)
@@ -106,12 +119,9 @@ const image = (
         const x = Math.max(selected.x, span.start)
         const end = Math.min(selected.x + selected.width, span.end)
         if (end <= x) continue
-        for await (const block of decoder.decode({
-          ...selected,
-          x: x + span.offset,
-          width: end - x,
-        }))
-          yield { ...block, x: x + block.x, y: selected.y + block.y }
+        const area = { ...selected, x: x + span.offset, width: end - x }
+        for await (const block of rows.read(level.directory, decoder, area, counts))
+          yield { ...block, x: block.x - span.offset }
       }
     },
   }
