@@ -408,6 +408,7 @@ try {
     'dist/blocks/node.js',
     'dist/convert/index.js',
     'dist/convert/node.js',
+    'dist/tools.js',
     'dist/inspect/geo.generated.js',
     'dist/analysis/measurements/index.js',
     'dist/analysis/registered/index.js',
@@ -439,6 +440,7 @@ try {
     './inspect/node',
     './blocks',
     './blocks/node',
+    './tools',
     './convert',
     './analysis/measurements',
     './analysis/measurements/registered',
@@ -788,6 +790,7 @@ export { openImage as openBlocksPath, run as runBlocksPath } from 'purejsimage/b
 export { openImage as openRootImage, run as runRootProgram } from 'purejsimage'
 import { ChoiceError, convert, convertMany, explainConvert } from 'purejsimage/convert'
 import type { ConvertFacts, ConvertPlan, ConvertRecipe, ConvertResult } from 'purejsimage/convert'
+import { createTools } from 'purejsimage/tools'
 export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
 export { coordinateFrame, planRegisteredSpectrum, fitRegistration, planPatches, readPatches, collectPredictions, readMeasurementZip, writeMeasurementZip } from 'purejsimage/analysis/measurements/registered'
 export type { MeasurementPlan, MeasurementRequest, MeasurementSession } from 'purejsimage/analysis/measurements'
@@ -844,6 +847,9 @@ export const findCells = async (file: File): Promise<Table> => {
   const plan: ProgramPlan = await cells.explain()
   return area > 0 && plan.runs.length ? table : cells.table()
 }
+const tools = createTools({ codecs: [pngCodec], readers: [gsfReader] })
+export const drawMap = async (file: File): Promise<ConvertResult> =>
+  tools.convert(tools.openImage(file).resize({ width: 200 }), { format: 'png' })
 export const drawCells = async (file: File): Promise<FileResult> =>
   run(file, blockProgram, { blocks: [localContrast] }).file({ format: 'jpeg', maxBytes: 100_000 })
 export const wrongBlockUse = async (file: File) => {
