@@ -189,6 +189,10 @@ const chooseAdaptiveFilter = (
 
 const paethOffsets = getPaethOffsets()
 
+// Rows are scored in steps of this size, and each step first skips flat pixels. Checking every
+// pixel instead slows photos down.
+const flatCheckBytes = 32
+
 const applyFilterScanline = (
   source: Uint8Array,
   previous: Uint8Array,
@@ -263,47 +267,58 @@ const filterOpaqueRow = (
     paethScore += filteredMagnitude(residual)
     output[i + 1] = residual
   }
-  for (let i = 4; i < length; i += 4) {
-    if (sourceView.getUint8(i + 3) !== 255 || previousView.getUint8(i + 3) !== 255) return
-    output[i + 4] = 0
-    {
-      const value = sourceView.getUint8(i)
-      const left = sourceView.getUint8(i - 4)
-      const above = previousView.getUint8(i)
-      const upperLeft = previousView.getUint8(i - 4)
-      sub += filteredMagnitude((value - left) & 0xff)
-      up += filteredMagnitude((value - above) & 0xff)
-      const averageResidual = (value - ((left + above) >>> 1)) & 0xff
-      average += filteredMagnitude(averageResidual)
-      const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
-      output[i + 1] = residual
-      paethScore += filteredMagnitude(residual)
+  const outputView = new DataView(output.buffer, output.byteOffset, output.byteLength)
+  for (let i = 4; i < length; ) {
+    const pixel = sourceView.getUint32(i)
+    // Every filter gives zero where a pixel equals its left and upper neighbors.
+    if (pixel === sourceView.getUint32(i - 4) && pixel === previousView.getUint32(i)) {
+      outputView.setUint32(i + 1, 0)
+      i += 4
+      continue
     }
-    {
-      const value = sourceView.getUint8(i + 1)
-      const left = sourceView.getUint8(i - 3)
-      const above = previousView.getUint8(i + 1)
-      const upperLeft = previousView.getUint8(i - 3)
-      sub += filteredMagnitude((value - left) & 0xff)
-      up += filteredMagnitude((value - above) & 0xff)
-      const averageResidual = (value - ((left + above) >>> 1)) & 0xff
-      average += filteredMagnitude(averageResidual)
-      const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
-      output[i + 2] = residual
-      paethScore += filteredMagnitude(residual)
-    }
-    {
-      const value = sourceView.getUint8(i + 2)
-      const left = sourceView.getUint8(i - 2)
-      const above = previousView.getUint8(i + 2)
-      const upperLeft = previousView.getUint8(i - 2)
-      sub += filteredMagnitude((value - left) & 0xff)
-      up += filteredMagnitude((value - above) & 0xff)
-      const averageResidual = (value - ((left + above) >>> 1)) & 0xff
-      average += filteredMagnitude(averageResidual)
-      const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
-      output[i + 3] = residual
-      paethScore += filteredMagnitude(residual)
+    const stop = Math.min(length, i + flatCheckBytes)
+    for (; i < stop; i += 4) {
+      if (sourceView.getUint8(i + 3) !== 255 || previousView.getUint8(i + 3) !== 255) return
+      output[i + 4] = 0
+      {
+        const value = sourceView.getUint8(i)
+        const left = sourceView.getUint8(i - 4)
+        const above = previousView.getUint8(i)
+        const upperLeft = previousView.getUint8(i - 4)
+        sub += filteredMagnitude((value - left) & 0xff)
+        up += filteredMagnitude((value - above) & 0xff)
+        const averageResidual = (value - ((left + above) >>> 1)) & 0xff
+        average += filteredMagnitude(averageResidual)
+        const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
+        output[i + 1] = residual
+        paethScore += filteredMagnitude(residual)
+      }
+      {
+        const value = sourceView.getUint8(i + 1)
+        const left = sourceView.getUint8(i - 3)
+        const above = previousView.getUint8(i + 1)
+        const upperLeft = previousView.getUint8(i - 3)
+        sub += filteredMagnitude((value - left) & 0xff)
+        up += filteredMagnitude((value - above) & 0xff)
+        const averageResidual = (value - ((left + above) >>> 1)) & 0xff
+        average += filteredMagnitude(averageResidual)
+        const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
+        output[i + 2] = residual
+        paethScore += filteredMagnitude(residual)
+      }
+      {
+        const value = sourceView.getUint8(i + 2)
+        const left = sourceView.getUint8(i - 2)
+        const above = previousView.getUint8(i + 2)
+        const upperLeft = previousView.getUint8(i - 2)
+        sub += filteredMagnitude((value - left) & 0xff)
+        up += filteredMagnitude((value - above) & 0xff)
+        const averageResidual = (value - ((left + above) >>> 1)) & 0xff
+        average += filteredMagnitude(averageResidual)
+        const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
+        output[i + 3] = residual
+        paethScore += filteredMagnitude(residual)
+      }
     }
   }
   const filter = chooseAdaptiveFilter(sourceView, 0, length, sub, up, average, paethScore)
@@ -364,18 +379,34 @@ const filterScanline = (
     end = Math.min(length, end + bytesPerPixel)
     output.fill(0, bytesPerPixel + 1, start + 1)
     output.fill(0, end + 1)
-    for (let index = start; index < end; index += 1) {
-      const value = sourceView.getUint8(index)
-      const left = sourceView.getUint8(index - bytesPerPixel)
-      const above = previousView.getUint8(index)
-      const upperLeft = previousView.getUint8(index - bytesPerPixel)
-      sub += filteredMagnitude((value - left) & 0xff)
-      up += filteredMagnitude((value - above) & 0xff)
-      const averageResidual = (value - ((left + above) >>> 1)) & 0xff
-      average += filteredMagnitude(averageResidual)
-      const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
-      output[index + 1] = predictAverage ? averageResidual : residual
-      paethScore += filteredMagnitude(residual)
+    const outputView = new DataView(output.buffer, output.byteOffset, output.byteLength)
+    for (let index = start; index < end; ) {
+      // Every filter gives zero where a pixel equals its left and upper neighbors.
+      if (index + 4 <= length) {
+        const word = sourceView.getUint32(index)
+        if (
+          word === sourceView.getUint32(index - bytesPerPixel) &&
+          word === previousView.getUint32(index)
+        ) {
+          outputView.setUint32(index + 1, 0)
+          index += 4
+          continue
+        }
+      }
+      const stop = Math.min(end, index + flatCheckBytes)
+      for (; index < stop; index += 1) {
+        const value = sourceView.getUint8(index)
+        const left = sourceView.getUint8(index - bytesPerPixel)
+        const above = previousView.getUint8(index)
+        const upperLeft = previousView.getUint8(index - bytesPerPixel)
+        sub += filteredMagnitude((value - left) & 0xff)
+        up += filteredMagnitude((value - above) & 0xff)
+        const averageResidual = (value - ((left + above) >>> 1)) & 0xff
+        average += filteredMagnitude(averageResidual)
+        const residual = (value - paethByte(paethOffsets, left, above, upperLeft)) & 0xff
+        output[index + 1] = predictAverage ? averageResidual : residual
+        paethScore += filteredMagnitude(residual)
+      }
     }
     filter = chooseAdaptiveFilter(sourceView, prefix, end, sub, up, average, paethScore)
     // Keep the residuals already written while scoring when the prediction was right.

@@ -1197,6 +1197,60 @@ describe('PNG pixel pipeline', () => {
     expect(PNG.sync.read(output).data).toEqual(PNG.sync.read(input).data)
   })
 
+  it.each([
+    [8, 0, 1],
+    [8, 2, 3],
+    [8, 6, 4],
+    [16, 0, 2],
+    [16, 2, 6],
+    [16, 6, 8],
+  ] as const)(
+    'scores rows with flat areas exactly at %i bits and color type %i',
+    async (bitDepth, colorType, bytes) => {
+      const width = 157
+      const height = 24
+      const stride = 1 + width * bytes
+      const input = new Uint8Array(height * stride)
+      for (let y = 0; y < height; y += 1)
+        for (let i = 0; i < width * bytes; i += 1) {
+          const x = Math.floor(i / bytes)
+          const opaque = bytes === 4 && i % 4 === 3
+          // Boxes of several widths, a noisy strip, and black at the start of some rows.
+          let value = y > 4 && y < 11 && x > 20 && x < 61 ? 40 + (i % bytes) : 200
+          if (y > 7 && x > 90 && x < 97) value = (i * 57 + y * 91) & 255
+          if (y > 12 && x < y) value = 0
+          if (y === 20) value = 255 - (x & 7) * 3
+          input[y * stride + 1 + i] = opaque ? 255 : value
+        }
+      const expected = new Uint8Array(input.length)
+      const residual = (filter: number, y: number, i: number): number => {
+        const at = (row: number, index: number) =>
+          row < 0 || index < 0 ? 0 : (input[row * stride + 1 + index] ?? 0)
+        const left = at(y, i - bytes)
+        const above = at(y - 1, i)
+        const corner = at(y - 1, i - bytes)
+        const p = left + above - corner
+        const [a, b, c] = [Math.abs(p - left), Math.abs(p - above), Math.abs(p - corner)]
+        const paeth = a <= b && a <= c ? left : b <= c ? above : corner
+        const predicted = [0, left, above, (left + above) >>> 1, paeth][filter] ?? 0
+        return (at(y, i) - predicted) & 255
+      }
+      for (let y = 0; y < height; y += 1) {
+        let lowest = Infinity
+        for (let filter = 0; filter < 5; filter += 1) {
+          const row = Uint8Array.from({ length: stride - 1 }, (_, i) => residual(filter, y, i))
+          const score = row.reduce((sum, value) => sum + Math.min(value, 256 - value), 0)
+          if (score >= lowest) continue
+          lowest = score
+          expected.set([filter, ...row], y * stride)
+        }
+      }
+      const png = specializedPng(width, height, bitDepth, colorType, input)
+      const output = await (await Image.open(png)).png({ palette: false }).toBuffer()
+      expect(Buffer.from(uncompressedPngScanlines(output)).equals(expected)).toBe(true)
+    },
+  )
+
   it('preserves Paeth residuals for neighbor differences near 32', async () => {
     const previous = [96, 64, 95, 127, 94, 62, 93, 125, 92]
     const current = [127, 96, 96, 127, 94, 62, 93, 125, 92]
