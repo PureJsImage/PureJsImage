@@ -36,7 +36,7 @@ See the [blocks guide](blocks.md) for a complete program. Import `openImage`, `r
 | `overlay` | Blend a mask, numbered objects or a heat map over the image. Missing and unmarked pixels leave the image unchanged. | `with`, `opacity` = 0.5, `color`, `palette`, `range` |
 | `montage` | Center pictures in equal cells. Name the previous image too. Missing values are black. | `images`, `columns`, `labels`, `gap`, `size`, `background` = #ffffff |
 | `text` | Label one corner. Missing pixels are black. | `text`, `position` = top-left, `size`, `color` = #ffffff |
-| `scaleBar` | Draw a horizontal scale in file units or pixels. Missing pixels are black. | `length`, `position` = bottom-right, `size`, `color` = #ffffff |
+| `scaleBar` | Draw a horizontal scale bar with a length label. Missing pixels are black. | `length`, `position` = bottom-right, `size`, `color` = #ffffff |
 | `compare` | Find out how two images of the same place differ. The first row of the table describes the whole image: the share of pixels that differ, the mean and the largest difference, and the structural similarity, which is 1 for equal images. Up to five more rows give the largest changed rectangles. Numbered objects are matched instead: matched, missed and extra objects, and F1. The picture shows "with", this image and the difference, where red is higher and blue is lower than in "with". A pixel that is missing in only one image differs. | `with`, `size` = 1568 |
 | `expect` | Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked. When it fails, a file that goes to a sink is aborted and not closed. | `rows`, `marked` |
 
@@ -49,7 +49,13 @@ The mean and deviation can also overflow to `NaN`. JSON writes `NaN` as `null`.
 
 Each line after `mask` makes a PNG. Add bars before a montage. Each bar rounds to the
 nearest pixel using the horizontal scale after resizing or turning. Without a length unit
-it counts output pixels (`px`). The report gives the unit and count.
+it counts output pixels (`px`). The report gives the label and pixel count.
+
+By default the bar is 1, 2 or 5 times a power of ten, as long as a quarter of the width
+allows. For metric lengths it uses nm, µm, mm, m or km to keep the number at least 1 and
+below 1,000 when possible. A file in cm keeps cm in that range. A file in Å keeps Å below
+10. `length` is in the unit of the file: on a map in meters, `scaleBar({ length: 5000 })`
+reads `5 km`.
 
 ```js
 import { openImage } from 'purejsimage/blocks'
@@ -60,7 +66,7 @@ const channels = await file.merge({ red: 'source', green: mask }).file()
 const marked = await file.overlay({ with: mask, color: '#ff8000' }).file()
 const pair = await file.montage({ images: ['source', mask], labels: ['Height', 'Mask'] }).file()
 const panel = await file.text({ text: 'A' }).file()
-const scaled = await file.scaleBar().file()
+const scaled = await file.scaleBar().file() // 5 µm across 60 pixels
 ```
 
 ## Colors and other values per pixel
