@@ -548,6 +548,12 @@ export function failure(error: unknown, state: Discovery) {
             : 'Add the required companion in the same folder and inspect again.',
     } as const
   }
+  if (/^Symbolic links cannot supply/u.test(error.message))
+    return {
+      status: 'missing-companion',
+      code: 'MISSING_COMPANION',
+      message: 'A companion file is a symbolic link. Put the real file in the same folder.',
+    } as const
   if (/^Zarr metadata .+ is missing$/u.test(error.message))
     return {
       status: 'missing-companion',
