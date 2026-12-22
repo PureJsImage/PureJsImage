@@ -9,9 +9,10 @@ import type { ReaderIndexEntry } from '../scientific/browser-reader-index.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
+  ScientificReader,
   ScientificReaderDescriptor,
 } from '../scientific/reader.ts'
-import { photoCandidates } from '../scientific/reader-signatures.ts'
+import { photoCandidates, signatureMatches } from '../scientific/reader-signatures.ts'
 import type { ImageSource } from '../source.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
 import { imageCodec } from './image-codec.ts'
@@ -60,12 +61,33 @@ export interface HeaderOnly {
   readonly reader: ScientificReaderDescriptor
 }
 
+// Small arrays with a single signature can load their reader without the index of every format.
+// Keep the same probe, limits and open path as the full index.
+async function arrayReader(header: Uint8Array) {
+  const [match, other] = signatureMatches(header)
+  if (other || match?.length !== 1) return
+  switch (match[0]) {
+    case 'purejsimage/gsf':
+      return (await import('../scientific/readers/gsf.ts')).gsfReader
+    case 'purejsimage/nrrd':
+      return (await import('../scientific/readers/nrrd.ts')).nrrdReader
+    case 'purejsimage/npy':
+      return (await import('../scientific/readers/npy.ts')).npyReader
+  }
+}
+
+async function indexedReaders(candidates: readonly ReaderIndexEntry[]) {
+  const { loadScientificBrowserReader } = await import('../scientific/browser-reader-index.ts')
+  return Promise.all(candidates.map(({ id }) => loadScientificBrowserReader(id)))
+}
+
 // The fallback readers wrap these same codecs. Avoid loading their scientific
 // adapters on a positive image signature, while still probing radiometric JPEG.
 async function selectReader(
   context: ScientificOpenContext,
   candidates: readonly ReaderIndexEntry[],
   recognized: RecognizedInputFormat | undefined,
+  array: ScientificReader | undefined,
 ) {
   const format = recognized?.registeredFormat
   const ordinary = candidates.find((entry) => entry.id === `purejsimage/${format}`)
@@ -93,16 +115,12 @@ async function selectReader(
       if (codec) return { reader: { ...ordinary, format: recognized.name }, codec }
     }
   }
-  const [{ loadScientificBrowserReader }, { forImages, ScientificReaderRegistry }] =
-    await Promise.all([
-      import('../scientific/browser-reader-index.ts'),
-      import('../scientific/reader.ts'),
-    ])
-  const readers = await Promise.all(
-    candidates.map(async ({ id }) => forImages(await loadScientificBrowserReader(id))),
-  )
+  const [{ forImages, ScientificReaderRegistry }, readers] = await Promise.all([
+    import('../scientific/reader.ts'),
+    array ? [array] : indexedReaders(candidates),
+  ])
   throwIfAborted(context.signal)
-  const registry = new ScientificReaderRegistry(readers)
+  const registry = new ScientificReaderRegistry(readers.map(forImages))
   const { reader } = await registry.detect(context)
   return { reader, registry }
 }
@@ -185,17 +203,25 @@ export async function discover(
     !readerId && format && (!name || extension) && !companionNames.length
       ? photoCandidates(header, format, extension)
       : undefined
-  const candidates =
-    photo ??
-    (await import('../scientific/browser-reader-index.ts')).candidateReaders({
-      header,
-      companionNames,
-      ...(name ? { name } : {}),
-      ...(readerId ? { readerId } : {}),
-    })
+  const array =
+    !readerId &&
+    !recognized &&
+    !companionNames.length &&
+    (!name || ['gsf', 'nrrd', 'nhdr', 'npy'].includes(extension))
+      ? await arrayReader(header)
+      : undefined
+  const candidates = array
+    ? [array.descriptor]
+    : (photo ??
+      (await import('../scientific/browser-reader-index.ts')).candidateReaders({
+        header,
+        companionNames,
+        ...(name ? { name } : {}),
+        ...(readerId ? { readerId } : {}),
+      }))
   if (candidates.length > 20) throw limitExceeded('Narrow the reader selection')
   state.candidates.push(...candidates.map((item) => item.id))
-  const selected = await selectReader(context, candidates, recognized).catch(
+  const selected = await selectReader(context, candidates, recognized, array).catch(
     async (error: unknown) => {
       const unknown = error instanceof ImageError && error.code === 'UNSUPPORTED_FORMAT'
       if (unknown) await checkCutOff(context.primary.source, header, context)
