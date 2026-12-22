@@ -8,7 +8,7 @@ import {
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import { describeImage, nextStep, unitField } from './describe.ts'
+import { describeImage, nextStep } from './describe.ts'
 import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
 import { failure } from './failure.ts'
@@ -70,33 +70,6 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
     datasetCount: count,
     datasets,
     ...(start + pageSize < count ? { nextDataset: start + pageSize } : {}),
-  }
-}
-
-async function incompleteEnvi(context: ScientificOpenContext): Promise<InspectedDataset> {
-  const { readEnviHeader, enviSampleType } = await import('../scientific/formats/envi.ts')
-  const header = await readEnviHeader(context.primary.source, 4_194_304)
-  const { samples, lines, bands, wavelength, wavelengthUnit } = header
-  return {
-    index: 0,
-    width: samples,
-    height: lines,
-    channels: bands,
-    sampleType: enviSampleType(header.dataType),
-    axes: [
-      { id: 'x', kind: 'space', length: samples, coordinates: { type: 'index' } },
-      { id: 'y', kind: 'space', length: lines, coordinates: { type: 'index' } },
-      {
-        id: 'channel',
-        kind: wavelength ? 'spectral' : 'channel',
-        length: bands,
-        ...unitField(wavelengthUnit),
-        coordinates: wavelength
-          ? { type: 'lookup', first: wavelength[0] ?? 0, last: wavelength.at(-1) ?? 0 }
-          : { type: 'index' },
-      },
-    ],
-    operations: [],
   }
 }
 
@@ -262,13 +235,13 @@ async function prepare(
       if (
         context &&
         enviHeader &&
+        state.headerOnly &&
         (issue.code === 'MISSING_COMPANION' || issue.code === 'MULTIPLE_COMPANIONS')
       ) {
         try {
-          partial = await incompleteEnvi(context)
-          state.selected = (
-            await import('../scientific/readers/envi-descriptor.ts')
-          ).enviReaderDescriptor
+          const known = await state.headerOnly(context)
+          partial = known.dataset
+          state.selected = known.reader
         } catch (problem) {
           throwIfAborted(signal)
           issue = failure(problem, state)

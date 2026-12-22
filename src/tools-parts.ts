@@ -16,10 +16,13 @@ import * as maskBlock from './blocks/mask/kernel.ts'
 import * as matchBlock from './blocks/match/kernel.ts'
 import * as matchColorBlock from './blocks/matchColor/kernel.ts'
 import * as medianBlock from './blocks/median/kernel.ts'
+import * as mergeKernel from './blocks/merge/kernel.ts'
+import * as montageKernel from './blocks/montage/kernel.ts'
 import * as morphologyBlock from './blocks/morphology/kernel.ts'
 import * as nativeSource from './blocks/native-source.ts'
 import * as objectsBlock from './blocks/objects/kernel.ts'
 import * as outlineBlock from './blocks/outline/kernel.ts'
+import * as overlayKernel from './blocks/overlay/kernel.ts'
 import * as photoSource from './blocks/photo-source.ts'
 import * as pieces from './blocks/pieces.ts'
 import * as plan from './blocks/plan.ts'
@@ -36,12 +39,14 @@ import * as pixels from './blocks/results/pixels.ts'
 import * as samples from './blocks/results/samples.ts'
 import * as tableFile from './blocks/results/table-file.ts'
 import * as rotateBlock from './blocks/rotate/kernel.ts'
+import * as scaleBarKernel from './blocks/scaleBar/kernel.ts'
 import * as session from './blocks/session.ts'
 import * as sharpenBlock from './blocks/sharpen/kernel.ts'
 import * as smallerPhoto from './blocks/smaller-photo.ts'
 import * as splitBlock from './blocks/split/kernel.ts'
 import * as statisticsBlock from './blocks/statistics/kernel.ts'
 import * as subtractBackgroundBlock from './blocks/subtractBackground/kernel.ts'
+import * as textKernel from './blocks/text/kernel.ts'
 import * as thresholdBlock from './blocks/threshold/kernel.ts'
 import * as pngAnimation from './codecs/png-animation.ts'
 import * as pngAnimationEncode from './codecs/png-animation-encode.ts'
@@ -58,10 +63,8 @@ import * as describeDataset from './inspect/describe-dataset.ts'
 import * as inspect from './inspect/inspect.ts'
 import * as jpegxlWorker from './jpegxl-worker.ts'
 import * as cf from './netcdf/cf.ts'
-import * as envi from './scientific/formats/envi.ts'
 import * as flirFff from './scientific/formats/flir-fff.ts'
 import * as palettes from './scientific/palettes.ts'
-import * as enviDescriptor from './scientific/readers/envi-descriptor.ts'
 import * as tiffBridge from './scientific/readers/tiff-bridge.ts'
 import * as sourceIdentity from './source-identity.ts'
 import * as httpRange from './sources/http-range.ts'
@@ -100,10 +103,13 @@ export const parts: readonly object[] = [
   matchBlock,
   matchColorBlock,
   medianBlock,
+  mergeKernel,
+  montageKernel,
   morphologyBlock,
   nativeSource,
   objectsBlock,
   outlineBlock,
+  overlayKernel,
   photoSource,
   pieces,
   plan,
@@ -120,12 +126,14 @@ export const parts: readonly object[] = [
   samples,
   tableFile,
   rotateBlock,
+  scaleBarKernel,
   session,
   sharpenBlock,
   smallerPhoto,
   splitBlock,
   statisticsBlock,
   subtractBackgroundBlock,
+  textKernel,
   thresholdBlock,
   pngAnimationEncode,
   pngAnimation,
@@ -142,10 +150,8 @@ export const parts: readonly object[] = [
   inspect,
   jpegxlWorker,
   cf,
-  envi,
   flirFff,
   palettes,
-  enviDescriptor,
   tiffBridge,
   sourceIdentity,
   httpRange,
