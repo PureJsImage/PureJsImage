@@ -1,0 +1,80 @@
+import { expect, it } from 'vitest'
+import { pngCodec } from '../src/codec-entries/png.ts'
+import { createImageLibrary, ImageError, locate } from '../src/index.ts'
+import { PictureIndex } from '../src/locate/index.ts'
+
+function texture(seed: number, width = 192, height = 160) {
+  let state = seed
+  const data = Uint8Array.from({ length: width * height }, () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state >>> 24
+  })
+  return { width, height, data }
+}
+const library = createImageLibrary([pngCodec])
+function png({ data, width, height }: ReturnType<typeof texture>) {
+  return library.fromRaw(data, { width, height, format: 'gray8' }).png().toBuffer({})
+}
+it('reports both pixel maps and keeps the matrix in JSON', async () => {
+  const whole = texture(1),
+    part = texture(3, 106, 92)
+  for (let i = 0; i < part.data.length; i++)
+    part.data[i] = Number(whole.data[(Math.floor(i / 106) + 19) * 192 + 118 - (i % 106)])
+  const result = await locate(await png(part), { in: await png(whole) })
+  expect(result.answer).toBe('yes')
+  if (result.answer !== 'yes') return
+  expect(result.mirrored).toBe(true)
+  expect(result.toWhole(10, 12).x).toBeCloseTo(109, 0)
+  expect(result.toPart(109, 31).y).toBeCloseTo(12, 0)
+  expect(JSON.parse(JSON.stringify(result))).toMatchObject({ matrix: result.matrix, answer: 'yes' })
+})
+it('declines plain, repeated and unrelated pictures', async () => {
+  const plain = texture(1)
+  plain.data.fill(4)
+  const tiles = texture(1)
+  for (let i = 20; i < tiles.data.length; i++) tiles.data[i] = Number(tiles.data[i % 20])
+  const image = await png(texture(2))
+  for (const p of [plain, tiles])
+    expect((await locate(await png(p), { in: image })).answer).toBe('unclear')
+  expect((await locate(await png(texture(3)), { in: image })).answer).toBe('no')
+})
+it('reports uncertainty when the cutout appears twice', async () => {
+  const p = texture(13, 128, 120),
+    w = texture(5, 320, 160)
+  for (let y = 0; y < p.height; y++)
+    for (const x of [10, 170])
+      w.data.set(p.data.subarray(y * 128, y * 128 + 128), 320 * (y + 10) + x)
+  expect((await locate(await png(p), { in: await png(w) })).answer).toBe('unclear')
+})
+it('keeps candidates after loading and drops removed ids', () => {
+  const index = new PictureIndex()
+  const image = texture(37)
+  index.add(1, texture(5))
+  index.add(2, image)
+  const saved = index.save()
+  expect(saved.length).toBeLessThan(200000)
+  const restored = PictureIndex.load(saved)
+  expect(restored.candidates(image)[0]).toBe(2)
+  restored.remove(2)
+  expect(restored.candidates(image)).not.toContain(2)
+})
+it('bounds damaged index reads', () => {
+  const index = new PictureIndex()
+  index.add(7, texture(3, 64, 64))
+  const bytes = index.save()
+  let seed = 77
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  for (let i = 0; i < 500; i++) {
+    const copy = bytes.slice(0, i % 2 ? bytes.length : next() % bytes.length)
+    const k = next() % Math.max(1, copy.length)
+    copy[k] = Number(copy[k]) ^ (1 << (next() % 8))
+    try {
+      PictureIndex.load(copy)
+    } catch (e) {
+      expect(e).toBeInstanceOf(ImageError)
+    }
+  }
+}, 1500)
