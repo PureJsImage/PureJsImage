@@ -181,8 +181,12 @@ function resolve(
   const values: Record<string, OperationJsonValue> = { ...raw }
   const others: Other[] = []
   /** Check a second image and give back how it is saved. */
-  const image = (field: ImageParameter, path: readonly string[], value?: OperationJsonValue) => {
-    const id = path.at(-1) ?? ''
+  const image = (
+    field: ImageParameter,
+    path: readonly string[],
+    value: OperationJsonValue | undefined,
+    id = path.at(-1) ?? '',
+  ) => {
     const { other, saved } = checkOther(id, path, value, checkNested)
     checkImage(field, other)
     others.push(other)
@@ -201,7 +205,8 @@ function resolve(
           `Set "${key}" to a list of ${field.minItems} to ${field.maxItems} items.`,
         )
       values[key] = value.map((item: OperationJsonValue, index) => {
-        if (field.items === 'image') return image({ type: 'image' }, [key, String(index)], item)
+        if (field.items === 'image')
+          return image({ type: 'image' }, [key, String(index)], item, `picture ${index + 1}`)
         if (typeof item !== 'string')
           throw invalidInput(`Set item ${index + 1} of "${key}" to text.`)
         return item

@@ -134,6 +134,7 @@ describe('montage', () => {
     expect(made.steps).toMatchObject([
       { montage: { images: ['source', { steps: [{ scaleBar: { length: 20 } }] }] } },
     ])
+    expect(made.report).toContain('In "picture 2" of step 1 (montage)')
     expect(made.width).toBe(324)
     expect(made.height).toBeGreaterThan(100)
     deepStrictEqual((await pixels(plain, made.steps)).data, made.data)
