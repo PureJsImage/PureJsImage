@@ -436,6 +436,18 @@ describe('convert choices', () => {
     await expect(convert(array([50]), { format: 'png' })).rejects.toMatchObject({
       code: 'NOT_AN_IMAGE',
     })
+    // An empty list can also mean an image that the reader cannot decode.
+    const { input, options } = await localInput(`${containers}/channels.scn`, {})
+    const empty = withInput(input, options, (session) => {
+      if (session.opened.kind !== 'native') throw new Error('Expected a native document')
+      const document = { ...session.opened.document, datasets: [] }
+      return chooseImage(
+        { ...session, opened: { ...session.opened, document } },
+        { format: 'png' },
+        {},
+      )
+    })
+    await expect(empty).rejects.toMatchObject({ code: 'UNSUPPORTED_FORMAT' })
     await expect(convert(array([4, 5, 6]), { format: 'png' })).rejects.toMatchObject({
       message: 'This image has more than one plane. Set "at.axis0" to 0, 1, 2 or 3.',
       suggested: { axes: ['axis2', 'axis1'], at: { axis0: 2 } },

@@ -1,5 +1,5 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
-import { ImageError, invalidInput } from '../errors.ts'
+import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
 import { axisKey, xyAxes } from '../inspect/describe.ts'
 import type { Session } from '../inspect/inspect.ts'
 import type { Change } from '../programs/types.ts'
@@ -99,7 +99,11 @@ const indices = (length: number) =>
     ? `0 to ${length - 1}`
     : listed(Array.from({ length }, (_, i) => String(i))).replace(' and ', ' or ')
 
-const notAnImage = (message: string) => new ImageError('NOT_AN_IMAGE', message)
+// A reader can leave out an image that it cannot decode, so this does not say that there is none.
+const nothingListed = () =>
+  unsupportedFormat(
+    'This file opens, but its reader lists no image. The pixels may be stored in a form that is not supported.',
+  )
 
 type Document = Extract<Session['opened'], { kind: 'native' }>['document']
 
@@ -253,7 +257,7 @@ export async function chooseImage(
     return { recipe: rest, changes: [] }
   }
   const total = document.datasets.length
-  if (!total) throw notAnImage('This file opens, but it holds no image that can be read.')
+  if (!total) throw nothingListed()
   if (recipe.dataset !== undefined && recipe.dataset >= total)
     throw invalidInput(
       total === 1
@@ -296,11 +300,12 @@ export async function chooseImage(
         `"axes" ${JSON.stringify(recipe.axes)} is not a plane of this image. Its axes are ${listed(first.axes.map(({ key }) => key))}.`,
       )
     const long = first?.axes.filter(({ axis }) => axis.length > 1).length ?? 0
-    throw notAnImage(
-      long < 2
-        ? 'This file holds single values or one line of values, not an image.'
-        : 'This file opens, but it holds no image that can be read.',
-    )
+    throw long < 2
+      ? new ImageError(
+          'NOT_AN_IMAGE',
+          'This file holds single values or one line of values, not an image.',
+        )
+      : nothingListed()
   }
   const asked: ConstructorParameters<typeof ChoiceError> | undefined =
     dataset === undefined
