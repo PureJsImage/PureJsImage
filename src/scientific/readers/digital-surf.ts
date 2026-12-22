@@ -15,7 +15,6 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type {
   ScientificDocument,
@@ -24,6 +23,7 @@ import type {
   ScientificReaderDescriptor,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { resourceHasHint } from './shared.ts'
 
 const fixedHeaderBytes = 512

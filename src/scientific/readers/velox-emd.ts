@@ -7,7 +7,6 @@ import {
   type NormalizedScientificDatasetDescriptor,
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificMetadataObject,
@@ -34,6 +33,7 @@ import type {
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export interface VeloxEmdReaderLimits {

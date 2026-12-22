@@ -59,8 +59,6 @@ export type Parameter =
 
 /** What a block is called, takes and gives. This part is always loaded, so it holds no loops. */
 export interface BlockDefinition {
-  /** One line that says when to use the block, and its rule for missing samples. */
-  readonly purpose: string
   readonly parameters: Readonly<Record<string, Parameter>>
   /** Every column of the table is a parameter too, and it has this form. */
   readonly columns?: SpanParameter
@@ -86,9 +84,21 @@ export interface BlockDefinition {
   readonly planes?: boolean
   /** Names of the same thing in other tools. */
   readonly otherNames: readonly string[]
+  /** Complete steps for a program that uses the block. Messages about other names show it too. */
   readonly example: readonly OperationJsonObject[]
   /** Load the loops, when a program uses the block. */
   readonly load: () => Promise<{ readonly connect: Connect }>
+}
+
+/**
+ * What `describeBlocks` tells about a block. It lies beside the definition, and an app that does not
+ * describe the blocks never downloads it.
+ */
+export interface BlockText<Definition extends BlockDefinition = BlockDefinition> {
+  /** One line that says when to use the block, and its rule for missing samples. */
+  readonly purpose: string
+  readonly parameters: { readonly [Key in keyof Definition['parameters']]?: string }
+  readonly columns?: string
 }
 
 export const everyKind: readonly ImageKind[] = ['color', 'values', 'mask', 'labels']

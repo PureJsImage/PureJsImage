@@ -1,6 +1,5 @@
 import { invalidInput } from '../errors.ts'
 import type { GeoRasterDescriptor } from '../geo/contracts.ts'
-import { cfProjection } from '../netcdf/cf.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
   normalizeScientificDatasetDescriptor,
@@ -55,7 +54,7 @@ function noData(value: ScientificNoData | undefined) {
 const isFields = (value: unknown): value is ScientificMetadataObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
+async function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
   const ref = descriptor.spatialReference
   const missing = geo?.grid.noData
   const fill = missing && missing.kind !== 'none' ? missing : ref?.noData
@@ -71,7 +70,8 @@ function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
     ref?.metadata?.gridMapping,
     ...(geo?.spatialReference.evidence ?? []).map(({ metadata }) => metadata?.attributes),
   ].find(isFields)
-  const projection = mapping && cfProjection((name) => mapping[name])
+  const projection =
+    mapping && (await import('../netcdf/cf.ts')).cfProjection((name) => mapping[name])
   return {
     ...mask,
     spatialReference: {
@@ -108,11 +108,11 @@ export function xyAxes(descriptor: Descriptor): readonly [string, string] | unde
   return undefined
 }
 
-export function describeDataset(
+export async function describeDataset(
   descriptor: Descriptor,
   index: number,
   geo?: GeoRasterDescriptor,
-): InspectedDataset {
+): Promise<InspectedDataset> {
   const { axes, levels, components, sampleType } = descriptor
   const xy = xyAxes(descriptor)
   const [column, row] = [xy?.[0], xy?.[1]].map((id) => axes.findIndex((axis) => axis.id === id))
@@ -158,7 +158,7 @@ export function describeDataset(
       .map((component) => ({ kind: component.kind, ...componentUnit(component) })),
     ...(frames ? { frames } : {}),
     ...(channels ? { channels } : {}),
-    ...spatial(descriptor, geo),
+    ...(await spatial(descriptor, geo)),
     ...(levels.length > 1
       ? {
           levels: levels.slice(0, maximum).map((level) => ({
