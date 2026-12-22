@@ -216,11 +216,6 @@ export const decodeDicomJpegLosslessFrame = (
       maxDecodedBytes: limits.maxDecodedFrameBytes,
     },
   })
-  if (decoded.width !== description.columns || decoded.height !== description.rows) {
-    throw invalidInput(
-      `DICOM JPEG Lossless ${decoded.width}x${decoded.height} does not match ${description.columns}x${description.rows}`,
-    )
-  }
   return packDicomCodecSamples(decoded.samplesLittleEndian, decoded.precision, description)
 }
 
