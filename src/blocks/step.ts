@@ -46,6 +46,15 @@ export interface Layout {
   readonly axes: readonly [ScientificAxisDescriptor, ScientificAxisDescriptor]
 }
 
+export interface OtherAxis {
+  /** The name that `at` uses. */
+  readonly key: string
+  /** Cut to the positions that were opened. */
+  readonly axis: ScientificAxisDescriptor
+  /** Positions in the file, when the first one was taken because nobody chose. */
+  readonly unchosen?: number
+}
+
 export interface MapPlace {
   readonly epsg?: number
   readonly wkt?: string
@@ -90,8 +99,13 @@ export interface Step {
   readonly automatic: readonly Automatic[]
   /** Conditions of every result. Each gives `Unmet` when it does not hold. */
   readonly checks?: readonly EngineValue<Unmet | undefined>[]
-  /** Every plane of one axis, opened with `at: { z: 'all' }`. Only a block with `planes` takes it. */
-  readonly planes?: { readonly axis: string; readonly steps: readonly Step[] }
+  /**
+   * Every plane of some axes, opened with `at: { z: 'all' }`. The last axis changes first. A block
+   * works on each plane, and one with `planes` on all of them.
+   */
+  readonly planes?: { readonly axes: readonly string[]; readonly steps: readonly Step[] }
+  /** The axes besides the two of the image. */
+  readonly others?: readonly OtherAxis[]
   /** The image shows others, so its pixels have no place in the source. */
   readonly sheet?: true
   /** Plain sentences for the report. */
@@ -289,7 +303,7 @@ function subset(from: ScientificAxisCoordinates, start: number, length: number) 
     : from
 }
 
-function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) {
+export function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) {
   const { entries, ...rest } = axis
   return {
     ...rest,

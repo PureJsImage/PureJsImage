@@ -10,7 +10,8 @@ import type {
 } from '../scientific/dataset.ts'
 import { mainDatasetIndex } from '../scientific/reader.ts'
 import { ChoiceError } from './choice-error.ts'
-import { type ConvertRecipe, isPictureFormat } from './recipe.ts'
+import { omeAxes } from './ome-axes.ts'
+import { type ConvertRecipe, holdsPlanes, isPictureFormat } from './recipe.ts'
 import { change, count, listed } from './report.ts'
 
 /** An image inside a dataset: two axes, and one index for each other axis. */
@@ -146,10 +147,12 @@ function openAxes(recipe: ConvertRecipe, { axes }: Listed, plane: Plane) {
     if (index !== undefined && index >= axis.length)
       throw invalidInput(`"at.${key}" is ${index}. Use ${indices(axis.length)}.`)
   }
-  const open = others.filter(
-    (item) => item.axis.length > 1 && at[item.key] === undefined && !fixed.includes(item),
-  )
-  return { others, open }
+  const left = others.filter((item) => at[item.key] === undefined && !fixed.includes(item))
+  const long = left.filter(({ axis }) => axis.length > 1)
+  if (!holdsPlanes(recipe)) return { others, open: long, all: [] }
+  // An OME file holds every plane that nobody chose, along the axes that it knows.
+  const { named, rest } = omeAxes(long)
+  return { others, open: rest, all: named.map(({ key }) => key) }
 }
 
 /** The recipe with every open choice filled in. */
@@ -226,8 +229,8 @@ function question(
 }
 
 function droppedParts(total: number, recipe: ConvertRecipe, image: Listed, plane: Plane) {
-  const { others } = openAxes(recipe, image, plane)
-  const long = others.filter(({ axis }) => axis.length > 1)
+  const { others, all } = openAxes(recipe, image, plane)
+  const long = others.filter(({ key, axis }) => axis.length > 1 && !all.includes(key))
   const frames = long.filter(isFrame)
   const planes = long.filter((item) => !isFrame(item))
   const changes: Change[] = []
@@ -264,7 +267,12 @@ export async function chooseImage(
   session: Session,
   recipe: ConvertRecipe,
   options: AbortOptions,
-): Promise<{ readonly recipe: ConvertRecipe; readonly changes: readonly Change[] }> {
+): Promise<{
+  readonly recipe: ConvertRecipe
+  readonly changes: readonly Change[]
+  /** Axes whose planes all go into the output. */
+  readonly all?: readonly string[]
+}> {
   const { opened } = session
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document) {
@@ -375,5 +383,5 @@ export async function chooseImage(
       ),
     )
   }
-  return { recipe: finished, changes }
+  return { recipe: finished, changes, all: openAxes(finished, image, plane).all }
 }

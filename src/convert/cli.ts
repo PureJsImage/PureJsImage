@@ -1,4 +1,3 @@
-import { extname } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ImageError, invalidInput } from '../errors.ts'
 import {
@@ -11,9 +10,16 @@ import {
   regionArgument,
 } from '../inspect/cli.ts'
 import { fileInfo } from '../inspect/node-input.ts'
-import { writeNewFiles } from '../inspect/output.ts'
-import { ChoiceError, type ConvertRecipe, convert } from './node.ts'
-import { checkRecipe } from './recipe.ts'
+import { writeNewFile, writeNewFiles } from '../inspect/output.ts'
+import { FileSink } from '../node-sink.ts'
+import {
+  ChoiceError,
+  type ConvertOptions,
+  type ConvertRecipe,
+  convert,
+  folderSink,
+} from './node.ts'
+import { checkRecipe, isPictureFormat } from './recipe.ts'
 import { formatName } from './report.ts'
 
 const string = { type: 'string' } as const
@@ -43,8 +49,13 @@ const options = {
   choose: string,
 } as const
 
-// Formats that a file name stands for, the first one when no --format is given.
-const extensions: Readonly<Record<string, readonly string[]>> = {
+// Formats that a file name stands for, the first one when no --format is given. Longer names win.
+const endings: Readonly<Record<string, readonly string[]>> = {
+  '.ome.tif': ['ome-tiff'],
+  '.ome.tiff': ['ome-tiff'],
+  '.zarr': ['ome-zarr'],
+  '.zarr.zip': ['ome-zarr'],
+  '.ozx': ['ome-zarr'],
   '.jpg': ['jpeg'],
   '.jpeg': ['jpeg'],
   '.png': ['png'],
@@ -52,9 +63,12 @@ const extensions: Readonly<Record<string, readonly string[]>> = {
   '.avif': ['avif'],
   '.gif': ['gif'],
   '.npy': ['npy'],
-  '.tif': ['tiff', 'cog'],
-  '.tiff': ['tiff', 'cog'],
+  '.tif': ['tiff', 'cog', 'ome-tiff'],
+  '.tiff': ['tiff', 'cog', 'ome-tiff'],
 }
+const endingOf = (name: string) =>
+  Object.keys(endings).find((ending) => name.toLowerCase().endsWith(ending))
+const formatsOf = (name: string) => endings[endingOf(name) ?? '']
 
 const numbers = {
   dataset: 'dataset',
@@ -107,17 +121,33 @@ function readRecipe(
   fields.format = values.format ?? (accept === undefined ? named : undefined)
   if (fields.format === undefined && accept === undefined)
     throw invalidInput(
-      `Set --format, or end the output name in ${Object.keys(extensions).join(', ')}.`,
+      `Set --format, or end the output name in ${Object.keys(endings).join(', ')}.`,
     )
   return checkRecipe(fields)
 }
 
 function checkName(output: string, format: string) {
-  const named = extensions[extname(output).toLowerCase()]
-  if (named && !named.includes(format))
+  const ending = endingOf(output)
+  if (ending && !endings[ending]?.includes(format))
     throw invalidInput(
-      `The output is ${formatName(format)}, but its name ends in ${extname(output)}. Choose a name that fits.`,
+      `The output is ${formatName(format)}, but its name ends in ${ending}. Choose a name that fits.`,
     )
+}
+
+/** Files of numbers can be large, so they go to disk while they are made. */
+async function convertToDisk(
+  input: Parameters<typeof convert>[0],
+  output: string,
+  recipe: ConvertRecipe,
+  options: ConvertOptions,
+) {
+  if (recipe.format === 'ome-zarr' && !/\.(?:zip|ozx)$/iu.test(output))
+    return convert(input, recipe, { ...options, sink: folderSink(output) })
+  return writeNewFile(
+    output,
+    (path) => convert(input, recipe, { ...options, sink: new FileSink(path) }),
+    options.signal,
+  )
 }
 
 /** `purejsimage convert INPUT OUTPUT [options]`. A needed choice is a result, not an error. */
@@ -134,15 +164,23 @@ export async function convertCommand(args: string[], signal: AbortSignal) {
     throw invalidInput('Use purejsimage convert INPUT OUTPUT [options].')
   if (output.length > 1024) throw invalidInput('Choose a shorter output name.')
   try {
-    const recipe = readRecipe(values, extensions[extname(output).toLowerCase()]?.[0])
+    const recipe = readRecipe(values, formatsOf(output)?.[0])
     if (recipe.format) checkName(output, recipe.format)
     if (await fileInfo(output))
       throw invalidInput('The output file exists already. Choose a new name.')
+    // The recipe names the dataset.
+    const { dataset: _dataset, ...flags } = values
+    const options = await inspectionOptions(flags, signal)
+    if (recipe.format && !isPictureFormat(recipe.format)) {
+      const file = commandInput(input)
+      const { program: _program, ...facts } = await convertToDisk(file, output, recipe, options)
+      return { schemaVersion: 1, output, ...facts }
+    }
     const {
       bytes,
       program: _program,
       ...facts
-    } = await convert(commandInput(input), recipe, await inspectionOptions(values, signal))
+    } = await convert(commandInput(input), recipe, options)
     checkName(output, facts.mimeType.slice('image/'.length))
     await writeNewFiles([{ path: output, data: bytes }], signal)
     return { schemaVersion: 1, output, ...facts }

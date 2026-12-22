@@ -18,6 +18,8 @@ const names: Readonly<Record<string, string>> = {
   avif: 'AVIF',
   gif: 'GIF',
   tiff: 'TIFF',
+  'ome-tiff': 'OME-TIFF',
+  'ome-zarr': 'OME-Zarr',
   bmp: 'BMP',
   ico: 'ICO',
   jp2: 'JPEG 2000',

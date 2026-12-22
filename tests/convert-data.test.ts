@@ -283,6 +283,21 @@ describe('convert for measured values', () => {
   })
 })
 
+describe('the pixel size in a report', () => {
+  /** A Gwyddion field of 4 by 3 heights. */
+  const field = (size: string) => {
+    const head = `Gwyddion Simple Field 1.0\nXRes = 4\nYRes = 3\nXYUnits = m\n${size}`
+    const text = head.padEnd(head.length + 4 - (head.length % 4), '\0')
+    return Buffer.concat([Buffer.from(text), Buffer.from(new Float32Array(12).buffer)])
+  }
+  it('is there only when the file states one', async () => {
+    const stated = await convert(field('XReal = 8e-6\nYReal = 6e-6\n'), { format: 'png' })
+    expect(stated.report).toContain('The pixel size of 0.000002 x 0.000002 m was left out.')
+    const assumed = await convert(field(''), { format: 'png' })
+    expect(assumed.report).not.toContain('pixel size')
+  })
+})
+
 function at(x: number, y: number, width: number, height: number) {
   return { x, y, width, height }
 }

@@ -308,6 +308,7 @@ function facts(plan: Plan, written: Written, held: Held): ConvertFacts {
       }${lossless ? ', lossless' : ''}${plan.animated ? `, ${count(plan.frames)} frames` : ''}.`,
       sourceLine(plan),
       ...changes.map(({ message }) => message),
+      ...programNote(plan),
     ].join('\n'),
   }
 }
@@ -357,6 +358,14 @@ function unchangedFacts({ file, recipe, size }: Plan, length: number): ConvertFa
     ].join('\n'),
   }
 }
+
+/** A program works on one picture, unlike the recipe. */
+const programNote = ({ animated, frames }: Plan) =>
+  animated
+    ? [
+        `"program" gives only the first of the ${count(frames)} frames. Use "recipe" to make this animation again.`,
+      ]
+    : []
 
 const held = ({ file, frame, signal }: Plan) =>
   heldMetadata(
@@ -498,6 +507,7 @@ export async function explainPhoto(
       `${fixed ? formatName(first.format) : 'The format depends on the pixels'}, ${dimensions(size)} pixels.`,
       sourceLine(plan),
       ...changes.map(({ message }) => message),
+      ...programNote(plan),
     ].join('\n'),
   }
   if (animated) return { ...result, reads, memory: { ...memory, wholePicture: true } }

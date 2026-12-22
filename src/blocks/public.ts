@@ -12,6 +12,7 @@ export type {
   ResultOptions,
   SinkOptions,
 } from '../programs/types.ts'
+export type { EntrySink } from '../writers/entries.ts'
 export type { Chain, LookResult, Opening, PixelsResult } from './chain.ts'
 export { OpenChoiceError } from './choice.ts'
 export {

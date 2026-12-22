@@ -38,13 +38,17 @@ export interface ConvertRecipe extends OutputOptions {
 type Field = keyof ConvertRecipe
 
 const pictures = ['jpeg', 'png', 'webp', 'avif', 'gif'] as const
-const values = ['npy', 'tiff', 'cog'] as const
+const values = ['npy', 'tiff', 'cog', 'ome-tiff', 'ome-zarr'] as const
 const formats: readonly OutputFormat[] = [...pictures, ...values]
 const fits = ['inside', 'cover', 'contain', 'fill'] as const
 const palettes = ['grayscale', 'viridis', 'magma', 'plasma', 'inferno'] as const
 
 export const isPictureFormat = (format: OutputFormat): format is PictureFormat =>
   pictures.some((name) => name === format)
+
+/** Formats that hold every plane of a stack. */
+export const holdsPlanes = ({ format }: Pick<OutputOptions, 'format'>) =>
+  format === 'ome-tiff' || format === 'ome-zarr'
 
 /** Encoders that take a quality, with the quality they use when none is given. */
 export const defaultQuality: Readonly<Partial<Record<OutputFormat, number>>> = {
@@ -141,6 +145,8 @@ function oneOf(field: string, value: unknown, allowed: readonly string[]) {
           .replace(/^(?:image\/|\.)/u, '')
           .replace(/^jpe?g$/u, 'jpeg')
           .replace(/^tif$/u, 'tiff')
+          .replace(/^ome[ ._-]?tiff?$/u, 'ome-tiff')
+          .replace(/^(?:ome[ ._-]?)?zarr$/u, 'ome-zarr')
           .replace(/^gr[ae]y$/u, 'grayscale')
       : ''
   throw invalidInput(

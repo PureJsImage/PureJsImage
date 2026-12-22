@@ -34,8 +34,10 @@ import type { Markers } from './shared/window.ts'
 import {
   type Component,
   type Context,
+  cutAxis,
   type Layout,
   type MapPlace,
+  type OtherAxis,
   ownImage,
   type Range,
   type SmallerPhoto,
@@ -54,28 +56,24 @@ export interface SourceOptions extends Omit<SelectionOptions, 'at'> {
   readonly kind?: ImageKind
   /** Keep one value of each pixel, as the `component` block does. */
   readonly component?: number
-  /** One index for each axis. `all` opens every plane of one axis, for `project`. */
+  /** One index for each axis. `all` opens every plane, for `project` and OME files. */
   readonly at?: Readonly<Record<string, number | 'all'>>
 }
 
 type Plane = NormalizedScientificPlaneReadRequest
 type PlaneSelection = SelectionOptions & Pick<SourceOptions, 'kind'>
 
-/** One plane to read, and the axis whose planes are all read. */
+/** One plane to read, and the axes whose planes are all read. */
 export function planeChoice({ at, ...select }: SourceOptions): {
   readonly select: PlaneSelection
-  readonly all?: string
+  readonly all: readonly string[]
 } {
-  if (!at) return { select }
-  const one: Record<string, number> = {}
-  const all: string[] = []
-  for (const [axis, index] of Object.entries(at)) {
-    if (index === 'all') all.push(axis)
-    one[axis] = index === 'all' ? 0 : index
+  if (!at) return { select, all: [] }
+  const one = Object.entries(at).map(([axis, index]) => [axis, index === 'all' ? 0 : index])
+  return {
+    select: { ...select, at: Object.fromEntries(one) },
+    all: Object.keys(at).filter((axis) => at[axis] === 'all'),
   }
-  if (all.length > 1) throw invalidInput(`Set only one of ${all.join(' and ')} to "all".`)
-  const [axis] = all
-  return { select: { ...select, at: one }, ...(axis === undefined ? {} : { all: axis }) }
 }
 
 /** What a source needs to know about the run that it belongs to. */
@@ -319,7 +317,7 @@ async function nativeSource(
   session: Session,
   select: PlaneSelection,
   { file, keyOf, count, inside }: SourceSettings,
-  all: string | undefined,
+  all: readonly string[],
 ): Promise<Source> {
   const dataset = await selectedDataset(session, select)
   const { region: _region, kind, ...choice } = select
@@ -457,29 +455,48 @@ async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
-  const open = request.fixedIndices.flatMap(({ axisId }, i) => {
-    const key = selection.fixed[i]?.axis ?? axisId
-    const { length } = axis(axisId)
-    return length > 1 && selection.defaults.includes(key) ? [{ key, length }] : []
-  })
-  if (open.length) step = { ...step, advice: [planeAdvice(open)] }
-  if (all !== undefined) {
-    const index = selection.fixed.findIndex((item) => item.axis === all)
-    const axisId = request.fixedIndices[index]?.axisId
-    if (axisId === undefined)
+  const keys = request.fixedIndices.map(({ axisId }, i) => selection.fixed[i]?.axis ?? axisId)
+  for (const key of all)
+    if (!keys.includes(key))
       throw invalidInput(
-        `There is no axis "${all}" to read completely. Axes: ${selection.fixed.map((item) => item.axis).join(', ') || 'none besides the two of the image'}.`,
+        `There is no axis "${key}" to read completely. Axes: ${keys.join(', ') || 'none besides the two of the image'}.`,
+      )
+  const others = request.fixedIndices.map(({ axisId, index }, i): OtherAxis => {
+    const key = keys[i] ?? axisId
+    const whole = axis(axisId)
+    if (all.includes(key)) return { key, axis: whole }
+    const open = whole.length > 1 && selection.defaults.includes(key)
+    return {
+      key,
+      axis: cutAxis(whole, index, 1),
+      ...(open ? { unchosen: whole.length } : {}),
+    }
+  })
+  if (others.length) step = { ...step, others }
+  const open = others.filter(({ unchosen }) => unchosen)
+  if (open.length) step = { ...step, advice: [planeAdvice(open)] }
+  if (all.length) {
+    const inFile = (id: string) => descriptor.axes.findIndex((item) => item.id === id)
+    const axes = others
+      .map(({ key, axis }, i) => ({ key, axis, i }))
+      .filter(({ key }) => all.includes(key))
+      .sort(
+        (a, b) => planeOrder(a.axis) - planeOrder(b.axis) || inFile(a.axis.id) - inFile(b.axis.id),
+      )
+    let positions = [request.fixedIndices]
+    for (const { axis, i } of axes)
+      positions = positions.flatMap((fixed) =>
+        Array.from({ length: axis.length }, (_, index) =>
+          fixed.map((item, at) => (at === i ? { ...item, index } : item)),
+        ),
       )
     const steps: Step[] = []
-    for (let i = 0; i < axis(axisId).length; i++) {
-      const fixed = request.fixedIndices.map((item) =>
-        item.axisId === axisId ? { axisId, index: i } : item,
-      )
+    for (const fixed of positions) {
       const made = await planeStep(fixed)
-      steps.push(made.step)
+      steps.push({ ...made.step, others })
       known &&= made.known
     }
-    step = { ...step, planes: { axis: all, steps } }
+    step = { ...step, planes: { axes: axes.map(({ key }) => key), steps } }
   }
   return {
     step: () => step,
@@ -491,10 +508,14 @@ async function nativeSource(
   }
 }
 
+/** Planes follow each other as in most files: time changes last, and depth first. */
+const planeOrder = ({ kind }: ScientificAxisDescriptor) =>
+  kind === 'time' ? 0 : kind === 'channel' || kind === 'spectral' ? 2 : kind === 'space' ? 3 : 1
+
 /** Said when a file holds more images than the one that is used, and nobody chose it. */
-const planeAdvice = (axes: readonly { readonly key: string; readonly length: number }[]) => ({
+const planeAdvice = (axes: readonly OtherAxis[]) => ({
   kind: 'plane' as const,
-  text: `The file has ${axes.map(({ key, length }) => `${length} positions along ${key}`).join(' and ')}, and none was chosen. This is position 0. Choose one with "at", such as { "${axes[0]?.key}": 1 }.`,
+  text: `The file has ${axes.map(({ key, unchosen }) => `${unchosen} positions along ${key}`).join(' and ')}, and none was chosen. This is position 0. Choose one with "at", such as { "${axes[0]?.key}": 1 }.`,
 })
 
 const photoComponents = (channels: number): Component[] =>

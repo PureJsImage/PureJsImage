@@ -2,6 +2,9 @@ import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { createImageSource, FileSource, type ImageInput } from '../node-source.ts'
 import type { SinkOptions } from '../programs/types.ts'
+import { directoryEntries } from '../writers/directory.ts'
+import type { EntrySink } from '../writers/entries.ts'
+import { folderEntries } from '../writers/folder.ts'
 import { anySize, createConvert } from './convert.ts'
 import type { ConvertRecipe } from './recipe.ts'
 import type {
@@ -86,3 +89,10 @@ export function explainConvert(
 ): Promise<ConvertPlan> {
   return entry.explainConvert(input, recipe, options)
 }
+
+/**
+ * A new folder for an `ome-zarr` output: a path, or an empty folder that a person chose in a
+ * browser. Pass it as `sink`.
+ */
+export const folderSink = (folder: string | FileSystemDirectoryHandle): EntrySink =>
+  typeof folder === 'string' ? folderEntries(folder) : directoryEntries(folder)

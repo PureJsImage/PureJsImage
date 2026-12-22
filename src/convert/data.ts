@@ -11,8 +11,9 @@ import { OpenChoiceError } from '../blocks/choice.ts'
 import { usesCodec } from '../blocks/photo.ts'
 import { pictureChanges } from '../blocks/results/changes.ts'
 import { Picture } from '../blocks/results/picture.ts'
+import { mimeTypeOf } from '../blocks/results/samples.ts'
 import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/session.ts'
-import type { SourceOptions } from '../blocks/source.ts'
+import { planeChoice, type SourceOptions } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
@@ -29,6 +30,7 @@ import {
   resolveScientificAxisAtResolutionLevel,
 } from '../scientific/dataset.ts'
 import type { ImageSink } from '../sink.ts'
+import type { EntrySink } from '../writers/entries.ts'
 import {
   type ConvertPlatform,
   encodingFor,
@@ -56,14 +58,13 @@ export interface DataRequest extends AbortOptions {
   readonly changes: readonly Change[]
   readonly platform: ConvertPlatform
   readonly codecs: readonly ImageCodec[]
+  /** Axes whose planes are all written, by their names in `at`. */
+  readonly all?: readonly string[]
   /** Write the file here and return no bytes. */
-  readonly sink?: ImageSink
+  readonly sink?: ImageSink | EntrySink
 }
 
 type Output = ConvertFacts & { readonly bytes?: Uint8Array }
-
-const valueType = (format: 'tiff' | 'cog' | 'npy') =>
-  format === 'npy' ? 'application/octet-stream' : 'image/tiff'
 
 const background = ({ background }: ConvertRecipe): Background =>
   `#${background?.slice(1) ?? 'ffffff'}`
@@ -138,9 +139,12 @@ const turnedChange = (orientation: number) =>
   change('TURNED', `Turned upright. The file stores the picture with orientation ${orientation}.`)
 
 async function placeIn(session: Session, request: DataRequest): Promise<Place> {
-  const { recipe, show, signal } = request
-  const { dataset, axes, at, channel, frame, component, region } = recipe
+  const { recipe, show, signal, all = [] } = request
+  const { dataset, axes, channel, frame, component, region } = recipe
   const { opened, inspection } = session
+  const at = all.length
+    ? { ...recipe.at, ...Object.fromEntries(all.map((axis) => [axis, 'all' as const])) }
+    : recipe.at
   // As a photo, gray with opacity has four channels. The reader gives the two that are stored.
   const two =
     opened.kind === 'image' &&
@@ -159,7 +163,8 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     ...(region ? { region } : {}),
   }
   const abort = signal ? { signal } : {}
-  const photo = usesCodec(session, open)
+  const { select } = planeChoice(open)
+  const photo = usesCodec(session, select)
   if (photo) {
     if (dataset)
       throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
@@ -183,9 +188,9 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
       from: formatName(metadata.format),
     }
   }
-  const image = await selectedDataset(session, { ...open, ...abort })
-  const { region: _region, component: _component, ...plane } = open
-  const { request: read } = selectPlane(session, image, { ...plane, at: at ?? {} })
+  const image = await selectedDataset(session, { ...select, ...abort })
+  const { region: _region, ...plane } = select
+  const { request: read } = selectPlane(session, image, { ...plane, at: select.at ?? {} })
   const { descriptor } = image
   const { width, height, displayAxes } = read
   const level = smallestLevel(descriptor, displayAxes, recipe)
@@ -371,11 +376,12 @@ function saved(
   const resize = fit.resize ? [{ resize: fit.resize }] : []
   const { outputs } = toProgram(recipe)
   const { open } = 'chain' in from ? stateOf(from.chain) : { open: {} }
-  const { level } = place.open
+  const { level, at } = place.open
   const program = programOf(
     normalizeOperationJsonObject({
       ...open,
       ...toProgram(recipe).open,
+      ...(request.all?.length && at ? { at } : {}),
       ...(level === undefined ? {} : { level }),
     }),
     // The last step is the one that made the size.
@@ -390,6 +396,7 @@ interface Made {
   readonly length: number
   readonly bytes?: Uint8Array
   readonly size: Box
+  readonly planes?: number
   readonly output: OutputOptions
   readonly changes: readonly Change[]
 }
@@ -404,7 +411,7 @@ function sourceLine({ place, request: { recipe } }: Job) {
 
 function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, made: Made): Output {
   const { request, place, fit } = job
-  const { mimeType, length, bytes, size, output } = made
+  const { mimeType, length, bytes, size, planes, output } = made
   const { width, height } = size
   const { format = 'png', quality, lossless } = output
   const changes = [...request.changes, ...place.changes, ...made.changes]
@@ -420,7 +427,7 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
     exact: answer.exact,
     changes,
     report: [
-      `${formatName(format)}, ${dimensions(size)} pixels, ${count(length)} bytes${
+      `${formatName(format)}, ${dimensions(size)} pixels${planes ? `, ${count(planes)} planes` : ''}, ${count(length)} bytes${
         quality === undefined ? '' : `, quality ${quality}`
       }${lossless ? ', lossless' : ''}.`,
       sourceLine(job),
@@ -436,6 +443,8 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
   const { recipe, sink, codecs, platform, signal } = request
   const { value } = answer
   if (!(value instanceof Picture)) throw invalidInput('There is no picture')
+  if (sink && 'put' in sink)
+    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file, so use a file sink.')
   const planned = { width: value.width, height: value.height }
   const nameOf = ({ width, height }: Box) => `${width} x ${height}`
   const made = new Map([[nameOf(planned), { job, answer, picture: value }]])
@@ -549,7 +558,7 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
   const channels = Math.min(4, input.components.length)
   return {
     ...(format
-      ? { mimeType: isPictureFormat(format) ? mimeTypes[format] : valueType(format) }
+      ? { mimeType: isPictureFormat(format) ? mimeTypes[format] : mimeTypeOf(format) }
       : {}),
     width: size.width,
     height: size.height,

@@ -1,12 +1,13 @@
 import type { OpenSelection, Step } from '../blocks/options.ts'
 import type { ImageKind } from '../engine/types.ts'
 import type { ImageSink } from '../sink.ts'
+import type { EntrySink } from '../writers/entries.ts'
 
 /** The public words shared by `convert`, Blocks, views and the command line. */
 export type { ImageKind }
 
-export type OutputFormat = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'tiff' | 'cog' | 'npy'
 export type PictureFormat = 'jpeg' | 'png' | 'webp' | 'gif' | 'avif'
+export type OutputFormat = PictureFormat | 'tiff' | 'cog' | 'npy' | 'ome-tiff' | 'ome-zarr'
 
 /** How values become a picture, and how the file is written. */
 export interface OutputOptions {
@@ -95,5 +96,6 @@ export interface ResultOptions {
 
 /** Write to a sink and get the facts only. */
 export interface SinkOptions extends ResultOptions {
-  readonly sink: ImageSink
+  /** A sink for one file, or a folder from `folderSink` for `ome-zarr`. */
+  readonly sink: ImageSink | EntrySink
 }

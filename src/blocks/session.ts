@@ -1,4 +1,5 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
+import { holdsPlanes } from '../convert/recipe.ts'
 import { Engine, refusalOf } from '../engine/engine.ts'
 import { NoRoom } from '../engine/memory.ts'
 import type { Plan, Work } from '../engine/plan.ts'
@@ -119,8 +120,8 @@ async function resultOf(
 
 const readAgain = 'Read again. Ask for results together to read once.'
 
-const writtenLine = ({ mimeType, width, height, size }: WrittenFile) =>
-  `Wrote ${mimeType}, ${width} x ${height}, ${count(size)} bytes.`
+const writtenLine = ({ mimeType, width, height, planes, size }: WrittenFile) =>
+  `Wrote ${mimeType}, ${width} x ${height}, ${planes ? `${count(planes)} planes, ` : ''}${count(size)} bytes.`
 
 function isAnswer(value: unknown): value is Answer['value'] {
   return typeof value === 'object' && value !== null && ('rowCount' in value || 'width' in value)
@@ -171,7 +172,7 @@ export async function runTogether(
           requests.map(async (request) => {
             const trail: Step[] = []
             const step = await connect(request, (made) => trail.push(made))
-            checkFlat(step)
+            if (request.want.kind !== 'file' || !holdsPlanes(request.want)) checkFlat(step)
             const result = await resultOf(request, step, platform, {
               trail,
               overview: (side) => sources.overview(firstOf(main, request), side, band),

@@ -19,6 +19,7 @@ import {
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
+import type { EntrySink } from '../writers/entries.ts'
 import { ChoiceError } from './choice-error.ts'
 import type { DataRequest } from './data.ts'
 import type { ConvertPlatform } from './encode.ts'
@@ -244,21 +245,35 @@ async function readableError(error: InspectionError) {
 }
 
 /** Every layer aborts the sink when it fails. The caller sees one call, and none after a close. */
-function endOnce(sink: ImageSink): ImageSink {
-  let ended = false
-  return {
-    [sinkSignal]: (signal) => sink[sinkSignal]?.(signal),
-    write: (chunk) => sink.write(chunk),
+function endOnce(sink: ImageSink | EntrySink): ImageSink | EntrySink {
+  let ended: Promise<void> | undefined
+  const end = {
     async close() {
       await sink.close()
-      ended = true
+      ended = Promise.resolve()
     },
-    async abort(reason) {
-      if (ended) return
-      ended = true
-      await sink.abort(reason)
+    abort(reason: unknown) {
+      ended ??= sink.abort(reason)
+      return ended
     },
   }
+  if ('put' in sink) return { ...end, put: (name, bytes) => sink.put(name, bytes) }
+  return {
+    ...end,
+    [sinkSignal]: (signal) => sink[sinkSignal]?.(signal),
+    write: (chunk) => sink.write(chunk),
+    ...(sink.patch ? { patch: async (offset, bytes) => sink.patch?.(offset, bytes) } : {}),
+  }
+}
+
+type Job = Omit<PhotoJob, 'sink'> & Pick<DataRequest, 'sink'>
+
+/** A picture is one file. */
+function photoJob({ sink, ...job }: Job): PhotoJob {
+  if (!sink) return job
+  if ('put' in sink)
+    throw invalidInput('A folder takes "ome-zarr" only. A picture is one file, so use a file sink.')
+  return { ...job, sink }
 }
 
 // The size of the input is checked when its route is known. A slide of many GiB is fine as data.
@@ -333,7 +348,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
   async function dataRequest(
     { session, stored }: Place,
     recipe: ConvertRecipe,
-    job: PhotoJob,
+    job: Job,
   ): Promise<DataRequest> {
     if (!session) throw invalidInput('This file was not opened for its values.')
     const { chooseImage } = await import('./choice.ts')
@@ -343,14 +358,14 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
     return { ...job, ...chosen, from: { session }, show }
   }
 
-  async function run(place: Place, recipe: ConvertRecipe, job: PhotoJob): Promise<Output> {
+  async function run(place: Place, recipe: ConvertRecipe, job: Job): Promise<Output> {
     if (place.photo && !needsValues(recipe))
-      return (await import('./photo.ts')).convertPhoto(place.photo, recipe, job)
+      return (await import('./photo.ts')).convertPhoto(place.photo, recipe, photoJob(job))
     const request = await dataRequest(place, recipe, job)
     return (await import('./data.ts')).runData(request)
   }
 
-  const chainRequest = (chain: Chain, recipe: ConvertRecipe, job: PhotoJob): DataRequest => {
+  const chainRequest = (chain: Chain, recipe: ConvertRecipe, job: Job): DataRequest => {
     for (const field of selection)
       if (recipe[field] !== undefined)
         throw invalidInput(
@@ -408,7 +423,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
           )
           if (place.photo && Object.keys(pictures).length) {
             const { convertPhotos } = await import('./photo.ts')
-            Object.assign(outputs, await convertPhotos(place.photo, pictures, job))
+            Object.assign(outputs, await convertPhotos(place.photo, pictures, photoJob(job)))
           }
           const names = Object.keys(recipes).filter((name) => !outputs[name])
           const requests: DataRequest[] = []
@@ -442,7 +457,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       if (isChain(input)) return explainData(chainRequest(input, recipe, job))
       return open(input, needsValues(recipe), options, async (place) =>
         place.photo && !needsValues(recipe)
-          ? (await import('./photo.ts')).explainPhoto(place.photo, recipe, job)
+          ? (await import('./photo.ts')).explainPhoto(place.photo, recipe, photoJob(job))
           : explainData(await dataRequest(place, recipe, job)),
       )
     },

@@ -257,7 +257,7 @@ export async function withSources<T>(
             ...(inside ? { inside } : {}),
           })
           const { image, planes } = source.step(1)
-          const pixels = `${image.key} ${planes?.axis ?? ''}`
+          const pixels = `${image.key} ${planes?.axes.join() ?? ''}`
           const known = byPixels.get(pixels)
           if (known) await source.close()
           else byPixels.set(pixels, source)

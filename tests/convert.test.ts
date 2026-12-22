@@ -293,8 +293,11 @@ describe('convert animations', () => {
     const kept = await convert(animation, { format: 'webp' })
     expect((await sharp(kept.bytes, { animated: true }).metadata()).pages).toBe(3)
     expect(codes(kept)).not.toContain('FRAMES_DROPPED')
+    // A program works on one picture, so the report sends the reader to the recipe.
+    expect(kept.report).toContain('"program" gives only the first of the 3 frames. Use "recipe"')
     const still = await convert(animation, { format: 'jpeg' })
     expect(codes(still)).toContain('FRAMES_DROPPED')
+    expect(still.report).not.toContain('"program"')
     expect(still.recipe.frame).toBe(0)
     const last = await convert(animation, { format: 'png', frame: 2 })
     expect([...(await sharp(last.bytes).raw().toBuffer()).subarray(0, 3)]).toEqual([0, 255, 0])
