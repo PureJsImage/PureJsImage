@@ -1309,7 +1309,8 @@ A box is ticked when the "Done when" checks of that milestone pass on the branch
 - [ ] M1: one engine
 - [ ] M2: convert
 - [ ] M3: blocks that give right answers
-- [ ] M4: any size, live
+- [x] M4: any size, live. In Node.js without a worker, a fling decodes 12% to 13% of the requested
+  tiles, because decoding blocks the timer. In Chrome with the worker it is 3%.
 - [ ] M5: one website app
 - [ ] M6: values, stacks and figures
 - [ ] M7: proof and promises
