@@ -96,9 +96,17 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./inspect": "./dist/inspect/index.js",
+    "./inspect": {
+      "types": "./dist/inspect/node.d.ts",
+      "node": "./dist/inspect/node.js",
+      "default": "./dist/inspect/index.js"
+    },
     "./inspect/node": "./dist/inspect/node.js",
-    "./blocks": "./dist/blocks/index.js",
+    "./blocks": {
+      "types": "./dist/blocks/node.d.ts",
+      "node": "./dist/blocks/node.js",
+      "default": "./dist/blocks/index.js"
+    },
     "./blocks/node": "./dist/blocks/node.js",
     "./browser": "./dist/browser.js",
     "./worker": "./dist/worker.js",

@@ -188,6 +188,9 @@ export function namedInput(file: File | NamedInput): NamedInput {
 }
 
 export function sourceFor(input: ImageInput, signal?: AbortSignal) {
+  // Both runtimes share one set of types, so a path can get here without a type error.
+  if (typeof input === 'string')
+    throw invalidInput('A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.')
   return createImageSource(input, inputLimits, {
     buffering: 'none',
     ...(signal ? { signal } : {}),

@@ -32,15 +32,37 @@ const everySet = Array.from({ length: 2 ** conditions.length }, (_, bits) =>
 const typed = (file: string | undefined, set: readonly string[]) =>
   set.includes('types') ? file?.replace(/\.js$/u, '.d.ts') : file
 
+/** One import path for both runtimes. Node.js gets the version that also opens file paths. */
+const oneImport = ['./inspect', './blocks']
+
 describe('package exports', () => {
   it('leads each of the 257 paths of 0.28.0 to the same file and types', () => {
     expect(Object.keys(before)).toHaveLength(257)
     for (const path of Object.keys(before)) {
       for (const set of everySet) {
+        if (oneImport.includes(path) && (set.includes('node') || set.includes('types'))) continue
         const expected = typed(resolveExport(before, path, set), set)
         const actual = typed(resolveExport(exports, path, set)?.replace('./dist/', ''), set)
         expect(actual, `${path} with ${set.join(', ') || 'no condition'}`).toBe(expected)
       }
+    }
+  })
+
+  it('opens file paths from the same import in Node.js', () => {
+    for (const path of oneImport) {
+      expect(resolveExport(exports, path, ['node', 'import'])).toBe(
+        `./dist${path.slice(1)}/node.js`,
+      )
+      expect(resolveExport(exports, path, ['browser', 'import'])).toBe(
+        `./dist${path.slice(1)}/index.js`,
+      )
+      expect(resolveExport(exports, path, ['workerd', 'import'])).toBe(
+        `./dist${path.slice(1)}/index.js`,
+      )
+      // The Node.js types accept everything that the browser version does.
+      expect(resolveExport(exports, path, ['types', 'import'])).toBe(
+        `./dist${path.slice(1)}/node.d.ts`,
+      )
     }
   })
 

@@ -9,6 +9,7 @@ import { build } from 'esbuild'
 import { createServer } from 'vite'
 import packageJson from '../package.json' with { type: 'json' }
 import published from '../tests/fixtures/package-exports-0.28.json' with { type: 'json' }
+import { assertPortableInputs } from './check-packed-browser.ts'
 import { type PackageExports, resolveExport } from './package-exports.ts'
 
 const exports: PackageExports = packageJson.exports
@@ -18,6 +19,8 @@ const privatePaths = [
   './image-core',
   './geo/readers/geozarr/cloud-grids',
 ].map((path) => `purejsimage${path.slice(1)}`)
+
+const compiler = resolve(import.meta.dirname, '../node_modules/typescript/bin/tsc')
 
 type Found = ReadonlyMap<string, string | undefined>
 
@@ -125,7 +128,6 @@ export async function checkPackageExports(consumerDirectory: string) {
     await server.close()
   }
 
-  const compiler = resolve(import.meta.dirname, '../node_modules/typescript/bin/tsc')
   await writeFile(
     join(directory, 'resolve-paths.ts'),
     [...specifiers, ...privatePaths].map((path) => `import type {} from '${path}'`).join('\n'),
@@ -163,6 +165,85 @@ export async function checkPackageExports(consumerDirectory: string) {
     }
     compare(`TypeScript ${moduleResolution}`, found, conditions)
   }
+}
+
+/** `purejsimage/inspect` and `purejsimage/blocks` open a path in Node.js and stay portable elsewhere. */
+export async function checkOneImport(consumerDirectory: string, imagePath: string) {
+  const directory = await realpath(consumerDirectory)
+  const source = `import { open } from 'purejsimage/blocks'
+import { inspect } from 'purejsimage/inspect'
+
+export const facts = async (input: string | File) => {
+  const { reader } = await inspect(input)
+  const { width } = await (await open(input)).region({ x: 0, y: 0, width: 2, height: 2 }).pixels()
+  return { reader: reader?.id, width }
+}
+`
+  await writeFile(join(directory, 'one-import.ts'), source)
+  for (const moduleResolution of ['NodeNext', 'Bundler']) {
+    const config = `tsconfig.one-import-${moduleResolution}.json`
+    await writeFile(
+      join(directory, config),
+      JSON.stringify({
+        compilerOptions: {
+          module: moduleResolution === 'Bundler' ? 'ESNext' : moduleResolution,
+          moduleResolution,
+          target: 'ES2024',
+          lib: ['ES2024', 'DOM', 'DOM.Iterable'],
+          noEmit: true,
+          strict: true,
+          types: [],
+        },
+        files: ['one-import.ts'],
+      }),
+    )
+    const run = spawnSync(process.execPath, [compiler, '-p', config], {
+      cwd: directory,
+      encoding: 'utf8',
+    })
+    assert.equal(run.status, 0, run.stdout)
+  }
+  const options = {
+    absWorkingDir: directory,
+    bundle: true,
+    format: 'esm',
+    logLevel: 'silent',
+    metafile: true,
+    tsconfigRaw: {},
+  } as const
+  const browser = await build({
+    ...options,
+    entryPoints: ['one-import.ts'],
+    platform: 'browser',
+    write: false,
+  })
+  assertPortableInputs(browser.metafile)
+  await build({
+    ...options,
+    stdin: {
+      contents: `import { facts } from './one-import.ts'
+        console.log(JSON.stringify(await facts(process.argv[2])))`,
+      loader: 'ts',
+      resolveDir: directory,
+    },
+    outfile: join(directory, 'one-import-bundle.mjs'),
+    platform: 'node',
+  })
+  await writeFile(
+    join(directory, 'one-import-run.mjs'),
+    `import { open } from 'purejsimage/blocks'
+import { inspect } from 'purejsimage/inspect'
+const { reader } = await inspect(process.argv[2])
+const { width } = await (await open(process.argv[2])).region({ x: 0, y: 0, width: 2, height: 2 }).pixels()
+console.log(JSON.stringify({ reader: reader?.id, width }))`,
+  )
+  for (const file of ['one-import-run.mjs', 'one-import-bundle.mjs']) {
+    const run = spawnSync(process.execPath, [file, imagePath], { cwd: directory, encoding: 'utf8' })
+    assert.equal(run.status, 0, run.stderr)
+    const facts: unknown = JSON.parse(run.stdout)
+    assert.deepEqual(facts, { reader: 'purejsimage/png', width: 2 })
+  }
+  console.log('One import path opens a file in Node.js and bundles for browsers')
 }
 
 interface Resolver {

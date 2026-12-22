@@ -321,6 +321,17 @@ describe('portable file inspection', () => {
 })
 
 describe('select, preview and extract', () => {
+  it('says that a browser cannot open a path', async () => {
+    const portable = await import('../src/inspect/index.ts')
+    const { open } = await import('../src/blocks/index.ts')
+    const path: unknown = 'photo.jpg'
+    const calls = [portable.inspect, portable.openInspection, portable.preview, open]
+    for (const call of calls)
+      await expect(Reflect.apply(call, undefined, [path])).rejects.toThrow(
+        'A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.',
+      )
+  })
+
   it('keeps the plane origin for crops across OME-TIFF files', async () => {
     const primary = `${fixtures}a.ome.tif`
     for (const z of [0, 1]) {
