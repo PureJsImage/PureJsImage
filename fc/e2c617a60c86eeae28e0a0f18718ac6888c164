@@ -1,0 +1,27 @@
+browser-tests/blocks.pw.ts
+  s_2e5ebeda0985de::t_953d71160e9127 2-3,5,8-10,19,22-27,39-71
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_add7e64bc8caad 5
+src/blocks/native-source.ts
+  s_2e5ebeda0985de::t_f0ca6ffdd279f2 15,193,201,204,206-207,216
+src/scientific/dataset.ts
+  s_2e5ebeda0985de::t_b1c5a781b475da 25-30,385,1252
+src/scientific/series.ts
+  s_2e5ebeda0985de::t_3eb1cab895ef2e 1-270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fce2c617a60c86eeae28e0a0f18718ac6888c164",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
