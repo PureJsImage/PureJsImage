@@ -13,6 +13,7 @@ import {
   readExactly,
   stableSourceBuffers,
 } from '../../source.ts'
+import type { ScientificPlaneStorage } from '../dataset.ts'
 import type {
   MultidimensionalRasterDataset,
   RasterChannelInfo,
@@ -588,6 +589,10 @@ class EnviRasterDataset implements EnviDataset {
     })
   }
 
+  async storage(): Promise<ScientificPlaneStorage> {
+    return { tile: [this.sizeX, 1], forward: false }
+  }
+
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
     const region = validateRegion(request, this.sizeX, this.sizeY, this.sizeC)
     const bytesPerSample = rasterSampleBytes(this.sampleType)
@@ -666,6 +671,7 @@ class EnviRasterDataset implements EnviDataset {
           }
         }
       }
+      if (request.counter) request.counter.tiles += blockHeight
       yield {
         x: region.x,
         y: region.y + localY,

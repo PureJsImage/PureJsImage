@@ -12,6 +12,8 @@ import type {
   ScientificMetadataValue,
   ScientificPlaneReadRequest,
   ScientificResolutionLevel,
+  ScientificStorage,
+  ScientificStoragePlane,
 } from './dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -23,6 +25,7 @@ import type {
   RasterChannelInfo,
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
+import { storageCounter } from './plane-storage.ts'
 import { inheritSpectralStorage } from './spectra-source.ts'
 
 const xAxisId = 'x'
@@ -257,15 +260,12 @@ const legacyMetadata = (dataset: MultidimensionalRasterDataset): ScientificMetad
   })
 }
 
-const fixedIndex = (
-  request: ReturnType<typeof normalizeScientificPlaneReadRequest>,
-  axisId: string,
-): number => request.fixedIndices.find((selection) => selection.axisId === axisId)?.index ?? 0
-
 class FixedAxisScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly source: MultidimensionalRasterDataset
   readonly #samplesPerPixel: number
+  readonly #counts = storageCounter()
+  readonly storage?: ScientificStorage
 
   constructor(
     source: MultidimensionalRasterDataset,
@@ -360,6 +360,28 @@ class FixedAxisScientificDataset implements ScientificDataset {
     })
     if (model.samplesPerPixel === 1 && model.logicalChannels === source.sizeC)
       inheritSpectralStorage(source, this)
+    if (source.storage)
+      this.storage = {
+        counts: this.#counts,
+        plane: async (plane) => source.storage?.(this.#selection(plane)),
+      }
+  }
+
+  #selection(plane: Readonly<ScientificStoragePlane>) {
+    const index = (id: string) =>
+      plane.fixedIndices?.find(({ axisId }) => axisId === id)?.index ?? 0
+    const firstSample = index(channelAxisId) * this.#samplesPerPixel
+    return {
+      z: index(zAxisId),
+      c:
+        this.#samplesPerPixel === 1
+          ? firstSample
+          : Object.freeze(
+              Array.from({ length: this.#samplesPerPixel }, (_, sample) => firstSample + sample),
+            ),
+      t: index(timeAxisId),
+      resolutionLevel: plane.resolutionLevel ?? 0,
+    }
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
@@ -367,19 +389,9 @@ class FixedAxisScientificDataset implements ScientificDataset {
     if (normalized.displayAxes[0] !== xAxisId || normalized.displayAxes[1] !== yAxisId) {
       throw unsupportedOperation('The fixed-axis adapter can display only the x/y plane')
     }
-    const logicalChannel = fixedIndex(normalized, channelAxisId)
-    const firstSample = logicalChannel * this.#samplesPerPixel
-    const channelSelection =
-      this.#samplesPerPixel === 1
-        ? firstSample
-        : Object.freeze(
-            Array.from({ length: this.#samplesPerPixel }, (_, index) => firstSample + index),
-          )
     const legacyRequest: RasterPlaneRequest = {
-      z: fixedIndex(normalized, zAxisId),
-      c: channelSelection,
-      t: fixedIndex(normalized, timeAxisId),
-      resolutionLevel: normalized.resolutionLevel,
+      ...this.#selection(normalized),
+      ...(this.storage ? { counter: this.#counts } : {}),
       x: normalized.x,
       y: normalized.y,
       width: normalized.width,

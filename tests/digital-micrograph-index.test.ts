@@ -15,6 +15,7 @@ import {
 import type { ImageSource, ImageSourceReadOptions } from '../src/source.ts'
 import { MemorySource } from '../src/source.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
+import { middlePlane, readStoredTiles } from './helpers/stored-tiles.ts'
 import { HostileSource } from './hostile-source.ts'
 
 interface FixtureValue {
@@ -1060,6 +1061,8 @@ describe('DigitalMicrograph scientific reader', () => {
       { x: 1, y: 0, width: 2, height: 1, data: [0, 8, 0, 9] },
       { x: 1, y: 1, width: 2, height: 1, data: [0, 11, 0, 12] },
     ])
+    const stored = await readStoredTiles(dataset, middlePlane(dataset, ['x', 'y']))
+    expect(stored).toMatchObject({ tile: [3, 1], tiles: 2, same: true })
     const descriptorMetadata = document.datasets[0]?.descriptor.metadata
     expect(descriptorMetadata).toMatchObject({
       'purejsimage:gatan': {

@@ -485,6 +485,7 @@ class MrcRasterDataset implements MrcDataset {
           }
         }
       }
+      if (request.counter) request.counter.tiles += blockHeight
       yield {
         x: region.x,
         y: region.y + localY,

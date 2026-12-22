@@ -8,6 +8,7 @@ import {
   type ScientificDataset,
   type ScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { microscopyLimits, viewOf } from './microscopy-shared.ts'
@@ -125,8 +126,10 @@ const heights = (
     components: [{ id: 'height', kind: 'scalar', unit: 'm' }],
     metadata: { metropro: { ...info, quantity: 'height' } },
   })
+  const storage = oneTileShape(info.phase.width, 1)
   return Object.freeze({
     descriptor,
+    storage,
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       const { x, y, width, height, signal } = normalizeScientificPlaneReadRequest(
         descriptor,
@@ -156,6 +159,7 @@ const heights = (
             )
           }
         }
+        storage.counts.tiles += rows
         let released = false
         yield {
           x,

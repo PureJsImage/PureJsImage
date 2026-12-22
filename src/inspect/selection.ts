@@ -110,14 +110,34 @@ function orientedTiff(dataset: ScientificDataset, orientation: number, budget: n
   const { sampleType } = descriptor
   const channels = descriptor.components.length
   const pixelBytes = channels * rasterSampleBytes(sampleType)
+  const geometryAt = (level: number) => {
+    const size = (id: string) =>
+      resolveScientificAxisAtResolutionLevel(dataset.descriptor, id, level).length
+    return photoGeometry({ width: size('x'), height: size('y'), orientation })
+  }
+  const { storage } = dataset
+  // Counted from the other side, stored tiles only form the same grid when they fit exactly.
+  const fits = (flip: boolean, size: number, tile: number) =>
+    !flip || tile >= size || size % tile === 0
   const oriented: ScientificDataset = {
     descriptor,
+    ...(storage && {
+      storage: {
+        counts: storage.counts,
+        async plane(plane) {
+          const stored = await storage.plane(plane)
+          const { swap, flipX, flipY, width, height } = geometryAt(plane.resolutionLevel ?? 0)
+          if (!stored || (stored.forward && (swap || flipY))) return
+          const [across, down] = swap ? [stored.tile[1], stored.tile[0]] : stored.tile
+          if (!fits(flipX, width, across) || !fits(flipY, height, down)) return
+          return { tile: [across, down], forward: stored.forward }
+        },
+      },
+    }),
     async *readPlane(request) {
       const region = normalizeScientificPlaneReadRequest(descriptor, request)
-      const { x, y, width, height, resolutionLevel: level } = region
-      const size = (id: string) =>
-        resolveScientificAxisAtResolutionLevel(dataset.descriptor, id, level).length
-      const geometry = photoGeometry({ width: size('x'), height: size('y'), orientation })
+      const { x, y, width, height } = region
+      const geometry = geometryAt(region.resolutionLevel)
       const { swap, flipX, flipY } = geometry
       const stored = { ...region, ...geometry.stored(region) }
       if (width === 1 && height === 1) {

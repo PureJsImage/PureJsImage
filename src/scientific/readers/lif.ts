@@ -9,6 +9,7 @@ import {
   type ScientificAxisDescriptor,
   type ScientificDataset,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import {
@@ -195,8 +196,13 @@ const lifDataset = (
   const format = { sampleType: type, channels: 1, planar: false }
   const dx = strides[0] ?? 0
   const dy = strides[1] ?? 0
+  const tile = [axes[0]?.length ?? 0, 1] as const
+  const counts = storageCounter()
+  // Otherwise the samples of one row lie between those of other rows.
+  const separate = dy >= (tile[0] - 1) * dx + bytes
   return {
     descriptor,
+    storage: { counts, plane: async () => (separate ? { tile, forward: false } : undefined) },
     async *readPlane(request) {
       const { x, y, width, height, fixedIndices, signal } = normalizeScientificPlaneReadRequest(
         descriptor,
@@ -234,6 +240,7 @@ const lifDataset = (
             for (let k = 1; k <= bytes; k++) data[target++] = input[end - k] ?? 0
           }
         }
+        counts.tiles += count
         yield { x, y: y + row, width, height: count, stride, format, data }
       }
     },

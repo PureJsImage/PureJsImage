@@ -20,6 +20,7 @@ import {
 import { type ImageSource, readExactly } from '../source.ts'
 import type { TiffDirectory } from '../tiff/types.ts'
 import { geoCandidates } from './geo.generated.ts'
+import { imageCodec } from './image-codec.ts'
 import type { Inspection, InspectionLimits } from './types.ts'
 
 export interface PhotoMetadata extends ImageMetadata {
@@ -29,7 +30,7 @@ export interface PhotoMetadata extends ImageMetadata {
   readonly unsupportedPreview?: string
 }
 
-interface Photo {
+export interface Photo {
   kind: 'image'
   metadata: PhotoMetadata
   codec: ImageCodec
@@ -53,41 +54,6 @@ export interface Discovery {
   selected?: Pick<ScientificReaderDescriptor, 'id' | 'format' | 'version'>
   /** What the caller must know about an input that opened. */
   note?: string
-}
-
-async function imageCodec(format: string): Promise<ImageCodec | undefined> {
-  switch (format) {
-    case 'jpeg':
-      return (await import('../codec-entries/jpeg.ts')).jpegCodec
-    case 'tiff':
-      return (await import('../codec-entries/tiff.ts')).tiffCodec
-    case 'jp2':
-      return (await import('../codec-entries/jpeg2000.ts')).jpeg2000Codec
-    case 'jpegxl':
-      return (await import('../codec-entries/jpegxl.ts')).jpegxlCodec
-    case 'png':
-      return (await import('../codec-entries/png.ts')).pngCodec
-    case 'bmp':
-      return (await import('../codec-entries/bmp.ts')).bmpCodec
-    case 'webp':
-      return (await import('../codec-entries/webp.ts')).webpCodec
-    case 'gif':
-      return (await import('../codec-entries/gif.ts')).gifCodec
-    case 'ico':
-      return (await import('../codec-entries/ico.ts')).icoCodec
-    case 'avif':
-      return (await import('../codec-entries/avif.ts')).avifCodec
-    case 'hdr':
-      return (await import('../codec-entries/hdr.ts')).hdrCodec
-    case 'netpbm':
-      return (await import('../codec-entries/netpbm.ts')).netpbmCodec
-    case 'tga':
-      return (await import('../codec-entries/tga.ts')).tgaCodec
-    case 'qoi':
-      return (await import('../codec-entries/qoi.ts')).qoiCodec
-    default:
-      return undefined
-  }
 }
 
 async function image(

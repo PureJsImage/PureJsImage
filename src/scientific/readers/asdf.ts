@@ -93,6 +93,7 @@ export const createAsdfReader = (options: Readonly<AsdfReaderOptions> = {}): Sci
           })
           const dataset = createContiguousArrayDataset({
             source: data,
+            decodesOnRead: block.compression !== 'raw',
             dataOffset: entry.offset,
             ...(entry.strides
               ? {

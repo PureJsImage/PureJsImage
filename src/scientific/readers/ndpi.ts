@@ -1,4 +1,4 @@
-import { throwIfAborted } from '../../abort.ts'
+import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { decodeJpeg } from '../../codecs/jpeg-decoder-entry.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
@@ -8,14 +8,23 @@ import {
   validateImageDimensions,
   validateInputSize,
 } from '../../limits.ts'
+import type { PixelBlock } from '../../pixel.ts'
 import { bindImageSourceSignal, type ImageSource, readExactly, readLength } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
+  type ScientificDataset,
   type ScientificPlaneReadRequest,
   type ScientificResolutionAxisCoordinates,
 } from '../dataset.ts'
-import { type NdpiRestartTable, readNdpiRestartRegion } from '../formats/ndpi-restart.ts'
+import {
+  type NdpiRestartImage,
+  type NdpiRestartTable,
+  readNdpiRestartImage,
+  readNdpiRestartRegion,
+} from '../formats/ndpi-restart.ts'
+import { ForwardRows } from '../forward-rows.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type { ArrayDocumentEntry, ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { checkFileExtent, uint64, viewOf } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
@@ -318,66 +327,123 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
             planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
           },
         })
-        const dataset = {
+        const counts = storageCounter()
+        const whole = new ForwardRows<PixelBlock>()
+        // Restart intervals of a layer, or null when its JPEG has none that can be decoded alone.
+        const indexed = new Map<Layer, NdpiRestartImage | null>()
+        const restarts = async (layer: Layer, input: ImageSource) => {
+          const known = indexed.get(layer)
+          if (known !== undefined || !layer.restarts) return known
+          const { offsets, sizes, width, height } = layer
+          const [start = 0] = offsets
+          const [size = 0] = sizes
+          const image =
+            (await readNdpiRestartImage(
+              input,
+              start,
+              size,
+              layer.restarts,
+              width,
+              height,
+              resolved,
+            )) ?? null
+          indexed.set(layer, image)
+          return image
+        }
+        const openStrip = async (
+          layer: Layer,
+          index: number,
+          input: ImageSource,
+          options: AbortOptions,
+        ) => {
+          const height = Math.min(layer.rows, layer.height - index * layer.rows)
+          if (layer.width > 65535 || height > 65535)
+            throw unsupportedOperation(
+              'Oversized NDPI JPEG requires a baseline 4:4:4 restart index',
+            )
+          const start = layer.offsets[index] ?? 0
+          const size = layer.sizes[index] ?? 0
+          validateInputSize(size, resolved)
+          const strip: ImageSource = {
+            size,
+            read(offset, length, options) {
+              return input.read(start + offset, readLength(size, offset, length), options)
+            },
+          }
+          const decoder = await decodeJpeg(strip, resolved, options)
+          if (
+            decoder.width !== layer.width ||
+            decoder.height !== height ||
+            decoder.pixelFormat !== 'rgb8'
+          )
+            throw invalidInput('NDPI JPEG does not match directory')
+          return decoder
+        }
+        const dataset: ScientificDataset = {
           descriptor,
+          storage: {
+            counts,
+            async plane({ resolutionLevel = 0 }) {
+              const layer = layers[resolutionLevel]
+              if (!layer) return
+              const image = await restarts(layer, source)
+              if (image) return { tile: [image.intervalWidth, 8], forward: false }
+              if (layer.offsets.length > 1)
+                return { tile: [layer.width, layer.rows], forward: false }
+              return (await openStrip(layer, 0, source, {})).storage
+            },
+          },
           async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
             const selected = normalizeScientificPlaneReadRequest(descriptor, request)
+            const { x, y, width, signal } = selected
             const layer = layers[selected.resolutionLevel]
             if (!layer) throw invalidInput('Missing NDPI resolution')
-            validateImageDimensions(selected.width, selected.height, 1, resolved, 3)
-            const input = bindImageSourceSignal(source, selected.signal)
-            const bottom = selected.y + selected.height
-            const first = Math.floor(selected.y / layer.rows)
-            for (let i = first; i * layer.rows < bottom; i++) {
-              throwIfAborted(selected.signal)
-              const start = layer.offsets[i] ?? 0
-              const size = layer.sizes[i] ?? 0
-              const top = i * layer.rows
-              const height = Math.min(layer.rows, layer.height - top)
-              if (layer.restarts) {
-                const handled = yield* readNdpiRestartRegion(
-                  input,
-                  start,
-                  size,
-                  layer.restarts,
-                  layer.width,
-                  height,
-                  selected,
-                  resolved,
-                )
-                if (handled) return
-              }
-              if (layer.width > 65535 || height > 65535)
-                throw unsupportedOperation(
-                  'Oversized NDPI JPEG requires a baseline 4:4:4 restart index',
-                )
-              validateInputSize(size, resolved)
-              const strip: ImageSource = {
-                size,
-                read(offset, length, options) {
-                  return input.read(start + offset, readLength(size, offset, length), options)
-                },
-              }
-              const decoder = await decodeJpeg(strip, resolved, selected)
-              if (
-                decoder.width !== layer.width ||
-                decoder.height !== height ||
-                decoder.pixelFormat !== 'rgb8'
+            validateImageDimensions(width, selected.height, 1, resolved, 3)
+            const input = bindImageSourceSignal(source, signal)
+            const image = await restarts(layer, input)
+            if (image && layer.restarts) {
+              yield* readNdpiRestartRegion(
+                input,
+                layer.offsets[0] ?? 0,
+                layer.sizes[0] ?? 0,
+                layer.restarts,
+                image,
+                layer.width,
+                layer.height,
+                selected,
+                resolved,
+                counts,
               )
-                throw invalidInput('NDPI JPEG does not match directory')
-              const y = Math.max(top, selected.y)
-              for await (const block of decoder.decode({
-                x: selected.x,
-                y: y - top,
-                width: selected.width,
-                height: Math.min(bottom, top + height) - y,
-              })) {
-                yield Object.freeze({
-                  ...block,
-                  x: selected.x + block.x,
-                  y: y + block.y,
-                  format: rgb,
+              return
+            }
+            if (layer.offsets.length === 1 && width === layer.width) {
+              const blocks = whole.read(layer, selected, layer.height, async function* (y, signal) {
+                const strip = await openStrip(layer, 0, bindImageSourceSignal(source, signal), {
+                  signal,
                 })
+                const height = layer.height - y
+                yield* strip.decode({ x: 0, y, width, height, signal, counter: counts })
+              })
+              for await (const block of blocks) yield Object.freeze({ ...block, format: rgb })
+              return
+            }
+            const bottom = y + selected.height
+            for (let i = Math.floor(y / layer.rows); i * layer.rows < bottom; i++) {
+              throwIfAborted(signal)
+              const decoder = await openStrip(layer, i, input, selected)
+              const top = i * layer.rows
+              const first = Math.max(top, y)
+              const height = Math.min(bottom, top + decoder.height) - first
+              const one = layer.offsets.length === 1
+              if (!one) counts.tiles++
+              for await (const block of decoder.decode({
+                x,
+                y: first - top,
+                width,
+                height,
+                ...(one ? { counter: counts } : {}),
+              })) {
+                yield Object.freeze({ ...block, x: x + block.x, y: first + block.y, format: rgb })
               }
             }
           },

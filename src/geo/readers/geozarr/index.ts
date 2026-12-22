@@ -17,13 +17,17 @@ import type {
   ScientificPlaneReadRequest,
   ScientificResolutionLevel,
   ScientificSpatialReference,
+  ScientificStorage,
+  ScientificStoragePlane,
 } from '../../../scientific/dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../../../scientific/dataset.ts'
+import { readZarrPlane, zarrPlaneStorage } from '../../../zarr/plane.ts'
 import { rasterBlockToNumericTile } from '../../../scientific/numeric-tile.ts'
+import { storageCounter } from '../../../scientific/plane-storage.ts'
 import type {
   ScientificCompanionResolver,
   ScientificOpenContext,
@@ -935,46 +939,20 @@ const scientificDescriptor = (state: DatasetState): NormalizedScientificDatasetD
   })
 }
 
-const packDisplayOrder = (
-  packed: Uint8Array,
-  shape: readonly number[],
-  horizontal: number,
-  vertical: number,
-  sampleBytes: number,
-): Uint8Array => {
-  const width = shape[horizontal] ?? 0
-  const height = shape[vertical] ?? 0
-  const output = new Uint8Array(width * height * sampleBytes)
-  const strides = new Array<number>(shape.length)
-  let stride = 1
-  for (let index = shape.length - 1; index >= 0; index -= 1) {
-    strides[index] = stride
-    stride *= shape[index] ?? 1
-  }
-  const xStride = strides[horizontal] ?? 0
-  const yStride = strides[vertical] ?? 0
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const source = (y * yStride + x * xStride) * sampleBytes
-      output.set(packed.subarray(source, source + sampleBytes), (y * width + x) * sampleBytes)
-    }
-  }
-  return output
-}
-
-const displayOrderIsPacked = (shape: readonly number[], horizontal: number): boolean => {
-  for (let index = horizontal + 1; index < shape.length; index += 1) {
-    if ((shape[index] ?? 1) > 1) return false
-  }
-  return true
-}
-
 class GeoZarrScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #store: ZarrStore
   readonly #levels: readonly Pick<OpenedLevel, 'array' | 'order'>[]
   readonly #axisIds: readonly string[]
   readonly #limits: Readonly<GeoZarrReaderLimits>
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async (plane) => {
+      const { array, axes } = this.#plane(plane)
+      return zarrPlaneStorage(array, axes)
+    },
+  }
 
   constructor(
     store: ZarrStore,
@@ -989,66 +967,31 @@ class GeoZarrScientificDataset implements ScientificDataset {
     this.#axisIds = this.descriptor.axes.map((axis) => axis.id)
   }
 
+  #plane({ displayAxes, resolutionLevel = 0 }: Readonly<ScientificStoragePlane>) {
+    const level = this.#levels.find((entry) => entry.order === resolutionLevel)
+    if (level === undefined) throw invalidInput('GeoZarr resolution level is missing')
+    const horizontal = this.#axisIds.indexOf(displayAxes[0])
+    const vertical = this.#axisIds.indexOf(displayAxes[1])
+    if (horizontal < 0 || vertical < 0) throw invalidInput('GeoZarr display axes are invalid')
+    return { array: level.array, axes: { horizontal, vertical } }
+  }
+
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
     const selected = normalizeScientificPlaneReadRequest(this.descriptor, request)
-    const level = this.#levels.find((entry) => entry.order === selected.resolutionLevel)
-    if (level === undefined) throw invalidInput('GeoZarr resolution level is missing')
-    const horizontal = this.#axisIds.indexOf(selected.displayAxes[0] ?? '')
-    const vertical = this.#axisIds.indexOf(selected.displayAxes[1] ?? '')
-    if (horizontal < 0 || vertical < 0) throw invalidInput('GeoZarr display axes are invalid')
-    const start = level.array.shape.map(() => 0)
-    const shape = level.array.shape.map(() => 1)
+    const { array, axes } = this.#plane(selected)
+    const start = array.shape.map(() => 0)
     for (const fixed of selected.fixedIndices) {
       const axis = this.#axisIds.indexOf(fixed.axisId)
       if (axis < 0) throw invalidInput(`GeoZarr fixed axis ${fixed.axisId} is unknown`)
       start[axis] = fixed.index
     }
-    start[horizontal] = selected.x
-    start[vertical] = selected.y
-    shape[horizontal] = selected.width
-    const sampleBytes = rasterSampleBytes(level.array.dataType)
-    const rowBytes = selected.width * sampleBytes
-    if (rowBytes > this.#limits.maxRegionBytes)
+    const { maxRegionBytes, maxDecodedChunkBytes, rowsPerBlock } = this.#limits
+    if (selected.width * rasterSampleBytes(array.dataType) > maxRegionBytes) {
       throw limitExceeded('GeoZarr row exceeds maxRegionBytes')
-    const rows = Math.max(
-      1,
-      Math.min(this.#limits.rowsPerBlock, Math.floor(this.#limits.maxRegionBytes / rowBytes)),
-    )
-    const session = this.#store.createReadSession()
-    try {
-      for (let localY = 0; localY < selected.height; localY += rows) {
-        throwIfAborted(selected.signal)
-        const height = Math.min(rows, selected.height - localY)
-        const blockStart = start.slice()
-        const blockShape = shape.slice()
-        blockStart[vertical] = selected.y + localY
-        blockShape[vertical] = height
-        const packed = await this.#store.readRegion(
-          level.array,
-          blockStart,
-          blockShape,
-          selected.signal,
-          session,
-        )
-        const data = displayOrderIsPacked(blockShape, horizontal)
-          ? packed
-          : packDisplayOrder(packed, blockShape, horizontal, vertical, sampleBytes)
-        yield Object.freeze({
-          x: selected.x,
-          y: selected.y + localY,
-          width: selected.width,
-          height,
-          stride: rowBytes,
-          format: Object.freeze({ sampleType: level.array.dataType, channels: 1, planar: false }),
-          data,
-          release() {
-            data.fill(0)
-          },
-        })
-      }
-    } finally {
-      session.release()
     }
+    const maxBytes = Math.min(maxRegionBytes, maxDecodedChunkBytes)
+    const limits = { maxBytes, rowsPerBlock }
+    yield* readZarrPlane(this.#store, array, axes, start, selected, limits, this.#counts)
   }
 }
 

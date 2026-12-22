@@ -25,6 +25,8 @@ import type {
   ScientificMetadataObject,
   ScientificPlaneReadRequest,
   ScientificResolutionLevel,
+  ScientificStorage,
+  ScientificStoragePlane,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -50,6 +52,8 @@ import {
   type ZarrStore,
   type ZarrStoreLimits,
 } from './zarr.ts'
+import { storageCounter } from '../plane-storage.ts'
+import { readZarrPlane, zarrPlaneStorage } from '../../zarr/plane.ts'
 import { isZipBytes, openZarrZipStore } from '../../zarr/zip-store.ts'
 import { scientificResourceHints } from '../readers/shared.ts'
 
@@ -562,43 +566,6 @@ interface ParsedMultiscale {
   readonly metadataRelative: string
   readonly multiscaleIndex: number
   readonly coordinates?: { readonly group: CoordinateGroup; readonly index: number }
-}
-
-const packDisplayOrder = (
-  packed: Uint8Array,
-  blockShape: readonly number[],
-  horizontal: number,
-  vertical: number,
-  sampleBytes: number,
-): Uint8Array => {
-  const width = blockShape[horizontal] ?? 0
-  const height = blockShape[vertical] ?? 0
-  const output = new Uint8Array(width * height * sampleBytes)
-  const strides = new Array<number>(blockShape.length)
-  let stride = 1
-  for (let axis = blockShape.length - 1; axis >= 0; axis -= 1) {
-    strides[axis] = stride
-    stride *= blockShape[axis] ?? 1
-  }
-  const horizontalStride = strides[horizontal] ?? 0
-  const verticalStride = strides[vertical] ?? 0
-  for (let y = 0; y < height; y += 1) {
-    const rowSource = y * verticalStride
-    const rowDest = y * width
-    for (let x = 0; x < width; x += 1) {
-      const sourceOffset = (rowSource + x * horizontalStride) * sampleBytes
-      const destOffset = (rowDest + x) * sampleBytes
-      output.set(packed.subarray(sourceOffset, sourceOffset + sampleBytes), destOffset)
-    }
-  }
-  return output
-}
-
-const displayOrderIsPacked = (blockShape: readonly number[], horizontal: number): boolean => {
-  for (let axis = horizontal + 1; axis < blockShape.length; axis += 1) {
-    if ((blockShape[axis] ?? 1) > 1) return false
-  }
-  return true
 }
 
 const groupMetadataRelative = (format: 2 | 3, basePath: string): string =>
@@ -1588,6 +1555,14 @@ class OmeZarrDataset implements ScientificDataset {
   readonly #levels: readonly ParsedLevel[]
   readonly #axisIds: readonly string[]
   readonly #limits: Readonly<OmeZarrLimits>
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async (plane) => {
+      const { array, axes } = this.#plane(plane)
+      return zarrPlaneStorage(array, axes)
+    },
+  }
 
   constructor(
     store: ZarrStore,
@@ -1683,72 +1658,31 @@ class OmeZarrDataset implements ScientificDataset {
     })
   }
 
+  #plane({ displayAxes, resolutionLevel = 0 }: Readonly<ScientificStoragePlane>) {
+    const level = this.#levels[resolutionLevel]
+    if (level === undefined) throw invalidInput('OME-Zarr resolution level is missing')
+    const horizontal = this.#axisIds.indexOf(displayAxes[0])
+    const vertical = this.#axisIds.indexOf(displayAxes[1])
+    if (horizontal < 0 || vertical < 0) throw invalidInput('OME-Zarr display axes are invalid')
+    return { array: level.array, axes: { horizontal, vertical } }
+  }
+
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
     const selected = normalizeScientificPlaneReadRequest(this.descriptor, request)
-    const level = this.#levels[selected.resolutionLevel]
-    if (level === undefined) throw invalidInput('OME-Zarr resolution level is missing')
-    const horizontal = this.#axisIds.indexOf(selected.displayAxes[0] ?? '')
-    const vertical = this.#axisIds.indexOf(selected.displayAxes[1] ?? '')
-    if (horizontal < 0 || vertical < 0) throw invalidInput('OME-Zarr display axes are invalid')
-    const start = level.array.shape.map(() => 0)
-    const shape = level.array.shape.map(() => 1)
+    const { array, axes } = this.#plane(selected)
+    const start = array.shape.map(() => 0)
     for (const fixed of selected.fixedIndices) {
       const axis = this.#axisIds.indexOf(fixed.axisId)
       if (axis < 0) throw invalidInput(`OME-Zarr fixed axis ${fixed.axisId} is unknown`)
       start[axis] = fixed.index
     }
-    start[horizontal] = selected.x
-    start[vertical] = selected.y
-    shape[horizontal] = selected.width
-    const sampleBytes = rasterSampleBytes(level.array.dataType)
-    const rowBytes = selected.width * sampleBytes
-    if (rowBytes > this.#limits.maxRegionBytes) {
+    const { maxRegionBytes, maxDecodedChunkBytes, rowsPerBlock } = this.#limits
+    if (selected.width * rasterSampleBytes(array.dataType) > maxRegionBytes) {
       throw limitExceeded('OME-Zarr row exceeds maxRegionBytes')
     }
-    const blockRows = Math.max(
-      1,
-      Math.min(this.#limits.rowsPerBlock, Math.floor(this.#limits.maxRegionBytes / rowBytes)),
-    )
-    const format = Object.freeze({
-      sampleType: level.array.dataType,
-      channels: 1,
-      planar: false,
-    })
-    const session = this.#store.createReadSession()
-    try {
-      for (let localY = 0; localY < selected.height; localY += blockRows) {
-        throwIfAborted(selected.signal)
-        const height = Math.min(blockRows, selected.height - localY)
-        const blockStart = start.slice()
-        const blockShape = shape.slice()
-        blockStart[vertical] = selected.y + localY
-        blockShape[vertical] = height
-        const packed = await this.#store.readRegion(
-          level.array,
-          blockStart,
-          blockShape,
-          selected.signal,
-          session,
-        )
-        const data = displayOrderIsPacked(blockShape, horizontal)
-          ? packed
-          : packDisplayOrder(packed, blockShape, horizontal, vertical, sampleBytes)
-        yield Object.freeze({
-          x: selected.x,
-          y: selected.y + localY,
-          width: selected.width,
-          height,
-          stride: rowBytes,
-          format,
-          data,
-          release() {
-            data.fill(0)
-          },
-        })
-      }
-    } finally {
-      session.release()
-    }
+    const maxBytes = Math.min(maxRegionBytes, maxDecodedChunkBytes)
+    const limits = { maxBytes, rowsPerBlock }
+    yield* readZarrPlane(this.#store, array, axes, start, selected, limits, this.#counts)
   }
 }
 

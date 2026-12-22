@@ -25,6 +25,7 @@ import type {
   ScientificSeriesReadRequest,
 } from './dataset.ts'
 import { normalizeScientificMetadataObject } from './dataset.ts'
+import { sameStorage } from './plane-storage.ts'
 import { packedSpectra, spectralStorage } from './spectra-source.ts'
 
 /** One named input resource used by a scientific reader. */
@@ -724,6 +725,7 @@ const evidenceDataset = (
   })
   const wrapped: ScientificDataset = {
     descriptor: dataset.descriptor,
+    ...sameStorage(dataset),
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
       const plane = scope.child('scientific-plane')
       plane.operation({ operationId: 'scientific-plane-read', phase: 'start' })

@@ -8,6 +8,7 @@ import {
 } from '../dataset.ts'
 import { resolveVolumeCompanion } from '../formats/brain-volume.ts'
 import { isParHeader, parHeaderLimit, parsePar } from '../formats/par-rec.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { microscopyLimits } from './microscopy-shared.ts'
@@ -98,8 +99,10 @@ export const createParRecReader = (
           planeReads: { kind: 'ordered-axis-pairs', pairs: [[x.id, y.id]] },
         },
       })
+      const storage = oneTileShape(x.length, 1)
       const dataset: ScientificDataset = {
         descriptor: description,
+        storage,
         async *readPlane(request) {
           const normalized = normalizeScientificPlaneReadRequest(description, request)
           const selected = new Map(
@@ -121,6 +124,7 @@ export const createParRecReader = (
             axes: [x, y],
             components,
             limits: microscopyLimits,
+            counter: storage.counts,
             ...(transform ? { transform } : {}),
           })
           yield* plane.readPlane({ ...normalized, fixedIndices: [] })

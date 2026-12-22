@@ -8,7 +8,7 @@ import {
 } from '../src/scientific/numeric-tile.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { createNdpiReader, ndpiReader } from '../src/scientific/readers/ndpi.ts'
-import { type ImageSource, MemorySource } from '../src/source.ts'
+import { type ImageSource, MemorySource, stableSourceBuffers } from '../src/source.ts'
 import { ndpiPyramid } from './fixtures/ndpi.ts'
 
 const sample = (name: string) =>
@@ -376,3 +376,52 @@ it('detects a slide with its first directory above 4 GiB alongside OME-TIFF', as
   )
   expect(result.reader.id).toBe('purejsimage/ndpi')
 })
+
+it.each([
+  [16, false, 3, 1],
+  [8, false, 4, 1],
+  [8, true, 4, 2],
+])(
+  'reads %i columns of two restart rows with few reads (stable buffers: %s)',
+  async (width, stable, reads, together) => {
+    const data = sample('indexed')
+    const buffer = new Uint8Array(data.length)
+    const seen = { reads: 0, open: 0, most: 0 }
+    const source: ImageSource = {
+      size: data.length,
+      async read(offset, length) {
+        seen.reads++
+        seen.most = Math.max(seen.most, ++seen.open)
+        await Promise.resolve()
+        seen.open--
+        const part = data.subarray(offset, offset + length)
+        if (stable) return part.slice()
+        // This source fills the same buffer for every read.
+        buffer.set(part)
+        return buffer.subarray(0, part.length)
+      },
+    }
+    const document = await ndpiReader.open(
+      input(stable ? ({ ...source, [stableSourceBuffers]: true } as ImageSource) : source),
+    )
+    const image = await document.openDataset('image')
+    const area = {
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x: 0,
+      y: 0,
+      width,
+      height: 16,
+    } as const
+    for (let turn = 0; turn < 2; turn++) {
+      Object.assign(seen, { reads: 0, most: 0 })
+      const rows: number[] = []
+      for await (const block of image.readPlane(area))
+        for (let row = 0; row < block.height; row++)
+          rows[block.y + row] = block.data[row * block.stride] ?? 0
+      expect(rows).toEqual(Array.from({ length: 16 }, (_, y) => (y < 8 ? 32 : 160)))
+    }
+    // The header of the layer was already read by the first turn.
+    expect(seen).toEqual({ reads, open: 0, most: together })
+  },
+)

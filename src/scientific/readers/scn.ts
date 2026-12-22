@@ -9,8 +9,10 @@ import {
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
+  type ScientificStoragePlane,
 } from '../dataset.ts'
 import { hasScnSignature, readScnCollection, type ScnImage } from '../formats/scn.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificOpenContext,
   ScientificReader,
@@ -132,19 +134,30 @@ const imageDataset = (
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
+  const find = ({ fixedIndices = [], resolutionLevel = 0 }: Readonly<ScientificStoragePlane>) => {
+    const channel = fixedIndices.find(({ axisId }) => axisId === 'channel')?.index ?? 0
+    const z = fixedIndices.find(({ axisId }) => axisId === 'z')?.index ?? 0
+    const level = levels[resolutionLevel]
+    const ifd = level?.ifds[z * channels + channel]
+    const directory = ifd === undefined ? undefined : directories[ifd]
+    if (!level || !directory) throw invalidInput('Missing Leica SCN plane')
+    return { level, directory }
+  }
+  const counts = storageCounter()
   return Object.freeze({
     descriptor,
+    storage: {
+      counts,
+      async plane(plane: Readonly<ScientificStoragePlane>) {
+        return (await find(plane).directory.createRasterDecoder()).storage
+      },
+    },
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       const selected = normalizeScientificPlaneReadRequest(descriptor, request)
       throwIfAborted(selected.signal)
       if (selected.width * selected.height > 16_777_216)
         throw limitExceeded('Leica SCN regions are limited to 16777216 pixels')
-      const channel = selected.fixedIndices.find(({ axisId }) => axisId === 'channel')?.index ?? 0
-      const z = selected.fixedIndices.find(({ axisId }) => axisId === 'z')?.index ?? 0
-      const level = levels[selected.resolutionLevel]
-      const ifd = level?.ifds[z * channels + channel]
-      const directory = ifd === undefined ? undefined : directories[ifd]
-      if (!level || !directory) throw invalidInput('Missing Leica SCN plane')
+      const { level, directory } = find(selected)
       const decoder = await directory.createRasterDecoder(selected)
       if (
         decoder.width !== level.width ||
@@ -154,7 +167,7 @@ const imageDataset = (
         decoder.format.channels !== descriptor.components.length
       )
         throw invalidInput('Leica SCN raster disagrees with its TIFF directory')
-      for await (const block of decoder.decode(selected))
+      for await (const block of decoder.decode({ ...selected, counter: counts }))
         yield Object.freeze({ ...block, x: selected.x + block.x, y: selected.y + block.y })
     },
   })

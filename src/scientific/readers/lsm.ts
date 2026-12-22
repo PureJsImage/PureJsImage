@@ -7,9 +7,11 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   type ScientificAxisDescriptor,
+  type ScientificAxisIndex,
   type ScientificDataset,
 } from '../dataset.ts'
 import { firstLsmDirectory, readLsmStack } from '../formats/lsm.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits } from './microscopy-shared.ts'
@@ -108,18 +110,30 @@ export const lsmReader: ScientificReader = Object.freeze({
         planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
       },
     })
+    const stripOf = (fixedIndices: readonly ScientificAxisIndex[]) => {
+      const index = (axis: string) => fixedIndices.find((i) => i.axisId === axis)?.index ?? 0
+      // Each full IFD stores all channels for one Z slice. A complete Z
+      // stack precedes the next time point, regardless of physical offsets.
+      const page = index('time') * depth + index('z')
+      const strip = strips[page * channels + index('channel')]
+      if (!strip) throw invalidInput('Missing LSM channel strip')
+      return strip
+    }
+    const counts = storageCounter()
     const dataset: ScientificDataset = {
       descriptor,
+      storage: {
+        counts,
+        // A compressed strip is decoded completely for every read.
+        plane: async ({ fixedIndices = [] }) => ({
+          tile: [width, stripOf(fixedIndices).lzw ? height : 1],
+          forward: false,
+        }),
+      },
       async *readPlane(request) {
         const selection = normalizeScientificPlaneReadRequest(descriptor, request)
         throwIfAborted(selection.signal)
-        const index = (axis: string) =>
-          selection.fixedIndices.find((i) => i.axisId === axis)?.index ?? 0
-        // Each full IFD stores all channels for one Z slice. A complete Z
-        // stack precedes the next time point, regardless of physical offsets.
-        const page = index('time') * depth + index('z')
-        const strip = strips[page * channels + index('channel')]
-        if (!strip) throw invalidInput('Missing LSM channel strip')
+        const strip = stripOf(selection.fixedIndices)
         let pixels = source
         let dataOffset = strip.offset
         if (strip.lzw) {
@@ -128,12 +142,14 @@ export const lsmReader: ScientificReader = Object.freeze({
           const encoded = await readExactly(source, strip.offset, strip.length, selection)
           throwIfAborted(selection.signal)
           const decoded = decodeTiffLzw(encoded, stack.planeBytes)
+          counts.tiles++
           if (strip.predictor)
             reverseTiffPredictor(decoded, width * bytes, height, width, 1, 8 * bytes, true)
           pixels = new MemorySource(decoded)
           dataOffset = 0
         }
         const plane = createContiguousArrayDataset({
+          ...(strip.lzw ? {} : { counter: counts }),
           source: pixels,
           dataOffset,
           axes: xy,

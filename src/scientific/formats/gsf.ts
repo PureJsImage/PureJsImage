@@ -14,6 +14,7 @@ import {
   type ImageSource,
   readExactly,
 } from '../../source.ts'
+import type { ScientificPlaneStorage } from '../dataset.ts'
 import type {
   MultidimensionalRasterDataset,
   PhysicalPixelSize,
@@ -282,6 +283,10 @@ class GsfRasterDataset implements GsfDataset {
     this.originY = physical(y, header.xyUnit)
   }
 
+  async storage(): Promise<ScientificPlaneStorage> {
+    return { tile: [this.sizeX, 1], forward: false }
+  }
+
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
     const region = validatePlaneRequest(request, this.sizeX, this.sizeY)
     for (let localY = 0; localY < region.height; localY += this.#rowsPerBlock) {
@@ -303,6 +308,7 @@ class GsfRasterDataset implements GsfDataset {
           outputView.setFloat32(row * rowBytes + offset, inputView.getFloat32(offset, true), false)
         }
       }
+      if (request.counter) request.counter.tiles += blockHeight
       yield {
         x: region.x,
         y: region.y + localY,

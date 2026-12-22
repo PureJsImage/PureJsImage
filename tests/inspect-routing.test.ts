@@ -593,7 +593,7 @@ describe('grids without a map position', () => {
     })
     const { npy } = await extract(input, { name: 'depth.nc' })
     const view = new DataView(npy.buffer, npy.byteOffset + npy.length - 12, 12)
-    expect(Array.from({ length: 6 }, (_, i) => view.getInt16(i * 2))).toEqual([1, 2, 3, 4, 5, 6])
+    expect(Array.from({ length: 6 }, (_, i) => view.getInt16(i * 2, true))).toEqual([1, 2, 3, 4, 5, 6])
     expect((await preview(input, { name: 'depth.nc' })).width).toBe(3)
   })
 

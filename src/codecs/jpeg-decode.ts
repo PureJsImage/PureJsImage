@@ -12,6 +12,7 @@ import {
 import { invalidInput } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { type PixelBlock, resumePixelBlocks } from '../pixel.ts'
+import type { ScientificPlaneStorage } from '../scientific/dataset.ts'
 import type { ImageSource } from '../source.ts'
 import type { JpegAcceleration } from './jpeg.ts'
 import {
@@ -48,6 +49,12 @@ const region = (width: number, height: number, request: DecodeRequest = {}): Jpe
   }
   return { x, y, width: outputWidth, height: outputHeight }
 }
+
+// One MCU row is the smallest part. Entropy decoding only moves down.
+const mcuRows = (jpeg: BaselineJpeg | JpegCoefficientRenderImage): ScientificPlaneStorage => ({
+  tile: [jpeg.width, Math.min(jpeg.height, jpeg.maximumVerticalSampling * 8)],
+  forward: true,
+})
 
 const scaleDenominator = (request: DecodeRequest): 1 | 2 | 4 | 8 => {
   const scale = request.scaleDenominator ?? 1
@@ -93,6 +100,7 @@ class JpegDecoder implements ImageDecoder {
     scaledDecode: true,
     progressive: false,
   })
+  readonly storage?: ScientificPlaneStorage
   readonly [decodeScales]?: DecodeScales
   readonly [jpegSubsampling]: JpegSubsampling | undefined
   readonly #jpeg: BaselineJpeg
@@ -111,6 +119,7 @@ class JpegDecoder implements ImageDecoder {
     this.#accelerations = accelerations
     this.#tolerantDecoding = tolerantDecoding
     if (!accelerations.length) {
+      this.storage = mcuRows(jpeg)
       this[decodeScales] = ([first = 1, ...others]) =>
         decodeBaselineJpeg(
           jpeg,
@@ -148,7 +157,16 @@ class JpegDecoder implements ImageDecoder {
       )
       return
     }
-    yield* decodeBaselineJpeg(this.#jpeg, output, scale, undefined, this.#tolerantDecoding)
+    yield* decodeBaselineJpeg(
+      this.#jpeg,
+      output,
+      scale,
+      undefined,
+      this.#tolerantDecoding,
+      undefined,
+      undefined,
+      request.counter,
+    )
   }
 }
 
@@ -158,6 +176,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
   readonly height: number
   readonly pixelFormat = 'rgb8' as const
   readonly capabilities: ImageDecoder['capabilities']
+  readonly storage: ScientificPlaneStorage
   readonly #jpeg: JpegCoefficientRenderImage
 
   readonly #acceleration: JpegAcceleration | undefined
@@ -171,6 +190,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
     this.height = jpeg.height
     this.#jpeg = jpeg
     this.#acceleration = acceleration
+    this.storage = mcuRows(jpeg)
     this[jpegSubsampling] = subsampling(jpeg.components)
     this.capabilities = Object.freeze({
       sequential: true,
@@ -183,7 +203,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
     const scale = scaleDenominator(request)
     const output = region(Math.ceil(this.width / scale), Math.ceil(this.height / scale), request)
-    const reference = decodeProgressiveJpeg(this.#jpeg, output, scale)
+    const reference = decodeProgressiveJpeg(this.#jpeg, output, scale, request.counter)
     if (this.#acceleration?.renderCoefficients) {
       let blocks: AsyncIterable<PixelBlock> | undefined
       try {

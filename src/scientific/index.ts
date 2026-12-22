@@ -21,6 +21,7 @@ export type {
   ScientificMetadataValue,
   ScientificNoData,
   ScientificPlaneReadRequest,
+  ScientificPlaneStorage,
   ScientificSeriesReadCapability,
   ScientificSeriesBlock,
   ScientificSeriesReadRequest,
@@ -29,6 +30,9 @@ export type {
   ScientificResolutionLevel,
   ScientificSpatialBounds,
   ScientificSpatialReference,
+  ScientificStorage,
+  ScientificStorageCounts,
+  ScientificStoragePlane,
 } from './dataset.ts'
 export type {
   ScientificLibrary,

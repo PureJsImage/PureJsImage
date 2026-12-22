@@ -6,6 +6,7 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../dataset.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
@@ -136,8 +137,10 @@ export const ebspReader: ScientificReader = Object.freeze({
         planeReads: { kind: 'ordered-axis-pairs', pairs: [['patternX', 'patternY']] },
       },
     })
+    const storage = oneTileShape(width, 1)
     const dataset: ScientificDataset = {
       descriptor,
+      storage,
       async *readPlane(request) {
         const selected = normalizeScientificPlaneReadRequest(descriptor, request)
         const slot = selected.fixedIndices[0]?.index
@@ -152,6 +155,7 @@ export const ebspReader: ScientificReader = Object.freeze({
           axes,
           components: descriptor.components,
           limits: microscopyLimits,
+          counter: storage.counts,
         })
         yield* plane.readPlane({ ...selected, fixedIndices: [] })
       },

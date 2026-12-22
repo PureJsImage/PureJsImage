@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import type { RasterSampleType } from '../raster.ts'
+import type { DecodeCounter, RasterSampleType } from '../raster.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
   type ImageSource,
@@ -114,7 +114,7 @@ export interface ZarrStore {
     signal?: AbortSignal,
     session?: ZarrReadSession,
   ): Promise<Uint8Array>
-  createReadSession(): ZarrReadSession
+  createReadSession(counter?: DecodeCounter): ZarrReadSession
   diagnostics(): ZarrStoreDiagnostics
   close(): void | Promise<void>
 }
@@ -1380,7 +1380,8 @@ const decodeRegularChunk = async (
   )
 }
 
-const logicalChunkShape = (array: Readonly<ZarrArrayMetadata>): readonly number[] => {
+/** Shape of the smallest part that is decoded alone. A shard holds many of them. */
+export const zarrChunkShape = (array: Readonly<ZarrArrayMetadata>): readonly number[] => {
   const sharding = array.codecs.find((codec) => codec.name === 'sharding_indexed')
   if (sharding === undefined) return array.chunkShape
   return integerTuple(
@@ -1586,7 +1587,11 @@ class ZarrPlaneSession implements ZarrReadSession {
   #indexEntryHighWater = 0
   #indexByteHighWater = 0
 
-  constructor(limits: Readonly<ZarrStoreLimits>) {
+  /** Raised for every decoded chunk. */
+  readonly counter: DecodeCounter | undefined
+
+  constructor(limits: Readonly<ZarrStoreLimits>, counter?: DecodeCounter) {
+    this.counter = counter
     this.#chunks = new BoundedLru(limits.maxOpenSources, limits.maxCachedChunkBytes)
     this.#indexes = new BoundedLru(limits.maxOpenSources, limits.maxCachedChunkBytes)
     this.#publishStats()
@@ -1752,9 +1757,9 @@ class ObjectZarrStore implements ZarrStore {
     return this.#resolve(relative, 'metadata', signal)
   }
 
-  createReadSession(): ZarrReadSession {
+  createReadSession(counter?: DecodeCounter): ZarrReadSession {
     this.#assertOpen()
-    return new ZarrPlaneSession(this.#limits)
+    return new ZarrPlaneSession(this.#limits, counter)
   }
 
   async #resolve(
@@ -1957,7 +1962,7 @@ class ObjectZarrStore implements ZarrStore {
     }
     const output = new Uint8Array(outputBytes)
     prefill(output, array.fill, array.endian === 'little')
-    const innerShape = logicalChunkShape(array)
+    const innerShape = zarrChunkShape(array)
     const shardShape = array.chunkShape
     const sharding = array.codecs.find((codec) => codec.name === 'sharding_indexed')
     const plane = session instanceof ZarrPlaneSession ? session : undefined
@@ -2048,6 +2053,7 @@ class ObjectZarrStore implements ZarrStore {
           }
           continue
         }
+        if (plane?.counter) plane.counter.tiles++
         const copyStart = start.map((value, axis) => Math.max(value, innerOrigin[axis] ?? 0))
         const copyEnd = start.map((value, axis) =>
           Math.min(

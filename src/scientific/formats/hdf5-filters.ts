@@ -373,6 +373,7 @@ export const readHdf5DecodedChunk = async (
           { ...options, datatype: metadata.datatype },
         )
   throwIfAborted(options.signal)
+  if (decoded && options.counter) options.counter.tiles++
   return Object.freeze({ ...description, decoded })
 }
 

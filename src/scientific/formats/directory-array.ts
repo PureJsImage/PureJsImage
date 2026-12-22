@@ -9,6 +9,7 @@ import {
   type ScientificDataset,
   type ScientificMetadataObject,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
 import {
   normalizeScientificRelativeName,
   type ScientificOpenContext,
@@ -150,8 +151,16 @@ export const directoryDocument = (
     },
   })
   const bytes = rasterSampleBytes(sampleType)
+  const counts = storageCounter()
   const dataset: ScientificDataset = {
     descriptor,
+    storage: {
+      counts,
+      async plane({ resolutionLevel = 0 }) {
+        const [width, height] = grids[resolutionLevel]?.blockSize ?? []
+        return width && height ? { tile: [width, height], forward: false } : undefined
+      },
+    },
     async *readPlane(request) {
       const selected = normalizeScientificPlaneReadRequest(descriptor, request)
       const grid = grids[selected.resolutionLevel]
@@ -202,6 +211,7 @@ export const directoryDocument = (
             }
             continue
           }
+          counts.tiles++
           const { source, dataOffset, shape } = chunk
           let offset = dataOffset
           let stride = (shape[0] ?? 1) * (shape[1] ?? 1) * bytes

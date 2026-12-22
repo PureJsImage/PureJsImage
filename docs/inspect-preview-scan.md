@@ -207,9 +207,8 @@ npm run check:measurements -- --library ../PureJsImage --full --registered
 
 ### Inspection
 
-Use `import { inspect } from 'purejsimage/inspect/node'` and
-`await inspect('hela-z.gsf')`. In a browser use
-`import { inspect } from 'purejsimage/inspect'` and
+Use `import { inspect } from 'purejsimage/inspect'` and
+`await inspect('hela-z.gsf')`. In a browser use the same import and
 `await inspect(file, { companions: otherFiles })`. No file is uploaded.
 The general inspector shares the 2,048-byte prefix across candidate probes
 and uses the existing scientific registry, image metadata and geo readers.

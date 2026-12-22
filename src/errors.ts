@@ -4,6 +4,13 @@ export type ImageErrorCode =
   | 'TRUNCATED_INPUT'
   | 'UNSUPPORTED_FORMAT'
   | 'UNSUPPORTED_OPERATION'
+  /** The file holds several images. `convert` lists them and suggests a recipe. */
+  | 'CHOOSE_DATASET'
+  | 'CHOOSE_PLANE'
+  | 'CHOOSE_COMPONENT'
+  | 'CHOOSE_READER'
+  /** The file opens, but it holds no image, such as a single spectrum. */
+  | 'NOT_AN_IMAGE'
 
 export class ImageError extends Error {
   readonly code: ImageErrorCode

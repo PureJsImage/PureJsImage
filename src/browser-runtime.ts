@@ -354,6 +354,8 @@ export const browserRuntime: ImageRuntime = Object.freeze({
   },
   async deflate(data: Uint8Array, options: DeflateOptions): Promise<Uint8Array> {
     validateBrowserDeflateOptions(options)
+    if (typeof CompressionStream !== 'function')
+      return (await import('./compression/deflate.ts')).zlibDeflate(data)
     const chunks: Uint8Array[] = []
     let length = 0
     const encoder = new BrowserDeflateEncoder(async (chunk) => {

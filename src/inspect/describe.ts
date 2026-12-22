@@ -1,6 +1,5 @@
 import { invalidInput } from '../errors.ts'
 import type { GeoRasterDescriptor } from '../geo/contracts.ts'
-import type { CropOptions } from '../pipeline.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
@@ -11,9 +10,12 @@ import {
   supportsScientificPlaneRead,
 } from '../scientific/dataset.ts'
 import type { PhotoMetadata } from './discover.ts'
+import { photoGeometry } from './geometry.ts'
 import { displayPlane } from './limits.ts'
 import { discoveryBytes } from './source.ts'
 import type { InspectedAxis, InspectedDataset, Inspection } from './types.ts'
+
+export { photoGeometry } from './geometry.ts'
 
 const maximum = 16
 
@@ -187,24 +189,6 @@ export function describeDataset(
     ...(Object.values(omitted).some(Boolean) ? { omitted } : {}),
     operations,
   }
-}
-
-// Undo display reflections before transposing the crop into stored pixels.
-export function photoGeometry(metadata: Pick<PhotoMetadata, 'width' | 'height' | 'orientation'>) {
-  const { orientation = 1 } = metadata
-  const swap = orientation >= 5 && orientation <= 8
-  const width = swap ? metadata.height : metadata.width
-  const height = swap ? metadata.width : metadata.height
-  const flipX = [2, 3, 6, 7].includes(orientation)
-  const flipY = [3, 4, 7, 8].includes(orientation)
-  function stored(region: CropOptions) {
-    const x = flipX ? width - region.x - region.width : region.x
-    const y = flipY ? height - region.y - region.height : region.y
-    return swap
-      ? { x: y, y: x, width: region.height, height: region.width }
-      : { x, y, width: region.width, height: region.height }
-  }
-  return { width, height, orientation, swap, flipX, flipY, stored }
 }
 
 /** Describe a stored plane as the picture that its Orientation tag asks for. Samples keep their positions. */
