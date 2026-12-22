@@ -56,7 +56,12 @@ The same library reads microscopy, astronomy and satellite data in the browser.<
 npm install purejsimage
 ```
 
-Coding agents: `node_modules/purejsimage/AGENTS.md` is a short guide to the installed version.
+Using a coding agent? Add this line to the `AGENTS.md` or `CLAUDE.md` of your project:
+
+```text
+For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.
+```
+
 The calls in this table need a version after 0.28.0.
 
 | Job | Call | Guide |
@@ -190,10 +195,10 @@ their own licensing obligations. [HEIC details](https://github.com/PureJsImage/P
 - Node.js 22 and newer. We test on 22, 24 and 26 and recommend 26.
 - Current Chromium, Firefox and WebKit, with the same imports. `purejsimage/browser` is the explicit
   browser entry.
-- The first-party TypeScript codecs have no runtime dependency tree, native addon or system executable.
+- No runtime dependencies, native addons or system executables.
 - Many operations process rows, strips, tiles or regions to avoid source-sized RGBA buffers. Some
   need the full image.
-- WASM accelerators are optional. You import and register them yourself. The default TypeScript path never loads them.
+- WASM accelerators are optional. You import and register them yourself.
 - Public APIs are before 1.0 and can still change.
 
 [Speed and memory](https://purejsimage.com/performance/) ·
