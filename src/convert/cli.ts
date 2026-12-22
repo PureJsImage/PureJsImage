@@ -1,5 +1,6 @@
 import { extname } from 'node:path'
-import { parseArgs } from 'node:util'
+import { commandArguments, onceEach } from '../cli/arguments.ts'
+import { extensions, formatsOf } from '../cli/files.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import {
   atArgument,
@@ -43,19 +44,6 @@ const options = {
   choose: string,
 } as const
 
-// Formats that a file name stands for, the first one when no --format is given.
-const extensions: Readonly<Record<string, readonly string[]>> = {
-  '.jpg': ['jpeg'],
-  '.jpeg': ['jpeg'],
-  '.png': ['png'],
-  '.webp': ['webp'],
-  '.avif': ['avif'],
-  '.gif': ['gif'],
-  '.npy': ['npy'],
-  '.tif': ['tiff', 'cog'],
-  '.tiff': ['tiff', 'cog'],
-}
-
 const numbers = {
   dataset: 'dataset',
   channel: 'channel',
@@ -78,13 +66,7 @@ const flagMessage = (message: string) =>
     Object.hasOwn(options, name) || flagNames[name] ? `--${flagNames[name] ?? name}` : quoted,
   )
 
-function argumentsFor(args: string[]) {
-  try {
-    return parseArgs({ args, options, allowPositionals: true, tokens: true })
-  } catch {
-    throw invalidInput('Invalid command-line flags. Use --help.')
-  }
-}
+const argumentsFor = (args: string[]) => commandArguments('convert', args, options)
 
 function readRecipe(
   { reader: _reader, limits: _limits, ...values }: ReturnType<typeof argumentsFor>['values'],
@@ -113,8 +95,8 @@ function readRecipe(
 }
 
 function checkName(output: string, format: string) {
-  const named = extensions[extname(output).toLowerCase()]
-  if (named && !named.includes(format))
+  const named = formatsOf(output)
+  if (named && !named.some((known) => known === format))
     throw invalidInput(
       `The output is ${formatName(format)}, but its name ends in ${extname(output)}. Choose a name that fits.`,
     )
@@ -123,18 +105,13 @@ function checkName(output: string, format: string) {
 /** `purejsimage convert INPUT OUTPUT [options]`. A needed choice is a result, not an error. */
 export async function convertCommand(args: string[], signal: AbortSignal) {
   const { positionals, tokens, values } = argumentsFor(args)
-  const seen = new Set<string>()
-  for (const token of tokens) {
-    if (token.kind !== 'option' || token.name === 'at') continue
-    if (seen.has(token.name)) throw invalidInput(`Duplicate --${token.name}`)
-    seen.add(token.name)
-  }
+  onceEach(tokens)
   const [input, output, ...more] = positionals
   if (!input || !output || more.length)
     throw invalidInput('Use purejsimage convert INPUT OUTPUT [options].')
   if (output.length > 1024) throw invalidInput('Choose a shorter output name.')
   try {
-    const recipe = readRecipe(values, extensions[extname(output).toLowerCase()]?.[0])
+    const recipe = readRecipe(values, formatsOf(output)?.[0])
     if (recipe.format) checkName(output, recipe.format)
     if (await fileInfo(output))
       throw invalidInput('The output file exists already. Choose a new name.')

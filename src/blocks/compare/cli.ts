@@ -1,5 +1,5 @@
 import { extname } from 'node:path'
-import { parseArgs } from 'node:util'
+import { commandArguments, onceEach } from '../../cli/arguments.ts'
 import { invalidInput } from '../../errors.ts'
 import { commandInput, selectionOptions } from '../../inspect/cli.ts'
 import { fileInfo, localInput } from '../../inspect/node-input.ts'
@@ -24,25 +24,12 @@ const options = {
   region: string,
 } as const
 
-function argumentsFor(args: string[]) {
-  try {
-    return parseArgs({ args, options, allowPositionals: true, tokens: true })
-  } catch {
-    throw invalidInput('Invalid command-line flags. Use --help.')
-  }
-}
-
 const program = [{ compare: { with: { open: { file: 'before' } } } }]
 
 /** `purejsimage compare BEFORE AFTER [--output NEW.png]`. Images that differ are not an error. */
 export async function compareCommand(args: string[], signal: AbortSignal) {
-  const { positionals, tokens, values } = argumentsFor(args)
-  const seen = new Set<string>()
-  for (const token of tokens) {
-    if (token.kind !== 'option' || token.name === 'at') continue
-    if (seen.has(token.name)) throw invalidInput(`Duplicate --${token.name}`)
-    seen.add(token.name)
-  }
+  const { positionals, tokens, values } = commandArguments('compare', args, options)
+  onceEach(tokens)
   const [before, after, ...more] = positionals
   if (!before || !after || more.length)
     throw invalidInput('Use purejsimage compare BEFORE AFTER [--output NEW.png].')
@@ -81,6 +68,7 @@ export async function compareCommand(args: string[], signal: AbortSignal) {
       ? { changes: changes.map(({ similarity: _similarity, ...change }) => change) }
       : {}),
     notes: numbers.notes,
+    report: numbers.report,
     ...(output ? { output } : {}),
   }
 }

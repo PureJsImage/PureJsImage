@@ -7,7 +7,15 @@ import { planeAxes, type SelectionOptions, selectedDataset } from '../../inspect
 import { normalizeOperationJsonObject } from '../../json-value.ts'
 import type { Program } from '../../programs/types.ts'
 import { resolveScientificAxisAtResolutionLevel } from '../../scientific/dataset.ts'
-import { type Chain, chainState, customBlocks, isChain, type Opening, programOf } from '../chain.ts'
+import {
+  type Chain,
+  chainState,
+  customBlocks,
+  defined,
+  isChain,
+  type Opening,
+  programOf,
+} from '../chain.ts'
 import { checkProgram } from '../check.ts'
 import { OpenChoiceError } from '../choice.ts'
 import type { RunOptions } from '../entry.ts'
@@ -92,24 +100,44 @@ function apart(files: readonly ManyFile[]): readonly ManyFile[] {
 const isFrame = (session: Session, select: SelectionOptions, each: string) =>
   each === 'frame' && usesCodec(session, select) !== undefined
 
-/** How many positions an axis has. */
-async function lengthOf(session: Session, select: SourceOptions, each: string): Promise<number> {
+interface Axis {
+  readonly length: number
+  /** What opens one position. It takes the place of the position in the program. */
+  readonly open: (position: number) => object
+}
+
+/** The axis that `each` names in one file. */
+async function axisOf(session: Session, select: SourceOptions, each: string): Promise<Axis> {
   const { select: plane } = planeChoice(select)
-  if (isFrame(session, plane, each)) return usesCodec(session, plane)?.metadata.frames ?? 1
+  if (isFrame(session, plane, each))
+    return {
+      length: usesCodec(session, plane)?.metadata.frames ?? 1,
+      open: (frame) => ({ frame }),
+    }
   const { region: _region, kind: _kind, ...choice } = plane
   const dataset = await selectedDataset(session, choice)
   const { descriptor } = dataset
   const display = planeAxes(session, descriptor, choice)
   const others = descriptor.axes.flatMap((axis, index) =>
-    display.includes(axis.id) ? [] : [{ id: axis.id, key: axisKey(axis, index) }],
+    display.includes(axis.id) ? [] : [{ ...axis, key: axisKey(axis, index) }],
   )
   const axis = others.find(({ key }) => key === each)
   if (!axis)
     throw invalidInput(
       `This image has no axis "${each}" to go along. ${others.length ? `It has ${others.map(({ key }) => key).join(', ')}.` : 'It is a single plane.'}`,
     )
-  const level = choice.level ?? 0
-  return resolveScientificAxisAtResolutionLevel(descriptor, axis.id, level).length
+  const { id, kind } = axis
+  // The other ways to say a position on the same axis.
+  const other =
+    kind === 'channel' || kind === 'spectral'
+      ? { channel: undefined }
+      : kind === 'time' || id === 'frame' || id === 'page'
+        ? { frame: undefined }
+        : {}
+  return {
+    length: resolveScientificAxisAtResolutionLevel(descriptor, id, choice.level ?? 0).length,
+    open: (position) => ({ ...other, at: { ...select.at, [each]: position } }),
+  }
 }
 
 function failureOf(error: unknown, program: Program): Omit<ManyFailure, 'file'> {
@@ -192,18 +220,15 @@ export async function runMany<Source>(
     parts.push(part)
   }
 
-  /** What is opened at one position. */
-  function opening(session: Session, position: number | undefined) {
-    if (each === undefined || position === undefined) return {}
-    if (isFrame(session, plane, each)) return { frame: position }
-    return { at: { ...select.at, [each]: position } }
-  }
-
-  async function measure(session: Session, { file, resolve }: ManyFile, position?: number) {
+  async function measure(
+    session: Session,
+    { file, resolve }: ManyFile,
+    open: object = {},
+    position?: number,
+  ) {
     const place = { file, ...(position === undefined ? {} : { position }) }
     // Each position has the reading limits of a run of its own.
     session.meter.beginExecution()
-    const open = opening(session, position)
     const { answers } = await runTogether(
       { resolve, session, platform, select: { ...select, ...open } },
       [{ steps, want: { kind: 'table' }, inputs }],
@@ -213,13 +238,12 @@ export async function runMany<Source>(
     const { value: table, exact, report, steps: used } = answer.value
     if (!(table instanceof Table)) throw invalidInput('This program gave no table')
     const { rowCount } = table
-    const saved = programOf(normalizeOperationJsonObject({ ...selected, ...open }), used)
+    const saved = programOf(normalizeOperationJsonObject(defined({ ...selected, ...open })), used)
     add({ ...place, rowCount, exact, report, table, program: saved })
   }
 
   for (const item of files) {
     const { file } = item
-    const failures = failed.length
     const fail = (error: unknown, position?: number) => {
       throwIfAborted(signal)
       const place = { file, ...(position === undefined ? {} : { position }) }
@@ -230,10 +254,10 @@ export async function runMany<Source>(
       const source = await item.resolve(plane)
       await withInput(source.input, source.options, async (session) => {
         if (each === undefined) return measure(session, item)
-        const length = await lengthOf(session, select, each)
+        const { length, open } = await axisOf(session, select, each)
         for (let position = 0; position < length; position++)
           try {
-            await measure(session, item, position)
+            await measure(session, item, open(position), position)
           } catch (error) {
             // What the file leaves open is the same at every position.
             if (error instanceof InspectionError || error instanceof OpenChoiceError) throw error
@@ -241,7 +265,7 @@ export async function runMany<Source>(
           }
       })
     } catch (error) {
-      if (failed.length === failures) fail(error)
+      fail(error)
     }
     if (bytes > limit)
       throw limitExceeded(

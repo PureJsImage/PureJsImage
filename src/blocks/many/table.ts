@@ -77,9 +77,21 @@ function join(parts: readonly Part[], rowCount: number, named: boolean, each: st
   ]
 }
 
-const listed = 10
 const placeOf = ({ file, position }: Place, each = 'position') =>
   position === undefined ? file : `${file}, ${each} ${position}`
+
+/** One line for each kind of failure, with the first files that have it. */
+function failureLines(failed: readonly ManyFailure[], each: string | undefined) {
+  const kinds = Map.groupBy(failed, ({ code, message }) => `${code}. ${message.split('\n')[0]}`)
+  return Array.from(kinds, ([reason, places]) => {
+    const names = places.slice(0, 3).map((place) => placeOf(place, each))
+    const more = places.length - names.length
+    const rest = more ? `, and ${count(more)} more` : ''
+    return places.length === 1
+      ? `FAILED ${names[0]}: ${reason}`
+      : `FAILED ${count(places.length)} times: ${reason} These are ${names.join('; ')}${rest}.`
+  })
+}
 
 function reportOf(
   parts: readonly Part[],
@@ -98,15 +110,7 @@ function reportOf(
   return [
     `${count(files)} file${files === 1 ? '' : 's'}${each === undefined ? '' : `, each position of ${each}`}: ${count(parts.length)} read, ${count(failed.length)} failed. ${count(rowCount)} rows.`,
     ...(empty ? [`${count(empty)} ${what} gave no rows.`] : []),
-    ...failed
-      .slice(0, listed)
-      .map(
-        (failure) =>
-          `FAILED ${placeOf(failure, each)}: ${failure.code}. ${failure.message.split('\n')[0]}`,
-      ),
-    ...(failed.length > listed
-      ? [`${count(failed.length - listed)} more are listed in "failed".`]
-      : []),
+    ...failureLines(failed, each),
     ...(first
       ? [
           `CHECK ${count(warnings.length)} of ${count(parts.length)} ${what} have a warning. The first, for ${first.place}: ${first.text}`,
