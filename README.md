@@ -57,22 +57,40 @@ npm install purejsimage
 ```
 
 Coding agents: `node_modules/purejsimage/AGENTS.md` is a short guide to the installed version.
-Jobs marked with * need a version after 0.28.0.
+The calls in this table need a version after 0.28.0.
 
 | Job | Call | Guide |
 | --- | --- | --- |
-| [Inspect](#inspect-a-file): find out what a file is * | `inspect` | [docs/inspect.md](docs/inspect.md) |
-| [Convert](#make-a-jpeg-thumbnail): resize, crop, change format | `createImageLibrary` | [docs/convert.md](docs/convert.md) |
-| [Measure](#measure-objects-and-heights): count objects, read original values * | `open`, `readPoint` | [docs/blocks.md](docs/blocks.md) |
-| [View](#view-an-image): make a preview, zoom into a large file * | `preview` | [docs/inspect.md](docs/inspect.md) |
+| [Inspect](#inspect-a-file): find out what a file is | `inspect` | [docs/inspect.md](docs/inspect.md) |
+| [Convert](#make-a-thumbnail): new size, format or byte limit | `convert` | [docs/convert.md](docs/convert.md) |
+| [Measure](#measure-objects-and-heights): count objects, read original values | `open`, `readPoint` | [docs/blocks.md](docs/blocks.md) |
+| [View](#view-an-image): make a preview, zoom into a large file | `preview` | [docs/inspect.md](docs/inspect.md) |
 
 [docs/index.md](docs/index.md) lists every block, option and format, one per line.
 
 <a id="usage"></a>
 
-## Make a JPEG thumbnail
+## Make a thumbnail
 
 Download the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`. Save this as `resize.mjs`.
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { convert } from 'purejsimage'
+
+const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes: 20_000 })
+await writeFile('thumb.webp', small.bytes)
+console.log(small.width, small.height) // 480 326
+```
+
+Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail that is never larger
+than 20,000 bytes. The [convert guide](docs/convert.md) shows how to fit the limits of an upload or a
+model, make several files at once and use a page without a build step. From a shell, use
+`npx purejsimage convert galaxy.jpg thumb.webp --width 480`.
+
+<a id="make-a-jpeg-thumbnail"></a>
+
+To filter, turn or draw, or for version 0.28.0, chain steps on a library with the codecs you need:
 
 ```js
 import { createImageLibrary } from 'purejsimage'
@@ -85,12 +103,6 @@ await photo.autoOrient()
   .jpeg({ quality: 82 })
   .toFile('thumb.jpg')
 ```
-
-Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail. A library contains
-only the codecs that you pass to it. `purejsimage/codecs/all` has all of them.
-
-The [convert guide](docs/convert.md) shows byte limits, several sizes from one photo, uploads and
-a page without a build step.
 
 ## Inspect a file
 

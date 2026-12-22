@@ -702,6 +702,22 @@
         },
         {
           "status": "supported",
+          "text": "Apply `gAMA` as the PNG specification describes, with the same result for gray, RGB, palette, 8-bit and 16-bit samples. `cICP`, `iCCP` and `sRGB` take priority, in that order. `gAMA` alone within 5% of 1/2.2 means sRGB, and the samples stay unchanged. Chrome, Firefox and WebKit also do this. Dark samples can differ by a few levels between browsers."
+        },
+        {
+          "status": "supported",
+          "text": "Keep 16-bit samples and their `gAMA` value in PNG output, or in raw pixels with `colorOutput: 'preserve'`."
+        },
+        {
+          "status": "supported",
+          "text": "Ignore `cHRM` values that describe no color space. Allow a rounding error of 0.00001."
+        },
+        {
+          "status": "supported",
+          "text": "Ignore an `iCCP` profile that does not fit the color type, such as an RGB profile on gray samples. The next color chunk applies."
+        },
+        {
+          "status": "supported",
           "text": "Treat a full-range `cICP` chunk with unspecified (2) primaries and transfer as absent, so the other color chunks apply"
         },
         {
