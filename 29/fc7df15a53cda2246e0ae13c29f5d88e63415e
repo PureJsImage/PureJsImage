@@ -1,0 +1,39 @@
+src/blocks/match/kernel.ts
+  s_2e5ebeda0985de::t_d2834d137e6cd0 5,191,194
+src/blocks/shared/align.ts
+  s_2e5ebeda0985de::t_216eac691b281f 4,47-63,71-72,75-77
+src/blocks/shared/turn.ts
+  s_2e5ebeda0985de::t_a863e5d154456e 39
+tests/blocks-figures.test.ts
+  s_2e5ebeda0985de::t_bf2d72e18fa558 239-271
+tests/blocks-second-image.test.ts
+  s_2e5ebeda0985de::t_3bbe6ec4c0a05a 204-215
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_ba9de65e031e47 696-697,700
+docs/architecture/image-programs.md
+  s_3ecc84754c7439::t_5ac39a48bc1462 617-620
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29fc7df15a53cda2246e0ae13c29f5d88e63415e",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_3ecc84754c7439": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a86768c87c03235ee",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
