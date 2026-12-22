@@ -1,0 +1,55 @@
+biome.json
+  s_2e5ebeda0985de::t_3583fb1fac083c 32
+scripts/render-scientific-browser-reader-catalog.ts
+  s_2e5ebeda0985de::t_048da13a6a5fed 150,154-156,186-216,228-235
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_eba539efb3c724 5
+src/blocks/photo.ts
+  s_2e5ebeda0985de::t_3894dfb58e8fff 1,7-8,78-101
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_68bbe70e05e771 92,103,110,153,161
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_cf79c5c444eae3 24,28,81-82,488,513,542,548-551
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_ccd41266c9f93e 217,240,292,301-309,311-328
+src/codecs/jpeg-credits.ts
+  s_2e5ebeda0985de::t_96a6491ee7dcd3 3
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_9164a6dcbbace4 10,12-13,106-107,109,111-117,132,422,430-436
+src/inspect/selection.ts
+  s_2e5ebeda0985de::t_ead3cf3ed64dd1 3,5
+src/jpeg-credits-hook.ts
+  s_2e5ebeda0985de::t_73443df4fccc7c 1-2
+src/pipeline.ts
+  s_2e5ebeda0985de::t_ce27813b9d7bef 8,14,18-19
+src/resize-dimensions.ts
+  s_2e5ebeda0985de::t_2e124d909a6dfe 1-42
+src/scientific/browser-reader-catalog.ts
+  s_2e5ebeda0985de::t_d6935ffb841872 1,3-7,9-14,22
+src/scientific/browser-reader-index.generated.ts
+  s_2e5ebeda0985de::t_a8a442f01b1cf5 1-382
+src/scientific/browser-reader-index.ts
+  s_2e5ebeda0985de::t_777eaffdc19d04 1-193
+src/scientific/native-view.ts
+  s_2e5ebeda0985de::t_62dfa7b5a10ade 1-27
+src/scientific/numeric-tile.ts
+  s_2e5ebeda0985de::t_c77444016ba41c 13,16-17
+tests/plane-storage.test.ts
+  s_2e5ebeda0985de::t_8071ebac7a923b 197-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f66594948502da7c4de5da8e619ed68a6d33bc73",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
