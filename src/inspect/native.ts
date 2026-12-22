@@ -13,9 +13,10 @@ import {
 } from '../scientific/scalar-no-data.ts'
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
-import { componentUnit, nativeNumber } from './describe.ts'
+import { componentUnit, nativeNumber, unitField } from './describe.ts'
 import { type Session, withInput } from './inspect.ts'
 import {
+  channelUnit,
   type NativeSelection,
   type SelectedIndex,
   type Selection,
@@ -103,6 +104,7 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
     schemaVersion: 1,
     selection,
     sampleType: descriptor.sampleType,
+    ...unitField(channelUnit(descriptor, request)),
     ...componentUnit(component),
     position: [
       selectedIndex(descriptor, request.displayAxes[0], options.x, request.resolutionLevel),
@@ -162,6 +164,7 @@ export async function extract(
       schemaVersion: 1,
       selection,
       sampleType: descriptor.sampleType,
+      ...unitField(channelUnit(descriptor, request)),
       ...(descriptor.components.length === 1 ? componentUnit(descriptor.components[0]) : {}),
       npy,
       sidecar: JSON.stringify({

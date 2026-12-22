@@ -148,6 +148,23 @@ describe('scientific height fields', () => {
     await doc.close?.()
   })
 
+  it('reads the Unit attribute on a DATX surface', async () => {
+    const data = Uint8Array.from(instrumentFile('surface.datx'))
+    const v = new DataView(data.buffer)
+    // Add a scalar fixed length string to the free space at the end of the object header.
+    const at = 0x3b8
+    v.setUint16(0x322, 6, true)
+    v.setUint16(at - 8, 12, true)
+    v.setUint16(at - 6, 48, true)
+    data.set([1, 0, 5, 0, 8, 0, 8, 0], at)
+    data.set(text('Unit'), at + 8)
+    data.set([0x13, 0, 0, 0, 16, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], at + 16)
+    data.set(text('NanoMeters'), at + 32)
+    v.setUint16(at + 50, 64, true)
+    const doc = await datxReader.open(resource('surface.datx', data))
+    expect((await doc.openDataset('height')).descriptor.components[0]?.unit).toBe('nm')
+    await doc.close?.()
+  })
   it('uses the No Data value of a Zygo DATX surface', async () => {
     const data = Uint8Array.from(instrumentFile('surface.datx'))
     const view = new DataView(data.buffer)

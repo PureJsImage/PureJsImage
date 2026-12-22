@@ -86,6 +86,7 @@ describe('terrain grids', () => {
         }
         expect(samples).toEqual([32, 12, 33, 13, 35, 15, 24, 4])
       }
+      if (id === 'dted') expect(ds.scientificDataset?.descriptor.components[0]?.unit).toBe('m')
       if (id === 'dted') expect(bands[0]).toMatchObject({ noData: -32767, unit: 'm' })
       if (id === 'isg') expect(bands[0]).toMatchObject({ noData: -9999, unit: 'm' })
       if (id === 'leveller')

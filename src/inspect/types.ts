@@ -72,6 +72,8 @@ export interface InspectedAxis {
   readonly length: number
   readonly kind: ScientificAxisKind
   readonly unit?: string
+  /** Units of up to 16 channels in file order. A null entry has no stated unit. */
+  readonly channelUnits?: readonly (string | null)[]
   /** Larger coordinates lie further north or east. */
   readonly direction?: 'north' | 'east'
   readonly calibration?: readonly ScientificCalibrationEvidenceKind[]

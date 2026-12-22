@@ -168,7 +168,9 @@ export function gridReader(
 ): GeoRasterReader {
   const descriptor: ScientificReaderDescriptor = Object.freeze({
     id: `purejsimage/geo/${id}`,
-    version: ['terragen', 'leveller', 'byn', 'lcp'].includes(id) ? '1.1.0' : '1.0.0',
+    version: ['terragen', 'leveller', 'byn', 'lcp', 'dted', 'isg', 'jdem', 'ntv2'].includes(id)
+      ? '1.1.0'
+      : '1.0.0',
     format,
     extensions: Object.freeze(extensions),
     mediaTypes: Object.freeze([]),
@@ -225,9 +227,7 @@ export function gridReader(
           { id: 'y', kind: 'space', length: height, coordinates: { type: 'index' } },
         ],
         components: bands.map((band, i) => ({
-          ...(band.scale !== undefined || band.offset !== undefined
-            ? storedUnit(band.unit, band.scale, band.offset)
-            : {}),
+          ...storedUnit(band.unit, band.scale, band.offset),
           id: channels === 1 ? 'value' : `band${i}`,
           kind: 'scalar',
         })),

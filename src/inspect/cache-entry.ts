@@ -18,11 +18,12 @@ const marker = (v: unknown) => number(v) || short(v)
 
 function axis(value: unknown) {
   if (
-    !fields(value, 'id length kind unit direction calibration coordinates') ||
+    !fields(value, 'id length kind unit channelUnits direction calibration coordinates') ||
     !short(value.id) ||
     !count(value.length) ||
     !oneOf(value.kind, 'space time channel spectral reciprocal-space angle index other') ||
     !optional(value.unit, short) ||
+    !optional(value.channelUnits, (v) => list(v, 16, (u) => u === null || short(u))) ||
     !optional(value.direction, (v) => oneOf(v, 'north east')) ||
     !optional(value.calibration, (v) =>
       list(v, 4, (k) => oneOf(k, 'embedded sidecar derived format-default')),

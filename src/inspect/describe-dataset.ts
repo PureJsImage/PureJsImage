@@ -17,12 +17,17 @@ const maximum = 16
 
 export function describeAxis(axis: ScientificAxisDescriptor, index: number): InspectedAxis {
   const { coordinates, calibration } = axis
+  const channelUnits =
+    axis.kind === 'channel'
+      ? axis.entries?.slice(0, maximum).map((entry) => unitField(entry.unit).unit ?? null)
+      : undefined
   const sources = calibration && ('kind' in calibration ? [calibration] : calibration)
   return {
     id: axisKey(axis, index),
     kind: axis.kind,
     length: axis.length,
     ...unitField(axis.unit),
+    ...(channelUnits?.some(Boolean) ? { channelUnits } : {}),
     ...(axis.direction ? { direction: axis.direction } : {}),
     ...(sources ? { calibration: [...new Set(sources.map(({ kind }) => kind))] } : {}),
     coordinates:

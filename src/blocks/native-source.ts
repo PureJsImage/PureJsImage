@@ -2,7 +2,7 @@ import type { Area, Place } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { arrayAxes, rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
-import { selectedDataset, selectPlane } from '../inspect/selection.ts'
+import { channelUnit, selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificPlaneReadRequest,
@@ -166,10 +166,11 @@ export async function nativeSource(
     ...(noDataValue === undefined ? {} : { noDataValue }),
     ...(reference ? { spatialReference: reference } : {}),
   }
+  const selectedUnit = channelUnit(descriptor, request)
   const components = descriptor.components.map(({ id, kind, name, unit, conversion }, i) => {
     const { scale = 1, offset = 0, unit: valueUnit } = conversion ?? {}
     const plain = scale === 1 && offset === 0
-    const named = unit ?? (plain ? valueUnit : undefined)
+    const named = unit ?? (plain ? (valueUnit ?? selectedUnit) : undefined)
     const found = sampleNoData(markers, i)
     const wide = type === 'int64' || type === 'uint64'
     const missing: Markers = wide

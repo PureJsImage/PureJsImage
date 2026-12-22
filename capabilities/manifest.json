@@ -35,7 +35,7 @@
     },
     {
       "id": "purejsimage/igor-binary-wave",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Igor Binary Wave v5",
       "packageExport": "purejsimage/scientific/readers/igor-binary-wave",
       "extensions": ["ibw"],
@@ -52,7 +52,7 @@
     },
     {
       "id": "purejsimage/digital-surf",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Digital Surf SUR/PRO",
       "packageExport": "purejsimage/scientific/readers/digital-surf",
       "extensions": ["sur", "pro"],
@@ -2035,7 +2035,7 @@
     },
     {
       "id": "purejsimage/hamamatsu-img",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Hamamatsu streak camera IMG",
       "packageExport": "purejsimage/scientific/readers/hamamatsu-img",
       "extensions": ["img"],
