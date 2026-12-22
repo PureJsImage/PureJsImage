@@ -185,6 +185,23 @@ describe('convert for measured values', () => {
     expect(Array.from(readTiff(part.bytes).data)).toEqual([100, 100, 0, 0])
   })
 
+  it('writes a size on the sky as a lost fact and not as a place on a map', async () => {
+    const cards = ['SIMPLE  = T', 'BITPIX  = 8', 'NAXIS   = 2', 'NAXIS1  = 8', 'NAXIS2  = 8']
+    cards.push("CTYPE1  = 'RA---TAN'", "CTYPE2  = 'DEC--TAN'", 'CRVAL1  = 30', 'CRVAL2  = 40')
+    cards.push('CD1_1   = -0.003', 'CD1_2   = 0.004', 'CD2_1   = 0.004', 'CD2_2   = 0.003', 'END')
+    const text = cards
+      .map((card) => card.padEnd(80))
+      .join('')
+      .padEnd(2880)
+    const sky = new File([text, new Uint8Array(2880)], 'sky.fits')
+    const { bytes, changes } = await convert(sky, { format: 'tiff', width: 4 })
+    const { datasets } = await inspect(bytes)
+    expect(datasets[0]?.spatialReference).toBeUndefined()
+    expect(changes.map(({ message }) => message)).toContainEqual(
+      expect.stringContaining('The pixel size of 0.01 x 0.01 deg'),
+    )
+  })
+
   it('keeps the place of a map that is only written in its axes', async () => {
     const { bytes, changes } = await convert(`${containers}/root-scales.nc`, {
       format: 'tiff',

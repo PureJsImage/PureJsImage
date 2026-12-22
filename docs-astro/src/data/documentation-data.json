@@ -1340,7 +1340,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/netcdf4",
       "resourceModel": "single",
-      "supportBoundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. No calendar conversion, projection, auxiliary coordinates, _Unsigned reinterpretation or packed 64-bit integers."
+      "supportBoundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. Integers with _Unsigned become unsigned. Set coordinates instead to keep stored samples with their coordinates, units, fill marker and map position. No calendar conversion, projection, auxiliary coordinates or packed 64-bit integers."
     },
     {
       "benchmarkCoverage": {
@@ -2290,7 +2290,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/zarr",
       "resourceModel": "directory-like",
-      "supportBoundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. No inferred physical calibration or group listing. Shares the Zarr chunk and shard decoders."
+      "supportBoundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group, or arrayPaths: 'listed' for the numeric arrays that a group lists. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. Set coordinates for the coordinate arrays, units, missing value and CF grid mapping of the group. No other calibration. Shares the Zarr chunk and shard decoders."
     },
     {
       "benchmarkCoverage": {

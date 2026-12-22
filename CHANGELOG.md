@@ -58,6 +58,12 @@ All notable changes to PureJsImage are documented in this file.
 
 - `exportScientificNpy()` writes little-endian numbers, the order that most programs
   use. Version 0.28.0 wrote them big-endian. NumPy reads both to the same values.
+- These readers have a new `version`, because they give other samples, components, coordinates,
+  no-data values or another place than 0.28.0 for some files. Version 1.1.0: Aperio, CZI, DATX,
+  DICOM, DM3 and DM4, FITS, FLIR, JPEG, MIRAX, NDPI, NetCDF-4, OME-TIFF, Philips, SCN, Velox EMD and
+  Ventana, and the geographic readers for ENVI, GeoTIFF, NetCDF, NetCDF-4, NITF, RMF, SRTM HGT and
+  world files. Version 1.2.0: TIFF. Results that you stored under the old version do not match
+  these datasets. Code that passes `readerVersion` for them needs the new number.
 - The package has a shorter README and `package.json`. The longer README sections are now
   pages in [docs](docs/README.md). The import paths of 0.28.0 are the same.
 
@@ -106,6 +112,24 @@ All notable changes to PureJsImage are documented in this file.
   result was an image of zeros. An unwritten chunk of a Zarr store keeps its fill value.
 - Open BSB, HFA, NetCDF, NITF and RMF files without a map grid by pixel index. `inspect` said
   that they had no numeric datasets.
+- Open Zarr groups, N5 datasets and Neuroglancer volumes with `inspect`, `preview` and `convert`
+  when you name their folder. A Zarr group lists its numeric arrays, with the coordinates, units,
+  missing value and map position that the group states.
+- Report the pixel size of a FITS image from its CD or PC matrix. A Hubble mosaic with a rotated
+  matrix now has 0.0000111 degrees (0.04 arcsec) per pixel, as Astropy gives. It had the unit
+  `deg` on plain pixel indices. SRTM HGT tiles had the same fault.
+- Give ENVI images in the scientific reader the map position of `map info`. The geographic ENVI
+  reader no longer takes the size of the ellipsoid as the code of the coordinate system.
+- Give `pixelToWorld` in meters for NetCDF and Zarr maps with coordinates in kilometers or scan
+  angles, as GDAL does. It was in kilometers or radians.
+- Do not write an image with angles or 1/nm on its axes as a map in TIFF and COG.
+- Use `µm` for micrometers in every reader. Files say `um`, `micron`, `micrometer` or one of two
+  signs for micro. The ImageJ unit `\u00B5m` came out as that text. Units that you pass for
+  regions, grids and spectral windows can have any of these spellings.
+- Say in the `message` of `inspect` what a reader misses or does not support in a file, such as
+  `ENVI header requires file type.`
+- Read TIFF text tags that are not UTF-8 as Latin-1. They were refused, and an ImageJ file could
+  lose its pixel size.
 - Open NetCDF-4 files from libraries older than 4.4.1, such as GOES-16 ABI and Sentinel-3
   land surface temperature products. They were refused, because they lack `_NCProperties`.
 - Read NetCDF integers with `_Unsigned = "true"` as unsigned samples, with the no-data value
