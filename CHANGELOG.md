@@ -98,10 +98,11 @@ All notable changes to PureJsImage are documented in this file.
   no-data values, units or another place than 0.28.0 for some files. Version 1.1.0: Aperio, CZI,
   DATX, DICOM, Digital Surf, DM3 and DM4, ENVI, FITS, FLIR, FRT, Hamamatsu IMG, HDF5, Igor, Imaris,
   ISIS3, JPEG, MIRAX, NanoScope, NDPI, NetCDF-4, NID, NRRD, ODIM, OPD, PDS3, PDS4, Philips, SCN,
-  Velox EMD and Ventana, and the geographic readers for BAG, EHdr, ENVI, GeoTIFF, NetCDF, NetCDF-4,
-  NITF, PCIDSK, RMF, SRTM HGT, USGS DEM and world files. Version 1.2.0: JP2, OME-TIFF, OME-Zarr and
-  TIFF. Results that you stored under the old version do not match these datasets. Code that passes
-  `readerVersion` for them needs the new number.
+  Velox EMD and Ventana, and the geographic readers for BAG, BYN, DTED, EHdr, ENVI, GeoTIFF, ISG,
+  JDEM, LCP, Leveller, NetCDF, NetCDF-4, NITF, NTv2, PCIDSK, RMF, SRTM HGT, Terragen, USGS DEM and
+  world files. Version 1.2.0: JP2, OME-TIFF, OME-Zarr and TIFF. Results that you stored under the
+  old version do not match these datasets. Code that passes `readerVersion` for them needs the new
+  number.
 - The package has a shorter README and `package.json`. The longer README sections are now
   pages in [docs](docs/README.md). The import paths of 0.28.0 are the same.
 
