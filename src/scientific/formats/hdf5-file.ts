@@ -298,18 +298,24 @@ const selectedChunkBytes = (
   outputBytes: number,
 ): Uint8Array<ArrayBuffer> => {
   const output = new Uint8Array(outputBytes)
-  const rank = chunkDimensions.length
-  const rowElements = selectionShape[rank - 1] ?? 0
-  const rowBytes = rowElements * elementBytes
-  const outerShape = selectionShape.slice(0, -1)
+  // Axes at the end that are selected completely lie in one piece.
+  let last = chunkDimensions.length - 1
+  while (last > 0 && selectionShape[last] === chunkDimensions[last]) last -= 1
+  const outerShape = selectionShape.slice(0, Math.max(0, last))
+  const rowBytes =
+    elementBytes *
+    safeProduct(selectionShape.slice(outerShape.length), outputBytes, 'HDF5 selected chunk row')
   const rows = safeProduct(outerShape, Number.MAX_SAFE_INTEGER, 'HDF5 selected chunk rows')
   const rowCoordinates = new Array<number>(outerShape.length).fill(0)
   for (let row = 0; row < rows; row += 1) {
-    const sourceCoordinates = selectionStart.map(
-      (start, axis) => start + (rowCoordinates[axis] ?? 0),
-    )
-    const sourceElement = rowMajorOffset(sourceCoordinates, chunkDimensions)
-    const sourceByte = sourceElement * elementBytes
+    // The chunk is in memory, so its offsets are small numbers.
+    let element = 0
+    for (let axis = 0; axis < chunkDimensions.length; axis += 1)
+      element =
+        element * (chunkDimensions[axis] ?? 0) +
+        (selectionStart[axis] ?? 0) +
+        (axis < outerShape.length ? (rowCoordinates[axis] ?? 0) : 0)
+    const sourceByte = element * elementBytes
     output.set(decoded.subarray(sourceByte, sourceByte + rowBytes), row * rowBytes)
     incrementCoordinates(rowCoordinates, outerShape)
   }
