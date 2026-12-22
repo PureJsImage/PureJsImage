@@ -105,7 +105,9 @@ and is not a runtime dependency.
 `inspectCog(document)` reports TIFF versus BigTIFF, byte order, IFD/SubIFD paths and offsets,
 overview dimensions, tile geometry and offsets, compression status, sample layout, and likely COG
 issues such as strips, missing tile tables, non-reduced overviews, non-monotonic tile offsets,
-unsupported compression, or IFDs stored after image data.
+unsupported compression, or IFDs stored after image data. Each directory has a role: `image`,
+`overview` or `mask`. Smaller copies count as overviews in a SubIFD and in the main list of
+directories, where GDAL writes them. An image of up to 512 pixels needs no overviews.
 
 ```ts
 import { inspectCog, openTiffDocument } from 'purejsimage/tiff'
