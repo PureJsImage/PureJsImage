@@ -89,7 +89,7 @@ export class File {
     const seen = new Set<number>()
     const pending = [start]
     while (pending.length) {
-      const pos = pending.pop()!
+      const pos = pending.pop() ?? bad()
       if (seen.has(pos)) continue
       seen.add(pos)
       bound(seen.size <= 256)
@@ -135,7 +135,7 @@ export class File {
       const n = integer(v)
       if (n > 8 || p + n > b.length) bad()
       let x = 0
-      for (let i = 0; i < n; i++) x = x * 256 + b[p++]!
+      for (let i = 0; i < n; i++) x = x * 256 + (b[p++] ?? 0)
       return integer(x)
     }
     for (let i = 0; i < index.length; i += 2) {

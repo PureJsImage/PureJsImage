@@ -51,19 +51,19 @@ const stop = (x: number) =>
   x === 125
 export function ascii(b: Uint8Array, p: number, end: number) {
   let s = ''
-  for (; p < end && p < b.length; p++) s += String.fromCharCode(b[p]!)
+  for (; p < end && p < b.length; p++) s += String.fromCharCode(b[p] ?? 0)
   return s
 }
 export function hex(b: Uint8Array, start = 0, end = b.length) {
   const out = new Uint8Array(Math.ceil((end - start) / 2))
   let n = 0
   for (let i = start; i < end; i++) {
-    const c = b[i]!
+    const c = b[i] ?? 0
     if (space(c)) continue
     if (c === 62) break
     const d =
       c >= 48 && c <= 57 ? c - 48 : (c | 32) >= 97 && (c | 32) <= 102 ? (c | 32) - 87 : bad()
-    if (n & 1) out[n >> 1] = out[n >> 1]! + d
+    if (n & 1) out[n >> 1] = (out[n >> 1] ?? 0) + d
     else out[n >> 1] = d << 4
     n++
   }
@@ -91,7 +91,7 @@ export class Lexer {
     const { b } = this
     const start = this.p
     while (this.p < b.length) {
-      if (space(b[this.p]!)) this.p++
+      if (space(b[this.p] ?? 0)) this.p++
       else if (b[this.p] === 37) {
         while (this.p < b.length && b[this.p] !== 10 && b[this.p] !== 13) this.p++
       } else break
@@ -101,7 +101,7 @@ export class Lexer {
   word() {
     this.skip()
     const start = this.p
-    while (this.p < this.b.length && !stop(this.b[this.p]!)) {
+    while (this.p < this.b.length && !stop(this.b[this.p] ?? 0)) {
       this.p++
       bound(this.p - start <= 4096)
     }
@@ -128,16 +128,17 @@ export class Lexer {
     const out = new Uint8Array(this.p - start - 1)
     let n = 0
     for (let i = start; i < this.p - 1; i++) {
-      let c = b[i]!
+      let c = b[i] ?? 0
       if (c === 92) {
-        c = b[++i]!
+        c = b[++i] ?? 0
         if (c === 10 || c === 13) {
           if (c === 13 && b[i + 1] === 10) i++
           continue
         }
         if (c >= 48 && c <= 55) {
           c -= 48
-          for (let j = 0; j < 2 && b[i + 1]! >= 48 && b[i + 1]! <= 55; j++) c = c * 8 + b[++i]! - 48
+          for (let j = 0; j < 2 && (b[i + 1] ?? 0) >= 48 && (b[i + 1] ?? 0) <= 55; j++)
+            c = c * 8 + (b[++i] ?? 0) - 48
         } else
           c = c === 110 ? 10 : c === 114 ? 13 : c === 116 ? 9 : c === 98 ? 8 : c === 102 ? 12 : c
       } else if (c === 13) {
@@ -157,7 +158,7 @@ export class Lexer {
     if (c === 47) {
       this.p++
       const s = this.p
-      while (this.p < b.length && !stop(b[this.p]!)) {
+      while (this.p < b.length && !stop(b[this.p] ?? 0)) {
         this.p++
         bound(this.p - s <= 1024)
       }

@@ -44,8 +44,8 @@ function md5(input: Uint8Array) {
               ? b ^ c ^ d
               : c ^ (b | ~d)
       const j = (i < 16 ? i : i < 32 ? 5 * i + 1 : i < 48 ? 3 * i + 5 : 7 * i) & 15
-      const x = a + f + constants[i]! + view.getUint32(start + j * 4, true),
-        k = shifts[(i >> 4) * 4 + (i & 3)]!
+      const x = a + f + (constants[i] ?? 0) + view.getUint32(start + j * 4, true),
+        k = shifts[(i >> 4) * 4 + (i & 3)] ?? 0
       a = d
       d = c
       c = b
@@ -64,20 +64,20 @@ function rc4(key: Uint8Array, input: Uint8Array) {
   const s = Uint8Array.from({ length: 256 }, (_, i) => i)
   let j = 0
   for (let i = 0; i < 256; i++) {
-    j = (j + s[i]! + key[i % key.length]!) & 255
-    const v = s[i]!
-    s[i] = s[j]!
+    j = (j + (s[i] ?? 0) + (key[i % key.length] ?? 0)) & 255
+    const v = s[i] ?? 0
+    s[i] = s[j] ?? 0
     s[j] = v
   }
   j = 0
   const out = new Uint8Array(input.length)
   for (let k = 0; k < input.length; k++) {
     const i = (k + 1) & 255
-    j = (j + s[i]!) & 255
-    const v = s[i]!
-    s[i] = s[j]!
+    j = (j + (s[i] ?? 0)) & 255
+    const v = s[i] ?? 0
+    s[i] = s[j] ?? 0
     s[j] = v
-    out[k] = input[k]! ^ s[(v + s[i]!) & 255]!
+    out[k] = (input[k] ?? 0) ^ (s[(v + (s[i] ?? 0)) & 255] ?? 0)
   }
   return out
 }
@@ -87,7 +87,7 @@ function bytes(v: Value | undefined, n?: number) {
 }
 function check(actual: Uint8Array, user: Uint8Array) {
   let mismatch = 0
-  for (let i = 0; i < actual.length; i++) mismatch |= actual[i]! ^ user[i]!
+  for (let i = 0; i < actual.length; i++) mismatch |= (actual[i] ?? 0) ^ (user[i] ?? 0)
   if (mismatch)
     throw unsupportedOperation(
       'This PDF needs a password. Open it in a PDF program and save a copy without a password.',
@@ -133,10 +133,12 @@ async function modernHash(salt: Uint8Array, revision: number) {
     const block = new Uint8Array(k.length * 64)
     for (let j = 0; j < 64; j++) block.set(k, j * k.length)
     const e = await aes(k.subarray(0, 16), k.subarray(16, 32), block, 'hash')
-    end = e[e.length - 1]!
+    end = e[e.length - 1] ?? 0
     let sum = 0
-    for (let j = 0; j < 16; j++) sum += e[j]!
-    k = new Uint8Array(await crypto.subtle.digest(['SHA-256', 'SHA-384', 'SHA-512'][sum % 3]!, e))
+    for (let j = 0; j < 16; j++) sum += e[j] ?? 0
+    k = new Uint8Array(
+      await crypto.subtle.digest(['SHA-256', 'SHA-384', 'SHA-512'][sum % 3] ?? bad(), e),
+    )
   }
   return k.subarray(0, 32)
 }

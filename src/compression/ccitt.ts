@@ -498,6 +498,7 @@ export const decodeCcittGroup4 = (
   rows: number,
   rowBytes: number,
   fillOrder: number,
+  byteAligned = false,
 ): Uint8Array => {
   const output = new Uint8Array(rowBytes * rows)
   const reader = new FaxBitReader(encoded, fillOrder, 'TIFF CCITT Group 4')
@@ -517,6 +518,7 @@ export const decodeCcittGroup4 = (
       referenceCount,
       codingChanges,
     )
+    if (byteAligned) reader.alignByte()
     const previousReference = referenceChanges
     referenceChanges = codingChanges
     referenceCount = codingCount

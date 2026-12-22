@@ -60,7 +60,7 @@ function ascii85(b: Uint8Array, out: Output) {
 }
 function runs(b: Uint8Array, out: Output) {
   for (let i = 0; i < b.length; ) {
-    const code = b[i++]!
+    const code = b[i++] ?? 0
     if (code === 128) return
     const count = code < 128 ? code + 1 : 257 - code
     out.reserve(count)
@@ -70,7 +70,7 @@ function runs(b: Uint8Array, out: Output) {
       i += count
     } else {
       if (i >= b.length) bad()
-      out.data.fill(b[i++]!, out.n, out.n + count)
+      out.data.fill(b[i++] ?? 0, out.n, out.n + count)
     }
     out.n += count
   }
@@ -86,7 +86,8 @@ function lzw(b: Uint8Array, out: Output, early: number) {
   while (p + bits <= b.length * 8) {
     const i = p >> 3
     const code =
-      (((b[i]! << 16) | (b[i + 1]! << 8) | b[i + 2]!) >>> (24 - bits - (p & 7))) & ((1 << bits) - 1)
+      ((((b[i] ?? 0) << 16) | ((b[i + 1] ?? 0) << 8) | (b[i + 2] ?? 0)) >>> (24 - bits - (p & 7))) &
+      ((1 << bits) - 1)
     p += bits
     if (code === 257) return
     if (code === 256) {
@@ -101,10 +102,10 @@ function lzw(b: Uint8Array, out: Output, early: number) {
       out.data[out.n++] = code
     } else {
       if (code > next || last < 0) bad()
-      const at = code === next ? last : offset[code]!
-      const size = code === next ? start - last + 1 : length[code]!
+      const at = code === next ? last : (offset[code] ?? 0)
+      const size = code === next ? start - last + 1 : (length[code] ?? 0)
       out.reserve(size)
-      for (let j = 0; j < size; j++) out.data[out.n++] = out.data[at + j]!
+      for (let j = 0; j < size; j++) out.data[out.n++] = out.data[at + j] ?? 0
     }
     if (last >= 0 && next < 4096) {
       offset[next] = last
@@ -117,8 +118,8 @@ function lzw(b: Uint8Array, out: Output, early: number) {
 }
 export function sample(b: Uint8Array, bit: number, bits: number) {
   const i = bit >>> 3
-  if (bits === 16) return (b[i]! << 8) | b[i + 1]!
-  return (b[i]! >>> (8 - bits - (bit & 7))) & ((1 << bits) - 1)
+  if (bits === 16) return ((b[i] ?? 0) << 8) | (b[i + 1] ?? 0)
+  return ((b[i] ?? 0) >>> (8 - bits - (bit & 7))) & ((1 << bits) - 1)
 }
 function predict(b: Uint8Array, d: Dict) {
   const mode = integer(d.get('Predictor') ?? 1)
@@ -142,7 +143,7 @@ function predict(b: Uint8Array, d: Dict) {
         } else {
           const shift = 8 - bits - (bit & 7),
             mask = ((1 << bits) - 1) << shift
-          b[at] = (b[at]! & ~mask) | ((v << shift) & mask)
+          b[at] = ((b[at] ?? 0) & ~mask) | ((v << shift) & mask)
         }
       }
     return b
@@ -150,12 +151,12 @@ function predict(b: Uint8Array, d: Dict) {
   if (mode < 10 || mode > 15 || b.length % (row + 1)) bad()
   let p = 0
   for (let i = 0; i < b.length; ) {
-    const f = b[i++]!
+    const f = b[i++] ?? 0
     if (f > 4) bad()
     for (let x = 0; x < row; x++) {
-      const a = x >= step ? b[p - step]! : 0,
-        u = p >= row ? b[p - row]! : 0,
-        c = x >= step && p >= row ? b[p - row - step]! : 0
+      const a = x >= step ? (b[p - step] ?? 0) : 0,
+        u = p >= row ? (b[p - row] ?? 0) : 0,
+        c = x >= step && p >= row ? (b[p - row - step] ?? 0) : 0
       let v = 0
       if (f === 4) {
         const da = Math.abs(u - c),
@@ -163,7 +164,7 @@ function predict(b: Uint8Array, d: Dict) {
           dc = Math.abs(a + u - 2 * c)
         v = da <= du && da <= dc ? a : du <= dc ? u : c
       } else if (f) v = f === 1 ? a : f === 2 ? u : (a + u) >> 1
-      b[p++] = b[i++]! + v
+      b[p++] = (b[i++] ?? 0) + v
     }
   }
   return b.subarray(0, p)

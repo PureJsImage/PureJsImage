@@ -1,0 +1,252 @@
+import {
+  applyRgbIcc,
+  linearToSrgb,
+  parseCmykIccTransform,
+  parseGrayIccTransform,
+  parseRgbIccTransform,
+  tiffCieLabToSrgb,
+  writeCmykIcc,
+} from '../../codecs/icc.ts'
+import { unsupportedOperation } from '../../errors.ts'
+import type { File } from './file.ts'
+import { sample } from './filters.ts'
+import { bad, bound, type Dict, dict, integer, name, stream, type Value } from './syntax.ts'
+
+export function unsupported(): never {
+  throw unsupportedOperation(
+    'Unsupported PDF color space or tint function. Export the picture with a PDF program.',
+  )
+}
+const byte = (x: number) => Math.max(0, Math.min(255, Math.round(255 * x)))
+// End points measured with pdfimages on the sixteen combinations of solid inks.
+const corners = Uint8Array.of(
+  255,
+  255,
+  255,
+  0,
+  173,
+  239,
+  236,
+  0,
+  140,
+  46,
+  49,
+  146,
+  255,
+  242,
+  0,
+  0,
+  166,
+  80,
+  237,
+  28,
+  36,
+  54,
+  54,
+  57,
+  35,
+  31,
+  32,
+  0,
+  15,
+  36,
+  36,
+  0,
+  0,
+  0,
+  0,
+  2,
+  28,
+  26,
+  0,
+  0,
+  19,
+  0,
+  34,
+  0,
+  0,
+  0,
+  0,
+  0,
+)
+function ink(c: number, m: number, y: number, k: number) {
+  let r = 0,
+    g = 0,
+    b = 0
+  for (let i = 0; i < 16; i++) {
+    const factor =
+      (i & 1 ? c : 1 - c) * (i & 2 ? m : 1 - m) * (i & 4 ? y : 1 - y) * (i & 8 ? k : 1 - k)
+    r += factor * (corners[i * 3] ?? 0)
+    g += factor * (corners[i * 3 + 1] ?? 0)
+    b += factor * (corners[i * 3 + 2] ?? 0)
+  }
+  return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b)
+}
+export function paint(v: number[]) {
+  if (v.length === 4) return ink(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0)
+  if (v.length === 1) return byte(v[0] ?? 0) * 65793
+  if (v.length === 3) return (byte(v[0] ?? 0) << 16) | (byte(v[1] ?? 0) << 8) | byte(v[2] ?? 0)
+  return unsupported()
+}
+interface Space {
+  channels: number
+  kind: string
+  palette?: Uint8Array
+  profile?: Uint8Array
+  gamma?: number[]
+  matrix?: number[]
+  range?: number[]
+}
+async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space> {
+  bound(depth < 6)
+  const value = file.get(v)
+  const a = Array.isArray(value) ? value : [value]
+  const kind = name(file.get(a[0])) ?? unsupported()
+  const d = file.get(a[1])
+  if (kind === 'DeviceRGB' || kind === 'RGB') return { channels: 3, kind: 'rgb' }
+  if (kind === 'DeviceGray' || kind === 'G') return { channels: 1, kind: 'gray' }
+  if (kind === 'DeviceCMYK' || kind === 'CMYK') return { channels: 4, kind: 'cmyk' }
+  if (kind === 'ICCBased') {
+    const s = stream(d) ?? bad()
+    const channels = integer(file.get(s.dict.get('N')))
+    if (![1, 3, 4].includes(channels)) unsupported()
+    return {
+      channels,
+      kind: channels === 1 ? 'gray' : channels === 3 ? 'rgb' : 'cmyk',
+      profile: await file.data(s),
+    }
+  }
+  if (kind === 'CalGray' || kind === 'CalRGB' || kind === 'Lab') {
+    const params = dict(d)
+    const white = file.nums(params.get('WhitePoint'), 3)
+    if (kind === 'Lab')
+      return {
+        channels: 3,
+        kind,
+        range: [0, 100, ...file.nums(params.get('Range') ?? [-100, 100, -100, 100], 4)],
+      }
+    if (kind === 'CalGray') {
+      const gamma = file.get(params.get('Gamma')) ?? 1
+      if (typeof gamma !== 'number') bad()
+      return { channels: 1, kind, gamma: [gamma] }
+    }
+    const matrix = file.nums(params.get('Matrix') ?? [1, 0, 0, 0, 1, 0, 0, 0, 1], 9)
+    for (let i = 0; i < 9; i++)
+      matrix[i] = ((matrix[i] ?? 0) * ([0.95047, 1, 1.08883][i % 3] ?? 0)) / (white[i % 3] ?? 0)
+    return { channels: 3, kind, gamma: file.nums(params.get('Gamma') ?? [1, 1, 1], 3), matrix }
+  }
+  if (kind === 'Indexed' || kind === 'I') {
+    const base = await color(file, d, res, depth + 1)
+    const size = integer(file.get(a[2])) + 1
+    if (size > 256) bad()
+    const lookup = file.get(a[3])
+    if (file.security && lookup instanceof Uint8Array) unsupported()
+    const table = lookup instanceof Uint8Array ? lookup : await file.data(stream(lookup) ?? bad())
+    return { channels: 1, kind: 'palette', palette: rgb(table, size, 1, 8, base) }
+  }
+  if (kind === 'Separation' || kind === 'DeviceN') {
+    const fn = file.get(a[3])
+    if (kind === 'DeviceN' && (!Array.isArray(d) || d.length !== 1)) unsupported()
+    if (!(fn instanceof Map) || fn.get('FunctionType') !== 2) unsupported()
+    const base = await color(file, file.get(a[2]), res, depth + 1)
+    const c0 = file.nums(fn.get('C0') ?? [0], base.channels),
+      c1 = file.nums(fn.get('C1') ?? [1], base.channels)
+    const power = file.get(fn.get('N'))
+    if (typeof power !== 'number') bad()
+    const t = new Uint8Array(256 * base.channels)
+    for (let i = 0; i < 256; i++)
+      for (let c = 0; c < base.channels; c++)
+        t[i * base.channels + c] = byte(
+          (c0[c] ?? 0) + (i / 255) ** power * ((c1[c] ?? 0) - (c0[c] ?? 0)),
+        )
+    return { channels: 1, kind: 'tint', palette: rgb(t, 256, 1, 8, base) }
+  }
+  const names = file.get(res.get('ColorSpace'))
+  if (names instanceof Map && names.has(kind))
+    return color(file, file.get(names.get(kind)), res, depth + 1)
+  return unsupported()
+}
+export async function spaceOf(file: File, d: Dict, res: Dict) {
+  if (file.get(d.get('ImageMask')) === true) return { kind: 'gray', channels: 1 }
+  const cs = file.get(d.get('ColorSpace'))
+  if (!cs && file.filters(d).at(-1) === 'JPXDecode') return { kind: 'embedded', channels: 3 }
+  return color(file, cs, res)
+}
+export function rgb(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  bits: number,
+  space: Space,
+  decode?: number[],
+  key?: number[],
+  alpha?: Uint8Array,
+) {
+  const { channels, kind, palette, profile, gamma, matrix } = space
+  if (![1, 2, 4, 8, 16].includes(bits)) unsupported()
+  const row = Math.ceil((width * channels * bits) / 8)
+  if (data.length < row * height) bad()
+  const max = (1 << bits) - 1
+  const table = decode ?? space.range
+  const low = new Float64Array(channels),
+    step = new Float64Array(channels)
+  for (let i = 0; i < channels; i++) {
+    low[i] = table?.[2 * i] ?? 0
+    step[i] = ((table?.[2 * i + 1] ?? (kind === 'palette' ? max : 1)) - (low[i] ?? 0)) / max
+  }
+  const out = new Uint8Array(width * height * 3)
+  const cmyk = channels === 4 && profile ? parseCmykIccTransform(profile) : undefined
+  const gray = channels === 1 && profile ? parseGrayIccTransform(profile) : undefined
+  const v = new Float64Array(4)
+  let p = 0
+  for (let y = 0; y < height; y++) {
+    let bit = y * row * 8
+    for (let x = 0; x < width; x++) {
+      let clear = !!key
+      for (let i = 0; i < channels; i++) {
+        const n = sample(data, bit, bits)
+        bit += bits
+        if (key && (n < (key[2 * i] ?? 0) || n > (key[2 * i + 1] ?? 0))) clear = false
+        v[i] = (low[i] ?? 0) + n * (step[i] ?? 0)
+      }
+      const a = v[0] ?? 0,
+        b = v[1] ?? 0,
+        c = v[2] ?? 0
+      let packed = 0
+      if (clear && alpha) alpha[p / 3] = 0
+      if (clear) packed = 0xffffff
+      else if (palette) {
+        const j = Math.min(
+          palette.length - 3,
+          Math.max(0, kind === 'palette' ? Math.round(a) : byte(a)) * 3,
+        )
+        packed = ((palette[j] ?? 0) << 16) | ((palette[j + 1] ?? 0) << 8) | (palette[j + 2] ?? 0)
+      } else if (channels === 1) {
+        const g = gamma ? byte(linearToSrgb(a ** (gamma[0] ?? 0))) : byte(a)
+        packed = (gray ? (gray[g] ?? 0) : g) * 65793
+      } else if (cmyk) {
+        writeCmykIcc(cmyk, byte(a), byte(b), byte(c), byte(v[3] ?? 0), out, p)
+        p += 3
+        continue
+      } else if (kind === 'cmyk') packed = ink(a, b, c, v[3] ?? 0)
+      else if (kind === 'Lab') packed = tiffCieLabToSrgb(a, b, c)
+      else if (matrix && gamma) {
+        const u = a ** (gamma[0] ?? 0),
+          s = b ** (gamma[1] ?? 0),
+          t = c ** (gamma[2] ?? 0)
+        const X = (matrix[0] ?? 0) * u + (matrix[3] ?? 0) * s + (matrix[6] ?? 0) * t,
+          Y = (matrix[1] ?? 0) * u + (matrix[4] ?? 0) * s + (matrix[7] ?? 0) * t,
+          Z = (matrix[2] ?? 0) * u + (matrix[5] ?? 0) * s + (matrix[8] ?? 0) * t
+        packed =
+          (byte(linearToSrgb(3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z)) << 16) |
+          (byte(linearToSrgb(-0.969266 * X + 1.8760108 * Y + 0.041556 * Z)) << 8) |
+          byte(linearToSrgb(0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z))
+      } else packed = (byte(a) << 16) | (byte(b) << 8) | byte(c)
+      out[p++] = packed >> 16
+      out[p++] = packed >> 8
+      out[p++] = packed
+    }
+  }
+  if (profile && channels === 3) applyRgbIcc(out, parseRgbIccTransform(profile))
+  return out
+}
