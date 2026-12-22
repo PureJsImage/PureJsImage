@@ -7,6 +7,7 @@ import {
 } from '../operations/descriptor.ts'
 import type { BlockDefinition, ImageParameter, ImagesParameter, Parameter } from './block.ts'
 import { blur } from './blur/block.ts'
+import { calculate } from './calculate/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { gray } from './gray/block.ts'
 import { objects } from './objects/block.ts'
@@ -27,6 +28,7 @@ export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
     objects,
     statistics,
     outline,
+    calculate,
   }),
 )
 

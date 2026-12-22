@@ -7,9 +7,10 @@ import type { SourceOptions } from '../../../src/blocks/source.ts'
 import { Table } from '../../../src/blocks/table.ts'
 import { browserPlatform } from '../../../src/browser-platform.ts'
 import { localInput } from '../../../src/inspect/node-input.ts'
+import type { SelectionOptions } from '../../../src/inspect/selection.ts'
 import { inspectionInput } from '../../../src/inspect/source.ts'
 import { nodePlatform } from '../../../src/node-platform.ts'
-import type { Answer, Engine, Pixels } from './engine.ts'
+import type { Answer, Engine, Pixels, TestInput } from './engine.ts'
 
 /**
  * A number or a word is described as a number, and other images and ranges as text. The checks
@@ -78,7 +79,7 @@ export function programsEngine(): Engine {
     rules: 'programs',
     blocks: [...blocks].map(description),
     check: (steps) => void checkProgram(steps),
-    async run({ data, name, companions }, requests, { tile, maxWorkingBytes } = {}) {
+    async run({ data, name, companions, inputs }, requests, { tile, maxWorkingBytes } = {}) {
       const [first] = requests
       if (!first) throw Error('Ask for at least one result')
       const { open } = first
@@ -90,14 +91,30 @@ export function programsEngine(): Engine {
         ...(typeof data === 'string' ? {} : { name }),
         ...(companions ? { companions } : {}),
       }
+      const opener =
+        ({ data }: TestInput) =>
+        (options: SelectionOptions) =>
+          typeof data === 'string' ? localInput(data, options) : inspectionInput(data, options)
+      const files = new Map(
+        Array.from(inputs ?? [], ([key, file]) => [
+          key,
+          {
+            resolve: opener(file),
+            select: typeof file.data === 'string' ? {} : { name: file.name },
+          },
+        ]),
+      )
       const { answers, cost } = await runTogether(
         {
           select,
           platform: async () => (typeof data === 'string' ? nodePlatform : browserPlatform),
-          resolve: (options) =>
-            typeof data === 'string' ? localInput(data, options) : inspectionInput(data, options),
+          resolve: opener({ data, name }),
         },
-        requests.map(({ steps, want }) => ({ steps: checkProgram(steps), want: { kind: want } })),
+        requests.map(({ steps, want }) => ({
+          steps: checkProgram(steps),
+          inputs: files,
+          want: { kind: want },
+        })),
         tile === undefined ? {} : { size: tile },
       )
       return {

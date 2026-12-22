@@ -22,6 +22,8 @@ export interface TestInput {
   /** Bytes, a counted source, or a local path for files that need their neighbours. */
   readonly data: Uint8Array | ImageSource | string
   readonly companions?: NonNullable<InspectionOptions['companions']>
+  /** Other files, by the name that a second image has in `open.file`. */
+  readonly inputs?: ReadonlyMap<string, TestInput>
 }
 
 /** One result of one program. */

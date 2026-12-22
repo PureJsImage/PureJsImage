@@ -198,6 +198,8 @@ const rules = {
     if (!first || blockName(first) !== 'region' || 'region' in test.open) return ''
     // Before image programs, `open.region` counted pixels of the level.
     if (test.open.level && engine.rules === 'blocks') return ''
+    // A second image starts from the opened image, so it would have other neighbours at the edges.
+    if (JSON.stringify(rest).includes('"steps"')) return ''
     const open = { ...request.open, region: parametersOf(first) }
     return difference(await one({ ...request, open, steps: rest }), alone)
   },
@@ -374,7 +376,7 @@ const level = async (draft: Draft, values: Json) =>
  * when its parameter has no range, no list, no default and no value in the example.
  */
 const special: Readonly<
-  Record<string, (draft: Draft, values: Json) => Promise<number | string | undefined>>
+  Record<string, (draft: Draft, values: Json, block: string) => Promise<Json[string] | undefined>>
 > = {
   async component({ random, file, samples }) {
     const { components } = await samples()
@@ -384,6 +386,24 @@ const special: Readonly<
   above: level,
   below: level,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
+  with: async (draft, _values, block) => second[block]?.(draft),
+  formula: async ({ random }, { with: others }) =>
+    others === undefined
+      ? pick(random, ['image / 7 - 1', 'pow(abs(image), 0.5)', 'max(image, 3) * image'])
+      : pick(random, ['image - b * 0.5', '(image - b) / (image + b)', 'min(b, image)']),
+}
+
+/** A second image for the parameter `with` of each block. It covers at least the working area. */
+const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
+  calculate({ random, file: { color } }) {
+    if (random() < 0.3) return undefined
+    const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }
+    return { b: random() < 0.4 ? 'source' : { steps: [smooth] } }
+  },
+  mask({ random, file: { color } }) {
+    const side = random() < 0.5 ? 'above' : 'below'
+    return { steps: [{ threshold: { [side]: 'otsu', ...(color ? {} : { component: 0 }) } }] }
+  },
 }
 
 /** A value inside the declared range. A window much larger than the working area shows nothing new. */
@@ -427,17 +447,16 @@ async function randomStep(
   const chosen = oneOf ? pick(random, oneOf).required : []
   const others = oneOf?.flatMap((item) => item.required).filter((key) => !chosen.includes(key))
   const values: Record<string, Json[string]> = {}
-  // Other values depend on the component, so choose that first.
-  const fields = Object.entries(properties).sort(
-    ([a], [b]) => Number(b === 'component') - Number(a === 'component'),
-  )
+  // Other values depend on these, so choose them first.
+  const first = (key: string) => Number(key === 'component' || key === 'with')
+  const fields = Object.entries(properties).sort(([a], [b]) => first(b) - first(a))
   for (const [key, field] of fields) {
     if (others?.includes(key)) continue
     const needed = required.includes(key) || chosen.includes(key)
     const make = special[key]
     if (!make && !needed && random() < 0.4) continue
     const value = make
-      ? await make(draft, values)
+      ? await make(draft, values, name)
       : (ranged(random, field, draft.largest) ?? shown[key])
     if (value !== undefined) values[key] = value
     else if (needed)

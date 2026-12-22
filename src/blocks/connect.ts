@@ -42,65 +42,82 @@ export function connector(sources: Sources, main: Opening, band: number) {
 
   async function follow(
     { steps, inputs }: Request,
-    opening: Opening,
+    find: () => Opening,
     path: string,
     inside?: Inside,
   ): Promise<Step> {
     const made = all.get(inputs) ?? new Map<string, Promise<Step>>()
     all.set(inputs, made)
-    const nested = inside ? { inside } : {}
+    let opening: Opening
     let current: Step
     try {
+      opening = find()
       current = sources.start(opening, band)
     } catch (error) {
       throw failureAt(openContext(inside), error)
     }
     const images = new Map([['source', current]])
     let key = path
-    for (const [index, { block, definition, values, name, others = [] }] of steps.entries()) {
-      key += JSON.stringify([block, values, name])
-      const input = current
-      const place: Context = { step: index + 1, block, images: new Map(images), ...nested }
-      const connect = async () => {
-        try {
-          const second = new Map<string, Step>()
-          for (const { id, image } of others) {
-            const known = typeof image === 'string' ? images.get(image) : undefined
-            const parameter = { step: index + 1, block, parameter: id, ...nested }
-            const step =
-              typeof image === 'string'
-                ? known
-                : await follow(
-                    { steps: image.steps, ...(inputs ? { inputs } : {}) },
-                    openingOf(opening, image.open, inputs),
-                    `${key} ${id} `,
-                    parameter,
-                  )
-            if (!step) throw invalidInput(`There is no earlier image named "${String(image)}".`)
-            if (step.planes) throw planesError(step.planes.axis, id)
-            second.set(id, step)
-          }
-          if (input.planes && !definition.planes) throw planesError(input.planes.axis)
-          const { connect } = await definition.load()
-          const context = { ...place, ...(others.length ? { others: second } : {}) }
-          let next = await connect(input, values, context)
-          for (const other of others) {
-            const step = second.get(other.id)
-            if (step && typeof other.image !== 'string') next = withOther(next, place, other, step)
-          }
-          return next
-        } catch (error) {
-          throw failureAt(place, error)
-        }
+
+    /** The images that a step uses besides the one before it. */
+    async function second({ others = [] }: ProgramStep, { step, block }: Context) {
+      const found = new Map<string, Step>()
+      for (const { id, image } of others) {
+        const parameter = { step, block, parameter: id, ...(inside ? { inside } : {}) }
+        const other =
+          typeof image === 'string'
+            ? images.get(image)
+            : await follow(
+                { steps: image.steps, ...(inputs ? { inputs } : {}) },
+                () => openingOf(opening, image.open, inputs),
+                `${key} ${id} `,
+                parameter,
+              )
+        if (!other) throw invalidInput(`There is no earlier image named "${String(image)}".`)
+        if (other.planes) throw planesError(other.planes.axis, id)
+        found.set(id, other)
       }
-      const next = made.get(key) ?? connect()
+      return found
+    }
+
+    async function connect(item: ProgramStep, input: Step, context: Context) {
+      const { definition, values, others = [] } = item
+      try {
+        if (input.planes && !definition.planes) throw planesError(input.planes.axis)
+        const found = await second(item, context)
+        const { connect } = await definition.load()
+        let next = await connect(
+          input,
+          values,
+          others.length ? { ...context, others: found } : context,
+        )
+        for (const other of others) {
+          const step = found.get(other.id)
+          if (step && typeof other.image !== 'string') next = withOther(next, context, other, step)
+        }
+        return next
+      } catch (error) {
+        throw failureAt(context, error)
+      }
+    }
+
+    for (const [index, item] of steps.entries()) {
+      const { block, values, name } = item
+      key += JSON.stringify([block, values, name])
+      const context: Context = {
+        step: index + 1,
+        block,
+        images: new Map(images),
+        ...(inside ? { inside } : {}),
+      }
+      const next = made.get(key) ?? connect(item, current, context)
       made.set(key, next)
       current = await next
       if (name) images.set(name, current)
     }
     return current
   }
-  return (request: Request) => follow(request, main, '')
+  return (request: Request) => follow(request, () => main, '')
 }
 
 const planesError = (axis: string, id?: string) =>

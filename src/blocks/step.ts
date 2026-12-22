@@ -239,9 +239,15 @@ function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) 
   }
 }
 
+/** What is known about the objects of a step no longer holds when its pixels change. */
+export function withoutObjects(step: Step) {
+  const { table: _table, objects: _objects, ...rest } = step
+  return rest
+}
+
 /** Keep a rectangle, given in pixels of this step. No samples are copied. */
 export function cut(context: Context, step: Step, key: string, area: Area): Step {
-  const { image, layout, table: _table, objects: _objects, ...rest } = step
+  const { image, layout, ...rest } = withoutObjects(step)
   const { x, y, width, height } = area
   if (x === 0 && y === 0 && width === image.width && height === image.height) return step
   const { tile: _tile, forward: _forward, scratch: _scratch, place, ...shape } = image
@@ -301,7 +307,7 @@ export function oneComponent(
   component: Component,
   range?: Range,
 ): Step {
-  const { ranges: _ranges, table: _table, objects: _objects, ...rest } = input
+  const { ranges: _ranges, ...rest } = withoutObjects(input)
   return { ...rest, image, components: [component], ...(range ? { ranges: [range] } : {}) }
 }
 
