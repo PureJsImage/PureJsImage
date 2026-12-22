@@ -57,6 +57,7 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] 8-bit grayscale plus alpha
 - [x] 8-bit RGBA
 - [x] Associated and unassociated alpha samples
+- [x] Show straight colors for gray and RGB TIFF with associated alpha in image chains, views and conversion. Read unsigned 8-bit and 16-bit or floating point 16-bit, 32-bit and 64-bit samples. A selected component keeps its stored values.
 - [x] 16-bit grayscale-alpha and RGBA
 - [x] Unsigned four-component CMYK / `Separated`, including `DotRange`
 - [x] Five-sample unsigned CMYK plus associated or unassociated alpha

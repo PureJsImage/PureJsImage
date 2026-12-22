@@ -65,6 +65,7 @@ is unsupported until implemented and independently validated.
 - [x] Decode 16-bit RGB555/RGB565 and valid bitfield layouts
 - [x] Decode 24-bit BGR and 32-bit BGRA entries
 - [x] Decode the one-bit AND mask with its independent four-byte row padding
+- [x] Read Pillow BMP icons with a 40-byte header, including 24-bit RGB with unpadded mask rows and 32-bit BGRA without a mask.
 - [x] Apply the AND mask to palette, 16-bit, and 24-bit entries
 - [x] Prefer explicit 32-bit alpha bitfields or nonzero BGRA alpha over a conflicting AND mask
 - [x] Handle legacy 32-bit icons whose alpha bytes are all zero using a pinned,

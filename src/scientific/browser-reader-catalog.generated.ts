@@ -338,7 +338,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": false,
-    "boundary": "Low-confidence codec adapter exposing canonical uint8 image datasets within the first-party JP2 decoder subset."
+    "boundary": "Low-confidence codec adapter for the first-party JP2 decoder subset. Gray with more than 8 bits or with a sign keeps its stored numbers as uint16, int8 or int16. Color with more than 8 bits becomes uint16 from 0 to 65535. Other pictures are uint8."
   },
   {
     "id": "purejsimage/tiff",
