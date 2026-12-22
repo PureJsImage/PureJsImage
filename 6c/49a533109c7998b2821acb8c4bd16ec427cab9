@@ -1,0 +1,35 @@
+tests/blocks-compare.test.ts
+  s_8f6efe482c93a6::t_f44ebcfe21711f 158,165
+src/blocks/report.ts
+  s_8f6efe482c93a6::t_f44ebcfe21711f 20,45-50
+src/blocks/definitions.ts
+  s_8f6efe482c93a6::t_220b445ca41763 250-251
+src/blocks/nested.ts
+  s_8f6efe482c93a6::t_62cd54fdfcecfe 67,77
+src/blocks/table.ts
+  s_8f6efe482c93a6::t_f65ab9b6edc45b 4,85-89
+src/codecs/png-chunks.ts
+  s_8f6efe482c93a6::t_b4c05d0ae53e08 53-55,61-63
+src/inspect/failure.ts
+  s_8f6efe482c93a6::t_ef4060910d4254 21-22
+tests/blocks-second-image.test.ts
+  s_8f6efe482c93a6::t_4d44562dfdadeb 650,675,684,687,692,697-698
+tests/png-chunks.test.ts
+  s_8f6efe482c93a6::t_96b9380ef9eca8 3,75-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6c49a533109c7998b2821acb8c4bd16ec427cab9",
+  "prompts": {},
+  "sessions": {
+    "s_8f6efe482c93a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e46-8043-7dd1-83ef-9e084c911d9e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
