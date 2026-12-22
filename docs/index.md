@@ -32,6 +32,7 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - statistics(component): Measure one component: sample counts, minimum, maximum, mean and population standard deviation of the samples that are present.
 - outline(on width color fill): Draw the edges of marked pixels or numbered objects on the source picture or on a named earlier image.
 - merge(red green blue cyan magenta yellow gray ranges): Draw images with one value per pixel in one color each and add them up, such as the channels of a microscope or the bands of a satellite.
+- overlay(with opacity color palette range): Draw another image over this one, partly transparent: marked pixels of a mask in one color, numbered objects in a color each, or measured values in a palette.
 - compare(with size): Find out how two images of the same place differ.
 - expect(rows marked): Fail when a result is not as expected, so that a saved program can check new files.
 - table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.

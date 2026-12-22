@@ -199,3 +199,40 @@ describe('merge', () => {
     await expect(pixels(ramp, [{ merge }])).rejects.toThrow(message)
   })
 })
+
+describe('overlay', () => {
+  // Percentiles 1 and 99 are 0 and 255, so each number is its own gray.
+  const picture = npy(4, Uint8Array.from([0, 100, 255, 40]))
+  const bright = { threshold: { above: 50 } }
+  const over = async (steps: readonly object[], options: object) =>
+    pixels(picture, [{ overlay: { with: { steps }, ...options } }])
+  const grays = (...values: readonly number[]) => values.flatMap((value) => [value, value, value])
+
+  it('draws marked pixels in a color, and leaves the others as they are', async () => {
+    const { data } = await over([bright], { color: '#c80064', opacity: 0.25 })
+    const [one, two] = [
+      [125, 75, 100],
+      [241, 191, 216],
+    ]
+    expect(Array.from(data, Number)).toEqual([0, 0, 0, ...one, ...two, 40, 40, 40])
+  })
+
+  it('draws values in a palette and leaves missing ones out', async () => {
+    const ratio = [{ calculate: { formula: 'image / (image - 100)' } }]
+    const range = { min: 0, max: 1 }
+    const made = await over(ratio, { palette: 'grayscale', range, opacity: 1 })
+    expect(Array.from(made.data, Number)).toEqual(grays(0, 100, 255, 0))
+    expect(made.report).toContain('the palette shows 0 to 1 and clips 66.7%')
+    const measured = await over(ratio, { palette: 'grayscale', opacity: 1 })
+    expect(measured.steps).toMatchObject([
+      { overlay: { range: { min: 40 / -60, max: 255 / 155 } } },
+    ])
+  })
+
+  it.each([
+    [[bright], { palette: 'magma' }, '"palette" and "range" are for measured values'],
+    [[], { color: '#ffffff' }, '"color" is for a mask, and "with" holds measured values'],
+  ])('refuses settings that do nothing', async (steps, options, message) => {
+    await expect(over(steps, options)).rejects.toThrow(message)
+  })
+})

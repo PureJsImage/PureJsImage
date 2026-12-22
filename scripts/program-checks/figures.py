@@ -11,6 +11,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 import numpy as np, PIL, scipy, skimage
+from skimage.color import label2rgb
 from PIL import Image
 from scipy.ndimage import map_coordinates
 from skimage.exposure import match_histograms, rescale_intensity
@@ -85,6 +86,12 @@ def merge_dates(a):
     return merge((a[:99, :131], (1, 0, 1), 7000, 12000), (b[12:, 10:], (0, 1, 0)))
 
 
+def overlay_mask(a):
+    # Saturation 1 and no color for the background keep the picture. This one is 16 bits, so round it to 8 bits first.
+    under = np.floor(a / 257 + .5)
+    return np.floor(label2rgb((a[..., 0] > 30000) * 1, under / 255, colors=[(1, 128 / 255, 0)], alpha=.25, bg_label=0, bg_color=None, saturation=1) * 255 + .5)
+
+
 # A name, the file, what is opened, the steps, the answer, how far one number may be off, and other files.
 
 CHECKS = {
@@ -112,6 +119,9 @@ CHECKS = {
     ],
     'merge': [
         ('dates', DATE, {}, [{'merge': {'magenta': 'source', 'green': {'open': {'file': 'before'}}, 'ranges': {'magenta': {'min': 7000, 'max': 12000}}}}], merge_dates, 1, {'before': 'before.tif'}),
+    ],
+    'overlay': [
+        ('mask', DEEP, {}, [{'overlay': {'with': {'steps': [{'threshold': {'above': 30000, 'component': 0}}]}, 'color': '#ff8000', 'opacity': 0.25}}], overlay_mask, 1),
     ],
 }
 

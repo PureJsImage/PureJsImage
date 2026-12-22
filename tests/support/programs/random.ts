@@ -415,6 +415,13 @@ const level = async (draft: Draft, values: Json) => {
   return pick(random, ['otsu', 'li', { deviations: whole(random, 0, 4) }])
 }
 
+/** What a second image holds is decided by its last step. */
+const lastBlock = (other: Json[string] | undefined) => {
+  const steps = isObject(other) && Array.isArray(other.steps) ? other.steps : []
+  const last = steps.at(-1)
+  return isObject(last) ? blockName(last) : ''
+}
+
 /** The first color of merge is the image before it, and the others start from the source. */
 const light = async ({ names, grid, file: { color } }: Draft, values: Json) =>
   Object.keys(values).length
@@ -442,7 +449,16 @@ const special: Readonly<
         ? values.above + Math.abs(await quantile(draft, values)) + 1
         : Number.MAX_VALUE,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
-  color: async ({ random }) => pick(random, ['#00ff00', '#FF8000', '#102030']),
+  color: async ({ random }, { with: other }) =>
+    other === undefined || lastBlock(other) === 'threshold'
+      ? pick(random, ['#00ff00', '#FF8000', '#102030'])
+      : undefined,
+  palette: async ({ random }, { with: other }) =>
+    lastBlock(other) === 'blur' ? pick(random, ['viridis', 'grayscale']) : undefined,
+  range: async (draft, { with: other }) =>
+    lastBlock(other) === 'blur' && draft.random() < 0.5
+      ? { [pick(draft.random, ['min', 'max'])]: await quantile(draft, {}) }
+      : undefined,
   area: async ({ random }) => ({
     min: whole(random, 0, 60),
     ...(random() < 0.3 ? { max: 900 } : {}),
@@ -490,6 +506,12 @@ const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined
   match: ({ random, names }) => pick(random, ['source', ...names]),
   compare: () => 'source',
   matchColor: () => 'source',
+  overlay({ random, grid, file: { color } }) {
+    const one = color ? {} : { component: 0 }
+    const mask = { threshold: { above: 'otsu', ...one } }
+    const steps = pick(random, [[mask], [mask, { objects: {} }], [{ blur: { sigma: 2, ...one } }]])
+    return { steps: [...grid, ...steps] }
+  },
   calculate({ random, grid, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }

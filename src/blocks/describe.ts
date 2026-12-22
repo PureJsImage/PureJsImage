@@ -21,6 +21,7 @@ import { text as merge } from './merge/block.ts'
 import { text as morphology } from './morphology/block.ts'
 import { text as objects } from './objects/block.ts'
 import { text as outline } from './outline/block.ts'
+import { text as overlay } from './overlay/block.ts'
 import { text as project } from './project/block.ts'
 import { text as region } from './region/block.ts'
 import { text as resize } from './resize/block.ts'
@@ -56,6 +57,7 @@ const texts = {
   statistics,
   outline,
   merge,
+  overlay,
   compare,
   expect,
 } satisfies { readonly [Name in keyof typeof builtIn]: BlockText<(typeof builtIn)[Name]> }

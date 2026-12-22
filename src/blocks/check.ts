@@ -32,6 +32,7 @@ import { blockMeantBy } from './names.ts'
 import { objects } from './objects/block.ts'
 import { checkOther, isObject, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
+import { overlay } from './overlay/block.ts'
 import { project } from './project/block.ts'
 import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
@@ -69,6 +70,7 @@ export const builtIn = {
   statistics,
   outline,
   merge,
+  overlay,
   compare,
   expect,
 } as const satisfies Record<string, BlockDefinition>
