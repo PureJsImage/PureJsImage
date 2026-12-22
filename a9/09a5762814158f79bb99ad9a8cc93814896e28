@@ -1,0 +1,223 @@
+browser-tests/blocks.pw.ts
+  s_2e5ebeda0985de::t_3ae09eb1f8420d 2-3,5,8-10,19,22-27,32-33,39-71,149,157
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_d30f5dbae1f0fc 240-241,679-683
+docs/block-reference.md
+  s_2e5ebeda0985de::t_4fcde2e59c1af5 37
+docs/blocks.md
+  s_2e5ebeda0985de::t_2aa469dca15dd9 191,208-212,216,227-228,234
+scripts/render-geo-capabilities.ts
+  s_2e5ebeda0985de::t_ed4dd84f7cee56 231-239,242
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_310b6421c1b57f 5
+src/analysis/measurements/source.ts
+  s_2e5ebeda0985de::t_f70d1d610372df 202-203
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_e39da82ac43d11 90,96-106
+src/blocks/blur/block.ts
+  s_2e5ebeda0985de::t_ae5dded1f5520a 1,20-25
+src/blocks/calculate/block.ts
+  s_2e5ebeda0985de::t_0e3462aba8506d 1,5-6,15-23
+src/blocks/compare/block.ts
+  s_2e5ebeda0985de::t_1da28c32b1fec4 1,5,20-28
+src/blocks/component/block.ts
+  s_2e5ebeda0985de::t_66ad40c89069f5 1,16-21
+src/blocks/custom/block.ts
+  s_2e5ebeda0985de::t_0ed69af6e6b9aa 1,25,38-39
+src/blocks/describe.ts
+  s_2e5ebeda0985de::t_85c2cc7d359b75 3-9,11-59,101-105,116,119,123,126-127,135,142-144,148,158-165,167
+src/blocks/expect/block.ts
+  s_2e5ebeda0985de::t_e5474f8450e772 1,5-6,19-27
+src/blocks/facts.ts
+  s_2e5ebeda0985de::t_4a11852741aab2 20-23,28,36-40,43-44,53-55,58-59
+src/blocks/fillHoles/block.ts
+  s_2e5ebeda0985de::t_fd90dc92236626 1,17-25
+src/blocks/flip/block.ts
+  s_2e5ebeda0985de::t_0576536e5e8413 1,16-24
+src/blocks/gray/block.ts
+  s_2e5ebeda0985de::t_c4a7e33760665e 1,11-16
+src/blocks/keep/block.ts
+  s_2e5ebeda0985de::t_7d42e5c52b08b1 1,5-6,8,21-31
+src/blocks/mask/block.ts
+  s_2e5ebeda0985de::t_9b674170d5a58c 1,16-23
+src/blocks/match/block.ts
+  s_2e5ebeda0985de::t_d9e22afad5b39e 1,5,13-18
+src/blocks/matchColor/block.ts
+  s_2e5ebeda0985de::t_9f75abf31f768d 1,19-26
+src/blocks/median/block.ts
+  s_2e5ebeda0985de::t_e655d4243a86bc 1,20-28
+src/blocks/morphology/block.ts
+  s_2e5ebeda0985de::t_3ce60b97fc8584 1,32-42
+src/blocks/native-source.ts
+  s_2e5ebeda0985de::t_0250b46fefc249 1-351
+src/blocks/objects/block.ts
+  s_2e5ebeda0985de::t_02efa5a7db081d 1,10,26-35
+src/blocks/outline/block.ts
+  s_2e5ebeda0985de::t_055fbb7bb1b1a8 1,15,29-40
+src/blocks/photo-source.ts
+  s_2e5ebeda0985de::t_fcbad18f4e9e04 1-253
+src/blocks/photo.ts
+  s_2e5ebeda0985de::t_6670c45f021990 3,6,10
+src/blocks/project/block.ts
+  s_2e5ebeda0985de::t_f4f8f90d012842 1,6,16-21
+src/blocks/region/block.ts
+  s_2e5ebeda0985de::t_92dc3b1d05ccc7 1,5-8,16-26
+src/blocks/report.ts
+  s_2e5ebeda0985de::t_ef78bede895e27 101-104
+src/blocks/resize/block.ts
+  s_2e5ebeda0985de::t_29ae6546294549 1,5-6,12,22-33
+src/blocks/results/file.ts
+  s_2e5ebeda0985de::t_ac7c9f18a4d756 27,233
+src/blocks/results/once.ts
+  s_2e5ebeda0985de::t_58eb33138bafd4 5-45,52-53,56,60-95,97,99-100
+src/blocks/results/samples.ts
+  s_2e5ebeda0985de::t_7acb8b2f1c06e2 16,195
+src/blocks/rotate/block.ts
+  s_2e5ebeda0985de::t_aa28bbe88325aa 1,17-22
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_6bdccffb737e8e 129-130,179-186,192-198,205-213,240,298-303,347-353,355
+src/blocks/shared/align.ts
+  s_2e5ebeda0985de::t_585eef9586b7f8 38-45,48-49,61-72
+src/blocks/shared/findings.ts
+  s_2e5ebeda0985de::t_754d4be41809fe 34,37,74-80,82,85,98,104,112,114
+src/blocks/sharpen/block.ts
+  s_2e5ebeda0985de::t_3378c2db5c667a 1,24-32
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_2c09d5a979de70 2,6-8,37,104,108,111,123-128,154,196-204,213-215,217-218,222
+src/blocks/split/block.ts
+  s_2e5ebeda0985de::t_5a5b76d7f9dc9d 1,23-31
+src/blocks/statistics/block.ts
+  s_2e5ebeda0985de::t_392bb5e044b3df 1,14-19
+src/blocks/subtractBackground/block.ts
+  s_2e5ebeda0985de::t_6fdbcdf833176d 1,41-52
+src/blocks/threshold/block.ts
+  s_2e5ebeda0985de::t_96fe3662f49ad7 1,21-22,36-44
+src/convert/choice.ts
+  s_2e5ebeda0985de::t_6d5846b5ff39a2 3-4
+src/convert/data.ts
+  s_2e5ebeda0985de::t_cee9e5043ae0eb 15
+src/errors.ts
+  s_2e5ebeda0985de::t_d04cb038a201ce 49-52
+src/inspect/checkpoint.ts
+  s_2e5ebeda0985de::t_f1ef789d60f4f7 8
+src/inspect/collection.ts
+  s_2e5ebeda0985de::t_48a8cda8ff4087 7-8
+src/inspect/describe-dataset.ts
+  s_2e5ebeda0985de::t_593ebf43a5ddca 1-213
+src/inspect/describe.ts
+  s_2e5ebeda0985de::t_9799e27d77151e 2-4,10
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_4abd0a0b6a2493 14-17,21,149,186-187,189,192,416,450,469
+src/inspect/geo-extensions.generated.ts
+  s_2e5ebeda0985de::t_904860cbfb67d6 1-4
+src/inspect/geometry.ts
+  s_2e5ebeda0985de::t_e65d452f64b9c1 1,22-35
+src/inspect/inspect.ts
+  s_2e5ebeda0985de::t_c2ba6dc2d70eb2 3-4,11,57,66,79,82
+src/inspect/native.ts
+  s_2e5ebeda0985de::t_3beb7753e8d763 4-5
+src/inspect/preview.ts
+  s_2e5ebeda0985de::t_b1bc7e7ff9809c 18-19
+src/inspect/selection.ts
+  s_2e5ebeda0985de::t_66d7876f2fbc29 14,16-19
+src/inspect/source.ts
+  s_2e5ebeda0985de::t_03a0d823c8fdfd 10-11
+src/scientific/browser-reader-index.ts
+  s_2e5ebeda0985de::t_126d9d398ea0e2 4
+src/scientific/dataset.ts
+  s_2e5ebeda0985de::t_632cd5fccad7f1 389,1272
+src/scientific/evidence-document.ts
+  s_2e5ebeda0985de::t_71be4509be46a0 1-249
+src/scientific/formats/bcf-map.ts
+  s_2e5ebeda0985de::t_5894ae08830fd7 12
+src/scientific/formats/hdf5-raster.ts
+  s_2e5ebeda0985de::t_d94b5518f4ebdb 17
+src/scientific/formats/minc2.ts
+  s_2e5ebeda0985de::t_f56b66996172f1 3,15,19
+src/scientific/formats/netcdf4-cf.ts
+  s_2e5ebeda0985de::t_df72ff89004fde 16
+src/scientific/formats/spe-sif.ts
+  s_2e5ebeda0985de::t_e0732794a4afca 14
+src/scientific/formats/zarr-raster.ts
+  s_2e5ebeda0985de::t_3e4e3a26d9c98d 17
+src/scientific/forward-rows.ts
+  s_2e5ebeda0985de::t_94162e9cb26f45 50-51,65,71-72
+src/scientific/index.ts
+  s_2e5ebeda0985de::t_b52060bb5f3ad8 1-27,32,38-39,49,53,55-57,64-74,81-82,101-140,144,151-154,156-158,164,174-178,183,185,205,213
+src/scientific/names.ts
+  s_2e5ebeda0985de::t_001825dd60b64b 1-87
+src/scientific/reader.ts
+  s_2e5ebeda0985de::t_0b916f85c3bc17 3-4,16,23-39,753,782-784,793
+src/scientific/readers/digital-micrograph.ts
+  s_2e5ebeda0985de::t_7717a7e01fb66a 39
+src/scientific/readers/digital-surf.ts
+  s_2e5ebeda0985de::t_442850019dcf61 26
+src/scientific/readers/imzml.ts
+  s_2e5ebeda0985de::t_b2fbed7be26bbb 21
+src/scientific/readers/interchange-shared.ts
+  s_2e5ebeda0985de::t_1c4c8dd2ad2426 25
+src/scientific/readers/mat5.ts
+  s_2e5ebeda0985de::t_276b5d5ef699c3 11
+src/scientific/readers/nanonis-3ds.ts
+  s_2e5ebeda0985de::t_e71c07ad53a5a8 15
+src/scientific/readers/ptu.ts
+  s_2e5ebeda0985de::t_a39a8a323f152f 17
+src/scientific/readers/sdt.ts
+  s_2e5ebeda0985de::t_ac22cbe8ed332f 15
+src/scientific/readers/shared.ts
+  s_2e5ebeda0985de::t_c31475ba6b9d5d 14,25
+src/scientific/readers/tia-ser.ts
+  s_2e5ebeda0985de::t_2508e6f28a1f7b 40
+src/scientific/readers/velox-emd.ts
+  s_2e5ebeda0985de::t_0c20d21dec03d4 36
+src/scientific/readers/wdf.ts
+  s_2e5ebeda0985de::t_c76b50d61f0112 15
+src/scientific/region-spectrum.ts
+  s_2e5ebeda0985de::t_a5d7287399f3de 14
+src/scientific/series.ts
+  s_2e5ebeda0985de::t_026dd8d2584fd2 1-270
+src/scientific/tiff-rows.ts
+  s_2e5ebeda0985de::t_888f18389f2e31 25,29-31
+src/source-identity-values.ts
+  s_2e5ebeda0985de::t_bdfb1af81dfe41 1-122
+src/source-identity.ts
+  s_2e5ebeda0985de::t_b3b80a9614ead0 4-5,15,17-22
+src/view/answers.ts
+  s_2e5ebeda0985de::t_80811333c22570 65-76,78-80
+src/view/levels.ts
+  s_2e5ebeda0985de::t_9673030c148a04 3
+tests/blocks-chain.test.ts
+  s_2e5ebeda0985de::t_403fe0b769d9a9 256-258
+tests/blocks-expect.test.ts
+  s_2e5ebeda0985de::t_0f209a4e7059c3 1,4,82-124
+tests/blocks-report.test.ts
+  s_2e5ebeda0985de::t_30c134c04f20ee 1-91
+tests/blocks-second-image.test.ts
+  s_2e5ebeda0985de::t_6c4130a88a5af3 3,246-248,252,254-284
+tests/geo-architecture.test.ts
+  s_2e5ebeda0985de::t_95b2adf2a8717f 32,44,94
+tests/ome-outputs.test.ts
+  s_2e5ebeda0985de::t_2c76c0fd0d7d42 191-202
+tests/plane-reads.test.ts
+  s_2e5ebeda0985de::t_c28a6d25ff23c8 145,149,177-189
+tests/plane-storage.test.ts
+  s_2e5ebeda0985de::t_d25057f7836e51 7,116-124
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_04d1b14a9ab4a0 178-179,591-594,596,638-640
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a909a5762814158f79bb99ad9a8cc93814896e28",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
