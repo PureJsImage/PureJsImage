@@ -25,7 +25,7 @@ describe('GeoTIFF RPCCoefficientTag', () => {
   })
   for (const little of [true, false]) {
     const order = little ? 'little' : 'big'
-    it(`retains the ${order}-endian doubles and fetches only the two intersecting strips`, async () => {
+    it(`retains the ${order}-endian doubles and fetches only the two rows of the window`, async () => {
       const bytes = rpcTiff(little)
       const reads: [number, number][] = []
       const doc = await geoTiffReader.open({
@@ -62,10 +62,8 @@ describe('GeoTIFF RPCCoefficientTag', () => {
         })
         expect(reads).toHaveLength(0)
         expect([...(await readRpcWindow(ds, 253, 511, 3, 2))]).toEqual([29, 30, 31, 32, 33, 34])
-        expect(reads).toEqual([
-          [2 * stripBytes, stripBytes],
-          [3 * stripBytes, stripBytes],
-        ])
+        // The last row of one raw strip and the first row of the next lie next to each other.
+        expect(reads).toEqual([[3 * stripBytes - 256, 512]])
         expect([...(await readRpcWindow(ds, 253, 1022, 3, 2))]).toEqual([56, 57, 58, 59, 60, 61])
       } finally {
         await doc.close?.()

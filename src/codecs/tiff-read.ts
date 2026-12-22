@@ -949,10 +949,11 @@ const paletteFor = async (
     throw invalidInput(`TIFF color map must contain ${colors * 3} entries`)
   }
   const palette = new Uint8Array(colors * 3)
+  // The high byte gives 8-bit colors back when they were stored as v * 257 or as v * 256.
   for (let index = 0; index < colors; index += 1) {
-    palette[index * 3] = Math.floor(((values[index] ?? 0) * 255) / 65_535)
-    palette[index * 3 + 1] = Math.floor(((values[colors + index] ?? 0) * 255) / 65_535)
-    palette[index * 3 + 2] = Math.floor(((values[colors * 2 + index] ?? 0) * 255) / 65_535)
+    palette[index * 3] = (values[index] ?? 0) >> 8
+    palette[index * 3 + 1] = (values[colors + index] ?? 0) >> 8
+    palette[index * 3 + 2] = (values[colors * 2 + index] ?? 0) >> 8
   }
   return palette
 }
