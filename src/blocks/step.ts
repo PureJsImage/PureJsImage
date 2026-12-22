@@ -45,6 +45,13 @@ export interface Layout {
   readonly axes: readonly [ScientificAxisDescriptor, ScientificAxisDescriptor]
 }
 
+export interface MapPlace {
+  readonly epsg?: number
+  readonly wkt?: string
+  /** False when the grid is turned or bent, so that `Place` cannot state it. */
+  readonly straight: boolean
+}
+
 /** An automatic choice. A saved program gets the number in its place. */
 export interface Automatic {
   readonly step: number
@@ -63,10 +70,14 @@ export interface Step {
   readonly table?: EngineValue<Table>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
-  /** `source` at the size of this step. Set by a step that changes the size. */
-  readonly source?: Step
+  /** Earlier images at the size of this step. Set by a step that changes the size. */
+  readonly earlier?: ReadonlyMap<string, Step>
   /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
   readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
+  /** The place on a map that the file states. */
+  readonly map?: MapPlace
+  /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */
+  readonly southFirst?: true
   readonly automatic: readonly Automatic[]
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
@@ -287,6 +298,25 @@ export const isExact = ({ layout }: Step) => layout.scaleX === 1 && layout.scale
 
 // A scale such as 1003 / 700 is rounded. A border on a pixel must not take in the next one.
 const near = 1e-6
+
+/** The part of `other` that lies under `step`, when both have pixels of one size. */
+export function under(context: Context, { image, layout }: Step, other: Step): Step | undefined {
+  const { width, height } = image
+  // After a resize, both can start between two pixels of the source.
+  const x = Math.round(layout.x - other.layout.x)
+  const y = Math.round(layout.y - other.layout.y)
+  if (
+    layout.scaleX !== other.layout.scaleX ||
+    layout.scaleY !== other.layout.scaleY ||
+    x < 0 ||
+    y < 0 ||
+    x + width > other.image.width ||
+    y + height > other.image.height
+  )
+    return
+  const key = `${other.image.key}/under ${x} ${y} ${width} ${height}`
+  return cut(context, other, key, { x, y, width, height })
+}
 
 /** A rectangle of a step as whole full-resolution pixels of the source. */
 export function sourceArea({ x: left, y: top, scaleX, scaleY }: Layout, area: Area): Area {

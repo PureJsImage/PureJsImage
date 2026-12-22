@@ -8,8 +8,10 @@ import { InspectionError, withInput } from '../inspect/inspect.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
 import type { ProgramStep } from './check.ts'
 import { stepFailure } from './definitions.ts'
-import type { FileOptions, FileResult, Input, PixelsResult } from './engine.ts'
+import type { Input, PixelsResult } from './engine.ts'
 import { connect as region } from './region/kernel.ts'
+import type { FileRequest, WrittenFile } from './results/file.ts'
+import type { LookOptions, Picture } from './results/picture.ts'
 import { type Decoded, openSource, type Source, type SourceOptions } from './source.ts'
 import { type Context, isExact, type Step } from './step.ts'
 import type { Table } from './table.ts'
@@ -17,7 +19,9 @@ import type { Table } from './table.ts'
 export type Want =
   | { readonly kind: 'table' }
   | { readonly kind: 'pixels' }
-  | ({ readonly kind: 'file' } & FileOptions)
+  | ({ readonly kind: 'file' } & FileRequest)
+  /** Painted, but not encoded yet. */
+  | ({ readonly kind: 'picture' } & LookOptions)
 
 /** One result of one program. */
 export interface Wanted {
@@ -27,7 +31,7 @@ export interface Wanted {
 }
 
 export interface Answer {
-  readonly value: Table | PixelsResult | FileResult
+  readonly value: Table | PixelsResult | WrittenFile | Picture
   /** The steps with every automatic choice replaced by the number that was used. */
   readonly steps: readonly OperationJsonObject[]
   /** False when a smaller level was read, or when `resize` made the image smaller. */
@@ -90,7 +94,7 @@ async function connect(steps: readonly ProgramStep[], made: Map<string, Promise<
         })
     made.set(key, next)
     current = await next
-    if (current.source) images.set('source', current.source)
+    for (const [earlier, step] of current.earlier ?? []) images.set(earlier, step)
     if (name) images.set(name, current)
   }
   return current
@@ -111,6 +115,8 @@ async function resultOf(
     const { kind: _kind, ...options } = want
     return (await import('./results/file.ts')).fileOf(context, step, options, platform)
   }
+  if (want.kind === 'picture')
+    return (await import('./results/picture.ts')).pictureOf(context, step, want)
   if (step.table) return step.table
   throw invalidInput('table() needs a step that measures. Add objects or statistics.')
 }

@@ -20,6 +20,7 @@ import {
   type ScientificSpatialReference,
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
+import { storesSouthFirst } from '../scientific/north-up.ts'
 import { nativeView } from '../scientific/numeric-tile.ts'
 import { sampleNoData } from '../scientific/scalar-no-data.ts'
 import { Budget, photoPlane, photoRanges, sampleType, usesCodec } from './grid.ts'
@@ -32,6 +33,7 @@ import {
   type Component,
   type Context,
   type Layout,
+  type MapPlace,
   ownImage,
   type Range,
   type SmallerPhoto,
@@ -166,6 +168,20 @@ function meant(full: number, level: number) {
 
 type Axes = Layout['axes']
 
+/** The coordinate system of a file that lies on a map. */
+function mapOf(reference: ScientificSpatialReference | undefined): MapPlace | undefined {
+  if (!reference) return
+  const { crs, pixelToModel: map, metadata } = reference
+  const { authority, code, kind, name } = crs
+  if (kind === 'unknown' && !authority && !name && !map) return
+  const wkt = metadata?.wkt
+  return {
+    ...(authority?.toUpperCase() === 'EPSG' && Number(code) > 0 ? { epsg: Number(code) } : {}),
+    ...(typeof wkt === 'string' ? { wkt } : {}),
+    straight: map !== undefined && map[1] === 0 && map[3] === 0,
+  }
+}
+
 function placeOf(
   reference: ScientificSpatialReference | undefined,
   [across, down]: Axes,
@@ -229,8 +245,10 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
   const factorX = meant(fullWidth, width)
   const factorY = meant(fullHeight, height)
   // A map transform describes the plane of its own two axes only.
-  const map = xyAxes(descriptor)
-  const mapped = displayAxes.every((id) => map?.includes(id)) ? reference : undefined
+  const usual = xyAxes(descriptor)
+  const mapped = displayAxes.every((id) => usual?.includes(id)) ? reference : undefined
+  const map = mapOf(mapped)
+  const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
   const stored = await storage?.plane({ displayAxes, fixedIndices, resolutionLevel })
   // A reader that does not say how the file is stored may decode a large part for every tile.
   const { maxWorkingBytes } = session.inspection.limits
@@ -260,7 +278,7 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
   const white = type === 'uint8' ? 255 : 65535
   const bytesOfColor = type === 'uint8' || type === 'uint16'
   const start = storage && { tiles: storage.counts.tiles, starts: storage.counts.starts }
-  const step = sourceStep(
+  const source = sourceStep(
     {
       key: reading,
       width,
@@ -288,6 +306,11 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
     },
     kind,
   )
+  const step: Step = {
+    ...source,
+    ...(map ? { map } : {}),
+    ...(southFirst ? { southFirst } : {}),
+  }
   return {
     step: () => step,
     turned: false,
@@ -377,9 +400,13 @@ async function photoSource(
     const { channels, bytesPerSample } = pixelStorage(format)
     const type = bytesPerSample === 1 ? 'uint8' : 'uint16'
     const input = { codec, source, limits: codecLimits, options, geometry, platform }
-    const rows = new RowReader(width * channels * bytesPerSample, () =>
-      smallerRows(input, area, resize, format),
-    )
+    // The next step of rows that nobody has asked for yet.
+    let next = 0
+    const rows = new RowReader(width * channels * bytesPerSample, () => {
+      next = 0
+      counter.starts++
+      return smallerRows(input, area, resize, format)
+    })
     active.push(rows)
     return {
       type,
@@ -392,9 +419,13 @@ async function photoSource(
         (): Range => [0, bytesPerSample === 1 ? 255 : 65535],
       ),
       compute: (area, _inputs, _values, signal) =>
-        alone(async () =>
-          nativeTile(area, channels, type, await rows.read(area.y, area.height, signal)),
-        ),
+        alone(async () => {
+          const data = await rows.read(area.y, area.height, signal)
+          const done = Math.ceil((area.y + area.height) / photoRows)
+          counter.tiles += done - next
+          next = done
+          return nativeTile(area, channels, type, data)
+        }),
     }
   }
 

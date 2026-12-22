@@ -28,6 +28,7 @@ import {
   type Range,
   type Step,
   stepKey,
+  under,
   wholeArea,
 } from '../step.ts'
 import { averageColors, averageValues, cellEdges, middles, pickMiddles } from './average.ts'
@@ -273,11 +274,20 @@ function borderColor(color: string, [black, white]: Range, components: readonly 
   return components.map((_, i) => black + ((parts[i] ?? 255) / 255) * (white - black))
 }
 
-export async function connect(
-  input: Step,
-  values: OperationJsonObject,
-  context: Context,
-): Promise<Step> {
+/** Make an image smaller. Earlier images shrink with it, so that `outline` can still draw on them. */
+export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
+  const made = shrink(input, values, context)
+  if (made === input) return input
+  const earlier = new Map<string, Step>()
+  for (const [name, image] of context.images) {
+    const part = image === input ? undefined : under(context, input, image)
+    if (image === input) earlier.set(name, made)
+    else if (part) earlier.set(name, shrink(part, values, context))
+  }
+  return { ...made, earlier }
+}
+
+function shrink(input: Step, values: OperationJsonObject, context: Context): Step {
   const { width, height, background = '#ffffff' } = values
   const fit =
     values.fit === 'cover' || values.fit === 'contain' || values.fit === 'fill'
@@ -322,22 +332,10 @@ export async function connect(
     stepY: place.stepY * down.step,
   }
   const { smaller, table: _table, objects: _objects, ranges, ...rest } = input
-  const source = context.images.get('source')
-  // The picture that outline draws on shrinks with the image, when both show the same place.
-  const same =
-    source &&
-    source !== input &&
-    source.image.width === image.width &&
-    source.image.height === image.height &&
-    source.layout.x === layout.x &&
-    source.layout.y === layout.y &&
-    source.layout.scaleX === layout.scaleX
-  const below = same ? await connect(source, values, { ...context, images: new Map() }) : undefined
   const result = {
     ...rest,
     layout: newLayout,
     notes: [...input.notes, ...digitsNote(image, context)],
-    ...(below ? { source: below } : {}),
   }
 
   const photo = smaller?.({ ...size, resize: size.resize }, wholeArea(image))
