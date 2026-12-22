@@ -57,7 +57,7 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
       ? [
           change(
             'POSITION_DROPPED',
-            'The pixels of this file do not lie along the axes of its map. The output has no position.',
+            'The pixels of this file are not an even grid along the axes of its map. The output has no position.',
           ),
         ]
       : []),

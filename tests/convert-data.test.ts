@@ -215,6 +215,19 @@ describe('convert for measured values', () => {
     expect(same(sink.toUint8Array(), mask.bytes)).toBe(true)
   })
 
+  it('asks only when a file holds more than one image', async () => {
+    const containers = 'tests/fixtures/scientific-containers'
+    // A table of 3 x 4 numbers without names for its axes.
+    const { recipe } = await convert(`${containers}/climate.nc`, { format: 'npy' })
+    expect(recipe).toMatchObject({ axes: ['axis1', 'axis0'] })
+    // The coordinates of the axes are lines of values next to the only image.
+    const asked = convert(`${containers}/coordinates.nc`, { format: 'npy' })
+    await expect(asked).rejects.toMatchObject({
+      code: 'CHOOSE_PLANE',
+      suggested: { dataset: 1, axes: ['axis2', 'axis1'], at: { axis0: 1 } },
+    })
+  })
+
   it('stays below a limit, with fewer pixels when no quality fits', async () => {
     const { bytes, width, changes } = await convert(cog, { format: 'png', maxBytes: 600 })
     expect(bytes.length).toBeLessThanOrEqual(600)

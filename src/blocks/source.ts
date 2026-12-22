@@ -255,6 +255,33 @@ function mapPlace(reference: ScientificSpatialReference | undefined): Place | un
   }
 }
 
+/**
+ * Axes that count to the east and to the north lie on a map, also when the file names no coordinate
+ * system. The grid is missing when the coordinates are not evenly spaced.
+ */
+function compass([across, down]: Axes):
+  | { readonly map: MapPlace; readonly place?: Place }
+  | undefined {
+  if (across.direction !== 'east' || down.direction !== 'north') return
+  const { coordinates: x, unit = '' } = across
+  const { coordinates: y, unit: other = '' } = down
+  const degrees = [unit, other].every((name) => /^deg/iu.test(name))
+  if (x.type !== 'linear' || y.type !== 'linear' || (unit !== other && !degrees))
+    return { map: { straight: false } }
+  return {
+    map: { straight: true },
+    place: {
+      space: degrees ? 'geographic' : `projected in ${unit || 'an unknown unit'}`,
+      x: x.origin - x.step / 2,
+      y: y.origin - y.step / 2,
+      stepX: x.step,
+      stepY: y.step,
+    },
+  }
+}
+
+const placeOfAxes = (axes: Axes) => compass(axes)?.place ?? axisPlace(axes)
+
 /** The grid that both axes measure in one unit. */
 function axisPlace([across, down]: Axes): Place | undefined {
   const { coordinates: x, unit } = across
@@ -333,11 +360,12 @@ async function nativeSource(
   // A map transform describes the plane of its own two axes only.
   const usual = xyAxes(descriptor)
   const mapped = displayAxes.every((id) => usual?.includes(id))
-  const map = mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined
+  const map =
+    (mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined) ?? compass(axes)?.map
   const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
   const placeAt = (level: number) =>
     (mapped ? mapPlace(referenceAt(level) ?? descriptor.spatialReference) : undefined) ??
-    axisPlace([axis(horizontal, level), axis(vertical, level)])
+    placeOfAxes([axis(horizontal, level), axis(vertical, level)])
   const full = placeAt(0) ?? pixelPlace(file, fullWidth, fullHeight)
   const place = levelPlace(full, placeAt(resolutionLevel), factorX, factorY)
   const white = type === 'uint8' ? 255 : 65535

@@ -192,8 +192,10 @@ function question(
   image: Listed,
   plane: Plane,
 ): ConstructorParameters<typeof ChoiceError> | undefined {
-  const { descriptor, planes } = image
-  if (!recipe.axes && !xyAxes(descriptor) && planes.length > 1)
+  const { descriptor, planes, axes } = image
+  // With two axes, every pair shows the same image. The rows of the file run across.
+  const flat = axes.filter(({ axis }) => axis.length > 1).length < 3
+  if (!recipe.axes && !xyAxes(descriptor) && planes.length > 1 && !flat)
     return [
       'CHOOSE_PLANE',
       `Several pairs of axes can be shown. Set "axes" to the ones that run across and down, such as ${JSON.stringify(plane.axes)}.`,
@@ -278,8 +280,9 @@ export async function chooseImage(
         : `"dataset" is ${recipe.dataset}. This file has ${total} images. Use ${indices(total)}.`,
     )
   // A slide has a scan next to pictures of its label and of the whole glass.
-  const dataset = recipe.dataset ?? mainDatasetIndex(document.datasets)
-  const images: Listed[] = []
+  let dataset = recipe.dataset ?? mainDatasetIndex(document.datasets)
+  let pictures = total
+  let images: Listed[] = []
   if (dataset !== undefined) images.push(await load(session, dataset, !!recipe.axes, options))
   else
     for (let index = 0; index < Math.min(total, maximumListed); index++) {
@@ -298,6 +301,17 @@ export async function chooseImage(
     return entry !== undefined && 'role' in entry && (entry.role ?? 'main') !== 'main'
   }
   const alone = images.every(({ index }) => beside(index))
+  if (dataset === undefined && images.length === total) {
+    // Lines of values, such as the coordinates of a map, often lie next to the only image.
+    const flat = images.filter(
+      ({ index, planes: [best] }) => !beside(index) && best && Math.min(...best.size) > 1,
+    )
+    if (flat.length === 1) {
+      dataset = flat[0]?.index
+      images = flat
+      pictures = 1
+    }
+  }
   for (const item of images) {
     // Nobody wants the label or the thumbnail of a file that also has a picture.
     if (dataset === undefined && !alone && beside(item.index)) continue
@@ -348,7 +362,7 @@ export async function chooseImage(
   const { components } = image.descriptor
   if (finished.component !== undefined && finished.component >= components.length)
     throw invalidInput(`"component" is ${finished.component}. Use ${indices(components.length)}.`)
-  const changes = droppedParts(total, finished, image, plane)
+  const changes = droppedParts(pictures, finished, image, plane)
   if (asked) {
     const { dataset, axes, at = {}, channel, component } = finished
     const used = Object.entries({ dataset, ...at, channel, component }).flatMap(([key, value]) =>
