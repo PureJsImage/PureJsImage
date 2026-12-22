@@ -26,6 +26,8 @@ export interface Converted {
   readonly changes?: readonly string[]
   /** The values shown as black and white. Left out when the converter does not say. */
   readonly range?: readonly [black: number, white: number]
+  /** The one channel that was asked for. Left out when the converter kept them all. */
+  readonly component?: number
 }
 
 /** What the matrix needs from `convert`, or from a writer on its own. */
@@ -117,7 +119,7 @@ export async function checkConversion(converter: Converter, item: ConversionCase
   return [
     ...problems,
     ...(output === 'npy' || output === 'tiff' || output === 'cog'
-      ? sameValues(source, output === 'npy' ? readNpy(converted.bytes) : readTiff(converted.bytes))
+      ? sameValues(source, converted, output === 'npy' ? readNpy : readTiff)
       : await samePicture(source, converted, output)),
   ]
 }
@@ -142,12 +144,19 @@ const wrongSize = ({ image }: Source, width: number, height: number) =>
     : [`the size is ${width} x ${height}, expected ${image.width} x ${image.height}`]
 
 /** A file that keeps values has equal samples, equal markers and the same type. */
-function sameValues(source: Source, got: Values) {
+function sameValues(
+  source: Source,
+  { bytes, component }: Converted,
+  read: (bytes: Uint8Array) => Values,
+) {
+  const got = read(bytes)
   const { image, item } = source
   const problems = wrongSize(source, got.width, got.height)
   if (problems.length) return problems
-  if (got.channels !== image.channels)
-    return [`${got.channels} channels, expected ${image.channels}`]
+  const channels =
+    component === undefined ? Array.from({ length: image.channels }, (_, c) => c) : [component]
+  if (got.channels !== channels.length)
+    return [`${got.channels} channels, expected ${channels.length}`]
   // No reader of ours gives half floats, so a wider type is right.
   const type = item.type === 'float16' ? 'float32' : item.type
   if (got.type !== type) problems.push(`the type is ${got.type}, expected ${type}`)
@@ -156,7 +165,7 @@ function sameValues(source: Source, got: Values) {
   let at = 0
   for (let y = 0; y < image.height; y++)
     for (let x = 0; x < image.width; x++)
-      for (let c = 0; c < image.channels; c++) {
+      for (const c of channels) {
         const [a = Number.NaN, b] = [got.data[at++], image.sample(x, y, c)]
         const want = type === 'float32' ? Math.fround(b) : b
         if (a === want || (Number.isNaN(a) && Number.isNaN(want))) continue
@@ -204,7 +213,7 @@ function fittedRange(values: readonly number[], levels: readonly number[]) {
 
 async function samePicture(
   source: Source,
-  { bytes, range }: Converted,
+  { bytes, range, component = 0 }: Converted,
   output: keyof typeof allowed,
 ): Promise<string[]> {
   const { image, photo, item } = source
@@ -216,7 +225,7 @@ async function samePicture(
   const hole = item.extra === 'missing' ? holeOf(image) : () => false
   const around = output === 'png' ? 0 : 16
   const hasAlpha = photo && (item.channels === 2 || item.channels === 4)
-  const channels = photo && item.channels > 2 ? [0, 1, 2] : [0]
+  const channels = photo && item.channels > 2 ? [0, 1, 2] : [component]
   const full = item.type === 'uint16' ? 65535 : 255
   /** Levels from 0 to 255 for a photo, and source values for measurements. */
   let wanted: number[] = []
@@ -236,7 +245,7 @@ async function samePicture(
         const value = image.sample(x, y, c)
         const shown = photo ? (value / full) * 255 : value
         wanted.push(hasAlpha && output === 'jpeg' ? shown * alpha + 255 * (1 - alpha) : shown)
-        got.push(level(c))
+        got.push(level(channels.length === 1 ? 0 : c))
       }
       if (
         channels.length === 1 &&

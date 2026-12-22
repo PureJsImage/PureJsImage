@@ -69,7 +69,10 @@ export async function planeOf(
   const width = image?.displayWidth ?? plane?.width
   const height = image?.displayHeight ?? plane?.height
   if (!width || !height) return
-  const others = (plane?.axes ?? []).filter((axis) => !['x', 'y'].includes(axis.id))
+  const axes = plane?.axes ?? []
+  const named = axes.filter(({ id }) => id === 'x' || id === 'y')
+  // Without the usual names, the last two axes are the picture.
+  const others = named.length === 2 ? axes.filter((a) => !named.includes(a)) : axes.slice(0, -2)
   const at = Object.fromEntries(others.map((axis) => [axis.id, whole(random, 0, axis.length - 1)]))
   const open = {
     ...(reader ? { reader: reader.id } : {}),

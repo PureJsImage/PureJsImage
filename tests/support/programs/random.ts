@@ -169,9 +169,12 @@ const rules = {
       const row = result.rows[Math.floor(test.part[0] * result.rows.length)]
       if (!row || !last || !('area' in row)) return ''
       const { x = 0, y = 0, width = 0, height = 0 } = row
+      // Alone in its box, it has another number.
+      const { label: _, ...measured } = row
       const box = [...steps.slice(0, -1), { region: { x, y, width, height } }, last]
       const { result: inside } = await one({ open, steps: box, want: 'table' })
-      const found = inside.kind === 'table' && inside.rows.some((o) => !rowDifference([o], [row]))
+      const found =
+        inside.kind === 'table' && inside.rows.some((o) => !rowDifference([o], [measured]))
       return found ? '' : `The object ${JSON.stringify(row)} is not found inside its own box`
     }
     const covered = coveredArea(test)
