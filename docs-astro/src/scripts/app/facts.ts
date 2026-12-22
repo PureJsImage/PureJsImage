@@ -81,7 +81,10 @@ function factsOf(opened: Opened, dataset: InspectedDataset | undefined) {
     ['Channels', dataset?.channels ? count(dataset.channels) : undefined],
     ['Transparency', image ? (image.hasAlpha ? 'yes' : 'no') : undefined],
     ['Frames', dataset?.frames && dataset.frames > 1 ? count(dataset.frames) : undefined],
-    ['Unit', dataset?.components?.map(({ unit }) => unit).find(Boolean)],
+    [
+      'Unit',
+      dataset?.components?.map(({ unit, conversion }) => conversion?.unit ?? unit).find(Boolean),
+    ],
     ['Covers', dataset && fieldSize(dataset)],
     [
       'Axes',
@@ -244,7 +247,7 @@ export function renderFacts(panel: HTMLElement, state: FactsState, events: Facts
           { class: 'hint' },
           points.length
             ? 'Click the picture to move the nearest point. The values come from the file, not from the colors.'
-            : 'Reads the stored value under a place in the picture.',
+            : 'Reads a value from the file at the chosen coordinates.',
         ),
       ),
     )

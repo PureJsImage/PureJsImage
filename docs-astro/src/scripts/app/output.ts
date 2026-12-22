@@ -69,8 +69,12 @@ const formats = [
   ['tiff', 'TIFF, keeps values'],
   ['cog', 'COG, keeps values'],
   ['npy', 'NPY, keeps values'],
+  ['ome-tiff', 'OME-TIFF'],
+  ['ome-zarr', 'OME-Zarr (ZIP)'],
 ] as const
 const pictures = ['webp', 'jpeg', 'png', 'avif', 'gif']
+export const keepsValues = (format: Json | undefined) =>
+  formats.some(([id]) => id === format && !pictures.includes(id))
 const withQuality = ['webp', 'jpeg', 'avif']
 const defaults: Readonly<Record<string, number>> = { webp: 80, jpeg: 80, avif: 72 }
 
@@ -326,10 +330,15 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
     form.replaceChildren(...parts.filter((part) => part instanceof HTMLElement))
   }
 
-  function renderOutcome(state: OutputState) {
-    const { converted, problem, suggested, busy, before, shown, name, outputs } = state
+  function clear() {
     if (link) URL.revokeObjectURL(link)
     link = undefined
+    told.replaceChildren()
+  }
+
+  function renderOutcome(state: OutputState) {
+    const { converted, problem, suggested, busy, before, shown, name, outputs } = state
+    clear()
     const parts: (HTMLElement | false | undefined)[] = []
     const losses: HTMLElement[] = []
     if (problem)
@@ -366,7 +375,7 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
           h(
             'span',
             { id: 'output-size' },
-            `${blob.type.replace('image/', '').toUpperCase()}, ${size(width, height)}`,
+            `${keepsValues(converted.recipe.format) ? String(converted.recipe.format).toUpperCase() : blob.type.replace('image/', '').toUpperCase()}, ${size(width, height)}`,
           ),
           share !== undefined &&
             h(
@@ -379,7 +388,8 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
           'div',
           { class: 'row' },
           save,
-          h('label', { class: 'check' }, box, 'Show it in the picture'),
+          !keepsValues(converted.recipe.format) &&
+            h('label', { class: 'check' }, box, 'Show it in the picture'),
         ),
       )
       losses.push(
@@ -404,6 +414,7 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
   }
 
   return {
+    clear,
     render(state: OutputState) {
       const { recipe, source, steps, values } = state
       // Only rebuild the form when it needs other controls. A hand may be on one of them.

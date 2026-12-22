@@ -147,7 +147,13 @@ export const languages: Readonly<Record<Language, string>> = {
   command: 'Command',
 }
 
-const endings: Readonly<Record<string, string>> = { jpeg: 'jpg', tiff: 'tif', cog: 'tif' }
+const endings: Readonly<Record<string, string>> = {
+  jpeg: 'jpg',
+  tiff: 'tif',
+  cog: 'tif',
+  'ome-tiff': 'ome.tif',
+  'ome-zarr': 'zarr.zip',
+}
 export const endingOf = (format: unknown) =>
   typeof format === 'string' ? (endings[format] ?? format) : 'png'
 
@@ -159,10 +165,11 @@ function recipeOf({ open, steps }: Program, recipe: Values) {
 /** The variable that holds another file. */
 const variableOf = (id: string, i: number) => (isWord(id) && id !== 'file' ? id : `other${i + 1}`)
 
+const inputName = (id: string) => (id.includes('.') ? id : `${id}.tif`)
+
 /** One entry of `inputs`. */
 function inputOf(id: string, i: number, node: boolean) {
-  if (node)
-    return `${isWord(id) ? id : literal(id)}: ${literal(id.includes('.') ? id : `${id}.tif`)}`
+  if (node) return `${isWord(id) ? id : literal(id)}: ${literal(inputName(id))}`
   const variable = variableOf(id, i)
   return id === variable ? id : `${literal(id)}: ${variable}`
 }
@@ -339,7 +346,7 @@ function flags(recipe: Values) {
 }
 
 export function commandText(program: Program, wants: Wants): string {
-  const { recipe, table, name } = wants
+  const { recipe, table, name, inputs = [] } = wants
   const { outputs } = program
   const file = quotedFile(name)
   if (!program.steps.length && !outputs) {
@@ -348,19 +355,25 @@ export function commandText(program: Program, wants: Wants): string {
     const parts = [output, ...flags(accept ? { ...rest, accept } : rest)]
     return `npx purejsimage convert ${file} ${parts.join(' ')}`
   }
+  // A size belongs to convert(), not to a program output.
+  if (!outputs && recipe && ('width' in recipe || 'height' in recipe || 'maxPixels' in recipe))
+    return `node --input-type=module <<'JS'\n${nodeText(program, wants)}\nJS`
+  const picture = recipe ?? { format: 'webp' }
   const picked = outputs ?? {
     ...(table ? { table: { format: 'csv' } } : {}),
-    picture: { format: 'webp' },
+    picture,
   }
   const out = Object.entries(picked).map(([id, item]) => {
     const ending = endingOf(formatOf(item))
     return `--out ${quoted(`${id}=${id}.${ending}`)}`
   })
+  const files = inputs.map((id) => `--input ${quoted(`${id}=${inputName(id)}`)}`)
+  const saved = !outputs && recipe ? { ...program, outputs: picked } : program
   return [
     "cat > program.json <<'JSON'",
-    jsonText(toJson(program)),
+    jsonText(toJson(saved)),
     'JSON',
-    `npx purejsimage run program.json ${file} ${out.join(' ')}`,
+    `npx purejsimage run program.json ${file} ${[...files, ...out].join(' ')}`,
   ].join('\n')
 }
 
@@ -384,7 +397,7 @@ export interface Pixel {
 /** How to read the facts of a file, and the values at some points. */
 export function factsText(
   language: Exclude<Language, 'json'>,
-  { open }: Program,
+  { open: { stored, ...open } }: Program,
   { name, companions = [] }: Wants,
   points: readonly Pixel[],
 ): string {
@@ -416,7 +429,9 @@ export function factsText(
       const id = 'ab'[i] ?? `p${i}`
       return [
         `const ${id} = await readPoint(${input}${options([...plane, ...more, `x: ${x}`, `y: ${y}`])})`,
-        `${show}(${id}.value, ${id}.unit)`,
+        stored
+          ? `${show}(${id}.valid ? ${id}.value : 'no data')`
+          : `${show}(${id}.valid ? ${id}.described ?? ${id}.value : 'no data', ${id}.conversion?.unit ?? ${id}.unit)`,
       ]
     }),
   ]

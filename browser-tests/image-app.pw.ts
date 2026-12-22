@@ -416,3 +416,167 @@ test('the resize page has the app and keeps its text', async ({ page }) => {
   await page.mouse.wheel(0, 40)
   expect(await page.locator('#zoom-text').textContent()).toBe(before)
 })
+
+const packed = 'tests/fixtures/values/packed.nc'
+
+test('a point shows kelvin or the stored count, and the code follows it', async ({ page }) => {
+  await page.goto('/tools/image-inspector/')
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await page.locator('#pick-files').setInputFiles(packed)
+  await settled(page)
+  await page.getByRole('button', { name: 'Read a value' }).click()
+  for (const [axis, value] of [
+    ['x', '7'],
+    ['y', '9'],
+  ] as const) {
+    const box = page.locator(`#point-0-${axis}`)
+    await box.fill(value)
+    await box.press('Tab')
+  }
+  await expect(page.locator('#reading-0')).toHaveText('289.045 K')
+  await expect(page.locator('#legend')).toBeVisible()
+  await expect(page.locator('#legend')).toContainText('K')
+  await page.locator('#tab-code').click()
+  await page.locator('#language').selectOption('node')
+  await expect(page.locator('#code')).toContainText('a.described')
+  await page.locator('#open-stored').focus()
+  await page.locator('#open-stored').selectOption('stored')
+  await settled(page)
+  await expect(page.locator('#reading-0')).toHaveText('-191')
+  await expect(page.locator('#legend')).not.toContainText('K')
+  await expect(page.locator('#code')).toContainText('a.value')
+  await page.locator('#language').selectOption('command')
+  await expect(page.locator('#code')).toContainText('--point 7,9')
+  await expect(page.locator('#code')).not.toContainText('--stored')
+})
+
+test('dataset names stay in the list after a change', async ({ page }) => {
+  await page.goto('/tools/image-inspector/')
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await page
+    .locator('#pick-files')
+    .setInputFiles('tests/fixtures/scientific-containers/camera.flir.jpg')
+  await settled(page)
+  const dataset = page.locator('#open-dataset')
+  await expect(dataset).toContainText('thermal')
+  await dataset.selectOption('1')
+  await settled(page)
+  await expect(dataset).toContainText('thermal')
+  await expect(dataset.locator('option:checked')).toContainText('preview')
+  await expect(page.locator('#file-facts')).toContainText('8 × 6')
+})
+
+test('OME files use the selected values and a name the command understands', async ({ page }) => {
+  await page.goto('/convert/')
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await page.locator('#pick-files').setInputFiles(packed)
+  await settled(page)
+  const formats = page.locator('#output-format')
+  await expect(formats).toContainText('OME-Zarr')
+  for (const [format, ending, signature] of [
+    ['ome-tiff', 'ome.tif', [73, 73]],
+    ['ome-zarr', 'zarr.zip', [80, 75]],
+  ] as const) {
+    await formats.selectOption(format)
+    await expect(page.locator('#download')).toHaveAttribute('download', `packed-new.${ending}`)
+    const saved = page.waitForEvent('download')
+    await page.locator('#download').click()
+    const data = await readFile(await (await saved).path())
+    expect([...data.subarray(0, 2)]).toEqual(signature)
+    await page.locator('#tab-code').click()
+    await page.locator('#language').selectOption('command')
+    await expect(page.locator('#code')).toContainText(`result.${ending}`)
+    await page.locator('#tab-output').click()
+  }
+})
+
+test('the projection in the docs runs on the named channel of the Leica stack', async ({
+  page,
+}) => {
+  await page.goto('/docs/blocks/')
+  await page.locator('#project a.open').click()
+  await page.locator('#linked button').first().click()
+  await settled(page)
+  expect((await report(page)).error).toBeUndefined()
+  await expect(page.locator('#quality')).toHaveText('Exact')
+})
+
+test('changing the value scale on the Code tab replaces the download', async ({ page }) => {
+  await page.goto('/convert/')
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await page.locator('#pick-files').setInputFiles(packed)
+  await settled(page)
+  await page.locator('#output-format').selectOption('ome-tiff')
+  const download = page.locator('#download')
+  await expect(download).toHaveAttribute('download', 'packed-new.ome.tif')
+  const data = async () => {
+    const saved = page.waitForEvent('download')
+    await download.click()
+    return (await readFile(await (await saved).path())).toString('latin1')
+  }
+  expect(await data()).toContain('Type="float"')
+  await page.locator('#tab-code').click()
+  await page.locator('#open-stored').selectOption('stored')
+  await settled(page)
+  await page.locator('#tab-output').click()
+  await expect(download).toHaveAttribute('download', 'packed-new.ome.tif')
+  expect(await data()).toContain('Type="int16"')
+})
+
+test('the controls for rotate, sharpen and matchColor edit the program on a grid', async ({
+  page,
+}) => {
+  await page.goto('/tools/image-inspector/')
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await page.locator('#pick-files').setInputFiles(packed)
+  await settled(page)
+  const add = async (name: string) => {
+    await page.locator('#add-step').press('Enter')
+    await page.keyboard.type(name)
+    await page.keyboard.press('Enter')
+    await settled(page)
+  }
+  await add('rotate')
+  await page.locator('#step-1-degrees').fill('180')
+  await page.locator('#step-1-degrees').press('Tab')
+  await add('sharpen')
+  await page.locator('#step-2-amount').fill('0.7')
+  await page.locator('#step-2-amount').press('Tab')
+  await add('matchColor')
+  await page.locator('#step-3-with').selectOption({ label: 'The opened image' })
+  await settled(page)
+  const result = await report(page)
+  expect(result.error).toBeUndefined()
+  expect(result.program.steps).toEqual([
+    { rotate: { degrees: 180 } },
+    { sharpen: { sigma: 1.5, amount: 0.7 } },
+    { matchColor: { with: 'source' } },
+  ])
+  await page.locator('#tab-output').click()
+  await page.locator('#output-format').selectOption('ome-zarr')
+  await expect(page.locator('#download')).toHaveAttribute('download', 'packed-new.zarr.zip')
+  await page.locator('#tab-code').click()
+  await page.locator('#language').selectOption('node')
+  await expect(page.locator('#code')).toContainText('.matchColor(')
+  await page.locator('#language').selectOption('command')
+  await expect(page.locator('#code')).toContainText('--out picture=picture.zarr.zip')
+})
+
+test('the image choices name the measurement and its flags', async ({ page }) => {
+  await page.goto('/tools/image-inspector/')
+  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await page.locator('#pick-files').setInputFiles('tests/fixtures/datasets/product.nc')
+  await settled(page)
+  const list = page.locator('#open-dataset')
+  await expect(list.locator('option')).toHaveCount(2)
+  await expect(list.locator('option:checked')).toContainText('temperature')
+  await expect(list.locator('option:checked')).toContainText('K')
+  await expect(page.locator('#quality')).toHaveText('Exact')
+  await list.selectOption('0')
+  await settled(page)
+  await expect(list.locator('option:checked')).toContainText('flags')
+  await expect(page.locator('#quality')).toHaveText('Exact')
+  expect((await report(page)).program).toMatchObject({
+    open: { dataset: 0, axes: ['axis1', 'axis0'] },
+  })
+})
