@@ -1,0 +1,57 @@
+scripts/program-checks/combine.py
+  s_2e5ebeda0985de::t_e97579a9ac0f68 16,19,29,58-65,99-105,171,176-189,192
+src/blocks/calculate/kernel.ts
+  s_2e5ebeda0985de::t_03dcc3b0c441a8 16
+src/blocks/compare/block.ts
+  s_2e5ebeda0985de::t_63164611838cb6 1-22
+src/blocks/compare/changes.ts
+  s_2e5ebeda0985de::t_b7278dc89f0b87 1-248
+src/blocks/compare/difference.ts
+  s_2e5ebeda0985de::t_194881e8e5da2d 1-211
+src/blocks/compare/kernel.ts
+  s_2e5ebeda0985de::t_6b95ce3766173c 1-191
+src/blocks/compare/objects.ts
+  s_2e5ebeda0985de::t_4618de1f295aab 1-70
+src/blocks/compare/picture.ts
+  s_2e5ebeda0985de::t_13be96066e72ea 1-278
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_ccad8e32fdc62b 301-306
+src/engine/engine.ts
+  s_2e5ebeda0985de::t_bb62a367aaa504 75
+tests/blocks-compare.test.ts
+  s_2e5ebeda0985de::t_984c50dfe58614 1-115
+tests/fixtures/program-checks/page.check.json
+  s_2e5ebeda0985de::t_0adc673470441d 1-64
+tests/fixtures/program-checks/planes.check.json
+  s_2e5ebeda0985de::t_d188a2e92691dd 154-173
+tests/image-engine.test.ts
+  s_2e5ebeda0985de::t_47165701f773a0 142-144
+src/blocks/check.ts
+  s_0f095265f164d3::t_558d32a0b8fdf8 11,39
+tests/support/programs/random.ts
+  s_0f095265f164d3::t_20162b9a9ef704 405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b04a61e827f3f350c8c2927bb21880bb99139a35",
+  "prompts": {},
+  "sessions": {
+    "s_0f095265f164d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a33fb236b3e0d293e",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
