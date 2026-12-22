@@ -36,6 +36,49 @@ export interface Reading {
   readonly missing: Markers
 }
 
+/** Keep the first present sample in its original type across all tiles of a pass. */
+export class Reference {
+  value: number | bigint | undefined
+
+  find({ data, stride, channels, width, height }: Tile, { channel, missing }: Reading) {
+    if (this.value !== undefined) return this.value
+    for (let y = 0; y < height; y++)
+      for (let x = 0, i = y * stride + channel; x < width; x++, i += channels) {
+        const v = data[i]
+        if (v !== undefined && Number.isFinite(Number(v)) && !isMissing(v, missing)) {
+          this.value = v
+          return v
+        }
+      }
+    return 0
+  }
+
+  /** Restore the small part lost when converting a large integer to float64. */
+  restore(delta: number) {
+    return absolute(this.value ?? 0, delta)
+  }
+}
+
+/** Subtract before converting a pair of integers to float64. */
+export function difference(value: number | bigint, base: number | bigint) {
+  return typeof value === 'bigint' && typeof base === 'bigint'
+    ? Number(value - base)
+    : Number(value) - Number(base)
+}
+
+export function absolute(origin: number | bigint, delta: number) {
+  const base = Number(origin)
+  return typeof origin === 'bigint' ? base + (Number(origin - BigInt(base)) + delta) : base + delta
+}
+
+/** Divide only once if the original integer sum is still exact. */
+export function meanOf(origin: number | bigint, sum: number, count: number) {
+  const base = Number(origin) * count
+  if (Number.isSafeInteger(base) && Number.isSafeInteger(sum) && Number.isSafeInteger(base + sum))
+    return (base + sum) / count
+  return absolute(origin, sum / count)
+}
+
 /**
  * Read `area` and the neighbours that `tile` holds. Outside the image, the nearest edge sample
  * repeats. Infinite samples count as missing.
@@ -47,12 +90,14 @@ export function readWindow(
   reachX: number,
   reachY: number,
   buffer: (length: number) => Float64Array,
+  origin: number | bigint = 0,
 ): Window {
   const stride = width + 2 * reachX
   const rows = height + 2 * reachY
   const samples = buffer(stride * rows)
   const { data, channels } = tile
   const exact = data instanceof BigInt64Array || data instanceof BigUint64Array
+  const shift = Number(origin)
   const plain = !missing.length && !exact && !isFloat(data)
   const left = tile.x - x + reachX
   const right = left + tile.width
@@ -62,12 +107,22 @@ export function readWindow(
     const to = row * stride
     let from = line * tile.stride + channel
     if (plain)
-      for (let i = to + left; i < to + right; i++, from += channels) samples[i] = Number(data[from])
+      for (let i = to + left; i < to + right; i++, from += channels)
+        samples[i] = Number(data[from]) - shift
+    else if (typeof origin === 'bigint' && exact)
+      for (let i = to + left; i < to + right; i++, from += channels) {
+        const sample = data[from] ?? 0n
+        if (!isMissing(sample, missing)) samples[i] = Number(sample - origin)
+        else {
+          samples[i] = Number.NaN
+          holes = true
+        }
+      }
     else
       for (let i = to + left; i < to + right; i++, from += channels) {
         const sample = data[from] ?? 0
         const value = Number(sample)
-        if (value - value === 0 && !isMissing(sample, missing)) samples[i] = value
+        if (value - value === 0 && !isMissing(sample, missing)) samples[i] = value - shift
         else {
           samples[i] = Number.NaN
           holes = true

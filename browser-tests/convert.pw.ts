@@ -51,6 +51,9 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
         small: { format: 'png', width: 20 },
         square: { format: 'jpeg', width: 40, height: 40, fit: 'cover' },
       })
+      const accept = ['webp', 'jpeg', 'png'] as const
+      const png = await api.convert(small.bytes, { accept })
+      const jpeg = await api.convert(square.bytes, { accept })
       const plan = await api.explainConvert(file, { format: 'webp', width: 50 })
       const bitmap = await createImageBitmap(new Blob([Uint8Array.from(one.bytes)]))
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
@@ -69,6 +72,11 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
         wrong = String(error)
       }
       return {
+        replay: [
+          png.program?.outputs?.picture?.format,
+          'program' in jpeg,
+          jpeg.report.includes('Use "recipe"'),
+        ],
         size: [bitmap.width, bitmap.height],
         colors: [color(10), color(70)],
         within: one.bytes.length <= 2000,
@@ -82,6 +90,7 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
     { path: '/convert/index.js', data: Array.from(photo) },
   )
   expect(result).toMatchObject({
+    replay: ['png', false, true],
     size: [50, 80],
     colors: ['red', 'blue'],
     within: true,

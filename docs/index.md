@@ -23,7 +23,7 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - match(with): Resample the image onto the pixels of another image in the same coordinate system.
 - project(method axis): Combine all positions along one axis, such as z or time, into one image: the maximum, the minimum or the mean of each pixel.
 - mask(with): Keep the pixels that a mask or numbered objects mark.
-- threshold(above below component): Mark pixels strictly above or strictly below a value, or between two values when both are set. 'otsu' and 'li' find the value that separates two groups in the whole image. { deviations: n } is n noise deviations above the median, or below it for "below".
+- threshold(above below component): Mark pixels strictly above or below a value, or between two when both are set. 'otsu', 'li' and 'triangle' find the value from the whole image. { deviations: n } is n noise deviations above the median, or below it for "below".
 - morphology(operation radius): Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps.
 - fillHoles(maxArea): Mark the background that is closed in by marked pixels.
 - split(depth): Separate round objects that touch, and number the parts.
@@ -56,7 +56,7 @@ From `purejsimage/inspect`. See [inspect.md](inspect.md).
 
 From `purejsimage`. See [convert.md](convert.md).
 
-- convert(file, recipe): New size, format or byte limit. Recipe: format accept width height fit maxPixels region dataset axes at channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
+- convert(file, recipe): New size, format or byte limit. Recipe: version format accept width height fit maxPixels region dataset axes at kind stored channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
 - convertMany(file, recipes): Several files from one decode.
 - explainConvert(file, recipe): Size, losses and memory without decoding.
 

@@ -10,7 +10,7 @@ import { photoGeometry } from '../inspect/geometry.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import type { Background, CropOptions } from '../pipeline.ts'
-import type { Change, PictureFormat } from '../programs/types.ts'
+import type { Change, PictureFormat, Program } from '../programs/types.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageInput, type ImageSource, readExactly } from '../source.ts'
 import type { ImageVariant } from '../variants.ts'
@@ -28,7 +28,7 @@ import {
   type Written,
   writeWithinLimit,
 } from './encode.ts'
-import { type Held, heldMetadata, mayHoldPosition } from './metadata.ts'
+import { type Held, heldMetadata, safeToKeep } from './metadata.ts'
 import { byteLimit, type ConvertRecipe, toProgram } from './recipe.ts'
 import {
   alphaChanges,
@@ -305,7 +305,7 @@ function facts(plan: Plan, written: Written, held: Held): ConvertFacts {
     kind: 'color',
     unchanged: false,
     recipe,
-    program: toProgram(recipe, plan.file),
+    ...(plan.animated ? {} : { program: toProgram(recipe, plan.file) }),
     exact: !size.resize,
     changes,
     report: [
@@ -319,8 +319,13 @@ function facts(plan: Plan, written: Written, held: Held): ConvertFacts {
   }
 }
 
+interface FittingFile {
+  readonly bytes: Uint8Array
+  readonly program?: Program
+}
+
 /** The bytes of a file that already is what the receiver takes. */
-async function fittingFile(plan: Plan): Promise<Uint8Array | undefined> {
+async function fittingFile(plan: Plan): Promise<FittingFile | undefined> {
   const { file, recipe, size, limit, frames, geometry, signal } = plan
   const { codec, source, metadata } = file
   const { colorSpace, bitDepth = 8 } = metadata
@@ -340,10 +345,19 @@ async function fittingFile(plan: Plan): Promise<Uint8Array | undefined> {
   // The result must not share memory with the input. `slice` of a Node.js Buffer does.
   const bytes = Uint8Array.from(await readExactly(source, 0, source.size, signal))
   const limits = imageLimits(file.limits, codec.format)
-  return (await mayHoldPosition(codec, bytes, limits)) ? undefined : bytes
+  const kept = await safeToKeep(codec, bytes, limits)
+  if (!kept) return
+  // Re-encoding may need more bytes. The original budget applies only to the recipe.
+  if (codec.format === 'png') return { bytes, program: toProgram({ format: 'png' }, file) }
+  if (kept.losslessWebp)
+    return { bytes, program: toProgram({ format: 'webp', lossless: true }, file) }
+  return { bytes }
 }
 
-function unchangedFacts({ file, recipe, size }: Plan, length: number): ConvertFacts {
+function unchangedFacts(
+  { file, recipe, size }: Plan,
+  { bytes: { length }, program }: FittingFile,
+): ConvertFacts {
   const { codec } = file
   const { choose, ...kept } = recipe
   const { width, height } = size
@@ -355,12 +369,15 @@ function unchangedFacts({ file, recipe, size }: Plan, length: number): ConvertFa
     kind: 'color',
     unchanged: true,
     recipe: { version: 1, ...kept },
-    program: toProgram({ ...recipe, ...size.recipe }, file),
+    ...(program ? { program } : {}),
     exact: true,
     changes: [],
     report: [
       `${formatName(codec.format)}, ${dimensions(size)} pixels, ${count(length)} bytes.`,
       'The file already fits, so it came back unchanged. Its pixels were not decoded.',
+      ...(program
+        ? []
+        : ['Use "recipe" to repeat this result. A program would encode the file again.']),
     ].join('\n'),
   }
 }
@@ -368,9 +385,7 @@ function unchangedFacts({ file, recipe, size }: Plan, length: number): ConvertFa
 /** A program works on one picture, unlike the recipe. */
 const programNote = ({ animated, frames }: Plan) =>
   animated
-    ? [
-        `"program" gives only the first of the ${count(frames)} frames. Use "recipe" to make this animation again.`,
-      ]
+    ? [`Use "recipe" to repeat all ${count(frames)} frames. A program makes one picture.`]
     : []
 
 const held = ({ file, frame, signal }: Plan) =>
@@ -390,10 +405,10 @@ export async function convertPhoto(
   const plan = await planPhoto(file, recipe, job)
   const same = await fittingFile(plan)
   if (same) {
-    const result = unchangedFacts(plan, same.length)
-    if (!job.sink) return { ...result, bytes: same }
+    const result = unchangedFacts(plan, same)
+    if (!job.sink) return { ...result, bytes: same.bytes }
     const copy = new TrialSink(Infinity)
-    await copy.write(same)
+    await copy.write(same.bytes)
     await deliver(copy, job.sink, job.signal)
     return result
   }
@@ -491,7 +506,7 @@ export async function explainPhoto(
   const outputPixelBytes = size.width * size.height * (plan.hasAlpha ? 4 : 3)
   const memory = { decoderBytes: null, outputPixelBytes, wholePicture: false }
   if (same) {
-    const { size: _size, ...result } = unchangedFacts(plan, same.length)
+    const { size: _size, ...result } = unchangedFacts(plan, same)
     return { ...result, reads, memory }
   }
   const fixed = recipe.format !== undefined || recipe.accept?.length === 1
@@ -506,7 +521,7 @@ export async function explainPhoto(
     kind: 'color' as const,
     unchanged: false,
     recipe: finished,
-    program: toProgram(finished, plan.file),
+    ...(animated ? {} : { program: toProgram(finished, plan.file) }),
     exact: !size.resize,
     changes,
     report: [

@@ -186,7 +186,12 @@ export function selectionOf(
       const { level: _old, ...rest } = open
       change(select.value === '0' ? rest : { ...rest, level: Number(select.value) }, false)
     })
-    add('open-level', 'Resolution', select, 'Counts and areas are exact only at level 0.')
+    add(
+      'open-level',
+      'Resolution',
+      select,
+      'Regions, filter sizes and areas use full-resolution pixels. Counts and areas are estimates above level 0.',
+    )
   }
   if (!box.childElementCount)
     box.append(h('p', { class: 'hint' }, 'This file holds one image. Add a step to work on it.'))

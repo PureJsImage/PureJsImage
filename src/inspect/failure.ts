@@ -18,6 +18,8 @@ function limitMessage(error: ImageError, state: Discovery) {
     return 'Opening PTU indexes every record. Review maxMetadataBytes and maxMetadataReads in "limits", or choose a smaller input.'
   if (error.message.startsWith('Measurement metadata')) {
     const key = error.message.includes('read count') ? 'maxMetadataReads' : 'maxMetadataBytes'
+    if (state.recognized?.registeredFormat === 'png')
+      return `Reading the PNG header exceeds ${key} (${state.limits[key]}). Raise ${key} in limits.`
     return `Reading the header exceeds ${key} (${state.limits[key]}). Specify a reader or raise ${key} in limits.`
   }
   return 'The reader reached its size or work limit. Try a smaller source or choose a reader explicitly.'

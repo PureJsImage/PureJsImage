@@ -32,7 +32,7 @@ export const morphology = {
 
 export const text = {
   purpose:
-    "Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps. Pixels outside the image and missing samples count neither as marked nor as background, so an object at the edge is not worn away there. A missing sample is never marked.",
+    "Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps. The disc skips missing and outside pixels. A mask read with kind 'mask' can have gaps. A threshold fills them with 0.",
   parameters: {
     operation:
       "'dilate' grows, 'erode' shrinks, 'open' shrinks and then grows, 'close' grows and then shrinks.",

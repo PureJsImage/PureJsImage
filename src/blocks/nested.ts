@@ -63,9 +63,8 @@ export function nestedProgram(
   const taken = (name: string, { resolve }: FileInput) =>
     inputs.has(name) && inputs.get(name)?.resolve !== resolve
   // In the inner program, `source` is the file of the inner chain.
-  const own = id === 'with' || id === 'measure' ? 'input2' : id
   const names = new Map(Array.from(inner.inputs ?? [], ([name, file]) => [name, add(name, file)]))
-  if (mentionsSource(inner.steps)) names.set('source', add(own, inner.file))
+  if (mentionsSource(inner.steps)) names.set('source', add(id, inner.file))
   const steps = renamed(inner.steps, names)
   // An inner program takes over what it does not name, so it cannot take a field back.
   const same =
@@ -75,6 +74,6 @@ export function nestedProgram(
       (axis) => isObject(inner.open.at) && Object.hasOwn(inner.open.at, axis),
     )
   const changed = Object.entries(inner.open).filter(([key, item]) => !equal(outer.open[key], item))
-  const open = same ? Object.fromEntries(changed) : { ...inner.open, file: add(own, inner.file) }
+  const open = same ? Object.fromEntries(changed) : { ...inner.open, file: add(id, inner.file) }
   return { value: { ...(Object.keys(open).length ? { open } : {}), steps }, inputs }
 }

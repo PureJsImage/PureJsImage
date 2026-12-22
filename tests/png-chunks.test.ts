@@ -1,5 +1,6 @@
 import { crc32, deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { openImage } from '../src/blocks/node.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import type { ImageSource } from '../src/source.ts'
@@ -71,6 +72,26 @@ const decode = async (source: ImageSource): Promise<Buffer> => {
 }
 
 describe('PNG files with many chunks', () => {
+  it('names the PNG header read limit', async () => {
+    const data = deflateSync(Uint8Array.of(0, 1, 2, 3))
+    const ancillary = chunk('tEXt', Buffer.from('key\0value'))
+    const header = Buffer.concat([
+      start(1, 1),
+      Buffer.alloc(11000 * ancillary.length, ancillary),
+      chunk('IDAT', data),
+      chunk('IEND'),
+    ])
+    await expect(openImage(header).pixels()).rejects.toThrow(/PNG.*maxMetadataReads/u)
+  })
+
+  it('gives the fixed chunk count instead of a memory limit', async () => {
+    const data = deflateSync(Uint8Array.of(0, 1, 2, 3))
+    const many = Buffer.concat([start(1, 1), ...split(data, 16000), chunk('IEND')])
+    await expect(openImage(many).pixels()).rejects.toThrow(
+      /^(?!.*maxWorkingBytes).*PNG.*10,000.*256/u,
+    )
+  })
+
   it('decodes 10,992 IDAT chunks', async () => {
     const { pixels, data } = noise(1024, 916)
     const input = Buffer.concat([start(1024, 916), ...split(data, 10_992), chunk('IEND')])

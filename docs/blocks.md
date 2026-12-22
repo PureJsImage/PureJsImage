@@ -1,8 +1,7 @@
 # Find, measure and draw objects in any image
 
-`openImage` opens every file that [`inspect`](inspect.md) opens. Steps such as `blur`, `threshold`
-and `objects` follow. The result is a table, a file, the pixels or a picture of every step. The
-chain saves as JSON. It needs a version after 0.28.0.
+`openImage` opens the files [`inspect`](inspect.md) reads. Chain steps to get a table, pixels or
+a file. Save the chain as JSON. These calls need a version after 0.28.0.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -30,10 +29,8 @@ wrong threshold is easy to see. In a browser, pass a `File`, `Blob`, `Uint8Array
 
 ## Read the file once
 
-Ask for results together, as above, and the file is read once for all of them. One `await` after
-another reads the file again each time. The report says so when that takes over a second.
-
-A chain never changes, so `image` above can start several chains.
+Ask for results together to share reads. Separate awaits read the file again.
+A chain never changes, so you can reuse `image`.
 
 An unknown option, block or parameter throws at once. A missing file or a wrong selection is reported
 by the first result. To find that out earlier, write `await openImage(file)`. It opens the file and
@@ -45,9 +42,9 @@ that still runs for the image.
 ## Choose what to open
 
 `openImage` takes the same fields as `preview`: `reader`, `dataset`, `axes`, `at`, `channel`,
-`frame`, `level` and `region`. All steps work on the plane chosen here. With an explicit `level`,
-the `region` in `openImage` counts pixels of that level, as it does in `preview`. The `region` step
-always counts full-resolution pixels.
+`frame`, `level` and `region`. In `openImage` and the `region` step, use full-resolution pixels
+at every level. At half size, a 120 x 90 region starting at (100, 80) gives 60 x 45 samples
+starting at (50, 40). [`preview`](inspect.md#preview) uses the selected level's pixels.
 
 ```js continued
 const band = openImage('raman.wdf', { at: { shift: 2 } })
@@ -68,17 +65,16 @@ When a file holds several images and none is chosen, the first result fails. The
 
 | Job | Blocks |
 | --- | --- |
-| Choose a part | `region`, `component`, `resize`, `flip`, `project` |
-| Clean | `gray`, `blur`, `median`, `subtractBackground` |
-| Combine two images | `calculate`, `match`, `mask` |
+| Choose a part | `region`, `component`, `resize`, `flip`, `rotate`, `project` |
+| Clean | `gray`, `blur`, `median`, `sharpen`, `subtractBackground` |
+| Combine two images | `calculate`, `match`, `matchColor`, `mask` |
 | Find objects | `threshold`, `morphology`, `fillHoles`, `split` |
 | Measure | `objects`, `keep`, `statistics` |
-| Draw | `outline` |
+| [Draw](block-reference.md#figures) | `outline`, `merge`, `overlay`, `montage`, `text`, `scaleBar` |
 | Check | `compare`, `expect` |
 
-The [block reference](block-reference.md) describes each one and shows how to write your own.
-`describeBlocks()` from `purejsimage/blocks` returns the same facts as JSON, with a JSON Schema and
-an example for each block. A name from another tool, such as `crop`, fails with the right one.
+See the [reference](block-reference.md#blocks) or [write a block](block-reference.md#write-your-own-block).
+`describeBlocks()` from `purejsimage/blocks` gives JSON Schema and examples.
 
 Blocks that work on one value per pixel use the gray of a color image, unless `component` picks one.
 The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
@@ -88,7 +84,7 @@ The report says so. Without `keep`, gray gives 7 spots in the galaxy photo and
 
 | Call | What you get |
 | --- | --- |
-| `table()` | The rows of the last step that measures, with a unit for each column. |
+| `table()` | Measurements with units. Use `rows()`, `column(name)`, `toCSV()` or `toJSON()`. |
 | `file({ format, quality, maxBytes })` | A picture. PNG unless `format` or `accept` says otherwise. `maxBytes` lowers the JPEG or WebP quality until the file fits, or fails. With `sink`, the file goes there and the result has no `bytes`. |
 | `pixels()` | The exact samples in one typed array, or [numbers for a model](block-reference.md#numbers-for-a-model). |
 | `look()` | One PNG with a small labelled picture of every step. |
@@ -158,8 +154,9 @@ await writeFile('close.png', close.bytes)
 resolution, also after a crop and on a smaller `level`. So `image.region(table.row(0))` is the first
 object.
 
-Areas and positions also come in the unit of the file when both axes have the same one, such as
-`physicalArea` in m². On a smaller `level`, `sigma` and the outline width count pixels of that level.
+With matching axis units you also get `physicalArea`, such as m².
+At every stored level, `sigma`, filter sizes and outline width use full-resolution pixels.
+After a `resize` step, filters use resized pixels.
 
 ## Save a chain and run it again
 
@@ -218,7 +215,7 @@ A bad file does not stop the run. `failed` has its name, `code` and `message`. I
 
 ## Use a second image
 
-`calculate`, `match`, `mask`, `compare` and `objects({ measure })` take another chain, also from
+`calculate`, `match`, `matchColor`, `mask`, `compare` and `objects({ measure })` take another chain, also from
 another file. This measures what JPEG compression changed:
 
 ```js
@@ -234,7 +231,7 @@ console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.16
 Map coordinates or a pixel size decide which pixels belong together. When one image has neither, the
 sizes must be equal, and the report says so.
 
-A saved program names the second file, here `before`. Pass it again with
+The file name is the parameter (`with`, `measure`) or formula name (`before`). Pass it to
 `run(file, program, { inputs: { before: 'galaxy.jpg' } })`.
 
 ## Errors
@@ -249,7 +246,6 @@ The error is a `StepError` with `step` and `block`. Step 0 is the file.
 
 ## Memory
 
-`limits.maxWorkingBytes` defaults to 512 MiB and can go up to 1 GiB. It covers the tiles, the
-decoded rows, the tables of a step and the output. A result that does not fit is refused before any
-pixels are read, and the message says how much it needs. `explain()` shows the plan.
+`limits.maxWorkingBytes` defaults to 512 MiB (maximum 1 GiB). Oversized results fail before
+decoding. The error gives the size needed. `explain()` shows the plan.
 [What uses memory](block-reference.md#what-uses-memory) has the details.

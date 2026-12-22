@@ -1,4 +1,5 @@
 import type { EngineValue, Scan, Tile } from '../../engine/types.ts'
+import { invalidInput } from '../../errors.ts'
 import { type Context, derived, given, ownValue } from '../step.ts'
 import { binEnd, bins, Histogram, histogramOf, nextAbove, otsu } from './histogram.ts'
 import type { Measured } from './measured.ts'
@@ -46,6 +47,40 @@ export function li(histogram: Histogram) {
     if (moved <= (whole ? 0.5 : 1e-12 * level)) break
   }
   return level + low
+}
+
+/** Triangle method. Find the bin furthest below the line from the longer tail to the peak. */
+function triangle(histogram: Histogram) {
+  const { counts, total } = histogram
+  if (!total) return 0
+  let left = 0
+  let right = bins - 1
+  while (left < right && !counts[left]) left++
+  while (right > left && !counts[right]) right--
+  let peak = left
+  // A whole-number signal can also be stored in floats. Skip empty fractional bins.
+  let step = Math.max(1, 1 / histogram.width)
+  for (let i = left; i <= right; i++) {
+    const count = counts[i] ?? 0
+    if (!count) continue
+    if (count > (counts[peak] ?? 0)) peak = i
+    if (!Number.isInteger((histogram.sums[i] ?? 0) / count)) step = 1
+  }
+  const tail = peak - left < right - peak ? right : left
+  const length = Math.abs(peak - tail)
+  const height = counts[peak] ?? 0
+  const direction = Math.sign(peak - tail)
+  let best = -Infinity
+  let cut = tail
+  for (let i = 0; i < length; i += step) {
+    const bin = tail + direction * i
+    const distance = height * i - length * (counts[bin] ?? 0)
+    if (distance > best) {
+      best = distance
+      cut = bin
+    }
+  }
+  return binEnd(histogram, cut)
 }
 
 /** Turns a median distance into the standard deviation of normally distributed noise. */
@@ -143,7 +178,7 @@ function countNear(histogram: Histogram, reading: Reading): Scan<Noise> {
   const buffer = scratch()
   return {
     add(tile: Tile) {
-      const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
+      const { samples } = readWindow(tile, tile, reading, 0, 0, buffer, histogram.origin)
       for (let i = 0; i < samples.length; i++) {
         const value = samples[i] ?? 0
         const bin = Math.floor((value - low) * scale)
@@ -168,9 +203,12 @@ function countNear(histogram: Histogram, reading: Reading): Scan<Noise> {
  * The median of the image and its noise: the median distance of a sample from that median, times
  * 1.4826. When more than half of the samples are equal, the mean distance times 1.2533 is used.
  */
-function noiseOf(context: Context, { image, channel, missing }: Measured): EngineValue<Noise> {
+function noiseOf(
+  context: Context,
+  { image, channel, missing }: Measured,
+  histogram: EngineValue<Histogram>,
+): EngineValue<Noise> {
   const reading = { channel, missing }
-  const histogram = histogramOf(context, image, [reading])
   const key = `${histogram.key}:noise`
   if (/^u?int(?:8|16)$/u.test(image.type))
     return derived(context, key, [histogram], ([made]) => {
@@ -189,33 +227,54 @@ function noiseOf(context: Context, { image, channel, missing }: Measured): Engin
   })
 }
 
-export type Rule = 'otsu' | 'li' | { readonly deviations: number }
+export type Rule = 'otsu' | 'li' | 'triangle' | { readonly deviations: number }
 
-/**
- * One level for the whole image. A threshold never marks its own value, so `below` gives the lowest
- * number above every value of the darker group.
- */
+/** Round toward the unmarked side so a strict test still selects the same samples. */
+function cutoff(origin: number | bigint, delta: number, below: boolean) {
+  const value = Number(origin) + delta
+  if (!Number.isFinite(value))
+    throw invalidInput(
+      'The automatic threshold is not finite. Rescale the samples or set a numeric threshold.',
+    )
+  if (typeof origin === 'bigint') {
+    const exact = origin + BigInt(below ? Math.ceil(delta) : Math.floor(delta))
+    const rounded = Number(exact)
+    return BigInt(rounded) === exact ? rounded : exact
+  }
+  // Recover the rounding error of the sum, including when the offset is larger than the signal.
+  const added = value - origin
+  const error = origin - (value - added) + (delta - added)
+  const level =
+    below && error > 0 ? nextAbove(value) : !below && error < 0 ? -nextAbove(-value) : value
+  if (!Number.isFinite(level))
+    throw invalidInput('The automatic threshold is not finite. Rescale the samples.')
+  return level
+}
+
+/** One level for the whole image. */
 export function levelOf(
   context: Context,
   chosen: Measured,
   rule: Rule,
   below: boolean,
-): EngineValue<number> {
+): EngineValue<number | bigint> {
   const { image, channel, missing } = chosen
+  const histogram = histogramOf(context, image, [{ channel, missing }])
   if (typeof rule === 'object') {
-    const noise = noiseOf(context, chosen)
+    const noise = noiseOf(context, chosen, histogram)
     const away = below ? -rule.deviations : rule.deviations
-    return derived(context, `${noise.key}:${away}`, [noise], ([made]) => {
+    return derived(context, `${noise.key}:${away} ${below}`, [noise, histogram], ([made, bins]) => {
       const { median, deviation } = given(made, Noise)
-      return median + away * deviation
+      return cutoff(given(bins, Histogram).origin, median + away * deviation, below)
     })
   }
-  const histogram = histogramOf(context, image, [{ channel, missing }])
   const key = `${histogram.key}:${rule} ${below ? 'below' : 'above'}`
   return derived(context, key, [histogram], ([made]) => {
     const found = given(made, Histogram)
-    if (rule === 'otsu') return otsu(found, below)
-    const level = li(found)
-    return below ? (found.whole ? Math.floor(level) + 1 : nextAbove(level)) : level
+    const cut =
+      rule === 'otsu' ? otsu(found, below) : rule === 'triangle' ? triangle(found) : li(found)
+    const level =
+      below && rule !== 'otsu' ? (found.whole ? Math.floor(cut) + 1 : nextAbove(cut)) : cut
+    return cutoff(found.origin, level, below)
   })
 }

@@ -1,7 +1,7 @@
 import type { Chain } from '../blocks/chain.ts'
 import type { ImageCodec } from '../codec.ts'
 import type { InspectionOptions } from '../inspect/types.ts'
-import type { FileFacts } from '../programs/types.ts'
+import type { FileFacts, Program } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { ConvertRecipe } from './recipe.ts'
 
@@ -14,12 +14,14 @@ export interface ConvertOptions extends Omit<InspectionOptions, 'dataset'> {
   readonly codecs?: readonly ImageCodec[]
 }
 
-export interface ConvertFacts extends FileFacts {
+export interface ConvertFacts extends Omit<FileFacts, 'program'> {
+  /** Repeats the pixels and frames. When absent, use the recipe instead. */
+  readonly program?: Program
   /** `values` when measurements were shown as colors or kept as numbers. */
   readonly kind: 'color' | 'values'
   /** The input came back byte for byte. */
   readonly unchanged: boolean
-  /** With every default and every measured value. Run on the same file, it gives the same bytes. */
+  /** Run on the same input to repeat the pixels and frames. */
   readonly recipe: ConvertRecipe
 }
 

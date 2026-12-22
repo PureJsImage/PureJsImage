@@ -159,14 +159,10 @@ export async function convertCommand(args: string[], signal: AbortSignal) {
     const options = await inspectionOptions(flags, signal)
     if (recipe.format && !isPictureFormat(recipe.format)) {
       const file = commandInput(input)
-      const { program: _program, ...facts } = await convertToDisk(file, output, recipe, options)
+      const facts = await convertToDisk(file, output, recipe, options)
       return { schemaVersion: 1, output, ...facts }
     }
-    const {
-      bytes,
-      program: _program,
-      ...facts
-    } = await convert(commandInput(input), recipe, options)
+    const { bytes, ...facts } = await convert(commandInput(input), recipe, options)
     checkName(output, facts.mimeType.slice('image/'.length))
     await writeNewFiles([{ path: output, data: bytes }], signal)
     return { schemaVersion: 1, output, ...facts }

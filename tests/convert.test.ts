@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { run as replay } from '../src/blocks/node.ts'
 import { allCodecs } from '../src/codec-entries/all.ts'
 import { chooseImage } from '../src/convert/choice.ts'
 import { convertCommand } from '../src/convert/cli.ts'
@@ -292,6 +293,51 @@ describe('convert to what a receiver accepts', () => {
     expect(await format(files.clear, ['jpeg'])).toBe('jpeg')
   })
 
+  it('replays the border color of a contained photo', async () => {
+    const made = await convert(files.clear, {
+      format: 'png',
+      width: 31,
+      height: 42,
+      fit: 'contain',
+      background: '#ff8800',
+    })
+    if (!made.program) throw Error('Missing program')
+    const { picture } = await replay(files.clear, made.program).results()
+    if (!picture?.bytes) throw Error('Missing picture')
+    const pixels = (bytes: Uint8Array) => sharp(bytes).ensureAlpha().raw().toBuffer()
+    expect((await pixels(picture.bytes)).equals(await pixels(made.bytes))).toBe(true)
+  })
+
+  it('replays fitting files only with an exact encoder and without the original byte cap', async () => {
+    for (const input of [files.clear, await raw(3).webp({ lossless: true }).toBuffer()]) {
+      const made = await convert(input, { accept, maxBytes: input.length })
+      expect(made.unchanged).toBe(true)
+      const { program } = made
+      if (!program) throw Error('Missing lossless program')
+      expect(program.outputs?.picture).toEqual(
+        made.mimeType === 'image/png' ? { format: 'png' } : { format: 'webp', lossless: true },
+      )
+      const { picture } = await replay(input, program).results()
+      if (!picture?.bytes) throw Error('Missing picture')
+      const pixels = (data: Uint8Array) => sharp(data).ensureAlpha().raw().toBuffer()
+      expect(await pixels(picture.bytes)).toEqual(await pixels(input))
+    }
+  })
+
+  it('offers just the recipe for unchanged lossy pictures', async () => {
+    for (const input of [files.jpeg, await raw(3).webp().toBuffer()]) {
+      for (const made of [
+        await convert(input, { accept }),
+        await explainConvert(input, { accept }),
+      ]) {
+        expect(made.unchanged).toBe(true)
+        expect(made).not.toHaveProperty('program')
+        expect(made.report).toContain('Use "recipe"')
+        expect(same((await convert(input, made.recipe)).bytes, input)).toBe(true)
+      }
+    }
+  })
+
   it('returns a file that already fits, but never one with a GPS position', async () => {
     const input = files.jpeg.slice()
     const fits = await convert(input, { accept, maxBytes: 100_000 })
@@ -329,7 +375,10 @@ describe('convert animations', () => {
     expect((await sharp(kept.bytes, { animated: true }).metadata()).pages).toBe(3)
     expect(codes(kept)).not.toContain('FRAMES_DROPPED')
     // A program works on one picture, so the report sends the reader to the recipe.
-    expect(kept.report).toContain('"program" gives only the first of the 3 frames. Use "recipe"')
+    expect(kept).not.toHaveProperty('program')
+    expect(await explainConvert(animation, { format: 'webp' })).not.toHaveProperty('program')
+    expect(kept.report).toContain('Use "recipe"')
+    expect(same((await convert(animation, kept.recipe)).bytes, kept.bytes)).toBe(true)
     const still = await convert(animation, { format: 'jpeg' })
     expect(codes(still)).toContain('FRAMES_DROPPED')
     expect(still.report).not.toContain('"program"')
@@ -530,6 +579,7 @@ describe('convert command', () => {
     const output = join(folder, 'small.webp')
     const facts = await run(photo, output, '--width', '40', '--max-bytes', '900')
     if (!('recipe' in facts)) throw new Error('Expected a file')
+    expect(facts).toHaveProperty('program.outputs.picture.format', 'webp')
     expect(facts).toMatchObject({ mimeType: 'image/webp', width: 40, height: 60 })
     const written = await readFile(output)
     expect(written.length).toBe(facts.size)
