@@ -275,7 +275,7 @@ export function nextStep(
   reader: string,
   limits: Inspection['limits'],
   explicitReader?: string,
-) {
+): Pick<Inspection, 'next' | 'message'> {
   if (dataset.operations.includes('preview')) {
     const maxBytes = limits.maxWorkingBytes
     const args = explicitReader ? ['--reader', explicitReader] : []

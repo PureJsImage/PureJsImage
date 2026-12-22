@@ -213,7 +213,7 @@ async function prepare(
           reads: meter.snapshot(),
           message: count
             ? `This file has ${count} dataset${count === 1 ? '' : 's'}. Set "dataset" to an index from 0 through ${count - 1}.`
-            : 'The document has no accessible numeric datasets.',
+            : 'The reader opened this file and found no array of samples that it can read.',
         })
       }
       const issue =
@@ -231,6 +231,13 @@ async function prepare(
       // An unwritten Zarr chunk has the declared fill value. N5 and Neuroglancer declare none.
       const unwritten = content === 'metadata-only' && id.endsWith('zarr')
       const incomplete = content !== 'data' && !unwritten
+      const step: Pick<Inspection, 'next' | 'message'> =
+        first && !incomplete ? nextStep(first, reports.datasetCount, id, limits, reader) : {}
+      const notes = [
+        ...(state.note ? [state.note] : []),
+        ...(unwritten ? ['This store holds no chunks. Every sample has the fill value.'] : []),
+        ...(step.message ? [step.message] : []),
+      ]
       inspection = {
         ...common(),
         ...reports,
@@ -240,18 +247,13 @@ async function prepare(
         reads: meter.snapshot(),
         ...(issue
           ? { message: issue }
-          : first && !incomplete
-            ? nextStep(first, reports.datasetCount, id, limits, reader)
-            : {}),
+          : { ...step, ...(notes.length ? { message: notes.join(' ') } : {}) }),
         ...(Array.isArray(skipped) && skipped.length
           ? {
               status: 'partial',
               code: 'UNSUPPORTED_PROFILE',
               message: `The reader omitted ${skipped.length} unsupported spectrum streams.`,
             }
-          : {}),
-        ...(unwritten
-          ? { message: 'This store holds no chunks. Every sample has the fill value.' }
           : {}),
         ...(incomplete
           ? {

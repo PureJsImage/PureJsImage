@@ -43,6 +43,8 @@ export interface Discovery {
   recognized?: RecognizedInputFormat
   candidates: string[]
   selected?: Pick<ScientificReaderDescriptor, 'id' | 'format' | 'version'>
+  /** What the caller must know about an input that opened. */
+  note?: string
 }
 
 async function imageCodec(format: string): Promise<ImageCodec | undefined> {
@@ -169,7 +171,24 @@ async function openGeo(
   state: Discovery,
 ): Promise<Opened> {
   state.selected = reader.descriptor
-  return { kind: 'native', document: await reader.open(context) }
+  const document = await reader.open(context)
+  const { pixelSpace, metadata, reader: identity } = document
+  if (document.datasets.length || !pixelSpace?.datasets.length) return { kind: 'native', document }
+  // The arrays are readable. Only a regular grid that places them on a map is missing.
+  state.note = 'The file gives no regular map grid, so its arrays are read by pixel index.'
+  if (pixelSpace.datasets[0]?.id === 'palette')
+    state.note += ' The samples are palette indexes, not brightness.'
+  return {
+    kind: 'native',
+    document: {
+      reader: identity,
+      format: document.format,
+      metadata,
+      datasets: pixelSpace.datasets,
+      openDataset: (id, options) => pixelSpace.openDataset(id, options),
+      close: () => document.close?.(),
+    },
+  }
 }
 
 // The scientific NetCDF reader opens NetCDF-4 only. MINC files also use the classic container, so

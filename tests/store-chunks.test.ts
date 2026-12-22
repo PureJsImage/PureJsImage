@@ -113,10 +113,8 @@ describe('chunks that are not in the store', () => {
         expect(status).toBe('partial')
         await expect(extractPath(path, { axes })).rejects.toThrow(`Chunk ${missing} is missing`)
       } else {
-        expect([status, message]).toEqual([
-          'open',
-          'This store holds no chunks. Every sample has the fill value.',
-        ])
+        expect(status).toBe('open')
+        expect(message).toContain('This store holds no chunks. Every sample has the fill value.')
         expect(rows(await extractPath(path, { axes })).flat()).toEqual(Array(8).fill(9))
       }
     }
