@@ -56,6 +56,7 @@ describe('more markers and a range of valid numbers', () => {
     const { data } = await pixels({ stored: true })
     // The first value is outside the valid range. Row 1, column 20 has a scale of 2.
     expect(data[0]).toBe(-32768)
+    expect(data[15]).toBe(-495)
     expect(data[60]).toBe(-420)
   })
 

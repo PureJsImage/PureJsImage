@@ -19,7 +19,7 @@ import {
 } from './link.ts'
 import { plural, short, unitFor, words } from './numbers.ts'
 import { recipeOfHash } from './old-settings.ts'
-import { createOutput, firstRecipe, showIn } from './output.ts'
+import { createOutput, firstRecipe, keepsValues, showIn } from './output.ts'
 import { createViewer, type Viewer } from './picture.ts'
 import { programIn } from './png-program.ts'
 import {
@@ -121,8 +121,11 @@ export function startApp() {
   let timer: ReturnType<typeof setTimeout> | undefined
   let settled: (() => void)[] = []
 
-  const dataset = (): InspectedDataset | undefined =>
-    opened?.inspection.datasets.find(({ index }) => index === opened?.dataset)
+  const dataset = (): InspectedDataset | undefined => {
+    const item = opened?.inspection.datasets.find(({ index }) => index === opened?.dataset)
+    const size = opened?.choices?.find((choice) => choice.dataset === opened?.dataset)?.size
+    return item && size ? { ...item, width: size[0], height: size[1] } : item
+  }
   const askOf = (from: Place) => ({
     ...from,
     ...(opened?.dataset === undefined ? {} : { dataset: opened.dataset }),
@@ -228,10 +231,14 @@ export function startApp() {
     quality()
   }
   /** The unit of the opened image. A step can change it, and then the page does not claim one. */
-  const unitOf = () =>
-    shownStep() === 0 || program.steps.every(({ block }) => describe(block)?.gives === 'same')
-      ? dataset()?.components?.[0]?.unit
-      : undefined
+  const unitOf = () => {
+    if (
+      !program.steps.slice(0, shownStep()).every(({ block }) => describe(block)?.gives === 'same')
+    )
+      return
+    const component = dataset()?.components?.[0]
+    return program.open.stored ? component?.unit : (component?.conversion?.unit ?? component?.unit)
+  }
 
   async function askTiles() {
     hasTiles = true
@@ -272,8 +279,16 @@ export function startApp() {
     return warm.done
   }
 
+  function clearDownload() {
+    if (!converted && !convertProblem) return
+    converted = undefined
+    convertProblem = undefined
+    output.clear()
+  }
+
   function refresh(isMoving = false) {
     stopFull()
+    clearDownload()
     if (!runnable()) return
     busy = true
     exact = undefined
@@ -352,6 +367,7 @@ export function startApp() {
       renderResults()
       if (made.picture?.kind === 'values' || viewer.coarse()) void askTiles()
       if (withOutput) await convertNow(signal)
+      if (signal.aborted) return
       finish(
         made.table
           ? `The exact result is ready: ${plural(made.table.rowCount, 'row')}.`
@@ -377,12 +393,11 @@ export function startApp() {
   /** The recipe with the colors on the screen, when the new file shows values. */
   const fullRecipe = (): Values => ({
     ...recipe,
-    ...(lastKind() === 'values' && !['npy', 'tiff', 'cog'].includes(String(recipe.format))
-      ? showIn(show)
-      : {}),
+    ...(lastKind() === 'values' && !keepsValues(recipe.format) ? showIn(show) : {}),
   })
 
   async function convertNow(signal: AbortSignal) {
+    const requested = recipe
     renderOutput(true)
     try {
       const made = await fullSide().call(
@@ -390,6 +405,7 @@ export function startApp() {
         { program: saved(), recipe: fullRecipe() },
         { signal },
       )
+      if (signal.aborted || recipe !== requested) return
       convertProblem = undefined
       converted = undefined
       if ('choice' in made)
@@ -400,7 +416,7 @@ export function startApp() {
       else converted = made
       await showNew()
     } catch (error) {
-      if (wasStopped(error)) return
+      if (wasStopped(error) || signal.aborted || recipe !== requested) return
       converted = undefined
       convertProblem = { message: messageOf(error) }
     }
@@ -413,6 +429,7 @@ export function startApp() {
     const { blob, width, height } = converted
     try {
       const bitmap = await createImageBitmap(blob)
+      if (!showConverted || converted?.blob !== blob) return bitmap.close()
       const area = { x: 0, y: 0, width, height }
       display({ bitmap, area, scale: 1, exact: true, kind: 'color' })
     } catch {
@@ -422,7 +439,12 @@ export function startApp() {
 
   function outputSoon() {
     clearTimeout(timer)
-    timer = setTimeout(() => void convertNow(exactRun.signal).then(() => finish('')), rest)
+    clearDownload()
+    const { signal } = exactRun
+    timer = setTimeout(async () => {
+      await convertNow(signal)
+      if (!signal.aborted) finish('')
+    }, rest)
   }
 
   // Changes, with a way back.
@@ -539,17 +561,25 @@ export function startApp() {
   function renderSteps() {
     const first = opened
       ? selectionOf(
-          opened.inspection,
+          opened,
           dataset(),
           program.open,
           (open, isMoving) => {
-            const { axes, level } = program.open
+            const { axes, level, stored } = program.open
             // The same place has another value on the next plane. Other axes have other places.
             if (!same([axes, level], [open.axes, open.level])) points = []
+            if (stored !== open.stored) {
+              const { range: _range, ...rest } = show
+              show = rest
+            }
             readings = []
             program = { ...program, open }
             changed({ moving: isMoving, structure: !isMoving })
-            if (!isMoving) setPoints(points)
+            if (!isMoving) {
+              setPoints(points)
+              if (stored !== open.stored)
+                document.getElementById('open-stored')?.focus({ preventScroll: true })
+            }
           },
           (index) => void openPlace(place, { dataset: index }),
         )
@@ -887,11 +917,15 @@ export function startApp() {
   const output = createOutput(el('panel-output'), {
     change(next, isMoving) {
       recipe = next
+      clearDownload()
       renderCode()
       if (isMoving) return
       keep()
       forgetLink()
-      outputSoon()
+      if (keepsValues(recipe.format) && showConverted) {
+        showConverted = false
+        refresh()
+      } else outputSoon()
     },
     showResult(on) {
       showConverted = on
@@ -1079,14 +1113,16 @@ export function startApp() {
     opener(false)
     el('wait').hidden = false
     try {
-      const ask = { ...next, ...(start.dataset === undefined ? {} : { dataset: start.dataset }) }
+      const waiting = start.shared ?? linked
+      const wanted = start.dataset ?? waiting?.program.open.dataset
+      const ask = { ...next, ...(typeof wanted === 'number' ? { dataset: wanted } : {}) }
       const answer = await live.call('open', ask, { signal })
       opened = answer
       if (full) await full.call('open', ask, { signal })
-      const waiting = start.shared ?? linked
       linked = undefined
       el('linked').hidden = true
       if (waiting) use(waiting)
+      if (keepsValues(recipe.format)) showConverted = false
       // A program that names its own plane keeps it.
       const own = Object.keys(program.open).length > 0 && waiting !== undefined
       program = { ...program, open: own ? program.open : answer.open }
