@@ -1,0 +1,61 @@
+benchmark/optimization-log.md
+  s_2e5ebeda0985de::t_c5e066aa371d3f 20268-20309
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_a5263e66782f68 2779-2787
+docs-astro/public/capabilities.json
+  s_2e5ebeda0985de::t_1b0b9262f8cf0f 703-718
+docs/codecs/png-codec-support.md
+  s_2e5ebeda0985de::t_b668aaedc420cb 91-99
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_fe7edf344a0c53 5
+src/codecs/hdr-pixels.ts
+  s_2e5ebeda0985de::t_b5f3b8480d5ac1 11-12,354,364
+src/codecs/icc.ts
+  s_2e5ebeda0985de::t_82fc4f4c3a8832 738-739,823-834
+src/codecs/png-animation-index.ts
+  s_2e5ebeda0985de::t_12d4d24e75dd16 4,10-11,14,21,38,64,68-74,77,82-83,87
+src/codecs/png-chunks.ts
+  s_2e5ebeda0985de::t_a1927cb3bbeff3 1-252
+src/codecs/png-decode.ts
+  s_2e5ebeda0985de::t_609085c51ec2d7 14,24,30,34,715-716,718-719,1042-1044,1049,1059-1061,1072,1074-1078,1093-1094,1101,1182,1205,1224
+src/codecs/png-encode.ts
+  s_2e5ebeda0985de::t_066540c434dc14 101-102,193-196,271-278,280-322,383-410
+src/codecs/png-metadata.ts
+  s_2e5ebeda0985de::t_e889ce28bd7958 10,18-19,30-36,54,61,148-149,162,221-228,232,235,269-270,292-299,321,326,417,419-420,426-430,435,442-444,460-462,466-468,472,479-483,502,519,540
+src/executor.ts
+  s_2e5ebeda0985de::t_5f28f0db6aefba 775,785
+src/node-runtime.ts
+  s_2e5ebeda0985de::t_18a61e1c8ab6fc 367-370
+src/resize.ts
+  s_2e5ebeda0985de::t_ac016a1118143e 861,888-892,1465-1468,1511-1522,1524-1525,1529-1531,1533,1547-1553,1558-1564,1567-1568,1570,1573-1621,1637-1639,1642-1643,1675,1680-1681,1686,1717-1718,1859-1864,1866-1884,1888-1889,1893,1895-1904,1906,1908,1910,1968-1970,1973,1978-2066,2111-2112,2124-2126,2188-2192,2194-2197,2200,2203-2205,2207,2216-2222,2235-2280,2314-2338,2353-2365,2367-2371,2373
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_f029027b6570b8 1091
+tests/hdr.test.ts
+  s_2e5ebeda0985de::t_36d128c6d97d7d 123-144
+tests/node-runtime.test.ts
+  s_2e5ebeda0985de::t_076a89dec0cc19 71-97
+tests/orient-transcode.test.ts
+  s_2e5ebeda0985de::t_e24ba35b7efbdf 75
+tests/png-chunks.test.ts
+  s_2e5ebeda0985de::t_b5374b590e539f 1-208
+tests/png.test.ts
+  s_2e5ebeda0985de::t_b65efc6b1eb713 22-27,364-391,393-399,633-718,1232-1285
+tests/resize.test.ts
+  s_2e5ebeda0985de::t_64b661cfb4818f 315-374
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5d2e04e9580974734242262f44f6d60a57377852",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
