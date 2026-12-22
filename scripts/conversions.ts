@@ -43,6 +43,7 @@ for (const [index, item] of cases.entries()) {
   for (const converter of [blocksConverter, photoConverter]) {
     const source = sourceOf(item)
     if (!converter.takes(source, item.output)) continue
+    const known = converter.known?.(source, item.output)
     const start = performance.now()
     let problems: readonly string[]
     try {
@@ -53,12 +54,11 @@ for (const [index, item] of cases.entries()) {
         writeFileSync(join(save, file), bytes)
         writeFileSync(join(save, `${index}.source.npy`), npy(source.image))
         const { photo } = source
-        manifest.push({ file, source: `${index}.source.npy`, photo, ...item })
+        manifest.push({ file, source: `${index}.source.npy`, photo, known: known ?? null, ...item })
       }
     } catch (error) {
       problems = [error instanceof Error ? error.message : String(error)]
     }
-    const known = converter.known?.(source, item.output)
     const wrong = known ? !problems.length : problems.length > 0
     if (wrong) failed++
     const time = `${Math.round(performance.now() - start)} ms`
