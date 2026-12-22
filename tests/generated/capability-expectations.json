@@ -58,7 +58,7 @@
       "encoder": true,
       "evidence": [
         "browser-tests/blocks.pw.ts",
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/png.test.ts",
         "tests/canvas-color.test.ts",
         "browser-tests/canvas-color.pw.ts",
@@ -152,7 +152,7 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/tiff.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
@@ -239,7 +239,7 @@
       "decoder": true,
       "encoder": false,
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/jpeg2000.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/geometry.pw.ts",
@@ -263,7 +263,7 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/avif.test.ts",
         "tests/avif-animation.test.ts",
         "tests/avif-inter.test.ts",
@@ -423,7 +423,7 @@
       "decoder": true,
       "encoder": true,
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/jpegxl.test.ts",
         "tests/jpegxl-bitstream.test.ts",
         "tests/jpegxl-modular-sort.test.ts",
@@ -657,7 +657,7 @@
       "encoder": true,
       "evidence": [
         "browser-tests/blocks.pw.ts",
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/netpbm.test.ts",
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
@@ -978,7 +978,7 @@
       "datasetKinds": ["image"],
       "directRangeReads": false,
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts"
       ],
@@ -995,7 +995,7 @@
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
       "evidence": [
-        "tests/blocks-every-format.test.ts",
+        "tests/support/programs/file-facts.ts",
         "tests/scientific-tiff-reader.test.ts",
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
