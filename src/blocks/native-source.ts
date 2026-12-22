@@ -3,7 +3,7 @@ import { invalidInput } from '../errors.ts'
 import { arrayAxes, rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
-import { rasterSampleBytes } from '../raster.ts'
+import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
@@ -11,7 +11,7 @@ import {
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { storesSouthFirst } from '../scientific/north-up.ts'
-import { sampleNoData } from '../scientific/scalar-no-data.ts'
+import { type SampleNoData, sampleNoData } from '../scientific/scalar-no-data.ts'
 import type { Budget, pieceReader } from './pieces.ts'
 import { pixelPlace } from './shared/align.ts'
 import type { Markers } from './shared/window.ts'
@@ -131,6 +131,34 @@ function axisPlace([across, down]: Axes): Place | undefined {
   }
 }
 
+/** The single values that mark a missing sample. */
+function markersOf(type: RasterSampleType, missing: SampleNoData | undefined): Markers {
+  const { exactSample, exactSpatial, sample, spatial, others = [] } = missing ?? {}
+  const wide = type === 'int64' || type === 'uint64'
+  const found = wide ? [exactSample, exactSpatial, ...others] : [sample, spatial, ...others]
+  return [
+    ...new Set(
+      found.filter(
+        (marker): marker is number | bigint =>
+          typeof marker === (wide ? 'bigint' : 'number') && !Number.isNaN(marker),
+      ),
+    ),
+  ]
+}
+
+/** Limits are all that is left of the rules besides single values. */
+function hasRange({
+  sample: _s,
+  spatial: _p,
+  others: _o,
+  exactSample: _e,
+  exactSpatial: _x,
+  nan: _n,
+  ...limits
+}: SampleNoData) {
+  return Object.values(limits).some((limit) => limit !== undefined && !Number.isNaN(limit))
+}
+
 /** Read the samples of a scientific file. */
 export async function nativeSource(
   session: Session,
@@ -156,29 +184,20 @@ export async function nativeSource(
   const colors = all !== undefined && kind === 'color'
   const fullWidth = axis(horizontal, 0).length
   const fullHeight = axis(vertical, 0).length
-  const { sampleType: type, noDataValue } = descriptor
+  const { sampleType: type } = descriptor
   const referenceAt = (at: number) =>
     descriptor.levels.find(({ level }) => level === at)?.spatialReference ??
     (at === resolutionLevel ? descriptor.spatialReference : undefined)
   const reference = referenceAt(resolutionLevel)
-  const markers = {
-    sampleType: type,
-    ...(noDataValue === undefined ? {} : { noDataValue }),
-    ...(reference ? { spatialReference: reference } : {}),
-  }
+  const missing = descriptor.components.map((_, i) => sampleNoData(descriptor, i, resolutionLevel))
   const components = descriptor.components.map(({ id, kind, name, unit, conversion }, i) => {
     const { scale = 1, offset = 0, unit: valueUnit } = conversion ?? {}
     const plain = scale === 1 && offset === 0
     const named = unit ?? (plain ? valueUnit : undefined)
-    const found = sampleNoData(markers, i)
-    const wide = type === 'int64' || type === 'uint64'
-    const missing: Markers = wide
-      ? [found.exactSample, found.exactSpatial].filter((marker) => marker !== undefined)
-      : [found.sample, found.spatial].filter((marker) => !Number.isNaN(marker))
     return {
       id,
       kind,
-      missing: [...new Set(missing)],
+      missing: markersOf(type, missing[i]),
       ...(name ? { name } : {}),
       ...(named ? { unit: named } : {}),
       ...(conversion && !plain ? { conversion } : {}),
@@ -186,11 +205,15 @@ export async function nativeSource(
   })
   // A mask and numbered objects are numbers, whatever the file says about them.
   const drawn = kind === 'mask' || kind === 'labels'
-  const rule =
-    !drawn && components.some(({ conversion }) => conversion)
-      ? await import('./described.ts')
-      : undefined
-  const values = numbers ? undefined : rule?.valuesOf(engineType(type), components)
+  const scaled = !drawn && components.some(({ conversion }) => conversion)
+  const ranged = missing.some(hasRange)
+  const rule = scaled || ranged ? await import('./described.ts') : undefined
+  const values =
+    scaled && !numbers
+      ? rule?.valuesOf(engineType(type), components, missing, ranged)
+      : ranged
+        ? rule?.numbersOf(engineType(type), components, missing)
+        : undefined
   const factorX = meant(fullWidth, width)
   const factorY = meant(fullHeight, height)
   // A map transform describes the plane of its own two axes only.
@@ -256,7 +279,7 @@ export async function nativeSource(
             displayAxes,
             fixedIndices,
             resolutionLevel,
-            ...(values ? ['values'] : []),
+            ...(scaled && !numbers ? ['values'] : []),
           ]),
         ),
         width,
@@ -274,7 +297,7 @@ export async function nativeSource(
           factorY,
           axes,
         },
-        ...(components[0]?.kind === 'red' && bytesOfColor && !values
+        ...(components[0]?.kind === 'red' && bytesOfColor && !scaled
           ? { ranges: components.map((): Range => [0, white]) }
           : {}),
       },
@@ -289,7 +312,17 @@ export async function nativeSource(
     const step: Step = {
       ...source,
       stored: engineType(type),
-      ...(rule ? { meaning: rule.meaningOf(components, !values) } : {}),
+      ...(rule
+        ? {
+            meaning: rule.meaningOf({
+              components,
+              scaled,
+              numbers: numbers === true,
+              valid: descriptor.validRange,
+              ...(values?.cover === undefined ? {} : { cover: values.cover }),
+            }),
+          }
+        : {}),
       ...(map ? { map } : {}),
       ...(southFirst ? { southFirst } : {}),
     }

@@ -1,6 +1,7 @@
 import { arrays } from '../engine/tile.ts'
 import type { SampleType, Tile } from '../engine/types.ts'
 import type { ScientificConversion } from '../scientific/dataset.ts'
+import { type SampleNoData, usableSample } from '../scientific/scalar-no-data.ts'
 import { short } from './shared/words.ts'
 import type { Component } from './step.ts'
 
@@ -16,14 +17,34 @@ function sentence(what: string, { scale, offset, unit }: ScientificConversion) {
 
 const listed = 4
 
+interface Meaning {
+  readonly components: readonly Component[]
+  readonly scaled: boolean
+  /** The numbers were asked for. */
+  readonly numbers: boolean
+  readonly valid?: readonly [minimum: number, maximum: number] | undefined
+  /** What a number outside the valid range became. */
+  readonly cover?: number | bigint
+}
+
 /** How the file turns numbers into values, for the report. */
-export function meaningOf(components: readonly Component[], numbers: boolean) {
+export function meaningOf({ components, scaled, numbers, valid, cover }: Meaning) {
+  const became = cover === undefined ? '' : ` and are ${cover} here`
+  return [
+    ...(scaled ? rules(components, numbers) : []),
+    ...(valid
+      ? [`Numbers in the file outside ${valid[0]} to ${valid[1]} count as missing${became}.`]
+      : []),
+  ].join(' ')
+}
+
+function rules(components: readonly Component[], numbers: boolean) {
   const start = numbers
     ? 'These are the numbers in the file, because "stored" is set.'
     : 'The file stores numbers.'
   const [first] = components
   if (first?.conversion && components.every((item) => same(item.conversion, first.conversion)))
-    return `${start} ${sentence('Values', first.conversion)}`
+    return [start, sentence('Values', first.conversion)]
   const known = components.flatMap(({ id, conversion }) =>
     conversion ? [sentence(`Values of ${id}`, conversion)] : [],
   )
@@ -32,31 +53,37 @@ export function meaningOf(components: readonly Component[], numbers: boolean) {
     start,
     ...known.slice(0, listed),
     ...(more > 0 ? [`${more} more components have a rule of their own.`] : []),
-  ].join(' ')
+  ]
 }
 
-/** The values that stored numbers stand for. A marker of a missing sample becomes NaN first. */
+/** The values that stored numbers stand for. A missing sample becomes NaN first. */
 function describe(
   { data: numbers, ...place }: Tile,
   data: Float32Array | Float64Array,
   components: readonly Component[],
+  missing: readonly SampleNoData[],
 ): Tile {
   const { length } = numbers
   const step = components.length
-  for (const [channel, { conversion, missing }] of components.entries()) {
+  for (const [channel, { conversion }] of components.entries()) {
     const { scale = 1, offset = 0 } = conversion ?? {}
+    const rule = missing[channel]
+    if (!rule) continue
     for (let i = channel; i < length; i += step) {
       const number = numbers[i] ?? 0
-      let marked = false
-      for (let m = 0; m < missing.length; m++) if (number === missing[m]) marked = true
-      data[i] = marked ? Number.NaN : Number(number) * scale + offset
+      data[i] = usableSample(number, rule) ? Number(number) * scale + offset : Number.NaN
     }
   }
   return { ...place, data }
 }
 
 /** An image of values instead of the numbers that a file stores. */
-export function valuesOf(stored: SampleType, components: readonly Component[]) {
+export function valuesOf(
+  stored: SampleType,
+  components: readonly Component[],
+  missing: readonly SampleNoData[],
+  ranged: boolean,
+) {
   // 16 bits and float32 fit in float32. Larger numbers need float64.
   const type = /^(?:u?int(?:8|16)|float32)$/u.test(stored) ? 'float32' : 'float64'
   return {
@@ -67,10 +94,78 @@ export function valuesOf(stored: SampleType, components: readonly Component[]) {
       missing: [],
     })),
     image: {
-      ...(components.some(({ missing }) => missing.length) ? { missing: [Number.NaN] } : {}),
+      ...(ranged || components.some(({ missing }) => missing.length)
+        ? { missing: [Number.NaN] }
+        : {}),
       // The numbers and their values are in memory together.
       scratch: components.length * arrays[stored].BYTES_PER_ELEMENT,
     },
-    convert: (tile: Tile) => describe(tile, new arrays[type](tile.data.length), components),
+    cover: undefined,
+    convert: (tile: Tile) =>
+      describe(tile, new arrays[type](tile.data.length), components, missing),
+  } as const
+}
+
+/**
+ * A number for the samples outside a range, because blocks and files know only single values. It is
+ * the marker of the file, or else a number of this type that the rule already excludes.
+ */
+function coverOf(type: SampleType, { missing: [marker] }: Component, rule: SampleNoData) {
+  if (marker !== undefined) return marker
+  if (type.startsWith('float')) return Number.NaN
+  const bits = 8 * arrays[type].BYTES_PER_ELEMENT
+  const [low, high] = type.startsWith('u')
+    ? [0n, 2n ** BigInt(bits) - 1n]
+    : [-(2n ** BigInt(bits - 1)), 2n ** BigInt(bits - 1) - 1n]
+  const limits = Object.values(rule).flatMap((limit) =>
+    typeof limit === 'number' && Number.isSafeInteger(limit) ? [BigInt(limit)] : [],
+  )
+  const found = [low, high, ...limits].find(
+    (value) =>
+      value >= low && value <= high && !usableSample(bits === 64 ? value : Number(value), rule),
+  )
+  return found === undefined || bits === 64 ? found : Number(found)
+}
+
+/** The stored numbers, with one marker for every sample outside the range of the file. */
+export function numbersOf(
+  type: SampleType,
+  components: readonly Component[],
+  missing: readonly SampleNoData[],
+) {
+  const covers = components.map((component, i) => {
+    const rule = missing[i]
+    return rule && coverOf(type, component, rule)
+  })
+  const blank = covers.some((cover) => Number.isNaN(cover))
+  return {
+    type,
+    components: components.map((component, i) => {
+      const cover = covers[i]
+      return cover === undefined || Number.isNaN(cover) || component.missing.includes(cover)
+        ? component
+        : { ...component, missing: [cover] }
+    }),
+    image: blank ? { missing: [Number.NaN] } : {},
+    cover: covers[0],
+    convert(tile: Tile): Tile {
+      const { data } = tile
+      const step = components.length
+      for (const [channel, cover] of covers.entries()) {
+        const rule = missing[channel]
+        const known = components[channel]?.missing ?? []
+        if (cover === undefined || !rule) continue
+        const outside = (value: number | bigint) =>
+          !usableSample(value, rule) && !known.includes(value) && !Number.isNaN(value)
+        if (data instanceof BigInt64Array || data instanceof BigUint64Array) {
+          for (let i = channel; i < data.length; i += step)
+            if (outside(data[i] ?? 0n)) data[i] = BigInt(cover)
+        } else {
+          for (let i = channel; i < data.length; i += step)
+            if (outside(data[i] ?? 0)) data[i] = Number(cover)
+        }
+      }
+      return tile
+    },
   } as const
 }
