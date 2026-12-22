@@ -6770,6 +6770,19 @@ const sampleBitDepth = (name: string, value: unknown): JpegXlSampleBitDepth | un
 const positiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 
+function checkOptions(
+  value: unknown,
+  keys: readonly string[],
+  name: string,
+): asserts value is Readonly<Record<string, unknown>> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    throw invalidInput(`${name} options must be an object`)
+  checkKeys(value, keys, `${name} option`)
+}
+
+const toneValue = (value: unknown): value is number =>
+  typeof value === 'number' && value >= 0 && value <= 65504
+
 const encoderKeys =
   'maxWorkingBytes maxOutputBytes mode distance progressive effort container gainMap codestreamLevel sampleBitDepth alphaBitDepth orientation toneMapping intrinsicSize'.split(
     ' ',
@@ -6782,12 +6795,20 @@ export const resolveJpegXlEncodeOptions = (
   width: number,
   height: number,
 ): Readonly<ResolvedJpegXlEncodeOptions> => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw invalidJpegXlInput('encoder options must be an object')
-  }
-  const options = value as Readonly<Record<string, unknown>>
-  checkKeys(options, encoderKeys, 'JPEG XL encoder option')
-  const { maxWorkingBytes, maxOutputBytes, orientation, effort, codestreamLevel: level } = options
+  checkOptions(value, encoderKeys, 'JPEG XL encoder')
+  const {
+    maxWorkingBytes,
+    maxOutputBytes,
+    orientation,
+    effort,
+    codestreamLevel: level,
+    mode = 'lossless',
+    container = true,
+    distance,
+    progressive,
+    intrinsicSize: size,
+    toneMapping: tone,
+  } = value
   if (maxWorkingBytes !== undefined && !positiveInteger(maxWorkingBytes))
     throw invalidJpegXlInput('maxWorkingBytes must be a positive safe integer')
   if (
@@ -6795,22 +6816,16 @@ export const resolveJpegXlEncodeOptions = (
     (!positiveInteger(maxOutputBytes) || maxOutputBytes > defaultOutputBytes)
   )
     throw invalidJpegXlInput('maxOutputBytes must be a positive integer at most 134217728')
-  if (options.mode !== undefined && options.mode !== 'lossless' && options.mode !== 'lossy') {
+  if (mode !== 'lossless' && mode !== 'lossy') {
     throw invalidJpegXlInput('encoder mode must be lossless or lossy')
   }
-  if (
-    options.progressive !== undefined &&
-    (typeof options.progressive !== 'boolean' || options.mode !== 'lossy')
-  )
+  if (progressive !== undefined && (typeof progressive !== 'boolean' || mode !== 'lossy'))
     throw invalidJpegXlInput('progressive requires a boolean and mode: lossy')
-  if (options.distance !== undefined && options.mode !== 'lossy')
+  if (distance !== undefined && mode !== 'lossy')
     throw invalidJpegXlInput('distance requires mode: lossy')
   if (
-    options.distance !== undefined &&
-    (typeof options.distance !== 'number' ||
-      !Number.isFinite(options.distance) ||
-      options.distance < 0.25 ||
-      options.distance > 25)
+    distance !== undefined &&
+    (typeof distance !== 'number' || !Number.isFinite(distance) || distance < 0.25 || distance > 25)
   )
     throw invalidJpegXlInput('lossy distance must be between 0.25 and 25')
   if (
@@ -6823,7 +6838,7 @@ export const resolveJpegXlEncodeOptions = (
   ) {
     throw invalidJpegXlInput('encoder effort must be 1, 3, 5, 7, or 9')
   }
-  if (options.container !== undefined && typeof options.container !== 'boolean') {
+  if (typeof container !== 'boolean') {
     throw invalidJpegXlInput('encoder container must be a boolean')
   }
   if (level !== undefined && level !== 'auto' && level !== 5 && level !== 10) {
@@ -6832,23 +6847,19 @@ export const resolveJpegXlEncodeOptions = (
   if (orientation !== undefined && (!positiveInteger(orientation) || orientation > 8)) {
     throw invalidJpegXlInput('encoder orientation must be an integer from 1 to 8')
   }
-  const declaredColorDepth = sampleBitDepth('sampleBitDepth', options.sampleBitDepth)
+  const declaredColorDepth = sampleBitDepth('sampleBitDepth', value.sampleBitDepth)
   let intrinsicSize: Readonly<{ width: number; height: number }> | undefined
-  if (options.intrinsicSize !== undefined) {
-    const size = options.intrinsicSize
+  if (size !== undefined) {
+    checkOptions(size, ['width', 'height'], 'intrinsicSize')
+    const { width, height } = size
     if (
-      typeof size !== 'object' ||
-      size === null ||
-      !('width' in size) ||
-      !('height' in size) ||
-      Object.keys(size).some((key) => key !== 'width' && key !== 'height') ||
-      !positiveInteger(size.width) ||
-      !positiveInteger(size.height) ||
-      size.width > 1_073_741_824 ||
-      size.height > 1_073_741_824
+      !positiveInteger(width) ||
+      !positiveInteger(height) ||
+      width > 1_073_741_824 ||
+      height > 1_073_741_824
     )
       throw invalidJpegXlInput('intrinsicSize requires positive bounded width and height')
-    intrinsicSize = Object.freeze({ width: size.width, height: size.height })
+    intrinsicSize = Object.freeze({ width, height })
   }
   let toneMapping: ResolvedJpegXlEncodeOptions['toneMapping'] = Object.freeze({
     intensityTarget:
@@ -6861,39 +6872,26 @@ export const resolveJpegXlEncodeOptions = (
     relativeToMaxDisplay: false,
     linearBelow: 0,
   })
-  if (options.toneMapping !== undefined) {
-    const tone = options.toneMapping
+  if (tone !== undefined) {
+    checkOptions(
+      tone,
+      ['intensityTarget', 'minNits', 'relativeToMaxDisplay', 'linearBelow'],
+      'toneMapping',
+    )
+    const { intensityTarget, minNits, relativeToMaxDisplay, linearBelow } = tone
     if (
-      typeof tone !== 'object' ||
-      tone === null ||
-      !('intensityTarget' in tone) ||
-      !('minNits' in tone) ||
-      !('relativeToMaxDisplay' in tone) ||
-      !('linearBelow' in tone) ||
-      Object.keys(tone).some(
-        (key) =>
-          !['intensityTarget', 'minNits', 'relativeToMaxDisplay', 'linearBelow'].includes(key),
-      ) ||
-      typeof tone.intensityTarget !== 'number' ||
-      typeof tone.minNits !== 'number' ||
-      typeof tone.relativeToMaxDisplay !== 'boolean' ||
-      typeof tone.linearBelow !== 'number' ||
-      ![tone.intensityTarget, tone.minNits, tone.linearBelow].every(
-        (value) => Number.isFinite(value) && value >= 0 && value <= 65504,
-      ) ||
-      tone.intensityTarget <= 0 ||
-      tone.minNits > tone.intensityTarget ||
-      (tone.relativeToMaxDisplay && tone.linearBelow > 1)
+      !toneValue(intensityTarget) ||
+      !toneValue(minNits) ||
+      !toneValue(linearBelow) ||
+      typeof relativeToMaxDisplay !== 'boolean' ||
+      intensityTarget === 0 ||
+      minNits > intensityTarget ||
+      (relativeToMaxDisplay && linearBelow > 1)
     )
       throw invalidJpegXlInput('toneMapping is invalid')
-    toneMapping = Object.freeze({
-      intensityTarget: tone.intensityTarget,
-      minNits: tone.minNits,
-      relativeToMaxDisplay: tone.relativeToMaxDisplay,
-      linearBelow: tone.linearBelow,
-    })
+    toneMapping = Object.freeze({ intensityTarget, minNits, relativeToMaxDisplay, linearBelow })
   }
-  const declaredAlphaDepth = sampleBitDepth('alphaBitDepth', options.alphaBitDepth)
+  const declaredAlphaDepth = sampleBitDepth('alphaBitDepth', value.alphaBitDepth)
   const highStorage = format.endsWith('16')
   const hasAlpha = format.startsWith('rgba')
   const resolvedColorDepth = declaredColorDepth ?? (highStorage ? 16 : 8)
@@ -6907,7 +6905,6 @@ export const resolveJpegXlEncodeOptions = (
   if (resolvedAlphaDepth !== undefined && !highStorage && resolvedAlphaDepth !== 8) {
     throw invalidJpegXlInput('8-bit RGBA storage alphaBitDepth must be 8')
   }
-  const mode = options.mode ?? 'lossless'
   if (width > 1_073_741_824 || height > 1_073_741_824 || width * height > 1_099_511_627_776)
     throw limitExceeded('JPEG XL dimensions exceed codestream Level 10')
   const requiresLevelTen =
@@ -6918,15 +6915,14 @@ export const resolveJpegXlEncodeOptions = (
   if (requiresLevelTen && level === 5)
     throw invalidJpegXlInput('input requires codestream Level 10')
   const codestreamLevel = level === 10 || requiresLevelTen ? 10 : 5
-  const container = options.container ?? true
   if (codestreamLevel === 10 && !container)
     throw invalidJpegXlInput('Level 10 requires container output')
   return Object.freeze({
     ...(maxWorkingBytes === undefined ? {} : { maxWorkingBytes }),
     ...(maxOutputBytes === undefined ? {} : { maxOutputBytes }),
-    progressive: options.progressive === true,
+    progressive: progressive === true,
     mode,
-    distance: options.distance ?? 1,
+    distance: distance ?? 1,
     effort: effort ?? (mode === 'lossy' ? 3 : 1),
     container,
     codestreamLevel,
