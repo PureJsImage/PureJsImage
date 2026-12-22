@@ -11,8 +11,8 @@ import {
 import { sampleNoData } from '../src/scientific/scalar-no-data.ts'
 import { readNpy } from './support/programs/read-values.ts'
 
-// These fields come from the attributes `missing_value` and `valid_range` of the file. The test adds
-// them, so that it checks what blocks do with them and not whether the reader states them.
+// The reader takes `missing_value` and `valid_range` from the file. Some tests put other rules in
+// their place.
 type Extra = Partial<
   Pick<ScientificDatasetDescriptor, 'otherNoDataValues' | 'validRange' | 'noDataRange' | 'axes'>
 >
@@ -33,9 +33,8 @@ vi.mock('../src/inspect/selection.ts', async (original) => {
 
 const folder = 'tests/fixtures/values/'
 const file = `${folder}ranged.nc`
-const stated: Extra = { otherNoDataValues: [-365, 120], validRange: [-500, 700] }
 beforeEach(() => {
-  extra.current = stated
+  extra.current = {}
 })
 const pixels = (open: OpenOptions = {}) => openImage(file, open).pixels()
 
@@ -55,7 +54,8 @@ describe('more markers and a range of valid numbers', () => {
     await expect(pixels()).rejects.toThrow(
       'Each position along "axis0" has a scale and an offset of its own',
     )
-    expect((await pixels({ stored: true })).data[0]).toBe(-600)
+    // The first samples are outside the valid range.
+    expect((await pixels({ stored: true })).data[15]).toBe(-495)
   })
 
   it('leaves out what netCDF4 leaves out', async () => {

@@ -30,6 +30,43 @@ describe('figure labels', () => {
     expect(made.steps).toMatchObject([{ scaleBar: { length: 20 } }])
     deepStrictEqual((await pixels(plain, made.steps)).data, made.data)
   })
+  it.each([
+    ['m', 5000, '5 km'],
+    ['m', 1000, '1 km'],
+    ['m', 500, '500 m'],
+    ['m', 0.000000001, '1 nm'],
+    ['m', 0.0000000005, '0.5 nm'],
+    ['km', 1000, '1000 km'],
+    ['m', 0.005, '5 mm'],
+    ['m', 0.000005, '5 µm'],
+    ['mm', 0.0002, '200 nm'],
+    ['nm', 1000, '1 µm'],
+    ['µm', 1000, '1 mm'],
+    ['km', 0.5, '500 m'],
+    ['cm', 0.5, '5 mm'],
+    ['cm', 1, '1 cm'],
+    ['cm', 500, '500 cm'],
+    ['cm', 1000, '10 m'],
+    ['Å', 5, '5 Å'],
+    ['Å', 10, '1 nm'],
+    ['ft', 5000, '5000 ft'],
+  ] as const)('labels a bar in %s of length %s as %s', async (xyUnit, length, label) => {
+    const data = encodeGsf({
+      width: 160,
+      height: 80,
+      values: new Float32Array(160 * 80),
+      xReal: 5 * length,
+      yReal: 2 * length,
+      xyUnit,
+    })
+    const made = await pixels(data, [{ scaleBar: { color } }], native)
+    expect(made.report).toContain(`drew ${label} across 32 pixels`)
+    expect(lengthOf(made)).toBe(32)
+    expect(made.steps).toMatchObject([{ scaleBar: { length } }])
+    const saved = await pixels(data, made.steps, native)
+    expect(saved.report).toContain(`drew ${label} across 32 pixels`)
+    deepStrictEqual(saved.data, made.data)
+  })
   it('uses the horizontal step after a turn or resize, including a negative step', async () => {
     const data = encodeGsf({
       width: 160,
@@ -74,7 +111,7 @@ describe('figure labels', () => {
         select: { dataset: 0, level },
       })
       expect(lengthOf(made)).toBe(Math.round(1500 / ((30 * 241) / made.width)))
-      expect(made.report).toContain('1500 m across')
+      expect(made.report).toContain('1.5 km across')
     }
   })
   it('draws all corners with the same strokes at different tile sizes', async () => {
