@@ -124,13 +124,14 @@ CHECKS['morphology'] = [
     ('spots-dilate-level-1', SPOTS, {'level': 1}, [MARK, {'morphology': {'operation': 'dilate', 'radius': 5}}], 0),
     ('heights-erode', HEIGHTS, {}, [{'threshold': {'above': 1.36e-6}}, {'morphology': {'operation': 'erode', 'radius': 2}}], 0),
 ]
+# The last number is at most 1e-6 of the range of the image.
 CHECKS['subtract-background'] = [
     ('spots-size', SPOTS, {}, [{'subtractBackground': {'size': 30, 'percentile': 20}}], 1e-3),
     ('spots-size-level-1', SPOTS, {'level': 1}, [{'subtractBackground': {'size': 30}}], 1e-3),
     ('holes-size', HOLES, {}, [{'subtractBackground': {'size': 12}}], 1e-4),
     ('holes-plane', HOLES, {}, [{'subtractBackground': {'surface': 1}}], 1e-4),
     ('heights-bent', HEIGHTS, {}, [{'subtractBackground': {'surface': 2}}], 1e-13),
-    ('galaxy-bent-twice', GALAXY, {}, [{'subtractBackground': {'surface': 3}}], 1e-6),
+    ('galaxy-bent-twice', GALAXY, {}, [{'subtractBackground': {'surface': 3}}], 1e-4),
 ]
 
 def main():

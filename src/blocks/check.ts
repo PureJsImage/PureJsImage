@@ -16,6 +16,7 @@ import { outline } from './outline/block.ts'
 import { region } from './region/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
+import { subtractBackground } from './subtractBackground/block.ts'
 import { threshold } from './threshold/block.ts'
 
 /** The blocks of the new engine. One folder each. */
@@ -25,6 +26,7 @@ export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
     gray,
     blur,
     median,
+    subtractBackground,
     threshold,
     morphology,
     objects,

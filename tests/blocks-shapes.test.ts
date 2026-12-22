@@ -152,3 +152,65 @@ describe('morphology', () => {
     expect(await change('.... .### .... ....', 'open', 1)).toEqual(['....', '....', '....', '....'])
   })
 })
+
+describe('subtractBackground', () => {
+  const width = 90
+  const height = 70
+  const plane = (x: number, y: number) => 3 + 0.5 * x - 0.25 * y
+  const image = (value: (x: number, y: number) => number) =>
+    npy(
+      width,
+      Float64Array.from({ length: width * height }, (_, i) =>
+        value(i % width, Math.floor(i / width)),
+      ),
+    )
+  const largest = (data: ArrayLike<number | bigint>) =>
+    Array.from(data, (value) => Math.abs(Number(value))).reduce((a, b) => Math.max(a, b || 0), 0)
+
+  it('takes a tilt away and leaves missing samples missing', async () => {
+    const holes = image((x, y) => (x > 60 && y < 30 ? Number.NaN : plane(x, y)))
+    for (const surface of [1, 2, 3]) {
+      const steps = [{ subtractBackground: { surface } }]
+      const { data } = await pixels(holes, steps)
+      expect(largest(data)).toBeLessThan(1e-9)
+      expect(data[61]).toBeNaN()
+      expect((await pixels(holes, steps, { options: { size: 17 } })).data).toEqual(data)
+    }
+    const bent = image((x, y) => x * y * 0.01)
+    const steps = (surface: number) => [{ subtractBackground: { surface } }]
+    expect(largest((await pixels(bent, steps(1))).data)).toBeGreaterThan(5)
+    expect(largest((await pixels(bent, steps(2))).data)).toBeLessThan(1e-9)
+    // Nothing is present, or all of it lies in one row.
+    expect(
+      (
+        await pixels(
+          image(() => Number.NaN),
+          steps(2),
+        )
+      ).data[5],
+    ).toBeNaN()
+    const row = await pixels(
+      image((x, y) => (y === 9 ? x : Number.NaN)),
+      steps(2),
+    )
+    expect(largest(row.data)).toBeLessThan(1e-9)
+  })
+
+  it('follows light that changes from place to place', async () => {
+    // One bright object covers a fifth of its cell. A quarter of the image is missing.
+    const light = (x: number, y: number) => 100 + 20 * Math.sin(x / 40) + 10 * Math.cos(y / 30)
+    const object = (x: number, y: number) => x > 40 && x < 50 && y > 40 && y < 50
+    const file = image((x, y) =>
+      x < 45 && y < 35 ? Number.NaN : light(x, y) + (object(x, y) ? 500 : 0),
+    )
+    const steps = [{ subtractBackground: { size: 20 } }]
+    const { data } = await pixels(file, steps)
+    const at = (x: number, y: number) => Number(data[y * width + x])
+    expect(at(45, 45)).toBeGreaterThan(490)
+    expect(Math.abs(at(70, 20))).toBeLessThan(3)
+    expect(at(10, 10)).toBeNaN()
+    expect((await pixels(file, steps, { options: { size: 23 } })).data).toEqual(data)
+    const both = [{ subtractBackground: { surface: 1, percentile: 10 } }]
+    await expect(pixels(file, both)).rejects.toThrow(/belongs to "size"/u)
+  })
+})
