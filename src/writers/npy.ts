@@ -71,6 +71,9 @@ export function createNpyWriter(
   }
 }
 
+/** Without digits that nobody can read. */
+const short = (value: number) => Number(Math.abs(value).toPrecision(6))
+
 function lost(image: WrittenImage) {
   const changes: Change[] = []
   const { missing = [], coordinateSystem, place, description, axes = [] } = image
@@ -83,7 +86,7 @@ function lost(image: WrittenImage) {
   if (scale)
     changes.push({
       code: 'UNITS_DROPPED',
-      message: `NPY holds samples only. The pixel size of ${Math.abs(scale.x)} x ${Math.abs(scale.y)} ${scale.unit} is not in the file.`,
+      message: `NPY holds samples only. The pixel size of ${short(scale.x)} x ${short(scale.y)} ${scale.unit} is not in the file.`,
     })
   const markers = missing.filter((value) => !Number.isNaN(value))
   if (markers.length > 0)
