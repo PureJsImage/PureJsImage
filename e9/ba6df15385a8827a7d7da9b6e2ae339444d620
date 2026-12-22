@@ -1,0 +1,31 @@
+src/analysis/measurements/cli.ts
+  s_2e5ebeda0985de::t_36f8597d59c95f 6,110-112,130,178,313-319,321-325
+src/inspect/native.ts
+  s_2e5ebeda0985de::t_0effe17422711f 108-122,128-134
+src/scientific/npy-export.ts
+  s_2e5ebeda0985de::t_d0c22aa91667b1 5,12,16,22-49,98,111-116,119,129,149-153
+tests/inspect.test.ts
+  s_2e5ebeda0985de::t_738fe458b1516d 377,380-387
+tests/measurement-cli.test.ts
+  s_2e5ebeda0985de::t_09513e26fb6e6c 7,59-60
+tests/scientific-npy-export.test.ts
+  s_2e5ebeda0985de::t_1baeeb70d9a7ae 10-11,79,144-165
+tests/scientific-region-spectrum.test.ts
+  s_2e5ebeda0985de::t_f31890434a0a4a 142-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e9ba6df15385a8827a7d7da9b6e2ae339444d620",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
