@@ -77,7 +77,17 @@ All notable changes to PureJsImage are documented in this file.
 - Report one frame for a JPEG that holds a second picture, such as an Ultra HDR photo.
   `metadata()` said 2 frames, but `Image.open()` can only read the first one. The number of
   extra pictures is now in `auxiliaryImages`. Code that compared `frames` with 1 to find
-  these files should read the new field.
+  these files should read the new field. An ICO file with several sizes also reports one
+  frame, because only the largest size can be opened. AVIF and JPEG XL files with a gain map
+  set the field too.
+- Open PNG files whose `gAMA` chunk holds 0. They were refused. The value is now ignored, as
+  browsers and libpng do.
+- Read TIFF samples that are signed whole numbers of 64 bits with `openImage`, `inspect` and
+  `convert`.
+- Stop false warnings of `inspectCog()`. Overviews and masks in the main list of directories,
+  where GDAL writes them, are no longer called extra images. Empty tiles no longer count as tiles
+  out of order. An image of up to 512 pixels is no longer said to lack overviews. The `role` of a
+  directory can now be `mask`.
 - `inspect` and its command follow symbolic links in the path that you name, for input files,
   output folders and scans. On macOS, `/tmp` is a link. Companion files that are links are still
   refused, and the message says so. A path that does not exist gives "There is no file at ...".

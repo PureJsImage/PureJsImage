@@ -16,7 +16,7 @@ const [table, picture, steps] = await Promise.all([
   spots.outline().file({ format: 'jpeg', quality: 85 }),
   spots.outline().look(),
 ])
-console.log(table.rowCount) // 8
+console.log(table.rowCount) // 7
 console.log(table.row(0)) // { label: 1, x: 580, y: 134, width: 23, height: 24, ... }
 console.log(table.report)
 await writeFile('spots.jpg', picture.bytes)
@@ -169,7 +169,7 @@ Areas and positions also come in the unit of the file when both axes have the sa
 import { run } from 'purejsimage'
 
 const text = JSON.stringify(spots)
-console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 8
+console.log((await run('galaxy.jpg', JSON.parse(text)).table()).rowCount) // 7
 ```
 
 The program holds the choices from `openImage`, the steps and the library version:
@@ -202,7 +202,7 @@ const { bytes } = await convert('galaxy.jpg', { format: 'jpeg', quality: 30 })
 const before = openImage('galaxy.jpg').gray()
 const formula = 'abs(image - before)'
 const change = openImage(bytes).gray().calculate({ formula, with: { before } })
-console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.19
+console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.16
 ```
 
 Map coordinates or a pixel size decide which pixels belong together. When one image has neither, the

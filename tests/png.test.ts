@@ -399,6 +399,23 @@ describe('PNG pixel pipeline', () => {
     expect(await read(8, 0, [64], rgb, gamma)).toEqual([137])
   })
 
+  it('ignores a gAMA value of 0 like Chrome, Firefox, WebKit and libpng', async () => {
+    const zero = pngChunk('gAMA', pngGamma(0))
+    const palette = Uint8Array.of(200, 50, 50)
+    for (const [depth, type, pixel, table] of [
+      [8, 2, [200, 50, 90], undefined],
+      [16, 0, [64, 3], undefined],
+      [8, 3, [0], palette],
+    ] as const) {
+      const row = Uint8Array.of(0, ...pixel)
+      const plain = await Image.open(specializedPng(1, 1, depth, type, row, table))
+      const image = await Image.open(specializedPng(1, 1, depth, type, row, table, [zero]))
+      expect(await image.metadata()).toEqual(await plain.metadata())
+      expect((await image.toRaw()).data).toEqual((await plain.toRaw()).data)
+      expect(await image.png().toBuffer()).toEqual(await plain.png().toBuffer())
+    }
+  })
+
   it('reads a Lab connection-space GRAY curve as L* rather than linear Y', async () => {
     const iccp = (profile: Uint8Array): Buffer =>
       pngChunk(

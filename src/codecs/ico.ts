@@ -393,6 +393,9 @@ export const selectedMetadata = async (
 ): Promise<ImageMetadata> => {
   const entry = directory.selected
   const entrySource = new EntrySource(source, entry)
+  // The entries are other sizes of one picture. Only the largest one can be opened.
+  const others = directory.entries.length - 1
+  const counts = { frames: 1, ...(others ? { auxiliaryImages: others } : {}) }
   if (entry.png) {
     const metadata = await pngCodec.metadata(entrySource, limits)
     if (metadata.frames !== undefined && metadata.frames !== 1) {
@@ -407,7 +410,7 @@ export const selectedMetadata = async (
       ...metadata,
       format: 'ico',
       mimeType: 'image/x-icon',
-      frames: directory.entries.length,
+      ...counts,
     }
   }
   const dib = await parseDib(entrySource, entry, limits)
@@ -419,7 +422,7 @@ export const selectedMetadata = async (
     hasAlpha: true,
     colorSpace: 'srgb',
     bitDepth: dib.bitDepth,
-    frames: directory.entries.length,
+    ...counts,
   }
 }
 
