@@ -115,8 +115,9 @@ const linearAxes = (hdu: FitsHdu) => {
       if (/^(?:CD|PC)(?:\d+_\d+|\d{6})$/u.test(keyword)) return
       if (!/^(?:(?:CRVAL|CRPIX|CDELT|CROTA)\d+|WCSAXES)$/u.test(keyword)) continue
     }
-    if (values.has(keyword)) return
-    values.set(keyword, typeof value === 'number' ? value : Number.NaN)
+    const number = typeof value === 'number' ? value : Number.NaN
+    if (values.has(keyword) && values.get(keyword) !== number) return
+    values.set(keyword, number)
   }
   const axes = values.get('WCSAXES') ?? 999
   if (!Number.isInteger(axes) || axes > 999) return

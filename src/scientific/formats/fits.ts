@@ -32,7 +32,7 @@ const supportedBitpix = new Set([8, 16, 32, 64, -32, -64])
 
 export type FitsHeaderValue = string | boolean | number | bigint
 
-/** One immutable 80-byte FITS header card. Repeated COMMENT, HISTORY and string ORIGIN cards retain their order. */
+/** One immutable 80-byte FITS header card. Repeated cards retain their order. */
 export interface FitsHeaderCard {
   readonly keyword: string
   readonly kind: 'value' | 'comment' | 'history' | 'blank' | 'end' | 'other'
@@ -253,28 +253,28 @@ const parseCard = (raw: string): FitsHeaderCard => {
   })
 }
 
+// The size, the type and the scale of an image or a table column.
+const arrayKeyword =
+  /^(?:SIMPLE|XTENSION|BITPIX|NAXIS\d*|PCOUNT|GCOUNT|GROUPS|BSCALE|BZERO|BLANK|THEAP|TFIELDS|T(?:BCOL|DIM|FORM|NULL|SCAL|TYPE|ZERO)\d+|Z(?:BITPIX|BLANK|CMPTYPE|DITHER0|IMAGE|MASKCMP|NAXIS\d*|QUANTIZ|SCALE|TABLE|ZERO|(?:NAME|TILE|VAL|FORM|CTYP)\d+))$/u
+
+// Hubble files put several numbers into cards of one keyword, for example D2IM1 = 'EXTVER: 1'.
+const recordValue =
+  /^([A-Z_]\w*(?:\.\d+)?(?:\.[A-Z_]\w*(?:\.\d+)?)*): +([+-]?(?:\.\d+|\d+(?:\.\d*)?)(?:[DE][+-]?\d+)?)$/iu
+
+// FITS 4.0 §4.1.2.3 leaves a repeated value indeterminate. Astropy and CFITSIO read the first.
 const valueCards = (cards: readonly FitsHeaderCard[]): ReadonlyMap<string, FitsHeaderValue> => {
   const values = new Map<string, FitsHeaderValue>()
-  let ambiguousOrigin = false
-  for (const card of cards) {
-    if (card.kind !== 'value' || card.value === undefined) continue
-    const previous = values.get(card.keyword)
-    if (previous !== undefined) {
-      // Some Hubble files name multiple processing systems. FITS 4.0 §4.1.2.3
-      // leaves a conflicting value indeterminate. Keep every original card.
-      if (
-        card.keyword === 'ORIGIN' &&
-        typeof previous === 'string' &&
-        typeof card.value === 'string'
-      ) {
-        if (previous !== card.value) ambiguousOrigin = true
-        continue
-      }
-      throw invalidInput(`FITS header repeats ${card.keyword}`)
-    }
-    values.set(card.keyword, card.value)
+  for (const { kind, keyword, value } of cards) {
+    if (kind !== 'value' || value === undefined) continue
+    const record = typeof value === 'string' ? recordValue.exec(value) : null
+    // Astropy names such a value D2IM1.EXTVER.
+    const name = record && `${keyword}.${record[1]}`
+    if (record && name && !values.has(name)) values.set(name, parseHeaderValue(record[2] ?? ''))
+    const previous = values.get(keyword)
+    if (previous === undefined) values.set(keyword, value)
+    else if (previous !== value && arrayKeyword.test(keyword))
+      throw invalidInput(`FITS header repeats ${keyword}`)
   }
-  if (ambiguousOrigin) values.delete('ORIGIN')
   return values
 }
 
