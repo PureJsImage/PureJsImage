@@ -1448,26 +1448,27 @@ export const normalizeScientificPlaneReadRequest = (
   descriptor: NormalizedScientificDatasetDescriptor,
   request: unknown,
 ): NormalizedScientificPlaneReadRequest => {
-  const input = recordValue(request, 'Scientific plane request')
+  const input = recordValue(request, 'readPlane')
   onlyKeys(
     input,
     ['displayAxes', 'fixedIndices', 'resolutionLevel', 'x', 'y', 'width', 'height', 'signal'],
-    'Scientific plane request',
+    'readPlane',
   )
-  const displayAxesInput = arrayValue(input.displayAxes, 'Scientific plane request.displayAxes')
+  const displayAxesInput = arrayValue(input.displayAxes, 'readPlane.displayAxes')
   if (displayAxesInput.length !== 2) {
-    throw invalidInput('Scientific plane request.displayAxes must contain exactly two axis ids')
+    throw invalidInput('readPlane.displayAxes must contain exactly two axis ids')
   }
-  const horizontal = requiredString(displayAxesInput[0], 'Scientific plane request.displayAxes[0]')
-  const vertical = requiredString(displayAxesInput[1], 'Scientific plane request.displayAxes[1]')
+  const horizontal = requiredString(displayAxesInput[0], 'readPlane.displayAxes[0]')
+  const vertical = requiredString(displayAxesInput[1], 'readPlane.displayAxes[1]')
   if (horizontal === vertical) throw invalidInput('Scientific display axes must be distinct')
   const displayAxes: readonly [horizontal: string, vertical: string] = Object.freeze([
     horizontal,
     vertical,
   ])
   const axisById = new Map(descriptor.axes.map((axis) => [axis.id, axis]))
-  if (!axisById.has(horizontal)) throw invalidInput(`Unknown scientific display axis ${horizontal}`)
-  if (!axisById.has(vertical)) throw invalidInput(`Unknown scientific display axis ${vertical}`)
+  for (const id of displayAxes) {
+    if (!axisById.has(id)) throw invalidInput(`Unknown scientific display axis ${id}`)
+  }
   if (!supportsScientificPlaneRead(descriptor, displayAxes)) {
     throw invalidInput(`Scientific dataset does not support display axes ${horizontal}/${vertical}`)
   }
@@ -1479,9 +1480,12 @@ export const normalizeScientificPlaneReadRequest = (
   const levelDescriptor = getResolutionLevel(descriptor, resolutionLevel)
   const lengths = new Map(levelDescriptor.axisLengths.map((axis) => [axis.axisId, axis.length]))
   const selections = new Map<string, number>()
-  const fixedInputs = arrayValue(input.fixedIndices, 'Scientific plane request.fixedIndices')
+  const fixedInputs = arrayValue(
+    input.fixedIndices,
+    'readPlane.fixedIndices (use fixedIndices: [] for 2D)',
+  )
   for (let index = 0; index < fixedInputs.length; index += 1) {
-    const label = `Scientific plane request.fixedIndices[${index}]`
+    const label = `readPlane.fixedIndices[${index}]`
     const selection = recordValue(fixedInputs[index], label)
     onlyKeys(selection, ['axisId', 'index'], label)
     const axisId = requiredString(selection.axisId, `${label}.axisId`)
@@ -1512,7 +1516,7 @@ export const normalizeScientificPlaneReadRequest = (
     if (axisLength === undefined) throw invalidInput(`Resolution level is missing axis ${axis.id}`)
     const index = selections.get(axis.id)
     if (index === undefined && axisLength !== 1) {
-      throw invalidInput(`Scientific plane request must fix non-singleton axis ${axis.id}`)
+      throw invalidInput(`readPlane must fix non-singleton axis ${axis.id}`)
     }
     fixedIndices.push(Object.freeze({ axisId: axis.id, index: index ?? 0 }))
   }
@@ -1542,7 +1546,7 @@ export const normalizeScientificPlaneReadRequest = (
   }
 
   if (input.signal !== undefined && !(input.signal instanceof AbortSignal)) {
-    throw invalidInput('Scientific plane request.signal must be an AbortSignal')
+    throw invalidInput('readPlane.signal must be an AbortSignal')
   }
 
   return Object.freeze({

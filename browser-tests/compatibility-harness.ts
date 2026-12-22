@@ -363,14 +363,14 @@ const dicomJpegBaselineFileSmoke = async (): Promise<BrowserWorkflowResult> => {
 }
 
 const dicomJpegLosslessFileSmoke = async (): Promise<BrowserWorkflowResult> => {
-  const samples = [0, 32, 64, 96, 128, 160, 192, 224]
-  const jpeg = encodeJpegLosslessGray(4, 2, samples)
+  const samples = [0, 2047, 2048, 4095]
+  const jpeg = encodeJpegLosslessGray(2, 2, samples, { precision: 16 })
   const bytes = writeDicomPart10({
     transferSyntax: 'explicit-vr-le',
     transferSyntaxUid: jpegLosslessSv1Uid,
     dataset: [
       ...dicomIdentityElements(),
-      ...dicomMonochromePixelElements({ rows: 2, columns: 4, bitsAllocated: 8 }),
+      ...dicomMonochromePixelElements({ rows: 2, columns: 2, bitsAllocated: 16, bitsStored: 12 }),
       {
         tag: dicomTag.pixelData,
         vr: 'OB',
@@ -387,14 +387,15 @@ const dicomJpegLosslessFileSmoke = async (): Promise<BrowserWorkflowResult> => {
   const dataset = await document.openDataset(document.datasets[0]?.id ?? '')
   const values: number[] = []
   for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
-    values.push(...block.data)
+    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    for (let i = 0; i < block.data.byteLength; i += 2) values.push(view.getUint16(i))
   }
   if (values.join(',') !== samples.join(',')) {
     throw new Error(`Browser JPEG Lossless DICOM samples were ${values.join(',')}`)
   }
   return {
     detail: 'public DICOM reader decoded JPEG Lossless SV1 File fragments',
-    outputBytes: values.length,
+    outputBytes: values.length * 2,
   }
 }
 

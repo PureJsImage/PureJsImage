@@ -1,4 +1,5 @@
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { checkKeys } from '../input-keys.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 
 interface FieldText {
@@ -76,13 +77,7 @@ export const component = {
   description:
     'Zero-based value within each pixel. In a color image 0 is red, 1 is green and 2 is blue. Without it, colors are measured in gray. An image with several other values per pixel needs it.',
 } as const
-export function checkKeys(value: object, allowed: readonly string[], what = 'field') {
-  for (const key of Object.keys(value))
-    if (!allowed.includes(key))
-      throw invalidInput(
-        `Unknown ${what} "${key}". Valid ${what}s: ${allowed.join(', ') || 'none'}.`,
-      )
-}
+export { checkKeys }
 
 export function expected(field: BlockParameter) {
   if (field.type === 'boolean') return 'true or false'
