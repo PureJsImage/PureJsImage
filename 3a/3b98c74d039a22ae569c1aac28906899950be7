@@ -1,0 +1,19 @@
+src/blocks/threshold/kernel.ts
+  s_a1afa9a192687a::t_b34ba19c044695 4,7-15,62-66,69-70,72-73,75-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3a3b98c74d039a22ae569c1aac28906899950be7",
+  "prompts": {},
+  "sessions": {
+    "s_a1afa9a192687a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9ca4-7151-b84f-8b7d1b63239c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
