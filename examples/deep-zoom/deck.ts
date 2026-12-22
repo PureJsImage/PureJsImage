@@ -1,3 +1,17 @@
+// The page loads the viewer. Then a few lines show a view:
+//
+//   <script src="https://cdn.jsdelivr.net/npm/deck.gl@9.3.3/dist.min.js"></script>
+//
+//   const { Deck, OrthographicView, TileLayer, BitmapLayer } = deck
+//   const view = await openView(worker, { input: file })
+//   const target = [view.width / 2, view.height / 2]
+//   new Deck({
+//     parent: element,
+//     views: new OrthographicView(),
+//     controller: true,
+//     initialViewState: { target, zoom: 1 - view.levels.length },
+//     layers: [new TileLayer({ id: 'image', ...deckTiles(view, BitmapLayer) })],
+//   })
 import type { WorkerView } from './client.ts'
 import type { BitmapTile } from './worker.ts'
 
