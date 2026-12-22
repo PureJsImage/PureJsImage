@@ -1,0 +1,63 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_2d476983cf79b4 62-65,84,86-88
+README.md
+  s_2e5ebeda0985de::t_05e892c10b0e3e 57-59,62-75,90-92,305,342-343
+benchmark/generated/package-metrics.json
+  s_2e5ebeda0985de::t_53fade95a3df95 179,1485,1491,1620,1623,1626,1716,1725,1740,1746,1755,1761
+browser-tests/discovery.pw.ts
+  s_2e5ebeda0985de::t_152a133978c14e 338,340
+docs-astro/public/demo-data/scientific/SOURCES.md
+  s_2e5ebeda0985de::t_3794bb3d92b300 176-183
+docs-astro/public/llms.txt
+  s_2e5ebeda0985de::t_96e4f5b8e59f88 15-17
+docs-astro/src/data/docs/catalog.ts
+  s_2e5ebeda0985de::t_e0b2229386b93d 2,120-121,123-125,166
+docs-astro/src/data/docs/domains.ts
+  s_2e5ebeda0985de::t_8ce64737a14124 1-281
+docs-astro/src/data/docs/overview.ts
+  s_2e5ebeda0985de::t_d473cea524f3cf 70,72-73,75-117,120-121
+docs-astro/src/data/docs/workflows.ts
+  s_2e5ebeda0985de::t_386fa38a2c2ee3 162-186
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_a578dc2191405a 238-239,248,253-255
+docs-astro/src/data/package-metrics.json
+  s_2e5ebeda0985de::t_0f45b03a6614db 179,1485,1491,1620,1623,1626,1716,1725,1740,1746,1755,1761
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_d3a1bd82e21e44 1043
+docs/inspect.md
+  s_2e5ebeda0985de::t_ce41439ff23ec4 122-138,144-145
+docs/performance-and-size.md
+  s_2e5ebeda0985de::t_b0e30c1c41c05a 70,73,89,92
+scripts/check-docs-examples.ts
+  s_2e5ebeda0985de::t_63d414448f5633 19,86-89,100,113-121,130-137,140
+scripts/check-package-guides.ts
+  s_2e5ebeda0985de::t_a982a6a1c4b559 13
+scripts/generate-scientific-demo-data.ts
+  s_2e5ebeda0985de::t_30526659a1ff69 3,5-10,176-229
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_9736857a715352 5
+src/inspect/preview.ts
+  s_2e5ebeda0985de::t_99618c652968bd 14,22,46,67,306-314,323,352-354,359-360,363
+src/scientific/render.ts
+  s_2e5ebeda0985de::t_37a34740c825fb 11,646-653,811,842-849
+tests/described-values.test.ts
+  s_2e5ebeda0985de::t_3932fdfb1e4857 197-202
+tests/scientific-dicom-values.test.ts
+  s_2e5ebeda0985de::t_85265c13311d3f 147-170,277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ed07b99b7c46acfcccb11234503747f49fe06359",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
