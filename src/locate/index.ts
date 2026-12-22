@@ -89,6 +89,10 @@ export class PictureIndex {
     const scores = new Float64Array(entries.length)
     // Vote in bins of scale and angle. Downweight corners that occur in many files.
     const bins = new Float32Array(entries.length * 17 * 16)
+    const last = new Uint32Array(bins.length),
+      previous = new Uint16Array(bins.length)
+    const zoom = Float32Array.from({ length: 17 }, (_, i) => 1.25 ** (i - 8))
+    const sine = Float32Array.from({ length: 16 }, (_, i) => Math.sin((i * Math.PI) / 8))
     const best = new Uint8Array(entries.length).fill(255),
       where = new Uint32Array(entries.length)
     const touched = new Uint32Array(entries.length)
@@ -128,7 +132,28 @@ export class PictureIndex {
           const at = (owner * 17 + u) * 16 + angle
           const weight = ((36 - Number(best[owner])) / 30) ** 2 / Math.sqrt(n)
           best[owner] = 255
-          bins[at] = Number(bins[at]) + weight
+          // Two corners at the same scale and angle should also predict
+          // the same shift. Reward agreement across distinct locations.
+          let bonus = 1
+          if (bins[at]) {
+            const q = Number(last[at]),
+              k = Number(previous[at])
+            const x = (Number(f.x[i]) - Number(f.x[k])) * (mirror ? -1 : 1),
+              y = Number(f.y[i]) - Number(f.y[k])
+            const c = Number(sine[(angle + 4) & 15]),
+              s = Number(sine[angle]),
+              scale = Number(zoom[u])
+            const dx = (r & 1023) - (q & 1023) - scale * (c * x - s * y)
+            const dy = ((r >>> 10) & 1023) - ((q >>> 10) & 1023) - scale * (s * x + c * y)
+            if (
+              x * x + y * y > 256 &&
+              dx * dx + dy * dy < 64 + 0.06 * scale * scale * (x * x + y * y)
+            )
+              bonus = 6
+          }
+          last[at] = r
+          previous[at] = i
+          bins[at] = Number(bins[at]) + weight * bonus
         }
       }
       for (let i = 0; i < bins.length; i++) {
