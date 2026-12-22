@@ -1,0 +1,39 @@
+benchmark/jpeg/reference-vectors.ts
+  s_2e5ebeda0985de::t_e3b511801ba23f 46,58,70
+browser-tests/docs-preview.ts
+  s_2e5ebeda0985de::t_e07a74e330bf15 1,3
+src/codecs/jpeg-baseline.ts
+  s_2e5ebeda0985de::t_f741883da3e798 1205-1209,1212,1636-1639,1946-1948,1956-1958,1978-1982,2019-2020,2038-2039,2045-2046,2064-2065,2072-2075,2084,2090,2160-2161,2175,2184,2186-2187,2189,2191-2192,2205,2223-2242,2251,2282-2302,2353-2354,2376-2379
+tests/jpeg-compatibility-fixtures.ts
+  s_2e5ebeda0985de::t_32a72a5c5d40ab 10-12
+tests/jpeg-idct.test.ts
+  s_2e5ebeda0985de::t_c6b9607d7f3352 1,3,5-6,8-9,25,41,83-107
+tests/jpeg-lossless-transform.test.ts
+  s_2e5ebeda0985de::t_ee97b39e9f0122 7,10,291-294,333,508-509
+tests/jpeg-ycbcr.test.ts
+  s_2e5ebeda0985de::t_402e8498617675 1-4,6-8,10-27,30-39,43-62,64-105
+tests/jpeg.test.ts
+  s_2e5ebeda0985de::t_8500e8346f0f8f 542-545,576-578,602-604,619-621,640-645,649-651
+tests/orient-transcode.test.ts
+  s_2e5ebeda0985de::t_517f1035980ad0 48
+tests/wasm-jpeg.test.ts
+  s_2e5ebeda0985de::t_b4b8eddf23b24f 21,280-299,1035,1038-1039
+wasm/jpeg-decoder/src/lib.rs
+  s_2e5ebeda0985de::t_48c5cddb7c3451 918-921,924,1015,1101,1382,1640,1664-1676,1700,1706,1721,1732,1769-1770,1791-1800,1803-1812,1819-1822,1871-1872,1876-1877,1900,1907-1908,1932,1940-1941,1944-1950,1952-1956,1965,1967-1968,1970-1972,2060-2061,2065-2066,2118-2119,2183-2184,2208,2218,2228
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "780c252d4e9f219c868fce99d7be87cf07c82c77",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
