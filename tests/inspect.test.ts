@@ -383,7 +383,7 @@ describe('select, preview and extract', () => {
     const region = { x: 0, y: 1, width: 3, height: 1 }
     const misspelled = Object.assign({ region }, { chanel: 1 })
     await expect(extract(surface, misspelled)).rejects.toThrow(
-      'Unknown extract option "chanel". Use at, axes, channel',
+      'Unknown extract option "chanel". Use channel, at, axes',
     )
     const output = Object.assign({ region }, { output: 'a.npy' })
     await expect(extract(surface, output)).rejects.toThrow('extract returns the file as "npy"')

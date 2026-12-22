@@ -1,8 +1,14 @@
-import { encodedGainMap } from '../gain-map-pipeline.ts'
 import { throwIfAborted } from '../abort.ts'
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
-import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
+import {
+  checkKeys,
+  invalidInput,
+  limitExceeded,
+  truncatedInput,
+  unsupportedOperation,
+} from '../errors.ts'
+import { encodedGainMap } from '../gain-map-pipeline.ts'
 import {
   defaultImageLimits,
   defaultOutputBytes,
@@ -45,7 +51,7 @@ import {
   chooseJpegXlModularRct,
 } from './jpegxl-modular-rct.ts'
 import { learnJpegXlModularTree } from './jpegxl-modular-tree.ts'
-import { openJpegXlTileWorkers, type JpegXlTileWorkers } from './jpegxl-parallel-encode.ts'
+import { type JpegXlTileWorkers, openJpegXlTileWorkers } from './jpegxl-parallel-encode.ts'
 import {
   encodeJpegXlVarDct8Async,
   type JpegXlForwardFrameOptions,
@@ -6761,6 +6767,11 @@ const sampleBitDepth = (name: string, value: unknown): JpegXlSampleBitDepth | un
   return value as JpegXlSampleBitDepth
 }
 
+const encoderKeys =
+  'maxWorkingBytes maxOutputBytes mode distance progressive effort container gainMap codestreamLevel sampleBitDepth alphaBitDepth orientation toneMapping intrinsicSize'.split(
+    ' ',
+  )
+
 export const resolveJpegXlEncodeOptions = (
   value: unknown,
   format: 'gray8' | 'gray16' | 'rgb8' | 'rgb16' | 'rgba8' | 'rgba16',
@@ -6772,26 +6783,7 @@ export const resolveJpegXlEncodeOptions = (
     throw invalidJpegXlInput('encoder options must be an object')
   }
   const options = value as Readonly<Record<string, unknown>>
-  for (const key of Object.keys(options)) {
-    if (
-      key !== 'maxWorkingBytes' &&
-      key !== 'maxOutputBytes' &&
-      key !== 'mode' &&
-      key !== 'distance' &&
-      key !== 'progressive' &&
-      key !== 'effort' &&
-      key !== 'container' &&
-      key !== 'gainMap' &&
-      key !== 'codestreamLevel' &&
-      key !== 'sampleBitDepth' &&
-      key !== 'alphaBitDepth' &&
-      key !== 'orientation' &&
-      key !== 'toneMapping' &&
-      key !== 'intrinsicSize'
-    ) {
-      throw invalidInput(`Unknown JPEG XL encoder option: ${key}`)
-    }
-  }
+  checkKeys(options, encoderKeys, 'JPEG XL encoder option')
   if (
     options.maxWorkingBytes !== undefined &&
     (typeof options.maxWorkingBytes !== 'number' ||

@@ -1,4 +1,4 @@
-import { invalidInput } from '../errors.ts'
+import { invalidInput, validNames } from '../errors.ts'
 
 // Small checks for values that come from outside. They have a file of their own, so that a photo
 // does not load the scientific readers to check an option.
@@ -29,7 +29,10 @@ export const arrayValue = (value: unknown, label: string): readonly unknown[] =>
 
 export const onlyKeys = (value: UnknownRecord, allowed: readonly string[], label: string): void => {
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw invalidInput(`${label} contains unknown property ${key}`)
+    if (!allowed.includes(key))
+      throw invalidInput(
+        `${label} contains unknown property ${key.slice(0, 64)}. Use ${validNames(key, allowed)}.`,
+      )
   }
 }
 

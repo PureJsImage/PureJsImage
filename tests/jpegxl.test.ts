@@ -426,6 +426,19 @@ describe('JPEG XL probing and lossless Modular decoding', () => {
     )
   })
 
+  it('lists the closest JPEG XL encoder option first', async () => {
+    await expect(
+      jpegxlCodec.createEncoder?.(new Uint8ArraySink(), {
+        width: 1,
+        height: 1,
+        pixelFormat: 'rgb8',
+        colorSemantics: jpegXlSemanticsFor('rgb8'),
+        options: { efort: 1 },
+        limits: defaultImageLimits,
+      }),
+    ).rejects.toThrow('options: effort, maxWorkingBytes, maxOutputBytes')
+  })
+
   it('rejects unsupported lossless encoder options and incomplete pixel input', async () => {
     await expect(
       jpegxlCodec.createEncoder?.(new Uint8ArraySink(), {

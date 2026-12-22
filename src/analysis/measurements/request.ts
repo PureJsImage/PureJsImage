@@ -1,4 +1,4 @@
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { invalidInput, limitExceeded, validNames } from '../../errors.ts'
 import {
   finiteNumber,
   positiveInteger,
@@ -59,7 +59,10 @@ export function measurementKeys(
   label: string,
 ) {
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw invalidInput(`Unknown property in ${label}`)
+    if (!allowed.includes(key))
+      throw invalidInput(
+        `Unknown property in ${label}. Use ${validNames(/^[a-z]+$/i.test(key) ? key : '', allowed)}.`,
+      )
   }
 }
 
