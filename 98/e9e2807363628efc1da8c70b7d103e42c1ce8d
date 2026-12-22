@@ -1,0 +1,25 @@
+src/scientific/formats/dicom/elements.ts
+  s_0874a150a581ab::t_c4827d287b8fa6 267-269,271,298,304,308,310,313
+src/scientific/formats/dicom/native-pixel.ts
+  s_0874a150a581ab::t_d7186bba5c11b2 101-109
+tests/dicom-parser.test.ts
+  s_0874a150a581ab::t_e833051446aeca 38,73
+tests/scientific-dicom-reader.test.ts
+  s_0874a150a581ab::t_190841895c2e68 311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "98e9e2807363628efc1da8c70b7d103e42c1ce8d",
+  "prompts": {},
+  "sessions": {
+    "s_0874a150a581ab": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9c1f-7c03-8636-0fdffff4a1a8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
