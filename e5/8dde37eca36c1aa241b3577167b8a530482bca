@@ -1,0 +1,23 @@
+src/scientific/formats/ndpi-restart.ts
+  s_2e5ebeda0985de::t_764262ef05eb61 2,5-11,47-50,52-62,70-71,87,100-152,157,159-164,168,170-204,206,208-209,219,227,233
+src/scientific/readers/ndpi.ts
+  s_2e5ebeda0985de::t_d6a5257e9f0381 1,11,16,20-27,330-382,384-395,398,401-415,417-438,440-444,446
+tests/scientific-ndpi.test.ts
+  s_2e5ebeda0985de::t_ba12e3b47dc6f0 11,379-427
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e58dde37eca36c1aa241b3577167b8a530482bca",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
