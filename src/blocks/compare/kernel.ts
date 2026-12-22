@@ -2,9 +2,10 @@ import type { EngineValue } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { shared } from '../shared/align.ts'
+import { objectsOf } from '../shared/drawn.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { digitsNote } from '../shared/measured.ts'
-import { collectRuns, Runs, runBytes } from '../shared/runs.ts'
+import { Runs } from '../shared/runs.ts'
 import type { Reading } from '../shared/window.ts'
 import { summarize } from '../statistics/kernel.ts'
 import {
@@ -95,24 +96,8 @@ function pairOf(a: Step, b: Step): Pair {
 }
 
 /** Count matching objects in both images. */
-function objectsOf(context: Context, key: string, a: Step, b: Step) {
-  const runs = [a, b].map(({ image, components }, i) =>
-    ownValue(context, {
-      key: `${key} objects ${i}`,
-      needs: [],
-      image,
-      block: 256,
-      bytes: runBytes(image.width, image.height),
-      begin: (_needs, grow) =>
-        collectRuns(
-          image.width,
-          image.height,
-          { channel: 0, missing: components[0]?.missing ?? [] },
-          { stored: true, corners: true },
-          grow,
-        ),
-    }),
-  )
+function matched(context: Context, key: string, a: Step, b: Step) {
+  const runs = [a, b].map((step) => objectsOf(context, step, true))
   return derived(context, `${key}:table`, runs, ([one, two]) =>
     matchTable(given(one, Runs), given(two, Runs), a.image, a.layout),
   )
@@ -131,7 +116,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       `One image holds numbered objects and the other one ${kindNames[kinds[0] === 'labels' ? b.image.kind : a.image.kind]}. Use objects on both, or on none of them.`,
     )
   const { image } = a
-  const panels = layoutOf(image.width, image.height, Number(values.size))
+  const panels = layoutOf(image.width, image.height, Number(values.size), a.southFirst)
   const notes = [...a.notes, ...digitsNote(image, context)]
   if (panels.factor > 1)
     notes.push(
@@ -150,7 +135,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     begin: (_needs, grow) => countChanges(apart, grow),
   })
   const table = numbered
-    ? objectsOf(context, key, a, b)
+    ? matched(context, key, a, b)
     : derived(context, `${key}:table`, [changes], ([made]) =>
         changeTable(given(made, Changes), a.layout, a.components[0]?.unit),
       )
@@ -174,7 +159,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     kind: 'space',
     coordinates: { type: 'index' },
   })
-  const { planes: _planes, ...rest } = withoutObjects(a)
+  const { planes: _planes, map: _map, earlier: _earlier, ...rest } = withoutObjects(a)
   const byte: Range = [0, 255]
   return {
     ...rest,

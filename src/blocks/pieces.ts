@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
+import { limitExceeded } from '../errors.ts'
 import type { SessionMeter } from '../inspect/source.ts'
 import type { CropOptions } from '../pipeline.ts'
 import { type RasterBlock, rasterSampleBytes } from '../raster.ts'
@@ -9,7 +10,24 @@ import type {
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { ImageSource } from '../source.ts'
-import type { Budget } from './grid.ts'
+
+/** Memory that a reader keeps for itself. */
+export class Budget {
+  available: number
+  /** Give back memory that is only held to save time. */
+  release = () => {}
+  constructor(bytes: number) {
+    this.available = bytes
+  }
+  reserve(bytes: number) {
+    if (bytes > this.available) this.release()
+    if (!Number.isSafeInteger(bytes) || bytes > this.available)
+      throw limitExceeded(
+        `This needs ${bytes.toLocaleString('en-US')} more bytes and ${this.available.toLocaleString('en-US')} are left within maxWorkingBytes.`,
+      )
+    this.available -= bytes
+  }
+}
 
 /**
  * The bytes of each file that one read took, as sorted pairs of a start and an end. A plane can

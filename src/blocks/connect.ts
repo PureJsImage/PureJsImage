@@ -113,6 +113,7 @@ export function connector(sources: Sources, main: Opening, band: number) {
       const next = made.get(key) ?? connect(item, current, context)
       made.set(key, next)
       current = await next
+      for (const [earlier, step] of current.earlier ?? []) images.set(earlier, step)
       if (name) images.set(name, current)
     }
     return current

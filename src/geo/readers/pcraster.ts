@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { ascii, gridReader, gridSize, gridView } from './terrain-grid.ts'
 
@@ -62,6 +62,7 @@ export const pcrasterReader = gridReader(
     const height = view.getUint32(100, little),
       width = view.getUint32(104, little)
     const count = gridSize(width, height, 2147483647)
+    checkFileEnd(256 + count, source.size)
     if (source.size !== 256 + count)
       throw invalidInput('PCRaster cell count disagrees with file size')
     const west = view.getFloat64(84, little),

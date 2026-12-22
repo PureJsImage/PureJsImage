@@ -41,7 +41,9 @@ const npyTypes: Readonly<Record<string, keyof typeof readers>> = {
 /** One plane of y and x, with the channels last. */
 export function readNpy(bytes: Uint8Array): Values {
   const text = new TextDecoder('latin1').decode(bytes.subarray(0, 512))
-  if (!text.startsWith('\x93NUMPY\x01\x00')) throw Error('This is not an NPY file')
+  // TextDecoder reads latin1 as windows-1252, which has another character for the first byte.
+  if (bytes[0] !== 0x93 || text.slice(1, 8) !== 'NUMPY\x01\x00')
+    throw Error('This is not an NPY file')
   const [, order, name = ''] = /'descr': *'([<>|])(\w\d)'/u.exec(text) ?? []
   const type = npyTypes[name]
   if (!type) throw Error(`The NPY header names an unknown type: ${text.slice(10, 90)}`)

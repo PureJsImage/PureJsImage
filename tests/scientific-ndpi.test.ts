@@ -137,7 +137,7 @@ describe('Hamamatsu NDPI', () => {
     const { descriptor } = await doc.openDataset('image')
     expect(descriptor.axes[0]?.coordinates).toMatchObject({ step: 10000 / 43429 })
     await expect(ndpiReader.open(input({ ...source, size: address + 7 }))).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
+      code: 'TRUNCATED_INPUT',
     })
   })
 
@@ -319,7 +319,7 @@ describe('Hamamatsu NDPI', () => {
     rows.view.setUint32(rows.entry + 8, 8, true)
     const sizes = field(data, 279)
     sizes.view.setUint32(sizes.view.getUint32(sizes.entry + 8, true) + 4, 9999, true)
-    await expect(ndpiReader.open(input(new MemorySource(data)))).rejects.toThrow(/range/)
+    await expect(ndpiReader.open(input(new MemorySource(data)))).rejects.toThrow(/cut off/)
   })
 
   it('rejects mismatched indexes, bad restart markers and unsupported interval geometry', async () => {

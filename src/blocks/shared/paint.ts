@@ -1,12 +1,41 @@
 import type { EngineImage, Tile } from '../../engine/types.ts'
+import type { OutputOptions } from '../../programs/types.ts'
 import type { Step } from '../step.ts'
 import { type Markers, readWindow, scratch } from './window.ts'
 
-/** Colors keep their channels. Values and masks are gray, and each numbered object has a color. */
-export const shownChannels = ({ kind, channels }: Pick<EngineImage, 'kind' | 'channels'>) =>
-  kind === 'color' ? (channels === 4 ? 4 : 3) : kind === 'labels' ? 3 : 1
+/** How values become colors. */
+export interface Look {
+  /** Three bytes for each of 256 grays. */
+  readonly palette?: Uint8Array
+  /** Color of missing samples, and black without it. */
+  readonly background?: OutputOptions['background']
+}
 
-/** A bright color for each number. Black is the background. */
+/** Counted while painting. */
+export interface Painted {
+  /** Samples that are not missing. */
+  present: number
+  /** Samples below black or above white. */
+  clipped: number
+}
+
+/** `#ff8000` as three bytes. */
+const colorOf = (text: string) => {
+  const value = Number.parseInt(text.slice(1), 16)
+  return [value >> 16, (value >> 8) & 255, value & 255] as const
+}
+
+/** Colors keep their channels. Values and masks are gray, and each numbered object has a color. */
+export const shownChannels = (
+  { kind, channels }: Pick<EngineImage, 'kind' | 'channels'>,
+  { palette, background = '#000000' }: Look = {},
+) => {
+  if (kind === 'color') return channels === 4 ? 4 : 3
+  const [red, green, blue] = colorOf(background)
+  return kind === 'labels' || palette || red !== green || red !== blue ? 3 : 1
+}
+
+/** A bright color for each number. Zero is the background. */
 function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array) {
   for (let row = 0, to = 0; row < height; row++)
     for (let x = 0; x < width; x++, to += 3) {
@@ -22,18 +51,78 @@ function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array)
 
 /**
  * Turn samples into display bytes, row by row without gaps. `range` holds black and white of each
- * component. Missing samples are black.
+ * component.
  */
-export function painter({ image, components }: Step) {
-  const channels = shownChannels(image)
+export function painter({ image, components }: Step, look: Look = {}) {
+  const channels = shownChannels(image, look)
   const missing: readonly Markers[] = components.map((component) => component.missing)
   const plain = missing.every((markers) => !markers.length)
+  const { palette } = look
+  const behind = colorOf(look.background ?? '#000000')
   const buffer = scratch()
-  return (tile: Tile, range: Float64Array): Uint8Array => {
+
+  /** One component as bytes, every `step` bytes from `first`. A missing sample gets `empty`. */
+  function shade(
+    tile: Tile,
+    channel: number,
+    range: Float64Array,
+    output: Uint8Array,
+    step: number,
+    empty: number,
+    counts: Painted | undefined,
+  ) {
+    const reading = { channel, missing: missing[channel] ?? [] }
+    const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
+    const black = range[2 * channel] ?? 0
+    const white = range[2 * channel + 1] ?? 1
+    const scale = 255 / (white - black)
+    let present = 0
+    let clipped = 0
+    for (let i = 0, to = channel; i < samples.length; i++, to += step) {
+      const value = samples[i] ?? 0
+      if (Number.isNaN(value)) {
+        output[to] = empty
+        continue
+      }
+      present++
+      if (value < black || value > white) clipped++
+      output[to] = Math.max(0, Math.min(255, Math.round((value - black) * scale)))
+    }
+    if (counts) {
+      counts.present += present
+      counts.clipped += clipped
+    }
+  }
+
+  /** Give each gray its color. The samples in `buffer` still say which ones are missing. */
+  function color(gray: Uint8Array, output: Uint8Array) {
+    const samples = buffer(gray.length)
+    const [red, green, blue] = behind
+    for (let i = 0, to = 0; i < gray.length; i++, to += 3) {
+      if (Number.isNaN(samples[i])) {
+        output[to] = red
+        output[to + 1] = green
+        output[to + 2] = blue
+        continue
+      }
+      const value = gray[i] ?? 0
+      output[to] = palette ? (palette[3 * value] ?? 0) : value
+      output[to + 1] = palette ? (palette[3 * value + 1] ?? 0) : value
+      output[to + 2] = palette ? (palette[3 * value + 2] ?? 0) : value
+    }
+  }
+
+  return (tile: Tile, range: Float64Array, counts?: Painted): Uint8Array => {
     const { width, height, stride, data } = tile
     const output = new Uint8Array(width * height * channels)
     if (image.kind === 'labels') {
       paintNumbers(tile, output)
+      return output
+    }
+    if (image.kind !== 'color' && channels === 3) {
+      const gray = new Uint8Array(width * height)
+      shade(tile, 0, range, gray, 1, 0, counts)
+      color(gray, output)
       return output
     }
     const same = range.every((value, i) => value === (i % 2 ? 255 : 0))
@@ -41,20 +130,11 @@ export function painter({ image, components }: Step) {
       const row = width * channels
       for (let y = 0; y < height; y++)
         output.set(data.subarray(y * stride, y * stride + row), y * row)
+      if (counts) counts.present += width * height * channels
       return output
     }
-    for (let channel = 0; channel < channels; channel++) {
-      const reading = { channel, missing: missing[channel] ?? [] }
-      const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
-      const black = range[2 * channel] ?? 0
-      const scale = 255 / ((range[2 * channel + 1] ?? 1) - black)
-      for (let i = 0, to = channel; i < samples.length; i++, to += channels) {
-        const value = samples[i] ?? 0
-        output[to] = Number.isNaN(value)
-          ? 0
-          : Math.max(0, Math.min(255, Math.round((value - black) * scale)))
-      }
-    }
+    for (let channel = 0; channel < channels; channel++)
+      shade(tile, channel, range, output, channels, behind[channel] ?? 255, counts)
     return output
   }
 }

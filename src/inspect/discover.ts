@@ -1,5 +1,6 @@
-import { throwIfAborted } from '../abort.ts'
+import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { ImageCodec, ImageMetadata } from '../codec.ts'
+import { isTiff } from '../codecs/tiff-signature.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterDocument, GeoRasterReader } from '../geo/readers/index.ts'
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
@@ -37,13 +38,22 @@ export interface Photo {
   native?: { reader: string; components: number; open: () => Promise<ScientificDocument> }
 }
 
-export type Opened = Photo | { kind: 'native'; document: ScientificDocument | GeoRasterDocument }
+export type Opened =
+  | Photo
+  | {
+      kind: 'native'
+      document: ScientificDocument | GeoRasterDocument
+      /** TIFF Orientation tags other than 1, by dataset ID. */
+      orientations?: ReadonlyMap<string, number>
+    }
 
 export interface Discovery {
   limits: Required<InspectionLimits>
   recognized?: RecognizedInputFormat
   candidates: string[]
   selected?: Pick<ScientificReaderDescriptor, 'id' | 'format' | 'version'>
+  /** What the caller must know about an input that opened. */
+  note?: string
 }
 
 async function image(
@@ -115,7 +125,14 @@ async function selectReader(
       if (codec) return { reader: ordinary, codec }
     }
   }
-  const readers = await Promise.all(candidates.map((item) => loadScientificBrowserReader(item.id)))
+  const readers = await Promise.all(
+    candidates.map(async (item) => {
+      if (item.id !== 'purejsimage/netcdf4') return loadScientificBrowserReader(item.id)
+      // Keep stored samples, and report the coordinates that place them.
+      const { createNetcdf4Reader } = await import('../scientific/readers/netcdf4.ts')
+      return createNetcdf4Reader({ coordinates: true })
+    }),
+  )
   throwIfAborted(context.signal)
   const registry = new ScientificReaderRegistry(readers)
   const { reader } = await registry.detect(context)
@@ -128,7 +145,24 @@ async function openGeo(
   state: Discovery,
 ): Promise<Opened> {
   state.selected = reader.descriptor
-  return { kind: 'native', document: await reader.open(context) }
+  const document = await reader.open(context)
+  const { pixelSpace, metadata, reader: identity } = document
+  if (document.datasets.length || !pixelSpace?.datasets.length) return { kind: 'native', document }
+  // The arrays are readable. Only a regular grid that places them on a map is missing.
+  state.note = 'The file gives no regular map grid, so its arrays are read by pixel index.'
+  if (pixelSpace.datasets[0]?.id === 'palette')
+    state.note += ' The samples are palette indexes, not brightness.'
+  return {
+    kind: 'native',
+    document: {
+      reader: identity,
+      format: document.format,
+      metadata,
+      datasets: pixelSpace.datasets,
+      openDataset: (id, options) => pixelSpace.openDataset(id, options),
+      close: () => document.close?.(),
+    },
+  }
 }
 
 // The scientific NetCDF reader opens NetCDF-4 only. MINC files also use the classic container, so
@@ -230,7 +264,7 @@ async function tiffPicture(
       [2, 4].includes(descriptor.components.length) &&
       descriptor.components.at(-1)?.kind !== 'alpha')
   )
-    return { kind: 'native', document }
+    return tiffArray(document, state)
   const reader = state.selected
   let photo: Photo
   try {
@@ -241,7 +275,7 @@ async function tiffPicture(
     throwIfAborted(context.signal)
     if (!(error instanceof ImageError) || error.code === 'LIMIT_EXCEEDED') throw error
     if (reader) state.selected = reader
-    return { kind: 'native', document }
+    return tiffArray(document, state)
   }
   for (const page of pages) {
     // JPEG decoders expand chroma. In byte strips or tiles, the raster
@@ -257,6 +291,27 @@ async function tiffPicture(
     open: async () => document,
   }
   return photo
+}
+
+/** An array of samples can be a turned picture too. Maps keep their stored rows. */
+async function tiffArray(document: ScientificDocument, state: Discovery): Promise<Opened> {
+  const { getTiffScientificDocumentBridge } = await import('../scientific/readers/tiff-bridge.ts')
+  const orientations = new Map<string, number>()
+  for (const { datasetId, pages } of getTiffScientificDocumentBridge(document)?.datasets ?? []) {
+    if (document.datasets.find(({ id }) => id === datasetId)?.descriptor.spatialReference) continue
+    const found = new Set<number>()
+    for (const { levels } of pages) {
+      const directory = levels[0]?.directory
+      const tag = directory?.getTagInfo?.(274) && (await directory.getTag(274, { maxBytes: 8 }))
+      const value = tag?.kind === 'numbers' ? (tag.values[0] ?? 1) : 1
+      found.add(value > 1 && value <= 8 ? value : 1)
+    }
+    const [orientation = 1, ...others] = found
+    if (others.length)
+      state.note = 'The pages have different Orientation tags, so pixels are read as stored.'
+    else if (orientation !== 1) orientations.set(datasetId, orientation)
+  }
+  return { kind: 'native', document, ...(orientations.size ? { orientations } : {}) }
 }
 
 const geoJp2Id = [
@@ -305,6 +360,21 @@ async function jp2Picture(context: ScientificOpenContext) {
   return true
 }
 
+/**
+ * A reader does not confirm a file whose directory is missing. The container itself declares
+ * where its directory or its end is, so opening the container gives the reason.
+ */
+async function checkCutOff(source: ImageSource, header: Uint8Array, options: AbortOptions) {
+  const signal = options.signal ? { signal: options.signal } : {}
+  try {
+    if (isTiff(header)) await (await import('../tiff/index.ts')).openTiffDocument(source, signal)
+    else if (header[0] === 0x89 && header[1] === 0x48)
+      await (await import('../scientific/formats/hdf5.ts')).openHdf5FileLayer(source, signal)
+  } catch (error) {
+    if (!(error instanceof ImageError) || error.code === 'TRUNCATED_INPUT') throw error
+  }
+}
+
 export async function discover(
   context: ScientificOpenContext,
   header: Uint8Array,
@@ -350,8 +420,9 @@ export async function discover(
   })
   if (candidates.length > 20) throw limitExceeded('Narrow the reader selection')
   state.candidates.push(...candidates.map((item) => item.id))
-  const selected = await selectReader(context, candidates, format).catch((error: unknown) => {
+  const selected = await selectReader(context, candidates, format).catch(async (error: unknown) => {
     const unknown = error instanceof ImageError && error.code === 'UNSUPPORTED_FORMAT'
+    if (unknown) await checkCutOff(context.primary.source, header, context)
     if (readerId || !unknown || !isClassicNetCdf(header)) throw error
   })
   if (!selected) {
@@ -474,6 +545,13 @@ export function failure(error: unknown, state: Discovery) {
             : 'Add the required companion in the same folder and inspect again.',
     } as const
   }
+  if (/^Zarr metadata .+ is missing$/u.test(error.message))
+    return {
+      status: 'missing-companion',
+      code: 'MISSING_COMPANION',
+      message:
+        'The store metadata names an array that was not found. Select the whole store folder.',
+    } as const
   if (error.code === 'UNSUPPORTED_OPERATION' || error.code === 'UNSUPPORTED_FORMAT') {
     if (state.selected)
       return {
@@ -495,9 +573,15 @@ export function failure(error: unknown, state: Discovery) {
           'No reader confirmed this input. Supply its original name, companions or a reader.',
       } as const
   }
+  if (error.code === 'TRUNCATED_INPUT')
+    return {
+      status: 'malformed',
+      code: error.code,
+      message: 'The file is cut off. It ends before the data that it declares. Copy it again.',
+    } as const
   return {
     status: 'malformed',
-    code: error.code === 'TRUNCATED_INPUT' ? 'TRUNCATED_INPUT' : 'INVALID_INPUT',
+    code: 'INVALID_INPUT',
     message: 'The file is incomplete or inconsistent with the selected format.',
   } as const
 }

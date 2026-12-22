@@ -7,13 +7,13 @@ import { painter, shownChannels } from '../shared/paint.ts'
 import {
   around,
   type Context,
-  cut,
   given,
   kindNames,
   ownImage,
   type Range,
   type Step,
   stepKey,
+  under,
 } from '../step.ts'
 
 /**
@@ -72,21 +72,22 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     )
   const named = context.images.get(String(values.on))
   if (!named) throw invalidInput(`There is no earlier image named "${String(values.on)}".`)
-  if (layout.scaleX !== named.layout.scaleX || layout.scaleY !== named.layout.scaleY)
-    throw invalidInput(
-      `"${String(values.on)}" has another size than the objects. Name the step that resizes, and set "on" to that name.`,
+  const picture = under(context, objects, named)
+  if (!picture) {
+    if (layout.scaleX !== named.layout.scaleX || layout.scaleY !== named.layout.scaleY)
+      throw invalidInput(
+        `"${String(values.on)}" has another size than the objects. Name the step that resizes, and set "on" to that name.`,
+      )
+    if (
+      !Number.isInteger(layout.x - named.layout.x) ||
+      !Number.isInteger(layout.y - named.layout.y)
     )
-  const x = layout.x - named.layout.x
-  const y = layout.y - named.layout.y
-  if (!Number.isInteger(x) || !Number.isInteger(y))
-    throw invalidInput(
-      `The pixels of "${String(values.on)}" lie between those of the objects. Set "on" to the name of the step that uses match.`,
-    )
-  const { width, height, place } = image
-  if (x < 0 || y < 0 || x + width > named.image.width || y + height > named.image.height)
+      throw invalidInput(
+        `The pixels of "${String(values.on)}" lie between those of the objects. Set "on" to the name of the step that uses match.`,
+      )
     throw invalidInput('Draw on an image that covers every object.')
-  const covered = `${named.image.key}/under ${x} ${y} ${width} ${height}`
-  const picture = cut(context, named, covered, { x, y, width, height })
+  }
+  const { width, height, place } = image
   // The width counts full-resolution pixels. A line is at least one sample wide.
   const factor = Math.sqrt(layout.factorX * layout.factorY)
   const line = Math.max(1, Math.round(Number(values.width) / factor))
@@ -120,7 +121,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       return { ...area, channels: 3, stride: area.width * 3, data }
     },
   })
-  const { objects: _objects, ...rest } = input
+  const { objects: _objects, smaller: _smaller, ...rest } = input
   return {
     ...rest,
     image: drawn,

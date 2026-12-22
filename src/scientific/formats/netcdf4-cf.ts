@@ -1,5 +1,5 @@
 import type { AbortOptions } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -220,17 +220,20 @@ export const netcdf4CoordinateAxis = async (
   const standard = text(attrs, 'standard_name')
   const kind = text(attrs, 'axis')?.toUpperCase()
   const temporal = kind === 'T' || standard === 'time' || unit?.includes(' since ')
-  const spatial =
-    kind === 'X' ||
-    kind === 'Y' ||
-    kind === 'Z' ||
-    standard === 'latitude' ||
-    standard === 'longitude' ||
-    /^degrees?_(north|east|n|e)$/i.test(unit ?? '')
+  // Units decide first. Some producers label both vectors longitude.
+  const angle = /^degrees?_?(north|east|n|e)$/iu.exec(unit ?? '')?.[1]?.[0]?.toLowerCase()
+  const north =
+    angle === 'n' ||
+    (!angle && (/^(?:grid_)?latitude$|^projection_y/u.test(standard ?? '') || kind === 'Y'))
+  const east =
+    angle === 'e' ||
+    (!angle && (/^(?:grid_)?longitude$|^projection_x/u.test(standard ?? '') || kind === 'X'))
+  const spatial = north || east || kind === 'X' || kind === 'Y' || kind === 'Z'
   return {
     ...axis,
     name,
     kind: temporal ? 'time' : spatial ? 'space' : 'other',
+    ...(!temporal && (north || east) ? { direction: north ? 'north' : 'east' } : {}),
     ...(unit ? { unit } : {}),
     coordinates: regular ? { type: 'linear', origin, step } : { type: 'lookup', values },
     calibration: { kind: 'embedded', resourceId, locator: path },
@@ -242,7 +245,17 @@ export const netcdf4VariableLayouts = async (
   resourceId: string,
   maximum: number,
   options: AbortOptions,
+  /** Keep indices or stored values where coordinates or attributes cannot be used. */
+  tolerant = false,
 ) => {
+  const usable = async <T>(read: () => T | Promise<T>) => {
+    try {
+      return await read()
+    } catch (error) {
+      if (!tolerant || !(error instanceof ImageError)) throw error
+      return undefined
+    }
+  }
   const entries = await hdf5NumericArrays(file, 'netcdf4', options)
   const dimensions = new Map<number, ScientificAxisDescriptor>()
   const rootScales = new Map<bigint, ScientificAxisDescriptor>()
@@ -273,9 +286,11 @@ export const netcdf4VariableLayouts = async (
       ],
       options,
     )
-    const packing = packingFor(attrs, dataset.descriptor.sampleType)
-    let ids = numbers(attrs, '_Netcdf4Coordinates', dataset.descriptor.axes.length)?.map(dimension)
-    if (text(attrs, 'CLASS') === 'DIMENSION_SCALE') {
+    const packing = await usable(() => packingFor(attrs, dataset.descriptor.sampleType))
+    let ids = await usable(() =>
+      numbers(attrs, '_Netcdf4Coordinates', dataset.descriptor.axes.length)?.map(dimension),
+    )
+    const readScale = async () => {
       const dim = scalar(attrs, '_Netcdf4Dimid')
       if (dim !== undefined) {
         const key = dimension(dim)
@@ -309,6 +324,7 @@ export const netcdf4VariableLayouts = async (
         )
       }
     }
+    if (text(attrs, 'CLASS') === 'DIMENSION_SCALE') await usable(readScale)
     const refs =
       !ids && !id.slice(1).includes('/') ? attrs.get('DIMENSION_LIST')?.dimensionScales : undefined
     variables.push({ id, dataset, unit: text(attrs, 'units'), packing, ids, refs })
@@ -331,14 +347,18 @@ export const netcdf4VariableLayouts = async (
             ? undefined
             : rootScales.get(ref)
       if (!scale) return axis
-      if (scale.length !== axis.length)
+      if (scale.length !== axis.length) {
+        if (tolerant) return axis
         throw invalidInput(`NetCDF-4 dimension length mismatch for ${id}`)
+      }
       // Descriptor normalization copies each lookup. Bound repeated references as
       // well as the number of distinct coordinates read from the file.
       if (scale.coordinates.type === 'lookup') {
         lookupValues += axis.length
-        if (lookupValues > 1_048_576)
+        if (lookupValues > 1_048_576) {
+          if (tolerant) return axis
           throw limitExceeded('NetCDF-4 axis lookups exceed 1,048,576 stored values')
+        }
       }
       return { ...scale, id: axis.id }
     })

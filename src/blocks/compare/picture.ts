@@ -7,8 +7,11 @@ import { type Context, given, ownImage, type Range } from '../step.ts'
 /** White pixels between the images. */
 const gap = 8
 
-/** Three images of one size, next to each other or below each other, whichever shows more. */
-export function layoutOf(width: number, height: number, size: number) {
+/**
+ * Three images of one size, next to each other or below each other, whichever shows more. A
+ * picture that is written with its last row at the top starts with the lowest image.
+ */
+export function layoutOf(width: number, height: number, size: number, lastRowOnTop = false) {
   const factorFor = (across: number, down: number) => {
     const room = (count: number) => Math.max(1, Math.floor((size - (count - 1) * gap) / count))
     return Math.max(Math.ceil(width / room(across)), Math.ceil(height / room(down)))
@@ -24,7 +27,9 @@ export function layoutOf(width: number, height: number, size: number) {
     wide,
     tall,
     stepX: stacked ? 0 : wide + gap,
-    stepY: stacked ? tall + gap : 0,
+    stepY: stacked ? (tall + gap) * (lastRowOnTop ? -1 : 1) : 0,
+    /** The top row of the first image. */
+    top: stacked && lastRowOnTop ? 2 * (tall + gap) : 0,
     width: stacked ? wide : 3 * wide + 2 * gap,
     height: stacked ? 3 * tall + 2 * gap : tall,
   }
@@ -33,14 +38,14 @@ type Panels = ReturnType<typeof layoutOf>
 
 /** The part of a picture tile that lies in one of the three images, from the corner of the image. */
 function inPanel(
-  { stepX, stepY, wide, tall }: Panels,
+  { stepX, stepY, top: start, wide, tall }: Panels,
   area: Area,
   panel: number,
 ): Area | undefined {
   const left = Math.max(0, area.x - panel * stepX)
-  const top = Math.max(0, area.y - panel * stepY)
+  const top = Math.max(0, area.y - start - panel * stepY)
   const right = Math.min(wide, area.x + area.width - panel * stepX)
-  const bottom = Math.min(tall, area.y + area.height - panel * stepY)
+  const bottom = Math.min(tall, area.y + area.height - start - panel * stepY)
   return right > left && bottom > top
     ? { x: left, y: top, width: right - left, height: bottom - top }
     : undefined
@@ -236,7 +241,7 @@ export function pictureOf(
         const pixels = part.width * part.height
         const from = under(part)
         const corner =
-          (part.y + panel * panels.stepY - area.y) * row +
+          (part.y + panels.top + panel * panels.stepY - area.y) * row +
           (part.x + panel * panels.stepX - area.x) * 3
         const read = (tile: Tile, reading: Reading, buffer: Buffer) => {
           const { samples } = readWindow(cut(tile, from), from, reading, 0, 0, buffer)

@@ -10,14 +10,18 @@ import type {
  * The two axes that `pixelToModel` addresses, as column then row. Storage and display order do not
  * decide this: CF grids store latitude before longitude, and a plane may be displayed transposed.
  */
-const scientificMapAxes = (
+export const scientificMapAxes = (
   descriptor: NormalizedScientificDatasetDescriptor,
 ): readonly [column: ScientificAxisDescriptor, row: ScientificAxisDescriptor] | undefined => {
   const space = descriptor.axes.filter(({ kind }) => kind === 'space')
   const named = (...names: readonly string[]) =>
     names.flatMap((name) => space.filter(({ id }) => id.toLowerCase() === name))[0]
-  const column = named('x', 'lon', 'longitude')
-  const row = named('y', 'lat', 'latitude')
+  const towards = (direction: 'north' | 'east') => {
+    const found = space.filter((axis) => axis.direction === direction)
+    return found.length === 1 ? found[0] : undefined
+  }
+  const column = towards('east') ?? named('x', 'lon', 'longitude')
+  const row = towards('north') ?? named('y', 'lat', 'latitude')
   if (column && row) return [column, row]
   const { planeReads } = descriptor.capabilities
   const pair =

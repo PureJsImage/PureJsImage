@@ -3,11 +3,27 @@ import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { BlockParameter } from './definitions.ts'
 import type { Connect } from './step.ts'
 
-/** A number, or a word that stands for a number found in the image. */
-export interface NumberOrWord {
+type NumberField = Extract<BlockParameter, { readonly type: 'number' | 'integer' }>
+
+/** A few numbers with names, such as `{ min: 50 }`. */
+export interface NumbersParameter {
+  readonly type: 'object'
+  readonly description?: string
+  readonly properties: Readonly<Record<string, NumberField>>
+  readonly required?: readonly string[]
+  readonly minProperties?: 1
+  readonly additionalProperties: false
+}
+
+/** A number, or a rule that finds the number in the image. */
+export interface NumberOrRule {
   readonly type?: undefined
   readonly description?: string
-  readonly anyOf: readonly [{ readonly type: 'number' }, { readonly enum: readonly string[] }]
+  readonly anyOf: readonly [
+    { readonly type: 'number' },
+    { readonly enum: readonly string[] },
+    NumbersParameter,
+  ]
 }
 /** Another image: the name of an earlier step, or a program of its own, `{ open?, steps? }`. */
 export interface ImageParameter {
@@ -28,7 +44,8 @@ export interface SpanParameter {
 }
 export type Parameter =
   | BlockParameter
-  | NumberOrWord
+  | NumberOrRule
+  | NumbersParameter
   | ImageParameter
   | ImagesParameter
   | SpanParameter
@@ -38,14 +55,23 @@ export interface BlockDefinition {
   /** One line that says when to use the block, and its rule for missing samples. */
   readonly purpose: string
   readonly parameters: Readonly<Record<string, Parameter>>
+  /** Every column of the table is a parameter too, and it has this form. */
+  readonly columns?: SpanParameter
   /** Exactly one of these parameters is required. */
   readonly choose?: readonly string[]
+  /** At least one of these parameters or a column is required. */
+  readonly some?: readonly string[]
+  /** Values that people try and that have no single meaning, with what to use in their place. */
+  readonly refused?: Readonly<Record<string, string>>
   /** These parameters may be left out, although they have no default. */
   readonly optional?: readonly string[]
   /** Kinds of image that the block takes. */
   readonly accepts: readonly ImageKind[]
-  /** What it gives. `same` passes the kind of its input on. */
-  readonly gives: ImageKind | 'same'
+  /**
+   * What it gives. `same` passes the kind of its input on. `smaller` does too, but a mask becomes
+   * the share of marked pixels, which are values.
+   */
+  readonly gives: ImageKind | 'same' | 'smaller'
   /** True when the block adds a table. */
   readonly table?: boolean
   /** True for the block that takes every plane of an axis, opened with `at: { z: 'all' }`. */

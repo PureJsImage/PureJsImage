@@ -160,7 +160,7 @@ describe('PicoQuant PTU', () => {
     ['TTResultFormat_TTTRRecType', 0x10304, 'UNSUPPORTED_OPERATION'],
     ['ImgHdr_BiDirect', 1, 'UNSUPPORTED_OPERATION'],
     ['ImgHdr_SinCorrection', 1, 'UNSUPPORTED_OPERATION'],
-    ['TTResult_NumberOfRecords', 74, 'INVALID_INPUT'],
+    ['TTResult_NumberOfRecords', 74, 'TRUNCATED_INPUT'],
     ['ImgHdr_Frame', 1, 'INVALID_INPUT'],
     ['ImgHdr_LineStart', 0, 'INVALID_INPUT'],
     ['ImgHdr_PixX', 0, 'INVALID_INPUT'],
@@ -191,7 +191,7 @@ describe('PicoQuant PTU', () => {
     await expect(open(new MemorySource(new Uint8Array(128)))).rejects.toMatchObject({
       code: 'UNSUPPORTED_FORMAT',
     })
-    await expect(open(new MemorySource(fixture.subarray(0, -1)))).rejects.toThrow(/record count/)
+    await expect(open(new MemorySource(fixture.subarray(0, -1)))).rejects.toThrow(/cut off/)
     const duplicate = Buffer.concat([fixture.subarray(0, 64), fixture.subarray(16)])
     await expect(open(new MemorySource(duplicate))).rejects.toThrow(/Ambiguous/)
     const data = Buffer.from(fixture)

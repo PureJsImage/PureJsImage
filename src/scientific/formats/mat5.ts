@@ -1,7 +1,13 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { inflateWebPng } from '../../codecs/png-inflate.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import {
+  checkFileEnd,
+  ImageError,
+  invalidInput,
+  limitExceeded,
+  unsupportedOperation,
+} from '../../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { viewOf } from '../readers/microscopy-shared.ts'
@@ -191,7 +197,8 @@ export const mat5Variables = async function* (
   while (pos < source.size) {
     throwIfAborted(options.signal)
     if (++count > 16384) throw limitExceeded('Too many MAT elements')
-    const item = await element(source, pos, source.size, little, options)
+    const item = await element(source, pos, Number.MAX_SAFE_INTEGER, little, options)
+    checkFileEnd(item.next, source.size)
     pos = item.next
     if (item.type === matrix) {
       const variable = await readMatrix(source, item, little, options)

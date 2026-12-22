@@ -8,8 +8,9 @@ import type { Layout, Step } from '../src/blocks/step.ts'
 import { Engine } from '../src/engine/engine.ts'
 import type { ImageKind, Samples, SampleType } from '../src/engine/types.ts'
 import type { ScientificAxisDescriptor } from '../src/scientific/dataset.ts'
-import { files, fixture, pixels } from './helpers/second-image.ts'
+import { files, fixture, pixels, png } from './helpers/second-image.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
+import { tiledGeoTiff } from './helpers/stac-cog.ts'
 
 // `program-checks.test.ts` compares the numbers of these blocks with other software.
 
@@ -54,7 +55,7 @@ describe('calculate', () => {
       data,
       steps: [{ calculate: { formula: 'image - g', with: { g: { steps: [{ gray: {} }] } } } }],
     })
-    expect(twice.cost.work.stored).toEqual(alone.cost.work.stored)
+    expect(twice.cost.runs[0]?.work.stored).toEqual(alone.cost.runs[0]?.work.stored)
     expect(twice.sampleType).toBe('float64')
     expect(twice.components.map(({ id }) => id)).toEqual(['red', 'green', 'blue'])
     // One value per pixel fits any number of colors, on both sides.
@@ -179,6 +180,26 @@ describe('match', () => {
     files({ before: await fixture('before.tif'), point: await fixture('point.tif') })
   const onto = (open = {}) => ({ match: { with: { open: { file: 'before', ...open } } } })
 
+  it('takes the direction of the rows from the other image', async () => {
+    /** The same three rows, stored from north to south or from south to north. */
+    const map = (step: 10 | -10) =>
+      tiledGeoTiff({
+        ...{ width: 16, height: 3, tile: 16, bits: 8, epsg: 32610 },
+        transform: [10, 0, 500000, 0, step, step > 0 ? 4000000 : 4000030],
+        sample: (_, y) => 10 * (step > 0 ? y : 2 - y),
+      })
+    const steps = [{ match: { with: { open: { file: 'other' } } } }]
+    for (const step of [10, -10] as const) {
+      const job = { data: map(step), inputs: files({ other: map(step > 0 ? -10 : 10) }), steps }
+      const made = await pixels(job)
+      const rows = [0, 1, 2].map((y) => Number(made.data[y * 16]))
+      expect(rows).toEqual(step > 0 ? [20, 10, 0] : [0, 10, 20])
+      // A picture always has the northern row on top.
+      const picture = await pixels({ data: await png(job), steps: [] })
+      expect([0, 1, 2].map((y) => Number(picture.data[y * 16]))).toEqual([255, 128, 0])
+    }
+  })
+
   it('reads only the grid of the other image, and keeps positions in the file', async () => {
     const data = await fixture('after.tif')
     const steps = [onto({ level: 1 })]
@@ -186,8 +207,8 @@ describe('match', () => {
     expect([made.width, made.height, made.sampleType]).toEqual([71, 56, 'float32'])
     // `before` starts 10 pixels to the left of `after` and 12 pixels above it.
     expect(made.region).toEqual({ x: -10, y: -12, width: 142, height: 112 })
-    expect(made.cost.work.stored).toEqual(
-      (await pixels({ data, inputs: await inputs(), steps: [] })).cost.work.stored,
+    expect(made.cost.runs[0]?.work.stored).toEqual(
+      (await pixels({ data, inputs: await inputs(), steps: [] })).cost.runs[0]?.work.stored,
     )
     // A region after the step counts the same pixels of `after`.
     const region = { x: 51, y: 21, width: 40, height: 30 }
@@ -325,8 +346,9 @@ describe('project', () => {
     const open = { at: { z: 'all', channel: 1 } } as const
     const steps = [{ project: { method: 'maximum' } }]
     const { cost, sampleType } = await pixels({ data, open, steps })
-    expect([sampleType, cost.work.stored]).toEqual(['uint16', cost.plan.work.stored])
-    expect(Object.values(cost.work.stored)).toEqual(Array(5).fill({ tiles: 4, starts: 0 }))
+    const [run] = cost.runs
+    expect([sampleType, run?.work.stored]).toEqual(['uint16', run?.plan.work.stored])
+    expect(Object.values(run?.work.stored ?? {})).toEqual(Array(5).fill({ tiles: 4, starts: 0 }))
     const flat = { at: { z: 0, channel: 1 } }
     await expect(pixels({ data, open: flat, steps })).rejects.toThrow(
       'Open the file with "at": { "z": "all" }',

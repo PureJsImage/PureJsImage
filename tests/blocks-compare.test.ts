@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
-import { files, fixture, pixels, table } from './helpers/second-image.ts'
+import { files, fixture, pixels, png, table } from './helpers/second-image.ts'
+import { tiledGeoTiff } from './helpers/stac-cog.ts'
 
 // `program-checks.test.ts` compares the numbers of these blocks with other software.
 
@@ -15,7 +16,7 @@ function colorAt({ data, width }: Picture, x: number, y: number) {
   return r > b ? 'red' : 'blue'
 }
 
-const png = (samples: readonly number[], width: number, format: 'gray8' | 'rgb8' | 'rgba8') => {
+const stored = (samples: readonly number[], width: number, format: 'gray8' | 'rgb8' | 'rgba8') => {
   const height = 1
   const raw = { width, height, format }
   return createImageLibrary([pngCodec]).fromRaw(Uint8Array.from(samples), raw).png().toBuffer({})
@@ -86,9 +87,30 @@ describe('compare', () => {
     expect(colorAt(cut, 2 * 248 + (low % 240), Math.floor(low / 240))).toBe('yellow')
   })
 
+  it('draws a map that starts in the south with its northern row on top', async () => {
+    /** Rows of 48 equal samples. The first row is the southern one. */
+    const map = (rows: readonly number[]) =>
+      tiledGeoTiff({
+        ...{ width: 48, height: rows.length, tile: 16, bits: 8, epsg: 32610 },
+        transform: [10, 0, 500000, 0, 10, 4000000],
+        sample: (_, y) => rows[y] ?? 0,
+      })
+    const inputs = files({ b: map([10, 20, 30]) })
+    const steps = [{ compare: { with: { open: { file: 'b' } }, size: 64 } }]
+    const data = await png({ data: map([10, 20, 90]), inputs, steps })
+    const picture = await pixels({ data, steps: [] })
+    // The images are below each other, because three beside each other would be smaller.
+    expect([picture.width, picture.height]).toEqual([48, 25])
+    const red = [0, 1, 2, 11, 12, 13].map((y) => Number(picture.data[y * 48 * 3]))
+    expect(red.slice(0, 3)).toEqual([...red.slice(0, 3)].sort((a, b) => b - a))
+    expect(red.slice(4)).toEqual(red.slice(1, 3))
+    expect(red[3]).toBeGreaterThan(red[0] ?? 0)
+    expect([22, 23, 24].map((y) => colorAt(picture, 0, y))).toEqual(['red', 'gray', 'gray'])
+  })
+
   it('compares transparency, and one gray value with every color', async () => {
-    const opaque = await png([10, 20, 30, 40, 50, 60], 2, 'rgb8')
-    const half = await png([10, 20, 30, 255, 40, 50, 60, 100], 2, 'rgba8')
+    const opaque = await stored([10, 20, 30, 40, 50, 60], 2, 'rgb8')
+    const half = await stored([10, 20, 30, 255, 40, 50, 60, 100], 2, 'rgba8')
     const run = async (data: Uint8Array, b: Uint8Array) =>
       (await table({ data, inputs: files({ b }), steps: [withFile()] })).rows
     const wanted = [
@@ -97,7 +119,7 @@ describe('compare', () => {
     ]
     expect(await run(half, opaque)).toMatchObject(wanted)
     expect(await run(opaque, half)).toMatchObject(wanted)
-    const gray = await png([20, 50], 2, 'gray8')
+    const gray = await stored([20, 50], 2, 'gray8')
     expect(await run(opaque, gray)).toMatchObject([{ different: 1, mean: 40 / 6, largest: 10 }, {}])
   })
 

@@ -171,7 +171,7 @@ describe('terrain grids', () => {
     ['sparse.dt0', 3433, 121, 'profile index'],
     ['v7.grd', 83, 63, 'unrotated'],
     ['mesh.mem', 1019, 50, 'row number'],
-    ['square.ter', 20, 30, 'dimensions'],
+    ['square.ter', 20, 30, 'cut off'],
     ['height.ter', 5, 255, 'tag length'],
   ])('rejects corrupt %s at byte %i', async (name, offset, value, reason) => {
     const example = terrainExamples.find((e) => e.name === name)

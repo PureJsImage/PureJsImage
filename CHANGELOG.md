@@ -43,6 +43,11 @@ All notable changes to PureJsImage are documented in this file.
   `readScientificValue(dataset, { x, y })` from `purejsimage/scientific`.
   A two-axis dataset needs no plane. Other datasets take the same `plane`
   selection as `measureScientificPlane()`.
+- Datasets of Aperio, NDPI, SCN, Ventana, Philips, DM3 and DM4 files have a `role`: `main`,
+  `label`, `overview` or `thumbnail`. When a file has one main picture, `inspect`, `preview`,
+  `extract` and `purejsimage/blocks` use it without a `dataset`.
+- A companion resolver can report with `storeContent()` whether a Zarr, N5 or Neuroglancer
+  store was supplied with its chunks.
 
 ### Changed
 
@@ -54,6 +59,22 @@ All notable changes to PureJsImage are documented in this file.
 ### Fixed
 
 - Opening an existing `FileSource` no longer copies each block that it reads.
+- Draw DM3 and DM4 color pictures of data type 23. They came out fully transparent, because
+  an unused byte was read as alpha. They now have three components.
+- Draw NetCDF and GRIB maps north up in `preview`, `purejsimage/blocks` and the website viewers
+  when latitudes increase from the first row. `extract` keeps the row order of the file.
+- Apply the Orientation tag to TIFF files with 16-bit or float samples or a pixel size, as
+  for other TIFF pictures. `inspect` reports the size of the turned picture and the tag as
+  `orientation`. Set `reader` to `tiff` to read the samples as stored.
+- Report the map position and no-data value of a GeoTIFF with long text tags, such as MODIS
+  files from GDAL. The text no longer uses up the metadata budget.
+- Report the pixel size and Z spacing of CZI files.
+- Refuse to read N5, Neuroglancer or Zarr metadata that was opened without its chunks. The
+  result was an image of zeros. An unwritten chunk of a Zarr store keeps its fill value.
+- Open BSB, HFA, NetCDF, NITF and RMF files without a map grid by pixel index. `inspect` said
+  that they had no numeric datasets.
+- Say that a file is cut off when it ends before the data that it declares. Many readers now
+  throw `TRUNCATED_INPUT` in this case. Most of them threw `INVALID_INPUT` before.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.

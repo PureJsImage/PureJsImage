@@ -3,10 +3,11 @@ import { invalidInput, limitExceeded } from '../errors.ts'
 import {
   normalizeScientificCompanionRequest,
   type ScientificCompanionResolver,
+  storeContentOf,
 } from '../scientific/reader.ts'
 import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
-import { previewLevel } from './describe.ts'
+import { planeIndices, previewLevel } from './describe.ts'
 import { inspect } from './inspect.ts'
 import { inspectionLimits } from './limits.ts'
 import { namedInput, relativeName, sourceFor } from './source.ts'
@@ -184,6 +185,10 @@ export function collectionInput(
       if (path === primary || !entry) return
       used?.add(path)
       return { id: `member:${path}`, source: entry.source, name }
+    },
+    async storeContent() {
+      const names = [...sources.keys()].filter((path) => path !== primary && path.startsWith(base))
+      return storeContentOf(names, 'metadata-only')
     },
   }
   return { input: file.source, name: leafOf(primary), companions }
@@ -402,15 +407,17 @@ export async function scan(
 ): Promise<Inventory> {
   return (await scanInputs(files, options)).inventory
 }
-/** Use the lower middle index for a gallery, only when a single X/Y dataset is known. */
+/** Use the lower middle index for a gallery, only when a single X/Y dataset or main picture is known. */
 export function thumbnailSelection(
   entry: Pick<Inspection, 'datasets' | 'datasetCount' | 'image' | 'status'>,
   width: number,
 ) {
-  const dataset = entry.datasets[0]
+  // Compare roles only when the entry lists every dataset of the file.
+  const complete = entry.datasets.length === entry.datasetCount
+  const mains = complete ? entry.datasets.filter(({ role }) => role === 'main') : []
+  const dataset = entry.datasetCount === 1 ? entry.datasets[0] : mains[1] ? undefined : mains[0]
   if (
     entry.status !== 'open' ||
-    entry.datasetCount !== 1 ||
     !dataset?.width ||
     !dataset.height ||
     !dataset.operations.includes('preview')
@@ -424,10 +431,9 @@ export function thumbnailSelection(
       ...(dataset.frames && dataset.frames > 1 ? { frame: middle(dataset.frames) } : {}),
     }
   }
-  const x = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'x')
-  const y = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'y')
+  const [x, y] = planeIndices(dataset)
   if (x < 0 || y < 0) return
-  const level = previewLevel(dataset, x, y, width)
+  const level = previewLevel(dataset, width)
   const fixed: [string, number][] = []
   for (const [i, axis] of dataset.axes.entries()) {
     const n = level?.lengths[i] ?? axis.length

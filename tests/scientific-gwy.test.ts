@@ -172,7 +172,9 @@ describe('Gwyddion GWY', () => {
       append(Buffer.from('/test\0C\0\0\0\0')),
       append(Buffer.from('/test\0sunterminated')),
     ])
-      await expect(read(input)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(read(input)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
   })
 
   it('limits metadata strings and object list counts', async () => {

@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import { ascii, gridReader, gridSize, gridView } from './terrain-grid.ts'
 
@@ -23,6 +23,7 @@ export const terragenReader = gridReader(
     const dx = v.getFloat32(28, true),
       dy = v.getFloat32(32, true),
       dz = v.getFloat32(36, true)
+    checkFileEnd(48 + 2 * gridSize(side, side, 2147483647), source.size)
     if (
       48 + 2 * gridSize(side, side, 2147483647) !== source.size ||
       !(dy > 0) ||

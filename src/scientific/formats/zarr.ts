@@ -18,6 +18,7 @@ export const createZarrStore = (
 ): ZarrStore =>
   createGenericZarrStore(
     Object.freeze({
+      storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
       async resolve(relative: string, signal?: AbortSignal) {
         return resolver.resolve(
           { kind: 'relative-name', name: relative },

@@ -119,6 +119,7 @@ export function createSpectrumPanel(
   let windowStart: number | undefined
   let selected: Interval | undefined
   let viewport: ScientificCrop | undefined
+  let flipY = false
   let domain: Interval = [0, 1]
   const left = 68,
     right = 18
@@ -130,8 +131,9 @@ export function createSpectrumPanel(
   }
   const point = (event: PointerEvent, clip: boolean): Point | undefined => {
     const pixel = imagePoint(image, event, clip)
-    if (!pixel || !viewport) return pixel
-    return [pixel[0] + viewport.x, pixel[1] + viewport.y]
+    if (!pixel) return
+    const row = flipY ? image.height - 1 - pixel[1] : pixel[1]
+    return [pixel[0] + (viewport?.x ?? 0), row + (viewport?.y ?? 0)]
   }
   const mark = (index: Slot, region?: SpectrumRegion) => {
     const marker = markers[index]
@@ -141,7 +143,9 @@ export function createSpectrumPanel(
     const stage = image.parentElement?.getBoundingClientRect()
     if (!stage) return
     marker.style.left = `${box.x - stage.x + (region.x - (viewport?.x ?? 0)) * box.scale}px`
-    marker.style.top = `${box.y - stage.y + (region.y - (viewport?.y ?? 0)) * box.scale}px`
+    const top = region.y - (viewport?.y ?? 0)
+    const row = flipY ? image.height - top - region.height : top
+    marker.style.top = `${box.y - stage.y + row * box.scale}px`
     marker.style.width = `${region.width * box.scale}px`
     marker.style.height = `${region.height * box.scale}px`
   }
@@ -397,6 +401,11 @@ export function createSpectrumPanel(
       image.classList.toggle('spectrum-target', enabled)
       selected = undefined
       clear()
+    },
+    /** A map that stores its southern row first is drawn with its last row at the top. */
+    flip(next: boolean) {
+      flipY = next
+      for (const index of [0, 1] as const) mark(index, traces[index]?.region)
     },
     update(interval?: Interval, next?: ScientificCrop) {
       if (viewport !== next) {

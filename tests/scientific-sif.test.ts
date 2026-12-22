@@ -180,7 +180,9 @@ describe('Andor SIF', () => {
       edit(header.replace('499 1 0 0', '499 -4 1 0')),
       edit(header.replace('499 1 0 0', '0 -1 0 0')),
     ])
-      await expect(read(data)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(read(data)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
   })
 
   it('bounds metadata and rejects ambiguous versions, timestamp records and units', async () => {

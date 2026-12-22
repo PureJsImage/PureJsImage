@@ -1,21 +1,26 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import { Engine, refusalOf } from '../engine/engine.ts'
+import { NoRoom } from '../engine/memory.ts'
 import type { Plan, Work } from '../engine/plan.ts'
 import type { EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { ProgramStep } from './check.ts'
 import { checkFlat, connector, savedProgram } from './connect.ts'
-import type { FileOptions, FileResult, Input, PixelsResult } from './engine.ts'
+import type { Input, PixelsResult } from './engine.ts'
+import type { FileRequest, WrittenFile } from './results/file.ts'
+import type { LookOptions, Picture } from './results/picture.ts'
 import type { Decoded, SourceOptions } from './source.ts'
-import { type Inputs, withSources } from './sources.ts'
-import type { Context, Step } from './step.ts'
+import { type FileInput, type Inputs, withSources } from './sources.ts'
+import { type Context, isExact, type Step } from './step.ts'
 import type { Table } from './table.ts'
 
 export type Want =
   | { readonly kind: 'table' }
   | { readonly kind: 'pixels' }
-  | ({ readonly kind: 'file' } & FileOptions)
+  | ({ readonly kind: 'file' } & FileRequest)
+  /** Painted, but not encoded yet. */
+  | ({ readonly kind: 'picture' } & LookOptions)
 
 /** One result of one program. */
 export interface Wanted {
@@ -27,24 +32,35 @@ export interface Wanted {
 }
 
 export interface Answer {
-  readonly value: Table | PixelsResult | FileResult
+  readonly value: Table | PixelsResult | WrittenFile | Picture
   /** The steps with every automatic choice replaced by the number that was used. */
   readonly steps: readonly OperationJsonObject[]
+  /** False when a smaller level was read, or when `resize` made the image smaller. */
+  readonly exact: boolean
   /** What was decided for the caller, as plain sentences. */
   readonly notes: readonly string[]
 }
 
+/** Requests that were answered from the same passes. */
+export interface Run {
+  /** Positions in the list of requests. */
+  readonly requests: readonly number[]
+  readonly plan: Plan
+  /** What was really computed. Equal to `plan.work` when no request failed or was stopped. */
+  readonly work: Work
+  readonly complete: boolean
+  readonly peakBytes: number
+  /** About the side of the tiles that were kept. */
+  readonly size: number
+}
+
 /** What a job cost, for `explain()` and for tests. */
 export interface Cost {
-  readonly plan: Plan
-  readonly work: Work
+  readonly runs: readonly Run[]
   /** Omitted when the reader does not say how the file is stored. */
   readonly decoded?: Decoded
   /** Bytes read from the input after its headers. */
   readonly bytesRead: number
-  readonly peakBytes: number
-  /** About the side of the tiles that were kept. */
-  readonly size: number
 }
 
 export interface SessionOptions {
@@ -53,6 +69,8 @@ export interface SessionOptions {
   readonly size?: number
   /** Only plan the job. The headers are read and no pixels. There are no answers. */
   readonly dry?: boolean
+  /** Called for each request as soon as it is finished. Then its memory belongs to the caller. */
+  readonly answered?: (request: number, result: PromiseSettledResult<Answer>) => void
 }
 
 async function resultOf(
@@ -70,6 +88,8 @@ async function resultOf(
     const { kind: _kind, ...options } = want
     return (await import('./results/file.ts')).fileOf(context, step, options, platform)
   }
+  if (want.kind === 'picture')
+    return (await import('./results/picture.ts')).pictureOf(context, step, want)
   if (step.table) return step.table
   throw invalidInput('table() needs a step that measures. Add objects or statistics.')
 }
@@ -85,25 +105,33 @@ const bands = [1, 1 / 3, 1 / 8]
 
 const pixelsOf = ({ work }: Plan) => Object.values(work.pixels).reduce((sum, n) => sum + n, 0)
 
+/** Only larger results than expected fail in this way after a plan was accepted. */
+function ranOut(error: unknown) {
+  for (let cause = error; cause instanceof Error; cause = cause.cause)
+    if (cause instanceof NoRoom) return true
+  return false
+}
+
 /** What a run needs from an input. */
-export interface RunInput extends Pick<Input, 'resolve' | 'platform'> {
+export interface RunInput extends Pick<Input, 'resolve' | 'platform'>, Pick<FileInput, 'session'> {
   readonly select: SourceOptions
 }
 
 /**
  * Answer several requests about one input with as few passes as possible. The input is opened once
  * and closed at the end, and nothing stays in memory. One request that fails does not disturb the
- * others.
+ * others. A request that fits alone is always answered: when all together need too much memory,
+ * smaller groups run one after another.
  */
 export async function runTogether(
-  { select, resolve, platform: load }: RunInput,
+  { select, resolve, session, platform: load }: RunInput,
   requests: readonly Wanted[],
-  { signal, size: fixed, dry }: SessionOptions = {},
-): Promise<{ readonly answers: PromiseSettledResult<Answer>[]; readonly cost?: Cost }> {
+  { signal, size: fixed, dry, answered }: SessionOptions = {},
+): Promise<{ readonly answers: PromiseSettledResult<Answer>[]; readonly cost: Cost }> {
   const lifetime = combineAbortSignals(select.signal, signal)
   const options = { ...select, ...(lifetime ? { signal: lifetime } : {}) }
   throwIfAborted(lifetime)
-  const main = { file: { resolve }, select: options }
+  const main = { file: { resolve, ...(session ? { session } : {}) }, select: options }
   return withSources(main, requests, load, async (sources, platform) => {
     try {
       const limit = sources.workingBytes
@@ -124,61 +152,133 @@ export async function runTogether(
           }),
         )
       }
-      /** Take the way with the least work. Every way gives the same results. */
-      const choose = async () => {
-        let best: Way | undefined
-        let last: Way | undefined
-        for (const band of sources.turned ? bands : [1]) {
-          const built = await build(band)
-          for (const size of fixed ? [fixed] : sizes) {
-            last = attempt(built, size)
-            const { refusal, repeated } = last.plan
-            // Smaller tiles cost more calls, so they must save a tenth of the pixels.
-            if (!refusal && (!best || pixelsOf(last.plan) < 0.9 * pixelsOf(best.plan))) best = last
-            if (!refusal && !repeated) break
-          }
-          if (best) return best
+      const ways = (sources.turned ? bands : [1]).flatMap((band) => {
+        let made: ReturnType<typeof build> | undefined
+        const built = () => {
+          made ??= build(band)
+          return made
         }
-        return last
+        return (fixed ? [fixed] : sizes).map((size) => ({ band, size, built }))
+      })
+      type Way = (typeof ways)[number]
+
+      const attempt = async (group: readonly number[], way: Way, after?: Work) => {
+        const built = await way.built()
+        const programs = group.flatMap((i) => {
+          const item = built[i]
+          return item?.status === 'fulfilled' ? [item.value] : []
+        })
+        const engine = new Engine(limit, { size: way.size, ...(after ? { after } : {}) })
+        return { group, way, programs, engine, plan: engine.plan(programs) }
       }
-      type Way = ReturnType<typeof attempt>
-      const attempt = (built: Awaited<ReturnType<typeof build>>, size: number) => {
-        const programs = built.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []))
-        const engine = new Engine(limit, { size })
-        return { built, size, programs, engine, plan: engine.plan(programs) }
+      /** Take the way with the least work. Every way gives the same results. */
+      const choose = async (group: readonly number[], after?: Work, without?: ReadonlySet<Way>) => {
+        let best: Awaited<ReturnType<typeof attempt>> | undefined
+        let last = best
+        for (const way of ways) {
+          if (without?.has(way)) continue
+          if (best && way.band !== best.way.band) break
+          last = await attempt(group, way, after)
+          const { refusal, repeated } = last.plan
+          // Smaller tiles cost more calls, so they must save a tenth of the pixels.
+          if (!refusal && (!best || pixelsOf(last.plan) < 0.9 * pixelsOf(best.plan))) best = last
+          if (!refusal && !repeated) break
+        }
+        return best ?? last
       }
-      const chosen = await choose()
-      if (!chosen) throw invalidInput('There is nothing to do')
-      const { built, engine, plan, size } = chosen
-      const refusal = refusalOf(plan, limit)
-      const running = refusal || dry ? [] : engine.run(chosen.programs)
-      let next = 0
-      const answers = await Promise.allSettled(
-        (dry ? [] : built).map(async (item, i): Promise<Answer> => {
-          if (item.status === 'rejected') throw item.reason
-          if (refusal) throw refusal
-          const { step } = item.value
-          const [value, ...found] = (await running[next++]) ?? []
-          if (!isAnswer(value)) throw invalidInput('The program gave no result')
-          return {
-            value,
-            steps: savedProgram(requests[i]?.steps ?? [], step, found),
-            notes: step.notes,
+
+      const answers: PromiseSettledResult<Answer>[] = []
+      const answer = (request: number, result: PromiseSettledResult<Answer>) => {
+        answers[request] = result
+        answered?.(request, result)
+      }
+      const fail = (request: number, reason: unknown) =>
+        answer(request, { status: 'rejected', reason })
+      const runs: Run[] = []
+
+      type Chosen = Awaited<ReturnType<typeof attempt>>
+      const start = async ({ group, way, programs, engine, plan }: Chosen) => {
+        const running = dry ? [] : engine.run(programs)
+        const results = await Promise.allSettled(
+          running.map(async (found, i): Promise<Answer> => {
+            const [value, ...numbers] = await found
+            const step = programs[i]?.step
+            if (!step || !isAnswer(value)) throw invalidInput('The program gave no result')
+            const { steps } = requests[group[i] ?? 0] ?? { steps: [] }
+            const { notes } = step
+            return { value, steps: savedProgram(steps, step, numbers), exact: isExact(step), notes }
+          }),
+        )
+        await engine.idle()
+        const { work, memory } = engine
+        const complete = results.every(({ status }) => status === 'fulfilled')
+        runs.push({
+          requests: group,
+          plan,
+          work,
+          complete,
+          peakBytes: memory.peak,
+          size: way.size,
+        })
+        for (const [i, result] of results.entries()) {
+          const request = group[i] ?? 0
+          const { signal } = programs[i] ?? {}
+          if (result.status === 'fulfilled' || signal?.aborted || !ranOut(result.reason))
+            answer(request, result)
+          else late.push({ request, reason: result.reason, ...(group.length > 1 ? {} : { way }) })
+        }
+        return dry ? plan.work : work
+      }
+      /** Results that turned out too large. Each runs again alone, in every way that is left. */
+      const late: { readonly request: number; readonly reason: unknown; readonly way?: Way }[] = []
+
+      const [way] = ways
+      const everyone: number[] = []
+      for (const [i, item] of (await way?.built())?.entries() ?? [])
+        if (item.status === 'fulfilled') everyone.push(i)
+        else fail(i, item.reason)
+
+      let done: Work | undefined
+      const together = everyone.length ? await choose(everyone) : undefined
+      if (together && !together.plan.refusal) done = await start(together)
+      else {
+        const fits: number[] = []
+        for (const request of everyone) {
+          const alone = everyone.length > 1 ? await choose([request]) : together
+          const refusal = alone && refusalOf(alone.plan, limit, sources.readerBytes)
+          if (refusal) fail(request, refusal)
+          else fits.push(request)
+        }
+        for (let at = 0; at < fits.length; ) {
+          let next = await choose(fits.slice(at, at + 1), done)
+          for (let end = at + 2; end <= fits.length; end++) {
+            const more = await choose(fits.slice(at, end), done)
+            if (!more || more.plan.refusal) break
+            next = more
           }
-        }),
-      )
-      await engine.idle()
+          if (!next) break
+          at += next.group.length
+          done = await start(next)
+        }
+      }
+      const tried = new Map<number, Set<Way>>()
+      for (let failed = late.shift(); failed; failed = late.shift()) {
+        const { request, reason, way } = failed
+        const without = tried.get(request) ?? new Set()
+        if (way) without.add(way)
+        tried.set(request, without)
+        const next = await choose([request], done, without)
+        if (next && !next.plan.refusal) done = await start(next)
+        else fail(request, reason)
+      }
       throwIfAborted(lifetime)
       const decoded = sources.decoded()
       return {
         answers,
         cost: {
-          plan,
-          work: engine.work,
+          runs,
           ...(decoded ? { decoded } : {}),
           bytesRead: sources.bytesRead(),
-          peakBytes: engine.memory.peak,
-          size,
         },
       }
     } catch (error) {

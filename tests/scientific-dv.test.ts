@@ -173,7 +173,7 @@ describe('DeltaVision DV', () => {
       await expect(dvReader.open(context(bytes))).rejects.toThrow()
     }
     const bytes = fixture()
-    await expect(dvReader.open(context(bytes.subarray(0, -1)))).rejects.toThrow('truncated')
+    await expect(dvReader.open(context(bytes.subarray(0, -1)))).rejects.toThrow('cut off')
     bytes.writeFloatLE(Number.NaN, 1024 + 32 + 4)
     await expect(dvReader.open(context(bytes))).rejects.toThrow('extended value')
     await expect(

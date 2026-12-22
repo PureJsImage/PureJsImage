@@ -1007,6 +1007,7 @@ export const startScientificExplorer = (): void => {
     canvas.hidden = false
     stop.hidden = retry.hidden = true
     pins.show(response)
+    spectra.flip(response.flipY)
     // A camera image belongs to the dataset and can be reused after a range error.
     comparisonPanel.hidden = comparisonCaption.hidden = comparisonImage.width === 0
     empty.hidden = true

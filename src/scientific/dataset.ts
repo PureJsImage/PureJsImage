@@ -60,6 +60,8 @@ export interface ScientificAxisDescriptor {
   readonly length: number
   readonly unit?: string
   readonly coordinates: ScientificAxisCoordinates
+  /** Where larger coordinates lie on a map. Latitude and northing axes state `north`. */
+  readonly direction?: 'north' | 'east'
   readonly calibration?: ScientificCalibrationEvidenceSet
   readonly entries?: readonly ScientificAxisEntryDescriptor[]
 }
@@ -267,11 +269,16 @@ export interface ScientificPlaneStorage {
    * first tile again, so the tiles above it are decoded again as well.
    */
   readonly forward: boolean
+  /** Tiles that such a decoder also decodes below the last one it gives. Defaults to 0. */
+  readonly ahead?: number
 }
 
 /** Work that really happened since the dataset was opened. The numbers only grow. */
 export interface ScientificStorageCounts {
-  /** Stored tiles decoded, or rows read when nothing is compressed. Twice decoded counts twice. */
+  /**
+   * Stored tiles decoded, or rows read when nothing is compressed. Twice decoded counts twice. A
+   * tile that the file leaves out counts too, because a fill value takes its place.
+   */
   readonly tiles: number
   /** Times that a decoder started at the first tile of a plane with `forward` storage. */
   readonly starts: number
@@ -637,7 +644,7 @@ const normalizeAxis = (
   const input = recordValue(value, label)
   onlyKeys(
     input,
-    ['id', 'name', 'kind', 'length', 'unit', 'coordinates', 'calibration', 'entries'],
+    ['id', 'name', 'kind', 'length', 'unit', 'coordinates', 'direction', 'calibration', 'entries'],
     label,
   )
   const id = requiredString(input.id, `${label}.id`)
@@ -645,6 +652,10 @@ const normalizeAxis = (
   const kind = enumValue(input.kind, axisKinds, `${label}.kind`)
   const length = positiveInteger(input.length, `${label}.length`)
   const { coordinates, ...calibration } = normalizeAxisCoordinates(input, length, mode, label)
+  const direction =
+    input.direction === undefined
+      ? undefined
+      : enumValue(input.direction, ['north', 'east'], `${label}.direction`)
   const entries =
     input.entries === undefined
       ? undefined
@@ -655,6 +666,7 @@ const normalizeAxis = (
     length,
     coordinates,
     ...(name === undefined ? {} : { name }),
+    ...(direction === undefined ? {} : { direction }),
     ...calibration,
     ...(entries === undefined ? {} : { entries }),
   })

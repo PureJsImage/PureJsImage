@@ -116,6 +116,7 @@ const openZarr = async (context: ScientificOpenContext, paths: readonly string[]
     throw invalidInput('Zarr arrayPaths require a group root')
   const store = createZarrStore(
     {
+      storeContent: async () => (await companions.storeContent?.()) ?? 'data',
       async resolve(relative, readSignal) {
         throwIfAborted(readSignal)
         if (relative === key) return primary

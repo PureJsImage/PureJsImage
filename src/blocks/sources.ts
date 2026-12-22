@@ -20,6 +20,8 @@ import { failureAt, type Step } from './step.ts'
 /** A file that a caller supplies. One `resolve` stands for one file, however often it is named. */
 export interface FileInput {
   readonly resolve: Input['resolve']
+  /** The file is open already, and the caller closes it. */
+  readonly session?: Session
   /** How to open it, such as its name and companions. Limits and signals come from the run. */
   readonly select?: SourceOptions
 }
@@ -139,6 +141,8 @@ export interface Sources {
   readonly turned: boolean
   /** Working memory for all images together, without the part that readers keep. */
   readonly workingBytes: number
+  /** The part that readers keep. */
+  readonly readerBytes: number
   /** What was decoded since the start. Omitted when a reader does not say how a file is stored. */
   decoded(): Decoded | undefined
   /** Bytes read after the headers. */
@@ -154,6 +158,10 @@ async function withSessions<T>(
   const [first, ...rest] = files
   if (!first) return work()
   const [key, { file, select }] = first
+  if (file.session) {
+    sessions.set(key, file.session)
+    return withSessions(rest, sessions, work)
+  }
   let open = false
   try {
     const input = await file.resolve(planeChoice(select).select)
@@ -251,6 +259,7 @@ export async function withSources<T>(
         {
           turned: sources.some(({ turned }) => turned),
           workingBytes: (first?.inspection.limits.maxWorkingBytes ?? 0) - readerBytes,
+          readerBytes,
           bytesRead: () => sessionsOpen.reduce((sum, { meter }) => sum + meter.snapshot().bytes, 0),
           decoded: () =>
             counts.has(undefined)

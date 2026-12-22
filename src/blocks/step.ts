@@ -10,12 +10,14 @@ import type {
 } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
+import type { ResizeOptions } from '../pipeline.ts'
 import type {
   ScientificAxisCoordinates,
   ScientificAxisDescriptor,
   ScientificComponentKind,
 } from '../scientific/dataset.ts'
 import { type Inside, stepFailure } from './definitions.ts'
+import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
 import type { Table } from './table.ts'
 
@@ -44,6 +46,13 @@ export interface Layout {
   readonly axes: readonly [ScientificAxisDescriptor, ScientificAxisDescriptor]
 }
 
+export interface MapPlace {
+  readonly epsg?: number
+  readonly wkt?: string
+  /** False when the grid is turned or bent, so that `Place` cannot state it. */
+  readonly straight: boolean
+}
+
 /** An automatic choice. A saved program gets the number in its place. */
 export interface Automatic {
   readonly step: number
@@ -64,6 +73,18 @@ export interface Step {
   readonly table?: EngineValue<Table>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
+  /** The marked pixels or numbered objects as parts of rows. Later steps need no pass over them. */
+  readonly runs?: EngineValue<Rows>
+  /** One row for each object of `runs`, in the same order. */
+  readonly measured?: EngineValue<Table>
+  /** Earlier images at the size of this step. Set by a step that changes the size. */
+  readonly earlier?: ReadonlyMap<string, Step>
+  /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
+  readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
+  /** The place on a map that the file states. */
+  readonly map?: MapPlace
+  /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */
+  readonly southFirst?: true
   readonly automatic: readonly Automatic[]
   /** Conditions that a request must meet, whatever result it asks for. They fail by throwing. */
   readonly checks?: readonly EngineValue[]
@@ -71,6 +92,19 @@ export interface Step {
   readonly planes?: { readonly axis: string; readonly steps: readonly Step[] }
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
+}
+
+/** A size, and what `resize()` needs to make it. */
+export interface SmallerSize {
+  readonly width: number
+  readonly height: number
+  readonly resize: ResizeOptions
+}
+
+/** A smaller photo as a source of its own. */
+export type SmallerPhoto = Pick<EngineImage, 'type' | 'kind' | 'tile' | 'forward' | 'compute'> & {
+  readonly components: readonly Component[]
+  readonly ranges: readonly Range[]
 }
 
 /** The place of a step in its program. */
@@ -146,7 +180,7 @@ export const derived = <T>(
   context: Context,
   key: string,
   needs: readonly EngineValue[],
-  make: (needs: readonly unknown[]) => T,
+  make: (needs: readonly unknown[], grow: (bytes: number) => void) => T,
   bytes = 0,
 ): EngineValue<T> =>
   ownValue(context, {
@@ -154,7 +188,7 @@ export const derived = <T>(
     needs,
     block: 0,
     bytes,
-    begin: (made) => ({ finish: () => make(made) }),
+    begin: (made, grow) => ({ finish: () => make(made, grow) }),
   })
 
 /** A finished value that a kernel needs. */
@@ -239,18 +273,33 @@ function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) 
   }
 }
 
-/** What is known about the objects of a step no longer holds when its pixels change. */
+/** What is known about the objects and the file of a step no longer holds when its pixels change. */
 export function withoutObjects(step: Step) {
-  const { table: _table, objects: _objects, ...rest } = step
+  const {
+    table: _table,
+    objects: _objects,
+    runs: _runs,
+    measured: _measured,
+    smaller: _smaller,
+    ...rest
+  } = step
   return rest
 }
 
 /** Keep a rectangle, given in pixels of this step. No samples are copied. */
 export function cut(context: Context, step: Step, key: string, area: Area): Step {
   const { image, layout, ...rest } = withoutObjects(step)
+  const { smaller } = step
   const { x, y, width, height } = area
   if (x === 0 && y === 0 && width === image.width && height === image.height) return step
-  const { tile: _tile, forward: _forward, scratch: _scratch, place, ...shape } = image
+  const {
+    tile: _tile,
+    forward: _forward,
+    ahead: _ahead,
+    scratch: _scratch,
+    place,
+    ...shape
+  } = image
   const [across, down] = layout.axes
   return {
     ...rest,
@@ -275,18 +324,46 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
       y: layout.y + y,
       axes: [cutAxis(across, x, width), cutAxis(down, y, height)],
     },
+    ...(smaller
+      ? { smaller: (size, part) => smaller(size, { ...part, x: part.x + x, y: part.y + y }) }
+      : {}),
   }
+}
+
+/** True when one pixel of a step is one full-resolution pixel. */
+export const isExact = ({ layout }: Step) => layout.scaleX === 1 && layout.scaleY === 1
+
+// A scale such as 1003 / 700 is rounded. A border on a pixel must not take in the next one.
+const near = 1e-6
+
+/** The part of `other` that lies under `step`, when both have pixels of one size. */
+export function under(context: Context, { image, layout }: Step, other: Step): Step | undefined {
+  const { width, height } = image
+  // After a resize, both can start between two pixels of the source.
+  const x = Math.round(layout.x - other.layout.x)
+  const y = Math.round(layout.y - other.layout.y)
+  if (
+    layout.scaleX !== other.layout.scaleX ||
+    layout.scaleY !== other.layout.scaleY ||
+    x < 0 ||
+    y < 0 ||
+    x + width > other.image.width ||
+    y + height > other.image.height
+  )
+    return
+  const key = `${other.image.key}/under ${x} ${y} ${width} ${height}`
+  return cut(context, other, key, { x, y, width, height })
 }
 
 /** A rectangle of a step as whole full-resolution pixels of the source. */
 export function sourceArea({ x: left, y: top, scaleX, scaleY }: Layout, area: Area): Area {
-  const x = Math.floor((left + area.x) * scaleX)
-  const y = Math.floor((top + area.y) * scaleY)
+  const x = Math.floor((left + area.x) * scaleX + near)
+  const y = Math.floor((top + area.y) * scaleY + near)
   return {
     x,
     y,
-    width: Math.ceil((left + area.x + area.width) * scaleX) - x,
-    height: Math.ceil((top + area.y + area.height) * scaleY) - y,
+    width: Math.ceil((left + area.x + area.width) * scaleX - near) - x,
+    height: Math.ceil((top + area.y + area.height) * scaleY - near) - y,
   }
 }
 
