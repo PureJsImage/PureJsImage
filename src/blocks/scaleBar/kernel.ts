@@ -18,7 +18,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   // WGS 84 UTM and Web Mercator measure projected coordinates in metres.
   const code = input.map?.epsg ?? 0
   const metres =
-    input.map?.straight &&
+    (input.map?.straight || input.map?.swapped) &&
     (code === 3857 || (code >= 32601 && code <= 32660) || (code >= 32701 && code <= 32760))
   const symbol = metres ? 'm' : lengthUnit(unit)?.symbol
   const scale = metres

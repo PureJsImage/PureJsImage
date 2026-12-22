@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import { describeBlocks, openImage } from '../src/blocks/node.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
@@ -27,7 +28,7 @@ describe('figure labels', () => {
     expect(lengthOf(made)).toBe(20)
     expect(made.report).toContain('20 px across 20 pixels')
     expect(made.steps).toMatchObject([{ scaleBar: { length: 20 } }])
-    expect((await pixels(plain, made.steps)).data).toEqual(made.data)
+    deepStrictEqual((await pixels(plain, made.steps)).data, made.data)
   })
   it('uses the horizontal step after a turn or resize, including a negative step', async () => {
     const data = encodeGsf({
@@ -49,6 +50,24 @@ describe('figure labels', () => {
       expect(made.report).toContain('10 m across')
     }
   })
+  it('keeps the projected length unit when rows and columns swap', async () => {
+    const file = tiledGeoTiff({
+      width: 160,
+      height: 96,
+      tile: 16,
+      bits: 8,
+      epsg: 32610,
+      transform: [10, 0, 500000, 0, -5, 4000000],
+      sample: () => 0,
+    })
+    const made = await pixels(
+      file,
+      [{ rotate: { degrees: -90 } }, { scaleBar: { color, length: 80 } }],
+      native,
+    )
+    expect(lengthOf(made)).toBe(16)
+    expect(made.report).toContain('80 m across 16 pixels')
+  })
   it('uses the map step of the selected level, including the last partial pixel', async () => {
     for (const level of [0, 1]) {
       const made = await pixels(map, [{ scaleBar: { color, length: 1500 } }], {
@@ -63,7 +82,7 @@ describe('figure labels', () => {
       text: { text: 'Aµ', position, color, size: 12 },
     }))
     const made = await pixels(plain, steps, { options: { size: 13 } })
-    expect((await pixels(plain, steps)).data).toEqual(made.data)
+    deepStrictEqual((await pixels(plain, steps)).data, made.data)
     for (const y of [0, 50])
       for (const x of [0, 80]) {
         const part = await pixels(plain, [...steps, { region: { x, y, width: 80, height: 50 } }])
@@ -117,7 +136,7 @@ describe('montage', () => {
     ])
     expect(made.width).toBe(324)
     expect(made.height).toBeGreaterThan(100)
-    expect((await pixels(plain, made.steps)).data).toEqual(made.data)
+    deepStrictEqual((await pixels(plain, made.steps)).data, made.data)
   })
   it('requires the previous image, a list and one label per image', async () => {
     await expect(

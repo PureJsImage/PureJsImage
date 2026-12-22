@@ -74,6 +74,8 @@ export interface MapPlace {
   readonly wkt?: string
   /** False when the grid is turned or bent, so that `Place` cannot state it. */
   readonly straight: boolean
+  /** A quarter turn swapped two straight axes. Their steps still have map units. */
+  readonly swapped?: boolean
 }
 
 /** An automatic choice. A saved program gets the number in its place. */

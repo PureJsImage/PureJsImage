@@ -156,8 +156,8 @@ export function turned(context: Context, step: Step, key: string, turn: Turn): S
     }),
     layout: turnedLayout(layout, turn),
     ...(table ? { table } : {}),
-    // The rows of a map run along its other axis now, and no file can say that.
-    ...(map && swap ? { map: { ...map, straight: false } } : {}),
+    // A second quarter turn puts both map axes back in their original order.
+    ...(map && swap ? { map: { ...map, straight: !!map.swapped, swapped: map.straight } } : {}),
   }
 }
 
