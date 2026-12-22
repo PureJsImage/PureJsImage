@@ -86,6 +86,10 @@ addEventListener('message', async ({ data }) => (await work).receive(data))
 
 `work.js` exports `receive` and imports PureJsImage. Webpack is not affected.
 
+Send pixels to the page and make the bitmap there with `createImageBitmap(new ImageData(...))`.
+Playwright's WebKit 27.2 on Linux crashed or drew the wrong tile when a worker sent many
+`ImageBitmap` objects. We have not tested this in Safari on a Mac.
+
 See the [browser comparison](../benchmark/ordinary/README.md#browser-thumbnail)
 for the same 12 MP JPEG resized to 800 pixels on the page and in a worker.
 

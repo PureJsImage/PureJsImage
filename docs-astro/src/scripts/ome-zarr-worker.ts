@@ -1088,17 +1088,14 @@ const decodeTile = async (job: TileJob): Promise<void> => {
       )
     }
     throwIfAborted(job.controller.signal)
-    const bitmap = await createImageBitmap(new ImageData(rgba, width, height))
     controllers.delete(job.requestId)
     if (
       job.openSerial !== openSerial ||
       job.epoch !== measurementEpoch ||
       job.generation !== configuration?.generation ||
       job.controller.signal.aborted
-    ) {
-      bitmap.close()
+    )
       return
-    }
     lastDecodeMilliseconds = performance.now() - started
     decodeMillisecondsTotal += lastDecodeMilliseconds
     viewportTilesDecoded += 1
@@ -1115,10 +1112,10 @@ const decodeTile = async (job: TileJob): Promise<void> => {
         height,
         decodeMilliseconds: lastDecodeMilliseconds,
         histograms: Object.freeze(histograms),
-        bitmap,
+        pixels: rgba,
         stats: currentStats(),
       },
-      [bitmap],
+      [rgba.buffer],
     )
   } catch (cause) {
     controllers.delete(job.requestId)

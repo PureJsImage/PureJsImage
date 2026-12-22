@@ -1468,6 +1468,39 @@ const acceptMetadata = (
   restoreConfigurationFromUrl()
 }
 
+const receiveTile = async (
+  message: Extract<OmeZarrWorkerResponse, { readonly type: 'tile' }>,
+): Promise<void> => {
+  stats = message.stats
+  const { pixels, width, height } = message
+  const bitmap = await createImageBitmap(new ImageData(pixels, width, height))
+  const request = pendingById.get(message.requestId)
+  pendingById.delete(message.requestId)
+  if (request !== undefined) pendingByKey.delete(request.key)
+  if (
+    request === undefined ||
+    message.generation !== generation ||
+    !previousVisibleKeys.has(request.key)
+  )
+    bitmap.close()
+  else {
+    storeTile({
+      key: request.key,
+      generation,
+      level: message.level,
+      column: message.column,
+      row: message.row,
+      width,
+      height,
+      bitmap,
+    })
+    mergeHistograms(message.histograms)
+    setRequestVisual(message.requestId, 'decoded', message.decodeMilliseconds)
+  }
+  scheduleUpdate()
+  renderStats()
+}
+
 worker.onmessage = (event: MessageEvent<OmeZarrWorkerResponse>): void => {
   const message = event.data
   if (message.type === 'reset') {
@@ -1480,10 +1513,6 @@ worker.onmessage = (event: MessageEvent<OmeZarrWorkerResponse>): void => {
     setViewerControlsEnabled(true)
     statusElement.textContent = 'Measurement counters reset. Move or zoom to start a new epoch.'
     renderStats()
-    return
-  }
-  if (message.type === 'tile' && message.epoch !== measurementEpoch) {
-    message.bitmap.close()
     return
   }
   if (message.epoch !== measurementEpoch || pendingResetEpoch !== undefined) return
@@ -1514,32 +1543,7 @@ worker.onmessage = (event: MessageEvent<OmeZarrWorkerResponse>): void => {
     return
   }
   if (message.type === 'tile') {
-    stats = message.stats
-    const request = pendingById.get(message.requestId)
-    pendingById.delete(message.requestId)
-    if (request !== undefined) pendingByKey.delete(request.key)
-    if (
-      request === undefined ||
-      message.generation !== generation ||
-      !previousVisibleKeys.has(request.key)
-    )
-      message.bitmap.close()
-    else {
-      storeTile({
-        key: request.key,
-        generation,
-        level: message.level,
-        column: message.column,
-        row: message.row,
-        width: message.width,
-        height: message.height,
-        bitmap: message.bitmap,
-      })
-      mergeHistograms(message.histograms)
-      setRequestVisual(message.requestId, 'decoded', message.decodeMilliseconds)
-    }
-    scheduleUpdate()
-    renderStats()
+    void receiveTile(message)
     return
   }
   if (message.type === 'tile-cancelled') {

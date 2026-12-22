@@ -128,6 +128,7 @@ All notable changes to PureJsImage are documented in this file.
 - `serveImageWorker()` answers each job once in Safari when a bundler splits the worker into several
   files, and keeps the error code of codecs that load later. The
   [worker guide](docs/browser-support.md#workers-in-safari) shows what your own workers need.
+- The slide and OME-Zarr pages of the website no longer show a wrong tile or crash in WebKit.
 - Find the data of an ENVI header in `.bsq`, `.bil`, `.bip` and `.sli` files, next to `.img`,
   `.dat`, `.raw` and `.bin`.
 - Name the file to open when you open a part of a data set, such as a slide's `Data0000.dat`, a
