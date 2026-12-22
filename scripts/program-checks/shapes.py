@@ -1,6 +1,6 @@
 """Answers for the blocks that find and separate objects. See make.py for the rules and the format.
 
-    python -I scripts/program-checks/shapes.py
+    python -I scripts/program-checks/shapes.py [block ...]
     npx biome format --write tests/fixtures/program-checks
 
 Each block states its rule for missing samples and for the edge of the image in its block.ts.
@@ -44,12 +44,45 @@ def median(a, radius, scale):
     m = np.stack([np.nanpercentile(row.reshape(len(row), -1), 50, axis=1) for row in around])
     return np.where(np.isnan(a), np.nan, m).astype('f4').astype('f8')
 
+def morphology(a, operation, radius, scale):
+    """Pixels outside the image count neither as marked nor as background."""
+    r = max(1, radius / scale); n = int(r)
+    y, x = np.mgrid[-n:n + 1, -n:n + 1]; disc = x * x + y * y <= r * r
+    grow = lambda m: ndimage.binary_dilation(m, disc)
+    shrink = lambda m: ndimage.binary_erosion(m, disc, border_value=1)
+    m = a > 0
+    for f in {'dilate': [grow], 'erode': [shrink], 'open': [shrink, grow], 'close': [grow, shrink]}[operation]: m = f(m)
+    return m.astype('f8')
+
+def cells(length, size): return max(1, min(length, int(np.floor(length / size + 0.5))))
+
+def mesh(a, size, percentile):
+    """A percentile of each cell, the median of 3 by 3 cells, and straight lines between their middles."""
+    h, w = a.shape; rows, columns = cells(h, size), cells(w, size)
+    top = [i * h // rows for i in range(rows + 1)]; left = [i * w // columns for i in range(columns + 1)]
+    m = np.array([[np.nanpercentile(a[top[j]:top[j + 1], left[i]:left[i + 1]], percentile) for i in range(columns)] for j in range(rows)])
+    near = lambda m: np.lib.stride_tricks.sliding_window_view(np.pad(m, 1, constant_values=np.nan), (3, 3)).reshape(rows, columns, 9)
+    m = np.nanmedian(near(m), axis=2)
+    while np.isnan(m).any(): m = np.where(np.isnan(m), np.nanmean(near(m), axis=2), m)
+    at = lambda n, count: np.clip((np.arange(n) + 0.5) / n * count - 0.5, 0, count - 1)
+    return ndimage.map_coordinates(m, np.meshgrid(at(h, rows), at(w, columns), indexing='ij'), order=1)
+
+def surface(a, order):
+    h, w = a.shape; y, x = np.mgrid[0:h, 0:w]; x, y = (2 * x + 1) / w - 1, (2 * y + 1) / h - 1
+    terms = np.stack([x ** i * y ** j for j in range(order + 1) for i in range(order + 1 - j)], -1)
+    have = np.isfinite(a); mean = a[have].mean()
+    return terms @ np.linalg.lstsq(terms[have], a[have] - mean, rcond=None)[0] + mean
+
 def run(p, steps, integers):
     for step in steps:
         (name, v), = step.items()
         if name == 'region': p = crop(p, **v)
         elif name == 'blur': p, integers = p.like(blur(p.a, v['sigma'] / p.scale).astype('f4').astype('f8')), False
         elif name == 'median': p, integers = p.like(median(p.a, v['radius'], p.scale)), False
+        elif name == 'morphology': p = p.like(morphology(p.a, v['operation'], v['radius'], p.scale))
+        elif name == 'subtractBackground':
+            back = surface(p.a, v['surface']) if 'surface' in v else mesh(p.a, v['size'] / p.scale, v.get('percentile', 50))
+            p, integers = p.like(p.a - back), False
         elif name == 'threshold': p = threshold(p, integers, **v)
         elif name == 'objects': return table(p, 2)
         else: raise ValueError(name)
@@ -84,9 +117,27 @@ CHECKS['median'] = [
     ('heights-20', HEIGHTS, {}, [{'median': {'radius': 20}}], 0),
 ]
 
+MARK = {'threshold': {'above': 1200}}
+CHECKS['morphology'] = [
+    ('spots-open', SPOTS, {}, [MARK, {'morphology': {'operation': 'open', 'radius': 3}}], 0),
+    ('spots-close', SPOTS, {}, [MARK, {'morphology': {'operation': 'close', 'radius': 6.5}}, {'objects': {}}], 1e-6),
+    ('spots-dilate-level-1', SPOTS, {'level': 1}, [MARK, {'morphology': {'operation': 'dilate', 'radius': 5}}], 0),
+    ('heights-erode', HEIGHTS, {}, [{'threshold': {'above': 1.36e-6}}, {'morphology': {'operation': 'erode', 'radius': 2}}], 0),
+]
+# The last number is at most 1e-6 of the range of the image.
+CHECKS['subtract-background'] = [
+    ('spots-size', SPOTS, {}, [{'subtractBackground': {'size': 30, 'percentile': 20}}], 1e-3),
+    ('spots-size-level-1', SPOTS, {'level': 1}, [{'subtractBackground': {'size': 30}}], 1e-3),
+    ('holes-size', HOLES, {}, [{'subtractBackground': {'size': 12}}], 1e-4),
+    ('holes-plane', HOLES, {}, [{'subtractBackground': {'surface': 1}}], 1e-4),
+    ('heights-bent', HEIGHTS, {}, [{'subtractBackground': {'surface': 2}}], 1e-13),
+    ('galaxy-bent-twice', GALAXY, {}, [{'subtractBackground': {'surface': 3}}], 1e-4),
+]
+
 def main():
     total = 0
     for block, checks in CHECKS.items():
+        if len(sys.argv) > 1 and block not in sys.argv[1:]: continue
         files = {}
         for title, path, open_, steps, near in checks: files.setdefault(path, []).append((title, open_, steps, near))
         for path, programs in files.items():

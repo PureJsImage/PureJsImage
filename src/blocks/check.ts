@@ -18,6 +18,7 @@ import { component } from './component/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { gray } from './gray/block.ts'
 import { median } from './median/block.ts'
+import { morphology } from './morphology/block.ts'
 import { objects } from './objects/block.ts'
 import { checkOther, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
@@ -25,24 +26,26 @@ import { region } from './region/block.ts'
 import { resize } from './resize/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
+import { subtractBackground } from './subtractBackground/block.ts'
 import { threshold } from './threshold/block.ts'
 
-/** The blocks of the new engine. One folder each. */
-export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
-  Object.entries({
-    region,
-    component,
-    resize,
-    gray,
-    blur,
-    median,
-    calculate,
-    threshold,
-    objects,
-    statistics,
-    outline,
-  }),
-)
+/** The built-in blocks. One folder each. Types, checks, docs and tool definitions come from here. */
+export const builtIn = {
+  region,
+  component,
+  resize,
+  gray,
+  blur,
+  median,
+  subtractBackground,
+  calculate,
+  threshold,
+  morphology,
+  objects,
+  statistics,
+  outline,
+} as const satisfies Record<string, BlockDefinition>
+export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(Object.entries(builtIn))
 
 /** A checked step with its defaults filled in. */
 export interface ProgramStep {
