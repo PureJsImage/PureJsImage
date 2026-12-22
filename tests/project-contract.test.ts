@@ -1645,6 +1645,7 @@ describe('package contract', () => {
       './analysis/4d-stem',
       './inspect',
       './inspect/node',
+      './convert',
       './blocks',
       './blocks/node',
       './analysis/measurements',
