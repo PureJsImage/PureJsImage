@@ -1,0 +1,69 @@
+src/blocks/photo-source.ts
+  s_2e5ebeda0985de::t_d75f254b454b54 195
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_7e0fbf21af592a 6,202-205,208
+src/codec-entries/psd.ts
+  s_2e5ebeda0985de::t_58118d7c41276b 1
+src/codec.ts
+  s_2e5ebeda0985de::t_ca8c17e0216f4e 30
+src/codecs/psd-descriptor.ts
+  s_2e5ebeda0985de::t_108d677423aa13 1-152
+src/convert/convert.ts
+  s_2e5ebeda0985de::t_ec14e71b372ba2 119,123-124
+src/convert/data.ts
+  s_2e5ebeda0985de::t_c4c61678d14fe9 182-183,192,202
+src/convert/photo.ts
+  s_2e5ebeda0985de::t_7e38cd5d23d57b 11,85-86,99,104-105,150,237,249,275,280,296-297,452-453
+src/input-format.ts
+  s_2e5ebeda0985de::t_d90352029c28b2 13,51-52
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_324804b07d552a 20,29-34
+src/inspect/image-codec.ts
+  s_2e5ebeda0985de::t_7f45bd237cc8b2 33-34
+src/inspect/preview.ts
+  s_2e5ebeda0985de::t_0ecf420721c00a 27,187-188,232,565
+src/inspect/types.ts
+  s_2e5ebeda0985de::t_383b48b70786ec 139-180,210-211
+src/programs/types.ts
+  s_2e5ebeda0985de::t_c3ac0233e5b465 60
+src/codecs/psd-file.ts
+  s_336f4539227eef::t_6c1f29de4a26ae 1-227
+src/codecs/psd-layers.ts
+  s_336f4539227eef::t_9109bd51d4bfda 1-383
+src/codecs/psd-pictures.ts
+  s_336f4539227eef::t_4c59ca805ccc75 1-358
+src/codecs/psd-pixels.ts
+  s_336f4539227eef::t_a0cb992e6e7c20 1-607
+src/codecs/psd-planes.ts
+  s_336f4539227eef::t_ee74d3823fe7f9 1-356
+src/codecs/psd.ts
+  s_336f4539227eef::t_ddaab8ab647573 1-152
+src/inspect/inspect.ts
+  s_336f4539227eef::t_bef660ed941d2e 11,16-17,34,36-37,154-157,173-174,177-183,187,207-209,219
+src/inspect/pictures.ts
+  s_336f4539227eef::t_a9e0facd6f1624 1-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37deda4e9ca62ccaf2b1244dbcd21d66a23f7d73",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_336f4539227eef": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a445f6d69f3d18bb3",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
