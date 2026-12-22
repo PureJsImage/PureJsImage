@@ -1,0 +1,61 @@
+capabilities/manifest.json
+  s_f73ea0b0ce306b::t_47c66014d3ed72 2164,2206
+src/geo/readers/netcdf.ts
+  s_f73ea0b0ce306b::t_9f2f048cf907ca 5,21,43,199-201,211,872,892-897
+src/netcdf/samples.ts
+  s_f73ea0b0ce306b::t_96c5bda2c20fed 36-44
+src/scientific/formats/hdf5-cf.ts
+  s_f73ea0b0ce306b::t_c3e0ac7def536b 2,48-49
+src/scientific/formats/hdf5-reader.ts
+  s_f73ea0b0ce306b::t_22c1625e9e4947 16,19,38,57,113-118,239-244,249-258,261-264,282
+src/scientific/formats/netcdf4-cf.ts
+  s_f73ea0b0ce306b::t_569b8bd087d010 171
+src/scientific/readers/frt.ts
+  s_f73ea0b0ce306b::t_0efd4aa6f5edb6 5,39-40,48,51
+src/scientific/readers/instrument-array.ts
+  s_f73ea0b0ce306b::t_8b654045c27b9c 40,44
+src/scientific/readers/interchange-shared.ts
+  s_f73ea0b0ce306b::t_125cfe79b69e01 25,50-51,325
+src/scientific/readers/isis3.ts
+  s_f73ea0b0ce306b::t_389d511db98894 14,142-144
+src/scientific/readers/netcdf4-bridge.ts
+  s_f73ea0b0ce306b::t_416ee0dd6bfa29 5,29,242,250,402
+src/scientific/readers/opd.ts
+  s_f73ea0b0ce306b::t_4188cf90aa77c8 5,39-41,49,52
+src/scientific/readers/pds3.ts
+  s_f73ea0b0ce306b::t_536e6c3d24c865 17,253-255
+src/scientific/readers/pds4.ts
+  s_f73ea0b0ce306b::t_ac36656adee07b 19,72-74
+src/scientific/scalar-no-data.ts
+  s_f73ea0b0ce306b::t_6599f4b18a4394 113-137
+tests/described-values.test.ts
+  s_f73ea0b0ce306b::t_e457690ee5e815 127
+tests/geo-netcdf-reader.test.ts
+  s_f73ea0b0ce306b::t_b4c461e9536c50 151-155
+tests/scientific-height-fields.test.ts
+  s_f73ea0b0ce306b::t_4e3bdec69c52e9 44-56
+tests/scientific-isis3.test.ts
+  s_f73ea0b0ce306b::t_7e065b2cf521e6 103
+tests/scientific-netcdf4.test.ts
+  s_f73ea0b0ce306b::t_5528deac699450 41-53
+tests/scientific-pds3.test.ts
+  s_f73ea0b0ce306b::t_1a930d2fb5c7da 91-105
+tests/scientific-pds4.test.ts
+  s_f73ea0b0ce306b::t_2c1418ecf8b528 121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c1374eca4a53f1bba902dfa528891f7c73625d6f",
+  "prompts": {},
+  "sessions": {
+    "s_f73ea0b0ce306b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9e76-7100-8b2c-0a35e78c46a3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
