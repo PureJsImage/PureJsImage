@@ -4,9 +4,9 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
 import { storeContentOf } from '../scientific/names.ts'
-import type { ScientificCompanionResolver, ScientificStoreContent } from '../scientific/reader.ts'
+import type { ScientificStoreContent } from '../scientific/reader.ts'
 import { compareNames, maximumFiles, storeRoots } from './collection.ts'
-import { inspectionInput, relativeName } from './source.ts'
+import { inspectionInput, type LocalCompanions, mainFileHint, relativeName } from './source.ts'
 import type { InspectionOptions } from './types.ts'
 
 export function missing(error: unknown) {
@@ -45,12 +45,54 @@ export async function checkDirectory(path: string) {
   }
 }
 
+// Try only names that the corresponding reader uses. A failed hint must keep the original error.
+async function mainFile(directory: string, primary: string, missingData: boolean) {
+  const safe = (name: string) => name.length <= 160 && !/[\p{C}\p{Zl}\p{Zp}"\\]/u.test(name)
+  if (!safe(primary)) return
+  if (missingData) {
+    if (!/^.+\.hdr$/iu.test(primary)) return
+    const base = primary.slice(0, -4)
+    return `This ENVI header needs its data file. Put "${base}", "${base}.bin", "${base}.raw", "${base}.img" or "${base}.dat" beside it.`
+  }
+  const names = new Set<string>()
+  if (/^(?:Data\d{4}|Index)\.dat$/u.test(primary)) {
+    const slide = basename(directory)
+    if (!slide || !safe(slide)) return
+    names.add(`../${slide}.mrxs`)
+    names.add(`../${slide}.MRXS`)
+  } else {
+    const suffix = primary.match(
+      /(?:\.BRIK(?:\.gz)?|\.brik(?:\.gz)?|\.REC|\.rec|\.IMG|\.img|\.CUB|\.cub)$/u,
+    )?.[0]
+    if (!suffix || suffix.length === primary.length) return
+    const base = primary.slice(0, -suffix.length)
+    const kind = suffix.toLowerCase()
+    const label = kind.startsWith('.brik') ? 'head' : kind === '.rec' ? 'par' : 'lbl'
+    names.add(`${base}.${label}`)
+    names.add(`${base}.${label.toUpperCase()}`)
+    // PDS labels can name an uppercase data file from a lowercase label.
+    if (kind === '.img') {
+      names.add(`${base.toLowerCase()}.lbl`)
+      names.add(`${base.toUpperCase()}.LBL`)
+    }
+  }
+  let found: string | undefined
+  for (const name of names) {
+    if (!(await fileInfo(join(directory, name)))?.isFile()) continue
+    if (found) return
+    found = name
+  }
+  return found && `Open "${found}" instead.`
+}
+
 // Only a reader's exact, normalized relative requests reach the filesystem.
 // Never enumerate a directory to locate a companion. storeContent only learns whether the folder
 // holds anything besides metadata, and folders only names what is inside one folder of a store.
-export function pathResolver(directory: string, primary: string): ScientificCompanionResolver {
+export function pathResolver(directory: string, primary: string): LocalCompanions {
   let content: ScientificStoreContent | undefined
   return {
+    [mainFileHint]: (missingData) =>
+      mainFile(directory, primary, missingData).catch(() => undefined),
     async storeContent() {
       if (content) return content
       for await (const { name } of await opendir(directory)) {

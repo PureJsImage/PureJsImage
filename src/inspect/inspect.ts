@@ -17,6 +17,8 @@ import { imageConstraint, inspectionLimits } from './limits.ts'
 import {
   companionSet,
   discoverySource,
+  type LocalCompanions,
+  mainFileHint,
   meteredCompanions,
   relativeName,
   SessionMeter,
@@ -253,6 +255,18 @@ async function prepare(
       } catch (problem) {
         issue = failure(problem, state)
       }
+      const companions = options.companions
+      let hint: string | undefined
+      if (
+        !reader &&
+        companions &&
+        'resolve' in companions &&
+        (issue.code === 'UNKNOWN_FORMAT' || (partial && issue.code === 'MISSING_COMPANION'))
+      ) {
+        const local: LocalCompanions = companions
+        hint = await local[mainFileHint]?.(!!partial)
+        throwIfAborted(signal)
+      }
       throw new InspectionError({
         ...common(),
         ...issue,
@@ -268,6 +282,7 @@ async function prepare(
                 'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img or .dat.',
             }
           : {}),
+        ...(hint ? { message: hint } : {}),
       })
     }
     throwIfAborted(signal)
