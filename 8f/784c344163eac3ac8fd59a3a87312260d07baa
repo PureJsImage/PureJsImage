@@ -1,0 +1,21 @@
+src/scientific/readers/jp2.ts
+  s_5476533962d4aa::t_81bf18ca039851 7
+capabilities/manifest.json
+  s_5476533962d4aa::t_81bf18ca039851 302,312,330,2667-2668,2781,3418,3506,3902,4026,4208,4256,4496,5269,6085,6262,7067-7068,7089
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f784c344163eac3ac8fd59a3a87312260d07baa",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
