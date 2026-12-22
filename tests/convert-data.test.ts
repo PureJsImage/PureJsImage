@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { defineBlock, openImage } from '../src/blocks/node.ts'
+import { defineBlock, openImage, run } from '../src/blocks/node.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import {
   type ConvertRecipe,
@@ -148,6 +148,22 @@ describe('convert for measured values', () => {
       expect(same((await convert(cog, again)).bytes, made.bytes), JSON.stringify(recipe)).toBe(true)
       expect(same(await runSaved(cog, made.program), made.bytes), JSON.stringify(recipe)).toBe(true)
     }
+  })
+
+  it('names the reader of a gray map in its program, so that the gray stays the same', async () => {
+    const gray = tiledGeoTiff({
+      width: 32,
+      height: 32,
+      tile: 32,
+      bits: 8,
+      transform: [10, 0, 500_000, 0, -10, 4_600_000],
+      epsg: 32631,
+      sample: (x, y) => 100 + x + y,
+    })
+    const made = await convert(gray, { format: 'png' })
+    expect(await sharp(made.bytes).extractChannel(0).raw().toBuffer()).toMatchObject({ 0: 100 })
+    const { picture } = await run(gray, made.program).results()
+    expect(same(picture?.bytes, made.bytes)).toBe(true)
   })
 
   it('draws a map north up, and leaves the rows of NPY as they are', async () => {

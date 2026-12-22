@@ -323,8 +323,11 @@ export const outputName = 'picture'
  * The same work as a program: `open`, optional `component` and `resize` steps and one output. `maxPixels` depends
  * on the file, so a finished recipe has it replaced by a width and a height.
  */
-export function toProgram(recipe: ConvertRecipe): Program {
-  const open = pick(recipe, openFields)
+export function toProgram(
+  recipe: ConvertRecipe,
+  { reader }: { readonly reader?: string } = {},
+): Program {
+  const open = { ...(reader ? { reader } : {}), ...pick(recipe, openFields) }
   const { component, width, height, fit } = recipe
   const size = fit ? { fit } : {}
   const output: Output = outputOf(recipe)

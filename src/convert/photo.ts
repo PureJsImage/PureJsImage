@@ -54,6 +54,8 @@ export interface PhotoFile {
   readonly limits: Required<InspectionLimits>
   /** The file has a place on a map, in its own tags or in a file next to it. */
   readonly placed?: boolean
+  /** The reader that a program names, when it would get samples and no colors otherwise. */
+  readonly reader?: string
 }
 
 export interface PhotoJob extends AbortOptions {
@@ -297,7 +299,7 @@ function facts(plan: Plan, written: Written, held: Held): ConvertFacts {
     kind: 'color',
     unchanged: false,
     recipe,
-    program: toProgram(recipe),
+    program: toProgram(recipe, plan.file),
     exact: !size.resize,
     changes,
     report: [
@@ -346,7 +348,7 @@ function unchangedFacts({ file, recipe, size }: Plan, length: number): ConvertFa
     kind: 'color',
     unchanged: true,
     recipe: { version: 1, ...kept },
-    program: toProgram({ ...recipe, ...size.recipe }),
+    program: toProgram({ ...recipe, ...size.recipe }, file),
     exact: true,
     changes: [],
     report: [
@@ -489,7 +491,7 @@ export async function explainPhoto(
     kind: 'color' as const,
     unchanged: false,
     recipe: finished,
-    program: toProgram(finished),
+    program: toProgram(finished, plan.file),
     exact: !size.resize,
     changes,
     report: [

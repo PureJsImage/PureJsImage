@@ -221,7 +221,8 @@ async function storedPicture(
     return { whole: false }
   }
   const placed = descriptor.spatialReference !== undefined
-  return { whole: true, file: { codec, source, metadata, limits, placed } }
+  const picture = { codec, source, metadata, limits, placed }
+  return { whole: true, file: { ...picture, reader: `purejsimage/codecs/${format}` } }
 }
 
 /** Translate the errors of `inspect` that ask for a choice. */
