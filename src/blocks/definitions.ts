@@ -443,8 +443,31 @@ export class StepError extends ImageError {
   }
 }
 
+/** Where the program of a second image is used: a parameter of a step. */
+export interface Inside {
+  readonly step: number
+  readonly block: string
+  readonly parameter: string
+  /** When that step belongs to a second image as well. */
+  readonly inside?: Inside
+}
+
+/** Report a step of a second image under the step that uses the image. */
+function outerFailure(failure: StepError, { step, block, parameter, inside }: Inside): StepError {
+  const text = new ImageError(failure.code, `In "${parameter}": ${failure.message}`, {
+    cause: failure,
+  })
+  const outer = new StepError(step, block, text)
+  return inside ? outerFailure(outer, inside) : outer
+}
+
 /** Find the first clear reason behind a failure and name its step. An inner step keeps its number. */
-export function stepFailure(step: number, block: string, error: unknown): StepError {
+export function stepFailure(
+  step: number,
+  block: string,
+  error: unknown,
+  inside?: Inside,
+): StepError {
   let cause = error
   // Library errors are clear and safe to show. Only a failed read hides the reason below it.
   while (
@@ -468,7 +491,8 @@ export function stepFailure(step: number, block: string, error: unknown): StepEr
     cause = limitExceeded(text)
   } else if (step === 0) fix = 'Check that the file is complete and that inspect can open it.'
   else if (block.includes('.')) fix = `Check the run function of ${block}.`
-  return new StepError(step, block, cause, fix)
+  const failure = new StepError(step, block, cause, fix)
+  return inside ? outerFailure(failure, inside) : failure
 }
 
 /** Name the step that owns lazy pixels when a later step reads them. */

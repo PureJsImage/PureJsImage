@@ -17,6 +17,7 @@ import {
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
 import {
+  type NormalizedScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
   type ScientificAxisDescriptor,
   type ScientificSpatialReference,
@@ -24,8 +25,10 @@ import {
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { nativeView } from '../scientific/numeric-tile.ts'
 import { sampleNoData } from '../scientific/scalar-no-data.ts'
+import type { Inside } from './definitions.ts'
 import { Budget, photoPlane, photoRanges, sampleType, usesCodec } from './grid.ts'
 import { pieceReader } from './pieces.ts'
+import { pixelPlace } from './shared/align.ts'
 import { orient } from './shared/orient.ts'
 import type { Markers } from './shared/window.ts'
 import {
@@ -43,9 +46,44 @@ export interface Decoded {
   readonly starts: number
 }
 
-export interface SourceOptions extends SelectionOptions {
+export interface SourceOptions extends Omit<SelectionOptions, 'at'> {
   /** What the samples mean, when the file does not say it: a mask, or numbered objects. */
   readonly kind?: ImageKind
+  /** One index for each axis. `all` opens every plane of one axis, for `project`. */
+  readonly at?: Readonly<Record<string, number | 'all'>>
+}
+
+type Plane = NormalizedScientificPlaneReadRequest
+type PlaneSelection = SelectionOptions & Pick<SourceOptions, 'kind'>
+
+/** One plane to read, and the axis whose planes are all read. */
+export function planeChoice({ at, ...select }: SourceOptions): {
+  readonly select: PlaneSelection
+  readonly all?: string
+} {
+  if (!at) return { select }
+  const one: Record<string, number> = {}
+  const all: string[] = []
+  for (const [axis, index] of Object.entries(at)) {
+    if (index === 'all') all.push(axis)
+    one[axis] = index === 'all' ? 0 : index
+  }
+  if (all.length > 1) throw invalidInput(`Set only one of ${all.join(' and ')} to "all".`)
+  const [axis] = all
+  return { select: { ...select, at: one }, ...(axis === undefined ? {} : { all: axis }) }
+}
+
+/** What a source needs to know about the run that it belongs to. */
+export interface SourceSettings {
+  readonly platform: PreviewPlatform
+  /** The number of the file in this run. */
+  readonly file: number
+  /** The key of the pixels, from the text that names the plane. Equal keys mean equal samples. */
+  readonly keyOf: (plane: string) => string
+  /** Images that are open at the same time. They share the memory of readers. */
+  readonly count: number
+  /** The step that reads this image, when it is a second one. */
+  readonly inside?: Inside
 }
 
 export interface Source {
@@ -55,17 +93,24 @@ export interface Source {
   readonly turned: boolean
   /** Bytes that the reader keeps for itself, taken from the working memory. */
   readonly readerBytes: number
-  /** Omitted when the reader does not say how the file is stored. */
-  readonly decoded?: () => Decoded
+  /**
+   * What was decoded so far, also for other images of the same file. Omitted when the reader does
+   * not say how the file is stored.
+   */
+  readonly counts?: Decoded
   close(): Promise<void>
 }
 
-const context: Context = { step: 0, block: 'open', images: new Map() }
-const reading = 'source'
+export const openContext = (inside?: Inside): Context => ({
+  step: 0,
+  block: 'open',
+  images: new Map(),
+  ...(inside ? { inside } : {}),
+})
 /** Counted apart from `open.region`, which copies a part of it. */
-const sourceImage = (image: Omit<EngineImage, 'name'>): EngineImage => ({
-  ...ownImage(context, image),
-  name: reading,
+const sourceImage = (image: Omit<EngineImage, 'name'>, inside?: Inside): EngineImage => ({
+  ...ownImage(openContext(inside), image),
+  name: 'source',
 })
 const mib = 2 ** 20
 
@@ -104,11 +149,12 @@ interface Shape {
   readonly components: readonly Component[]
   readonly layout: Layout
   readonly ranges?: readonly Range[]
+  readonly inside?: Inside | undefined
 }
 
 /** The first step of every program. */
 function sourceStep(
-  { key, width, height, type, place, components, layout, ranges }: Shape,
+  { key, width, height, type, place, components, layout, ranges, inside }: Shape,
   stored: Pick<EngineImage, 'compute' | 'tile' | 'forward'>,
   kind: ImageKind | undefined,
 ): Step {
@@ -117,22 +163,23 @@ function sourceStep(
   if ((drawn && components.length !== 1) || (kind === 'color' && !color))
     throw invalidInput(`This image cannot be read as "${kind}".`)
   const known = kind === 'mask' ? ([[0, 1]] as const) : drawn ? undefined : ranges
+  const image: Omit<EngineImage, 'name'> = {
+    ...stored,
+    key: kind ? `${key} as ${kind}` : key,
+    width,
+    height,
+    place,
+    channels: components.length,
+    type: engineType(type),
+    kind: kind ?? (color ? 'color' : 'values'),
+    ...missingNumbers(components),
+    keep: true,
+    inputs: [],
+    values: [],
+    needs: (area) => area,
+  }
   return {
-    image: sourceImage({
-      ...stored,
-      key: kind ? `${key} as ${kind}` : key,
-      width,
-      height,
-      place,
-      channels: components.length,
-      type: engineType(type),
-      kind: kind ?? (color ? 'color' : 'values'),
-      ...missingNumbers(components),
-      keep: true,
-      inputs: [],
-      values: [],
-      needs: (area) => area,
-    }),
+    image: sourceImage(image, inside),
     components,
     layout,
     ...(known ? { ranges: known } : {}),
@@ -149,11 +196,14 @@ function missingNumbers(components: readonly Component[]) {
 
 export async function openSource(
   session: Session,
-  select: SourceOptions,
-  platform: PreviewPlatform,
+  options: SourceOptions,
+  settings: SourceSettings,
 ): Promise<Source> {
+  const { select, all } = planeChoice(options)
   const photo = usesCodec(session, select)
-  return photo ? photoSource(session, photo, select, platform) : nativeSource(session, select)
+  return photo
+    ? photoSource(session, photo, select, settings)
+    : nativeSource(session, select, settings, all)
 }
 
 /** 7981 / 3991 is meant to be 2, because the lengths of levels are rounded. */
@@ -164,35 +214,67 @@ function meant(full: number, level: number) {
 
 type Axes = Layout['axes']
 
-function placeOf(
-  reference: ScientificSpatialReference | undefined,
-  [across, down]: Axes,
-  factorX: number,
-  factorY: number,
-): Place {
-  const { crs, pixelToModel: map } = reference ?? {}
-  if (crs && map && map[1] === 0 && map[3] === 0) {
-    const space = `${crs.authority ?? crs.kind} ${crs.code ?? crs.name ?? ''}`.trim()
-    return { space, x: map[2], y: map[5], stepX: map[0], stepY: map[4] }
+/** The grid of a map. A turned map counts along its own rows and columns. */
+function mapPlace(reference: ScientificSpatialReference | undefined): Place | undefined {
+  const { crs, pixelToModel, pixelInterpretation } = reference ?? {}
+  if (!crs || !pixelToModel) return
+  const [a, b, c, d, e, f] = pixelToModel
+  // Whole numbers are the corners of pixels, or their centers when the samples are points.
+  const half = pixelInterpretation === 'pixel-is-point' ? 0.5 : 0
+  const space = `${crs.authority ?? crs.kind} ${crs.code ?? crs.name ?? ''}`.trim()
+  if (b === 0 && d === 0) return { space, x: c - half * a, y: f - half * e, stepX: a, stepY: e }
+  const size = a * e - b * d
+  if (!size) return
+  return {
+    space: `${space} along ${[a, b, d, e].join(', ')}`,
+    x: (c * e - f * b) / size - half,
+    y: (f * a - c * d) / size - half,
+    stepX: 1,
+    stepY: 1,
   }
-  const { coordinates: x, unit } = across
-  const { coordinates: y } = down
-  if (unit && unit === down.unit && x.type === 'linear' && y.type === 'linear')
-    return {
-      space: unit,
-      x: x.origin - x.step / 2,
-      y: y.origin - y.step / 2,
-      stepX: x.step,
-      stepY: y.step,
-    }
-  return { space: 'pixels', x: 0, y: 0, stepX: factorX, stepY: factorY }
 }
 
-async function nativeSource(session: Session, select: SourceOptions): Promise<Source> {
+/** The grid that both axes measure in one unit. */
+function axisPlace([across, down]: Axes): Place | undefined {
+  const { coordinates: x, unit } = across
+  const { coordinates: y } = down
+  if (!unit || unit !== down.unit || /^(?:px|pixels?)$/iu.test(unit)) return
+  if (x.type !== 'linear' || y.type !== 'linear') return
+  return {
+    space: unit,
+    x: x.origin - x.step / 2,
+    y: y.origin - y.step / 2,
+    stepX: x.step,
+    stepY: y.step,
+  }
+}
+
+/**
+ * Where a level lies. Its lengths are rounded, so a file can give 59.9925 m for a pixel of twice
+ * 30 m. Whole multiples of the full resolution are meant, unless the level starts elsewhere.
+ */
+function levelPlace(full: Place, own: Place | undefined, factorX: number, factorY: number): Place {
+  const apart = (a: number, b: number, step: number) => Math.abs((a - b) / step) > 0.01
+  if (
+    own &&
+    (own.space !== full.space ||
+      apart(own.x, full.x, full.stepX) ||
+      apart(own.y, full.y, full.stepY))
+  )
+    return own
+  return { ...full, stepX: full.stepX * factorX, stepY: full.stepY * factorY }
+}
+
+async function nativeSource(
+  session: Session,
+  select: PlaneSelection,
+  { file, keyOf, count, inside }: SourceSettings,
+  all: string | undefined,
+): Promise<Source> {
   const dataset = await selectedDataset(session, select)
   const { region: _region, kind, ...choice } = select
-  const { request } = selectPlane(session, dataset, choice)
-  const { displayAxes, fixedIndices, resolutionLevel } = request
+  const { request, selection } = selectPlane(session, dataset, choice)
+  const { displayAxes, resolutionLevel } = request
   const { descriptor, storage } = dataset
   const [horizontal, vertical] = displayAxes
   const axis = (id: string, level = resolutionLevel) =>
@@ -202,9 +284,10 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
   const fullWidth = axis(horizontal, 0).length
   const fullHeight = axis(vertical, 0).length
   const { sampleType: type, noDataValue } = descriptor
-  const reference =
-    descriptor.levels.find(({ level }) => level === resolutionLevel)?.spatialReference ??
-    descriptor.spatialReference
+  const referenceAt = (at: number) =>
+    descriptor.levels.find(({ level }) => level === at)?.spatialReference ??
+    (at === resolutionLevel ? descriptor.spatialReference : undefined)
+  const reference = referenceAt(resolutionLevel)
   const markers = {
     sampleType: type,
     ...(noDataValue === undefined ? {} : { noDataValue }),
@@ -228,76 +311,97 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
   const factorY = meant(fullHeight, height)
   // A map transform describes the plane of its own two axes only.
   const map = xyAxes(descriptor)
-  const mapped = displayAxes.every((id) => map?.includes(id)) ? reference : undefined
-  const stored = await storage?.plane({ displayAxes, fixedIndices, resolutionLevel })
-  // A reader that does not say how the file is stored may decode a large part for every tile.
-  const { maxWorkingBytes } = session.inspection.limits
-  const readerBytes = stored ? 0 : Math.min(64 * mib, Math.floor(maxWorkingBytes / 4))
-  const plane = { ...request, x: 0, y: 0, width, height }
-  const pieces =
-    stored === undefined
-      ? {
-          descriptor,
-          readPlane: pieceReader(
-            dataset,
-            plane,
-            session.meter,
-            new Budget(readerBytes),
-            readerBytes,
-          ),
-        }
-      : dataset
-  const alone = queue()
-  const read = async (area: Area, signal?: AbortSignal) => {
-    const { x, y, width, height } = area
-    const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
-    const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
-    await copyNativePlane(pieces, part, bytes, width)
-    return nativeTile(area, components.length, type, bytes)
-  }
+  const mapped = displayAxes.every((id) => map?.includes(id))
+  const placeAt = (level: number) =>
+    (mapped ? mapPlace(referenceAt(level) ?? descriptor.spatialReference) : undefined) ??
+    axisPlace([axis(horizontal, level), axis(vertical, level)])
+  const full = placeAt(0) ?? pixelPlace(file, fullWidth, fullHeight)
+  const place = levelPlace(full, placeAt(resolutionLevel), factorX, factorY)
   const white = type === 'uint8' ? 255 : 65535
   const bytesOfColor = type === 'uint8' || type === 'uint16'
-  const start = storage && { tiles: storage.counts.tiles, starts: storage.counts.starts }
-  const step = sourceStep(
-    {
-      key: reading,
-      width,
-      height,
-      type,
-      components,
-      place: placeOf(mapped, axes, factorX, factorY),
-      layout: {
-        x: 0,
-        y: 0,
-        scaleX: fullWidth / width,
-        scaleY: fullHeight / height,
-        factorX,
-        factorY,
-        axes,
+  // A reader that does not say how the file is stored may decode a large part for every tile.
+  const { maxWorkingBytes } = session.inspection.limits
+  const pieceBytes = Math.min(64 * mib, Math.floor(maxWorkingBytes / 4 / count))
+  const budget = new Budget(pieceBytes)
+  const alone = queue()
+
+  /** One plane. A tile of it is read when the engine asks for it. */
+  async function planeStep(fixedIndices: Plane['fixedIndices']) {
+    const stored = await storage?.plane({ displayAxes, fixedIndices, resolutionLevel })
+    const plane = { ...request, fixedIndices, x: 0, y: 0, width, height }
+    let pieces: ReturnType<typeof pieceReader> | undefined
+    function source() {
+      if (stored) return dataset
+      if (!pieces) {
+        // Give back the pieces of the plane before this one.
+        budget.release()
+        pieces = pieceReader(dataset, plane, session.meter, budget, pieceBytes)
+      }
+      return { descriptor, readPlane: pieces }
+    }
+    const read = async (area: Area, signal?: AbortSignal) => {
+      const { x, y, width, height } = area
+      const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
+      const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
+      await copyNativePlane(source(), part, bytes, width)
+      return nativeTile(area, components.length, type, bytes)
+    }
+    const step = sourceStep(
+      {
+        key: keyOf(JSON.stringify([selection.dataset, displayAxes, fixedIndices, resolutionLevel])),
+        width,
+        height,
+        type,
+        components,
+        place,
+        inside,
+        layout: {
+          x: 0,
+          y: 0,
+          scaleX: fullWidth / width,
+          scaleY: fullHeight / height,
+          factorX,
+          factorY,
+          axes,
+        },
+        ...(components[0]?.kind === 'red' && bytesOfColor
+          ? { ranges: components.map((): Range => [0, white]) }
+          : {}),
       },
-      ...(components[0]?.kind === 'red' && bytesOfColor
-        ? { ranges: components.map((): Range => [0, white]) }
-        : {}),
-    },
-    {
-      ...(stored ? { tile: stored.tile, forward: stored.forward } : {}),
-      compute: (area, _inputs, _values, signal) =>
-        stored && !stored.forward ? read(area, signal) : alone(() => read(area, signal)),
-    },
-    kind,
-  )
+      {
+        ...(stored ? { tile: stored.tile, forward: stored.forward } : {}),
+        compute: (area, _inputs, _values, signal) =>
+          stored && !stored.forward ? read(area, signal) : alone(() => read(area, signal)),
+      },
+      kind,
+    )
+    return { step, known: stored !== undefined }
+  }
+
+  let { step, known } = await planeStep(request.fixedIndices)
+  if (all !== undefined) {
+    const index = selection.fixed.findIndex((item) => item.axis === all)
+    const axisId = request.fixedIndices[index]?.axisId
+    if (axisId === undefined)
+      throw invalidInput(
+        `There is no axis "${all}" to read completely. Axes: ${selection.fixed.map((item) => item.axis).join(', ') || 'none besides the two of the image'}.`,
+      )
+    const steps: Step[] = []
+    for (let i = 0; i < axis(axisId).length; i++) {
+      const fixed = request.fixedIndices.map((item) =>
+        item.axisId === axisId ? { axisId, index: i } : item,
+      )
+      const made = await planeStep(fixed)
+      steps.push(made.step)
+      known &&= made.known
+    }
+    step = { ...step, planes: { axis: all, steps } }
+  }
   return {
     step: () => step,
     turned: false,
-    readerBytes,
-    ...(stored && storage && start
-      ? {
-          decoded: () => ({
-            tiles: storage.counts.tiles - start.tiles,
-            starts: storage.counts.starts - start.starts,
-          }),
-        }
-      : {}),
+    readerBytes: known ? 0 : pieceBytes,
+    ...(known && storage ? { counts: storage.counts } : {}),
     async close() {},
   }
 }
@@ -312,8 +416,8 @@ const photoRows = 16
 async function photoSource(
   session: Session,
   photo: NonNullable<ReturnType<typeof usesCodec>>,
-  select: SourceOptions,
-  platform: PreviewPlatform,
+  select: PlaneSelection,
+  { platform, file, keyOf, inside }: SourceSettings,
 ): Promise<Source> {
   const { codec, source } = photo
   const { region: _region, kind, ...choice } = select
@@ -415,10 +519,11 @@ async function photoSource(
     coordinates: { type: 'index' },
   })
   const upright = { scaleX: 1, scaleY: 1, factorX: 1, factorY: 1, x: 0, y: 0 }
-  const place = { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 }
+  const place = pixelPlace(file, width, height)
   const stored = sourceStep(
     {
-      key: reading,
+      key: keyOf(JSON.stringify(['photo', select.frame ?? 0])),
+      inside,
       width: decoder.width,
       height: decoder.height,
       type,
@@ -439,7 +544,7 @@ async function photoSource(
   return {
     turned,
     readerBytes: 0,
-    ...(decoder.storage ? { decoded: () => counter } : {}),
+    ...(decoder.storage ? { counts: counter } : {}),
     close: stop,
     step(band) {
       if (!swap && !flipX && !flipY) return stored
@@ -448,23 +553,26 @@ async function photoSource(
       return {
         ...stored,
         layout: { ...upright, axes: [axis('x', width), axis('y', height)] },
-        image: sourceImage({
-          ...shape,
-          key: `${image.key} turned`,
-          width,
-          height,
-          // Every tile needs all rows of the file, so the tiles are as large as memory allows.
-          ...(turned ? { tile: [width, Math.ceil(height * band)] } : {}),
-          inputs: [image],
-          needs: (area) => geometry.stored(area),
-          compute(area, [tile]) {
-            if (!tile) throw invalidInput('A turned photo needs its stored pixels')
-            const output = blankTile(image, area)
-            const { buffer } = output.data
-            orient(tile, area, geometry, new Uint8Array(buffer))
-            return output
+        image: sourceImage(
+          {
+            ...shape,
+            key: `${image.key} turned`,
+            width,
+            height,
+            // Every tile needs all rows of the file, so the tiles are as large as memory allows.
+            ...(turned ? { tile: [width, Math.ceil(height * band)] } : {}),
+            inputs: [image],
+            needs: (area) => geometry.stored(area),
+            compute(area, [tile]) {
+              if (!tile) throw invalidInput('A turned photo needs its stored pixels')
+              const output = blankTile(image, area)
+              const { buffer } = output.data
+              orient(tile, area, geometry, new Uint8Array(buffer))
+              return output
+            },
           },
-        }),
+          inside,
+        ),
       }
     },
   }

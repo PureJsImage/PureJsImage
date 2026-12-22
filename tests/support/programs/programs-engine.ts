@@ -11,9 +11,17 @@ import { inspectionInput } from '../../../src/inspect/source.ts'
 import { nodePlatform } from '../../../src/node-platform.ts'
 import type { Answer, Engine, Pixels } from './engine.ts'
 
-/** A number or a word is described as a number. The checks write the words themselves. */
-const plain = (field: Parameter): BlockParameter =>
-  'anyOf' in field ? { type: 'number', description: field.description ?? '' } : field
+/**
+ * A number or a word is described as a number, and other images and ranges as text. The checks
+ * write those themselves.
+ */
+function plain(field: Parameter): BlockParameter {
+  const text = { description: field.description ?? '' }
+  if ('anyOf' in field) return { type: 'number', ...text }
+  if (field.type === 'image' || field.type === 'images' || field.type === 'span')
+    return { type: 'string', ...text }
+  return field
+}
 
 function description([name, definition]: [string, BlockDefinition]): BlockDescription {
   const { purpose, parameters, choose = [], optional = [], example, table } = definition
