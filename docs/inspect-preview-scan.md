@@ -12,13 +12,12 @@ The original file now passes the plane and series checks for
 Inspection, previews and native export share the same selection.
 Collection scans, checkpoint recovery, the website, independent numerical
 checks and the Science handoff pass locally. Start with the
-[packed example](image-inspector.md#install-the-local-build) and compare
+[packed example](image-inspector.md#install) and compare
 the apple band in all three consumers. Review and CI results belong on
-the three linked pull requests. These changes are unreleased. Keep using
-a local archive until a release includes the new exports.
-After publication, check the installed CLI and exports before replacing
-the local setup in examples. Update the Lab pin and lockfile separately
-after the same examples pass. No current build depends on that step.
+the three linked pull requests. Version 0.29.0 has the new exports and
+commands, and the examples install it from npm. Update the Lab pin and
+lockfile separately after the same examples pass. No current build
+depends on that step.
 
 All three projects use `codex/inspect-preview-scan` from their own `main`.
 

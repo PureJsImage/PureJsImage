@@ -17,9 +17,12 @@ const report = (page: Page) =>
     const { playground } = window as unknown as { playground: { report(): unknown } }
     return playground.report() as unknown
   }) as Promise<Report>
+/** Wait until the worker has loaded. This took over 5 s on a busy CI machine. */
+const loaded = (page: Page) =>
+  expect(page.locator('#app')).toHaveAttribute('data-ready', '', { timeout: 30_000 })
 /** Wait until the full computation is over. */
 const settled = async (page: Page) => {
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await loaded(page)
   await expect.poll(async () => (await report(page)).status, { timeout: 30_000 }).toBe('ready')
 }
 const step = (page: Page, number: number) => page.locator(`#steps [data-step="${number}"]`)
@@ -194,7 +197,7 @@ test('settings links and JSON of the page before still work', async ({ page }) =
 test('the converter keeps a limit, names the losses and downloads the file', async ({ page }) => {
   const seen = watch(page)
   await page.goto('/convert/')
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await loaded(page)
   await page.locator('#pick-files').setInputFiles(galaxy)
   await settled(page)
   await expect(page.locator('#output-size')).toContainText('WEBP, 696 × 472')
@@ -335,7 +338,7 @@ test('the inspector reads values, asks for a missing file and lists a folder', a
   const requests: string[] = []
   page.on('request', (request) => requests.push(new URL(request.url()).pathname))
   await page.goto('/tools/image-inspector/')
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await loaded(page)
   const science = 'docs-astro/public/demo-data/scientific'
   await page.locator('#pick-files').setInputFiles(`${science}/hela/hela-z.gsf`)
   await settled(page)
@@ -449,7 +452,7 @@ const packed = 'tests/fixtures/values/packed.nc'
 
 test('a point shows kelvin or the stored count, and the code follows it', async ({ page }) => {
   await page.goto('/tools/image-inspector/')
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await loaded(page)
   await page.locator('#pick-files').setInputFiles(packed)
   await settled(page)
   await page.getByRole('button', { name: 'Read a value' }).click()
@@ -480,7 +483,7 @@ test('a point shows kelvin or the stored count, and the code follows it', async 
 
 test('dataset names stay in the list after a change', async ({ page }) => {
   await page.goto('/tools/image-inspector/')
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await loaded(page)
   await page
     .locator('#pick-files')
     .setInputFiles('tests/fixtures/scientific-containers/camera.flir.jpg')
@@ -496,7 +499,7 @@ test('dataset names stay in the list after a change', async ({ page }) => {
 
 test('OME files use the selected values and a name the command understands', async ({ page }) => {
   await page.goto('/convert/')
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await loaded(page)
   await page.locator('#pick-files').setInputFiles(packed)
   await settled(page)
   const formats = page.locator('#output-format')
@@ -531,7 +534,7 @@ test('the projection in the docs runs on the named channel of the Leica stack', 
 
 test('changing the value scale on the Code tab replaces the download', async ({ page }) => {
   await page.goto('/convert/')
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await loaded(page)
   await page.locator('#pick-files').setInputFiles(packed)
   await settled(page)
   await page.locator('#output-format').selectOption('ome-tiff')
@@ -555,7 +558,7 @@ test('the controls for rotate, sharpen and matchColor edit the program on a grid
   page,
 }) => {
   await page.goto('/tools/image-inspector/')
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await loaded(page)
   await page.locator('#pick-files').setInputFiles(packed)
   await settled(page)
   const add = async (name: string) => {
@@ -592,7 +595,7 @@ test('the controls for rotate, sharpen and matchColor edit the program on a grid
 
 test('the image choices name the measurement and its flags', async ({ page }) => {
   await page.goto('/tools/image-inspector/')
-  await expect(page.locator('#app')).toHaveAttribute('data-ready', '')
+  await loaded(page)
   await page.locator('#pick-files').setInputFiles('tests/fixtures/datasets/product.nc')
   await settled(page)
   const list = page.locator('#open-dataset')

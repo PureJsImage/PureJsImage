@@ -2,7 +2,7 @@
 
 > Reads, converts, measures and draws images in Node.js 22 and newer and in browsers. TypeScript, no native code, no runtime dependencies.
 
-Run `npm ls purejsimage` first. These pages describe [purejsimage 0.28.0](https://purejsimage.com/docs/v/0.28.0/index.json). A later version has its own guide in `node_modules/purejsimage/AGENTS.md`, with `docs/index.md` next to it. Those two match the installed version.
+Run `npm ls purejsimage` first. From 0.29.0 on, start with `node_modules/purejsimage/AGENTS.md`, with `docs/index.md` next to it. Those two have the shortest calls and match the installed version. The pages below describe [purejsimage 0.29.0](https://purejsimage.com/docs/v/0.29.0/index.json). Without an install, read [the same guide on unpkg](https://unpkg.com/purejsimage@0.29.0/AGENTS.md).
 
 Start with the [short agent guide](https://purejsimage.com/docs/agents.md). The [full guide](https://purejsimage.com/llms-full.txt) (120 KB) has signatures, options, limits, errors and migration notes.
 
@@ -18,11 +18,11 @@ Start with the [short agent guide](https://purejsimage.com/docs/agents.md). The 
 - [Measure a 7.81 nm height difference in a HeLa GSF](https://purejsimage.com/recipes/gsf.md)
 - One HTML file with no npm or build step: [compress a JPEG](https://purejsimage.com/recipes/html-jpeg.md), [measure GSF heights](https://purejsimage.com/recipes/html-gsf.md) or [read a FITS cube plane](https://purejsimage.com/recipes/html-fits.md)
 
-Without a bundler, use an import map that points `purejsimage/` at `https://unpkg.com/purejsimage@0.28.0/`, as in the HTML examples.
+Without a bundler, use an import map that points `purejsimage/` at `https://unpkg.com/purejsimage@0.29.0/`, as in the HTML examples.
 
 ## Find a method or a format
 
-- [Methods and examples in one Markdown file](https://purejsimage.com/docs/v/0.28.0/api.md), or [signatures and defaults as JSON](https://purejsimage.com/docs/v/0.28.0/index.json)
+- [Methods and examples in one Markdown file](https://purejsimage.com/docs/v/0.29.0/api.md), or [signatures and defaults as JSON](https://purejsimage.com/docs/v/0.29.0/index.json)
 - [All topics as JSON](https://purejsimage.com/docs/index.json). Each entry links to HTML and Markdown.
 - [Format support as JSON](https://purejsimage.com/capabilities.json). Check `read.status`, `write.status` and `boundary` separately. HEIC is experimental, read only and needs its own import.
 - [Fixes by symptom](https://purejsimage.com/troubleshooting/index.md), such as [HTTP 413](https://purejsimage.com/troubleshooting/http-413.md)

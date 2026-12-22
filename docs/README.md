@@ -13,17 +13,17 @@ deploy it on a server without installing native libraries. For a phone photo,
 | Edit, draw on or animate an image | [Image pipeline](image-pipeline.md) with an example for each step |
 | Resize, crop or convert a photo | [Node.js examples](https://purejsimage.com/resize-image-nodejs/) · [API reference](https://purejsimage.com/docs/api/) |
 | Compress a browser upload | [Set a file size limit](https://purejsimage.com/compress-image-before-upload/) · [Run a Web Worker](browser-support.md) |
-| Build a page that is one file (unreleased) | [Pass only the formats you need](browser-support.md#build-a-page-that-is-one-file) |
+| Build a page that is one file | [Pass only the formats you need](browser-support.md#build-a-page-that-is-one-file) |
 | Work with pixels | [Canvas and raw buffers](https://purejsimage.com/raw-pixels/) · [Sample precision](native-precision.md) |
 | Check a file format | [Format tables](formats.md) · [Read and write support](https://purejsimage.com/codecs/) · [Detailed checklists](codecs/) |
 | Switch libraries | [From ImageScript](migrate-from-imagescript.md) · [From Jimp](https://purejsimage.com/guides/migrate-from-jimp/) · [From Sharp](https://purejsimage.com/guides/migrate-from-sharp/) |
 | Read scientific images and maps | [Scientific formats](https://purejsimage.com/scientific-formats/) · [Geographic rasters](geo-architecture.md) · [OME-Zarr](scientific-ome-zarr.md) |
-| Measure a region and verify a result (unreleased) | [Interactive examples](https://purejsimage.com/scientific/measurements/) · [CLI from a local tarball](https://purejsimage.com/cli/) · [Offline measurement jobs](measurement-jobs.md) · [Write a calibrated OME-Zarr stack](ome-zarr-stack.md) |
+| Measure a region and verify a result | [Interactive examples](https://purejsimage.com/scientific/measurements/) · [CLI](https://purejsimage.com/cli/) · [Offline measurement jobs](measurement-jobs.md) · [Write a calibrated OME-Zarr stack](ome-zarr-stack.md) |
 
 Browse [all guides](https://purejsimage.com/guides/) for framework integrations and
 [the examples directory](../examples/) for projects you can run.
 
-[Website](https://purejsimage.com/) · [YouTube explainers](https://www.youtube.com/playlist?list=PLBcQMC3bJffc) · [Integrations](https://purejsimage.com/integrations/) · [0.28.0 API in JSON](https://purejsimage.com/docs/v/0.28.0/index.json) · [Agent index](https://purejsimage.com/llms.txt) · [Full agent reference](https://purejsimage.com/llms-full.txt)
+[Website](https://purejsimage.com/) · [YouTube explainers](https://www.youtube.com/playlist?list=PLBcQMC3bJffc) · [Integrations](https://purejsimage.com/integrations/) · [0.29.0 API in JSON](https://purejsimage.com/docs/v/0.29.0/index.json) · [Agent index](https://purejsimage.com/llms.txt) · [Full agent reference](https://purejsimage.com/llms-full.txt)
 
 ## Find a working example
 
@@ -92,9 +92,8 @@ JPEG XL's native-channel API does not register it as a scientific reader.
 ## Use the docs in an editor or agent
 
 The [documentation index](https://purejsimage.com/docs/index.json) links each page to its Markdown file.
-The `measurementGuides` entries use the unreleased development build.
-For a project using npm 0.27.0, use the [published method signatures](https://purejsimage.com/docs/v/0.27.0/index.json)
-or [download the full 0.27.0 method reference](https://purejsimage.com/docs/v/0.27.0/api.md).
+For a project using npm 0.28.0, use the [method signatures](https://purejsimage.com/docs/v/0.28.0/index.json)
+or [download the full 0.28.0 method reference](https://purejsimage.com/docs/v/0.28.0/api.md).
 
 ### Get one example as Markdown
 

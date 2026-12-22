@@ -227,7 +227,7 @@ const photo = await images.open('photo.jpg')
 const preview = await createPlaceholder(photo.autoOrient())
 console.log(preview.dominantColor, preview.blurHash.length)`,
     expected:
-      'The sample photo prints `#121a15 28`. The default 4 × 3 components produce a 28-character BlurHash.',
+      'The sample photo prints `#131a15 28`. The default 4 × 3 components produce a 28-character BlurHash.',
     pitfall:
       'Use a BlurHash decoder to draw the preview at the final image’s aspect ratio. You can use `dominantColor` directly in CSS.',
     memory:

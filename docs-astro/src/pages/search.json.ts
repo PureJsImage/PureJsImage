@@ -16,10 +16,10 @@ export const prerender = true
 export function GET(): Response {
   const entries: { title: string; href: string; keywords: string; markdown?: string }[] = [
     {
-      title: 'Inspect, preview, extract and scan files (unreleased)',
+      title: 'Inspect, preview, extract and scan files',
       href: '/docs/image-inspector/',
       markdown: '/docs/image-inspector.md',
-      keywords: 'CLI JavaScript local build native sample inventory resume missing companion',
+      keywords: 'CLI JavaScript native sample inventory resume missing companion',
     },
     {
       title: 'Brand assets',
@@ -158,7 +158,7 @@ export function GET(): Response {
       title: 'Find, count and measure objects',
       href: '/docs/blocks/',
       keywords:
-        'openImage blocks steps threshold otsu objects outline blur median background split nuclei particles table report unreleased',
+        'openImage blocks steps threshold otsu objects outline blur median background split nuclei particles table report',
     },
     {
       title: 'Convert an image',

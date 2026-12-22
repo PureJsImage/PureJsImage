@@ -8,32 +8,35 @@ for a picture. Use `extract` for original numbers and `scan` for a
 directory. Try the [image inspector](/tools/image-inspector/) to make a
 selection and copy the corresponding JavaScript or CLI commands.
 
-**Unreleased.** These commands and the `purejsimage/inspect` entry points
-need a local build. PureJsImage 0.28.0 still supports the
-[explicit measurement CLI](/cli/). Its `plan`, `run` and `verify` commands
-are useful when you need a record of the inputs and measurement.
+These commands and the `purejsimage/inspect` entry point need version
+0.29.0 or newer. The [measurement CLI](/cli/) has `plan`, `run` and
+`verify` for a record of the inputs and the measurement.
 
-## Install the local build
+## Install
 
-Start at the root of the PureJsImage checkout with Node.js 26 and a POSIX
-shell. The first install needs access to the development dependencies.
-The remaining steps run offline. The sample folder includes real files
-and small test controls.
+Use Node.js 22 or newer.
+
+```sh
+npm install purejsimage@0.29.0
+npx purejsimage inspect FILE
+```
+
+To repeat the examples below, get a folder with real files and small test
+controls. Start in a checkout of PureJsImage with Node.js 26 and a POSIX
+shell.
 
 ```sh
 npm ci
-npm run build
 work=$(mktemp -d)
 npm run demo:inspect -- "$work/experiment"
 cp tests/fixtures/scientific-containers/raman.wdf "$work/"
-archive=$(npm pack ./.tmp/package --offline --ignore-scripts --silent --pack-destination "$work")
 cd "$work"
-npm install --offline --ignore-scripts --no-audit --no-fund "./$archive"
+npm install purejsimage@0.29.0
 export PATH="$PWD/node_modules/.bin:$PATH"
 purejsimage --help
 ```
 
-Use this directory for the examples below. Keep the original files
+Use this directory for the examples. Keep the original files
 unchanged. Choose new output names on a second run.
 
 ## Choose an inspection function
@@ -344,8 +347,7 @@ choice can throw `InspectionError` with an `inspection` property.
 
 ## Limits and large files
 
-The local build previews a 4K screenshot or a 48 MP RGB photo with the
-defaults. A ceiling does not reserve memory. Decoder buffers, input,
+The defaults are enough to preview a 4K screenshot or a 48 MP RGB photo. A ceiling does not reserve memory. Decoder buffers, input,
 encoded output and runtime overhead also contribute to peak memory.
 
 | Option | Inspection default | What it limits |

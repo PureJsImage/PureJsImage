@@ -109,7 +109,7 @@ export function makeUploader(maxBytes: number) {
           <h2>Compress a File in the browser</h2>
           <p>To repeat the 100 KB test, save the three files below in an empty folder. With Node.js 22.12 or newer, run these commands there and open the local URL that Vite prints.</p>
           <RecipeCode id="install-code" label="Terminal" code={`npm install purejsimage@${docsVersion}\nnpm install -D vite@${starter.devDependencies.vite}\nnpx vite`} />
-          <p>Choose <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">the sample JPEG</a>. With PureJsImage {docsVersion}, it goes from 231,879 to 87,677 bytes (640 × 395).</p>
+          <p>Choose <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">the sample JPEG</a>. With PureJsImage {docsVersion}, it goes from 231,879 to 87,611 bytes (640 × 395).</p>
           <RecipeCode id="compress-browser" label="browser.ts" code={browser} />
           <RecipeCode id="compress-input" label="index.html" code={html} />
           <RecipeCode id="compress-handler" label="main.ts" code={demoPicker} />
@@ -135,7 +135,7 @@ export function makeUploader(maxBytes: number) {
           <h2>Compress an uploaded JPEG in Node.js</h2>
           <p>In a Node.js 22 or newer project, run <code>npm install purejsimage@{docsVersion}</code>. Save this as <code>upload.mjs</code> beside <a href="/assets/readme/whole-slide-viewer.jpg" download="photo.jpg">the sample JPEG</a> or your own <code>photo.jpg</code>. Run <code>node upload.mjs photo.jpg</code> to write <code>upload.jpg</code> and print its byte count, quality and number of attempts. The script refuses to overwrite an existing file.</p>
           <RecipeCode id="compress-node" label="upload.mjs" code={node} />
-          <p>On PureJsImage {docsVersion} the sample prints <code>318616 90 1</code>. The first attempt fits the 500 KB limit, but the file grew. Change <code>maxBytes</code> to <code>100_000</code> and choose a new output path to get <code>87677 90 3</code>.</p>
+          <p>On PureJsImage {docsVersion} the sample prints <code>318665 90 1</code>. The first attempt fits the 500 KB limit, but the file grew. Change <code>maxBytes</code> to <code>100_000</code> and choose a new output path to get <code>87611 90 3</code>.</p>
           <p>For a request body, pass a <code>Uint8Array</code> to <code>images.open()</code> and return <code>result.data</code> directly. See also <a href="../resize-image-nodejs/">JPEG thumbnails in Node.js and AWS Lambda</a>.</p>
         </section>
         <section id="webp">

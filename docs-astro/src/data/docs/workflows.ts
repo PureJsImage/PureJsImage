@@ -154,7 +154,7 @@ const result = await encodeToSize(photo.autoOrient().jpeg({ quality: 85 }), {
 await writeFile('upload.jpg', result.data)
 console.log(result.width, result.height, result.quality, result.bytes)`,
         expected:
-          'The sample prints 960 592 67 99506. That means upload.jpg is 960 × 592 at quality 67 and takes 99,506 bytes.',
+          'The sample prints 960 592 67 99549. That means upload.jpg is 960 × 592 at quality 67 and takes 99,549 bytes.',
         links: [
           { href: '/compress-image-before-upload/#try', label: 'Try a different byte limit' },
         ],
@@ -181,7 +181,7 @@ for (const width of [480, 960]) {
   console.log(result.width, result.height, result.quality, result.bytes)
 }`,
         expected:
-          'The sample prints 480 296 80 28738 and 960 592 54 59692. The wide file needed quality 54 to fit into 60,000 bytes.',
+          'The sample prints 480 296 80 28776 and 960 592 54 59666. The wide file needed quality 54 to fit into 60,000 bytes.',
         links: [{ href: '/resize-image-nodejs/#srcset', label: 'Use the widths in a srcset' }],
       },
       {

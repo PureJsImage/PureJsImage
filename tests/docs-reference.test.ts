@@ -42,7 +42,9 @@ describe('documentation index', () => {
     const published = reference(true)
     expect(published.optionNotes.resize).toContain('clamp')
     expect(published).not.toHaveProperty('unreleasedOptions')
+    expect(published.packageGuide).toBe(`https://unpkg.com/purejsimage@${docsVersion}/AGENTS.md`)
     expect(published.methods.map((entry) => entry.name)).toContain('create')
+    expect(published.methods.map((entry) => entry.name)).toContain('readScientificValue')
     for (const [id, feature] of [
       ['open', 'frameRange'],
       ['rasterize-svg', 'fontStack'],
@@ -56,12 +58,14 @@ describe('documentation index', () => {
     }
   })
 
-  it('keeps both 0.27.0 downloads byte for byte identical to the published reference', () => {
+  it('keeps earlier downloads byte for byte identical to the published reference', () => {
     for (const [name, digest] of [
-      ['api.md', '4e437366973f85d93a5b9a86d303ba872f2946772520fbcde431783d77dc74fd'],
-      ['index.json', '8bcc85b947705ce863f81aaf1d134740ae2ac8ceeb9a502f1eeb188d63426595'],
+      ['0.27.0/api.md', '4e437366973f85d93a5b9a86d303ba872f2946772520fbcde431783d77dc74fd'],
+      ['0.27.0/index.json', '8bcc85b947705ce863f81aaf1d134740ae2ac8ceeb9a502f1eeb188d63426595'],
+      ['0.28.0/api.md', '5cd9be273b17f084ae02b740fe67e3106e7c24b70a8025ab5f5bba2f08474626'],
+      ['0.28.0/index.json', '452e1eab421d2fc6367f06313906fa98ac45279afa6f41009f2f67b4f9e2dfbf'],
     ] as const) {
-      const bytes = readFileSync(`docs-astro/public/docs/v/0.27.0/${name}`)
+      const bytes = readFileSync(`docs-astro/public/docs/v/${name}`)
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(digest)
     }
   })
@@ -70,10 +74,10 @@ describe('documentation index', () => {
     const { measurementGuides } = reference()
     expect(reference(true).measurementGuides).toEqual(measurementGuides)
     const previous: unknown = JSON.parse(
-      readFileSync('docs-astro/public/docs/v/0.27.0/index.json', 'utf8'),
+      readFileSync('docs-astro/public/docs/v/0.28.0/index.json', 'utf8'),
     )
-    expect(previous).toMatchObject({ version: '0.27.0' })
-    expect(previous).not.toHaveProperty('measurementGuides')
+    expect(previous).toMatchObject({ version: '0.28.0' })
+    expect(previous).not.toHaveProperty('packageGuide')
     expect(new Set(measurementGuides.map(({ href }) => href)).size).toBe(15)
     const search: unknown = await searchIndex().json()
     const llms = readFileSync('docs-astro/public/llms.txt', 'utf8')

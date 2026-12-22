@@ -1,7 +1,7 @@
 import type { Problem } from './types.ts'
 
 const setup =
-  'Use Node.js 22 or newer. In an empty folder, run `npm install purejsimage@0.22.0`. Save the sample as `photo.jpg` and this code as `check.mjs`. Run `node check.mjs`.'
+  'Use Node.js 22 or newer. In an empty folder, run `npm install purejsimage@0.29.0`. Save the sample as `photo.jpg` and this code as `check.mjs`. Run `node check.mjs`.'
 
 export const uploads: readonly Problem[] = [
   {
@@ -12,14 +12,14 @@ export const uploads: readonly Problem[] = [
     answer:
       'If the JPEG still exceeds the limit at the lowest quality you can accept, try fewer pixels. Give `encodeToSize()` a smaller `fallbackWidth` when the upload rules allow it.',
     cause:
-      'A quality setting controls how much detail the encoder keeps. Even at quality 45, the sample needs 135,043 bytes at its original dimensions. A search that finds no file within `maxBytes` raises `LIMIT_EXCEEDED`.',
+      'A quality setting controls how much detail the encoder keeps. Even at quality 45, the sample needs 135,021 bytes at its original dimensions. A search that finds no file within `maxBytes` raises `LIMIT_EXCEEDED`.',
     steps: [
       'Check the exact byte limit and any minimum dimensions. This example uses 100,000 bytes.',
       'Try the required dimensions first. If a smaller photo is acceptable, include `fallbackWidth` in that same call. The two calls below show the difference.',
       'If no attempt fits, ask for a different image or let the user choose a smaller size. Check which limit failed before changing settings.',
     ],
     check:
-      'The first search prints `LIMIT_EXCEEDED`. With a 640-pixel fallback, the sample prints `640 395 90 87677` for width, height, quality and bytes.',
+      'The first search prints `LIMIT_EXCEEDED`. With a 640-pixel fallback, the sample prints `640 395 90 87611` for width, height, quality and bytes.',
     links: [
       { href: '/compress-image-before-upload/#try', label: 'Try a different byte limit' },
       { href: '/docs/api/encode-to-size/', label: 'Choose a quality range and attempt count' },
@@ -62,7 +62,7 @@ console.log(file.width, file.height, file.quality, file.bytes)`,
       'Reuse the original only if you can also keep its orientation and metadata. If you must remove location data, create a new file even when it is larger.',
     ],
     check:
-      'The sample starts at 231,879 bytes. Quality 90 produces 318,616 bytes and quality 75 produces 224,378 bytes. The quality at which the file shrinks depends on the picture.',
+      'The sample starts at 231,879 bytes. Quality 90 produces 318,665 bytes and quality 75 produces 224,102 bytes. The quality at which the file shrinks depends on the picture.',
     links: [
       { href: '/blog/jpeg-file-size/#quality', label: 'Compare seven JPEG quality settings' },
       { href: '/docs/api/jpeg/', label: 'Choose JPEG output options' },
@@ -102,7 +102,7 @@ for (const quality of [90, 75]) {
       'If the endpoint accepts a raw JPEG, send the file directly with `Content-Type: image/jpeg`. Otherwise reserve space for the rest of the form and measure again.',
     ],
     check:
-      'The JPEG is 89,868 bytes, below the 90,000-byte cap. The form exceeds it. The exact overhead varies. This local test buffers a small request body and sends nothing.',
+      'The JPEG is 87,611 bytes, below the 87,700-byte cap. The form exceeds it. The exact overhead varies. This local test buffers a small request body and sends nothing.',
     links: [
       {
         href: '/guides/react-image-upload/#upload',
@@ -130,8 +130,8 @@ form.set('photo', file)
 
 const body = new Request('https://example.org/upload', { method: 'POST', body: form })
 const size = (await body.arrayBuffer()).byteLength
-console.log('JPEG', file.size, file.size <= 90_000)
-console.log('Multipart', size, size <= 90_000)`,
+console.log('JPEG', file.size, file.size <= 87_700)
+console.log('Multipart', size, size <= 87_700)`,
   },
   {
     id: 'max-pixels',
@@ -148,7 +148,7 @@ console.log('Multipart', size, size <= 90_000)`,
       'If larger originals are expected, test the memory cost before raising `maxPixels`. Keep separate limits for request bytes and decoded data.',
     ],
     check:
-      'The one-million-pixel limit prints `LIMIT_EXCEEDED`. The two-million-pixel limit accepts the same photo and prints `1209600 3054` for source pixels and thumbnail bytes.',
+      'The one-million-pixel limit prints `LIMIT_EXCEEDED`. The two-million-pixel limit accepts the same photo and prints `1209600 3051` for source pixels and thumbnail bytes.',
     links: [
       { href: '/docs/input-limits/', label: 'Set limits for uploaded images' },
       { href: '/docs/memory/', label: 'Check a JPEG resize memory budget' },
@@ -270,7 +270,7 @@ console.log(file.name, file.type, (await photo.metadata()).format)`,
       'Release the saved bytes when the upload finishes or the user cancels it.',
     ],
     check:
-      'The sample prints `Encoded` once. Both simulated requests contain 89,868 bytes and the comparison prints `true`. No network request is sent.',
+      'The sample prints `Encoded` once. Both simulated requests contain 87,611 bytes and the comparison prints `true`. No network request is sent.',
     links: [
       {
         href: '/compress-image-before-upload/#uppy',

@@ -145,7 +145,7 @@ Codec buffers use additional memory. Cancellation discards the active worker.
 
 ## Build a page that is one file
 
-**Unreleased.** The short imports load the code for a format when a file needs it. A page that
+The short imports of version 0.29.0 and newer load the code for a format when a file needs it. A page that
 people open from disk, or that must be a single file, cannot load code later. For such a page, pass
 the formats to `createTools`. It returns `openImage`, `run` and `convert` for these formats only.
 All of their code is in the bundle.

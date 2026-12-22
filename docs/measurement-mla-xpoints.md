@@ -6,7 +6,7 @@ Use `purejsimage/scientific/readers/mla-xpoints` to read individual observations
 
 ## Check two observations at the same location
 
-Unpack the [generated control and TypeScript example](/measurements/v1/registered-example.zip) in the directory with the [PureJsImage 0.28.0 installation](/cli/#install-from-npm). Run these commands with Node.js 26.
+Unpack the [generated control and TypeScript example](/measurements/v1/registered-example.zip) in the directory with the [PureJsImage 0.29.0 installation](/cli/#install-from-npm). Run these commands with Node.js 26.
 
 ```sh
 ./node_modules/.bin/purejsimage inspect --reader mla-xpoints --input points.xpoints --jkf points.jkf

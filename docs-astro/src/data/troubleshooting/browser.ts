@@ -1,7 +1,7 @@
 import type { Problem } from './types.ts'
 
 const moduleSetup =
-  'Run `npm install purejsimage@0.22.0` in a browser project with an ES module bundler. Run this code in the page entry module.'
+  'Run `npm install purejsimage@0.29.0` in a browser project with an ES module bundler. Run this code in the page entry module.'
 
 export const browser: readonly Problem[] = [
   {
@@ -278,7 +278,7 @@ console.log(output.type, output.size > 0)`,
     ],
     runtime: 'Browser',
     setup:
-      'Run `npm install purejsimage@0.22.0` and `npm install -D esbuild`. Save the code as `demo.js` and run `npx esbuild demo.js --bundle --format=esm --outfile=preview.js`. Serve the bundle and sample JPEG at `/preview.js` and `/photo.jpg`. Load `<script type="module" src="/preview.js"></script>` in the page.',
+      'Run `npm install purejsimage@0.29.0` and `npm install -D esbuild`. Save the code as `demo.js` and run `npx esbuild demo.js --bundle --format=esm --outfile=preview.js`. Serve the bundle and sample JPEG at `/preview.js` and `/photo.jpg`. Load `<script type="module" src="/preview.js"></script>` in the page.',
     code: `import { createImageLibrary } from 'purejsimage/browser'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
 import { createImageWorker, serveImageWorker } from 'purejsimage/worker'
@@ -315,7 +315,7 @@ if (typeof document === 'undefined') {
   }
 }`,
     check:
-      'Only the 350-pixel request should print a result. The sample prints `Preview 350 20480` with the pinned package and `Preview 350 20537` with the current source. The last number is the JPEG size in bytes. In your picker, update the preview where the example logs that result.',
+      'Only the 350-pixel request should print a result. The sample prints `Preview 350 20518` with version 0.29.0. The last number is the JPEG size in bytes. In your picker, update the preview where the example logs that result.',
     links: [
       { href: '/docs/workers/', label: 'Run a resize off the main thread' },
       {

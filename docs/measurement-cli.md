@@ -3,12 +3,11 @@
 ## Quick Answer
 
 The `purejsimage` command inspects a local acquisition, plans a measurement
-and saves a result you can verify in another process. PureJsImage 0.28.0
+and saves a result you can verify in another process. PureJsImage 0.29.0
 includes the CLI and the JavaScript measurement APIs.
 
 To find a reader automatically, make a preview, extract native values or
 scan a folder, follow the [image inspector guide](/docs/image-inspector/).
-Those commands require a local build. The examples below work with 0.28.0.
 
 ## Install from npm
 
@@ -19,7 +18,7 @@ the examples as ES modules. Start in an empty directory.
 ```sh
 npm init -y
 npm pkg set type=module
-npm install --save-exact purejsimage@0.28.0
+npm install --save-exact purejsimage@0.29.0
 npm exec --offline --yes=false -- purejsimage --help
 ```
 
@@ -30,7 +29,7 @@ in that directory. You can run the remaining commands offline.
 ## Install from a local tarball
 
 If you prefer to build the package yourself, use Node.js 26 and npm in a
-clean checkout of the `v0.28.0` tag.
+clean checkout of the `v0.29.0` tag.
 These commands use a POSIX shell. They create a new directory outside the
 checkout and copy two small files into it.
 

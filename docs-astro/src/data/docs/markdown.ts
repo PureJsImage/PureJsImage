@@ -109,13 +109,13 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
 export function reference(pinned = false) {
   return {
     version: docsVersion,
-    scope: pinned ? 'published' : 'published and unreleased',
+    scope: 'published',
+    packageGuide: `https://unpkg.com/purejsimage@${docsVersion}/AGENTS.md`,
     optionNotes,
     measurementGuides,
     ...(!pinned && {
-      unreleasedOptions: {},
       imageInspector: {
-        version: 'unreleased',
+        version: docsVersion,
         href: '/docs/image-inspector/',
         markdown: '/docs/image-inspector.md',
       },

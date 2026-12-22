@@ -70,13 +70,13 @@ Run `node heights.mts` to print the two heights in metres and their difference i
 
 ## Scientific datasets
 
-**Unreleased.** [Inspect an unfamiliar file, preview a plane or scan a folder](image-inspector.md)
-with the local build. The guide includes a small directory of real examples and test controls.
+[Inspect an unfamiliar file, preview a plane or scan a folder](image-inspector.md)
+with version 0.29.0 or newer. The guide includes a small directory of real examples and test controls.
 
 **Scientific measurements.** [Measure a Raman ratio](https://purejsimage.com/scientific/raman/),
 [verify the saved result](https://purejsimage.com/scientific/reproducibility/) or
 [convert a Leica LIF stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/).
-Install `purejsimage@0.28.0` and use the [CLI](https://purejsimage.com/cli/) or
+Install `purejsimage@0.29.0` and use the [CLI](https://purejsimage.com/cli/) or
 `purejsimage/analysis/measurements` to [plan, run and verify a measurement](https://purejsimage.com/scientific/measurements/).
 See the [offline examples](measurement-jobs.md).
 

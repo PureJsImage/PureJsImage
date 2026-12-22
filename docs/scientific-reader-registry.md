@@ -68,7 +68,7 @@ The read-only HDF5 import exposes two ways to read numeric arrays. Register `hdf
 to open each array as a scientific dataset. Its ID is the absolute path. The axes follow
 storage order, so a Z/Y/X array uses `axis2` for X and `axis1` for Y.
 
-For repeated reads, the development build offers a
+For repeated reads, there is a
 [decoded chunk cache](https://purejsimage.com/scientific/hdf5/). Set
 `hdf5ChunkCacheBytes` on the open context for HDF5, Delmic, HSpy or EIGER,
 or pass `decodedChunkCacheBytes` directly to `openHdf5File`. Use a positive
@@ -179,7 +179,7 @@ It expands only the requested chunks.
 | NDPI | Select a focus plane and level, then request an XY region. The reader follows 64-bit offsets and reads the intersecting strips or indexed JPEG restart intervals. Each level uses its own XResolution and YResolution. The reader converts positive values in pixels per inch or centimetre to µm per pixel. An axis without a valid resolution and unit keeps pixel indices. | Images must use top-left orientation and decrease in size within each focus plane. Separate JPEG strips need valid 16-bit JPEG dimensions. Oversized images need a baseline 4:4:4 restart index aligned to MCU rows. Indexed headers are limited to 1 MiB and spans to 16 MiB. JPEG limits apply per strip or span. |
 
 The [Leica LIF example](https://purejsimage.com/scientific/ome-zarr-writing/)
-uses the unreleased stack writer. It checks channel types, spatial calibration
+uses the stack writer. It checks channel types, spatial calibration
 and metadata before creating an OME-Zarr store.
 
 ### Delmic Odemis HDF5
@@ -680,7 +680,7 @@ with byte shuffle or 8-element-aligned bitshuffle, and rejects BloscLZ, Snappy, 
 tables and multi-root ZIPs. See [supported codecs and stores](scientific-ome-zarr.md).
 
 This reader and the [virtual store](#use-a-regular-grid-in-a-zarr-viewer) are read-only.
-For persistent output, the separate [unreleased writer](ome-zarr-stack.md)
+For persistent output, the separate [stack writer](ome-zarr-stack.md)
 exports one regular, calibrated multichannel CZYX image as uncompressed
 NGFF 0.4 on Zarr v2. It cannot export pyramids, labels, plates or Zarr v3.
 

@@ -125,6 +125,17 @@ try {
           </nav>
         </section>
 
+        <section id="one-call" data-search-item>
+          <h2>One call for a file</h2>
+          <p>These functions choose the codec or reader by themselves. They need version 0.29.0 or newer.</p>
+          <div class="table-wrap"><table><thead><tr><th>Task</th><th>Import</th><th>Guide</th></tr></thead><tbody>
+            <tr><td>Resize, shrink or change the format</td><td><code>convert</code> from <code>purejsimage</code></td><td><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/convert.md">Options and limits</a>, <a href="/convert/">try it</a></td></tr>
+            <tr><td>Say what a file is</td><td><code>inspect</code> from <code>purejsimage</code></td><td><a href="/docs/image-inspector/">Inspect a file</a></td></tr>
+            <tr><td>View a file or read original values</td><td><code>preview</code>, <code>readPoint</code>, <code>extract</code> from <code>purejsimage/inspect</code></td><td><a href="/docs/image-inspector/">Previews and values</a></td></tr>
+            <tr><td>Find, count and measure objects</td><td><code>openImage</code> from <code>purejsimage</code></td><td><a href="/docs/blocks/">Every step with an example</a></td></tr>
+          </tbody></table></div>
+        </section>
+
         <section id="library" data-search-item>
           <h2>Create an ImageLibrary</h2>
           <p>Import <code>createImageLibrary</code> from <code>purejsimage</code> in Node.js or <code>purejsimage/browser</code> in a browser. Register the codecs for both input and output. You can reuse the same library for many images.</p>
@@ -1074,7 +1085,7 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <article class="api-item" data-search-item><h3>projectScientificVolume(dataset, options)</h3><p>Returns a lazy labeled-axis minimum, maximum, or mean projection. It keeps only bounded output-row accumulators and uses float64 accumulation for means.</p><span class="returns">returns ScientificDataset</span></article>
             <article class="api-item" data-search-item><h3>measureScientificPlane(dataset, options)</h3><p>Resolves an explicit, dataset min/max, or bounded approximate percentile range. The result includes the range, finite sample count, sampled value count, ROI, and channel. Dataset and percentile modes scan the selected source plane once; explicit mode does not. The range is for display: when every usable value is the same, a dataset or percentile range is widened so its width is not zero.</p><span class="returns">returns Promise&lt;ScientificPlaneMeasurement&gt;</span></article>
             <article class="api-item" data-search-item><h3>measureScientificPlane(dataset, &#123; statistics: ... &#125;)</h3><p>Optionally computes the mean, population standard deviation, finite and invalid counts, bounded sampled percentiles, and a bounded histogram. Use <code>range: &#123; mode: 'dataset' &#125;</code> for the minimum and maximum. Statistics ignore NaN, infinity, and the dataset no-data sentinel.</p><span class="returns">returns Promise&lt;ScientificPlaneMeasurement&gt;</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="read-scientific-value">readScientificValue(dataset, &#123; x, y, plane?, signal? &#125;)</ApiMethod><p><strong>Unreleased.</strong> Not in <code>purejsimage@{docsVersion}</code>. It needs a build from source. Reads the one value stored at <code>(x, y)</code> with a single 1 × 1 plane read. The value has the same scaling as <code>readPlane()</code> plus <code>rasterBlockToNumericTile()</code>, and no-data values are returned as stored. A two-axis dataset that can be read in one order needs no <code>plane</code>; other datasets take the same <code>plane</code> selection as <code>measureScientificPlane()</code>. Datasets with more than one component and 64-bit integers that do not fit a number are rejected with <code>INVALID_INPUT</code>. To read many values, read a region instead.</p><span class="returns">returns Promise&lt;number&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="read-scientific-value">readScientificValue(dataset, &#123; x, y, plane?, signal? &#125;)</ApiMethod><p>Needs version 0.29.0 or newer. Reads the one value stored at <code>(x, y)</code> with a single 1 × 1 plane read. The value has the same scaling as <code>readPlane()</code> plus <code>rasterBlockToNumericTile()</code>, and no-data values are returned as stored. A two-axis dataset that can be read in one order needs no <code>plane</code>; other datasets take the same <code>plane</code> selection as <code>measureScientificPlane()</code>. Datasets with more than one component and 64-bit integers that do not fit a number are rejected with <code>INVALID_INPUT</code>. To read many values, read a region instead.</p><span class="returns">returns Promise&lt;number&gt;</span></article>
             <article class="api-item" data-search-item><h3>renderScientificPlane(dataset, options)</h3><p>Selects a supported ordered pair from <code>descriptor.capabilities.planeReads</code>, fixes every remaining axis explicitly, and maps native samples to bounded RGB blocks. Dataset and percentile ranges scan before the returned pixel iterator reads the plane again. Reuse a measured explicit range to avoid that repeat scan when palette, transfer, or relief changes.</p><span class="returns">returns Promise&lt;ScientificRenderedPlane&gt;</span></article>
             <article class="api-item" data-search-item><h3>nearestSpectralChannel() and renderSpectralBand()</h3><p>Select the nearest metadata wavelength and expose both the requested and actual channel center before producing display pixels.</p></article>
             <article class="api-item" data-search-item><h3>renderSpectralComposite()</h3><p>Maps requested red, green, and blue wavelengths to actual channels and returns bounded false-color RGB blocks.</p></article>
@@ -1111,7 +1122,7 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>maxWidth</code></td><td>100,000</td><td>Declared and transformed width</td></tr>
             <tr><td><code>maxHeight</code></td><td>100,000</td><td>Declared and transformed height</td></tr>
             <tr><td><code>maxPixels</code></td><td>268,435,456</td><td>Width × height using overflow-safe arithmetic</td></tr>
-            <tr><td><code>maxInputBytes</code></td><td>128 MiB in 0.28.0, 256 MiB in the unreleased build</td><td>Before source contents are read</td></tr>
+            <tr><td><code>maxInputBytes</code></td><td>256 MiB (128 MiB in 0.28.0)</td><td>Before source contents are read</td></tr>
             <tr><td><code>maxFrames</code></td><td>1,000</td><td>Declared frame count</td></tr>
             <tr><td><code>maxAnimationPixels</code></td><td>Unset</td><td>Source canvas width × height × frame count during whole-animation processing, before cropping or resizing</td></tr>
             <tr><td><code>maxDecodedBytes</code></td><td>1,073,741,824 (1 GiB)</td><td>Worst-case dimensions and streaming expansion</td></tr>
@@ -1144,8 +1155,8 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>TRUNCATED_INPUT</code></td><td>The source ended before the codec could read required bytes or pixels.</td></tr>
             <tr><td><code>UNSUPPORTED_FORMAT</code></td><td>The format is unknown or its codec was not registered.</td></tr>
             <tr><td><code>UNSUPPORTED_OPERATION</code></td><td>The format is recognized, but the requested coding feature, decode subset, or encoder is not implemented.</td></tr>
-            <tr><td><code>CHOOSE_DATASET</code>, <code>CHOOSE_PLANE</code>, <code>CHOOSE_COMPONENT</code>, <code>CHOOSE_READER</code></td><td>Unreleased. <code>convert</code> found several images. The error lists the choices and suggests a recipe.</td></tr>
-            <tr><td><code>NOT_AN_IMAGE</code></td><td>Unreleased. <code>convert</code> opened the file, but it holds no image, such as a single spectrum.</td></tr>
+            <tr><td><code>CHOOSE_DATASET</code>, <code>CHOOSE_PLANE</code>, <code>CHOOSE_COMPONENT</code>, <code>CHOOSE_READER</code></td><td><code>convert</code> or <code>openImage</code> found several images. The error lists the choices and suggests a recipe.</td></tr>
+            <tr><td><code>NOT_AN_IMAGE</code></td><td><code>convert</code> or <code>openImage</code> opened the file, but it holds no image, such as a single spectrum.</td></tr>
           </tbody></table></div>
         </section>
 

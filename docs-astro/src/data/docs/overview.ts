@@ -73,9 +73,36 @@ export const science: Chapter = {
   runtime: 'Node.js',
   sections: [
     {
+      id: 'quick',
+      title: 'Find out what a file is and measure it',
+      text: 'Install `purejsimage@0.29.0`, save the sample below as hela-z.gsf and save the code as an `.mjs` file. `inspect` finds the reader by itself. If the file holds several images or planes, `openImage` stops and lists the choices. In a browser, pass a File in place of the path.',
+      code: `import { inspect, openImage } from 'purejsimage'
+
+const { format, datasets } = await inspect('hela-z.gsf')
+const [surface] = datasets
+console.log(format, surface.width, surface.height, surface.sampleType, surface.components[0].unit)
+
+const table = await openImage('hela-z.gsf').statistics().table()
+const { min, max, mean } = table.row(0)
+for (const value of [min, max, mean]) console.log(value.toExponential(3))`,
+      expected:
+        'The code prints `Gwyddion Simple Field 300 300 float32 m`, then the smallest height `1.288e-6`, the largest `1.430e-6` and the mean `1.359e-6`, all in metres.',
+      links: [
+        {
+          href: '/demo-data/scientific/hela/hela-z.gsf',
+          label: 'Sample height map of a HeLa cell',
+        },
+        {
+          href: '/docs/image-inspector/',
+          label: 'Preview a file, read one value or save an array',
+        },
+        { href: '/docs/blocks/', label: 'Count and measure objects' },
+      ],
+    },
+    {
       id: 'numbers',
-      title: 'Read the numbers in a file',
-      text: 'Install `purejsimage@0.28.0`, save the sample below as hela-z.gsf and save the code as an `.mjs` file. Each format has its own import, named after the format: `purejsimage/scientific/readers/czi` exports `cziReader`, and `tiff` (also for OME-TIFF), `lif`, `nd2`, `fits`, `hdf5` and `mrc` work in the same way. If `node_modules/purejsimage/AGENTS.md` exists, your version is newer than this page. Follow that file. It has shorter calls for the same work.',
+      title: 'Open a file with its own reader',
+      text: 'Use a reader when you want a small bundle or many reads from one open file. Each format has its own import, named after the format: `purejsimage/scientific/readers/czi` exports `cziReader`, and `tiff` (also for OME-TIFF), `lif`, `nd2`, `fits`, `hdf5` and `mrc` work in the same way. This example also works in 0.28.0.',
       code: `import { measureScientificPlane } from 'purejsimage/scientific'
 import { createScientificPathContext } from 'purejsimage/scientific/node'
 import { gsfReader } from 'purejsimage/scientific/readers/gsf'
@@ -122,7 +149,7 @@ try {
       links: [
         {
           href: '/docs/image-inspector/',
-          label: 'Preview a file and read native values with a local build (unreleased)',
+          label: 'Preview a file and read native values',
         },
         { href: '/scientific/', label: 'Inspect a sample or open a local file' },
         { href: '/scientific/envi/', label: 'Read an ENVI header and its data' },
@@ -154,7 +181,7 @@ try {
     {
       id: 'repeat',
       title: 'Save and repeat a measurement',
-      text: 'Move the peak boundaries on a Raman map and check how the ratio changes. Save the selected channels, result and validity mask. To run the examples locally, install `purejsimage@0.28.0`.',
+      text: 'Move the peak boundaries on a Raman map and check how the ratio changes. Save the selected channels, result and validity mask. To run the examples locally, install `purejsimage@0.29.0`.',
       links: [
         { href: '/scientific/measurements/', label: 'Plan a measurement and check its cost' },
         { href: '/scientific/registered/', label: 'Measure EDS counts on a microscope image' },
