@@ -1,0 +1,19 @@
+benchmark/image-relations/pairs.ts
+  s_56e80925a5f3b1::t_d4c4418d49fa25 1-221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41133f31cf1044a8c80ae1ba432a1cb1e245542e",
+  "prompts": {},
+  "sessions": {
+    "s_56e80925a5f3b1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a011-10a7-7581-84f2-81b1b331fd77",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
