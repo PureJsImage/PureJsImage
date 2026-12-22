@@ -181,7 +181,7 @@ function question(
   plane: Plane,
 ): ConstructorParameters<typeof ChoiceError> | undefined {
   const { descriptor, planes } = image
-  if (!recipe.axes && !xyAxes(descriptor))
+  if (!recipe.axes && !xyAxes(descriptor) && planes.length > 1)
     return [
       'CHOOSE_PLANE',
       `Several pairs of axes can be shown. Set "axes" to the ones that run across and down, such as ${JSON.stringify(plane.axes)}.`,

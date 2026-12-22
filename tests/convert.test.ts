@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { allCodecs } from '../src/codec-entries/all.ts'
+import { chooseImage } from '../src/convert/choice.ts'
 import { convertCommand } from '../src/convert/cli.ts'
 import { convert as convertPortable } from '../src/convert/index.ts'
 import {
@@ -16,6 +17,8 @@ import {
 } from '../src/convert/node.ts'
 import { checkRecipe } from '../src/convert/recipe.ts'
 import { createImageLibrary } from '../src/index.ts'
+import { withInput } from '../src/inspect/inspect.ts'
+import { localInput } from '../src/inspect/node-input.ts'
 import type { ImageSink } from '../src/sink.ts'
 
 const images = createImageLibrary(allCodecs)
@@ -377,6 +380,66 @@ describe('convert choices', () => {
     // The engine for measured values is connected later. Until then it says so.
     for (const recipe of [suggested, { format: 'png', choose: 'suggested' } as const])
       await expect(convert(lif, recipe)).rejects.toThrow('Not built yet')
+  })
+
+  /** The settled recipe and what it leaves out, before the engine runs. */
+  const chosen = async (path: string, recipe: ConvertRecipe) => {
+    const { input, options } = await localInput(path, {})
+    return withInput(input, options, (session) => chooseImage(session, recipe, {}))
+  }
+  const containers = 'tests/fixtures/scientific-containers'
+
+  it('takes the scan of a slide and names the pictures beside it', async () => {
+    const { recipe, changes } = await chosen(`${containers}/joints.bif`, { format: 'png' })
+    expect(recipe).toEqual({ format: 'png', dataset: 0 })
+    expect(changes).toEqual([
+      { code: 'DATASETS_DROPPED', message: expect.stringContaining('The output holds image 0.') },
+    ])
+    // Two scans need a choice, with the picture of the whole glass listed as well.
+    const error = await failure(chosen(`${containers}/areas.scn`, { format: 'png' }))
+    expect(error).toMatchObject({
+      code: 'CHOOSE_DATASET',
+      choices: [{ size: [20, 18] }, { size: [12, 8] }, { size: [16, 16] }],
+      suggested: { format: 'png', dataset: 0 },
+    })
+  })
+
+  it('asks for every open axis and checks the given ones', async () => {
+    const path = `${containers}/channels.scn`
+    const format = 'png'
+    await expect(chosen(path, { format })).rejects.toMatchObject({
+      code: 'CHOOSE_PLANE',
+      choices: [
+        { axis: 'channel', length: 2 },
+        { axis: 'z', length: 2 },
+      ],
+      suggested: { format, at: { z: 1 }, channel: 0 },
+    })
+    const { recipe, changes } = await chosen(path, { format, at: { z: 0 }, channel: 1 })
+    expect(recipe).toMatchObject({ at: { z: 0 }, channel: 1 })
+    expect(codes({ changes })).toContain('PLANES_DROPPED')
+    await expect(chosen(path, { format, at: { q: 0 } })).rejects.toThrow('Unknown axis "q"')
+    await expect(chosen(path, { format, channel: 2 })).rejects.toThrow('Use 0 or 1.')
+    await expect(chosen(path, { format, dataset: 7 })).rejects.toThrow('"dataset"')
+    const accepted = await chosen(path, { format, choose: 'suggested' })
+    expect(accepted.recipe).toMatchObject({ at: { z: 1 }, channel: 0 })
+    expect(accepted.changes[0]?.message).toContain('Nothing was chosen')
+  })
+
+  it('tells a single line of values from an image, and asks once for a stack', async () => {
+    const array = (shape: readonly number[]) => {
+      const text = `{'descr': '<f4', 'fortran_order': False, 'shape': (${shape.join()},), }`
+      const values = new Float32Array(shape.reduce((product, length) => product * length, 1))
+      const head = [Uint8Array.of(0x93, 78, 85, 77, 80, 89, 1, 0, 118, 0), text.padEnd(117), '\n']
+      return new File([...head, values], 'values.npy')
+    }
+    await expect(convert(array([50]), { format: 'png' })).rejects.toMatchObject({
+      code: 'NOT_AN_IMAGE',
+    })
+    await expect(convert(array([4, 5, 6]), { format: 'png' })).rejects.toMatchObject({
+      message: 'This image has more than one plane. Set "at.axis0" to 0, 1, 2 or 3.',
+      suggested: { axes: ['axis2', 'axis1'], at: { axis0: 2 } },
+    })
   })
 
   it('treats 16-bit gray as measured values and names the opt-in for HEIC', async () => {
