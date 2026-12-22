@@ -1,0 +1,21 @@
+src/node-runtime.ts
+  s_2e5ebeda0985de::t_87ead82bdedc32 367-370
+tests/node-runtime.test.ts
+  s_2e5ebeda0985de::t_906433ba81147c 50-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "93e184126962c7ca2ca64ab8b2e952b0dc59cd75",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
