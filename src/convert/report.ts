@@ -2,7 +2,8 @@ import type { Change, ChangeCode } from '../programs/types.ts'
 import type { Held } from './metadata.ts'
 
 export const change = (code: ChangeCode, message: string): Change => ({ code, message })
-export const count = (value: number) => value.toLocaleString('en-US')
+/** 1234567 as "1,234,567". `toLocaleString` does the same, but adds 7 MiB in Node.js. */
+export const count = (value: number) => String(value).replace(/\B(?=(?:\d{3})+$)/gu, ',')
 export const plural = (value: number, word: string) =>
   `${count(value)} ${word}${value === 1 ? '' : 's'}`
 export const dimensions = ({ width, height }: { width: number; height: number }) =>
