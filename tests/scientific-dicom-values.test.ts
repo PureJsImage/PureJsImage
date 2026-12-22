@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { openImage, runMany } from '../src/blocks/index.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
+import { convert } from '../src/convert/index.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { extract, inspect, preview, readPoint } from '../src/inspect/index.ts'
 import type { ScientificAxisIndex, ScientificDataset } from '../src/scientific/dataset.ts'
@@ -19,6 +21,7 @@ import {
   dicomUInt16Bytes,
   writeDicomPart10,
 } from './dicom/part10-writer.ts'
+import { readNpy } from './support/programs/read-values.ts'
 
 const classes = {
   CT: '1.2.840.10008.5.1.4.1.1.2',
@@ -415,5 +418,80 @@ describe('DICOM series of PET slices', () => {
     expect(capabilities.planeReads).toMatchObject({ pairs: { length: 3 } })
     await expect(series(slice(0, 2), slice(1, 2, 'CNTS'))).rejects.toThrow('units')
     await expect(series(slice(0, 2), slice(1, 2, 'BQML', -6))).rejects.toThrow('Padding')
+  })
+})
+
+describe('openImage and convert on DICOM files', () => {
+  const padded = file(
+    [
+      { tag: dicomTag.pixelPaddingValue, vr: 'SS', value: dicomInt16Bytes(-10) },
+      { tag: dicomTag.pixelPaddingRangeLimit, vr: 'SS', value: dicomInt16Bytes(-8) },
+      ...rescale(2, -5, 'HU'),
+    ],
+    { samples: [-10, -9, -8, 0, 50, 100, -11, -7] },
+  )
+  const none = Number.NaN
+
+  it('leaves out the whole range of padding', async () => {
+    const { data, components, report } = await openImage(input(padded)).pixels()
+    expect([...data]).toEqual([none, none, none, -5, 95, 195, -27, -19])
+    expect(components[0]).toMatchObject({ unit: 'HU' })
+    expect(report).toContain('Values = 2 x number - 5, in HU.')
+    expect(report).toContain('Numbers in the file from -10 to -8 count as missing.')
+    const { bytes } = await convert(input(padded), { format: 'npy' })
+    expect(Array.from(readNpy(bytes).data)).toEqual([...data])
+
+    const stored = await openImage(input(padded), { stored: true }).pixels()
+    expect([...stored.data]).toEqual([-10, -10, -10, 0, 50, 100, -11, -7])
+    expect(stored.report).toContain('from -10 to -8 count as missing and are -10 here.')
+  })
+
+  it('applies the rule of each frame, also along the axis', async () => {
+    const group = (...rules: DicomWriteElement[]) => rules
+    const bytes = file(
+      [
+        sequence(
+          dicomTag.perFrameFunctionalGroupsSequence,
+          group(transformed(1, 0, 'HU')),
+          group(transformed(2, 5, 'HU')),
+          group(transformed(0.001, 20_000, 'HU')),
+        ),
+      ],
+      { kind: 'enhancedCT', frames: 3, samples: [1, 2, 3, 4, 5, 6] },
+    )
+    const right = [
+      [1, 2],
+      [11, 13],
+      [20_000.005, 20_000.006],
+    ]
+    for (const [frame, values] of right.entries()) {
+      const { data, sampleType } = await openImage(input(bytes), { at: { frame } }).pixels()
+      expect([...data]).toEqual(values)
+      // The last frame needs float64, and all frames have one type.
+      expect(sampleType).toBe('float64')
+    }
+    const all = openImage(input(bytes), { at: { frame: 'all' } })
+    const { data, report } = await all.project({ method: 'maximum' }).pixels()
+    expect([...data]).toEqual(right[2])
+    expect(report).toContain('Values = number, in HU. Other planes have a rule of their own.')
+
+    const program = { version: 1, steps: [{ statistics: {} }] } as const
+    const table = await runMany(new File([Uint8Array.from(bytes)], 'scan.dcm'), program, {
+      each: 'frame',
+    })
+    expect(table.rows().map(({ maximum }) => maximum)).toEqual(right.map((values) => values[1]))
+  })
+
+  it('says that a table of the file is not applied', async () => {
+    const lut = sequence(dicomTag.modalityLutSequence, [
+      { tag: 0x0028_3002, vr: 'US', value: dicomUInt16Bytes(2, 0, 16) },
+      text(0x0028_3004, 'LO', 'OD'),
+      { tag: 0x0028_3006, vr: 'US', value: dicomUInt16Bytes(7, 9) },
+    ])
+    const { data, report } = await openImage(input(file([lut]))).pixels()
+    expect([...data]).toEqual([100, 101, 276])
+    expect(report).toContain(
+      'The file also has a table for the values of its numbers. It is not applied.',
+    )
   })
 })

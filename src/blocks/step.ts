@@ -32,12 +32,12 @@ export interface Component {
   readonly name?: string
   readonly unit?: string
   readonly missing: Markers
-  /** The file says that 0 is white, so a picture shows larger values darker. */
-  readonly whiteIsZero?: true
   /** Display bytes indexed by a gray sample scaled to the length of this table. */
   readonly grayCurve?: Uint8Array
   /** Set when the samples are the numbers of the file, which stand for other values. */
   readonly conversion?: ScientificConversion
+  /** The file says that 0 is white, so a picture shows larger values darker. */
+  readonly whiteIsZero?: true
 }
 
 /** Where the pixels of a step lie in the source. */
