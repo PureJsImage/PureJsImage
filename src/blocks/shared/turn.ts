@@ -36,7 +36,7 @@ function backwards(axis: ScientificAxisDescriptor): ScientificAxisDescriptor {
 
 const turnedSpace = ', turned'
 /** Images whose rows and columns changed places only fit each other. */
-const swappedSpace = (space: string) =>
+export const swappedSpace = (space: string) =>
   space.endsWith(turnedSpace) ? space.slice(0, -turnedSpace.length) : `${space}${turnedSpace}`
 
 /** Forget what only a reader knows about how an image is stored. */

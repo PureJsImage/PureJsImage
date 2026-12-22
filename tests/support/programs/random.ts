@@ -693,13 +693,11 @@ async function randomCase(
       // The description does not say which kinds a block takes. This one is right to refuse.
       if (/the step before it gives|Use gray or component on one of them/u.test(error.message))
         return
-      // A second image that starts from the file is not turned.
-      const turned = steps.some((step) => ['flip', 'rotate'].includes(blockName(step)))
+      // A second image that starts from the file is turned with the first, but only by right angles.
+      const turned = steps.some((step) => Number(parametersOf(step).degrees ?? 0) % 90)
       if (
         turned &&
-        /opposite directions|different (?:sizes|places|coordinate)|has a position|covers? every/u.test(
-          error.message,
-        )
+        /different (?:sizes|places|coordinate)|has a position|covers? every/u.test(error.message)
       )
         return
       // The description allows what the engine refuses. The caller counts these.

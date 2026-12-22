@@ -1,6 +1,7 @@
 import type { Area, Place } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import { type Context, cut, type Step } from '../step.ts'
+import { swappedSpace, turned } from './turn.ts'
 
 /** A picture without a position on a map or a scale. Pixels are counted from its first corner. */
 export const pixelPlace = (
@@ -44,16 +45,36 @@ const sameCut = ({ layout: a }: Step, { layout: b }: Step) =>
   a.swapped === b.swapped
 
 /**
+ * The other image with its rows and columns in the order of this one, when both count the same
+ * positions. Files without a position keep their order, because somebody may have turned one of
+ * them to make it fit.
+ */
+export function facing(context: Context, { image }: Step, other: Step): Step {
+  const { space, stepX, stepY } = image.place
+  const from = other.image.place
+  const swap = from.space !== space && swappedSpace(from.space) === space
+  if (from.space !== space && !swap) return other
+  const flipX = stepX * (swap ? from.stepY : from.stepX) < 0
+  const flipY = stepY * (swap ? from.stepX : from.stepY) < 0
+  if (!swap && !flipX && !flipY) return other
+  const key = `${other.image.key}/turned${JSON.stringify([swap, flipX, flipY])}`
+  return turned(context, other, key, { swap, flipX, flipY })
+}
+
+/**
  * The same place in two images, without resampling: both are cut to the area that they share. Their
  * positions decide. When one of them has none, both must have the same size and the same crop, and
  * the first image gets a note about it.
  */
 export function shared(
   context: Context,
-  input: Step,
-  other: Step,
+  whole: Step,
+  second: Step,
   id: string,
 ): readonly [Step, Step] {
+  const other = facing(context, whole, second)
+  const turnNote = `Step ${context.step} (${context.block}) turned "${id}" like this image, so that equal positions lie on each other.`
+  const input = other === second ? whole : { ...whole, notes: [...whole.notes, turnNote] }
   const a = input.image.place
   const b = other.image.place
   const match = `Put "${id}" on the grid of this image with match first, or match this image to "${id}".`
@@ -80,8 +101,6 @@ export function shared(
         `The two images have different sizes, ${sizeOf(input)} and ${sizeOf(other)}, and no position. Open the same region of both, or use match when both have a position.`,
       )
   }
-  if (a.stepX * b.stepX < 0 || a.stepY * b.stepY < 0)
-    throw invalidInput(`The rows or columns of the two images run in opposite directions. ${match}`)
   const across = common(a.x, a.stepX, input.image.width, b.x, other.image.width)
   const down = common(a.y, a.stepY, input.image.height, b.y, other.image.height)
   const drift = (stepA: number, stepB: number, length: number) =>

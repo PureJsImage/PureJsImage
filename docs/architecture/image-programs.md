@@ -614,6 +614,10 @@ Rules for the M6 blocks:
 - **Positions.** After `flip` and after a turn by a multiple of 90, positions, axes and the table
   still refer to the source, so `region` and `outline` keep working. After another angle they count
   pixels of the turned picture. A table that was made before stays as it is.
+- **A second image after a turn.** When it starts from the file again, a step turns it like the first
+  image, so that equal positions lie on each other. No pixel is resampled, and the report says it.
+  Two files without a position keep the order of their pixels, because one may have been turned to
+  make it fit.
 - **Pictures.** `merge`, `overlay`, `montage`, `text` and `scaleBar` give 8-bit colors. They draw a
   map with north at the top, as a file is drawn. A table passes through them.
 - **Lists of images.** `merge` and `montage` name every image, also the one before the step. A step

@@ -201,6 +201,18 @@ describe('match', () => {
     }
   })
 
+  it('leaves another file without a position as somebody turned it', async () => {
+    const other = { open: { file: 'other' }, steps: [{ rotate: { degrees: 90 } }] }
+    const square = (...samples: readonly number[]) =>
+      smallTiff({ width: 2, height: 2, bytesPerSample: 1, samples: Uint8Array.from(samples) })
+    const made = await pixels({
+      data: square(1, 2, 3, 4),
+      inputs: files({ other: square(10, 20, 30, 40) }),
+      steps: [{ calculate: { formula: 'a', with: { a: other } } }],
+    })
+    expect(Array.from(made.data, Number)).toEqual([30, 10, 40, 20])
+  })
+
   it('reads only the grid of the other image, and keeps positions in the file', async () => {
     const data = await fixture('after.tif')
     const steps = [onto({ level: 1 })]

@@ -236,3 +236,36 @@ describe('overlay', () => {
     await expect(over(steps, options)).rejects.toThrow(message)
   })
 })
+
+describe('a second image that starts from the file, after a turn', () => {
+  // Every pixel has its own value, so a wrong order cannot pass.
+  const picture = npy(
+    6,
+    Uint8Array.from({ length: 24 }, (_, i) => 3 * i + 20),
+  )
+  const quarter = { rotate: { degrees: -90 } }
+  const mirrored = { flip: { direction: 'horizontal' } }
+  const again = { steps: [{ calculate: { formula: 'image' } }] }
+
+  it.each([
+    ['a quarter turn', [quarter]],
+    ['a flip', [mirrored]],
+    ['both, after a crop', [{ region: { x: 1, y: 1, width: 4, height: 2 } }, quarter, mirrored]],
+  ])('lies on the same positions after %s', async (_, steps) => {
+    const minus = { calculate: { formula: 'image - a', with: { a: again } } }
+    const made = await pixels(picture, [...steps, minus])
+    expect(Array.from(made.data, Number)).toEqual(new Array(made.width * made.height).fill(0))
+    expect(made.report).toContain('turned "a" like this image')
+    const matched = await pixels(picture, [{ match: { with: { steps } } }])
+    const turned = await pixels(picture, steps)
+    expect(Array.from(matched.data, Number)).toEqual(Array.from(turned.data, Number))
+  })
+
+  it('is measured under the turned objects', async () => {
+    const mark = [{ threshold: { above: 60 } }, { objects: { measure: again } }]
+    const [plain] = (await table(picture, mark)).rows
+    const [turned] = (await table(picture, [quarter, ...mark])).rows
+    expect(plain).toMatchObject({ area: 10, mean: 75.5 })
+    expect(turned).toEqual(plain)
+  })
+})
