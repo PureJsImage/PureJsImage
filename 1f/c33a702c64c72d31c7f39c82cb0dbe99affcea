@@ -1,0 +1,19 @@
+src/analysis/measurements/build-id.generated.ts
+  s_d94ba99d38d469::t_9ea4df8201d687 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1fc33a702c64c72d31c7f39c82cb0dbe99affcea",
+  "prompts": {},
+  "sessions": {
+    "s_d94ba99d38d469": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a41867066da6c5e34",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
