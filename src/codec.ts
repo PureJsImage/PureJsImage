@@ -69,8 +69,8 @@ export interface ImageMetadata {
   codecProfile?: number
   /** Pictures or animation frames in the file. */
   frames?: number
-  /** Extra pictures that the index of a JPEG lists after the main one, such as an
-   * Ultra HDR gain map. The `frame` option cannot select them. */
+  /** Other pictures in the file that the `frame` option cannot select: the smaller sizes of an
+   * icon, the pictures that a JPEG lists after the main one, or an AVIF or JPEG XL gain map. */
   auxiliaryImages?: number
   components?: number
   channels?: number

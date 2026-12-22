@@ -116,12 +116,13 @@ has only one format.
 | `PRECISION_REDUCED` | The file has more bits for each sample. |
 | `LEVEL_USED` | Made from a smaller copy in the file. |
 | `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more images or planes. |
+| `PICTURES_DROPPED` | A JPEG, AVIF or JPEG XL file has a gain map or a second picture, or an icon has more sizes. |
 | `UNITS_DROPPED` | Units or missing samples were left out. |
 | `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
 | `POSITION_DROPPED` | The file has a place on a map. |
 | `BLANK_OUTPUT` | Every pixel is the same or transparent. |
 
-The gain map of an HDR photo and the second picture of a phone photo are left out without a code.
+The gain map, depth map and other extra pictures of a HEIC file are left out without a code.
 
 `recipe` holds every setting that was used. Run it on the same file, version and runtime to get the
 same picture again. JPEG, WebP, AVIF and GIF files are then the same byte for byte. A PNG holds the

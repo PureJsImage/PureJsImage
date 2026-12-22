@@ -151,7 +151,9 @@ describe('ICO codec', () => {
       format: 'ico',
       width: 256,
       height: 256,
-      frames: 3,
+      // Only the largest size can be opened, so the others are no frames.
+      frames: 1,
+      auxiliaryImages: 2,
     })
     expect(pixel(await decodedPng(mixed), 128, 128)).toEqual([128, 128, 0, 128])
     expect(pixel(await decodedPng(dib32), 64, 64)).toEqual([192, 64, 128, 192])
@@ -172,7 +174,8 @@ describe('ICO codec', () => {
       height: 32,
       bitDepth: 8,
       hasAlpha: true,
-      frames: 2,
+      frames: 1,
+      auxiliaryImages: 1,
     })
     const decoded = await decodedPng(input)
     expect(pixel(decoded, 4, 7)).toEqual([10, 30, 220, 73])

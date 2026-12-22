@@ -385,6 +385,7 @@ export const readJpegXlCodecMetadata = async (
   })
   return Object.freeze({
     ...metadata,
+    ...(structure.boxes.some(({ type }) => type === 'jhgm') ? { auxiliaryImages: 1 } : {}),
     ...(preserved.exif ? summarizeJpegXlExif(preserved.exif) : {}),
   })
 }

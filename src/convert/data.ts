@@ -40,7 +40,15 @@ import {
 } from './encode.ts'
 import { heldMetadata, isGray } from './metadata.ts'
 import { byteLimit, type ConvertRecipe, isPictureFormat, outputOf, toProgram } from './recipe.ts'
-import { change, count, dimensions, formatName, limitChanges, metadataChanges } from './report.ts'
+import {
+  change,
+  count,
+  dimensions,
+  extraPictures,
+  formatName,
+  limitChanges,
+  metadataChanges,
+} from './report.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
 
@@ -178,6 +186,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
       full: { width, height },
       changes: [
         ...(orientation !== undefined && orientation > 1 ? [turnedChange(orientation)] : []),
+        ...extraPictures(metadata),
         ...metadataChanges(await heldMetadata(codec, source, limits, frame ?? 0, signal)),
       ],
       from: formatName(metadata.format),

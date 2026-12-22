@@ -1253,7 +1253,7 @@ export const planMetadata = (
   if (!output) return metadata
   const { format, options } = output
   // Metadata is already a private copy. Apply common output fields once.
-  delete metadata.auxiliaryImages
+  if (format !== 'jpegxl' || !options.gainMap) delete metadata.auxiliaryImages
   let depth = metadata.bitDepth ?? 8
   // AVIF reports coded depth on the input. Explicit pixel conversions already
   // replaced it with their storage depth, so leave those requests alone.
