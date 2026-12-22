@@ -9,7 +9,7 @@ import {
   StepError,
   type StepReport,
 } from 'purejsimage/blocks'
-import { ChoiceError, type ConvertRecipe, convert } from 'purejsimage/convert'
+import { ChoiceError, type ConvertRecipe, convert, explainConvert } from 'purejsimage/convert'
 import {
   type Inventory,
   inspect,
@@ -205,7 +205,7 @@ const blobOf = ({ bytes, mimeType }: { bytes: Uint8Array; mimeType: string }) =>
 const checkedRecipe = (recipe: Values): ConvertRecipe => recipe
 
 /** What `convert` reads by itself. The other selections need a chain. */
-const plain = ['dataset', 'axes', 'at', 'channel', 'frame']
+const plain = ['dataset', 'axes', 'at', 'channel', 'frame', 'stored']
 
 export const answers: Answers = {
   async describe() {
@@ -236,14 +236,33 @@ export const answers: Answers = {
     if (ask.files.length < 2) inventory = undefined
     const { dataset: wanted } = ask
     const { input, options } = sourceOf(ask)
-    const inspection = await inspect(input, {
-      ...options,
-      ...(wanted === undefined ? {} : { dataset: wanted }),
-      signal,
-    })
+    // Inspection starts a page at the requested index. Keep the first page of names
+    // when the choice is already there.
+    let inspection = await inspect(input, { ...options, signal })
+    if (wanted !== undefined && !inspection.datasets.some(({ index }) => index === wanted))
+      inspection = await inspect(input, { ...options, dataset: wanted, signal })
     const { datasets, datasetCount } = inspection
+    let choices: Opened['choices']
+    let suggested: ConvertRecipe | undefined
+    // Only the converter lists the names and distinguishes images from coordinate arrays.
+    if (datasetCount > 1 && inspection.status === 'open' && !datasets.every((item) => item.id)) {
+      try {
+        await explainConvert(input, { format: 'npy' }, { ...options, signal })
+      } catch (error) {
+        signal.throwIfAborted()
+        if (error instanceof ChoiceError && error.code === 'CHOOSE_DATASET') {
+          choices = error.choices.filter((choice) => 'dataset' in choice)
+          suggested = error.suggested
+        }
+      }
+    }
+    const index = wanted ?? suggested?.dataset
     const dataset =
-      wanted === undefined ? datasets[0] : datasets.find(({ index }) => index === wanted)
+      index === undefined
+        ? (datasets.find(({ role }) => role === 'main') ??
+          datasets.find(({ operations }) => operations.includes('preview')) ??
+          datasets[0])
+        : datasets.find((item) => item.index === index)
     let open: Values = datasetCount > 1 && dataset ? { dataset: dataset.index } : {}
     if (dataset && inspection.status === 'open') {
       // Sizes of a smaller level do not count here. Programs work on the full image.
@@ -255,7 +274,25 @@ export const answers: Answers = {
       }
       open = { ...open, ...(at ? { at } : {}), ...(frame === undefined ? {} : { frame }) }
     }
-    return openedOf(ask, inspection, open, dataset?.index)
+    if (
+      dataset &&
+      !dataset.width &&
+      choices?.some((choice) => choice.dataset === dataset.index && choice.size)
+    ) {
+      const selection =
+        suggested?.dataset === dataset.index
+          ? suggested
+          : (
+              await explainConvert(
+                input,
+                { format: 'npy', dataset: dataset.index, choose: 'suggested' },
+                { ...options, signal },
+              )
+            ).recipe
+      const { axes, at } = selection
+      open = { ...open, ...(axes ? { axes } : {}), ...(at ? { at } : {}) }
+    }
+    return { ...openedOf(ask, inspection, open, dataset?.index), ...(choices ? { choices } : {}) }
   },
 
   async inputs({ inputs }) {
@@ -393,11 +430,16 @@ export const answers: Answers = {
     }
   },
 
-  async points({ open, points }, signal) {
+  async points({ open: { stored, ...open }, points }, signal) {
     const { input, options } = sourceOf(current())
     return {
       points: await Promise.all(
-        points.map(({ x, y }) => readPoint(input, { ...options, ...open, x, y, signal })),
+        points.map(async ({ x, y }) => {
+          const point = await readPoint(input, { ...options, ...open, x, y, signal })
+          if (stored || point.described === undefined) return point
+          const unit = point.conversion?.unit
+          return { ...point, value: point.described, ...(unit ? { unit } : {}) }
+        }),
       ),
     }
   },
@@ -433,7 +475,7 @@ export const answers: Answers = {
     const made = await chainOf(program).results(outputs, { signal })
     return {
       files: Object.entries(made).map(([name, file]) => ({
-        name: `${name}.${endingOf(file.mimeType.replace(/^(?:image|text|application)\/(?:x-)?/u, ''))}`,
+        name: `${name}.${endingOf(outputs?.[name]?.format ?? file.mimeType.replace(/^(?:image|text|application)\/(?:x-)?/u, ''))}`,
         blob: blobOf(file),
       })),
     }
