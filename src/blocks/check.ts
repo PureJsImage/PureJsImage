@@ -15,6 +15,7 @@ import { morphology } from './morphology/block.ts'
 import { objects } from './objects/block.ts'
 import { outline } from './outline/block.ts'
 import { region } from './region/block.ts'
+import { split } from './split/block.ts'
 import { statistics } from './statistics/block.ts'
 import { kindNames } from './step.ts'
 import { subtractBackground } from './subtractBackground/block.ts'
@@ -31,6 +32,7 @@ export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
     threshold,
     morphology,
     fillHoles,
+    split,
     objects,
     statistics,
     outline,

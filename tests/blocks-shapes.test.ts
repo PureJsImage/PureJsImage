@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
-import { drawing, npy, pixels, textOf } from './support/blocks-run.ts'
+import { drawing, npy, pixels, plane, table, textOf } from './support/blocks-run.ts'
 
 const problem = (...steps: readonly unknown[]) => {
   try {
@@ -245,4 +245,72 @@ it('fills holes that no way over the sides of pixels leads out of', async () => 
   expect((await fill(text, { maxArea: 3.9 }))[1]).toBe('11..1...111')
   expect(await fill('### ### ###', {})).toEqual(['111', '111', '111'])
   expect(await fill('... ... ...', {})).toEqual(['...', '...', '...'])
+})
+
+/** A mask of filled circles. */
+const discs = (
+  width: number,
+  height: number,
+  list: readonly (readonly [number, number, number])[],
+) =>
+  npy(
+    width,
+    Uint8Array.from({ length: width * height }, (_, i) =>
+      list.some(([x, y, r]) => ((i % width) - x) ** 2 + (Math.floor(i / width) - y) ** 2 <= r * r)
+        ? 1
+        : 0,
+    ),
+  )
+
+describe('split', () => {
+  const chain = [...marks, { split: {} }, { objects: {} }]
+  it('separates round objects that touch, and leaves the others whole', async () => {
+    // Two pairs that touch, one of them cut off by the edge, one single disc and one bar.
+    const file = discs(80, 60, [
+      [12, 12, 9],
+      [27, 14, 8],
+      [60, 0, 10],
+      [77, 0, 9],
+      [20, 45, 7],
+    ])
+    const { rows } = await table(file, chain)
+    expect(rows.map(({ label, centroidX }) => [label, Math.round(Number(centroidX))])).toEqual([
+      [1, 60],
+      [2, 75],
+      [3, 12],
+      [4, 28],
+      [5, 21],
+    ])
+    const whole = await table(file, [...marks, { objects: {} }])
+    expect(whole.rows).toHaveLength(3)
+    const area = (list: readonly Readonly<Record<string, unknown>>[]) =>
+      list.reduce((sum, row) => sum + Number(row.area), 0)
+    expect(area(rows)).toBe(area(whole.rows))
+    const once = await pixels(file, chain.slice(0, 2))
+    expect((await pixels(file, chain.slice(0, 2), { options: { size: 13 } })).data).toEqual(
+      once.data,
+    )
+    // A depth that no part has leaves the objects whole.
+    expect(
+      (await table(file, [...marks, { split: { depth: 8 } }, { objects: {} }])).rows,
+    ).toHaveLength(3)
+    // Parts are not joined again, and each is split on its own.
+    expect((await table(file, [...marks, { split: {} }, ...chain.slice(1)])).rows).toHaveLength(5)
+  })
+
+  it('has an answer for an image without background or without objects', async () => {
+    expect((await table(npy(30, new Uint8Array(600).fill(1)), chain)).rows).toHaveLength(1)
+    expect((await table(npy(30, new Uint8Array(600)), chain)).rows).toHaveLength(0)
+  })
+
+  it('says what is wrong when one object is too large to split', async () => {
+    const side = 700
+    const marked = Uint8Array.from({ length: side * side }, (_, i) => (i % 9 ? 1 : 0))
+    marked.fill(1, 0, side)
+    const select = { ...plane, limits: { maxWorkingBytes: 11 * 2 ** 20 } }
+    const steps = chain.slice(0, 2)
+    await expect(pixels(npy(side, marked), steps, { select })).rejects.toThrow(
+      /covers 700 by 700 pixels.*probably the background/u,
+    )
+  })
 })

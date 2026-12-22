@@ -15,7 +15,7 @@ import numpy as np, scipy, skimage
 # A window without samples gives NaN, which is the right answer here.
 warnings.filterwarnings('ignore', 'All-NaN')
 from scipy import ndimage, stats
-from skimage import filters
+from skimage import filters, measure, morphology as shapes, segmentation
 
 from make import OUT, ROOT, Plane, blur, crop, fits_image, gsf, pixels, raster, table
 
@@ -79,6 +79,14 @@ def fill_holes(a, max_area, scale):
     area = np.bincount(labels.ravel()) * scale ** 2
     return (m | (holes & (area <= max_area)[labels])).astype('f8')
 
+def split(a, depth, scale):
+    """Peaks of the distance to the background that stand `depth` above the way to a higher one, and a watershed."""
+    m = a > 0; near = np.ones((3, 3)); d = ndimage.distance_transform_edt(m)
+    # A low background keeps an object that is flatter than `depth` apart from the others.
+    low = np.where(m, d, -1e6)
+    tops = shapes.local_maxima(shapes.reconstruction(low - depth / scale * (1 - 1e-9), low, footprint=near), connectivity=2)
+    return segmentation.watershed(-d, measure.label(tops & m, connectivity=2), mask=m, connectivity=2).astype('f8')
+
 def run(p, steps, integers):
     for step in steps:
         (name, v), = step.items()
@@ -86,6 +94,7 @@ def run(p, steps, integers):
         elif name == 'blur': p, integers = p.like(blur(p.a, v['sigma'] / p.scale).astype('f4').astype('f8')), False
         elif name == 'median': p, integers = p.like(median(p.a, v['radius'], p.scale)), False
         elif name == 'morphology': p = p.like(morphology(p.a, v['operation'], v['radius'], p.scale))
+        elif name == 'split': p = p.like(split(p.a, v.get('depth', 1), p.scale))
         elif name == 'fillHoles': p = p.like(fill_holes(p.a, v.get('maxArea', np.inf), p.scale))
         elif name == 'subtractBackground':
             back = surface(p.a, v['surface']) if 'surface' in v else mesh(p.a, v['size'] / p.scale, v.get('percentile', 50))
@@ -146,6 +155,15 @@ CHECKS['fill-holes'] = [
     ('spots-small', SPOTS, {}, [{'threshold': {'below': 1500}}, {'fillHoles': {'maxArea': 60}}], 0),
     ('spots-small-level-1', SPOTS, {'level': 1}, [{'threshold': {'below': 1500}}, {'fillHoles': {'maxArea': 60}}], 0),
     ('heights-noise', HEIGHTS, {}, [{'threshold': {'above': 1.355e-6}}, {'fillHoles': {'maxArea': 9}}], 0),
+]
+
+LOW = {'threshold': {'above': 1100}}
+# Pixels at the same distance from two middles may go to either part, so sizes may differ a little.
+CHECKS['split'] = [
+    ('spots', SPOTS, {}, [LOW, {'split': {}}, {'objects': {}}], 6),
+    ('spots-deep', SPOTS, {}, [LOW, {'split': {'depth': 4}}, {'objects': {}}], 6),
+    ('spots-level-1', SPOTS, {'level': 1}, [LOW, {'split': {'depth': 2}}, {'objects': {}}], 12),
+    ('heights', HEIGHTS, {}, [{'blur': {'sigma': 2}}, {'threshold': {'above': 1.36e-6}}, {'fillHoles': {}}, {'split': {'depth': 2}}, {'objects': {}}], 20),
 ]
 
 def main():
