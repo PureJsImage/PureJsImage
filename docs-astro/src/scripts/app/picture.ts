@@ -339,6 +339,9 @@ export function createViewer(canvas: HTMLCanvasElement, events: ViewerEvents): V
   canvas.addEventListener(
     'wheel',
     (event) => {
+      // Inside a longer page, the wheel scrolls the page until the picture has the focus.
+      const embedded = canvas.closest('[data-embedded]') && document.activeElement !== canvas
+      if (embedded && !event.ctrlKey) return
       event.preventDefault()
       const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 24 : 1
       zoom(Math.exp((-event.deltaY * lines) / (event.ctrlKey ? 100 : 400)), at(event))

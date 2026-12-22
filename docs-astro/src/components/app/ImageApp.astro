@@ -5,8 +5,21 @@ import '../../styles/image-app.css'
 interface Props {
   readonly state: 'inspect' | 'convert' | 'playground'
   readonly title: string
+  /** An app inside a longer page. Its title is not the title of the page, and the wheel scrolls. */
+  readonly embedded?: boolean
+  /** A program to run at the start, as a link would hold it. */
+  readonly start?: object
+  readonly language?: 'browser' | 'html' | 'node' | 'json' | 'command'
 }
-const { state, title } = Astro.props
+const { state, title, embedded = false, start, language = 'browser' } = Astro.props
+const Title = embedded ? 'h2' : 'h1'
+const forms = [
+  { id: 'browser', label: 'Browser' },
+  { id: 'html', label: 'HTML page' },
+  { id: 'node', label: 'Node.js' },
+  { id: 'json', label: 'JSON' },
+  { id: 'command', label: 'Command' },
+]
 const tabs = [
   { id: 'steps', label: 'Steps' },
   { id: 'results', label: 'Table' },
@@ -98,13 +111,23 @@ const all = [
 const wanted = {
   inspect: ['photo', 'hela', 'apple', 'leica', 'animation', 'header', 'collection'],
   convert: ['photo', 'screenshot', 'animation', 'hela', 'leica', 'apple'],
-  playground: ['galaxy', 'screenshot', 'heights', 'nuclei', 'satellite', 'vegetation', 'photo', 'leica', 'animation'],
+  playground: [
+    'galaxy',
+    'screenshot',
+    'heights',
+    'nuclei',
+    'satellite',
+    'vegetation',
+    'photo',
+    'leica',
+    'animation',
+  ],
 }[state]
 const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
 ---
-<section class="app" id="app" data-state={state} data-side={side} data-tab={state === 'playground' ? 'steps' : side} aria-label={title}>
+<section class="app" id="app" data-state={state} data-side={side} data-tab={state === 'playground' ? 'steps' : side} data-embedded={embedded || undefined} data-start={start && JSON.stringify(start)} aria-label={title}>
   <header class="app-bar">
-    <h1>{title}</h1>
+    <Title class="app-title">{title}</Title>
     <p class="app-file" id="file-line"><strong id="file-name" dir="auto">No file yet</strong> <span id="file-facts"></span></p>
     <div class="app-actions">
       <button type="button" id="undo" class="icon-only" aria-label="Undo" title="Undo" disabled>
@@ -208,11 +231,7 @@ const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
     <div class="code-head">
       <label class="visually-hidden" for="language">Form of the code</label>
       <select id="language">
-        <option value="browser">Browser</option>
-        <option value="html">HTML page</option>
-        <option value="node">Node.js</option>
-        <option value="json">JSON</option>
-        <option value="command">Command</option>
+        {forms.map(({ id, label }) => <option value={id} selected={id === language}>{label}</option>)}
       </select>
       <label class="visually-hidden" for="code-kind">What the code does</label>
       <select id="code-kind">

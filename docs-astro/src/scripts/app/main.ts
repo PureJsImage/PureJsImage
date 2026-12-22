@@ -744,7 +744,8 @@ export function startApp() {
   /** An address that no longer matches the page would mislead. */
   function forgetLink() {
     linkText.hidden = true
-    if (location.hash) history.replaceState(null, '', location.pathname)
+    // An address such as #crop belongs to the text around the app.
+    if (location.hash.includes('=')) history.replaceState(null, '', location.pathname)
   }
 
   /** Take over a program. It runs on the open file, or waits until the person chooses one. */
@@ -1330,6 +1331,11 @@ export function startApp() {
         opener(true)
       }
       return
+    }
+    const { start } = app.dataset
+    if (start && first) {
+      const shared = parseShared(start)
+      return startSample(shared.sample ?? '', shared)
     }
     if (page !== 'playground') return
     // Another part of the page, such as the skip link, keeps the open file.

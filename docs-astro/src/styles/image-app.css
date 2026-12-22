@@ -165,7 +165,7 @@
   padding: 8px 14px;
   border-bottom: 1px solid var(--line);
 }
-.app-bar h1 {
+.app .app-title {
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.4;
@@ -1304,6 +1304,11 @@
   .app[data-side="facts"] #panel-facts {
     display: block;
   }
+}
+
+/* The app inside a longer page */
+.app[data-embedded] {
+  border-block: 1px solid var(--line);
 }
 
 /* The text below the app */
