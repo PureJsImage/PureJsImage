@@ -13,7 +13,14 @@ describe('expect', () => {
       step: 3,
       block: 'expect',
       code: 'EXPECT_FAILED',
-      message: 'Step 3 (expect) failed. The table has 5 rows, expected 40 to 80.',
+      // The report says what was measured.
+      message: [
+        'Step 3 (expect) failed. The table has 5 rows, expected 40 to 80.',
+        'Input 64 x 48 uint8 image. Read at full size.',
+        '1 threshold above 0: 26.1% marked',
+        '2 objects: 5 found. Median 145 px. The largest holds 31.1% of the marked area.',
+        '3 expect rows 40 to 80.',
+      ].join('\n'),
     })
     const made = await run({ rows: { min: 5, max: 5 }, marked: { max: 60 } })
     const plain = await pixels({

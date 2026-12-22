@@ -18,7 +18,7 @@ import { Finding } from './shared/findings.ts'
 import { count } from './shared/words.ts'
 import type { Decoded, SourceOptions } from './source.ts'
 import { type FileInput, type Input, type Inputs, withSources } from './sources.ts'
-import { type Context, isExact, type Step } from './step.ts'
+import { type Context, isExact, type Step, Unmet } from './step.ts'
 import type { Table } from './table.ts'
 
 export type Want =
@@ -264,12 +264,14 @@ export async function runTogether(
             }
             const changes = 'changes' in value && 'output' in value ? value.changes : []
             const { region: _region, ...whole } = options
-            const report = reportOf({
+            const told = {
+              ...{ trail, steps, used, findings },
               input: sources.start({ ...main, select: whole }, way.band),
-              trail,
-              steps,
-              used,
-              findings,
+            }
+            const unmet = numbers.find((made) => made instanceof Unmet)
+            if (unmet) throw unmet.failure(reportOf({ ...told, more: [] }))
+            const report = reportOf({
+              ...told,
               more: [
                 ...('output' in value ? [writtenLine(value)] : []),
                 ...changes.map(({ message }) => message),

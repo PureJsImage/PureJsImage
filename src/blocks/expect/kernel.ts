@@ -1,8 +1,17 @@
-import { ImageError, invalidInput } from '../../errors.ts'
+import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../../operations/descriptor.ts'
 import { isObject } from '../other.ts'
 import { readWindow, scratch } from '../shared/window.ts'
-import { type Context, derived, given, kindNames, ownValue, type Step, stepKey } from '../step.ts'
+import {
+  type Context,
+  derived,
+  given,
+  kindNames,
+  ownValue,
+  type Step,
+  stepKey,
+  Unmet,
+} from '../step.ts'
 import { Table } from '../table.ts'
 
 interface Span {
@@ -92,8 +101,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
           `${digits(percent)}% of the pixels are marked, expected ${text(marked, '%')}.`,
         )
     }
-    if (problems.length)
-      throw new ImageError('EXPECT_FAILED', [...problems, ...input.notes].join(' '))
+    return problems.length ? new Unmet(context, problems.join(' ')) : undefined
   })
   return { ...input, checks: [...(input.checks ?? []), check] }
 }
