@@ -393,6 +393,9 @@ describe('files with several images', () => {
       expect((await run(stack, suggested).table()).rowCount).toBeGreaterThan(0)
     }
     await expect(image.then(() => 'opened')).rejects.toBeInstanceOf(OpenChoiceError)
+    // A wrong name gets the right ones, and no advice about the file.
+    const wrong = openImage(stack, { axes: ['x', 'depth'] }).pixels()
+    await expect(wrong).rejects.toThrow(/Set "axes" to two of .*"x" \(\d+\).*\.$/u)
     // Everything that was chosen stays.
     const failure = openImage(stack, { at: { z: 1 } }).pixels()
     await expect(failure).rejects.toMatchObject({

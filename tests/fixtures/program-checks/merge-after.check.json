@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "dates",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [

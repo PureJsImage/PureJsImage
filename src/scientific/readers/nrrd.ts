@@ -2,8 +2,12 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
-import { MemorySource, readExactly, type ImageSource } from '../../source.ts'
-import type { ScientificAxisDescriptor, ScientificMetadataObject } from '../dataset.ts'
+import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
+import type {
+  ScientificAxisDescriptor,
+  ScientificComponentDescriptor,
+  ScientificMetadataObject,
+} from '../dataset.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
 import type {
   ScientificDocument,
@@ -14,8 +18,8 @@ import type {
 } from '../reader.ts'
 import {
   boundedGzipSource,
-  createContiguousArrayDataset,
   type ContiguousArrayLimits,
+  createContiguousArrayDataset,
 } from './interchange-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
@@ -234,6 +238,36 @@ const axisKind = (kind: string | undefined): ScientificAxisDescriptor['kind'] =>
   return 'other'
 }
 
+// NRRD stores the first axis fastest. Only a declared color axis packs one pixel together.
+function colorComponents(
+  header: ParsedHeader,
+  sizes: readonly number[],
+): ScientificComponentDescriptor[] | undefined {
+  const kind = header.fields.kinds?.trim().split(/\s+/u, 1)[0]?.toLowerCase()
+  if (!kind || sizes.length < 3) return
+  const count =
+    kind === 'rgb-color' || kind === '3-color'
+      ? 3
+      : kind === 'rgba-color' || kind === '4-color'
+        ? 4
+        : 0
+  if (!count) return
+  if (sizes[0] !== count) throw invalidInput(`NRRD ${kind} requires ${count} samples per pixel`)
+  if (kind === '3-color' || kind === '4-color')
+    return Array.from({ length: count }, (_, i) => ({ id: `color${i}`, kind: 'scalar' }))
+  const colors = ['red', 'green', 'blue', 'alpha'] as const
+  return colors.slice(0, count).map((kind) => ({ id: kind, kind }))
+}
+
+// Put the fastest remaining axis across first. Beyond the inspection limit avoid a quadratic list.
+function planePairs(axes: readonly ScientificAxisDescriptor[]) {
+  if (axes.length > 16) return 'any'
+  const ids = axes.map((axis) => axis.id)
+  return ids.flatMap((across) =>
+    ids.filter((down) => down !== across).map((down) => [across, down] as const),
+  )
+}
+
 const axesFor = (
   header: ParsedHeader,
   sizes: readonly number[],
@@ -374,6 +408,7 @@ export const createNrrdReader = (options: Readonly<NrrdReaderOptions> = {}): Sci
       const sizes = integerList(required(header.fields, 'sizes'), 'sizes')
       if (sizes.length !== dimension)
         throw invalidInput('NRRD sizes count does not match dimension')
+      const colors = colorComponents(header, sizes)
       let elements = 1
       for (const size of sizes) {
         elements *= size
@@ -435,13 +470,16 @@ export const createNrrdReader = (options: Readonly<NrrdReaderOptions> = {}): Sci
         fields: header.fields,
         keyValues: header.keyValues,
       })
+      const stored = axesFor(header, sizes, header.attached ? context.primary.id : resource.id)
+      const axes = colors ? stored.slice(1) : stored
       const dataset = createContiguousArrayDataset({
         source,
         dataOffset,
         sourceSampleType: type,
         sourceLittleEndian: endian !== 'big',
-        axes: axesFor(header, sizes, header.attached ? context.primary.id : resource.id),
-        components: [
+        axes,
+        ...(axes.length > 2 ? { planePairs: planePairs(axes) } : {}),
+        components: colors ?? [
           Object.freeze({ id: 'value', name: header.fields.content ?? 'Value', kind: 'scalar' }),
         ],
         metadata,

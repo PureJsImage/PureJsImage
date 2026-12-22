@@ -90,7 +90,7 @@ def program(name, open_, steps, answer, inputs={}, value=0):
     # The order in which samples are added changes the last digits of a mean, so only samples are exact.
     largest = 0 if isinstance(answer, dict) else float(np.nanmax(np.abs(answer[np.isfinite(answer)])))
     files = {'inputs': {key: HERE + path for key, path in inputs.items()}} if inputs else {}
-    return {'name': name, 'rules': 'programs', 'open': open_, **files, 'steps': steps, 'expect': expect,
+    return {'name': name, 'open': open_, **files, 'steps': steps, 'expect': expect,
             'tolerance': {'value': value, 'mean': value + 1e-12 * largest, 'share': 0}}
 
 def rows(names, values, count=None):

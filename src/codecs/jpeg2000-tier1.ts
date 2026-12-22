@@ -14,32 +14,19 @@ const newlySignificant = 2
 const uniformContext = 17
 const runContext = 18
 
-const significanceContext = (
-  magnitude: Uint32Array,
-  width: number,
-  height: number,
-  x: number,
-  y: number,
-  band: Jpeg2000Subband,
-  verticalCausal = false,
-): number => {
-  const index = y * width + x
-  let horizontal = 0
-  let vertical = 0
-  let diagonal = 0
-  if (x > 0 && magnitude[index - 1] !== 0) horizontal += 1
-  if (x + 1 < width && magnitude[index + 1] !== 0) horizontal += 1
-  if (y > 0) {
-    if (magnitude[index - width] !== 0) vertical += 1
-    if (x > 0 && magnitude[index - width - 1] !== 0) diagonal += 1
-    if (x + 1 < width && magnitude[index - width + 1] !== 0) diagonal += 1
-  }
-  if (y + 1 < height && (!verticalCausal || (y & 3) !== 3)) {
-    if (magnitude[index + width] !== 0) vertical += 1
-    if (x > 0 && magnitude[index + width - 1] !== 0) diagonal += 1
-    if (x + 1 < width && magnitude[index + width + 1] !== 0) diagonal += 1
-  }
+// Keep the pass state in the low two bits. The other bits index the table by
+// horizontal + 3 * vertical + 9 * diagonal. The counts range from 0 to 2, 2
+// and 4 respectively, so the largest index is 44.
+const horizontalStep = 4
+const verticalStep = 12
+const diagonalStep = 36
 
+const significanceContext = (
+  horizontal: number,
+  vertical: number,
+  diagonal: number,
+  band: Jpeg2000Subband,
+): number => {
   if (band === 'HH') {
     const orthogonal = horizontal + vertical
     if (diagonal === 0) return orthogonal === 0 ? 0 : orthogonal === 1 ? 1 : 2
@@ -62,6 +49,16 @@ const significanceContext = (
   }
   return 8
 }
+
+function contextTable(band: Jpeg2000Subband) {
+  const table = new Uint8Array(45)
+  for (let i = 0; i < table.length; i++)
+    table[i] = significanceContext(i % 3, Math.floor(i / 3) % 3, Math.floor(i / 9), band)
+  return table
+}
+
+const low = contextTable('LL')
+const contextsByBand = { LL: low, LH: low, HL: contextTable('HL'), HH: contextTable('HH') }
 
 const signedContribution = (sign: number): number => (sign === 0 ? 1 : -1)
 
@@ -123,16 +120,22 @@ const markSignificant = (
   )
   magnitude[index] = 1
   flags[index] = (flags[index] ?? 0) | newlySignificant
+  if (x > 0) flags[index - 1] = (flags[index - 1] ?? 0) + horizontalStep
+  if (x + 1 < width) flags[index + 1] = (flags[index + 1] ?? 0) + horizontalStep
+  // In causal mode the stripe above must not see this stripe.
+  if (y > 0 && (!verticalCausal || (y & 3) !== 0)) {
+    const above = index - width
+    flags[above] = (flags[above] ?? 0) + verticalStep
+    if (x > 0) flags[above - 1] = (flags[above - 1] ?? 0) + diagonalStep
+    if (x + 1 < width) flags[above + 1] = (flags[above + 1] ?? 0) + diagonalStep
+  }
+  if (y + 1 < height) {
+    const below = index + width
+    flags[below] = (flags[below] ?? 0) + verticalStep
+    if (x > 0) flags[below - 1] = (flags[below - 1] ?? 0) + diagonalStep
+    if (x + 1 < width) flags[below + 1] = (flags[below + 1] ?? 0) + diagonalStep
+  }
 }
-
-const hasSignificantNeighbor = (
-  magnitude: Uint32Array,
-  width: number,
-  height: number,
-  x: number,
-  y: number,
-  verticalCausal: boolean,
-): boolean => significanceContext(magnitude, width, height, x, y, 'LL', verticalCausal) !== 0
 
 const propagationPass = (
   decoder: Jpeg2000MqDecoder,
@@ -143,7 +146,7 @@ const propagationPass = (
   decoded: Uint8Array,
   width: number,
   height: number,
-  band: Jpeg2000Subband,
+  table: Uint8Array,
   verticalCausal: boolean,
 ): void => {
   for (let stripe = 0; stripe < height; stripe += 4) {
@@ -152,13 +155,10 @@ const propagationPass = (
       for (let y = stripe; y < stripeEnd; y += 1) {
         const index = y * width + x
         flags[index] = (flags[index] ?? 0) & ~processed
-        if (
-          magnitude[index] !== 0 ||
-          !hasSignificantNeighbor(magnitude, width, height, x, y, verticalCausal)
-        ) {
+        if (magnitude[index] !== 0 || (flags[index] ?? 0) < horizontalStep) {
           continue
         }
-        const context = significanceContext(magnitude, width, height, x, y, band, verticalCausal)
+        const context = table[(flags[index] ?? 0) >>> 2] ?? 0
         if (decoder.read(contexts, context) === 1) {
           markSignificant(
             decoder,
@@ -188,7 +188,6 @@ const refinementPass = (
   decoded: Uint8Array,
   width: number,
   height: number,
-  verticalCausal: boolean,
 ): void => {
   for (let stripe = 0; stripe < height; stripe += 4) {
     for (let x = 0; x < width; x += 1) {
@@ -199,7 +198,7 @@ const refinementPass = (
         let context = 16
         if (((flags[index] ?? 0) & newlySignificant) !== 0) {
           flags[index] = (flags[index] ?? 0) & ~newlySignificant
-          context = hasSignificantNeighbor(magnitude, width, height, x, y, verticalCausal) ? 14 : 15
+          context = (flags[index] ?? 0) >= horizontalStep ? 14 : 15
         }
         magnitude[index] = ((magnitude[index] ?? 0) << 1) | decoder.read(contexts, context)
         decoded[index] = (decoded[index] ?? 0) + 1
@@ -218,7 +217,7 @@ const cleanupPass = (
   decoded: Uint8Array,
   width: number,
   height: number,
-  band: Jpeg2000Subband,
+  table: Uint8Array,
   verticalCausal: boolean,
 ): void => {
   for (let stripe = 0; stripe < height; stripe += 4) {
@@ -229,10 +228,7 @@ const cleanupPass = (
         let empty = true
         for (let y = stripe; y < stripeEnd; y += 1) {
           const index = y * width + x
-          if (
-            flags[index] !== 0 ||
-            hasSignificantNeighbor(magnitude, width, height, x, y, verticalCausal)
-          ) {
+          if (flags[index] !== 0) {
             empty = false
             break
           }
@@ -270,7 +266,7 @@ const cleanupPass = (
       for (let y = firstRow; y < stripeEnd; y += 1) {
         const index = y * width + x
         if (magnitude[index] !== 0 || ((flags[index] ?? 0) & processed) !== 0) continue
-        const context = significanceContext(magnitude, width, height, x, y, band, verticalCausal)
+        const context = table[(flags[index] ?? 0) >>> 2] ?? 0
         if (decoder.read(contexts, context) === 1) {
           markSignificant(
             decoder,
@@ -340,11 +336,11 @@ export const decodeJpeg2000CodeBlock = (options: {
         decoded,
         width,
         height,
-        band,
+        contextsByBand[band],
         verticalCausal,
       )
     } else if (pass === 1) {
-      refinementPass(decoder, contexts, magnitude, flags, decoded, width, height, verticalCausal)
+      refinementPass(decoder, contexts, magnitude, flags, decoded, width, height)
     } else {
       cleanupPass(
         decoder,
@@ -355,7 +351,7 @@ export const decodeJpeg2000CodeBlock = (options: {
         decoded,
         width,
         height,
-        band,
+        contextsByBand[band],
         verticalCausal,
       )
       if (segmentationSymbols) {

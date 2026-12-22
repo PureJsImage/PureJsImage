@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "larger-pixels",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [{ "match": { "with": { "open": { "file": "before", "level": 1 } } } }],
@@ -51,7 +50,6 @@
     },
     {
       "name": "smaller-pixels",
-      "rules": "programs",
       "open": { "level": 1 },
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [{ "match": { "with": { "open": { "file": "before", "level": 0 } } } }],
@@ -89,7 +87,6 @@
     },
     {
       "name": "mask-larger-pixels",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [
@@ -130,7 +127,6 @@
     },
     {
       "name": "change-after-match",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [
@@ -176,7 +172,6 @@
     },
     {
       "name": "change-half-size",
-      "rules": "programs",
       "open": { "level": 1 },
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [

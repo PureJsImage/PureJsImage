@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "dark-part",
-      "rules": "programs",
       "open": {},
       "steps": [{ "mask": { "with": { "steps": [{ "threshold": { "below": 27458.0 } }] } } }],
       "expect": {
@@ -50,7 +49,6 @@
     },
     {
       "name": "share-of-gray",
-      "rules": "programs",
       "open": {},
       "steps": [
         {

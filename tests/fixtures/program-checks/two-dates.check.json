@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "bright-before",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [
@@ -60,7 +59,6 @@
     },
     {
       "name": "changed-dates",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [{ "compare": { "with": { "open": { "file": "before" } } } }],
@@ -76,7 +74,6 @@
     },
     {
       "name": "change",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [
@@ -121,7 +118,6 @@
     },
     {
       "name": "ratio",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [
@@ -166,7 +162,6 @@
     },
     {
       "name": "index",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/before.tif" },
       "steps": [

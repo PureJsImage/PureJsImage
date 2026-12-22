@@ -129,6 +129,37 @@ export async function checkOptical(
     const landsat = reader === landsatReader
     const ids = doc.datasets.map((d) => d.id)
     if (!landsat) {
+      const blue = await doc.openDataset('B02')
+      const overview = blue.descriptor.levels[1]
+      if (
+        !overview ||
+        blue.scientificDataset.descriptor.components[0]?.conversion?.scale !== 0.0001 ||
+        blue.scientificDataset.descriptor.components[0]?.conversion?.offset !== -0.1 ||
+        overview.storage.chunkShape?.[1] !== 90 ||
+        overview.width !== 90 ||
+        overview.height !== 72 ||
+        overview.geometry.pixelToWorld.join() !== '20,0,500000,0,-20,4200000' ||
+        overview.geometry.noData.kind !== 'scalar' ||
+        overview.geometry.noData.value !== 0
+      )
+        throw Error('Missing Sentinel-2 overview or incorrect map')
+      const view = blue.createView({
+        levelId: overview.id,
+        spatialDimensions: ['x', 'y'],
+        nonSpatial: [],
+        sourceBands: [0],
+      })
+      const samples: number[] = []
+      const region = { x: 0, y: 0, width: 4, height: 1 }
+      for await (const block of view.readPixelRegion({ region })) {
+        try {
+          for (const sample of block.data) samples.push(Number(sample))
+        } finally {
+          block.release()
+        }
+      }
+      // Rasterio with overview_level=0. The first full-size sample is missing.
+      if (samples.join() !== '525,1387,1348,1422') throw Error('Incorrect Sentinel-2 overview')
       const { layers } = await analyzeSatelliteRegion(doc, {
         region: { x: 1, y: 1, width: 7, height: 3 },
         products: ['ndvi', 'ndwi', 'true-color', 'false-color', 'cloud-mask'],
@@ -152,6 +183,9 @@ export async function checkOptical(
       const classes = scl.descriptor.bands[0]
       const wvp = water.descriptor.bands[0]
       if (
+        scl.descriptor.levels[1]?.geometry.noData.kind !== 'scalar' ||
+        cloud.descriptor.levels[1]?.geometry.noData.kind !== 'none' ||
+        water.scientificDataset.descriptor.components[0]?.conversion?.unit !== 'cm' ||
         classes?.categories?.[6]?.label !== 'SC_WATER' ||
         classes.noData !== 0 ||
         !classes.categorical ||

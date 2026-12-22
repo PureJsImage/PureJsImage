@@ -66,7 +66,6 @@
     },
     {
       "name": "half-size-blur",
-      "rules": "programs",
       "open": { "level": 1 },
       "steps": [{ "blur": { "sigma": 6 } }],
       "expect": {
@@ -103,7 +102,6 @@
     },
     {
       "name": "half-size-open-region",
-      "rules": "programs",
       "open": { "level": 1, "region": { "x": 100, "y": 60, "width": 360, "height": 240 } },
       "steps": [
         { "blur": { "sigma": 3 } },

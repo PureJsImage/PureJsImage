@@ -4,7 +4,7 @@ import type { GeoRasterReader } from '../geo/readers/index.ts'
 import { recognizeInputFormat } from '../input-format.ts'
 import { forImages, type ScientificReader } from '../scientific/reader.ts'
 import type { Discover, Formats } from './formats.ts'
-import { bestReader, image, openedArrays, openGeo, tiffArray } from './open-with.ts'
+import { bestReader, image, openedArrays, openGeo, tiffArray, tiffPicture } from './open-with.ts'
 
 /** A reader for scientific files, or a reader for maps. */
 export type FileReader = ScientificReader | GeoRasterReader
@@ -35,6 +35,8 @@ export function givenFormats(codecs: readonly ImageCodec[], given: readonly File
     if (reader && isGeo(reader)) return openGeo(reader, context, state)
     if (reader) {
       state.selected = reader.descriptor
+      const tiff = !readerId && reader.descriptor.id === 'purejsimage/tiff' && codecOf('tiff')
+      if (tiff) return tiffPicture(context, header, state, () => reader.open(context), tiff)
       const document = await reader.open(context)
       return reader.descriptor.id === 'purejsimage/tiff'
         ? tiffArray(document, state)

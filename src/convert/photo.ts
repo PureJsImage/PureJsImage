@@ -6,7 +6,7 @@ import { observeVariant } from '../execution-plan-contract.ts'
 import { createImageLibraryForPlatform, type ImageLibrary } from '../image-core.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { photoGeometry } from '../inspect/geometry.ts'
+import { fixedPhotoAxes, photoGeometry } from '../inspect/geometry.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import type { Background, CropOptions } from '../pipeline.ts'
@@ -101,7 +101,8 @@ async function planPhoto(
   const { dataset, axes, at, channel, region, frame = 0 } = recipe
   if (dataset)
     throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
-  if (axes || at || channel !== undefined)
+  if (axes) throw fixedPhotoAxes()
+  if (at || channel !== undefined)
     throw invalidInput(
       'This file is a picture, without other axes. Choose with "frame" and "region".',
     )

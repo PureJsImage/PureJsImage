@@ -24,7 +24,7 @@ import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
 import { axisKey, componentUnit } from './describe.ts'
 import { discover } from './discover.ts'
-import { checkedRegion, photoGeometry } from './geometry.ts'
+import { checkedRegion, fixedPhotoAxes, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
 import {
@@ -195,9 +195,9 @@ async function ordinary(
       ...(await nativePreview(session, library, options, bounds)),
     }
   }
+  if (options.axes) throw fixedPhotoAxes()
   if (
     options.at ||
-    options.axes ||
     options.channel !== undefined ||
     options.level !== undefined ||
     options.range ||

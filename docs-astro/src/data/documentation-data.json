@@ -215,29 +215,29 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 257170,
-      "gzipBytes": 318175,
-      "minifiedBytes": 1013439
+      "brotliBytes": 257159,
+      "gzipBytes": 318294,
+      "minifiedBytes": 1013791
     },
     "allReaders": {
-      "brotliBytes": 502419,
-      "gzipBytes": 639157,
-      "minifiedBytes": 1995378
+      "brotliBytes": 502555,
+      "gzipBytes": 639483,
+      "minifiedBytes": 1996350
     },
     "allStableCodecs": {
-      "brotliBytes": 527605,
-      "gzipBytes": 656945,
-      "minifiedBytes": 1822401
+      "brotliBytes": 527752,
+      "gzipBytes": 656997,
+      "minifiedBytes": 1822533
     },
     "commonWebCodecs": {
-      "brotliBytes": 303432,
-      "gzipBytes": 367769,
-      "minifiedBytes": 964330
+      "brotliBytes": 303541,
+      "gzipBytes": 367826,
+      "minifiedBytes": 964462
     },
     "core": {
-      "brotliBytes": 22046,
-      "gzipBytes": 24483,
-      "minifiedBytes": 68631
+      "brotliBytes": 22093,
+      "gzipBytes": 24519,
+      "minifiedBytes": 68718
     },
     "geoPlatform": {
       "brotliBytes": 39424,
@@ -245,7 +245,7 @@
       "minifiedBytes": 160756
     },
     "installedPackage": {
-      "bytes": 20669601,
+      "bytes": 20709561,
       "productionPackageCount": 1
     },
     "packageVersion": "0.28.0",
@@ -1150,7 +1150,7 @@
       "oracle": "2x2 raw NRRD plane is readable. 2x2 gzip NRRD plane is readable.",
       "packageExport": "purejsimage/scientific/readers/nrrd",
       "resourceModel": "companion-pair",
-      "supportBoundary": "NRRD0001 through NRRD0005 scalar numeric arrays with attached or one-file detached raw data, bounded gzip data, endian conversion, linear spacing or direction-vector calibration, origin, units, labels, kinds, and key/value metadata; ASCII, bzip2, and multi-file sequences are rejected."
+      "supportBoundary": "Read planes of NRRD0001 through NRRD0005 numeric arrays. A leading RGB-color, RGBA-color, 3-color or 4-color axis gives the components of each pixel. Read attached or one-file detached raw or bounded gzip data with endian conversion, spacing or direction vectors, origin, units, labels, kinds and key/value metadata. ASCII, bzip2 and multi-file sequences are rejected."
     },
     {
       "benchmarkCoverage": {

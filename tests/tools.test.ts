@@ -11,6 +11,7 @@ import { convert } from '../src/convert/index.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { gsfReader } from '../src/scientific/readers/gsf.ts'
 import { netcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
+import { tiffReader } from '../src/scientific/readers/tiff.ts'
 import { createTools } from '../src/tools.ts'
 
 const [width, height] = [40, 30]
@@ -154,5 +155,14 @@ describe('an app in one file', () => {
     expect(late.length).toBeGreaterThan(50)
     const missing = new Set(late.filter((path) => used(path) && !direct.has(path)))
     expect([...missing], 'Add these to src/tools-parts.ts').toEqual([])
+  })
+})
+
+it('opens packed gray TIFF with both the reader and the codec', async () => {
+  const file = new File([await readFile('tests/fixtures/color/gray2.tif')], 'gray2.tif')
+  const both = createTools({ readers: [tiffReader], codecs: [tiffCodec] })
+  expect(await both.openImage(file).pixels()).toEqual(await openImage(file).pixels())
+  await expect(both.openImage(file, { reader: 'purejsimage/tiff' })).rejects.toMatchObject({
+    code: 'UNSUPPORTED_FORMAT',
   })
 })

@@ -322,3 +322,25 @@ test('measures gray samples above eight bits without display conversion', async 
     [0, 4095],
   ])
 })
+
+test('reads a GSF table and an RGB NRRD without the full reader index', async ({ page }) => {
+  const { loaded, sources } = await servedBlocks(page)
+  const map = encodeGsf({ width: 4, height: 3, values: new Float32Array(12).fill(20) })
+  const result = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/blocks') = await import(path)
+      const image = api.openImage(new File([Uint8Array.from(data)], 'map.gsf'))
+      const table = await image.threshold({ above: 10 }).objects().table()
+      const header =
+        'NRRD0005\ntype: uchar\ndimension: 3\nsizes: 3 2 1\nkinds: RGB-color space space\nencoding: raw\n\n'
+      const file = new File([header, Uint8Array.of(1, 2, 3, 4, 5, 6)], 'color.nrrd')
+      const pixels = await api.openImage(file).pixels()
+      return [table.rowCount, pixels.width, pixels.height, ...pixels.data]
+    },
+    { path: '/blocks/index.js', data: Array.from(map) },
+  )
+  expect(result).toEqual([1, 2, 1, 1, 2, 3, 4, 5, 6])
+  expect(loaded.flatMap((name) => sources.get(name) ?? [])).not.toContain(
+    'src/scientific/browser-reader-index.ts',
+  )
+})

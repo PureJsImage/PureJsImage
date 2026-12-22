@@ -49,7 +49,7 @@ export interface GeoScientificDatasetOptions {
   readonly sourceFormat: GeoSourceFormat
   readonly formatEvidence?: GeoMetadataObject
   readonly diagnostics?: readonly GeoDiagnostic[]
-  readonly storage?: GeoRasterLevel['storage']
+  readonly storage?: GeoRasterLevel['storage'] | ((level: number) => GeoRasterLevel['storage'])
 }
 
 const scientificNoData = (value: GeoNoData | undefined): ScientificNoData | undefined => {
@@ -257,7 +257,11 @@ export const createGeoDatasetFromScientific = (
           ? adapted.dataset.descriptor.levels
           : Object.freeze(
               adapted.dataset.descriptor.levels.map((level) =>
-                Object.freeze({ ...level, storage }),
+                Object.freeze({
+                  ...level,
+                  storage:
+                    typeof storage === 'function' ? storage(level.sourceResolutionLevel) : storage,
+                }),
               ),
             ),
       grid: adapted.dataset.descriptor.grid,

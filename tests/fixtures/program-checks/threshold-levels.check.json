@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "spots-li",
-      "rules": "programs",
       "open": {},
       "steps": [{ "threshold": { "above": "li" } }],
       "expect": {
@@ -50,7 +49,6 @@
     },
     {
       "name": "spots-band",
-      "rules": "programs",
       "open": {},
       "steps": [{ "threshold": { "above": 1200, "below": 5000 } }, { "objects": {} }],
       "expect": {

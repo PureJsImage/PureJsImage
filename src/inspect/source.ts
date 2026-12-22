@@ -20,6 +20,12 @@ import {
 import type { InspectionSession } from './session.ts'
 import type { InspectionOptions, NamedInput } from './types.ts'
 
+// Only a local path can suggest a different file after discovery fails.
+export const mainFileHint = Symbol('mainFileHint')
+export interface LocalCompanions extends ScientificCompanionResolver {
+  [mainFileHint]?(missingData: boolean): Promise<string | undefined>
+}
+
 const inputLimits = resolveLimits({ maxInputBytes: Number.MAX_SAFE_INTEGER })
 export const discoveryBytes = 2048
 
@@ -34,7 +40,9 @@ function urlName(url: URL) {
   }
 }
 
-class ChangedSource extends ImageError {}
+class ChangedSource extends ImageError {
+  override name = 'ChangedSource'
+}
 
 // Fetch errors and their causes can include the request URL. Only forward known diagnostics.
 function httpError(error: unknown, size?: number) {

@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "changed-parts",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/page-before.png" },
       "steps": [{ "compare": { "with": { "open": { "file": "before" } } } }],
@@ -31,7 +30,6 @@
     },
     {
       "name": "similarity",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/page-before.png" },
       "steps": [{ "compare": { "with": { "open": { "file": "before" } } } }],
@@ -40,7 +38,6 @@
     },
     {
       "name": "equal-part",
-      "rules": "programs",
       "open": {},
       "inputs": { "before": "tests/fixtures/program-checks/page-before.png" },
       "steps": [
