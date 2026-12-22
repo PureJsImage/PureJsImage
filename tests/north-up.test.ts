@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { open } from '../src/blocks/index.ts'
+import { openImage } from '../src/blocks/index.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { extract, inspect, type PreviewResult, preview, readPoint } from '../src/inspect/index.ts'
@@ -85,11 +85,11 @@ describe('maps are drawn north up', () => {
   })
 
   it('writes and shows blocks north up, and computes in file order', async () => {
-    const south = await open(grid([50, 51, 52]))
+    const south = await openImage(grid([50, 51, 52]))
     expect(await firstColumn((await south.file()).bytes)).toEqual([255, 100, 0])
     expect([...(await south.pixels()).data]).toEqual([0, 1, 100, 101, 255, 254])
     const look = await south.look()
-    expect(look.panels[0]?.caption).toBe('0 open: 2 x 3, row 0 at the bottom')
+    expect(look.panels[0]?.caption).toBe('0 open: 2 x 3, north at the top')
     const sheet = await (await images.open(look.bytes)).toRaw()
     const { x = 0, y = 0, height = 1 } = look.panels[0]?.area ?? {}
     const red = (row: number) => sheet.data[(row * sheet.width + x) * 3] ?? 0

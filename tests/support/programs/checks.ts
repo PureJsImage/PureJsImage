@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { normalizeOperationJsonObject } from '../../../src/operations/descriptor.ts'
-import type { Answer, Engine, Json, Pixels, Rows } from './engine.ts'
+import type { Answer, Engine, EngineOptions, Json, Pixels, Rows, TestInput } from './engine.ts'
 
 /**
  * Answers from other software for programs on one file. The scripts in `scripts/program-checks`
@@ -19,11 +19,11 @@ export interface CheckFile {
 
 export interface Check {
   readonly name: string
-  /** Set when the answer follows the rules in docs/architecture/image-programs.md. */
-  readonly rules?: 'programs'
   /** A row in image-programs-evidence.md. The check must fail until the defect is fixed. */
   readonly defect?: number
   readonly open: Json
+  /** Other files that the steps name, as paths from the root of the repository. */
+  readonly inputs?: Readonly<Record<string, string>>
   readonly steps: readonly Json[]
   readonly expect: PixelsExpected | TableExpected
   readonly tolerance: {
@@ -124,14 +124,22 @@ export function parseCheckFile(source: string): CheckFile {
           }),
     },
     checks: list(checks, 'checks').map((item): Check => {
-      const { name, rules, defect, open, steps, expect, tolerance } = object(item, 'checks')
+      const { name, defect, open, inputs, steps, expect, tolerance } = object(item, 'checks')
       const near = object(tolerance, 'tolerance')
-      if (rules !== undefined && rules !== 'programs') wrong('rules')
       return {
         name: text(name, 'name'),
-        ...(rules === undefined ? {} : { rules: 'programs' }),
         ...(defect === undefined ? {} : { defect: number(defect, 'defect') }),
         open: object(open, 'open'),
+        ...(inputs === undefined
+          ? {}
+          : {
+              inputs: Object.fromEntries(
+                Object.entries(object(inputs, 'inputs')).map(([key, path]) => [
+                  key,
+                  text(path, 'inputs'),
+                ]),
+              ),
+            }),
         steps: list(steps, 'steps').map((step) => object(step, 'steps')),
         expect: expected(object(expect, 'expect')),
         tolerance: {
@@ -254,15 +262,21 @@ const short = (value: number) => (value ? Number(value.toPrecision(3)).toString(
 export async function runCheck(
   engine: Engine,
   { input }: CheckFile,
-  { open, steps, expect, tolerance }: Check,
+  { open, inputs = {}, steps, expect, tolerance }: Check,
   root: string,
+  options: EngineOptions = {},
 ): Promise<CheckResult> {
-  const data = new Uint8Array(readFileSync(`${root}/${input.path}`))
+  const read = (path: string): TestInput & { readonly data: Uint8Array } => ({
+    name: path.slice(path.lastIndexOf('/') + 1),
+    data: new Uint8Array(readFileSync(`${root}/${path}`)),
+  })
+  const { name, data } = read(input.path)
   if (createHash('sha256').update(data).digest('hex') !== input.sha256)
     throw Error(`${input.path} has changed. Run scripts/program-checks/make.py again.`)
   const want = 'rowCount' in expect ? 'table' : 'pixels'
-  const name = input.path.slice(input.path.lastIndexOf('/') + 1)
-  const { answers } = await engine.run({ name, data }, [{ open, steps, want }])
+  const others = new Map(Object.entries(inputs).map(([key, path]) => [key, read(path)]))
+  const main = { name, data, ...(others.size ? { inputs: others } : {}) }
+  const { answers } = await engine.run(main, [{ open, steps, want }], options)
   const found = compareAnswer(answers[0], expect, tolerance)
   return {
     problems: found.problems,

@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "path": "tests/fixtures/program-checks/levels.tif",
+    "bytes": 133168,
+    "sha256": "e6b25fa7b2acfb06b86e79d71a4438edb04514edceb50d2829109e7061960c63"
+  },
+  "answeredBy": {
+    "reader": "rasterio 1.5.2 with GDAL 3.12.2",
+    "steps": "NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
+    "script": "scripts/program-checks/shapes.py"
+  },
+  "checks": [
+    {
+      "name": "spots-all",
+      "rules": "programs",
+      "open": {},
+      "steps": [{ "threshold": { "below": 1500 } }, { "fillHoles": {} }, { "objects": {} }],
+      "expect": {
+        "rowCount": 1,
+        "totalArea": 294297.0,
+        "columns": ["x", "y", "width", "height", "area", "centroidX", "centroidY"],
+        "rows": [[0, 0, 640, 480, 294297.0, 321.15648307661985, 241.02335905564786]]
+      },
+      "tolerance": { "value": 1e-6, "mean": 1e-6, "share": 0 }
+    },
+    {
+      "name": "spots-small",
+      "rules": "programs",
+      "open": {},
+      "steps": [{ "threshold": { "below": 1500 } }, { "fillHoles": { "maxArea": 60 } }],
+      "expect": {
+        "width": 640,
+        "height": 480,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [1.0] },
+          { "at": [639, 0], "values": [1.0] },
+          { "at": [320, 240], "values": [1.0] },
+          { "at": [213, 479], "values": [0.0] },
+          { "at": [639, 479], "values": [1.0] }
+        ],
+        "parts": [
+          [19200, 13019.0],
+          [19200, 13572.0],
+          [19200, 18114.0],
+          [19200, 17606.0],
+          [19200, 14527.0],
+          [19200, 15380.0],
+          [19200, 16335.0],
+          [19200, 14364.0],
+          [19200, 16516.0],
+          [19200, 13909.0],
+          [19200, 17052.0],
+          [19200, 14400.0],
+          [19200, 12933.0],
+          [19200, 13268.0],
+          [19200, 16192.0],
+          [19200, 17558.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    },
+    {
+      "name": "spots-small-level-1",
+      "rules": "programs",
+      "open": { "level": 1 },
+      "steps": [{ "threshold": { "below": 1500 } }, { "fillHoles": { "maxArea": 60 } }],
+      "expect": {
+        "width": 320,
+        "height": 240,
+        "components": 1,
+        "points": [
+          { "at": [0, 0], "values": [1.0] },
+          { "at": [319, 0], "values": [1.0] },
+          { "at": [160, 120], "values": [1.0] },
+          { "at": [106, 239], "values": [0.0] },
+          { "at": [319, 239], "values": [1.0] }
+        ],
+        "parts": [
+          [4800, 3243.0],
+          [4800, 3377.0],
+          [4800, 4521.0],
+          [4800, 4401.0],
+          [4800, 3625.0],
+          [4800, 3838.0],
+          [4800, 4079.0],
+          [4800, 3578.0],
+          [4800, 4119.0],
+          [4800, 3461.0],
+          [4800, 4259.0],
+          [4800, 3595.0],
+          [4800, 3226.0],
+          [4800, 3303.0],
+          [4800, 4038.0],
+          [4800, 4391.0]
+        ]
+      },
+      "tolerance": { "value": 0, "mean": 0, "share": 0 }
+    }
+  ]
+}

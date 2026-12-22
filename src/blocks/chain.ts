@@ -1,283 +1,410 @@
-import type { AbortOptions } from '../abort.ts'
+import { measurementBuild } from '../analysis/measurements/build-id.generated.ts'
 import { invalidInput } from '../errors.ts'
-import type { SelectionOptions } from '../inspect/selection.ts'
-import type { InspectionOptions } from '../inspect/types.ts'
-import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
-import type { CropOptions } from '../pipeline.ts'
-import {
-  type Block,
-  type BlockArguments,
-  type BlockOptions,
-  type BlockParameters,
-  type CheckedStep,
-  checkKeys,
-  checkSteps,
-  type Step,
-} from './definitions.ts'
-import type { FileOptions, FileResult, Input, PixelsResult } from './engine.ts'
-import type { LookOptions, LookResult } from './look.ts'
-import type { Table } from './table.ts'
+import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
+import type {
+  FileFacts,
+  FileResult,
+  OutputOptions,
+  Outputs,
+  Program,
+  ResultFacts,
+  ResultOptions,
+  SinkOptions,
+} from '../programs/types.ts'
+import { blocks, builtIn, type CustomBlocks, checkProgram, type ProgramStep } from './check.ts'
+import { OpenChoiceError } from './choice.ts'
+import { customDefinition } from './custom/block.ts'
+import { type Block, type BlockArguments, type BlockParameters, checkKeys } from './definitions.ts'
+import type { Host } from './host.ts'
+import { otherMethods } from './names.ts'
+import { type ChainValue, nestedProgram } from './nested.ts'
+import type { BlockMethods } from './options.ts'
+import { checkFileOptions, checkOutputs, isTableOutput, stepsFor } from './outputs.ts'
+import type { ProgramPlan } from './plan.ts'
+import { checkLook, type LookOptions, type LookPanel, stepsUpTo } from './results/look-options.ts'
+import type { PixelsResult as Pixels } from './results/pixels.ts'
+import type { Answer, Want } from './session.ts'
+import { Table } from './table.ts'
 
-/** What to read from the file. The fields and errors are those of `purejsimage/inspect`. */
-export type OpenOptions = SelectionOptions
+/** Exact samples, with the facts that give them a meaning. */
+export interface PixelsResult extends Pixels, ResultFacts {}
 
-const savedKeys = [
-  'reader',
-  'dataset',
-  'axes',
-  'at',
-  'channel',
-  'frame',
-  'level',
-  'region',
-] as const
-/** The part of `open` that a saved program keeps. */
-export type OpenSelection = Pick<SelectionOptions, (typeof savedKeys)[number]>
-
-/** A chain as JSON. */
-export interface Program {
-  readonly version: 1
-  readonly open?: OpenSelection
-  readonly steps: readonly Step[]
+export interface LookResult extends FileResult {
+  readonly mimeType: 'image/png'
+  readonly panels: readonly LookPanel[]
 }
-
-export interface RunOptions extends Pick<InspectionOptions, 'name' | 'companions' | 'limits'> {
-  /** The custom blocks that the program names. */
-  readonly blocks?: readonly Block[]
-  /** Cancels opening the input and every later result. */
-  readonly signal?: AbortSignal
-}
-
-const defined = (value: object) =>
-  Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined))
 
 /**
- * An immutable list of steps on one input. Adding a step returns a new chain and reads nothing, so
- * one chain can continue in several ways. The file is opened again for each result and closed
- * before the result is returned.
+ * A list of steps on one image. A step returns a new chain and reads nothing, so one chain can
+ * continue in several ways. Results that are asked for in the same turn share their reads.
  */
-export class Chain {
-  readonly #input: Input
-  readonly #blocks: ReadonlyMap<string, Block>
-  readonly #steps: readonly OperationJsonObject[]
-  readonly #checked: readonly CheckedStep[]
-
-  /** @internal Use `open` or `run`. */
-  constructor(
-    input: Input,
-    blocks: ReadonlyMap<string, Block>,
-    steps: readonly OperationJsonObject[],
-  ) {
-    this.#input = input
-    this.#blocks = blocks
-    this.#steps = Object.freeze([...steps])
-    this.#checked = checkSteps(steps, blocks)
-  }
-
-  #add(name: string, parameters: object, blocks = this.#blocks) {
-    const step = normalizeOperationJsonObject({ [name]: defined(parameters) })
-    return new Chain(this.#input, blocks, [...this.#steps, step])
-  }
-
-  /**
-   * Keep a rectangle. Positions count from the source image at full resolution, also after an
-   * earlier region. A table row can be passed as it is.
-   */
-  region({ x, y, width, height }: Readonly<CropOptions>): Chain {
-    return this.#add('region', { x, y, width, height })
-  }
-
-  /** Turn colors into one gray component, with the weights of `grayscale()`. */
-  gray(): Chain {
-    return this.#add('gray', {})
-  }
-
-  /** Smooth one component with a Gaussian. */
-  blur(options: BlockOptions<'blur'>): Chain {
-    return this.#add('blur', options)
-  }
-
-  /** Mark the pixels strictly above or strictly below a value. */
-  threshold(options: BlockOptions<'threshold'>): Chain {
-    return this.#add('threshold', options)
-  }
-
-  /** Find and measure groups of touching nonzero pixels. */
-  objects(options: BlockOptions<'objects'> = {}): Chain {
-    return this.#add('objects', options)
-  }
-
-  /** Measure one component. */
-  statistics(options: BlockOptions<'statistics'> = {}): Chain {
-    return this.#add('statistics', options)
-  }
-
-  /** Draw the edges of the objects on the source picture or on a named image. */
-  outline(options: BlockOptions<'outline'> = {}): Chain {
-    return this.#add('outline', options)
-  }
-
+export interface Chain extends BlockMethods<Chain> {
+  /** Name the latest step, so that a later step or an output can refer to it. */
+  as(name: string): Chain
   /** Add a block made with `defineBlock`. */
   use<F extends BlockParameters>(
     block: Block<F>,
-    ...[parameters]: Partial<BlockArguments<F>> extends BlockArguments<F>
+    ...parameters: Partial<BlockArguments<F>> extends BlockArguments<F>
       ? [parameters?: BlockArguments<F>]
       : [parameters: BlockArguments<F>]
-  ): Chain {
-    const { name } = block
-    const known = this.#blocks.get(name)
-    if (known && known !== block)
-      throw invalidInput(`This chain already uses another block named "${name}".`)
-    return this.#add(name, parameters ?? {}, new Map(this.#blocks).set(name, block))
+  ): Chain
+  /** The numbers of the last step that measures, such as `objects`. */
+  table(options?: ResultOptions): Promise<Table>
+  /** Encode the image of the last step. PNG unless `format` or `accept` says otherwise. */
+  file(options?: OutputOptions & ResultOptions): Promise<FileResult>
+  file(options: OutputOptions & SinkOptions): Promise<FileFacts>
+  /** The exact samples of the last step in one typed array. */
+  pixels(options?: ResultOptions): Promise<PixelsResult>
+  /** One PNG with a small picture of every step, or one step at full size. */
+  look(options?: LookOptions & ResultOptions): Promise<LookResult>
+  /** The outputs of the program, or the ones given here, all from one read. */
+  results(outputs?: Outputs, options?: ResultOptions): Promise<Readonly<Record<string, FileResult>>>
+  /** What will be read, how often and with how much memory. Reads the headers only. */
+  explain(outputs?: Outputs): Promise<ProgramPlan>
+  /** The chain as a program for `run`. The result is a separate copy. */
+  toJSON(): Program
+  /** Stop everything that belongs to this opening. Other chains of it stop too. */
+  close(): Promise<void>
+}
+
+/** Usable at once. Awaiting it opens the file and reports a bad file or selection early. */
+export interface Opening extends Chain, Promise<Chain> {}
+
+/** Everything that a chain knows. */
+export interface ChainState extends ChainValue {
+  readonly host: Host
+  readonly blocks: ReadonlyMap<string, Block>
+  readonly outputs?: Outputs
+}
+
+export const customBlocks = (blocks: ReadonlyMap<string, Block>): CustomBlocks =>
+  new Map(Array.from(blocks, ([name, block]) => [name, customDefinition(block)]))
+
+export const defined = (value: object) =>
+  Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined))
+
+const isProgram = (value: object): value is Program => 'version' in value && value.version === 1
+
+/** A program as it is saved. */
+export function programOf(
+  open: OperationJsonObject,
+  steps: readonly OperationJsonObject[],
+  outputs?: Outputs,
+): Program {
+  const program = structuredClone({
+    version: 1,
+    library: measurementBuild.packageVersion,
+    ...(Object.keys(open).length ? { open } : {}),
+    steps,
+    ...(outputs ? { outputs } : {}),
+  })
+  if (!isProgram(program)) throw invalidInput('This program cannot be saved')
+  return program
+}
+
+/** One request, before it is asked. */
+interface Asked {
+  readonly steps: readonly ProgramStep[]
+  readonly want: Want
+}
+
+class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
+  readonly #state: ChainState
+  readonly #checked: readonly ProgramStep[]
+
+  constructor(state: ChainState) {
+    this.#state = state
+    this.#checked = checkProgram(state.steps, customBlocks(state.blocks))
+    if (state.outputs) checkOutputs(state.outputs, this.#checked)
   }
 
-  /** Name the latest step, so that a later step can refer to its image. */
+  static stateOf(value: unknown): ChainState | undefined {
+    return typeof value === 'object' && value !== null && #state in value ? value.#state : undefined
+  }
+
+  #next(change: Partial<ChainState>): Chain {
+    // Outputs belong to a finished program. A chain that goes on has other ones.
+    const { outputs: _outputs, ...state } = this.#state
+    return createChain({ ...state, ...change })
+  }
+
+  /** Write chains among the parameters as programs of their own. */
+  add(block: string, parameters: object): Chain {
+    if (typeof parameters !== 'object' || parameters === null)
+      throw invalidInput(`Pass the parameters of ${block} as an object.`)
+    let state: ChainState = this.#state
+    const program = (id: string, value: unknown): unknown => {
+      const inner = Steps.stateOf(value)
+      if (!inner) return value
+      const { value: nested, inputs } = nestedProgram(state, id, inner)
+      state = { ...state, inputs, blocks: joined(state.blocks, inner.blocks) }
+      return nested
+    }
+    const fields = customBlocks(state.blocks).get(block)?.parameters ?? fieldsOf(block)
+    const values = Object.entries(defined(parameters)).map(([key, value]) => {
+      const type = fields?.[key]?.type
+      if (type === 'image') return [key, program(key, value)]
+      if (type !== 'images' || typeof value !== 'object' || value === null) return [key, value]
+      return [
+        key,
+        Object.fromEntries(Object.entries(value).map(([id, item]) => [id, program(id, item)])),
+      ]
+    })
+    const step = normalizeOperationJsonObject({ [block]: Object.fromEntries(values) })
+    const { inputs, blocks, steps } = state
+    return this.#next({ ...(inputs ? { inputs } : {}), blocks, steps: [...steps, step] })
+  }
+
+  use<F extends BlockParameters>(block: Block<F>, parameters: object = {}): Chain {
+    const blocks = joined(this.#state.blocks, new Map([[block.name, block]]))
+    return new Steps({ ...this.#state, blocks }).add(block.name, parameters)
+  }
+
   as(name: string): Chain {
-    const last = this.#steps.at(-1)
+    const last = this.#state.steps.at(-1)
     if (!last) throw invalidInput('Add a step before naming it. The first image is "source".')
     const step = normalizeOperationJsonObject({ ...last, name })
-    return new Chain(this.#input, this.#blocks, [...this.#steps.slice(0, -1), step])
+    return this.#next({ steps: [...this.#state.steps.slice(0, -1), step] })
   }
 
-  #end(result: string, wanted: 'image' | 'table') {
-    const last = this.#checked.at(-1)?.block ?? 'open'
-    const ends = last === 'objects' || last === 'statistics' ? 'table' : 'image'
-    if (ends !== wanted)
-      throw invalidInput(
-        wanted === 'table'
-          ? `${result} needs a table, but ${last} gives an image. Add objects or statistics.`
-          : `${result} needs an image, but ${last} gives a table. Add outline after objects, or use a chain that ends before ${last}.`,
-      )
+  async #ask({ steps, want }: Asked, signal: AbortSignal | undefined): Promise<Answer> {
+    const { host, inputs } = this.#state
+    return this.#suggest(
+      host.ask({
+        steps,
+        want,
+        ...(inputs ? { inputs } : {}),
+        ...(signal ? { signal } : {}),
+      }),
+    )
   }
 
-  /** Measure the objects or statistics of the last step. */
-  async table(options: AbortOptions = {}): Promise<Table> {
-    checkKeys(options, ['signal'], 'option')
-    this.#end('table()', 'table')
-    const { readTable } = await import('./engine.ts')
-    return readTable(this.#input, this.#checked, options.signal)
-  }
-
-  /**
-   * Encode the image of the last step. Colors keep their channels, and any other image shows its
-   * first component in gray. Use `pixels()` for exact values.
-   */
-  async file(options: FileOptions & AbortOptions = {}): Promise<FileResult> {
-    checkKeys(options, ['format', 'quality', 'maxBytes', 'signal'], 'option')
-    this.#end('file()', 'image')
-    const { format = 'png', quality, maxBytes } = options
-    if (!['png', 'jpeg', 'webp'].includes(format))
-      throw invalidInput(`Unknown format "${format}". Choose png, jpeg or webp.`)
-    if (quality !== undefined) {
-      if (format === 'png') throw invalidInput('PNG has no quality. Use jpeg or webp.')
-      if (!Number.isInteger(quality) || quality < 1 || quality > 100)
-        throw invalidInput('Set quality to a whole number from 1 to 100.')
+  /** A choice that the file leaves open is suggested as this program with that choice. */
+  async #suggest<T>(work: Promise<T>): Promise<T> {
+    try {
+      return await work
+    } catch (error) {
+      throw error instanceof OpenChoiceError ? error.within(this.toJSON()) : error
     }
-    if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 1))
-      throw invalidInput('Set maxBytes to a positive whole number.')
-    const { readFile } = await import('./engine.ts')
-    return readFile(this.#input, this.#checked, options, options.signal)
   }
 
-  /** Read the exact samples of the last step into one typed array. */
-  async pixels(options: AbortOptions = {}): Promise<PixelsResult> {
+  #facts({ steps, exact, report, changes }: Answer, outputs?: Outputs): ResultFacts {
+    return { program: programOf(this.#state.open, steps, outputs), exact, report, changes }
+  }
+
+  async table(options: ResultOptions = {}): Promise<Table> {
     checkKeys(options, ['signal'], 'option')
-    this.#end('pixels()', 'image')
-    const { readPixels } = await import('./engine.ts')
-    return readPixels(this.#input, this.#checked, options.signal)
+    const answer = await this.#ask(this.#table(this.#checked), options.signal)
+    const { value } = answer
+    if (!(value instanceof Table)) throw invalidInput('This program gave no table')
+    return new Table(value.rowCount, value.columns, value.axes, this.#facts(answer))
   }
 
-  /** Draw a small labelled picture of every step in one PNG. */
-  async look(options: LookOptions & AbortOptions = {}): Promise<LookResult> {
-    checkKeys(options, ['panelSize', 'signal'], 'option')
-    const { panelSize = 320 } = options
-    if (!Number.isSafeInteger(panelSize) || panelSize < 64 || panelSize > 1024)
-      throw invalidInput('Set panelSize to a whole number from 64 to 1024.')
-    const { look } = await import('./look.ts')
-    return look(this.#input, this.#checked, panelSize, options.signal)
+  #table(steps: readonly ProgramStep[]): Asked {
+    if (!steps.some(({ definition }) => definition.table))
+      throw invalidInput('table() needs a step that measures. Add objects or statistics.')
+    return { steps, want: { kind: 'table' } }
   }
 
-  /**
-   * The chain as a program for `run`. Names, companions, limits and signals are not saved. The
-   * result is a separate copy. You can edit it and run it, and this chain stays the same.
-   */
-  toJSON(): { version: 1; open: OperationJsonObject; steps: readonly OperationJsonObject[] } {
-    const { select } = this.#input
-    const open = Object.fromEntries(savedKeys.map((key) => [key, select[key]]))
-    return structuredClone({
-      version: 1,
-      open: normalizeOperationJsonObject(defined(open)),
-      steps: this.#steps,
+  async pixels(options: ResultOptions = {}): Promise<PixelsResult> {
+    checkKeys(options, ['signal'], 'option')
+    const answer = await this.#ask(
+      { steps: this.#checked, want: { kind: 'pixels' } },
+      options.signal,
+    )
+    const { value } = answer
+    if (!('sampleType' in value)) throw invalidInput('This program gave no pixels')
+    return { ...value, ...this.#facts(answer) }
+  }
+
+  file(options?: OutputOptions & ResultOptions): Promise<FileResult>
+  file(options: OutputOptions & SinkOptions): Promise<FileFacts>
+  async file(
+    options: OutputOptions & Partial<SinkOptions> = {},
+  ): Promise<FileFacts & Partial<FileResult>> {
+    checkFileOptions(options, ['signal', 'sink'])
+    const { signal, ...want } = options
+    return this.#write({ steps: this.#checked, want: { kind: 'file', ...want } }, 'picture', signal)
+  }
+
+  async #write(asked: Asked, name: string, signal: AbortSignal | undefined) {
+    const answer = await this.#ask(asked, signal)
+    const { value } = answer
+    if (!('output' in value)) throw invalidInput('This program gave no file')
+    const { bytes, mimeType, size, width, height, output } = value
+    const facts = this.#facts(answer, { [name]: output })
+    return { ...(bytes ? { bytes } : {}), mimeType, size, width, height, ...facts }
+  }
+
+  async look(options: LookOptions & ResultOptions = {}): Promise<LookResult> {
+    checkKeys(options, ['panelSize', 'step', 'region', 'signal'], 'option')
+    const { signal, step, ...want } = options
+    checkLook(options)
+    const steps = stepsUpTo(this.#checked, step)
+    const single = step !== undefined || want.region !== undefined
+    const answer = await this.#ask({ steps, want: { kind: 'look', ...want, single } }, signal)
+    const { value } = answer
+    if (!('panels' in value)) throw invalidInput('This program gave no picture')
+    return { ...value, size: value.bytes.length, ...this.#facts(answer) }
+  }
+
+  #outputs(outputs: unknown = this.#state.outputs): Outputs {
+    if (outputs === undefined)
+      throw invalidInput(
+        'This chain has no outputs. Name them, such as results({ table: { format: "csv" }, picture: { format: "webp" } }).',
+      )
+    return checkOutputs(outputs, this.#checked)
+  }
+
+  async results(
+    outputs?: Outputs,
+    options: ResultOptions = {},
+  ): Promise<Readonly<Record<string, FileResult>>> {
+    checkKeys(options, ['signal'], 'option')
+    const { signal } = options
+    const wanted = Object.entries(this.#outputs(outputs))
+    const files = await Promise.all(
+      wanted.map(async ([name, output]): Promise<[string, FileResult]> => {
+        const steps = stepsFor(this.#checked, output, name)
+        if (!isTableOutput(output)) {
+          const { from: _from, ...rest } = output
+          const file = await this.#write({ steps, want: { kind: 'file', ...rest } }, name, signal)
+          const { bytes } = file
+          if (!bytes) throw invalidInput('This program gave no file')
+          return [name, { ...file, bytes }]
+        }
+        const { format } = output
+        const answer = await this.#ask(this.#table(steps), signal)
+        const { value } = answer
+        if (!(value instanceof Table)) throw invalidInput('This program gave no table')
+        const { tableFile } = await import('./results/table-file.ts')
+        return [
+          name,
+          { ...tableFile(value, format), ...this.#facts(answer, { [name]: { format } }) },
+        ]
+      }),
+    )
+    return Object.fromEntries(files)
+  }
+
+  async explain(outputs?: Outputs): Promise<ProgramPlan> {
+    const { host, inputs } = this.#state
+    const wanted = Object.entries(
+      outputs === undefined && !this.#state.outputs
+        ? { result: this.#checked.some((step) => step.definition.table) ? { format: 'csv' } : {} }
+        : this.#outputs(outputs),
+    )
+    const { planOf } = await import('./plan.ts')
+    const requests = wanted.map(([name, output]) => {
+      const steps = stepsFor(this.#checked, output, name)
+      const files = inputs ? { inputs } : {}
+      if (isTableOutput(output)) return { ...this.#table(steps), ...files }
+      const { from: _from, ...rest } = output
+      return { steps, want: { kind: 'file', ...rest } as const, ...files }
     })
+    return planOf(
+      wanted.map(([name]) => name),
+      await this.#suggest(host.plan(requests)),
+    )
+  }
+
+  toJSON(): Program {
+    const { open, steps, outputs } = this.#state
+    return programOf(open, steps, outputs)
+  }
+
+  async close(): Promise<void> {
+    await this.#state.host.close()
+  }
+
+  /** Open the file, and return the chain without `then`, so that awaiting it ends here. */
+  protected async ready(): Promise<Chain> {
+    await this.#suggest(this.#state.host.open())
+    return createChain(this.#state)
   }
 }
 
-/** Build `open` and `run` for one platform. Tests also choose the tile size. */
-export function createEntry<Source>(
-  resolve: (input: Source | URL, options: SelectionOptions) => ReturnType<Input['resolve']>,
-  platform: Input['platform'],
-  tileSize?: number,
-) {
-  async function start(
-    input: Source | URL,
-    options: SelectionOptions,
-    blocks: ReadonlyMap<string, Block>,
-    steps: readonly OperationJsonObject[],
-  ) {
-    // Later results open the input again, so changes to the caller's objects must not reach them.
-    // The image data itself is shared, not copied.
-    const source = input instanceof URL ? new URL(input.href) : input
-    const { axes, at, region, companions, limits } = options
-    const select: SelectionOptions = {
-      ...options,
-      ...(axes && { axes: [...axes] }),
-      ...(at && { at: { ...at } }),
-      ...(region && { region: { ...region } }),
-      ...(companions && {
-        companions:
-          'resolve' in companions
-            ? companions
-            : companions.map((file) =>
-                'input' in file ? { name: file.name, input: file.input } : file,
-              ),
+/** What a chain opens and does, or nothing for any other value. */
+export const chainState = (value: unknown): ChainState | undefined => Steps.stateOf(value)
+export const isChain = (value: unknown): value is Chain => chainState(value) !== undefined
+
+const fieldsOf = (block: string) => blocks.get(block)?.parameters
+
+function joined(a: ReadonlyMap<string, Block>, b: ReadonlyMap<string, Block>) {
+  const blocks = new Map(a)
+  for (const [name, block] of b) {
+    const known = blocks.get(name)
+    if (known && known !== block)
+      throw invalidInput(`This chain already uses another block named "${name}".`)
+    blocks.set(name, block)
+  }
+  return blocks
+}
+
+const sides: readonly string[] = ['x', 'y', 'width', 'height']
+const rectangle = (value: object) =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => sides.includes(key)))
+
+// One method for each block, from the same list that checks a program.
+const method = (run: (this: Steps, ...values: never[]) => unknown, enumerable = false) => ({
+  value: run,
+  enumerable,
+  configurable: true,
+  writable: true,
+})
+for (const block of Object.keys(builtIn))
+  Object.defineProperty(
+    Steps.prototype,
+    block,
+    method(function (this: Steps, parameters: object = {}) {
+      // A row of a table has more columns than a region needs.
+      return this.add(block, block === 'region' ? rectangle(parameters) : parameters)
+    }),
+  )
+for (const [name, call] of otherMethods())
+  if (!(name in Steps.prototype))
+    Object.defineProperty(
+      Steps.prototype,
+      name,
+      method(() => {
+        throw invalidInput(`There is no method ${name}(). Use ${call}.`)
       }),
-      ...(limits && { limits: { ...limits } }),
-    }
-    const opener: Input = {
-      select,
-      platform,
-      resolve: (options) => resolve(source, options),
-      ...(tileSize === undefined ? {} : { tileSize }),
-    }
-    // Build the chain first, so a wrong program fails before the input is opened.
-    const chain = new Chain(opener, blocks, steps)
-    const { checkInput } = await import('./engine.ts')
-    await checkInput(opener)
-    return chain
-  }
+    )
 
-  return {
-    async open(source: Source | URL, options: OpenOptions = {}): Promise<Chain> {
-      checkKeys(options, [...savedKeys, 'name', 'companions', 'limits', 'signal'], 'open field')
-      return start(source, options, new Map(), [])
-    },
+export const createChain = (state: ChainState): Chain => ready(new Steps(state))
+function ready(steps: object): Chain {
+  if (!isChain(steps)) throw invalidInput('This is no chain')
+  return steps
+}
 
-    async run(source: Source | URL, program: Program, options: RunOptions = {}): Promise<Chain> {
-      checkKeys(options, ['blocks', 'name', 'companions', 'limits', 'signal'], 'run option')
-      if (typeof program !== 'object' || program === null)
-        throw invalidInput('Pass a program object. Parse JSON text first.')
-      checkKeys(program, ['version', 'open', 'steps'], 'program field')
-      const { version, open = {}, steps } = program
-      if (version !== 1)
-        throw invalidInput(`Program version ${String(version)} is not supported. Use version 1.`)
-      if (typeof open !== 'object' || open === null) throw invalidInput('Set "open" to an object.')
-      checkKeys(open, savedKeys, 'open field')
-      const { blocks: supplied = [], ...rest } = options
-      const blocks = new Map(supplied.map((block) => [block.name, block]))
-      if (blocks.size !== supplied.length) throw invalidInput('Supply each custom block once.')
-      checkSteps(steps, blocks)
-      const saved = steps.map((step) => normalizeOperationJsonObject(step))
-      return start(source, { ...open, ...rest }, blocks, saved)
-    },
+class Opened extends Steps implements Promise<Chain> {
+  readonly [Symbol.toStringTag] = 'Opening'
+  #opened: Promise<Chain> | undefined
+
+  #open() {
+    this.#opened ??= this.ready()
+    return this.#opened
   }
+  // biome-ignore lint/suspicious/noThenProperty: an opening can be awaited.
+  then<A = Chain, B = never>(
+    done?: ((chain: Chain) => A | PromiseLike<A>) | null,
+    failed?: ((reason: unknown) => B | PromiseLike<B>) | null,
+  ): Promise<A | B> {
+    return this.#open().then(done, failed)
+  }
+  catch<B = never>(failed?: ((reason: unknown) => B | PromiseLike<B>) | null): Promise<Chain | B> {
+    return this.#open().catch(failed)
+  }
+  finally(done?: (() => void) | null): Promise<Chain> {
+    return this.#open().finally(done)
+  }
+}
+
+const isOpening = (value: object): value is Opening => isChain(value) && 'then' in value
+
+/** A chain that can also be awaited. Nothing is read until then, or until a result is asked for. */
+export function createOpening(state: ChainState): Opening {
+  const opening: object = new Opened(state)
+  if (!isOpening(opening)) throw invalidInput('This is no opening')
+  return opening
 }

@@ -8,14 +8,16 @@ import type {
   SampleType,
   Tile,
 } from '../engine/types.ts'
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
+import type { ResizeOptions } from '../pipeline.ts'
 import type {
   ScientificAxisCoordinates,
   ScientificAxisDescriptor,
   ScientificComponentKind,
 } from '../scientific/dataset.ts'
-import { stepFailure } from './definitions.ts'
+import { type Inside, stepFailure } from './definitions.ts'
+import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
 import type { Table } from './table.ts'
 
@@ -44,11 +46,20 @@ export interface Layout {
   readonly axes: readonly [ScientificAxisDescriptor, ScientificAxisDescriptor]
 }
 
+export interface MapPlace {
+  readonly epsg?: number
+  readonly wkt?: string
+  /** False when the grid is turned or bent, so that `Place` cannot state it. */
+  readonly straight: boolean
+}
+
 /** An automatic choice. A saved program gets the number in its place. */
 export interface Automatic {
   readonly step: number
   readonly parameter: string
   readonly value: EngineValue<number>
+  /** The path of a second image's `steps` in the program. Only the session sets it. */
+  readonly within?: readonly (string | number)[]
 }
 
 /** What one step gives to the next one: an image, and what is known about it. */
@@ -62,9 +73,48 @@ export interface Step {
   readonly table?: EngineValue<Table>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
+  /** The marked pixels or numbered objects as parts of rows. Later steps need no pass over them. */
+  readonly runs?: EngineValue<Rows>
+  /** One row for each object of `runs`, in the same order. */
+  readonly measured?: EngineValue<Table>
+  /** Earlier images at the size of this step. Set by a step that changes the size. */
+  readonly earlier?: ReadonlyMap<string, Step>
+  /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
+  readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
+  /** The place on a map that the file states. */
+  readonly map?: MapPlace
+  /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */
+  readonly southFirst?: true
   readonly automatic: readonly Automatic[]
+  /** Conditions of every result. Each gives `Unmet` when it does not hold. */
+  readonly checks?: readonly EngineValue<Unmet | undefined>[]
+  /** Every plane of one axis, opened with `at: { z: 'all' }`. Only a block with `planes` takes it. */
+  readonly planes?: { readonly axis: string; readonly steps: readonly Step[] }
+  /** The image shows others, so its pixels have no place in the source. */
+  readonly sheet?: true
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
+  /** What a careful person would check. The report shows one of each kind. */
+  readonly advice?: readonly Advice[]
+}
+
+/** A `CHECK` line of the report. */
+export interface Advice {
+  readonly kind: 'plane' | 'empty' | 'small' | 'large' | 'marked' | 'clipped' | 'gray' | 'missing'
+  readonly text: string
+}
+
+/** A size, and what `resize()` needs to make it. */
+export interface SmallerSize {
+  readonly width: number
+  readonly height: number
+  readonly resize: ResizeOptions
+}
+
+/** A smaller photo as a source of its own. */
+export type SmallerPhoto = Pick<EngineImage, 'type' | 'kind' | 'tile' | 'forward' | 'compute'> & {
+  readonly components: readonly Component[]
+  readonly ranges: readonly Range[]
 }
 
 /** The place of a step in its program. */
@@ -74,7 +124,29 @@ export interface Context {
   readonly block: string
   /** Earlier images by name, and `source`. */
   readonly images: ReadonlyMap<string, Step>
+  /** The second images of the step, by parameter or by their name in a formula. */
+  readonly others?: ReadonlyMap<string, Step>
+  /** The step that uses this program, when it belongs to a second image. */
+  readonly inside?: Inside
 }
+
+/** A result is not as the program says. */
+export class Unmet {
+  readonly #context: Context
+  readonly #text: string
+  constructor(context: Context, text: string) {
+    this.#context = context
+    this.#text = text
+  }
+  /** The failure of the step, with everything that is known about the result. */
+  failure(report: string) {
+    return failureAt(this.#context, new ImageError('EXPECT_FAILED', `${this.#text}\n${report}`))
+  }
+}
+
+/** Report a failure under a step. */
+export const failureAt = ({ step, block, inside }: Context, error: unknown) =>
+  stepFailure(step, block, error, inside)
 
 /** Turns a step of a program into images and values. Nothing is read here. */
 export type Connect = (
@@ -87,33 +159,33 @@ export type Connect = (
 export type NumberSamples = Exclude<Samples, BigInt64Array | BigUint64Array>
 
 /** Report a failure under the step that computes the pixels. */
-export function ownImage({ step, block }: Context, image: Omit<EngineImage, 'name'>): EngineImage {
+export function ownImage(context: Context, image: Omit<EngineImage, 'name'>): EngineImage {
   return {
     ...image,
-    name: block,
+    name: context.block,
     async compute(area, inputs, values, signal) {
       try {
         return await image.compute(area, inputs, values, signal)
       } catch (error) {
-        throw signal?.aborted ? error : stepFailure(step, block, error)
+        throw signal?.aborted ? error : failureAt(context, error)
       }
     },
   }
 }
 
 export function ownValue<T>(
-  { step, block }: Context,
+  context: Context,
   { begin, ...value }: Omit<EngineValue<T>, 'name'> & { readonly name?: string },
 ): EngineValue<T> {
   const attempt = async <R>(work: () => R | Promise<R>) => {
     try {
       return await work()
     } catch (error) {
-      throw stepFailure(step, block, error)
+      throw failureAt(context, error)
     }
   }
   return {
-    name: block,
+    name: context.block,
     ...value,
     begin(needs, grow) {
       const scan = begin(needs, grow)
@@ -132,7 +204,7 @@ export const derived = <T>(
   context: Context,
   key: string,
   needs: readonly EngineValue[],
-  make: (needs: readonly unknown[]) => T,
+  make: (needs: readonly unknown[], grow: (bytes: number) => void) => T,
   bytes = 0,
 ): EngineValue<T> =>
   ownValue(context, {
@@ -140,7 +212,7 @@ export const derived = <T>(
     needs,
     block: 0,
     bytes,
-    begin: (made) => ({ finish: () => make(made) }),
+    begin: (made, grow) => ({ finish: () => make(made, grow) }),
   })
 
 /** A finished value that a kernel needs. */
@@ -150,8 +222,12 @@ export function given<T>(value: unknown, type: abstract new (...input: never) =>
 }
 
 /** The same text for the same parameters, whatever order they were written in. */
-export const stepKey = ({ image }: Step, { block }: Context, values: OperationJsonObject) =>
-  `${image.key}/${block}${JSON.stringify(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1)))}`
+export const stepKey = ({ image }: Step, { block, others }: Context, values: OperationJsonObject) =>
+  [
+    `${image.key}/${block}${JSON.stringify(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1)))}`,
+    // The text of a second image does not say which file it reads.
+    ...Array.from(others ?? [], ([id, other]) => `${id}: (${other.image.key})`),
+  ].join(' ')
 
 /** Grow an area and stay inside the image. */
 export function around(image: EngineImage, area: Area, reachX: number, reachY = reachX): Area {
@@ -221,12 +297,33 @@ function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) 
   }
 }
 
+/** What is known about the objects and the file of a step no longer holds when its pixels change. */
+export function withoutObjects(step: Step) {
+  const {
+    table: _table,
+    objects: _objects,
+    runs: _runs,
+    measured: _measured,
+    smaller: _smaller,
+    ...rest
+  } = step
+  return rest
+}
+
 /** Keep a rectangle, given in pixels of this step. No samples are copied. */
 export function cut(context: Context, step: Step, key: string, area: Area): Step {
-  const { image, layout, table: _table, objects: _objects, ...rest } = step
+  const { image, layout, ...rest } = withoutObjects(step)
+  const { smaller } = step
   const { x, y, width, height } = area
   if (x === 0 && y === 0 && width === image.width && height === image.height) return step
-  const { tile: _tile, forward: _forward, scratch: _scratch, place, ...shape } = image
+  const {
+    tile: _tile,
+    forward: _forward,
+    ahead: _ahead,
+    scratch: _scratch,
+    place,
+    ...shape
+  } = image
   const [across, down] = layout.axes
   return {
     ...rest,
@@ -251,18 +348,46 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
       y: layout.y + y,
       axes: [cutAxis(across, x, width), cutAxis(down, y, height)],
     },
+    ...(smaller
+      ? { smaller: (size, part) => smaller(size, { ...part, x: part.x + x, y: part.y + y }) }
+      : {}),
   }
+}
+
+/** True when one pixel of a step is one full-resolution pixel. */
+export const isExact = ({ layout }: Step) => layout.scaleX === 1 && layout.scaleY === 1
+
+// A scale such as 1003 / 700 is rounded. A border on a pixel must not take in the next one.
+const near = 1e-6
+
+/** The part of `other` that lies under `step`, when both have pixels of one size. */
+export function under(context: Context, { image, layout }: Step, other: Step): Step | undefined {
+  const { width, height } = image
+  // After a resize, both can start between two pixels of the source.
+  const x = Math.round(layout.x - other.layout.x)
+  const y = Math.round(layout.y - other.layout.y)
+  if (
+    layout.scaleX !== other.layout.scaleX ||
+    layout.scaleY !== other.layout.scaleY ||
+    x < 0 ||
+    y < 0 ||
+    x + width > other.image.width ||
+    y + height > other.image.height
+  )
+    return
+  const key = `${other.image.key}/under ${x} ${y} ${width} ${height}`
+  return cut(context, other, key, { x, y, width, height })
 }
 
 /** A rectangle of a step as whole full-resolution pixels of the source. */
 export function sourceArea({ x: left, y: top, scaleX, scaleY }: Layout, area: Area): Area {
-  const x = Math.floor((left + area.x) * scaleX)
-  const y = Math.floor((top + area.y) * scaleY)
+  const x = Math.floor((left + area.x) * scaleX + near)
+  const y = Math.floor((top + area.y) * scaleY + near)
   return {
     x,
     y,
-    width: Math.ceil((left + area.x + area.width) * scaleX) - x,
-    height: Math.ceil((top + area.y + area.height) * scaleY) - y,
+    width: Math.ceil((left + area.x + area.width) * scaleX - near) - x,
+    height: Math.ceil((top + area.y + area.height) * scaleY - near) - y,
   }
 }
 
@@ -274,6 +399,12 @@ export const imageBytes = (image: EngineImage) => image.width * image.height * p
 export const componentList = (components: readonly Component[]) =>
   components.map(({ id }, i) => `${i} (${id})`).join(', ')
 
+/** The components without transparency. */
+export const colors = ({ components }: Step) =>
+  components.at(-1)?.kind === 'alpha' && components.length > 1
+    ? components.slice(0, -1)
+    : components
+
 export const isWide = (type: SampleType) => type === 'int64' || type === 'uint64'
 
 /** A step that keeps the position of its input and has one component. */
@@ -283,7 +414,7 @@ export function oneComponent(
   component: Component,
   range?: Range,
 ): Step {
-  const { ranges: _ranges, table: _table, objects: _objects, ...rest } = input
+  const { ranges: _ranges, ...rest } = withoutObjects(input)
   return { ...rest, image, components: [component], ...(range ? { ranges: [range] } : {}) }
 }
 

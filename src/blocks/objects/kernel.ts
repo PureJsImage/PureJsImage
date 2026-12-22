@@ -1,21 +1,18 @@
-import type { EngineImage } from '../../engine/types.ts'
-import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { collectRuns, drawRuns, Runs, runBytes } from '../shared/runs.ts'
+import { shared } from '../shared/align.ts'
+import { drawn, needKind, objectsOf } from '../shared/drawn.ts'
+import { Runs } from '../shared/runs.ts'
 import {
   type Context,
   derived,
   given,
-  kindNames,
   type Layout,
-  oneComponent,
-  ownImage,
-  ownValue,
   type Step,
   sourceArea,
   stepKey,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
+import { measure } from './measure.ts'
 
 /** Sums over the pixels of each object. Positions count from its first pixel, so they stay exact. */
 export function moments({ height, first, from, to, object, count }: Runs) {
@@ -76,6 +73,10 @@ export function physicalPixel([across, down]: Layout['axes']) {
   if (unit === undefined || unit !== down.unit) return
   return { unit, x: across.coordinates, y: down.coordinates }
 }
+
+/** Memory for the sums and the columns. Nobody knows the number of objects before they are found. */
+const tableBytes = ({ count }: Runs, { axes }: Layout) =>
+  8 * count * (physicalPixel(axes) ? 32 : 24)
 
 /** One row for each object. Positions and areas count full-resolution pixels of the source. */
 export function objectTable(runs: Runs, layout: Layout): Table {
@@ -164,66 +165,32 @@ export function objectTable(runs: Runs, layout: Layout): Table {
   return new Table(count, columns, [axes[0].id, axes[1].id])
 }
 
-/** Labels that are drawn from the objects. The pixels before this step are not read again. */
-function labelImage(
-  context: Context,
-  from: EngineImage,
-  key: string,
-  runs: ReturnType<typeof found>,
-) {
-  const { width, height, place } = from
-  return ownImage(context, {
-    key,
-    width,
-    height,
-    place,
-    channels: 1,
-    type: 'uint32',
-    kind: 'labels',
-    keep: false,
-    inputs: [],
-    values: [runs],
-    needs: (area) => area,
-    compute(area, _inputs, [value]) {
-      const data = new Uint32Array(area.width * area.height)
-      drawRuns(given(value, Runs), area, data)
-      return { ...area, channels: 1, stride: area.width, data }
-    },
-  })
-}
-
-function found(context: Context, { image, components }: Step, key: string, corners: boolean) {
-  const { width, height } = image
-  const stored = image.kind === 'labels'
-  return ownValue(context, {
-    key: `${key}:runs`,
-    needs: [],
-    image,
-    block: 256,
-    bytes: runBytes(width, height),
-    begin: (_needs, grow) => {
-      const reading = { channel: 0, missing: components[0]?.missing ?? [] }
-      return collectRuns(width, height, reading, { stored, corners }, grow)
-    },
-  })
-}
-
-export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
+export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
+  const other = context.others?.get('measure')
+  const [input, bright] = other ? shared(context, whole, other, 'measure') : [whole]
   const { image, layout } = input
-  if (image.kind !== 'mask' && image.kind !== 'labels')
-    throw invalidInput(
-      `objects needs a mask or numbered objects, and this image holds ${kindNames[image.kind]}. Use threshold first.`,
-    )
-  const key = stepKey(input, context, values)
+  needKind(context, image, ['mask', 'labels'])
+  const key = stepKey(whole, context, values)
   const corners = values.connectivity === 8
-  const runs = found(context, input, key, corners)
-  const table = derived(context, `${key}:table`, [runs], ([made]) =>
-    objectTable(given(made, Runs), layout),
-  )
+  const runs = objectsOf(context, input, corners)
+  const shapes = derived(context, `${key}:table`, [runs], ([made], grow) => {
+    const found = given(made, Runs)
+    grow(tableBytes(found, layout))
+    return objectTable(found, layout)
+  })
+  const {
+    table,
+    notes = [],
+    advice = [],
+  } = bright ? measure(context, key, runs, shapes, bright) : { table: shapes }
+  const result = {
+    ...{ runs, table, measured: table },
+    notes: [...input.notes, ...notes],
+    ...(advice.length ? { advice: [...(input.advice ?? []), ...advice] } : {}),
+  }
   // The numbers that a file stores are the numbers in the table.
-  if (image.kind === 'labels') return { ...input, table }
-  const component = { id: 'label', kind: 'scalar', missing: [] } as const
-  const step = oneComponent(input, labelImage(context, image, key, runs), component)
+  if (image.kind === 'labels') return { ...input, ...result }
   // Objects of a mask never touch when corners join, so their edges are the edges of the mask.
-  return { ...step, table, ...(corners ? { objects: input } : {}) }
+  const objects = corners ? { objects: input } : {}
+  return { ...drawn(context, input, key, runs, 'labels'), ...result, ...objects }
 }

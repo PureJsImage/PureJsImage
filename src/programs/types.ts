@@ -1,5 +1,4 @@
-import type { OpenSelection } from '../blocks/chain.ts'
-import type { Step } from '../blocks/definitions.ts'
+import type { OpenSelection, Step } from '../blocks/options.ts'
 import type { ImageKind } from '../engine/types.ts'
 import type { ImageSink } from '../sink.ts'
 
@@ -26,28 +25,23 @@ export interface OutputOptions {
 }
 
 /** `from` is the name of a step. Without it, the last step is used. */
-export type Output = { readonly from?: string } & (
-  | OutputOptions
-  | { readonly format: 'csv' | 'json' }
-)
+export type Output = PictureOutput | TableOutput
+export interface PictureOutput extends OutputOptions {
+  readonly from?: string
+}
+export interface TableOutput {
+  readonly from?: string
+  readonly format: 'csv' | 'json'
+}
 export type Outputs = Readonly<Record<string, Output>>
 
-/** Make an image smaller. The first step of a converted file. */
-export interface ResizeStep {
-  readonly resize: {
-    readonly width?: number
-    readonly height?: number
-    readonly fit?: 'inside' | 'cover' | 'contain' | 'fill'
-  }
-  readonly name?: string
-}
-
+/** Steps on an image as JSON. */
 export interface Program {
   readonly version: 1
   /** The library version that saved this program. */
   readonly library?: string
-  readonly open?: OpenSelection & { readonly component?: number }
-  readonly steps: readonly (Step | ResizeStep)[]
+  readonly open?: OpenSelection
+  readonly steps: readonly Step[]
   readonly outputs?: Outputs
 }
 
