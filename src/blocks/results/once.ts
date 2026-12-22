@@ -2,6 +2,15 @@ import { limitExceeded } from '../../errors.ts'
 import { type ImageSink, sinkSignal } from '../../sink.ts'
 
 const begun = new WeakSet<ImageSink>()
+const numbers = new WeakMap<ImageSink, number>()
+let last = 0
+
+/** Tells two sinks apart, so that each of them gets its own file. */
+export function numberOf(sink: ImageSink): number {
+  const number = numbers.get(sink) ?? ++last
+  numbers.set(sink, number)
+  return number
+}
 
 /** Pass everything on to `sink`, except for what `change` replaces. */
 const passOn = (sink: ImageSink, change: Partial<ImageSink>): ImageSink => {
@@ -41,17 +50,28 @@ export function onceOnly(sink: ImageSink | undefined): () => ImageSink | undefin
   }
 }
 
-/** The sink for one request. A file that is written stays open until the answer is known. */
-export function heldSink(sink: ImageSink) {
+export interface HeldSink {
+  readonly sink: ImageSink
+  /** Close the file, or abort it when something else fails, such as an `expect` step. */
+  after<T>(answer: Promise<T>): Promise<T>
+}
+const held = new WeakMap<object, HeldSink>()
+
+/**
+ * The sink of one request, also when it is tried again. A file that is written stays open until the
+ * answer is known.
+ */
+export function heldSink(request: object, sink: ImageSink): HeldSink {
+  const known = held.get(request)
+  if (known) return known
   let written = false
-  return {
+  const made: HeldSink = {
     sink: passOn(sink, {
       async close() {
         written = true
       },
     }),
-    /** Close the file, or abort it when something else fails, such as an `expect` step. */
-    async after<T>(answer: Promise<T>): Promise<T> {
+    async after(answer) {
       try {
         const value = await answer
         if (written) await sink.close()
@@ -63,4 +83,6 @@ export function heldSink(sink: ImageSink) {
       }
     },
   }
+  held.set(request, made)
+  return made
 }

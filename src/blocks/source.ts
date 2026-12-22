@@ -66,11 +66,25 @@ export interface SourceSettings {
   readonly inside?: Inside
 }
 
+/** Other ways to decode a photo, for a view. */
+export interface PhotoDecode {
+  /** Decode at 1 / 8 of the size, which costs much less than decoding all of it. */
+  readonly smaller?: 8
+  /** A smaller copy that the file stores. */
+  readonly level?: number
+  /** Start at the first row that is read, if the decoder can. The rows above cost less then. */
+  readonly jumps?: boolean
+}
+
 export interface Source {
   /** The complete plane. `band` is the part of a turned photo that is in memory at once. */
   step(band: number): Step
   /** The smallest stored level whose longer side is at least this long. Omitted for a photo. */
   readonly levelFor?: (side: number) => number
+  /** A photo as it lies in the file, before it is turned. */
+  readonly stored?: Step
+  /** True when a photo can be decoded from any row on. */
+  readonly regions?: boolean
   /** True when a smaller band needs less memory. */
   readonly turned: boolean
   /** Bytes that the reader keeps for itself, taken from the working memory. */
@@ -195,12 +209,13 @@ export async function openSource(
   session: Session,
   options: SourceOptions,
   settings: SourceSettings,
+  decode: PhotoDecode = {},
 ): Promise<Source> {
   const { select, all } = planeChoice(options)
   const photo = usesCodec(session, select)
   if (photo) {
     const { photoSource } = await import('./photo-source.ts')
-    return photoSource(session, photo, select, settings)
+    return photoSource(session, photo, select, settings, decode)
   }
   const { nativeSource } = await import('./native-source.ts')
   return nativeSource(session, select, settings, all)

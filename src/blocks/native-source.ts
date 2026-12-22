@@ -51,8 +51,15 @@ function mapOf(reference: ScientificSpatialReference | undefined): MapPlace | un
   }
 }
 
-/** The grid of a map. A turned map counts along its own rows and columns. */
-function mapPlace(reference: ScientificSpatialReference | undefined): Place | undefined {
+/**
+ * The grid of a map. A turned map counts along its own rows and columns, in pixels that are
+ * `factorX` and `factorY` times smaller than those of `reference`.
+ */
+function mapPlace(
+  reference: ScientificSpatialReference | undefined,
+  factorX: number,
+  factorY: number,
+): Place | undefined {
   const { crs, pixelToModel, pixelInterpretation } = reference ?? {}
   if (!crs || !pixelToModel) return
   const [a, b, c, d, e, f] = pixelToModel
@@ -63,11 +70,11 @@ function mapPlace(reference: ScientificSpatialReference | undefined): Place | un
   const size = a * e - b * d
   if (!size) return
   return {
-    space: `${space} along ${[a, b, d, e].join(', ')}`,
-    x: (c * e - f * b) / size - half,
-    y: (f * a - c * d) / size - half,
-    stepX: 1,
-    stepY: 1,
+    space: `${space} along ${[a / factorX, b / factorY, d / factorX, e / factorY].join(', ')}`,
+    x: ((c * e - f * b) / size - half) * factorX,
+    y: ((f * a - c * d) / size - half) * factorY,
+    stepX: factorX,
+    stepY: factorY,
   }
 }
 
@@ -180,11 +187,15 @@ export async function nativeSource(
   const map =
     (mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined) ?? compass(axes)?.map
   const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
-  const placeAt = (level: number) =>
-    (mapped ? mapPlace(referenceAt(level) ?? descriptor.spatialReference) : undefined) ??
-    placeOfAxes([axis(horizontal, level), axis(vertical, level)])
+  const placeAt = (level: number, factorX = 1, factorY = 1) => {
+    const own = descriptor.levels.find((item) => item.level === level)?.spatialReference
+    const map = own ? mapPlace(own, factorX, factorY) : mapPlace(descriptor.spatialReference, 1, 1)
+    return (
+      (mapped ? map : undefined) ?? placeOfAxes([axis(horizontal, level), axis(vertical, level)])
+    )
+  }
   const full = placeAt(0) ?? pixelPlace(file, fullWidth, fullHeight)
-  const place = levelPlace(full, placeAt(resolutionLevel), factorX, factorY)
+  const place = levelPlace(full, placeAt(resolutionLevel, factorX, factorY), factorX, factorY)
   const white = type === 'uint8' ? 255 : 65535
   const bytesOfColor = type === 'uint8' || type === 'uint16'
   // A reader that does not say how the file is stored may decode a large part for every tile.

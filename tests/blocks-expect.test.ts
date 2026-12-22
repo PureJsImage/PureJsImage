@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
 import { openImage } from '../src/blocks/index.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { fixture, pixels } from './helpers/second-image.ts'
 
 describe('expect', () => {
@@ -101,6 +102,14 @@ describe('expect', () => {
         if (!passes)
           expect(abort).toHaveBeenCalledWith(expect.objectContaining({ code: 'EXPECT_FAILED' }))
       }
+  })
+
+  it('writes each of two sinks that are asked for together', async () => {
+    const image = openImage(await fixture('cells.tif')).threshold({ above: 0 })
+    const sinks = [new Uint8ArraySink(), new Uint8ArraySink()]
+    await Promise.all(sinks.map((sink) => image.file({ sink })))
+    const { bytes } = await image.file()
+    for (const sink of sinks) expect(sink.toUint8Array()).toEqual(bytes)
   })
 
   it('aborts a sink that cannot close', async () => {

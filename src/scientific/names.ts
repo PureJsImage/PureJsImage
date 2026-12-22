@@ -13,6 +13,20 @@ export { normalizeScientificRelativeName }
 
 const rolePattern = /^[a-z0-9][a-z0-9._-]*$/
 
+export const compareText = (left: string, right: string): number =>
+  left < right ? -1 : left > right ? 1 : 0
+
+/** The folders directly inside `path`, among the names of a supplied set of files. */
+export const foldersIn = (names: Iterable<string>, path: string): readonly string[] => {
+  const prefix = path ? `${path}/` : ''
+  const found = new Set<string>()
+  for (const name of names) {
+    const end = name.startsWith(prefix) ? name.indexOf('/', prefix.length) : -1
+    if (end > prefix.length) found.add(name.slice(prefix.length, end))
+  }
+  return [...found].sort(compareText)
+}
+
 /** Judge a store by the names of the objects that were found beside its metadata. */
 export const storeContentOf = (
   names: Iterable<string>,

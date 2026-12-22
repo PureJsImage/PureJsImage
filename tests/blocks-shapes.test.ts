@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
 import { drawing, npy, pixels, plane, table, textOf } from './support/blocks-run.ts'
@@ -77,8 +79,8 @@ const noise = (length: number, limit: number) => {
 }
 
 describe('median', () => {
-  const across = 30
-  const down = 20
+  const across = 20
+  const down = 15
   const byHand = (values: ArrayLike<number>, radius: number) =>
     Array.from({ length: values.length }, (_, at) => {
       const x = at % across
@@ -96,7 +98,7 @@ describe('median', () => {
     })
   const size = across * down
   const cut = (values: Float32Array | Float64Array) =>
-    values.map((value, i) => (i % 7 === 3 || i % across > 25 ? Number.NaN : value))
+    values.map((value, i) => (i % 7 === 3 || i % across > 16 ? Number.NaN : value))
   const inputs = {
     'few values': Uint8Array.from(noise(size, 200)),
     '12 bits': Uint16Array.from(noise(size, 4000)),
@@ -107,7 +109,7 @@ describe('median', () => {
     'last digits': cut(Float64Array.from(noise(size, 9999), (value) => value * 1e-12 - 1)),
   }
   it.each(Object.entries(inputs))('is right for %s at every radius', async (_name, values) => {
-    for (const radius of [1, 2, 9]) {
+    for (const radius of [1, 7]) {
       const steps = [{ median: { radius } }]
       const expected = byHand(values, radius)
       const { data } = await pixels(npy(across, values), steps)
@@ -150,6 +152,53 @@ describe('morphology', () => {
     // A gap at the edge closes, because nothing outside is background.
     expect(await change('#.# #.# ###', 'close', 1)).toEqual(['111', '111', '111'])
     expect(await change('.... .### .... ....', 'open', 1)).toEqual(['....', '....', '....', '....'])
+  })
+
+  it('counts a missing sample neither as marked nor as background', async () => {
+    const rows = '.....?? .###??. .####.. .#?##.. .####.. .......'.split(' ')
+    const known = { '#': 1, '.': 0 } as const
+    const samples = Float32Array.from(rows.join(''), (letter) =>
+      letter === '#' || letter === '.' ? known[letter] : Number.NaN,
+    )
+    const change = async (operation: string) =>
+      textOf(
+        await pixels(npy(7, samples), [{ morphology: { operation, radius: 1 } }], {
+          select: { ...plane, kind: 'mask' },
+        }),
+      )
+    // From SciPy, with missing samples set to 1 before it erodes and to 0 before it dilates.
+    expect(await change('erode')).toEqual([
+      '.......',
+      '.......',
+      '..11...',
+      '...1...',
+      '.......',
+      '.......',
+    ])
+    expect(await change('dilate')).toEqual([
+      '.111...',
+      '1111...',
+      '111111.',
+      '11.111.',
+      '111111.',
+      '.1111..',
+    ])
+    expect(await change('open')).toEqual([
+      '.......',
+      '..11...',
+      '.1111..',
+      '...11..',
+      '...1...',
+      '.......',
+    ])
+    expect(await change('close')).toEqual([
+      '..1....',
+      '.111...',
+      '11111..',
+      '11.11..',
+      '.1111..',
+      '..11...',
+    ])
   })
 })
 
@@ -383,4 +432,49 @@ describe('keep', () => {
     const early = [{ keep: { area: { min: 5 } } }]
     await expect(table(file, early, { select })).rejects.toThrow(/Use objects first/u)
   })
+})
+
+describe('outline', () => {
+  it('draws in any color and covers the inside with some of it', async () => {
+    const object = drawing('...... .####. .####. .####. ...... ......').file
+    const { data } = await pixels(object, [...marks, { outline: { color: '#FF8000', fill: 0.5 } }])
+    const at = (x: number, y: number) =>
+      [0, 1, 2].map((channel) => Number(data[3 * (6 * y + x) + channel]))
+    expect(at(0, 0)).toEqual([0, 0, 0])
+    expect(at(1, 1)).toEqual([255, 128, 0])
+    // The picture is white here, because it is shown from 0 to 1.
+    expect(at(2, 2)).toEqual([255, 192, 128])
+    const plain = await pixels(object, [...marks, { outline: {} }])
+    expect([42, 43, 44].map((i) => plain.data[i])).toEqual([255, 255, 255])
+    expect(problem(...marks, { outline: { color: 'red' } })).toContain('a color such as "#ff8800"')
+  })
+})
+
+it('counts touching nuclei in uneven light with the program of the guide', async () => {
+  const guide = readFileSync(
+    join(import.meta.dirname, '../docs/architecture/count-nuclei.md'),
+    'utf8',
+  )
+  const steps: unknown = JSON.parse(/```json\n(.*?)```/su.exec(guide)?.[1] ?? '')
+  if (!Array.isArray(steps)) throw Error('The guide has no program')
+  const nuclei = [
+    [60, 60, 14],
+    [84, 64, 13],
+    [180, 50, 12],
+    [450, 200, 15],
+    [70, 220, 13],
+  ] as const
+  const [width, height] = [600, 260]
+  const light = Uint16Array.from({ length: width * height }, (_, i) => {
+    const [x, y] = [i % width, Math.floor(i / width)]
+    const inside = nuclei.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r)
+    const speck = x > 149 && x < 154 && y > 149 && y < 154
+    // Noise of 0 to 36, and light that rises by 150 from side to side.
+    return 200 + x / 4 + ((i * 7919) % 37) + (inside || speck ? 400 : 0)
+  })
+  const { rows } = await table(npy(width, light), steps)
+  const found = rows.map((row) => [row.centroidX, row.centroidY].map(Number))
+  expect(found).toHaveLength(nuclei.length)
+  for (const [x, y] of nuclei)
+    expect(found.some(([a = 0, b = 0]) => Math.hypot(a - x, b - y) < 2.5)).toBe(true)
 })

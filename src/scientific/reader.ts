@@ -22,6 +22,8 @@ import type {
 import { normalizeScientificMetadataObject } from './dataset.ts'
 import { positiveInteger, requiredString } from './input-values.ts'
 import {
+  compareText,
+  foldersIn,
   mainDatasetIndex,
   normalizeScientificCompanionRequest,
   normalizeScientificRelativeName,
@@ -29,6 +31,7 @@ import {
 } from './names.ts'
 
 export {
+  foldersIn,
   mainDatasetIndex,
   normalizeScientificCompanionRequest,
   normalizeScientificRelativeName,
@@ -70,6 +73,11 @@ export interface ScientificCompanionResolver {
   ): Promise<ScientificResource | undefined>
   /** Readers use this to tell an unwritten chunk from a missing one. Leave it out for `data`. */
   storeContent?(): Promise<ScientificStoreContent>
+  /**
+   * Names of the folders directly inside a folder of the store, sorted. An empty path is the folder
+   * of the primary. Leave it out when the store cannot be listed, as over HTTP.
+   */
+  folders?(path: string, options?: Readonly<AbortOptions>): Promise<readonly string[]>
 }
 
 export interface ScientificProbeLimits {
@@ -167,9 +175,6 @@ export interface ScientificDocument {
 }
 
 const datasetIdentities = new WeakMap<ScientificDataset, ScientificDatasetIdentity>()
-
-const compareText = (left: string, right: string): number =>
-  left < right ? -1 : left > right ? 1 : 0
 
 export const createScientificDatasetIdentity = async (options: {
   readonly reader: ScientificDocumentReaderInfo
@@ -523,6 +528,7 @@ const boundCompanions = (
   if (resolver === undefined) return undefined
   return Object.freeze({
     storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
+    ...(resolver.folders && { folders: resolver.folders.bind(resolver) }),
     async resolve(
       request: Readonly<ScientificCompanionRequest>,
       options: Readonly<AbortOptions> = {},

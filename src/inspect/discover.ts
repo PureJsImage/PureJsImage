@@ -133,10 +133,16 @@ async function selectReader(
   }
   const readers = await Promise.all(
     candidates.map(async (item) => {
-      if (item.id !== 'purejsimage/netcdf4') return loadScientificBrowserReader(item.id)
       // Keep stored samples, and report the coordinates that place them.
-      const { createNetcdf4Reader } = await import('../scientific/readers/netcdf4.ts')
-      return createNetcdf4Reader({ coordinates: true })
+      if (item.id === 'purejsimage/netcdf4') {
+        const { createNetcdf4Reader } = await import('../scientific/readers/netcdf4.ts')
+        return createNetcdf4Reader({ coordinates: true })
+      }
+      if (item.id === 'purejsimage/zarr') {
+        const { createZarrReader } = await import('../scientific/readers/zarr.ts')
+        return createZarrReader({ arrayPaths: 'listed', coordinates: true })
+      }
+      return loadScientificBrowserReader(item.id)
     }),
   )
   throwIfAborted(context.signal)
@@ -485,7 +491,17 @@ export async function discover(
     const fallback = await imageCodec(reader.id.replace(/^purejsimage\//u, ''))
     if (fallback) return image(context, header, state, fallback)
   }
-  return { kind: 'native', document: await open() }
+  const document = await open()
+  const { missingArrays, omittedArrays } = document.metadata
+  const notes = []
+  if (typeof missingArrays === 'number')
+    notes.push(`Arrays that the group lists but that were not found: ${missingArrays}.`)
+  if (typeof omittedArrays === 'number')
+    notes.push(
+      `Arrays left out because they hold text, true or false, single values or nothing: ${omittedArrays}.`,
+    )
+  if (notes.length) state.note = notes.join(' ')
+  return { kind: 'native', document }
 }
 
 // Reader messages can include filenames or arbitrary data. Report only known constraint names.

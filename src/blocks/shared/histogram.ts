@@ -180,6 +180,7 @@ export function histogramOf(context: Context, image: EngineImage, readings: read
     image,
     block: 256,
     bytes: histogramBytes,
+    summary: true,
     begin: () => countValues(readings, whole),
   })
 }

@@ -1,0 +1,150 @@
+import { blankTile } from '../../engine/tile.ts'
+import type { Area, Place } from '../../engine/types.ts'
+import { invalidInput } from '../../errors.ts'
+import type { ScientificAxisDescriptor } from '../../scientific/dataset.ts'
+import { type Context, type Layout, ownImage, type Step, under, withoutObjects } from '../step.ts'
+import { orient, type Turn } from './orient.ts'
+
+/** The same axis from its other end. */
+function backwards(axis: ScientificAxisDescriptor): ScientificAxisDescriptor {
+  const { coordinates, entries, length, ...rest } = axis
+  const reverse = <T>(values: readonly T[]) => [...values].reverse()
+  const from = () => {
+    if (coordinates.type === 'lookup')
+      return { ...coordinates, values: reverse(coordinates.values) }
+    if (coordinates.type === 'labels')
+      return { ...coordinates, values: reverse(coordinates.values) }
+    const { origin, step } = coordinates.type === 'linear' ? coordinates : { origin: 0, step: 1 }
+    return { type: 'linear' as const, origin: origin + (length - 1) * step, step: -step }
+  }
+  return {
+    ...rest,
+    length,
+    coordinates: from(),
+    ...(entries ? { entries: reverse(entries) } : {}),
+  }
+}
+
+const turnedSpace = ', turned'
+/** Images whose rows and columns changed places only fit each other. */
+const swappedSpace = (space: string) =>
+  space.endsWith(turnedSpace) ? space.slice(0, -turnedSpace.length) : `${space}${turnedSpace}`
+
+/** Where the turned pixels lie. A position still belongs to the same pixel. */
+function turnedPlace(place: Place, { width, height }: Area, { swap, flipX, flipY }: Turn): Place {
+  const across = { first: place.x, step: place.stepX, length: width }
+  const down = { first: place.y, step: place.stepY, length: height }
+  const side = ({ first, step, length }: typeof across, flip: boolean) =>
+    flip ? { first: first + length * step, step: -step } : { first, step }
+  const x = side(swap ? down : across, flipX)
+  const y = side(swap ? across : down, flipY)
+  return {
+    space: swap ? swappedSpace(place.space) : place.space,
+    x: x.first,
+    y: y.first,
+    stepX: x.step,
+    stepY: y.step,
+  }
+}
+
+function turnedLayout(layout: Layout, { swap, flipX, flipY }: Turn): Layout {
+  const { x, y, scaleX, scaleY, factorX, factorY, axes, swapped } = layout
+  const across = { first: x, scale: scaleX, factor: factorX, axis: axes[0] }
+  const down = { first: y, scale: scaleY, factor: factorY, axis: axes[1] }
+  const side = ({ first, scale, factor, axis }: typeof across, flip: boolean) =>
+    flip
+      ? { first: -(first + axis.length), scale: -scale, factor, axis: backwards(axis) }
+      : { first, scale, factor, axis }
+  const a = side(swap ? down : across, flipX)
+  const b = side(swap ? across : down, flipY)
+  return {
+    x: a.first,
+    y: b.first,
+    scaleX: a.scale,
+    scaleY: b.scale,
+    factorX: a.factor,
+    factorY: b.factor,
+    axes: [a.axis, b.axis],
+    ...(swap !== (swapped === true) ? { swapped: true } : {}),
+  }
+}
+
+/** The same pixels in another order. Positions, axes and the table still refer to the source. */
+export function turned(context: Context, step: Step, key: string, turn: Turn): Step {
+  const { image, layout, ...rest } = withoutObjects(step)
+  const { table, map } = step
+  const { swap, flipX, flipY } = turn
+  const {
+    tile: _tile,
+    forward: _forward,
+    ahead: _ahead,
+    scratch: _scratch,
+    missing,
+    channels,
+    type,
+    kind,
+  } = image
+  const width = swap ? image.height : image.width
+  const height = swap ? image.width : image.height
+  return {
+    ...rest,
+    image: ownImage(context, {
+      key,
+      width,
+      height,
+      channels,
+      type,
+      kind,
+      ...(missing ? { missing } : {}),
+      place: turnedPlace(image.place, { ...image, x: 0, y: 0 }, turn),
+      keep: false,
+      inputs: [image],
+      values: [],
+      needs(area) {
+        const x = flipX ? width - area.x - area.width : area.x
+        const y = flipY ? height - area.y - area.height : area.y
+        return swap
+          ? { x: y, y: x, width: area.height, height: area.width }
+          : { x, y, width: area.width, height: area.height }
+      },
+      compute(area, [tile]) {
+        if (!tile) throw invalidInput('There are no pixels to turn')
+        const output = blankTile(image, area)
+        const { buffer, byteOffset, byteLength } = output.data
+        orient(tile, area, turn, new Uint8Array(buffer, byteOffset, byteLength))
+        return output
+      },
+    }),
+    layout: turnedLayout(layout, turn),
+    ...(table ? { table } : {}),
+    // The rows of a map run along its other axis now, and no file can say that.
+    ...(map && swap ? { map: { ...map, straight: false } } : {}),
+  }
+}
+
+/** A map with its northern row first, as every picture is drawn. */
+export function northFirst(context: Context, step: Step): Step {
+  if (!step.southFirst) return step
+  const { southFirst: _southFirst, ...rest } = step
+  const key = `${step.image.key}/north up`
+  return turned(context, rest, key, { swap: false, flipX: false, flipY: true })
+}
+
+/**
+ * Change an image, and every earlier image of the same pixels with it, so that `outline` can still
+ * draw on them.
+ */
+export function withEarlier(
+  context: Context,
+  input: Step,
+  change: (context: Context, step: Step) => Step,
+): Step {
+  const made = change(context, input)
+  const earlier = new Map<string, Step>()
+  for (const [name, image] of context.images) {
+    const part = image === input ? undefined : under(context, input, image)
+    if (image === input) earlier.set(name, made)
+    else if (part) earlier.set(name, change(context, part))
+  }
+  return { ...made, earlier }
+}

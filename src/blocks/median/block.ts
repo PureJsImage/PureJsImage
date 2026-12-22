@@ -10,7 +10,7 @@ export const median = {
       minimum: 1,
       maximum: 64,
       description:
-        'Pixels from the middle to the side of the square, at full resolution. 1 gives 3 by 3. A larger radius does not take longer.',
+        'Pixels from the middle to the side of the square, at full resolution. 1 gives 3 by 3. Radius 1 is the fastest. Above that, a larger radius takes little longer, except on noisy measured values.',
     },
     component,
   },

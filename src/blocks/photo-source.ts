@@ -1,6 +1,8 @@
+import type { ImageDecoder } from '../codec.ts'
 import { blankTile } from '../engine/tile.ts'
 import type { Area } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import {
   normalizedPixelFormat,
@@ -15,6 +17,7 @@ import { pixelPlace } from './shared/align.ts'
 import { orient } from './shared/orient.ts'
 import {
   nativeTile,
+  type PhotoDecode,
   type PlaneSelection,
   queue,
   type Source,
@@ -33,6 +36,21 @@ const photoComponents = (channels: number): Component[] =>
 /** Rows of one step of a decoder that does not say how the file is stored. */
 const photoRows = 16
 
+/** The same picture at 1 / `scale` of its size, straight from the decoder. */
+function smallerDecoder(decoder: ImageDecoder, scale: 8): ImageDecoder {
+  const { storage } = decoder
+  const width = Math.ceil(decoder.width / scale)
+  const tall = Math.max(1, Math.floor((storage?.tile[1] ?? scale) / scale))
+  return {
+    width,
+    height: Math.ceil(decoder.height / scale),
+    pixelFormat: decoder.pixelFormat,
+    capabilities: decoder.capabilities,
+    ...(storage ? { storage: { ...storage, tile: [width, tall] } } : {}),
+    decode: (request) => decoder.decode({ ...request, scaleDenominator: scale }),
+  }
+}
+
 /**
  * Read a photo in the stored tiles that its decoder states. Most photos can only be decoded from
  * top to bottom, and a tile above the last one starts the decoder again.
@@ -42,14 +60,23 @@ export async function photoSource(
   photo: NonNullable<ReturnType<typeof usesCodec>>,
   select: PlaneSelection,
   { platform, file, keyOf, inside }: SourceSettings,
+  { smaller: scale, level, jumps }: PhotoDecode,
 ): Promise<Source> {
-  const { codec, source } = photo
+  const { codec, source, metadata } = photo
   const loaded = await platform()
   const { region: _region, kind, ...choice } = select
   const { signal: lifetime } = select
   if (!codec.createDecoder) throw unsupportedOperation('This codec has no pixel decoder.')
-  const { geometry, decoder: options, codecLimits } = await photoPlane(session, photo, choice)
-  const decoder = await codec.createDecoder(source, codecLimits, options)
+  const plane = await photoPlane(session, photo, choice)
+  const { codecLimits } = plane
+  const options = { ...plane.decoder, ...(level === undefined ? {} : { resolutionLevel: level }) }
+  const full = await codec.createDecoder(source, codecLimits, options)
+  const decoder = scale ? smallerDecoder(full, scale) : full
+  const { orientation } = plane.geometry
+  const geometry =
+    scale || level
+      ? photoGeometry({ ...metadata, orientation, width: decoder.width, height: decoder.height })
+      : plane.geometry
   const { width, height, swap, flipX, flipY } = geometry
   if (decoder.width !== (swap ? height : width) || decoder.height !== (swap ? width : height))
     throw invalidInput('The decoded picture does not match its header')
@@ -76,7 +103,11 @@ export async function photoSource(
     return orderedPixelBlocks(converted, width, height, format, signal)
   }
   const whole = { x: 0, y: 0, width: decoder.width, height: decoder.height }
-  const rows = new RowReader(rowBytes, () => decode(whole, lifetime))
+  const rows = new RowReader(
+    rowBytes,
+    (y) => decode({ ...whole, y, height: decoder.height - y }, lifetime),
+    jumps && decoder.capabilities.regionDecode,
+  )
   /** Any rectangle, for files whose tiles can be decoded alone. */
   async function readPart(area: Area, signal?: AbortSignal) {
     const across = area.width * channels * storage.bytesPerSample
@@ -182,6 +213,8 @@ export async function photoSource(
   const turned = forward && (swap || flipY)
   return {
     turned,
+    stored,
+    regions: decoder.capabilities.regionDecode,
     readerBytes: 0,
     ...(decoder.storage ? { counts: counter } : {}),
     async close() {

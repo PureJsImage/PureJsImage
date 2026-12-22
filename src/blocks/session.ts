@@ -6,7 +6,6 @@ import type { EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { Change } from '../programs/types.ts'
-import type { ImageSink } from '../sink.ts'
 import type { ProgramStep } from './check.ts'
 import { checkFlat, connector, savedProgram } from './connect.ts'
 import { factsOf } from './facts.ts'
@@ -18,7 +17,15 @@ import type { PixelsResult } from './results/pixels.ts'
 import { Finding } from './shared/findings.ts'
 import { count } from './shared/words.ts'
 import type { Decoded, SourceOptions } from './source.ts'
-import { type FileInput, firstOf, type Input, type Inputs, withSources } from './sources.ts'
+import {
+  type FileInput,
+  firstOf,
+  type Input,
+  type Inputs,
+  type Opening,
+  type Sources,
+  withSources,
+} from './sources.ts'
 import { type Context, isExact, type Step, Unmet } from './step.ts'
 import type { Table } from './table.ts'
 
@@ -92,7 +99,6 @@ export interface SessionOptions {
 async function resultOf(
   { steps, want }: Wanted,
   step: Step,
-  sink: ImageSink | undefined,
   platform: Input['platform'],
   followed: Pick<Followed, 'trail' | 'overview'>,
 ): Promise<EngineValue<Answer['value']>> {
@@ -103,8 +109,7 @@ async function resultOf(
   }
   if (want.kind === 'pixels') return (await import('./results/pixels.ts')).pixelsOf(context, step)
   if (want.kind === 'file') {
-    const { kind: _kind, ...rest } = want
-    const options = { ...rest, ...(sink ? { sink } : {}) }
+    const { kind: _kind, ...options } = want
     return (await import('./results/file.ts')).fileOf(context, step, options, await platform())
   }
   if (want.kind === 'look')
@@ -148,6 +153,84 @@ export interface RunInput extends Pick<Input, 'resolve' | 'platform'>, Pick<File
   readonly select: SourceOptions
 }
 
+/** Where the requests of one job read from. */
+export interface Job {
+  readonly sources: Sources
+  readonly main: Opening
+  readonly platform: Input['platform']
+  /** The part of a turned photo that is in memory at once. */
+  readonly band: number
+  /** An earlier read of the same opening took long, so the report says how to save the next one. */
+  readonly again?: boolean | undefined
+  readonly signal?: AbortSignal | undefined
+}
+
+/** Connect the steps of a request, and find what the engine has to make for it. */
+export async function prepare(
+  request: Wanted,
+  connect: ReturnType<typeof connector>,
+  { sources, main, platform, band, signal }: Job,
+) {
+  const trail: Step[] = []
+  const step = await connect(request, (made) => trail.push(made))
+  checkFlat(step)
+  const { want } = request
+  const held =
+    want.kind === 'file' && want.sink
+      ? (await import('./results/once.ts')).heldSink(request, want.sink)
+      : undefined
+  const wanted = held ? { ...request, want: { ...want, sink: held.sink } } : request
+  const result = await resultOf(wanted, step, platform, {
+    trail,
+    overview: (side) => sources.overview(firstOf(main, request), side, band),
+  })
+  const values = [result, ...step.automatic.map(({ value }) => value), ...(step.checks ?? [])]
+  const lifetime = combineAbortSignals(signal, request.signal)
+  const facts = factsOf(trail, request.steps, values)
+  return {
+    ...{ step, trail, values, facts },
+    ...(lifetime ? { signal: lifetime } : {}),
+    ...(held ? { held } : {}),
+  }
+}
+type Prepared = Awaited<ReturnType<typeof prepare>>
+
+/** The answer, from what the engine made: the values of the request and then its facts. */
+export function answerOf(
+  request: Pick<Wanted, 'steps' | 'open'>,
+  { step, trail, facts }: Pick<Prepared, 'step' | 'trail' | 'facts'>,
+  [value, ...numbers]: readonly unknown[],
+  { sources, main, band, again }: Job,
+): Answer {
+  if (!isAnswer(value)) throw invalidInput('The program gave no result')
+  const { steps } = request
+  const used = savedProgram(steps, step, numbers)
+  const findings = new Map<number, Finding[]>()
+  for (const [at, fact] of facts.entries()) {
+    const finding = numbers[numbers.length - facts.length + at]
+    if (!(finding instanceof Finding)) continue
+    findings.set(fact.step, [...(findings.get(fact.step) ?? []), finding])
+  }
+  const changes = 'changes' in value && 'output' in value ? value.changes : []
+  const { file, select } = firstOf(main, request)
+  const { region: _region, ...whole } = select
+  const told = {
+    ...{ trail, steps, used, findings },
+    input: sources.start({ file, select: whole }, band),
+  }
+  const unmet = numbers.find((made) => made instanceof Unmet)
+  if (unmet) throw unmet.failure(reportOf({ ...told, more: [] }))
+  const report = reportOf({
+    ...told,
+    more: [
+      ...('output' in value ? [writtenLine(value)] : []),
+      ...changes.map(({ message }) => message),
+      ...(again ? [readAgain] : []),
+    ],
+  })
+  return { value, steps: used, exact: isExact(step), notes: step.notes, report, changes }
+}
+
 /**
  * Answer several requests about one input with as few passes as possible. The input is opened once
  * and closed at the end, and nothing stays in memory. One request that fails does not disturb the
@@ -163,39 +246,22 @@ export async function runTogether(
   const options = { ...select, ...(lifetime ? { signal: lifetime } : {}) }
   throwIfAborted(lifetime)
   const main = { file: { resolve, ...(session ? { session } : {}) }, select: options }
-  const held = await Promise.all(
-    requests.map(async ({ want }) =>
-      want.kind === 'file' && want.sink
-        ? (await import('./results/once.ts')).heldSink(want.sink)
-        : undefined,
-    ),
-  )
   return withSources(main, requests, platform, async (sources) => {
     try {
       // Without a request, this only checks that the input opens and that its region is inside.
-      if (!requests.length) await connector(sources, main, 1)({ steps: [] })
+      if (!requests.length) await connector(sources, main)({ steps: [] })
       const limit = sources.workingBytes
+      const jobOf = (band: number): Job => ({
+        sources,
+        main,
+        platform,
+        band,
+        again,
+        signal: lifetime,
+      })
       const build = (band: number) => {
-        const connect = connector(sources, main, band)
-        return Promise.allSettled(
-          requests.map(async (request, i) => {
-            const trail: Step[] = []
-            const step = await connect(request, (made) => trail.push(made))
-            checkFlat(step)
-            const result = await resultOf(request, step, held[i]?.sink, platform, {
-              trail,
-              overview: (side) => sources.overview(firstOf(main, request), side, band),
-            })
-            const values = [
-              result,
-              ...step.automatic.map(({ value }) => value),
-              ...(step.checks ?? []),
-            ]
-            const signal = combineAbortSignals(lifetime, request.signal)
-            const facts = factsOf(trail, request.steps, values)
-            return { step, trail, values, facts, ...(signal ? { signal } : {}) }
-          }),
-        )
+        const connect = connector(sources, main, { band })
+        return Promise.allSettled(requests.map((request) => prepare(request, connect, jobOf(band))))
       }
       const ways = (sources.turned ? bands : [1]).flatMap((band) => {
         let made: ReturnType<typeof build> | undefined
@@ -261,40 +327,14 @@ export async function runTogether(
       const start = async ({ group, way, programs, engine, plan }: Chosen) => {
         const running = dry ? [] : engine.run(programs)
         const made = running.map(async (found, i): Promise<Answer> => {
-          const [value, ...numbers] = await found
+          const numbers = await found
           const program = programs[i]
-          if (!program || !isAnswer(value)) throw invalidInput('The program gave no result')
-          const { step, trail, facts } = program
-          const request = requests[group[i] ?? 0] ?? { steps: [] }
-          const { steps } = request
-          const used = savedProgram(steps, step, numbers)
-          const findings = new Map<number, Finding[]>()
-          for (const [at, fact] of facts.entries()) {
-            const finding = numbers[numbers.length - facts.length + at]
-            if (!(finding instanceof Finding)) continue
-            findings.set(fact.step, [...(findings.get(fact.step) ?? []), finding])
-          }
-          const changes = 'changes' in value && 'output' in value ? value.changes : []
-          const { file, select } = firstOf(main, request)
-          const { region: _region, ...whole } = select
-          const told = {
-            ...{ trail, steps, used, findings },
-            input: sources.start({ file, select: whole }, way.band),
-          }
-          const unmet = numbers.find((made) => made instanceof Unmet)
-          if (unmet) throw unmet.failure(reportOf({ ...told, more: [] }))
-          const report = reportOf({
-            ...told,
-            more: [
-              ...('output' in value ? [writtenLine(value)] : []),
-              ...changes.map(({ message }) => message),
-              ...(again ? [readAgain] : []),
-            ],
-          })
-          return { value, steps: used, exact: isExact(step), notes: step.notes, report, changes }
+          const request = requests[group[i] ?? 0]
+          if (!program || !request) throw invalidInput('The program gave no result')
+          return answerOf(request, program, numbers, jobOf(way.band))
         })
         const results = await Promise.allSettled(
-          made.map((answer, i) => held[group[i] ?? 0]?.after(answer) ?? answer),
+          made.map((answer, i) => programs[i]?.held?.after(answer) ?? answer),
         )
         await engine.idle()
         const { work, memory } = engine

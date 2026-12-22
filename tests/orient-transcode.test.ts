@@ -45,7 +45,7 @@ it('preserves the complete oriented JPEG on partial tiles', async () => {
     expect((await image.metadata()).orientation).toBe(6)
     const output = await image.autoOrient().jpeg({ quality: 80 }).toBuffer()
     expect(createHash('sha256').update(output).digest('hex')).toBe(
-      '5774cf57e70080b15d261447b1f6d5166816a9d4c6ce0cbae89da0cfb870a4f3',
+      '2bb3cd95b43ca0e27ee443a0ee44aa8d46540da63cc51f4a1939819c76bfc699',
     )
   }
 })

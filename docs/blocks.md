@@ -67,7 +67,7 @@ When a file holds several images and none is chosen, the first result fails. The
 
 | Job | Blocks |
 | --- | --- |
-| Choose a part | `region`, `component`, `resize`, `project` |
+| Choose a part | `region`, `component`, `resize`, `flip`, `project` |
 | Clean | `gray`, `blur`, `median`, `subtractBackground` |
 | Combine two images | `calculate`, `match`, `mask` |
 | Find objects | `threshold`, `morphology`, `fillHoles`, `split` |
@@ -135,12 +135,12 @@ CHECK One object holds 75.1% of the marked area. It may be background or several
 CHECK Step 1 (blur) read the colors as gray. Set "component" to use red (0), green (1) or blue (2).
 ```
 
-`CHECK` names something that is often a mistake. The large object here is the bright core of the
-galaxy, so it is right.
+`CHECK` names something that is often a mistake. Here the large object is the core of the galaxy,
+so it is right.
 
 `look()` numbers up to 60 objects with their `label` in the table. No side is longer than 1,568
-pixels, so a model can read the picture without making it smaller. For a closer view, show one step,
-one place or both:
+pixels, so a model can read the picture without shrinking it. For a closer view, show one step, one
+place or both:
 
 ```js continued
 const { x, y } = table.row(0)
@@ -188,8 +188,7 @@ writes them.
 `run` checks every block, parameter and name before it opens the file. File names, companions and
 limits are not saved. Pass them to `run`.
 
-Name a step with `.as('smooth')` to use its image later. The program stores the name in the step,
-and `outline({ on: 'smooth' })` draws on that image.
+Name a step with `.as('smooth')` to use its image later. `outline({ on: 'smooth' })` draws on it.
 
 ## Use a second image
 
@@ -225,8 +224,8 @@ The error is a `StepError` with `step` and `block`. Step 0 is the file.
 ## Memory
 
 `limits.maxWorkingBytes` defaults to 512 MiB and can go up to 1 GiB. It covers the tiles, the
-decoded rows, the tables of a step and the output. The memory of the whole job is planned before any
-pixels are read. A result that does not fit is refused, and the message says what it needs:
+decoded rows, the tables of a step and the output. The whole job is planned before any pixels are
+read. A result that does not fit is refused, and the message says what it needs:
 
 ```text
 This job does not fit into 1 MiB of working memory. The tiles of one step do not fit. Choose a smaller part of the image or allow about 4 MiB with maxWorkingBytes in "limits".

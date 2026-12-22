@@ -1,5 +1,8 @@
 import { rasterSampleBytes } from '../raster.ts'
-import type { ScientificAxisDescriptor } from '../scientific/dataset.ts'
+import type {
+  ScientificAxisDescriptor,
+  ScientificComponentDescriptor,
+} from '../scientific/dataset.ts'
 import type { PhotoMetadata } from './discover.ts'
 import { photoGeometry } from './geometry.ts'
 import { displayPlane } from './limits.ts'
@@ -13,6 +16,13 @@ export function unitField(value: string | undefined) {
   return value && /^[\p{L}\d%°Åµ²³⁻+*·^./()_-]{1,24}$/u.test(value) && !value.startsWith('/')
     ? { unit: value }
     : {}
+}
+
+/** The unit of the samples, or the rule that turns stored counts into values with a unit. */
+export function componentUnit(component: ScientificComponentDescriptor | undefined) {
+  if (!component?.conversion) return unitField(component?.unit)
+  const { scale, offset, unit } = component.conversion
+  return { conversion: { scale, offset, ...unitField(unit) } }
 }
 
 export function axisKey(axis: ScientificAxisDescriptor, index: number) {
