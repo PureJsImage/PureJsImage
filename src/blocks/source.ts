@@ -95,6 +95,8 @@ export interface SourceSettings {
 export interface Source {
   /** The complete plane. `band` is the part of a turned photo that is in memory at once. */
   step(band: number): Step
+  /** The smallest stored level whose longer side is at least this long. Omitted for a photo. */
+  readonly levelFor?: (side: number) => number
   /** True when a smaller band needs less memory. */
   readonly turned: boolean
   /** Bytes that the reader keeps for itself, taken from the working memory. */
@@ -434,6 +436,26 @@ async function nativeSource(
     return { step, known: stored !== undefined }
   }
 
+  // A copy that is also smaller along another axis holds other planes.
+  const levels = descriptor.levels
+    .map(({ level }) => level)
+    .filter((level) =>
+      request.fixedIndices.every(
+        ({ axisId }) => axis(axisId, level).length === axis(axisId).length,
+      ),
+    )
+  const levelFor = (side: number) => {
+    let best = resolutionLevel
+    let size = Math.max(width, height)
+    for (const level of levels) {
+      const longer = Math.max(axis(horizontal, level).length, axis(vertical, level).length)
+      if (longer >= size || longer < side) continue
+      best = level
+      size = longer
+    }
+    return best
+  }
+
   let { step, known } = await planeStep(request.fixedIndices)
   if (all !== undefined) {
     const index = selection.fixed.findIndex((item) => item.axis === all)
@@ -455,6 +477,7 @@ async function nativeSource(
   }
   return {
     step: () => step,
+    levelFor,
     turned: false,
     readerBytes: known ? 0 : pieceBytes,
     ...(known && storage ? { counts: storage.counts } : {}),

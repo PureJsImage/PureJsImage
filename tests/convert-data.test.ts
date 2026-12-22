@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { open } from '../src/blocks/node.ts'
+import { openImage } from '../src/blocks/node.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import {
   type ConvertRecipe,
@@ -198,12 +198,12 @@ describe('convert for measured values', () => {
 
   it('finishes a chain of blocks, and writes to a sink', async () => {
     const values = Uint8Array.from({ length: 64 * 64 }, (_, i) => (i % 64 < 16 ? 240 : 10))
-    const chain = (await open(npyFile(64, values), npyPlane)).threshold({ above: 100 })
+    const chain = (await openImage(npyFile(64, values), npyPlane)).threshold({ above: 100 })
     const mask = await convert(chain, { format: 'npy', width: 8 })
     expect(
       Array.from(readNpy(mask.bytes).data.length ? readNpy(mask.bytes).data : []).slice(0, 4),
     ).toEqual([1, 1, 0, 0])
-    const deep = (await open(map)).threshold({ above: 9000 })
+    const deep = (await openImage(map)).threshold({ above: 9000 })
     expect(codes(await convert(deep, { format: 'png', width: 40 }))).toEqual(['POSITION_DROPPED'])
     expect(mask.program.steps).toMatchObject([{ threshold: {} }, { resize: { width: 8 } }])
     await expect(convert(chain, { format: 'npy', region: at(0, 0, 2, 2) })).rejects.toThrow(

@@ -291,7 +291,7 @@ export const needsValues = (recipe: ConvertRecipe) =>
   recipe.component !== undefined ||
   (recipe.format !== undefined && !isPictureFormat(recipe.format))
 
-const openFields = ['dataset', 'axes', 'at', 'channel', 'component', 'frame', 'region'] as const
+const openFields = ['dataset', 'axes', 'at', 'channel', 'frame', 'region'] as const
 const outputFields = [
   'range',
   'palette',
@@ -320,17 +320,25 @@ export const outputOf = (recipe: ConvertRecipe): OutputOptions => pick(recipe, o
 export const outputName = 'picture'
 
 /**
- * The same work as a program: `open`, an optional `resize` step and one output. `maxPixels` depends
+ * The same work as a program: `open`, optional `component` and `resize` steps and one output. `maxPixels` depends
  * on the file, so a finished recipe has it replaced by a width and a height.
  */
 export function toProgram(recipe: ConvertRecipe): Program {
   const open = pick(recipe, openFields)
-  const resize = pick(recipe, ['width', 'height', 'fit'])
+  const { component, width, height, fit } = recipe
+  const size = fit ? { fit } : {}
   const output: Output = outputOf(recipe)
   return {
     version: 1,
     ...(Object.keys(open).length ? { open } : {}),
-    steps: resize.width || resize.height ? [{ resize }] : [],
+    steps: [
+      ...(component === undefined ? [] : [{ component: { index: component } }]),
+      ...(width
+        ? [{ resize: { width, ...(height ? { height } : {}), ...size } }]
+        : height
+          ? [{ resize: { height, ...size } }]
+          : []),
+    ],
     outputs: { [outputName]: output },
   }
 }

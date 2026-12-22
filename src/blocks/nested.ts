@@ -1,4 +1,5 @@
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
+import { isObject } from './other.ts'
 import type { FileInput, Inputs } from './sources.ts'
 
 /** A chain as a value: what it opens, its saved steps, and the files that these name. */
@@ -9,9 +10,6 @@ export interface ChainValue {
   readonly steps: readonly OperationJsonObject[]
   readonly inputs?: Inputs
 }
-
-const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const equal = (a: OperationJsonValue | undefined, b: OperationJsonValue) =>
   JSON.stringify(a) === JSON.stringify(b)

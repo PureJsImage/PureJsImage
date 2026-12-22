@@ -2,15 +2,11 @@ import { alphaChanges, blankChanges, change } from '../../convert/report.ts'
 import { arrays } from '../../engine/tile.ts'
 import type { SampleType } from '../../engine/types.ts'
 import type { Change, OutputOptions, PictureFormat } from '../../programs/types.ts'
+import { percent, short } from '../shared/words.ts'
 import type { Step } from '../step.ts'
 import type { Drawing, Painting } from './picture.ts'
 
-/** A number for a sentence, without digits that nobody can read. */
-const short = (value: number) => String(Number(value.toPrecision(6)))
-const percent = (part: number, all: number) => {
-  const share = (100 * part) / all
-  return part && share < 0.1 ? 'Less than 0.1%' : `${Number(share.toFixed(1))}%`
-}
+const upper = (text: string) => `${text[0]?.toUpperCase()}${text.slice(1)}`
 const bitsOf = (type: SampleType) => 8 * arrays[type].BYTES_PER_ELEMENT
 
 /** Size of a pixel along both axes, for a file that states it. */
@@ -59,7 +55,7 @@ export function pictureChanges(
         'VALUES_TO_COLORS',
         `Values from ${black} to ${white}${unit} are shown as ${colors}. ${
           painted.clipped
-            ? `${percent(painted.clipped, painted.present)} of the samples lie outside.`
+            ? `${upper(percent(painted.clipped, painted.present))} of the samples lie outside.`
             : 'No sample lies outside.'
         }`,
       ),
@@ -77,7 +73,7 @@ export function pictureChanges(
     changes.push(
       change(
         'UNITS_DROPPED',
-        `${percent(missing, total)} of the samples are missing. They have the color ${background ?? '#000000'}.`,
+        `${upper(percent(missing, total))} of the samples are missing. They have the color ${background ?? '#000000'}.`,
       ),
     )
   const size = map ? undefined : pixelSize(step)

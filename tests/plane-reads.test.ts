@@ -1,6 +1,6 @@
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import { open } from '../src/blocks/node.ts'
+import { openImage } from '../src/blocks/node.ts'
 import { withInput } from '../src/inspect/inspect.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { ForwardRows } from '../src/scientific/forward-rows.ts'
@@ -76,7 +76,7 @@ describe('uncompressed rows', () => {
     async (name, make, select) => {
       const file = make()
       const source = counted(file)
-      const image = await open(source, { name, ...select })
+      const image = await openImage(source, { name, ...select })
       const table = await image.blur({ sigma: 2 }).threshold({ above: 5000 }).objects().table()
       expect(table.rowCount).toBe(3)
       expect(source.bytes).toBeLessThan(3 * file.length)

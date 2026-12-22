@@ -1,5 +1,5 @@
 import { checkProgram } from '../../src/blocks/check.ts'
-import type { PixelsResult } from '../../src/blocks/engine.ts'
+import type { PixelsResult } from '../../src/blocks/results/pixels.ts'
 import { type Answer, runTogether, type SessionOptions } from '../../src/blocks/session.ts'
 import type { SourceOptions } from '../../src/blocks/source.ts'
 import { Table } from '../../src/blocks/table.ts'

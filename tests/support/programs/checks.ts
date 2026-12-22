@@ -19,8 +19,6 @@ export interface CheckFile {
 
 export interface Check {
   readonly name: string
-  /** Set when the answer follows the rules in docs/architecture/image-programs.md. */
-  readonly rules?: 'programs'
   /** A row in image-programs-evidence.md. The check must fail until the defect is fixed. */
   readonly defect?: number
   readonly open: Json
@@ -126,12 +124,10 @@ export function parseCheckFile(source: string): CheckFile {
           }),
     },
     checks: list(checks, 'checks').map((item): Check => {
-      const { name, rules, defect, open, inputs, steps, expect, tolerance } = object(item, 'checks')
+      const { name, defect, open, inputs, steps, expect, tolerance } = object(item, 'checks')
       const near = object(tolerance, 'tolerance')
-      if (rules !== undefined && rules !== 'programs') wrong('rules')
       return {
         name: text(name, 'name'),
-        ...(rules === undefined ? {} : { rules: 'programs' }),
         ...(defect === undefined ? {} : { defect: number(defect, 'defect') }),
         open: object(open, 'open'),
         ...(inputs === undefined

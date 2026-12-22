@@ -1,7 +1,14 @@
 import type { AbortOptions } from '../abort.ts'
-import { type Chain, chainParts } from '../blocks/chain.ts'
+import {
+  type Chain,
+  type ChainState,
+  chainState,
+  customBlocks,
+  programOf,
+} from '../blocks/chain.ts'
 import { blocks, checkProgram, type ProgramStep } from '../blocks/check.ts'
-import { usesCodec } from '../blocks/grid.ts'
+import { OpenChoiceError } from '../blocks/choice.ts'
+import { usesCodec } from '../blocks/photo.ts'
 import { pictureChanges } from '../blocks/results/changes.ts'
 import { Picture } from '../blocks/results/picture.ts'
 import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/session.ts'
@@ -14,9 +21,9 @@ import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
-import type { OperationJsonObject } from '../operations/descriptor.ts'
+import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
 import type { Background } from '../pipeline.ts'
-import type { Change, OutputOptions, Program, ResizeStep } from '../programs/types.ts'
+import type { Change, OutputOptions } from '../programs/types.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
   resolveScientificAxisAtResolutionLevel,
@@ -217,7 +224,7 @@ class Fit {
   /** The image before it, and what became of it. */
   input: Step | undefined
   size: OutputSize | undefined
-  resize: ResizeStep['resize'] | undefined
+  resize: OperationJsonObject | undefined
   readonly step: ProgramStep
 
   /** `full` is the size of the region before a smaller copy of it was read. */
@@ -242,7 +249,7 @@ class Fit {
             if (!size.resize) return input
             // The sides of a smaller copy are rounded, so its output gets the size of the original.
             const exact = full && fit === 'inside'
-            const values: ResizeStep['resize'] = {
+            const values = {
               ...(exact ? { width: size.width, height: size.height, fit: 'fill' } : size.recipe),
               ...(recipe.background && fit === 'contain' ? { background: recipe.background } : {}),
             }
@@ -264,9 +271,16 @@ interface Job {
   readonly wanted: Wanted
 }
 
+function stateOf(chain: Chain): ChainState {
+  const state = chainState(chain)
+  if (!state) throw invalidInput('Pass a file, or a chain from "purejsimage/blocks".')
+  return state
+}
+
 async function jobOf(request: DataRequest): Promise<Job> {
   const { from, recipe, sink, codecs, signal } = request
-  const steps = 'chain' in from ? checkProgram(from.chain[chainParts]().steps) : []
+  const chain = 'chain' in from ? stateOf(from.chain) : undefined
+  const steps = chain ? checkProgram(chain.steps, customBlocks(chain.blocks)) : []
   const place =
     'session' in from
       ? await placeIn(from.session, request)
@@ -297,6 +311,7 @@ async function jobOf(request: DataRequest): Promise<Job> {
     wanted: {
       steps: [...steps, fit.step],
       ...('session' in from ? { open: place.open } : {}),
+      ...(chain?.inputs ? { inputs: chain.inputs } : {}),
       want: kept
         ? { kind: 'picture', ...look, deep }
         : { kind: 'file', ...writing, ...encoding, ...look, codecs, ...(sink ? { sink } : {}) },
@@ -318,9 +333,15 @@ async function runJobs(jobs: readonly Job[], dry = false) {
           resolve: () => Promise.reject(invalidInput('This file is open already')),
           platform: async () => platform,
         }
-      : from.chain[chainParts]().input
+      : stateOf(from.chain).host.input
   const wanted = jobs.map((job) => job.wanted)
-  const { answers, cost } = await runTogether(input, wanted, { dry, ...(signal ? { signal } : {}) })
+  const options = { dry, ...(signal ? { signal } : {}) }
+  const { answers, cost } = await runTogether(input, wanted, options).catch((error) => {
+    // A chain suggests a program with its own steps.
+    throw 'chain' in from && error instanceof OpenChoiceError
+      ? error.within(from.chain.toJSON())
+      : error
+  })
   for (const answer of answers) if (answer?.status === 'rejected') throw answer.reason
   return {
     answers: answers.flatMap((answer) => (answer.status === 'fulfilled' ? [answer.value] : [])),
@@ -349,16 +370,18 @@ function saved(
   const { from } = request
   const resize = fit.resize ? [{ resize: fit.resize }] : []
   const { outputs } = toProgram(recipe)
-  const { version, open } =
-    'chain' in from ? from.chain.toJSON() : { version: 1 as const, open: {} }
+  const { open } = 'chain' in from ? stateOf(from.chain) : { open: {} }
   const { level } = place.open
-  const program: Program = {
-    version,
-    open: { ...open, ...toProgram(recipe).open, ...(level === undefined ? {} : { level }) },
+  const program = programOf(
+    normalizeOperationJsonObject({
+      ...open,
+      ...toProgram(recipe).open,
+      ...(level === undefined ? {} : { level }),
+    }),
     // The last step is the one that made the size.
-    steps: [...((steps?.slice(0, -1) ?? []) as Program['steps']), ...resize],
-    ...(outputs ? { outputs } : {}),
-  }
+    [...(steps?.slice(0, -1) ?? []), ...resize],
+    outputs,
+  )
   return { recipe, program }
 }
 
