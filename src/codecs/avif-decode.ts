@@ -81,6 +81,7 @@ import {
   ColorManagedDecoder,
   ColorManagedDecoder16,
   createNclxHdrToneMap,
+  createNclxSrgbTransform,
   linearToSrgb,
   type NclxHdrToneMap,
   nclxToLinear,
@@ -3037,8 +3038,19 @@ const finishAvifDecoder = (
   ) {
     throw invalidInput('AVIF clean-aperture metadata is inconsistent')
   }
-  if (!inspection.colorTransform || preserveIcc) return decoder
+  if (preserveIcc) return decoder
+  // A monochrome file can declare linear light without specifying RGB primaries.
+  const profile = metadata.colorProfile
+  const transform =
+    inspection.colorTransform ??
+    (metadata.chromaSubsampling === '400' &&
+    profile?.kind === 'nclx' &&
+    profile.transferCharacteristics === 8 &&
+    profile.primaries === 2
+      ? createNclxSrgbTransform(1, 8)
+      : undefined)
+  if (!transform) return decoder
   return decoder.pixelFormat === 'rgba16'
-    ? new ColorManagedDecoder16(decoder, { kind: 'rgb', transform: inspection.colorTransform })
-    : new ColorManagedDecoder(decoder, inspection.colorTransform)
+    ? new ColorManagedDecoder16(decoder, { kind: 'rgb', transform })
+    : new ColorManagedDecoder(decoder, transform)
 }

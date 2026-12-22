@@ -5,6 +5,7 @@ import { buffer } from 'node:stream/consumers'
 import { deflateSync, gunzipSync, inflateSync } from 'node:zlib'
 import { PNG } from 'pngjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { openImage } from '../src/blocks/node.ts'
 import { crc32 } from '../src/codecs/crc32.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import { paeth } from '../src/codecs/png-common.ts'
@@ -335,6 +336,12 @@ describe('PNG pixel pipeline', () => {
     const output = await (await Image.open(input)).png().toBuffer()
     const gray = unfilteredSinglePngRow(output, 1)
     expect(Array.from(gray)).toEqual([reference[0], reference[4], reference[8], reference[12]])
+
+    const image = openImage(input)
+    expect(Array.from((await image.pixels()).data, Number)).toEqual([0, 64, 128, 255])
+    const { bytes } = await image.file({ format: 'png' })
+    if (!bytes) throw Error('Missing gray PNG')
+    expect(Array.from((await openImage(bytes).pixels()).data, Number)).toEqual(Array.from(gray))
 
     // Gray with alpha decodes to RGBA and converts each equal color sample by the same curve.
     const withAlpha = specializedPng(

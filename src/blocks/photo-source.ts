@@ -1,6 +1,5 @@
 import type { ImageDecoder } from '../codec.ts'
-import { blankTile } from '../engine/tile.ts'
-import type { Area, Tile } from '../engine/types.ts'
+import type { Area } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
@@ -15,7 +14,6 @@ import type { ScientificAxisDescriptor } from '../scientific/dataset.ts'
 import { photoPlane, photoRanges, sampleType, smallerFormat } from './photo.ts'
 import { RowReader } from './rows.ts'
 import { pixelPlace } from './shared/align.ts'
-import { orient } from './shared/orient.ts'
 import {
   nativeTile,
   type PhotoDecode,
@@ -23,7 +21,6 @@ import {
   queue,
   type Source,
   type SourceSettings,
-  sourceImage,
   sourceStep,
   type usesCodec,
   whiteIsZero,
@@ -83,14 +80,12 @@ export async function photoSource(
   const { codecLimits, oneChannel } = plane
   const options = { ...plane.decoder, ...(level === undefined ? {} : { resolutionLevel: level }) }
   const made = await codec.createDecoder(source, codecLimits, options)
-  // The photo pipeline would make colors of it again.
-  const reduced =
-    oneChannel &&
-    (codec.format === 'avif' || codec.format === 'jpegxl') &&
-    /^rgba?(?:8|16|f32)$/u.test(made.pixelFormat)
   const gray =
-    reduced || made.pixelFormat.startsWith('gray') ? await import('./gray-photo.ts') : undefined
-  const full = reduced && gray ? gray.grayDecoder(made, metadata) : made
+    oneChannel || made.pixelFormat.startsWith('gray')
+      ? await (await import('./gray-photo.ts')).grayPhoto(made, photo, codecLimits)
+      : undefined
+  const full = gray?.decoder ?? made
+  const { white, grayCurve } = gray ?? {}
   const decoder = scale ? smallerDecoder(full, scale) : full
   const { orientation } = plane.geometry
   const geometry =
@@ -107,17 +102,10 @@ export async function photoSource(
   const storage = pixelStorage(format)
   const type = sampleType(storage)
   const { channels } = storage
-  const { notes, grayCurve } =
-    gray && channels === 1 ? gray.grayDisplay(full, metadata) : { notes: [], grayCurve: undefined }
-  const { whiteIsZero: turnedRound, expandedGrayMax = 0 } = full
-  const white = expandedGrayMax > 255 && expandedGrayMax < 65535 ? expandedGrayMax : undefined
   /** The samples of the file, from what the decoder gives. */
   const samplesIn = (area: Area, channels: number, type: RasterSampleType, bytes: Uint8Array) => {
     const tile = nativeTile(area, channels, type, bytes)
-    const inverted = turnedRound === 'inverted'
-    return gray && channels === 1 && (white || inverted)
-      ? gray.storedGray(tile, white, inverted)
-      : tile
+    return channels === 1 && gray?.restore ? gray.restore(tile) : tile
   }
   const rowBytes = decoder.width * channels * storage.bytesPerSample
   const { tile = [decoder.width, photoRows], forward = true, ahead = 0 } = decoder.storage ?? {}
@@ -158,7 +146,7 @@ export async function photoSource(
   /** The photo pipeline makes a part of the upright photo smaller while it decodes. */
   function smaller({ width, resize }: SmallerSize, area: Area): SmallerPhoto | undefined {
     const format = smallerFormat(codec, decoder.pixelFormat, resize)
-    if (!format || reduced) return
+    if (!format || gray?.reduced) return
     const { channels, bytesPerSample } = pixelStorage(format)
     const type = bytesPerSample === 1 ? 'uint8' : 'uint16'
     const input = { codec, source, limits: codecLimits, options, geometry, platform: loaded }
@@ -178,7 +166,7 @@ export async function photoSource(
       kind: channels > 1 ? 'color' : 'values',
       tile: [width, photoRows],
       forward: true,
-      components: photoComponents(channels, turnedRound !== undefined, grayCurve),
+      components: photoComponents(channels, !!full.whiteIsZero, grayCurve),
       ranges: Array.from(
         { length: channels },
         (): Range => [0, bytesPerSample === 1 ? 255 : channels === 1 ? (white ?? 65535) : 65535],
@@ -214,7 +202,7 @@ export async function photoSource(
       layout: { ...upright, axes: [axis('x', decoder.width), axis('y', decoder.height)] },
       ranges: white
         ? [[0, white]]
-        : reduced && metadata.bitDepth
+        : gray?.reduced && metadata.bitDepth
           ? [[0, storage.sampleType === 'floating-point' ? 1 : 2 ** metadata.bitDepth - 1]]
           : photoRanges(decoder, storage),
     },
@@ -244,12 +232,13 @@ export async function photoSource(
           ],
         }
       : read
-  const noted = { ...first, notes: [...first.notes, ...notes] }
+  const noted = gray ? { ...first, notes: gray.notes } : first
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
   const stored =
     kind === 'mask' || kind === 'labels'
       ? first
-      : { ...(turnedRound ? whiteIsZero(noted) : noted), smaller }
+      : { ...(full.whiteIsZero ? whiteIsZero(noted) : noted), smaller }
+  const turn = swap || flipX || flipY ? await import('./turn-photo.ts') : undefined
   const turned = forward && (swap || flipY)
   return {
     turned,
@@ -261,33 +250,15 @@ export async function photoSource(
       for (const rows of active) await rows.stop()
     },
     step(band) {
-      if (!swap && !flipX && !flipY) return stored
-      const { image } = stored
-      const { forward: _forward, ahead: _ahead, tile: _tile, ...shape } = image
-      return {
-        ...stored,
-        layout: { ...upright, axes: [axis('x', width), axis('y', height)] },
-        image: sourceImage(
-          {
-            ...shape,
-            key: `${image.key} turned`,
-            width,
-            height,
-            // Every tile needs all rows of the file, so the tiles are as large as memory allows.
-            ...(turned ? { tile: [width, Math.ceil(height * band)] } : {}),
-            inputs: [image],
-            needs: (area) => geometry.stored(area),
-            compute(area, [tile]) {
-              if (!tile) throw invalidInput('A turned photo needs its stored pixels')
-              const output = blankTile(image, area)
-              const { buffer } = output.data
-              orient(tile, area, geometry, new Uint8Array(buffer))
-              return output
-            },
-          },
-          inside,
-        ),
-      }
+      if (!turn) return stored
+      return turn.turnPhoto(
+        stored,
+        geometry,
+        { ...upright, axes: [axis('x', width), axis('y', height)] },
+        turned,
+        band,
+        inside,
+      )
     },
   }
 }

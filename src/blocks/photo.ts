@@ -1,6 +1,6 @@
 import type { DecoderOptions, ImageCodec, ImageDecoder } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { checkedRegion, photoGeometry } from '../inspect/geometry.ts'
+import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import type { ResizeOptions } from '../pipeline.ts'
@@ -34,7 +34,7 @@ export async function photoPlane(
   select: PlaneSelection,
 ) {
   const { limits } = inspection
-  const { frame = 0, region, signal } = select
+  const { frame = 0, signal } = select
   const { frames = 1 } = metadata
   if (!Number.isSafeInteger(frame) || frame < 0 || frame >= frames)
     throw invalidInput('Choose a frame listed by inspect')
@@ -45,7 +45,10 @@ export async function photoPlane(
   const decoder: DecoderOptions = {
     colorOutput:
       codec.format === 'avif' || (codec.format === 'jpegxl' && oneChannel) ? 'preserve' : 'srgb',
-    ...(codec.format === 'avif' && oneChannel && metadata.colorProfile?.kind === 'nclx'
+    ...(codec.format === 'avif' &&
+    oneChannel &&
+    metadata.colorProfile?.kind === 'nclx' &&
+    metadata.colorProfile.transferCharacteristics === 8
       ? { preserveIcc: true }
       : {}),
     ...(codec.format === 'png' && oneChannel ? { displayWindow: true } : {}),
@@ -60,10 +63,7 @@ export async function photoPlane(
       ? await codec.metadata(source, codecLimits, decoder)
       : metadata,
   )
-  const crop = checkedRegion(region)
-  if (crop && (crop.x + crop.width > geometry.width || crop.y + crop.height > geometry.height))
-    throw invalidInput('Crop is outside the displayed image')
-  return { geometry, crop, decoder, codecLimits, oneChannel }
+  return { geometry, decoder, codecLimits, oneChannel }
 }
 
 export function sampleType({

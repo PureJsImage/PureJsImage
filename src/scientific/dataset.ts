@@ -690,7 +690,17 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
   const input = recordValue(value, label)
   onlyKeys(
     input,
-    ['id', 'name', 'kind', 'unit', 'conversion', 'valueTable', 'color', 'whiteIsZero', 'associatedAlpha'],
+    [
+      'id',
+      'name',
+      'kind',
+      'unit',
+      'conversion',
+      'valueTable',
+      'color',
+      'whiteIsZero',
+      'associatedAlpha',
+    ],
     label,
   )
   const id = requiredString(input.id, `${label}.id`)

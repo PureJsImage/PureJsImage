@@ -1,14 +1,21 @@
 import type { ImageDecoder, ImageMetadata } from '../codec.ts'
-import { isSrgbGamma, linearToSrgb } from '../codecs/icc.ts'
+import {
+  isSrgbGamma,
+  linearToSrgb,
+  parseGrayIccTransform,
+  parseGrayIccTransform16,
+} from '../codecs/icc.ts'
 import type { Tile } from '../engine/types.ts'
+import type { ImageLimits } from '../limits.ts'
 import { pixelStorage } from '../pixel.ts'
 import { short } from './shared/words.ts'
+import type { usesCodec } from './source.ts'
 
 /**
  * Decoders stretch gray of 9 to 15 bits to 16 bits, and turn it round when 0 is white. Get the
  * numbers of the file back. `white` is the largest one.
  */
-export function storedGray(tile: Tile, white: number | undefined, inverted: boolean): Tile {
+function storedGray(tile: Tile, white: number | undefined, inverted: boolean): Tile {
   const { data } = tile
   if (!(data instanceof Uint8Array || data instanceof Uint16Array)) return tile
   const largest = data instanceof Uint8Array ? 255 : 65535
@@ -24,7 +31,7 @@ export function storedGray(tile: Tile, white: number | undefined, inverted: bool
  * Decoders give colors for gray AVIF and for some gray JPEG XL files. Take one of the three equal
  * channels, as the numbers of the file.
  */
-export function grayDecoder(
+function grayDecoder(
   decoder: ImageDecoder,
   { bitDepth = 8, sampleFormat }: Pick<ImageMetadata, 'bitDepth' | 'sampleFormat'>,
 ): ImageDecoder {
@@ -72,7 +79,7 @@ export function grayDecoder(
 }
 
 /** A gray file keeps its numbers. Only pictures use the curve that it states. */
-export function grayDisplay(
+function grayDisplay(
   { expandedGrayMax: white = 255, colorSemantics, pixelFormat }: ImageDecoder,
   { colorProfile }: ImageMetadata,
 ) {
@@ -89,7 +96,7 @@ export function grayDisplay(
       : transfer?.kind === 'gamma'
         ? transfer.exponent
         : undefined
-  if (!gamma || isSrgbGamma(1 / gamma)) return { notes }
+  if (!gamma || isSrgbGamma(1 / gamma)) return { notes, grayCurve: undefined }
   notes.push(
     `Measurements use the stored samples. Pictures apply the file's gamma of ${short(gamma)}.`,
   )
@@ -98,4 +105,38 @@ export function grayDisplay(
     Math.round(255 * linearToSrgb((i / last) ** gamma)),
   )
   return { notes, grayCurve }
+}
+
+export async function grayPhoto(
+  made: ImageDecoder,
+  { metadata, codec, source }: NonNullable<ReturnType<typeof usesCodec>>,
+  limits: ImageLimits,
+) {
+  const reduced =
+    (codec.format === 'avif' || codec.format === 'jpegxl') &&
+    /^rgba?(?:8|16|f32)$/u.test(made.pixelFormat)
+  const decoder = reduced ? grayDecoder(made, metadata) : made
+  const { expandedGrayMax = 0, whiteIsZero, colorSemantics } = decoder
+  const white = expandedGrayMax > 255 && expandedGrayMax < 65535 ? expandedGrayMax : undefined
+  const inverted = whiteIsZero === 'inverted'
+  const restore = white || inverted ? (tile: Tile) => storedGray(tile, white, inverted) : undefined
+  const display = grayDisplay(decoder, metadata)
+  if (colorSemantics?.transfer.kind === 'source-profile' && codec.preservedMetadata) {
+    const { icc } = await codec.preservedMetadata(source, limits)
+    if (icc) {
+      const grayCurve =
+        decoder.pixelFormat === 'gray8'
+          ? parseGrayIccTransform(icc)
+          : Uint8Array.from(parseGrayIccTransform16(icc), (v) => Math.round(v / 257))
+      return {
+        decoder,
+        reduced,
+        white,
+        restore,
+        notes: [...display.notes, 'Only pictures apply the gray profile.'],
+        grayCurve,
+      }
+    }
+  }
+  return { decoder, reduced, white, restore, ...display }
 }
