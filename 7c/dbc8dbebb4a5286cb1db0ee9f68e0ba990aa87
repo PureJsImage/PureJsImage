@@ -1,0 +1,145 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_dadd7a4c31adf0 50-53,66-80,99-111
+benchmark/jpeg/reference-vectors.ts
+  s_2e5ebeda0985de::t_a9a8b1126d5618 46,58,70
+benchmark/jpeg/verify-corpus.ts
+  s_2e5ebeda0985de::t_0fe4a032b6ef08 22,36,113-114,136-138
+browser-tests/docs-preview.ts
+  s_2e5ebeda0985de::t_afc17d3acaccc2 1,3
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_75e294214886ee 2388-2389,2478-2479,2507
+docs-astro/public/capabilities.json
+  s_2e5ebeda0985de::t_14589d28ed4f39 24-25,184-187,230
+docs-astro/src/pages/api.astro
+  s_2e5ebeda0985de::t_9aff2a78c2aaf2 4,756,758
+docs-astro/src/pages/guides/find-duplicate-images.astro
+  s_2e5ebeda0985de::t_c1f77c55e73139 56
+docs-astro/src/scripts/demo.ts
+  s_2e5ebeda0985de::t_01e91690b1bb58 505,1232
+docs/codecs/jpeg-codec-support.md
+  s_2e5ebeda0985de::t_cb36a090ccb45e 58-59,87
+docs/image-inspector.md
+  s_2e5ebeda0985de::t_60077ea7d7b30d 49
+docs/netcdf-cf.md
+  s_2e5ebeda0985de::t_5063cc3597f31e 57-66,121-125,128-129,135-145,214-216,218-219,248
+docs/scientific-reader-registry.md
+  s_2e5ebeda0985de::t_a5ef494b2f815f 126-131,150-151
+scripts/program-checks/make.py
+  s_2e5ebeda0985de::t_326fe730312614 32
+scripts/render-documentation.ts
+  s_2e5ebeda0985de::t_a331323a0dcfa9 1400-1401
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_66bcac2524f19e 5
+src/codec.ts
+  s_2e5ebeda0985de::t_59d86fca947ef5 70,72-74
+src/codecs/jpeg-baseline.ts
+  s_2e5ebeda0985de::t_8386e3884e0fba 1206-1210,1213,1637-1640,1820-1823,1826-1827,1830,1832-1833,1835-1848,1850-1852,1854-1875,1879-1880,1894,1896-1899,1940-1942,1950-1952,1972-1976,2013-2014,2020-2068,2083-2084,2091-2094,2103,2109,2179-2180,2194,2203,2205-2206,2208,2210-2211,2224,2242-2261,2270,2301-2321,2341-2343,2345-2347,2349-2352,2355-2358,2420,2424
+src/codecs/jpeg-input.ts
+  s_2e5ebeda0985de::t_8d06bc89b43545 124,159-160,206-207
+src/geo/readers/envi.ts
+  s_2e5ebeda0985de::t_3d7249956ef173 12,59-60
+src/geo/readers/netcdf.ts
+  s_2e5ebeda0985de::t_7d517414a31417 4,16,38,80,178-180,184-193,196-197,201-202,209-213,551-556,847-849,862,900
+src/geo/readers/netcdf4.ts
+  s_2e5ebeda0985de::t_9c2adf5f7b0752 19,83,112,133,148
+src/geo/readers/world-file.ts
+  s_2e5ebeda0985de::t_8974e2ed081710 22
+src/inspect/cache-entry.ts
+  s_2e5ebeda0985de::t_10208ec1fb0d14 67,69-77,83,88-99
+src/inspect/collection.ts
+  s_2e5ebeda0985de::t_aa5161d088bb8a 4,194,247-257
+src/inspect/describe.ts
+  s_2e5ebeda0985de::t_1555b628601e5e 3,10-11,32-38,88-90,103-107,116,191
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_ca8c3301551921 138-146,491-501
+src/inspect/inspect.ts
+  s_2e5ebeda0985de::t_ab160740b8b217 233-235
+src/inspect/native.ts
+  s_2e5ebeda0985de::t_f76860c8555b3d 4,10,32-33,100,156
+src/inspect/node-input.ts
+  s_2e5ebeda0985de::t_fb13030cebfd40 4,11,53,65-76,111,115-122,127-128
+src/inspect/preview.ts
+  s_2e5ebeda0985de::t_96cafdcaff62a2 13,18,66-67,339
+src/inspect/source.ts
+  s_2e5ebeda0985de::t_ab005dab03079b 6,223,275
+src/inspect/types.ts
+  s_2e5ebeda0985de::t_c5b553c11fd773 3,9,99-100,113,115-116
+src/netcdf/cf.ts
+  s_2e5ebeda0985de::t_968d3c19d840c2 1-134
+src/netcdf/classic.ts
+  s_2e5ebeda0985de::t_a490d7b60321b9 13,79,512-519
+src/netcdf/samples.ts
+  s_2e5ebeda0985de::t_42c03080ff7400 1-35
+src/pipeline.ts
+  s_2e5ebeda0985de::t_e0134c17b07e76 1256
+src/scientific/browser.ts
+  s_2e5ebeda0985de::t_c6a2537abb6e10 10,78
+src/scientific/dataset.ts
+  s_2e5ebeda0985de::t_15f73ceea6d6f3 98-104,110,112-113,654-664,668,673-676,687
+src/scientific/formats/hdf5-raster.ts
+  s_2e5ebeda0985de::t_807a6713467eb2 6,155,175,185-196
+src/scientific/formats/netcdf4-cf.ts
+  s_2e5ebeda0985de::t_080d61b9fa65f6 3-4,58-63,66-70,101,201,206-207,209,213-216,223,231,256,260,284-287,291,294-311,316-326,329-330,335,339,352
+src/scientific/formats/zarr-coordinates.ts
+  s_2e5ebeda0985de::t_38245f32386a95 1-231
+src/scientific/formats/zarr-group.ts
+  s_2e5ebeda0985de::t_7ba79fe63876b8 1-119
+src/scientific/node.ts
+  s_2e5ebeda0985de::t_13427e1eb5563b 45-50
+src/scientific/reader.ts
+  s_2e5ebeda0985de::t_ac9b07871addcf 69-84,596
+src/scientific/readers/netcdf4-bridge.ts
+  s_2e5ebeda0985de::t_1e1d0e8c8cd813 3-15,17-18,20-24,27,36-43,229,244-246,277,282-286,293-347,355-360,362-367,369-370,384-385,389-398
+src/scientific/readers/zarr.ts
+  s_2e5ebeda0985de::t_dfc9c7fe55db87 2,12-15,17-18,20-24,43-54,64,69-73,76-77,90,93,95-97,114-115,136-141,146-147,151,175-180,182-184,186-201,211,215-221,224-225,246-262,264,277,281,286-288,291
+src/wkt.ts
+  s_2e5ebeda0985de::t_dd358e01c399b1 1-11
+tests/fixtures/scientific-containers/README.md
+  s_2e5ebeda0985de::t_74532efaae6eda 68
+tests/generated/capability-expectations.json
+  s_2e5ebeda0985de::t_11db0dcfffd73b 13-14
+tests/geo-architecture.test.ts
+  s_2e5ebeda0985de::t_448f1d7d5a8092 94-95
+tests/geo-netcdf-reader.test.ts
+  s_2e5ebeda0985de::t_cabe4fa8f753e4 314,344-345,363,365-366
+tests/inspect-detection.test.ts
+  s_2e5ebeda0985de::t_bf7a8bedb4812d 10
+tests/jpeg-compatibility-fixtures.ts
+  s_2e5ebeda0985de::t_b7cf0546634616 10-12
+tests/jpeg-idct.test.ts
+  s_2e5ebeda0985de::t_899945ff5dbab1 1,3,5-6,8-9,25,41,83-107
+tests/jpeg-lossless-transform.test.ts
+  s_2e5ebeda0985de::t_9b66cc8d358f1c 7,10,291-294,333,508-509
+tests/jpeg-subsampled-components.test.ts
+  s_2e5ebeda0985de::t_02b0475be656c5 1-153
+tests/jpeg-ycbcr.test.ts
+  s_2e5ebeda0985de::t_ad43e756022949 1-4,6-8,10-27,30-39,43-62,64-105
+tests/jpeg.test.ts
+  s_2e5ebeda0985de::t_a30a1640eedd9a 542-545,576-578,602-604,619-621,640-645,649-651,1356-1358,1362-1366,1368-1376
+tests/netcdf-conventions.test.ts
+  s_2e5ebeda0985de::t_37d43324b457d0 1-207
+tests/orient-transcode.test.ts
+  s_2e5ebeda0985de::t_758936cf2e7f18 48
+tests/scientific-containers.test.ts
+  s_2e5ebeda0985de::t_4dca59c00f5b1d 147-150
+tests/wasm-jpeg.test.ts
+  s_2e5ebeda0985de::t_00fe6e27ce1b07 21,280-299,1035,1038-1039
+wasm/jpeg-decoder/src/lib.rs
+  s_2e5ebeda0985de::t_5d0a14cd532f22 918-921,924,1015,1101,1382,1640,1664-1676,1700,1706,1721,1732,1769-1770,1791-1800,1803-1812,1819-1822,1871-1872,1876-1877,1900,1907-1908,1932,1940-1941,1944-1950,1952-1956,1963,1965-1971,1974-1975,1978-1987,1989-1994,2067-2068,2072-2073,2125-2126,2190-2191,2215,2225,2235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7cdbc8dbebb4a5286cb1db0ee9f68e0ba990aa87",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
