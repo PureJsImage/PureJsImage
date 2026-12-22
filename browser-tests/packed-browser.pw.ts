@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { buildPackedBrowser } from '../scripts/check-packed-browser.ts'
+import { stagedPackage } from '../scripts/stage-package.ts'
 
 type PackedBrowser = {
   root: typeof import('purejsimage/browser')
@@ -22,7 +23,7 @@ async function installedBundle() {
     const env = { ...process.env, npm_config_cache: join(cwd, 'cache'), npm_config_offline: 'true' }
     const tarball = execFileSync(
       'npm',
-      ['pack', '--ignore-scripts', '--silent', '--pack-destination', cwd],
+      ['pack', stagedPackage, '--ignore-scripts', '--silent', '--pack-destination', cwd],
       { encoding: 'utf8', env },
     ).trim()
     await writeFile(join(cwd, 'package.json'), '{"private":true}\n')

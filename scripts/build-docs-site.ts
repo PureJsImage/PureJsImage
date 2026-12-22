@@ -127,7 +127,8 @@ for (const page of await builtIndexPages(outputDirectory)) {
     throw new Error(`Generated page ${route} description is missing or longer than 160 characters`)
   }
 }
-if (sitemap.includes('/llms.txt')) throw new Error('Generated sitemap includes non-HTML llms.txt')
+if (/\/llms(?:-full)?\.txt/u.test(sitemap))
+  throw new Error('Generated sitemap includes a non-HTML guide')
 
 const hdrPage = await readFile(join(outputDirectory, 'hdr-surgery', 'index.html'), 'utf8')
 for (const required of [
@@ -189,6 +190,7 @@ for (const type of ['WebApplication', 'TechArticle', 'BreadcrumbList']) {
   }
 }
 const llms = await readFile(join(outputDirectory, 'llms.txt'), 'utf8')
+const llmsFull = await readFile(join(outputDirectory, 'llms-full.txt'), 'utf8')
 for (const required of [
   '/hdr-surgery/',
   'docs/hdr-surgery.md',
@@ -199,7 +201,7 @@ for (const required of [
   'docs/jpeg-xl.md',
   'transcodeJpegToJpegXl',
 ]) {
-  if (!llms.includes(required)) throw new Error(`Generated llms.txt omits ${required}`)
+  if (!llmsFull.includes(required)) throw new Error(`Generated llms-full.txt omits ${required}`)
 }
 
 const homePage = await readFile(join(outputDirectory, 'index.html'), 'utf8')

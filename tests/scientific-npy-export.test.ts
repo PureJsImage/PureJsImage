@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MemorySource } from '../src/source.ts'
 import {
   exportScientificNpy,
   normalizeScientificDatasetDescriptor,
   type RasterBlock,
   type ScientificDataset,
 } from '../src/scientific/index.ts'
-import { wdfReader } from '../src/scientific/readers/wdf.ts'
 import { npyReader } from '../src/scientific/readers/npy.ts'
+import { wdfReader } from '../src/scientific/readers/wdf.ts'
+import { MemorySource } from '../src/source.ts'
 
 const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
 const primary = (data: Uint8Array) => ({
@@ -76,7 +76,7 @@ describe('native NPY exports', () => {
     expect(sidecar).not.toContain('private-name')
     expect(JSON.parse(sidecar)).toMatchObject({
       shape: [1, 2],
-      dtype: '>f4',
+      dtype: '<f4',
       source: { reader: { id: 'purejsimage/wdf' }, datasetId: 'image' },
       axes: [
         { id: 'y', start: 1, length: 1 },
@@ -141,7 +141,28 @@ describe('native NPY exports', () => {
       displayAxes: ['axis1', 'axis0'],
       fixedIndices: [],
     })
-    expect(roundtrip.npy.slice(-16)).toEqual(data)
+    const written = new DataView(roundtrip.npy.slice(-16).buffer)
+    expect(written.getBigInt64(0, true)).toBe(-9007199254740993n)
+    expect(written.getBigInt64(8, true)).toBe(9223372036854775807n)
+  })
+  it.each([
+    ['uint8', '|u1', [1, 2]],
+    ['uint16', '<u2', [2, 1, 4, 3]],
+    ['float32', '<f4', [4, 3, 2, 1, 8, 7, 6, 5]],
+    ['float64', '<f8', [8, 7, 6, 5, 4, 3, 2, 1, 16, 15, 14, 13, 12, 11, 10, 9]],
+  ] as const)('writes %s samples in little-endian order', async (sampleType, dtype, bytes) => {
+    const data = Uint8Array.from(bytes, (_, i) => i + 1)
+    const { npy } = await exportScientificNpy(
+      fixture({
+        ...block,
+        stride: data.length,
+        format: { ...block.format, sampleType },
+        data,
+      }),
+      plane,
+    )
+    expect(new TextDecoder().decode(npy.subarray(10, 40))).toContain(`'descr': '${dtype}'`)
+    expect([...npy.slice(-bytes.length)]).toEqual([...bytes])
   })
   it('checks coverage, byte limits, cancellation and borrowed buffers', async () => {
     let releases = 0
