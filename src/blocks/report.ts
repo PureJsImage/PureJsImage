@@ -102,10 +102,21 @@ export function reportOf({ input, trail, steps, used, findings, more }: Told): s
       ({ definition: { table, gives } }, i) =>
         i >= step && table && gives === 'labels' && findings.has(i + 1),
     )
-    if (!chosen || steps[step - 1]?.definition.gives !== 'labels')
-      found.flatMap((finding) => finding.advice).forEach(add)
+    const replaced = chosen && steps[step - 1]?.definition.gives === 'labels'
+    for (const { advice } of found)
+      for (const one of advice) if (!replaced || one.kind === 'clipped') add(one)
   }
-  last.advice?.forEach(add)
+  const colorful = [...findings.values()].flat().some((finding) => finding.colorful)
+  // Gray shows most pictures well. It is worth a check only when colors differ at equal brightness.
+  const facts: string[] = []
+  for (const one of last.advice ?? [])
+    if (one.kind !== 'gray') add(one)
+    else if (colorful)
+      add({
+        ...one,
+        text: `${one.text} Some colors look the same in gray, so check that it shows what you want to find.`,
+      })
+    else if (!facts.length) facts.push(one.text)
   const textAt = (step: number) =>
     (findings.get(step) ?? []).flatMap(({ text }) => (text ? [text] : [])).join('. ')
   const known = textAt(0)
@@ -119,6 +130,7 @@ export function reportOf({ input, trail, steps, used, findings, more }: Told): s
       return `${i + 1} ${block}${settings ? ` ${settings}` : ''}${name ? ` as "${name}"` : ''}${found ? `: ${found}` : ''}`
     }),
     ...last.notes,
+    ...facts,
     ...more,
     ...[...advice.values()].map((text) => `CHECK ${text}`),
   ].join('\n')

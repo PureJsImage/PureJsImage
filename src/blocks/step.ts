@@ -74,8 +74,8 @@ export interface Automatic {
   readonly within?: readonly (string | number)[]
 }
 
-/** Something that a step finds in its pixels, for its line in the report. */
-export interface Found {
+/** Samples that a step counts for its line in the report. */
+export interface Counted {
   readonly step: number
   /** Nothing when the result does not read what this needs. */
   readonly value: (reads: Reads) => EngineValue<Finding> | undefined
@@ -90,6 +90,8 @@ export interface Step {
   readonly ranges?: readonly Range[]
   /** The table of the last step that measures. */
   readonly table?: EngineValue<Table>
+  /** What the last step that measures found beside its numbers, for the report. */
+  readonly found?: EngineValue<Finding>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
   /** The marked pixels or numbered objects as parts of rows. Later steps need no pass over them. */
@@ -107,7 +109,8 @@ export interface Step {
   /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */
   readonly southFirst?: true
   readonly automatic: readonly Automatic[]
-  readonly found?: readonly Found[]
+  /** Counts over the pixels that a result reads. Later steps keep them, unlike `found`. */
+  readonly counted?: readonly Counted[]
   /** Conditions of every result. Each gives `Unmet` when it does not hold. */
   readonly checks?: readonly EngineValue<Unmet | undefined>[]
   /** Every plane of one axis, opened with `at: { z: 'all' }`. Only a block with `planes` takes it. */
@@ -125,6 +128,7 @@ export interface Advice {
     | 'empty'
     | 'small'
     | 'large'
+    | 'touching'
     | 'marked'
     | 'clipped'
     | 'gray'
@@ -332,6 +336,7 @@ function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) 
 export function withoutObjects(step: Step) {
   const {
     table: _table,
+    found: _found,
     objects: _objects,
     runs: _runs,
     measured: _measured,

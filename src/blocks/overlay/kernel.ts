@@ -135,8 +135,8 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   return {
     ...step,
     automatic: [...input.automatic, ...chosen.automatic],
-    found: [
-      ...(input.found ?? []),
+    counted: [
+      ...(input.counted ?? []),
       {
         step: context.step,
         value: clippedShare(context, 'the palette', other, chosen.range),

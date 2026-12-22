@@ -199,7 +199,7 @@ describe('reports', () => {
       expect.stringMatching(/^1 threshold above 45: .*%/u),
     ])
     expect(report).toMatch(/^2 objects: \d+ found\./mu)
-    expect(report).toContain('\nCHECK Step 1 (threshold) read the colors as gray.')
+    expect(report).toContain('\nStep 1 (threshold) read the colors as gray.')
     expect([exact, changes]).toEqual([true, []])
     expect(program.library).toMatch(/^\d+\.\d+\.\d+$/u)
     const all = await open().threshold({ above: 255 }).objects().table()

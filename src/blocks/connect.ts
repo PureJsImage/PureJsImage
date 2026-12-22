@@ -27,7 +27,7 @@ function withOther(
   { id, path }: Other,
   other: Step,
 ): Step {
-  const { automatic, checks = [], notes, advice = [], found = [] } = other
+  const { automatic, checks = [], notes, advice = [], counted = [] } = other
   const steps = [at - 1, block, ...path, 'steps']
   return {
     ...step,
@@ -35,8 +35,8 @@ function withOther(
       ...step.automatic,
       ...automatic.map((item) => ({ ...item, within: [...steps, ...(item.within ?? [])] })),
     ],
-    ...(found.length
-      ? { found: [...(step.found ?? []), ...found.map((item) => ({ ...item, step: at }))] }
+    ...(counted.length
+      ? { counted: [...(step.counted ?? []), ...counted.map((item) => ({ ...item, step: at }))] }
       : {}),
     ...(checks.length ? { checks: [...(step.checks ?? []), ...checks] } : {}),
     ...(advice.length ? { advice: [...(step.advice ?? []), ...advice] } : {}),

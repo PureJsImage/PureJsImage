@@ -63,7 +63,7 @@ export async function pixels(
   job?: Job,
 ): Promise<PixelsResult & Pick<Answer, 'steps' | 'notes' | 'report'>> {
   const { value, ...rest } = await run(data, steps, 'pixels', job)
-  if (!('data' in value)) throw Error('There are no pixels')
+  if (!('sampleType' in value)) throw Error('There are no pixels')
   return { ...value, ...rest }
 }
 

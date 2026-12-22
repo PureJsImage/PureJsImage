@@ -134,7 +134,7 @@ export function programsEngine(supplied: readonly Block[] = []): Engine {
           const saved = { open, steps }
           if (value instanceof Table)
             return { result: { kind: 'table', rows: value.rows() }, saved }
-          if ('components' in value) return { result: pixels(value), saved }
+          if ('sampleType' in value) return { result: pixels(value), saved }
           throw Error('The checks did not ask for a file')
         }),
         // A result that turned out too large runs again, which no plan can know.

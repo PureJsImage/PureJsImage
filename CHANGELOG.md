@@ -25,6 +25,14 @@ All notable changes to PureJsImage are documented in this file.
   asked for together read the file once. Each has a `report` that says what every step found and
   names likely mistakes. A chain saves as JSON for `run`. Colors are measured in gray unless a
   step names a component. See the [blocks guide](docs/blocks.md).
+- Measure a folder, a list of files or every position of an axis with `runMany` from `purejsimage`.
+  All rows go into one table with the file in the first column. A file that fails is listed with
+  its code and message, and the run goes on.
+- Get the input of a neural network from any image with
+  `pixels({ type: 'float32', layout: 'nchw', scale, mean, std })`.
+- Run a saved program from a shell with `purejsimage run cells.json slide.ndpi --out table=cells.csv`,
+  on one file, many files or a folder. `purejsimage look` draws every step, and
+  `purejsimage blocks` lists the steps with their parameters. `run --plan` works as before.
 - Import the library in a page without a build step or an import map:
   `import { convert } from 'https://cdn.jsdelivr.net/npm/purejsimage'`. The same
   works with `https://unpkg.com/purejsimage`. Other parts load when you use them.
@@ -56,8 +64,17 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Changed
 
+- `purejsimage --help` prints one short line for each command. The flags, examples and default
+  limits of a command are in `purejsimage COMMAND --help`. The command comes before its flags. A
+  wrong flag is named together with the nearest one that exists.
 - `exportScientificNpy()` writes little-endian numbers, the order that most programs
   use. Version 0.28.0 wrote them big-endian. NumPy reads both to the same values.
+- These readers have a new `version`, because they give other samples, components, coordinates,
+  no-data values or another place than 0.28.0 for some files. Version 1.1.0: Aperio, CZI, DATX,
+  DICOM, DM3 and DM4, FITS, FLIR, JPEG, MIRAX, NDPI, NetCDF-4, OME-TIFF, Philips, SCN, Velox EMD and
+  Ventana, and the geographic readers for ENVI, GeoTIFF, NetCDF, NetCDF-4, NITF, RMF, SRTM HGT and
+  world files. Version 1.2.0: TIFF. Results that you stored under the old version do not match
+  these datasets. Code that passes `readerVersion` for them needs the new number.
 - The package has a shorter README and `package.json`. The longer README sections are now
   pages in [docs](docs/README.md). The import paths of 0.28.0 are the same.
 
@@ -106,6 +123,24 @@ All notable changes to PureJsImage are documented in this file.
   result was an image of zeros. An unwritten chunk of a Zarr store keeps its fill value.
 - Open BSB, HFA, NetCDF, NITF and RMF files without a map grid by pixel index. `inspect` said
   that they had no numeric datasets.
+- Open Zarr groups, N5 datasets and Neuroglancer volumes with `inspect`, `preview` and `convert`
+  when you name their folder. A Zarr group lists its numeric arrays, with the coordinates, units,
+  missing value and map position that the group states.
+- Report the pixel size of a FITS image from its CD or PC matrix. A Hubble mosaic with a rotated
+  matrix now has 0.0000111 degrees (0.04 arcsec) per pixel, as Astropy gives. It had the unit
+  `deg` on plain pixel indices. SRTM HGT tiles had the same fault.
+- Give ENVI images in the scientific reader the map position of `map info`. The geographic ENVI
+  reader no longer takes the size of the ellipsoid as the code of the coordinate system.
+- Give `pixelToWorld` in meters for NetCDF and Zarr maps with coordinates in kilometers or scan
+  angles, as GDAL does. It was in kilometers or radians.
+- Do not write an image with angles or 1/nm on its axes as a map in TIFF and COG.
+- Use `µm` for micrometers in every reader. Files say `um`, `micron`, `micrometer` or one of two
+  signs for micro. The ImageJ unit `\u00B5m` came out as that text. Units that you pass for
+  regions, grids and spectral windows can have any of these spellings.
+- Say in the `message` of `inspect` what a reader misses or does not support in a file, such as
+  `ENVI header requires file type.`
+- Read TIFF text tags that are not UTF-8 as Latin-1. They were refused, and an ImageJ file could
+  lose its pixel size.
 - Open NetCDF-4 files from libraries older than 4.4.1, such as GOES-16 ABI and Sentinel-3
   land surface temperature products. They were refused, because they lack `_NCProperties`.
 - Read NetCDF integers with `_Unsigned = "true"` as unsigned samples, with the no-data value

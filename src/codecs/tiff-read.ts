@@ -4858,13 +4858,12 @@ const readPublicTag = async (
     if (bytes.subarray(0, end).includes(0)) {
       throw invalidInput(`TIFF ASCII tag ${tag} contains NUL`)
     }
+    const text = bytes.subarray(0, end)
     try {
-      return {
-        kind: 'ascii',
-        value: new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, end)),
-      }
+      return { kind: 'ascii', value: new TextDecoder('utf-8', { fatal: true }).decode(text) }
     } catch {
-      throw invalidInput(`TIFF ASCII tag ${tag} is not valid UTF-8`)
+      // Older programs write one byte for each character, such as B5 for the micro sign.
+      return { kind: 'ascii', value: new TextDecoder('latin1').decode(text) }
     }
   }
   if (entry.fieldType === 7) return { kind: 'bytes', value: bytes }

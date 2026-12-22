@@ -339,7 +339,7 @@ describe('OME-Zarr 0.5 reader', () => {
     expect(dataset.descriptor.axes.map((axis) => axis.id)).toEqual(['y', 'x'])
     expect(dataset.descriptor.capabilities.resolutionLevels).toBe(true)
     const x = dataset.descriptor.axes.find((axis) => axis.id === 'x')
-    expect(x?.unit).toBe('micrometer')
+    expect(x?.unit).toBe('µm')
     expect(x?.coordinates).toEqual({ type: 'linear', origin: 0, step: 0.5 })
     expect(x?.calibration).toMatchObject({
       kind: 'embedded',

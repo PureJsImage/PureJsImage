@@ -145,8 +145,8 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     ...(exact
       ? {}
       : {
-          found: [
-            ...(input.found ?? []),
+          counted: [
+            ...(input.counted ?? []),
             { step: context.step, value: ({ makes }) => (curves.some(makes) ? rough : undefined) },
           ],
         }),

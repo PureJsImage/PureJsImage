@@ -10,7 +10,7 @@ import { tiledRasterDocument } from './tiled-raster.ts'
 const signatures = ['RSW\0', 'MTW\0', '\0WSR', '\0WTM']
 const descriptor = Object.freeze({
   id: 'purejsimage/geo/rmf',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Raster Matrix Format',
   extensions: Object.freeze(['rsw', 'mtw']),
   mediaTypes: Object.freeze([]),

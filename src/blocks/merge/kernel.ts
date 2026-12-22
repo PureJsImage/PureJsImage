@@ -96,8 +96,8 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     // A cut to the shared part drops the table, and its rows still name places in the source.
     ...colored(whole.table ? { ...input, table: whole.table } : input, image),
     automatic: [...input.automatic, ...channels.flatMap(({ automatic }) => automatic)],
-    found: [
-      ...(input.found ?? []),
+    counted: [
+      ...(input.counted ?? []),
       ...channels.map(({ id, step, range }) => ({
         step: context.step,
         value: clippedShare(context, id, step, range),
