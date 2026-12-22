@@ -1,0 +1,151 @@
+browser-tests/blocks.pw.ts
+  s_2e5ebeda0985de::t_a0615025f7d823 39-45,58-64,66,71,76-77,79,83-88,97-98,101,103,105,113,120
+browser-tests/packed-browser.pw.ts
+  s_2e5ebeda0985de::t_30551dc33fde2d 75
+docs/blocks.md
+  s_2e5ebeda0985de::t_df476675561d81 59-76
+scripts/check-package-types.ts
+  s_2e5ebeda0985de::t_f0077e76440303 785-787,836-837,840-844,847,849,852,854-855
+scripts/random-programs.ts
+  s_2e5ebeda0985de::t_a3faefb8a199ab 42
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_bd11cef72b2378 5
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_566dc61d74edeb 72-73,75
+src/blocks/chain.ts
+  s_2e5ebeda0985de::t_0025039211b934 1,4-67,70-77,80-81,83,86-118,121-122,125-128,131-155,158-160,163-167,170-179,182-188,191-192,195-200,203-206,209-248,251-252,254,256,259-262,264-287,290-308,311-313,316-317,320-323,327-339,341-342,344-396,398-409
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_76d08a51a07723 26,137,195,203-204,207-210,213-215,227,229-234,238-251
+src/blocks/choice.ts
+  s_2e5ebeda0985de::t_1451359f28d286 1-79
+src/blocks/connect.ts
+  s_2e5ebeda0985de::t_45e9149cd7e52f 5,29,38,56,65,126,132-140
+src/blocks/custom/block.ts
+  s_2e5ebeda0985de::t_e548f541e86eb6 1-38
+src/blocks/custom/kernel.ts
+  s_2e5ebeda0985de::t_a495945201b95a 1-6,8,11-12,14-15,18-57,67-68,71-98,100-103,106-107,109-111
+src/blocks/definitions.ts
+  s_2e5ebeda0985de::t_576e8df16572fd 2,58,135
+src/blocks/describe.ts
+  s_2e5ebeda0985de::t_5ebbf31eccfb23 1-96
+src/blocks/entry.ts
+  s_2e5ebeda0985de::t_b0acf4eef55afa 1-160
+src/blocks/facts.ts
+  s_2e5ebeda0985de::t_ff7ccffdef5bf9 1-57
+src/blocks/host.ts
+  s_2e5ebeda0985de::t_b38ba5bc3a563f 1,3,5-8,11-12,14-25,27-30,33-34,37-39,41-61,63-69,71-87,89-91,94-104,107-110,113-115
+src/blocks/index.ts
+  s_2e5ebeda0985de::t_b4c88b06a1a19d 1,3-4,9,13-18,20-21,24-25
+src/blocks/names.ts
+  s_2e5ebeda0985de::t_0dfda3fb27f832 1-69
+src/blocks/nested.ts
+  s_2e5ebeda0985de::t_9dadf75727d55a 2
+src/blocks/node.ts
+  s_2e5ebeda0985de::t_cfe6fe33f92394 2-4,9,13-18,20-21,24-25
+src/blocks/options.ts
+  s_2e5ebeda0985de::t_34f304a96e50f0 1-115
+src/blocks/other.ts
+  s_2e5ebeda0985de::t_dcc830d40e77d4 38,96
+src/blocks/outputs.ts
+  s_2e5ebeda0985de::t_c2824b57fccbf7 1-72
+src/blocks/plan.ts
+  s_2e5ebeda0985de::t_f0f9137bb0e269 1-93
+src/blocks/public.ts
+  s_2e5ebeda0985de::t_53e5223f1b9887 2-16,26-30
+src/blocks/report.ts
+  s_2e5ebeda0985de::t_63dfb651d9984e 1-110
+src/blocks/results/canvas.ts
+  s_2e5ebeda0985de::t_1d2f7bbd4a916d 1,3-5,11-12,17-24,26-27,50,67-69,75-95,97
+src/blocks/results/changes.ts
+  s_2e5ebeda0985de::t_5bbef562bdb784 5,9,58,76
+src/blocks/results/look-options.ts
+  s_2e5ebeda0985de::t_fc18c8bdb5dc89 1-55
+src/blocks/results/look.ts
+  s_2e5ebeda0985de::t_389dbf49e74de0 1-18,20-24,27,29,32,35-42,44-45,47-57,60-67,71-75,79-122,124-134,136,139,143-168,171-173,175-183,186-205,210-211,213-227,229-247,249-271,273-296,299-383,385
+src/blocks/results/pixels.ts
+  s_2e5ebeda0985de::t_d25a41ad874be6 3-5,8-26
+src/blocks/results/table-file.ts
+  s_2e5ebeda0985de::t_b58b79174b3005 1-26
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_b5542e103bda26 8,11-12,14,16-18,20,30,44,51-54,83-84,95,107-113,120-124,157,165-166,172-173,175-178,185-186,200-201,205-210,216-221,227,235-239,256-283
+src/blocks/shared/findings.ts
+  s_2e5ebeda0985de::t_0f9d3e194a23b9 1-281
+src/blocks/shared/measured.ts
+  s_2e5ebeda0985de::t_57210417e37180 6,25-29,54-58
+src/blocks/shared/words.ts
+  s_2e5ebeda0985de::t_9e67196d55ad60 1-10
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_8bd9df76ec7376 98-99,439-458,480
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_a72986d2d0f7d9 5-7,9,24-29,162-166,179-181,268-276,293-313,320-325
+src/blocks/statistics/kernel.ts
+  s_2e5ebeda0985de::t_2ede60908f7bcc 120
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_ed6626cbd4e73c 97-104
+src/blocks/table.ts
+  s_2e5ebeda0985de::t_41fea25af69e2f 3,20,25-31,33-44,48-51,87
+src/convert/data.ts
+  s_2e5ebeda0985de::t_b32638fba29a90 2-8,10-11,24,26,227,252,274-279,282-283,314,336,338-344,373,375-380,382-384
+src/convert/recipe.ts
+  s_2e5ebeda0985de::t_08bedcbe474cef 294,323,328-329,334-341
+src/inspect/error.ts
+  s_2e5ebeda0985de::t_e75a4e8187e805 1-18
+src/inspect/inspect.ts
+  s_2e5ebeda0985de::t_b596e02c0c6a5d 18,30
+src/programs/types.ts
+  s_2e5ebeda0985de::t_f20c4a492f9ae9 1,28-30,32-36,38,43-44
+tests/blocks-every-format.test.ts
+  s_2e5ebeda0985de::t_6da6d3e965b0ac 2,132-134,154,211
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_0bcebdde9ae424 6,11,17,23,47-48,100,199,215,220,225-227,234,239-240,255,311-313,317-320,322,339,346,362-364,387,415,422,462,469,486,496,505,527,545,557,580,630,640,676-682,684,688-695,704,715,726,755,757,772,780,815,843,871,881-886,889,904-906,910,925,958,983,1006,1020-1021,1029,1034,1038-1039,1046,1051,1055,1069-1074,1076,1087,1116-1119,1123,1125,1130,1140,1160,1184-1189,1198-1199,1201-1205
+tests/convert-data.test.ts
+  s_2e5ebeda0985de::t_93a22f7ef092f3 5,201,206
+tests/inspect-url.test.ts
+  s_2e5ebeda0985de::t_1fee2efe530464 8,125
+tests/inspect.test.ts
+  s_2e5ebeda0985de::t_47f8aef4f1f36c 326,328
+tests/north-up.test.ts
+  s_2e5ebeda0985de::t_b8ef6683e64917 3,88,92
+tests/plane-reads.test.ts
+  s_2e5ebeda0985de::t_a80eacbdc65525 3,79
+tests/plane-storage.test.ts
+  s_2e5ebeda0985de::t_358f8cf2443d20 6,201-205,207-215
+tests/program-checks.test.ts
+  s_2e5ebeda0985de::t_2f5847f176b638 18,24-32
+tests/program-large-files.test.ts
+  s_2e5ebeda0985de::t_94ee7ade79fe72 2,68,81-92
+tests/program-random-all.test.ts
+  s_2e5ebeda0985de::t_64dfeb59c9c822 9-18
+tests/program-random.test.ts
+  s_2e5ebeda0985de::t_6d016307bc05e6 10-22
+tests/scientific-height-fields.test.ts
+  s_2e5ebeda0985de::t_27986d86dcccbc 2,163
+tests/support/blocks-run.ts
+  s_2e5ebeda0985de::t_b474beb455a310 2
+tests/support/programs/checks.ts
+  s_2e5ebeda0985de::t_96ab58cbc827e1 127
+tests/support/programs/converters.ts
+  s_2e5ebeda0985de::t_eb62906f052e13 1,16-17,19-20,23,27-33
+tests/support/programs/engine.ts
+  s_2e5ebeda0985de::t_2e9a13d143823a 1,4,52-63,70
+tests/support/programs/programs-engine.ts
+  s_2e5ebeda0985de::t_e0b005e10751ef 2,4-5,15,29-30,37-46,78-79,83-84,117
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_830a4d26cff579 1,4-13,85,205,208-209,384-385,477,484-485,491,546,570,580,583,656,660
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b1a2a1d0969877f35f43432bb2b7107b07a2b26c",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
