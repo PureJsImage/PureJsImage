@@ -1,3 +1,9 @@
+// The page loads the viewer. Then two lines show a view:
+//
+//   <script src="https://cdn.jsdelivr.net/npm/openseadragon@6.1.0/build/openseadragon/openseadragon.min.js"></script>
+//
+//   const view = await openView(worker, { input: file })
+//   OpenSeadragon({ element, tileSources: openSeadragonSource(view) })
 import type { WorkerView } from './client.ts'
 
 /** The parts of an OpenSeadragon download that are used. */

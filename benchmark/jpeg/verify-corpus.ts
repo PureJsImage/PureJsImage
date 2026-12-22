@@ -19,7 +19,7 @@ interface JpegCompatibilityExpectation {
   readonly file: string
   readonly width: number
   readonly height: number
-  readonly frames: number
+  readonly auxiliaryImages?: number
   readonly colorSpace: 'rgb' | 'ycbcr'
   readonly chromaSubsampling: '420' | '444'
   readonly samples: readonly PixelSample[]
@@ -33,7 +33,7 @@ const expectations: Record<
     file: 'libultrahdr-apple-gainmap-new.jpg',
     width: 384,
     height: 512,
-    frames: 2,
+    auxiliaryImages: 1,
     colorSpace: 'ycbcr',
     chromaSubsampling: '420',
     samples: [
@@ -47,7 +47,6 @@ const expectations: Record<
     file: 'libultrahdr-minnie-yuv-icc.jpg',
     width: 320,
     height: 240,
-    frames: 1,
     colorSpace: 'ycbcr',
     chromaSubsampling: '420',
     samples: [
@@ -61,7 +60,6 @@ const expectations: Record<
     file: 'libultrahdr-minnie-rgb.jpg',
     width: 320,
     height: 240,
-    frames: 1,
     colorSpace: 'ycbcr',
     chromaSubsampling: '420',
     samples: [
@@ -75,7 +73,6 @@ const expectations: Record<
     file: 'wpt-webcodecs-mozjpeg-rgb.jpg',
     width: 320,
     height: 240,
-    frames: 1,
     colorSpace: 'rgb',
     chromaSubsampling: '444',
     samples: [
@@ -89,7 +86,6 @@ const expectations: Record<
     file: 'wpt-webcodecs-mozjpeg-yuv420.jpg',
     width: 320,
     height: 240,
-    frames: 1,
     colorSpace: 'ycbcr',
     chromaSubsampling: '420',
     samples: [
@@ -114,7 +110,8 @@ for (const id of jpegCompatibilityFixtureIds) {
   if (
     metadata.width !== expectation.width ||
     metadata.height !== expectation.height ||
-    metadata.frames !== expectation.frames ||
+    metadata.frames !== 1 ||
+    metadata.auxiliaryImages !== expectation.auxiliaryImages ||
     metadata.colorSpace !== expectation.colorSpace ||
     metadata.chromaSubsampling !== expectation.chromaSubsampling
   ) {
@@ -136,5 +133,7 @@ for (const id of jpegCompatibilityFixtureIds) {
       )
     }
   }
-  console.log(`ok ${id} ${metadata.width}x${metadata.height} frames=${metadata.frames}`)
+  console.log(
+    `ok ${id} ${metadata.width}x${metadata.height} extra=${metadata.auxiliaryImages ?? 0}`,
+  )
 }

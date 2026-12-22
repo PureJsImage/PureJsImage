@@ -4,7 +4,7 @@ import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { openSource } from '../src/blocks/source.ts'
-import { xyAxes } from '../src/inspect/describe.ts'
+import { xyAxes } from '../src/inspect/describe-dataset.ts'
 import { withInput } from '../src/inspect/inspect.ts'
 import { localInput } from '../src/inspect/node-input.ts'
 import { selectedDataset } from '../src/inspect/selection.ts'
@@ -111,6 +111,15 @@ describe('stated storage of a plane', () => {
     const read = await readStoredTiles(dataset, middlePlane(dataset, ['x', 'y']))
     expect(read).toMatchObject({ ...expected, same: true })
     if (read?.tile[1] === 1) expect(read.tiles).toBe(41)
+  })
+
+  it('a TIFF whose strips are read with gaps decodes no strip in between', async () => {
+    const file = smallTiff({ ...tiff, deflate: true, rowsPerStrip: 6 })
+    const dataset = await openBytes(tiffReader, 'a.tif', file)
+    const { plane } = middlePlane(dataset, ['x', 'y'])
+    for (const y of [6, 0, 12, 36])
+      await readArea(dataset, plane, { x: 0, y, width: 19, height: Math.min(6, 41 - y) })
+    expect(dataset.storage?.counts).toEqual({ tiles: 4, starts: 0 })
   })
 
   it('an NPY array and its transposed view', async () => {

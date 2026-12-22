@@ -1,13 +1,14 @@
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
-import { recordValue } from '../scientific/dataset.ts'
+import type { ScientificConversion } from '../scientific/dataset.ts'
+import { recordValue } from '../scientific/input-values.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { exportScientificNpy } from '../scientific/npy-export.ts'
 import { scalarNoData, usableScalar } from '../scientific/scalar-no-data.ts'
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
-import { nativeNumber, unitField } from './describe.ts'
+import { componentUnit, nativeNumber } from './describe.ts'
 import { type Session, withInput } from './inspect.ts'
 import {
   type NativeSelection,
@@ -29,6 +30,8 @@ interface NativeResult {
   readonly selection: Selection
   readonly sampleType: RasterSampleType
   readonly unit?: string
+  /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
+  readonly conversion?: ScientificConversion
   readonly reads: MeasurementReads
 }
 
@@ -95,7 +98,7 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
     schemaVersion: 1,
     selection,
     sampleType: descriptor.sampleType,
-    ...unitField(descriptor.components[0]?.unit),
+    ...componentUnit(descriptor.components[0]),
     position: [
       selectedIndex(descriptor, request.displayAxes[0], options.x, request.resolutionLevel),
       selectedIndex(descriptor, request.displayAxes[1], options.y, request.resolutionLevel),
@@ -151,7 +154,7 @@ export async function extract(
       schemaVersion: 1,
       selection,
       sampleType: descriptor.sampleType,
-      ...(descriptor.components.length === 1 ? unitField(descriptor.components[0]?.unit) : {}),
+      ...(descriptor.components.length === 1 ? componentUnit(descriptor.components[0]) : {}),
       npy,
       sidecar: JSON.stringify({
         ...recordValue(JSON.parse(sidecar), 'NPY sidecar'),

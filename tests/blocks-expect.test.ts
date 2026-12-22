@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
 import { openImage } from '../src/blocks/index.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { fixture, pixels } from './helpers/second-image.ts'
 
 describe('expect', () => {
@@ -78,15 +79,48 @@ describe('expect', () => {
     )
   })
 
-  it('fails after a sink has received its file, as the description says', async () => {
-    const seen: string[] = []
-    const note = (what: string) => async () => void seen.push(what)
-    const sink = { write: note('write'), close: note('close'), abort: note('abort') }
-    const file = new File([await fixture('cells.tif')], 'cells.tif')
-    const checked = openImage(file)
-      .threshold({ above: 0 })
-      .expect({ marked: { max: 1 } })
-    await expect(checked.file({ sink })).rejects.toMatchObject({ code: 'EXPECT_FAILED' })
-    expect([...new Set(seen)]).toEqual(['write', 'close'])
+  it('aborts a sink instead of closing it, for pictures and for files that keep values', async () => {
+    const data = await fixture('cells.tif')
+    for (const format of ['png', 'tiff'] as const)
+      for (const max of [1, 90]) {
+        const seen: string[] = []
+        const note = (what: string) => async () => void seen.push(what)
+        const abort = vi.fn(note('abort'))
+        const sink = { write: note('write'), patch: note('patch'), close: note('close'), abort }
+        const written = openImage(data)
+          .threshold({ above: 0 })
+          .expect({ marked: { max } })
+          .file({ format, sink })
+        const passes = max === 90
+        if (passes) await written
+        else await expect(written).rejects.toMatchObject({ code: 'EXPECT_FAILED' })
+        expect(seen[0]).toBe('write')
+        expect(seen.filter((what) => what === 'close' || what === 'abort')).toEqual([
+          passes ? 'close' : 'abort',
+        ])
+        expect(seen.at(-1)).toBe(passes ? 'close' : 'abort')
+        if (!passes)
+          expect(abort).toHaveBeenCalledWith(expect.objectContaining({ code: 'EXPECT_FAILED' }))
+      }
+  })
+
+  it('writes each of two sinks that are asked for together', async () => {
+    const image = openImage(await fixture('cells.tif')).threshold({ above: 0 })
+    const sinks = [new Uint8ArraySink(), new Uint8ArraySink()]
+    await Promise.all(sinks.map((sink) => image.file({ sink })))
+    const { bytes } = await image.file()
+    for (const sink of sinks) expect(sink.toUint8Array()).toEqual(bytes)
+  })
+
+  it('aborts a sink that cannot close', async () => {
+    const abort = vi.fn(async () => {})
+    const close = async () => {
+      throw Error('The disk is full')
+    }
+    const file = openImage(await fixture('cells.tif')).file({
+      sink: { write: async () => {}, close, abort },
+    })
+    await expect(file).rejects.toThrow('The disk is full')
+    expect(abort).toHaveBeenCalledTimes(1)
   })
 })

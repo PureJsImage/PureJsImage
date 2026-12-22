@@ -1,8 +1,17 @@
 import { blankTile } from '../../engine/tile.ts'
-import type { Area, Place } from '../../engine/types.ts'
+import type { Area, EngineImage, EngineValue, Place } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { ScientificAxisDescriptor } from '../../scientific/dataset.ts'
-import { type Context, type Layout, ownImage, type Step, under, withoutObjects } from '../step.ts'
+import {
+  type Context,
+  type Layout,
+  ownImage,
+  ownValue,
+  type Step,
+  under,
+  wholeArea,
+  withoutObjects,
+} from '../step.ts'
 import { orient, type Turn } from './orient.ts'
 
 /** The same axis from its other end. */
@@ -30,6 +39,12 @@ const turnedSpace = ', turned'
 const swappedSpace = (space: string) =>
   space.endsWith(turnedSpace) ? space.slice(0, -turnedSpace.length) : `${space}${turnedSpace}`
 
+/** Forget what only a reader knows about how an image is stored. */
+export function withoutTiles(image: EngineImage) {
+  const { tile: _tile, forward: _forward, ahead: _ahead, scratch: _scratch, ...rest } = image
+  return rest
+}
+
 /** Where the turned pixels lie. A position still belongs to the same pixel. */
 function turnedPlace(place: Place, { width, height }: Area, { swap, flipX, flipY }: Turn): Place {
   const across = { first: place.x, step: place.stepX, length: width }
@@ -48,7 +63,7 @@ function turnedPlace(place: Place, { width, height }: Area, { swap, flipX, flipY
 }
 
 function turnedLayout(layout: Layout, { swap, flipX, flipY }: Turn): Layout {
-  const { x, y, scaleX, scaleY, factorX, factorY, axes, swapped } = layout
+  const { x, y, scaleX, scaleY, factorX, factorY, axes, swapped, picture } = layout
   const across = { first: x, scale: scaleX, factor: factorX, axis: axes[0] }
   const down = { first: y, scale: scaleY, factor: factorY, axis: axes[1] }
   const side = ({ first, scale, factor, axis }: typeof across, flip: boolean) =>
@@ -66,7 +81,44 @@ function turnedLayout(layout: Layout, { swap, flipX, flipY }: Turn): Layout {
     factorY: b.factor,
     axes: [a.axis, b.axis],
     ...(swap !== (swapped === true) ? { swapped: true } : {}),
+    ...(picture ? { picture } : {}),
   }
+}
+
+/**
+ * A file that can only be decoded from top to bottom is read in that order first. The engine keeps
+ * its tiles as far as memory allows, so an image that begins at the bottom does not start the
+ * decoder again for every row of tiles.
+ */
+export function readDown(context: Context, image: EngineImage, area: Area): readonly EngineValue[] {
+  if (!image.forward)
+    return image.inputs.flatMap((input, i) => readDown(context, input, image.needs(area, i)))
+  const { x, y, width, height } = area
+  const rows = ownImage(context, {
+    ...withoutTiles(image),
+    key: `${image.key}/rows ${x} ${y} ${width} ${height}`,
+    width,
+    height,
+    keep: false,
+    inputs: [image],
+    values: [],
+    needs: (part) => ({ ...part, x: part.x + x, y: part.y + y }),
+    compute(part, [tile]) {
+      if (!tile) throw invalidInput('There are no rows to read')
+      return { ...tile, x: part.x, y: part.y }
+    },
+  })
+  return [
+    ownValue(context, {
+      key: rows.key,
+      name: 'rows in order',
+      needs: [],
+      image: rows,
+      block: 256,
+      bytes: 0,
+      begin: () => ({ add() {}, finish: () => true }),
+    }),
+  ]
 }
 
 /** The same pixels in another order. Positions, axes and the table still refer to the source. */
@@ -74,32 +126,19 @@ export function turned(context: Context, step: Step, key: string, turn: Turn): S
   const { image, layout, ...rest } = withoutObjects(step)
   const { table, map } = step
   const { swap, flipX, flipY } = turn
-  const {
-    tile: _tile,
-    forward: _forward,
-    ahead: _ahead,
-    scratch: _scratch,
-    missing,
-    channels,
-    type,
-    kind,
-  } = image
   const width = swap ? image.height : image.width
   const height = swap ? image.width : image.height
   return {
     ...rest,
     image: ownImage(context, {
+      ...withoutTiles(image),
       key,
       width,
       height,
-      channels,
-      type,
-      kind,
-      ...(missing ? { missing } : {}),
       place: turnedPlace(image.place, { ...image, x: 0, y: 0 }, turn),
       keep: false,
       inputs: [image],
-      values: [],
+      values: swap || flipY ? readDown(context, image, wholeArea(image)) : [],
       needs(area) {
         const x = flipX ? width - area.x - area.width : area.x
         const y = flipY ? height - area.y - area.height : area.y

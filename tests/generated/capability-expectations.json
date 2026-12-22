@@ -10,6 +10,8 @@
       "evidence": [
         "tests/jpeg.test.ts",
         "tests/jpeg-low-frequencies.test.ts",
+        "tests/jpeg-ycbcr.test.ts",
+        "tests/jpeg-subsampled-components.test.ts",
         "tests/working-memory.test.ts",
         "browser-tests/working-memory.pw.ts",
         "tests/encode-to-size.test.ts",

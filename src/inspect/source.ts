@@ -3,12 +3,12 @@ import { ReadMeter } from '../analysis/measurements/source.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { resolveLimits } from '../limits.ts'
 import {
+  foldersIn,
   normalizeScientificCompanionRequest,
   normalizeScientificRelativeName,
-  type ScientificCompanionResolver,
-  type ScientificResource,
   storeContentOf,
-} from '../scientific/reader.ts'
+} from '../scientific/names.ts'
+import type { ScientificCompanionResolver, ScientificResource } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
   createImageSource,
@@ -219,6 +219,7 @@ export function companionSet(files: InspectionOptions['companions']) {
       if (input) return { name, id: name, source: await sourceFor(input, options?.signal) }
     },
     storeContent: async () => storeContentOf(names, 'not-supplied'),
+    folders: async (path) => foldersIn(names, path),
   }
   return { names, resolver }
 }
@@ -270,6 +271,7 @@ export function meteredCompanions(
   let resolutions = 0
   return {
     storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
+    ...(resolver.folders && { folders: resolver.folders.bind(resolver) }),
     async resolve(raw, options) {
       throwIfAborted(signal)
       const request = normalizeScientificCompanionRequest(raw)

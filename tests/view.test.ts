@@ -222,6 +222,26 @@ describe('view', () => {
     }
   })
 
+  it('says at every level which part of the source a turned tile shows', async () => {
+    const sides = { width: 1200, height: 600 }
+    const flat = await sharp({ create: { ...sides, channels: 3, background: '#345' } })
+      .png()
+      .toBuffer()
+    // A program with a fixed size gives the same pixels at every level, so its result is halved.
+    const steps = [{ rotate: { degrees: 90 } }, { resize: { width: 300 } }]
+    const view = await show(flat, steps, {}, { tileSize: 300 })
+    // The first level has two tiles, one above the other. The second one has one tile.
+    const [upper, lower, all] = await Promise.all([
+      view.tile({ level: 0, x: 0, y: 0 }),
+      view.tile({ level: 0, x: 0, y: 1 }),
+      view.tile({ level: 1, x: 0, y: 0 }),
+    ])
+    expect(upper.pixels().region).toEqual({ x: 0, y: 0, width: 600, height: 600 })
+    expect(lower.pixels().region).toEqual({ x: 600, y: 0, width: 600, height: 600 })
+    expect(all.pixels().region).toEqual({ x: 0, y: 0, ...sides })
+    await view.close()
+  })
+
   it('draws a map with its northern row first', async () => {
     const axis = (name: string, values: readonly number[]) => ({
       name,
@@ -342,11 +362,12 @@ describe('view', () => {
   })
 
   it('refuses a view that does not fit before it decodes anything', async () => {
-    const data = await photo(1200, 900).png().toBuffer()
-    const select = { limits: { maxWorkingBytes: 5 * 2 ** 20 } }
+    const data = await photo(2400, 1800).png().toBuffer()
+    // The copies take 17 MiB. An eighth of the limit stays free, so 18 MiB are not enough.
+    const select = { limits: { maxWorkingBytes: 18 * 2 ** 20 } }
     const file = await OpenFile.open(fileInput(data, select))
     await expect(viewOf(file, { steps: [] }, {})).rejects.toThrow(
-      /needs \d+ MiB of memory.*Set "store" to "disk"/u,
+      /needs at least 19 MiB of memory, and 18 MiB are allowed\. Set "store" to "disk"/u,
     )
     expect(file.engine.work.pixels).toEqual({})
     expect(file.engine.memory.busy).toBe(0)

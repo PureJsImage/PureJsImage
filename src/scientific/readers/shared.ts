@@ -11,6 +11,7 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
 } from '../dataset.ts'
+import { scientificResourceHints } from '../names.ts'
 import { sameStorage } from '../plane-storage.ts'
 import type {
   ScientificDocument,
@@ -21,17 +22,7 @@ import type {
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
 import { inheritSpectralStorage, packedSpectra } from '../spectra-source.ts'
 
-/** Catalog selection and subsequent probes must interpret the same name and MIME hints. */
-export const scientificResourceHints = (
-  resource: Pick<ScientificResource, 'name' | 'mediaType'>,
-) => {
-  const path = resource.name?.split(/[?#]/u, 1)[0] ?? ''
-  const leaf = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1).toLowerCase()
-  const dot = leaf.lastIndexOf('.')
-  const extension = dot < 0 || dot === leaf.length - 1 ? undefined : leaf.slice(dot + 1)
-  const mediaType = resource.mediaType?.split(';', 1)[0]?.trim().toLowerCase() || undefined
-  return { leaf, extension, mediaType }
-}
+export { scientificResourceHints }
 
 export const resourceHasHint = (
   resource: Readonly<ScientificResource>,

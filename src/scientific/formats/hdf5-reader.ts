@@ -110,10 +110,6 @@ export const hdf5NumericArrays = async (file: Hdf5File, kind: Container, options
   const seen = new Set<bigint>()
   const stack = [kind === 'ims' ? '/DataSet' : '/']
   let visited = 0
-  if (kind === 'netcdf4') {
-    const root = await attributeMap(file, '/', ['_NCProperties'], options)
-    if (!root.has('_NCProperties')) throw unsupportedOperation('NetCDF-4 requires _NCProperties')
-  }
   while (stack.length > 0) {
     throwIfAborted(options.signal)
     const path = stack.pop()

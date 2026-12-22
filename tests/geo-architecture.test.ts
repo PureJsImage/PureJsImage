@@ -14,8 +14,6 @@ import { bagReader } from '../src/geo/readers/bag.ts'
 import { bsbReader } from '../src/geo/readers/bsb.ts'
 import { bynReader } from '../src/geo/readers/byn.ts'
 import { dtedReader } from '../src/geo/readers/dted.ts'
-import { landsatReader } from '../src/geo/readers/landsat.ts'
-import { sentinel2Reader } from '../src/geo/readers/sentinel2.ts'
 import { ehdrReader } from '../src/geo/readers/ehdr.ts'
 import * as geoEnviReaderApi from '../src/geo/readers/envi.ts'
 import { ersReader } from '../src/geo/readers/ers.ts'
@@ -31,6 +29,7 @@ import { irisReader } from '../src/geo/readers/iris.ts'
 import { isgReader } from '../src/geo/readers/isg.ts'
 import { jdemReader } from '../src/geo/readers/jdem.ts'
 import { lanReader } from '../src/geo/readers/lan.ts'
+import { landsatReader } from '../src/geo/readers/landsat.ts'
 import { lcpReader } from '../src/geo/readers/lcp.ts'
 import { levellerReader } from '../src/geo/readers/leveller.ts'
 import * as geoNetCdfReaderApi from '../src/geo/readers/netcdf.ts'
@@ -42,6 +41,7 @@ import { nwtGrdReader } from '../src/geo/readers/nwt-grd.ts'
 import { pcidskReader } from '../src/geo/readers/pcidsk.ts'
 import { pcrasterReader } from '../src/geo/readers/pcraster.ts'
 import { rmfReader } from '../src/geo/readers/rmf.ts'
+import { sentinel2Reader } from '../src/geo/readers/sentinel2.ts'
 import * as hgtReaderApi from '../src/geo/readers/srtm-hgt.ts'
 import { surferReader } from '../src/geo/readers/surfer.ts'
 import { terragenReader } from '../src/geo/readers/terragen.ts'
@@ -91,6 +91,8 @@ describe('geo architecture boundaries', () => {
   it('limits geo imports of scientific code to documented public primitives', () => {
     const allowed = new Set([
       'scientific/dataset.ts',
+      // Checks that dataset.ts and reader.ts export too, without the rest of both.
+      'scientific/input-values.ts',
       'scientific/numeric-tile.ts',
       // Counters and shapes for the public ScientificDataset.storage.
       'scientific/plane-storage.ts',

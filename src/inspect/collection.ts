@@ -1,10 +1,11 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import {
+  foldersIn,
   normalizeScientificCompanionRequest,
-  type ScientificCompanionResolver,
   storeContentOf,
-} from '../scientific/reader.ts'
+} from '../scientific/names.ts'
+import type { ScientificCompanionResolver } from '../scientific/reader.ts'
 import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
 import { planeIndices, previewLevel } from './describe.ts'
@@ -190,6 +191,7 @@ export function collectionInput(
       const names = [...sources.keys()].filter((path) => path !== primary && path.startsWith(base))
       return storeContentOf(names, 'metadata-only')
     },
+    folders: async (path) => foldersIn(sources.keys(), (base + path).replace(/\/$/u, '')),
   }
   return { input: file.source, name: leafOf(primary), companions }
 }
@@ -241,10 +243,18 @@ async function inspectGroup(
     image,
     nextDataset,
   } = report
-  const store =
-    isStoreMarker(primary) && (reader?.id.includes('zarr') || reader?.id === 'purejsimage/zspy')
   const base = folderOf(primary)
-  if (store) {
+  const family = reader?.id.includes('zarr') || reader?.id === 'purejsimage/zspy'
+  // A group that did not open can still hold images that open one by one.
+  const nested =
+    reader?.id === 'purejsimage/zarr' &&
+    !datasetCount &&
+    [...sources.keys()].some(
+      (path) => path !== primary && path.startsWith(base) && isStoreMarker(path),
+    )
+  const store = isStoreMarker(primary) && family && !nested
+  if (nested) used.clear()
+  else if (store) {
     // One acquisition, even for stores containing thousands of individual chunks.
     for (const path of sources.keys()) if (path.startsWith(base)) used.add(path)
   } else if (!reader && status !== 'ambiguous') used.clear()

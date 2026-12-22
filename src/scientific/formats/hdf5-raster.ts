@@ -3,8 +3,8 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   type NormalizedScientificDatasetDescriptor,
+  normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
   type ScientificPlaneStorage,
@@ -14,6 +14,7 @@ import {
   type ScientificStoragePlane,
 } from '../dataset.ts'
 import { storageCounter } from '../plane-storage.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import type { Hdf5Datatype } from './hdf5-dataset.ts'
 import type { Hdf5File } from './hdf5-file.ts'
 
@@ -151,6 +152,7 @@ export class Hdf5ScientificDataset implements ScientificDataset {
   readonly #file: Hdf5Arrays
   readonly #storageAxes: NormalizedScientificDatasetDescriptor['axes']
   readonly #paths: readonly string[]
+  readonly #datatype: Hdf5Datatype
   readonly #littleEndian: boolean
   readonly #maxPlaneBytes: number
   readonly #counts = storageCounter()
@@ -170,6 +172,7 @@ export class Hdf5ScientificDataset implements ScientificDataset {
     this.#file = file
     this.#storageAxes = storageAxes
     this.#paths = paths
+    this.#datatype = datatype
     const primitive = packedHdf5Samples(datatype)?.first ?? datatype
     this.#littleEndian =
       (primitive.kind === 'integer' || primitive.kind === 'float') &&
@@ -177,6 +180,18 @@ export class Hdf5ScientificDataset implements ScientificDataset {
       primitive.byteOrder === 'little-endian'
     this.descriptor = descriptor
     this.#maxPlaneBytes = maxPlaneBytes
+  }
+
+  /** Read the same bytes as another type of the same width. */
+  withSampleType(sampleType: RasterSampleType) {
+    return new Hdf5ScientificDataset(
+      this.#file,
+      this.#paths,
+      this.#datatype,
+      normalizeScientificDatasetDescriptor({ ...this.descriptor, sampleType }),
+      this.#maxPlaneBytes,
+      this.#storageAxes,
+    )
   }
 
   async #stored({

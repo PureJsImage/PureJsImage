@@ -1,11 +1,9 @@
 import type { AbortOptions } from '../abort.ts'
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
-import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
-import type { RasterBlock } from '../raster.ts'
+import { failureCode, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
+import type { EvidenceContext } from '../evidence.ts'
 import {
   bindImageSourceSignal,
-  drainSourceEvidenceDependencies,
   type ImageSource,
   type ImageSourceReadOptions,
   isSessionManagedSource,
@@ -15,21 +13,30 @@ import {
   withSourceSession,
 } from '../source.ts'
 import type { SourceIdentity } from '../source-identity.ts'
-import { getImageSourceIdentity, normalizeSourceIdentity } from '../source-identity.ts'
+import { getImageSourceIdentity, normalizeSourceIdentity } from '../source-identity-values.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
   ScientificMetadataObject,
-  ScientificPlaneReadRequest,
-  ScientificSeriesBlock,
-  ScientificSeriesReadRequest,
 } from './dataset.ts'
 import { normalizeScientificMetadataObject } from './dataset.ts'
-import { normalizeScientificRelativeName, requiredString } from './input-values.ts'
-import { sameStorage } from './plane-storage.ts'
-import { packedSpectra, spectralStorage } from './spectra-source.ts'
+import { positiveInteger, requiredString } from './input-values.ts'
+import {
+  compareText,
+  foldersIn,
+  mainDatasetIndex,
+  normalizeScientificCompanionRequest,
+  normalizeScientificRelativeName,
+  storeContentOf,
+} from './names.ts'
 
-export { normalizeScientificRelativeName } from './input-values.ts'
+export {
+  foldersIn,
+  mainDatasetIndex,
+  normalizeScientificCompanionRequest,
+  normalizeScientificRelativeName,
+  storeContentOf,
+}
 
 /** One named input resource used by a scientific reader. */
 export interface ScientificResource {
@@ -66,17 +73,11 @@ export interface ScientificCompanionResolver {
   ): Promise<ScientificResource | undefined>
   /** Readers use this to tell an unwritten chunk from a missing one. Leave it out for `data`. */
   storeContent?(): Promise<ScientificStoreContent>
-}
-
-/** Judge a store by the names of the objects that were found beside its metadata. */
-export const storeContentOf = (
-  names: Iterable<string>,
-  otherwise: 'metadata-only' | 'not-supplied',
-): ScientificStoreContent => {
-  const metadata =
-    /(?:^|\/)(?:\.z(?:array|attrs|group|metadata)|zarr\.json|attributes\.json|info)$/u
-  for (const name of names) if (!metadata.test(name)) return 'data'
-  return otherwise
+  /**
+   * Names of the folders directly inside a folder of the store, sorted. An empty path is the folder
+   * of the primary. Leave it out when the store cannot be listed, as over HTTP.
+   */
+  folders?(path: string, options?: Readonly<AbortOptions>): Promise<readonly string[]>
 }
 
 export interface ScientificProbeLimits {
@@ -173,21 +174,7 @@ export interface ScientificDocument {
   close?(): void | Promise<void>
 }
 
-/** The index to read when a caller names no dataset. Undefined when the file leaves a choice. */
-export const mainDatasetIndex = (
-  datasets: readonly Pick<ScientificDatasetSummary, 'id' | 'role'>[],
-): number | undefined => {
-  if (datasets.length === 1) return 0
-  const main = datasets.findIndex(({ role }) => role === 'main')
-  return main < 0 || datasets.some(({ role }, i) => role === 'main' && i !== main)
-    ? undefined
-    : main
-}
-
 const datasetIdentities = new WeakMap<ScientificDataset, ScientificDatasetIdentity>()
-
-const compareText = (left: string, right: string): number =>
-  left < right ? -1 : left > right ? 1 : 0
 
 export const createScientificDatasetIdentity = async (options: {
   readonly reader: ScientificDocumentReaderInfo
@@ -323,18 +310,7 @@ interface RegisteredReader {
 const optionalString = (value: unknown, label: string): string | undefined =>
   value === undefined ? undefined : requiredString(value, label)
 
-const evidenceFailureCode = (error: unknown): string =>
-  error instanceof ImageError ? error.code : 'UNKNOWN'
-
-const positiveInteger = (value: unknown, label: string): number => {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
-}
-
 const readerIdPattern = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._/-]*$/
-const rolePattern = /^[a-z0-9][a-z0-9._-]*$/
 const extensionPattern = /^[a-z0-9][a-z0-9+_-]*$/
 
 const normalizeReaderId = (value: unknown, label: string): string => {
@@ -397,31 +373,6 @@ const normalizeResource = (value: ScientificResource, label: string): Scientific
     source: value.source,
     ...(name === undefined ? {} : { name }),
     ...(mediaType === undefined ? {} : { mediaType: mediaType.toLowerCase() }),
-  })
-}
-
-export const normalizeScientificCompanionRequest = (
-  value: Readonly<ScientificCompanionRequest>,
-): ScientificCompanionRequest => {
-  if (value.kind === 'relative-name') {
-    return Object.freeze({
-      kind: 'relative-name',
-      name: normalizeScientificRelativeName(value.name),
-    })
-  }
-  if (value.kind !== 'role') throw invalidInput('Scientific companion request kind is invalid')
-  const role = requiredString(value.role, 'Scientific companion role').toLowerCase()
-  if (!rolePattern.test(role)) {
-    throw invalidInput('Scientific companion role must be a lowercase identifier')
-  }
-  const relativeName =
-    value.relativeName === undefined
-      ? undefined
-      : normalizeScientificRelativeName(value.relativeName)
-  return Object.freeze({
-    kind: 'role',
-    role,
-    ...(relativeName === undefined ? {} : { relativeName }),
   })
 }
 
@@ -577,6 +528,7 @@ const boundCompanions = (
   if (resolver === undefined) return undefined
   return Object.freeze({
     storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
+    ...(resolver.folders && { folders: resolver.folders.bind(resolver) }),
     async resolve(
       request: Readonly<ScientificCompanionRequest>,
       options: Readonly<AbortOptions> = {},
@@ -646,235 +598,6 @@ const normalizeProbeResult = (
 const readerKey = (descriptor: ScientificReaderDescriptor): string =>
   `${descriptor.id}\0${descriptor.version}`
 
-const evidenceRasterBlock = (
-  block: RasterBlock,
-  evidence: EvidenceContext,
-  category: string,
-): RasterBlock => {
-  if (block.release === undefined) return block
-  const lease: EvidenceManagedLease = evidence.allocate(category, block.data.byteLength)
-  let released = false
-  return Object.freeze({
-    ...block,
-    release: (): void => {
-      if (released) return
-      released = true
-      try {
-        block.release?.()
-      } finally {
-        lease.release()
-      }
-    },
-  })
-}
-
-const evidenceSeriesBlock = (
-  block: ScientificSeriesBlock,
-  evidence: EvidenceContext,
-  category: string,
-): ScientificSeriesBlock => {
-  if (block.release === undefined) return block
-  const lease: EvidenceManagedLease = evidence.allocate(category, block.data.byteLength)
-  let released = false
-  return Object.freeze({
-    ...block,
-    release: (): void => {
-      if (released) return
-      released = true
-      try {
-        block.release?.()
-      } finally {
-        lease.release()
-      }
-    },
-  })
-}
-
-const evidenceDataset = (
-  dataset: ScientificDataset,
-  source: ImageSource,
-  evidence: EvidenceContext,
-): ScientificDataset => {
-  const scope = evidence.child('scientific-dataset')
-  scope.operation({
-    operationId: 'scientific-dataset-selection',
-    phase: 'planned',
-  })
-  const wrapped: ScientificDataset = {
-    descriptor: dataset.descriptor,
-    ...sameStorage(dataset),
-    async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
-      const plane = scope.child('scientific-plane')
-      plane.operation({ operationId: 'scientific-plane-read', phase: 'start' })
-      let blockIndex = 0
-      try {
-        for await (const block of dataset.readPlane(request)) {
-          const outputId = `scientific-plane-block:${blockIndex}`
-          const inputIds = source[drainSourceEvidenceDependencies]?.() ?? []
-          plane.operation({ operationId: 'scientific-source-block', phase: 'complete' })
-          plane.dependency({ outputId, inputIds, granularity: 'block' })
-          blockIndex += 1
-          yield evidenceRasterBlock(block, plane, 'scientific-canonical-block')
-        }
-        plane.operation({ operationId: 'scientific-plane-read', phase: 'complete' })
-      } catch (error) {
-        if (request.signal?.aborted === true) {
-          plane.cancellation('scientific-plane-read')
-          plane.operation({ operationId: 'scientific-plane-read', phase: 'cancelled' })
-        } else {
-          plane.operation({
-            operationId: 'scientific-plane-read',
-            phase: 'failed',
-            failureCode: evidenceFailureCode(error),
-          })
-        }
-        throw error
-      }
-    },
-    ...(dataset.readSeries === undefined
-      ? {}
-      : {
-          async *readSeries(
-            request: Readonly<ScientificSeriesReadRequest>,
-          ): AsyncIterable<ScientificSeriesBlock> {
-            const series = scope.child('scientific-series')
-            series.operation({ operationId: 'scientific-series-read', phase: 'start' })
-            let blockIndex = 0
-            try {
-              for await (const block of dataset.readSeries?.(request) ?? []) {
-                const outputId = `scientific-series-block:${blockIndex}`
-                const inputIds = source[drainSourceEvidenceDependencies]?.() ?? []
-                series.operation({ operationId: 'scientific-source-block', phase: 'complete' })
-                series.dependency({ outputId, inputIds, granularity: 'block' })
-                blockIndex += 1
-                yield evidenceSeriesBlock(block, series, 'scientific-canonical-block')
-              }
-              series.operation({ operationId: 'scientific-series-read', phase: 'complete' })
-            } catch (error) {
-              if (request.signal?.aborted === true) {
-                series.cancellation('scientific-series-read')
-                series.operation({ operationId: 'scientific-series-read', phase: 'cancelled' })
-              } else {
-                series.operation({
-                  operationId: 'scientific-series-read',
-                  phase: 'failed',
-                  failureCode: evidenceFailureCode(error),
-                })
-              }
-              throw error
-            }
-          },
-        }),
-  }
-  const layout = spectralStorage.get(dataset)
-  if (layout) {
-    const runs = scope.child('scientific-spectra')
-    let block = 0
-    spectralStorage.set(wrapped, {
-      ...layout,
-      evidence: runs,
-      async read(x, y, k, bytes, signal, nearby) {
-        const operationId = 'scientific-spectrum-run'
-        runs.operation({ operationId, phase: 'start' })
-        try {
-          const input = await layout.read(x, y, k, bytes, signal, nearby)
-          throwIfAborted(signal)
-          const inputIds = layout.resource?.[drainSourceEvidenceDependencies]?.() ?? []
-          runs.dependency({
-            outputId: `scientific-spectrum-run:${block++}`,
-            inputIds,
-            granularity: 'block',
-          })
-          runs.operation({ operationId, phase: 'complete' })
-          return input
-        } catch (error) {
-          layout.resource?.[drainSourceEvidenceDependencies]?.()
-          if (signal?.aborted) {
-            runs.cancellation(operationId)
-            runs.operation({ operationId, phase: 'cancelled' })
-          } else {
-            runs.operation({
-              operationId,
-              phase: 'failed',
-              failureCode: evidenceFailureCode(error),
-            })
-          }
-          throw error
-        }
-      },
-    })
-  }
-  const packed = packedSpectra.get(dataset)
-  if (packed) {
-    const runs = scope.child('scientific-spectra')
-    let block = 0
-    packedSpectra.set(wrapped, {
-      ...packed,
-      recordBlock() {
-        runs.operation({ operationId: 'scientific-packed-spectra', phase: 'complete' })
-        runs.dependency({
-          outputId: `scientific-packed-spectra:${block++}`,
-          inputIds: source[drainSourceEvidenceDependencies]?.() ?? [],
-          granularity: 'block',
-        })
-      },
-    })
-  }
-  const identity = getScientificDatasetIdentity(dataset)
-  return identity === undefined
-    ? Object.freeze(wrapped)
-    : identifyScientificDataset(wrapped, identity)
-}
-
-const evidenceDocument = (
-  document: ScientificDocument,
-  source: ImageSource,
-  evidence: EvidenceContext,
-): ScientificDocument => {
-  const scope = evidence.child('scientific-document')
-  return Object.freeze({
-    reader: document.reader,
-    format: document.format,
-    metadata: document.metadata,
-    datasets: document.datasets,
-    async openDataset(
-      id: string,
-      options: Readonly<AbortOptions> = {},
-    ): Promise<ScientificDataset> {
-      const datasetScope = scope.child('scientific-dataset-open')
-      datasetScope.operation({
-        operationId: 'scientific-dataset-open',
-        phase: 'start',
-      })
-      try {
-        const dataset = await document.openDataset(id, options)
-        datasetScope.operation({
-          operationId: 'scientific-dataset-open',
-          phase: 'complete',
-        })
-        return evidenceDataset(dataset, source, datasetScope)
-      } catch (error) {
-        if (options.signal?.aborted === true) {
-          datasetScope.cancellation('scientific-dataset-open')
-          datasetScope.operation({
-            operationId: 'scientific-dataset-open',
-            phase: 'cancelled',
-          })
-        } else {
-          datasetScope.operation({
-            operationId: 'scientific-dataset-open',
-            phase: 'failed',
-            failureCode: evidenceFailureCode(error),
-          })
-        }
-        throw error
-      }
-    },
-    ...(document.close === undefined ? {} : { close: () => document.close?.() }),
-  })
-}
-
-/** Explicit caller-owned scientific reader registry. Construction has no global side effects. */
 export class ScientificReaderRegistry {
   readonly #readers: readonly RegisteredReader[]
   readonly #descriptors: readonly ScientificReaderDescriptor[]
@@ -1027,7 +750,7 @@ export class ScientificReaderRegistry {
         evidence?.operation({
           operationId: 'scientific-reader-detection',
           phase: 'failed',
-          failureCode: evidenceFailureCode(error),
+          failureCode: failureCode(error),
         })
       }
       throw error
@@ -1056,9 +779,9 @@ export class ScientificReaderRegistry {
         selected.registered.implementation.open(openContext),
       )
       evidence?.operation({ operationId: 'scientific-document-open', phase: 'complete' })
-      return evidence === undefined
-        ? document
-        : evidenceDocument(document, openContext.primary.source, evidence)
+      if (evidence === undefined) return document
+      const { evidenceDocument } = await import('./evidence-document.ts')
+      return evidenceDocument(document, openContext.primary.source, evidence)
     } catch (error) {
       if (context.signal?.aborted === true) {
         evidence?.cancellation('scientific-document-open')
@@ -1067,7 +790,7 @@ export class ScientificReaderRegistry {
         evidence?.operation({
           operationId: 'scientific-document-open',
           phase: 'failed',
-          failureCode: evidenceFailureCode(error),
+          failureCode: failureCode(error),
         })
       }
       throw error

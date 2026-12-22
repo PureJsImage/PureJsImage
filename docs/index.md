@@ -11,9 +11,13 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - region(x y width height): Keep a rectangle.
 - component(index): Keep one value of each pixel, such as the red of a color or the real part of a complex number.
 - resize(width height fit background): Make an image smaller.
+- flip(direction): Mirror an image.
+- rotate(degrees): Turn an image clockwise.
 - gray(): Turn colors into one gray component with Rec. 709 weights, as grayscale() does.
 - blur(sigma component): Smooth one component with a Gaussian that reaches four sigma.
 - median(radius component): Replace each sample by the median of the square around it.
+- sharpen(sigma amount): Make edges stronger: add the difference between the image and a blurred copy of it.
+- matchColor(with): Give an image the brightness and colors of another one, so that both can be compared by eye: each channel gets the histogram of the same channel in "with".
 - subtractBackground(size surface percentile component): Make an uneven background flat, so that one threshold suits the whole image. "size" is for light that changes from place to place, and "surface" is for a tilted or bent height map.
 - calculate(formula with): Calculate every sample with a formula. "image" is the present image, and "with" gives names to other images of the same place.
 - match(with): Resample the image onto the pixels of another image in the same coordinate system.
@@ -23,10 +27,12 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - morphology(operation radius): Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps.
 - fillHoles(maxArea): Mark the background that is closed in by marked pixels.
 - split(depth): Separate round objects that touch, and number the parts.
-- objects(connectivity): Find groups of touching marked pixels and measure each one.
+- objects(connectivity measure): Find groups of touching marked pixels and measure each one.
 - keep(area touchingEdge): Keep the objects that fit, in the table and in the picture.
 - statistics(component): Measure one component: sample counts, minimum, maximum, mean and population standard deviation of the samples that are present.
-- outline(on width): Draw the edges of marked pixels or numbered objects in green on the source picture or on a named earlier image.
+- outline(on width color fill): Draw the edges of marked pixels or numbered objects on the source picture or on a named earlier image.
+- compare(with size): Find out how two images of the same place differ.
+- expect(rows marked): Fail when a result is not as expected, so that a saved program can check new files.
 - table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
 
 ## Inspect
@@ -44,7 +50,7 @@ From `purejsimage/inspect`. See [inspect.md](inspect.md).
 
 From `purejsimage`. See [convert.md](convert.md).
 
-- convert(file, recipe): New size, format or byte limit. Recipe: format accept width height fit maxPixels region frame background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
+- convert(file, recipe): New size, format or byte limit. Recipe: format accept width height fit maxPixels region dataset axes at channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
 - convertMany(file, recipes): Several files from one decode.
 - explainConvert(file, recipe): Size, losses and memory without decoding.
 

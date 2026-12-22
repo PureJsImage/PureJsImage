@@ -188,8 +188,7 @@ writes them.
 `run` checks every block, parameter and name before it opens the file. File names, companions and
 limits are not saved. Pass them to `run`.
 
-Name a step with `.as('smooth')` to use its image later. The program stores the name in the step,
-and `outline({ on: 'smooth' })` draws on that image.
+Name a step with `.as('smooth')` to use its image later. `outline({ on: 'smooth' })` draws on it.
 
 ## Use a second image
 
@@ -206,12 +205,15 @@ const change = openImage(bytes).gray().calculate({ formula, with: { before } })
 console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.19
 ```
 
-A saved program holds the steps of the second image and a name for its file, here `before`. Pass
-the file under that name with `run(file, program, { inputs: { before: 'galaxy.jpg' } })`.
+Map coordinates or a pixel size decide which pixels belong together. When one image has neither, the
+sizes must be equal, and the report says so.
+
+A saved program names the second file, here `before`. Pass it again with
+`run(file, program, { inputs: { before: 'galaxy.jpg' } })`.
 
 ## Errors
 
-A failed step names itself, gives the reason and suggests a fix.
+A failed step names itself, the reason and a fix.
 
 ```text
 Step 2 (threshold) failed. Unknown parameter "value". Valid parameters: above, below, component.
@@ -222,14 +224,14 @@ The error is a `StepError` with `step` and `block`. Step 0 is the file.
 ## Memory
 
 `limits.maxWorkingBytes` defaults to 512 MiB and can go up to 1 GiB. It covers the tiles, the
-decoded rows, the tables of a step and the output. The memory of the whole job is planned before any
-pixels are read. A result that does not fit is refused, and the message says what it needs:
+decoded rows, the tables of a step and the output. The whole job is planned before any pixels are
+read. A result that does not fit is refused, and the message says what it needs:
 
 ```text
 This job does not fit into 1 MiB of working memory. The tiles of one step do not fit. Choose a smaller part of the image or allow about 4 MiB with maxWorkingBytes in "limits".
 ```
 
-More memory never makes a job fail. It lets several results share a read. `explain()` shows the
+More memory never makes a job fail. It only saves reads. `explain()` shows the
 plan.
 
 - A photo is decoded once from top to bottom for each pass. Only a band of rows is kept. A photo

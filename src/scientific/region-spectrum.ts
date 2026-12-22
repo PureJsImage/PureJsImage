@@ -7,11 +7,11 @@ import {
   type ScientificDataset,
   type ScientificPlaneReadRequest,
   type ScientificSeriesBlock,
-  supportsScientificSeriesRead,
 } from './dataset.ts'
 import { rasterBlockToNumericTile } from './numeric-tile.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { readScalarStrips } from './scalar-strips.ts'
+import { supportsScientificSeriesRead } from './series.ts'
 import { isSignalAxis } from './spectral.ts'
 
 export interface RegionSpectrumOptions extends ScientificPlaneReadRequest {

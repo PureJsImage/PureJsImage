@@ -10,15 +10,16 @@ import {
 } from '../image-core.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
+import type { ScientificConversion } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
 import type { ImageInput } from '../source.ts'
-import { axisKey, photoGeometry, unitField } from './describe.ts'
+import { axisKey, componentUnit } from './describe.ts'
+import { checkedRegion, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
 import {
-  checkedRegion,
   choose,
   fixedChoices,
   type NativeSelection,
@@ -62,6 +63,8 @@ export type DisplayPolicy =
       readonly max: number
       readonly palette: ScientificPalette
       readonly unit?: string
+      /** `min` and `max` are stored counts. The value is `count * scale + offset`, in this unit. */
+      readonly conversion?: ScientificConversion
       readonly missing: 'black'
       readonly low?: number
       readonly high?: number
@@ -333,7 +336,7 @@ async function scientificImage(
       ...rendered.range,
       palette,
       missing: 'black',
-      ...unitField(components[0]?.unit),
+      ...componentUnit(components[0]),
       ...(!range
         ? { low: 1, high: 99, finite: rendered.finiteSamples, samples: rendered.sampledValues }
         : {}),
