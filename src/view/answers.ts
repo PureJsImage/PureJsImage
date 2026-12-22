@@ -26,9 +26,10 @@ export async function answerFrom(
   requests: readonly Wanted[],
   { again, answered }: Pick<SessionOptions, 'again' | 'answered'> = {},
 ): Promise<PromiseSettledResult<Answer>[]> {
-  const { engine, sources, main, platform } = file
+  const { engine, sources, main } = file
   throwIfAborted(file.signal)
   await file.open(requests)
+  const { platform } = file.input
   const job: Job = { sources, main, platform, band: 1, again, signal: file.signal }
   const connect = connector({ start: (opening) => kept(sources.start(opening, 1)) }, main, {
     adapt: kept,

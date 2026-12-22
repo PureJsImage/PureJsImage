@@ -1,5 +1,5 @@
 import { invalidInput } from '../errors.ts'
-import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
+import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import type { Output, OutputOptions, Outputs, TableOutput } from '../programs/types.ts'
 import type { ProgramStep } from './check.ts'
 import { checkKeys } from './definitions.ts'

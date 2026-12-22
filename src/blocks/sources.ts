@@ -215,7 +215,7 @@ function namer(main: FileInput) {
 /** Open images, by the opening that names them. The first one is the main image. */
 export class SourceSet implements Sources {
   readonly #main: Opening
-  readonly #platform: PreviewPlatform
+  readonly #platform: Input['platform']
   readonly #sessionOf: (opening: Opening) => Session | Promise<Session>
   readonly #nameOf: ReturnType<typeof namer>
   readonly #opened = new Map<string, Source | { readonly error: unknown }>()
@@ -232,7 +232,7 @@ export class SourceSet implements Sources {
 
   constructor(
     main: Opening,
-    platform: PreviewPlatform,
+    platform: Input['platform'],
     sessionOf: (opening: Opening) => Session | Promise<Session>,
   ) {
     this.#main = main
@@ -380,7 +380,7 @@ export async function withSources<T>(
   main: Opening,
   requests: readonly Request[],
   platform: () => Promise<PreviewPlatform>,
-  work: (sources: Sources, platform: PreviewPlatform) => Promise<T>,
+  work: (sources: Sources) => Promise<T>,
 ): Promise<T> {
   const needed = neededBy(main, requests)
   const files = new Map<string, Opening>()
@@ -390,15 +390,14 @@ export async function withSources<T>(
   }
   const sessions = new Map<string, Session | { readonly error: unknown }>()
   return withSessions(main, [...files], sessions, async () => {
-    const loaded = await platform()
-    const sources = new SourceSet(main, loaded, (opening) => {
+    const sources = new SourceSet(main, platform, (opening) => {
       const session = sessions.get(sessionKey(opening))
       if (!session || 'error' in session) throw session?.error
       return session
     })
     try {
       await sources.open(needed)
-      return await work(sources, loaded)
+      return await work(sources)
     } finally {
       await sources.close()
     }

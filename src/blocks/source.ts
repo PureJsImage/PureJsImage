@@ -23,17 +23,16 @@ import {
   type ScientificSpatialReference,
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
+import { nativeView } from '../scientific/native-view.ts'
 import { storesSouthFirst } from '../scientific/north-up.ts'
-import { nativeView } from '../scientific/numeric-tile.ts'
 import { sampleNoData } from '../scientific/scalar-no-data.ts'
 import type { Inside } from './definitions.ts'
-import { photoPlane, photoRanges, sampleType, usesCodec } from './photo.ts'
+import { photoPlane, photoRanges, sampleType, smallerFormat, usesCodec } from './photo.ts'
 import { Budget, pieceReader } from './pieces.ts'
 import { RowReader } from './rows.ts'
 import { pixelPlace } from './shared/align.ts'
 import { orient } from './shared/orient.ts'
 import type { Markers } from './shared/window.ts'
-import { smallerFormat, smallerRows } from './smaller-photo.ts'
 import {
   type Component,
   type Context,
@@ -81,7 +80,8 @@ export function planeChoice({ at, ...select }: SourceOptions): {
 
 /** What a source needs to know about the run that it belongs to. */
 export interface SourceSettings {
-  readonly platform: PreviewPlatform
+  /** Loaded for a photo only. */
+  readonly platform: () => Promise<PreviewPlatform>
   /** The number of the file in this run. */
   readonly file: number
   /** The key of the pixels, from the text that names the plane. Equal keys mean equal samples. */
@@ -527,6 +527,7 @@ async function photoSource(
   { smaller: scale, level, jumps }: PhotoDecode,
 ): Promise<Source> {
   const { codec, source, metadata } = photo
+  const loaded = await platform()
   const { region: _region, kind, ...choice } = select
   const { signal: lifetime } = select
   if (!codec.createDecoder) throw unsupportedOperation('This codec has no pixel decoder.')
@@ -559,7 +560,7 @@ async function photoSource(
     const pixels = decoder.decode({
       ...part,
       counter,
-      runtime: platform.runtime,
+      runtime: loaded.runtime,
       ...(signal ? { signal } : {}),
     })
     const converted = convert ? normalizePixelBlocks(pixels, decoder.pixelFormat, options) : pixels
@@ -592,13 +593,16 @@ async function photoSource(
     if (!format) return
     const { channels, bytesPerSample } = pixelStorage(format)
     const type = bytesPerSample === 1 ? 'uint8' : 'uint16'
-    const input = { codec, source, limits: codecLimits, options, geometry, platform }
+    const input = { codec, source, limits: codecLimits, options, geometry, platform: loaded }
     // The next step of rows that nobody has asked for yet.
     let next = 0
     const rows = new RowReader(width * channels * bytesPerSample, () => {
       next = 0
       counter.starts++
-      return smallerRows(input, area, resize, format)
+      return (async function* () {
+        const { smallerRows } = await import('./smaller-photo.ts')
+        yield* smallerRows(input, area, resize, format)
+      })()
     })
     active.push(rows)
     return {

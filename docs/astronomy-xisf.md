@@ -44,8 +44,8 @@ embedded or attached. Arrays use native typed storage with `shape` equal
 to `[length]` or `[rows, columns]` in row-major order. This includes signed and
 unsigned 8 through 64 bit integers and float32 and float64 values. Complex
 and 128-bit array blocks are unsupported. The default property block cap is
-16 MiB, also subject to `maxDecodedBytes`. Raise `maxInputBytes` explicitly
-for files larger than 128 MiB.
+16 MiB, also subject to `maxDecodedBytes`. The file can have any size unless
+you set `maxInputBytes`.
 
 The reader handles planar and normal storage, both byte orders, UInt8 through
 UInt64 and Float32 and Float64 images. It also accepts Byte, UShort, UInt,

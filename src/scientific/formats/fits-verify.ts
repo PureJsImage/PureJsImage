@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { resolveLimits } from '../../limits.ts'
+import { resolveDeclaredLimits, resolveLimits } from '../../limits.ts'
 import { createImageSource, type ImageInput, readExactly } from '../../source.ts'
 import { type FitsHeaderValue, type FitsOpenOptions, openFits } from './fits.ts'
 import { fitsChecksum } from './fits-checksum.ts'
@@ -37,7 +37,8 @@ export const verifyFitsChecksums = async (
   const { signal } = options
   throwIfAborted(signal)
   const limits = resolveLimits(options)
-  const source = await createImageSource(input, limits, { ...options, buffering: 'none' })
+  const declared = resolveDeclaredLimits(options)
+  const source = await createImageSource(input, declared, { ...options, buffering: 'none' })
   const prefix = await readExactly(source, 0, 2, options)
   const raw =
     prefix[0] === 0x1f && prefix[1] === 0x8b ? await openFitsGzip(source, limits, signal) : source

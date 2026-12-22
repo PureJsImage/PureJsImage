@@ -1,7 +1,7 @@
 import { invalidInput } from '../errors.ts'
 import type { SelectionOptions } from '../inspect/selection.ts'
 import type { InspectionLimits, InspectionOptions } from '../inspect/types.ts'
-import { normalizeOperationJsonObject } from '../operations/descriptor.ts'
+import { normalizeOperationJsonObject } from '../json-value.ts'
 import type { Program } from '../programs/types.ts'
 import type { OpenInput } from '../view/open-file.ts'
 import { createOpening, defined, isChain, type Opening } from './chain.ts'

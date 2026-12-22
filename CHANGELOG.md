@@ -55,7 +55,6 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
-- Opening an existing `FileSource` no longer copies each block that it reads.
 - Draw DM3 and DM4 color pictures of data type 23. They came out fully transparent, because
   an unused byte was read as alpha. They now have three components.
 - Draw NetCDF and GRIB maps north up in `preview`, `purejsimage/blocks` and the website viewers
@@ -70,8 +69,23 @@ All notable changes to PureJsImage are documented in this file.
   result was an image of zeros. An unwritten chunk of a Zarr store keeps its fill value.
 - Open BSB, HFA, NetCDF, NITF and RMF files without a map grid by pixel index. `inspect` said
   that they had no numeric datasets.
+- Open FITS files that repeat a header keyword, such as Hubble mosaics with several `D2IM1`
+  cards. `metadata` names their numbers as Astropy does, for example `D2IM1.EXTVER`. For other
+  repeats it has the first value, now also for `ORIGIN`. Two different values for the size,
+  type or scale of the data are still an error.
+- Read regions of files of any size by default in the FITS, TIFF, MRC, GSF, ENVI, NIfTI, NRRD,
+  MetaImage, NPY, RPL, ASDF, XISF, SER, TIA SER, DM3 and DM4 readers. They refused files above
+  256 MiB, 1 GiB, 8 GiB or one billion samples. A limit that you set still counts, and so do
+  the defaults for gzip files, which are held in memory.
+- Read a TIFF that stores more than 128 MiB in one uncompressed strip, and a NetCDF classic
+  variable of 4 GiB or more.
+- Read NPY, NPZ and ASDF arrays by any two axes in either order. An array that NumPy saved in
+  column order could only be read as its transposed view.
+- Preview MATLAB level 5 arrays of more than 8 MiB with `axes: ['column', 'row']`. They failed
+  with `Tiles exceed maxTileBandBytes`.
 - Say that a file is cut off when it ends before the data that it declares. Many readers now
   throw `TRUNCATED_INPUT` in this case. Most of them threw `INVALID_INPUT` before.
+- Opening an existing `FileSource` no longer copies each block that it reads.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.

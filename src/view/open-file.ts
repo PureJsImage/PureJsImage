@@ -15,7 +15,6 @@ import { before } from '../engine/plan.ts'
 import type { Area, EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import { type Session, withInput } from '../inspect/inspect.ts'
-import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { TemporaryStore } from '../runtime.ts'
 import { type LevelOptions, type Levels, openLevels } from './levels.ts'
 
@@ -111,7 +110,6 @@ export class OpenFile {
   readonly input: OpenInput
   /** The image that every program starts from. */
   readonly main: Opening
-  readonly platform: PreviewPlatform
   readonly sources: SourceSet
   readonly engine: Engine
   /** Why nothing can be read after `close`. */
@@ -128,7 +126,6 @@ export class OpenFile {
   private constructor(
     input: OpenInput,
     main: Opening,
-    platform: PreviewPlatform,
     files: Files,
     sources: SourceSet,
     stop: AbortController,
@@ -136,7 +133,6 @@ export class OpenFile {
   ) {
     this.input = input
     this.main = main
-    this.platform = platform
     this.sources = sources
     this.#files = files
     this.#stop = stop
@@ -157,12 +153,11 @@ export class OpenFile {
     const files = new Files(main)
     try {
       await files.session(main)
-      const platform = await input.platform()
-      const sources = new SourceSet(main, platform, (opening) => files.session(opening))
+      const sources = new SourceSet(main, input.platform, (opening) => files.session(opening))
       await sources.open(neededBy(main, []))
       // A region outside the image is found here.
       sources.start(main, 1)
-      return new OpenFile(input, main, platform, files, sources, stop, keep)
+      return new OpenFile(input, main, files, sources, stop, keep)
     } catch (error) {
       await files.close()
       throw error
