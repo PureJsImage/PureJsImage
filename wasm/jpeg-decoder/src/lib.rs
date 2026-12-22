@@ -1960,31 +1960,38 @@ unsafe fn render_half_width_interior<const VERTICAL: bool>(
         )
     }
 
+    // One row of color offsets: (a * a_weight + b * b_weight + round) >> 16.
     #[inline(always)]
-    fn channels(y: v128, cb: v128, cr: v128) -> [v128; 3] {
-        let r = i32x4_mul(cr, i32x4_splat(91_881));
-        let g = i32x4_add(
-            i32x4_mul(cb, i32x4_splat(-22_554)),
-            i32x4_mul(cr, i32x4_splat(-46_802)),
-        );
-        let b = i32x4_mul(cb, i32x4_splat(116_130));
-        let y = i32x4_add(i32x4_shl(y, 16), i32x4_splat(32_768));
-        [r, g, b].map(|v| i32x4_shr(i32x4_add(y, v), 16))
+    fn offsets(a: v128, b: v128, weights: v128, round: v128) -> v128 {
+        let low = i32x4_dot_i16x8(i16x8_shuffle::<0, 8, 1, 9, 2, 10, 3, 11>(a, b), weights);
+        let high = i32x4_dot_i16x8(i16x8_shuffle::<4, 12, 5, 13, 6, 14, 7, 15>(a, b), weights);
+        i16x8_narrow_i32x4(
+            i32x4_shr(i32x4_add(low, round), 16),
+            i32x4_shr(i32x4_add(high, round), 16),
+        )
     }
 
+    // The coefficients of write_rgb less 1 for red, 2 for blue and -1 for green, so that
+    // the products fit a 16-bit dot product. The whole units are added afterwards.
     #[inline(always)]
     fn eight(y: v128, cb: v128, cr: v128) -> [v128; 3] {
-        let a = channels(
-            i32x4_extend_low_i16x8(y),
-            i32x4_extend_low_i16x8(cb),
-            i32x4_extend_low_i16x8(cr),
+        let half = i32x4_splat(32_768);
+        let zero = i16x8_splat(0);
+        let red = offsets(cr, zero, i16x8_splat(26_345), half);
+        let green = offsets(
+            cb,
+            cr,
+            i16x8(
+                -22_554, 18_734, -22_554, 18_734, -22_554, 18_734, -22_554, 18_734,
+            ),
+            half,
         );
-        let b = channels(
-            i32x4_extend_high_i16x8(y),
-            i32x4_extend_high_i16x8(cb),
-            i32x4_extend_high_i16x8(cr),
-        );
-        core::array::from_fn(|c| i16x8_narrow_i32x4(a[c], b[c]))
+        let blue = offsets(cb, zero, i16x8_splat(-14_942), half);
+        [
+            i16x8_add(i16x8_add(y, cr), red),
+            i16x8_add(i16x8_sub(y, cr), green),
+            i16x8_add(i16x8_add(y, i16x8_shl(cb, 1)), blue),
+        ]
     }
 
     let base = s.state.planes_pointer + buffer * s.state.plane_buffer_bytes;
