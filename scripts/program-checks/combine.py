@@ -12,12 +12,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import numpy as np, rasterio
+import numpy as np, rasterio, tifffile
+from scipy import ndimage
 from rasterio.enums import Resampling
-from rasterio.transform import from_origin
+from rasterio.transform import Affine, from_origin
+from rasterio.warp import reproject
 from rasterio.windows import Window
 
-from make import OUT, ROOT, Plane, bands, gray, pixels, raster
+from make import OUT, ROOT, Plane, bands, between, gray, pixels, raster
 
 HERE = 'tests/fixtures/program-checks/'
 
@@ -41,6 +43,14 @@ def write_inputs(corpus):
                        transform=from_origin(37, -2, 1 / 1200, 1 / 1200)) as f:
         f.update_tags(AREA_OR_POINT='Point')
         f.write(np.arange(108, dtype='i2').reshape(9, 12), 1)
+    # Round cells at different depths. The second channel is brighter in some of them.
+    random = np.random.default_rng(7); z, y, x = np.mgrid[:5, :48, :64]
+    cells = [(3, 9, 12, 6), (1, 12, 40, 7), (2, 34, 20, 8), (4, 36, 50, 6), (0, 28, 37, 4)]
+    shape = lambda dz, dy, dx, r: np.clip(1.5 - np.sqrt(((x - dx) ** 2 + (y - dy) ** 2) / r ** 2 + ((z - dz) / 2) ** 2), 0, 1)
+    marks = sum(shape(*cell) for cell in cells) * 9000; other = sum(shape(*cell) * i for i, cell in enumerate(cells, 1)) * 2500
+    stack = np.stack([marks, other]) + random.poisson(300, (2, *z.shape)) // 8 * 8
+    tifffile.imwrite(OUT / 'stack.tif', stack.astype('u2'), ome=True, metadata={'axes': 'CZYX', 'PhysicalSizeX': .5, 'PhysicalSizeY': .5, 'PhysicalSizeXUnit': 'µm', 'PhysicalSizeYUnit': 'µm', 'UUID': '00000000-0000-0000-0000-000000000001'},
+                     tile=(32, 32), compression='zlib', predictor=True, software='combine.py')
 
 
 # Images. A plane of samples as float64 with NaN for missing, and the corner of its first pixel.
@@ -75,15 +85,44 @@ def two_dates():
     before = {'before': 'before.tif'}
     difference = lambda **open_: [{'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', **open_}}}}}]
     a, b = common(scene('after'), scene('before')); c, d = common(scene('after', 1), scene('before', 1))
+    bright = between(b, 60)
     return [
+        program('bright-before', {}, [{'mask': {'with': {'open': {'file': 'before'}, 'steps': [{'threshold': {'above': bright}}]}}}], np.where(b > bright, a, np.nan), before),
         program('change', {}, difference(), a - b, before),
         program('change-half-size', {'level': 1}, difference(level=1), c - d, before),
         program('index', {}, [{'calculate': {'formula': '(image - before) / (image + before)', 'with': {'before': {'open': {'file': 'before'}}}}}], (a - b) / (a + b), before),
     ]
 
+def grids():
+    """One date on the pixels of the other, where the positions do not fit or the pixels have other sizes."""
+    def onto(name, level, onto_level, label=None):
+        # GDAL spreads the 71 pixels of the smaller level over 141 pixels. Each one is the mean of 2 x 2.
+        def read(name, level):
+            with rasterio.open(OUT / f'{name}.tif', **({'overview_level': 0} if level else {})) as f: a = f.read(1).astype('f8')
+            with rasterio.open(OUT / f'{name}.tif') as f: return a, f.transform * Affine.scale(2 ** level), f.crs
+        a, t, crs = read(name, level); b, grid, _ = read('before', onto_level); shape = b.shape
+        a[a == 0] = np.nan
+        source = np.where(np.isnan(a), -1, a) if label is None else (a > label).astype('f8')
+        out = np.zeros(shape)
+        wider = min(1, t.a / grid.a), min(1, t.e / grid.e)
+        reproject(source, out, src_transform=t, src_crs=crs, dst_transform=grid, dst_crs=crs, src_nodata=-1 if label is None else None, dst_nodata=np.nan if label is None else None,
+                  resampling=Resampling.bilinear if label is None else Resampling.nearest, XSCALE=wider[0], YSCALE=wider[1])
+        return out
+    match = lambda level: {'match': {'with': {'open': {'file': 'before', 'level': level}}}}
+    before, bright = {'before': 'before.tif'}, between(scene('after')[0], 70)
+    b = scene('before', 1)[0]
+    return [
+        program('larger-pixels', {}, [match(1)], onto('after', 0, 1), before, value=2e-3),
+        program('smaller-pixels', {'level': 1}, [match(0)], onto('after', 1, 0), before, value=2e-3),
+        program('mask-larger-pixels', {}, [{'threshold': {'above': bright}}, match(1)], onto('after', 0, 1, bright), before),
+        program('change-after-match', {}, [match(1), {'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', 'level': 1}}}}}], onto('after', 0, 1) - b, before, value=2e-3),
+    ]
+
 def colors():
     a = bands(OUT / 'colors.tif', {})[0]; g = gray(Plane(a), True).a[..., None]
+    level = between(g, 40)
     return [
+        program('dark-part', {}, [{'mask': {'with': {'steps': [{'threshold': {'below': level}}]}}}], np.where(g < level, a, np.nan)),
         program('share-of-gray', {}, [{'calculate': {'formula': 'min(image, 40000) / (g + 1) * -2e-1', 'with': {'g': {'steps': [{'gray': {}}]}}}}], np.minimum(a, 40000) / (g + 1) * -.2),
     ]
 
@@ -92,11 +131,18 @@ def holes():
     # A missing sample to the power of 0 is still missing.
     some = np.where(np.isfinite(a), np.sqrt(np.abs(a - 450)) + 1, np.nan)
     return [
+        program('high-part', {}, [{'mask': {'with': {'steps': [{'threshold': {'above': 450.03}}]}}}], np.where(a > 450.03, a, np.nan)),
         program('functions', {}, [{'calculate': {'formula': 'sqrt(abs(image - 450)) + pow(image, 0)'}}], some),
         program('logarithm', {}, [{'calculate': {'formula': 'log(image) * exp(-image / 1e3)'}}], np.log(a) * np.exp(-a / 1e3), value=1e-15 * 8),
     ]
 
-FILES = [('two-dates', 'after.tif', two_dates), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
+def stack():
+    a = tifffile.imread(OUT / 'stack.tif').astype('f8')
+    planes = lambda channel: {'at': {'channel': channel, 'z': 'all'}}
+    make = lambda name, method, answer: program(name, planes(0), [{'project': {'axis': 'z', 'method': method}}], answer)
+    return [make('maximum-over-depth', 'maximum', a[0].max(0)), make('minimum-over-depth', 'minimum', a[0].min(0)), make('mean-over-depth', 'mean', a[0].mean(0))]
+
+FILES = [('two-dates', 'after.tif', two_dates), ('second-grid', 'after.tif', grids), ('planes', 'stack.tif', stack), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
 
 
 def main():

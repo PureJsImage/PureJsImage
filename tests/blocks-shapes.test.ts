@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
-import { npy, pixels } from './support/blocks-run.ts'
+import { drawing, npy, pixels, plane, table, textOf } from './support/blocks-run.ts'
 
 const problem = (...steps: readonly unknown[]) => {
   try {
@@ -117,5 +117,270 @@ describe('median', () => {
       const tiles = await pixels(npy(across, values), steps, { options: { size: 11 } })
       expect(tiles.data).toEqual(data)
     }
+  })
+})
+
+const marks = [{ threshold: { above: 0 } }]
+
+describe('morphology', () => {
+  const change = async (text: string, operation: string, radius: number, size?: number) => {
+    const steps = [...marks, { morphology: { operation, radius } }]
+    return textOf(await pixels(drawing(text).file, steps, { options: size ? { size } : {} }))
+  }
+  it('grows with a disc and shrinks the other way round', async () => {
+    const dot = '....... ....... ....... ...#... ....... ....... .......'
+    const grown = ['.......', '...1...', '..111..', '.11111.', '..111..', '...1...', '.......']
+    expect(await change(dot, 'dilate', 2)).toEqual(grown)
+    expect(await change(dot, 'dilate', 2, 3)).toEqual(grown)
+    const square = '....... .#####. .#####. .#####. .#####. .#####. .......'
+    expect(await change(square, 'erode', 2)).toEqual([
+      '.......',
+      '.......',
+      '.......',
+      '...1...',
+      '.......',
+      '.......',
+      '.......',
+    ])
+  })
+
+  it('does not wear an object away at the edge of the image', async () => {
+    expect(await change('##.. ##.. ....', 'erode', 1)).toEqual(['1...', '....', '....'])
+    expect(await change('#### #### ####', 'erode', 5)).toEqual(['1111', '1111', '1111'])
+    // A gap at the edge closes, because nothing outside is background.
+    expect(await change('#.# #.# ###', 'close', 1)).toEqual(['111', '111', '111'])
+    expect(await change('.... .### .... ....', 'open', 1)).toEqual(['....', '....', '....', '....'])
+  })
+})
+
+describe('subtractBackground', () => {
+  const width = 90
+  const height = 70
+  const plane = (x: number, y: number) => 3 + 0.5 * x - 0.25 * y
+  const image = (value: (x: number, y: number) => number) =>
+    npy(
+      width,
+      Float64Array.from({ length: width * height }, (_, i) =>
+        value(i % width, Math.floor(i / width)),
+      ),
+    )
+  const largest = (data: ArrayLike<number | bigint>) =>
+    Array.from(data, (value) => Math.abs(Number(value))).reduce((a, b) => Math.max(a, b || 0), 0)
+
+  it('takes a tilt away and leaves missing samples missing', async () => {
+    const holes = image((x, y) => (x > 60 && y < 30 ? Number.NaN : plane(x, y)))
+    for (const surface of [1, 2, 3]) {
+      const steps = [{ subtractBackground: { surface } }]
+      const { data } = await pixels(holes, steps)
+      expect(largest(data)).toBeLessThan(1e-9)
+      expect(data[61]).toBeNaN()
+      expect((await pixels(holes, steps, { options: { size: 17 } })).data).toEqual(data)
+    }
+    const bent = image((x, y) => x * y * 0.01)
+    const steps = (surface: number) => [{ subtractBackground: { surface } }]
+    expect(largest((await pixels(bent, steps(1))).data)).toBeGreaterThan(5)
+    expect(largest((await pixels(bent, steps(2))).data)).toBeLessThan(1e-9)
+    // Nothing is present, or all of it lies in one row.
+    expect(
+      (
+        await pixels(
+          image(() => Number.NaN),
+          steps(2),
+        )
+      ).data[5],
+    ).toBeNaN()
+    const row = await pixels(
+      image((x, y) => (y === 9 ? x : Number.NaN)),
+      steps(2),
+    )
+    expect(largest(row.data)).toBeLessThan(1e-9)
+  })
+
+  it('follows light that changes from place to place', async () => {
+    // One bright object covers a fifth of its cell. A quarter of the image is missing.
+    const light = (x: number, y: number) => 100 + 20 * Math.sin(x / 40) + 10 * Math.cos(y / 30)
+    const object = (x: number, y: number) => x > 40 && x < 50 && y > 40 && y < 50
+    const file = image((x, y) =>
+      x < 45 && y < 35 ? Number.NaN : light(x, y) + (object(x, y) ? 500 : 0),
+    )
+    const steps = [{ subtractBackground: { size: 20 } }]
+    const { data } = await pixels(file, steps)
+    const at = (x: number, y: number) => Number(data[y * width + x])
+    expect(at(45, 45)).toBeGreaterThan(490)
+    expect(Math.abs(at(70, 20))).toBeLessThan(3)
+    expect(at(10, 10)).toBeNaN()
+    expect((await pixels(file, steps, { options: { size: 23 } })).data).toEqual(data)
+    const both = [{ subtractBackground: { surface: 1, percentile: 10 } }]
+    await expect(pixels(file, both)).rejects.toThrow(/belongs to "size"/u)
+  })
+})
+
+it('fills holes that no way over the sides of pixels leads out of', async () => {
+  const fill = async (text: string, values: object, size?: number) =>
+    textOf(
+      await pixels(drawing(text).file, [...marks, { fillHoles: values }], {
+        options: size ? { size } : {},
+      }),
+    )
+  // A ring with a gap at a corner is closed. A gap at a side is open. The edge is never a hole.
+  const text = `
+    .####...###
+    ##..#...#.#
+    #..#..#.###
+    ###..##....
+    ..#..#.####
+    #.#..#.#..#
+    ..#..####.#`
+  const filled = [
+    '.1111...111',
+    '11111...111',
+    '1111..1.111',
+    '111..11....',
+    '..1..111111',
+    '1.1..111..1',
+    '..1..1111.1',
+  ]
+  expect(await fill(text, {})).toEqual(filled)
+  expect(await fill(text, {}, 4)).toEqual(filled)
+  expect((await fill(text, { maxArea: 3.9 }))[1]).toBe('11..1...111')
+  expect(await fill('### ### ###', {})).toEqual(['111', '111', '111'])
+  expect(await fill('... ... ...', {})).toEqual(['...', '...', '...'])
+})
+
+/** A mask of filled circles. */
+const discs = (
+  width: number,
+  height: number,
+  list: readonly (readonly [number, number, number])[],
+) =>
+  npy(
+    width,
+    Uint8Array.from({ length: width * height }, (_, i) =>
+      list.some(([x, y, r]) => ((i % width) - x) ** 2 + (Math.floor(i / width) - y) ** 2 <= r * r)
+        ? 1
+        : 0,
+    ),
+  )
+
+describe('split', () => {
+  const chain = [...marks, { split: {} }, { objects: {} }]
+  it('separates round objects that touch, and leaves the others whole', async () => {
+    // Two pairs that touch, one of them cut off by the edge, one single disc and one bar.
+    const file = discs(80, 60, [
+      [12, 12, 9],
+      [27, 14, 8],
+      [60, 0, 10],
+      [77, 0, 9],
+      [20, 45, 7],
+    ])
+    const { rows } = await table(file, chain)
+    expect(rows.map(({ label, centroidX }) => [label, Math.round(Number(centroidX))])).toEqual([
+      [1, 60],
+      [2, 75],
+      [3, 12],
+      [4, 28],
+      [5, 21],
+    ])
+    const whole = await table(file, [...marks, { objects: {} }])
+    expect(whole.rows).toHaveLength(3)
+    const area = (list: readonly Readonly<Record<string, unknown>>[]) =>
+      list.reduce((sum, row) => sum + Number(row.area), 0)
+    expect(area(rows)).toBe(area(whole.rows))
+    const once = await pixels(file, chain.slice(0, 2))
+    expect((await pixels(file, chain.slice(0, 2), { options: { size: 13 } })).data).toEqual(
+      once.data,
+    )
+    // A depth that no part has leaves the objects whole.
+    expect(
+      (await table(file, [...marks, { split: { depth: 8 } }, { objects: {} }])).rows,
+    ).toHaveLength(3)
+    // Parts are not joined again, and each is split on its own.
+    expect((await table(file, [...marks, { split: {} }, ...chain.slice(1)])).rows).toHaveLength(5)
+  })
+
+  it('has an answer for an image without background or without objects', async () => {
+    expect((await table(npy(30, new Uint8Array(600).fill(1)), chain)).rows).toHaveLength(1)
+    expect((await table(npy(30, new Uint8Array(600)), chain)).rows).toHaveLength(0)
+  })
+
+  it('says what is wrong when one object is too large to split', async () => {
+    const side = 700
+    const marked = Uint8Array.from({ length: side * side }, (_, i) => (i % 9 ? 1 : 0))
+    marked.fill(1, 0, side)
+    const select = { ...plane, limits: { maxWorkingBytes: 11 * 2 ** 20 } }
+    const steps = chain.slice(0, 2)
+    await expect(pixels(npy(side, marked), steps, { select })).rejects.toThrow(
+      /covers 700 by 700 pixels.*probably the background/u,
+    )
+  })
+})
+
+describe('keep', () => {
+  // Object 2 touches 3 only at a side, so the numbers decide which is which.
+  const file = npy(
+    8,
+    Uint16Array.from([
+      ...[1, 0, 0, 0, 0, 0, 0, 0],
+      ...[0, 0, 7, 7, 9, 9, 9, 0],
+      ...[0, 0, 7, 7, 9, 9, 9, 0],
+      ...[0, 0, 0, 0, 0, 0, 0, 0],
+      ...[0, 5, 5, 5, 5, 0, 0, 0],
+      ...[0, 0, 0, 0, 0, 0, 0, 4],
+    ]),
+  )
+  const select = { ...plane, kind: 'labels' } as const
+  const kept = async (values: object) => {
+    const steps = [{ objects: {} }, { keep: values }]
+    const { rows } = await table(file, steps, { select })
+    const picture = await pixels(file, steps, { select })
+    const numbers = [...new Set(Array.from(picture.data, Number))].filter(Boolean).sort()
+    expect(rows.map(({ label }) => label)).toEqual(numbers)
+    return numbers
+  }
+  it('keeps the objects that fit, with their numbers', async () => {
+    expect(await kept({ area: { min: 4 } })).toEqual([5, 7, 9])
+    expect(await kept({ area: { min: 4, max: 4 } })).toEqual([5, 7])
+    expect(await kept({ area: { max: 4 }, height: { min: 2 } })).toEqual([7])
+    expect(await kept({ touchingEdge: true })).toEqual([1, 4])
+    expect(await kept({ touchingEdge: false, width: { min: 3 } })).toEqual([5, 9])
+    expect(await kept({ area: { min: 100 } })).toEqual([])
+    // A row of pixels has a short axis of zero, so it has no aspect ratio and fits no limit.
+    expect(await kept({ aspectRatio: { min: 0 } })).toEqual([7, 9])
+  })
+
+  it('works after split, twice, and before outline', async () => {
+    const steps = [
+      ...marks,
+      { split: {} },
+      { objects: {} },
+      { keep: { touchingEdge: false } },
+      { keep: { area: { min: 100 } } },
+    ]
+    const image = discs(60, 40, [
+      [2, 20, 9],
+      [30, 15, 8],
+      [43, 18, 8],
+      [20, 33, 3],
+    ])
+    const { rows } = await table(image, steps)
+    expect(rows.map(({ label }) => label)).toEqual([1, 2])
+    const drawn = await pixels(image, [...steps, { outline: {} }])
+    expect(drawn.sampleType).toBe('uint8')
+  })
+
+  it('says what is wrong with its limits', async () => {
+    const steps = (values: object) => [...marks, { objects: {} }, { keep: values }]
+    expect(problem(...steps({}))).toContain('Set "area" or "touchingEdge", or a column')
+    expect(problem(...steps({ area: 5 }))).toContain('{ "min": 40, "max": 80 }')
+    expect(problem(...steps({ area: { min: 5, max: 2 } }))).toContain('Invalid "area"')
+    expect(problem(...steps({ roundness: { smallest: 2 } }))).toContain('Invalid "roundness"')
+    expect(problem(...marks, { keep: { area: { min: 5 } } })).toMatch(
+      /needs numbered objects.*Use objects first/u,
+    )
+    await expect(table(file, steps({ roundness: { min: 0.5 } }))).rejects.toThrow(
+      /no column "roundness"\. Columns: label, x/u,
+    )
+    const early = [{ keep: { area: { min: 5 } } }]
+    await expect(table(file, early, { select })).rejects.toThrow(/Use objects first/u)
   })
 })

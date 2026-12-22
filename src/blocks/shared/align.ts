@@ -11,8 +11,12 @@ export const pixelPlace = (
   stepY = 1,
 ): Place => ({ space: `pixels of file ${file}, ${width} x ${height}`, x: 0, y: 0, stepX, stepY })
 
-const counted = ({ space }: Place) => space.startsWith('pixels of file ')
+/** True for a map position or a scale. */
+export const hasPosition = ({ space }: Place) => !space.startsWith('pixels of file ')
 const pictureSize = ({ space }: Place) => space.slice(space.indexOf(',') + 2)
+/** Pictures of the same size count the same pixels. */
+export const samePicture = (a: Place, b: Place) =>
+  !hasPosition(a) && !hasPosition(b) && pictureSize(a) === pictureSize(b)
 
 /** A shift or a size may be off by this part of a pixel. Files round their positions. */
 const slack = 0.01
@@ -43,22 +47,24 @@ export function shared(
 ): readonly [Step, Step] {
   const a = input.image.place
   const b = other.image.place
-  const match = `Put "${id}" on the grid of this image with match first.`
+  const match = `Put "${id}" on the grid of this image with match first, or match this image to "${id}".`
   if (a.space !== b.space) {
-    if (counted(a) !== counted(b))
+    if (hasPosition(a) !== hasPosition(b))
       throw invalidInput(
-        `Only one of the two images has a position (${counted(a) ? b.space : a.space}), so they cannot be laid over each other. ${match}`,
+        `Only one of the two images has a position (${hasPosition(a) ? a.space : b.space}), so they cannot be laid over each other. ${match}`,
       )
-    if (!counted(a))
+    if (hasPosition(a))
       throw invalidInput(
         `The two images use different coordinate systems or units: ${a.space} and ${b.space}. match needs the same one as well.`,
       )
     if (sizeOf(input) === sizeOf(other)) return [input, other]
-    if (pictureSize(a) !== pictureSize(b))
+    if (!samePicture(a, b))
       throw invalidInput(
         `The two images have different sizes, ${sizeOf(input)} and ${sizeOf(other)}, and no position. Open the same region of both, or use match when both have a position.`,
       )
   }
+  if (a.stepX * b.stepX < 0 || a.stepY * b.stepY < 0)
+    throw invalidInput(`The rows or columns of the two images run in opposite directions. ${match}`)
   const across = common(a.x, a.stepX, input.image.width, b.x, other.image.width)
   const down = common(a.y, a.stepY, input.image.height, b.y, other.image.height)
   const drift = (stepA: number, stepB: number, length: number) =>

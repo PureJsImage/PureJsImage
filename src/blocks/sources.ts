@@ -35,20 +35,45 @@ export interface Opening {
   readonly select: SourceOptions
 }
 
-/** What the steps of a second image start from. Fields that it does not name stay as they are. */
+/** Fields that choose a position on an axis, and names of that axis in `at`. */
+const shorthands = { channel: /^c(?:hannel)?$/iu, frame: /^(?:t|time|frame|page)$/iu } as const
+
+/** Change only the fields that a program names. In `at`, only the axes that it names. */
+function changed(select: SourceOptions, open: OtherOpen): SourceOptions {
+  const { at = {}, channel, frame, ...rest } = select
+  const kept = { channel, frame }
+  const axes = new Map(Object.entries(at))
+  for (const field of ['channel', 'frame'] as const) {
+    const named = (axis: string) => shorthands[field].test(axis)
+    if (Object.keys(open.at ?? {}).some(named)) kept[field] = undefined
+    if (open[field] !== undefined)
+      for (const axis of [...axes.keys()]) if (named(axis)) axes.delete(axis)
+  }
+  const all = { ...Object.fromEntries(axes), ...open.at }
+  return {
+    ...rest,
+    ...(kept.channel === undefined ? {} : { channel: kept.channel }),
+    ...(kept.frame === undefined ? {} : { frame: kept.frame }),
+    ...open,
+    ...(Object.keys(all).length ? { at: all } : {}),
+  }
+}
+
+/**
+ * What the steps of a second image start from. Fields that it does not name stay as they are. With
+ * a file, nothing stays. The file `source` is the input of the whole run.
+ */
 export function openingOf(
   opening: Opening,
   { file: name, ...open }: OtherOpen = {},
   inputs: Inputs = new Map(),
+  main = opening,
 ): Opening {
-  if (name === undefined) {
-    const at = open.at ? { at: { ...opening.select.at, ...open.at } } : {}
-    return { file: opening.file, select: { ...opening.select, ...open, ...at } }
-  }
-  const file = inputs.get(name)
+  if (name === undefined) return { file: opening.file, select: changed(opening.select, open) }
+  const file = name === 'source' ? main.file : inputs.get(name)
   if (!file)
     throw invalidInput(
-      `There is no input named "${name}". Supply the file in "inputs".${inputs.size ? ` Supplied: ${[...inputs.keys()].join(', ')}.` : ''}`,
+      `There is no input named "${name}". Supply the file in "inputs". ${inputs.size ? `Supplied: ${[...inputs.keys()].join(', ')}.` : 'Only "source", the input of the run, is known.'}`,
     )
   const { limits, signal } = opening.select
   return {
@@ -107,7 +132,7 @@ function neededBy(main: Opening, requests: readonly Request[]) {
         const place = { step: index + 1, block, parameter: id, ...(inside ? { inside } : {}) }
         let next: Opening
         try {
-          next = openingOf(opening, image.open, inputs)
+          next = openingOf(opening, image.open, inputs, main)
         } catch {
           // The program that names it reports this. The others run.
           continue

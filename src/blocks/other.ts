@@ -12,7 +12,10 @@ export interface OtherOpen
     SourceOptions,
     'reader' | 'dataset' | 'axes' | 'at' | 'channel' | 'frame' | 'level' | 'region' | 'kind'
   > {
-  /** A file from `inputs`. Nothing is taken from the program around it then. */
+  /**
+   * A file from `inputs`, or `source` for the input of the run. Nothing is taken from the program
+   * around it then.
+   */
   readonly file?: string
 }
 

@@ -73,12 +73,12 @@ export interface Step {
   readonly table?: EngineValue<Table>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
-  /** Earlier images at the size of this step. Set by a step that changes the size. */
-  readonly earlier?: ReadonlyMap<string, Step>
   /** The marked pixels or numbered objects as parts of rows. Later steps need no pass over them. */
   readonly runs?: EngineValue<Rows>
   /** One row for each object of `runs`, in the same order. */
   readonly measured?: EngineValue<Table>
+  /** Earlier images at the size of this step. Set by a step that changes the size. */
+  readonly earlier?: ReadonlyMap<string, Step>
   /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
   readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
   /** Type of the samples in the file, whatever the steps made of them. */

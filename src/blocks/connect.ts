@@ -76,7 +76,7 @@ export function connector(sources: Sources, main: Opening, band: number) {
             ? images.get(image)
             : await follow(
                 { steps: image.steps, ...(inputs ? { inputs } : {}) },
-                () => openingOf(opening, image.open, inputs),
+                () => openingOf(opening, image.open, inputs, main),
                 `${key} ${id} `,
                 parameter,
               )

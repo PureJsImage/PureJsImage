@@ -198,8 +198,8 @@ const rules = {
     if (!first || blockName(first) !== 'region' || 'region' in test.open) return ''
     // Before image programs, `open.region` counted pixels of the level.
     if (test.open.level && engine.rules === 'blocks') return ''
-    // A second image starts from the opened image, so it would have other neighbours at the edges.
-    if (JSON.stringify(rest).includes('"steps"')) return ''
+    // A second image starts from the opened image, so it would be smaller or have other neighbours.
+    if (/"steps"|"match"/u.test(JSON.stringify(rest))) return ''
     const open = { ...request.open, region: parametersOf(first) }
     return difference(await one({ ...request, open, steps: rest }), alone)
   },
@@ -399,6 +399,13 @@ const special: Readonly<
         ? values.above + Math.abs(await quantile(draft, values)) + 1
         : Number.MAX_VALUE,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
+  area: async ({ random }) => ({
+    min: whole(random, 0, 60),
+    ...(random() < 0.3 ? { max: 900 } : {}),
+  }),
+  // It belongs to the cells of a size, and a surface has none.
+  percentile: async ({ random }, { surface }) =>
+    surface === undefined ? whole(random, 0, 100) : undefined,
   with: async (draft, _values, block) => second[block]?.(draft),
   formula: async ({ random }, { with: others }) =>
     others === undefined
@@ -408,6 +415,7 @@ const special: Readonly<
 
 /** A second image for the parameter `with` of each block. It covers at least the working area. */
 const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
+  match: ({ random, names }) => pick(random, ['source', ...names]),
   calculate({ random, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }
@@ -574,6 +582,8 @@ async function randomCase(
       await add(chosen)
     } catch (error) {
       if (!(error instanceof ImageError)) throw error
+      // The description does not say which kinds a block takes. This one is right to refuse.
+      if (error.message.includes('the step before it gives')) return
       // The description allows what the engine refuses. The caller counts these.
       refused.push(`${chosen.name}: ${error.message}`)
     }
