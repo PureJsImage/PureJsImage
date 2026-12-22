@@ -858,7 +858,7 @@ const resizeRows = async function* (
   height: number,
   format: PixelFormat,
   samples?: ResizeSamples,
-  cache?: RgbaRowCache,
+  reuse?: RowReuse,
 ): AsyncGenerator<Uint8Array> {
   const rowBytes = width * pixelBytesPerPixel(format)
   let expectedY = 0
@@ -885,8 +885,11 @@ const resizeRows = async function* (
         expectedY += 1
       }
     } finally {
-      // Cached views expire when the decoder reclaims its block.
-      if (cache) cache.source = undefined
+      // The decoder may reclaim this block. Keep a copy of the row that the next one is compared to.
+      if (reuse?.source) {
+        reuse.kept.set(reuse.source)
+        reuse.source = reuse.kept
+      }
       block.release?.()
     }
   }
@@ -1459,7 +1462,10 @@ interface FilteredRow {
 }
 
 const alphaScales = Float64Array.from({ length: 256 }, (_, alpha) => alpha / 255)
-const rgbaGroupWidth = 32
+const groupWidth = 32
+const noRow = 0xffffffff
+// Each tap adds less than 2^-14 of rounding error to a sample, also after unpremultiplication.
+const constantRounding = 1 / 8192
 
 interface PairedFilters {
   readonly starts: Uint32Array
@@ -1502,19 +1508,29 @@ const pairedFilters = (axis: AxisCoefficients, width: number): PairedFilters | n
   return { starts, offsets, weights }
 }
 
-interface RgbaRowCache {
-  pairs: PairedFilters | null | undefined
-  readonly sourceBounds: Uint32Array
+/**
+ * Screenshots repeat the same pixels down many rows. Output columns are tracked in groups, so a
+ * group whose source bytes did not change copies its filtered values from the previous row.
+ */
+interface RowReuse {
+  /** First and last source column that each group reads. */
+  readonly bounds: Uint32Array
+  /** Source row at which the filtered values of each group last changed. */
+  readonly changed: Uint32Array
+  /** The value of `changed` when the last output row was written without the filter, or noRow. */
+  readonly written: Uint32Array
+  readonly kept: Uint8Array
   source: Uint8Array | undefined
-  filtered: FilteredRow | undefined
+  filtered: Float32Array | undefined
+  opaque: boolean
 }
 
 // Interior Lanczos samples can have wider support than either endpoint.
-const rgbaGroupSourceBounds = (axis: AxisCoefficients, width: number): Uint32Array => {
-  const bounds = new Uint32Array(Math.ceil(width / rgbaGroupWidth) * 2)
-  for (let x = 0, group = 0; x < width; x += rgbaGroupWidth, group += 2) {
+const groupSourceBounds = (axis: AxisCoefficients, width: number): Uint32Array => {
+  const bounds = new Uint32Array(Math.ceil(width / groupWidth) * 2)
+  for (let x = 0, group = 0; x < width; x += groupWidth, group += 2) {
     const first = axis.offsets[x] ?? 0
-    const last = axis.offsets[Math.min(width, x + rgbaGroupWidth)] ?? first
+    const last = axis.offsets[Math.min(width, x + groupWidth)] ?? first
     let left = Infinity
     let right = 0
     for (let tap = first; tap < last; tap += 1) {
@@ -1528,23 +1544,81 @@ const rgbaGroupSourceBounds = (axis: AxisCoefficients, width: number): Uint32Arr
   return bounds
 }
 
-const equalSourceRange = (a: Uint8Array, b: Uint8Array, start: number, end: number): boolean => {
-  for (let i = start; i < end; i += 1) {
-    if (a[i] !== b[i]) return false
+const equalSourceRange = (a: DataView, b: DataView, start: number, end: number): boolean => {
+  let i = start
+  for (; i + 4 <= end; i += 4) {
+    if (a.getUint32(i) !== b.getUint32(i)) return false
+  }
+  for (; i < end; i += 1) {
+    if (a.getUint8(i) !== b.getUint8(i)) return false
   }
   return true
 }
 
+/**
+ * How the columns of an output row get their bytes: from the vertical filter, from the output row
+ * above, or already written because all their source rows are equal.
+ */
+type ColumnRun = 'filter' | 'copy' | 'written'
+
+/** Filters output columns [start, stop) of one row. */
 type HorizontalKernel = (
   source: Uint8Array,
-  outputWidth: number,
+  start: number,
+  stop: number,
   axis: AxisCoefficients,
-  row: FilteredRow,
-  cache?: RgbaRowCache,
+  output: Float32Array,
 ) => void
 
-const horizontalGray8: HorizontalKernel = (source, outputWidth, axis, { data: output }): void => {
-  for (let x = 0; x < outputWidth; x += 1) {
+const filterRow = (
+  source: Uint8Array,
+  sourceY: number,
+  sourceChannels: number,
+  outputWidth: number,
+  axis: AxisCoefficients,
+  output: Float32Array,
+  outputChannels: number,
+  kernel: HorizontalKernel,
+  reuse: RowReuse | undefined,
+): void => {
+  if (!reuse) {
+    kernel(source, 0, outputWidth, axis, output)
+    return
+  }
+  const { bounds, changed, source: previous, filtered } = reuse
+  if (previous && filtered) {
+    const view = new DataView(source.buffer, source.byteOffset, source.byteLength)
+    const previousView = new DataView(previous.buffer, previous.byteOffset, previous.byteLength)
+    const writeColumns = (start: number, stop: number, equal: boolean): void => {
+      if (!equal) kernel(source, start, stop, axis, output)
+      else if (filtered !== output) {
+        const offset = start * outputChannels
+        output.set(filtered.subarray(offset, stop * outputChannels), offset)
+      }
+    }
+    let start = 0
+    let equal = false
+    for (let x = 0, group = 0; x < outputWidth; x += groupWidth, group += 1) {
+      const first = (bounds[group * 2] ?? 0) * sourceChannels
+      const end = ((bounds[group * 2 + 1] ?? 0) + 1) * sourceChannels
+      const next = equalSourceRange(view, previousView, first, end)
+      if (!next) changed[group] = sourceY
+      if (next === equal) continue
+      if (start < x) writeColumns(start, x, equal)
+      start = x
+      equal = next
+    }
+    writeColumns(start, outputWidth, equal)
+  } else {
+    changed.fill(sourceY)
+    kernel(source, 0, outputWidth, axis, output)
+  }
+  reuse.source = source
+  reuse.filtered = output
+}
+
+const horizontalGray8: HorizontalKernel = (source, start, stop, axis, output): void => {
+  for (let x = start; x < stop; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
     let gray = 0
@@ -1560,12 +1634,13 @@ const horizontalGray8: HorizontalKernel = (source, outputWidth, axis, { data: ou
 // outputs in source order so each channel rounds exactly as in the indexed loop.
 const horizontalRgbKernel =
   (pairs: PairedFilters | null): HorizontalKernel =>
-  (source, outputWidth, axis, { data: output }): void => {
-    let x = 0
+  (source, start, stop, axis, output): void => {
+    // Groups start at an even column.
+    let x = start
     if (pairs) {
       const { starts, offsets, weights } = pairs
-      let tap = 0
-      for (; x + 1 < outputWidth; x += 2) {
+      let tap = offsets[x >>> 1] ?? 0
+      for (; x + 1 < stop; x += 2) {
         const pair = x >>> 1
         let pos = (starts[pair] ?? 0) * 3
         const end = offsets[pair + 1] ?? 0
@@ -1597,18 +1672,18 @@ const horizontalRgbKernel =
         output[offset + 5] = blueB
       }
     }
-    if (x < outputWidth) horizontalIndexedRgb(source, outputWidth, axis, output, 3, x)
+    if (x < stop) horizontalIndexedRgb(source, x, stop, axis, output, 3)
   }
 
 const horizontalIndexedRgb = (
   source: Uint8Array,
-  outputWidth: number,
+  start: number,
+  stop: number,
   axis: AxisCoefficients,
   output: Float32Array,
   stride: 3 | 4,
-  start = 0,
 ): void => {
-  for (let x = start; x < outputWidth; x += 1) {
+  for (let x = start; x < stop; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
     let red = 0
@@ -1639,13 +1714,8 @@ const hasContiguousSamples = (axis: AxisCoefficients): boolean => {
 }
 
 // The plan has verified that each filter interval addresses adjacent RGBA pixels.
-const horizontalOpaqueRgb: HorizontalKernel = (
-  source: Uint8Array,
-  outputWidth: number,
-  axis: AxisCoefficients,
-  { data: output }: FilteredRow,
-): void => {
-  for (let x = 0; x < outputWidth; x += 1) {
+const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output): void => {
+  for (let x = start; x < stop; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
     let red = 0
@@ -1786,61 +1856,58 @@ const writeRgbaSingles = (
   }
 }
 
-const horizontalRgba8: HorizontalKernel = (source, outputWidth, axis, row, cache): void => {
-  const output = row.data
-  const previous = cache?.filtered
-  if (cache) cache.filtered = undefined
-  let opaque = true
+const horizontalOpaqueRgba: HorizontalKernel = (source, start, stop, axis, output): void => {
+  horizontalIndexedRgb(source, start, stop, axis, output, 4)
+  for (let alpha = start * 4 + 3; alpha < stop * 4; alpha += 4) output[alpha] = 255
+}
+
+const isOpaqueRow = (source: Uint8Array): boolean => {
   for (let offset = 3; offset < source.length; offset += 4) {
-    if (source[offset] !== 255) {
-      opaque = false
-      break
-    }
+    if (source[offset] !== 255) return false
+  }
+  return true
+}
+
+const filterRgbaRow = (
+  source: Uint8Array,
+  sourceY: number,
+  outputWidth: number,
+  axis: AxisCoefficients,
+  row: FilteredRow,
+  reuse: RowReuse | undefined,
+  filterPairs: () => PairedFilters | null,
+): void => {
+  const opaque = isOpaqueRow(source)
+  // The two kernels round alpha differently, so their rows are not interchangeable.
+  if (reuse && reuse.opaque !== opaque) {
+    reuse.filtered = undefined
+    reuse.opaque = opaque
   }
   if (opaque) {
     row.start = 0
-    row.end = output.length
-    horizontalIndexedRgb(source, outputWidth, axis, output, 4)
-    for (let alpha = 3; alpha < output.length; alpha += 4) output[alpha] = 255
+    row.end = row.data.length
+    filterRow(source, sourceY, 4, outputWidth, axis, row.data, 4, horizontalOpaqueRgba, reuse)
     return
   }
-  // A vertical group reads the union of its rows. Clear stale pixels in
-  // this ring slot before skipping transparent edges or an empty row.
-  output.fill(0)
   setRgbaFilterRange(source, outputWidth, axis, row)
-  if (row.start === row.end) return
-  const start = row.start / 4
-  const end = row.end / 4
-  if (cache && cache.pairs === undefined) cache.pairs = pairedFilters(axis, outputWidth)
+  const pairs = filterPairs()
   const pixels = new DataView(source.buffer, source.byteOffset, source.byteLength)
-  for (let x = start; x < end; ) {
-    const group = Math.floor(x / rgbaGroupWidth)
-    const stop = Math.min(end, (group + 1) * rgbaGroupWidth)
-    if (
-      cache?.source &&
-      previous &&
-      previous !== row &&
-      x * 4 >= previous.start &&
-      stop * 4 <= previous.end
-    ) {
-      const first = (cache.sourceBounds[group * 2] ?? 0) * 4
-      const limit = ((cache.sourceBounds[group * 2 + 1] ?? 0) + 1) * 4
-      if (equalSourceRange(source, cache.source, first, limit)) {
-        output.set(previous.data.subarray(x * 4, stop * 4), x * 4)
-        x = stop
-        continue
+  const kernel: HorizontalKernel = (_source, start, stop, _axis, output) => {
+    // A vertical group reads the union of its rows, so clear the transparent edges too.
+    output.fill(0, start * 4, stop * 4)
+    let x = Math.max(start, row.start / 4)
+    const end = Math.min(stop, row.end / 4)
+    if (x >= end) return
+    if (pairs) {
+      if (x % 2 !== 0) {
+        writeRgbaSingles(axis, x, x + 1, pixels, output)
+        x += 1
       }
+      x = writeRgbaPairs(pairs, x, end, pixels, output)
     }
-    if (cache?.pairs && x % 2 === 0) {
-      x = writeRgbaPairs(cache.pairs, x, stop, pixels, output)
-    }
-    if (x < stop) writeRgbaSingles(axis, x, stop, pixels, output)
-    x = stop
+    if (x < end) writeRgbaSingles(axis, x, end, pixels, output)
   }
-  if (cache) {
-    cache.source = source
-    cache.filtered = row
-  }
+  filterRow(source, sourceY, 4, outputWidth, axis, row.data, 4, kernel, reuse)
 }
 
 const verticalRingCapacity = (axis: AxisCoefficients, outputHeight: number): number => {
@@ -1898,13 +1965,103 @@ const accumulateVerticalGroup = (
 
 const accumulateVerticalTap = (
   accumulated: Float32Array,
-  row: FilteredRow,
+  start: number,
+  end: number,
+  data: Float32Array,
   weight: number,
 ): void => {
-  const data = row.data
-  for (let index = row.start; index < row.end; index += 1) {
+  for (let index = start; index < end; index += 1) {
     accumulated[index] = (accumulated[index] ?? 0) + (data[index] ?? 0) * weight
   }
+}
+
+const accumulateVertical = (
+  accumulated: Float32Array,
+  start: number,
+  end: number,
+  rows: readonly FilteredRow[],
+  weights: Float64Array,
+  first: number,
+): void => {
+  accumulated.fill(0, start, end)
+  let tap = 0
+  for (; tap + 2 < rows.length; tap += 3) {
+    const a = rows[tap]
+    const b = rows[tap + 1]
+    const c = rows[tap + 2]
+    if (!a || !b || !c) throw missingRow()
+    accumulateVerticalGroup(
+      accumulated,
+      Math.max(start, Math.min(a.start, b.start, c.start)),
+      Math.min(end, Math.max(a.end, b.end, c.end)),
+      a.data,
+      b.data,
+      c.data,
+      weights,
+      first + tap,
+    )
+  }
+  for (; tap < rows.length; tap += 1) {
+    const row = rows[tap]
+    if (!row) throw missingRow()
+    accumulateVerticalTap(
+      accumulated,
+      Math.max(start, row.start),
+      Math.min(end, row.end),
+      row.data,
+      weights[first + tap] ?? 0,
+    )
+  }
+}
+
+/**
+ * Writes output columns whose source rows all hold the same values. The weights add up to one, so
+ * the filter returns the value itself, apart from Float32 rounding. Returns false when a sample is
+ * so close to a rounding boundary that only the full sum can decide.
+ */
+const writeConstantSamples = (
+  source: Float32Array,
+  start: number,
+  end: number,
+  output: Uint8Array,
+  outputOffset: number,
+  limit: number,
+): boolean => {
+  for (let index = start; index < end; index += 1) {
+    const sample = source[index] ?? 0
+    const value = sample > 0 ? (sample < 255 ? sample : 255) : 0
+    const rounded = (value + 0.5) | 0
+    const error = value - rounded
+    if (error > limit || error < -limit) return false
+    output[outputOffset + index] = rounded
+  }
+  return true
+}
+
+const writeConstantRgba = (
+  source: Float32Array,
+  sourceChannels: number,
+  startX: number,
+  endX: number,
+  output: Uint8Array,
+  outputOffset: number,
+  limit: number,
+): boolean => {
+  for (let x = startX; x < endX; x += 1) {
+    const offset = x * sourceChannels
+    const target = outputOffset + x * 4
+    const alpha = sourceChannels === 4 ? (source[offset + 3] ?? 0) : 255
+    const scale = alpha > 0 ? 255 / alpha : 0
+    for (let channel = 0; channel < 4; channel += 1) {
+      const sample = channel === 3 ? alpha : (source[offset + channel] ?? 0) * scale
+      const value = sample > 0 ? (sample < 255 ? sample : 255) : 0
+      const rounded = (value + 0.5) | 0
+      const error = value - rounded
+      if (error > limit || error < -limit) return false
+      output[target + channel] = rounded
+    }
+  }
+  return true
 }
 
 const writeContent = (
@@ -1951,7 +2108,8 @@ const writeOpaqueContent = (
   accumulated: Float32Array,
   block: Uint8Array,
   blockOffset: number,
-  width: number,
+  startX: number,
+  endX: number,
   vertical: AxisCoefficients,
   first: number,
   last: number,
@@ -1963,9 +2121,9 @@ const writeOpaqueContent = (
   }
   const scale = alphaValue > 0 ? 255 / alphaValue : 0
   const opacity = byte(alphaValue)
-  let source = 0
-  let target = blockOffset
-  for (let x = 0; x < width; x += 1) {
+  let source = startX * 3
+  let target = blockOffset + startX * 4
+  for (let x = startX; x < endX; x += 1) {
     block[target] = byte((accumulated[source] ?? 0) * scale)
     block[target + 1] = byte((accumulated[source + 1] ?? 0) * scale)
     block[target + 2] = byte((accumulated[source + 2] ?? 0) * scale)
@@ -2027,25 +2185,26 @@ const resizedBlocks = async function* (
     }
   }
   const filterLease = session
-  const rowCache: RgbaRowCache | undefined =
-    sourceFormat === 'rgba8' && !opaqueRgba8 && plan.kernel === 'lanczos3' && ringCapacity > 1
+  const outputChannels = channels(outputFormat)
+  // Nearest, bilinear and identity axes read too few rows to gain from this.
+  const reuse: RowReuse | undefined =
+    vertical.weights.length > 2 * plan.contentHeight &&
+    (contiguousOpaque || sourceChannels === outputChannels)
       ? {
-          sourceBounds: rgbaGroupSourceBounds(horizontal, plan.contentWidth),
-          pairs: undefined,
+          bounds: groupSourceBounds(horizontal, plan.contentWidth),
+          changed: new Uint32Array(Math.ceil(plan.contentWidth / groupWidth)).fill(sourceHeight),
+          written: new Uint32Array(Math.ceil(plan.contentWidth / groupWidth)).fill(noRow),
+          kept: new Uint8Array(sourceWidth * channels(sourceFormat)),
           source: undefined,
           filtered: undefined,
+          opaque: false,
         }
       : undefined
-  const sourceRows = resizeRows(
-    input,
-    sourceWidth,
-    sourceHeight,
-    sourceFormat,
-    undefined,
-    rowCache,
-  )[Symbol.asyncIterator]()
+  const sourceRows = resizeRows(input, sourceWidth, sourceHeight, sourceFormat, undefined, reuse)[
+    Symbol.asyncIterator
+  ]()
   // Nearest, bilinear and identity axes need at most two taps per output.
-  const resizeHorizontal =
+  const kernel =
     sourceFormat === 'rgb8'
       ? horizontalRgbKernel(
           !accelerator && horizontal.weights.length > 2 * plan.contentWidth
@@ -2054,10 +2213,13 @@ const resizedBlocks = async function* (
         )
       : contiguousOpaque
         ? horizontalOpaqueRgb
-        : sourceFormat === 'gray8'
-          ? horizontalGray8
-          : horizontalRgba8
-  const outputChannels = channels(outputFormat)
+        : horizontalGray8
+  let rgbaPairs: PairedFilters | null | undefined
+  const filterPairs = () => {
+    if (rgbaPairs === undefined)
+      rgbaPairs = reuse ? pairedFilters(horizontal, plan.contentWidth) : null
+    return rgbaPairs
+  }
   const outputStride = plan.canvasWidth * outputChannels
   const blockCapacity = Math.min(outputBlockRows, plan.canvasHeight)
   let block = new Uint8Array(outputStride * blockCapacity)
@@ -2069,6 +2231,52 @@ const resizedBlocks = async function* (
     const row = retainedRows[slot]
     if (!row || retainedSourceRows[slot] !== y) throw missingRow()
     return row
+  }
+  const tapRows: FilteredRow[] = []
+  const finishColumns = (
+    run: ColumnRun,
+    startX: number,
+    endX: number,
+    offset: number,
+    first: number,
+    last: number,
+  ) => {
+    if (run === 'written') return
+    if (run === 'copy') {
+      const above = offset - outputStride
+      block.copyWithin(
+        offset + startX * outputChannels,
+        above + startX * outputChannels,
+        above + endX * outputChannels,
+      )
+      return
+    }
+    accumulateVertical(
+      accumulated,
+      startX * sourceChannels,
+      endX * sourceChannels,
+      tapRows,
+      vertical.weights,
+      first,
+    )
+    if (contiguousOpaque)
+      writeOpaqueContent(accumulated, block, offset, startX, endX, vertical, first, last)
+    else writeContent(accumulated, sourceFormat, block, offset, startX, endX, outputFormat)
+  }
+  const limit = 0.5 - ringCapacity * constantRounding
+  const writeConstant = (startX: number, endX: number, offset: number): boolean => {
+    const values = tapRows[0]?.data
+    if (!values) return false
+    return outputChannels === 4
+      ? writeConstantRgba(values, sourceChannels, startX, endX, block, offset, limit)
+      : writeConstantSamples(
+          values,
+          startX * sourceChannels,
+          endX * sourceChannels,
+          block,
+          offset,
+          limit,
+        )
   }
   let loadedRows = 0
   let blockHeight = 0
@@ -2103,8 +2311,31 @@ const resizedBlocks = async function* (
                 session = undefined
               }
             }
-            if (!session)
-              resizeHorizontal(next.value, plan.contentWidth, horizontal, resizedRow, rowCache)
+            if (session) {
+              // The accelerator filtered this row.
+            } else if (sourceFormat === 'rgba8' && !contiguousOpaque) {
+              filterRgbaRow(
+                next.value,
+                loadedRows,
+                plan.contentWidth,
+                horizontal,
+                resizedRow,
+                reuse,
+                filterPairs,
+              )
+            } else {
+              filterRow(
+                next.value,
+                loadedRows,
+                channels(sourceFormat),
+                plan.contentWidth,
+                horizontal,
+                resizedRow.data,
+                sourceChannels,
+                kernel,
+                reuse,
+              )
+            }
             retainedRows[slot] = resizedRow
             retainedSourceRows[slot] = loadedRows
           }
@@ -2119,59 +2350,27 @@ const resizedBlocks = async function* (
           }
         }
         if (!session) {
-          let contentStart = accumulated.length
-          let contentEnd = 0
-          accumulated.fill(0)
-          let sampleIndex = first
-          for (; sampleIndex + 2 < last; sampleIndex += 3) {
-            const a = filteredRow(sampleIndex)
-            const b = filteredRow(sampleIndex + 1)
-            const c = filteredRow(sampleIndex + 2)
-            const start = Math.min(a.start, b.start, c.start)
-            const end = Math.max(a.end, b.end, c.end)
-            contentStart = Math.min(contentStart, start)
-            contentEnd = Math.max(contentEnd, end)
-            accumulateVerticalGroup(
-              accumulated,
-              start,
-              end,
-              a.data,
-              b.data,
-              c.data,
-              vertical.weights,
-              sampleIndex,
-            )
-          }
-          for (; sampleIndex < last; sampleIndex += 1) {
-            const row = filteredRow(sampleIndex)
-            const weight = vertical.weights[sampleIndex]
-            if (weight === undefined) throw missingRow()
-            if (row.start < row.end) {
-              contentStart = Math.min(contentStart, row.start)
-              contentEnd = Math.max(contentEnd, row.end)
+          const contentOffset = blockOffset + plan.padX * outputChannels
+          tapRows.length = 0
+          for (let tap = first; tap < last; tap += 1) tapRows.push(filteredRow(tap))
+          const firstSourceRow = vertical.indices[first] ?? 0
+          let start = 0
+          let run: ColumnRun = 'filter'
+          for (let x = 0, group = 0; reuse && x < plan.contentWidth; x += groupWidth, group += 1) {
+            const stop = Math.min(plan.contentWidth, x + groupWidth)
+            const changed = reuse.changed[group] ?? noRow
+            let next: ColumnRun = 'filter'
+            if (changed <= firstSourceRow) {
+              if (blockHeight > 0 && reuse.written[group] === changed) next = 'copy'
+              else if (writeConstant(x, stop, contentOffset)) next = 'written'
             }
-            accumulateVerticalTap(accumulated, row, weight)
+            reuse.written[group] = next === 'filter' ? noRow : changed
+            if (next === run) continue
+            if (start < x) finishColumns(run, start, x, contentOffset, first, last)
+            start = x
+            run = next
           }
-          if (contiguousOpaque) {
-            writeOpaqueContent(
-              accumulated,
-              block,
-              blockOffset + plan.padX * outputChannels,
-              plan.contentWidth,
-              vertical,
-              first,
-              last,
-            )
-          } else
-            writeContent(
-              accumulated,
-              sourceFormat,
-              block,
-              blockOffset + plan.padX * outputChannels,
-              plan.background ? 0 : contentStart / sourceChannels,
-              plan.background ? plan.contentWidth : contentEnd / sourceChannels,
-              outputFormat,
-            )
+          finishColumns(run, start, plan.contentWidth, contentOffset, first, last)
         }
       }
 

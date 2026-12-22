@@ -19,7 +19,12 @@ import { MemorySource } from '../src/source.ts'
 import { explainVariants, variants } from '../src/variants.ts'
 import { paletteRows } from './helpers/indexed-png.ts'
 import { HostileSource } from './hostile-source.ts'
-import { adobeRgbProfile, displayP3RgbProfile, grayGammaProfile } from './icc-fixtures.ts'
+import {
+  adobeRgbProfile,
+  constantGrayCmykProfile,
+  displayP3RgbProfile,
+  grayGammaProfile,
+} from './icc-fixtures.ts'
 import { createTestImageLibrary, Image } from './image-library.ts'
 
 const temporaryDirectories: string[] = []
@@ -356,92 +361,42 @@ describe('PNG pixel pipeline', () => {
     }
   })
 
-  it('converts gray-with-alpha and gray-tRNS samples as RGB under an RGB iCCP profile', async () => {
-    // libpng warns about an RGB profile on gray samples, but browsers and 0.17.0 accept it when
-    // the samples decode to RGBA. Each must match the same samples stored as RGBA.
-    const iccp = pngChunk(
-      'iCCP',
-      Buffer.concat([
-        Buffer.from('Adobe\0', 'latin1'),
-        Buffer.from([0]),
-        deflateSync(adobeRgbProfile()),
-      ]),
-    )
-    const gray = [0, 64, 128, 255]
-    const alpha = [255, 200, 100, 0]
-    const pam = async (png: Uint8Array): Promise<Buffer> =>
-      Buffer.from(await (await Image.open(png)).pam().toUint8Array())
-    const rgba8 = specializedPng(
-      4,
-      1,
-      8,
-      6,
-      Uint8Array.of(0, ...gray.flatMap((value, index) => [value, value, value, alpha[index] ?? 0])),
-      undefined,
-      [iccp],
-    )
-    const grayAlpha8 = specializedPng(
-      4,
-      1,
-      8,
-      4,
-      Uint8Array.of(0, ...gray.flatMap((value, index) => [value, alpha[index] ?? 0])),
-      undefined,
-      [iccp],
-    )
-    expect(await pam(grayAlpha8)).toEqual(await pam(rgba8))
-
-    const keyed = [255, 0, 255, 255]
-    const rgbaKeyed = specializedPng(
-      4,
-      1,
-      8,
-      6,
-      Uint8Array.of(0, ...gray.flatMap((value, index) => [value, value, value, keyed[index] ?? 0])),
-      undefined,
-      [iccp],
-    )
-    const grayTrns = specializedPng(4, 1, 8, 0, Uint8Array.of(0, ...gray), undefined, [
-      iccp,
-      pngChunk('tRNS', Uint8Array.of(0, 64)),
+  it('ignores an iCCP profile that does not fit the color type', async () => {
+    const iccp = (profile: Uint8Array) =>
+      pngChunk('iCCP', Buffer.concat([Buffer.from('p\0\0', 'latin1'), deflateSync(profile)]))
+    const read = async (
+      depth: number,
+      colorType: number,
+      pixels: readonly number[],
+      profile: Uint8Array,
+      extra: readonly Buffer[] = [],
+      palette?: Uint8Array,
+    ) => {
+      const input = specializedPng(1, 1, depth, colorType, Uint8Array.of(0, ...pixels), palette, [
+        iccp(profile),
+        ...extra,
+      ])
+      const image = await Image.open(input)
+      const kept = await image.keepIcc().png().toBuffer()
+      expect(kept.includes('iCCP')).toBe(false)
+      return [...(await image.toRaw()).data]
+    }
+    // Firefox and WebKit show these values too. libpng also drops such profiles.
+    const rgb = adobeRgbProfile()
+    expect(await read(8, 0, [64], rgb)).toEqual([64])
+    expect(await read(16, 0, [64, 3], rgb)).toEqual([64 * 256 + 3])
+    expect(await read(8, 4, [64, 200], rgb)).toEqual([64, 64, 64, 200])
+    expect(await read(16, 4, [64, 3, 200, 0], rgb)).toEqual([16_387, 16_387, 16_387, 51_200])
+    expect(await read(8, 0, [64], rgb, [pngChunk('tRNS', Uint8Array.of(0, 9))])).toEqual([
+      64, 64, 64, 255,
     ])
-    expect(await pam(grayTrns)).toEqual(await pam(rgbaKeyed))
-
-    const wide = gray.map((value) => value * 257 + 3)
-    const rgba16 = specializedPng(
-      4,
-      1,
-      16,
-      6,
-      Uint8Array.of(
-        0,
-        ...wide.flatMap((value, index) => [
-          value >> 8,
-          value & 255,
-          value >> 8,
-          value & 255,
-          value >> 8,
-          value & 255,
-          alpha[index] ?? 0,
-          0,
-        ]),
-      ),
-      undefined,
-      [iccp],
-    )
-    const grayAlpha16 = specializedPng(
-      4,
-      1,
-      16,
-      4,
-      Uint8Array.of(
-        0,
-        ...wide.flatMap((value, index) => [value >> 8, value & 255, alpha[index] ?? 0, 0]),
-      ),
-      undefined,
-      [iccp],
-    )
-    expect(await pam(grayAlpha16)).toEqual(await pam(rgba16))
+    const gray = grayGammaProfile('XYZ ', 1)
+    expect(await read(8, 2, [200, 50, 50], gray)).toEqual([200, 50, 50])
+    expect(await read(8, 3, [0], gray, [], Uint8Array.of(200, 50, 50))).toEqual([200, 50, 50])
+    expect(await read(8, 2, [200, 50, 50], constantGrayCmykProfile())).toEqual([200, 50, 50])
+    // The next color chunk applies instead.
+    const gamma = [pngChunk('gAMA', pngGamma(100_000))]
+    expect(await read(8, 0, [64], rgb, gamma)).toEqual([137])
   })
 
   it('reads a Lab connection-space GRAY curve as L* rather than linear Y', async () => {
@@ -477,15 +432,6 @@ describe('PNG pixel pipeline', () => {
       )
       expect(Math.abs(sample / 257 - expected)).toBeLessThan(0.6)
     }
-  })
-
-  it('rejects an RGB ICC profile on opaque grayscale samples', async () => {
-    const input = specializedPng(1, 1, 8, 0, Uint8Array.of(0, 64), undefined, [
-      pngChunk('iCCP', displayP3IccChunk()),
-    ])
-    await expect((await Image.open(input)).png().toBuffer()).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-    })
   })
 
   it('converts a Display-P3 iCCP profile to sRGB without changing alpha', async () => {
@@ -682,6 +628,92 @@ describe('PNG pixel pipeline', () => {
     ])
     const srgbDecoded = PNG.sync.read(await (await Image.open(srgbInput)).png().toBuffer())
     expect(Array.from(srgbDecoded.data)).toEqual([128, 128, 128, 91])
+  })
+
+  it.each([
+    ['8-bit gray', 8, 0],
+    ['16-bit gray', 16, 0],
+    ['8-bit palette', 8, 3],
+    ['8-bit RGB', 8, 2],
+    ['16-bit RGB', 16, 2],
+    ['8-bit gray with alpha', 8, 4],
+    ['16-bit RGBA', 16, 6],
+  ] as const)(
+    'gives %s samples the gAMA colors that browsers show',
+    async (_name, depth, colorType) => {
+      const levels = [0, 16, 64, 128, 200, 255]
+      const color = colorType === 0 || colorType === 4 ? 1 : 3
+      const alpha = colorType === 4 || colorType === 6
+      const pixels = levels.flatMap((level, index) =>
+        colorType === 3 ? [index] : [...new Array(color).fill(level), ...(alpha ? [255] : [])],
+      )
+      const row = Uint8Array.from([
+        0,
+        ...(depth === 16 ? pixels.flatMap((value) => [value, value]) : pixels),
+      ])
+      const palette = Uint8Array.from(levels.flatMap((level) => [level, level, level]))
+      const read = async (gamma: number, colorOutput?: 'preserve') => {
+        const input = specializedPng(
+          6,
+          1,
+          depth,
+          colorType,
+          row,
+          colorType === 3 ? palette : undefined,
+          [pngChunk('gAMA', pngGamma(gamma))],
+        )
+        const raw = await (await Image.open(input, colorOutput && { colorOutput })).toRaw()
+        const channels = raw.data.length / levels.length
+        const divisor = depth === 16 ? 257 : 1
+        const samples = levels.map((_, x) => Math.round((raw.data[x * channels] ?? -1) / divisor))
+        return { samples, transfer: raw.colorSemantics?.transfer.kind }
+      }
+      // Read back from a canvas in Chrome 159. A gAMA value near 1/2.2 means sRGB.
+      expect(await read(100_000)).toEqual({
+        samples: [0, 71, 137, 188, 229, 255],
+        transfer: 'srgb',
+      })
+      expect(await read(48_000)).toEqual({ samples: [0, 10, 67, 134, 204, 255], transfer: 'srgb' })
+      for (const gamma of [43_300, 45_455, 47_000])
+        expect(await read(gamma)).toEqual({ samples: levels, transfer: 'srgb' })
+      if (depth === 16)
+        expect(await read(100_000, 'preserve')).toEqual({ samples: levels, transfer: 'gamma' })
+    },
+  )
+
+  it('allows rounding in cHRM and ignores coordinates that describe no color space', async () => {
+    const gamma = pngChunk('gAMA', pngGamma(100_000))
+    const open = (points: readonly number[], signal: readonly Buffer[] = [gamma]) => {
+      const data = Buffer.alloc(32)
+      points.forEach((value, index) => {
+        data.writeUInt32BE(value, index * 4)
+      })
+      const row = Uint8Array.of(0, 200, 50, 50)
+      return Image.open(
+        specializedPng(1, 1, 8, 2, row, undefined, [...signal, pngChunk('cHRM', data)]),
+      )
+    }
+    const read = async (points: readonly number[], signal?: readonly Buffer[]) => [
+      ...(await (await open(points, signal)).toRaw()).data,
+    ]
+    // A red point rounded to x + y = 1.00001. Chrome 159 shows these values.
+    const rounded = [31_270, 32_900, 64_000, 36_001, 30_000, 60_000, 15_000, 6_000]
+    expect(await read(rounded)).toEqual([229, 128, 118])
+    const written = await (await open(rounded, [])).png().toBuffer()
+    expect(await read(rounded, [])).toEqual([200, 50, 50])
+    expect(written.includes('cHRM')).toBe(true)
+
+    for (const points of [
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [31_270, 32_900, 90_000, 33_000, 30_000, 60_000, 15_000, 6_000],
+      [31_270, 32_900, 64_000, 0, 30_000, 60_000, 15_000, 6_000],
+      [31_270, 32_900, 30_000, 60_000, 30_000, 60_000, 30_000, 60_000],
+    ]) {
+      expect(await read(points)).toEqual([229, 122, 122])
+      const plain = await open(points, [])
+      expect([...(await plain.toRaw()).data]).toEqual([200, 50, 50])
+      expect((await plain.png().toBuffer()).includes('cHRM')).toBe(false)
+    }
   })
 
   it('preserves standardized native 16-bit sRGB and Display P3 signaling', async () => {
@@ -1196,6 +1228,60 @@ describe('PNG pixel pipeline', () => {
     expect(rows.subarray(stride + 1, 2 * stride)).toEqual(residuals)
     expect(PNG.sync.read(output).data).toEqual(PNG.sync.read(input).data)
   })
+
+  it.each([
+    [8, 0, 1],
+    [8, 2, 3],
+    [8, 6, 4],
+    [16, 0, 2],
+    [16, 2, 6],
+    [16, 6, 8],
+  ] as const)(
+    'scores rows with flat areas exactly at %i bits and color type %i',
+    async (bitDepth, colorType, bytes) => {
+      const width = 157
+      const height = 24
+      const stride = 1 + width * bytes
+      const input = new Uint8Array(height * stride)
+      for (let y = 0; y < height; y += 1)
+        for (let i = 0; i < width * bytes; i += 1) {
+          const x = Math.floor(i / bytes)
+          const opaque = bytes === 4 && i % 4 === 3
+          // Boxes of several widths, a noisy strip, and black at the start of some rows.
+          let value = y > 4 && y < 11 && x > 20 && x < 61 ? 40 + (i % bytes) : 200
+          if (y > 7 && x > 90 && x < 97) value = (i * 57 + y * 91) & 255
+          if (y > 12 && x < y) value = 0
+          if (y === 20) value = 255 - (x & 7) * 3
+          input[y * stride + 1 + i] = opaque ? 255 : value
+        }
+      const expected = new Uint8Array(input.length)
+      const residual = (filter: number, y: number, i: number): number => {
+        const at = (row: number, index: number) =>
+          row < 0 || index < 0 ? 0 : (input[row * stride + 1 + index] ?? 0)
+        const left = at(y, i - bytes)
+        const above = at(y - 1, i)
+        const corner = at(y - 1, i - bytes)
+        const p = left + above - corner
+        const [a, b, c] = [Math.abs(p - left), Math.abs(p - above), Math.abs(p - corner)]
+        const paeth = a <= b && a <= c ? left : b <= c ? above : corner
+        const predicted = [0, left, above, (left + above) >>> 1, paeth][filter] ?? 0
+        return (at(y, i) - predicted) & 255
+      }
+      for (let y = 0; y < height; y += 1) {
+        let lowest = Infinity
+        for (let filter = 0; filter < 5; filter += 1) {
+          const row = Uint8Array.from({ length: stride - 1 }, (_, i) => residual(filter, y, i))
+          const score = row.reduce((sum, value) => sum + Math.min(value, 256 - value), 0)
+          if (score >= lowest) continue
+          lowest = score
+          expected.set([filter, ...row], y * stride)
+        }
+      }
+      const png = specializedPng(width, height, bitDepth, colorType, input)
+      const output = await (await Image.open(png)).png({ palette: false }).toBuffer()
+      expect(Buffer.from(uncompressedPngScanlines(output)).equals(expected)).toBe(true)
+    },
+  )
 
   it('preserves Paeth residuals for neighbor differences near 32', async () => {
     const previous = [96, 64, 95, 127, 94, 62, 93, 125, 92]

@@ -312,6 +312,66 @@ describe('streaming resize', () => {
     },
   )
 
+  // The hashes come from the plain filter, which computes every row and column.
+  it.each([
+    ['gray8', 1, 'dc5881a17a9721049e5ca539cd08c6314adae75f9eb73f4b7c3a112e44698dc0'],
+    ['rgb8', 3, '2a21cede1b168f6cb5b90caea7a18ee48be08adcf18a76b763131cfe728829f8'],
+    ['rgba8', 4, '0541008808dee9cb42f9d1e341131475129054b72858cb0554e4f9abc2e3c266'],
+    ['opaque rgba8', 4, 'fd86599f3dd1cb897eb79a30e30d41bc9aba0fe6c2405db3051bdfa017c38486'],
+  ] as const)(
+    'reuses unchanged %s columns without changing a sample',
+    async (name, channels, expected) => {
+      const width = 208
+      const height = 116
+      const opaque = name === 'opaque rgba8'
+      const format = channels === 1 ? 'gray8' : channels === 3 ? 'rgb8' : 'rgba8'
+      const data = new Uint8Array(width * height * channels).fill(255)
+      // A page with boxes, one of them noisy, one with partial alpha and one transparent.
+      for (const [left, top, right, bottom, color] of [
+        [0, 0, 208, 9, [30, 41, 59, 255]],
+        [12, 20, 90, 95, [241, 90, 34, 255]],
+        [21, 40, 60, 60, [18, 97, 160, 80]],
+        [100, 30, 101, 110, [0, 0, 0, 255]],
+        [120, 12, 200, 70, [90, 12, 7, 0]],
+        [150, 80, 170, 100, undefined],
+      ] as const)
+        for (let y = top; y < bottom; y += 1)
+          for (let x = left; x < right; x += 1)
+            for (let channel = 0; channel < channels; channel += 1) {
+              const offset = (y * width + x) * channels + channel
+              data[offset] =
+                channel === 3 && opaque ? 255 : (color?.[channel] ?? (offset * 97 + y * 31) & 255)
+            }
+      const hash = createHash('sha256')
+      for (const options of [
+        { width: 113 },
+        { width: 221, height: 90, fit: 'fill' },
+        { width: 104, height: 200, fit: 'contain', kernel: 'mitchell' },
+      ] satisfies ResizeOptions[]) {
+        async function* input(): AsyncGenerator<PixelBlock> {
+          // The decoder writes every block to the same memory.
+          const block = new Uint8Array(width * channels * 13)
+          for (let y = 0; y < height; y += 13) {
+            const rows = Math.min(13, height - y)
+            block.set(data.subarray(y * width * channels, (y + rows) * width * channels))
+            yield { x: 0, y, width, height: rows, stride: width * channels, format, data: block }
+          }
+        }
+        const transform = createResizeTransform(
+          width,
+          height,
+          format,
+          options,
+          undefined,
+          undefined,
+          opaque,
+        )
+        for await (const block of transform.apply(input())) hash.update(block.data)
+      }
+      expect(hash.digest('hex')).toBe(expected)
+    },
+  )
+
   it('preserves partial alpha when a wide filter footprint exceeds the paired table budget', async () => {
     const width = 40_001
     const input = png(width, 3, (x, y) =>

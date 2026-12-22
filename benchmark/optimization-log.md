@@ -20265,3 +20265,45 @@ to single-pixel calls with the same loop, grouped dense BCF was
 13.89% faster cold and 25.54% faster warm, EDAX 59.14% and 57.12%.
 All four comparisons favored grouping in 7/7 pairs. Peak process RSS
 through the repeat was 109.96 MiB for BCF and 109.73 MiB for EDAX.
+
+## Screenshots resized for a model, December 22, 2026
+
+Five screenshots and five CLIC photos as PNG, resized to 1.2 megapixels and
+written as PNG. Base `d28c987a`, Node 26.15.1, shared x64 machine. Each round
+starts one fresh process per engine and changes their order. Seven rounds.
+All ten output files are identical before and after.
+
+| Input | Before ms | After ms | Faster | Peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| 2400 × 1510 RGBA screenshot | 238 | 130 | 7/7 | 82 to 81 |
+| codec_wiki | 192 | 116 | 7/7 | 82 to 83 |
+| imac_dark | 164 | 135 | 7/7 | 85 to 87 |
+| windows | 176 | 114 | 7/7 | 80 to 81 |
+| gui | 157 | 128 | 7/7 | 77 to 80 |
+| Five photos, total | 1,135 | 1,123 | 23/35 | no clear change |
+
+- **PNG-487**, material, retained. `src/resize.ts`. The profile of the first
+  screenshot gave 88 ms to the horizontal and 80 ms to the vertical filter.
+  In these screenshots 72 to 88% of the groups of 32 output columns read the
+  same source bytes as in the row above. Copy the filtered values of such a
+  group. Skip the vertical filter where all source rows of a group are equal.
+  Samples within `taps / 8192` of a rounding boundary still take the full sum.
+  18,622 random images gave the same bytes as the base. Setting the
+  margin to zero made the same check fail.
+- **PNG-488**, material on screenshots, retained. `src/codecs/png-encode.ts`.
+  Skip bytes that equal their left and upper neighbors while scoring filters.
+  Encoding alone fell from 70.6 to 46.5 ms on the first screenshot (11/11).
+  Look for flat bytes once per 32 bytes. A check at every pixel cost photos
+  about 10% more CPU time and was rejected. This differs from PNG-460, which
+  was measured on smooth gradients.
+- **PNG-489**, neutral, rejected. Compare source rows in one pass without the
+  overlap between groups, and read the words in little-endian order. No
+  repeatable gain over PNG-487.
+- **PNG-490**, neutral, rejected. Groups of 16 or 64 columns, and flat checks
+  every 16 or 64 bytes. The differences were within the noise.
+- Neighbors, 15 pairs in one process, identical output. A transparent logo
+  went from 71.5 to 34.8 ms (15/15) and a photo enlarged to 2,000 pixels from
+  409.4 to 369.1 ms (15/15). One JPEG photo resized to 900 pixels went from
+  173.0 to 178.7 ms (2/15 faster), its gray version from 149.8 to 153.9 ms
+  (1/15). A second JPEG photo did not change. In a separate run of the resize
+  step alone, the first photo was faster (31/41), so the cause is not known.
