@@ -1,5 +1,5 @@
-import type { Area, Samples, Tile } from '../../engine/types.ts'
-import { type Markers, readWindow, scratch } from '../shared/window.ts'
+import type { Area, Samples, SampleType, Tile } from '../../engine/types.ts'
+import { absolute, difference, type Markers, readWindow, scratch } from '../shared/window.ts'
 import type { Component } from '../step.ts'
 
 /**
@@ -97,6 +97,65 @@ export interface Averager {
 }
 
 const never: Markers = []
+
+/** A sum, a count and the first present sample per output cell, even across input tiles. */
+export function average64(
+  components: readonly Component[],
+  across: Int32Array,
+  down: Int32Array,
+  type: SampleType,
+): Averager {
+  const channels = components.length
+  const references = (sums: Float64Array) => {
+    const count = sums.length / 3
+    const start = sums.byteOffset + 16 * count
+    if (type === 'uint64') return new BigUint64Array(sums.buffer, start, count)
+    if (type === 'int64') return new BigInt64Array(sums.buffer, start, count)
+    return sums.subarray(2 * count)
+  }
+  return {
+    planes: 3 * channels,
+    add(tile, cells, sums) {
+      const refs = references(sums)
+      const count = refs.length
+      const right = cells.x + cells.width
+      const bottom = cells.y + cells.height
+      let first = cells.x
+      while (first < right && (across[first + 1] ?? 0) <= tile.x) first++
+      let row = cells.y
+      for (let y = 0; y < tile.height; y++) {
+        while (row < bottom && (down[row + 1] ?? 0) <= tile.y + y) row++
+        if (row === bottom) break
+        if ((down[row] ?? 0) > tile.y + y) continue
+        for (let x = 0, col = first, at = y * tile.stride; x < tile.width; x++) {
+          while (col < right && (across[col + 1] ?? 0) <= tile.x + x) col++
+          if (col === right) break
+          const cell = (row - cells.y) * cells.width + col - cells.x
+          for (let c = 0; c < channels; c++, at++) {
+            const value = tile.data[at] ?? 0
+            if (!Number.isFinite(Number(value)) || components[c]?.missing.includes(value)) continue
+            const i = cell + c * cells.width * cells.height
+            const n = sums[count + i] ?? 0
+            if (!n) refs[i] = value
+            sums[i] = (sums[i] ?? 0) + difference(value, refs[i] ?? 0)
+            sums[count + i] = n + 1
+          }
+        }
+      }
+    },
+    write({ width, height }, sums, rows, output, start, stride) {
+      const refs = references(sums)
+      for (let c = 0; c < channels; c++)
+        for (let y = 0, i = c * width * height; y < rows; y++)
+          for (let x = 0; x < width; x++, i++) {
+            const n = sums[refs.length + i] ?? 0
+            output[start + y * stride + x * channels + c] = n
+              ? absolute(refs[i] ?? 0, (sums[i] ?? 0) / n)
+              : Number.NaN
+          }
+    },
+  }
+}
 
 /** Every component on its own. A pixel without any sample is missing, which is NaN. */
 export function averageValues(

@@ -114,3 +114,30 @@ it('gives no division advice when every sample is missing', async () => {
   expect(report).toContain('Every sample is missing')
   expect(report).not.toContain('divide by')
 })
+
+it.each([{ blur: { sigma: 1 } }, { resize: { width: 2 } }])(
+  'adds the offset once after %j',
+  async (step) => {
+    const apply = async (base: number) =>
+      (await pixels({ data: doubles(base), steps: [step] })).data
+    const expected = Float64Array.from(Array.from(await apply(0), Number), (v) => v + offset)
+    expect(await apply(offset)).toEqual(expected)
+  },
+)
+
+it('keeps the first sample of a resize cell across input tiles', async () => {
+  const data = npyFile(600, new Float64Array(600 * 6).fill(offset + 4))
+  const result = await pixels({ data, steps: [{ resize: { width: 1 } }] })
+  expect([...result.data]).toEqual([offset + 4])
+})
+
+it.each([{ blur: { sigma: 1 } }, { resize: { width: 2 } }])(
+  'rounds wide integer samples only after %j',
+  async (step) => {
+    const base = 2n ** 58n
+    const data = wide(base + 15n)
+    const centered = await pixels({ data: doubles(15), steps: [step] })
+    const shifted = await pixels({ data, steps: [step] })
+    expect([...shifted.data]).toEqual(Array.from(centered.data, (x) => Number(base) + Number(x)))
+  },
+)

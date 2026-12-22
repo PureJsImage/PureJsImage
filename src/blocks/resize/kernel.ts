@@ -33,7 +33,14 @@ import {
   wholeArea,
   withoutObjects,
 } from '../step.ts'
-import { averageColors, averageValues, cellEdges, middles, pickMiddles } from './average.ts'
+import {
+  average64,
+  averageColors,
+  averageValues,
+  cellEdges,
+  middles,
+  pickMiddles,
+} from './average.ts'
 
 /** One side of the image: which source pixels each output pixel holds. */
 interface Side {
@@ -143,7 +150,9 @@ function reducer(
   const averager =
     image.kind === 'color'
       ? averageColors(components, columns, rows, !image.type.startsWith('float'))
-      : averageValues(components, columns, rows, image.kind === 'mask')
+      : image.type.endsWith('64') && image.kind !== 'mask'
+        ? average64(components, columns, rows, image.type)
+        : averageValues(components, columns, rows, image.kind === 'mask')
   return { planes: averager.planes, across: columns, down: rows, needed, averager }
 }
 

@@ -1,7 +1,14 @@
-import type { SampleType } from '../../engine/types.ts'
+import type { Area, SampleType, Tile } from '../../engine/types.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
-import { readWindow, scratch, type Window } from '../shared/window.ts'
+import {
+  absolute,
+  difference,
+  type Reading,
+  readWindow,
+  scratch,
+  type Window,
+} from '../shared/window.ts'
 import {
   type Context,
   type Layout,
@@ -108,6 +115,78 @@ export function blur(
         : Number.NaN
 }
 
+/**
+ * Keep the horizontal sum as a difference from a nearby sample. For the vertical pass,
+ * move each row to the output pixel's centre before combining the sums. Store indices
+ * so the reference keeps all its bits even when the samples are 64-bit integers.
+ */
+function blur64(
+  tile: Tile,
+  area: Area,
+  { channel, missing }: Reading,
+  across: Float64Array,
+  down: Float64Array,
+  output: NumberSamples,
+  buffer: Buffer,
+) {
+  const { data, channels, stride } = tile
+  const { width, height } = area
+  const size = width * tile.height
+  const work = buffer(3 * size)
+  const refs = work.subarray(0, size)
+  const sums = work.subarray(size, 2 * size)
+  const weights = work.subarray(2 * size)
+  const present = (value: number | bigint) =>
+    Number.isFinite(Number(value)) && !missing.includes(value)
+  for (let y = 0, i = 0; y < tile.height; y++) {
+    const start = y * stride + channel
+    for (let x = 0; x < width; x++, i++) {
+      const column = area.x - tile.x + x
+      let ref = start + column * channels
+      let base = data[ref] ?? 0
+      let sum = 0
+      let total = 0
+      for (let dx = 1 - across.length; dx < across.length; dx++) {
+        const at = start + Math.max(0, Math.min(tile.width - 1, column + dx)) * channels
+        const value = data[at] ?? 0
+        if (!present(value)) continue
+        if (!total && !present(base)) {
+          ref = at
+          base = value
+        }
+        const weight = across[Math.abs(dx)] ?? 0
+        sum += weight * difference(value, base)
+        total += weight
+      }
+      refs[i] = ref
+      sums[i] = sum
+      weights[i] = total
+    }
+  }
+  for (let y = 0, i = 0; y < height; y++) {
+    const row = area.y - tile.y + y
+    for (let x = 0; x < width; x++, i++) {
+      const centre = data[row * stride + (area.x - tile.x + x) * channels + channel] ?? 0
+      if (!present(centre)) {
+        output[i] = Number.NaN
+        continue
+      }
+      let sum = 0
+      let total = 0
+      for (let dy = 1 - down.length; dy < down.length; dy++) {
+        const at = Math.max(0, Math.min(tile.height - 1, row + dy)) * width + x
+        const rowWeight = weights[at] ?? 0
+        if (!rowWeight) continue
+        const weight = down[Math.abs(dy)] ?? 0
+        const base = data[refs[at] ?? 0] ?? 0
+        sum += weight * ((sums[at] ?? 0) + rowWeight * difference(base, centre))
+        total += weight * rowWeight
+      }
+      output[i] = absolute(centre, sum / total)
+    }
+  }
+}
+
 const single = Float64Array.of(1)
 const small = /^u?int(?:8|16)$/u
 
@@ -143,13 +222,15 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       scratch: 40,
     },
     (tile, area, output) =>
-      blur(
-        readWindow(tile, area, chosen, across.length - 1, down.length - 1, read),
-        across,
-        down,
-        output,
-        work,
-      ),
+      image.type.endsWith('64')
+        ? blur64(tile, area, chosen, across, down, output, work)
+        : blur(
+            readWindow(tile, area, chosen, across.length - 1, down.length - 1, read),
+            across,
+            down,
+            output,
+            work,
+          ),
   )
   const skipped = across === single && down === single
   const notes = skipped ? [skippedNote(context, sigma)] : digitsNote(image, context)
