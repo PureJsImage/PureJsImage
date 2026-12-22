@@ -1,0 +1,53 @@
+src/codecs/tiff-read.ts
+  s_2e5ebeda0985de::t_2f45bba6f50835 28,105-108,110-113,128,233,1692,1700,1888-1926
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_84d3dca188cd76 310-313
+src/netcdf/classic.ts
+  s_2e5ebeda0985de::t_0e3908a0320aa7 496-498
+src/scientific/astronomy/ser.ts
+  s_2e5ebeda0985de::t_a6545fa120ec9a 5-6,105,148-150,170,183,268-269
+src/scientific/formats/envi.ts
+  s_2e5ebeda0985de::t_fac491eda1307d 3,696,708,710-711,713-714,723
+src/scientific/formats/gsf.ts
+  s_2e5ebeda0985de::t_96e07936a85f3c 3-8,324
+src/scientific/formats/mrc.ts
+  s_2e5ebeda0985de::t_25cb731ef94da7 3,513,515,528-533
+src/scientific/readers/asdf.ts
+  s_2e5ebeda0985de::t_c7a05ce2d51954 31
+src/scientific/readers/digital-micrograph.ts
+  s_2e5ebeda0985de::t_cc1c5972988ea0 73,76
+src/scientific/readers/meta-image.ts
+  s_2e5ebeda0985de::t_365b01b26f4ee8 32
+src/scientific/readers/nifti.ts
+  s_2e5ebeda0985de::t_d9c43922e111aa 36,500-502,553-554,563
+src/scientific/readers/npy.ts
+  s_2e5ebeda0985de::t_fa63a48be48b8a 32
+src/scientific/readers/nrrd.ts
+  s_2e5ebeda0985de::t_6b0de7a33b2cb6 42,340-341,399-400
+src/scientific/readers/rpl.ts
+  s_2e5ebeda0985de::t_43e45a83fa7fa9 33
+src/scientific/readers/tia-ser.ts
+  s_2e5ebeda0985de::t_364fe96f7d7055 73
+src/scientific/readers/xisf.ts
+  s_2e5ebeda0985de::t_05152151758c1c 3,421-422
+tests/geo-geotiff-reader.test.ts
+  s_2e5ebeda0985de::t_1daf915ef52ff3 345,358-360
+tests/large-array-files.test.ts
+  s_2e5ebeda0985de::t_055bee5f48ad7c 1-218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "28f84651d3d5fe11f07fdfa48cab58a6f4ef7546",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
