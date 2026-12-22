@@ -22,11 +22,13 @@ export class TiffRows {
     const counted = counter ? { counter } : {}
     const { tile = [0, 0], forward = false } = decoder.storage ?? {}
     if (width === decoder.width && tile[0] >= width && (forward || tile[1] > 1)) {
-      yield* this.#strips.read(directory, area, decoder.height, async function* (y, signal) {
+      const start = async function* (y: number, signal: AbortSignal) {
         const decoder = await directory.createRasterDecoder({ signal })
         const height = decoder.height - y
         yield* decoder.decode({ x: 0, y, width, height, signal, ...counted })
-      })
+      }
+      const alone = forward ? Number.POSITIVE_INFINITY : tile[1]
+      yield* this.#strips.read(directory, area, decoder.height, start, alone)
       return
     }
     for await (const block of decoder.decode({ ...area, ...counted }))

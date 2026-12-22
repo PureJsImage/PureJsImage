@@ -237,7 +237,8 @@ Two images must cover the same place:
 
 - If both have map or physical coordinates in the same system, those decide. A shift by whole pixels
   needs no resampling, and the common area is used.
-- If neither has coordinates, the sizes must match.
+- If only one of them has coordinates, or neither, the sizes must match. Labels of a microscope image
+  often have no pixel size. The report says that such a pair was joined by pixel position.
 - Otherwise the step fails and names the `match` block, which resamples one image onto the other.
 
 Nothing is resampled without being asked for. `calculate` works on each component of color images.

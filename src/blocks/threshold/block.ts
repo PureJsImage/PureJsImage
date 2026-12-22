@@ -1,4 +1,4 @@
-import { type BlockDefinition, everyKind } from '../block.ts'
+import { type BlockDefinition, type BlockText, everyKind } from '../block.ts'
 import { component } from '../definitions.ts'
 
 const level = [
@@ -17,17 +17,9 @@ const rules = `'otsu' cuts the image into two groups of values that are as far a
 { deviations: 3 } marks what lies 3 noise deviations from the median. It suits a few objects on a flat background.`
 
 export const threshold = {
-  purpose:
-    "Mark pixels strictly above or strictly below a value, or between two values when both are set. 'otsu' and 'li' find the value that separates two groups in the whole image. { deviations: n } is n noise deviations above the median, or below it for \"below\". The deviation is 1.4826 times the median distance from the median. The result is 1 where the test passes and 0 elsewhere, including missing samples.",
   parameters: {
-    above: {
-      anyOf: level,
-      description: "Mark values greater than this number, 'otsu', 'li' or { deviations: n }.",
-    },
-    below: {
-      anyOf: level,
-      description: "Mark values less than this number, 'otsu', 'li' or { deviations: n }.",
-    },
+    above: { anyOf: level },
+    below: { anyOf: level },
     component,
   },
   some: ['above', 'below'],
@@ -41,3 +33,12 @@ export const threshold = {
   example: [{ threshold: { above: 100 } }],
   load: () => import('./kernel.ts'),
 } as const satisfies BlockDefinition
+
+export const text = {
+  purpose:
+    "Mark pixels strictly above or strictly below a value, or between two values when both are set. 'otsu' and 'li' find the value that separates two groups in the whole image. { deviations: n } is n noise deviations above the median, or below it for \"below\". The deviation is 1.4826 times the median distance from the median. The result is 1 where the test passes and 0 elsewhere, including missing samples.",
+  parameters: {
+    above: "Mark values greater than this number, 'otsu', 'li' or { deviations: n }.",
+    below: "Mark values less than this number, 'otsu', 'li' or { deviations: n }.",
+  },
+} as const satisfies BlockText<typeof threshold>
