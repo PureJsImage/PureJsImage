@@ -1,6 +1,6 @@
 import type { Markers } from '../blocks/shared/window.ts'
 import { type Context, type Layout, ownImage, type Step } from '../blocks/step.ts'
-import { arrays, blankTile } from '../engine/tile.ts'
+import { blankTile } from '../engine/tile.ts'
 import type { Area, EngineImage, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { ScientificAxisCoordinates, ScientificAxisDescriptor } from '../scientific/dataset.ts'
@@ -336,7 +336,3 @@ export function halved(step: Step): Step {
     }),
   }
 }
-
-/** Bytes of one pixel in a copy. */
-export const halfBytes = (image: Reduced) =>
-  arrays[halfType(image)].BYTES_PER_ELEMENT * image.channels

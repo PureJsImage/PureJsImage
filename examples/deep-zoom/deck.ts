@@ -1,4 +1,5 @@
-import type { BitmapTile, WorkerView } from './client.ts'
+import type { WorkerView } from './client.ts'
+import type { BitmapTile } from './worker.ts'
 
 interface TileIndex {
   readonly index: { readonly x: number; readonly y: number; readonly z: number }

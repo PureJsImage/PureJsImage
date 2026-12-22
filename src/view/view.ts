@@ -20,9 +20,12 @@ export interface ViewOptions {
   /** Side of a tile in pixels, from 64 to 4096. Defaults to 256. */
   readonly tileSize?: number
   /**
-   * Where the smaller copies go that the file does not store. `memory` is the default. `disk` uses
-   * private storage of the browser, or a temporary file in Node.js, and removes it on `close()`.
-   * Tiles then take a little longer, and memory stays small. A browser offers this to workers only.
+   * Where the smaller copies go that the file does not store. `memory` is the default. With
+   * `disk` they go to private storage of the browser, or to a temporary file in Node.js, until
+   * `close()`. This saves the memory of the copies, but not of decoding. The file is about as large
+   * as the copies: up to 4/3 of the decoded image. The system may still count recently used parts
+   * of it as memory. Reading a tile takes a little longer. Browsers offer this to workers only.
+   * Without such storage, or when writing fails, the copies stay in memory.
    */
   readonly store?: 'memory' | 'disk'
   /** Closes the view. */

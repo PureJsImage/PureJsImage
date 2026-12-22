@@ -1,5 +1,6 @@
 // A viewer without a library. Drag to move, turn the wheel to zoom.
-import type { BitmapTile, WorkerView } from './client.ts'
+import type { WorkerView } from './client.ts'
+import type { BitmapTile } from './worker.ts'
 
 interface Held {
   tile?: BitmapTile

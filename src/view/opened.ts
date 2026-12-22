@@ -2,7 +2,7 @@ import type { ProgramStep } from '../blocks/check.ts'
 import type { Answer, Wanted } from '../blocks/session.ts'
 import { answerFrom } from './answers.ts'
 import { type FileInput, OpenFile } from './open-file.ts'
-import { type StepReport, type TraceOptions, traceOf } from './trace.ts'
+import { checkTrace, type StepReport, type TraceOptions, traceOf } from './trace.ts'
 import { type ImageView, type ViewOptions, viewOf } from './view.ts'
 
 /**
@@ -49,7 +49,11 @@ export class Opened {
     return viewOf(await this.#open(), steps, options)
   }
 
-  async *trace(steps: readonly ProgramStep[], options?: TraceOptions): AsyncGenerator<StepReport> {
+  async *trace(
+    steps: readonly ProgramStep[],
+    options: TraceOptions = {},
+  ): AsyncGenerator<StepReport> {
+    checkTrace(options)
     yield* traceOf(await this.#open(), steps, options)
   }
 
