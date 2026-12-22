@@ -1,0 +1,23 @@
+docs-astro/public/capabilities.json
+  s_5476533962d4aa::t_ab23613726f228 1946,2137,2256-2259
+docs/codecs/tiff-codec-support.md
+  s_5476533962d4aa::t_eea7d3fc599022 53,86
+tests/generated/capability-expectations.json
+  s_5476533962d4aa::t_bdebe9a470917b 155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a88d110562f193ef4ea40ac38f26b00ae4eaf1d",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
