@@ -1,0 +1,33 @@
+src/geo/readers/geozarr/index.ts
+  s_2e5ebeda0985de::t_fe2539f5138f5d 28
+src/geo/readers/srtm-hgt.ts
+  s_2e5ebeda0985de::t_9cd895e88c9a7d 20,138-145
+src/scientific/formats/ome-zarr.ts
+  s_2e5ebeda0985de::t_03a1a23307f9d9 56
+src/scientific/formats/zarr-raster.ts
+  s_2e5ebeda0985de::t_5601fb09a17cdf 5
+src/zarr/plane.ts
+  s_2e5ebeda0985de::t_337aad7ee1765e 1-4,16,20,46
+tests/geo-architecture.test.ts
+  s_2e5ebeda0985de::t_5f24126311e942 95-96
+tests/geo-rpc-geotiff.test.ts
+  s_2e5ebeda0985de::t_7929b4afc9c2a7 28,65-66
+tests/scientific-interchange-formats.test.ts
+  s_2e5ebeda0985de::t_f0c602c29d33dc 249,261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7a2aa080813c5200d27b3d06d92c42a5d84b0192",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
