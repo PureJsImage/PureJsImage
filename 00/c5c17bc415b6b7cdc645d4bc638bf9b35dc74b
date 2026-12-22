@@ -1,0 +1,100 @@
+tests/inspect.test.ts
+  s_f73ea0b0ce306b::t_1a0b250ed3c17b 158,178
+  s_f73ea0b0ce306b::t_d00d4e45620be1 143-157,177
+  s_f73ea0b0ce306b::t_7f61f8920973d9 159-174
+src/netcdf/cf.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 125,129,131,133
+  s_f73ea0b0ce306b::t_064058688826b4 130,132,134-137
+src/geo/readers/bag.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 23
+  s_f73ea0b0ce306b::t_93de223a09caa2 9-16,53-81,124,134,144-151,154-155,161,164-172
+src/wkt.ts
+  s_f73ea0b0ce306b::t_517a576880bf4f 1-47,49-57,60-70,78-83,85-86,88-97,102
+  s_f73ea0b0ce306b::t_5cb9597434fe30 48,58-59,71-77,84,87,98-101,103-114,116,118-121
+src/geo/readers/netcdf.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 325-327
+src/inspect/types.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 121
+tests/geo-geotiff-reader.test.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 266-273
+  s_f73ea0b0ce306b::t_c4b35b7fd54ad2 265,274-277
+src/geo/readers/pcidsk.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 14,192-194,209
+src/scientific/formats/jp2-map.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 119
+  s_f73ea0b0ce306b::t_e843d10d9ad8f1 1-2,4-13,15-20,22-29,31-60,62-83,85-91,93-117,120-122,124-135
+  s_f73ea0b0ce306b::t_a05a0a284a477b 3,14,21,30,61,84,92,118,123
+src/writers/geotiff.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 58,62-65,81-84,86-88
+  s_f73ea0b0ce306b::t_5528ed6be26b6f 5,66,85
+tests/geo-nitf.test.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 216-220
+src/geo/readers/nitf.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 41
+  s_f73ea0b0ce306b::t_5e0bc72a81b089 42
+src/inspect/projection.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 1-101
+tests/envi.test.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 958
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 1003
+  s_f73ea0b0ce306b::t_75d7bae2752375 942-957,959-962,968
+tests/geo-pcidsk.test.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 54
+src/scientific/readers/netcdf4-bridge.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 231,239-242,335,339-343,354-357,359
+  s_f73ea0b0ce306b::t_e44c04d2b76abd 358
+src/scientific/readers/envi-descriptor.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 5
+src/scientific/readers/jp2.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 7
+src/scientific/readers/tiff.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 591-592
+capabilities/manifest.json
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 86,302
+src/envi-map.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 106-112,118
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 3,83-85,88-89,92-97,99,124-130,139-141
+  s_f73ea0b0ce306b::t_c1f950987526d6 87,90-91,98
+src/inspect/describe-dataset.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 79-85
+src/geo/crs.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 7-8
+src/geo/readers/tiled-raster.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 169
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 39,170,174-178
+  s_f73ea0b0ce306b::t_34c6393335918b 179-186
+src/geo/readers/geotiff.ts
+  s_f73ea0b0ce306b::t_d00d4e45620be1 295
+src/geo/readers/ehdr.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 26,159,161,184-187
+  s_f73ea0b0ce306b::t_4ae1250c1a3765 12,188-195
+src/geo/readers/envi.ts
+  s_f73ea0b0ce306b::t_c8ccb0928fe7da 60,62,66-67,210
+  s_f73ea0b0ce306b::t_77d61b13ea4aed 3,61
+src/inspect/discover.ts
+  s_f73ea0b0ce306b::t_67baf9847cf61d 19,356-357,475-479
+src/scientific/image-codec-reader.ts
+  s_f73ea0b0ce306b::t_e8b48478faa3c7 23,237,250,521-528,541
+tests/geo-ehdr.test.ts
+  s_f73ea0b0ce306b::t_a176b7019d1d9f 31-40
+tests/scientific-image-codec-reader.test.ts
+  s_f73ea0b0ce306b::t_a0c7530635732a 15,138-171
+tests/writers.test.ts
+  s_f73ea0b0ce306b::t_4ff57ad15af8e6 316
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "00c5c17bc415b6b7cdc645d4bc638bf9b35dc74b",
+  "prompts": {},
+  "sessions": {
+    "s_f73ea0b0ce306b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9e76-7100-8b2c-0a35e78c46a3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
