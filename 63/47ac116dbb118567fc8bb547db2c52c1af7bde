@@ -1,0 +1,41 @@
+docs/architecture/image-programs.md
+  s_8f6efe482c93a6::t_f44ebcfe21711f 229-230
+docs-astro/src/scripts/app/selection.ts
+  s_8f6efe482c93a6::t_cbf5dc707d424c 189-194
+docs/block-reference.md
+  s_8f6efe482c93a6::t_29d311da4a769a 8-13,33-34
+docs/blocks.md
+  s_8f6efe482c93a6::t_6dbaaa1adac0d9 3-4,32-33,45-47,68-70,73,76-77,87,157-159,218,234,249-250
+docs/convert.md
+  s_8f6efe482c93a6::t_0f1d7a16cfa36e 3-4,22,38,93-94,133-134,141-144,208,232
+docs/inspect.md
+  s_8f6efe482c93a6::t_2646a0036a40df 46-47,105,122-123
+npm/AGENTS.md
+  s_8f6efe482c93a6::t_915893204493b8 3,37,39,41
+scripts/render-docs-index.ts
+  s_8f6efe482c93a6::t_a5ea98b8566866 47
+src/blocks/morphology/block.ts
+  s_8f6efe482c93a6::t_36595e643d1298 35
+src/blocks/options.ts
+  s_8f6efe482c93a6::t_ad8b8f91931a64 9-11
+src/blocks/threshold/block.ts
+  s_8f6efe482c93a6::t_d60dfd9a51ab30 39
+tests/package-guides.test.ts
+  s_8f6efe482c93a6::t_549a4d864e686d 6-7,66-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6347ac116dbb118567fc8bb547db2c52c1af7bde",
+  "prompts": {},
+  "sessions": {
+    "s_8f6efe482c93a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e46-8043-7dd1-83ef-9e084c911d9e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
