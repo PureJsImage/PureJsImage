@@ -1,0 +1,38 @@
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_74df117401c6ee 27,56
+src/blocks/matchColor/block.ts
+  s_2e5ebeda0985de::t_d71014b5e9539a 1-22
+docs/blocks.md
+  s_2e5ebeda0985de::t_7807e5dbd5297e 67
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_4682303cf7f5b4 213
+  s_2e5ebeda0985de::t_3bc1a5d1b58523 466,638-639
+tests/blocks-figures.test.ts
+  s_2e5ebeda0985de::t_35b3126093df0e 128-147
+src/blocks/matchColor/kernel.ts
+  s_2e5ebeda0985de::t_db45c867d68b68 1-146
+scripts/program-checks/figures.py
+  s_2e5ebeda0985de::t_bc44af63d56523 16,23-24,59-61,63-73,94-97,108,112-113
+tests/fixtures/program-checks/match-color-after.check.json
+  s_2e5ebeda0985de::t_d4cd3cecc40a28 1-53
+tests/fixtures/program-checks/match-color-colors.check.json
+  s_2e5ebeda0985de::t_5f64f99d3ca613 1-53
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_6b39b8fe385d3b 599
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d2531fb8b89d510af56a8b020b86c40cb8ce1f0",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
