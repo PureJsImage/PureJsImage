@@ -20,7 +20,7 @@ export const text = {
 } as const satisfies BlockDefinition
 
 export const description = {
-  purpose: 'Write a label in one corner on a contrasting background. Missing pixels are black.',
+  purpose: 'Label one corner. Missing pixels are black.',
   parameters: {
     text: 'One line of up to 256 characters. Use Latin letters, digits, common punctuation or symbols such as µ, Å and °.',
     position: 'Corner of the picture for the label.',

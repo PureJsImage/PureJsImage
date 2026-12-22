@@ -25,8 +25,7 @@ export const montage = {
 } as const satisfies BlockDefinition
 
 export const text = {
-  purpose:
-    'Put pictures in rows, centered in equal cells. Include the preceding image by name. Missing values are black.',
+  purpose: 'Center pictures in equal cells. Name the previous image too. Missing values are black.',
   parameters: {
     images:
       'In reading order, give each image as "source", an earlier step name or a program. A chain also works in JavaScript.',

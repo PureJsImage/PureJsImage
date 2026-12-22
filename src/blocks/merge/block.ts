@@ -30,7 +30,7 @@ const given = 'An image with one value per pixel that is drawn in this color.'
 
 export const text = {
   purpose:
-    'Draw images with one value per pixel in one color each and add them up, such as the channels of a microscope or the bands of a satellite. Every image is named, also the one before this step: use "source" or its name. The report says which values are drawn as black and as full color, and how many lie outside. The images must have the same pixels. A missing sample adds no light.',
+    'Add single channels as colored light. Name each image, including the previous one. Missing samples add no light.',
   parameters: {
     red: given,
     green: given,

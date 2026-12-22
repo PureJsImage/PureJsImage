@@ -17,8 +17,7 @@ export const scaleBar = {
 } as const satisfies BlockDefinition
 
 export const text = {
-  purpose:
-    'Draw a horizontal bar with its length in the unit of the image, or in pixels without a known scale. Missing pixels are black.',
+  purpose: 'Draw a horizontal scale in file units or pixels. Missing pixels are black.',
   parameters: {
     length:
       'Length in the horizontal axis unit, or in output pixels without a known scale. By default the longest 1, 2 or 5 times a power of ten within a quarter of the width. The bar rounds to the nearest pixel.',

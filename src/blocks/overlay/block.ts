@@ -20,7 +20,7 @@ export const overlay = {
 
 export const text = {
   purpose:
-    'Draw another image over this one, partly transparent: marked pixels of a mask in one color, numbered objects in a color each, or measured values in a palette. Both images must have the same pixels. Where the other image is missing, not marked or background, this image stays as it is. The report says which values the palette covers and how many lie outside.',
+    'Blend a mask, numbered objects or a heat map over the image. Missing and unmarked pixels leave the image unchanged.',
   parameters: {
     with: 'What to draw: the name of an earlier step, or a program of its own.',
     opacity: 'How much of the other image covers this one: 1 hides it.',

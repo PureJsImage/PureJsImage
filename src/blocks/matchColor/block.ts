@@ -19,7 +19,7 @@ export const matchColor = {
 
 export const text = {
   purpose:
-    'Give an image the brightness and colors of another one, so that both can be compared by eye: each channel gets the histogram of the same channel in "with". The other image can show another place and have another size. Do not measure brightness after it. Whole numbers of 8 and 16 bits match exactly. Other values are counted in 65,536 steps, so single samples far from the others can be off, and the report says by how much. A missing sample stays missing.',
+    'Match each channel histogram to another image for display. Measure brightness first. Counts are exact for 8 and 16 bit integers. For other values the report bounds the error from using 65,536 bins.',
   parameters: {
     with: 'The image whose colors are taken: the name of an earlier step, or a program of its own.',
   },
