@@ -123,6 +123,12 @@ coordinates, units and fill marker that the file declares. An axis whose
 coordinates cannot be used keeps its indices. `inspect` and `preview` use this
 option.
 
+For a packed variable, the component has `conversion: { scale, offset, unit }` in place
+of `unit`. The value is `sample * scale + offset`. For example, a stored 3383 in a GOES-16
+channel 13 file is 3383 * 0.06145332 + 89.62 = 297.5 K. Integers with
+`_Unsigned = "true"` have the unsigned sample type. A variable that names a CF grid
+mapping has a `spatialReference` in the units of its coordinates.
+
 ### NetCDF-4 packed values
 
 The default `netcdf4Reader` preserves raw samples, including fill values.
@@ -141,7 +147,8 @@ The reader checks `_FillValue`, `missing_value`, `valid_range`, `valid_min` and
 `valid_max` before applying `raw * scale_factor + add_offset`. It returns decoded
 samples as float64 with NaN for masked values. For example, a raw value of 10 with
 scale 0.5 and offset 273.15 becomes 278.15 K. A declared fill value stays missing.
-Packed 64-bit integers, `_Unsigned` conversion, auxiliary coordinates, projections
+With `_Unsigned = "true"`, samples, markers and limits are read as unsigned numbers.
+Packed 64-bit integers, auxiliary coordinates, projections
 and calendar conversion are outside this mode.
 
 ### MATLAB and BigDataViewer

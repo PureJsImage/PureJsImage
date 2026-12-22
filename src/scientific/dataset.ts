@@ -95,12 +95,22 @@ export type ScientificComponentKind =
   | 'vector'
   | 'other'
 
+/** Samples can be stored counts. The value is `sample * scale + offset`, in this unit. */
+export interface ScientificConversion {
+  readonly scale: number
+  readonly offset: number
+  readonly unit?: string
+}
+
 /** One sample component stored at every selected dataset coordinate. */
 export interface ScientificComponentDescriptor {
   readonly id: string
   readonly name?: string
   readonly kind: ScientificComponentKind
+  /** Unit of the samples as they are read. */
   readonly unit?: string
+  /** Set when the samples are not yet the values that the file describes. */
+  readonly conversion?: ScientificConversion
   readonly color?: number
 }
 
@@ -641,14 +651,29 @@ const normalizeAxis = (
   })
 }
 
+const normalizeConversion = (value: unknown, label: string): ScientificConversion => {
+  const input = recordValue(value, label)
+  onlyKeys(input, ['scale', 'offset', 'unit'], label)
+  const unit = optionalString(input.unit, `${label}.unit`)
+  return Object.freeze({
+    scale: finiteNumber(input.scale, `${label}.scale`),
+    offset: finiteNumber(input.offset, `${label}.offset`),
+    ...(unit === undefined ? {} : { unit }),
+  })
+}
+
 const normalizeComponent = (value: unknown, index: number): ScientificComponentDescriptor => {
   const label = `Scientific dataset component ${index}`
   const input = recordValue(value, label)
-  onlyKeys(input, ['id', 'name', 'kind', 'unit', 'color'], label)
+  onlyKeys(input, ['id', 'name', 'kind', 'unit', 'conversion', 'color'], label)
   const id = requiredString(input.id, `${label}.id`)
   const name = optionalString(input.name, `${label}.name`)
   const kind = enumValue(input.kind, componentKinds, `${label}.kind`)
   const unit = optionalString(input.unit, `${label}.unit`)
+  const conversion =
+    input.conversion === undefined
+      ? undefined
+      : normalizeConversion(input.conversion, `${label}.conversion`)
   const color =
     input.color === undefined ? undefined : nonNegativeInteger(input.color, `${label}.color`)
   if (color !== undefined && color > 0xffffff) {
@@ -659,6 +684,7 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
     kind,
     ...(name === undefined ? {} : { name }),
     ...(unit === undefined ? {} : { unit }),
+    ...(conversion === undefined ? {} : { conversion }),
     ...(color === undefined ? {} : { color }),
   })
 }

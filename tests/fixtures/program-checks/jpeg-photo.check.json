@@ -15,7 +15,6 @@
   "checks": [
     {
       "name": "colors",
-      "defect": 2,
       "open": {},
       "steps": [],
       "expect": {
@@ -52,7 +51,6 @@
     },
     {
       "name": "gray-measure",
-      "defect": 2,
       "open": {},
       "steps": [{ "statistics": {} }],
       "expect": {
@@ -71,7 +69,6 @@
     },
     {
       "name": "bright-share",
-      "defect": 2,
       "open": {},
       "steps": [{ "threshold": { "above": 33.5 } }, { "statistics": {} }],
       "expect": {

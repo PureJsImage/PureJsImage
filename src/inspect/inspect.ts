@@ -230,7 +230,9 @@ async function prepare(
       const first =
         reports.datasets.find(({ index, role }) =>
           main === undefined ? dataset === undefined && role === 'main' : index === main,
-        ) ?? reports.datasets[0]
+        ) ??
+        reports.datasets.find(({ operations }) => operations.includes('preview')) ??
+        reports.datasets[0]
       const id = state.selected?.id ?? ''
       const content =
         storeReader.test(id) && /^\s*\{/u.test(prefix)

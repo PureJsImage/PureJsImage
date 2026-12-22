@@ -1203,9 +1203,14 @@ const decodeBlockLimited = (
   return 64
 }
 
+// The first basis value squared is slightly above 1/8 in binary64, so an exact
+// half below 128 would round down and leave flat dark blocks one level too dark.
+// The small extra term rounds every half up, as libjpeg does.
+const idctLevel = 128 + 2 ** -32
+
 // Clip before conversion so even unusually large coefficients stay in byte range.
 const idctSample = (value: number): number => {
-  const shifted = value + 128
+  const shifted = value + idctLevel
   return shifted < 0.5 ? 0 : (Math.min(255, shifted) + 0.5) | 0
 }
 
@@ -1627,16 +1632,12 @@ const inverseDct2: InverseDct = (
   const w1 = c00 * b01 + c01 * b11
   const w2 = c10 * b00 + c11 * b10
   const w3 = c10 * b01 + c11 * b11
-  const s00 = Math.round(w0 * b00 + w2 * b10 + 128)
-  const s01 = Math.round(w1 * b00 + w3 * b10 + 128)
-  const s10 = Math.round(w0 * b01 + w2 * b11 + 128)
-  const s11 = Math.round(w1 * b01 + w3 * b11 + 128)
   const row0 = blockY * 2 * outputStride + blockX * 2
   const row1 = row0 + outputStride
-  output[row0] = s00 < 0 ? 0 : s00 > 255 ? 255 : s00
-  output[row0 + 1] = s01 < 0 ? 0 : s01 > 255 ? 255 : s01
-  output[row1] = s10 < 0 ? 0 : s10 > 255 ? 255 : s10
-  output[row1 + 1] = s11 < 0 ? 0 : s11 > 255 ? 255 : s11
+  output[row0] = idctSample(w0 * b00 + w2 * b10)
+  output[row0 + 1] = idctSample(w1 * b00 + w3 * b10)
+  output[row1] = idctSample(w0 * b01 + w2 * b11)
+  output[row1 + 1] = idctSample(w1 * b01 + w3 * b11)
 }
 
 const inverseDct1: InverseDct = (
@@ -1749,8 +1750,6 @@ const linkPlaneHalos = (
   }
 }
 
-const clamp = (value: number): number => (value < 0 ? 0 : value > 255 ? 255 : value)
-
 const createRenderPlan = (jpeg: RenderJpeg, region: JpegRegion, blockSize: number): RenderPlan => {
   const componentX: Int32Array[] = []
   const componentRightX: Int32Array[] = []
@@ -1818,63 +1817,67 @@ const renderGrayRows = (
   }
 }
 
-const renderRgbRows = (
+// Write one output row of one component to every `step`th byte. Interpolate a component
+// that has fewer samples than the picture. libjpeg rounds a half by column where the
+// width is halved and by row where only the height is. Both choices average out.
+const writeComponentRow = (
   jpeg: RenderJpeg,
   planes: readonly Uint8Array[],
+  plan: RenderPlan,
+  index: number,
   region: JpegRegion,
   rowStart: number,
-  first: number,
-  height: number,
+  outputY: number,
   data: Uint8Array,
-  plan: RenderPlan,
+  start: number,
+  step: number,
 ): void => {
-  const firstComponent = jpeg.components[0]
-  const secondComponent = jpeg.components[1]
-  const thirdComponent = jpeg.components[2]
-  const firstPlane = planes[0]
-  const secondPlane = planes[1]
-  const thirdPlane = planes[2]
-  if (
-    !firstComponent ||
-    !secondComponent ||
-    !thirdComponent ||
-    !firstPlane ||
-    !secondPlane ||
-    !thirdPlane
-  ) {
-    throw missingColorComponents()
+  const component = jpeg.components[index]
+  const plane = planes[index]
+  const leftX = plan.componentX[index]
+  const rightX = plan.componentRightX[index]
+  const xWeights = plan.componentXWeights[index]
+  if (!component || !plane || !leftX || !rightX || !xWeights) {
+    throw invalidInput('JPEG component storage is missing')
   }
-  const firstWidth = plan.componentWidths[0] ?? 0
-  const secondWidth = plan.componentWidths[1] ?? 0
-  const thirdWidth = plan.componentWidths[2] ?? 0
-  const firstX = plan.componentX[0]
-  const secondX = plan.componentX[1]
-  const thirdX = plan.componentX[2]
-  if (!firstX || !secondX || !thirdX) throw invalidInput('JPEG color render plan is missing')
-  for (let row = 0; row < height; row += 1) {
-    const sourceY = first + row - rowStart
-    const firstY =
-      plan.haloRows +
-      Math.floor((sourceY * firstComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const secondY =
-      plan.haloRows +
-      Math.floor((sourceY * secondComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const thirdY =
-      plan.haloRows +
-      Math.floor((sourceY * thirdComponent.verticalSampling) / jpeg.maximumVerticalSampling)
+  const width = plan.componentWidths[index] ?? 0
+  const fullWidth = component.horizontalSampling === jpeg.maximumHorizontalSampling
+  const fullHeight = component.verticalSampling === jpeg.maximumVerticalSampling
+  let target = start
+  if (fullWidth && fullHeight) {
+    let source = (plan.haloRows + outputY - rowStart) * width + region.x
     for (let x = 0; x < region.width; x += 1) {
-      const firstSample = byte(firstPlane, firstY * firstWidth + (firstX[x] ?? 0))
-      const secondSample = byte(secondPlane, secondY * secondWidth + (secondX[x] ?? 0))
-      const thirdSample = byte(thirdPlane, thirdY * thirdWidth + (thirdX[x] ?? 0))
-      const target = (row * region.width + x) * 3
-      data[target] = firstSample
-      data[target + 1] = secondSample
-      data[target + 2] = thirdSample
+      data[target] = plane[source] ?? 0
+      source += 1
+      target += step
     }
+    return
+  }
+  const position =
+    ((outputY - rowStart + 0.5) * component.verticalSampling) / jpeg.maximumVerticalSampling -
+    0.5 +
+    plan.haloRows
+  const y = Math.floor(position)
+  const yWeight = Math.round((position - y) * 256)
+  const evenRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 0 : 1)
+  const oddRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 1 : 0)
+  for (let x = 0; x < region.width; x += 1) {
+    data[target] = interpolateSample(
+      plane,
+      width,
+      y,
+      leftX[x] ?? 0,
+      rightX[x] ?? 0,
+      xWeights[x] ?? 0,
+      yWeight,
+      ((region.x + x) & 1) === 0 ? evenRound : oddRound,
+    )
+    target += step
   }
 }
 
-const renderNativeComponentRows = (
+// RGB and native samples need no conversion.
+const renderComponentRows = (
   jpeg: RenderJpeg,
   planes: readonly Uint8Array[],
   region: JpegRegion,
@@ -1888,23 +1891,12 @@ const renderNativeComponentRows = (
   if (channels < 1 || channels > jpeg.components.length) {
     throw invalidInput('JPEG native component count is invalid')
   }
+  const stride = region.width * channels
   for (let row = 0; row < height; row += 1) {
-    const sourceY = first + row - rowStart
-    for (let x = 0; x < region.width; x += 1) {
-      const target = (row * region.width + x) * channels
-      for (let sample = 0; sample < channels; sample += 1) {
-        const component = jpeg.components[sample]
-        const plane = planes[sample]
-        const sampleX = plan.componentX[sample]
-        const width = plan.componentWidths[sample] ?? 0
-        if (!component || !plane || !sampleX) {
-          throw invalidInput('JPEG native component storage is missing')
-        }
-        const sampleY =
-          plan.haloRows +
-          Math.floor((sourceY * component.verticalSampling) / jpeg.maximumVerticalSampling)
-        data[target + sample] = byte(plane, sampleY * width + (sampleX[x] ?? 0))
-      }
+    for (let index = 0; index < channels; index += 1) {
+      const start = row * stride + index
+      const outputY = first + row
+      writeComponentRow(jpeg, planes, plan, index, region, rowStart, outputY, data, start, channels)
     }
   }
 }
@@ -1945,11 +1937,9 @@ const createColorRenderPlan = (
   return createRenderPlan(jpeg, region, blockSize)
 }
 
-// Cb and Cr are already centered in [-128, 127]. These coefficients satisfy
-// the original floor intervals for every byte triple (see jpeg-ycbcr.test).
-// The largest product sum is bounded by 128 * (1443412 + 2995305) < 2^30.
-// Shift before adding integer Y, then saturate on store. For nonnegative
-// values floor matches the old truncation and all negative values clamp to 0.
+// The 16-bit coefficients of libjpeg. Each constant takes 128 off its chroma samples
+// and adds one half, so each chroma term rounds to the nearest level. Y is an integer
+// and can be added after the shift. The store saturates.
 export const writeYcbcrPixel = (
   data: Uint8ClampedArray,
   target: number,
@@ -1957,9 +1947,9 @@ export const writeYcbcrPixel = (
   cb: number,
   cr: number,
 ): void => {
-  data[target] = y + ((11485 * cr) >> 13)
-  data[target + 1] = y + ((-1443412 * cb - 2995305 * cr) >> 22)
-  data[target + 2] = y + ((3629 * cb) >> 11)
+  data[target] = y + ((91881 * cr - 11_728_000) >> 16)
+  data[target + 1] = y + ((8_910_336 - 22554 * cb - 46802 * cr) >> 16)
+  data[target + 2] = y + ((116130 * cb - 14_831_872) >> 16)
 }
 
 // Keep the numerical loop independent of the short-lived JPEG region and render plan.
@@ -1979,6 +1969,11 @@ const renderHalfWidthChromaRows = (
   const [luminancePlane, blueChromaPlane, redChromaPlane] = planes
   if (!luminancePlane || !blueChromaPlane || !redChromaPlane) throw missingColorComponents()
   const chromaRowStep = halfHeight ? chromaWidth : 0
+  // One sum in sixteen at 4:2:0, and one in four at 4:2:2, is halfway between two
+  // levels. Round these up in one column and down in the next, as libjpeg does.
+  // Rounding all of them up shifts the average color.
+  const evenRound = halfHeight ? 8 : 4
+  const oddRound = halfHeight ? 7 : 8
   // Adjacent output pixels interpolate the same two chroma columns in opposite ratios.
   // Keep the vertical sums unrounded until both dimensions have been interpolated.
   const endX = startX + width
@@ -2015,37 +2010,62 @@ const renderHalfWidthChromaRows = (
         data,
         target,
         luminancePlane[source] ?? 0,
-        ((3 * blueLeft + bluePrevious + 8) >> 4) - 128,
-        ((3 * redLeft + redPrevious + 8) >> 4) - 128,
+        (3 * blueLeft + bluePrevious + evenRound) >> 4,
+        (3 * redLeft + redPrevious + evenRound) >> 4,
       )
       source++
       target += 3
     }
     const end = lumaRow + endX
-    for (; source + 1 < end; source += 2, target += 6) {
-      column++
-      const blueRight =
-        (blueChromaPlane[topRow + column] ?? 0) * topWeight +
-        (blueChromaPlane[bottomRow + column] ?? 0) * bottomWeight
-      const redRight =
-        (redChromaPlane[topRow + column] ?? 0) * topWeight +
-        (redChromaPlane[bottomRow + column] ?? 0) * bottomWeight
-      writeYcbcrPixel(
-        data,
-        target,
-        luminancePlane[source] ?? 0,
-        ((3 * blueLeft + blueRight + 8) >> 4) - 128,
-        ((3 * redLeft + redRight + 8) >> 4) - 128,
-      )
-      writeYcbcrPixel(
-        data,
-        target + 3,
-        luminancePlane[source + 1] ?? 0,
-        ((blueLeft + 3 * blueRight + 8) >> 4) - 128,
-        ((redLeft + 3 * redRight + 8) >> 4) - 128,
-      )
-      blueLeft = blueRight
-      redLeft = redRight
+    // Two loops keep the rounding constant, which is faster at 4:2:0.
+    if (halfHeight) {
+      for (; source + 1 < end; source += 2, target += 6) {
+        column++
+        const blueRight =
+          (blueChromaPlane[topRow + column] ?? 0) * topWeight +
+          (blueChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+        const redRight =
+          (redChromaPlane[topRow + column] ?? 0) * topWeight +
+          (redChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+        writeYcbcrPixel(
+          data,
+          target,
+          luminancePlane[source] ?? 0,
+          (3 * blueLeft + blueRight + 7) >> 4,
+          (3 * redLeft + redRight + 7) >> 4,
+        )
+        writeYcbcrPixel(
+          data,
+          target + 3,
+          luminancePlane[source + 1] ?? 0,
+          (blueLeft + 3 * blueRight + 8) >> 4,
+          (redLeft + 3 * redRight + 8) >> 4,
+        )
+        blueLeft = blueRight
+        redLeft = redRight
+      }
+    } else {
+      for (; source + 1 < end; source += 2, target += 6) {
+        column++
+        const blueRight = 4 * (blueChromaPlane[topRow + column] ?? 0)
+        const redRight = 4 * (redChromaPlane[topRow + column] ?? 0)
+        writeYcbcrPixel(
+          data,
+          target,
+          luminancePlane[source] ?? 0,
+          (3 * blueLeft + blueRight + 8) >> 4,
+          (3 * redLeft + redRight + 8) >> 4,
+        )
+        writeYcbcrPixel(
+          data,
+          target + 3,
+          luminancePlane[source + 1] ?? 0,
+          (blueLeft + 3 * blueRight + 4) >> 4,
+          (redLeft + 3 * redRight + 4) >> 4,
+        )
+        blueLeft = blueRight
+        redLeft = redRight
+      }
     }
     // A final unpaired odd x can reach the padded right edge.
     if (source < end) {
@@ -2060,15 +2080,18 @@ const renderHalfWidthChromaRows = (
         data,
         target,
         luminancePlane[source] ?? 0,
-        ((3 * blueLeft + blueRight + 8) >> 4) - 128,
-        ((3 * redLeft + redRight + 8) >> 4) - 128,
+        (3 * blueLeft + blueRight + oddRound) >> 4,
+        (3 * redLeft + redRight + oddRound) >> 4,
       )
     }
   }
 }
 
 // The less common sampling layouts interpolate each plane independently.
-// Round once after both dimensions, as in the half-width path.
+// Round once after both dimensions. Halves go down on even rows and up on odd
+// rows, which is what libjpeg does for 4:4:0.
+const interpolationRound = (outputY: number): number => 32_767 + (outputY & 1)
+
 const interpolateSample = (
   plane: Uint8Array,
   width: number,
@@ -2077,12 +2100,13 @@ const interpolateSample = (
   right: number,
   xWeight: number,
   yWeight: number,
+  round: number,
 ): number => {
   const top = y * width
   const bottom = top + width
   const a = byte(plane, top + left) * (256 - xWeight) + byte(plane, top + right) * xWeight
   const b = byte(plane, bottom + left) * (256 - xWeight) + byte(plane, bottom + right) * xWeight
-  return (a * (256 - yWeight) + b * yWeight + 32768) >> 16
+  return (a * (256 - yWeight) + b * yWeight + round) >> 16
 }
 
 const renderYcbcrRows = (
@@ -2152,8 +2176,8 @@ const renderYcbcrRows = (
       const end = source + region.width
       for (; source < end; source++, target += 3) {
         const y = luminancePlane[source] ?? 0
-        const cb = (blueChromaPlane[source] ?? 0) - 128
-        const cr = (redChromaPlane[source] ?? 0) - 128
+        const cb = blueChromaPlane[source] ?? 0
+        const cr = redChromaPlane[source] ?? 0
         writeYcbcrPixel(data, target, y, cb, cr)
       }
     }
@@ -2167,6 +2191,7 @@ const renderYcbcrRows = (
   ) {
     for (let row = 0; row < height; row += 1) {
       const sourceY = plan.haloRows + first + row - rowStart
+      const round = interpolationRound(first + row) >> 8
       const lumaRow = sourceY * luminanceWidth
       const blueRow = sourceY * blueChromaWidth
       const redRow = sourceY * redChromaWidth
@@ -2175,17 +2200,15 @@ const renderYcbcrRows = (
         const blueChromaXWeight = blueChromaXWeights[x] ?? 0
         const redChromaXWeight = redChromaXWeights[x] ?? 0
         const cb =
-          ((byte(blueChromaPlane, blueRow + (blueChromaX[x] ?? 0)) * (256 - blueChromaXWeight) +
+          (byte(blueChromaPlane, blueRow + (blueChromaX[x] ?? 0)) * (256 - blueChromaXWeight) +
             byte(blueChromaPlane, blueRow + (blueChromaRightX[x] ?? 0)) * blueChromaXWeight +
-            128) >>
-            8) -
-          128
+            round) >>
+          8
         const cr =
-          ((byte(redChromaPlane, redRow + (redChromaX[x] ?? 0)) * (256 - redChromaXWeight) +
+          (byte(redChromaPlane, redRow + (redChromaX[x] ?? 0)) * (256 - redChromaXWeight) +
             byte(redChromaPlane, redRow + (redChromaRightX[x] ?? 0)) * redChromaXWeight +
-            128) >>
-            8) -
-          128
+            round) >>
+          8
         const target = (row * region.width + x) * 3
         writeYcbcrPixel(data, target, y, cb, cr)
       }
@@ -2198,6 +2221,7 @@ const renderYcbcrRows = (
   ) {
     for (let row = 0; row < height; row += 1) {
       const outputY = first + row
+      const round = interpolationRound(outputY)
       const lumaRow = (plan.haloRows + outputY - rowStart) * luminanceWidth
       const blueChromaPosition =
         ((outputY + 0.5) * blueChroma.verticalSampling) / jpeg.maximumVerticalSampling -
@@ -2215,26 +2239,26 @@ const renderYcbcrRows = (
       const redChromaYWeight = Math.round((redChromaPosition - redChromaY) * 256)
       for (let x = 0; x < region.width; x += 1) {
         const y = byte(luminancePlane, lumaRow + (luminanceX[x] ?? 0))
-        const cb =
-          interpolateSample(
-            blueChromaPlane,
-            blueChromaWidth,
-            blueChromaY,
-            blueChromaX[x] ?? 0,
-            blueChromaRightX[x] ?? 0,
-            blueChromaXWeights[x] ?? 0,
-            blueChromaYWeight,
-          ) - 128
-        const cr =
-          interpolateSample(
-            redChromaPlane,
-            redChromaWidth,
-            redChromaY,
-            redChromaX[x] ?? 0,
-            redChromaRightX[x] ?? 0,
-            redChromaXWeights[x] ?? 0,
-            redChromaYWeight,
-          ) - 128
+        const cb = interpolateSample(
+          blueChromaPlane,
+          blueChromaWidth,
+          blueChromaY,
+          blueChromaX[x] ?? 0,
+          blueChromaRightX[x] ?? 0,
+          blueChromaXWeights[x] ?? 0,
+          blueChromaYWeight,
+          round,
+        )
+        const cr = interpolateSample(
+          redChromaPlane,
+          redChromaWidth,
+          redChromaY,
+          redChromaX[x] ?? 0,
+          redChromaRightX[x] ?? 0,
+          redChromaXWeights[x] ?? 0,
+          redChromaYWeight,
+          round,
+        )
         const target = (row * region.width + x) * 3
         writeYcbcrPixel(data, target, y, cb, cr)
       }
@@ -2243,6 +2267,7 @@ const renderYcbcrRows = (
   }
   for (let row = 0; row < height; row += 1) {
     const outputY = first + row
+    const round = interpolationRound(outputY)
     const luminancePosition =
       ((outputY + 0.5) * luminance.verticalSampling) / jpeg.maximumVerticalSampling -
       0.5 -
@@ -2273,27 +2298,28 @@ const renderYcbcrRows = (
         luminanceRightX[x] ?? 0,
         luminanceXWeights[x] ?? 0,
         luminanceYWeight,
+        round,
       )
-      const cb =
-        interpolateSample(
-          blueChromaPlane,
-          blueChromaWidth,
-          blueChromaY,
-          blueChromaX[x] ?? 0,
-          blueChromaRightX[x] ?? 0,
-          blueChromaXWeights[x] ?? 0,
-          blueChromaYWeight,
-        ) - 128
-      const cr =
-        interpolateSample(
-          redChromaPlane,
-          redChromaWidth,
-          redChromaY,
-          redChromaX[x] ?? 0,
-          redChromaRightX[x] ?? 0,
-          redChromaXWeights[x] ?? 0,
-          redChromaYWeight,
-        ) - 128
+      const cb = interpolateSample(
+        blueChromaPlane,
+        blueChromaWidth,
+        blueChromaY,
+        blueChromaX[x] ?? 0,
+        blueChromaRightX[x] ?? 0,
+        blueChromaXWeights[x] ?? 0,
+        blueChromaYWeight,
+        round,
+      )
+      const cr = interpolateSample(
+        redChromaPlane,
+        redChromaWidth,
+        redChromaY,
+        redChromaX[x] ?? 0,
+        redChromaRightX[x] ?? 0,
+        redChromaXWeights[x] ?? 0,
+        redChromaYWeight,
+        round,
+      )
       const target = (row * region.width + x) * 3
       writeYcbcrPixel(data, target, y, cb, cr)
     }
@@ -2312,63 +2338,24 @@ const renderFourComponentRows = (
   iccTransform: CmykIccTransform | undefined,
   plan: RenderPlan,
 ): void => {
-  const firstComponent = jpeg.components[0]
-  const secondComponent = jpeg.components[1]
-  const thirdComponent = jpeg.components[2]
-  const blackComponent = jpeg.components[3]
-  const firstPlane = planes[0]
-  const secondPlane = planes[1]
-  const thirdPlane = planes[2]
-  const blackPlane = planes[3]
-  if (
-    !firstComponent ||
-    !secondComponent ||
-    !thirdComponent ||
-    !blackComponent ||
-    !firstPlane ||
-    !secondPlane ||
-    !thirdPlane ||
-    !blackPlane
-  ) {
-    throw invalidInput('JPEG CMYK components are missing')
-  }
-  const firstWidth = plan.componentWidths[0] ?? 0
-  const secondWidth = plan.componentWidths[1] ?? 0
-  const thirdWidth = plan.componentWidths[2] ?? 0
-  const blackWidth = plan.componentWidths[3] ?? 0
-  const firstX = plan.componentX[0]
-  const secondX = plan.componentX[1]
-  const thirdX = plan.componentX[2]
-  const blackX = plan.componentX[3]
-  if (!firstX || !secondX || !thirdX || !blackX) {
-    throw invalidInput('JPEG CMYK render plan is missing')
-  }
+  // The YCCK conversion leaves the three inks where the RGB pixel goes.
+  const inks = new Uint8ClampedArray(data.buffer, data.byteOffset, data.length)
+  const samples = new Uint8Array(region.width * 4)
   for (let row = 0; row < height; row += 1) {
-    const sourceY = first + row - rowStart
-    const firstY =
-      plan.haloRows +
-      Math.floor((sourceY * firstComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const secondY =
-      plan.haloRows +
-      Math.floor((sourceY * secondComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const thirdY =
-      plan.haloRows +
-      Math.floor((sourceY * thirdComponent.verticalSampling) / jpeg.maximumVerticalSampling)
-    const blackY =
-      plan.haloRows +
-      Math.floor((sourceY * blackComponent.verticalSampling) / jpeg.maximumVerticalSampling)
+    for (let index = 0; index < 4; index += 1) {
+      writeComponentRow(jpeg, planes, plan, index, region, rowStart, first + row, samples, index, 4)
+    }
     for (let x = 0; x < region.width; x += 1) {
-      const firstSample = byte(firstPlane, firstY * firstWidth + (firstX[x] ?? 0))
-      const secondSample = byte(secondPlane, secondY * secondWidth + (secondX[x] ?? 0))
-      const thirdSample = byte(thirdPlane, thirdY * thirdWidth + (thirdX[x] ?? 0))
-      const black = byte(blackPlane, blackY * blackWidth + (blackX[x] ?? 0))
+      const firstSample = samples[x * 4] ?? 0
+      const secondSample = samples[x * 4 + 1] ?? 0
+      const thirdSample = samples[x * 4 + 2] ?? 0
+      const black = samples[x * 4 + 3] ?? 0
       const target = (row * region.width + x) * 3
       if (ycck) {
-        const cb = secondSample - 128
-        const cr = thirdSample - 128
-        const cyan = clamp(firstSample + 1.402 * cr) | 0
-        const magenta = clamp(firstSample - 0.3441363 * cb - 0.71413636 * cr) | 0
-        const yellow = clamp(firstSample + 1.772 * cb) | 0
+        writeYcbcrPixel(inks, target, firstSample, secondSample, thirdSample)
+        const cyan = byte(inks, target)
+        const magenta = byte(inks, target + 1)
+        const yellow = byte(inks, target + 2)
         if (iccTransform) {
           writeCmykIcc(iccTransform, cyan, magenta, yellow, 255 - black, data, target)
         } else {
@@ -2430,21 +2417,11 @@ const renderRows = (
       plan.haloRows,
     )
   } else if (nativeChannels !== undefined) {
-    renderNativeComponentRows(
-      jpeg,
-      planes,
-      region,
-      rowStart,
-      first,
-      height,
-      data,
-      plan,
-      nativeChannels,
-    )
+    renderComponentRows(jpeg, planes, region, rowStart, first, height, data, plan, nativeChannels)
   } else if (jpeg.colorTransform === 'gray') {
     renderGrayRows(jpeg, planes, region, rowStart, first, height, data, plan)
   } else if (jpeg.colorTransform === 'rgb') {
-    renderRgbRows(jpeg, planes, region, rowStart, first, height, data, plan)
+    renderComponentRows(jpeg, planes, region, rowStart, first, height, data, plan, 3)
   } else if (jpeg.colorTransform === 'ycbcr') {
     renderYcbcrRows(jpeg, planes, region, rowStart, first, height, data, plan)
   } else if (jpeg.colorTransform === 'components') {
