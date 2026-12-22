@@ -93,12 +93,17 @@ function grayDisplay(
   const transfer = colorSemantics?.transfer
   const avif = grayAvifProfile(metadata)
   const code = avif?.transferCharacteristics
+  // An 8-bit PNG can carry gAMA even when its decoder treats the curve as sRGB.
+  const headerGamma =
+    transfer?.kind === 'srgb' && metadata.gamma && isSrgbGamma(metadata.gamma)
+      ? 1 / metadata.gamma
+      : undefined
   const gamma =
     transfer?.kind === 'linear' || code === 8
       ? 1
       : transfer?.kind === 'gamma'
         ? transfer.exponent
-        : undefined
+        : headerGamma
   const last = pixelFormat === 'gray8' ? 255 : 65535
   const unit = 2 ** ((metadata.bitDepth ?? 8) - 8)
   const range = avif && !avif.fullRange ? ([16 * unit, 235 * unit] as const) : undefined
