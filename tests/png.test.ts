@@ -19,7 +19,12 @@ import { MemorySource } from '../src/source.ts'
 import { explainVariants, variants } from '../src/variants.ts'
 import { paletteRows } from './helpers/indexed-png.ts'
 import { HostileSource } from './hostile-source.ts'
-import { adobeRgbProfile, displayP3RgbProfile, grayGammaProfile } from './icc-fixtures.ts'
+import {
+  adobeRgbProfile,
+  constantGrayCmykProfile,
+  displayP3RgbProfile,
+  grayGammaProfile,
+} from './icc-fixtures.ts'
 import { createTestImageLibrary, Image } from './image-library.ts'
 
 const temporaryDirectories: string[] = []
@@ -356,92 +361,42 @@ describe('PNG pixel pipeline', () => {
     }
   })
 
-  it('converts gray-with-alpha and gray-tRNS samples as RGB under an RGB iCCP profile', async () => {
-    // libpng warns about an RGB profile on gray samples, but browsers and 0.17.0 accept it when
-    // the samples decode to RGBA. Each must match the same samples stored as RGBA.
-    const iccp = pngChunk(
-      'iCCP',
-      Buffer.concat([
-        Buffer.from('Adobe\0', 'latin1'),
-        Buffer.from([0]),
-        deflateSync(adobeRgbProfile()),
-      ]),
-    )
-    const gray = [0, 64, 128, 255]
-    const alpha = [255, 200, 100, 0]
-    const pam = async (png: Uint8Array): Promise<Buffer> =>
-      Buffer.from(await (await Image.open(png)).pam().toUint8Array())
-    const rgba8 = specializedPng(
-      4,
-      1,
-      8,
-      6,
-      Uint8Array.of(0, ...gray.flatMap((value, index) => [value, value, value, alpha[index] ?? 0])),
-      undefined,
-      [iccp],
-    )
-    const grayAlpha8 = specializedPng(
-      4,
-      1,
-      8,
-      4,
-      Uint8Array.of(0, ...gray.flatMap((value, index) => [value, alpha[index] ?? 0])),
-      undefined,
-      [iccp],
-    )
-    expect(await pam(grayAlpha8)).toEqual(await pam(rgba8))
-
-    const keyed = [255, 0, 255, 255]
-    const rgbaKeyed = specializedPng(
-      4,
-      1,
-      8,
-      6,
-      Uint8Array.of(0, ...gray.flatMap((value, index) => [value, value, value, keyed[index] ?? 0])),
-      undefined,
-      [iccp],
-    )
-    const grayTrns = specializedPng(4, 1, 8, 0, Uint8Array.of(0, ...gray), undefined, [
-      iccp,
-      pngChunk('tRNS', Uint8Array.of(0, 64)),
+  it('ignores an iCCP profile that does not fit the color type', async () => {
+    const iccp = (profile: Uint8Array) =>
+      pngChunk('iCCP', Buffer.concat([Buffer.from('p\0\0', 'latin1'), deflateSync(profile)]))
+    const read = async (
+      depth: number,
+      colorType: number,
+      pixels: readonly number[],
+      profile: Uint8Array,
+      extra: readonly Buffer[] = [],
+      palette?: Uint8Array,
+    ) => {
+      const input = specializedPng(1, 1, depth, colorType, Uint8Array.of(0, ...pixels), palette, [
+        iccp(profile),
+        ...extra,
+      ])
+      const image = await Image.open(input)
+      const kept = await image.keepIcc().png().toBuffer()
+      expect(kept.includes('iCCP')).toBe(false)
+      return [...(await image.toRaw()).data]
+    }
+    // Firefox and WebKit show these values too. libpng also drops such profiles.
+    const rgb = adobeRgbProfile()
+    expect(await read(8, 0, [64], rgb)).toEqual([64])
+    expect(await read(16, 0, [64, 3], rgb)).toEqual([64 * 256 + 3])
+    expect(await read(8, 4, [64, 200], rgb)).toEqual([64, 64, 64, 200])
+    expect(await read(16, 4, [64, 3, 200, 0], rgb)).toEqual([16_387, 16_387, 16_387, 51_200])
+    expect(await read(8, 0, [64], rgb, [pngChunk('tRNS', Uint8Array.of(0, 9))])).toEqual([
+      64, 64, 64, 255,
     ])
-    expect(await pam(grayTrns)).toEqual(await pam(rgbaKeyed))
-
-    const wide = gray.map((value) => value * 257 + 3)
-    const rgba16 = specializedPng(
-      4,
-      1,
-      16,
-      6,
-      Uint8Array.of(
-        0,
-        ...wide.flatMap((value, index) => [
-          value >> 8,
-          value & 255,
-          value >> 8,
-          value & 255,
-          value >> 8,
-          value & 255,
-          alpha[index] ?? 0,
-          0,
-        ]),
-      ),
-      undefined,
-      [iccp],
-    )
-    const grayAlpha16 = specializedPng(
-      4,
-      1,
-      16,
-      4,
-      Uint8Array.of(
-        0,
-        ...wide.flatMap((value, index) => [value >> 8, value & 255, alpha[index] ?? 0, 0]),
-      ),
-      undefined,
-      [iccp],
-    )
-    expect(await pam(grayAlpha16)).toEqual(await pam(rgba16))
+    const gray = grayGammaProfile('XYZ ', 1)
+    expect(await read(8, 2, [200, 50, 50], gray)).toEqual([200, 50, 50])
+    expect(await read(8, 3, [0], gray, [], Uint8Array.of(200, 50, 50))).toEqual([200, 50, 50])
+    expect(await read(8, 2, [200, 50, 50], constantGrayCmykProfile())).toEqual([200, 50, 50])
+    // The next color chunk applies instead.
+    const gamma = [pngChunk('gAMA', pngGamma(100_000))]
+    expect(await read(8, 0, [64], rgb, gamma)).toEqual([137])
   })
 
   it('reads a Lab connection-space GRAY curve as L* rather than linear Y', async () => {
@@ -477,15 +432,6 @@ describe('PNG pixel pipeline', () => {
       )
       expect(Math.abs(sample / 257 - expected)).toBeLessThan(0.6)
     }
-  })
-
-  it('rejects an RGB ICC profile on opaque grayscale samples', async () => {
-    const input = specializedPng(1, 1, 8, 0, Uint8Array.of(0, 64), undefined, [
-      pngChunk('iCCP', displayP3IccChunk()),
-    ])
-    await expect((await Image.open(input)).png().toBuffer()).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-    })
   })
 
   it('converts a Display-P3 iCCP profile to sRGB without changing alpha', async () => {

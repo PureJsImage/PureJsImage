@@ -457,6 +457,9 @@ export const parsePng = async (
   let grayTransform: Uint8Array | undefined
   let iccProfile: Uint8Array | undefined
   if (compressedIcc) iccProfile = await inflateIccProfile(compressedIcc)
+  // libpng, Firefox and WebKit ignore a profile that does not fit the color type.
+  if (iccProfile && ascii(iccProfile, 16, 4) !== (rawColorType & 2 ? 'RGB ' : 'GRAY'))
+    iccProfile = undefined
   // H.273 value 2 means unspecified. A full-range cICP with unspecified primaries and transfer
   // signals nothing, so the other chunks apply; partly specified values keep their explicit checks.
   const signaledCicp = cicp && !(cicp[0] === 2 && cicp[1] === 2 && cicp[3] === 1) ? cicp : undefined
@@ -473,13 +476,10 @@ export const parsePng = async (
   if (signaledCicp) {
     colorTransform = cicpColorTransform(signaledCicp, rawColorType)
   } else if (iccProfile) {
-    if (rawColorType === 0 && !hasAlpha) grayTransform = parseGrayIccTransform(iccProfile)
-    // Gray with alpha or tRNS decodes to RGBA with equal color samples. A GRAY profile applies its
-    // curve to them. An RGB profile, which libpng warns about and browsers accept, converts them
-    // as RGB.
-    else if ((rawColorType === 0 || rawColorType === 4) && isGrayProfile(iccProfile))
-      colorTransform = parseGrayIccAsRgbTransform(iccProfile)
-    else colorTransform = ownRgbIccTransform(parseRgbIccTransform(iccProfile))
+    if (rawColorType & 2) colorTransform = ownRgbIccTransform(parseRgbIccTransform(iccProfile))
+    // Gray with alpha or tRNS decodes to RGBA with equal color samples.
+    else if (hasAlpha) colorTransform = parseGrayIccAsRgbTransform(iccProfile)
+    else grayTransform = parseGrayIccTransform(iccProfile)
   } else if (!foundSrgb && !srgbGamma && gamma !== undefined) {
     if (rawColorType === 0 && !hasAlpha) {
       grayTransform = createPngGrayTransform(gamma)
@@ -509,9 +509,6 @@ export const parsePng = async (
     xmp,
   }
 }
-
-export const isGrayProfile = (profile: Uint8Array): boolean =>
-  String.fromCharCode(...profile.subarray(16, 20)) === 'GRAY'
 
 export const readPngMetadata = async (
   source: ImageSource,

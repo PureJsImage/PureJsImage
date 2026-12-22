@@ -29,7 +29,7 @@ import { readImageData } from './png-chunks.ts'
 import { bytesPerPixel, decodeBlockRows, paeth, scanlineBlockRows } from './png-common.ts'
 import { inflateWebPng } from './png-inflate.ts'
 import { defaultDecoding, type PngDecoding } from './png-input.ts'
-import { isGrayProfile, type PngDescription, parsePng } from './png-metadata.ts'
+import { type PngDescription, parsePng } from './png-metadata.ts'
 import { getPaethOffsets, paethByte } from './png-paeth.ts'
 
 interface Adam7Pass {
@@ -1040,10 +1040,9 @@ const deepPngColorTransform = (
       : {
           kind: 'rgb',
           transform:
-            (description.colorType === 0 || description.colorType === 4) &&
-            isGrayProfile(description.iccProfile)
-              ? parseGrayIccAsRgbTransform(description.iccProfile, 65_536)
-              : parseRgbIccTransform16(description.iccProfile),
+            description.colorType & 2
+              ? parseRgbIccTransform16(description.iccProfile)
+              : parseGrayIccAsRgbTransform(description.iccProfile, 65_536),
         }
   if (srgb && signal.kind === 'cicp' && signal.value[0] === 12)
     return { kind: 'rgb', transform: createNclxSrgbTransform(12, 13, 65_536) }
