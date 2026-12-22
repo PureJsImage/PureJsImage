@@ -20,6 +20,8 @@ export type {
   ViewOptions,
   ViewTile,
 } from '../view/view.ts'
+export type { EntrySink } from '../writers/entries.ts'
+export type { ZarrStore } from '../writers/view-store.ts'
 export type { Chain, LookResult, ModelInput, Opening, PixelsResult } from './chain.ts'
 export { OpenChoiceError } from './choice.ts'
 export {
@@ -40,3 +42,4 @@ export type { PlannedRun, ProgramPlan } from './plan.ts'
 export type { LookOptions, LookPanel } from './results/look-options.ts'
 export type { ModelOptions } from './results/model-options.ts'
 export type { Table, TableColumn, TableRow } from './table.ts'
+export { zarrStore } from './zarr-store.ts'
