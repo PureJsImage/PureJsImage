@@ -16,6 +16,8 @@ import red from '../packages/node-red/package.json' with { type: 'json' }
 import uppy from '../packages/uppy/package.json' with { type: 'json' }
 import vite from '../packages/vite/package.json' with { type: 'json' }
 import webpack from '../packages/webpack/package.json' with { type: 'json' }
+import { checkWebpackExports } from './check-package-exports.ts'
+import { stagedPackage } from './stage-package.ts'
 
 const workspaces = [astro, vite, webpack, express, jimp, red, uppy]
 type Workspace = (typeof workspaces)[number]
@@ -30,7 +32,7 @@ function tarball(pkg: { name: string; version: string }) {
 }
 
 async function pack(pkg: Workspace | typeof root) {
-  const selection = pkg === root ? ['--workspaces=false'] : ['--workspace', pkg.name]
+  const selection = pkg === root ? [stagedPackage] : ['--workspace', pkg.name]
   const output = execFileSync(
     'npm',
     ['pack', ...selection, '--json', '--ignore-scripts', '--pack-destination', destination],
@@ -238,6 +240,7 @@ async function consumer(
       join(directory, 'consumer.ts'),
     )
     if (pkg === uppy) await browserExample(directory)
+    if (pkg === webpack && core === 'local') await checkWebpackExports(directory)
     await writeFile(
       join(directory, 'tsconfig.json'),
       JSON.stringify({

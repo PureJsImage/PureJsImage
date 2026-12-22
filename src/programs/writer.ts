@@ -1,4 +1,5 @@
 import type { ImageShape, Tile } from '../engine/types.ts'
+import type { Change } from './types.ts'
 
 /** What a writer that keeps values needs to know before the first tile. */
 export interface WrittenImage extends ImageShape {
@@ -7,13 +8,36 @@ export interface WrittenImage extends ImageShape {
   /** EPSG code or WKT text of `place.space`. */
   readonly coordinateSystem?: { readonly epsg?: number; readonly wkt?: string }
   readonly description?: string
+  /** Axes of a stack besides y and x, slowest first. Without them there is one plane. */
+  readonly axes?: readonly WrittenAxis[]
 }
 
-/** Takes tiles in rows, from top to bottom, each at most `tile` in size. */
+export interface WrittenAxis {
+  /** `t`, `c` and `z` mean time, channel and depth. NPY and TIFF take any name. */
+  readonly name: string
+  readonly length: number
+  /** Distance from one plane to the next, when it is always the same. */
+  readonly step?: number
+  /** Position of the first plane. */
+  readonly start?: number
+  readonly unit?: string
+  /** Names of the channels. */
+  readonly labels?: readonly string[]
+}
+
+/**
+ * Takes the tiles of a fixed grid in rows, from top to bottom. Tiles at the right and bottom edge are
+ * smaller. The planes of a stack follow each other. Wait for each call before the next one.
+ */
 export interface SampleWriter {
   readonly tile: readonly [width: number, height: number]
   /** Memory that the writer holds at its peak. */
   readonly workingBytes: number
+  /** How many times all tiles must arrive. A large COG stores its overviews before the image. */
+  readonly passes: 1 | 2
+  /** What this file does not carry. */
+  readonly changes: readonly Change[]
   add(tile: Tile): Promise<void>
+  /** Write the rest. The caller closes the sink, or aborts it after an error. */
   finish(): Promise<void>
 }
