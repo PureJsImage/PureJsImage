@@ -60,6 +60,15 @@ export interface Layout {
   readonly picture?: string
 }
 
+export interface OtherAxis {
+  /** The name that `at` uses. */
+  readonly key: string
+  /** Cut to the positions that were opened. */
+  readonly axis: ScientificAxisDescriptor
+  /** Positions in the file, when the first one was taken because nobody chose. */
+  readonly unchosen?: number
+}
+
 export interface MapPlace {
   readonly epsg?: number
   readonly wkt?: string
@@ -118,8 +127,13 @@ export interface Step {
   readonly counted?: readonly Counted[]
   /** Conditions of every result. Each gives `Unmet` when it does not hold. */
   readonly checks?: readonly EngineValue<Unmet | undefined>[]
-  /** Every plane of one axis, opened with `at: { z: 'all' }`. Only a block with `planes` takes it. */
-  readonly planes?: { readonly axis: string; readonly steps: readonly Step[] }
+  /**
+   * Every plane of some axes, opened with `at: { z: 'all' }`. The last axis changes first. A block
+   * works on each plane, and one with `planes` on all of them.
+   */
+  readonly planes?: { readonly axes: readonly string[]; readonly steps: readonly Step[] }
+  /** The axes besides the two of the image. */
+  readonly others?: readonly OtherAxis[]
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
   /** What a careful person would check. The report shows one of each kind. */
@@ -325,18 +339,29 @@ function subset(from: ScientificAxisCoordinates, start: number, length: number) 
   if (from.type === 'labels') return { ...from, values: from.values.slice(start, end) }
   if (from.type === 'lookup') return { ...from, values: from.values.slice(start, end) }
   const { origin, step } = from.type === 'linear' ? from : { origin: 0, step: 1 }
-  // An index axis that starts later has linear coordinates. They are positions without a unit.
+  // An index axis that starts later has linear coordinates.
   return start || from.type === 'linear'
     ? { type: 'linear' as const, origin: origin + start * step, step }
     : from
 }
 
-function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) {
-  const { entries, ...rest } = axis
+/**
+ * Give an axis other positions. The pixels of an index axis are counted, so their positions have no
+ * unit, also when the file names one.
+ */
+export function movedAxis(
+  { entries: _entries, unit, ...axis }: ScientificAxisDescriptor,
+  length: number,
+  coordinates: ScientificAxisCoordinates,
+): ScientificAxisDescriptor {
+  const counted = axis.coordinates.type === 'index' && coordinates.type === 'linear'
+  return { ...axis, ...(unit && !counted ? { unit } : {}), length, coordinates }
+}
+
+export function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) {
+  const { entries } = axis
   return {
-    ...rest,
-    length,
-    coordinates: subset(axis.coordinates, start, length),
+    ...movedAxis(axis, length, subset(axis.coordinates, start, length)),
     ...(entries ? { entries: entries.slice(start, start + length) } : {}),
   }
 }

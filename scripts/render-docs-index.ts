@@ -110,6 +110,7 @@ Chained after \`openImage(file)\` from \`purejsimage\`. See [blocks.md](blocks.m
 
 ${blocks.join('\n')}
 - table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
+- folderSink(path), zarrStore(view): OME-Zarr in a folder, or calculated chunk by chunk. purejsimage/blocks.
 
 ## Inspect
 

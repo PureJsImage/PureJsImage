@@ -82,7 +82,10 @@ export class Engine {
   /** What was really computed. It should equal the work of the plan. */
   readonly work: Work
   readonly #keys: Keys
-  readonly #ready = new Map<string, Pick<Task, 'bytes' | 'grown'> & { readonly made: unknown }>()
+  readonly #ready = new Map<
+    string,
+    Pick<Task, 'value' | 'bytes' | 'grown'> & { readonly made: unknown }
+  >()
   /** How many unfinished values, requests and views need a value. The last one lets it go. */
   readonly #claims = new Map<string, number>()
   readonly #jobs = new Map<string | number, Job>()
@@ -217,11 +220,12 @@ export class Engine {
       })
     }
     const finish = async (task: Task) => {
-      const { key } = task.value
+      const { value } = task
+      const { key } = value
       const made = await task.scan?.finish()
       delete task.scan
       if (!this.#ready.has(key)) {
-        this.#ready.set(key, { made, bytes: task.bytes, grown: task.grown })
+        this.#ready.set(key, { value, made, bytes: task.bytes, grown: task.grown })
         task.bytes = task.grown = 0
       }
       this.#end(task)
@@ -268,7 +272,9 @@ export class Engine {
     const claims = (this.#claims.get(key) ?? 0) + by
     if (claims) return this.#claims.set(key, claims)
     this.#claims.delete(key)
-    this.#free(this.#ready.get(key))
+    const ready = this.#ready.get(key)
+    this.#free(ready)
+    if (ready) ready.value.drop?.(ready.made)
     return this.#ready.delete(key)
   }
   #free({ bytes, grown } = { bytes: 0, grown: 0 }) {

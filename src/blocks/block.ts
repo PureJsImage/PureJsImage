@@ -95,7 +95,10 @@ export interface BlockDefinition {
   readonly gives: ImageKind | 'same' | 'smaller' | 'numbers'
   /** True when the block adds a table. */
   readonly table?: boolean
-  /** True for the block that takes every plane of an axis, opened with `at: { z: 'all' }`. */
+  /**
+   * True for the block that combines every plane of an axis, opened with `at: { z: 'all' }`. Any
+   * other block works on one plane after the other.
+   */
   readonly planes?: boolean
   /** Names of the same thing in other tools. */
   readonly otherNames: readonly string[]

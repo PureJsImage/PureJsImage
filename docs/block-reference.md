@@ -140,10 +140,71 @@ Some maps store their southern row first. `file()` and `look()` draw them with n
 `region`, object positions and `pixels()` still count rows in the order of the file, so row 0 is at
 the bottom of the picture. The caption in `look()` says so.
 
+## Stacks
+
+`at: { z: 'all' }` opens every plane along an axis, and several axes can be `'all'`. Each step then
+runs on every plane, and `project` joins them. `file()` writes the planes as `ome-tiff` or
+`ome-zarr`. Every other result needs one plane.
+
+```js
+import { folderSink, openImage } from 'purejsimage/blocks'
+
+const { width, height, report } = await openImage('raman.wdf', { at: { shift: 'all' } })
+  .calculate({ formula: 'image / 2' })
+  .file({ format: 'ome-zarr', sink: folderSink('half.ome.zarr') })
+console.log(width, height, report.includes('4 planes')) // 3 2 true
+```
+
+The files hold real values with their unit. With `stored: true` they hold the numbers of the source
+and its scale and offset, where GDAL and xarray look for them.
+
+An automatic number such as `threshold({ above: 'otsu' })` would differ from plane to plane, so it
+is refused. Set the number, or choose one plane.
+
+## Read a program as OME-Zarr
+
+`zarrStore(view)` gives the files of an OME-Zarr 0.5 image without writing any. Each chunk is
+calculated when somebody asks for it, and holds the exact samples of one tile. Programs that read
+Zarr can then open any file that `openImage` reads, with your steps applied.
+
+```js
+import { openImage, zarrStore } from 'purejsimage/blocks'
+
+const view = await openImage('galaxy.jpg').blur({ sigma: 2 }).view()
+const store = zarrStore(view)
+const { shape } = JSON.parse(new TextDecoder().decode(await store.get('0/zarr.json')))
+console.log(shape.join()) // 472,696
+await view.close()
+```
+
+A small server makes the store readable for other programs while the view is open:
+
+```javascript
+import { createServer } from 'node:http'
+
+createServer(async ({ url }, response) => {
+  try {
+    const bytes = await store.get(url.replace('/galaxy.zarr/', ''))
+    response.writeHead(bytes ? 200 : 404, { 'content-length': bytes?.length ?? 0 }).end(bytes)
+  } catch {
+    response.writeHead(500).end()
+  }
+}).listen(8080, '127.0.0.1')
+```
+
+GDAL opens it as `ZARR:"/vsicurl/http://127.0.0.1:8080/galaxy.zarr/0"` when
+`GDAL_DISABLE_READDIR_ON_OPEN` is `EMPTY_DIR`. A reader takes a missing chunk as empty, so answer
+404 only when `get()` gives nothing, and 500 when it fails.
+
+- Level 0 is the full size. `view.levels[0].exact` is `false` when an automatic number came from a
+  smaller level, as for images above about 33 megapixels.
+- The steps run on each smaller level by itself, so those are previews.
+- One view shows one plane. Close the view when you are done.
+
 ## Many files, or one axis
 
 `runMany(files, program, options)` runs a chain or a saved program on each file and joins the rows.
-Files are read one after another, so memory does not grow with their number. Only the rows stay.
+It reads one file at a time and keeps the tables and reports in memory.
 
 ```js
 import { openImage, runMany } from 'purejsimage'
@@ -156,11 +217,14 @@ console.log(spectrum.report)
 
 - `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. For a name of your own,
   use `{ name: 'left', input: file }`.
-- A folder is read with its subfolders. Its files are sorted by name.
+- A folder is read with its subfolders. Its files are sorted by name. `skipped` lists notes and
+  other files left out of the scan, with a reason. A file you name directly is never skipped.
 - `each` runs once for every position on an axis, such as `z`, `time` or `frame`. The table has
   a column with that name.
-- `failed` lists each file or position without a result, with `file`, `code` and `message`. A file
-  with a different unit in a column is listed there as well.
+- `failed` lists each file or position without a result, with `file`, `code` and `message`.
+- Each column keeps the unit shared by the most results. Results without a unit count as one group.
+  In a tie, the first of the tied units in file order wins. Results with a different unit go
+  into `failed` with code `OTHER_UNIT`. Run those files separately to get their rows.
 - `results` has the `program`, `report` and `rowCount` of each file. An automatic threshold is found
   in each file again, and that `program` holds the number.
 - `toCSV()`, `toJSON()`, `rows()` and `column(name)` read the table.

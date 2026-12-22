@@ -382,7 +382,7 @@ describe('project', () => {
     const [first] = steps
     if (!first) throw Error('There is no plane')
     const context = { step: 1, block: 'project', images: new Map() }
-    const input = { ...first, planes: { axis: 'z', steps } }
+    const input = { ...first, planes: { axes: ['z'], steps } }
     const { image, components, notes } = await project(input, { method }, context)
     const engine = new Engine(2 ** 20, { size: 256 })
     const answer = () => engine.run([{ values: image.values }])[0]
