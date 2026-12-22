@@ -92,6 +92,14 @@ export interface Step {
   readonly planes?: { readonly axis: string; readonly steps: readonly Step[] }
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
+  /** What a careful person would check. The report shows one of each kind. */
+  readonly advice?: readonly Advice[]
+}
+
+/** A `CHECK` line of the report. */
+export interface Advice {
+  readonly kind: 'empty' | 'small' | 'large' | 'marked' | 'clipped' | 'gray' | 'missing'
+  readonly text: string
 }
 
 /** A size, and what `resize()` needs to make it. */

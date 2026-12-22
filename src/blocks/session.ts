@@ -5,13 +5,19 @@ import type { Plan, Work } from '../engine/plan.ts'
 import type { EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
+import type { Change } from '../programs/types.ts'
 import type { ProgramStep } from './check.ts'
 import { checkFlat, connector, savedProgram } from './connect.ts'
-import type { Input, PixelsResult } from './engine.ts'
+import { factsOf } from './facts.ts'
+import { reportOf } from './report.ts'
 import type { FileRequest, WrittenFile } from './results/file.ts'
+import type { Followed, LookPicture, LookRequest } from './results/look.ts'
 import type { LookOptions, Picture } from './results/picture.ts'
+import type { PixelsResult } from './results/pixels.ts'
+import { Finding } from './shared/findings.ts'
+import { count } from './shared/words.ts'
 import type { Decoded, SourceOptions } from './source.ts'
-import { type FileInput, type Inputs, withSources } from './sources.ts'
+import { type FileInput, type Input, type Inputs, withSources } from './sources.ts'
 import { type Context, isExact, type Step } from './step.ts'
 import type { Table } from './table.ts'
 
@@ -21,6 +27,7 @@ export type Want =
   | ({ readonly kind: 'file' } & FileRequest)
   /** Painted, but not encoded yet. */
   | ({ readonly kind: 'picture' } & LookOptions)
+  | ({ readonly kind: 'look' } & LookRequest)
 
 /** One result of one program. */
 export interface Wanted {
@@ -32,13 +39,17 @@ export interface Wanted {
 }
 
 export interface Answer {
-  readonly value: Table | PixelsResult | WrittenFile | Picture
+  readonly value: Table | PixelsResult | WrittenFile | Picture | LookPicture
   /** The steps with every automatic choice replaced by the number that was used. */
   readonly steps: readonly OperationJsonObject[]
   /** False when a smaller level was read, or when `resize` made the image smaller. */
   readonly exact: boolean
   /** What was decided for the caller, as plain sentences. */
   readonly notes: readonly string[]
+  /** The whole story as plain text, for a person or an agent. */
+  readonly report: string
+  /** What a file no longer carries. */
+  readonly changes: readonly Change[]
 }
 
 /** Requests that were answered from the same passes. */
@@ -67,6 +78,8 @@ export interface SessionOptions {
   readonly signal?: AbortSignal
   /** Side of the tiles that are kept. Results do not depend on it. For tests. */
   readonly size?: number
+  /** An earlier read of the same opening took long, so the report says how to save the next one. */
+  readonly again?: boolean
   /** Only plan the job. The headers are read and no pixels. There are no answers. */
   readonly dry?: boolean
   /** Called for each request as soon as it is finished. Then its memory belongs to the caller. */
@@ -77,6 +90,7 @@ async function resultOf(
   { steps, want }: Wanted,
   step: Step,
   platform: Awaited<ReturnType<Input['platform']>>,
+  followed: Pick<Followed, 'trail' | 'overview'>,
 ): Promise<EngineValue<Answer['value']>> {
   const context: Context = {
     step: steps.length,
@@ -88,11 +102,23 @@ async function resultOf(
     const { kind: _kind, ...options } = want
     return (await import('./results/file.ts')).fileOf(context, step, options, platform)
   }
+  if (want.kind === 'look')
+    return (await import('./results/look.ts')).lookOf(
+      context,
+      { ...followed, steps },
+      want,
+      platform,
+    )
   if (want.kind === 'picture')
     return (await import('./results/picture.ts')).pictureOf(context, step, want)
   if (step.table) return step.table
   throw invalidInput('table() needs a step that measures. Add objects or statistics.')
 }
+
+const readAgain = 'Read again. Ask for results together to read once.'
+
+const writtenLine = ({ mimeType, width, height, size }: WrittenFile) =>
+  `Wrote ${mimeType}, ${width} x ${height}, ${count(size)} bytes.`
 
 function isAnswer(value: unknown): value is Answer['value'] {
   return typeof value === 'object' && value !== null && ('rowCount' in value || 'width' in value)
@@ -126,7 +152,7 @@ export interface RunInput extends Pick<Input, 'resolve' | 'platform'>, Pick<File
 export async function runTogether(
   { select, resolve, session, platform: load }: RunInput,
   requests: readonly Wanted[],
-  { signal, size: fixed, dry, answered }: SessionOptions = {},
+  { signal, size: fixed, again, dry, answered }: SessionOptions = {},
 ): Promise<{ readonly answers: PromiseSettledResult<Answer>[]; readonly cost: Cost }> {
   const lifetime = combineAbortSignals(select.signal, signal)
   const options = { ...select, ...(lifetime ? { signal: lifetime } : {}) }
@@ -134,21 +160,28 @@ export async function runTogether(
   const main = { file: { resolve, ...(session ? { session } : {}) }, select: options }
   return withSources(main, requests, load, async (sources, platform) => {
     try {
+      // Without a request, this only checks that the input opens and that its region is inside.
+      if (!requests.length) await connector(sources, main, 1)({ steps: [] })
       const limit = sources.workingBytes
       const build = (band: number) => {
         const connect = connector(sources, main, band)
         return Promise.allSettled(
           requests.map(async (request) => {
-            const step = await connect(request)
+            const trail: Step[] = []
+            const step = await connect(request, (made) => trail.push(made))
             checkFlat(step)
-            const result = await resultOf(request, step, platform)
+            const result = await resultOf(request, step, platform, {
+              trail,
+              overview: (side) => sources.overview(main, side, band),
+            })
             const values = [
               result,
               ...step.automatic.map(({ value }) => value),
               ...(step.checks ?? []),
             ]
             const signal = combineAbortSignals(lifetime, request.signal)
-            return { step, values, ...(signal ? { signal } : {}) }
+            const facts = factsOf(trail, request.steps, values)
+            return { step, trail, values, facts, ...(signal ? { signal } : {}) }
           }),
         )
       }
@@ -162,29 +195,45 @@ export async function runTogether(
       })
       type Way = (typeof ways)[number]
 
-      const attempt = async (group: readonly number[], way: Way, after?: Work) => {
+      /** `told` is false when there is no room for the facts of the report. */
+      const attempt = async (group: readonly number[], way: Way, told: boolean, after?: Work) => {
         const built = await way.built()
         const programs = group.flatMap((i) => {
           const item = built[i]
-          return item?.status === 'fulfilled' ? [item.value] : []
+          if (item?.status !== 'fulfilled') return []
+          const { values, facts, ...program } = item.value
+          const used = told ? facts : []
+          return [
+            { ...program, facts: used, values: [...values, ...used.map(({ value }) => value)] },
+          ]
         })
         const engine = new Engine(limit, { size: way.size, ...(after ? { after } : {}) })
         return { group, way, programs, engine, plan: engine.plan(programs) }
       }
       /** Take the way with the least work. Every way gives the same results. */
-      const choose = async (group: readonly number[], after?: Work, without?: ReadonlySet<Way>) => {
+      const cheapest = async (
+        group: readonly number[],
+        told: boolean,
+        after?: Work,
+        without?: ReadonlySet<Way>,
+      ) => {
         let best: Awaited<ReturnType<typeof attempt>> | undefined
         let last = best
         for (const way of ways) {
           if (without?.has(way)) continue
           if (best && way.band !== best.way.band) break
-          last = await attempt(group, way, after)
+          last = await attempt(group, way, told, after)
           const { refusal, repeated } = last.plan
           // Smaller tiles cost more calls, so they must save a tenth of the pixels.
           if (!refusal && (!best || pixelsOf(last.plan) < 0.9 * pixelsOf(best.plan))) best = last
           if (!refusal && !repeated) break
         }
         return best ?? last
+      }
+      /** The facts of the report must never be the reason why a result does not fit. */
+      const choose = async (group: readonly number[], after?: Work, without?: ReadonlySet<Way>) => {
+        const told = without ? undefined : await cheapest(group, true, after)
+        return told && !told.plan.refusal ? told : cheapest(group, false, after, without)
       }
 
       const answers: PromiseSettledResult<Answer>[] = []
@@ -202,11 +251,32 @@ export async function runTogether(
         const results = await Promise.allSettled(
           running.map(async (found, i): Promise<Answer> => {
             const [value, ...numbers] = await found
-            const step = programs[i]?.step
-            if (!step || !isAnswer(value)) throw invalidInput('The program gave no result')
+            const program = programs[i]
+            if (!program || !isAnswer(value)) throw invalidInput('The program gave no result')
+            const { step, trail, facts } = program
             const { steps } = requests[group[i] ?? 0] ?? { steps: [] }
-            const { notes } = step
-            return { value, steps: savedProgram(steps, step, numbers), exact: isExact(step), notes }
+            const used = savedProgram(steps, step, numbers)
+            const findings = new Map<number, Finding[]>()
+            for (const [at, fact] of facts.entries()) {
+              const finding = numbers[numbers.length - facts.length + at]
+              if (!(finding instanceof Finding)) continue
+              findings.set(fact.step, [...(findings.get(fact.step) ?? []), finding])
+            }
+            const changes = 'changes' in value && 'output' in value ? value.changes : []
+            const { region: _region, ...whole } = options
+            const report = reportOf({
+              input: sources.start({ ...main, select: whole }, way.band),
+              trail,
+              steps,
+              used,
+              findings,
+              more: [
+                ...('output' in value ? [writtenLine(value)] : []),
+                ...changes.map(({ message }) => message),
+                ...(again ? [readAgain] : []),
+              ],
+            })
+            return { value, steps: used, exact: isExact(step), notes: step.notes, report, changes }
           }),
         )
         await engine.idle()

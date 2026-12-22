@@ -35,7 +35,7 @@ export interface Other {
   readonly image: string | OtherProgram
 }
 
-const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
+export const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isIndex = (value: OperationJsonValue | undefined): value is number =>

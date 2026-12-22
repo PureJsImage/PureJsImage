@@ -2,7 +2,7 @@ import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
 import type { ProgramStep } from './check.ts'
 import type { Inside } from './definitions.ts'
-import { type Other, savedStep } from './other.ts'
+import { isObject, type Other, savedStep } from './other.ts'
 import { openContext } from './source.ts'
 import { type Inputs, type Opening, openingOf, type Request, type Sources } from './sources.ts'
 import { type Context, failureAt, type Step } from './step.ts'
@@ -19,7 +19,7 @@ function withOther(
   { id, path }: Other,
   other: Step,
 ): Step {
-  const { automatic, checks = [], notes } = other
+  const { automatic, checks = [], notes, advice = [] } = other
   const steps = [at - 1, block, ...path, 'steps']
   return {
     ...step,
@@ -28,6 +28,7 @@ function withOther(
       ...automatic.map((item) => ({ ...item, within: [...steps, ...(item.within ?? [])] })),
     ],
     ...(checks.length ? { checks: [...(step.checks ?? []), ...checks] } : {}),
+    ...(advice.length ? { advice: [...(step.advice ?? []), ...advice] } : {}),
     notes: [...step.notes, ...notes.map((note) => `In "${id}" of step ${at} (${block}): ${note}`)],
   }
 }
@@ -45,6 +46,7 @@ export function connector(sources: Sources, main: Opening, band: number) {
     find: () => Opening,
     path: string,
     inside?: Inside,
+    seen?: (step: Step) => void,
   ): Promise<Step> {
     const made = all.get(inputs) ?? new Map<string, Promise<Step>>()
     all.set(inputs, made)
@@ -53,6 +55,7 @@ export function connector(sources: Sources, main: Opening, band: number) {
     try {
       opening = find()
       current = sources.start(opening, band)
+      seen?.(current)
     } catch (error) {
       throw failureAt(openContext(inside), error)
     }
@@ -113,12 +116,15 @@ export function connector(sources: Sources, main: Opening, band: number) {
       const next = made.get(key) ?? connect(item, current, context)
       made.set(key, next)
       current = await next
+      seen?.(current)
       for (const [earlier, step] of current.earlier ?? []) images.set(earlier, step)
       if (name) images.set(name, current)
     }
     return current
   }
-  return (request: Request) => follow(request, () => main, '')
+  /** `seen` gets the opened image and then what each step gives. */
+  return (request: Request, seen?: (step: Step) => void) =>
+    follow(request, () => main, '', undefined, seen)
 }
 
 const planesError = (axis: string, id?: string) =>
@@ -130,9 +136,6 @@ const planesError = (axis: string, id?: string) =>
 export function checkFlat({ planes }: Step) {
   if (planes) throw planesError(planes.axis)
 }
-
-const isObject = (value: OperationJsonValue | undefined): value is OperationJsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Change one value inside a program, which stays as it is. */
 function changed(

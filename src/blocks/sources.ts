@@ -2,9 +2,11 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { InspectionError, type Session, withInput } from '../inspect/inspect.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
+import type { SelectionOptions } from '../inspect/selection.ts'
+import type { InspectionOptions } from '../inspect/types.ts'
+import type { ImageInput } from '../source.ts'
 import type { ProgramStep } from './check.ts'
 import type { Inside } from './definitions.ts'
-import type { Input } from './engine.ts'
 import type { OtherOpen } from './other.ts'
 import { connect as cutRegion } from './region/kernel.ts'
 import {
@@ -16,6 +18,12 @@ import {
   type SourceOptions,
 } from './source.ts'
 import { failureAt, type Step } from './step.ts'
+
+/** What is needed to open an input again. A chain keeps this and never keeps a file open. */
+export interface Input {
+  resolve(options: SelectionOptions): Promise<{ input: ImageInput; options: InspectionOptions }>
+  platform(): Promise<PreviewPlatform>
+}
 
 /** A file that a caller supplies. One `resolve` stands for one file, however often it is named. */
 export interface FileInput {
@@ -137,6 +145,11 @@ function neededBy(main: Opening, requests: readonly Request[]) {
 export interface Sources {
   /** The first step of a program. `band` is the part of a turned photo that is in memory at once. */
   start(opening: Opening, band: number): Step
+  /**
+   * All of an image without its region, from the smallest level with enough pixels for a picture of
+   * this size. Nothing when that is still a very large image.
+   */
+  overview(opening: Opening, side: number, band: number): Promise<Step | undefined>
   /** True when a smaller band needs less memory. */
   readonly turned: boolean
   /** Working memory for all images together, without the part that readers keep. */
@@ -148,6 +161,9 @@ export interface Sources {
   /** Bytes read after the headers. */
   bytesRead(): number
 }
+
+/** Pixels of a level that are read only to show where a region lies. */
+const mostOverview = 64_000_000
 
 /** Open the files one inside the other. One that fails is kept as its error. */
 async function withSessions<T>(
@@ -254,12 +270,39 @@ export async function withSources<T>(
         if ('error' in source) throw source.error
         return source
       }
+      const overviews = new Map<string, Promise<Step | undefined>>()
+      async function overview({ file, select }: Opening, side: number, band: number) {
+        const { region: _region, ...whole } = select
+        const source = get({ file, select: whole })
+        const { image, planes } = source.step(band)
+        const level = source.levelFor?.(side)
+        let step: Step | undefined = source.step(band)
+        const session = sessions.get(sessionKey({ file, select }))
+        if (planes || !session || 'error' in session) return
+        if (level !== undefined && level !== (select.level ?? 0)) {
+          const smaller = await openSource(
+            session,
+            { ...whole, level },
+            { platform: loaded, file: idOf(file), keyOf: nameOf(file), count: needed.size },
+          )
+          byPixels.set(`${image.key} level ${level}`, smaller)
+          step = smaller.step(band)
+        }
+        const { width, height } = step.image
+        return width * height > mostOverview ? undefined : step
+      }
       const readerBytes = sources.reduce((sum, source) => sum + source.readerBytes, 0)
       return await work(
         {
           turned: sources.some(({ turned }) => turned),
           workingBytes: (first?.inspection.limits.maxWorkingBytes ?? 0) - readerBytes,
           readerBytes,
+          overview(opening, side, band) {
+            const key = `${keyOf(opening)} ${side} ${band}`
+            const made = overviews.get(key) ?? overview(opening, side, band)
+            overviews.set(key, made)
+            return made
+          },
           bytesRead: () => sessionsOpen.reduce((sum, { meter }) => sum + meter.snapshot().bytes, 0),
           decoded: () =>
             counts.has(undefined)
