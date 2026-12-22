@@ -12,7 +12,7 @@ import {
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { storesSouthFirst } from '../scientific/north-up.ts'
 import { sampleNoData } from '../scientific/scalar-no-data.ts'
-import { Budget, pieceReader } from './pieces.ts'
+import type { Budget, pieceReader } from './pieces.ts'
 import { pixelPlace } from './shared/align.ts'
 import type { Markers } from './shared/window.ts'
 import {
@@ -190,7 +190,7 @@ export async function nativeSource(
   // A reader that does not say how the file is stored may decode a large part for every tile.
   const { maxWorkingBytes } = session.inspection.limits
   const pieceBytes = Math.min(64 * mib, Math.floor(maxWorkingBytes / 4 / count))
-  const budget = new Budget(pieceBytes)
+  let budget: Budget | undefined
   const alone = queue()
 
   /** One plane. A tile of it is read when the engine asks for it. */
@@ -198,11 +198,13 @@ export async function nativeSource(
     const stored = await storage?.plane({ displayAxes, fixedIndices, resolutionLevel })
     const plane = { ...request, fixedIndices, x: 0, y: 0, width, height }
     let pieces: ReturnType<typeof pieceReader> | undefined
-    function reader() {
+    async function reader() {
       if (stored) return dataset
       if (!pieces) {
+        const { Budget, pieceReader } = await import('./pieces.ts')
         // Give back the pieces of the plane before this one.
-        budget.release()
+        budget?.release()
+        budget ??= new Budget(pieceBytes)
         pieces = pieceReader(dataset, plane, session.meter, budget, pieceBytes)
       }
       return { descriptor, readPlane: pieces }
@@ -211,7 +213,7 @@ export async function nativeSource(
       const { x, y, width, height } = area
       const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
       const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
-      await copyNativePlane(reader(), part, bytes, width)
+      await copyNativePlane(await reader(), part, bytes, width)
       return nativeTile(area, components.length, type, bytes)
     }
     const source = sourceStep(
