@@ -1,0 +1,55 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_a164e7ed0a1e15 14,17,25
+README.md
+  s_2e5ebeda0985de::t_01f6be44f5331d 60,64-67,73,77-94
+browser-tests/cdn.pw.ts
+  s_2e5ebeda0985de::t_814d9d91cd6c8b 56-57,84-94,106-114,119,137-138
+docs-astro/src/pages/performance.astro
+  s_2e5ebeda0985de::t_a3ee09ff02682f 420
+docs/convert.md
+  s_2e5ebeda0985de::t_1308b7c1308d37 1,3-5,8-9,11-14,16-17,20-21,23-25,27,29,31-46,48-49,51-54,56-58,60,62,64-65,67-74,76-80,82,84,86-96,98,100-102,104,106-107,110,112-114,116-119,122,124-125,128,130-132,134-135,137,139-144,146-148,150,152,159,162-163,168-195,197,199
+docs/image-pipeline.md
+  s_2e5ebeda0985de::t_62632ac4b7adce 3-4,34-101
+docs/index.md
+  s_2e5ebeda0985de::t_85fa8217dc52f4 32-38,62-68,70,74
+docs/performance-and-size.md
+  s_2e5ebeda0985de::t_8538617c0f0cc5 85
+npm/AGENTS.md
+  s_2e5ebeda0985de::t_5f7d7a98fc71c4 10-11,16,21-22,29,31-32
+scripts/build-cdn.ts
+  s_2e5ebeda0985de::t_8ea27eabb55a56 2,6,18-22,43-47
+scripts/bundle-size.ts
+  s_2e5ebeda0985de::t_616bc8d8cf489b 516-518
+scripts/jpegxl-showcase-assets.ts
+  s_2e5ebeda0985de::t_3023e0cb7551cb 229-231
+scripts/render-docs-index.ts
+  s_2e5ebeda0985de::t_cd572c8c59df3b 5,46-51,80,121-125
+scripts/render-package-metrics.ts
+  s_2e5ebeda0985de::t_d07197eb945790 54
+src/browser-functions.ts
+  s_2e5ebeda0985de::t_c3f28d6a414c0d 4-8,12-26
+src/browser.ts
+  s_2e5ebeda0985de::t_2bb259ad6a626b 64-73,135
+src/index.ts
+  s_2e5ebeda0985de::t_c5420948f2ec48 38-47,71
+src/node-functions.ts
+  s_2e5ebeda0985de::t_28e1b013bfc0fb 4-8,12-26
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_ca8dbde983f4fc 300,1389-1391,1398-1404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b4a82143edfdc58f6cf3e78d5f565a780588370",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
