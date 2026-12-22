@@ -1,0 +1,21 @@
+scripts/bundle-size-budgets.ts
+  s_5190524dd3301b::t_f52c6f4e6143ae 16-17
+tests/project-contract.test.ts
+  s_5190524dd3301b::t_e5939239bb5bf1 322
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4e9dd281a4d9bb0e1f81cc72c57816c8b3202ae8",
+  "prompts": {},
+  "sessions": {
+    "s_5190524dd3301b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a5eb90d4ccd34c3b8",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
