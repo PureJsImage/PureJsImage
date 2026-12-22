@@ -135,6 +135,11 @@ export interface ScientificOpenContext extends AbortOptions {
 
 export interface ScientificReaderDescriptor {
   readonly id: string
+  /**
+   * Part of the identity of a dataset in evidence, caches and saved measurements. Raise it when a
+   * file that the last release opened now gives other samples, components, coordinates, no-data
+   * values or another place under the same dataset ID.
+   */
   readonly version: string
   readonly format: string
   /** Lowercase extensions without a leading dot. Hints never override bytes. */

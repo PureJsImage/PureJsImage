@@ -86,7 +86,7 @@ export const cfGridMappings: readonly CfGridMappingDefinition[] = cfMappings
 
 export const geoNetCdfReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/netcdf',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Classic NetCDF with CF rectilinear grids',
   extensions: Object.freeze(['nc', 'cdf', 'netcdf']),
   mediaTypes: Object.freeze(['application/x-netcdf']),

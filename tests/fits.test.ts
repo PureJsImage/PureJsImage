@@ -513,7 +513,7 @@ describe('FITS scientific image arrays', () => {
     expect(document.datasets.map(({ id }) => id)).toEqual(['hdu-0'])
     expect(document.datasets[0]?.identity).toMatchObject({
       kind: 'scientific-dataset',
-      reader: { id: 'purejsimage/fits', version: '1.0.0' },
+      reader: { id: 'purejsimage/fits', version: '1.1.0' },
       datasetId: 'hdu-0',
       resources: [{ id: 'ranked', identity: { size: bytes.byteLength } }],
     })

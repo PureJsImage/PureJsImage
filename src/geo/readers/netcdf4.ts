@@ -32,7 +32,7 @@ import { createGeoDatasetFromScientific, satelliteWindow } from './shared.ts'
 
 const descriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/netcdf4',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'NetCDF-4 rectilinear CF grids',
   extensions: Object.freeze(['nc', 'nc4', 'netcdf']),
   mediaTypes: Object.freeze(['application/x-netcdf']),

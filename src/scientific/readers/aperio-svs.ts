@@ -20,7 +20,7 @@ export type { AperioSvsLimits } from '../../pathology/aperio-svs.ts'
 
 export const aperioSvsReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/aperio-svs',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Aperio SVS',
   extensions: Object.freeze(['svs']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),

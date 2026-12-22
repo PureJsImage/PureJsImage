@@ -167,7 +167,7 @@ export interface TiffReaderOptions {
 
 export const tiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/tiff',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'TIFF',
   extensions: Object.freeze(['tif', 'tiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),

@@ -19,7 +19,7 @@ import { createGeoDatasetFromScientific } from './shared.ts'
 
 export const geoEnviReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/envi',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Georeferenced ENVI',
   extensions: enviReader.descriptor.extensions,
   mediaTypes: enviReader.descriptor.mediaTypes,

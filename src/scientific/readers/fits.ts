@@ -50,7 +50,7 @@ const fitsCardBytes = 80
 
 export const fitsReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/fits',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'FITS',
   extensions: Object.freeze(['fits', 'fit', 'fts', 'fz', 'gz']),
   mediaTypes: Object.freeze(['application/fits', 'image/fits']),

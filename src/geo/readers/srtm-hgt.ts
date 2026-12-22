@@ -167,7 +167,7 @@ class HgtScientificDataset implements ScientificDataset {
 
 export const srtmHgtReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/srtm-hgt',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'SRTM HGT',
   extensions: Object.freeze(['hgt']),
   mediaTypes: Object.freeze(['application/x-srtm-hgt']),

@@ -258,10 +258,11 @@ export const createHdf5ContainerReader = (
   format: string,
   extensions: string[],
   mediaTypes: string[],
+  version = '1.0.0',
 ): ScientificReader => {
   const descriptor = Object.freeze({
     id: `purejsimage/${kind}`,
-    version: '1.0.0',
+    version,
     format,
     extensions: Object.freeze(extensions),
     mediaTypes: Object.freeze(mediaTypes),
