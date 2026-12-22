@@ -1,0 +1,91 @@
+.agents/skills/rollout-codec-capability/SKILL.md
+  s_2e5ebeda0985de::t_4fd8b9a50f04c1 55
+.github/workflows/ci.yml
+  s_2e5ebeda0985de::t_0718618de758e5 93-94
+CHANGELOG.md
+  s_2e5ebeda0985de::t_1f896d67aa06db 10-12,14,19-25,39-45,419-421,423,425,427,429
+CONTRIBUTING.md
+  s_2e5ebeda0985de::t_4b189cb12276bf 182-184,285,287
+README.md
+  s_2e5ebeda0985de::t_770772cae21eef 29,59-70,73-74,89-90,92-93,95,98,100-101,104-106,108,110,113-114,116-119,122-125,127-128,130-132,135-136,138,140-142,144-145,148-152,154,156-162,164-165,167-170,172,174-181,183-184,186,188-191,193,195-199,201,203,205,207-213,215,217,219-223,225,230-231,238,248-249,256-262,265
+ROADMAP.md
+  s_2e5ebeda0985de::t_8ad0a19e5ae57b 58-60,538,559,577,595,612,651,700,728,742
+docs-astro/public/llms-full.txt
+  s_2e5ebeda0985de::t_01edb7db2646af 1-999
+docs-astro/public/llms.txt
+  s_2e5ebeda0985de::t_1bd977525dadba 3-7,14,16-45,49,51-56,58,60,62-64,66
+docs-astro/src/data/docs/catalog.ts
+  s_2e5ebeda0985de::t_7f1a54529508f4 107,139
+docs/README.md
+  s_2e5ebeda0985de::t_e7d4a5793f2c8a 12-13,17,25-90,122-153
+docs/formats.md
+  s_2e5ebeda0985de::t_425a7873798f07 1-90
+docs/geo-evidence.md
+  s_2e5ebeda0985de::t_557e0ccf50a902 6
+docs/image-inspector.md
+  s_2e5ebeda0985de::t_20ce1587ab2da1 41-43,256,275
+docs/image-pipeline.md
+  s_2e5ebeda0985de::t_5b54f2d3a70d16 1-1335
+docs/inspect-preview-scan.md
+  s_2e5ebeda0985de::t_6127eb7db7c7c6 210-211
+docs/jimp-parity.md
+  s_2e5ebeda0985de::t_d56473741228f5 72,113,246,359,362,365,371-372,398,433,438,450,467
+docs/performance-and-size.md
+  s_2e5ebeda0985de::t_29605407907e07 1-118
+docs/research-references.md
+  s_2e5ebeda0985de::t_ea0603eefcfb02 1-59
+docs/scientific-datasets.md
+  s_2e5ebeda0985de::t_b44164423f1f4a 1-261
+package.json
+  s_2e5ebeda0985de::t_09c24b8b365d5f 5
+scripts/build-docs-site.ts
+  s_2e5ebeda0985de::t_1a36910c5b8c61 130-131,193,204
+scripts/check-docs-examples.ts
+  s_2e5ebeda0985de::t_864bfca593f4f5 147,163-164,182,184-185
+scripts/check-package-guides.ts
+  s_2e5ebeda0985de::t_775343daefa2c9 1-82
+scripts/check-package-types.ts
+  s_2e5ebeda0985de::t_9db480f8d31216 11,1372
+scripts/ci-scope.ts
+  s_2e5ebeda0985de::t_a74d8c332bcb05 137,189-192,244-266,370-371,411-413
+scripts/package-guides.ts
+  s_2e5ebeda0985de::t_c0d636e67a2b21 1-66
+scripts/render-capabilities.ts
+  s_2e5ebeda0985de::t_f95fb98238a8cd 76-78,96,170-186,208,210,228,437-446,450,455
+scripts/render-documentation.ts
+  s_2e5ebeda0985de::t_7075808a53c236 635,1306,1308,1348,1364,1371,1376,1381-1383,1385,1459,1475
+scripts/render-geo-capabilities.ts
+  s_2e5ebeda0985de::t_f6cca330f95491 98-99,108-112,127,131-132,237-241
+scripts/render-library-comparison.ts
+  s_2e5ebeda0985de::t_887938167704aa 61,66-67,408,415,605,609-610
+scripts/render-package-metrics.ts
+  s_2e5ebeda0985de::t_b2327722336b2a 34,36,65,75,102-111
+tests/capability-manifest.test.ts
+  s_2e5ebeda0985de::t_ae3d9f65e41f4c 395-397,404
+tests/ci-scope.test.ts
+  s_2e5ebeda0985de::t_ce1bb924bbd60c 456,480-486
+tests/package-guides.test.ts
+  s_2e5ebeda0985de::t_1091e85caef990 1-91
+tests/package-metrics.test.ts
+  s_2e5ebeda0985de::t_906a07faa753a1 35-37,40,50,77,82,84,97-98,101-103,310,318-325,327-328,331
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_56cb349b360073 161,170-178,183-184,292-293,299,301,303,660,665-670,718-724,767,779,798-801,824,924,932,936-937
+tests/software-metadata.test.ts
+  s_2e5ebeda0985de::t_13fbf9df7e1480 76,90-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "df67a61bc11d12842bf44e3140dc13926ff41acb",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
