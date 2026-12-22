@@ -79,9 +79,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved 2,000 more bytes for shared AVIF and JPEG XL XMP preservation.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
   // Include gain map edits, parallel Modular and VarDCT groups and the fast color model.
-  // 2026-12-22, waits for owner approval: raised by 3,000 bytes for the same resize and sinks and the
-  // short root functions.
-  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 721_000 },
+  // 2026-12-22, waits for owner approval: raised by 4,000 bytes for resize, sinks, short root functions
+  // and JPEG XL metadata. The single file includes the metadata code loaded on demand.
+  'codec-jpegxl': { baselineMinifiedBytes: 233_093, maxMinifiedBytes: 722_000 },
   // The specialized entry includes the same effort-9 searches and the same encoder input handling.
   // 2026-11-23: raised by 1,000 bytes for the GRAY ICC profile on grayscale JPEG input in
   // lossless keepIcc() output and the effort-7 search conditions, owner approved.
@@ -128,18 +128,18 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Satellite product metadata and selective JPEG 2000 tile reads.
   // Additional TM and ETM+ metadata and spectral role validation.
   // Selected GeoZarr group pyramids and CF latitude/longitude coordinate validation.
-  // 2026-12-22, waits for owner approval: raised by 24,000 bytes for ENVI map coordinates, PNG chunks,
+  // 2026-12-22, waits for owner approval: raised by 26,000 bytes for ENVI map coordinates, PNG chunks,
   // uncompressed TIFF rows, map coordinates of derived grids, CF scale and offset, swapped plane
-  // axes, missing values, valid ranges and decoders that continue at the next row.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_012_000 },
+  // axes, missing values, JPEG 2000 metadata and decoders that continue at the next row.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_014_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   // 2026-12-22, waits for owner approval: the reader checks the coordinate system in
   // the ENVI header and uses it to interpret map positions.
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 78_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.
-  // 2026-12-22, waits for owner approval: raised by 2,000 bytes for repeated keywords,
-  // sky coordinates, joined row reads and validation of missing values and valid ranges.
-  'scientific-reader-fits': { baselineMinifiedBytes: 44_278, maxMinifiedBytes: 82_000 },
+  // 2026-12-22, waits for owner approval: raised by 3,000 bytes for repeated keywords,
+  // sky coordinates, joined row reads and checks for missing values and associated alpha.
+  'scientific-reader-fits': { baselineMinifiedBytes: 44_278, maxMinifiedBytes: 83_000 },
   'scientific-reader-asdf': { maxMinifiedBytes: 60_000 },
   'scientific-reader-xisf': { maxMinifiedBytes: 80_000 },
   'scientific-reader-astro-zarr': { maxMinifiedBytes: 120_000 },
@@ -198,9 +198,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-arina': { maxMinifiedBytes: 200000 },
   'scientific-reader-grib1': { maxMinifiedBytes: 52000 },
   'scientific-reader-datx': { maxMinifiedBytes: 200000 },
-  // 2026-12-22, waits for owner approval: raised by 5,000 bytes for uncompressed TIFF rows, large
-  // single strips, swapped plane axes and checks on sample values.
-  'scientific-reader-lext': { maxMinifiedBytes: 298_000 },
+  'scientific-reader-lext': { maxMinifiedBytes: 293_000 },
   'scientific-reader-opdx': { maxMinifiedBytes: 55000 },
   'scientific-reader-jobin-yvon': { maxMinifiedBytes: 60000 },
   'scientific-reader-trivista': { maxMinifiedBytes: 60000 },
