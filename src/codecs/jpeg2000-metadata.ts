@@ -1169,7 +1169,7 @@ export const inspectJpeg2000 = async (
   return inspectCodestreamHeader(source, container, limits, maxHeaderBytes)
 }
 
-const metadataFor = (inspection: Jpeg2000Inspection): ImageMetadata => {
+export const jpeg2000MetadataFor = (inspection: Jpeg2000Inspection): ImageMetadata => {
   const layout = displayLayout(inspection.container)
   return {
     width: inspection.container.width,
@@ -1209,4 +1209,4 @@ export const preservedJpeg2000Metadata = async (
 export const readJpeg2000Metadata = async (
   source: ImageSource,
   limits: ImageLimits,
-): Promise<ImageMetadata> => metadataFor(await inspectJpeg2000(source, limits))
+): Promise<ImageMetadata> => jpeg2000MetadataFor(await inspectJpeg2000(source, limits))

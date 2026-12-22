@@ -240,6 +240,7 @@
       "decoder": true,
       "encoder": false,
       "evidence": [
+        "tests/scientific-image-codec-reader.test.ts",
         "tests/support/programs/file-facts.ts",
         "tests/jpeg2000.test.ts",
         "tests/codec-equivalence.test.ts",
@@ -970,7 +971,7 @@
     },
     {
       "id": "purejsimage/jp2",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "JPEG 2000 / JP2",
       "packageExport": "purejsimage/scientific/readers/jp2",
       "extensions": ["jp2"],
@@ -979,6 +980,7 @@
       "datasetKinds": ["image"],
       "directRangeReads": false,
       "evidence": [
+        "tests/described-values.test.ts",
         "tests/support/programs/file-facts.ts",
         "tests/scientific-image-codec-reader.test.ts",
         "browser-tests/compatibility.pw.ts"
@@ -1015,7 +1017,7 @@
     },
     {
       "id": "purejsimage/ome-tiff",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "OME-TIFF",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "extensions": ["tif", "tiff"],
@@ -1024,6 +1026,7 @@
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
       "evidence": [
+        "tests/described-values.test.ts",
         "tests/scientific-format-readers.test.ts",
         "tests/scientific-tiff-reader.test.ts"
       ],
@@ -1034,7 +1037,7 @@
     },
     {
       "id": "purejsimage/ome-zarr",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "OME-Zarr",
       "packageExport": "purejsimage/scientific/readers/ome-zarr",
       "extensions": ["zarr", "ozx"],
@@ -1043,6 +1046,7 @@
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
       "evidence": [
+        "tests/described-values.test.ts",
         "tests/scientific-ome-zarr.test.ts",
         "tests/scientific-blosc.test.ts",
         "tests/lz4-block.test.ts",

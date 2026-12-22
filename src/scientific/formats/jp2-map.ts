@@ -1,5 +1,7 @@
 import { createIsobmffReader, type IsobmffBox } from '../../codecs/isobmff.ts'
+import { describeContainer } from '../../codecs/jpeg2000-metadata.ts'
 import { ImageError } from '../../errors.ts'
+import { resolveLimits } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
   parseXmlDocument,
@@ -9,6 +11,7 @@ import {
   xmlLocalName,
 } from '../../xml.ts'
 import type { ScientificSpatialReference } from '../dataset.ts'
+import type { ScientificOpenContext } from '../reader.ts'
 
 const geoId = [
   0xb1, 0x4b, 0xf8, 0xbd, 0x08, 0x3d, 0x4b, 0x43, 0xa5, 0xae, 0x8c, 0xd7, 0xd5, 0xa6, 0xce, 0x03,
@@ -132,4 +135,27 @@ export async function jp2Map(
   return mapped
     ? { crs: { kind: 'unknown', name: 'JP2 map' }, pixelInterpretation: 'unspecified' }
     : undefined
+}
+
+/** Only plain eight-bit pictures can use the photo path without losing measurements. */
+export async function jp2Picture(context: ScientificOpenContext) {
+  const { source, name } = context.primary
+  const container = await describeContainer(source, resolveLimits())
+  if (
+    container.captureResolution ||
+    container.signed.some(Boolean) ||
+    container.bitDepths.some((bits) => bits > 8) ||
+    (!container.palette && container.colorSpace === 'sycc')
+  )
+    return false
+  if (name && /\.jp2$/iu.test(name)) {
+    for (const suffix of ['.j2w', '.jp2w', '.wld']) {
+      const member = await context.companions?.resolve(
+        { kind: 'relative-name', name: name.slice(0, -4) + suffix },
+        context.signal ? { signal: context.signal } : {},
+      )
+      if (member) return false
+    }
+  }
+  return !(await jp2Map(source, container.width, container.height))
 }
