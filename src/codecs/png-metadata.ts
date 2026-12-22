@@ -25,7 +25,9 @@ import {
 } from './icc.ts'
 import type { PngColorType } from './png.ts'
 import { PngAnimationIndex } from './png-animation-index.ts'
+import { PngChunkBudget } from './png-chunks.ts'
 import { isPng } from './png-common.ts'
+
 export const sourceReadSize = 65_536
 
 // Adobe XMP uses uncompressed iTXt with empty language and translated keyword.
@@ -306,7 +308,7 @@ export const parsePng = async (
   let transparency: Uint8Array | undefined
   const idat: ChunkRange[] = []
   let offset = 33
-  let chunks = 0
+  const budget = new PngChunkBudget(height)
   let foundEnd = false
   let foundPalette = false
   let foundTransparency = false
@@ -327,7 +329,7 @@ export const parsePng = async (
   let cicp: PngCicp | undefined
   let imageDataState: 'before' | 'inside' | 'after' = 'before'
 
-  while (offset + 12 <= source.size && chunks < 10_000) {
+  while (offset + 12 <= source.size) {
     const chunkHeader = await readExactly(source, offset, 8)
     const length = uint32BigEndian(chunkHeader, 0)
     const type = ascii(chunkHeader, 4, 4)
@@ -336,6 +338,10 @@ export const parsePng = async (
     if (!validChunkType(typeBytes)) throw invalidInput(`PNG chunk type ${type} is invalid`)
     const end = checkedChunkEnd(offset, length, source.size, type)
     const dataOffset = offset + 8
+    if (type === 'IDAT') budget.addData(length)
+    else if (type === 'fdAT') budget.addData(length - 4)
+    // The frame count bounds fcTL chunks.
+    else if (type !== 'fcTL') budget.addOther()
     // The iCCP overhead is at most 79 name bytes, a separator and a method byte.
     if (type === 'iCCP') checkProfileSize(length - 81)
     // Reject invalid lengths before reading or copying transparency data.
@@ -478,10 +484,8 @@ export const parsePng = async (
     }
 
     offset = end
-    chunks += 1
   }
 
-  if (chunks >= 10_000) throw invalidInput('PNG contains too many chunks')
   if (requireImageData) {
     animation?.finish(frames)
     if (idat.length === 0) throw invalidInput('PNG is missing image data')
