@@ -51,7 +51,7 @@ const renderBundle = (metrics: PackageMetricsDocument): string => {
   return [
     '### Bundle size and npm package size',
     '',
-    `Generated for ${metrics.package.name} ${metrics.package.version}. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below. The sizes of the root entry leave out the code that \`inspect()\` and \`convert()\` load on their first call.`,
+    `Generated for ${metrics.package.name} ${metrics.package.version}. Use these imports to select an entry point; the table above also includes the geographic API and readers. Per-codec, per-reader, competitor, installed-package and WASM measurements are linked below. Core counts \`openImage()\` and \`run()\`, but not the code that they, \`inspect()\` and \`convert()\` load on use. The other entries leave out \`openImage()\` and \`run()\`, because a bundler drops them when an app does not call them.`,
     '',
     '| Bundle | Import | Minified JS | gzip | Brotli |',
     '| --- | --- | ---: | ---: | ---: |',
