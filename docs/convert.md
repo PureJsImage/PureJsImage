@@ -58,10 +58,12 @@ const plane = { at: { shift: 0 }, format: 'png', palette: 'viridis' }
 console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 ```
 
-- `range`: the values that become black and white. The default is the 1st and 99th percentile.
+- `range`: the values of black and white. The default is the 1st and 99th percentile.
 - `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
 - `tiff` and `cog` keep the samples, the place on a map and the missing value. `cog` adds tiles and
   smaller copies for the web. `npy` keeps only the samples.
+- Numbers with a scale and an offset become the values that they mean. `stored: true` keeps them,
+  and `tiff` and `cog` then carry the rule.
 - Missing samples are black or `background`, and left out of averages.
 - Maps get north at the top, except in `npy`. `region` counts from the first row of the file.
 
@@ -124,9 +126,8 @@ has only one format.
 
 HEIC gives no `PICTURES_DROPPED`.
 
-`recipe` holds every setting that was used. Run it on the same file, version and runtime to get the
-same picture again. JPEG, WebP, AVIF and GIF files are then the same byte for byte. A PNG holds the
-same pixels, but its size can differ by a few bytes.
+`recipe` holds every setting that was used. The same file, version and runtime give the same
+pixels again, and the same bytes except in PNG.
 
 ## Several files from one photo
 
@@ -149,7 +150,7 @@ console.log(plan.width, plan.height) // 400 271
 ## When a file holds several images
 
 A slide gives its scan. Otherwise `convert` asks. The error has a `code` that starts with
-`CHOOSE_`, the `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.
+`CHOOSE_`, `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.
 For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
 
 ```js
@@ -166,7 +167,7 @@ The command prints the same facts. Its exit code is 2, or 1 for a failure. The c
 
 | Option | Use |
 | --- | --- |
-| `limits` | Refuse files that need too much memory: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The error code is `LIMIT_EXCEEDED`. |
+| `limits` | Refuse large files: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The error code is `LIMIT_EXCEEDED`. |
 | `signal` | An `AbortSignal` that stops the work. |
 | `sink` | Write there and return no `bytes`, for example `new FileSink('out.webp')` from `purejsimage`. With `accept` or a size limit, the finished file is in memory first. |
 | `codecs` | Extra codecs, such as HEIC. |

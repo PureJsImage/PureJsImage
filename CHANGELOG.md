@@ -25,6 +25,9 @@ All notable changes to PureJsImage are documented in this file.
   asked for together read the file once. Each has a `report` that says what every step found and
   names likely mistakes. A chain saves as JSON for `run`. Colors are measured in gray unless a
   step names a component. See the [blocks guide](docs/blocks.md).
+- `openImage`, `run` and `convert` use the values that a file describes by its scale and offset, with
+  their unit in tables, reports and files. `stored: true` keeps the stored numbers, and TIFF and COG
+  then carry scale, offset and unit as GDAL reads them. `readPoint` gives the value as `described`.
 - Measure a folder, a list of files or every position of an axis with `runMany` from `purejsimage`.
   All rows go into one table with the file in the first column. A file that fails is listed with
   its code and message, and the run goes on.

@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
+import type { GeoRasterDatasetSummary } from '../geo/readers/index.ts'
 import { rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import {
@@ -15,13 +16,14 @@ import {
 import { selectedDataset } from '../inspect/selection.ts'
 import type { Change } from '../programs/types.ts'
 import type { NormalizedScientificDatasetDescriptor as Descriptor } from '../scientific/dataset.ts'
-import { mainDatasetIndex } from '../scientific/reader.ts'
+import { mainDatasetIndex, type ScientificDatasetSummary } from '../scientific/reader.ts'
 import { ChoiceError } from './choice-error.ts'
 import { type ConvertRecipe, isPictureFormat } from './recipe.ts'
 import { change, count, listed } from './report.ts'
 
 interface Listed {
   readonly index: number
+  readonly name?: string
   readonly descriptor: Descriptor
   readonly axes: readonly Axis[]
   /** Best first. Only the X/Y plane when there is one. */
@@ -29,6 +31,8 @@ interface Listed {
 }
 
 const maximumListed = 64
+/** Images and lines that the message names. `choices` has every image. */
+const maximumNamed = 6
 /** Colors, or one value for each pixel. Both can have an opacity. */
 const isPicture = ({ components }: Descriptor) =>
   /^(?:red,green,blue|[^,]+)(?:,alpha)?$/u.test(components.map(({ kind }) => kind).join())
@@ -40,17 +44,78 @@ const indices = (length: number) =>
     ? `0 to ${length - 1}`
     : listed(Array.from({ length }, (_, i) => String(i))).replace(' and ', ' or ')
 
+/** What the reader lists, before the dataset is opened. */
+type Entry = Pick<GeoRasterDatasetSummary | ScientificDatasetSummary, 'descriptor' | 'name'>
+
+/** Two axes with more than one position. The coordinates of a map are lines beside its image. */
+function holdsImage({ descriptor }: Entry) {
+  const shape =
+    'shape' in descriptor ? descriptor.shape : descriptor.axes.map((axis) => axis.length)
+  return shape.filter((length) => length > 1).length > 1
+}
+
+const nameOf = ({ name }: Entry) => name?.replace(/^\//u, '')
+
+/** The unit of the values, when each pixel has one value. The unit 1 says nothing. */
+function unitOf({ components: [first, ...more] }: Descriptor) {
+  const unit = first?.unit ?? first?.conversion?.unit
+  return more.length || unit === '1' ? undefined : unit
+}
+
+/** A measurement, and not a count, a flag or a position. */
+const isMeasured = ({ descriptor }: Listed) =>
+  !/^(?:|dn|counts?|percent|%|pixels?|degrees?_?(?:north|east|n|e))$/iu.test(
+    unitOf(descriptor) ?? '',
+  )
+
+/** `0 (CMI, 2,500 x 1,500, K) or 1 (DQF, 2,500 x 1,500)`. */
+function answers(images: readonly Listed[], total: number) {
+  const named = images.map(({ index, name, planes: [best], descriptor }) => {
+    const about = [name, best?.size.map(count).join(' x '), unitOf(descriptor)]
+    const text = about.filter((part) => part).join(', ')
+    return `${index}${text ? ` (${text})` : ''}`
+  })
+  const more = total - maximumNamed
+  const last = more > 0 ? `one of ${count(more)} more in "choices"` : named.pop()
+  return [named.slice(0, maximumNamed).join(', '), last].filter((part) => part).join(' or ')
+}
+
+/** Which images there are, and what else the file holds. */
+function datasetQuestion(images: readonly Listed[], total: number, others: readonly Entry[]) {
+  const names = others.flatMap((entry) => nameOf(entry) ?? [])
+  const more = names.length - maximumNamed
+  const first = names.slice(0, maximumNamed)
+  const failed = Math.min(total, maximumListed) - images.length
+  const lines = more > 0 ? [...first, `${count(more)} more`] : first
+  return [
+    `This file has ${count(total)} images. Set "dataset" to ${answers(images, total)}.`,
+    ...(failed > 0 ? [`${count(failed)} of them cannot be read.`] : []),
+    ...(others.length
+      ? [
+          `${others.length === 1 ? 'Another dataset holds' : `${count(others.length)} other datasets hold`} one line or one value${lines.length ? `: ${listed(lines)}` : ''}.`,
+        ]
+      : []),
+  ].join(' ')
+}
+
 // A reader can leave out an image that it cannot decode, so this does not say that there is none.
 const nothingListed = () =>
   unsupportedFormat(
     'This file opens, but its reader lists no image. The pixels may be stored in a form that is not supported.',
   )
 
-async function load(session: Session, index: number, recipe: ConvertRecipe, options: AbortOptions) {
+async function load(
+  session: Session,
+  index: number,
+  recipe: ConvertRecipe,
+  options: AbortOptions,
+  name?: string,
+) {
   const { descriptor } = await selectedDataset(session, { ...options, dataset: index })
   const axes = axesOf(descriptor)
   return {
     index,
+    ...(name ? { name } : {}),
     descriptor,
     axes,
     planes: planesOf(descriptor, axes, index, !!recipe.axes, recipe.at),
@@ -238,14 +303,17 @@ export async function chooseImage(
     )
   // A slide has a scan next to pictures of its label and of the whole glass.
   let dataset = recipe.dataset ?? mainDatasetIndex(document.datasets)
-  let pictures = total
+  const held = document.datasets.flatMap((entry, index) => (holdsImage(entry) ? [index] : []))
+  const all = held.length ? held : document.datasets.map((_, index) => index)
+  const pictures = all.length
   let images: Listed[] = []
   if (dataset !== undefined) images.push(await load(session, dataset, recipe, options))
   else
-    for (let index = 0; index < Math.min(total, maximumListed); index++) {
+    for (const index of all.slice(0, maximumListed)) {
       throwIfAborted(options.signal)
+      const entry = document.datasets[index]
       try {
-        images.push(await load(session, index, recipe, options))
+        images.push(await load(session, index, recipe, options, entry && nameOf(entry)))
       } catch {
         // One damaged image does not hide the others.
         throwIfAborted(options.signal)
@@ -258,7 +326,7 @@ export async function chooseImage(
     return entry !== undefined && 'role' in entry && (entry.role ?? 'main') !== 'main'
   }
   const alone = images.every(({ index }) => beside(index))
-  if (dataset === undefined && images.length === total) {
+  if (dataset === undefined && images.length === pictures) {
     // Lines of values, such as the coordinates of a map, often lie next to the only image.
     const flat = images.filter(
       ({ index, planes: [best] }) => !beside(index) && best && Math.min(...best.size) > 1,
@@ -266,7 +334,6 @@ export async function chooseImage(
     if (flat.length === 1) {
       dataset = flat[0]?.index
       images = flat
-      pictures = 1
     }
   }
   for (const item of images) {
@@ -279,6 +346,17 @@ export async function chooseImage(
     if (best && (!plane || best.score > plane.score)) {
       image = item
       plane = best
+    }
+  }
+  // Next to an image of the same size that is only a flag or a count, a measurement is meant.
+  if (dataset === undefined && image && plane && !isMeasured(image)) {
+    const { size } = plane
+    const measured = images.find(
+      (item) => isMeasured(item) && item.planes[0]?.size.join() === size.join(),
+    )
+    if (measured?.planes[0] && !recipe.axes) {
+      image = measured
+      plane = measured.planes[0]
     }
   }
   if (!image || !plane) {
@@ -299,16 +377,25 @@ export async function chooseImage(
     dataset === undefined
       ? [
           'CHOOSE_DATASET',
-          `This file has ${count(total)} images. Set "dataset" to ${indices(total)}.`,
-          images.map(({ index, planes: [best] }) => ({
-            dataset: index,
-            ...(best ? { size: best.size } : {}),
-            axes: Object.fromEntries(
-              (images.find((item) => item.index === index)?.axes ?? [])
-                .filter(({ key, axis }) => axis.length > 1 && !best?.axes.includes(key))
-                .map(({ key, axis }) => [key, axis.length]),
-            ),
-          })),
+          datasetQuestion(
+            images,
+            pictures,
+            held.length ? document.datasets.filter((entry) => !holdsImage(entry)) : [],
+          ),
+          images.map(({ index, name, descriptor, axes, planes: [best] }) => {
+            const unit = unitOf(descriptor)
+            return {
+              dataset: index,
+              ...(name ? { name } : {}),
+              ...(best ? { size: best.size } : {}),
+              axes: Object.fromEntries(
+                axes
+                  .filter(({ key, axis }) => axis.length > 1 && !best?.axes.includes(key))
+                  .map(({ key, axis }) => [key, axis.length]),
+              ),
+              ...(unit ? { unit } : {}),
+            }
+          }),
         ]
       : question(recipe, image, plane)
   const finished = complete(recipe, image, plane, total > 1)
