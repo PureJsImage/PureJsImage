@@ -134,7 +134,11 @@ describe('writers that keep values', () => {
           const got = await planeOf(dataset, image, ['x', 'y'], fixed, pixel)
           swapSampleBytes64(got, samples.BYTES_PER_ELEMENT)
           const plain = wanted.subarray(plane * size, (plane + 1) * size)
-          const want = split ? plain.filter((_, i) => i % channels === channel) : plain
+          const want = split
+            ? plain.filter(
+                (_, i) => Math.floor(i / samples.BYTES_PER_ELEMENT) % channels === channel,
+              )
+            : plain
           expect(Buffer.compare(got, want)).toBe(0)
         }
       }
