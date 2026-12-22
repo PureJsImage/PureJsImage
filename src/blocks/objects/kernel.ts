@@ -64,7 +64,9 @@ function ellipse(xx: number, yy: number, xy: number) {
   const major = 4 * Math.sqrt(Math.max(0, (xx + yy + radius) / 2))
   const minor = 4 * Math.sqrt(Math.max(0, (xx + yy - radius) / 2))
   const aspect = minor === 0 ? Number.NaN : major / minor
-  return [major, minor, aspect, 0.5 * Math.atan2(2 * xy, xx - yy)] as const
+  // JavaScript engines may differ in the last digit of atan2. Rounded, tables are the same everywhere.
+  const angle = Math.round(0.5e12 * Math.atan2(2 * xy, xx - yy)) / 1e12
+  return [major, minor, aspect, angle] as const
 }
 
 /** The unit and the pixel size, when both axes have the same. */

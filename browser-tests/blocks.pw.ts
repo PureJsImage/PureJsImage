@@ -91,6 +91,38 @@ test('counts only detected radar returns and applies the gain in a browser', asy
   expect(result).toEqual({ count: 18, min: -31, max: -13, unit: 'dBZ' })
 })
 
+test('gives the same table as Node.js, to the last digit', async ({ page }) => {
+  await servedBlocks(page)
+  // Smoothed noise has many objects of irregular shape.
+  const [width, height] = [400, 300]
+  let seed = 7
+  const values = Float32Array.from({ length: width * height }, () => {
+    seed = (Math.imul(seed, 1_103_515_245) + 12_345) >>> 0
+    return (seed >>> 16) & 255
+  })
+  const data = Array.from(encodeGsf({ width, height, values }))
+  const measure = (api: typeof import('../src/blocks/index.ts'), bytes: number[]) =>
+    api
+      .openImage(new File([Uint8Array.from(bytes)], 'noise.gsf'))
+      .blur({ sigma: 1.5 })
+      .threshold({ above: 'otsu' })
+      .objects()
+      .table()
+  const expected = (await measure(await import('../src/blocks/index.ts'), data)).rows()
+  expect(expected.length).toBeGreaterThan(200)
+  const rows = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/blocks') = await import(path)
+      const image = api.openImage(new File([Uint8Array.from(data)], 'noise.gsf'))
+      return (
+        await image.blur({ sigma: 1.5 }).threshold({ above: 'otsu' }).objects().table()
+      ).rows()
+    },
+    { path: '/blocks/index.js', data },
+  )
+  expect(rows).toEqual(expected)
+})
+
 test('runs, saves and draws a chain on local files in a browser', async ({ page }) => {
   const { loaded } = await servedBlocks(page)
   // Two bright squares, 20 and 10 pixels wide, on a field that needs six tiles.

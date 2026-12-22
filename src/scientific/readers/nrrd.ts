@@ -362,7 +362,7 @@ const dataResource = async (
 
 export const nrrdReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/nrrd',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'NRRD',
   extensions: Object.freeze(['nrrd', 'nhdr']),
   mediaTypes: Object.freeze(['application/x-nrrd']),

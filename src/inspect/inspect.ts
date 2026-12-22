@@ -277,9 +277,9 @@ async function prepare(
         ...(state.candidates.length ? { candidates: state.candidates.slice(0, 20) } : {}),
         ...(partial
           ? {
-              required: ['same stem', 'same stem + .bin, .raw, .img or .dat'],
+              required: ['same stem', 'same stem + .bin, .raw, .img, .dat, .bsq, .bil or .bip'],
               message:
-                'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img or .dat.',
+                'Supply exactly one same-folder payload with the header stem and no suffix, .bin, .raw, .img, .dat, .bsq, .bil or .bip.',
             }
           : {}),
         ...(hint ? { message: hint } : {}),

@@ -579,7 +579,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/nrrd",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NRRD",
     "packageExport": "purejsimage/scientific/readers/nrrd",
     "extensions": [

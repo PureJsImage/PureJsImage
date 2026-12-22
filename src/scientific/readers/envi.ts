@@ -56,15 +56,23 @@ const resolvePair = async (context: Readonly<ScientificOpenContext>, primaryProb
         context.signal === undefined ? {} : { signal: context.signal },
       )
     let data = await resolve(base)
-    if (base && (!data || data.name === base)) {
-      // A .bin sibling can match an ENVI header. On its own .bin needs full reader discovery.
-      for (const suffix of ['.raw', '.img', '.dat', '.bin']) {
+    // A .bin sibling can match an ENVI header. On its own .bin needs full reader discovery.
+    // Files named after their sample order count only when none of the usual names exists.
+    for (const suffixes of [
+      ['.raw', '.img', '.dat', '.bin'],
+      ['.bsq', '.bil', '.bip', '.sli'],
+    ]) {
+      if (!base || (data && data.name !== base)) break
+      let found: typeof data
+      for (const suffix of suffixes) {
         const candidate = await resolve(base + suffix)
         if (!candidate) continue
-        if (data && candidate.id !== data.id)
+        if ((found && candidate.id !== found.id) || (data && candidate.id !== data.id))
           throw invalidInput('ENVI binary companion is ambiguous')
-        data = candidate
+        found = candidate
       }
+      data = found ?? data
+      if (data) break
     }
     if (data === undefined) throw invalidInput('ENVI binary companion is missing')
     return Object.freeze({ header: context.primary, data })

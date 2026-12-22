@@ -1404,14 +1404,20 @@ lands.
 
 A box is ticked when the "Done when" checks of that milestone pass on the branch.
 
-- [ ] M0: right answers first
-- [ ] M1: one engine
-- [ ] M2: convert
-- [ ] M3: blocks that give right answers
-- [ ] M4: any size, live. The [fling check](#counting-work-during-a-fling) still exceeds 10%.
+- [ ] M0: right answers first. All defects are fixed. Defect 7 is a loss of speed, so its test cannot
+  fail on the old code. The last check, whether new agents find the guide, waits for the
+  [agent test](#agent-tests).
+- [ ] M1: one engine. The first table of a photo from `purejsimage/blocks` downloads less than
+  100 KiB without codecs, and a browser test holds that limit. The first pixels of a GSF height map
+  need 103,503 bytes without codecs and format readers, 1% over the limit of 102,400. The short
+  import from `purejsimage` needs 121,012. All other checks pass.
+- [ ] M2: convert. All 451 corpus files that hold a picture convert, in at most 13.5 s and 278 MiB.
+  See the [last run](image-programs-evidence.md#independent-audits). The full agent test is open.
+- [x] M3: blocks that give right answers
+- [ ] M4: any size, live. The [fling check](#counting-work-during-a-fling) still exceeds 10%. All other checks pass.
 - [ ] M5: one website app. [Desktop checks passed](image-programs-evidence.md#website-checks). No real phone was measured.
-- [ ] M6: values, stacks and figures. Items 1, 2 and 6 work: tifffile, zarr-python and ome-types read
-  the OME files of CZI, ND2, LSM and OME-TIFF stacks with equal values, and GDAL reads programs through
-  the store. OME-TIFF has no smaller levels. `runMany` over 212 files gave one table with the same
+- [x] M6: values, stacks and figures. tifffile, zarr-python and ome-types read the OME files of CZI,
+  ND2, LSM and OME-TIFF stacks with equal values, and GDAL reads programs through the store.
+  OME-TIFF has no smaller levels. `runMany` over 212 files gave one table with the same
   18,819 areas as SciPy and listed the 2 bad files, and 51 model inputs equal NumPy exactly.
 - [ ] M7: proof and promises

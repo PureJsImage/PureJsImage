@@ -22,6 +22,13 @@ All notable changes to PureJsImage are documented in this file.
   chain, `openImage(file, { at: { z: 'all' } })` runs each step on every plane.
 - Read any file and chain as an OME-Zarr image without writing it: `zarrStore(view)` from
   `purejsimage/blocks` calculates each chunk when a program such as GDAL or zarr-python asks for it.
+- Combine 30 blocks in a chain. They cover region, resize, flip and rotation, filters, arithmetic with
+  a second image, aligning and masking, thresholds, touching objects, statistics, and figures with
+  text, a scale bar and panels. `defineBlock` adds your own. See the
+  [block reference](docs/block-reference.md).
+- Show a large image at any zoom with `view()`. `openImage(slide).blur({ sigma: 2 }).view()` gives
+  levels and tiles, and calculates only the tiles that you ask for. Changing a step keeps the work
+  of the steps before it.
 - Compare two images with `purejsimage compare before.png after.png`. It prints the share of pixels
   that differ, the mean and largest difference, the similarity and the largest changed rectangles.
   `--output NEW.png` writes a picture of both images and the difference.
@@ -56,6 +63,8 @@ All notable changes to PureJsImage are documented in this file.
 - Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
 - Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
   for the current selection. Use `openInspection` to reuse metadata across interactive reads.
+- Build a chain in the browser at [purejsimage.com/playground](https://purejsimage.com/playground/),
+  see each step change with a slider, and copy the JavaScript, JSON, command or link.
 - Inspect a file by HTTP or HTTPS address. Pass a `URL` object, or put the address in the command.
   Only the needed byte ranges are read.
 - Use `preview` for PNG or JPEG thumbnails and contact sheets. Read a point or
@@ -86,10 +95,12 @@ All notable changes to PureJsImage are documented in this file.
 - `exportScientificNpy()` writes little-endian numbers, the order that most programs
   use. Version 0.28.0 wrote them big-endian. NumPy reads both to the same values.
 - These readers have a new `version`, because they give other samples, components, coordinates,
-  no-data values or another place than 0.28.0 for some files. Version 1.1.0: Aperio, CZI, DATX,
-  DICOM, DM3 and DM4, FITS, FLIR, JPEG, MIRAX, NDPI, NetCDF-4, OME-TIFF, Philips, SCN, Velox EMD and
-  Ventana, and the geographic readers for ENVI, GeoTIFF, NetCDF, NetCDF-4, NITF, RMF, SRTM HGT and
-  world files. Version 1.2.0: TIFF. Results that you stored under the old version do not match
+  no-data values, units or another place than 0.28.0 for some files. Version 1.1.0: Aperio, CZI,
+  DATX, DICOM, Digital Surf, DM3 and DM4, ENVI, FITS, FLIR, FRT, Hamamatsu IMG, HDF5, Igor, ISIS3,
+  JPEG, MIRAX, NanoScope, NDPI, NetCDF-4, NID, NRRD, ODIM, OPD, PDS3, PDS4, Philips, SCN, Velox EMD
+  and Ventana, and the geographic readers for BAG, EHdr, ENVI, GeoTIFF, NetCDF, NetCDF-4, NITF,
+  PCIDSK, RMF, SRTM HGT, USGS DEM and world files. Version 1.2.0: JP2, OME-TIFF, OME-Zarr
+  and TIFF. Results that you stored under the old version do not match
   these datasets. Code that passes `readerVersion` for them needs the new number.
 - The package has a shorter README and `package.json`. The longer README sections are now
   pages in [docs](docs/README.md). The import paths of 0.28.0 are the same.
@@ -104,6 +115,17 @@ All notable changes to PureJsImage are documented in this file.
   Saved pixel hashes of decoded JPEG files will differ, and a thumbnail made from a JPEG
   can change by a few bytes. CMYK files stored as YCCK were about a third of a level too
   bright and now match as well.
+- Read samples of more than 8 bits at their full depth in the JP2 reader. They were scaled to 8 bits,
+  so a 16-bit band opened as a `.jp2` file had at most 256 values. Recheck results computed from
+  such files with 0.28.0 or earlier. Sentinel-2 products opened by their XML file were right.
+- Read smaller copies of Sentinel-2 bands from the file, and give the calibration of each band.
+  JPEG 2000 and LZW decoding are faster too.
+- Give NRRD images with a color axis red, green and blue components. The colors were an axis of
+  the volume, so the first plane was a strip of three rows.
+- Find the data of an ENVI header in `.bsq`, `.bil`, `.bip` and `.sli` files, next to `.img`,
+  `.dat`, `.raw` and `.bin`.
+- Name the file to open when you open a part of a data set, such as a slide's `Data0000.dat`, a
+  `.BRIK`, a `.REC`, the `.hdr` of a detector or an XML file inside a Sentinel product.
 - Interpolate half-size color channels in RGB, CMYK and YCCK JPEG files, as YCbCr files
   already did. Each stored sample was repeated over a 2 by 2 square, so sharp edges could be
   wrong by up to 111 levels in one channel.

@@ -281,6 +281,48 @@ and WebKit. A hostile link ran no program and fetched no file. The satellite tes
 docs server, which served one byte for a request for byte zero. The Vite preview server returned
 the whole file for that request.
 
+## Independent audits
+
+On 22 December 2026 two reviewers who had not written the code tested the package built from the
+branch, each with their own scripts and with NumPy, SciPy, scikit-image, rasterio, GDAL, OpenSlide,
+netCDF4, pydicom and tifffile as references. Every wrong answer that they found is fixed and has a
+test.
+
+| Fault found | After the fix |
+| --- | --- |
+| Statistics and automatic thresholds lost digits on data with a large offset. Otsu marked other pixels after adding 2^52 | The same 277 pixels and the same deviation as NumPy for seven ways of storing one image |
+| Zoomed-out views of maps stored south to north were upside down | Equal to NumPy at four levels for both row orders |
+| Scale bars counted full-size pixels at smaller levels | 100, 50, 25 and 13 pixels where 100, 50, 25 and 12.5 are right |
+| A smaller level could give valid samples the number that marks missing ones | 8,192 of 8,192 samples stay valid in the file that lost all |
+| Resized TIFF and COG files did not declare their missing samples | GDAL counts the same valid samples as the program |
+| 5 of 46 returned programs did not repeat the conversion | 21 of 21 programs repeat it byte for byte |
+| One screen of a resized JPEG decoded 884 rows of blocks for 327 different ones | No row twice |
+| Changing a threshold ran an earlier flip again | No step before the change runs |
+
+A last run converted 509 files of the corpus to PNG, one new process each, at most 512 x 512:
+
+| Result | Files |
+| --- | ---: |
+| Converted at the first try | 244 |
+| Converted after one suggested choice | 207 |
+| Holds only a spectrum or single values | 21 |
+| Part of a data set. The error names the main file | 36 |
+| Part of a data set. The error does not name the main file | 1 |
+
+Every file that holds a picture converted. The slowest took 13.5 s, a Sentinel-1 radar image of
+130 MB. The highest memory was 278 MiB. No process crashed.
+
+These goals are not met:
+
+- The first download of a scientific file is over 100 KiB. See M1 in the
+  [progress list](image-programs.md#progress).
+- A fast fling decodes more than 10% of the tiles that it passes. See
+  [counting work](image-programs.md#counting-work-during-a-fling).
+- No real phone was measured.
+
+Defect 7 is a loss of speed, not of data. Its test compares the bytes and also passes on the old
+code. The times in the table of defects show the change.
+
 ## Not tested in the prototypes
 
 - The deep zoom viewer and the playground page in Firefox and Safari, and on a real phone.

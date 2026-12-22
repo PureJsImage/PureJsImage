@@ -1,4 +1,4 @@
-import { lstat, opendir, realpath } from 'node:fs/promises'
+import { lstat, open, opendir, realpath } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
@@ -45,6 +45,17 @@ export async function checkDirectory(path: string) {
   }
 }
 
+async function isEnviHeader(path: string) {
+  if (!(await fileInfo(path))?.isFile()) return false
+  const file = await open(path)
+  try {
+    const { buffer, bytesRead } = await file.read(new Uint8Array(4), 0, 4, 0)
+    return bytesRead === 4 && String.fromCharCode(...buffer) === 'ENVI'
+  } finally {
+    await file.close()
+  }
+}
+
 // Try only names that the corresponding reader uses. A failed hint must keep the original error.
 async function mainFile(directory: string, primary: string, missingData: boolean) {
   const safe = (name: string) => name.length <= 160 && !/[\p{C}\p{Zl}\p{Zp}"\\]/u.test(name)
@@ -52,7 +63,7 @@ async function mainFile(directory: string, primary: string, missingData: boolean
   if (missingData) {
     if (!/^.+\.hdr$/iu.test(primary)) return
     const base = primary.slice(0, -4)
-    return `This ENVI header needs its data file. Put "${base}", "${base}.bin", "${base}.raw", "${base}.img" or "${base}.dat" beside it.`
+    return `This ENVI header needs its data file. Put "${base}", "${base}.bin", "${base}.raw", "${base}.img", "${base}.dat", "${base}.bsq", "${base}.bil" or "${base}.bip" beside it.`
   }
   const names = new Set<string>()
   if (/^(?:Data\d{4}|Index)\.dat$/u.test(primary)) {
@@ -60,20 +71,35 @@ async function mainFile(directory: string, primary: string, missingData: boolean
     if (!slide || !safe(slide)) return
     names.add(`../${slide}.mrxs`)
     names.add(`../${slide}.MRXS`)
+  } else if (primary === 'MTD_TL.xml') {
+    names.add('../../MTD_MSIL1C.xml')
+    names.add('../../MTD_MSIL2A.xml')
+  } else if (/^s1[a-d]-.+\.xml$/u.test(primary)) {
+    names.add('../manifest.safe')
+  } else if (/^.+\.hdr$/iu.test(primary)) {
+    // An ENVI header is the main file itself.
+    if (await isEnviHeader(join(directory, primary))) return
+    for (const kind of ['bil', 'bip', 'bsq', 'flt', 'mib']) {
+      names.add(`${primary.slice(0, -3)}${kind}`)
+      names.add(`${primary.slice(0, -3)}${kind.toUpperCase()}`)
+    }
   } else {
+    for (const header of new Set([`${primary}.hdr`, primary.replace(/(?<=.)\.[^.]*$/u, '.hdr')]))
+      if (await isEnviHeader(join(directory, header))) names.add(header)
     const suffix = primary.match(
       /(?:\.BRIK(?:\.gz)?|\.brik(?:\.gz)?|\.REC|\.rec|\.IMG|\.img|\.CUB|\.cub)$/u,
     )?.[0]
-    if (!suffix || suffix.length === primary.length) return
-    const base = primary.slice(0, -suffix.length)
-    const kind = suffix.toLowerCase()
-    const label = kind.startsWith('.brik') ? 'head' : kind === '.rec' ? 'par' : 'lbl'
-    names.add(`${base}.${label}`)
-    names.add(`${base}.${label.toUpperCase()}`)
-    // PDS labels can name an uppercase data file from a lowercase label.
-    if (kind === '.img') {
-      names.add(`${base.toLowerCase()}.lbl`)
-      names.add(`${base.toUpperCase()}.LBL`)
+    if (suffix && suffix.length < primary.length) {
+      const base = primary.slice(0, -suffix.length)
+      const kind = suffix.toLowerCase()
+      const label = kind.startsWith('.brik') ? 'head' : kind === '.rec' ? 'par' : 'lbl'
+      names.add(`${base}.${label}`)
+      names.add(`${base}.${label.toUpperCase()}`)
+      // PDS labels can name an uppercase data file from a lowercase label.
+      if (kind === '.img') {
+        names.add(`${base.toLowerCase()}.lbl`)
+        names.add(`${base.toUpperCase()}.LBL`)
+      }
     }
   }
   let found: string | undefined

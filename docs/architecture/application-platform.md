@@ -2778,4 +2778,5 @@ The [blocks design](blocks.md) and the [convert recipe](convert.md) were approve
       `openImage`. Random programs were compared between both before the graph path was removed.
 - [x] Write twenty agent tasks and one shared test that covers every block with every reader.
 - [ ] Run the tasks with and without PureJsImage and record the results.
-- [ ] Add `convert`, wrappers for the existing operations and the new blocks.
+- [x] Add `convert`, wrappers for the existing operations and the new blocks. The plan of record is
+      now [image programs](image-programs.md). Its progress list says which checks are open.

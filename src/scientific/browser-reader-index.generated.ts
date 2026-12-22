@@ -33,7 +33,7 @@ purejsimage/ncem-emd 1.0.0 emd application/x-hdf5
 purejsimage/velox-emd 1.1.0 emd application/x-hdf5
 purejsimage/rpl 1.0.0 rpl,raw application/x-rpl,application/x-lispix-raw
 purejsimage/emsa 1.0.0 msa,emsa application/x-emsa-mas
-purejsimage/nrrd 1.0.0 nrrd,nhdr application/x-nrrd
+purejsimage/nrrd 1.1.0 nrrd,nhdr application/x-nrrd
 purejsimage/meta-image 1.0.0 mhd,mha application/x-metaimage
 purejsimage/nifti 1.0.0 nii,gz application/x-nifti
 purejsimage/dicom 1.1.0 dcm,dicom application/dicom

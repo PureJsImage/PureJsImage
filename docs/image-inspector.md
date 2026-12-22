@@ -153,7 +153,7 @@ This command deliberately exits 2. Here are selected fields.
 
 The matching apple data is in the complete pair under `experiment/apple`.
 Choose one same-folder payload with the header stem and no extension or
-one of `.bin`, `.raw`, `.img` and `.dat`. Conflicting candidates need a
+one of `.bin`, `.raw`, `.img`, `.dat`, `.bsq`, `.bil` and `.bip`. Conflicting candidates need a
 choice. A matching size alone cannot authenticate the acquisition.
 
 ```sh
