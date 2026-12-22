@@ -1,0 +1,41 @@
+browser-tests/blocks.pw.ts
+  s_2e5ebeda0985de::t_3164080d06a3f7 80,82,117-118,156,185-188
+docs/block-reference.md
+  s_2e5ebeda0985de::t_c2b2c728a78965 115,128-129,132-135
+src/blocks/cli/run.ts
+  s_2e5ebeda0985de::t_e99e8052a276ef 2-3,49-63,74,183,195,205-211
+src/blocks/many/folder.ts
+  s_2e5ebeda0985de::t_5c89e776255e3f 2,6,18,21-22,24-26
+src/blocks/many/group.ts
+  s_2e5ebeda0985de::t_d996830a385d4d 1-78
+src/blocks/many/run.ts
+  s_2e5ebeda0985de::t_dc045b5bb18a8b 26-27,47-48,61,78-81,86,93-94,97,153-200,235-241,243,255-257,279-280,288,306-309,312,319-320
+src/blocks/many/table.ts
+  s_2e5ebeda0985de::t_96a0cc20981b0b 2,40-45,94,96-97,101-116,128-132,149-150,157,159,161-162,164,195
+src/blocks/public.ts
+  s_2e5ebeda0985de::t_71357cdc35c085 37
+src/cli/arguments.ts
+  s_2e5ebeda0985de::t_5989f262dddaf0 50-59,69,74-76,91,96
+src/scientific/browser-reader-index.ts
+  s_2e5ebeda0985de::t_e494c41905df3a 160-163
+tests/blocks-many.test.ts
+  s_2e5ebeda0985de::t_08f1b36d460440 1,3,64-118,152-166,202,207-208,210-243
+tests/program-commands.test.ts
+  s_2e5ebeda0985de::t_f7e418d2de3da0 167-178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "63b3e4fa2f5e2fc421caa53f251c6933a7493d35",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
