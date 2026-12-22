@@ -1,0 +1,53 @@
+docs-astro/src/scripts/inspector/runtime.ts
+  s_2e5ebeda0985de::t_67733fb92b275e 216-224
+docs/image-inspector.md
+  s_2e5ebeda0985de::t_489e3d37ae83a8 170-173
+src/inspect/cache-entry.ts
+  s_2e5ebeda0985de::t_8681565f674bf0 44,48
+src/inspect/collection.ts
+  s_2e5ebeda0985de::t_b9d48b2b79d534 410,415-418
+src/inspect/describe.ts
+  s_2e5ebeda0985de::t_1a67d2ff3caabe 278,344-347
+src/inspect/inspect.ts
+  s_2e5ebeda0985de::t_be3093df5ca413 3,89,226-234,244-246
+src/inspect/selection.ts
+  s_2e5ebeda0985de::t_36399a840c98f0 14-18,67-69,77-78,84,361
+src/inspect/types.ts
+  s_2e5ebeda0985de::t_6631c64aa5a0cd 10,86-87
+src/scientific/index.ts
+  s_2e5ebeda0985de::t_fd3c7232af4f6c 42
+src/scientific/reader.ts
+  s_2e5ebeda0985de::t_b8c49aabc95072 132-134,138-139,172-182,236-243,247,253,262-270
+src/scientific/readers/digital-micrograph.ts
+  s_2e5ebeda0985de::t_c952602d97e5ab 32,537-549,1034,1047-1048,1069-1070
+src/scientific/readers/ndpi.ts
+  s_2e5ebeda0985de::t_3d977f4b07f261 19,282,385-386
+src/scientific/readers/philips-tiff.ts
+  s_2e5ebeda0985de::t_80b307abdebe0c 23,271-277,285
+src/scientific/readers/scn.ts
+  s_2e5ebeda0985de::t_7a26862ba019b4 195
+src/scientific/readers/ventana.ts
+  s_2e5ebeda0985de::t_508905e5cf4e1c 12,144-150,155,159
+src/scientific/whole-slide-bridge.ts
+  s_2e5ebeda0985de::t_068d7b855b3abd 28,323,328-330,338,342,351-359,396
+tests/dataset-role.test.ts
+  s_2e5ebeda0985de::t_10eaa003cc5eec 1-56
+tests/digital-micrograph-index.test.ts
+  s_2e5ebeda0985de::t_17e020580aae74 2,1397-1436
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "33da858375e268570fde32f650a51f1657b9349f",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
