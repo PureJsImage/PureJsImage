@@ -1,0 +1,41 @@
+src/geo/readers/geozarr/index.ts
+  s_2e5ebeda0985de::t_21658cb615f4c2 20-21,28,30,948-955,970-971,973-974,976-982,988-989,992-994
+src/scientific/formats/directory-array.ts
+  s_2e5ebeda0985de::t_f61bb9bb6bdb8d 12,147,150-156,207
+src/scientific/formats/hdf5-chunks.ts
+  s_2e5ebeda0985de::t_4fda74cebdff12 5,36
+src/scientific/formats/hdf5-file.ts
+  s_2e5ebeda0985de::t_18527450b04042 5,104-108,124,471,485,488,567,569,588,648,665,718,740,755
+src/scientific/formats/hdf5-filters.ts
+  s_2e5ebeda0985de::t_e95bc8decba7cc 376
+src/scientific/formats/hdf5-raster.ts
+  s_2e5ebeda0985de::t_83845d7732123d 10,13-14,16,146-148,151,156-160,163,182-202,232-235,293-296
+src/scientific/formats/minc2.ts
+  s_2e5ebeda0985de::t_88c5099ff10c60 14,257
+src/scientific/formats/netcdf4-cf.ts
+  s_2e5ebeda0985de::t_85755bb1237eac 13,154
+src/scientific/formats/ome-zarr.ts
+  s_2e5ebeda0985de::t_dbd9792e480dda 28-29,55-56,1558-1565,1661-1662,1664-1665,1667-1673,1679-1680,1683-1685
+src/scientific/formats/zarr-plane.ts
+  s_2e5ebeda0985de::t_c0122899140f1a 1-98
+src/scientific/formats/zarr-raster.ts
+  s_2e5ebeda0985de::t_c9c0dbed5c9a93 14,16-17,33-38,40-41,46-51,54,58-67,75-101
+src/zarr/core.ts
+  s_2e5ebeda0985de::t_33f12ceae421fb 4,112,1378-1379,1585-1589,1755,1757,1960,2047
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5501f3b130fe267646ea38cf5077811153ada883",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
