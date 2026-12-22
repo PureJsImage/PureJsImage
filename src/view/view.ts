@@ -4,7 +4,7 @@ import type { PixelsResult } from '../blocks/results/pixels.ts'
 import { rangeOf } from '../blocks/shared/histogram.ts'
 import { painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
-import type { Opening, Request } from '../blocks/sources.ts'
+import { firstOf, type Opening, type Request } from '../blocks/sources.ts'
 import { type Context, cut, given, type Step, sourceArea, wholeArea } from '../blocks/step.ts'
 import { refusalOf } from '../engine/engine.ts'
 import { before, valuesOf } from '../engine/plan.ts'
@@ -339,17 +339,17 @@ export async function viewOf(
   end: () => Promise<void> = async () => {},
 ): Promise<ImageView> {
   // Nothing is read for this. It gives the size of the result, and a wrong program fails here.
-  const { main } = file
+  const main = firstOf(file.main, program)
   await file.open([program])
-  const first = await connector(file.sources, main)(program)
+  const first = await connector(file.sources, file.main)(program)
   checkFlat(first)
   const count = levelCount(first.image, tileSize)
   const { region, skip } = startOf(main.select.region, program.steps)
   const sources = await levelsOf(file, program, { count, store, region })
   try {
-    const shown = await runOnLevels(program, main, sources, { count, skip })
+    const shown = await runOnLevels(program, file.main, sources, { count, skip })
     const checks = first.checks?.length ? ['A view does not check the conditions of expect.'] : []
-    return await show(file, shown, sources, { tileSize, signal, notes: checks }, end)
+    return await show(file, main, shown, sources, { tileSize, signal, notes: checks }, end)
   } catch (error) {
     await sources.release()
     throw error
@@ -359,6 +359,7 @@ export async function viewOf(
 /** Find out before the first tile whether everything fits, and then answer tiles. */
 async function show(
   file: OpenFile,
+  main: Opening,
   shown: readonly Shown[],
   sources: ProgramLevels,
   {
@@ -447,7 +448,7 @@ async function show(
 
   const stop = new AbortController()
   const running = new Set<Promise<unknown>>()
-  const whole = file.sources.source(file.main).step(1)
+  const whole = file.sources.source(main).step(1)
   const area = sourceArea(whole.layout, wholeArea(whole.image))
   const { step: result } = full
   const { kind } = result.image

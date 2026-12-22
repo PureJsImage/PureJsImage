@@ -6,8 +6,16 @@ import { measured } from '../blocks/shared/measured.ts'
 import { onlyDown } from '../blocks/shared/north-up.ts'
 import { painter, shownChannels } from '../blocks/shared/paint.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
-import type { Request } from '../blocks/sources.ts'
-import { type Context, given, imageBytes, ownValue, type Step, wholeArea } from '../blocks/step.ts'
+import { firstOf, type Request } from '../blocks/sources.ts'
+import {
+  type Context,
+  given,
+  imageBytes,
+  ownValue,
+  type Step,
+  Unmet,
+  wholeArea,
+} from '../blocks/step.ts'
 import { Table } from '../blocks/table.ts'
 import { blankTile, copyTile } from '../engine/tile.ts'
 import type { EngineValue, ImageKind } from '../engine/types.ts'
@@ -130,10 +138,12 @@ export async function* traceOf(
   program: Request,
   { size = 512, signal: own }: TraceOptions = {},
 ): AsyncGenerator<StepReport, void, undefined> {
-  const { engine, main } = file
+  const { engine } = file
+  const main = firstOf(file.main, program)
   const { steps } = program
   const signal = combineAbortSignals(file.signal, own)
   const open = main.select.region
+  await file.open([program])
   const start = file.sources.start(main, 1)
   const held: (() => Promise<void>)[] = []
 
@@ -157,7 +167,7 @@ export async function* traceOf(
     const exact = scale === start.layout.factorX
     // The bars show what a step read, so that a level can be chosen by eye.
     const read = definition?.parameters.component ? measured(before, values, context) : undefined
-    // A condition is about the full size, and it fails by throwing.
+    // A condition is about the full size.
     const conditions = (made.checks ?? []).slice(before.checks?.length ?? 0)
     const wanted: EngineValue[] = [
       ...automatic.map(({ value }) => value),
@@ -174,6 +184,8 @@ export async function* traceOf(
     if (!isPicture(painted)) throw invalidInput('The step gave no picture')
     const histogram = rest.find((value) => value instanceof Histogram)
     const table = rest.find((value) => value instanceof Table)
+    const unmet = rest.find((value) => value instanceof Unmet)
+    if (unmet) throw unmet.failure()
     const saved = savedProgram(steps.slice(0, step), made, numbers)[step - 1]
     const [used] = Object.values(saved ?? {})
     const { width, height, kind } = made.image
@@ -212,19 +224,23 @@ export async function* traceOf(
   let step = 0
   let begun = performance.now()
   try {
-    const whole = await levelFor({ steps: [] }, start, open)
-    const opened = whole.start(main, 1)
-    yield await report(0, opened, { ...opened, notes: [] }, begun)
+    const { open: chosen } = program
+    const opened = { steps: [], ...(chosen ? { open: chosen } : {}) }
+    const whole = await levelFor(opened, start, open)
+    const source = whole.start(main, 1)
+    yield await report(0, source, { ...source, notes: [] }, begun)
     if (!steps.length) return
     step = 1
     begun = performance.now()
     // A region is read at a larger level, so that its picture is as sharp as the others.
     const { region, skip } = startOf(open, steps)
-    const shown = skip ? await connector(file.sources, main)({ steps: steps.slice(0, 1) }) : start
+    const shown = skip
+      ? await connector(file.sources, file.main)({ ...opened, steps: steps.slice(0, 1) })
+      : start
     const from = await levelFor(program, shown, region)
     const trail: Step[] = []
     // Every step before the one that fails still has a picture.
-    const failed = await connector(from, main, { skip, adapt: kept })(program, (made) =>
+    const failed = await connector(from, file.main, { skip, adapt: kept })(program, (made) =>
       trail.push(made),
     ).then(
       () => undefined,

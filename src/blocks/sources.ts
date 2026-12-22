@@ -7,6 +7,7 @@ import type { InspectionOptions } from '../inspect/types.ts'
 import type { ImageInput } from '../source.ts'
 import type { ProgramStep } from './check.ts'
 import { openChoice } from './choice.ts'
+import { connect as pickOne } from './component/kernel.ts'
 import type { Inside } from './definitions.ts'
 import type { OtherOpen } from './other.ts'
 import { connect as cutRegion } from './region/kernel.ts'
@@ -113,7 +114,14 @@ export function keyOf({ file, select }: Opening) {
 export interface Request {
   readonly steps: readonly ProgramStep[]
   readonly inputs?: Inputs
+  /** What this program reads, in place of the selection that all programs share. */
+  readonly open?: SourceOptions
 }
+
+/** The opening of one program. */
+export const firstOf = (main: Opening, { open }: Request): Opening =>
+  open ? { file: main.file, select: { ...main.select, ...open } } : main
+
 export interface Needed {
   readonly opening: Opening
   readonly inside?: Inside
@@ -121,7 +129,12 @@ export interface Needed {
 
 /** Every image that some programs start from, by its key. */
 export function neededBy(main: Opening, requests: readonly Request[]): ReadonlyMap<string, Needed> {
-  const needed = new Map<string, Needed>([[keyOf(main), { opening: main }]])
+  const needed = new Map<string, Needed>()
+  if (!requests.length) needed.set(keyOf(main), { opening: main })
+  for (const request of requests) {
+    const opening = firstOf(main, request)
+    needed.set(keyOf(opening), { opening })
+  }
   const visit = (opening: Opening, { steps, inputs }: Request, inside?: Inside) => {
     for (const [index, { block, others = [] }] of steps.entries())
       for (const { id, image } of others) {
@@ -139,7 +152,7 @@ export function neededBy(main: Opening, requests: readonly Request[]): ReadonlyM
         visit(next, { steps: image.steps, ...(inputs ? { inputs } : {}) }, place)
       }
   }
-  for (const request of requests) visit(main, request)
+  for (const request of requests) visit(firstOf(main, request), request)
   return needed
 }
 
@@ -210,6 +223,18 @@ function namer(main: FileInput) {
     first ??= plane
     return plane === first ? 'source' : `source ${plane}`
   }
+}
+
+/** What an opening keeps of an image: one component, a region, or both. */
+export function partOf(step: Step, { region, component }: SourceOptions): Step {
+  if (!region && component === undefined) return step
+  return eachPlane(step, (whole) => {
+    const context = openContext()
+    const one = component === undefined ? whole : pickOne(whole, { index: component }, context)
+    if (!region) return one
+    const { x, y, width, height } = region
+    return cutRegion(one, { x, y, width, height }, context)
+  })
 }
 
 /** Open images, by the opening that names them. The first one is the main image. */
@@ -310,11 +335,7 @@ export class SourceSet implements Sources {
   }
 
   start(opening: Opening, band: number): Step {
-    const step = this.source(opening).step(band)
-    const { region } = opening.select
-    if (!region) return step
-    const { x, y, width, height } = region
-    return eachPlane(step, (one) => cutRegion(one, { x, y, width, height }, openContext()))
+    return partOf(this.source(opening).step(band), opening.select)
   }
 
   async overview(opening: Opening, side: number, band: number): Promise<Step | undefined> {

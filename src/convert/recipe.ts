@@ -313,6 +313,9 @@ function pick<T extends object, K extends keyof T>(
   return result
 }
 
+/** How a recipe shows and writes the picture. */
+export const outputOf = (recipe: ConvertRecipe): OutputOptions => pick(recipe, outputFields)
+
 /** The name of the output of a converted program. */
 export const outputName = 'picture'
 
@@ -320,11 +323,14 @@ export const outputName = 'picture'
  * The same work as a program: `open`, optional `component` and `resize` steps and one output. `maxPixels` depends
  * on the file, so a finished recipe has it replaced by a width and a height.
  */
-export function toProgram(recipe: ConvertRecipe): Program {
-  const open = pick(recipe, openFields)
+export function toProgram(
+  recipe: ConvertRecipe,
+  { reader }: { readonly reader?: string } = {},
+): Program {
+  const open = { ...(reader ? { reader } : {}), ...pick(recipe, openFields) }
   const { component, width, height, fit } = recipe
   const size = fit ? { fit } : {}
-  const output: Output = pick(recipe, outputFields)
+  const output: Output = outputOf(recipe)
   return {
     version: 1,
     ...(Object.keys(open).length ? { open } : {}),

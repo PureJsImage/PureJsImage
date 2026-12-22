@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
 import { Host } from '../src/blocks/host.ts'
+import { openImage } from '../src/blocks/node.ts'
 import { runTogether } from '../src/blocks/session.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import { blankTile } from '../src/engine/tile.ts'
@@ -18,6 +19,7 @@ import { nodeDisk } from '../src/view/node-disk.ts'
 import { OpenFile, type OpenInput } from '../src/view/open-file.ts'
 import type { StepReport } from '../src/view/trace.ts'
 import { type ImageView, type ViewOptions, viewOf } from '../src/view/view.ts'
+import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
 
 const fileInput = (data: ImageInput, select: SourceOptions = {}): OpenInput => ({
   select,
@@ -137,10 +139,11 @@ describe('halving', () => {
   })
 })
 
-/** An NPY file with rows of `width` numbers. */
-function npy(width: number, values: Uint16Array | Float32Array) {
+/** An NPY file with rows of `width` numbers, in `planes` planes when it is a stack. */
+function npy(width: number, values: Uint16Array | Float32Array, planes?: number) {
   const type = values instanceof Uint16Array ? '<u2' : '<f4'
-  const shape = `(${values.length / width}, ${width})`
+  const rows = values.length / width / (planes ?? 1)
+  const shape = `(${planes ? `${planes}, ` : ''}${rows}, ${width})`
   const text = `{'descr': '${type}', 'fortran_order': False, 'shape': ${shape}, }`
   const head = Buffer.from(`\x93NUMPY\x01\x00\x00\x00${text.padEnd(117)}\n`, 'latin1')
   head.writeUInt16LE(118, 8)
@@ -183,8 +186,76 @@ describe('view', () => {
     }
   })
 
+  it('waits for steps that need the whole image, and reads second images and stacks', async () => {
+    const [width, height] = [130, 90]
+    // Rings on a slope. Their holes are filled, and those that touch are split.
+    const values = Uint16Array.from({ length: width * height }, (_, i) => {
+      const [x, y] = [i % width, Math.floor(i / width)]
+      const distance = ((x % 18) - 9) ** 2 + ((y % 45) - 20) ** 2
+      return 100 + x + (distance > 12 && distance < 100 ? 900 : 0)
+    })
+    const flat = npy(width, values)
+    const stack = npy(width, Uint16Array.from([...values, ...values.toReversed()]), 2)
+    const region = { x: 20, y: 10, width: 100, height: 70 }
+    const second = { steps: [{ region }, { blur: { sigma: 3 } }] }
+    const objects = [
+      { threshold: { above: 'otsu' } },
+      { fillHoles: {} },
+      { split: {} },
+      { objects: {} },
+      { keep: { area: { min: 50 } } },
+    ]
+    const planes = { axes: ['axis2', 'axis1'], at: { axis0: 'all' } } as const
+    for (const [data, select, steps] of [
+      [flat, plane, objects],
+      [flat, plane, [{ flip: { direction: 'vertical' } }, { region }]],
+      [flat, plane, [{ region }, { calculate: { formula: 'image - b', with: { b: second } } }]],
+      [stack, planes, [{ project: { method: 'maximum' } }, ...objects.slice(0, 1)]],
+    ] as const) {
+      const view = await show(data, steps, select, { tileSize: 64 })
+      const { data: expected } = await whole(data, steps, select)
+      expect(differences((await together(view, 0)).samples, expected)).toBe(0)
+      const small = view.levels[1]
+      expect(small).toMatchObject({ width: Math.ceil(view.width / 2), exact: false })
+      expect(await view.tile({ level: 1, x: 0, y: 0 })).toMatchObject({ height: small?.height })
+      await view.close()
+    }
+  })
+
+  it('draws a map with its northern row first', async () => {
+    const axis = (name: string, values: readonly number[]) => ({
+      name,
+      dimensions: [name],
+      type: 'float' as const,
+      attributes: [{ name: 'units', type: 'char' as const, values: `degrees_${sides[name]}` }],
+      values,
+    })
+    const sides: Record<string, string> = { lat: 'north', lon: 'east' }
+    const { bytes = new Uint8Array() } = createNetCdfClassicFixture({
+      version: 1,
+      dimensions: [
+        { name: 'lat', length: 3 },
+        { name: 'lon', length: 2 },
+      ],
+      variables: [
+        axis('lat', [50, 51, 52]),
+        axis('lon', [10, 11]),
+        { name: 'height', dimensions: ['lat', 'lon'], type: 'short', values: [0, 1, 2, 3, 4, 5] },
+      ],
+    })
+    const view = await show(bytes)
+    const tile = await view.tile({ level: 0, x: 0, y: 0 })
+    const { data, axes } = tile.pixels()
+    expect(Array.from<number | bigint>(data)).toEqual([4, 5, 2, 3, 0, 1])
+    expect(axes[1]?.coordinates).toEqual({ type: 'linear', origin: 52, step: -1 })
+    const [first, , , , last] = [0, 4, 8, 12, 16].map((at) => tile.rgba[at])
+    expect(first).toBeGreaterThan(last ?? 0)
+    await view.close()
+  })
+
   it('uses stored levels that fit, and runs a program on them', async () => {
-    const steps = [{ region: { x: 512, y: 256, width: 512, height: 300 } }, { gray: {} }]
+    const region = { x: 512, y: 256, width: 512, height: 300 }
+    const steps = [{ region }, { gray: {} }]
     const view = await show(pyramid, steps, { dataset: 0 }, { tileSize: 96 })
     expect(view.levels.map(({ width, height, source }) => [width, height, source])).toEqual([
       [512, 300, 'stored'],
@@ -197,6 +268,12 @@ describe('view', () => {
       expect(differences((await together(view, level)).samples, data)).toBe(0)
     }
     await view.close()
+    // The opening can choose the part and the component as well.
+    const green = await show(pyramid, [], { dataset: 0, component: 1, region }, { tileSize: 256 })
+    const { data } = await whole(pyramid, [], { dataset: 0, component: 1, region })
+    expect(differences((await together(green, 0)).samples, data)).toBe(0)
+    expect(await green.tile({ level: 1, x: 0, y: 0 })).toMatchObject({ width: 256, height: 150 })
+    await green.close()
   })
 
   it('reads photos from top to bottom once, also when they are turned or cut', async () => {
@@ -387,6 +464,27 @@ describe('an image that stays open', () => {
     await expect(ask(file, other)).rejects.toThrow('This image was closed')
     expect(file.engine.memory.busy).toBe(0)
   })
+  it('stops results, views and traces when the image closes', async () => {
+    for (const cacheBytes of [0, 2 ** 24]) {
+      const image = openImage(numbers, { ...plane, cacheBytes })
+      const chain = image.blur({ sigma: 2 }).threshold({ above: 'otsu' })
+      const { data } = await chain.pixels()
+      expect(data).toEqual((await whole(numbers, steps(4).slice(0, 2), plane)).data)
+      const view = await chain.view()
+      const reports = chain.trace()
+      expect((await reports.next()).value).toMatchObject({ block: 'open' })
+      const running = chain.objects().table()
+      const tile = view.tile({ level: 0, x: 0, y: 0 })
+      const stopped = Promise.allSettled([running, tile, chain.trace().next()])
+      await image.close()
+      for (const result of await stopped)
+        expect(result).toMatchObject({ reason: { message: expect.stringContaining('was closed') } })
+      await expect(reports.next()).rejects.toThrow('This image was closed. Open it again.')
+      await expect(chain.view()).rejects.toThrow('This image was closed. Open it again.')
+      await view.close()
+    }
+    expect(() => openImage(numbers, { cacheBytes: -1 })).toThrow('Set "cacheBytes" to a whole')
+  })
   it('stays within the bytes that it may keep', async () => {
     const file = await OpenFile.open(fileInput(numbers, plane), 50_000)
     await ask(file, steps(4))
@@ -434,6 +532,27 @@ describe('trace', () => {
     )
     expect(objects?.result?.table?.rowCount).toBeGreaterThan(20)
     expect(failed?.error).toContain('Step 4 (blur) failed. There is no component 3.')
+  })
+  it('checks a condition only at full size', async () => {
+    const program = [
+      { threshold: { above: 400 } },
+      { objects: {} },
+      { expect: { rows: { max: 1 } } },
+    ]
+    const last = async (size: number) => {
+      let report: StepReport | undefined
+      for await (const made of trace(fileInput(numbers, plane), program, { size })) report = made
+      return report
+    }
+    expect(await last(512)).toMatchObject({
+      step: 3,
+      error: expect.stringMatching(
+        /^Step 3 \(expect\) failed\. The table has \d+ rows, expected at/u,
+      ),
+    })
+    const small = await last(128)
+    expect(small?.error).toBeUndefined()
+    expect(small?.notes.at(-1)).toContain('was not checked, because it needs the image at full')
   })
   it('works on a small copy, and on the region that the program names', async () => {
     const region = { x: 1024, y: 512, width: 256, height: 128 }

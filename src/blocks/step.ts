@@ -8,7 +8,7 @@ import type {
   SampleType,
   Tile,
 } from '../engine/types.ts'
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { ResizeOptions } from '../pipeline.ts'
 import type {
@@ -86,15 +86,19 @@ export interface Step {
   readonly earlier?: ReadonlyMap<string, Step>
   /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
   readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
+  /** Type of the samples in the file, whatever the steps made of them. */
+  readonly stored?: SampleType
   /** The place on a map that the file states. */
   readonly map?: MapPlace
   /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */
   readonly southFirst?: true
   readonly automatic: readonly Automatic[]
-  /** Conditions that a request must meet, whatever result it asks for. They fail by throwing. */
-  readonly checks?: readonly EngineValue[]
+  /** Conditions of every result. Each gives `Unmet` when it does not hold. */
+  readonly checks?: readonly EngineValue<Unmet | undefined>[]
   /** Every plane of one axis, opened with `at: { z: 'all' }`. Only a block with `planes` takes it. */
   readonly planes?: { readonly axis: string; readonly steps: readonly Step[] }
+  /** The image shows others, so its pixels have no place in the source. */
+  readonly sheet?: true
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
   /** What a careful person would check. The report shows one of each kind. */
@@ -131,6 +135,21 @@ export interface Context {
   readonly others?: ReadonlyMap<string, Step>
   /** The step that uses this program, when it belongs to a second image. */
   readonly inside?: Inside
+}
+
+/** A result is not as the program says. */
+export class Unmet {
+  readonly #context: Context
+  readonly #text: string
+  constructor(context: Context, text: string) {
+    this.#context = context
+    this.#text = text
+  }
+  /** The failure of the step, with the report of the result when there is one. */
+  failure(report?: string) {
+    const text = report === undefined ? this.#text : `${this.#text}\n${report}`
+    return failureAt(this.#context, new ImageError('EXPECT_FAILED', text))
+  }
 }
 
 /** Report a failure under a step. */

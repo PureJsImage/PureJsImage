@@ -2,8 +2,13 @@ import { throwIfAborted } from '../abort.ts'
 import type { ImageCodec } from '../codec.ts'
 import { walkJpegMarkers } from '../codecs/jpeg-marker-walk.ts'
 import { truncatedInput } from '../errors.ts'
+import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { ImageLimits } from '../limits.ts'
 import { type ImageSource, MemorySource, SourceReader } from '../source.ts'
+
+/** One value for each pixel, and maybe an opacity. */
+export const isGray = ({ colorSpace = '', channels, components }: PhotoMetadata) =>
+  colorSpace !== 'indexed' && (/gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
 
 /** What a file holds beside its pixels. A missing field means that it could not be checked. */
 export interface Held {

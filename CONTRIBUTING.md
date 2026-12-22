@@ -179,8 +179,8 @@ runs documentation checks and focused tests. It skips the package build, browser
 suites and Pages deployment. CodeQL skips verified Markdown-only changes and
 still runs weekly.
 
-The README, `npm/AGENTS.md` and four pages (`docs/index.md`, `docs/inspect.md`,
-`docs/convert.md` and `docs/blocks.md`) ship in the npm package. If the byte count of one
+The README, `npm/AGENTS.md` and five pages (`docs/index.md`, `docs/inspect.md`,
+`docs/convert.md`, `docs/blocks.md` and `docs/block-reference.md`) ship in the npm package. If the byte count of one
 changes, run `npm run size` and then `npm run documentation:write`. Include the generated files in your commit.
 The same focused checks apply when only the recorded byte counts change and the
 size displayed on the website stays the same.

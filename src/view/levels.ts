@@ -9,7 +9,7 @@ import type { Area, EngineImage } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
-import { Copies, fileStore, memoryStore, type Shape } from './copies.ts'
+import { Copies, fileStore, memoryStore, type Shape, stripRows } from './copies.ts'
 import { halfOf, halved, widerLayout } from './halve.ts'
 import type { OpenFile } from './open-file.ts'
 
@@ -60,11 +60,15 @@ const sizeAt = ({ width, height }: Pick<Shape, 'width' | 'height'>, level: numbe
 
 const renamed = (image: EngineImage, name: string) => ({ ...image, key: `${image.key} ${name}` })
 
-/** The image of a pass. A decoder that only goes down gives every row once, so none is stored. */
-const passImage = (image: EngineImage, level: number): EngineImage => ({
-  ...renamed(image, `level ${level}`),
-  keep: image.keep && !image.forward,
-})
+/**
+ * The image of a pass. Nothing is stored when every strip has its own rows of the file. Such a
+ * strip is also read in one go, instead of in many small parts side by side.
+ */
+function passImage(image: EngineImage, level: number): EngineImage {
+  const { forward, keep, tile } = image
+  const own = forward || (tile && stripRows % tile[1] === 0)
+  return { ...renamed(image, `level ${level}`), keep: keep && !own }
+}
 
 /** Give a level the exact grid of its place in the row of halves, and a key of its own. */
 function placed(step: Step, base: Step, level: number): Step {

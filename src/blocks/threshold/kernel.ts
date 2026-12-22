@@ -95,5 +95,6 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   )
   const component = { id: 'mask', kind: 'scalar', missing: [] } as const
   const step = oneComponent(chosen.step, mask, component, [0, 1])
-  return { ...step, automatic: [...step.automatic, ...automatic] }
+  // A mask has no more precision to lose, whatever the file stores.
+  return { ...step, stored: 'uint8', automatic: [...step.automatic, ...automatic] }
 }
