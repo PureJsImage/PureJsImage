@@ -259,3 +259,32 @@ test('draws labeled panels with a calibrated scale bar', async ({ page }) => {
   expect(result.pixel).toEqual([128, 0, 128])
   expect(result.report).toContain('20 m across 40 pixels')
 })
+
+test('measures gray samples above eight bits without display conversion', async ({ page }) => {
+  await servedBlocks(page)
+  const names = ['signed.jp2', '10.avif', '12.jxl']
+  const files = await Promise.all(
+    names.map(async (name) => ({
+      name,
+      bytes: Array.from(await readFile(`tests/fixtures/values/${name}`)),
+    })),
+  )
+  const results = await page.evaluate(
+    async ({ path, files }) => {
+      const api: typeof import('purejsimage/blocks') = await import(path)
+      const ranges = []
+      for (const { bytes, name } of files) {
+        const image = api.openImage(new File([Uint8Array.from(bytes)], name))
+        const { minimum, maximum } = (await image.statistics().table()).row(0)
+        ranges.push([minimum, maximum])
+      }
+      return ranges
+    },
+    { path: '/blocks/index.js', files },
+  )
+  expect(results).toEqual([
+    [-1536, 1533],
+    [0, 1023],
+    [0, 4095],
+  ])
+})

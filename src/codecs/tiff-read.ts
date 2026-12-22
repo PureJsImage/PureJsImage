@@ -191,6 +191,7 @@ interface TiffLayout {
 }
 
 interface TiffIfd {
+  readonly end: number
   readonly offset: number
   readonly entries: ReadonlyMap<number, IfdEntry>
   readonly nextOffset: number
@@ -371,6 +372,7 @@ const readIfd = async (
   const nextPosition = layout.countBytes + entryCount * layout.entryBytes
   return {
     offset,
+    end: offset + ifdBytes,
     entries,
     nextOffset: offsetValue(bytes, nextPosition, littleEndian, layout, 'next IFD offset'),
   }
@@ -462,6 +464,7 @@ const integerFieldValue = (
 }
 
 class TiffSegmentTable {
+  readonly #directory: TiffIfd
   readonly length: number
   readonly #littleEndian: boolean
   readonly #offsetTag: number
@@ -479,6 +482,7 @@ class TiffSegmentTable {
     countTag: number,
     offsetEntry: IfdEntry,
     countEntry: IfdEntry,
+    directory: TiffIfd,
     limits: TiffLimits,
   ) {
     this.length = length
@@ -487,6 +491,7 @@ class TiffSegmentTable {
     this.#countTag = countTag
     this.#offsetEntry = offsetEntry
     this.#countEntry = countEntry
+    this.#directory = directory
     this.#limits = limits
   }
 
@@ -567,6 +572,12 @@ class TiffSegmentTable {
           )
         }
         checkedEnd(offset, encodedBytes, source.size, `segment ${index}`)
+        if (
+          encodedBytes > 0 &&
+          offset < this.#directory.end &&
+          offset + encodedBytes > this.#directory.offset
+        )
+          throw invalidInput(`TIFF segment ${index} overlaps its image directory`)
         this.#offsets.set(index, offset)
         this.#counts.set(index, encodedBytes)
       }
@@ -1708,6 +1719,7 @@ const describeTiffIfd = async (
     byteCountTag,
     offsetEntry,
     byteCountEntry,
+    ifd,
     limits,
   )
 
@@ -1904,6 +1916,7 @@ const describeTiffIfd = async (
       byteCountTag,
       offsetEntry,
       byteCountEntry,
+      ifd,
       { ...limits, maxEncodedSegmentBytes: Number.MAX_SAFE_INTEGER },
     )
     await strips.ensure(source, [...rowBytes.keys()])

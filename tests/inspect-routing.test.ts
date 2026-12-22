@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { openImage } from '../src/blocks/node.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { tiffCodec } from '../src/codec-entries/tiff.ts'
@@ -105,11 +106,12 @@ const text = (value: string) => new TextEncoder().encode(value)
 const box = (type: string, ...data: number[]) => [0, 0, 0, data.length + 8, ...text(type), ...data]
 
 // A one-pixel reversible gray JP2. An empty packet gives the unsigned midpoint.
-function jp2(depth: number) {
+function jp2(depth: number, signed = false) {
+  const precision = depth - 1 + (signed ? 128 : 0)
   const one = [0, 0, 0, 1]
   const zero = [0, 0, 0, 0]
   const size = [...one, ...one, ...zero, ...zero]
-  const siz = [255, 81, 0, 41, 0, 0, ...size, ...size, 0, 1, depth - 1, 1, 1]
+  const siz = [255, 81, 0, 41, 0, 0, ...size, ...size, 0, 1, precision, 1, 1]
   const cod = [255, 82, 0, 12, 0, 0, 0, 1, 0, 0, 4, 4, 0, 1]
   const qcd = [255, 92, 0, 4, 64, depth * 8]
   const tile = [255, 144, 0, 10, 0, 0, 0, 0, 0, 15, 0, 1, 255, 147, 0]
@@ -118,7 +120,7 @@ function jp2(depth: number) {
     ...box('ftyp', ...text('jp2 '), ...zero, ...text('jp2 ')),
     ...box(
       'jp2h',
-      ...box('ihdr', ...one, ...one, 0, 1, depth - 1, 7, 0, 0),
+      ...box('ihdr', ...one, ...one, 0, 1, precision, 7, 0, 0),
       ...box('colr', 1, 0, 0, 0, 0, 0, 17),
     ),
     ...box('jp2c', 255, 79, ...siz, ...cod, ...qcd, ...tile, 255, 217),
@@ -126,6 +128,23 @@ function jp2(depth: number) {
 }
 
 describe('picture and data inspection', () => {
+  it('refuses a TIFF strip that starts in its own directory', async () => {
+    const bytes = makeTiff({ pages: [[1, 2, 3, 4]], width: 2, height: 2 })
+    new DataView(bytes.buffer).setUint32(10 + 5 * 12 + 8, 8, true)
+    await expect(openImage(bytes).pixels()).rejects.toThrow(/overlaps.*directory/i)
+  })
+  it('keeps JP2 measurements at their declared precision', async () => {
+    for (let bits = 9; bits <= 16; bits++) {
+      for (const signed of [false, true]) {
+        const input = jp2(bits, signed)
+        const value = signed ? 0 : 2 ** (bits - 1)
+        expect((await inspect(input)).datasets[0]?.sampleType).toBe(signed ? 'int16' : 'uint16')
+        expect((await readPoint(input, { x: 0, y: 0 })).value).toBe(value)
+        expect((await openImage(input).statistics().table()).row(0).mean).toBe(value)
+      }
+    }
+  })
+
   it('uses TIFF colors for display and preserves palette indices for measurements', async () => {
     const input = tiff(8, 3, [1, 2])
     const session = await openInspection(input)
