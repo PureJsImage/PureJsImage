@@ -5,7 +5,7 @@ import { type Agent, offerAgent } from './agent.ts'
 import { Client, Newest, wasStopped } from './client.ts'
 import { holdsRectangle } from './controls.ts'
 import { button, byId, h } from './dom.ts'
-import { lineOf, renderFacts } from './facts.ts'
+import { lineOf, renderFacts, updatePoints } from './facts.ts'
 import { chosen, dropped, lacksZarrFiles } from './files.ts'
 import { type GalleryState, renderGallery } from './gallery.ts'
 import { renderLegend } from './legend.ts'
@@ -926,14 +926,17 @@ export function startApp() {
     points = next
     readings = []
     viewer.points(points)
-    renderPanels()
+    const show = () => {
+      if (!updatePoints(el('panel-facts'), points, readings)) renderPanels()
+    }
+    show()
     renderCode()
     if (!points.length) return
     live.call('points', { open: program.open, points }).then(
       (answer) => {
         if (points !== next) return
         readings = answer.points
-        renderPanels()
+        show()
       },
       (error: unknown) => problem(messageOf(error)),
     )
@@ -961,6 +964,8 @@ export function startApp() {
           addFiles: () => byId('pick-more', HTMLInputElement).click(),
           complete: () => void startSample('apple'),
           setPoints,
+          setPlace: (i, axis, value) =>
+            setPoints(points.map((old, j) => (j === i ? { ...old, [axis]: value } : old))),
           copy,
         },
       )

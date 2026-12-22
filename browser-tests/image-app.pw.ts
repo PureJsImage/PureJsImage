@@ -317,9 +317,11 @@ test('the inspector reads values, asks for a missing file and lists a folder', a
   await facts.getByRole('button', { name: 'Read a value' }).click()
   await page.getByLabel('X of point A').fill('144')
   await page.getByLabel('X of point A').press('Tab')
+  await expect(page.getByLabel('Y of point A')).toBeFocused()
   await page.getByLabel('Y of point A').fill('81')
   await page.getByLabel('Y of point A').press('Tab')
   await expect(page.locator('#reading-0')).toHaveText('1366.132 nm')
+  await expect(page.locator('#point-0-y')).toHaveValue('81')
   await facts.getByRole('button', { name: 'Add point B' }).click()
   await expect(page.locator('#difference')).toContainText('nm')
   await facts.locator('.json summary').click()
@@ -374,21 +376,25 @@ test('the demonstrations run, and a map over HTTP loads only what is on the scre
   expect((await run('vegetation')).error).toBeUndefined()
   await expect(page.locator('#quality')).toHaveText('Exact')
 
-  let loaded = 0
+  // Each part counts once: both workers read the start of the file.
+  const parts = new Map<string, number>()
   page.on('response', (response) => {
     if (!response.url().endsWith('/satellite.tif')) return
     expect(response.status()).toBe(206)
-    loaded += Number(response.headers()['content-length'] ?? 0)
+    const range = response.headers()['content-range'] ?? ''
+    const [, from = '0', to = '0'] = /^bytes (\d+)-(\d+)\//u.exec(range) ?? []
+    parts.set(range, Number(to) - Number(from) + 1)
   })
+  const bytes = () => [...parts.values()].reduce((sum, part) => sum + part, 0)
   expect((await run('satellite')).error).toBeUndefined()
   await expect(page.locator('#quality')).toContainText('Preview')
-  const first = loaded
+  const first = bytes()
   expect(first).toBeGreaterThan(0)
   expect(first).toBeLessThan(2_000_000)
   await page.locator('#zoom-one').click()
   await expect(page.locator('#quality')).toHaveText('Exact', { timeout: 30_000 })
-  await expect.poll(() => loaded).toBeGreaterThan(first)
-  expect(loaded).toBeLessThan(3_900_000)
+  await expect.poll(bytes).toBeGreaterThan(first)
+  expect(bytes()).toBeLessThan(3_900_000)
 })
 
 test('the resize page has the app and keeps its text', async ({ page }) => {

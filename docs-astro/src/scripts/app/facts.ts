@@ -11,6 +11,8 @@ export interface FactsEvents {
   /** Open the sample again with the file that was missing. */
   complete(): void
   setPoints(points: readonly Pixel[]): void
+  /** Move point `i`. */
+  setPlace(i: number, axis: 'x' | 'y', value: number): void
   copy(text: string): Promise<boolean>
 }
 
@@ -139,6 +141,31 @@ const creditOf = (credit: Credit) =>
     ...credit.map((part) => (typeof part === 'string' ? part : h('a', { href: part[1] }, part[0]))),
   )
 
+/**
+ * Write new places and values into the rows that are there, so that the focus and a half typed
+ * number stay. The answer is false when the number of rows is another one.
+ */
+export function updatePoints(
+  panel: HTMLElement,
+  points: readonly Pixel[],
+  readings: readonly PointResult[],
+) {
+  const outputs = panel.querySelectorAll<HTMLOutputElement>('.point output')
+  if (!points.length || outputs.length !== points.length) return false
+  for (const [i, output] of outputs.entries()) {
+    const reading = readings[i]
+    output.textContent = reading ? readingOf(reading) : '…'
+    output.title = reading ? String(reading.value) : ''
+    for (const axis of ['x', 'y'] as const) {
+      const box = panel.querySelector<HTMLInputElement>(`#point-${i}-${axis}`)
+      if (box && box !== document.activeElement) box.value = String(points[i]?.[axis] ?? '')
+    }
+  }
+  const apart = panel.querySelector('#difference')
+  if (apart) apart.textContent = difference(readings)
+  return true
+}
+
 export function renderFacts(panel: HTMLElement, state: FactsState, events: FactsEvents) {
   const { opened, dataset, points, readings, credit, incomplete, local } = state
   const { inspection } = opened
@@ -175,10 +202,7 @@ export function renderFacts(panel: HTMLElement, state: FactsState, events: Facts
           'aria-label': `${axis.toUpperCase()} of point ${letter}`,
         })
         box.addEventListener('change', () => {
-          if (box.reportValidity())
-            events.setPoints(
-              points.map((old, j) => (j === i ? { ...old, [axis]: box.valueAsNumber } : old)),
-            )
+          if (box.reportValidity()) events.setPlace(i, axis, box.valueAsNumber)
         })
         return box
       }
