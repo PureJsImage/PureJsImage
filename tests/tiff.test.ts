@@ -1707,7 +1707,7 @@ describe('TIFF codec', () => {
       const values = [0, 1, maximum >> 1, maximum, 2, maximum - 1, 3, maximum, 1]
       for (const photometric of [0, 1]) {
         const rows = [values, values.slice().reverse()]
-        const predictor = photometric + 1
+        const predictor = photometric === 0 ? 1 : 2
         const input = tiffFixture({
           width: values.length,
           height: rows.length,
