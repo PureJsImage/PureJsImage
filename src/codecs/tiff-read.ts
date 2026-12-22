@@ -1307,6 +1307,11 @@ const describeTiffIfd = async (
   } else if (compression === compressionSgiLog || compression === compressionSgiLog24) {
     throw unsupportedOperation('TIFF SGILog compression requires LogL or LogLuv photometric data')
   }
+  const packedGray =
+    samplesPerPixel === 1 &&
+    (photometric === photometricWhiteIsZero || photometric === photometricBlackIsZero) &&
+    baseBitDepth > 1 &&
+    baseBitDepth < 16
   if (mode === 'raster') {
     const validRasterDepth =
       baseSampleFormat === sampleFormatUnsigned
@@ -1342,7 +1347,7 @@ const describeTiffIfd = async (
       if (![1, 2, 4, 8, 16].includes(baseBitDepth)) {
         throw unsupportedOperation(`TIFF ${baseBitDepth}-bit palette data is unsupported`)
       }
-    } else if (![1, 2, 4, 6, 8, 10, 12, 14, 16, 24, 32, 64].includes(baseBitDepth)) {
+    } else if (!packedGray && ![1, 2, 4, 6, 8, 10, 12, 14, 16, 24, 32, 64].includes(baseBitDepth)) {
       throw unsupportedOperation(`TIFF ${baseBitDepth}-bit grayscale data is unsupported`)
     }
   } else if (baseSampleFormat === sampleFormatSigned) {
@@ -1398,7 +1403,7 @@ const describeTiffIfd = async (
   }
   const supportedHorizontalDepth =
     baseSampleFormat === sampleFormatUnsigned
-      ? [2, 4, 6, 8, 10, 12, 14, 16, 24, 32, 64].includes(baseBitDepth)
+      ? packedGray || [2, 4, 6, 8, 10, 12, 14, 16, 24, 32, 64].includes(baseBitDepth)
       : baseSampleFormat === sampleFormatSigned
         ? mode === 'raster'
           ? [8, 16, 32, 64].includes(baseBitDepth)
@@ -2310,7 +2315,7 @@ const readPackedUnsigned = (data: Uint8Array, bitOffset: number, bitDepth: numbe
   if (
     bitOffset < 0 ||
     bitDepth < 1 ||
-    bitDepth > 14 ||
+    bitDepth > 15 ||
     bitOffset + bitDepth > data.byteLength * 8
   ) {
     throw truncatedInput('TIFF packed sample is truncated')

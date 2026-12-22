@@ -1700,6 +1700,44 @@ describe('TIFF codec', () => {
     }
   })
 
+  it.each([3, 5, 7, 9, 11, 13, 15])(
+    'reads %i-bit gray across byte boundaries and row padding',
+    async (bits) => {
+      const maximum = 2 ** bits - 1
+      const values = [0, 1, maximum >> 1, maximum, 2, maximum - 1, 3, maximum, 1]
+      for (const photometric of [0, 1]) {
+        const rows = [values, values.slice().reverse()]
+        const predictor = photometric + 1
+        const input = tiffFixture({
+          width: values.length,
+          height: rows.length,
+          bitsPerSample: [bits],
+          compression: 1,
+          photometric,
+          predictor,
+          strips: [
+            packSampleRows(
+              predictor === 1 ? rows : rows.map((row) => predictorDifferences(row, 1, bits)),
+              bits,
+            ),
+          ],
+        })
+        const direct = await decodeDirect(input)
+        expect(direct.format).toBe(bits > 8 ? 'gray16' : 'gray8')
+        const white = bits > 8 ? 65535 : 255
+        const samples = rows
+          .flat()
+          .map((_, i) => (bits > 8 ? uint16BigEndian(direct.data, 2 * i) : direct.data[i]))
+        expect(samples).toEqual(
+          rows.flat().map((value) => {
+            const gray = bits > 8 ? scaleTo16(value, bits) : Math.floor((value * white) / maximum)
+            return photometric === 0 ? white - gray : gray
+          }),
+        )
+      }
+    },
+  )
+
   it('preserves packed 10/12/14-bit grayscale and RGB samples in bounded 16-bit blocks', async () => {
     const grayscale = [4_095, 0, 2_048] as const
     for (const littleEndian of [true, false]) {

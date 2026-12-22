@@ -235,13 +235,23 @@ test('measures stored gray and draws linear samples as sRGB', async ({ page }) =
     const { bytes } = await image.file({ format: 'png' })
     if (!bytes) throw Error('Missing PNG')
     const pgm = api.openImage(new TextEncoder().encode('P2\n2 1\n4095\n1024 4095\n'))
+    // tifffile wrote four rows of six 15-bit samples, with padding at each row end.
+    const tiff = api.openImage(
+      Uint8Array.from(
+        atob(
+          'SUkqAAgAAAANAAABBAABAAAABgAAAAEBBAABAAAABAAAAAIBAwABAAAADwAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAABEBBAABAAAA0AAAABUBAwABAAAAAQAAABYBBAABAAAABAAAABcBBAABAAAAMAAAABoBBQABAAAAqgAAABsBBQABAAAAsgAAACgBAwABAAAAAQAAADEBAgAMAAAAugAAAAAAAAABAAAAAQAAAAEAAAABAAAAdGlmZmZpbGUucHkAAAAAAAAAAAAAAAAAAAVVU////9//wAAAAAVVU////9//wAAAAAVVU////9//wAAAAAVVU////9//wA==',
+        ),
+        (c) => c.charCodeAt(0),
+      ),
+    )
     return [
       Number((await image.pixels()).data[1]),
       Number((await api.openImage(bytes).pixels()).data[1]),
       Number((await pgm.pixels()).data[1]),
+      Number((await tiff.pixels()).data[22]),
     ]
   }, '/blocks/index.js')
-  expect(samples).toEqual([64, 137, 4095])
+  expect(samples).toEqual([64, 137, 4095, 32766])
 })
 
 test('draws labeled panels with a calibrated scale bar', async ({ page }) => {
