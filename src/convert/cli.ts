@@ -24,6 +24,7 @@ const options = {
   dataset: string,
   axes: string,
   at: { type: 'string', multiple: true },
+  kind: string,
   channel: string,
   component: string,
   frame: string,
@@ -78,10 +79,17 @@ function readRecipe(
     if (value !== undefined) fields[field] = indexArgument(value, `--${flag}`)
   }
   const { axes, at, region, range, accept } = values
-  for (const field of ['palette', 'background', 'fit', 'lossless', 'choose'] as const)
+  for (const field of ['kind', 'palette', 'background', 'fit', 'lossless', 'choose'] as const)
     fields[field] = values[field]
   if (axes !== undefined) fields.axes = pair(axes, 'axes')
-  if (at) fields.at = atArgument(at)
+  if (at) {
+    const whole = (value: string) => value.endsWith('=all')
+    const colors = at.filter(whole).map((value) => [value.slice(0, -'=all'.length), 'all'])
+    fields.at = {
+      ...atArgument(at.filter((value) => !whole(value))),
+      ...Object.fromEntries(colors),
+    }
+  }
   if (region !== undefined) fields.region = regionArgument(region)
   if (range !== undefined)
     fields.range = range === 'auto' ? range : pair(range, 'range').map(Number)
