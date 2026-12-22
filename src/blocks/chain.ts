@@ -212,10 +212,11 @@ export class Chain {
   }
 }
 
-/** Build `open` and `run` for one platform. */
+/** Build `open` and `run` for one platform. Tests also choose the tile size. */
 export function createEntry<Source>(
   resolve: (input: Source | URL, options: SelectionOptions) => ReturnType<Input['resolve']>,
   platform: Input['platform'],
+  tileSize?: number,
 ) {
   async function start(
     input: Source | URL,
@@ -242,7 +243,12 @@ export function createEntry<Source>(
       }),
       ...(limits && { limits: { ...limits } }),
     }
-    const opener: Input = { select, platform, resolve: (options) => resolve(source, options) }
+    const opener: Input = {
+      select,
+      platform,
+      resolve: (options) => resolve(source, options),
+      ...(tileSize === undefined ? {} : { tileSize }),
+    }
     // Build the chain first, so a wrong program fails before the input is opened.
     const chain = new Chain(opener, blocks, steps)
     const { checkInput } = await import('./engine.ts')
