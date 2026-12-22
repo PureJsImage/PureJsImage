@@ -82,8 +82,27 @@ is the memory for 10,000 pictures.
 
 ### Looking at a large picture
 
-Being measured: the same questions about four large pictures, answered with one shrunken view, with all
-parts at once, with an overview and zoom, and with common tools.
+We put four small labels with codes and 9 to 17 magenta dots on six pictures: a photo, a wall of photos, a
+page, a screenshot of 1,313 x 8,008 pixels, and two pictures of 12,000 x 9,000 pixels. Claude Sonnet 5.6 read
+the codes, counted the dots and gave the center of one label. The first four pictures had two attempts for
+each way, the two largest three. The overview was at most 1,568 pixels long.
+
+| What the agent got | Codes, first four | Codes, two largest | Dots right | Mean cost, first four | Mean cost, two largest |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One shrunken copy | 24 of 32 | 0 of 24 | 6 of 14 | $0.016 | $0.016 |
+| Overview and all parts at full size | 32 of 32 | not tried | 8 of 8 | $0.112 | not tried |
+| Overview and a zoom command | 32 of 32 | 24 of 24 | 14 of 14 | $0.068 | $0.084 |
+| The file and common packages | 32 of 32 | 24 of 24 | 13 of 14 | $0.059 | $0.116 |
+
+- **Letter size in the copy decides.** Letters with a font size of 6 pixels or more in the copy were read each
+  time (24 of 24 codes). At 3 pixels no code was read (0 of 32), and one attempt made up four codes.
+  Sizes between 3 and 6 pixels were not tested.
+- Positions were within 3 pixels in every way, also in the copy of the largest pictures.
+- Sending all parts costs more than zooming and was not more accurate.
+- Zoom was cheaper than common packages on the two largest pictures, and not on the first four. With 6 and 8
+  attempts in each group these are small differences.
+- **The test favors common packages.** The labels and dots have colors that a script can search for, and that
+  is what agents without zoom did. A crack in a wall or a wrong part on a drawing has no such color.
 
 ### What real PDFs hold
 
@@ -192,12 +211,15 @@ part.toFile(412, 230)               // [2415, 1072]: pixels of the file
 - `for` picks the size limits and the token estimate of a model family. They are one table with a
   date and a link to the vendor's page. `maxEdge` and `maxTokens` work for every other model. The
   estimate says that it is an estimate.
-- `view.tiles()` returns all parts at full size, for callers that cannot ask twice.
+- `view.hidden` says how large letters must be in the file to be readable in the overview, from the
+  measured limit of 6 pixels. This matters most, because nothing else tells the agent what it cannot see.
+- `view.tiles()` returns all parts at full size, for callers that cannot ask twice. It says the number of
+  parts and tokens first, and has a limit. Zoom is the default in the guide, because it costs less.
 - It never calls a model and needs no key.
 
 
-Done when: on pictures and questions that were not used here, agents with `openView` answer at least
-as many questions right as with every other way we test, positions are within 1% of the longer side,
+Done when: on pictures and questions that were not used here, and that no color search can answer, agents
+with `openView` answer at least as many questions right as with every other way we test, positions are within 1% of the longer side,
 and a GeoTIFF or slide of 1 gigapixel gives its overview from stored levels in under 256 MiB.
 
 ### 4. Copies and changes
