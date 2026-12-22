@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -82,6 +90,21 @@ it('rejects a guessed picture even if the counts and decision are correct', asyn
   await offlineReference('choice', dir)
   writeFileSync(join(dir, 'picture.png'), 'guess')
   expect((await grade('choice', dir)).verdict).toBe('wrong-answer')
+})
+
+it('grades only regular files in the folder', async () => {
+  const [name = ''] = tasks.colors.files
+  const root = fresh()
+  const linked = join(root, 'linked')
+  const folder = join(root, 'folder')
+  mkdirSync(linked)
+  mkdirSync(join(folder, name), { recursive: true })
+  await offlineReference('colors', root)
+  symlinkSync(join(root, name), join(linked, name))
+  const reason = `${name} must be a regular file up to 16 MiB`
+  expect(await grade('colors', root)).toMatchObject({ verdict: 'pass' })
+  expect(await grade('colors', linked)).toEqual({ verdict: 'invalid-output', reason })
+  expect(await grade('colors', folder)).toEqual({ verdict: 'invalid-output', reason })
 })
 
 it('checks the strict byte limit before trying to decode an upload', async () => {

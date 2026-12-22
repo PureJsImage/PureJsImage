@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync } from 'node:fs'
+import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { digest, source } from './inputs.ts'
@@ -267,18 +267,35 @@ async function checkPicture(id: Id, name: string, bytes: Buffer, input: Buffer) 
   }
 }
 
+/** Check and read one open file, so that it cannot change in between. Links are not followed. */
+function readAnswer(path: string): Buffer | 'missing' | 'irregular' {
+  let file: number
+  try {
+    file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? error.code : undefined
+    if (code === 'ENOENT') return 'missing'
+    if (code === 'ELOOP') return 'irregular'
+    throw error
+  }
+  try {
+    const stat = fstatSync(file)
+    return stat.isFile() && stat.size <= 16 * 1024 * 1024 ? readFileSync(file) : 'irregular'
+  } finally {
+    closeSync(file)
+  }
+}
+
 export async function grade(id: Id, folder: string): Promise<Grade> {
   const input = source(id)
   const task = tasks[id]
-  const missing = task.files.filter((name) => !existsSync(join(folder, name)))
+  const answers = task.files.map((name) => ({ name, bytes: readAnswer(join(folder, name)) }))
+  const missing = answers.filter(({ bytes }) => bytes === 'missing').map(({ name }) => name)
   if (missing.length) return { verdict: 'no-answer', reason: `missing ${missing.join(', ')}` }
-  for (const name of task.files) {
-    const path = join(folder, name)
-    const stat = lstatSync(path)
-    if (!stat.isFile() || stat.size > 16 * 1024 * 1024)
+  for (const { name, bytes } of answers) {
+    if (typeof bytes === 'string')
       return { verdict: 'invalid-output', reason: `${name} must be a regular file up to 16 MiB` }
-    if (!stat.size) return { verdict: 'no-answer', reason: `${name} is empty` }
-    const bytes = readFileSync(path)
+    if (!bytes.length) return { verdict: 'no-answer', reason: `${name} is empty` }
     try {
       if (name.endsWith('.json')) checkReport(id, bytes)
       else if (name.endsWith('.npy')) checkPatch(bytes)
