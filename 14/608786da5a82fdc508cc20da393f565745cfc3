@@ -1,0 +1,65 @@
+docs/blocks.md
+  s_2e5ebeda0985de::t_fd913fcf12102c 61,74,77-79
+scripts/program-checks/figures.py
+  s_2e5ebeda0985de::t_c904343ae5a579 1-62
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_a5b852a9643a46 22,47
+src/blocks/fillHoles/kernel.ts
+  s_2e5ebeda0985de::t_9953277c53db4f 4,83
+src/blocks/flip/block.ts
+  s_2e5ebeda0985de::t_efca6f18647445 1-19
+src/blocks/flip/kernel.ts
+  s_2e5ebeda0985de::t_b0ea766a7c366d 1-14
+src/blocks/match/kernel.ts
+  s_2e5ebeda0985de::t_f3469feb746add 277
+src/blocks/objects/kernel.ts
+  s_2e5ebeda0985de::t_1e9777dcbe403e 10,13,87-88,141-143,154-155,161-162,166-169,172-173
+src/blocks/outline/kernel.ts
+  s_2e5ebeda0985de::t_5f54c68aa447d1 77-79,83-90
+src/blocks/region/kernel.ts
+  s_2e5ebeda0985de::t_6b7e28a8628df7 4,15-20,24-25
+src/blocks/report.ts
+  s_2e5ebeda0985de::t_dfe1925bc7719f 50
+src/blocks/resize/kernel.ts
+  s_2e5ebeda0985de::t_74e9791605b16f 319
+src/blocks/results/look.ts
+  s_2e5ebeda0985de::t_6e4dea5f732086 15-24,163-164,166
+src/blocks/results/picture.ts
+  s_2e5ebeda0985de::t_f97a676446ec77 8,10,69
+src/blocks/results/samples.ts
+  s_2e5ebeda0985de::t_d049bfb8f24203 9-10,76
+src/blocks/shared/findings.ts
+  s_2e5ebeda0985de::t_62d24195c7bdee 10,114,120
+src/blocks/shared/orient.ts
+  s_2e5ebeda0985de::t_8f3668cf5f3fe6 19-25
+src/blocks/shared/turn.ts
+  s_2e5ebeda0985de::t_ce858a4e845a8e 1-150
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_a93cdccdb4e022 40-43,50-51,347-351,365,377-381,383-402
+tests/blocks-figures.test.ts
+  s_2e5ebeda0985de::t_169875c205484e 1-54
+tests/fixtures/program-checks/flip-colors.check.json
+  s_2e5ebeda0985de::t_97a405db876821 1-52
+tests/fixtures/program-checks/flip-holes.check.json
+  s_2e5ebeda0985de::t_14ea7d9c328416 1-52
+tests/fixtures/program-checks/flip-levels.check.json
+  s_2e5ebeda0985de::t_2d1158ab342418 1-37
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_11905c7db789f1 190-191,199-200,202,314-328
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "14608786da5a82fdc508cc20da393f565745cfc3",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
