@@ -270,6 +270,7 @@ export async function openSentinelProduct(
       height,
       type,
       properties.noData,
+      properties.calibration,
       { id, filename, granuleId },
       context,
     )

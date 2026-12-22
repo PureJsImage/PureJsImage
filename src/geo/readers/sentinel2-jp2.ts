@@ -9,9 +9,9 @@ import { qualifyJpeg2000Codestream } from '../../codecs/jpeg2000-native.ts'
 import { parseCodestream } from '../../codecs/jpeg2000-packets.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { defaultImageLimits } from '../../limits.ts'
-import type { ScientificMetadataObject } from '../../scientific/dataset.ts'
+import type { ScientificConversion, ScientificMetadataObject } from '../../scientific/dataset.ts'
 import { bindImageSourceSignal, type ImageSource, readExactly } from '../../source.ts'
-import { tileDataset } from './tiled-raster.ts'
+import { levelTileShape, tileDataset } from './tiled-raster.ts'
 
 interface Part {
   readonly offset: number
@@ -77,14 +77,12 @@ export async function openSentinelBand(
   height: number,
   type: 'uint8' | 'uint16',
   noData: number | undefined,
+  conversion: ScientificConversion | undefined,
   metadata: ScientificMetadataObject,
   options: AbortOptions,
 ) {
-  const { size, container, firstTileOffset, tiles, lossless } = await inspectJpeg2000(
-    bindImageSourceSignal(source, options.signal),
-    defaultImageLimits,
-    65536,
-  )
+  const { size, container, firstTileOffset, tiles, lossless, resolutionLevels } =
+    await inspectJpeg2000(bindImageSourceSignal(source, options.signal), defaultImageLimits, 65536)
   const { tileWidth, tileHeight } = size
   const spec = size.components[0]
   if (container.width !== width || container.height !== height)
@@ -123,7 +121,9 @@ export async function openSentinelBand(
     noData,
     compression: 'JPEG 2000',
     metadata,
-    async readTile(index, w, h, request) {
+    ...(conversion ? { conversion } : {}),
+    resolutionLevels,
+    async readTile(index, w, h, request, scale) {
       parts ??= await indexParts(
         source,
         firstTileOffset,
@@ -140,34 +140,43 @@ export async function openSentinelBand(
       throwIfAborted(request.signal)
       const parsed = parseCodestream(bytes, defaultImageLimits, { isolatedTileIndex: index })
       const tile = parsed.tiles[0]
-      if (!tile || tile.x1 - tile.x0 !== w || tile.y1 - tile.y0 !== h)
+      if (
+        !tile ||
+        Math.ceil(tile.x1 / scale) - Math.ceil(tile.x0 / scale) !== w ||
+        Math.ceil(tile.y1 / scale) - Math.ceil(tile.y0 / scale) !== h
+      )
         throw invalidInput('Sentinel-2 tile bounds changed')
       if (!qualifyJpeg2000Codestream(parsed).bitPreserving)
         throw unsupportedOperation('Sentinel-2 requires complete reversible coding')
-      const component = reconstructTile(bytes, parsed, tile, 1).components[0]
+      const component = reconstructTile(bytes, parsed, tile, scale).components[0]
       if (!component) throw invalidInput('Missing Sentinel-2 samples')
+      const left = Math.ceil(tile.x0 / scale) * scale
+      const top = Math.ceil(tile.y0 / scale) * scale
       let i = 0
       if (type === 'uint8') {
         const data = new Uint8Array(w * h)
-        for (let y = tile.y0; y < tile.y1; y++)
-          for (let x = tile.x0; x < tile.x1; x++)
+        for (let y = top; y < tile.y1; y += scale)
+          for (let x = left; x < tile.x1; x += scale)
             data[i++] = nativeGraySample(componentValueAt(component, spec, x, y), spec)
         return data
       }
       const data = new Uint8Array(2 * w * h)
       const view = new DataView(data.buffer)
-      for (let y = tile.y0; y < tile.y1; y++)
-        for (let x = tile.x0; x < tile.x1; x++, i += 2)
+      for (let y = top; y < tile.y1; y += scale)
+        for (let x = left; x < tile.x1; x += scale, i += 2)
           view.setUint16(i, nativeGraySample(componentValueAt(component, spec, x, y), spec))
       return data
     },
   })
   return {
     dataset,
-    storage: {
-      organization: 'tiled' as const,
-      chunkShape: [tileHeight, tileWidth],
-      compression: 'JPEG 2000',
+    storage(level: number) {
+      const shape = levelTileShape({ width, height, tileWidth, tileHeight }, level)
+      return {
+        organization: 'tiled' as const,
+        ...(shape ? { chunkShape: [shape[1], shape[0]] } : {}),
+        compression: 'JPEG 2000',
+      }
     },
   }
 }
