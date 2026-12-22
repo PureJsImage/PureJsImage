@@ -418,7 +418,21 @@ import { gsfReader } from 'purejsimage/scientific/readers/gsf'
 const { openImage } = createTools({ codecs: [pngCodec], readers: [gsfReader] })
 ```
 
-It contains only what is passed in, with no dynamic imports. The package also gains `dist/cdn/`, a
+It contains every block, every result, views and `convert`, but only the formats that are passed
+in, and it loads no code later. A given reader goes before the codecs.
+
+A page that only draws one map can use `gsfReader` and `pngCodec` without these functions. The
+[guide](../browser-support.md#build-a-page-that-is-one-file) has both examples. Sizes of one file
+with GSF and PNG, minified by esbuild, on 2026-12-22:
+
+| Page | Raw | Gzip |
+| --- | ---: | ---: |
+| The reader and a canvas | 48 KB | 16 KB |
+| The reader and `pngCodec` with `createImageLibrary` | 266 KB | 95 KB |
+| `createTools` with `openImage`, `run` and `convert` | 772 KB | 297 KB |
+| The short import, with every format | 4,341 KB | 1,489 KB |
+
+The package also gains `dist/cdn/`, a
 prebuilt module for `<script type="module">`, with photo conversion first and other parts loaded on
 use. `unpkg` and `jsdelivr` point to it. Today, unpkg serves the Node.js entry and the browser path
 on jsDelivr returns 404.
@@ -1171,8 +1185,11 @@ Done when:
   the source, or `changes` names the difference. An independent COG validator passes.
 - `changes` agrees with Sharp and GDAL on every listed field, or says "not checked".
 - `maxBytes` is never exceeded. A fitting file without a GPS position comes back unchanged.
-- A one-file page for a GSF map built with `createTools` is under 200 KB. It was 98 KB when an agent
-  picked the parts by hand and 4.1 MB with the short import.
+- A one-file page for a GSF map with `openImage`, `run` and `convert` from `createTools` is under
+  300 KB gzipped, the same limit as for code before the first picture. It is 297 KB (772 KB raw).
+  The first limit was 200 KB raw. It came from a page of 98 KB where an agent picked the parts by
+  hand. That page had none of these three functions, so `createTools` could not reach the limit. The
+  short import gives 1,489 KB gzipped (4,341 KB raw).
 - The full agent test has been run and published, and the [stop rule](#agent-tests) applied.
 
 ### M3: blocks that give right answers

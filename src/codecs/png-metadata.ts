@@ -530,6 +530,9 @@ export const readPngMetadata = async (
     mimeType: 'image/png',
     hasAlpha: description.hasAlpha,
     colorSpace: colorSpace(description.colorType),
+    ...(description.colorType === 0 && description.gamma !== undefined
+      ? { gamma: description.gamma }
+      : {}),
     bitDepth: description.bitDepth,
     frames: description.frames,
     ...(orientation !== undefined ? { orientation } : {}),

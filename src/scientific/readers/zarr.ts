@@ -17,10 +17,11 @@ import { jsonPrefix } from '../formats/directory-array.ts'
 import { createZarrPlaces } from '../formats/zarr-coordinates.ts'
 import { listZarrArrays } from '../formats/zarr-group.ts'
 import { createZarrRasterDataset } from '../formats/zarr-raster.ts'
-import type {
-  ScientificOpenContext,
-  ScientificReader,
-  ScientificReaderDescriptor,
+import {
+  imageReader,
+  type ScientificOpenContext,
+  type ScientificReader,
+  type ScientificReaderDescriptor,
 } from '../reader.ts'
 import { indexAxis } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
@@ -293,4 +294,7 @@ export const createZarrReader = (options: Readonly<ZarrReaderOptions> = {}): Sci
   })
 }
 
-export const zarrReader = createZarrReader()
+export const zarrReader: ScientificReader = Object.freeze({
+  ...createZarrReader(),
+  [imageReader]: () => createZarrReader({ arrayPaths: 'listed', coordinates: true }),
+})

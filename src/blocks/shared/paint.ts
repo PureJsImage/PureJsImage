@@ -1,6 +1,6 @@
 import type { Tile } from '../../engine/types.ts'
 import type { OutputOptions } from '../../programs/types.ts'
-import { colors, type Step } from '../step.ts'
+import { colors, type Range, type Step } from '../step.ts'
 import { type Markers, readWindow, scratch } from './window.ts'
 
 /** How values become colors. */
@@ -25,10 +25,6 @@ const colorOf = (text: string) => {
   return [value >> 16, (value >> 8) & 255, value & 255] as const
 }
 
-/** A value as a byte. `scale` is 255 for the distance from black to white. */
-const shown = (value: number, black: number, scale: number) =>
-  Math.max(0, Math.min(255, Math.round((value - black) * scale)))
-
 /** One value for each pixel, with an opacity next to it. */
 const hasOpacity = (step: Step) =>
   step.image.kind === 'values' && step.components.length === 2 && colors(step).length === 1
@@ -44,6 +40,10 @@ export const shownChannels = (step: Step, { palette, background = '#000000' }: L
 
 /** Drawn in gray between a black and a white value. */
 export const isGray = ({ image: { kind } }: Step) => kind === 'values' || kind === 'mask'
+
+/** The values that become black and white. In some files 0 is white. */
+export const blackAndWhite = ({ components }: Step, low: number, high: number): Range =>
+  components[0]?.whiteIsZero ? [high, low] : [low, high]
 
 /** A bright color for each number. Zero is the background. */
 function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array) {
@@ -61,7 +61,7 @@ function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array)
 
 /**
  * Turn samples into display bytes, row by row without gaps. `range` holds black and white of each
- * component.
+ * component, or white and black in a file where 0 is white.
  */
 export function painter(step: Step, look: Look = {}) {
   const { image, components } = step
@@ -70,7 +70,9 @@ export function painter(step: Step, look: Look = {}) {
   const missing: readonly Markers[] = components.map(({ kind, missing }) =>
     kind === 'alpha' ? [] : missing,
   )
-  const plain = missing.every((markers) => !markers.length)
+  const plain =
+    missing.every((markers) => !markers.length) &&
+    !components.some((item) => item.whiteIsZero || item.grayCurve)
   const { palette } = look
   const behind = colorOf(look.background ?? '#000000')
   const buffer = scratch()
@@ -90,16 +92,25 @@ export function painter(step: Step, look: Look = {}) {
     counts: Painted | undefined,
   ) {
     const { data, width, height, stride, channels: apart } = tile
-    const black = range[2 * channel] ?? 0
-    const white = range[2 * channel + 1] ?? 1
-    const scale = 255 / (white - black)
+    const low = range[2 * channel] ?? 0
+    const high = range[2 * channel + 1] ?? 1
+    // The colors of a palette follow the numbers.
+    const reversed = !palette && components[channel]?.whiteIsZero
+    const black = reversed ? high : low
+    const curve = !palette ? components[channel]?.grayCurve : undefined
+    const last = curve ? curve.length - 1 : 255
+    const scale = last / (reversed ? low - high : high - low)
+    const shown = (value: number) => {
+      const shade = Math.max(0, Math.min(last, Math.round((value - black) * scale)))
+      return curve?.[shade] ?? shade
+    }
     if (data instanceof Uint8Array && !missing[channel]?.length) {
-      const shades = Uint8Array.from({ length: 256 }, (_, value) => shown(value, black, scale))
+      const shades = Uint8Array.from({ length: 256 }, (_, value) => shown(value))
       let clipped = 0
       for (let row = 0, to = first; row < height; row++)
         for (let x = 0, from = row * stride + channel; x < width; x++, from += apart, to += step) {
           const value = data[from] ?? 0
-          if (value < black || value > white) clipped++
+          if (value < low || value > high) clipped++
           output[to] = shades[value] ?? 0
         }
       if (counts) {
@@ -119,8 +130,8 @@ export function painter(step: Step, look: Look = {}) {
         continue
       }
       present++
-      if (value < black || value > white) clipped++
-      output[to] = shown(value, black, scale)
+      if (value < low || value > high) clipped++
+      output[to] = shown(value)
     }
     if (counts) {
       counts.present += present

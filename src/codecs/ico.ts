@@ -359,8 +359,15 @@ export const parseDib = async (
 
   const pixelOffset = headerSize + bytesAfterHeader + paletteBytes
   const xorStride = Math.floor((width * bitDepth + 31) / 32) * 4
-  const andStride = Math.floor((width + 31) / 32) * 4
+  let andStride = Math.floor((width + 31) / 32) * 4
   const andOffset = pixelOffset + xorStride * height
+  // Pillow writes an unpadded mask for RGB and only the alpha bytes for BGRA.
+  const remaining = source.size - andOffset
+  if (headerSize === bitmapInfoHeaderBytes && compression === rgbCompression) {
+    if (bitDepth === 32 && remaining === 0) andStride = 0
+    if (bitDepth === 24 && remaining === Math.ceil(width / 8) * height)
+      andStride = Math.ceil(width / 8)
+  }
   const requiredBytes = BigInt(andOffset) + BigInt(andStride) * BigInt(height)
   if (requiredBytes > BigInt(source.size)) throw truncatedInput('ICO DIB pixel data is truncated')
   return {

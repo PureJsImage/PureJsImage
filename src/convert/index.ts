@@ -1,8 +1,9 @@
 import type { SinkOptions } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
-import { directoryEntries } from '../writers/directory.ts'
+import { directoryEntries, type OutputDirectory } from '../writers/directory.ts'
 import type { EntrySink } from '../writers/entries.ts'
-import { createConvert, sourceOf } from './convert.ts'
+import { browserHost } from './browser-host.ts'
+import { createConvert } from './convert.ts'
 import type { ConvertRecipe } from './recipe.ts'
 import type {
   ConvertFacts,
@@ -15,15 +16,8 @@ import type {
 export * from './public.ts'
 
 const entry = createConvert<ImageInput>({
-  platform: async () => (await import('../browser-platform.ts')).browserPlatform,
-  async file(input, options) {
-    const name = input instanceof Blob && 'name' in input ? input.name : undefined
-    const source = await sourceOf(input, options)
-    return { source, name: typeof name === 'string' ? name : undefined }
-  },
-  async resolve(input, options) {
-    return (await import('../inspect/source.ts')).inspectionInput(input, options)
-  },
+  ...browserHost,
+  platform: async () => (await import('../inspect/browser-formats.ts')).browserFormats,
 })
 
 /**
@@ -67,4 +61,4 @@ export function explainConvert(
 }
 
 /** An empty folder that a person chose, for an `ome-zarr` output. Pass it as `sink`. */
-export const folderSink = (folder: FileSystemDirectoryHandle): EntrySink => directoryEntries(folder)
+export const folderSink = (folder: OutputDirectory): EntrySink => directoryEntries(folder)

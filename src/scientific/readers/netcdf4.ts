@@ -1,16 +1,19 @@
 import { invalidInput } from '../../errors.ts'
 import { createHdf5ContainerReader, openHdf5Document } from '../formats/hdf5-reader.ts'
 import { netcdf4CFVariables } from '../formats/netcdf4-cf.ts'
-import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { imageReader, type ScientificOpenContext, type ScientificReader } from '../reader.ts'
 import { storedNetcdf4Variables } from './netcdf4-bridge.ts'
 
-export const netcdf4Reader = createHdf5ContainerReader(
-  'netcdf4',
-  'NetCDF-4',
-  ['nc', 'nc4', 'netcdf'],
-  ['application/x-netcdf'],
-  '1.1.0',
-)
+export const netcdf4Reader: ScientificReader = Object.freeze({
+  ...createHdf5ContainerReader(
+    'netcdf4',
+    'NetCDF-4',
+    ['nc', 'nc4', 'netcdf'],
+    ['application/x-netcdf'],
+    '1.1.0',
+  ),
+  [imageReader]: () => createNetcdf4Reader({ coordinates: true }),
+})
 export const netcdf4ReaderDescriptor = netcdf4Reader.descriptor
 
 export interface Netcdf4ReaderOptions {
@@ -47,6 +50,7 @@ export const createNetcdf4Reader = (
   })
   return Object.freeze({
     ...netcdf4Reader,
+    [imageReader]: undefined,
     descriptor,
     open(context: Readonly<ScientificOpenContext>) {
       return openHdf5Document(context, descriptor, (file, readOptions) =>

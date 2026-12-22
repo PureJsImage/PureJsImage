@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { openImage } from '../src/blocks/index.ts'
 import { resolveScientificAxisAtResolutionLevel } from '../src/scientific/dataset.ts'
 import {
   numericTileRetainedBytes,
@@ -9,7 +10,7 @@ import {
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { createNdpiReader, ndpiReader } from '../src/scientific/readers/ndpi.ts'
 import { type ImageSource, MemorySource, stableSourceBuffers } from '../src/source.ts'
-import { ndpiPyramid } from './fixtures/ndpi.ts'
+import { ndpiBlocks, ndpiPyramid } from './fixtures/ndpi.ts'
 
 const sample = (name: string) =>
   Uint8Array.from(readFileSync(`tests/fixtures/scientific-containers/${name}.ndpi`))
@@ -377,51 +378,64 @@ it('detects a slide with its first directory above 4 GiB alongside OME-TIFF', as
   expect(result.reader.id).toBe('purejsimage/ndpi')
 })
 
-it.each([
-  [16, false, 3, 1],
-  [8, false, 4, 1],
-  [8, true, 4, 2],
-])(
-  'reads %i columns of two restart rows with few reads (stable buffers: %s)',
-  async (width, stable, reads, together) => {
-    const data = sample('indexed')
-    const buffer = new Uint8Array(data.length)
-    const seen = { reads: 0, open: 0, most: 0 }
-    const source: ImageSource = {
-      size: data.length,
-      async read(offset, length) {
-        seen.reads++
-        seen.most = Math.max(seen.most, ++seen.open)
-        await Promise.resolve()
-        seen.open--
-        const part = data.subarray(offset, offset + length)
-        if (stable) return part.slice()
-        // This source fills the same buffer for every read.
-        buffer.set(part)
-        return buffer.subarray(0, part.length)
-      },
-    }
-    const document = await ndpiReader.open(
-      input(stable ? ({ ...source, [stableSourceBuffers]: true } as ImageSource) : source),
-    )
-    const image = await document.openDataset('image')
+it.each([false, true])('reads two restart rows once (stable buffers: %s)', async (stable) => {
+  const data = sample('indexed')
+  const buffer = new Uint8Array(data.length)
+  let reads = 0
+  const source: ImageSource = {
+    size: data.length,
+    async read(offset, length) {
+      reads++
+      await Promise.resolve()
+      const part = data.subarray(offset, offset + length)
+      if (stable) return part.slice()
+      // This source fills the same buffer for every read.
+      buffer.set(part)
+      return buffer.subarray(0, part.length)
+    },
+  }
+  const document = await ndpiReader.open(
+    input(stable ? ({ ...source, [stableSourceBuffers]: true } as ImageSource) : source),
+  )
+  const image = await document.openDataset('image')
+  const column = async (x: number) => {
+    const rows: number[] = []
     const area = {
       displayAxes: ['x', 'y'],
       fixedIndices: [],
-      x: 0,
+      x,
       y: 0,
-      width,
+      width: 8,
       height: 16,
     } as const
-    for (let turn = 0; turn < 2; turn++) {
-      Object.assign(seen, { reads: 0, most: 0 })
-      const rows: number[] = []
-      for await (const block of image.readPlane(area))
-        for (let row = 0; row < block.height; row++)
-          rows[block.y + row] = block.data[row * block.stride] ?? 0
-      expect(rows).toEqual(Array.from({ length: 16 }, (_, y) => (y < 8 ? 32 : 160)))
-    }
-    // The header of the layer was already read by the first turn.
-    expect(seen).toEqual({ reads, open: 0, most: together })
-  },
-)
+    for await (const block of image.readPlane(area))
+      for (let row = 0; row < block.height; row++)
+        rows[block.y + row] = block.data[row * block.stride] ?? 0
+    return rows
+  }
+  await column(0)
+  reads = 0
+  expect(await column(0)).toEqual(Array.from({ length: 16 }, (_, y) => (y < 8 ? 32 : 160)))
+  expect(await column(8)).toEqual(Array.from({ length: 16 }, (_, y) => (y < 8 ? 96 : 224)))
+  expect(reads).toBe(0)
+})
+
+it('reads a whole slide in a browser with few reads', async () => {
+  const [columns, rows] = [1000, 64]
+  // Two white blocks in every second row and column of a coarse grid.
+  const slide = ndpiBlocks(columns, rows, (x, y) => x % 100 === 50 && y % 32 === 16)
+  const slices = vi.spyOn(Blob.prototype, 'slice')
+  try {
+    const image = openImage(new File([slide], 'slide.ndpi'))
+    await image
+    slices.mockClear()
+    const table = await image.blur({ sigma: 1 }).threshold({ above: 128 }).objects().table()
+    expect(table.rowCount).toBe(20)
+    const read = slices.mock.calls.map(([start = 0, end = 0]) => end - start)
+    // It was read in 2,175 parts with 8 MB before. Now each part of the file is read once.
+    expect(read.length).toBe(10)
+    expect(read.reduce((sum, bytes) => sum + bytes)).toBeLessThan(1.01 * slide.length)
+  } finally {
+    slices.mockRestore()
+  }
+})

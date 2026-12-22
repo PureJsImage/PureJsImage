@@ -3,6 +3,7 @@ import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { tiffCodec } from '../src/codec-entries/tiff.ts'
 import { createImageLibrary } from '../src/index.ts'
+import { discover } from '../src/inspect/discover.ts'
 import { extract, inspect, openInspection, preview, readPoint } from '../src/inspect/index.ts'
 import { acquire } from '../src/inspect/inspect.ts'
 import { selectedDataset } from '../src/inspect/selection.ts'
@@ -412,7 +413,10 @@ describe('displayed photo coordinates', () => {
   it('keeps rotated TIFF tiles intact after later reads and gives them their own identity', async () => {
     const pages = [[1, 2, 3, 4, 5, 6]]
     const open = async (orientation: number) =>
-      selectedDataset(await acquire(makeTiff({ orientation, pages, width: 2, height: 3 }), {}), {})
+      selectedDataset(
+        await acquire(makeTiff({ orientation, pages, width: 2, height: 3 }), {}, discover),
+        {},
+      )
     const upright = await open(1)
     const rotated = await open(3)
     const [x, y] = rotated.descriptor.axes

@@ -13,7 +13,7 @@ export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
     resources: 'single',
     datasets: 'single',
     axes: 'xy',
-    sampleType: 'uint8',
+    sampleType: '8-bit-or-16-bit',
     fallback: 'image-codec',
   }),
 })
@@ -21,7 +21,13 @@ export const jp2ReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 export const jp2Reader = imageCodecReader(
   {
     descriptor: jp2ReaderDescriptor,
-    codec: jpeg2000Codec,
+    codec: {
+      ...jpeg2000Codec,
+      async createDecoder(source, limits) {
+        const { createJpeg2000Decoder } = await import('../../codecs/jpeg2000-file.ts')
+        return createJpeg2000Decoder(source, limits, 'native')
+      },
+    },
   },
   jp2Map,
 )

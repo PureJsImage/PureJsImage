@@ -32,6 +32,8 @@ export interface Component {
   readonly name?: string
   readonly unit?: string
   readonly missing: Markers
+  /** Display bytes indexed by a gray sample scaled to the length of this table. */
+  readonly grayCurve?: Uint8Array
   /** Set when the samples are the numbers of the file, which stand for other values. */
   readonly conversion?: ScientificConversion
   /** The file says that 0 is white, so a picture shows larger values darker. */
@@ -99,7 +101,8 @@ export interface Counted {
 
 /** What one step gives to the next one: an image, and what is known about it. */
 export interface Step {
-  readonly image: EngineImage
+  /** Read a chosen component before dividing the colors by opacity. */
+  readonly image: EngineImage & { readonly associated?: EngineImage }
   readonly components: readonly Component[]
   readonly layout: Layout
   /** Known black and white of each component. Omitted for measured samples. */
@@ -171,6 +174,8 @@ export interface SmallerSize {
 export type SmallerPhoto = Pick<EngineImage, 'type' | 'kind' | 'tile' | 'forward' | 'compute'> & {
   readonly components: readonly Component[]
   readonly ranges: readonly Range[]
+  /** What `compute` needs. A view keeps the whole smaller photo here. */
+  readonly values?: readonly EngineValue[]
 }
 
 /** The place of a step in its program. */
@@ -404,27 +409,33 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
     forward: _forward,
     ahead: _ahead,
     scratch: _scratch,
+    associated,
     place,
     ...shape
   } = image
   const [across, down] = layout.axes
   return {
     ...rest,
-    image: ownImage(context, {
-      ...shape,
-      key,
-      width,
-      height,
-      place: { ...place, x: place.x + x * place.stepX, y: place.y + y * place.stepY },
-      keep: false,
-      inputs: [image],
-      values: [],
-      needs: (part) => ({ ...part, x: part.x + x, y: part.y + y }),
-      compute(part, [tile]) {
-        if (!tile) throw invalidInput('A region needs an image')
-        return { ...tile, x: part.x, y: part.y }
-      },
-    }),
+    image: {
+      ...ownImage(context, {
+        ...shape,
+        key,
+        width,
+        height,
+        place: { ...place, x: place.x + x * place.stepX, y: place.y + y * place.stepY },
+        keep: false,
+        inputs: [image],
+        values: [],
+        needs: (part) => ({ ...part, x: part.x + x, y: part.y + y }),
+        compute(part, [tile]) {
+          if (!tile) throw invalidInput('A region needs an image')
+          return { ...tile, x: part.x, y: part.y }
+        },
+      }),
+      ...(associated
+        ? { associated: cut(context, { ...step, image: associated }, `${key} stored`, area).image }
+        : {}),
+    },
     layout: {
       ...layout,
       x: layout.x + x,

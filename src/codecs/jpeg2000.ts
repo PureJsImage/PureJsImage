@@ -15,7 +15,9 @@ export const jpeg2000Codec: ImageCodec = {
     return preservedJpeg2000Metadata(source, limits)
   },
   async createDecoder(source, limits, options) {
-    const { createJpeg2000Decoder } = await import('./jpeg2000-decode.ts')
-    return createJpeg2000Decoder(source, limits, options?.displayWindow)
+    const { createJpeg2000Decoder } = await import('./jpeg2000-file.ts')
+    const { displayWindow, colorOutput } = options ?? {}
+    const samples = displayWindow ? 'window' : colorOutput === 'preserve' ? 'deep' : 'display'
+    return createJpeg2000Decoder(source, limits, samples)
   },
 }

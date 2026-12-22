@@ -346,3 +346,26 @@ describe('ICO codec', () => {
     })
   })
 })
+
+it('reads Pillow BMP icons with a tight mask or just BGRA', async () => {
+  // Pillow 13, bitmap_format="bmp", sizes=[(2, 2)].
+  const rgb = Buffer.from(
+    'AAABAAEAAgIAAAAAGAA6AAAAFgAAACgAAAACAAAABAAAAAEAGAAAAAAAEAAAAMQOAADEDgAAAAAAAAAAAAAyZMgAAAAAADJkyDJkyAAAAAA=',
+    'base64',
+  )
+  const rgba = Buffer.from(
+    'AAABAAEAAgIAAAAAIAA4AAAAFgAAACgAAAACAAAABAAAAAEAIAAAAAAAEAAAAMQOAADEDgAAAAAAAAAAAAAyZMiAAAAAADJkyIAyZMiA',
+    'base64',
+  )
+  const picture = await decodedPng(rgba)
+  expect(pixel(picture, 0, 0)).toEqual([200, 100, 50, 128])
+  expect(pixel(picture, 1, 1)).toEqual([0, 0, 0, 0])
+  // Set the bottom left bit in the first stored row of the RGB mask.
+  rgb[rgb.length - 2] = 128
+  const masked = await decodedPng(rgb)
+  expect(pixel(masked, 0, 0)).toEqual([200, 100, 50, 255])
+  expect(pixel(masked, 0, 1)).toEqual([200, 100, 50, 0])
+  const short = rgb.subarray(0, rgb.length - 1)
+  short.writeUInt32LE(short.length - 22, 14)
+  await expect(decodedPng(short)).rejects.toThrow(/truncated/u)
+})

@@ -5,8 +5,8 @@ import { checkProgram } from '../src/blocks/check.ts'
 import { type Answer, runTogether, type SessionOptions, type Want } from '../src/blocks/session.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import { Table } from '../src/blocks/table.ts'
+import { nodeFormats } from '../src/inspect/node-formats.ts'
 import { localInput } from '../src/inspect/node-input.ts'
-import { nodePlatform } from '../src/node-platform.ts'
 import type { ImageInput } from '../src/node-source.ts'
 import { swapSampleBytes } from '../src/sample-bytes.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
@@ -20,7 +20,7 @@ async function job(
   options: SessionOptions = {},
 ) {
   const { answers, cost } = await runTogether(
-    { select, resolve: (given) => localInput(data, given), platform: async () => nodePlatform },
+    { select, resolve: (given) => localInput(data, given), platform: async () => nodeFormats },
     programs.map(([steps, want]) => ({
       steps: checkProgram(steps),
       want: typeof want === 'object' ? want : want === 'file' ? { kind: want } : { kind: want },
@@ -330,7 +330,7 @@ describe('blocks on the engine', () => {
       {
         select: { ...plane, limits },
         resolve: (given) => localInput(data, given),
-        platform: async () => nodePlatform,
+        platform: async () => nodeFormats,
       },
       [{ steps: checkProgram(steps), want: { kind: 'file' } }],
     )
@@ -341,7 +341,7 @@ describe('blocks on the engine', () => {
       {
         select: plane,
         resolve: (given) => localInput(data, given),
-        platform: async () => nodePlatform,
+        platform: async () => nodeFormats,
       },
       [
         { steps: checkProgram([{ outline: {} }]), want: { kind: 'file' } },
@@ -384,7 +384,7 @@ describe('blocks on the engine', () => {
       {
         select: { ...plane, limits },
         resolve: (given) => localInput(data, given),
-        platform: async () => nodePlatform,
+        platform: async () => nodeFormats,
       },
       programs.map(([steps, want]) => ({
         steps: checkProgram(steps),
@@ -424,7 +424,7 @@ describe('blocks on the engine', () => {
         {
           select: { ...plane, limits },
           resolve: (options) => localInput(data, options),
-          platform: async () => nodePlatform,
+          platform: async () => nodeFormats,
         },
         programs.map(([steps, want]) => ({
           steps: checkProgram(steps),

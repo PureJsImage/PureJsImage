@@ -3,13 +3,13 @@ import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimitOptions, resolveLimits, validateInputSize } from '../limits.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import {
-  type Jp2ChannelMapping,
-  type Jp2ChannelDefinition,
-  type Jp2Header,
-  type Jp2DisplayLayout,
   displayLayout,
+  type Jp2ChannelDefinition,
+  type Jp2ChannelMapping,
+  type Jp2DisplayLayout,
+  type Jp2Header,
 } from './jpeg2000-metadata.ts'
-import { parseCodestream, type ParsedCodestream } from './jpeg2000-packets.ts'
+import { type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
 
 interface Jpeg2000Description {
   readonly container: Jp2Header
@@ -47,6 +47,7 @@ export class Jpeg2000Decoder implements ImageDecoder {
   readonly width: number
   readonly height: number
   readonly pixelFormat: PixelFormat
+  readonly expandedGrayMax?: number
   readonly capabilities = Object.freeze({
     sequential: true,
     regionDecode: true,
@@ -56,12 +57,13 @@ export class Jpeg2000Decoder implements ImageDecoder {
   readonly #description: Jpeg2000Description
   readonly #layout: Jp2DisplayLayout
 
-  constructor(description: Jpeg2000Description, displayWindow = false) {
+  constructor(description: Jpeg2000Description, layout: Jp2DisplayLayout) {
     this.#description = description
     this.width = description.container.width
     this.height = description.container.height
-    this.#layout = displayLayout(description.container, displayWindow)
+    this.#layout = layout
     this.pixelFormat = this.#layout.format
+    if (this.#layout.expandedGrayMax) this.expandedGrayMax = this.#layout.expandedGrayMax
   }
 
   decode(request: DecodeRequest = {}): AsyncIterable<PixelBlock> {
@@ -136,5 +138,5 @@ export const createJpeg2000CodestreamDecoder = (
     codestreamOffset: 0,
     codestreamLength: codestream.byteLength,
   }
-  return new Jpeg2000Decoder({ container, codestream, parsed })
+  return new Jpeg2000Decoder({ container, codestream, parsed }, displayLayout(container))
 }

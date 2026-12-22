@@ -5,7 +5,12 @@ import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../limits.ts'
 import { resolveLimits, validateImageDimensions, validateInputSize } from '../limits.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
-import { type RasterBlock, type RasterFormat, rasterSampleBytes } from '../raster.ts'
+import {
+  type RasterBlock,
+  type RasterFormat,
+  type RasterSampleType,
+  rasterSampleBytes,
+} from '../raster.ts'
 import {
   bindImageSourceSignal,
   type ImageSource,
@@ -68,7 +73,17 @@ interface FrameDescription {
 
 type CanonicalPixelFormat = Extract<
   PixelFormat,
-  'gray8' | 'rgb8' | 'rgba8' | 'gray16' | 'rgb16' | 'rgba16' | 'grayf32' | 'rgbf32' | 'rgbaf32'
+  | 'gray8'
+  | 'rgb8'
+  | 'rgba8'
+  | 'gray16'
+  | 'rgb16'
+  | 'rgba16'
+  | 'grayi8'
+  | 'grayi16'
+  | 'grayf32'
+  | 'rgbf32'
+  | 'rgbaf32'
 >
 
 const grayComponents: readonly ScientificComponentDescriptor[] = Object.freeze([
@@ -83,7 +98,7 @@ const rgbaComponents: readonly ScientificComponentDescriptor[] = Object.freeze([
   ...rgbComponents,
   Object.freeze({ id: 'alpha', name: 'Alpha', kind: 'alpha' }),
 ])
-const rasterFormat = (channels: number, sampleType: 'uint8' | 'uint16' | 'float32'): RasterFormat =>
+const rasterFormat = (channels: number, sampleType: RasterSampleType): RasterFormat =>
   Object.freeze({ sampleType, channels, planar: false })
 const rasterFormats = Object.freeze({
   gray8: rasterFormat(1, 'uint8'),
@@ -92,6 +107,8 @@ const rasterFormats = Object.freeze({
   gray16: rasterFormat(1, 'uint16'),
   rgb16: rasterFormat(3, 'uint16'),
   rgba16: rasterFormat(4, 'uint16'),
+  grayi8: rasterFormat(1, 'int8'),
+  grayi16: rasterFormat(1, 'int16'),
   grayf32: rasterFormat(1, 'float32'),
   rgbf32: rasterFormat(3, 'float32'),
   rgbaf32: rasterFormat(4, 'float32'),
@@ -110,10 +127,11 @@ const isCanonicalPixelFormat = (format: PixelFormat): format is CanonicalPixelFo
   format in rasterFormats
 
 // Pixels and raster blocks both store big-endian samples, so every listed format needs no
-// conversion. Only PNG promises native 16-bit samples without display color conversion.
+// conversion. Only PNG and the JP2 reader promise native 16-bit samples without display color
+// conversion.
 const canonicalPixelFormat = (format: PixelFormat, codec: ImageCodec): CanonicalPixelFormat => {
-  if (isCanonicalPixelFormat(format) && (codec.format === 'png' || !format.endsWith('16')))
-    return format
+  const deep = codec.format === 'png' || codec.format === 'jp2'
+  if (isCanonicalPixelFormat(format) && (deep || !format.endsWith('16'))) return format
   throw unsupportedOperation(
     `Scientific codec adapter ${codec.format} cannot read ${format} pixels`,
   )

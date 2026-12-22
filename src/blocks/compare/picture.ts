@@ -2,7 +2,7 @@ import { blankTile, part as cut } from '../../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, ImageKind, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
-import { type Context, given, ownImage, type Range } from '../step.ts'
+import { type Component, type Context, given, ownImage, type Range } from '../step.ts'
 
 /** White pixels between the images. */
 const gap = 8
@@ -53,6 +53,7 @@ function inPanel(
 
 /** What a sample of an image needs to be drawn. */
 export interface Drawn {
+  readonly gray: Component | undefined
   readonly image: EngineImage
   /** One for gray, three for colors. */
   readonly readings: readonly Reading[]
@@ -76,10 +77,14 @@ function shrink(
   { x, y, width, height }: Area,
   part: Area,
   factor: number,
-  [black, white]: Range,
+  [low, high]: Range,
+  gray: Component | undefined,
   output: Float64Array,
 ) {
-  const scale = 255 / (white - black)
+  const curve = gray?.grayCurve
+  const last = curve ? curve.length - 1 : 255
+  const black = gray?.whiteIsZero ? high : low
+  const scale = last / (gray?.whiteIsZero ? low - high : high - low)
   for (let row = 0, to = 0; row < part.height; row++)
     for (let column = 0; column < part.width; column++, to++) {
       const left = (part.x + column) * factor - x
@@ -95,7 +100,8 @@ function shrink(
           sum += sample
           count++
         }
-      output[to] = count ? Math.max(0, Math.min(255, (sum / count - black) * scale)) : 0
+      const value = count ? Math.max(0, Math.min(last, (sum / count - black) * scale)) : 0
+      output[to] = curve?.[Math.round(value)] ?? value
     }
 }
 
@@ -254,7 +260,8 @@ export function pictureOf(
         if (panel < 2) {
           for (let c = 0; c < 3; c++) {
             const reading = source.readings[c]
-            if (reading) shrink(read(tile, reading, buffers.a), from, part, factor, range, small)
+            if (reading)
+              shrink(read(tile, reading, buffers.a), from, part, factor, range, source.gray, small)
             for (let i = 0; i < pixels; i++)
               data[corner + Math.floor(i / part.width) * row + (i % part.width) * 3 + c] =
                 Math.round(small[i] ?? 0)
@@ -270,7 +277,7 @@ export function pictureOf(
           if (!first || !second) continue
           const p = read(one, first, buffers.a)
           strongest(p, read(two, second, buffers.b), from, part, factor, apart)
-          shrink(p, from, part, factor, range, small)
+          shrink(p, from, part, factor, range, a.gray, small)
           for (let i = 0; i < pixels; i++) gray[i] = (gray[i] ?? 0) + (small[i] ?? 0) / count
         }
         // A small change in a picture must be visible. In measured values it is often noise.

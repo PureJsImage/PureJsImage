@@ -146,6 +146,7 @@ function writtenImage(step: Step, axes: readonly WrittenAxis[]): WrittenImage {
     place: straight ? place : { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 },
     ...(size ? { pixelSize: size } : {}),
     ...(missing ? { missing } : {}),
+    ...(step.components[0]?.whiteIsZero ? { whiteIsZero: true } : {}),
     ...conversionsOf(step.components),
     ...(map?.straight && (map.epsg || map.wkt)
       ? {
