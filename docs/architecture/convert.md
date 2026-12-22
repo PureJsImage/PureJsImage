@@ -4,6 +4,8 @@ Status: approved as drafted, 21 December 2026. Nothing here is implemented. The 
 from a throwaway prototype on `f0e0b883`, one local run each. [Blocks](blocks.md) describes the larger
 system this recipe belongs to.
 
+The approved [next cycle](image-programs.md) builds on this page and lists the points it changes.
+
 ## Goal
 
 `inspect` tells an agent what a file is. `convert` turns that file into something it can use. The

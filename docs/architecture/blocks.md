@@ -4,6 +4,8 @@ Status: approved, 21 December 2026. The connector and six blocks are built and u
 [What is built](#what-is-built). The measurements under "What the prototype showed" come from a
 throwaway prototype on `f0e0b883`, one local run each.
 
+The approved [next cycle](image-programs.md) builds on this page and lists the points it changes.
+
 ## Goal
 
 An agent should be able to build any image program from small parts, on any file we can open,
