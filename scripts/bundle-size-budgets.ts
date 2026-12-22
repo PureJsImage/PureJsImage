@@ -12,9 +12,9 @@ export interface BundleSizeBudget {
  * The raises marked 2026-12-22 belong to the image-programs pull request.
  */
 export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
-  // 2026-12-22, waits for owner approval: the five figure blocks need their parameter
-  // checks when a chain is built. Their kernels still load on first use.
-  core: { maxMinifiedBytes: 67 * 1024 },
+  // 2026-12-22, waits for owner approval: chains check the five new figure blocks and
+  // suggest valid keys immediately. Their kernels still load on first use.
+  core: { maxMinifiedBytes: 69_000 },
   // 2026-11-24: raised from 73 KiB to 74 KiB, owner approved, for the opaque RGBA resize path
   // that filters RGB only when the decoder reports every pixel is opaque.
   // 2026-11-24: raised from 74 KiB to 76 KiB, owner approved. A single-file bundle inlines the
@@ -92,8 +92,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-11-26: raised from 730,000 to 731,000 bytes, owner approved. The JPEG decoder it bundles
   // now offers progressive input to a registered WASM accelerator and resumes rows in TypeScript.
   // The gain map API includes ISO metadata, linear rendering and bilinear resizing.
-  // 2026-12-22, waits for owner approval: raised by 1,000 bytes for the same resize and sinks.
-  'jpegxl-specialized': { baselineMinifiedBytes: 255_489, maxMinifiedBytes: 785_000 },
+  'jpegxl-specialized': { baselineMinifiedBytes: 255_489, maxMinifiedBytes: 784_000 },
   // 2026-11-24: raised by 3,000 bytes, owner approved, for the same inlined parallel PNG encoder.
   // 2026-11-25: raised to 210,000 bytes, owner approved, for the same RGBA resize paths.
   // 2026-11-26: raised to 212,000 bytes, owner approved, for the shared-read RGBA Lanczos resize.
@@ -129,12 +128,14 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Satellite product metadata and selective JPEG 2000 tile reads.
   // Additional TM and ETM+ metadata and spectral role validation.
   // Selected GeoZarr group pyramids and CF latitude/longitude coordinate validation.
-  // 2026-12-22, waits for owner approval: raised by 17,000 bytes for PNG files with many chunks,
+  // 2026-12-22, waits for owner approval: raised by 24,000 bytes for ENVI map coordinates, PNG chunks,
   // uncompressed TIFF rows, map coordinates of derived grids, CF scale and offset, swapped plane
   // axes, missing values, valid ranges and decoders that continue at the next row.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_005_000 },
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_012_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
-  'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
+  // 2026-12-22, waits for owner approval: the reader checks the coordinate system in
+  // the ENVI header and uses it to interpret map positions.
+  'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 78_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.
   // 2026-12-22, waits for owner approval: raised by 2,000 bytes for repeated keywords,
   // sky coordinates, joined row reads and validation of missing values and valid ranges.
@@ -197,9 +198,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-arina': { maxMinifiedBytes: 200000 },
   'scientific-reader-grib1': { maxMinifiedBytes: 52000 },
   'scientific-reader-datx': { maxMinifiedBytes: 200000 },
-  // 2026-12-22, waits for owner approval: raised by 4,000 bytes for uncompressed TIFF rows, large
-  // single strips and swapped plane axes.
-  'scientific-reader-lext': { maxMinifiedBytes: 297_000 },
+  // 2026-12-22, waits for owner approval: raised by 5,000 bytes for uncompressed TIFF rows, large
+  // single strips, swapped plane axes and checks on sample values.
+  'scientific-reader-lext': { maxMinifiedBytes: 298_000 },
   'scientific-reader-opdx': { maxMinifiedBytes: 55000 },
   'scientific-reader-jobin-yvon': { maxMinifiedBytes: 60000 },
   'scientific-reader-trivista': { maxMinifiedBytes: 60000 },
@@ -230,9 +231,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // The single-file measurement build includes the lazy ENVI reader, pair
   // resolution and replay. Measured 481,563 bytes after derived datasets kept map
   // coordinates and operations read every kind of missing-value marker.
-  // 2026-12-22, waits for owner approval: raised by 8,000 bytes for derived map coordinates,
+  // 2026-12-22, waits for owner approval: raised by 12,000 bytes for ENVI and derived map coordinates,
   // swapped plane axes, larger joined reads, sample conversions and missing ranges.
-  'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 491_000 },
+  'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 495_000 },
   'analysis-results': { baselineMinifiedBytes: 55_713, maxMinifiedBytes: 72_427 },
   'analysis-roi': { baselineMinifiedBytes: 32_622, maxMinifiedBytes: 42_409 },
   'analysis-runtime': { baselineMinifiedBytes: 57_784, maxMinifiedBytes: 75_120 },
