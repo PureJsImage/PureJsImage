@@ -1,0 +1,19 @@
+docs/architecture/image-programs.md
+  s_35c6ebef95b23d::t_e39fc4651cb3ec 932-975,1411
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fa99bf7af7d48c4d9815636c09da3ac70ee4a935",
+  "prompts": {},
+  "sessions": {
+    "s_35c6ebef95b23d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e61-2e21-7933-b750-9e89a384216f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
