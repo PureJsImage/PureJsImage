@@ -174,14 +174,24 @@ export async function prepare(
   const trail: Step[] = []
   const step = await connect(request, (made) => trail.push(made))
   checkFlat(step)
-  const result = await resultOf(request, step, platform, {
+  const { want } = request
+  const held =
+    want.kind === 'file' && want.sink
+      ? (await import('./results/once.ts')).heldSink(request, want.sink)
+      : undefined
+  const wanted = held ? { ...request, want: { ...want, sink: held.sink } } : request
+  const result = await resultOf(wanted, step, platform, {
     trail,
     overview: (side) => sources.overview(firstOf(main, request), side, band),
   })
   const values = [result, ...step.automatic.map(({ value }) => value), ...(step.checks ?? [])]
   const lifetime = combineAbortSignals(signal, request.signal)
   const facts = factsOf(trail, request.steps, values)
-  return { step, trail, values, facts, ...(lifetime ? { signal: lifetime } : {}) }
+  return {
+    ...{ step, trail, values, facts },
+    ...(lifetime ? { signal: lifetime } : {}),
+    ...(held ? { held } : {}),
+  }
 }
 type Prepared = Awaited<ReturnType<typeof prepare>>
 
@@ -316,14 +326,15 @@ export async function runTogether(
       type Chosen = Awaited<ReturnType<typeof attempt>>
       const start = async ({ group, way, programs, engine, plan }: Chosen) => {
         const running = dry ? [] : engine.run(programs)
+        const made = running.map(async (found, i): Promise<Answer> => {
+          const numbers = await found
+          const program = programs[i]
+          const request = requests[group[i] ?? 0]
+          if (!program || !request) throw invalidInput('The program gave no result')
+          return answerOf(request, program, numbers, jobOf(way.band))
+        })
         const results = await Promise.allSettled(
-          running.map(async (found, i): Promise<Answer> => {
-            const numbers = await found
-            const program = programs[i]
-            const request = requests[group[i] ?? 0]
-            if (!program || !request) throw invalidInput('The program gave no result')
-            return answerOf(request, program, numbers, jobOf(way.band))
-          }),
+          made.map((answer, i) => programs[i]?.held?.after(answer) ?? answer),
         )
         await engine.idle()
         const { work, memory } = engine

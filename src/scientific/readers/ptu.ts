@@ -5,7 +5,6 @@ import { type ImageSource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
@@ -15,6 +14,7 @@ import {
 import { isPtu, type PtuIndex, readPtuIndex, recordsPerRead } from '../formats/ptu.ts'
 import { delayAxis, type PhotonTimeGate, selectTimeGate, timeGate } from '../formats/tcspc.ts'
 import type { ScientificOpenContext, ScientificReader, ScientificResource } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { viewOf } from './microscopy-shared.ts'
 import { arrayDocument } from './shared.ts'
 
