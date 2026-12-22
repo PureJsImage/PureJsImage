@@ -222,6 +222,26 @@ describe('view', () => {
     }
   })
 
+  it('says at every level which part of the source a turned tile shows', async () => {
+    const sides = { width: 1200, height: 600 }
+    const flat = await sharp({ create: { ...sides, channels: 3, background: '#345' } })
+      .png()
+      .toBuffer()
+    // A program with a fixed size gives the same pixels at every level, so its result is halved.
+    const steps = [{ rotate: { degrees: 90 } }, { resize: { width: 300 } }]
+    const view = await show(flat, steps, {}, { tileSize: 300 })
+    // The first level has two tiles, one above the other. The second one has one tile.
+    const [upper, lower, all] = await Promise.all([
+      view.tile({ level: 0, x: 0, y: 0 }),
+      view.tile({ level: 0, x: 0, y: 1 }),
+      view.tile({ level: 1, x: 0, y: 0 }),
+    ])
+    expect(upper.pixels().region).toEqual({ x: 0, y: 0, width: 600, height: 600 })
+    expect(lower.pixels().region).toEqual({ x: 600, y: 0, width: 600, height: 600 })
+    expect(all.pixels().region).toEqual({ x: 0, y: 0, ...sides })
+    await view.close()
+  })
+
   it('draws a map with its northern row first', async () => {
     const axis = (name: string, values: readonly number[]) => ({
       name,

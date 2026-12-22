@@ -1,4 +1,7 @@
 // A viewer without a library. Drag to move, turn the wheel to zoom.
+//
+//   const view = await openView(worker, { input: file })
+//   showView(canvas, view)
 import type { WorkerView } from './client.ts'
 import type { BitmapTile } from './worker.ts'
 
