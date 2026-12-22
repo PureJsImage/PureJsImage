@@ -4,6 +4,12 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
+  stayed at 65,535. The table of these values counts from zero in the three scanner files we have.
+  Files written by FabIO count from one. Both are read correctly now.
+
 ## [0.29.0] - 2026-12-22
 
 ### Added

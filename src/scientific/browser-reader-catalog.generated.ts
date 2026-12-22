@@ -1815,7 +1815,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": false,
-    "boundary": "Decode one CCP4 PCK v1 detector image with a 4096-byte MAR345 header. Restore uint32 intensities using the documented one-based HIGH table. A crop needs the packed prefix through its last row. No spiral or PCK v2 images."
+    "boundary": "Decode one CCP4 PCK v1 detector image with a 4096-byte MAR345 header. Restore uint32 intensities from the HIGH table, whose addresses count from zero in scanner files and from one in files that FabIO writes. A crop needs the packed prefix through its last row. No spiral or PCK v2 images."
   },
   {
     "id": "purejsimage/sfrm",
