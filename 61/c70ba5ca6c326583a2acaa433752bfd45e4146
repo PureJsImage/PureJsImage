@@ -1,0 +1,85 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_029679304e4a29 18-20
+scripts/program-checks/combine.py
+  s_2e5ebeda0985de::t_fa3c96c955b5f0 16,18-19,25,29,58-65,96-105,110-113,116,119,169-195,197
+src/analysis/measurements/cli.ts
+  s_2e5ebeda0985de::t_566f307a590e53 29-34,193-196,218
+src/blocks/calculate/kernel.ts
+  s_2e5ebeda0985de::t_d3b85c9048cf4a 16
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_cbde10df31b0b8 17,20,30,62-63
+src/blocks/compare/block.ts
+  s_2e5ebeda0985de::t_a18638bbcb7158 1-22
+src/blocks/compare/changes.ts
+  s_2e5ebeda0985de::t_6cbd9722e7754b 1-264
+src/blocks/compare/cli.ts
+  s_2e5ebeda0985de::t_051e8ed808526b 1-86
+src/blocks/compare/difference.ts
+  s_2e5ebeda0985de::t_257e54f8be1606 1-222
+src/blocks/compare/kernel.ts
+  s_2e5ebeda0985de::t_7bd2ff5ade779b 1-176
+src/blocks/compare/objects.ts
+  s_2e5ebeda0985de::t_01cba2ba7fbf29 1-70
+src/blocks/compare/picture.ts
+  s_2e5ebeda0985de::t_fc4e678a2dfc6b 1-283
+src/blocks/definitions.ts
+  s_2e5ebeda0985de::t_555c5fd910a918 253-254
+src/blocks/expect/block.ts
+  s_2e5ebeda0985de::t_5b176c596e4163 1-26
+src/blocks/expect/kernel.ts
+  s_2e5ebeda0985de::t_8e34b565554595 1-99
+src/blocks/match/kernel.ts
+  s_2e5ebeda0985de::t_1a24796f5b9962 198-201,205-206,257-258
+src/blocks/objects/block.ts
+  s_2e5ebeda0985de::t_ae9b93a3ba7cb4 5,13-17,19,23-29
+src/blocks/objects/kernel.ts
+  s_2e5ebeda0985de::t_aff3f559be7862 2,15,168-170,173,176,181-184,186,189
+src/blocks/objects/measure.ts
+  s_2e5ebeda0985de::t_2c3c6e9f7c2742 1-118
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_6d720205c934db 386-391
+src/engine/engine.ts
+  s_2e5ebeda0985de::t_4ad61dfc9ce791 82
+src/errors.ts
+  s_2e5ebeda0985de::t_69e43de71a4e0d 14-15
+src/inspect/action-cli.ts
+  s_2e5ebeda0985de::t_59f7efbbaf9f22 10,97
+src/inspect/cli.ts
+  s_2e5ebeda0985de::t_d19550f87b8d49 3,101-126
+tests/blocks-compare.test.ts
+  s_2e5ebeda0985de::t_48d16a3294d877 1-143
+tests/blocks-expect.test.ts
+  s_2e5ebeda0985de::t_47b4619ac5259f 1-72
+tests/blocks-measure.test.ts
+  s_2e5ebeda0985de::t_7259b34fc7733e 1-27
+tests/blocks-second-image.test.ts
+  s_2e5ebeda0985de::t_869345692d429e 11,13,183-202
+tests/compare-command.test.ts
+  s_2e5ebeda0985de::t_49a5ca60d9bed2 1-57
+tests/fixtures/program-checks/page.check.json
+  s_2e5ebeda0985de::t_efa33d9adbe65d 1-64
+tests/fixtures/program-checks/planes.check.json
+  s_2e5ebeda0985de::t_059ca7b8d84aec 124-173
+tests/fixtures/program-checks/two-dates.check.json
+  s_2e5ebeda0985de::t_c239348aa19726 61-76,167-211
+tests/helpers/second-image.ts
+  s_2e5ebeda0985de::t_b3ac7936125819 68-73
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_7cf5578f2d2a45 419-427,437
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "61c70ba5ca6c326583a2acaa433752bfd45e4146",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
