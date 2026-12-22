@@ -15,6 +15,9 @@ All notable changes to PureJsImage are documented in this file.
   pixels, `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no
   longer holds. `convertMany` makes several files from one decode. Files with measured values are
   not converted yet. See the [convert guide](docs/convert-recipe.md).
+- Compare two images with `purejsimage compare before.png after.png`. It prints the share of pixels
+  that differ, the mean and largest difference, the similarity and the largest changed rectangles.
+  `--output NEW.png` writes a picture of both images and the difference.
 - Find, measure and draw objects in any file that `inspect` opens with `open`
   from `purejsimage/blocks`. Chain `region`, `gray`,
   `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
