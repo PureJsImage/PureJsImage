@@ -2,7 +2,7 @@
 import type { BlockDescription } from 'purejsimage/blocks'
 import { controlsOf, startValues } from './controls.ts'
 import { button, h, iconButton } from './dom.ts'
-import type { ImageChoice, Surroundings } from './fields.ts'
+import { type ImageChoice, type Surroundings, startOf } from './fields.ts'
 import { createHistogram, type HistogramView } from './histogram.ts'
 import { firstSentence, short, shown, type Unit, words } from './numbers.ts'
 import { isValues, type Json, type Program, type Step, same, type Values } from './program.ts'
@@ -308,6 +308,18 @@ export function createSteps(list: HTMLOListElement, events: StepsEvents) {
     render,
     update,
     focusStep,
+    /** Give a setting that the library chose a value of its own, and show it. */
+    setSetting(step: number, key: string) {
+      const item = stepAt(step)
+      const schema = item && describe(item.block)?.parameters.properties[key]
+      if (!schema) return
+      const value = startOf(schema, key, around(step))
+      edit(step, (now) => ({ ...now, values: { ...now.values, [key]: value } }), {
+        structure: true,
+      })
+      events.choose(step)
+      document.getElementById(`step-${step}-${key}`)?.focus()
+    },
     /** Values for a new step after `step`. */
     startOf: (description: BlockDescription, step: number) =>
       startValues(description, around(step + 1)),

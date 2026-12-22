@@ -904,6 +904,11 @@
   background: color-mix(in srgb, var(--amber) 18%, var(--surface));
   color: var(--text);
 }
+.app .checks button {
+  min-height: 26px;
+  margin-left: 8px;
+  font-size: var(--tiny);
+}
 .checks .check-line::before {
   margin-right: 7px;
   color: var(--orange);

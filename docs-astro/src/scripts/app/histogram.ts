@@ -121,11 +121,13 @@ export function createHistogram(
       svg.classList.toggle('movable', own.length > 0)
       const total = counts.reduce((sum, count) => sum + count, 0)
       const inside = counts.reduce((sum, count, i) => sum + (chosen[i] ? count : 0), 0)
+      // A bar holds its upper edge and not its lower one, so zeros stand in the bar below zero.
+      const least = low < 0 && low + step === 0 ? 0 : low
       svg.setAttribute(
         'aria-label',
-        `Values from ${shown(low, unit)} to ${shown(bounds.high, unit)}. ${((100 * inside) / Math.max(1, total)).toFixed(1)}% are kept.`,
+        `Values from ${shown(least, unit)} to ${shown(bounds.high, unit)}. ${((100 * inside) / Math.max(1, total)).toFixed(1)}% are kept.`,
       )
-      from.textContent = shown(low, unit)
+      from.textContent = shown(least, unit)
       to.textContent = shown(bounds.high, unit)
     },
   }

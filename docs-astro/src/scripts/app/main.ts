@@ -17,7 +17,7 @@ import {
   sharedOfRecipe,
   writeLink,
 } from './link.ts'
-import { plural, short, unitFor } from './numbers.ts'
+import { plural, short, unitFor, words } from './numbers.ts'
 import { recipeOfHash } from './old-settings.ts'
 import { createOutput, firstRecipe, showIn } from './output.ts'
 import { createViewer, type Viewer } from './picture.ts'
@@ -642,7 +642,11 @@ export function startApp() {
       .split('\n')
       .flatMap((line) => /^\s*CHECK:?\s*(.*)$/u.exec(line)?.[1] ?? [])
     el('checks').replaceChildren(
-      ...checks.map((text) => h('li', { class: 'check-line' }, text)),
+      ...checks.map((text) => {
+        const [, step = '', key = ''] = /^Step (\d+) .* Set "(\w+)"/u.exec(text) ?? []
+        const own = key && button(`Set ${words(key)}`, () => steps.setSetting(Number(step), key))
+        return h('li', { class: 'check-line' }, text, own)
+      }),
       ...changes.map(({ message }) => h('li', {}, message)),
     )
     renderCode()
