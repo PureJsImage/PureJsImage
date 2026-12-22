@@ -18,12 +18,12 @@ All notable changes to PureJsImage are documented in this file.
 - Compare two images with `purejsimage compare before.png after.png`. It prints the share of pixels
   that differ, the mean and largest difference, the similarity and the largest changed rectangles.
   `--output NEW.png` writes a picture of both images and the difference.
-- Find, measure and draw objects in any file that `inspect` opens with `open`
-  from `purejsimage/blocks`. Chain `region`, `gray`,
-  `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
-  then ask for a table, a file, the pixels or a picture of every step. A chain
-  saves as JSON for `run`. Colors are measured in gray unless a step names a
-  component. See the [blocks guide](docs/blocks.md).
+- Find, measure and draw objects in any file that `inspect` opens with `openImage` from
+  `purejsimage`. Chain blocks such as `region`, `blur`, `threshold`, `objects` and `outline`, or
+  your own, then ask for a table, a file, the pixels or a picture of every step. Results that are
+  asked for together read the file once. Each has a `report` that says what every step found and
+  names likely mistakes. A chain saves as JSON for `run`. Colors are measured in gray unless a
+  step names a component. See the [blocks guide](docs/blocks.md).
 - Import the library in a page without a build step or an import map:
   `import { convert } from 'https://cdn.jsdelivr.net/npm/purejsimage'`. The same
   works with `https://unpkg.com/purejsimage`. Other parts load when you use them.

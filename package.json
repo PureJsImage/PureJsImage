@@ -80,6 +80,7 @@
   "sideEffects": false,
   "files": [
     "dist",
+    "docs/block-reference.md",
     "docs/blocks.md",
     "docs/convert.md",
     "docs/index.md",
