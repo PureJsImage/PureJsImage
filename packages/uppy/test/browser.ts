@@ -45,7 +45,9 @@ test('the worker sends an upright JPEG over HTTP and never posts an over-budget 
   // Phone JPEGs can contain a second image for an HDR gain map.
   const paired = '../../docs-astro/public/research/hdr-gain-maps/paired.jpg'
   const source = await (await images.open(await readFile(paired))).metadata()
-  assert.equal(source.frames, 2)
+  // Up to 0.28.0, the library counted the second image as a frame.
+  const { frames = 1, auxiliaryImages = 0 }: { frames?: number; auxiliaryImages?: number } = source
+  assert.equal(frames + auxiliaryImages, 2)
   await page.locator('[type=file]').setInputFiles(paired)
   await page.getByRole('spinbutton').fill('500000')
   const submit = page.getByRole('button', { name: 'Compress and upload locally' })
