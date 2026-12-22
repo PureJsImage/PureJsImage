@@ -1,0 +1,33 @@
+src/codecs/jpeg2000-decode.ts
+  s_45005f20d66345::t_7e61aa795db947 115
+  s_45005f20d66345::t_7fad07a72ef020 117-118
+  s_45005f20d66345::t_baade0b8fe71cc 7,10,12-15,20,24-25,146,291
+src/scientific/readers/jp2.ts
+  s_45005f20d66345::t_a4d73c3dbc3668 101
+  s_45005f20d66345::t_7fad07a72ef020 2,11-14,16,18-21,25,33-34,38-49,51-61
+  s_45005f20d66345::t_ee2a3c6dc54a35 1,3-10,15,62-100,102-162
+src/codecs/jpeg2000-metadata.ts
+  s_45005f20d66345::t_49f191a8280000 7-8,1125,1165
+src/scientific/formats/jp2-rows.ts
+  s_45005f20d66345::t_0f88e591d55dfa 1-103
+src/scientific/image-codec-reader.ts
+  s_45005f20d66345::t_1ea24f2e34362f 530
+tests/scientific-image-codec-reader.test.ts
+  s_45005f20d66345::t_ac5ba2d862120e 5,33,173-184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ec42db9b19254af510d86e3810753e10d8f28b53",
+  "prompts": {},
+  "sessions": {
+    "s_45005f20d66345": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e29-cbce-7e81-9d39-3857d1db1d78",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
