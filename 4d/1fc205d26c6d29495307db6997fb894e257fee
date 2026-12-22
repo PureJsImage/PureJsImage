@@ -1,0 +1,39 @@
+src/blocks/scaleBar/kernel.ts
+  s_39bc390751f0d8::t_ebe69b605d8697 5
+src/blocks/text/kernel.ts
+  s_39bc390751f0d8::t_ebe69b605d8697 2-3
+src/blocks/text/annotate.ts
+  s_39bc390751f0d8::t_ebe69b605d8697 1-68
+src/blocks/overlay/kernel.ts
+  s_39bc390751f0d8::t_ebe69b605d8697 5,74-78,102-105
+src/blocks/montage/kernel.ts
+  s_39bc390751f0d8::t_ebe69b605d8697 10-28,44-47,50-51,71,75-76,118-119,123,127-128,132-133
+  s_39bc390751f0d8::t_5079dea47fb94e 72-74,120-122
+src/blocks/scaleBar/block.ts
+  s_39bc390751f0d8::t_5079dea47fb94e 28
+  s_39bc390751f0d8::t_01788352a8fa20 26,29-31
+src/blocks/merge/block.ts
+  s_39bc390751f0d8::t_3f342eee86aad2 23-24,29,43
+src/blocks/montage/block.ts
+  s_39bc390751f0d8::t_ebe6bfd6e421ed 19,29,31-34
+src/blocks/overlay/block.ts
+  s_39bc390751f0d8::t_e334f7ce206ad5 15,23-27
+src/blocks/text/block.ts
+  s_39bc390751f0d8::t_041effa50d7946 25-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4d1fc205d26c6d29495307db6997fb894e257fee",
+  "prompts": {},
+  "sessions": {
+    "s_39bc390751f0d8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e1e-70f9-73c2-acc4-83475bc7e98b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
