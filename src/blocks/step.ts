@@ -16,6 +16,7 @@ import type {
   ScientificComponentKind,
 } from '../scientific/dataset.ts'
 import { stepFailure } from './definitions.ts'
+import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
 import type { Table } from './table.ts'
 
@@ -62,6 +63,10 @@ export interface Step {
   readonly table?: EngineValue<Table>
   /** The objects of this step as an image that costs less to read than `image`. */
   readonly objects?: Step
+  /** The marked pixels or numbered objects as parts of rows. Later steps need no pass over them. */
+  readonly runs?: EngineValue<Rows>
+  /** One row for each object of `runs`, in the same order. */
+  readonly measured?: EngineValue<Table>
   readonly automatic: readonly Automatic[]
   /** Plain sentences for the report. */
   readonly notes: readonly string[]
@@ -132,7 +137,7 @@ export const derived = <T>(
   context: Context,
   key: string,
   needs: readonly EngineValue[],
-  make: (needs: readonly unknown[]) => T,
+  make: (needs: readonly unknown[], grow: (bytes: number) => void) => T,
   bytes = 0,
 ): EngineValue<T> =>
   ownValue(context, {
@@ -140,7 +145,7 @@ export const derived = <T>(
     needs,
     block: 0,
     bytes,
-    begin: (made) => ({ finish: () => make(made) }),
+    begin: (made, grow) => ({ finish: () => make(made, grow) }),
   })
 
 /** A finished value that a kernel needs. */
@@ -221,9 +226,15 @@ function cutAxis(axis: ScientificAxisDescriptor, start: number, length: number) 
   }
 }
 
+/** What is known about the objects of a step no longer holds when its pixels change. */
+function withoutObjects(step: Step) {
+  const { table: _table, objects: _objects, runs: _runs, measured: _measured, ...rest } = step
+  return rest
+}
+
 /** Keep a rectangle, given in pixels of this step. No samples are copied. */
 export function cut(context: Context, step: Step, key: string, area: Area): Step {
-  const { image, layout, table: _table, objects: _objects, ...rest } = step
+  const { image, layout, ...rest } = withoutObjects(step)
   const { x, y, width, height } = area
   if (x === 0 && y === 0 && width === image.width && height === image.height) return step
   const {
@@ -290,7 +301,7 @@ export function oneComponent(
   component: Component,
   range?: Range,
 ): Step {
-  const { ranges: _ranges, table: _table, objects: _objects, ...rest } = input
+  const { ranges: _ranges, ...rest } = withoutObjects(input)
   return { ...rest, image, components: [component], ...(range ? { ranges: [range] } : {}) }
 }
 
