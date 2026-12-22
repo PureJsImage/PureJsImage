@@ -23,17 +23,28 @@ interface Meaning {
   /** The numbers were asked for. */
   readonly numbers: boolean
   readonly valid?: readonly [minimum: number, maximum: number] | undefined
-  /** What a number outside the valid range became. */
+  /** Numbers that are missing, with their limits. */
+  readonly invalid?: readonly [low: number, high: number] | undefined
+  /** The file has a table for its values, which the reader does not apply. */
+  readonly tables?: boolean
+  /** What a number became that is missing because of a range. */
   readonly cover?: number | bigint
 }
 
 /** How the file turns numbers into values, for the report. */
-export function meaningOf({ components, scaled, numbers, valid, cover }: Meaning) {
+export function meaningOf(meaning: Meaning) {
+  const { components, scaled, numbers, valid, invalid, tables, cover } = meaning
   const became = cover === undefined ? '' : ` and are ${cover} here`
   return [
     ...(scaled ? rules(components, numbers) : []),
     ...(valid
       ? [`Numbers in the file outside ${valid[0]} to ${valid[1]} count as missing${became}.`]
+      : []),
+    ...(invalid
+      ? [`Numbers in the file from ${invalid[0]} to ${invalid[1]} count as missing${became}.`]
+      : []),
+    ...(tables
+      ? ['The file also has a table for the values of its numbers. It is not applied.']
       : []),
   ].join(' ')
 }
@@ -43,8 +54,10 @@ function rules(components: readonly Component[], numbers: boolean) {
     ? 'These are the numbers in the file, because "stored" is set.'
     : 'The file stores numbers.'
   const [first] = components
-  if (first?.conversion && components.every((item) => same(item.conversion, first.conversion)))
-    return [start, sentence('Values', first.conversion)]
+  const { conversion = { scale: 1, offset: 0, ...(first?.unit ? { unit: first.unit } : {}) } } =
+    first ?? {}
+  if (components.every((item) => same(item.conversion, first?.conversion)))
+    return [start, sentence('Values', conversion)]
   const known = components.flatMap(({ id, conversion }) =>
     conversion ? [sentence(`Values of ${id}`, conversion)] : [],
   )
@@ -86,8 +99,7 @@ const largest: Partial<Record<SampleType, number>> = {
 }
 
 /** Two neighbouring numbers must stay two values. float32 holds 24 bits. */
-function fitsFloat32(stored: SampleType, { conversion }: Component) {
-  const { scale = 1, offset = 0 } = conversion ?? {}
+function fitsFloat32(stored: SampleType, { scale, offset }: ScientificConversion) {
   // Nobody knows how close the samples of a float32 file are, so only a scale is safe.
   if (stored === 'float32') return offset === 0
   const top = largest[stored]
@@ -99,9 +111,10 @@ export function valuesOf(
   stored: SampleType,
   components: readonly Component[],
   missing: readonly SampleNoData[],
-  ranged: boolean,
+  /** `every` has the rules of all planes, which get the same type. */
+  { ranged, every }: { readonly ranged: boolean; readonly every: readonly ScientificConversion[] },
 ) {
-  const type = components.every((item) => fitsFloat32(stored, item)) ? 'float32' : 'float64'
+  const type = every.every((item) => fitsFloat32(stored, item)) ? 'float32' : 'float64'
   return {
     type,
     components: components.map(({ conversion, unit = conversion?.unit, ...item }) => ({
@@ -133,9 +146,11 @@ function coverOf(type: SampleType, { missing: [marker] }: Component, rule: Sampl
   const [low, high] = type.startsWith('u')
     ? [0n, 2n ** BigInt(bits) - 1n]
     : [-(2n ** BigInt(bits - 1)), 2n ** BigInt(bits - 1) - 1n]
-  const limits = Object.values(rule).flatMap((limit) =>
-    typeof limit === 'number' && Number.isSafeInteger(limit) ? [BigInt(limit)] : [],
-  )
+  const limits = Object.values(rule)
+    .flat()
+    .flatMap((limit) =>
+      typeof limit === 'number' && Number.isSafeInteger(limit) ? [BigInt(limit)] : [],
+    )
   const found = [low, high, ...limits].find(
     (value) =>
       value >= low && value <= high && !usableSample(bits === 64 ? value : Number(value), rule),

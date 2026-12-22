@@ -13,7 +13,9 @@ import { readNpy } from './support/programs/read-values.ts'
 
 // These fields come from the attributes `missing_value` and `valid_range` of the file. The test adds
 // them, so that it checks what blocks do with them and not whether the reader states them.
-type Extra = Pick<ScientificDatasetDescriptor, 'otherNoDataValues' | 'validRange' | 'noDataValue'>
+type Extra = Partial<
+  Pick<ScientificDatasetDescriptor, 'otherNoDataValues' | 'validRange' | 'noDataRange' | 'axes'>
+>
 const extra = vi.hoisted(() => ({ current: {} as Extra }))
 vi.mock('../src/inspect/selection.ts', async (original) => {
   const module = await original<typeof import('../src/inspect/selection.ts')>()
@@ -38,6 +40,24 @@ beforeEach(() => {
 const pixels = (open: OpenOptions = {}) => openImage(file, open).pixels()
 
 describe('more markers and a range of valid numbers', () => {
+  it('does not mix rows that have rules of their own', async () => {
+    const axis = (id: string, length: number) => ({ id, kind: 'space', length }) as const
+    const coordinates = { type: 'index' } as const
+    const entries = Array.from({ length: 30 }, (_, i) => ({
+      conversion: { scale: i + 1, offset: 0 },
+    }))
+    extra.current = {
+      axes: [
+        { ...axis('axis0', 30), coordinates, entries },
+        { ...axis('axis1', 40), coordinates },
+      ],
+    }
+    await expect(pixels()).rejects.toThrow(
+      'Each position along "axis0" has a scale and an offset of its own',
+    )
+    expect((await pixels({ stored: true })).data[0]).toBe(-600)
+  })
+
   it('leaves out what netCDF4 leaves out', async () => {
     const right = readNpy(new Uint8Array(await readFile(`${folder}ranged.npy`)))
     const { data, report } = await pixels()
@@ -106,7 +126,10 @@ describe('the number for a sample outside a range', () => {
 
 describe('the type of the values', () => {
   const made = (type: SampleType, scale: number, offset: number) =>
-    valuesOf(type, [component({ scale, offset })], [ruleOf(type, {})], false)
+    valuesOf(type, [component({ scale, offset })], [ruleOf(type, {})], {
+      ranged: false,
+      every: [{ scale, offset }],
+    })
 
   it.each([
     ['int16', 0.005, 290, 'float32'],

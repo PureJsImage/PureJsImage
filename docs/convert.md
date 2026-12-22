@@ -28,7 +28,7 @@ other files that [`inspect`](inspect.md) opens. A chain of [blocks](blocks.md) c
 | Field | Meaning |
 | --- | --- |
 | `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. The command takes it from the output name. |
-| `accept` | Instead of `format`: a list of formats that the receiver takes. |
+| `accept` | Instead of `format`: a list of formats the receiver takes. |
 | `width`, `height` | The largest size. The shape stays the same. |
 | `fit` | With both sides set: `inside` (default), `cover` cuts, `contain` pads, `fill` stretches. |
 | `maxPixels` | The largest number of pixels. |
@@ -118,20 +118,20 @@ AVIF in the list. An animation gives its first frame, unless `accept` has only o
 
 ## See what was lost
 
-`changes` has a `code` and a `message` for each loss. `report` holds the same facts as text.
+`changes` has a `code` and a `message` for each loss. `report` is the same as text.
 
 | Code | Meaning |
 | --- | --- |
-| `TURNED` | The file stores the picture on its side, or a map upside down. |
-| `METADATA_DROPPED` | The file held EXIF, a GPS position, a color profile or XMP. |
+| `TURNED` | The picture was stored on its side, or a map upside down. |
+| `METADATA_DROPPED` | EXIF, a GPS position, a color profile or XMP. |
 | `METADATA_NOT_CHECKED` | This format was not checked for them. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
-| `FRAMES_DROPPED` | The file has more frames than the output. |
+| `FRAMES_DROPPED` | The file has more frames. |
 | `VALUES_TO_COLORS` | Measured values became colors. |
 | `PRECISION_REDUCED` | The file has more bits for each sample. |
-| `LEVEL_USED` | Made from a smaller copy in the file. |
+| `LEVEL_USED` | Made from a smaller copy. |
 | `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more images or planes. |
-| `PICTURES_DROPPED` | The file has a gain map, second picture or more icon sizes. |
+| `PICTURES_DROPPED` | A gain map, second picture or more icon sizes. |
 | `UNITS_DROPPED` | Units or missing samples were left out. |
 | `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
 | `POSITION_DROPPED` | The file has a place on a map. |

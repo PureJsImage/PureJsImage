@@ -1,5 +1,5 @@
 import type { Area, Place } from '../engine/types.ts'
-import { invalidInput } from '../errors.ts'
+import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { arrayAxes, rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
@@ -7,6 +7,7 @@ import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
+  resolveScientificPlaneComponents,
   type ScientificAxisDescriptor,
   type ScientificSpatialReference,
 } from '../scientific/dataset.ts'
@@ -27,6 +28,7 @@ import {
   sourceStep,
 } from './source.ts'
 import {
+  type Component,
   cutAxis,
   type Layout,
   type MapPlace,
@@ -200,27 +202,48 @@ export async function nativeSource(
     (at === resolutionLevel ? descriptor.spatialReference : undefined)
   const reference = referenceAt(resolutionLevel)
   const missing = descriptor.components.map((_, i) => sampleNoData(descriptor, i, resolutionLevel))
-  const components = descriptor.components.map(({ id, kind, name, unit, conversion }, i) => {
-    const { scale = 1, offset = 0, unit: valueUnit } = conversion ?? {}
-    const plain = scale === 1 && offset === 0
-    const named = unit ?? (plain ? valueUnit : undefined)
-    return {
-      id,
-      kind,
-      missing: markersOf(type, missing[i]),
-      ...(name ? { name } : {}),
-      ...(named ? { unit: named } : {}),
-      ...(conversion && !plain ? { conversion } : {}),
-    }
-  })
+  const componentsAt = (fixed: Plane['fixedIndices']): readonly Component[] =>
+    resolveScientificPlaneComponents(descriptor, fixed).map(
+      ({ id, kind, name, unit, conversion, whiteIsZero }, i) => {
+        const { scale = 1, offset = 0, unit: valueUnit } = conversion ?? {}
+        const plain = scale === 1 && offset === 0
+        const named = unit ?? (plain ? valueUnit : undefined)
+        return {
+          id,
+          kind,
+          missing: markersOf(type, missing[i]),
+          ...(name ? { name } : {}),
+          ...(named ? { unit: named } : {}),
+          ...(conversion && !plain ? { conversion } : {}),
+          ...(whiteIsZero ? { whiteIsZero } : {}),
+        }
+      },
+    )
+  // A slice can have a rule of its own. All planes then have the same type.
+  const rules = descriptor.axes.map(({ id, entries = [] }) => ({
+    id,
+    found: entries.flatMap(({ conversion }) => conversion ?? []),
+  }))
+  const every = [
+    ...descriptor.components.flatMap(({ conversion }) => conversion ?? []),
+    ...rules.flatMap(({ found }) => found),
+  ]
   // A mask and numbered objects are numbers, whatever the file says about them.
   const drawn = kind === 'mask' || kind === 'labels'
-  const scaled = !drawn && components.some(({ conversion }) => conversion)
+  const scaled = !drawn && every.some(({ scale, offset }) => scale !== 1 || offset !== 0)
+  const crossed = displayAxes.findIndex((id) =>
+    rules.some((rule) => rule.id === id && rule.found[0]),
+  )
+  if (scaled && !numbers && crossed >= 0)
+    throw unsupportedOperation(
+      `Each position along "${selection.axes[crossed]}" has a scale and an offset of its own, so a picture along this axis cannot show values. Set "stored" to true for the numbers, or choose two other axes.`,
+    )
   const ranged = missing.some(hasRange)
-  const rule = scaled || ranged ? await import('./described.ts') : undefined
-  const values =
+  const tables = descriptor.components.some(({ valueTable }) => valueTable)
+  const rule = scaled || ranged || tables ? await import('./described.ts') : undefined
+  const valuesFor = (components: readonly Component[]) =>
     scaled && !numbers
-      ? rule?.valuesOf(engineType(type), components, missing, ranged)
+      ? rule?.valuesOf(engineType(type), components, missing, { ranged, every })
       : ranged
         ? rule?.numbersOf(engineType(type), components, missing)
         : undefined
@@ -260,6 +283,8 @@ export async function nativeSource(
   /** One plane. A tile of it is read when the engine asks for it. */
   async function planeStep(fixedIndices: Plane['fixedIndices']) {
     const stored = await storage?.plane({ displayAxes, fixedIndices, resolutionLevel })
+    const components = componentsAt(fixedIndices)
+    const values = valuesFor(components)
     const plane = { ...request, fixedIndices, x: 0, y: 0, width, height }
     let pieces: ReturnType<typeof pieceReader> | undefined
     async function reader() {
@@ -329,6 +354,8 @@ export async function nativeSource(
               scaled,
               numbers: numbers === true,
               valid: descriptor.validRange,
+              invalid: descriptor.noDataRange,
+              tables,
               ...(values?.cover === undefined ? {} : { cover: values.cover }),
             }),
           }
@@ -407,6 +434,8 @@ export async function nativeSource(
     step = colors
       ? (await import('./color-planes.ts')).colorOfPlanes(steps, all.join(), inside)
       : { ...step, planes: { axes: axes.map(({ key }) => key), steps } }
+    if (steps.some(({ meaning }) => meaning !== step.meaning))
+      step = { ...step, meaning: `${step.meaning} Other planes have a rule of their own.` }
   }
   return {
     step: () => step,
