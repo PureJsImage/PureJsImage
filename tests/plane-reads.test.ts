@@ -1,6 +1,7 @@
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { openImage } from '../src/blocks/node.ts'
+import { discover } from '../src/inspect/discover.ts'
 import { withInput } from '../src/inspect/inspect.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { ForwardRows } from '../src/scientific/forward-rows.ts'
@@ -211,10 +212,15 @@ describe('rows of a decoder that only moves down', () => {
 it('a session tells readers whether the bytes of a read stay valid', async () => {
   const bytes = PNG.sync.write(new PNG({ width: 2, height: 2 }))
   const kept = async (input: ImageSource) =>
-    withInput(input, {}, async ({ opened }) => {
-      if (opened.kind !== 'image') throw new Error('Expected a picture')
-      return hasStableSourceBuffers(opened.source)
-    })
+    withInput(
+      input,
+      {},
+      async ({ opened }) => {
+        if (opened.kind !== 'image') throw new Error('Expected a picture')
+        return hasStableSourceBuffers(opened.source)
+      },
+      discover,
+    )
   expect(await kept({ ...counted(bytes), [stableSourceBuffers]: true } as ImageSource)).toBe(true)
   // This source may fill the same buffer again for the next read.
   expect(await kept(counted(bytes))).toBe(false)

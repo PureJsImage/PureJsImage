@@ -9,6 +9,7 @@ import type { ScientificCompanionResolver } from '../scientific/reader.ts'
 import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
 import { planeIndices, previewLevel } from './describe.ts'
+import { discover } from './discover.ts'
 import { inspect } from './inspect.ts'
 import { inspectionLimits } from './limits.ts'
 import { namedInput, relativeName, sourceFor } from './source.ts'
@@ -224,12 +225,9 @@ async function inspectGroup(
 ) {
   const used = new Set<string>()
   const { input, name, companions } = collectionInput(primary, sources, used)
-  const report = await inspect(input, {
-    name,
-    companions,
-    ...(options.signal ? { signal: options.signal } : {}),
-    ...(options.limits ? { limits: options.limits } : {}),
-  })
+  const { signal, limits } = options
+  const settings = { name, companions, ...(signal && { signal }), ...(limits && { limits }) }
+  const report = await inspect(input, settings, discover)
   const {
     reader,
     status,

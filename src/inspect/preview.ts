@@ -16,6 +16,7 @@ import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
 import type { ImageInput } from '../source.ts'
 import { axisKey, componentUnit } from './describe.ts'
+import { discover } from './discover.ts'
 import { checkedRegion, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
@@ -468,7 +469,8 @@ export async function previewWithPlatform(
   platform: PreviewPlatform,
 ): Promise<PreviewResult> {
   const bounds = outputBounds(options)
-  return withInput(input, options, (session) => previewIn(session, options, platform, bounds))
+  const execute = (session: Session) => previewIn(session, options, platform, bounds)
+  return withInput(input, options, execute, discover)
 }
 
 export async function previewIn(

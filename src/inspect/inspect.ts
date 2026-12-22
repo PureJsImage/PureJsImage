@@ -9,8 +9,10 @@ import {
   withSourceSession,
 } from '../source.ts'
 import { describeImage, nextStep, unitField } from './describe.ts'
-import { type Discovery, discover, failure, type Opened } from './discover.ts'
+import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
+import { failure } from './failure.ts'
+import type { Discover } from './formats.ts'
 import { imageConstraint, inspectionLimits } from './limits.ts'
 import {
   companionSet,
@@ -131,6 +133,7 @@ async function prepare(
   input: ImageInput,
   raw: ImageSource,
   options: InspectionOptions,
+  discover: Discover,
 ): Promise<Session> {
   const limits = inspectionLimits(options.limits)
   const { signal, dataset, reader } = options
@@ -326,10 +329,10 @@ async function prepare(
 // Arrays whose samples are in other files than their JSON metadata.
 const storeReader = /^purejsimage\/(?:n5|neuroglancer|zspy|(?:geo\/geo|ome-|astro-)?zarr)$/u
 
-export async function acquire(input: ImageInput, options: InspectionOptions) {
+export async function acquire(input: ImageInput, options: InspectionOptions, discover: Discover) {
   throwIfAborted(options.signal)
   const raw = await sourceFor(input, options.signal)
-  const session = await withSourceSession(raw, () => prepare(input, raw, options))
+  const session = await withSourceSession(raw, () => prepare(input, raw, options, discover))
   return { ...session, raw }
 }
 
@@ -337,11 +340,12 @@ export async function withInput<T>(
   input: ImageInput,
   options: InspectionOptions,
   execute: (session: Session) => Promise<T>,
+  discover: Discover,
 ): Promise<T> {
   throwIfAborted(options.signal)
   const raw = await sourceFor(input, options.signal)
   return withSourceSession(raw, async () => {
-    const session = await prepare(input, raw, options)
+    const session = await prepare(input, raw, options, discover)
     try {
       session.meter.beginExecution()
       const value = await execute(session)
@@ -357,10 +361,11 @@ export async function withInput<T>(
 /** Inspect headers and dataset descriptions. This does not verify every pixel. */
 export async function inspect(
   input: ImageInput,
-  options: InspectionOptions = {},
+  options: InspectionOptions,
+  discover: Discover,
 ): Promise<Inspection> {
   try {
-    return await withInput(input, options, async (session) => session.inspection)
+    return await withInput(input, options, async (session) => session.inspection, discover)
   } catch (error) {
     if (error instanceof InspectionError) return error.inspection
     throw error

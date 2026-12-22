@@ -7,7 +7,12 @@ export * from './public.ts'
 
 const entry = createEntry<ImageInput>(
   async (input, options) => (await import('../inspect/source.ts')).inspectionInput(input, options),
-  async () => (await import('../browser-platform.ts')).browserPlatform,
+  async () => {
+    // Every file needs both, so they load together.
+    const formats = import('../inspect/browser-formats.ts')
+    await import('../inspect/discover.ts')
+    return (await formats).browserFormats
+  },
   undefined,
   async () => (await import('../view/browser-disk.ts')).browserDisk(),
 )

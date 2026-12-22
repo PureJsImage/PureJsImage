@@ -17,6 +17,7 @@ import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageLimits } from '../inspect/limits.ts'
@@ -30,7 +31,6 @@ import {
 } from '../scientific/dataset.ts'
 import type { ImageSink } from '../sink.ts'
 import {
-  type ConvertPlatform,
   encodingFor,
   encodings,
   mimeTypes,
@@ -54,7 +54,7 @@ export interface DataRequest extends AbortOptions {
   readonly show: 'stored' | 'range'
   /** What the choice of an image leaves out. Put these before the changes of the engine. */
   readonly changes: readonly Change[]
-  readonly platform: ConvertPlatform
+  readonly platform: FormatPlatform
   readonly codecs: readonly ImageCodec[]
   /** Write the file here and return no bytes. */
   readonly sink?: ImageSink
@@ -467,7 +467,8 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
     async render(format, target) {
       const { picture } = await pictureAt(target)
       const { width, height, drawing, painting } = picture
-      const library = createImageLibraryForPlatform([await outputCodec(format, codecs)], platform)
+      const codec = await outputCodec(format, codecs, platform)
+      const library = createImageLibraryForPlatform([codec], platform)
       const pixels = { width, height, format: drawing.format, ownership: 'borrow' as const }
       const { recipe } = target
       const size = { width, height, recipe }

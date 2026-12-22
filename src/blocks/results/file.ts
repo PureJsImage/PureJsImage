@@ -17,7 +17,7 @@ import {
 import type { EngineValue } from '../../engine/types.ts'
 import { ImageError, limitExceeded } from '../../errors.ts'
 import { createImageLibraryForPlatform } from '../../image-core.ts'
-import type { PreviewPlatform } from '../../inspect/preview.ts'
+import type { FormatPlatform } from '../../inspect/formats.ts'
 import type { PixelBlock } from '../../pixel.ts'
 import type { Change, OutputOptions, PictureFormat } from '../../programs/types.ts'
 import type { ImageSink } from '../../sink.ts'
@@ -144,7 +144,7 @@ async function fitted(
   recipe: ConvertRecipe,
   sink: ImageSink | undefined,
   codecs: readonly ImageCodec[],
-  platform: PreviewPlatform,
+  platform: FormatPlatform,
 ) {
   const { step, format, hasAlpha } = drawing
   const { width, height } = step.image
@@ -163,7 +163,8 @@ async function fitted(
     limit: byteLimit(recipe),
     ...(sink ? { sink } : {}),
     async render(wanted) {
-      const library = createImageLibraryForPlatform([await outputCodec(wanted, codecs)], platform)
+      const codec = await outputCodec(wanted, codecs, platform)
+      const library = createImageLibraryForPlatform([codec], platform)
       const { data } = painting
       const pixels = { width, height, format, limits, ownership: 'borrow' as const }
       return new Renderer(settings, library.fromRaw(data, pixels), size)
@@ -181,7 +182,7 @@ export async function fileOf(
   context: Context,
   step: Step,
   { sink, codecs = [], ...options }: FileRequest,
-  platform: PreviewPlatform,
+  platform: FormatPlatform,
 ): Promise<EngineValue<WrittenFile>> {
   const recipe = checked(options)
   const { format } = recipe
@@ -198,7 +199,7 @@ export async function fileOf(
   // Every quality that is tried needs all rows again, so they are kept.
   const whole = !format || backwards || byteLimit(recipe) < Number.POSITIVE_INFINITY
   const encoding = format && encodingFor(format, recipe)
-  const codec = format && (await outputCodec(format, codecs))
+  const codec = format && (await outputCodec(format, codecs, platform))
   const rows = whole ? height : Math.min(256, height)
 
   /** Encode the rows of `input` in one go. */

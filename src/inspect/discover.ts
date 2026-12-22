@@ -1,11 +1,11 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import type { ImageCodec, ImageMetadata } from '../codec.ts'
 import { isTiff } from '../codecs/tiff-signature.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
-import type { GeoRasterDocument, GeoRasterReader } from '../geo/readers/index.ts'
+import { ImageError, limitExceeded, unsupportedFormat } from '../errors.ts'
+import type { GeoRasterDocument } from '../geo/readers/index.ts'
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
 import { type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
-import { resolveLimits, validateInputSize } from '../limits.ts'
+import { resolveLimits } from '../limits.ts'
 import {
   candidateReaders,
   loadScientificBrowserReader,
@@ -20,6 +20,7 @@ import { type ImageSource, readExactly } from '../source.ts'
 import type { TiffDirectory } from '../tiff/types.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
 import { imageCodec } from './image-codec.ts'
+import { bestReader, image, openedArrays, openGeo, tiffArray } from './open-with.ts'
 import type { Inspection, InspectionLimits } from './types.ts'
 
 export interface PhotoMetadata extends ImageMetadata {
@@ -53,49 +54,8 @@ export interface Discovery {
   selected?: Pick<ScientificReaderDescriptor, 'id' | 'format' | 'version'>
   /** What the caller must know about an input that opened. */
   note?: string
-}
-
-async function image(
-  context: ScientificOpenContext,
-  header: Uint8Array,
-  state: Discovery,
-  codec: ImageCodec,
-): Promise<Photo> {
-  const { source } = context.primary
-  // For dual-purpose files the canvas limits apply to preview. They must
-  // not prevent a native point or region read from the same document.
-  const dual = codec.format === 'tiff' || codec.format === 'jp2'
-  const limits = resolveLimits(dual ? { maxInputBytes: state.limits.maxInputBytes } : state.limits)
-  validateInputSize(source.size, limits)
-  if (header.length < codec.minimumBytes || !codec.detect(header))
-    throw invalidInput('Invalid image signature')
-  if (!state.selected || dual)
-    state.selected = {
-      id: `purejsimage/codecs/${codec.format}`,
-      format: state.recognized?.name ?? codec.format,
-      version: '1',
-    }
-  const options = context.signal ? { signal: context.signal } : {}
-  if (codec.format === 'jpegxl') {
-    const { jpegXlMetadata } = await import('./jpegxl.ts')
-    const metadata = await jpegXlMetadata(source, { limits, ...options })
-    return { kind: 'image', source, codec, metadata }
-  }
-  const metadata = await codec.metadata(source, limits, options)
-  if (codec.format === 'png') {
-    // The validated IHDR distinguishes stored alpha from tRNS. Allow a filter byte per
-    // scanline, including up to four passes through a single row in Adam7.
-    const type = header[25]
-    const channels = type === 6 ? 4 : type === 2 ? 3 : type === 4 ? 2 : 1
-    const stride = Math.ceil((metadata.width * channels * (metadata.bitDepth ?? 8)) / 8)
-    const filters = header[28] === 1 ? Math.min(metadata.width, 4) : 1
-    const decodedBytes = (stride + filters) * metadata.height
-    return { kind: 'image', source, codec, metadata: { ...metadata, decodedBytes } }
-  }
-  // ICO entries are different icon sizes. Only the codec-selected entry is decodable.
-  const selected =
-    codec.selection?.frames || !metadata.frames ? metadata : { ...metadata, frames: 1 }
-  return { kind: 'image', source, codec, metadata: selected }
+  /** Why nothing opened the input, when only some codecs and readers are there. */
+  missing?: string
 }
 
 // The fallback readers wrap these same codecs. Avoid loading their scientific
@@ -131,51 +91,14 @@ async function selectReader(
       if (codec) return { reader: { ...ordinary, format: recognized.name }, codec }
     }
   }
+  const { forImages, ScientificReaderRegistry } = await import('../scientific/reader.ts')
   const readers = await Promise.all(
-    candidates.map(async (item) => {
-      // Keep stored samples, and report the coordinates that place them.
-      if (item.id === 'purejsimage/netcdf4') {
-        const { createNetcdf4Reader } = await import('../scientific/readers/netcdf4.ts')
-        return createNetcdf4Reader({ coordinates: true })
-      }
-      if (item.id === 'purejsimage/zarr') {
-        const { createZarrReader } = await import('../scientific/readers/zarr.ts')
-        return createZarrReader({ arrayPaths: 'listed', coordinates: true })
-      }
-      return loadScientificBrowserReader(item.id)
-    }),
+    candidates.map(async ({ id }) => forImages(await loadScientificBrowserReader(id))),
   )
   throwIfAborted(context.signal)
-  const { ScientificReaderRegistry } = await import('../scientific/reader.ts')
   const registry = new ScientificReaderRegistry(readers)
   const { reader } = await registry.detect(context)
   return { reader, registry }
-}
-
-async function openGeo(
-  reader: GeoRasterReader,
-  context: ScientificOpenContext,
-  state: Discovery,
-): Promise<Opened> {
-  state.selected = reader.descriptor
-  const document = await reader.open(context)
-  const { pixelSpace, metadata, reader: identity } = document
-  if (document.datasets.length || !pixelSpace?.datasets.length) return { kind: 'native', document }
-  // The arrays are readable. Only a regular grid that places them on a map is missing.
-  state.note = 'The file gives no regular map grid, so its arrays are read by pixel index.'
-  if (pixelSpace.datasets[0]?.id === 'palette')
-    state.note += ' The samples are palette indexes, not brightness.'
-  return {
-    kind: 'native',
-    document: {
-      reader: identity,
-      format: document.format,
-      metadata,
-      datasets: pixelSpace.datasets,
-      openDataset: (id, options) => pixelSpace.openDataset(id, options),
-      close: () => document.close?.(),
-    },
-  }
 }
 
 // The scientific NetCDF reader opens NetCDF-4 only. MINC files also use the classic container, so
@@ -195,21 +118,7 @@ async function geoByHint(context: ScientificOpenContext, state: Discovery, exten
       !/\/(?:geotiff|world-file|geozarr|envi|netcdf4?)$/u.test(item.id),
   )
   if (!choices.length) return
-  let best: GeoRasterReader | undefined
-  let confidence = 0
-  let tie = false
-  for (const item of choices) {
-    throwIfAborted(context.signal)
-    state.candidates.push(item.id)
-    const reader = await item.load()
-    const probe = await reader.probe(context)
-    if (probe.confidence > confidence) {
-      best = reader
-      confidence = probe.confidence
-      tie = false
-    } else if (probe.confidence === confidence && confidence > 0) tie = true
-  }
-  if (tie) throw unsupportedFormat('Geo reader detection is ambiguous')
+  const best = await bestReader(choices, context, state)
   if (best) return openGeo(best, context, state)
 }
 
@@ -310,27 +219,6 @@ async function tiffPicture(
     open: async () => document,
   }
   return photo
-}
-
-/** An array of samples can be a turned picture too. Maps keep their stored rows. */
-async function tiffArray(document: ScientificDocument, state: Discovery): Promise<Opened> {
-  const { getTiffScientificDocumentBridge } = await import('../scientific/readers/tiff-bridge.ts')
-  const orientations = new Map<string, number>()
-  for (const { datasetId, pages } of getTiffScientificDocumentBridge(document)?.datasets ?? []) {
-    if (document.datasets.find(({ id }) => id === datasetId)?.descriptor.spatialReference) continue
-    const found = new Set<number>()
-    for (const { levels } of pages) {
-      const directory = levels[0]?.directory
-      const tag = directory?.getTagInfo?.(274) && (await directory.getTag(274, { maxBytes: 8 }))
-      const value = tag?.kind === 'numbers' ? (tag.values[0] ?? 1) : 1
-      found.add(value > 1 && value <= 8 ? value : 1)
-    }
-    const [orientation = 1, ...others] = found
-    if (others.length)
-      state.note = 'The pages have different Orientation tags, so pixels are read as stored.'
-    else if (orientation !== 1) orientations.set(datasetId, orientation)
-  }
-  return { kind: 'native', document, ...(orientations.size ? { orientations } : {}) }
 }
 
 const geoJp2Id = [
@@ -491,134 +379,5 @@ export async function discover(
     const fallback = await imageCodec(reader.id.replace(/^purejsimage\//u, ''))
     if (fallback) return image(context, header, state, fallback)
   }
-  const document = await open()
-  const { missingArrays, omittedArrays } = document.metadata
-  const notes = []
-  if (typeof missingArrays === 'number')
-    notes.push(`Arrays that the group lists but that were not found: ${missingArrays}.`)
-  if (typeof omittedArrays === 'number')
-    notes.push(
-      `Arrays left out because they hold text, true or false, single values or nothing: ${omittedArrays}.`,
-    )
-  if (notes.length) state.note = notes.join(' ')
-  return { kind: 'native', document }
-}
-
-// Reader messages can include filenames or arbitrary data. Report only known constraint names.
-function limitMessage(error: ImageError, state: Discovery) {
-  const field = error.message.match(/\b(maxInputBytes|maxPixels|maxDecodedBytes) is \d+$/u)?.[1]
-  if (field === 'maxInputBytes' || field === 'maxPixels' || field === 'maxDecodedBytes')
-    return `The image exceeds ${field} (${state.limits[field]}). Use a smaller source or raise ${field} in limits.`
-  if (
-    state.selected?.id === 'purejsimage/codecs/jpegxl' &&
-    error.message.includes('maxCodestreamBytes')
-  )
-    return 'The JPEG XL codestream exceeds 256 MiB. Use a smaller file or the JPEG XL API with an explicit maxCodestreamBytes.'
-  const fixed = error.message.match(/exceeds (maxWidth|maxHeight|maxFrames) (\d+)$/u)
-  if (fixed)
-    return `The image exceeds ${fixed[1]} (${fixed[2]}). Use a smaller source or a shorter animation.`
-  if (state.selected?.id === 'purejsimage/ptu')
-    return 'Opening PTU indexes every record. Review maxMetadataBytes and maxMetadataReads in "limits", or choose a smaller input.'
-  if (error.message.startsWith('Measurement metadata')) {
-    const key = error.message.includes('read count') ? 'maxMetadataReads' : 'maxMetadataBytes'
-    return `Reading the header exceeds ${key} (${state.limits[key]}). Specify a reader or raise ${key} in limits.`
-  }
-  return 'The reader reached its size or work limit. Try a smaller source or choose a reader explicitly.'
-}
-
-export function failure(error: unknown, state: Discovery) {
-  const recognized = state.recognized
-  if (recognized?.registeredFormat === 'heif')
-    return {
-      status: 'recognized',
-      code: 'EXPLICIT_OPT_IN',
-      message:
-        'HEIF/HEIC requires a separate experimental codec and an explicit licensing decision.',
-    } as const
-  if (!(error instanceof ImageError))
-    return {
-      status: 'unreadable',
-      code: 'READ_FAILED',
-      message: 'Could not read the input. Check access and retry.',
-    } as const
-  if (error.code === 'LIMIT_EXCEEDED')
-    return {
-      status: 'limit-exceeded',
-      code: error.code,
-      message: limitMessage(error, state),
-    } as const
-  if (/ambiguous|multiple .*companion/iu.test(error.message)) {
-    if (/companion|sibling/iu.test(error.message))
-      return {
-        status: 'ambiguous',
-        code: 'MULTIPLE_COMPANIONS',
-        message: 'Select exactly one matching companion in the same folder.',
-      } as const
-    return {
-      status: 'ambiguous',
-      code: 'CHOOSE_READER',
-      message: 'Choose one of the candidate readers explicitly with "reader".',
-    } as const
-  }
-  if (
-    /companion.*(?:missing|required|not found)|(?:missing|requires).*companion|missing.*\.ibd|unresolved external OME-TIFF/iu.test(
-      error.message,
-    )
-  ) {
-    return {
-      status: 'missing-companion',
-      code: 'MISSING_COMPANION',
-      message:
-        state.selected?.id === 'purejsimage/imzml'
-          ? 'Supply the same-stem .ibd file containing the matching UUID.'
-          : state.selected?.id === 'purejsimage/ome-tiff'
-            ? 'Select the other OME-TIFF files referenced by the image metadata.'
-            : 'Add the required companion in the same folder and inspect again.',
-    } as const
-  }
-  if (/^Symbolic links cannot supply/u.test(error.message))
-    return {
-      status: 'missing-companion',
-      code: 'MISSING_COMPANION',
-      message: 'A companion file is a symbolic link. Put the real file in the same folder.',
-    } as const
-  if (/^Zarr metadata .+ is missing$/u.test(error.message))
-    return {
-      status: 'missing-companion',
-      code: 'MISSING_COMPANION',
-      message:
-        'The store metadata names an array that was not found. Select the whole store folder.',
-    } as const
-  if (error.code === 'UNSUPPORTED_OPERATION' || error.code === 'UNSUPPORTED_FORMAT') {
-    if (state.selected)
-      return {
-        status: 'unsupported',
-        code: 'UNSUPPORTED_PROFILE',
-        message: 'This reader cannot open the selected layout.',
-      } as const
-    if (recognized && !recognized.malformedMessage)
-      return {
-        status: 'recognized',
-        code: 'SIGNATURE_ONLY',
-        message: 'The header is recognized. No reader confirmed this profile.',
-      } as const
-    if (!recognized)
-      return {
-        status: 'unsupported',
-        code: 'UNKNOWN_FORMAT',
-        message:
-          'No reader confirmed this input. Supply its original name, companions or a reader.',
-      } as const
-  }
-  if (error.code === 'TRUNCATED_INPUT')
-    return {
-      status: 'malformed',
-      code: error.code,
-      message: 'The file is cut off. It ends before the data that it declares. Copy it again.',
-    } as const
-  return {
-    status: 'malformed',
-    code: 'INVALID_INPUT',
-    message: 'The file is incomplete or inconsistent with the selected format.',
-  } as const
+  return openedArrays(await open(), state)
 }

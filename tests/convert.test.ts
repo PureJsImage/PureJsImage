@@ -17,7 +17,8 @@ import {
 } from '../src/convert/node.ts'
 import { checkRecipe } from '../src/convert/recipe.ts'
 import { createImageLibrary } from '../src/index.ts'
-import { withInput } from '../src/inspect/inspect.ts'
+import { discover } from '../src/inspect/discover.ts'
+import { type Session, withInput } from '../src/inspect/inspect.ts'
 import { localInput } from '../src/inspect/node-input.ts'
 import type { ImageSink } from '../src/sink.ts'
 
@@ -386,7 +387,7 @@ describe('convert choices', () => {
   /** The settled recipe and what it leaves out, before the engine runs. */
   const chosen = async (path: string, recipe: ConvertRecipe) => {
     const { input, options } = await localInput(path, {})
-    return withInput(input, options, (session) => chooseImage(session, recipe, {}))
+    return withInput(input, options, (session) => chooseImage(session, recipe, {}), discover)
   }
   const containers = 'tests/fixtures/scientific-containers'
 
@@ -439,7 +440,7 @@ describe('convert choices', () => {
     })
     // An empty list can also mean an image that the reader cannot decode.
     const { input, options } = await localInput(`${containers}/channels.scn`, {})
-    const empty = withInput(input, options, (session) => {
+    const choose = (session: Session) => {
       if (session.opened.kind !== 'native') throw new Error('Expected a native document')
       const document = { ...session.opened.document, datasets: [] }
       return chooseImage(
@@ -447,7 +448,8 @@ describe('convert choices', () => {
         { format: 'png' },
         {},
       )
-    })
+    }
+    const empty = withInput(input, options, choose, discover)
     await expect(empty).rejects.toMatchObject({ code: 'UNSUPPORTED_FORMAT' })
     await expect(convert(array([4, 5, 6]), { format: 'png' })).rejects.toMatchObject({
       message: 'This image has more than one plane. Set "at.axis0" to 0, 1, 2 or 3.',
@@ -456,9 +458,8 @@ describe('convert choices', () => {
     // The picture does not depend on the order in which NumPy stored the samples.
     for (const columns of ['False', 'True']) {
       const { input, options } = await localInput(array([5, 6], columns), {})
-      const { recipe } = await withInput(input, options, (session) =>
-        chooseImage(session, { format: 'npy' }, {}),
-      )
+      const choose = (session: Session) => chooseImage(session, { format: 'npy' }, {})
+      const { recipe } = await withInput(input, options, choose, discover)
       expect(recipe).toMatchObject({ axes: ['axis1', 'axis0'] })
     }
   })

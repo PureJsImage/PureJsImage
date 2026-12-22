@@ -10,8 +10,8 @@ import { runTogether } from '../src/blocks/session.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import { blankTile } from '../src/engine/tile.ts'
 import type { EngineImage, SampleType, Tile } from '../src/engine/types.ts'
+import { nodeFormats } from '../src/inspect/node-formats.ts'
 import { localInput } from '../src/inspect/node-input.ts'
-import { nodePlatform } from '../src/node-platform.ts'
 import type { ImageInput } from '../src/node-source.ts'
 import { answerFrom } from '../src/view/answers.ts'
 import { halve } from '../src/view/halve.ts'
@@ -24,7 +24,7 @@ import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
 const fileInput = (data: ImageInput, select: SourceOptions = {}): OpenInput => ({
   select,
   resolve: (given) => localInput(data, given),
-  platform: async () => nodePlatform,
+  platform: async () => nodeFormats,
 })
 const show = (
   data: ImageInput,

@@ -23,7 +23,7 @@ const isFile = async (path: string) => {
 }
 
 const entry = createConvert<ImageInput>({
-  platform: async () => (await import('../node-platform.ts')).nodePlatform,
+  platform: async () => (await import('../inspect/node-formats.ts')).nodeFormats,
   async file(input, options) {
     if (typeof input !== 'string') {
       const name = input instanceof Blob && 'name' in input ? input.name : undefined

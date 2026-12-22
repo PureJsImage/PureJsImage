@@ -6,7 +6,7 @@ import { shared } from '../src/blocks/shared/align.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import { type Opening, openingOf, withSources } from '../src/blocks/sources.ts'
 import type { Context, Step } from '../src/blocks/step.ts'
-import { nodePlatform } from '../src/node-platform.ts'
+import { nodeFormats } from '../src/inspect/node-formats.ts'
 import { file, fixture, opening } from './helpers/second-image.ts'
 
 const context: Context = { step: 1, block: 'mask', images: new Map() }
@@ -29,7 +29,7 @@ function opened(images: readonly Opening[]): Promise<Step[]> {
   return withSources(
     main,
     [{ steps, inputs }],
-    async () => nodePlatform,
+    async () => nodeFormats,
     async (sources) =>
       images.map((image, i) =>
         sources.start(

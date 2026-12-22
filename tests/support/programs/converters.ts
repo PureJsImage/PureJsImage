@@ -1,7 +1,7 @@
 import { createEntry } from '../../../src/blocks/entry.ts'
-import { browserPlatform } from '../../../src/browser-platform.ts'
 import { allCodecs } from '../../../src/codec-entries/all.ts'
 import { createImageLibrary } from '../../../src/index.ts'
+import { browserFormats } from '../../../src/inspect/browser-formats.ts'
 import { inspectionInput } from '../../../src/inspect/source.ts'
 import type { ImageInput } from '../../../src/source.ts'
 import { isPhotoType, isTiff, keepsValues } from './conversion-cases.ts'
@@ -24,7 +24,7 @@ export const blocksConverter: Converter = {
   },
   async convert({ input: { data, name }, open }, output) {
     if (!(data instanceof Uint8Array)) throw Error('The matrix makes files in memory')
-    const { openImage } = createEntry<ImageInput>(inspectionInput, async () => browserPlatform)
+    const { openImage } = createEntry<ImageInput>(inspectionInput, async () => browserFormats)
     const { bytes } = await openImage(data, { name, ...open }).file({
       format: output,
       ...(output === 'jpeg' || output === 'webp' || output === 'avif' ? { quality } : {}),

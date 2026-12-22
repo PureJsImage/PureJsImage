@@ -6,12 +6,12 @@ import type { PixelsResult } from '../../../src/blocks/results/pixels.ts'
 import { type Cost, runTogether } from '../../../src/blocks/session.ts'
 import type { SourceOptions } from '../../../src/blocks/source.ts'
 import { Table } from '../../../src/blocks/table.ts'
-import { browserPlatform } from '../../../src/browser-platform.ts'
 import type { Work } from '../../../src/engine/plan.ts'
+import { browserFormats } from '../../../src/inspect/browser-formats.ts'
+import { nodeFormats } from '../../../src/inspect/node-formats.ts'
 import { localInput } from '../../../src/inspect/node-input.ts'
 import type { SelectionOptions } from '../../../src/inspect/selection.ts'
 import { inspectionInput } from '../../../src/inspect/source.ts'
-import { nodePlatform } from '../../../src/node-platform.ts'
 import type { Answer, Engine, Pixels, TestBlock, TestInput } from './engine.ts'
 
 /**
@@ -112,7 +112,7 @@ export function programsEngine(supplied: readonly Block[] = []): Engine {
       const { answers, cost } = await runTogether(
         {
           select,
-          platform: async () => (typeof data === 'string' ? nodePlatform : browserPlatform),
+          platform: async () => (typeof data === 'string' ? nodeFormats : browserFormats),
           resolve: opener({ data, name }),
         },
         requests.map(({ steps, want }) => ({

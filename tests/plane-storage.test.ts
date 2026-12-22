@@ -5,7 +5,8 @@ import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { openSource } from '../src/blocks/source.ts'
 import { xyAxes } from '../src/inspect/describe-dataset.ts'
-import { withInput } from '../src/inspect/inspect.ts'
+import { discover } from '../src/inspect/discover.ts'
+import { type Session, withInput } from '../src/inspect/inspect.ts'
 import { localInput } from '../src/inspect/node-input.ts'
 import { selectedDataset } from '../src/inspect/selection.ts'
 import { nodePlatform } from '../src/node-platform.ts'
@@ -27,9 +28,9 @@ async function withDataset<T>(
   use: (dataset: ScientificDataset) => Promise<T>,
 ) {
   const { input, options } = await localInput(fixtures + file, {})
-  return withInput(input, options, async (session) =>
-    use(await selectedDataset(session, { ...options, dataset })),
-  )
+  const execute = async (session: Session) =>
+    use(await selectedDataset(session, { ...options, dataset }))
+  return withInput(input, options, execute, discover)
 }
 
 async function openBytes(reader: ScientificReader, name: string, bytes: Uint8Array) {
@@ -197,7 +198,7 @@ describe('decoders that only move down', () => {
       .jpeg({ chromaSubsampling: '4:4:4' })
       .withMetadata({ orientation })
       .toBuffer()
-    await withInput(input, {}, async (session) => {
+    const execute = async (session: Session) => {
       const settings = {
         platform: async () => nodePlatform,
         file: 0,
@@ -218,7 +219,8 @@ describe('decoders that only move down', () => {
       // The decoder is one row of blocks ahead.
       expect(source.counts).toEqual({ tiles: 9, starts: 1 })
       await source.close()
-    })
+    }
+    await withInput(input, {}, execute, discover)
   })
 })
 

@@ -10,8 +10,8 @@ import {
 } from '../encode-trials.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { imageExecutionPlanInput } from '../execution-plan-contract.ts'
-import type { Image, ImagePlatform } from '../image-core.ts'
-import { imageCodec } from '../inspect/image-codec.ts'
+import type { Image } from '../image-core.ts'
+import type { FormatPlatform } from '../inspect/formats.ts'
 import type {
   AvifEncodeOptions,
   Background,
@@ -27,7 +27,6 @@ import { count, dimensions, formatName } from './report.ts'
 import { SeenRows, watched } from './rows.ts'
 import { exactSize, type OutputSize } from './size.ts'
 
-export type ConvertPlatform = ImagePlatform<ImageInput, Uint8Array>
 export type Picture = Image<ImageInput, Uint8Array>
 
 export interface Encoding {
@@ -79,9 +78,16 @@ const lowestQuality = 50
 const smallestSide = 32
 const cacheBytes = 8 * 1024 * 1024
 
-export async function outputCodec(format: PictureFormat, codecs: readonly ImageCodec[]) {
-  const codec = codecs.find((item) => item.format === format) ?? (await imageCodec(format))
-  if (!codec) throw unsupportedOperation(`There is no ${formatName(format)} encoder.`)
+export async function outputCodec(
+  format: PictureFormat,
+  codecs: readonly ImageCodec[],
+  { formats }: FormatPlatform,
+) {
+  const codec = codecs.find((item) => item.format === format) ?? (await formats.codec(format))
+  if (!codec)
+    throw unsupportedOperation(
+      `There is no ${formatName(format)} encoder. Pass its codec in "codecs".`,
+    )
   return codec
 }
 
