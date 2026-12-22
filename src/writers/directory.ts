@@ -2,11 +2,18 @@ import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { EntrySink } from './entries.ts'
 import { checkEntryName } from './entry-name.ts'
 
+/** A folder of a browser. Without the types of browsers, as in many Node projects, there is none. */
+export type BrowserFolder = typeof globalThis extends {
+  FileSystemDirectoryHandle: { prototype: infer Folder }
+}
+  ? Folder
+  : never
+
 /**
  * An empty folder that a person chose in a browser, or one of the private storage of a site. After a
  * failure the folder is empty again.
  */
-export function directoryEntries(root: FileSystemDirectoryHandle): EntrySink {
+export function directoryEntries(root: BrowserFolder): EntrySink {
   let last: Promise<unknown> = Promise.resolve()
   let started = false
   let over = false
