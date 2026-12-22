@@ -77,6 +77,7 @@ const encapsulated = (
     readonly rows: number
     readonly columns: number
     readonly signed?: boolean
+    readonly padding?: number
     readonly photometric?: 'MONOCHROME1' | 'MONOCHROME2'
     readonly samplesPerPixel?: number
     readonly frame: Uint8Array
@@ -122,6 +123,15 @@ const encapsulated = (
         vr: 'US',
         value: dicomUInt16Bytes(options.signed === true ? 1 : 0),
       },
+      ...(options.padding === undefined
+        ? []
+        : [
+            {
+              tag: dicomTag.pixelPaddingValue,
+              vr: 'US' as const,
+              value: dicomUInt16Bytes(options.padding),
+            },
+          ]),
       {
         tag: dicomTag.pixelData,
         vr: 'OB',
@@ -343,12 +353,14 @@ describe('DICOM JPEG and JPEG 2000 codestreams', () => {
         encapsulated(jpegLosslessSv1Uid, {
           bitsAllocated: 16,
           bitsStored: 12,
+          padding: 4095,
           signed,
           rows: 2,
           columns: 2,
           frame,
         }),
       )
+      expect(dataset.descriptor.noDataValue).toBe(signed ? -1 : 4095)
       expect(await planeSamples(dataset)).toEqual(
         signed ? [0, 2047, -2048, -1] : [0, 2047, 2048, 4095],
       )
