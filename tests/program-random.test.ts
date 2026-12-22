@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { blocksEngine } from './support/programs/engine.ts'
+import { programsEngine } from './support/programs/programs-engine.ts'
 import { seeded, seedOf, tryRandomProgram } from './support/programs/random.ts'
 import { customBlocks, randomFiles } from './support/programs/random-files.ts'
 
@@ -7,7 +8,7 @@ import { customBlocks, randomFiles } from './support/programs/random-files.ts'
 const seed = 7
 const files = randomFiles()
 
-for (const engine of [blocksEngine(customBlocks)])
+for (const engine of [blocksEngine(customBlocks), programsEngine()])
   it.each(files.map((file, index) => ({ file, index })))(
     `${engine.name}: $file.id`,
     async ({ file, index }) => {

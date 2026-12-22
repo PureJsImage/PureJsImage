@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { blocksEngine, type Json, type Request } from './support/programs/engine.ts'
 import { type Counted, counted, largeFile, png, sceneRaster } from './support/programs/files.ts'
+import { programsEngine } from './support/programs/programs-engine.ts'
 
 // Files of 16 megapixels that are made while they are read. The tests count reads, never seconds.
 const side = 4096
@@ -32,7 +33,6 @@ const files: readonly LargeFile[] = [
     make: () => largeFile(signed, 'fits'),
     rows: { reads: 280, share: 0.4 },
     part: { reads: 100, share: 0.3 },
-    defect: 5,
   },
   {
     name: 'rows.npy',
@@ -40,14 +40,12 @@ const files: readonly LargeFile[] = [
     open: { axes: ['axis1', 'axis0'] },
     rows: { reads: 280, share: 0.4 },
     part: { reads: 100, share: 0.3 },
-    defect: 5,
   },
   {
     name: 'one-strip.tif',
     make: () => largeFile(unsigned, 'one strip'),
     rows: { reads: 280, share: 0.4 },
     part: { reads: 100, share: 0.3 },
-    defect: 6,
   },
   {
     name: 'tiles.tif',
@@ -70,7 +68,7 @@ const files: readonly LargeFile[] = [
   },
 ]
 
-const engines = [blocksEngine()]
+const engines = [blocksEngine(), programsEngine()]
 const band = { x: 0, y: 1000, width: side, height: 1024 }
 const box = { x: 1000, y: 180, width: 1024, height: 140 }
 const steps = {
@@ -84,7 +82,7 @@ const steps = {
 } as const
 
 for (const engine of engines)
-  for (const { name, make, open = {}, defect, rowsOnBlocks, ...allowed } of files)
+  for (const { name, make, open = {}, rowsOnBlocks, ...allowed } of files)
     it.each(['rows', 'part'] as const)(`${engine.name}: reads ${name} once, %s`, async (area) => {
       const source = make()
       const own = area === 'rows' && engine.rules === 'blocks' ? rowsOnBlocks : undefined
@@ -93,15 +91,7 @@ for (const engine of engines)
       // The PNG has fewer rows, so its first case reads the whole image.
       const used = name === 'long-rows.png' && area === 'rows' ? steps.rows.slice(1) : steps[area]
       const request: Request = { open, steps: used, want: 'table' }
-      const run = engine.run({ name, data: source }, [request])
-      if (defect !== undefined) {
-        // Reading stops with an error as soon as it goes over the limit.
-        await run.catch(() => {})
-        const wasteful = source.reads > reads || source.bytes > share * source.size
-        expect(wasteful, `Defect ${defect} is fixed. Remove it from this list.`).toBe(true)
-        return
-      }
-      const { answers } = await run
+      const { answers } = await engine.run({ name, data: source }, [request])
       expect(answers[0]?.result).toMatchObject({ kind: 'table' })
       if (starts !== undefined) expect(source.starts).toBeLessThanOrEqual(starts)
     })

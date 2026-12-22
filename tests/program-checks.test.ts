@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { type Check, type CheckFile, parseCheckFile, runCheck } from './support/programs/checks.ts'
 import { blocksEngine } from './support/programs/engine.ts'
+import { programsEngine } from './support/programs/programs-engine.ts'
 
 // Other software answered these programs. CI only compares. See scripts/program-checks/make.py.
 const root = join(import.meta.dirname, '..')
@@ -15,7 +16,7 @@ const checks = files.flatMap((path) => {
     check,
   ])
 })
-const engines = [blocksEngine()]
+const engines = [blocksEngine(), programsEngine()]
 
 it('has the checks', () => {
   expect(checks.length).toBeGreaterThanOrEqual(25)
