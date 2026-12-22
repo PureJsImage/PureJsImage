@@ -150,6 +150,8 @@ const applicationPlatformResult = await build({
       export * from './src/analysis/runtime.ts'
       export * from './src/extensions/index.ts'
       export * from './src/evidence.ts'
+      export * as writers from './src/writers/index.ts'
+      export * as entries from './src/writers/entries.ts'
     `,
     loader: 'ts',
     resolveDir: process.cwd(),
