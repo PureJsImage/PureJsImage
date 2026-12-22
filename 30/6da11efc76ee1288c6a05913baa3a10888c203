@@ -1,0 +1,105 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_954ca22b899b47 13-17,53
+browser-tests/convert.pw.ts
+  s_2e5ebeda0985de::t_e96b775aa997ed 1-114
+browser-tests/packed-browser.pw.ts
+  s_2e5ebeda0985de::t_d2842c88c09808 14,77,93,110
+docs-astro/src/pages/api.astro
+  s_2e5ebeda0985de::t_146af42b262ac2 1134-1139,1146-1147
+docs/convert-recipe.md
+  s_2e5ebeda0985de::t_d920f07808a415 1-130
+package.json
+  s_2e5ebeda0985de::t_04b2ef10613216 110-114
+scripts/bundle-size-config.ts
+  s_2e5ebeda0985de::t_f6d2ed98afd773 355-362
+scripts/check-browser-build.ts
+  s_2e5ebeda0985de::t_edf4bf00888e2f 154
+scripts/check-package-types.ts
+  s_2e5ebeda0985de::t_9132b5726a5e9d 409-410,442,788-789,858-869
+scripts/check-packed-browser.ts
+  s_2e5ebeda0985de::t_eeeb9f68ffdc95 64,79
+src/analysis/measurements/build-id.generated.ts
+  s_2e5ebeda0985de::t_6def5ef2dfcdbf 5
+src/analysis/measurements/cli.ts
+  s_2e5ebeda0985de::t_5524ecec2e783b 18-28,134-141,187-190,207-209,352,363-364
+src/convert/choice-error.ts
+  s_2e5ebeda0985de::t_d553042c3fbbe7 1-41
+src/convert/choice.ts
+  s_2e5ebeda0985de::t_f989bd422bf7bf 1-348
+src/convert/cli.ts
+  s_2e5ebeda0985de::t_64b407260012d9 1-164
+src/convert/convert.ts
+  s_2e5ebeda0985de::t_a720b3db06c706 1-442
+src/convert/data.ts
+  s_2e5ebeda0985de::t_c4f52894b907ec 1-45
+src/convert/index.ts
+  s_2e5ebeda0985de::t_9e4a07b499374a 1-65
+src/convert/metadata.ts
+  s_2e5ebeda0985de::t_a44c1a237976b6 1-237
+src/convert/node.ts
+  s_2e5ebeda0985de::t_5dd0cc0e4d8295 1-88
+src/convert/photo.ts
+  s_2e5ebeda0985de::t_9a3044b8b58e2d 1-833
+src/convert/public.ts
+  s_2e5ebeda0985de::t_5a624b56f83d4f 1-10
+src/convert/recipe.ts
+  s_2e5ebeda0985de::t_4abd0942a8883d 1-333
+src/convert/report.ts
+  s_2e5ebeda0985de::t_b978414b55d0f7 1-59
+src/convert/rows.ts
+  s_2e5ebeda0985de::t_be5811458d9151 1-117
+src/convert/size.ts
+  s_2e5ebeda0985de::t_0a720f2c626535 1-77
+src/convert/types.ts
+  s_2e5ebeda0985de::t_9c631337bcf5b1 1-54
+src/encode-to-size.ts
+  s_2e5ebeda0985de::t_ada4fc38d2b14f 3-10,16-17
+src/encode-trials.ts
+  s_2e5ebeda0985de::t_1b99626442fb5c 1-125
+src/errors.ts
+  s_2e5ebeda0985de::t_79274d9e54f4d7 7-13
+src/execution-plan-contract.ts
+  s_2e5ebeda0985de::t_30e36bc925594d 2,12-19
+src/inspect/action-cli.ts
+  s_2e5ebeda0985de::t_71ecb7f0dd6820 5,12,103,109
+src/inspect/cli.ts
+  s_2e5ebeda0985de::t_97e131ea410dd4 18-41
+src/inspect/describe.ts
+  s_2e5ebeda0985de::t_e07e03f132526c 10,15-16
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_915b81ced3fcd3 22
+src/inspect/geometry.ts
+  s_2e5ebeda0985de::t_794ca8c09d8c5d 1-20
+src/inspect/image-codec.ts
+  s_2e5ebeda0985de::t_73390c2e53f3a1 1-37
+src/node-source.ts
+  s_2e5ebeda0985de::t_603db2cd381b11 175
+src/programs/types.ts
+  s_2e5ebeda0985de::t_7db80edd216221 35-44,49-50
+src/variants.ts
+  s_2e5ebeda0985de::t_9a9f6e057728c0 14-18,84-85,520,545,726
+tests/convert.test.ts
+  s_2e5ebeda0985de::t_61bf2d125ff745 1-504
+tests/source-contract.test.ts
+  s_2e5ebeda0985de::t_30d628cb209a62 1,9,440-448
+tsconfig.browser.json
+  s_2e5ebeda0985de::t_82dd71e227b2ec 19,51
+tsconfig.json
+  s_2e5ebeda0985de::t_97490a4ed99213 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "306da11efc76ee1288c6a05913baa3a10888c203",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
