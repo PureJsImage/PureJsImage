@@ -665,6 +665,12 @@ async function randomCase(
   async function add(chosen: TestBlock) {
     const next = [...steps]
     const known = [...names]
+    // Gray preserves object numbers. Merge needs a mask or intensities for each color.
+    if (
+      chosen.name === 'merge' &&
+      ['objects', 'keep', 'split'].includes(blockName(next.at(-1) ?? {}))
+    )
+      next.push({ threshold: { above: 0 } })
     if (chosen.name === 'montage' && next.length) {
       const name = `step ${next.length}`
       next[next.length - 1] = { ...next.at(-1), name }
