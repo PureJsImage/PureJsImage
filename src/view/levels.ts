@@ -10,6 +10,7 @@ import {
   ownImage,
   ownValue,
   type Step,
+  withoutObjects,
 } from '../blocks/step.ts'
 import { arrays, blankTile, copyTile, part } from '../engine/tile.ts'
 import type { Area, EngineImage, Tile } from '../engine/types.ts'
@@ -305,7 +306,7 @@ class LevelMaker {
   ) {
     const file = this.#file
     const { engine } = file
-    const { image, components, ranges } = rows
+    const { image, components } = rows
     const store = this.#store
     const reader = engine.view(image)
     const second = jump?.stored && engine.view(passImage(renamed(jump.stored.image, 'below'), 0))
@@ -335,13 +336,23 @@ class LevelMaker {
     })
     this.strips.push(image)
     await copies.open()
-    const { place: _place, tile: _tile, forward: _forward, ...shape } = image
+    const {
+      associated: _associated,
+      place: _place,
+      tile: _tile,
+      forward: _forward,
+      ...shape
+    } = image
+    // Keep the source description, including map direction, units and sample meaning.
+    // Results and references to earlier images belong to their original grid.
+    const { earlier: _earlier, planes: _planes, ...source } = withoutObjects(rows)
     for (let i = first; i <= last; i++) {
       const size = copies.shapes[i]
       if (!size) throw invalidInput('A copy is missing')
       const copy = ownImage(context, {
         ...shape,
         ...size,
+        ...(image.kind === 'mask' && i ? { missing: [Number.NaN] } : {}),
         key: `${image.key}/copy ${i}`,
         place: base.image.place,
         // Copies in memory are read where they are. A tile from a file is kept.
@@ -352,14 +363,13 @@ class LevelMaker {
         compute: (area, _inputs, _values, signal) => copies.read(i, area, signal),
       })
       this.#copies.set(copy, [copies, i])
-      const known = image.kind === 'mask' ? ([[0, 1]] as const) : ranges
       const step: Step = {
+        ...source,
         image: copy,
-        components,
         layout: base.layout,
-        ...(known ? { ranges: known } : {}),
-        automatic: [],
-        notes: [],
+        ...(image.kind === 'mask' && i
+          ? { ranges: [[0, 1]], components: components.map((c) => ({ ...c, missing: [] })) }
+          : {}),
       }
       this.levels[level + i] = placed(turned(step, orientation), base, level + i)
     }

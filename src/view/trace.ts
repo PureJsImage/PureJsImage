@@ -244,8 +244,10 @@ export async function* traceOf(
     const from = await levelFor(program, shown, region)
     const trail: Step[] = []
     // Every step before the one that fails still has a picture.
-    const failed = await connector(from, file.main, { skip, adapt: kept })(program, (made) =>
-      trail.push(made),
+    const viewScale = 2 ** (levelCount(shown.image, size) - 1)
+    const failed = await connector(from, file.main, { skip, adapt: kept, viewScale })(
+      program,
+      (made) => trail.push(made),
     ).then(
       () => undefined,
       (error: unknown) => ({ error }),

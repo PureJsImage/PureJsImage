@@ -11,6 +11,7 @@ import { before, valuesOf } from '../engine/plan.ts'
 import { blankTile, copyTile } from '../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, ImageKind, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { kept } from './answers.ts'
 import { stripRows } from './copies.ts'
 import { halfOf, halved } from './halve.ts'
 import { tooLarge } from './levels.ts'
@@ -104,17 +105,17 @@ const passPixels = 2 ** 28
 /** Tiles that are worked on at the same time, while others wait for bytes. */
 const mostActive = 4
 
-/** The next free place goes to the newest request, because it is what the screen shows. */
+/** Take the newest request first, except where a decoder needs rows in order. */
 class Turns {
   readonly #most: number
-  readonly #waiting: (() => void)[] = []
+  readonly #waiting: { start: () => void; row: number }[] = []
   #active = 0
   constructor(most: number) {
     this.#most = most
   }
-  async take(signal: AbortSignal | undefined) {
+  async take(signal: AbortSignal | undefined, row = 0) {
     signal?.throwIfAborted()
-    if (this.#active < this.#most) {
+    if (!row && this.#active < this.#most) {
       this.#active++
       return
     }
@@ -125,17 +126,40 @@ class Turns {
         resolve()
       }
       const leave = () => {
-        this.#waiting.splice(this.#waiting.indexOf(start), 1)
+        this.#waiting.splice(this.#waiting.indexOf(job), 1)
         reject(signal?.reason)
       }
       signal?.addEventListener('abort', leave, { once: true })
-      this.#waiting.push(start)
+      const job = { start, row }
+      this.#waiting.push(job)
+      if (this.#active < this.#most && this.#waiting.length === 1)
+        queueMicrotask(() => this.#next())
     })
   }
   leave() {
     this.#active--
-    this.#waiting.pop()?.()
+    this.#next()
   }
+  #next() {
+    // A forward decoder must finish strips from top to bottom. A later row
+    // would discard every skipped row and force the decoder to start over.
+    let at = this.#waiting.length - 1
+    let first = this.#waiting[at]
+    if (!first || this.#active >= this.#most) return
+    for (let i = at - 1; first.row && i >= 0; i--) {
+      const job = this.#waiting[i]
+      if (job && job.row < first.row) {
+        first = job
+        at = i
+      }
+    }
+    this.#waiting.splice(at, 1)
+    first.start()
+  }
+}
+
+function readsForward(image: EngineImage): boolean {
+  return !!image.forward || image.inputs.some(readsForward)
 }
 
 /** The program on one level. */
@@ -172,12 +196,15 @@ export async function runOnLevels(
   { count, skip }: { readonly count: number; readonly skip: number },
 ): Promise<readonly Shown[]> {
   const { steps } = program
+  const montage = steps.some(({ block }) => block === 'montage')
   // A crop changes no samples.
   const plain = steps.every(({ block }) => block === 'region')
   const levels = sources.levels.slice(0, count)
   const run = (level: number, adapt?: ConnectOptions['adapt']) => {
     const from = sources.at(level, plain ? undefined : marked)
-    return connector(from, main, { skip, ...(adapt ? { adapt } : {}) })(program)
+    return connector(from, main, { skip, viewScale: 2 ** level, ...(adapt ? { adapt } : {}) })(
+      program,
+    )
   }
   const decider = deciderOf(levels.map(({ step }) => step))
   const found: (readonly EngineValue[])[] = []
@@ -194,6 +221,8 @@ export async function runOnLevels(
     const adapt = (next: Step, index: number, known: ReadonlySet<EngineImage>) => {
       const own = level === decider ? [] : summariesOf(next, known)
       const other = found[index] ?? []
+      // A later edit can reuse even a cheap step, such as a flip, while its tiles fit.
+      if (index < steps.length - 1 && !known.has(next.image)) next = kept(next)
       if (own.length !== other.length) return next
       const pairs = own.flatMap((value, i) => {
         const from = other[i]
@@ -206,7 +235,8 @@ export async function runOnLevels(
       return undefined
     })
     // A region can start in the middle of a pixel, and then it covers one more.
-    const near = (a: number, b: number) => Math.abs(a - b) <= 1
+    // In a montage, rounding each cell separately can add a whole column of tiles.
+    const near = (a: number, b: number) => a === b || (!montage && Math.abs(a - b) <= 1)
     const fits =
       step &&
       (!upper ||
@@ -425,6 +455,7 @@ async function show(
       passes: passesOf(file, picture, middle, strips),
       paint: painter(step),
       reader: engine.view(picture),
+      forward: readsForward(image),
       /** Tiles that are being made. */
       active: 0,
     }
@@ -445,7 +476,11 @@ async function show(
   }
   const work = Math.max(1, plan.peakBytes - memory.busy - memory.idle)
   const free = (memory.limit * 7) / 8 - memory.busy
-  const turns = new Turns(Math.min(mostActive, Math.max(1, Math.floor(free / work))))
+  const turns = new Turns(
+    levels.some((level) => level.forward)
+      ? 1
+      : Math.min(mostActive, Math.max(1, Math.floor(free / work))),
+  )
 
   const stop = new AbortController()
   const running = new Set<Promise<unknown>>()
@@ -461,7 +496,7 @@ async function show(
     // Tiles that wait for a pass must not keep the others from being drawn.
     await level.reader.ready(signal)
     await sources.ready(level.picture, place, signal)
-    await turns.take(signal)
+    await turns.take(signal, level.forward ? place.y + 1 : 0)
     try {
       return await level.reader.read(place, signal)
     } finally {
@@ -539,7 +574,7 @@ async function show(
 
   const pixelSize = pixelSizeOf(result)
   const { width, height } = result.image
-  const notes = [...result.notes, ...more]
+  const notes = [...new Set(levels.flatMap(({ step }) => step.notes)), ...more]
   if (sources.memoryBytes() > largeCopies)
     notes.push(
       `Smaller copies of this image take ${Math.ceil(sources.memoryBytes() / 2 ** 20)} MiB of memory. Set "store" to "disk" to keep them in a temporary file.`,

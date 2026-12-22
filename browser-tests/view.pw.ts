@@ -5,6 +5,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
 import { run } from '../src/blocks/node.ts'
+import { tiledGeoTiff } from '../tests/helpers/stac-cog.ts'
 
 /** An empty page that can load the library and the examples. */
 async function serve(page: Page, address: string) {
@@ -262,4 +263,43 @@ test('serves OpenSeadragon, Leaflet and deck.gl', async ({ page }) => {
     extent: [0, 0, 2048, 1024],
     outside: null,
   })
+})
+
+test('draws a projected scale bar on a south-first preview', async ({ page }) => {
+  const bytes = tiledGeoTiff({
+    width: 256,
+    height: 192,
+    bits: 16,
+    tile: 64,
+    epsg: 32610,
+    transform: [2, 0, 400000, 0, 2, 4199616],
+    sample: (_, y) => 191 - y,
+  })
+  await give(page, 'south.tif', Buffer.from(bytes))
+  const lengths = await page.evaluate(async (path) => {
+    const api: typeof import('purejsimage/blocks') = await import(path)
+    const view = await api
+      .openImage(Reflect.get(globalThis, 'file'))
+      .scaleBar({ length: 40, color: '#ff00ff', size: 16 })
+      .view({ tileSize: 64 })
+    try {
+      const lengths: number[] = []
+      for (const [level, info] of view.levels.entries()) {
+        const { rgba, width, height } = await view.tile({
+          level,
+          x: info.columns - 1,
+          y: info.rows - 1,
+        })
+        let count = 0
+        for (let y = height - 1; y >= 0 && !count; y--)
+          for (let i = y * width * 4; i < (y + 1) * width * 4; i += 4)
+            if (rgba[i] === 255 && rgba[i + 1] === 0 && rgba[i + 2] === 255) count++
+        lengths.push(count)
+      }
+      return lengths
+    } finally {
+      await view.close()
+    }
+  }, '/view/blocks.js')
+  expect(lengths).toEqual([20, 10, 5])
 })

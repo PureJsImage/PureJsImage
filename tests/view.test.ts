@@ -20,6 +20,7 @@ import { OpenFile, type OpenInput } from '../src/view/open-file.ts'
 import type { StepReport } from '../src/view/trace.ts'
 import { type ImageView, type ViewOptions, viewOf } from '../src/view/view.ts'
 import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
+import { tiledGeoTiff } from './helpers/stac-cog.ts'
 import { counted, tiff } from './support/programs/files.ts'
 import { seeded } from './support/programs/random.ts'
 
@@ -710,4 +711,321 @@ describe('trace', () => {
     expect(view).toMatchObject({ area, flipX: true })
     await view.close()
   })
+})
+
+describe('view regressions', () => {
+  const grid = (south: boolean) =>
+    tiledGeoTiff({
+      width: 256,
+      height: 192,
+      tile: 64,
+      bits: 16,
+      epsg: 32610,
+      transform: [2, 0, 400000, 0, south ? 2 : -2, south ? 4199616 : 4200000],
+      sample: (_, y) => (south ? 191 - y : y),
+    })
+
+  it('shows the same northern edge at every zoom through image blocks', async () => {
+    const south = openImage(grid(true))
+    const north = openImage(grid(false))
+    const programs = (a: typeof south) => [
+      a,
+      a.flip({ direction: 'horizontal' }),
+      a.rotate({ degrees: 90 }),
+      a.blur({ sigma: 1 }),
+      a.montage({ images: ['source', a.flip({ direction: 'horizontal' })], gap: 0 }),
+      a.overlay({ with: a.threshold({ above: 90 }) }),
+      a.match({ with: north }),
+      a.threshold({ above: 90 }).outline({ width: 4 }),
+      a.scaleBar({ length: 40, size: 10 }),
+      a.calculate({ formula: 'image / 2' }),
+    ]
+    const other = programs(north)
+    for (const [i, chain] of programs(south).entries()) {
+      const reference = other[i]
+      if (!reference) throw Error('Missing comparison')
+      const a = await chain.view({ tileSize: 64 })
+      const b = await reference.view({ tileSize: 64 })
+      try {
+        for (const level of [0, 1, 2]) {
+          const at = { level, x: 0, y: 0 }
+          const first = await a.tile(at)
+          const second = await b.tile(at)
+          expect(
+            Buffer.compare(new Uint8Array(first.rgba.buffer), new Uint8Array(second.rgba.buffer)),
+            `program ${i} level ${level}`,
+          ).toBe(0)
+        }
+      } finally {
+        await a.close()
+        await b.close()
+      }
+    }
+    await south.close()
+    await north.close()
+  })
+  it('draws 40 metres and reports the grid at each zoom', async () => {
+    const view = await openImage(grid(true))
+      .scaleBar({ length: 40, size: 16, color: '#ff00ff' })
+      .view({ tileSize: 64 })
+    try {
+      for (const [level, expected] of [20, 10, 5].entries()) {
+        const { tiles, width, height } = await together(view, level)
+        const last = tiles.at(-1)
+        if (!last) throw Error('Missing corner')
+        const rows = new Uint16Array(last.height)
+        for (let i = 0; i < last.rgba.length; i += 4)
+          if (last.rgba[i] === 255 && !last.rgba[i + 1] && last.rgba[i + 2] === 255) {
+            const y = Math.floor(i / 4 / last.width)
+            rows[y] = (rows[y] ?? 0) + 1
+          }
+        expect(rows.findLast((v) => v > 0)).toBe(expected)
+        expect(view.notes.join(' ')).toContain(`40 m across ${expected} pixels`)
+        const step = 2 * 2 ** level
+        expect(last.pixels().axes).toMatchObject([
+          { unit: 'm', coordinates: { step } },
+          { unit: 'm', coordinates: { step: -step } },
+        ])
+        expect(width * height * step * step).toBe(256 * 192 * 4)
+      }
+    } finally {
+      await view.close()
+    }
+  })
+  it('scales text and outline widths with the pixels of the view', async () => {
+    const file = openImage(grid(false))
+    const label = await file.text({ text: 'H', size: 24, color: '#ff00ff' }).view({ tileSize: 64 })
+    const outline = await file.threshold({ above: 64 }).outline({ width: 8 }).view({ tileSize: 64 })
+    try {
+      for (const level of [0, 1, 2]) {
+        const at = { level, x: 0, y: 0 }
+        const { rgba, width } = await label.tile(at)
+        const ink = new Set<number>()
+        for (let i = 0; i < rgba.length; i += 4)
+          if (Number(rgba[i]) > Number(rgba[i + 1]) + 16) ink.add(Math.floor(i / 4 / width))
+        // The ends of the strokes add two pixels above and below the 24 pixel capital.
+        expect(Math.abs(ink.size - 28 / 2 ** level)).toBeLessThanOrEqual(1)
+        const edge = await outline.tile({ ...at, y: level === 0 ? 1 : 0 })
+        let thick = 0
+        for (let y = 0; y < edge.height; y++) {
+          const at = (y * edge.width + 16) * 4
+          if (edge.rgba[at + 1] === 255 && !edge.rgba[at]) thick++
+        }
+        // Only the smallest level includes the bottom edge.
+        expect(thick).toBe(((level === 2 ? 2 : 1) * 8) / 2 ** level)
+      }
+    } finally {
+      await label.close()
+      await outline.close()
+      await file.close()
+    }
+  })
+  it('reuses a flip when the next threshold changes', async () => {
+    const file = await OpenFile.open(fileInput(numbers, plane), 2 ** 24)
+    const ask = async (above: number) => {
+      const steps = checkProgram([
+        { blur: { sigma: 1.2 } },
+        { flip: { direction: 'vertical' } },
+        { threshold: { above } },
+      ])
+      const view = await viewOf(file, { steps }, { tileSize: 128 }, async () => {})
+      await view.tile({ level: 0, x: 0, y: 0 })
+      await view.close()
+    }
+    try {
+      await ask(100)
+      const before = { ...file.engine.work.pixels }
+      await ask(120)
+      const { source, blur, flip } = file.engine.work.pixels
+      expect({ source, blur, flip }).toEqual({
+        source: before.source,
+        blur: before.blur,
+        flip: before.flip,
+      })
+    } finally {
+      await file.close()
+    }
+  })
+  it('skips adjacent markers even at a type limit', () => {
+    for (const [type, a, b] of [
+      ['uint8', 0, 4],
+      ['uint8', 251, 255],
+      ['int16', -32768, -32764],
+      ['int64', -2, 2],
+      ['float32', 99, 103],
+      ['float64', 99, 103],
+    ] as const) {
+      const missing = [a + 1, a + 2, a + 3]
+      const [mean] = half(
+        { kind: 'values', type, channels: 1 },
+        2,
+        [a, b],
+        type === 'int64' ? missing.map(BigInt) : missing,
+      )
+      expect(Number(mean)).toBeGreaterThanOrEqual(a)
+      expect(Number(mean)).toBeLessThanOrEqual(b)
+      expect(missing).not.toContain(Number(mean))
+    }
+  })
+})
+
+it('starts one forward decoder for a screen larger than the first resize strips', async () => {
+  // A result over 64 MiB runs in strips. Only a few hundred rows reach this screen.
+  const bytes = await sharp({
+    create: { width: 1200, height: 20000, channels: 3, background: 'red' },
+  })
+    .jpeg()
+    .toBuffer()
+  const file = await OpenFile.open(fileInput(bytes))
+  const view = await viewOf(
+    file,
+    { steps: checkProgram([{ resize: { width: 1180 } }]) },
+    { tileSize: 256 },
+    () => file.close(),
+  )
+  try {
+    await Promise.all(
+      Array.from({ length: 16 }, (_, i) => view.tile({ level: 0, x: i % 4, y: Math.floor(i / 4) })),
+    )
+    expect(file.sources.decoded()?.starts).toBe(1)
+  } finally {
+    await view.close()
+  }
+})
+
+it('keeps a real RGB average visible in a copy', () => {
+  const missing = [100, 101, 102]
+  expect(
+    half(
+      { kind: 'color', type: 'uint8', channels: 3 },
+      2,
+      [99, 99, 99, 103, 103, 103],
+      missing,
+    ).every((v) => missing.includes(Number(v))),
+  ).toBe(false)
+})
+it('keeps real means between adjacent markers in a NetCDF valid range', async () => {
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    dimensions: [
+      { name: 'y', length: 2 },
+      { name: 'x', length: 256 },
+    ],
+    variables: [
+      {
+        name: 'signal',
+        type: 'short',
+        dimensions: ['y', 'x'],
+        values: Array.from({ length: 512 }, (_, i) => (i % 2 ? 103 : 99)),
+        attributes: [
+          { name: '_FillValue', type: 'short', values: [100] },
+          { name: 'missing_value', type: 'short', values: [101, 102] },
+          { name: 'valid_range', type: 'short', values: [99, 103] },
+        ],
+      },
+    ],
+  })
+  if (!bytes) throw Error('Expected NetCDF')
+  const a = openImage(bytes)
+  const view = await a.view({ tileSize: 64 })
+  try {
+    for (const level of [1, 2]) {
+      const { samples } = await together(view, level)
+      expect(samples.every((n) => n === 99 || n === 103)).toBe(true)
+    }
+    const { convert } = await import('../src/convert/node.ts')
+    const exported = await convert(bytes, { width: 128, format: 'npy' })
+    const plane = await openImage(exported.bytes, { axes: ['axis1', 'axis0'] }).pixels()
+    expect([...plane.data].every((v) => v === 101)).toBe(true)
+    const resized = await a.resize({ width: 128 }).pixels()
+    expect([...resized.data].every((v) => v === 101)).toBe(true)
+    for (const made of [
+      resized,
+      await a.median({ radius: 1 }).pixels(),
+      await a.blur({ sigma: 1 }).pixels(),
+    ]) {
+      expect(made.components[0]?.missing).toBeUndefined()
+      expect([...made.data].every((v) => v >= 99 && v <= 103)).toBe(true)
+    }
+  } finally {
+    await view.close()
+    await a.close()
+  }
+})
+
+it('keeps the mean of real planes and drops their integer markers', async () => {
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    dimensions: [
+      { name: 'z', length: 2 },
+      { name: 'y', length: 2 },
+      { name: 'x', length: 2 },
+    ],
+    variables: [
+      {
+        name: 'signal',
+        type: 'short',
+        dimensions: ['z', 'y', 'x'],
+        values: [99, 103, 99, 100, 103, 99, 102, 101],
+        attributes: [
+          { name: '_FillValue', type: 'short', values: [100] },
+          { name: 'missing_value', type: 'short', values: [101, 102] },
+        ],
+      },
+    ],
+  })
+  if (!bytes) throw Error('Expected NetCDF')
+  const root = openImage(bytes, { at: { z: 'all' } })
+  try {
+    const result = await root.project({ method: 'mean' }).pixels()
+    expect([...result.data]).toEqual([101, 101, 99, Number.NaN])
+    expect(result.components[0]?.missing).toBeUndefined()
+  } finally {
+    await root.close()
+  }
+})
+
+it('keeps a valid RGB mean in a resized map and montage', async () => {
+  const data = tiledGeoTiff({
+    width: 128,
+    height: 64,
+    tile: 64,
+    bits: 8,
+    epsg: 32610,
+    channels: 3,
+    noData: 101,
+    transform: [2, 0, 400000, 0, -2, 4200000],
+    sample: (x) => (x % 2 ? 103 : 99),
+  })
+  const a = openImage(data, { dataset: 0 })
+  try {
+    const small = await a.resize({ width: 64 }).pixels()
+    expect(small.components[0]?.missing).toContain(101)
+    expect([...small.data.slice(0, 3)]).not.toEqual([101, 101, 101])
+    const panel = await a.montage({ images: ['source'], size: 64 }).pixels()
+    expect([...panel.data.slice(0, 3)]).not.toEqual([0, 0, 0])
+  } finally {
+    await a.close()
+  }
+})
+
+it('does not apply an integer mask marker again to a measured share', async () => {
+  const data = tiledGeoTiff({
+    width: 256,
+    height: 128,
+    tile: 64,
+    bits: 8,
+    epsg: 32610,
+    noData: 1,
+    transform: [2, 0, 400000, 0, -2, 4200000],
+    sample: (x) => (x % 4 < 2 ? 255 : 0),
+  })
+  const view = await openImage(data, { dataset: 0, kind: 'mask' }).view({ tileSize: 64 })
+  try {
+    const tile = await view.tile({ level: 2, x: 0, y: 0 })
+    expect(tile.pixels().data[0]).toEqual(0.5)
+    expect(tile.pixels().components[0]?.missing).toBeUndefined()
+  } finally {
+    await view.close()
+  }
 })

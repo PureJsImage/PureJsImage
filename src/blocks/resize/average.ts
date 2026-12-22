@@ -1,4 +1,5 @@
 import type { Area, Samples, SampleType, Tile } from '../../engine/types.ts'
+import { presentColor } from '../shared/markers.ts'
 import { difference, type Markers, meanOf, readWindow, scratch } from '../shared/window.ts'
 import type { Component } from '../step.ts'
 
@@ -108,6 +109,8 @@ export function average64(
 ): Averager {
   const channels = components.length
   const alpha = color && channels === 4
+  const markers =
+    color && components.some((c) => c.missing.length) ? components.map((c) => c.missing) : undefined
   const visible = (data: Samples, at: number) => {
     let present = false
     for (let c = 0; c < channels; c++) {
@@ -176,6 +179,8 @@ export function average64(
             } else if (n) output[at] = meanOf(base, sum, n)
             else if (alpha && sums[refs.length + (3 * height + y) * width + x]) output[at] = 0
             else output[at] = color ? Number(components[c]?.missing[0] ?? 0) : Number.NaN
+            if (markers && c === 2 && n)
+              presentColor(output, at - 2, markers, Number(output[at - 2]))
           }
     },
   }
@@ -299,6 +304,7 @@ export function averageColors(
               : pixels
                 ? 0
                 : (fill[c] ?? 0)
+          if (marked && total) presentColor(output, at, missing, (sums[i] ?? 0) / total)
           if (alpha) to[at + 3] = pixels ? round((sums[4 * size + i] ?? 0) / pixels) : 0
         }
     },

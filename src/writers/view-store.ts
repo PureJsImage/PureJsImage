@@ -1,4 +1,5 @@
 import type { PixelsResult } from '../blocks/results/pixels.ts'
+import { present, presentWide } from '../blocks/shared/markers.ts'
 import type { Samples, SampleType } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { WrittenImage } from '../programs/writer.ts'
@@ -59,17 +60,39 @@ function inType(
   { data }: PixelsResult,
   gone: readonly number[],
   type: SampleType,
+  markers: readonly number[],
   marker: number | undefined,
 ): Samples {
   const whole = !isFloat(type)
   const to = allocate(type, data.length)
-  const sample = (value: number) => {
-    if (Number.isNaN(value)) return marker ?? (whole ? 0 : value)
-    if (gone.includes(value)) return marker ?? (whole ? value : Number.NaN)
-    return whole ? Math.round(value) : value
+  if (isWide(to)) {
+    const reserved = markers.filter(Number.isInteger).map(BigInt)
+    const absent = gone.filter(Number.isInteger).map(BigInt)
+    for (let i = 0; i < to.length; i++) {
+      const value = data[i] ?? 0
+      if (
+        typeof value === 'bigint'
+          ? absent.includes(value)
+          : Number.isNaN(value) || gone.includes(value)
+      )
+        to[i] = BigInt(marker ?? 0)
+      else {
+        to[i] = typeof value === 'bigint' ? value : BigInt(Math.round(value))
+        const rounded = to[i] ?? 0n
+        if (reserved.length) to[i] = presentWide(to, rounded, rounded, 1n, reserved)
+      }
+    }
+    return to
   }
-  if (isWide(to)) for (let i = 0; i < to.length; i++) to[i] = BigInt(sample(Number(data[i])))
-  else for (let i = 0; i < to.length; i++) to[i] = sample(Number(data[i]))
+  for (let i = 0; i < to.length; i++) {
+    const value = Number(data[i])
+    if (Number.isNaN(value)) to[i] = marker ?? (whole ? 0 : value)
+    else if (gone.includes(value)) to[i] = marker ?? (whole ? value : Number.NaN)
+    else {
+      to[i] = whole ? Math.round(value) : value
+      if (markers.length) to[i] = present(to, to[i] ?? 0, value, markers)
+    }
+  }
   return to
 }
 
@@ -98,6 +121,8 @@ export function viewStore(view: ImageView): ZarrStore {
     const [unclear] = meaningChanges(image)
     if (unclear) throw invalidInput(`${unclear.message} Open the image without "stored".`)
     const missing = missingMarkers(image)
+    // A decimal marker can change when the writer stores it as float32.
+    const reserved = missing.marker === undefined ? [] : [missing.marker, ...missing.others]
     const [x, y] = [sidesOf(tiles, 0), sidesOf(tiles, 1)]
     const none = { step: 1, start: 0 }
     const grid = {
@@ -112,7 +137,7 @@ export function viewStore(view: ImageView): ZarrStore {
       if (components.length !== channels) throw invalidInput('The levels differ in their channels')
       const gone = markersOf(pixels)
       const same = pixels.sampleType === type && String(gone) === String(markers)
-      const data = same ? pixels.data : inType(pixels, gone, type, missing.marker)
+      const data = same ? pixels.data : inType(pixels, gone, type, reserved, missing.marker)
       const together = allocate(type, whole * channels)
       packTile(
         { x: 0, y: 0, width, height, channels, stride: width * channels, data },

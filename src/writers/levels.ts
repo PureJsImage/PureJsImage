@@ -1,4 +1,5 @@
-import type { Samples, SampleType } from '../engine/types.ts'
+import { present, presentWide } from '../blocks/shared/markers.ts'
+import type { Samples } from '../engine/types.ts'
 import type { WrittenImage } from '../programs/writer.ts'
 import {
   allocate,
@@ -119,38 +120,22 @@ function shrinker(image: WrittenImage): Shrink {
         nearest(pairs(from), stride * 2, size, channels * 2, rows)
       } else nearest(from, stride, size, channels, { ...to, data: to.data })
     }
-  const { marker = Number.NaN } = missingMarkers(image)
+  const { marker = Number.NaN, others } = missingMarkers(image)
+  const markers = [marker, ...others].filter(Number.isFinite)
+  const wide = type === 'int64' || type === 'uint64' ? markers.map(BigInt) : []
   const weighted = kind === 'color' && (channels === 2 || channels === 4)
   const whole = !isFloat(type)
-  const { above, fill } = replacements(type, marker)
+  const fill = Number.isNaN(marker) && whole ? 0 : marker
   return (from, stride, size, to) => {
     if (isWide(from) || isWide(to.data)) {
       if (isWide(from) && isWide(to.data))
-        averageWide(from, stride, size, channels, { ...to, data: to.data }, marker, above)
-    } else if (weighted) averageColor(from, stride, size, channels, { ...to, data: to.data }, whole)
-    else average(from, stride, size, channels, { ...to, data: to.data }, whole, marker, above, fill)
+        averageWide(from, stride, size, channels, { ...to, data: to.data }, marker, wide)
+    } else if (weighted && markers.length)
+      averageMarkedColor(from, stride, size, channels, { ...to, data: to.data }, whole, markers)
+    else if (weighted) averageColor(from, stride, size, channels, { ...to, data: to.data }, whole)
+    else
+      average(from, stride, size, channels, { ...to, data: to.data }, whole, marker, markers, fill)
   }
-}
-
-/** An average can be equal to the marker by chance. It then takes the value next to it. */
-function replacements(type: SampleType, marker: number) {
-  const fill = Number.isNaN(marker) && !isFloat(type) ? 0 : marker
-  if (Number.isNaN(marker)) return { above: marker, fill }
-  if (type === 'float32' || type === 'float64') {
-    const next = marker === 0 ? 2 ** -100 : marker * (1 - 2 ** (type === 'float32' ? -23 : -52))
-    return { above: next, fill }
-  }
-  const highest = {
-    uint8: 255,
-    int8: 127,
-    uint16: 65535,
-    int16: 32767,
-    uint32: 4294967295,
-    int32: 2147483647,
-    uint64: 2 ** 64,
-    int64: 2 ** 63,
-  }[type]
-  return { above: marker >= highest ? marker - 1 : marker + 1, fill }
 }
 
 function nearest(
@@ -177,7 +162,7 @@ function average(
   { data, start, stride: outStride }: Rows<NumberSamples>,
   whole: boolean,
   marker: number,
-  above: number,
+  markers: readonly number[],
   fill: number,
 ) {
   for (let y = 0; y < height; y += 2) {
@@ -212,7 +197,11 @@ function average(
         if (count === 0) data[to] = fill
         else {
           data[to] = whole ? Math.floor(sum / count + 0.5) : sum / count
-          if (data[to] === marker) data[to] = above
+          if (markers.length) {
+            // Keep the writer's rule of preferring the larger neighbor after rounding.
+            const rounded = data[to] ?? 0
+            data[to] = present(data, rounded, rounded, markers)
+          }
         }
       }
       at += channels
@@ -256,6 +245,46 @@ function averageColor(
   }
 }
 
+/** The writer has already replaced every missing sample with the first marker. */
+function averageMarkedColor(
+  from: NumberSamples,
+  stride: number,
+  { width, height }: Size,
+  channels: number,
+  { data, start, stride: outStride }: Rows<NumberSamples>,
+  whole: boolean,
+  markers: readonly number[],
+) {
+  const last = channels - 1
+  const marker = markers[0] ?? Number.NaN
+  for (let y = 0; y < height; y += 2)
+    for (let x = 0; x < width; x += 2)
+      for (let c = 0; c < channels; c++) {
+        let sum = 0,
+          count = 0,
+          weighted = 0,
+          weight = 0
+        for (let row = y; row < Math.min(y + 2, height); row++)
+          for (let column = x; column < Math.min(x + 2, width); column++) {
+            const at = row * stride + column * channels
+            const sample = from[at + c] ?? 0
+            const alpha = from[at + last] ?? 0
+            if (sample === marker || alpha === marker) continue
+            sum += sample
+            count++
+            weighted += sample * alpha
+            weight += alpha
+          }
+        const to = start + (y / 2) * outStride + (x / 2) * channels + c
+        if (!count) data[to] = marker
+        else {
+          const value = c === last || !weight ? sum / count : weighted / weight
+          data[to] = whole ? Math.floor(value + 0.5) : value
+          data[to] = present(data, data[to] ?? 0, value, markers)
+        }
+      }
+}
+
 function averageWide(
   from: BigInt64Array | BigUint64Array,
   stride: number,
@@ -263,10 +292,9 @@ function averageWide(
   channels: number,
   { data, start, stride: outStride }: Rows<BigInt64Array | BigUint64Array>,
   marker: number,
-  above: number,
+  markers: readonly bigint[],
 ) {
   const missing = Number.isNaN(marker) ? undefined : BigInt(marker)
-  const next = Number.isNaN(above) ? 0n : BigInt(above)
   for (let y = 0; y < height; y += 2)
     for (let x = 0; x < width; x += 2)
       for (let c = 0; c < channels; c++) {
@@ -287,7 +315,7 @@ function averageWide(
           const doubled = 2n * sum + count
           const cut = doubled / (2n * count)
           const value = doubled < 0n && cut * 2n * count !== doubled ? cut - 1n : cut
-          data[to] = value === missing ? next : value
+          data[to] = presentWide(data, value, sum, count, markers)
         }
       }
 }

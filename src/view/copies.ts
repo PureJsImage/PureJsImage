@@ -323,7 +323,7 @@ export class Copies {
     for (let copy = from + 1; copy <= to; copy++) {
       const shape = this.shapes[copy - 1]
       if (!shape) return
-      last = halve(shape, markers, last)
+      last = halve(shape, copy > 1 && shape.kind === 'mask' ? [] : markers, last)
       if (this.#kept[copy]) await this.#store?.write(copy, last)
     }
   }
