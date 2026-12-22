@@ -66,7 +66,6 @@ import { TiffRows } from '../tiff-rows.ts'
 import { resourceHasHint } from './shared.ts'
 import {
   pictureFailures,
-  picturePage,
   setTiffScientificDocumentBridge,
   type TiffScientificDocumentBridge,
 } from './tiff-bridge.ts'
@@ -1374,10 +1373,9 @@ const createDocument = async (
           error.code === 'UNSUPPORTED_OPERATION' &&
           !calibration.warning &&
           !calibration.detectionFailures.length &&
-          (!calibration.value || calibration.value.profileId === 'standard-tiff-calibration') &&
-          document.topLevelDirectories.every(picturePage)
+          (!calibration.value || calibration.value.profileId === 'standard-tiff-calibration')
         )
-          pictureFailures.add(error)
+          pictureFailures.set(error, document.topLevelDirectories)
         throw error
       }),
     )

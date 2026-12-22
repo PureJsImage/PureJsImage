@@ -42,8 +42,8 @@ export const getTiffScientificDocumentBridge = (
   document: ScientificDocument,
 ): TiffScientificDocumentBridge | undefined => bridges.get(document)
 
-// A raster error can fall back to a codec only after the reader checked every page and profile.
-export const pictureFailures = new WeakSet<Error>()
+// For uncalibrated files that the raster reader cannot open, inspection checks every page.
+export const pictureFailures = new WeakMap<Error, readonly TiffDirectory[]>()
 
 export function picturePage(page: TiffDirectory) {
   const { photometric, samplesPerPixel, bitsPerSample, sampleFormats } = page

@@ -163,7 +163,8 @@ export async function tiffPicture(
   try {
     document = await open()
   } catch (error) {
-    if (!(error instanceof ImageError) || !pictureFailures.has(error)) throw error
+    if (!(error instanceof ImageError) || !pictureFailures.get(error)?.every(picturePage))
+      throw error
     return image(context, header, state, tiffCodec)
   }
   const pages = getTiffScientificDocumentBridge(document)?.document.topLevelDirectories
