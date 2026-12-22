@@ -18,7 +18,7 @@ const main = `
 // What the short functions and `convert` load on use and what belongs to photo conversion.
 const loadsOnUse = /^(?:browser-functions|convert\/.+|inspect\/.+)\.js$/u
 const photoParts =
-  /^(?:convert\/(?:index|photo)|codec-entries\/(?:avif|gif|jpeg|png|webp)|browser-platform|executor|explain|variants)\.js$/u
+  /^(?:convert\/(?:index|photo)|codec-entries\/(?:avif|gif|jpeg|png|webp)|inspect\/browser-formats|browser-platform|executor|explain|variants)\.js$/u
 
 await rm(directory, { recursive: true, force: true })
 const result = await build({

@@ -310,6 +310,7 @@ describe('other names', () => {
     expect(call('crop')).toThrow(
       'There is no method crop(). Use region({ x: 0, y: 0, width: 64, height: 64 }).',
     )
+    for (const name in image) expect(name).not.toBe('crop')
     expect(call('grayscale')).toThrow('Use gray().')
     expect(call('gaussianBlur')).toThrow('Use blur({ sigma: 1 }).')
     expect(call('save')).toThrow('Use file().')

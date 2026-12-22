@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { verifiedMerge } from '../scripts/ci-reuse.ts'
 import { changedFiles, ciPlan } from '../scripts/ci-scope.ts'
+import { slowTests } from '../vitest.config.ts'
 
 describe('CI on pull requests and pushes', () => {
   it('runs just the edited Vitest files, even with a changelog and a slow test', () => {
@@ -224,7 +225,7 @@ describe('CI on pull requests and pushes', () => {
       docsOnly: false,
       formats: ['webp', 'tiff'],
       wasmFormats: ['webp'],
-      slow: false,
+      slow: true,
       smoke: false,
     })
     expect(plan.matrix).toEqual(ciPlan(['docs-astro/src/demo.ts']).matrix)
@@ -238,7 +239,14 @@ describe('CI on pull requests and pushes', () => {
     expect(png.formats).toEqual(ciPlan([]).formats)
     expect(png.wasmFormats).toEqual(['png'])
     expect(png.matrix).toHaveLength(6)
-    expect(png.slow).toBe(false)
+    expect(png.slow).toBe(true)
+    // Only the tests that read and write every format, without the JPEG XL searches.
+    expect(png.slowTests.split(' ')).toEqual([
+      'tests/conversions-all.test.ts',
+      'tests/program-random-all.test.ts',
+    ])
+    expect(png.slowTests.split(' ').every((path) => slowTests.includes(path))).toBe(true)
+    expect(ciPlan(['docs-astro/src/demo.ts'])).toMatchObject({ slow: false, slowTests: '' })
   })
 
   it('retains JPEG XL searches on related changes and falls back for shared code', () => {
@@ -249,6 +257,7 @@ describe('CI on pull requests and pushes', () => {
     ]) {
       const plan = ciPlan(['src/codecs/bmp.ts', path])
       expect(plan.slow, path).toBe(true)
+      expect(plan.slowTests, path).toBe('')
       expect(plan.smoke, path).toBe(true)
       expect(plan.matrix).toHaveLength(9)
     }

@@ -11,7 +11,6 @@ import * as fillHolesBlock from './blocks/fillHoles/kernel.ts'
 import * as flipBlock from './blocks/flip/kernel.ts'
 import * as grayBlock from './blocks/gray/kernel.ts'
 import * as grayPhoto from './blocks/gray-photo.ts'
-import * as host from './blocks/host.ts'
 import * as keepBlock from './blocks/keep/kernel.ts'
 import * as maskBlock from './blocks/mask/kernel.ts'
 import * as matchBlock from './blocks/match/kernel.ts'
@@ -42,6 +41,7 @@ import * as tableFile from './blocks/results/table-file.ts'
 import * as rotateBlock from './blocks/rotate/kernel.ts'
 import * as scaleBarKernel from './blocks/scaleBar/kernel.ts'
 import * as session from './blocks/session.ts'
+import * as levels from './blocks/shared/levels.ts'
 import * as sharpenBlock from './blocks/sharpen/kernel.ts'
 import * as smallerPhoto from './blocks/smaller-photo.ts'
 import * as splitBlock from './blocks/split/kernel.ts'
@@ -101,7 +101,6 @@ export const parts: readonly object[] = [
   flipBlock,
   grayPhoto,
   grayBlock,
-  host,
   keepBlock,
   maskBlock,
   matchBlock,
@@ -132,6 +131,7 @@ export const parts: readonly object[] = [
   rotateBlock,
   scaleBarKernel,
   session,
+  levels,
   sharpenBlock,
   smallerPhoto,
   splitBlock,

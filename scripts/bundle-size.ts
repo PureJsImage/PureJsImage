@@ -517,7 +517,7 @@ const measureBundle = async (
         : root && !target.id.startsWith('core')
           ? // Bundlers drop openImage() and run() when an app does not call them. The two core
             // entries count them, because Node.js loads them with the package.
-            ['./src/blocks/node.ts']
+            ['./src/blocks/open-node.ts']
           : [],
     charset: 'utf8',
     format: 'esm',
