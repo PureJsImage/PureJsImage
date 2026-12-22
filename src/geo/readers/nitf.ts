@@ -17,7 +17,7 @@ import { type TiledRaster, tileDataset, tiledRasterDocument } from './tiled-rast
 
 const descriptor = Object.freeze({
   id: 'purejsimage/geo/nitf',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'National Imagery Transmission Format',
   extensions: Object.freeze(['ntf', 'nitf']),
   mediaTypes: Object.freeze(['image/nitf']),

@@ -1,4 +1,4 @@
-import { parseArgs } from 'node:util'
+import { commandArguments, onceEach } from '../cli/arguments.ts'
 import { invalidInput } from '../errors.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
 import {
@@ -36,13 +36,12 @@ const options = {
   count: string,
 } as const
 
-function argumentsFor(args: string[]) {
-  try {
-    return parseArgs({ args, options, allowPositionals: true, tokens: true })
-  } catch {
-    throw invalidInput('Invalid command-line flags. Use --help.')
-  }
-}
+const common = [
+  ...['input', 'output', 'reader', 'limits', 'dataset'],
+  ...['axes', 'at', 'level', 'channel', 'frame', 'region'],
+]
+const drawing = ['width', 'height', 'quality', 'palette', 'range', 'contact-sheet']
+const sheet = ['axis', 'count']
 
 function palette(value: string): ScientificPalette {
   if (
@@ -66,34 +65,19 @@ export async function selectionCommand(
   args: string[],
   signal: AbortSignal,
 ) {
-  const { positionals, tokens, values } = argumentsFor(args)
+  const accepted = action === 'extract' ? [...common, 'point'] : [...common, ...drawing]
+  const { positionals, tokens, values } = commandArguments(action, args, options, accepted)
+  onceEach(tokens)
+  for (const token of tokens) {
+    if (token.kind !== 'option' || accepted.includes(token.name)) continue
+    if (action === 'preview' && sheet.includes(token.name)) {
+      if (values['contact-sheet']) continue
+      throw invalidInput(`Use --${token.name} with --contact-sheet.`)
+    }
+    throw invalidInput(`${action} does not take --${token.name}.`)
+  }
   if (positionals.length > 1) throw invalidInput('Supply one input')
   const input = commandInput(inputArgument(positionals[0], values.input))
-  const accepted = new Set([
-    'input',
-    'output',
-    'reader',
-    'limits',
-    'dataset',
-    'axes',
-    'level',
-    'channel',
-    'frame',
-    'region',
-  ])
-  if (action === 'extract') accepted.add('point')
-  else {
-    for (const key of ['width', 'height', 'quality', 'palette', 'range', 'contact-sheet'])
-      accepted.add(key)
-    if (values['contact-sheet']) {
-      accepted.add('axis')
-      accepted.add('count')
-    }
-  }
-  for (const token of tokens) {
-    if (token.kind === 'option' && token.name !== 'at' && !accepted.delete(token.name))
-      throw invalidInput(`Unexpected or duplicate --${token.name}`)
-  }
   const selection = await selectionOptions(values, signal)
   const output = values.output
   try {

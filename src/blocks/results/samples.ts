@@ -102,7 +102,7 @@ function lengthOf({ layout: { axes } }: Step): WrittenImage['pixelSize'] {
 function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
   const unit = components.find((component) => component.unit)?.unit
-  const own = !map && image.place.space.startsWith('pixels') && !lengthOf(step)
+  const own = !map && !lengthUnit(image.place.space) && !lengthOf(step)
   return [
     ...(turned ? [northMessage] : []),
     ...(format === 'npy' && step.southFirst
@@ -124,8 +124,8 @@ function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
 function writtenImage(step: Step, axes: readonly WrittenAxis[]): WrittenImage {
   const { image, map } = step
   const { width, height, channels, type, kind, place, missing } = image
-  // A turned grid must not look like a straight one.
-  const straight = map ? map.straight : !step.layout.swapped && !place.space.startsWith('pixels')
+  // A turned grid must not look like a straight one, and other units are no coordinate system.
+  const straight = map ? map.straight : !step.layout.swapped && lengthUnit(place.space)
   const size = map || straight ? undefined : lengthOf(step)
   return {
     width,

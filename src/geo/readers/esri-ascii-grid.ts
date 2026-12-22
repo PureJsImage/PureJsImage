@@ -337,7 +337,7 @@ export const createEsriAsciiGridReader = (
     descriptor: esriAsciiGridReaderDescriptor,
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
-      const length = Math.min(context.primary.source.size, limits.maxHeaderBytes)
+      const length = Math.min(context.primary.source.size, limits.maxHeaderBytes, 512)
       // Binary grids share the .grd extension. Leave them for the other readers.
       const text = new TextDecoder().decode(
         await context.primary.source.read(0, length, {

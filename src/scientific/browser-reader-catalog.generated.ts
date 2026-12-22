@@ -126,7 +126,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/fits",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "FITS",
     "packageExport": "purejsimage/scientific/readers/fits",
     "extensions": [
@@ -266,7 +266,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/jpeg",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "JPEG",
     "packageExport": "purejsimage/scientific/readers/jpeg",
     "extensions": [
@@ -342,7 +342,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/tiff",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "format": "TIFF",
     "packageExport": "purejsimage/scientific/readers/tiff",
     "extensions": [
@@ -364,7 +364,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ome-tiff",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "OME-TIFF",
     "packageExport": "purejsimage/scientific/readers/ome-tiff",
     "extensions": [
@@ -407,7 +407,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/aperio-svs",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Aperio SVS",
     "packageExport": "purejsimage/scientific/readers/aperio-svs",
     "extensions": [
@@ -427,7 +427,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/digital-micrograph",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Gatan DigitalMicrograph",
     "packageExport": "purejsimage/scientific/readers/digital-micrograph",
     "extensions": [
@@ -518,7 +518,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/velox-emd",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "FEI/Thermo Velox EMD",
     "packageExport": "purejsimage/scientific/readers/velox-emd",
     "extensions": [
@@ -639,7 +639,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/dicom",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "DICOM Part 10 Image",
     "packageExport": "purejsimage/scientific/readers/dicom",
     "extensions": [
@@ -761,7 +761,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/czi",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Zeiss CZI",
     "packageExport": "purejsimage/scientific/readers/czi",
     "extensions": [
@@ -781,7 +781,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/netcdf4",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "NetCDF-4",
     "packageExport": "purejsimage/scientific/readers/netcdf4",
     "extensions": [
@@ -799,7 +799,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. No calendar conversion, projection, auxiliary coordinates, _Unsigned reinterpretation or packed 64-bit integers."
+    "boundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. Integers with _Unsigned become unsigned. Set coordinates instead to keep stored samples with their coordinates, units, fill marker and map position. No calendar conversion, projection, auxiliary coordinates or packed 64-bit integers."
   },
   {
     "id": "purejsimage/nexus",
@@ -825,7 +825,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ndpi",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Hamamatsu NDPI",
     "packageExport": "purejsimage/scientific/readers/ndpi",
     "extensions": [
@@ -1026,7 +1026,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/scn",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Leica SCN",
     "packageExport": "purejsimage/scientific/readers/scn",
     "extensions": [
@@ -1085,7 +1085,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/flir",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "FLIR radiometric JPEG",
     "packageExport": "purejsimage/scientific/readers/flir",
     "extensions": [
@@ -1200,7 +1200,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/philips-tiff",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Philips TIFF",
     "packageExport": "purejsimage/scientific/readers/philips-tiff",
     "extensions": [
@@ -1770,7 +1770,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. No inferred physical calibration or group listing. Shares the Zarr chunk and shard decoders."
+    "boundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group, or arrayPaths: 'listed' for the numeric arrays that a group lists. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. Set coordinates for the coordinate arrays, units, missing value and CF grid mapping of the group. No other calibration. Shares the Zarr chunk and shard decoders."
   },
   {
     "id": "purejsimage/metropro",
@@ -1931,7 +1931,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/ventana",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Ventana BIF",
     "packageExport": "purejsimage/scientific/readers/ventana",
     "extensions": [
@@ -1950,7 +1950,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/mirax",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "MIRAX MRXS",
     "packageExport": "purejsimage/scientific/readers/mirax",
     "extensions": [
@@ -2644,7 +2644,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
   },
   {
     "id": "purejsimage/datx",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "format": "Zygo DATX",
     "packageExport": "purejsimage/scientific/readers/datx",
     "extensions": [

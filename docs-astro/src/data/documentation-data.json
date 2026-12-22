@@ -215,44 +215,44 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 246671,
-      "gzipBytes": 305319,
-      "minifiedBytes": 985946
+      "brotliBytes": 252624,
+      "gzipBytes": 312642,
+      "minifiedBytes": 1000788
     },
     "allReaders": {
-      "brotliBytes": 481455,
-      "gzipBytes": 610977,
-      "minifiedBytes": 1932690
+      "brotliBytes": 493146,
+      "gzipBytes": 626474,
+      "minifiedBytes": 1968568
     },
     "allStableCodecs": {
-      "brotliBytes": 523107,
-      "gzipBytes": 651713,
-      "minifiedBytes": 1810177
+      "brotliBytes": 526648,
+      "gzipBytes": 654852,
+      "minifiedBytes": 1818381
     },
     "commonWebCodecs": {
-      "brotliBytes": 300941,
-      "gzipBytes": 365501,
-      "minifiedBytes": 958539
+      "brotliBytes": 303278,
+      "gzipBytes": 367490,
+      "minifiedBytes": 963638
     },
     "core": {
-      "brotliBytes": 9892,
-      "gzipBytes": 10939,
-      "minifiedBytes": 28956
+      "brotliBytes": 20971,
+      "gzipBytes": 23226,
+      "minifiedBytes": 64661
     },
     "geoPlatform": {
-      "brotliBytes": 38366,
-      "gzipBytes": 44910,
-      "minifiedBytes": 157981
+      "brotliBytes": 38795,
+      "gzipBytes": 45316,
+      "minifiedBytes": 159200
     },
     "installedPackage": {
-      "bytes": 16330381,
+      "bytes": 19882056,
       "productionPackageCount": 1
     },
     "packageVersion": "0.28.0",
     "scientificPlatform": {
-      "brotliBytes": 77505,
-      "gzipBytes": 91080,
-      "minifiedBytes": 276535
+      "brotliBytes": 79806,
+      "gzipBytes": 94253,
+      "minifiedBytes": 283156
     }
   },
   "ordinary": {
@@ -1340,7 +1340,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/netcdf4",
       "resourceModel": "single",
-      "supportBoundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. No calendar conversion, projection, auxiliary coordinates, _Unsigned reinterpretation or packed 64-bit integers."
+      "supportBoundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. Integers with _Unsigned become unsigned. Set coordinates instead to keep stored samples with their coordinates, units, fill marker and map position. No calendar conversion, projection, auxiliary coordinates or packed 64-bit integers."
     },
     {
       "benchmarkCoverage": {
@@ -2290,7 +2290,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/zarr",
       "resourceModel": "directory-like",
-      "supportBoundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. No inferred physical calibration or group listing. Shares the Zarr chunk and shard decoders."
+      "supportBoundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group, or arrayPaths: 'listed' for the numeric arrays that a group lists. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. Set coordinates for the coordinate arrays, units, missing value and CF grid mapping of the group. No other calibration. Shares the Zarr chunk and shard decoders."
     },
     {
       "benchmarkCoverage": {

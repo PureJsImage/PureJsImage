@@ -73,11 +73,8 @@ function inType(
   return to
 }
 
-/**
- * A view as an OME-Zarr 0.5 image, without writing files. The chunks are the tiles of the view with
- * their exact samples, not compressed. The view stays open until you close it.
- */
-export function zarrStore(view: ImageView): ZarrStore {
+/** `zarrStore` of `purejsimage/blocks`, which loads this file on use. */
+export function viewStore(view: ImageView): ZarrStore {
   const { width, height, kind, levels, tileSize: tile } = view
   const whole = tile * tile
 

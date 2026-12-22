@@ -22,7 +22,7 @@ import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const scnReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/scn',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Leica SCN',
   extensions: Object.freeze(['scn']),
   mediaTypes: Object.freeze(['image/x-scn']),

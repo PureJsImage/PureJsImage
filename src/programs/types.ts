@@ -53,6 +53,7 @@ export type ChangeCode =
   | 'FRAMES_DROPPED'
   | 'PLANES_DROPPED'
   | 'DATASETS_DROPPED'
+  | 'PICTURES_DROPPED'
   | 'UNITS_DROPPED'
   | 'POSITION_DROPPED'
   | 'METADATA_DROPPED'
@@ -61,6 +62,9 @@ export type ChangeCode =
   | 'QUALITY_CHOSEN'
   | 'TURNED'
   | 'BLANK_OUTPUT'
+  | 'VALUES_SCALED'
+  | 'VALUES_CLIPPED'
+  | 'MISSING_SAMPLES'
 
 /** Something that the output no longer carries, or that was decided for the caller. */
 export interface Change {

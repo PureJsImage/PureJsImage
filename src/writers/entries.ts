@@ -1,6 +1,7 @@
 import { crc32 } from '../codecs/crc32.ts'
 import { invalidInput } from '../errors.ts'
 import type { ImageSink } from '../sink.ts'
+import { checkEntryName } from './entry-name.ts'
 
 /** Takes the files of an output that is more than one file. Names use `/` between folders. */
 export interface EntrySink {
@@ -9,13 +10,6 @@ export interface EntrySink {
   close(): Promise<void>
   /** Remove what was stored. */
   abort(reason: unknown): Promise<void>
-}
-
-export function checkEntryName(name: string) {
-  if (
-    name.split('/').some((part) => !part || part === '.' || part === '..' || /[\\\0:]/u.test(part))
-  )
-    throw invalidInput(`${JSON.stringify(name)} is not a file name inside the output`)
 }
 
 /** Keep every file in memory. */

@@ -76,8 +76,8 @@ is unsupported until implemented and independently validated.
 ### Public behavior
 
 - [x] Register `.ico` and the supported ICO MIME types
-- [x] Return selected-image dimensions and total embedded image count from
-  metadata
+- [x] Return selected-image dimensions and one frame from metadata, with the number of
+  other embedded images in `auxiliaryImages`
 - [x] Support ICO-to-PNG, ICO-to-JPEG with explicit alpha flattening,
   ICO-to-WebP, crop, resize, and contain workflows
 - [x] Keep selection deterministic across metadata inspection and pixel decode

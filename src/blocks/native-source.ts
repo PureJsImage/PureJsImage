@@ -1,6 +1,6 @@
 import type { Area, Place } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
-import { xyAxes } from '../inspect/describe-dataset.ts'
+import { arrayAxes, rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { rasterSampleBytes } from '../raster.ts'
@@ -117,7 +117,13 @@ const placeOfAxes = (axes: Axes) => compass(axes)?.place ?? axisPlace(axes)
 function axisPlace([across, down]: Axes): Place | undefined {
   const { coordinates: x, unit } = across
   const { coordinates: y } = down
-  if (!unit || unit !== down.unit || /^(?:px|pixels?)$/iu.test(unit)) return
+  // An angle counts from the reference pixel of this image, so it places no other image.
+  if (
+    !unit ||
+    unit !== down.unit ||
+    /^(?:px|pixels?|deg(?:rees?)?|arc(?:min|sec)|rad)$/iu.test(unit)
+  )
+    return
   if (x.type !== 'linear' || y.type !== 'linear') return
   return {
     space: unit,
@@ -153,14 +159,22 @@ export async function nativeSource(
 ): Promise<Source> {
   const dataset = await selectedDataset(session, select)
   const { region: _region, kind, ...choice } = select
-  const { request, selection } = selectPlane(session, dataset, choice)
-  const { displayAxes, resolutionLevel } = request
   const { descriptor, storage } = dataset
+  const array = await arrayAxes(descriptor, choice)
+  const shown = choice.axes ?? array
+  const { request, selection } = selectPlane(session, dataset, {
+    ...choice,
+    ...(shown ? { axes: shown } : {}),
+  })
+  const { displayAxes, resolutionLevel } = request
   const [horizontal, vertical] = displayAxes
   const axis = (id: string, level = resolutionLevel) =>
     resolveScientificAxisAtResolutionLevel(descriptor, id, level)
   const axes: Axes = [axis(horizontal), axis(vertical)]
   const [{ length: width }, { length: height }] = axes
+  const colors = all.length > 0 && kind === 'color'
+  if (colors && all.length > 1)
+    throw invalidInput(`Colors lie along one axis. Set only one of ${all.join(' and ')} to "all".`)
   const fullWidth = axis(horizontal, 0).length
   const fullHeight = axis(vertical, 0).length
   const { sampleType: type, noDataValue } = descriptor
@@ -262,7 +276,7 @@ export async function nativeSource(
         compute: (area, _inputs, _values, signal) =>
           stored && !stored.forward ? read(area, signal) : alone(() => read(area, signal)),
       },
-      kind,
+      colors ? undefined : kind,
     )
     const step: Step = {
       ...source,
@@ -293,6 +307,7 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  if (array && !choice.axes) step = { ...step, notes: [...step.notes, rowsByColumns(array)] }
   const keys = request.fixedIndices.map(({ axisId }, i) => selection.fixed[i]?.axis ?? axisId)
   for (const key of all)
     if (!keys.includes(key))
@@ -310,7 +325,9 @@ export async function nativeSource(
       ...(open ? { unchosen: whole.length } : {}),
     }
   })
-  if (others.length) step = { ...step, others }
+  // The planes of a color image are its components.
+  const kept = colors ? others.filter(({ key }) => !all.includes(key)) : others
+  if (kept.length) step = { ...step, others: kept }
   const open = others.filter(({ unchosen }) => unchosen)
   if (open.length) step = { ...step, advice: [planeAdvice(open)] }
   if (all.length) {
@@ -331,10 +348,12 @@ export async function nativeSource(
     const steps: Step[] = []
     for (const fixed of positions) {
       const made = await planeStep(fixed)
-      steps.push({ ...made.step, others })
+      steps.push({ ...made.step, ...(kept.length ? { others: kept } : {}) })
       known &&= made.known
     }
-    step = { ...step, planes: { axes: axes.map(({ key }) => key), steps } }
+    step = colors
+      ? (await import('./color-planes.ts')).colorOfPlanes(steps, all.join(), inside)
+      : { ...step, planes: { axes: axes.map(({ key }) => key), steps } }
   }
   return {
     step: () => step,

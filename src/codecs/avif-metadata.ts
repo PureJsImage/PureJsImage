@@ -1881,6 +1881,12 @@ export const inspectAvifInput = async (
         (property) => property.type === 'auxC' && ALPHA_AUXILIARY_TYPES.has(property.auxiliaryType),
       ),
   )
+  const hasGainMap = meta.references.some(
+    ({ type, fromItemId, toItemIds }) =>
+      type === 'dimg' &&
+      toItemIds[0] === primaryItemId &&
+      meta.items.get(fromItemId)?.type === 'tmap',
+  )
   const bitDepth = pixelInformation?.bitDepth ?? configuration?.bitDepth
   const metadataConfiguration = tracks?.color.configuration ?? configuration
   const metadataColor = tracks?.color.color ?? color
@@ -1896,6 +1902,7 @@ export const inspectAvifInput = async (
     height: metadataHeight,
     hasAlpha: metadataHasAlpha,
     frames: tracks?.frames ?? 1,
+    ...(hasGainMap ? { auxiliaryImages: 1 } : {}),
     ...(metadataBitDepth !== undefined ? { bitDepth: metadataBitDepth } : {}),
     ...(metadataConfiguration
       ? {

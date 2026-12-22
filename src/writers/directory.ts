@@ -1,5 +1,6 @@
 import { invalidInput, unsupportedOperation } from '../errors.ts'
-import { checkEntryName, type EntrySink } from './entries.ts'
+import type { EntrySink } from './entries.ts'
+import { checkEntryName } from './entry-name.ts'
 
 /**
  * An empty folder that a person chose in a browser, or one of the private storage of a site. After a

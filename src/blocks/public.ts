@@ -21,8 +21,8 @@ export type {
   ViewTile,
 } from '../view/view.ts'
 export type { EntrySink } from '../writers/entries.ts'
-export { type ZarrStore, zarrStore } from '../writers/view-store.ts'
-export type { Chain, LookResult, Opening, PixelsResult } from './chain.ts'
+export type { ZarrStore } from '../writers/view-store.ts'
+export type { Chain, LookResult, ModelInput, Opening, PixelsResult } from './chain.ts'
 export { OpenChoiceError } from './choice.ts'
 export {
   type Block,
@@ -35,7 +35,11 @@ export {
 } from './definitions.ts'
 export { type BlockDescription, describeBlocks } from './describe.ts'
 export type { OpenOptions, RunOptions } from './entry.ts'
+export type { ManyInput, ManyOptions } from './many/run.ts'
+export type { ManyColumn, ManyFailure, ManyResult, ManyTable } from './many/table.ts'
 export type { BlockOptions, NestedProgram, OpenSelection, Step } from './options.ts'
 export type { PlannedRun, ProgramPlan } from './plan.ts'
 export type { LookOptions, LookPanel } from './results/look-options.ts'
+export type { ModelOptions } from './results/model-options.ts'
 export type { Table, TableColumn, TableRow } from './table.ts'
+export { zarrStore } from './zarr-store.ts'

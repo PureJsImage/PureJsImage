@@ -1,4 +1,4 @@
-import { parseArgs } from 'node:util'
+import { commandArguments, onceEach } from '../cli/arguments.ts'
 import { invalidInput } from '../errors.ts'
 import { cliReport, indexArgument, inputArgument, inspectionOptions, pair } from './cli.ts'
 import { scanDirectory, scanToFile } from './node.ts'
@@ -17,22 +17,9 @@ const options = {
   like: string,
 } as const
 
-function argumentsFor(args: string[]) {
-  try {
-    return parseArgs({ args, options, allowPositionals: true, tokens: true })
-  } catch {
-    throw invalidInput('Invalid scan flags. Use scan --help.')
-  }
-}
-
 export async function scanCommand(args: string[], signal: AbortSignal) {
-  const { values, positionals, tokens } = argumentsFor(args)
-  const seen = new Set<string>()
-  for (const token of tokens) {
-    if (token.kind !== 'option') continue
-    if (seen.has(token.name)) throw invalidInput(`Duplicate --${token.name}`)
-    seen.add(token.name)
-  }
+  const { values, positionals, tokens } = commandArguments('scan', args, options)
+  const seen = onceEach(tokens, [])
   if (positionals.length > 1) throw invalidInput('Supply one input directory')
   const directory = inputArgument(positionals[0], values.input)
   const common = { ...(await inspectionOptions(values, signal)), strict: values.strict ?? false }

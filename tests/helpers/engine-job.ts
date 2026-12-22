@@ -39,7 +39,7 @@ export async function pixelsOf(
   ]
 ) {
   const answer = await answerOf(data, steps, { kind: 'pixels' }, select, options)
-  if (!('data' in answer.value)) throw Error('There are no pixels')
+  if (!('sampleType' in answer.value)) throw Error('There are no pixels')
   return { ...answer, ...answer.value }
 }
 

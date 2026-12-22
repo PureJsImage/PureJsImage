@@ -36,6 +36,7 @@ import {
   change,
   count,
   dimensions,
+  extraPictures,
   formatName,
   framesChange,
   limitChanges,
@@ -228,6 +229,7 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
         ]
       : []),
     ...(frames > 1 && !animated ? [framesChange(frames, frame)] : []),
+    ...extraPictures(file.metadata),
     ...(file.placed
       ? [change('POSITION_DROPPED', 'The file has a place on a map. The output has none.')]
       : []),

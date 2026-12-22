@@ -1,7 +1,8 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { invalidInput } from '../errors.ts'
-import { checkEntryName, type EntrySink } from './entries.ts'
+import type { EntrySink } from './entries.ts'
+import { checkEntryName } from './entry-name.ts'
 
 /** A new folder on disk. Node.js only. */
 export function folderEntries(path: string): EntrySink {

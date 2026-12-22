@@ -91,7 +91,7 @@ have focused fixture or benchmark coverage.
 - [x] Apply `gAMA` as the PNG specification describes, with the same result for gray, RGB, palette,
   8-bit and 16-bit samples. `cICP`, `iCCP` and `sRGB` take priority, in that order. `gAMA` alone
   within 5% of 1/2.2 means sRGB, and the samples stay unchanged. Chrome, Firefox and WebKit
-  also do this. Dark samples can differ by a few levels between browsers.
+  also do this. Dark samples can differ by a few levels between browsers. All ignore a value of 0.
 - [x] Keep 16-bit samples and their `gAMA` value in PNG output, or in raw pixels with
   `colorOutput: 'preserve'`.
 - [x] Ignore `cHRM` values that describe no color space. Allow a rounding error of 0.00001.

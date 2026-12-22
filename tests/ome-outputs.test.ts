@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { runCommand } from '../src/blocks/cli/run.ts'
 import { openImage, run } from '../src/blocks/node.ts'
 import { convertCommand } from '../src/convert/cli.ts'
 import { type ConvertRecipe, convert, explainConvert, folderSink } from '../src/convert/node.ts'
@@ -81,9 +82,10 @@ describe('stacks as OME files', () => {
         value(1, 0, 2, 1, 1),
       ])
       // Both the recipe and the program give the same file again.
-      expect(recipe).toEqual({ version: 1, format })
+      expect(recipe).toEqual({ version: 1, format, at: { time: 'all', channel: 'all', z: 'all' } })
       const [again] = Object.values(await run(source, program).results())
-      expect(Buffer.compare(again?.bytes ?? new Uint8Array(), bytes)).toBe(0)
+      for (const same of [again, await convert(source, recipe)])
+        expect(Buffer.compare(same?.bytes ?? new Uint8Array(), bytes)).toBe(0)
     },
   )
 
@@ -128,6 +130,24 @@ describe('stacks that need a choice or lose something', () => {
       code: 'CHOOSE_PLANE',
       suggested: { at: { axis0: 1 } },
     })
+  })
+
+  it('writes the positions of one axis as colors when the recipe says so', async () => {
+    const file = npyFile(
+      [2, 4, 5, 3],
+      new Uint8Array(120).map((_, i) => i),
+    )
+    const recipe = { format: 'ome-tiff', at: { axis0: 1, axis3: 'all' }, kind: 'color' } as const
+    const { bytes, changes } = await convert(file, recipe)
+    expect(changes.map(({ code }) => code)).toEqual(['PLANES_DROPPED'])
+    const { data, components } = await plane(bytes, 'ome-tiff', {})
+    expect([components.length, ...data.slice(0, 4)]).toEqual([3, 60, 61, 62, 63])
+    // One axis holds the colors, so the other one needs a position.
+    const { axis0: _axis0, ...at } = recipe.at
+    await expect(convert(file, { ...recipe, at })).rejects.toMatchObject({ code: 'CHOOSE_PLANE' })
+    const both = openImage(file, { at: { axis0: 'all', axis3: 'all' }, kind: 'color' })
+    await expect(both.pixels()).rejects.toThrow('Set only one of axis0 and axis3 to "all"')
+    await expect(convert(file, { format: 'png', at: { axis0: 'all' } })).rejects.toThrow('"kind"')
   })
 
   it('says that planes were left out, and refuses a value for each plane', async () => {
@@ -240,6 +260,18 @@ describe('places for large outputs', () => {
     await expect(command(input, join(folder, 'e.png'), '--format', 'ome-zarr')).rejects.toThrow(
       'its name ends in .png',
     )
+    const program = join(folder, 'program.json')
+    const all = { time: 0, channel: 1, z: 'all' }
+    await writeFile(program, JSON.stringify({ version: 1, open: { at: all }, steps: [] }))
+    const signal = new AbortController().signal
+    const give = (name: string) =>
+      runCommand([program, input, '--out', `picture=${join(folder, name)}`], signal)
+    for (const name of ['g.ome.tif', 'g.zarr.zip']) {
+      expect(await give(name)).toMatchObject({ report: expect.stringContaining('3 planes') })
+      const { data } = await openImage(join(folder, name), { at: { z: 2 } }).pixels()
+      expect(data[0]).toBe(value(0, 1, 2, 0, 0))
+    }
+    await expect(give('e.zarr')).rejects.toThrow('in .zarr.zip')
     expect((await readdir(folder)).filter((name) => /^[.]|^e/u.test(name))).toEqual([])
   })
 })

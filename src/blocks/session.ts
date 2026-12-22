@@ -1,11 +1,11 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
-import { holdsPlanes } from '../convert/recipe.ts'
 import { Engine, refusalOf } from '../engine/engine.ts'
 import { NoRoom } from '../engine/memory.ts'
 import type { Plan, Work } from '../engine/plan.ts'
 import type { EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
+import { holdsPlanes } from '../programs/planes.ts'
 import type { Change } from '../programs/types.ts'
 import type { ProgramStep } from './check.ts'
 import { checkFlat, connector, savedProgram } from './connect.ts'
@@ -13,6 +13,8 @@ import { factsOf } from './facts.ts'
 import { reportOf } from './report.ts'
 import type { FileRequest, WrittenFile } from './results/file.ts'
 import type { Followed, LookPicture, LookRequest } from './results/look.ts'
+import type { ModelNumbers } from './results/model.ts'
+import type { ModelOptions } from './results/model-options.ts'
 import type { LookOptions, Picture } from './results/picture.ts'
 import type { PixelsResult } from './results/pixels.ts'
 import { Finding } from './shared/findings.ts'
@@ -33,6 +35,7 @@ import type { Table } from './table.ts'
 export type Want =
   | { readonly kind: 'table' }
   | { readonly kind: 'pixels' }
+  | ({ readonly kind: 'model' } & ModelOptions)
   | ({ readonly kind: 'file' } & FileRequest)
   /** Painted, but not encoded yet. */
   | ({ readonly kind: 'picture' } & LookOptions)
@@ -50,7 +53,7 @@ export interface Wanted {
 }
 
 export interface Answer {
-  readonly value: Table | PixelsResult | WrittenFile | Picture | LookPicture
+  readonly value: Table | PixelsResult | ModelNumbers | WrittenFile | Picture | LookPicture
   /** The steps with every automatic choice replaced by the number that was used. */
   readonly steps: readonly OperationJsonObject[]
   /** False when a smaller level was read, or when `resize` made the image smaller. */
@@ -109,6 +112,8 @@ async function resultOf(
     images: new Map(),
   }
   if (want.kind === 'pixels') return (await import('./results/pixels.ts')).pixelsOf(context, step)
+  if (want.kind === 'model')
+    return (await import('./results/model.ts')).modelOf(context, step, want)
   if (want.kind === 'file') {
     const { kind: _kind, ...options } = want
     return (await import('./results/file.ts')).fileOf(context, step, options, await platform())
@@ -223,7 +228,8 @@ export function answerOf(
     if (!(finding instanceof Finding)) continue
     findings.set(fact.step, [...(findings.get(fact.step) ?? []), finding])
   }
-  const changes = 'changes' in value && 'output' in value ? value.changes : []
+  const changes =
+    'changes' in value && ('output' in value || 'layout' in value) ? value.changes : []
   const { file, select } = firstOf(main, request)
   const { region: _region, ...whole } = select
   const told = {

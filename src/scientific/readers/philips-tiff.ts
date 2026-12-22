@@ -33,7 +33,7 @@ import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const philipsTiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/philips-tiff',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Philips TIFF',
   extensions: Object.freeze(['tif', 'tiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),

@@ -1,3 +1,4 @@
+import type { ImageMetadata } from '../codec.ts'
 import type { Change, ChangeCode, PictureFormat } from '../programs/types.ts'
 import type { Held } from './metadata.ts'
 import type { SeenRows } from './rows.ts'
@@ -37,6 +38,16 @@ export const formatName = (format: string) =>
 /** "a, b and c" */
 export const listed = (items: readonly string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+
+/** Pictures next to the one that opens, which no output of ours can hold. */
+export function extraPictures({ format, auxiliaryImages = 0 }: ImageMetadata): Change[] {
+  if (!auxiliaryImages) return []
+  const message =
+    format === 'ico'
+      ? `The file holds ${plural(auxiliaryImages, 'more version')} of the icon. The output has the largest one.`
+      : `The file holds ${plural(auxiliaryImages, 'more picture')}, such as a gain map or a second view. The output leaves ${auxiliaryImages === 1 ? 'it' : 'them'} out.`
+  return [change('PICTURES_DROPPED', message)]
+}
 
 /** Transparency that the format cannot hold. */
 export function alphaChanges(seen: SeenRows, format: PictureFormat, background: string): Change[] {

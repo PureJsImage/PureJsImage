@@ -30,10 +30,13 @@ export interface CogCompressionInspection {
   readonly status: TiffCompressionTestStatus | 'unknown'
 }
 
+export type CogDirectoryRole = 'image' | 'overview' | 'mask'
+
 export interface CogDirectoryInspection {
   readonly index: number
   readonly path: string
-  readonly role: 'image' | 'overview'
+  /** From NewSubfileType. An overview is a smaller copy, and a mask says which pixels are valid. */
+  readonly role: CogDirectoryRole
   readonly offset: number
   readonly width: number
   readonly height: number
@@ -107,16 +110,23 @@ const numberBounds = (
 interface DirectoryPath {
   readonly directory: TiffDirectory
   readonly path: string
-  readonly role: 'image' | 'overview'
+  readonly role: CogDirectoryRole
   readonly parent?: TiffDirectory
 }
 
-const directoryPaths = (document: TiffDocument): readonly DirectoryPath[] => {
+/** GDAL and the COG layout store smaller copies and masks as top-level directories. */
+const storedRole = async (directory: TiffDirectory): Promise<CogDirectoryRole> => {
+  const tag = await directory.getTag(254)
+  const flags = tag?.kind === 'numbers' ? (tag.values[0] ?? 0) : 0
+  return flags & 4 ? 'mask' : flags & 1 ? 'overview' : 'image'
+}
+
+const directoryPaths = async (document: TiffDocument): Promise<readonly DirectoryPath[]> => {
   const paths: DirectoryPath[] = []
   const visit = (
     directory: TiffDirectory,
     path: string,
-    role: 'image' | 'overview',
+    role: CogDirectoryRole,
     parent?: TiffDirectory,
   ): void => {
     paths.push({ directory, path, role, ...(parent === undefined ? {} : { parent }) })
@@ -125,12 +135,19 @@ const directoryPaths = (document: TiffDocument): readonly DirectoryPath[] => {
       if (child !== undefined) visit(child, `${path}/subifd[${index}]`, 'overview', directory)
     }
   }
+  let image: TiffDirectory | undefined
   for (let index = 0; index < document.topLevelDirectories.length; index += 1) {
     const directory = document.topLevelDirectories[index]
-    if (directory !== undefined) visit(directory, `ifd[${index}]`, 'image')
+    if (directory === undefined) continue
+    const role = await storedRole(directory)
+    if (role === 'image') image = directory
+    visit(directory, `ifd[${index}]`, role, role === 'overview' ? image : undefined)
   }
-  return Object.freeze(paths)
+  return paths
 }
+
+/** Above this size, GDAL also expects smaller copies. */
+const largestWithoutOverviews = 512
 
 export const inspectCog = async (
   document: TiffDocument,
@@ -140,13 +157,14 @@ export const inspectCog = async (
   if (!Number.isSafeInteger(maxTagBytes) || maxTagBytes < 1) {
     throw invalidInput('COG maxTagBytes must be a positive safe integer')
   }
-  const paths = directoryPaths(document)
+  const paths = await directoryPaths(document)
   const issues: CogInspectionIssue[] = []
   const directories: CogDirectoryInspection[] = []
   let tagBytes = 0
   let firstImageDataOffset = Number.POSITIVE_INFINITY
 
-  if (document.topLevelDirectories.length > 1) {
+  const images = paths.filter(({ role }) => role === 'image')
+  if (images.length > 1) {
     issues.push({
       code: 'MULTIPLE_TOP_LEVEL_IMAGES',
       severity: 'warning',
@@ -192,7 +210,9 @@ export const inspectCog = async (
         directoryOffset: directory.offset,
       })
     }
-    if (!monotonic(offsets)) {
+    // GDAL writes offset 0 and length 0 for an empty tile. It has no place in the file.
+    const written = offsets.filter((offset, index) => offset > 0 || (byteCounts[index] ?? 0) > 0)
+    if (!monotonic(written)) {
       issues.push({
         code: 'NON_MONOTONIC_TILE_OFFSETS',
         severity: 'warning',
@@ -200,7 +220,7 @@ export const inspectCog = async (
         directoryOffset: directory.offset,
       })
     }
-    const offsetBounds = numberBounds(offsets)
+    const offsetBounds = numberBounds(written)
     const firstTileOffset = offsetBounds?.minimum
     const lastTileOffset = offsetBounds?.maximum
     if (firstTileOffset !== undefined)
@@ -257,11 +277,14 @@ export const inspectCog = async (
     )
   }
 
-  if (document.topLevelDirectories.every(({ subIfds }) => subIfds.length === 0)) {
+  const large = images.some(
+    ({ directory: { width, height } }) => Math.max(width, height) > largestWithoutOverviews,
+  )
+  if (large && !paths.some(({ role }) => role === 'overview')) {
     issues.push({
       code: 'MISSING_INTERNAL_OVERVIEWS',
       severity: 'warning',
-      message: 'The TIFF has no internal SubIFD overviews.',
+      message: `The image is larger than ${largestWithoutOverviews} pixels and the file has no smaller copies of it.`,
     })
   }
   if (Number.isFinite(firstImageDataOffset)) {

@@ -47,6 +47,7 @@ import {
   change,
   count,
   dimensions,
+  extraPictures,
   formatName,
   framesChange,
   limitChanges,
@@ -65,10 +66,10 @@ export interface DataRequest extends AbortOptions {
   readonly show: 'stored' | 'range'
   /** What the choice of an image leaves out. Put these before the changes of the engine. */
   readonly changes: readonly Change[]
+  /** What the choice of an image decided. */
+  readonly note?: string
   readonly platform: ConvertPlatform
   readonly codecs: readonly ImageCodec[]
-  /** Axes whose planes are all written, by their names in `at`. */
-  readonly all?: readonly string[]
   /** Write the file here and return no bytes. */
   readonly sink?: ImageSink | EntrySink
 }
@@ -150,12 +151,9 @@ const turnedChange = (orientation: number) =>
   change('TURNED', `Turned upright. The file stores the picture with orientation ${orientation}.`)
 
 async function placeIn(session: Session, request: DataRequest): Promise<Place> {
-  const { recipe, show, signal, all = [] } = request
-  const { dataset, axes, channel, frame, component, region } = recipe
+  const { recipe, show, signal } = request
+  const { dataset, axes, at, kind, channel, frame, component, region } = recipe
   const { opened, inspection } = session
-  const at = all.length
-    ? { ...recipe.at, ...Object.fromEntries(all.map((axis) => [axis, 'all' as const])) }
-    : recipe.at
   // As a photo, gray with opacity has four channels. The reader gives the two that are stored.
   const two =
     opened.kind === 'image' &&
@@ -168,13 +166,14 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     ...(dataset === undefined ? {} : { dataset }),
     ...(axes ? { axes } : {}),
     ...(at || two ? { at: at ?? {} } : {}),
+    ...(kind ? { kind } : {}),
     ...(channel === undefined ? {} : { channel }),
     ...(frame === undefined ? {} : { frame }),
     ...(component === undefined ? {} : { component }),
     ...(region ? { region } : {}),
   }
   const abort = signal ? { signal } : {}
-  const { select } = planeChoice(open)
+  const { select, all } = planeChoice(open)
   const photo = usesCodec(session, select)
   if (photo) {
     if (dataset)
@@ -197,6 +196,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
       changes: [
         ...(orientation !== undefined && orientation > 1 ? [turnedChange(orientation)] : []),
         ...(frames > 1 ? [framesChange(frames, frame ?? 0)] : []),
+        ...extraPictures(metadata),
         ...metadataChanges(await heldMetadata(codec, source, limits, frame ?? 0, signal)),
       ],
       from: formatName(metadata.format),
@@ -216,12 +216,12 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         ? undefined
         : opened.metadata.orientation
   const [first] = descriptor.components
-  const color = first?.kind === 'red' && component === undefined
+  const color = (first?.kind === 'red' && component === undefined) || kind === 'color'
   const gray = !color && descriptor.sampleType === 'uint8'
   return {
     open: { ...open, ...(level ? { level: level.level } : {}) },
     full: { width, height },
-    ...(all.length
+    ...(all.length && !kind
       ? {
           planes: descriptor.axes.reduce(
             (count, axis, i) => count * (all.includes(axisKey(axis, i)) ? axis.length : 1),
@@ -360,7 +360,7 @@ async function runJobs(jobs: readonly Job[], dry = false) {
           resolve: () => Promise.reject(invalidInput('This file is open already')),
           platform: async () => platform,
         }
-      : stateOf(from.chain).host.input
+      : (await stateOf(from.chain).host()).input
   const wanted = jobs.map((job) => job.wanted)
   const options = { dry, ...(signal ? { signal } : {}) }
   const { answers, cost } = await runTogether(input, wanted, options).catch((error) => {
@@ -398,12 +398,11 @@ function saved(
   const resize = fit.resize ? [{ resize: fit.resize }] : []
   const { outputs } = toProgram(recipe)
   const { open } = 'chain' in from ? stateOf(from.chain) : { open: {} }
-  const { level, at } = place.open
+  const { level } = place.open
   const program = programOf(
     normalizeOperationJsonObject({
       ...open,
       ...toProgram(recipe).open,
-      ...(request.all?.length && at ? { at } : {}),
       ...(level === undefined ? {} : { level }),
     }),
     // The last step is the one that made the size.
@@ -453,6 +452,7 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
         quality === undefined ? '' : `, quality ${quality}`
       }${lossless ? ', lossless' : ''}.`,
       sourceLine(job),
+      ...(request.note ? [request.note] : []),
       ...changes.map(({ message }) => message),
       ...answer.notes,
     ].join('\n'),
