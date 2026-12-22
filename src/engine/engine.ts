@@ -360,7 +360,11 @@ export class Engine {
     const stored = this.memory.take(key)
     if (stored?.tile) return { tile: stored.tile, key, bytes: 0 }
     // Another reader took the room at once. This reader can still use the tile.
-    if (made) return { tile: made, bytes: 0 }
+    if (made) {
+      const bytes = area.width * area.height * pixelBytes(image)
+      this.memory.reserve(bytes)
+      return { tile: made, bytes }
+    }
     return this.#take(image, area, signal)
   }
 
