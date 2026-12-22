@@ -1,0 +1,57 @@
+tests/blocks-every-format.test.ts
+  s_063594d1fd9b43::t_cd57657cf00e20 33-35,46,63-68
+browser-tests/blocks.pw.ts
+  s_5476533962d4aa::t_b77b656a766df2 265-266,294
+docs/block-reference.md
+  s_5476533962d4aa::t_ee7918c4486742 39,52-58,69
+docs/index.md
+  s_5476533962d4aa::t_312c9e25528eae 38
+src/blocks/merge/block.ts
+  s_5476533962d4aa::t_6e94496494e348 23-24,29,43
+src/blocks/montage/block.ts
+  s_5476533962d4aa::t_156abfc2efd4bd 19,29,31-34
+src/blocks/montage/kernel.ts
+  s_5476533962d4aa::t_1d33d1bf93b890 10-28,44-47,50-51,71-76,118-123,127-128,132-133
+src/blocks/overlay/block.ts
+  s_5476533962d4aa::t_ccce5b9823da02 15,23-27
+src/blocks/overlay/kernel.ts
+  s_5476533962d4aa::t_b53b44fd5f2b72 5,74-78,102-105
+src/blocks/scaleBar/block.ts
+  s_5476533962d4aa::t_bdea6aba103099 15,20,23-26
+src/blocks/scaleBar/kernel.ts
+  s_5476533962d4aa::t_37443b145d9c9b 5,16-31,39,42,45,51
+src/blocks/text/annotate.ts
+  s_5476533962d4aa::t_ec3f202c1c8333 1-68
+src/blocks/text/block.ts
+  s_5476533962d4aa::t_dfbc14c20ee0ce 25-28
+src/blocks/text/kernel.ts
+  s_5476533962d4aa::t_0b870428c24e85 2-3
+tests/blocks-panels.test.ts
+  s_5476533962d4aa::t_1af8d067d9c8a6 33-69,114
+tests/missing-samples.test.ts
+  s_5476533962d4aa::t_6aec97c19afdfc 14-15,37,57-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5a1dca306fc14e95f7d031f9914314eca884db58",
+  "prompts": {},
+  "sessions": {
+    "s_063594d1fd9b43": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e08-7629-7632-b448-a0431cceca52",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
