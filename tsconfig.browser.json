@@ -16,6 +16,7 @@
     "paths": {
       "purejsimage": ["./src/browser.ts"],
       "purejsimage/inspect": ["./src/inspect/index.ts"],
+      "purejsimage/convert": ["./src/convert/index.ts"],
       "purejsimage/blocks": ["./src/blocks/index.ts"],
       "purejsimage/scientific/browser": ["./src/scientific/browser.ts"],
       "purejsimage/scientific/readers/lif": ["./src/scientific/readers/lif.ts"],
@@ -47,6 +48,7 @@
     "src/text/index.ts",
     "src/inspect/index.ts",
     "src/blocks/index.ts",
+    "src/convert/index.ts",
     "src/scientific/browser.ts",
     "src/scientific/readers/all.ts",
     "src/scientific/writers/asdf.ts",
