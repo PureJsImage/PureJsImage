@@ -1,0 +1,139 @@
+.agents/skills/release-purejsimage/SKILL.md
+  s_2e5ebeda0985de::t_f4d869debcb48f 30-43,45,48-59,132-137
+.agents/skills/write-docs/SKILL.md
+  s_2e5ebeda0985de::t_018e132355de58 46-54
+.gitattributes
+  s_2e5ebeda0985de::t_587568b94ebc93 11-19
+.github/workflows/pages.yml
+  s_2e5ebeda0985de::t_d1eff8c3f0294c 55-79,82,84
+browser-tests/site/measurement-discovery.spec.ts
+  s_2e5ebeda0985de::t_cabb8a130cecea 3,89-92
+docs-astro/src/data/docs/basics.ts
+  s_2e5ebeda0985de::t_06729af6f47401 18,50,89,137
+docs-astro/src/data/docs/catalog.ts
+  s_2e5ebeda0985de::t_a817f699780ca3 16,19,101
+docs-astro/src/data/docs/domains.ts
+  s_2e5ebeda0985de::t_e633b15c9b3e8d 15,174
+docs-astro/src/data/docs/encoders.ts
+  s_2e5ebeda0985de::t_24fc1acfa966b5 577
+docs-astro/src/data/docs/geometry.ts
+  s_2e5ebeda0985de::t_2844df6d3cac48 294
+docs-astro/src/data/docs/io.ts
+  s_2e5ebeda0985de::t_c984d2fc445b18 320,343,367
+docs-astro/src/data/docs/overview.ts
+  s_2e5ebeda0985de::t_334380eea011a0 78,184
+docs-astro/src/data/docs/previous-versions.json
+  s_2e5ebeda0985de::t_2ca78a4f29881d 1-34
+docs-astro/src/data/docs/production.ts
+  s_2e5ebeda0985de::t_9f3d2141814818 24,45,77,101,121,169,207
+docs-astro/src/data/docs/version.ts
+  s_2e5ebeda0985de::t_a78fa41f2ccd21 1-10
+docs-astro/src/data/library-comparison.ts
+  s_cafdea3c218b6e::t_b6a183c88fb033 1-2,237
+docs-astro/src/data/llms-full.txt
+  s_2e5ebeda0985de::t_572719283a3516 3,17,36-37,42,82
+docs-astro/src/data/llms.ts
+  s_2e5ebeda0985de::t_fd36f4cd925d32 1-9
+docs-astro/src/data/llms.txt
+  s_2e5ebeda0985de::t_50e0b1966aeb65 5,21,25
+docs-astro/src/data/troubleshooting/browser.ts
+  s_2e5ebeda0985de::t_be65f12f896d67 4,281,318
+docs-astro/src/data/troubleshooting/server.ts
+  s_2e5ebeda0985de::t_687d56ccbf0e59 4,6
+docs-astro/src/data/troubleshooting/uploads.ts
+  s_2e5ebeda0985de::t_f1169eb66eb48d 4
+docs-astro/src/pages/demo.astro
+  s_2e5ebeda0985de::t_2c95c610d9eeba 2,67,69,71,547
+docs-astro/src/pages/docs/v/[version]/api.md.ts
+  s_2e5ebeda0985de::t_9cf49d192d2472 1,5-6
+docs-astro/src/pages/docs/v/[version]/index.json.ts
+  s_2e5ebeda0985de::t_52bdca362739bb 2,5-6
+docs-astro/src/pages/llms-full.txt.ts
+  s_cafdea3c218b6e::t_45a35e76d0edda 1-5
+docs-astro/src/pages/llms.txt.ts
+  s_cafdea3c218b6e::t_21060244ce5b70 1-5
+docs-astro/src/pages/scientific/envi.astro
+  s_2e5ebeda0985de::t_eacb1d645daadd 13
+docs/README.md
+  s_2e5ebeda0985de::t_ed9d909edaf42d 26
+docs/image-inspector.md
+  s_2e5ebeda0985de::t_ebce216f8c0918 20,34
+docs/image-pipeline.md
+  s_2e5ebeda0985de::t_067eccb6703142 208,210
+docs/measurement-cli.md
+  s_2e5ebeda0985de::t_5d32a540ae8f69 6,21,32,52
+docs/measurement-conversion.md
+  s_2e5ebeda0985de::t_3be43862bc835c 29,43
+docs/measurement-costs.md
+  s_2e5ebeda0985de::t_b16e528cffe94a 12
+docs/measurement-edax.md
+  s_2e5ebeda0985de::t_4430acfc5cc0ee 25,60
+docs/measurement-eds.md
+  s_2e5ebeda0985de::t_bb85ab464318d1 15
+docs/measurement-hdf5.md
+  s_2e5ebeda0985de::t_480c753e98a12b 12
+docs/measurement-jobs.md
+  s_2e5ebeda0985de::t_904dbaa51af5c0 8
+docs/measurement-mla-xpoints.md
+  s_2e5ebeda0985de::t_1d0bb51c0edee8 9
+docs/measurement-patches.md
+  s_2e5ebeda0985de::t_f0c0d3500f9baa 19,67
+docs/measurement-raman.md
+  s_2e5ebeda0985de::t_99493c3be8d920 47
+docs/measurement-registered.md
+  s_2e5ebeda0985de::t_afe4cc651e924f 28
+docs/measurement-spectral.md
+  s_2e5ebeda0985de::t_a2a8c1b9ec87a2 11
+docs/measurement-tofwerk.md
+  s_2e5ebeda0985de::t_e6500bc1ca17ba 9
+docs/measurement-workflow.md
+  s_2e5ebeda0985de::t_339c8824ad33f7 21
+docs/scientific-datasets.md
+  s_2e5ebeda0985de::t_7aedb867e6ffb5 79
+package.json
+  s_2e5ebeda0985de::t_d49d2fcc47aa38 237
+scripts/check-docs-examples.ts
+  s_2e5ebeda0985de::t_dc0f5524d46710 74-86,90-96,111,145,153,170-171,174-186,246
+scripts/check-measurement-cli.ts
+  s_2e5ebeda0985de::t_4bbaff9c9fbea5 24-27
+scripts/prepare-release.ts
+  s_2e5ebeda0985de::t_707e4ccb6d9b06 1-137
+scripts/render-capabilities.ts
+  s_cafdea3c218b6e::t_3aa63f1b7b4065 451,456
+scripts/render-library-comparison.ts
+  s_cafdea3c218b6e::t_99d7947ac3eb7f 245-248
+tests/capability-manifest.test.ts
+  s_cafdea3c218b6e::t_2a7e317882a54c 404
+tests/docs-reference.test.ts
+  s_2e5ebeda0985de::t_087a2c2908bf9d 2-3,5,7-12,69-81,85-103,108,110
+tests/package-guides.test.ts
+  s_2e5ebeda0985de::t_83f9cd5d3cea3f 5,35
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_6de5d3c9efe7fc 16,18,796-799,810-811,813-814,826,845,859,861-862,869,895-896,898,918-920,1142,1145,1149
+tests/tiff-competitor-harness.test.ts
+  s_cafdea3c218b6e::t_b8e5c352a56ce2 57-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "96042c332b0be4656ff5786ff405eb8db8d26303",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_cafdea3c218b6e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29f24-3ee9-7ae1-ba6c-a5c8a962f12d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
