@@ -32,7 +32,6 @@ import { openZarrZipStore } from '../src/zarr/zip-store.ts'
 import {
   cases,
   digest,
-  fixedRuntime,
   reader,
   samplesOf,
   type WriterCase,
@@ -185,21 +184,21 @@ describe('writers that keep values', () => {
       [0, 2],
     ] as const) {
       const sink = new Uint8ArraySink()
-      const settings = { ...options, runtime: fixedRuntime, holdBytes }
+      const settings = { ...options, runtime: nodeRuntime, holdBytes }
       const writer = await createSampleWriter('cog', sink, image, settings)
       expect(writer.passes).toBe(passes)
       await writeTiles(writer, image, read)
       results.push(sink.toUint8Array())
     }
-    expect(results[1]).toEqual(results[0])
-    expect(results[2]).toEqual(results[0])
+    const [whole = new Uint8Array(), ...others] = results
+    for (const other of others) expect(Buffer.compare(other, whole)).toBe(0)
   })
 
   it('refuses a second pass with other samples', async () => {
     const { image, options } = caseOf('cog-utm-missing')
     const first = reader(image, samplesOf(image))
     const second = reader(image, new Int16Array(image.width * image.height))
-    const settings = { ...options, runtime: fixedRuntime, holdBytes: 0 }
+    const settings = { ...options, runtime: nodeRuntime, holdBytes: 0 }
     const writer = await createSampleWriter('cog', new Uint8ArraySink(), image, settings)
     let calls = 0
     const half = Math.ceil(image.width / 32) * Math.ceil(image.height / 32)
