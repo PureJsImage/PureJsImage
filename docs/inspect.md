@@ -35,7 +35,7 @@ const { status, format, image } = await inspect('galaxy.jpg')
 console.log(status, format, image.width, image.height) // open JPEG 696 472
 ```
 
-These calls need a version after 0.28.0.
+These calls need version 0.29.0 or newer.
 
 ## Inputs
 

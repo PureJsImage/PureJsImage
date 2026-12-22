@@ -1,7 +1,7 @@
 # Find, measure and draw objects in any image
 
 `openImage` opens the files [`inspect`](inspect.md) reads. Chain steps to get a table, pixels or
-a file. Save the chain as JSON. These calls need a version after 0.28.0.
+a file. Save the chain as JSON. These calls need version 0.29.0 or newer.
 
 ```js
 import { writeFile } from 'node:fs/promises'

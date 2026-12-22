@@ -155,6 +155,46 @@ if (tag === 'v0.24.0') {
     columns(255, 199, 137, 255, 187, 127, 65, 255, 123, 63, 1, 255),
   ]
 }
+if (tag === 'v0.28.0') {
+  // JPEG files were up to half a level too dark. The new pixels equal libjpeg-turbo's. For the color
+  // bars that holds without subsampling, because libjpeg repeats colors in images this narrow.
+  const image = (width: number, height: number, ...rgb: number[]) => [
+    width,
+    height,
+    ...rgb.flatMap((v, i) => (i % 3 === 2 ? [v, 255] : [v])),
+  ]
+  const wide = (...row: number[]) => image(3, 2, ...row, ...row)
+  const pair = (...row: number[]) => image(2, 2, ...row, ...row)
+  reviewed['color/overlay.webp/resize/jpeg'] = [
+    wide(122, 62, 0, 190, 130, 68, 255, 201, 139),
+    wide(122, 62, 0, 190, 130, 68, 255, 202, 139),
+  ]
+  reviewed['color/overlay.webp/crop/jpeg'] = [
+    pair(183, 130, 66, 253, 200, 136),
+    pair(184, 130, 66, 254, 200, 136),
+  ]
+  const flat = (width: number, height: number, ...rgb: number[]) =>
+    image(width, height, ...Array.from({ length: width * height }, () => rgb).flat())
+  for (const name of ['city-16x16-reference.qoi', 'city-16x16-ffmpeg-rle.tga']) {
+    reviewed[`small-codecs/${name}/resize/jpeg`] = [flat(3, 2, 4, 6, 9), flat(3, 2, 5, 6, 10)]
+    reviewed[`small-codecs/${name}/turn/jpeg`] = [flat(2, 3, 3, 5, 8), flat(2, 3, 4, 5, 9)]
+    reviewed[`small-codecs/${name}/crop/jpeg`] = [flat(2, 2, 4, 6, 9), flat(2, 2, 5, 6, 10)]
+  }
+  const bars = 'small-codecs/colorbars-4x4-16bit.ppm'
+  reviewed[`${bars}/resize/jpeg`] = [
+    wide(111, 115, 76, 92, 90, 81, 191, 172, 222),
+    wide(111, 116, 76, 93, 91, 79, 191, 173, 223),
+  ]
+  const turned = (...rows: number[][]) => image(2, 3, ...rows.flatMap((rgb) => [...rgb, ...rgb]))
+  reviewed[`${bars}/turn/jpeg`] = [
+    turned([145, 196, 237], [83, 94, 102], [165, 93, 39]),
+    turned([145, 197, 237], [84, 94, 103], [165, 94, 40]),
+  ]
+  reviewed[`${bars}/crop/jpeg`] = [
+    pair(50, 96, 142, 162, 189, 244),
+    pair(50, 97, 143, 161, 191, 245),
+  ]
+}
 let unchanged = 0
 let expected = 0
 let failed = 0

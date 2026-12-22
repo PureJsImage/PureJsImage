@@ -50,7 +50,7 @@ If you already have the local tarball, put it in an empty directory with
 
 ```sh
 printf '%s\n' '{"private":true,"type":"module"}' > package.json
-npm install --offline --ignore-scripts --no-audit --no-fund ./purejsimage-0.28.0.tgz
+npm install --offline --ignore-scripts --no-audit --no-fund ./purejsimage-0.29.0.tgz
 npm exec --offline --yes=false -- purejsimage --help
 ```
 
