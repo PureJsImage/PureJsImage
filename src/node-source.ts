@@ -172,10 +172,7 @@ export const createImageSource = async (
   const source = typeof input === 'string' ? await FileSource.open(input, options) : input
   validateInputSize(source.size, limits)
   throwIfAborted(options.signal)
-  const result =
-    typeof input === 'string'
-      ? new BufferedSource(source)
-      : await createPortableImageSource(source, limits, options)
+  const result = new BufferedSource(source)
   const file = localFiles.get(source)
   if (file) localFiles.set(result, file)
   return result

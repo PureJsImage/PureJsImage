@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { allCodecs } from '../src/codec-entries/all.ts'
 import { inspectJpegXlStructure } from '../src/codecs/jpegxl.ts'
@@ -6,9 +6,10 @@ import { encodeTiffDocument, openTiffDocument } from '../src/codecs/tiff.ts'
 import { defaultImageLimits, ImageError, type ImageSource } from '../src/index.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
+import { createImageSource as createNodeSource, FileSource } from '../src/node-source.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
-import { createImageSource, SourceReader, stableSourceBuffers } from '../src/source.ts'
+import { createImageSource, SourceReader } from '../src/source.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
 import { type CodecFixture, createCodecFixtures } from './codec-fixtures.ts'
 import { jpegXlContainerFixture } from './fixtures.ts'
@@ -437,13 +438,11 @@ it('can validate planned section reads without adding automatic read-ahead', asy
   expect(reads).toEqual([[100, 7]])
 })
 
-it('copies buffered blocks only when the source reuses its buffers', async () => {
+it('does not copy the blocks of a file source that is already open', async () => {
+  const file = await FileSource.open('package.json')
   const block = Uint8Array.of(1, 2, 3, 4)
-  const read = async () => block
-  const copied = await createImageSource({ size: 4, read }, defaultImageLimits)
-  expect((await copied.read(1, 2)).buffer).not.toBe(block.buffer)
-  const stable = { size: 4, read, [stableSourceBuffers]: true }
-  const shared = await createImageSource(stable, defaultImageLimits)
-  expect(await shared.read(1, 2)).toEqual(Uint8Array.of(2, 3))
-  expect((await shared.read(1, 2)).buffer).toBe(block.buffer)
+  vi.spyOn(file, 'read').mockResolvedValue(block)
+  const source = await createNodeSource(file, defaultImageLimits)
+  await source.read(1, 2)
+  expect((await source.read(1, 2)).buffer).toBe(block.buffer)
 })

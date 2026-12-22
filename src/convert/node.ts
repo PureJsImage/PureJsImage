@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { createImageSource, type ImageInput } from '../node-source.ts'
+import { createImageSource, FileSource, type ImageInput } from '../node-source.ts'
 import type { SinkOptions } from '../programs/types.ts'
 import { anySize, createConvert } from './convert.ts'
 import type { ConvertRecipe } from './recipe.ts'
@@ -33,7 +33,8 @@ const entry = createConvert<ImageInput>({
     // `resolve` explains a wrong path, and opens a folder.
     if (!(await isFile(input))) return
     return {
-      source: await createImageSource(input, anySize, options),
+      // The library adds the buffer. Two buffers would copy every block.
+      source: await FileSource.open(input, options),
       name: basename(input),
       async beside(names) {
         for (const name of names) if (await isFile(join(dirname(input), name))) return true

@@ -189,13 +189,10 @@ export class BlobSource implements ImageSource {
 
 class ValidatedSource implements ImageSource {
   readonly size: number
-  readonly [stableSourceBuffers]: boolean
   readonly #source: ImageSource
 
   constructor(source: ImageSource) {
     this.#source = source
-    // Without this, each block of an open file would be copied once more.
-    this[stableSourceBuffers] = hasStableSourceBuffers(source)
     this.size = source.size
   }
 

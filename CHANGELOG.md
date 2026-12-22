@@ -35,7 +35,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
-- Opening an existing `FileSource` or `BlobSource` no longer copies each block that it reads.
+- Opening an existing `FileSource` no longer copies each block that it reads.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.
