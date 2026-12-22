@@ -219,3 +219,43 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
   expect(loaded.some((name) => name.startsWith('gsf-'))).toBe(true)
   expect(loaded.some((name) => /^(?:avif|jpeg|tiff|webp)-/u.test(name))).toBe(false)
 })
+
+test('draws labeled panels with a calibrated scale bar', async ({ page }) => {
+  await servedBlocks(page)
+  const width = 160,
+    height = 80
+  const data = encodeGsf({
+    width,
+    height,
+    values: new Float32Array(width * height).fill(1),
+    xReal: 80,
+    yReal: 40,
+    xyUnit: 'm',
+  })
+  const result = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/blocks') = await import(path)
+      const image = api.openImage(new File([Uint8Array.from(data)], 'plane.gsf'))
+      const red = image.merge({ red: 'source', ranges: { red: { min: 0, max: 1 } } })
+      const blend = red.overlay({ with: image.threshold({ above: 0 }), color: '#0000ff' })
+      const figure = await image
+        .montage({
+          images: ['source', blend.text({ text: 'A' }).scaleBar()],
+          labels: ['Signal', 'Overlay'],
+          columns: 2,
+          gap: 4,
+        })
+        .pixels()
+      const at = 3 * (40 * figure.width + 244)
+      return {
+        width: figure.width,
+        report: figure.report,
+        pixel: Array.from(figure.data.slice(at, at + 3), Number),
+      }
+    },
+    { path: '/blocks/index.js', data: Array.from(data) },
+  )
+  expect(result.width).toBe(324)
+  expect(result.pixel).toEqual([128, 0, 128])
+  expect(result.report).toContain('20 m across 40 pixels')
+})
