@@ -88,7 +88,12 @@ class HgtScientificDataset implements ScientificDataset {
   readonly #maxRegionBytes: number
   readonly storage: ReturnType<typeof oneTileShape>
 
-  constructor(source: ImageSource, dimension: number, maximum: number) {
+  constructor(
+    source: ImageSource,
+    dimension: number,
+    maximum: number,
+    [stepX, , west, , stepY, north]: GeoAffineTransform,
+  ) {
     this.#source = source
     this.#dimension = dimension
     this.#maxRegionBytes = maximum
@@ -102,7 +107,8 @@ class HgtScientificDataset implements ScientificDataset {
           kind: 'space',
           length: dimension,
           unit: 'degree',
-          coordinates: { type: 'index' },
+          direction: 'east',
+          coordinates: { type: 'linear', origin: west, step: stepX },
         },
         {
           id: 'y',
@@ -110,7 +116,8 @@ class HgtScientificDataset implements ScientificDataset {
           kind: 'space',
           length: dimension,
           unit: 'degree',
-          coordinates: { type: 'index' },
+          direction: 'north',
+          coordinates: { type: 'linear', origin: north, step: stepY },
         },
       ],
       sampleType: 'int16',
@@ -160,7 +167,7 @@ class HgtScientificDataset implements ScientificDataset {
 
 export const srtmHgtReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/srtm-hgt',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'SRTM HGT',
   extensions: Object.freeze(['hgt']),
   mediaTypes: Object.freeze(['application/x-srtm-hgt']),
@@ -263,7 +270,12 @@ export const createSrtmHgtReader = (
         -interval,
         location.latitude + 1,
       ])
-      const scientific = new HgtScientificDataset(context.primary.source, dimension, maximum)
+      const scientific = new HgtScientificDataset(
+        context.primary.source,
+        dimension,
+        maximum,
+        affine,
+      )
       identifyScientificDataset(
         scientific,
         await createScientificDatasetIdentity({

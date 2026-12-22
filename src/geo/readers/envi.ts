@@ -13,13 +13,13 @@ import { wktAuthority } from '../../wkt.ts'
 import type { GeoBandDescriptor, GeoMetadataObject, GeoSpatialReference } from '../contracts.ts'
 import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contracts.ts'
 import { geoCoordinateSystemTypeFromWkt } from '../crs.ts'
-import { coordinateType, type EnviMapInfo, list, parseMapInfo } from '../envi-map.ts'
+import { coordinateType, type EnviMapInfo, list, parseMapInfo } from '../../envi-map.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
 
 export const geoEnviReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/envi',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Georeferenced ENVI',
   extensions: enviReader.descriptor.extensions,
   mediaTypes: enviReader.descriptor.mediaTypes,

@@ -499,6 +499,7 @@ header twice.
 | `PRECISION_REDUCED` | For example 16 bits became 8 |
 | `ALPHA_FLATTENED` | Transparency was filled |
 | `FRAMES_DROPPED`, `PLANES_DROPPED`, `DATASETS_DROPPED` | The file holds more than the output |
+| `PICTURES_DROPPED` | A gain map, a second picture or the smaller sizes of an icon were left out |
 | `UNITS_DROPPED`, `POSITION_DROPPED` | Pixel size, map position or no-data value was left out |
 | `METADATA_DROPPED`, `METADATA_NOT_CHECKED` | EXIF, ICC and XMP. "Not checked" is used until every codec can say what it holds |
 | `LEVEL_USED`, `QUALITY_CHOSEN`, `TURNED` | What `convert` decided |

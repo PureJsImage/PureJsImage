@@ -50,7 +50,7 @@ export interface WorldFileReader extends GeoRasterReader {
 
 export const worldFileReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/world-file',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'World-file georeferenced image',
   extensions: Object.freeze(['tif', 'tiff', 'jpg', 'jpeg', 'jpe', 'png']),
   mediaTypes: Object.freeze(['image/tiff', 'image/jpeg', 'image/png']),

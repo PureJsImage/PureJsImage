@@ -1,5 +1,6 @@
-import { invalidInput, unsupportedFormat, unsupportedOperation } from '../errors.ts'
-import type { GeoAffineTransform, GeoSpatialReference } from './contracts.ts'
+import { ImageError, invalidInput, unsupportedFormat, unsupportedOperation } from './errors.ts'
+import type { ScientificAffineTransform, ScientificSpatialReference } from './scientific/dataset.ts'
+import { wktAuthority } from './wkt.ts'
 
 export interface EnviMapInfo {
   readonly projection: string
@@ -10,7 +11,7 @@ export interface EnviMapInfo {
   readonly pixelX: number
   readonly pixelY: number
   readonly extras: readonly string[]
-  readonly pixelToWorld: GeoAffineTransform
+  readonly pixelToWorld: ScientificAffineTransform
 }
 
 export const list = (value: string): readonly string[] =>
@@ -72,9 +73,58 @@ export const parseMapInfo = (value: string | undefined): EnviMapInfo => {
   })
 }
 
-export const coordinateType = (projection: string): GeoSpatialReference['coordinateSystemType'] =>
+export const coordinateType = (projection: string) =>
   /geographic|lat\s*\/?\s*lon|longitude/u.test(projection.toLowerCase())
     ? 'geographic'
     : /utm|projection|state plane/u.test(projection.toLowerCase())
       ? 'projected'
       : 'unknown'
+
+/** The EPSG code of longitudes and latitudes or of a UTM zone, for three common datums. */
+const knownCode = ({ projection, extras }: EnviMapInfo): number | undefined => {
+  const words = extras.map((extra) => extra.toLowerCase().replace(/[^a-z0-9]/gu, ''))
+  const datum = (['wgs84', 'northamerica1983', 'northamerica1927'] as const).find((name) =>
+    words.includes(name),
+  )
+  if (!datum) return
+  if (/^geographic\b/iu.test(projection))
+    return { wgs84: 4326, northamerica1983: 4269, northamerica1927: 4267 }[datum]
+  if (!/^utm$/iu.test(projection)) return
+  const zone = Number(extras[0])
+  const north = words[1] === 'north'
+  if (!Number.isInteger(zone) || zone < 1 || zone > 60 || (!north && words[1] !== 'south')) return
+  if (datum === 'wgs84') return (north ? 32600 : 32700) + zone
+  if (!north) return
+  if (datum === 'northamerica1983') return zone <= 23 ? 26900 + zone : undefined
+  return zone <= 22 ? 26700 + zone : undefined
+}
+
+/** The place on a map that an ENVI header states, when it can be interpreted. */
+export const enviPlace = (
+  fields: Readonly<Record<string, string>>,
+): ScientificSpatialReference | undefined => {
+  if (fields['map info'] === undefined) return
+  let map: EnviMapInfo
+  try {
+    map = parseMapInfo(fields['map info'])
+  } catch (error) {
+    // Keep the image available even when its map cannot be interpreted.
+    if (error instanceof ImageError) return
+    throw error
+  }
+  const wkt = fields['coordinate system string']?.replace(/^\s*\{|\}\s*$/gu, '').trim()
+  // The text defines the system. The words of `map info` count only without it.
+  const [authority, code] = (wkt ? wktAuthority(wkt) : ['EPSG', knownCode(map)]) ?? []
+  const type = /^(?:PROJ(?:CS|CRS)|(GEOG(?:CS|CRS)|GEODCRS))\s*\[/iu.exec(wkt ?? '')
+  const kind = coordinateType(map.projection)
+  return {
+    crs: {
+      kind: type ? (type[1] ? 'geographic' : 'projected') : kind,
+      ...(code === undefined ? {} : { authority: authority ?? 'EPSG', code }),
+      name: map.projection,
+    },
+    pixelInterpretation: 'pixel-is-area',
+    pixelToModel: map.pixelToWorld,
+    ...(wkt ? { metadata: { wkt } } : {}),
+  }
+}

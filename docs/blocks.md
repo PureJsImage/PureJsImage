@@ -77,7 +77,7 @@ The [block reference](block-reference.md) describes each one and shows how to wr
 an example for each block. A name from another tool, such as `crop`, fails with the right one.
 
 Blocks that work on one value per pixel use the gray of a color image, unless `component` picks one.
-The report says so. In the galaxy photo above, gray gives 7 spots and
+The report says so. In the galaxy photo, gray gives 7 spots and
 [blue gives 20](block-reference.md#colors-and-other-values-per-pixel).
 
 ## Results
@@ -121,7 +121,7 @@ you pass `range: [black, white]`.
 
 Read the report before you trust a count:
 
-```text
+```text printed
 Input 696 x 472 color image. Read at full size.
 1 blur sigma 1
 2 threshold above 200: 0.5% marked

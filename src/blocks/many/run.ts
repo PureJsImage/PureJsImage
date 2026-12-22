@@ -176,7 +176,7 @@ export async function runMany<Source>(
   const steps = checkProgram(checked.steps, customBlocks(checked.blocks))
   if (!steps.some(({ definition }) => definition.table))
     throw invalidInput('One table needs a step that measures. Add objects or statistics.')
-  const { select } = checked.host.input
+  const { select } = (await checked.host()).input
   const { signal } = select
   const selected = checked.open
   const program = programOf(selected, checked.steps)

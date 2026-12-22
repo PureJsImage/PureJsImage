@@ -124,11 +124,7 @@ async function pictureMetadata(
     const { jpegXlMetadata } = await import('../inspect/jpegxl.ts')
     return jpegXlMetadata(source, { limits: imageLimits(limits, 'jpegxl'), ...signal })
   }
-  const metadata = await codec.metadata(source, imageLimits(limits, codec.format), signal)
-  // The entries of an icon are other sizes of one picture.
-  return codec.selection?.frames || codec.createAnimationDecoder || !metadata.frames
-    ? metadata
-    : { ...metadata, frames: 1 }
+  return codec.metadata(source, imageLimits(limits, codec.format), signal)
 }
 
 /**

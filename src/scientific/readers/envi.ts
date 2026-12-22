@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
+import { enviPlace } from '../../envi-map.ts'
 import { invalidInput } from '../../errors.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
@@ -169,6 +170,7 @@ export const enviReader: ScientificReader = Object.freeze({
       ...(mapInfo === undefined ? {} : { mapInfo }),
       fields: legacy.metadata,
     })
+    const place = enviPlace(legacy.metadata)
     const dataset = descriptorWithFormatMetadata(
       toScientificDataset(legacy, {
         semanticSingletonAxes: ['channel'],
@@ -184,6 +186,7 @@ export const enviReader: ScientificReader = Object.freeze({
       }),
       'purejsimage:envi',
       formatMetadata,
+      place,
     )
     return singleDatasetDocument({
       context,

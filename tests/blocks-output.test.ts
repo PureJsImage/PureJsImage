@@ -10,6 +10,7 @@ import { scientificPaletteTable } from '../src/scientific/palettes.ts'
 import { type ImageSink, Uint8ArraySink } from '../src/sink.ts'
 import { answerOf, npyFile, npyPlane, pixelsOf } from './helpers/engine-job.ts'
 import { npy } from './support/blocks-run.ts'
+import { tiff } from './support/programs/files.ts'
 import { readNpy, readTiff } from './support/programs/read-values.ts'
 
 const images = createImageLibrary(allCodecs)
@@ -283,6 +284,37 @@ describe('file', () => {
       expect(changes).toEqual([])
     }
     await expect(write(file, { format: 'npy', range: 'auto' })).rejects.toThrow(/no effect/u)
+  })
+
+  it('keeps the opacity next to 16-bit samples, and counts no sample as missing', async () => {
+    const gray = Uint16Array.of(100, 65535, 220, 30000, 300, 0)
+    const pairs = tiff({
+      ...{ width: 3, height: 1, channels: 2, type: 'uint16' },
+      sample: (x, _y, c) => gray[2 * x + c] ?? 0,
+    })
+    const pixels = async (bytes: Uint8Array | undefined) => [
+      ...(await sharp(bytes).raw().toBuffer()),
+    ]
+    const shown = await write(pairs, { range: [100, 300] }, {})
+    expect(await pixels(shown.bytes)).toEqual([0, 0, 0, 255, 153, 153, 153, 117, 255, 255, 255, 0])
+    const outside = await write(pairs, { range: [200, 300] }, {})
+    expect(outside.changes[0]?.message).toBe(
+      'Values from 200 to 300 are shown as black to white. 33.3% of the samples lie outside.',
+    )
+    const automatic = await write(pairs, { range: 'auto', palette: 'viridis' }, {})
+    expect(automatic.output.range).toEqual([100, 300])
+    const table = scientificPaletteTable('viridis')
+    expect((await pixels(automatic.bytes)).slice(8)).toEqual([...table.subarray(765, 768), 0])
+
+    const colors16 = Uint16Array.of(65535, 0, 400, 65535, 1000, 2000, 3000, 9)
+    const wide = tiff({
+      ...{ width: 2, height: 1, channels: 4, type: 'uint16' },
+      sample: (x, _y, c) => colors16[4 * x + c] ?? 0,
+    })
+    const deep = await write(wide, { format: 'png' }, {})
+    expect(deep.changes).toEqual([])
+    const { data } = await (await images.open(deep.bytes ?? new Uint8Array())).toRaw()
+    expect(Array.from(data, Number)).toEqual([...colors16])
   })
 
   it('writes to a sink in order, and stays below a byte limit', async () => {

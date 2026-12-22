@@ -67,13 +67,12 @@ export function pictureChanges(
     changes.push(
       change('PRECISION_REDUCED', `${bitsOf(stored)} bits for each sample became ${seen.bits}.`),
     )
-  const total = image.width * image.height * image.channels
-  const missing = kind === 'labels' ? 0 : total - painted.present
+  const { missing } = painted
   if (missing)
     changes.push(
       change(
         'UNITS_DROPPED',
-        `${upper(percent(missing, total))} of the samples are missing. They have the color ${background ?? '#000000'}.`,
+        `${upper(percent(missing, painted.present + missing))} of the samples are missing. They have the color ${background ?? '#000000'}.`,
       ),
     )
   const size = map ? undefined : pixelSize(step)

@@ -20,6 +20,8 @@ import { createImageLibrary } from '../src/index.ts'
 import { withInput } from '../src/inspect/inspect.ts'
 import { localInput } from '../src/inspect/node-input.ts'
 import type { ImageSink } from '../src/sink.ts'
+import { tiff } from './support/programs/files.ts'
+import { readTiff } from './support/programs/read-values.ts'
 
 const images = createImageLibrary(allCodecs)
 const lif = 'tests/fixtures/scientific-containers/stack.lif'
@@ -186,6 +188,31 @@ describe('convert photos', () => {
     const wide = await raw(3).toColourspace('rgb16').png().toBuffer()
     expect(codes(await convert(wide, { format: 'jpeg' }))).toEqual(['PRECISION_REDUCED'])
     expect(codes(await convert(wide, { format: 'png' }))).toEqual([])
+    const gainMap = 'libavif-seine-sdr-gainmap-srgb-icc.avif'
+    const bright = await convert(`benchmark/corpus/files/avif/${gainMap}`, { format: 'jpeg' })
+    expect(codes(bright)).toEqual(['PICTURES_DROPPED', 'METADATA_DROPPED'])
+    const icon = 'benchmark/corpus/files/ico-mixed-16-32-256.ico'
+    const { changes } = await convert(icon, { format: 'png' })
+    expect(changes[0]).toEqual({
+      code: 'PICTURES_DROPPED',
+      message: 'The file holds 2 more versions of the icon. The output has the largest one.',
+    })
+  })
+
+  it('shows gray with 16 bits next to its opacity without asking', async () => {
+    const samples = Uint16Array.of(0, 65535, 32768, 40000, 65535, 0)
+    const raster = { width: 3, height: 1, channels: 2, type: 'uint16' } as const
+    const file = tiff({ ...raster, sample: (x, _y, c) => samples[2 * x + c] ?? 0 })
+    const { bytes, changes } = await convert(file, { format: 'png', range: [0, 65535] })
+    const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true })
+    expect(info.channels).toBe(4)
+    expect([...data]).toEqual([0, 0, 0, 255, 128, 128, 128, 156, 255, 255, 255, 0])
+    expect(changes.map(({ code }) => code)).toEqual(['VALUES_TO_COLORS', 'PRECISION_REDUCED'])
+    const kept = await convert(file, { format: 'tiff' })
+    expect(Uint16Array.from(readTiff(kept.bytes ?? new Uint8Array()).data)).toEqual(samples)
+    await expect(
+      convert(tiff({ ...raster, channels: 5, sample: () => 9 }), { format: 'png' }),
+    ).rejects.toMatchObject({ code: 'CHOOSE_COMPONENT', suggested: { component: 0 } })
   })
 
   it('never enlarges and keeps the shape within a number of pixels', async () => {
