@@ -64,20 +64,39 @@ function dataset(value: unknown) {
         v,
         16,
         (c) =>
-          fields(c, 'kind unit') &&
+          fields(c, 'kind unit conversion') &&
           oneOf(c.kind, 'scalar intensity red green blue alpha vector other') &&
-          optional(c.unit, short),
+          optional(c.unit, short) &&
+          optional(
+            c.conversion,
+            (v) =>
+              fields(v, 'scale offset unit') &&
+              number(v.scale) &&
+              number(v.offset) &&
+              optional(v.unit, short),
+          ),
       ),
     ) &&
     optional(
       value.spatialReference,
       (r) =>
-        fields(r, 'kind pixelRegistration code authority pixelToWorld') &&
+        fields(r, 'kind pixelRegistration code authority pixelToWorld projection') &&
         short(r.kind) &&
         short(r.pixelRegistration) &&
         optional(r.code, marker) &&
         optional(r.authority, short) &&
-        optional(r.pixelToWorld, (w) => list(w, 6, number)),
+        optional(r.pixelToWorld, (w) => list(w, 6, number)) &&
+        optional(
+          r.projection,
+          (p) =>
+            fields(p, 'name parameters') &&
+            short(p.name) &&
+            typeof p.parameters === 'object' &&
+            p.parameters !== null &&
+            Object.entries(p.parameters).every(
+              ([key, v]) => short(key) && (marker(v) || list(v, 2, number)),
+            ),
+        ),
     ) &&
     optional(value.levels, (v) =>
       list(

@@ -1,11 +1,14 @@
 import { invalidInput } from '../errors.ts'
 import type { GeoRasterDescriptor } from '../geo/contracts.ts'
+import { cfProjection } from '../netcdf/cf.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
   normalizeScientificDatasetDescriptor,
   type ScientificAxisCoordinates,
   type ScientificAxisDescriptor,
+  type ScientificComponentDescriptor,
+  type ScientificMetadataObject,
   type ScientificNoData,
   supportsScientificPlaneRead,
 } from '../scientific/dataset.ts'
@@ -24,6 +27,13 @@ export function unitField(value: string | undefined) {
   return value && /^[\p{L}\d%°Åµ²³⁻+*·^./()_-]{1,24}$/u.test(value) && !value.startsWith('/')
     ? { unit: value }
     : {}
+}
+
+/** The unit of the samples, or the rule that turns stored counts into values with a unit. */
+export function componentUnit(component: ScientificComponentDescriptor | undefined) {
+  if (!component?.conversion) return unitField(component?.unit)
+  const { scale, offset, unit } = component.conversion
+  return { conversion: { scale, offset, ...unitField(unit) } }
 }
 
 export function axisKey(axis: ScientificAxisDescriptor, index: number) {
@@ -75,6 +85,9 @@ function noData(value: ScientificNoData | undefined) {
   }
 }
 
+const isFields = (value: unknown): value is ScientificMetadataObject =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
   const ref = descriptor.spatialReference
   const missing = geo?.grid.noData
@@ -87,6 +100,11 @@ function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
   if (!ref && !geo) return mask
   const { authority, code } = geo?.spatialReference ?? ref?.crs ?? {}
   const transform = geo?.grid.pixelToWorld ?? ref?.pixelToModel
+  const mapping = [
+    ref?.metadata?.gridMapping,
+    ...(geo?.spatialReference.evidence ?? []).map(({ metadata }) => metadata?.attributes),
+  ].find(isFields)
+  const projection = mapping && cfProjection((name) => mapping[name])
   return {
     ...mask,
     spatialReference: {
@@ -95,6 +113,7 @@ function spatial(descriptor: Descriptor, geo?: GeoRasterDescriptor) {
       ...(typeof code === 'number' || (code && /^[a-z0-9_.-]{1,20}$/iu.test(code)) ? { code } : {}),
       pixelRegistration: geo?.grid.pixelRegistration ?? ref?.pixelInterpretation ?? 'unspecified',
       ...(transform ? { pixelToWorld: transform } : {}),
+      ...(projection ? { projection } : {}),
     },
   }
 }
@@ -169,7 +188,7 @@ export function describeDataset(
     regionReads: descriptor.capabilities.regionReads,
     components: components
       .slice(0, maximum)
-      .map(({ kind, unit }) => ({ kind, ...unitField(unit) })),
+      .map((component) => ({ kind: component.kind, ...componentUnit(component) })),
     ...(frames ? { frames } : {}),
     ...(channels ? { channels } : {}),
     ...spatial(descriptor, geo),

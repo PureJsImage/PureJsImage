@@ -25,8 +25,11 @@ import type {
   ScientificSeriesReadRequest,
 } from './dataset.ts'
 import { normalizeScientificMetadataObject } from './dataset.ts'
+import { normalizeScientificRelativeName, requiredString } from './input-values.ts'
 import { sameStorage } from './plane-storage.ts'
 import { packedSpectra, spectralStorage } from './spectra-source.ts'
+
+export { normalizeScientificRelativeName } from './input-values.ts'
 
 /** One named input resource used by a scientific reader. */
 export interface ScientificResource {
@@ -63,6 +66,22 @@ export interface ScientificCompanionResolver {
   ): Promise<ScientificResource | undefined>
   /** Readers use this to tell an unwritten chunk from a missing one. Leave it out for `data`. */
   storeContent?(): Promise<ScientificStoreContent>
+  /**
+   * Names of the folders directly inside a folder of the store, sorted. An empty path is the folder
+   * of the primary. Leave it out when the store cannot be listed, as over HTTP.
+   */
+  folders?(path: string, options?: Readonly<AbortOptions>): Promise<readonly string[]>
+}
+
+/** The folders directly inside `path`, among the names of a supplied set of files. */
+export const foldersIn = (names: Iterable<string>, path: string): readonly string[] => {
+  const prefix = path ? `${path}/` : ''
+  const found = new Set<string>()
+  for (const name of names) {
+    const end = name.startsWith(prefix) ? name.indexOf('/', prefix.length) : -1
+    if (end > prefix.length) found.add(name.slice(prefix.length, end))
+  }
+  return [...found].sort(compareText)
 }
 
 /** Judge a store by the names of the objects that were found beside its metadata. */
@@ -317,13 +336,6 @@ interface RegisteredReader {
   readonly implementation: ScientificReader
 }
 
-const requiredString = (value: unknown, label: string): string => {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw invalidInput(`${label} must be a non-empty string`)
-  }
-  return value
-}
-
 const optionalString = (value: unknown, label: string): string | undefined =>
   value === undefined ? undefined : requiredString(value, label)
 
@@ -402,25 +414,6 @@ const normalizeResource = (value: ScientificResource, label: string): Scientific
     ...(name === undefined ? {} : { name }),
     ...(mediaType === undefined ? {} : { mediaType: mediaType.toLowerCase() }),
   })
-}
-
-/** Reject absolute, backslash, empty-segment, and traversal-like companion names. */
-export const normalizeScientificRelativeName = (value: unknown): string => {
-  const name = requiredString(value, 'Scientific companion relative name').normalize('NFC')
-  if (
-    name.startsWith('/') ||
-    name.endsWith('/') ||
-    name.includes('\\') ||
-    name.includes('\0') ||
-    /^[a-z][a-z0-9+.-]*:/i.test(name)
-  ) {
-    throw invalidInput('Scientific companion name must be a normalized relative name')
-  }
-  const segments = name.split('/')
-  if (segments.some((segment) => segment.length === 0 || segment === '.' || segment === '..')) {
-    throw invalidInput('Scientific companion name must not contain empty or traversal segments')
-  }
-  return name
 }
 
 export const normalizeScientificCompanionRequest = (
@@ -600,6 +593,7 @@ const boundCompanions = (
   if (resolver === undefined) return undefined
   return Object.freeze({
     storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
+    ...(resolver.folders && { folders: resolver.folders.bind(resolver) }),
     async resolve(
       request: Readonly<ScientificCompanionRequest>,
       options: Readonly<AbortOptions> = {},

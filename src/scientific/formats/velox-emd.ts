@@ -323,7 +323,8 @@ export const readVeloxJsonColumns = async (
     for (let row = 0; row < rows; row += 1) {
       const sourceOffset = row * blockColumns
       const targetOffset = (startRow + row) * columns + startColumn
-      stored.set(block.data.subarray(sourceOffset, sourceOffset + blockColumns), targetOffset)
+      for (let column = 0; column < blockColumns; column += 1)
+        stored[targetOffset + column] = block.data[sourceOffset + column] ?? 0
     }
     coveredBytes += block.data.byteLength
   }

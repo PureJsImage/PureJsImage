@@ -1,5 +1,7 @@
-import type { Change, ChangeCode } from '../programs/types.ts'
+import type { Change, ChangeCode, PictureFormat } from '../programs/types.ts'
 import type { Held } from './metadata.ts'
+import type { SeenRows } from './rows.ts'
+import type { Box } from './size.ts'
 
 export const change = (code: ChangeCode, message: string): Change => ({ code, message })
 /** 1234567 as "1,234,567". `toLocaleString` does the same, but adds 7 MiB in Node.js. */
@@ -26,11 +28,63 @@ const names: Readonly<Record<string, string>> = {
   tga: 'TGA',
   qoi: 'QOI',
 }
-export const formatName = (format: string) => names[format] ?? format.toUpperCase()
+/** Readers of scientific files give a name that is written out already. */
+export const formatName = (format: string) =>
+  names[format] ?? (/[A-Z ]/u.test(format) ? format : format.toUpperCase())
 
 /** "a, b and c" */
 export const listed = (items: readonly string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+
+/** Transparency that the format cannot hold. */
+export function alphaChanges(seen: SeenRows, format: PictureFormat, background: string): Change[] {
+  if (seen.transparent && format === 'jpeg')
+    return [
+      change('ALPHA_FLATTENED', `JPEG has no transparency. It was filled with ${background}.`),
+    ]
+  return seen.partial && format === 'gif'
+    ? [
+        change(
+          'ALPHA_FLATTENED',
+          'GIF has no partly transparent pixels. They became clear or solid.',
+        ),
+      ]
+    : []
+}
+
+export const blankChanges = ({ blank, empty }: SeenRows): Change[] =>
+  blank
+    ? [
+        change(
+          'BLANK_OUTPUT',
+          empty ? 'Every pixel is transparent.' : 'Every pixel has the same color.',
+        ),
+      ]
+    : []
+
+/** What a limit on the bytes did to the quality and to the size. */
+export function limitChanges({
+  quality,
+  wanted,
+  limit,
+  size,
+  planned,
+}: {
+  readonly quality?: number
+  readonly wanted: number | undefined
+  readonly limit: number
+  readonly size: Box
+  readonly planned: Box
+}): Change[] {
+  const smaller = size.width !== planned.width || size.height !== planned.height
+  if (limit === Infinity || (!smaller && (quality === undefined || quality === wanted))) return []
+  const parts = [
+    ...(quality === undefined ? [] : [`quality ${quality}`]),
+    ...(smaller ? [`${dimensions(size)} pixels instead of ${dimensions(planned)}`] : []),
+  ]
+  const text = parts.join(' and ').replace(/^q/u, 'Q')
+  return [change('QUALITY_CHOSEN', `${text} to stay within ${count(limit)} bytes.`)]
+}
 
 /** EXIF, the color profile and XMP are never copied. Say which ones the file had. */
 export function metadataChanges({ exif, icc, xmp, position }: Held): Change[] {

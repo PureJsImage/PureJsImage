@@ -4,7 +4,7 @@ import {
   positiveInteger,
   recordValue,
   requiredString,
-} from '../../scientific/dataset.ts'
+} from '../../scientific/input-values.ts'
 import { canonicalJson } from '../canonical-json.ts'
 
 export interface MeasurementRoi {

@@ -2,7 +2,26 @@ import type { AbortOptions } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import type { RasterBlock, RasterFormat, RasterSampleType } from '../raster.ts'
 import { rasterSampleBytes } from '../raster.ts'
+import {
+  arrayValue,
+  finiteNumber,
+  isUnknownArray,
+  onlyKeys,
+  positiveInteger,
+  recordValue,
+  requiredString,
+  type UnknownRecord,
+} from './input-values.ts'
 import { derivedSpatialReference } from './spatial-reference.ts'
+
+export {
+  arrayValue,
+  finiteNumber,
+  onlyKeys,
+  positiveInteger,
+  recordValue,
+  requiredString,
+} from './input-values.ts'
 
 export type ScientificAxisKind =
   | 'space'
@@ -76,12 +95,22 @@ export type ScientificComponentKind =
   | 'vector'
   | 'other'
 
+/** Samples can be stored counts. The value is `sample * scale + offset`, in this unit. */
+export interface ScientificConversion {
+  readonly scale: number
+  readonly offset: number
+  readonly unit?: string
+}
+
 /** One sample component stored at every selected dataset coordinate. */
 export interface ScientificComponentDescriptor {
   readonly id: string
   readonly name?: string
   readonly kind: ScientificComponentKind
+  /** Unit of the samples as they are read. */
   readonly unit?: string
+  /** Set when the samples are not yet the values that the file describes. */
+  readonly conversion?: ScientificConversion
   readonly color?: number
 }
 
@@ -304,7 +333,6 @@ export interface ScientificDataset {
   readSeries?(request: Readonly<ScientificSeriesReadRequest>): AsyncIterable<ScientificSeriesBlock>
 }
 
-type UnknownRecord = { readonly [key: string]: unknown }
 type ParseMode = 'validate' | 'normalize'
 
 const maximumMetadataDepth = 64
@@ -354,63 +382,14 @@ const sampleTypes: readonly RasterSampleType[] = [
   'float64',
 ]
 
-const isUnknownArray = (value: unknown): value is readonly unknown[] => Array.isArray(value)
-
-const isUnknownRecord = (value: unknown): value is UnknownRecord =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-export const recordValue = (value: unknown, label: string): UnknownRecord => {
-  if (!isUnknownRecord(value)) throw invalidInput(`${label} must be an object`)
-  const prototype = Object.getPrototypeOf(value)
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw invalidInput(`${label} must be a plain object`)
-  }
-  if (Object.getOwnPropertySymbols(value).length !== 0) {
-    throw invalidInput(`${label} must not contain symbol keys`)
-  }
-  return value
-}
-
-export const arrayValue = (value: unknown, label: string): readonly unknown[] => {
-  if (!isUnknownArray(value)) throw invalidInput(`${label} must be an array`)
-  return value
-}
-
-export const onlyKeys = (value: UnknownRecord, allowed: readonly string[], label: string): void => {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw invalidInput(`${label} contains unknown property ${key}`)
-  }
-}
-
-export const requiredString = (value: unknown, label: string): string => {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw invalidInput(`${label} must be a non-empty string`)
-  }
-  return value
-}
-
 const optionalString = (value: unknown, label: string): string | undefined => {
   if (value === undefined) return undefined
   return requiredString(value, label)
 }
 
-export const positiveInteger = (value: unknown, label: string): number => {
-  if (!Number.isSafeInteger(value) || typeof value !== 'number' || value < 1) {
-    throw invalidInput(`${label} must be a positive safe integer`)
-  }
-  return value
-}
-
 const nonNegativeInteger = (value: unknown, label: string): number => {
   if (!Number.isSafeInteger(value) || typeof value !== 'number' || value < 0) {
     throw invalidInput(`${label} must be a non-negative safe integer`)
-  }
-  return value
-}
-
-export const finiteNumber = (value: unknown, label: string): number => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw invalidInput(`${label} must be finite`)
   }
   return value
 }
@@ -672,14 +651,29 @@ const normalizeAxis = (
   })
 }
 
+const normalizeConversion = (value: unknown, label: string): ScientificConversion => {
+  const input = recordValue(value, label)
+  onlyKeys(input, ['scale', 'offset', 'unit'], label)
+  const unit = optionalString(input.unit, `${label}.unit`)
+  return Object.freeze({
+    scale: finiteNumber(input.scale, `${label}.scale`),
+    offset: finiteNumber(input.offset, `${label}.offset`),
+    ...(unit === undefined ? {} : { unit }),
+  })
+}
+
 const normalizeComponent = (value: unknown, index: number): ScientificComponentDescriptor => {
   const label = `Scientific dataset component ${index}`
   const input = recordValue(value, label)
-  onlyKeys(input, ['id', 'name', 'kind', 'unit', 'color'], label)
+  onlyKeys(input, ['id', 'name', 'kind', 'unit', 'conversion', 'color'], label)
   const id = requiredString(input.id, `${label}.id`)
   const name = optionalString(input.name, `${label}.name`)
   const kind = enumValue(input.kind, componentKinds, `${label}.kind`)
   const unit = optionalString(input.unit, `${label}.unit`)
+  const conversion =
+    input.conversion === undefined
+      ? undefined
+      : normalizeConversion(input.conversion, `${label}.conversion`)
   const color =
     input.color === undefined ? undefined : nonNegativeInteger(input.color, `${label}.color`)
   if (color !== undefined && color > 0xffffff) {
@@ -690,6 +684,7 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
     kind,
     ...(name === undefined ? {} : { name }),
     ...(unit === undefined ? {} : { unit }),
+    ...(conversion === undefined ? {} : { conversion }),
     ...(color === undefined ? {} : { color }),
   })
 }

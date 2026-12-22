@@ -54,7 +54,16 @@ NaN fill values are represented as the JSON-safe string `"NaN"` in the Geo descr
 
 Returned tiles contain the native stored sample values and sample type. Scale and offset remain on
 the band descriptor so an application can choose when to apply packed-value conversion. The reader
-does not silently convert or copy a complete source variable during dataset creation.
+does not silently convert or copy a complete source variable during dataset creation. Packed
+coordinate vectors are converted, so the grid uses their units.
+
+A signed integer variable with `_Unsigned = "true"` holds unsigned samples. The reader returns the
+unsigned type, for example uint8 for `byte`, and gives `_FillValue`, `missing_value` and the valid
+range as numbers of that type. The stored bytes are the same.
+
+A variable without `_FillValue` and `missing_value` uses the netCDF default fill value as its
+no-data value, for example -32767 for int16 and 9.969209968386869e36 for floats. Eight-bit
+variables have no default. GDAL 3.12.2 reports the same values.
 
 Time coordinates preserve their units, including bounded `unit since timestamp` strings. The
 recognized calendar names are `standard`, `gregorian`, `proleptic_gregorian`, `julian`, `noleap`,
@@ -109,22 +118,30 @@ each plane. The reader does not interpolate coordinates or invert this grid.
 
 ## Grid mappings
 
-The public `cfGridMappings` registry recognizes these metadata names:
-
-- `latitude_longitude`;
-- `transverse_mercator`;
-- `lambert_conformal_conic`;
-- `polar_stereographic`;
-- `mercator`;
-- `albers_conical_equal_area`;
-- `rotated_latitude_longitude`.
+The public `cfGridMappings` registry recognizes the metadata names of
+[CF appendix F](https://cfconventions.org/cf-conventions/cf-conventions.html#appendix-grid-mappings),
+for example `latitude_longitude`, `transverse_mercator`, `lambert_conformal_conic` and
+`geostationary`. `rotated_latitude_longitude` and `latitude_longitude` are geographic.
+The others are projected.
 
 All bounded grid-mapping attributes remain in format evidence. WKT in `crs_wkt` or `spatial_ref` is
-preserved, and a directly stated authority can be identified from that WKT. An unknown mapping
+preserved. The authority and code come from the last entry of the outer WKT node. The codes of a
+datum or unit do not count. An unknown mapping
 produces `netcdf-unsupported-grid-mapping` rather than an invented CRS.
 
 This registry interprets metadata only. It does not execute a coordinate transformation. Cross-CRS
 work still uses the caller-supplied `GeoCoordinateTransformer` contract from `purejsimage/geo`.
+
+### Geostationary satellites
+
+The fixed grid of a satellite such as GOES-16 stores scan angles in radians. The affine and the
+axes use the same unit. To get metres in the projection plane, multiply an angle by
+`perspective_point_height`. GDAL reports those metres. The projection needs the longitude of the
+satellite and `sweep_angle_axis` to reach latitude and longitude. The readers do not do that
+conversion. `inspect` lists the numbers under `spatialReference.projection.parameters`.
+
+For `OR_ABI-L2-CMIPC-M6C13_G16_s20241771801172`, the step is 0.000056 radians. Times the
+height of 35,786,023 m this is 2,004 m.
 
 ## Dataset and read behavior
 
@@ -194,10 +211,12 @@ The band scale is 0.25 and the offset is 240 K. The valid temperatures are
 241 K, 241.25 K and 242 K. The latitude step is negative. The other grid in
 this file, `height`, has a positive Y step.
 
-Both grid profiles require `_NCProperties`. Root grids can use explicit
-`_Netcdf4Coordinates` links to root scales with `_Netcdf4Dimid`. The reader
+Root grids can use explicit `_Netcdf4Coordinates` links to root scales with
+`_Netcdf4Dimid`, or the HDF5 references in `DIMENSION_LIST`. Files from netCDF libraries
+older than 4.4.1 have no `_NCProperties` and use references. The reader
 selects X and Y by their names, or longitude and latitude by their names and
-angular units. Both scales must be exactly regular. It preserves file order
+angular units. Both scales must be exactly regular. For packed scales the stored
+integers must be regular. It preserves file order
 and point registration. A WKT authority, when available, is evidence for
 the CRS. The reader leaves the CRS incomplete and does not infer a datum.
 
@@ -226,7 +245,7 @@ the mapping used.
 
 The first and last centers define the signed step. Each center must reproduce
 the stored float32 value after rounding. Missing or duplicate links, irregular
-spacing, auxiliary `coordinates`, unsigned reinterpretation and multiple missing
+spacing, auxiliary `coordinates` and multiple missing
 markers are outside this profile. Use the scientific NetCDF-4 reader for raw
 arrays by HDF5 path.
 

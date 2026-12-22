@@ -1,5 +1,5 @@
 import { invalidInput } from '../../errors.ts'
-import { normalizeScientificRelativeName } from '../../scientific/reader.ts'
+import { normalizeScientificRelativeName } from '../../scientific/input-values.ts'
 
 export const leafParts = (name: string): { readonly stem: string; readonly extension: string } => {
   const normalized = normalizeScientificRelativeName(name)

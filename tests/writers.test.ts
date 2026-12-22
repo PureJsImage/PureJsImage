@@ -324,6 +324,9 @@ describe('writers that keep values', () => {
     const seconds = { ...image, pixelSize: { x: 1, y: 2, unit: 's' } }
     expect(await codes('tiff', seconds)).toEqual(['UNITS_DROPPED'])
     expect(await codes('npy', image)).toEqual([])
+    const third = { ...image, pixelSize: { x: 1 / 3, y: 1 / 3, unit: 'nm' } }
+    const { changes } = await createSampleWriter('npy', new Uint8ArraySink(), third, settings)
+    expect(changes[0]?.message).toContain('pixel size of 0.333333 x 0.333333 nm')
   })
 
   it('writes two markers of missing samples as one', async () => {

@@ -10,11 +10,12 @@ All notable changes to PureJsImage are documented in this file.
   In code, `inspect` comes from `purejsimage` or `purejsimage/inspect`. It takes browser
   files or bytes, and also local paths in Node.js. Explicit measurement commands keep
   their existing JSON.
-- Convert a photo with one flat recipe: `convert(file, { format: 'webp', width: 1024 })` from
-  `purejsimage`, or `purejsimage convert INPUT OUTPUT`. `accept` picks the format from the
-  pixels, `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no
-  longer holds. `convertMany` makes several files from one decode. Files with measured values are
-  not converted yet. See the [convert guide](docs/convert.md).
+- Convert any image with one flat recipe: `convert(file, { format: 'webp', width: 1024 })` from
+  `purejsimage`, or `purejsimage convert INPUT OUTPUT`. It takes photos and every file that
+  `inspect` opens. Measured values become a picture with a `range` and a `palette`, or keep their
+  numbers and their place on a map in TIFF, COG and NPY. `accept` picks the format from the pixels,
+  `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no longer
+  holds. `convertMany` makes several files from one read. See the [convert guide](docs/convert.md).
 - Compare two images with `purejsimage compare before.png after.png`. It prints the share of pixels
   that differ, the mean and largest difference, the similarity and the largest changed rectangles.
   `--output NEW.png` writes a picture of both images and the difference.
@@ -46,6 +47,10 @@ All notable changes to PureJsImage are documented in this file.
 - Datasets of Aperio, NDPI, SCN, Ventana, Philips, DM3 and DM4 files have a `role`: `main`,
   `label`, `overview` or `thumbnail`. When a file has one main picture, `inspect`, `preview`,
   `extract` and `purejsimage/blocks` use it without a `dataset`.
+- `inspect`, `preview`, `readPoint` and `extract` give the rule for stored counts as
+  `conversion: { scale, offset, unit }`, now for NetCDF files. The value is
+  `sample * scale + offset`. `inspect` also names the CF projection of a NetCDF map with its
+  numbers, such as the satellite height and longitude of GOES.
 - A companion resolver can report with `storeContent()` whether a Zarr, N5 or Neuroglancer
   store was supplied with its chunks.
 
@@ -76,6 +81,7 @@ All notable changes to PureJsImage are documented in this file.
 - `inspect` and its command follow symbolic links in the path that you name, for input files,
   output folders and scans. On macOS, `/tmp` is a link. Companion files that are links are still
   refused, and the message says so. A path that does not exist gives "There is no file at ...".
+- Opening an existing `FileSource` no longer copies each block that it reads.
 - Draw DM3 and DM4 color pictures of data type 23. They came out fully transparent, because
   an unused byte was read as alpha. They now have three components.
 - Draw NetCDF and GRIB maps north up in `preview`, `purejsimage/blocks` and the website viewers
@@ -90,6 +96,19 @@ All notable changes to PureJsImage are documented in this file.
   result was an image of zeros. An unwritten chunk of a Zarr store keeps its fill value.
 - Open BSB, HFA, NetCDF, NITF and RMF files without a map grid by pixel index. `inspect` said
   that they had no numeric datasets.
+- Open NetCDF-4 files from libraries older than 4.4.1, such as GOES-16 ABI and Sentinel-3
+  land surface temperature products. They were refused, because they lack `_NCProperties`.
+- Read NetCDF integers with `_Unsigned = "true"` as unsigned samples, with the no-data value
+  of the same type. The classic reader returned them as signed numbers, and the NetCDF-4 reader
+  lost their scale and marker.
+- Apply `scale_factor` and `add_offset` to the coordinate vectors of classic NetCDF files. A
+  packed grid had the wrong position, and its rows could be upside down.
+- Report the netCDF default fill value as no-data when a NetCDF variable names no marker, as
+  GDAL does.
+- Report the unit of packed classic NetCDF samples with their scale and offset. It was given as
+  the unit of the stored counts.
+- Take the EPSG code of an ENVI, NetCDF or world-file map from the outer node of the WKT only.
+  A system without its own code could get the code of its unit or datum.
 - Open FITS files that repeat a header keyword, such as Hubble mosaics with several `D2IM1`
   cards. `metadata` names their numbers as Astropy does, for example `D2IM1.EXTVER`. For other
   repeats it has the first value, now also for `ORIGIN`. Two different values for the size,
@@ -104,9 +123,10 @@ All notable changes to PureJsImage are documented in this file.
   column order could only be read as its transposed view.
 - Preview MATLAB level 5 arrays of more than 8 MiB with `axes: ['column', 'row']`. They failed
   with `Tiles exceed maxTileBandBytes`.
+- Open Velox EMD files with many frames faster. A file with 77 frames took 12 seconds and now takes
+  one.
 - Say that a file is cut off when it ends before the data that it declares. Many readers now
   throw `TRUNCATED_INPUT` in this case. Most of them threw `INVALID_INPUT` before.
-- Opening an existing `FileSource` no longer copies each block that it reads.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.

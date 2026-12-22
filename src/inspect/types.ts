@@ -1,10 +1,12 @@
 import type { AbortOptions } from '../abort.ts'
 import type { MeasurementLimits, MeasurementReads } from '../analysis/measurements/source.ts'
+import type { CfProjection } from '../netcdf/cf.ts'
 import type { RasterSampleType } from '../raster.ts'
 import type {
   ScientificAxisKind,
   ScientificCalibrationEvidenceKind,
   ScientificComponentKind,
+  ScientificConversion,
 } from '../scientific/dataset.ts'
 import type {
   ScientificCompanionResolver,
@@ -94,6 +96,8 @@ export interface InspectedDataset {
   readonly components?: readonly {
     readonly kind: ScientificComponentKind
     readonly unit?: string
+    /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
+    readonly conversion?: ScientificConversion
   }[]
   readonly frames?: number
   readonly channels?: number
@@ -106,7 +110,10 @@ export interface InspectedDataset {
     readonly authority?: string
     readonly code?: number | string
     readonly pixelRegistration: string
+    /** Position of a pixel in the units of the axes: x = a*column + b*row + c, y = d*column + e*row + f. */
     readonly pixelToWorld?: readonly number[]
+    /** CF grid mapping, with the names and numbers of the file. */
+    readonly projection?: CfProjection
   }
   readonly levels?: readonly { readonly level: number; readonly lengths: readonly number[] }[]
   readonly omitted?: { readonly axes: number; readonly components: number; readonly levels: number }
