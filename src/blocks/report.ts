@@ -40,6 +40,8 @@ export function settingsOf(
     .flatMap(([key, value]) => {
       const field = definition.parameters[key]
       if (field && 'default' in field && field.default === value) return []
+      if (field?.type === 'array' && field.items === 'image' && Array.isArray(value))
+        return value.map(imageText)
       if (field?.type === 'image') return [`${key} ${imageText(value)}`]
       if (field?.type === 'images' && isObject(value))
         return Object.entries(value).map(([id, image]) => `${id} = ${imageText(image)}`)

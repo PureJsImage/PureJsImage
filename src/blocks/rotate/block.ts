@@ -17,6 +17,6 @@ export const rotate = {
 
 export const text = {
   purpose:
-    'Turn an image clockwise. Multiples of 90 change no sample, and positions still refer to the source. Any other angle mixes four pixels into one, enlarges the image and leaves its corners empty: transparent in colors, missing in values, 0 in masks and numbered objects. Positions count pixels of the new image then. A map is turned north up before.',
+    'Turn clockwise. Quarter turns preserve samples and source positions. Other turns blend four pixels (nearest for masks and labels), leave empty corners and start new coordinates. Maps start north up.',
   parameters: { degrees: 'Clockwise. A negative angle turns the other way.' },
 } as const satisfies BlockText<typeof rotate>
