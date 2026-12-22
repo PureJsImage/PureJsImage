@@ -1,0 +1,33 @@
+browser-tests/view.pw.ts
+  s_2e5ebeda0985de::t_141f36244401bc 9-10,29,31-34,36-39,103-114,120,159,163,187,195-197,253
+examples/deep-zoom/canvas.ts
+  s_2e5ebeda0985de::t_8afe04439dc041 2-3
+examples/deep-zoom/client.ts
+  s_2e5ebeda0985de::t_2164b42779e622 2,25,33,35-36,41-42,45-49
+examples/deep-zoom/deck.ts
+  s_2e5ebeda0985de::t_0dddc7725571bb 1-2
+examples/deep-zoom/worker.ts
+  s_2e5ebeda0985de::t_2fda3f8f8d4de1 17-31,35,42-43,47-48,51,61
+src/view/halve.ts
+  s_2e5ebeda0985de::t_e3e05a0f170766 3
+src/view/opened.ts
+  s_2e5ebeda0985de::t_982d59988da6e1 5,52-56
+src/view/view.ts
+  s_2e5ebeda0985de::t_34cae5a7eb612d 23-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "906846b64b6d58db2acf92f5bcd8b9cc6fe9a5fc",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
