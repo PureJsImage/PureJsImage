@@ -8,7 +8,7 @@ import { createOpening, defined, isChain, type Opening } from './chain.ts'
 import { type Block, checkKeys } from './definitions.ts'
 import type { Host } from './host.ts'
 import type { OpenSelection } from './options.ts'
-import { checkOpen } from './other.ts'
+import { checkOpen, selection } from './other.ts'
 import type { FileInput, Input } from './sources.ts'
 
 /** What stays open between the results of one opening. */
@@ -35,18 +35,6 @@ export interface RunOptions<Source> extends Omit<InspectionOptions, 'dataset'>, 
   readonly blocks?: readonly Block[]
 }
 
-const selection = [
-  'reader',
-  'dataset',
-  'axes',
-  'at',
-  'channel',
-  'frame',
-  'level',
-  'region',
-  'kind',
-  'stored',
-] as const
 const limitNames = [
   'maxWorkingBytes',
   'maxInputBytes',

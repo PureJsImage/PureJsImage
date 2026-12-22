@@ -670,7 +670,9 @@ export class Image<Input, Output extends Uint8Array> {
   ): Promise<RawOutput> {
     throwIfAborted(options.signal)
     if (options.format !== undefined && options.format !== 'rgba8')
-      throw invalidInput('Use convertPixelFormat for other raw formats')
+      throw invalidInput(
+        "toRaw accepts 'rgba8' or no format. For RGB use convertPixelFormat({ format: 'rgb8', alphaRemoval: { mode: 'discard' } }).toRaw()",
+      )
     if (
       this.#context.outputMode !== 'pixels' ||
       this.#operations.some((op) => op.type === 'encode' || isMetadataOperation(op.type))

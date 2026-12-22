@@ -8,7 +8,7 @@ import {
   findQuality,
   TrialSink,
 } from './encode-trials.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import { invalidInput, limitExceeded, missingEncoder, unsupportedOperation } from './errors.ts'
 import { imageExecutionPlanInput } from './execution-plan-contract.ts'
 import { abortableSink, executePipeline } from './executor.ts'
 import type { Image } from './image-core.ts'
@@ -98,8 +98,7 @@ export async function encodeToSize<Input, Output extends Uint8Array>(
   const ceiling = output.options.quality ?? 100
   positiveInteger(minQuality, 'minQuality', ceiling)
   const binding = context.registry.getPixelOutput(format)
-  if (!binding?.codec.createEncoder)
-    throw unsupportedOperation(`${format} encoding is not implemented`)
+  if (!binding?.codec.createEncoder) throw missingEncoder(format, binding)
   const create = binding.encoder(binding.codec.createEncoder).bind(binding.codec)
   const source = bindImageSourceSignal(context.source, signal)
   const stages: PipelineOperation[] = operations.filter((op) => op.type !== 'encode')
