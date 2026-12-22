@@ -8,9 +8,11 @@ import {
 import { browserPlatform } from '../../../src/browser-platform.ts'
 import { localInput } from '../../../src/inspect/node-input.ts'
 import { inspectionInput } from '../../../src/inspect/source.ts'
+import type { InspectionOptions } from '../../../src/inspect/types.ts'
 import { nodePlatform } from '../../../src/node-platform.ts'
+import type { ImageInput as NodeInput } from '../../../src/node-source.ts'
 import type { OperationJsonObject } from '../../../src/operations/descriptor.ts'
-import type { ImageSource } from '../../../src/source.ts'
+import type { ImageInput, ImageSource } from '../../../src/source.ts'
 
 export type Json = OperationJsonObject
 
@@ -19,6 +21,7 @@ export interface TestInput {
   readonly name: string
   /** Bytes, a counted source, or a local path for files that need their neighbours. */
   readonly data: Uint8Array | ImageSource | string
+  readonly companions?: NonNullable<InspectionOptions['companions']>
 }
 
 /** One result of one program. */
@@ -109,7 +112,7 @@ function objectRows(rows: readonly Readonly<Record<string, number>>[]) {
 export function blocksEngine(custom: readonly Block[] = []): Engine {
   const blocks = new Map(custom.map((block) => [block.name, block]))
   async function chainOf(input: TestInput, { open, steps }: Request, options: EngineOptions) {
-    const { data, name } = input
+    const { data, name, companions } = input
     const settings = {
       blocks: custom,
       ...(options.maxWorkingBytes === undefined
@@ -119,15 +122,15 @@ export function blocksEngine(custom: readonly Block[] = []): Engine {
     const program: Json = { version: 1, open, steps }
     assertProgram(program, steps, blocks)
     if (typeof data === 'string')
-      return createEntry(localInput, async () => nodePlatform, options.tile).run(
+      return createEntry<NodeInput>(localInput, async () => nodePlatform, options.tile).run(
         data,
         program,
         settings,
       )
-    return createEntry(inspectionInput, async () => browserPlatform, options.tile).run(
+    return createEntry<ImageInput>(inspectionInput, async () => browserPlatform, options.tile).run(
       data,
       program,
-      { ...settings, name },
+      { ...settings, name, ...(companions ? { companions } : {}) },
     )
   }
   async function answer(chain: Chain, { want }: Request): Promise<Answer> {
