@@ -399,6 +399,7 @@ const special: Readonly<
         ? values.above + Math.abs(await quantile(draft, values)) + 1
         : Number.MAX_VALUE,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
+  color: async ({ random }) => pick(random, ['#00ff00', '#FF8000', '#102030']),
   area: async ({ random }) => ({
     min: whole(random, 0, 60),
     ...(random() < 0.3 ? { max: 900 } : {}),

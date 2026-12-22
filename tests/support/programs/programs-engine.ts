@@ -20,6 +20,8 @@ import type { Answer, Engine, Pixels, TestInput } from './engine.ts'
 function plain(field: Parameter): BlockParameter {
   const text = { description: field.description ?? '' }
   if ('anyOf' in field || field.type === 'object') return { type: 'number', ...text }
+  if (field.type === 'color')
+    return { type: 'string', ...text, ...(field.default ? { default: field.default } : {}) }
   if (field.type === 'image' || field.type === 'images' || field.type === 'span')
     return { type: 'string', ...text }
   return field

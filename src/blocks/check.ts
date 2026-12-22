@@ -87,6 +87,10 @@ type PlainParameter = Exclude<Parameter, ImageParameter | ImagesParameter>
 function problem(field: PlainParameter, value: OperationJsonValue | undefined): string | undefined {
   if (field.type === 'span')
     return isSpan(value) ? undefined : 'Set it to { "min": 40, "max": 80 } or to one of the two.'
+  if (field.type === 'color')
+    return typeof value === 'string' && /^#[\da-f]{6}$/iu.test(value)
+      ? undefined
+      : 'Set it to a color such as "#ff8800", with two digits each for red, green and blue.'
   if ('anyOf' in field) {
     const [number, { enum: words }, rule] = field.anyOf
     if (typeof value === 'string' && words.includes(value)) return

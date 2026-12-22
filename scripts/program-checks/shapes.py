@@ -17,7 +17,7 @@ warnings.filterwarnings('ignore', 'All-NaN')
 from scipy import ndimage, stats
 from skimage import filters, measure, morphology as shapes, segmentation
 
-from make import OUT, ROOT, Plane, blur, crop, fits_image, gsf, pixels, raster, table
+from make import OUT, ROOT, Plane, blur, crop, fits_image, gray, gsf, pillow, pixels, raster, table
 
 
 def level(a, integers, rule, below):
@@ -98,9 +98,19 @@ def keep(labels, scale, **limits):
         else: fits &= (columns[name] >= limit.get('min', -np.inf)) & (columns[name] <= limit.get('max', np.inf))
     return np.where(np.isin(labels, t['label'][fits]), labels, 0)
 
+def outline(marks, picture, width=1, color='#00ff00', fill=0):
+    """An edge pixel has another object or the background within `width` pixels, corners included."""
+    size = 2 * width + 1; near = dict(size=size, mode='constant', cval=0)
+    edge = (marks > 0) & (ndimage.minimum_filter(marks, **near) != ndimage.maximum_filter(marks, **near))
+    share = np.where(edge, 1.0, np.where(marks > 0, fill, 0.0))[..., None]
+    rgb = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)])
+    return np.floor(picture * (1 - share) + rgb * share + 0.5)
+
 def run(p, steps, integers):
+    source = p
     for step in steps:
         (name, v), = step.items()
+        if p.a.ndim == 3: p = gray(p, True)
         if name == 'region': p = crop(p, **v)
         elif name == 'blur': p, integers = p.like(blur(p.a, v['sigma'] / p.scale).astype('f4').astype('f8')), False
         elif name == 'median': p, integers = p.like(median(p.a, v['radius'], p.scale)), False
@@ -115,6 +125,7 @@ def run(p, steps, integers):
             # The next step works on the numbers of the objects. Otherwise the table is the result.
             if step is steps[-1]: return table(p, 2)
             p = p.like(measure.label(p.a, connectivity=2))
+        elif name == 'outline': p = source.like(outline(p.a, source.a, **v))
         elif name == 'keep':
             p = p.like(keep(p.a, p.scale, **v))
             if step is steps[-1]: return table(p, 2)
@@ -127,7 +138,8 @@ SPOTS = 'tests/fixtures/program-checks/levels.tif'
 HOLES = 'tests/fixtures/program-checks/holes.tif'
 HEIGHTS = SITE + 'demo-data/scientific/hela/hela-z.gsf'
 GALAXY = SITE + 'fixtures/astronomy/m51-f814w.fits'
-READERS = {SPOTS: raster, HOLES: raster, HEIGHTS: gsf, GALAXY: fits_image}
+SCREEN = SITE + 'assets/4d-stem-explorer.png'
+READERS = {SCREEN: pillow, SPOTS: raster, HOLES: raster, HEIGHTS: gsf, GALAXY: fits_image}
 
 # One file for each block: its programs, how far one number may be off, and the image.
 CHECKS = {
@@ -191,6 +203,11 @@ CHECKS['keep'] = [
     ('spots-numbers', SPOTS, {}, [MARK, {'objects': {}}, {'keep': {'area': {'min': 200}}}, {'threshold': {'above': 40}}], 0),
 ]
 
+CHECKS['outline'] = [
+    ('screen-fill', SCREEN, {}, [{'threshold': {'above': 130}}, {'outline': {'color': '#ff8000', 'fill': 0.3}}], 0),
+    ('screen-wide', SCREEN, {}, [{'threshold': {'below': 90}}, {'objects': {}}, {'outline': {'color': '#1020f0', 'width': 2}}], 0),
+]
+
 def main():
     total = 0
     for block, checks in CHECKS.items():
@@ -199,7 +216,7 @@ def main():
         for title, path, open_, steps, near in checks: files.setdefault(path, []).append((title, open_, steps, near))
         for path, programs in files.items():
             data = (ROOT / path).read_bytes()
-            integers = path == SPOTS
+            integers = path in (SPOTS, SCREEN)
             full, reader = READERS[path](ROOT / path, {})
             out = []
             for title, open_, steps, near in programs:

@@ -76,14 +76,20 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   if (!picture)
     throw invalidInput('Draw on an image that covers every object and has pixels of the same size.')
   const { width, height, place } = image
+  const { width: wanted = 1, color = '#00ff00', fill = 0 } = values
+  const packed = Number.parseInt(String(color).slice(1), 16)
+  const redPart = packed >> 16
+  const greenPart = (packed >> 8) & 255
+  const bluePart = packed & 255
+  const inside = Number(fill)
   // The width counts full-resolution pixels. A line is at least one sample wide.
   const factor = Math.sqrt(layout.factorX * layout.factorY)
-  const line = Math.max(1, Math.round(Number(values.width) / factor))
+  const line = Math.max(1, Math.round(Number(wanted) / factor))
   const channels = shownChannels(picture.image)
   const paint = painter(picture)
   const [green, blue] = channels === 1 ? [0, 0] : [1, 2]
   const drawn = ownImage(context, {
-    key: `${stepKey(input, context, { width: values.width ?? 1 })} on ${picture.image.key}`,
+    key: `${stepKey(input, context, { width: wanted, color, fill })} on ${picture.image.key}`,
     width,
     height,
     place,
@@ -100,11 +106,16 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       const shown = paint(below, given(range, Float64Array))
       const edges = findEdges(marked, area, line)
       const data = new arrays.uint8(area.width * area.height * 3)
-      for (let i = 0, from = 0, to = 0; i < edges.length; i++, from += channels, to += 3) {
-        const edge = edges[i] === 1
-        data[to] = edge ? 0 : (shown[from] ?? 0)
-        data[to + 1] = edge ? 255 : (shown[from + green] ?? 0)
-        data[to + 2] = edge ? 0 : (shown[from + blue] ?? 0)
+      for (let row = 0, i = 0, from = 0, to = 0; row < area.height; row++) {
+        let at = (area.y - marked.y + row) * marked.stride + area.x - marked.x
+        for (let x = 0; x < area.width; x++, at++, i++, from += channels, to += 3) {
+          // The share of the color: all of it on an edge, and `fill` inside.
+          const share = edges[i] ? 1 : marked.data[at] ? inside : 0
+          const rest = 1 - share
+          data[to] = Math.round((shown[from] ?? 0) * rest + redPart * share)
+          data[to + 1] = Math.round((shown[from + green] ?? 0) * rest + greenPart * share)
+          data[to + 2] = Math.round((shown[from + blue] ?? 0) * rest + bluePart * share)
+        }
       }
       return { ...area, channels: 3, stride: area.width * 3, data }
     },

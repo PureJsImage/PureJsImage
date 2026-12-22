@@ -384,3 +384,19 @@ describe('keep', () => {
     await expect(table(file, early, { select })).rejects.toThrow(/Use objects first/u)
   })
 })
+
+describe('outline', () => {
+  it('draws in any color and covers the inside with some of it', async () => {
+    const object = drawing('...... .####. .####. .####. ...... ......').file
+    const { data } = await pixels(object, [...marks, { outline: { color: '#FF8000', fill: 0.5 } }])
+    const at = (x: number, y: number) =>
+      [0, 1, 2].map((channel) => Number(data[3 * (6 * y + x) + channel]))
+    expect(at(0, 0)).toEqual([0, 0, 0])
+    expect(at(1, 1)).toEqual([255, 128, 0])
+    // The picture is white here, because it is shown from 0 to 1.
+    expect(at(2, 2)).toEqual([255, 192, 128])
+    const plain = await pixels(object, [...marks, { outline: {} }])
+    expect(Array.from(plain.data.subarray(3 * 14, 3 * 14 + 3))).toEqual([255, 255, 255])
+    expect(problem(...marks, { outline: { color: 'red' } })).toContain('a color such as "#ff8800"')
+  })
+})
