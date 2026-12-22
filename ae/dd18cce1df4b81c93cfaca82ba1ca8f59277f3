@@ -1,0 +1,23 @@
+src/scientific/formats/fits.ts
+  s_2e5ebeda0985de::t_98a84494e58a40 35,256-264,267-276
+src/scientific/readers/fits.ts
+  s_2e5ebeda0985de::t_7f83e8dfd02fde 118-120
+tests/fits.test.ts
+  s_2e5ebeda0985de::t_6e2de096abc7f3 170-193,207,211,221,227,229-233,247-278
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aedd18cce1df4b81c93cfaca82ba1ca8f59277f3",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
