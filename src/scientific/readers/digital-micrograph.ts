@@ -41,7 +41,7 @@ import { resourceHasHint } from './shared.ts'
 
 export const digitalMicrographReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/digital-micrograph',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'Gatan DigitalMicrograph',
   extensions: Object.freeze(['dm3', 'dm4']),
   mediaTypes: Object.freeze([

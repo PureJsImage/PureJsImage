@@ -57,7 +57,7 @@ async function answer({ data, open = {}, inputs, steps, options = {} }: Job, wan
 
 export async function pixels(job: Job) {
   const { value, ...rest } = await answer(job, { kind: 'pixels' })
-  if (!('data' in value) || !('components' in value)) throw Error('There are no pixels')
+  if (!('sampleType' in value)) throw Error('There are no pixels')
   return { ...value, ...rest }
 }
 export async function table(job: Job) {

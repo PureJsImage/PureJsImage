@@ -120,6 +120,11 @@ export interface ScientificOpenContext extends AbortOptions {
 
 export interface ScientificReaderDescriptor {
   readonly id: string
+  /**
+   * Part of the identity of a dataset in evidence, caches and saved measurements. Raise it when a
+   * file that the last release opened now gives other samples, components, coordinates, no-data
+   * values or another place under the same dataset ID.
+   */
   readonly version: string
   readonly format: string
   /** Lowercase extensions without a leading dot. Hints never override bytes. */
@@ -550,9 +555,10 @@ const boundCompanions = (
         ...(combinedSignal === undefined ? {} : { signal: combinedSignal }),
       })
       throwIfAborted(combinedSignal)
+      // A reader keeps the resource, so the signal of this one request must not end later reads.
       return resource === undefined
         ? undefined
-        : boundResource(resource, combinedSignal, budget, 'Scientific companion resource')
+        : boundResource(resource, signal, budget, 'Scientific companion resource')
     },
   })
 }

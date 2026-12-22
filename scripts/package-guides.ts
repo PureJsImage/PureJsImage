@@ -3,7 +3,7 @@ export interface GuideProgram {
   readonly name: string
   readonly language: 'js' | 'ts'
   readonly code: string
-  /** Lines that the comments after `console.log(...)` promise. */
+  /** Lines that `// comments` after `console.log(...)` and `text printed` blocks promise. */
   readonly output: readonly string[]
 }
 
@@ -13,22 +13,24 @@ const fences = (markdown: string) =>
     code,
   }))
 
-/** Join each `js continued` example to the program before it. */
+/** Join each `js continued` example and each `text printed` block to the program before it. */
 export function guidePrograms(name: string, markdown: string): GuideProgram[] {
-  const programs: { language: 'js' | 'ts'; code: string }[] = []
+  const programs: { language: 'js' | 'ts'; code: string; printed: string[] }[] = []
   for (const { info, code } of fences(markdown)) {
     const [language, mode] = info.split(' ')
-    if (language !== 'js' && language !== 'ts') continue
     const previous = programs.at(-1)
+    if (info === 'text printed') previous?.printed.push(...code.trimEnd().split('\n'))
+    if (language !== 'js' && language !== 'ts') continue
     if (mode === 'continued' && previous) previous.code += code
-    else programs.push({ language, code })
+    else programs.push({ language, code, printed: [] })
   }
-  return programs.map((program, index) => ({
-    ...program,
+  return programs.map(({ language, code, printed }, index) => ({
     name: `${name} example ${index + 1}`,
-    output: [...program.code.matchAll(/console\.log\(.*\) \/\/ (.+)$/gmu)].flatMap(([, line]) =>
-      line && !line.includes('...') ? [line] : [],
-    ),
+    language,
+    code,
+    output: [...code.matchAll(/console\.log\(.*\) \/\/ (.+)$/gmu)]
+      .flatMap(([, line]) => (line && !line.includes('...') ? [line] : []))
+      .concat(printed),
   }))
 }
 

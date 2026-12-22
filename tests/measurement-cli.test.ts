@@ -41,12 +41,14 @@ describe('measurement command line', () => {
     const usage = success('--help')
     expect(usage).toMatchObject({
       schemaVersion: 1,
-      defaults: { maxIdentityBytes: 512 * 1024 * 1024 },
       exitCodes: { success: 0, errorOrMismatch: 1, cancelled: 130 },
     })
     for (const action of ['inspect', 'plan', 'run', 'verify']) {
       const page = success(action, '--help')
-      expect(page.schemaVersion).toBe(1)
+      expect(page).toMatchObject({
+        schemaVersion: 1,
+        defaults: { maxIdentityBytes: 512 * 1024 * 1024 },
+      })
       expect(page.commands).toContainEqual(expect.stringMatching(`^${action} `))
       expect(page.examples).toContainEqual(expect.stringMatching(`^purejsimage ${action} `))
       if (action === 'plan')

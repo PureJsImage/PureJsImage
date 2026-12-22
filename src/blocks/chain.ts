@@ -24,13 +24,22 @@ import type { BlockMethods } from './options.ts'
 import { checkFileOptions, checkOutputs, isTableOutput, stepsFor } from './outputs.ts'
 import type { ProgramPlan } from './plan.ts'
 import { checkLook, type LookOptions, type LookPanel, stepsUpTo } from './results/look-options.ts'
+import type { ModelNumbers } from './results/model.ts'
+import { type ModelOptions, modelKeys } from './results/model-options.ts'
 import type { PixelsResult as Pixels } from './results/pixels.ts'
 import type { Answer, Want } from './session.ts'
 import type { Request } from './sources.ts'
-import { Table } from './table.ts'
+import type { Table } from './table.ts'
 
 /** Exact samples, with the facts that give them a meaning. */
 export interface PixelsResult extends Pixels, ResultFacts {}
+/** The numbers that a model takes. `shape` has the length of each axis. */
+export interface ModelInput<Type extends ModelOptions['type'] = ModelOptions['type']>
+  extends ModelNumbers,
+    ResultFacts {
+  readonly type: Type
+  readonly data: { readonly float32: Float32Array; readonly uint8: Uint8Array }[Type]
+}
 
 export interface LookResult extends FileResult {
   readonly mimeType: 'image/png'
@@ -56,6 +65,10 @@ export interface Chain extends BlockMethods<Chain> {
   /** Encode the image of the last step. PNG unless `format` or `accept` says otherwise. */
   file(options?: OutputOptions & ResultOptions): Promise<FileResult>
   file(options: OutputOptions & SinkOptions): Promise<FileFacts>
+  /** With a `type`, the samples in the type, order and scale that a model takes. */
+  pixels<Type extends ModelOptions['type']>(
+    options: ModelOptions & ResultOptions & { readonly type: Type },
+  ): Promise<ModelInput<Type>>
   /** The exact samples of the last step in one typed array. */
   pixels(options?: ResultOptions): Promise<PixelsResult>
   /** One PNG with a small picture of every step, or one step at full size. */
@@ -88,7 +101,8 @@ export interface Opening extends Chain, Promise<Chain> {}
 
 /** Everything that a chain knows. */
 export interface ChainState extends ChainValue {
-  readonly host: Host
+  /** Runs the results. It loads with the first one. */
+  readonly host: () => Promise<Host>
   readonly blocks: ReadonlyMap<string, Block>
   readonly outputs?: Outputs
 }
@@ -185,14 +199,8 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
 
   async #ask({ steps, want }: Asked, signal: AbortSignal | undefined): Promise<Answer> {
     const { host, inputs } = this.#state
-    return this.#suggest(
-      host.ask({
-        steps,
-        want,
-        ...(inputs ? { inputs } : {}),
-        ...(signal ? { signal } : {}),
-      }),
-    )
+    const wanted = { steps, want, ...(inputs ? { inputs } : {}), ...(signal ? { signal } : {}) }
+    return this.#suggest(host().then((host) => host.ask(wanted)))
   }
 
   /** A choice that the file leaves open is suggested as this program with that choice. */
@@ -215,7 +223,8 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     checkKeys(options, ['signal'], 'option')
     const answer = await this.#ask(this.#table(this.#checked), options.signal)
     const { value } = answer
-    if (!(value instanceof Table)) throw invalidInput('This program gave no table')
+    if (!('rowCount' in value)) throw invalidInput('This program gave no table')
+    const { Table } = await import('./table.ts')
     return new Table(value.rowCount, value.columns, value.axes, this.#facts(answer))
   }
 
@@ -225,12 +234,25 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     return { steps, want: { kind: 'table' } }
   }
 
-  async pixels(options: ResultOptions = {}): Promise<PixelsResult> {
-    checkKeys(options, ['signal'], 'option')
-    const answer = await this.#ask(
-      { steps: this.#checked, want: { kind: 'pixels' } },
-      options.signal,
-    )
+  pixels<Type extends ModelOptions['type']>(
+    options: ModelOptions & ResultOptions & { readonly type: Type },
+  ): Promise<ModelInput<Type>>
+  pixels(options?: ResultOptions): Promise<PixelsResult>
+  async pixels(
+    options: Partial<ModelOptions> & ResultOptions = {},
+  ): Promise<PixelsResult | ModelInput> {
+    const { signal, type, ...rest } = options
+    checkKeys(options, ['signal', ...modelKeys], 'option')
+    if (type !== undefined) {
+      const want = { kind: 'model', ...rest, type } as const
+      const answer = await this.#ask({ steps: this.#checked, want }, signal)
+      const { value } = answer
+      if (!('shape' in value)) throw invalidInput('This program gave no pixels')
+      return { ...value, ...this.#facts(answer) }
+    }
+    const [first] = Object.keys(rest)
+    if (first) throw invalidInput(`"${first}" needs a type. Set "type" to float32 or uint8.`)
+    const answer = await this.#ask({ steps: this.#checked, want: { kind: 'pixels' } }, signal)
     const { value } = answer
     if (!('sampleType' in value)) throw invalidInput('This program gave no pixels')
     return { ...value, ...this.#facts(answer) }
@@ -295,7 +317,7 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
         const { format } = output
         const answer = await this.#ask(this.#table(steps), signal)
         const { value } = answer
-        if (!(value instanceof Table)) throw invalidInput('This program gave no table')
+        if (!('rowCount' in value)) throw invalidInput('This program gave no table')
         const { tableFile } = await import('./results/table-file.ts')
         return [
           name,
@@ -323,7 +345,7 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     })
     return planOf(
       wanted.map(([name]) => name),
-      await this.#suggest(host.plan(requests)),
+      await this.#suggest(host().then((host) => host.plan(requests))),
     )
   }
 
@@ -334,13 +356,15 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
 
   async view(options: ViewOptions = {}): Promise<ImageView> {
     checkKeys(options, ['tileSize', 'store', 'signal'], 'option')
-    return this.#suggest(this.#state.host.view(this.#request(), options))
+    const { host } = this.#state
+    return this.#suggest(host().then((host) => host.view(this.#request(), options)))
   }
 
   async *trace(options: TraceOptions = {}): AsyncGenerator<StepReport, void> {
     checkKeys(options, ['size', 'signal'], 'option')
     try {
-      yield* this.#state.host.trace(this.#request(), options)
+      const host = await this.#state.host()
+      yield* host.trace(this.#request(), options)
     } catch (error) {
       throw this.#suggested(error)
     }
@@ -352,12 +376,12 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
   }
 
   async close(): Promise<void> {
-    await this.#state.host.close()
+    await (await this.#state.host()).close()
   }
 
   /** Open the file, and return the chain without `then`, so that awaiting it ends here. */
   protected async ready(): Promise<Chain> {
-    await this.#suggest(this.#state.host.open())
+    await this.#suggest(this.#state.host().then((host) => host.open()))
     return createChain(this.#state)
   }
 }

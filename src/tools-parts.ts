@@ -1,5 +1,6 @@
 import * as blurBlock from './blocks/blur/kernel.ts'
 import * as calculateBlock from './blocks/calculate/kernel.ts'
+import * as colorPlanes from './blocks/color-planes.ts'
 import * as compareBlock from './blocks/compare/kernel.ts'
 import * as componentBlock from './blocks/component/kernel.ts'
 import * as customBlock from './blocks/custom/kernel.ts'
@@ -7,6 +8,7 @@ import * as expectBlock from './blocks/expect/kernel.ts'
 import * as fillHolesBlock from './blocks/fillHoles/kernel.ts'
 import * as flipBlock from './blocks/flip/kernel.ts'
 import * as grayBlock from './blocks/gray/kernel.ts'
+import * as host from './blocks/host.ts'
 import * as keepBlock from './blocks/keep/kernel.ts'
 import * as maskBlock from './blocks/mask/kernel.ts'
 import * as matchBlock from './blocks/match/kernel.ts'
@@ -24,6 +26,7 @@ import * as regionBlock from './blocks/region/kernel.ts'
 import * as resizeBlock from './blocks/resize/kernel.ts'
 import * as file from './blocks/results/file.ts'
 import * as look from './blocks/results/look.ts'
+import * as modelResult from './blocks/results/model.ts'
 import * as once from './blocks/results/once.ts'
 import * as picture from './blocks/results/picture.ts'
 import * as pixels from './blocks/results/pixels.ts'
@@ -48,7 +51,6 @@ import * as data from './convert/data.ts'
 import * as photo from './convert/photo.ts'
 import * as executor from './executor.ts'
 import * as explain from './explain.ts'
-import * as enviMap from './geo/envi-map.ts'
 import * as describeDataset from './inspect/describe-dataset.ts'
 import * as inspect from './inspect/inspect.ts'
 import * as jpegxlWorker from './jpegxl-worker.ts'
@@ -77,6 +79,7 @@ import * as tiff from './writers/tiff.ts'
 export const parts: readonly object[] = [
   blurBlock,
   calculateBlock,
+  colorPlanes,
   compareBlock,
   componentBlock,
   customBlock,
@@ -84,6 +87,7 @@ export const parts: readonly object[] = [
   fillHolesBlock,
   flipBlock,
   grayBlock,
+  host,
   keepBlock,
   maskBlock,
   matchBlock,
@@ -101,6 +105,7 @@ export const parts: readonly object[] = [
   resizeBlock,
   file,
   look,
+  modelResult,
   once,
   picture,
   pixels,
@@ -125,7 +130,6 @@ export const parts: readonly object[] = [
   photo,
   executor,
   explain,
-  enviMap,
   describeDataset,
   inspect,
   jpegxlWorker,

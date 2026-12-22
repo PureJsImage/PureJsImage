@@ -1,7 +1,7 @@
 import { ImageError } from '../errors.ts'
 import type { Discovery } from './discover.ts'
 
-// Reader messages can include filenames or arbitrary data. Report only known constraint names.
+// The message of a reader can include arbitrary data. A limit is reported by its known name only.
 function limitMessage(error: ImageError, state: Discovery) {
   const field = error.message.match(/\b(maxInputBytes|maxPixels|maxDecodedBytes) is \d+$/u)?.[1]
   if (field === 'maxInputBytes' || field === 'maxPixels' || field === 'maxDecodedBytes')
@@ -21,6 +21,24 @@ function limitMessage(error: ImageError, state: Discovery) {
     return `Reading the header exceeds ${key} (${state.limits[key]}). Specify a reader or raise ${key} in limits.`
   }
   return 'The reader reached its size or work limit. Try a smaller source or choose a reader explicitly.'
+}
+
+const longestReason = 240
+
+/**
+ * What the reader says about the file, as one short line. It can quote text of the file, so it holds
+ * no control characters and no marks that change the direction of the text around it.
+ */
+function reasonOf({ message }: ImageError) {
+  const line = message
+    .slice(0, 4 * longestReason)
+    .replace(/[\p{C}\p{Z}]+/gu, ' ')
+    .trim()
+    .replace(/\.$/u, '')
+  const letters = [...line]
+  const short =
+    letters.length > longestReason ? `${letters.slice(0, longestReason - 1).join('')}…` : line
+  return short && ` Reason: ${short}.`
 }
 
 export function failure(error: unknown, state: Discovery) {
@@ -93,7 +111,7 @@ export function failure(error: unknown, state: Discovery) {
       return {
         status: 'unsupported',
         code: 'UNSUPPORTED_PROFILE',
-        message: 'This reader cannot open the selected layout.',
+        message: `This reader cannot open the selected layout.${reasonOf(error)}`,
       } as const
     if (recognized && !recognized.malformedMessage)
       return {
@@ -118,6 +136,6 @@ export function failure(error: unknown, state: Discovery) {
   return {
     status: 'malformed',
     code: 'INVALID_INPUT',
-    message: 'The file is incomplete or inconsistent with the selected format.',
+    message: `The file is incomplete or inconsistent with the selected format.${reasonOf(error)}`,
   } as const
 }

@@ -22,6 +22,7 @@ import {
   readCapabilityManifest,
   type ScientificReaderCapability,
 } from './capability-manifest.ts'
+import { leaveOutLoadedOnUse } from './loads-on-use.ts'
 import {
   type PackageJsonSurface,
   parsePackageJsonSurface,
@@ -505,6 +506,7 @@ const measureBundle = async (
   repositoryDirectory: string,
 ): Promise<{ brotliBytes: number; gzipBytes: number; minifiedBytes: number }> => {
   const split = target.splitOutput !== undefined
+  const root = target.contents.includes("'./src/index.ts'")
   const result = await build({
     bundle: true,
     external:
@@ -512,10 +514,10 @@ const measureBundle = async (
         ? // Jimp's debug dependency optionally probes supports-color. Only the Node-RED
           // test host installs it, so measure the same Jimp graph with or without workspaces.
           ['supports-color']
-        : target.contents.includes("'./src/index.ts'")
-          ? // The root loads this code only when an app calls inspect() or convert(). An app
-            // that calls neither never loads it, but one output file would contain all of it.
-            ['./src/convert/node.ts', './src/inspect/node.ts']
+        : root && !target.id.startsWith('core')
+          ? // Bundlers drop openImage() and run() when an app does not call them. The two core
+            // entries count them, because Node.js loads them with the package.
+            ['./src/blocks/node.ts']
           : [],
     charset: 'utf8',
     format: 'esm',
@@ -531,6 +533,7 @@ const measureBundle = async (
         }
       : {}),
     platform: 'node',
+    plugins: root ? [leaveOutLoadedOnUse] : [],
     stdin: {
       contents: target.contents,
       loader: 'ts',

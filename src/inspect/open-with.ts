@@ -45,10 +45,7 @@ export async function image(
     const decodedBytes = (stride + filters) * metadata.height
     return { kind: 'image', source, codec, metadata: { ...metadata, decodedBytes } }
   }
-  // ICO entries are different icon sizes. Only the codec-selected entry is decodable.
-  const selected =
-    codec.selection?.frames || !metadata.frames ? metadata : { ...metadata, frames: 1 }
-  return { kind: 'image', source, codec, metadata: selected }
+  return { kind: 'image', source, codec, metadata }
 }
 
 /** Open a map with its reader. */

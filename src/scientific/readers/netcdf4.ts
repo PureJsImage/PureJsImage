@@ -10,6 +10,7 @@ export const netcdf4Reader: ScientificReader = Object.freeze({
     'NetCDF-4',
     ['nc', 'nc4', 'netcdf'],
     ['application/x-netcdf'],
+    '1.1.0',
   ),
   [imageReader]: () => createNetcdf4Reader({ coordinates: true }),
 })

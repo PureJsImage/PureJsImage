@@ -27,7 +27,7 @@ const maximumProbeReadBytes = 16_384
 
 export const omeTiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/ome-tiff',
-  version: '1.0.0',
+  version: '1.1.0',
   format: 'OME-TIFF',
   extensions: Object.freeze(['tif', 'tiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),

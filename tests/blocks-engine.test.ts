@@ -11,7 +11,7 @@ import type { ImageInput } from '../src/node-source.ts'
 import { swapSampleBytes } from '../src/sample-bytes.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
 
-type Program = readonly [steps: readonly unknown[], want: Want['kind'] | Want]
+type Program = readonly [steps: readonly unknown[], want: Exclude<Want['kind'], 'model'> | Want]
 
 async function job(
   data: ImageInput,
@@ -55,7 +55,7 @@ type Input = readonly [
 ]
 async function pixels(...[data, steps, select, options]: Input) {
   const { value, notes } = await one(data, steps, 'pixels', select, options)
-  if (!('data' in value)) throw Error('There are no pixels')
+  if (!('sampleType' in value)) throw Error('There are no pixels')
   return { ...value, notes }
 }
 async function table(...[data, steps, select, options]: Input) {

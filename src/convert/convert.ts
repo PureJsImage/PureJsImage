@@ -121,11 +121,7 @@ async function pictureMetadata(
 ): Promise<PhotoMetadata> {
   const facts = codec[sourceFacts]?.picture
   if (facts) return facts(source, imageLimits(limits, codec.format), signal)
-  const metadata = await codec.metadata(source, imageLimits(limits, codec.format), signal)
-  // The entries of an icon are other sizes of one picture.
-  return codec.selection?.frames || codec.createAnimationDecoder || !metadata.frames
-    ? metadata
-    : { ...metadata, frames: 1 }
+  return codec.metadata(source, imageLimits(limits, codec.format), signal)
 }
 
 /**

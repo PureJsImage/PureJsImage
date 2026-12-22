@@ -1,4 +1,5 @@
 import type { EngineValue, Tile } from '../../engine/types.ts'
+import { clippedAdvice, Finding } from '../shared/findings.ts'
 import { digitsNote, measured } from '../shared/measured.ts'
 import { Runs } from '../shared/runs.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
@@ -11,6 +12,9 @@ class Brightness {
   readonly counts: Float64Array
   readonly minima: Float64Array
   readonly maxima: Float64Array
+  /** The largest sample in all objects, and how many samples have it. */
+  top = Number.NEGATIVE_INFINITY
+  atTop = 0
   constructor(objects: number) {
     this.sums = new Float64Array(objects)
     this.counts = new Float64Array(objects)
@@ -24,8 +28,10 @@ function collect(
   { first, from, to, object }: Runs,
   { x, y, width, height }: Tile,
   samples: Float64Array,
-  { sums, counts, minima, maxima }: Brightness,
+  found: Brightness,
 ) {
+  const { sums, counts, minima, maxima } = found
+  let { top, atTop } = found
   const right = x + width
   for (let row = 0; row < height; row++) {
     const end = first[y + row + 1] ?? 0
@@ -53,6 +59,11 @@ function collect(
         count++
         if (sample < least) least = sample
         if (sample > most) most = sample
+        if (sample > top) {
+          top = sample
+          atTop = 0
+        }
+        if (sample === top) atTop++
       }
       sums[i] = (sums[i] ?? 0) + sum
       counts[i] = (counts[i] ?? 0) + count
@@ -60,6 +71,8 @@ function collect(
       maxima[i] = most
     }
   }
+  found.top = top
+  found.atTop = atTop
 }
 
 /** Add the mean, the smallest and the largest sample of `other` inside each object to its row. */
@@ -114,6 +127,17 @@ export function measure(
       axes,
     )
   })
+  const found = derived(context, `${key}:clipped`, [brightness], ([made]) => {
+    const { top, atTop, counts } = given(made, Brightness)
+    return new Finding(
+      '',
+      clippedAdvice(
+        top,
+        atTop,
+        counts.reduce((sum, value) => sum + value, 0),
+      ),
+    )
+  })
   const { step, block } = context
   const advice: Advice[] =
     other.image.kind === 'color'
@@ -124,5 +148,5 @@ export function measure(
           },
         ]
       : []
-  return { table, notes: digitsNote(image, context), advice }
+  return { table, found, notes: digitsNote(image, context), advice }
 }
