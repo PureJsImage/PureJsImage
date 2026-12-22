@@ -202,7 +202,7 @@ const { bytes } = await convert('galaxy.jpg', { format: 'jpeg', quality: 30 })
 const before = openImage('galaxy.jpg').gray()
 const formula = 'abs(image - before)'
 const change = openImage(bytes).gray().calculate({ formula, with: { before } })
-console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.19
+console.log((await change.statistics().table()).row(0).mean.toFixed(2)) // 3.16
 ```
 
 Map coordinates or a pixel size decide which pixels belong together. When one image has neither, the

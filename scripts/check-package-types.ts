@@ -857,7 +857,7 @@ export const wrongBlockUse = async (file: File) => {
   // @ts-expect-error Objects touch along 4 or 8 neighbours.
   chain.objects({ connectivity: 6 })
   // @ts-expect-error There is no such block.
-  const step: Step = { sharpen: { sigma: 1 } }
+  const step: Step = { unsharp: { sigma: 1 } }
   return step
 }
 export const smallPhoto: ConvertRecipe = { accept: ['png', 'jpeg'], width: 1024, maxBytes: 100_000 }
