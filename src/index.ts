@@ -7,7 +7,7 @@ export type {
   ImageResizeAccelerator,
 } from './accelerator.ts'
 export type { CompositeBlend } from './blend.ts'
-export { openImage, run } from './blocks/node.ts'
+export { openImage, run } from './blocks/open-node.ts'
 export type {
   BuiltInFormat,
   ChromaSubsampling,

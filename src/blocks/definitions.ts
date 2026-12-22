@@ -1,3 +1,4 @@
+import type { ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 
@@ -264,4 +265,11 @@ export function stepFailure(
   else if (block.includes('.')) fix = `Check the run function of ${block}.`
   const failure = new StepError(step, block, cause, fix)
   return inside ? outerFailure(failure, inside) : failure
+}
+
+export const kindNames: Readonly<Record<ImageKind, string>> = {
+  color: 'colors',
+  values: 'measured values',
+  mask: 'a mask',
+  labels: 'numbered objects',
 }
