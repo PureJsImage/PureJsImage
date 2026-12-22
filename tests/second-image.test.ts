@@ -55,36 +55,37 @@ describe('place', () => {
     expect(step?.image.place.y).toBeCloseTo(-2, 12)
   })
 
-  it('gives a smaller level whole multiples of the pixel size', async () => {
+  it('spreads the pixels of a smaller level over the whole image', async () => {
     const [step] = await opened([opening(await fixture('after.tif'), { level: 1 })])
-    // The file says 59.605 and -59.508, because 151 x 121 pixels do not halve.
-    expect(step?.image.place).toMatchObject({ stepX: 60, stepY: -60 })
+    // rasterio with overview_level=0: 151 pixels of 30 m in 76, and 121 in 61.
+    expect(step?.image.place.stepX).toBeCloseTo(59.60526315789474, 10)
+    expect(step?.image.place.stepY).toBeCloseTo(-59.50819672131148, 10)
   })
 
   it('cuts two dates to their common area', async () => {
     const [before, after] = [await fixture('before.tif'), await fixture('after.tif')]
-    const levels: [number, number[][]][] = [
-      // The second scene starts 10 pixels further to the right and 12 further down.
-      [
-        0,
-        [
-          [10, 12, 131, 99],
-          [0, 0, 131, 99],
-        ],
-      ],
-      [
-        1,
-        [
-          [5, 6, 66, 50],
-          [0, 0, 66, 50],
-        ],
-      ],
-    ]
-    for (const [level, areas] of levels) {
-      const [a, b] = await opened([opening(before, { level }), opening(after, { level })])
-      if (!a || !b) throw Error('Two images are needed')
-      expect(sizes(shared(context, a, b, 'with'))).toEqual(areas)
-    }
+    const [a, b] = await opened([opening(before), opening(after)])
+    if (!a || !b) throw Error('Two images are needed')
+    // The second scene starts 10 pixels further to the right and 12 further down.
+    expect(sizes(shared(context, a, b, 'with'))).toEqual([
+      [10, 12, 131, 99],
+      [0, 0, 131, 99],
+    ])
+  })
+
+  it('cuts two parts of one smaller level to their common area', async () => {
+    const data = await fixture('after.tif')
+    const part = (x: number, y: number) =>
+      opening(data, { level: 1, region: { x, y, width: 60, height: 40 } })
+    const [a, b] = await opened([part(0, 0), part(20, 10)])
+    if (!a || !b) throw Error('Two images are needed')
+    const [first, second] = shared(context, a, b, 'with')
+    expect([first.image.width, first.image.height]).toEqual([
+      second.image.width,
+      second.image.height,
+    ])
+    expect(first.image.place.x).toBeCloseTo(second.image.place.x, 6)
+    expect(first.image.place.y).toBeCloseTo(second.image.place.y, 6)
   })
 
   it('says why two images do not fit, and names match', async () => {
@@ -96,7 +97,7 @@ describe('place', () => {
     }
     const select = (options: SourceOptions) => opening(before, options)
     expect(await pair(select({}), select({ level: 1 }))).toThrow(
-      'different sizes: 30 x 30 and 60 x 60. Put "with" on the grid of this image with match first',
+      'different sizes: 30 x 30 and 59.57746 x 59.46429. Add a match step before this one.',
     )
     const levels = opening(await fixture('levels.tif'))
     const far = { x: 0, y: 0, width: 20, height: 20 }

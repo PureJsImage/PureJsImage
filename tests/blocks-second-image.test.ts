@@ -207,7 +207,7 @@ describe('match', () => {
     const made = await pixels({ data, inputs: await inputs(), steps })
     expect([made.width, made.height, made.sampleType]).toEqual([71, 56, 'float32'])
     // `before` starts 10 pixels to the left of `after` and 12 pixels above it.
-    expect(made.region).toEqual({ x: -10, y: -12, width: 142, height: 112 })
+    expect(made.region).toEqual({ x: -10, y: -12, width: 141, height: 111 })
     expect(made.cost.runs[0]?.work.stored).toEqual(
       (await pixels({ data, inputs: await inputs(), steps: [] })).cost.runs[0]?.work.stored,
     )
@@ -217,6 +217,26 @@ describe('match', () => {
     expect([part.width, part.height]).toEqual([21, 16])
     expect(part.data[0]).toBe(made.data[16 * 71 + 30])
     expect(part.data[0]).toBeGreaterThan(0)
+  })
+
+  it('names both pixel sizes when two dates do not fit, and gives the step that helps', async () => {
+    // Their widths are 151 and 141, so their smaller copies have pixels of 59.61 and 59.58 m.
+    const change = {
+      calculate: {
+        formula: 'image - b',
+        with: { b: { open: { file: 'before', level: 1 }, steps: [{ blur: { sigma: 60 } }] } },
+      },
+    }
+    const job = { data: await fixture('after.tif'), inputs: await inputs(), open: { level: 1 } }
+    const message = await pixels({ ...job, steps: [change] }).then(
+      () => 'it worked',
+      (error: Error) => error.message,
+    )
+    expect(message).toContain('different sizes: 59.60526 x 59.5082 and 59.57746 x 59.46429.')
+    const added: unknown = JSON.parse(/\{.*\}/u.exec(message)?.[0] ?? '')
+    expect(added).toMatchObject({ match: { with: change.calculate.with.b } })
+    const made = await pixels({ ...job, steps: [added, change] })
+    expect([made.width, made.height]).toEqual([71, 56])
   })
 
   it('makes the second image of a step fit', async () => {
@@ -237,7 +257,7 @@ describe('match', () => {
         steps: program({ open: { file: 'after' } }),
       }),
     ).rejects.toThrow(
-      'The pixels of the two images have different sizes: 60 x 60 and 30 x 30. Put "a" on the grid',
+      'The pixels of the two images have different sizes: 59.57746 x 59.46429 and 30 x 30. Add a match step before this one.',
     )
     const made = await pixels({ data, inputs: all, open: { level: 1 }, steps: program(after) })
     expect([made.width, made.height]).toEqual([71, 56])
