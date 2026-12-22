@@ -89,7 +89,7 @@ export interface SessionOptions {
 async function resultOf(
   { steps, want }: Wanted,
   step: Step,
-  platform: Awaited<ReturnType<Input['platform']>>,
+  platform: Input['platform'],
   followed: Pick<Followed, 'trail' | 'overview'>,
 ): Promise<EngineValue<Answer['value']>> {
   const context: Context = {
@@ -100,14 +100,14 @@ async function resultOf(
   if (want.kind === 'pixels') return (await import('./results/pixels.ts')).pixelsOf(context, step)
   if (want.kind === 'file') {
     const { kind: _kind, ...options } = want
-    return (await import('./results/file.ts')).fileOf(context, step, options, platform)
+    return (await import('./results/file.ts')).fileOf(context, step, options, await platform())
   }
   if (want.kind === 'look')
     return (await import('./results/look.ts')).lookOf(
       context,
       { ...followed, steps },
       want,
-      platform,
+      await platform(),
     )
   if (want.kind === 'picture')
     return (await import('./results/picture.ts')).pictureOf(context, step, want)
@@ -150,7 +150,7 @@ export interface RunInput extends Pick<Input, 'resolve' | 'platform'>, Pick<File
  * smaller groups run one after another.
  */
 export async function runTogether(
-  { select, resolve, session, platform: load }: RunInput,
+  { select, resolve, session, platform }: RunInput,
   requests: readonly Wanted[],
   { signal, size: fixed, again, dry, answered }: SessionOptions = {},
 ): Promise<{ readonly answers: PromiseSettledResult<Answer>[]; readonly cost: Cost }> {
@@ -158,7 +158,7 @@ export async function runTogether(
   const options = { ...select, ...(lifetime ? { signal: lifetime } : {}) }
   throwIfAborted(lifetime)
   const main = { file: { resolve, ...(session ? { session } : {}) }, select: options }
-  return withSources(main, requests, load, async (sources, platform) => {
+  return withSources(main, requests, platform, async (sources) => {
     try {
       // Without a request, this only checks that the input opens and that its region is inside.
       if (!requests.length) await connector(sources, main, 1)({ steps: [] })

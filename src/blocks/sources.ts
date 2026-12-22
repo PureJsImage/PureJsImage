@@ -214,7 +214,7 @@ export async function withSources<T>(
   main: Opening,
   requests: readonly Request[],
   platform: () => Promise<PreviewPlatform>,
-  work: (sources: Sources, platform: PreviewPlatform) => Promise<T>,
+  work: (sources: Sources) => Promise<T>,
 ): Promise<T> {
   const needed = neededBy(main, requests)
   const sessionKey = ({ file, select }: Opening) => `${idOf(file)} ${select.reader ?? ''}`
@@ -225,7 +225,6 @@ export async function withSources<T>(
   }
   const sessions = new Map<string, Session | { readonly error: unknown }>()
   return withSessions([...files], sessions, async () => {
-    const loaded = await platform()
     const opened = new Map<string, Source | { readonly error: unknown }>()
     // Two choices can name the same plane. They share one decoder.
     const byPixels = new Map<string, Source>()
@@ -238,7 +237,7 @@ export async function withSources<T>(
           const session = sessions.get(sessionKey(opening))
           if (!session || 'error' in session) throw session?.error
           const source = await openSource(session, select, {
-            platform: loaded,
+            platform,
             file: idOf(file),
             keyOf: nameOf(file),
             count: needed.size,
@@ -290,7 +289,7 @@ export async function withSources<T>(
           const smaller = await openSource(
             session,
             { ...whole, level },
-            { platform: loaded, file: idOf(file), keyOf: nameOf(file), count: needed.size },
+            { platform, file: idOf(file), keyOf: nameOf(file), count: needed.size },
           )
           byPixels.set(`${image.key} level ${level}`, smaller)
           step = smaller.step(band)
@@ -299,37 +298,34 @@ export async function withSources<T>(
         return width * height > mostOverview ? undefined : step
       }
       const readerBytes = sources.reduce((sum, source) => sum + source.readerBytes, 0)
-      return await work(
-        {
-          turned: sources.some(({ turned }) => turned),
-          workingBytes: (first?.inspection.limits.maxWorkingBytes ?? 0) - readerBytes,
-          readerBytes,
-          overview(opening, side, band) {
-            const key = `${keyOf(opening)} ${side} ${band}`
-            const made = overviews.get(key) ?? overview(opening, side, band)
-            overviews.set(key, made)
-            return made
-          },
-          bytesRead: () => sessionsOpen.reduce((sum, { meter }) => sum + meter.snapshot().bytes, 0),
-          decoded: () =>
-            counts.has(undefined)
-              ? undefined
-              : { tiles: total('tiles') - before.tiles, starts: total('starts') - before.starts },
-          start(opening, band) {
-            const step = get(opening).step(band)
-            const { region } = opening.select
-            if (!region) return step
-            const { x, y, width, height } = region
-            const cut = (one: Step) => cutRegion(one, { x, y, width, height }, openContext())
-            const { planes } = step
-            return {
-              ...cut(step),
-              ...(planes ? { planes: { ...planes, steps: planes.steps.map(cut) } } : {}),
-            }
-          },
+      return await work({
+        turned: sources.some(({ turned }) => turned),
+        workingBytes: (first?.inspection.limits.maxWorkingBytes ?? 0) - readerBytes,
+        readerBytes,
+        overview(opening, side, band) {
+          const key = `${keyOf(opening)} ${side} ${band}`
+          const made = overviews.get(key) ?? overview(opening, side, band)
+          overviews.set(key, made)
+          return made
         },
-        loaded,
-      )
+        bytesRead: () => sessionsOpen.reduce((sum, { meter }) => sum + meter.snapshot().bytes, 0),
+        decoded: () =>
+          counts.has(undefined)
+            ? undefined
+            : { tiles: total('tiles') - before.tiles, starts: total('starts') - before.starts },
+        start(opening, band) {
+          const step = get(opening).step(band)
+          const { region } = opening.select
+          if (!region) return step
+          const { x, y, width, height } = region
+          const cut = (one: Step) => cutRegion(one, { x, y, width, height }, openContext())
+          const { planes } = step
+          return {
+            ...cut(step),
+            ...(planes ? { planes: { ...planes, steps: planes.steps.map(cut) } } : {}),
+          }
+        },
+      })
     } finally {
       for (const source of byPixels.values()) await source.close()
     }
