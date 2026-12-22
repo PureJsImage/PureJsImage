@@ -4,25 +4,25 @@ import type { ImageLimits } from '../limits.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { ColorManagedDecoder, parseRgbIccTransform } from './icc.ts'
+import { Jpeg2000Decoder } from './jpeg2000-codestream.ts'
 import {
-  type Jp2PaletteColumn,
-  type Jp2Header,
-  describeContainer,
   type ComponentSpec,
-  type QuantStep,
-  type Quantization,
+  describeContainer,
   type Jp2DisplayLayout,
+  type Jp2Header,
+  type Jp2PaletteColumn,
+  type Quantization,
+  type QuantStep,
   validateContainerSize,
 } from './jpeg2000-metadata.ts'
-import { decodeJpeg2000CodeBlock, type Jpeg2000Subband } from './jpeg2000-tier1.ts'
-import { inverseJpeg2000Wavelet, type Jpeg2000ResolutionCoefficients } from './jpeg2000-wavelet.ts'
 import {
-  parseCodestream,
   type ParsedCodestream,
+  parseCodestream,
   type Subband,
   type Tile,
 } from './jpeg2000-packets.ts'
-import { Jpeg2000Decoder } from './jpeg2000-codestream.ts'
+import { decodeJpeg2000CodeBlock, type Jpeg2000Subband } from './jpeg2000-tier1.ts'
+import { inverseJpeg2000Wavelet, type Jpeg2000ResolutionCoefficients } from './jpeg2000-wavelet.ts'
 
 const blockRows = 32
 
@@ -112,8 +112,10 @@ const decodeBand = (
         const magnitude = decoded.magnitude[coefficient] ?? 0
         if (magnitude !== 0) {
           const planes = decoded.decodedBitPlanes[coefficient] ?? 0
+          // Even a reversible wavelet can have missing low bits in a truncated quality layer.
           let coefficientMagnitude =
-            (magnitude + (reversible ? 0 : 0.5)) * 2 ** (magnitudeBits - planes)
+            (magnitude + (reversible && planes >= magnitudeBits ? 0 : 0.5)) *
+            2 ** (magnitudeBits - planes)
           if (roiShift > 0 && coefficientMagnitude >= 2 ** roiShift) {
             coefficientMagnitude /= 2 ** roiShift
           }
@@ -141,7 +143,7 @@ const reconstructComponent = (
   tile: Tile,
   componentIndex: number,
   specification: ComponentSpec,
-  scaleDenominator: 1 | 2 | 4 | 8,
+  scaleDenominator: number,
 ): ReconstructedComponent => {
   const component = tile.components[componentIndex]
   if (!component) throw invalidInput('JPEG 2000 tile component is missing')
@@ -286,7 +288,7 @@ export const reconstructTile = (
   codestream: Uint8Array,
   parsed: ParsedCodestream,
   tile: Tile,
-  scaleDenominator: 1 | 2 | 4 | 8,
+  scaleDenominator: number,
 ): ReconstructedTile => {
   const components = parsed.size.components.map((specification, index) =>
     reconstructComponent(codestream, tile, index, specification, scaleDenominator),

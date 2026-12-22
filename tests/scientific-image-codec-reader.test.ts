@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import jpeg from 'jpeg-js'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-
+import { openImage } from '../src/blocks/node.ts'
 import type { ImageCodec, ImageDecoder } from '../src/codec.ts'
 import { bmpCodec } from '../src/codecs/bmp.ts'
 import { hdrCodec } from '../src/codecs/hdr.ts'
@@ -30,6 +30,7 @@ import { pngReader } from '../src/scientific/readers/png.ts'
 import { webpReader } from '../src/scientific/readers/webp.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
 import { MemorySource } from '../src/source.ts'
+import { readNpy } from './support/programs/read-values.ts'
 
 const rgbaPixels = Uint8Array.of(
   5,
@@ -167,6 +168,18 @@ describe('image-codec scientific readers', () => {
       expect(output.changes.some((c) => c.code === 'POSITION_DROPPED')).toBe(high !== 17)
       await doc.close?.()
     }
+  })
+
+  it('keeps all three OpenJPEG components in regions and conversions', async () => {
+    const input = readFileSync('benchmark/corpus/files/jp2/openjpeg-reversible-rgb16.jp2')
+    const region = { x: 1, y: 0, width: 2, height: 1 }
+    const image = await openImage(input, { region }).pixels()
+    expect(image.sampleType).toBe('uint16')
+    // Rasterio, in pixel order.
+    const values = [43163, 12631, 44167, 34750, 17878, 43446]
+    expect(Array.from(image.data, Number)).toEqual(values)
+    const { bytes } = await convert(input, { format: 'npy', region })
+    expect(Array.from(readNpy(bytes).data, Number)).toEqual(values)
   })
 
   it.each([

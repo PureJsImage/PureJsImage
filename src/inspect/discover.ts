@@ -457,8 +457,6 @@ export async function discover(
   if (reader.id === 'purejsimage/tiff') {
     if (!readerId) return tiffPicture(context, header, state, open)
   } else if (reader.id === 'purejsimage/jp2') {
-    // Opening the scientific adapter reads the entire codestream. Defer
-    // that work until an operation actually requests native samples.
     if (!readerId && (await jp2Picture(context))) {
       const { jpeg2000Codec } = await import('../codec-entries/jpeg2000.ts')
       const photo = await image(context, header, state, jpeg2000Codec)

@@ -4,7 +4,8 @@ import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
-import { signature, isJp2 } from './jpeg2000-signature.ts'
+import { isJp2, signature } from './jpeg2000-signature.ts'
+
 const maximumBoxes = 4096
 const maximumComponents = 16
 const maximumTiles = 65_536
@@ -1121,7 +1122,7 @@ export const inspectJpeg2000 = async (
   return inspectCodestreamHeader(source, container, limits, maxHeaderBytes)
 }
 
-const metadataFor = (inspection: Jpeg2000Inspection): ImageMetadata => {
+export const jpeg2000MetadataFor = (inspection: Jpeg2000Inspection): ImageMetadata => {
   const layout = displayLayout(inspection.container)
   return {
     width: inspection.container.width,
@@ -1161,4 +1162,4 @@ export const preservedJpeg2000Metadata = async (
 export const readJpeg2000Metadata = async (
   source: ImageSource,
   limits: ImageLimits,
-): Promise<ImageMetadata> => metadataFor(await inspectJpeg2000(source, limits))
+): Promise<ImageMetadata> => jpeg2000MetadataFor(await inspectJpeg2000(source, limits))
