@@ -1,4 +1,4 @@
-import { invalidInput } from '../../errors.ts'
+import { ImageError, invalidInput } from '../../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../../operations/descriptor.ts'
 import { isObject } from '../other.ts'
 import { readWindow, scratch } from '../shared/window.ts'
@@ -96,7 +96,8 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
           `${digits(percent)}% of the pixels are marked, expected ${text(marked, '%')}.`,
         )
     }
-    if (problems.length) throw invalidInput([...problems, ...input.notes].join(' '))
+    if (problems.length)
+      throw new ImageError('EXPECT_FAILED', [...problems, ...input.notes].join(' '))
   })
   return { ...input, checks: [...(input.checks ?? []), check] }
 }

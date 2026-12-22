@@ -12,7 +12,8 @@ describe('expect', () => {
     await expect(run(wrong)).rejects.toMatchObject({
       step: 3,
       block: 'expect',
-      message: expect.stringContaining('The table has 5 rows, expected 40 to 80.'),
+      code: 'EXPECT_FAILED',
+      message: 'Step 3 (expect) failed. The table has 5 rows, expected 40 to 80.',
     })
     const made = await run({ rows: { min: 5, max: 5 }, marked: { max: 60 } })
     const plain = await pixels({
