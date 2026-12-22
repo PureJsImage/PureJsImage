@@ -122,7 +122,7 @@ has only one format.
 | `POSITION_DROPPED` | The file has a place on a map. |
 | `BLANK_OUTPUT` | Every pixel is the same or transparent. |
 
-Extra pictures of a HEIC file are left out without a code.
+HEIC files drop extra pictures without a code.
 
 `recipe` holds every setting that was used. Run it on the same file, version and runtime to get the
 same picture again. JPEG, WebP, AVIF and GIF files are then the same byte for byte. A PNG holds the
