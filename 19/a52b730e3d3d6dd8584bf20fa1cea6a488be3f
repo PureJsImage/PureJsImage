@@ -1,0 +1,31 @@
+docs/architecture/image-programs.md
+  s_063594d1fd9b43::t_e7c561d5a111d2 430-433,1189,1192
+docs/browser-support.md
+  s_063594d1fd9b43::t_0be7601c5e52a5 215-217
+CHANGELOG.md
+  s_39bc390751f0d8::t_4250544800ea37 50,128-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "19a52b730e3d3d6dd8584bf20fa1cea6a488be3f",
+  "prompts": {},
+  "sessions": {
+    "s_063594d1fd9b43": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e08-7629-7632-b448-a0431cceca52",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_39bc390751f0d8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e1e-70f9-73c2-acc4-83475bc7e98b",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
