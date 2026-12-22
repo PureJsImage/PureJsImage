@@ -1,0 +1,21 @@
+capabilities/manifest.json
+  s_5476533962d4aa::t_cfc2ee3956fc6d 312,330,2668,3418,4026,4496,6085,7068
+tests/support/programs/file-facts.ts
+  s_5476533962d4aa::t_84d4654415ac30 1,15-16,196-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a58120d6380370f095c9b1706b5682b2ce1e61e2",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
