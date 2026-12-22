@@ -1,0 +1,36 @@
+src/blocks/resize/kernel.ts
+  s_c5fd351d551bf1::t_a6614ebce42584 126-132
+  s_c5fd351d551bf1::t_0990247dfe57b0 156-159
+src/blocks/statistics/kernel.ts
+  s_c5fd351d551bf1::t_b8e95078b93d3e 5,61,120
+src/blocks/objects/measure.ts
+  s_c5fd351d551bf1::t_b8e95078b93d3e 5,138
+src/blocks/compare/difference.ts
+  s_c5fd351d551bf1::t_b8e95078b93d3e 5,41-42,92,121-122,149,174-175,177-189,194-195
+tests/blocks-precision.test.ts
+  s_c5fd351d551bf1::t_1aaf639c4d158a 141
+  s_c5fd351d551bf1::t_b5b3c52d622a1f 160-187
+src/blocks/resize/average.ts
+  s_c5fd351d551bf1::t_b8e95078b93d3e 2
+  s_c5fd351d551bf1::t_0990247dfe57b0 107,110-119,141,145-155,159-160,171-178
+src/blocks/compare/picture.ts
+  s_c5fd351d551bf1::t_b8e95078b93d3e 5,197,284
+src/blocks/shared/window.ts
+  s_c5fd351d551bf1::t_b8e95078b93d3e 74-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d972bc2a05e439b68a7fc4704a2bd558f135e92",
+  "prompts": {},
+  "sessions": {
+    "s_c5fd351d551bf1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e46-7f6d-7920-b090-52791ae9ea67",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
