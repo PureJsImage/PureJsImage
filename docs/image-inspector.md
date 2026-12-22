@@ -325,9 +325,13 @@ from the Node entry point for local folders. Pass an `AbortSignal` as
 | `missing-companion` | Supply the exact sibling or directory members. Check `required` when present. |
 | `ambiguous` | Follow `CHOOSE_READER`, `CHOOSE_DATASET` or `CHOOSE_PLANE`. Resolve conflicting companions first. |
 | `recognized` | The signature has a name. Check the specific reader or opt-in requirement. |
-| `unsupported` | Use the format-specific documentation. Some profiles have no supported operation. |
-| `malformed`, `unreadable` | Check the file, its length and access. Keep other valid groups. |
+| `unsupported` | Read the reason at the end of `message`. Use the format-specific documentation. Some profiles have no supported operation. |
+| `malformed`, `unreadable` | Read the reason at the end of `message`. Check the file, its length and access. Keep other valid groups. |
 | `limit-exceeded` | Read `message` for the limit. A crop cannot bypass a check on the entire source image. |
+
+For `unsupported` and `malformed` files, `message` ends with the words of the reader. For example,
+`Reason: ENVI header requires file type.` A reason can quote a few words from the file. It has at
+most 240 characters and no control characters.
 
 The CLI exits 0 on success, including a completed mixed scan. An
 inspection that needs attention exits 2 and prints JSON to stdout.
