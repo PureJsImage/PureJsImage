@@ -1,0 +1,21 @@
+src/scientific/readers/nrrd.ts
+  s_1fa78b4529b428::t_6eebe1b24e03e3 262-270,411,481
+tests/scientific-interchange-formats.test.ts
+  s_1fa78b4529b428::t_6d925dedb48b73 4,1096-1108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "64a6ddc7611665d0b2cf0afe22b6ca3032e9f07c",
+  "prompts": {},
+  "sessions": {
+    "s_1fa78b4529b428": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e4b-6080-7110-9261-eaf2840ba477",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
