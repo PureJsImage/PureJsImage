@@ -1,4 +1,4 @@
-import { limitExceeded } from '../errors.ts'
+import { ImageError } from '../errors.ts'
 import type { Tile } from './types.ts'
 
 interface Entry {
@@ -6,6 +6,13 @@ interface Entry {
   readonly bytes: number
   /** Readers that use the tile at this moment. */
   users: number
+}
+
+/** There is no room. A plan finds this out before the start, except when a result grows. */
+export class NoRoom extends ImageError {
+  constructor(message: string) {
+    super('LIMIT_EXCEEDED', message)
+  }
 }
 
 /** For each tile, the steps of a plan that need it. */
@@ -95,7 +102,7 @@ export class Memory {
     const room = this.#room - bytes
     while (this.busy + this.idle > room && this.#dropLast());
     if (this.busy > room)
-      throw limitExceeded(
+      throw new NoRoom(
         `This needs ${bytes.toLocaleString('en-US')} more bytes and ${Math.floor(this.#room - this.busy).toLocaleString('en-US')} are left within the working memory.`,
       )
   }

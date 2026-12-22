@@ -31,8 +31,9 @@ async function job(
     if (answer.status === 'rejected') throw answer.reason
     return answer.value
   })
-  if (!cost) throw Error('There is no cost')
-  return { made, cost }
+  const [run] = cost.runs
+  if (!run) throw Error('Nothing ran')
+  return { made, cost, run }
 }
 async function one(
   data: ImageInput,
@@ -61,6 +62,15 @@ async function table(...[data, steps, select, options]: Input) {
   const answer = await one(data, steps, 'table', select, options)
   if (!(answer.value instanceof Table)) throw Error('There is no table')
   return { ...answer, rows: answer.value.rows() }
+}
+
+/** Fast to compare. */
+function bytesOf(answer: PromiseSettledResult<Answer> | undefined) {
+  if (answer?.status !== 'fulfilled') throw answer?.reason
+  const { value } = answer.value
+  if (value instanceof Table) return JSON.stringify(value)
+  const { buffer, byteOffset, byteLength } = 'data' in value ? value.data : value.bytes
+  return Buffer.from(buffer, byteOffset, byteLength).toString('latin1')
 }
 
 type Numbers = Float64Array | Float32Array | Uint8Array | Uint16Array | BigInt64Array
@@ -144,8 +154,8 @@ describe('blocks on the engine', () => {
 
   it('decodes only the tiles under a region of a TIFF picture', async () => {
     const region = { x: 1700, y: 800, width: 90, height: 70 }
-    const { made, cost } = await job(pyramid, { region }, [[[], 'pixels']])
-    expect(cost.decoded).toEqual({ tiles: cost.plan.work.stored.source?.tiles, starts: 0 })
+    const { made, cost, run } = await job(pyramid, { region }, [[[], 'pixels']])
+    expect(cost.decoded).toEqual({ tiles: run.plan.work.stored.source?.tiles, starts: 0 })
     expect(cost.decoded?.tiles).toBeLessThanOrEqual(4)
     const stored = await pixels(pyramid, [], { dataset: 0, region })
     expect(made[0]?.value).toMatchObject({ width: 90, height: 70, data: stored.data })
@@ -271,18 +281,19 @@ describe('blocks on the engine', () => {
           made.map(({ value }) => (value instanceof Table ? value.rows() : value)),
           `${name}: ${what}`,
         ).toEqual(expected)
-      expect(all.cost.work).toEqual(all.cost.plan.work)
+      expect(all.cost.runs).toHaveLength(1)
+      expect(all.run.work).toEqual(all.run.plan.work)
       if (all.cost.decoded) {
         const { tiles, starts } = all.cost.decoded
-        expect({ tiles, starts }, name).toEqual(all.cost.plan.work.stored.source)
+        expect({ tiles, starts }, name).toEqual(all.run.plan.work.stored.source)
         expect(starts, name).toBeLessThanOrEqual(1)
       }
       const alone = await job(data, select, programs.slice(1, 2))
       same(alone.made, results.slice(1, 2), 'alone')
-      const limits = { maxWorkingBytes: Math.ceil(all.cost.peakBytes * 1.55) }
+      const limits = { maxWorkingBytes: Math.ceil(all.run.peakBytes * 1.55) }
       const tight = await job(data, { ...select, limits }, programs, { size: 24 })
       same(tight.made, results, 'small tiles and little memory')
-      expect(tight.cost.work, name).toEqual(tight.cost.plan.work)
+      for (const { work, plan } of tight.cost.runs) expect(work, name).toEqual(plan.work)
     }
   })
 
@@ -313,8 +324,7 @@ describe('blocks on the engine', () => {
       [{ steps: checkProgram(steps), want: { kind: 'file' } }],
     )
     expect(answers[0]).toMatchObject({ reason: { code: 'LIMIT_EXCEEDED' } })
-    expect(cost?.work.pixels).toEqual({})
-    expect(cost?.bytesRead).toBe(0)
+    expect(cost).toMatchObject({ runs: [], bytesRead: 0 })
     const good = [{ region: { x: 0, y: 0, width: 4, height: 4 } }]
     const mixed = await runTogether(
       {
@@ -343,17 +353,87 @@ describe('blocks on the engine', () => {
     })
   })
 
+  it('answers in groups what does not fit together, and refuses only what never fits', async () => {
+    const data = npy(
+      350,
+      Float32Array.from({ length: 350 * 250 }, (_, i) => (i * 7919) % 251),
+    )
+    const programs: readonly Program[] = [
+      [[], 'pixels'],
+      [[{ statistics: {} }], 'table'],
+      [[{ blur: { sigma: 1 } }], 'pixels'],
+      [[{ region: { x: 1, y: 0, width: 349, height: 250 } }], 'pixels'],
+    ]
+    const free = await job(data, plane, programs)
+    expect(free.cost.runs.map(({ requests }) => requests)).toEqual([[0, 1, 2, 3]])
+    // The blurred pixels are float64, and alone they need more than this.
+    const limits = { maxWorkingBytes: 1_050_000 }
+    const seen: number[] = []
+    const { answers, cost } = await runTogether(
+      {
+        select: { ...plane, limits },
+        resolve: (given) => localInput(data, given),
+        platform: async () => nodePlatform,
+      },
+      programs.map(([steps, want]) => ({
+        steps: checkProgram(steps),
+        want: { kind: want === 'table' ? want : 'pixels' },
+      })),
+      { answered: (request) => seen.push(request) },
+    )
+    expect(cost.runs.map(({ requests }) => requests)).toEqual([[0, 1], [3]])
+    for (const { work, plan } of cost.runs) expect(work).toEqual(plan.work)
+    expect([...seen].sort()).toEqual([0, 1, 2, 3])
+    for (const [i, made] of free.made.entries())
+      if (i === 2)
+        expect(answers[i]).toMatchObject({
+          reason: {
+            code: 'LIMIT_EXCEEDED',
+            message: expect.stringMatching(/allow about \d+ MiB with maxWorkingBytes in "limits"/u),
+          },
+        })
+      else expect(bytesOf(answers[i])).toEqual(bytesOf({ status: 'fulfilled', value: made }))
+  })
+
+  it('runs again with smaller tiles when there are more objects than expected', async () => {
+    // Every second pixel is an object, which no plan can know.
+    const [across, down] = [768, 300]
+    const dots = Uint8Array.from({ length: across * down }, (_, i) =>
+      i % 2 === 0 && Math.floor(i / across) % 2 === 0 ? 1 : 0,
+    )
+    const programs: readonly Program[] = [
+      [[{ threshold: { above: 0 } }, { objects: {} }], 'table'],
+      [[{ blur: { sigma: 2 } }, { statistics: {} }], 'table'],
+    ]
+    const data = npy(across, dots)
+    let passed = 0
+    let repeated = 0
+    for (const mebibytes of [1.5, 1.7, 2, 2.3, 4]) {
+      const limits = { maxWorkingBytes: Math.round(mebibytes * 2 ** 20) }
+      const { cost, made } = await job(data, { ...plane, limits }, programs).catch((error) => {
+        expect(error).toMatchObject({ code: 'LIMIT_EXCEEDED' })
+        expect(passed, `fails with ${limits.maxWorkingBytes} bytes`).toBe(0)
+        return { cost: undefined, made: [] }
+      })
+      if (!cost) continue
+      passed = limits.maxWorkingBytes
+      repeated += cost.runs.filter(({ complete }) => !complete).length
+      expect(made[0]?.value).toMatchObject({ rowCount: (across * down) / 4 })
+    }
+    expect(passed).toBeGreaterThan(0)
+    expect(repeated).toBeGreaterThan(0)
+  })
+
   it('takes smaller tiles when that saves work', async () => {
     const data = smallTiff({ width: 900, height: 700, bytesPerSample: 2, tile: [64, 64] })
     const limits = { maxWorkingBytes: 7.5 * 2 ** 20 }
     const steps = [{ blur: { sigma: 1.5 } }, { threshold: { below: 8000 } }, { objects: {} }]
     const plan = async (options: SessionOptions) => {
       const programs: readonly Program[] = [[[...steps, { outline: {} }], 'file']]
-      const { made, cost } = await job(data, { dataset: 0, limits }, programs, options)
+      const { made, cost, run } = await job(data, { dataset: 0, limits }, programs, options)
       expect(made).toEqual([])
       expect(cost.bytesRead).toBe(0)
-      expect(cost.plan.refusal).toBeUndefined()
-      return { size: cost.size, source: cost.plan.work.pixels.source ?? 0 }
+      return { size: run.size, source: run.plan.work.pixels.source ?? 0 }
     }
     const large = await plan({ dry: true, size: 256 })
     const chosen = await plan({ dry: true })

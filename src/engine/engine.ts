@@ -47,12 +47,12 @@ export interface Request {
 
 const mib = (bytes: number) => `${Math.ceil(bytes / 2 ** 20).toLocaleString('en-US')} MiB`
 
-/** An error for a job that must not start. It says what helps. */
-export function refusalOf({ refusal }: Plan, limit: number) {
+/** An error for a job that must not start. It says what helps. `taken` is in use elsewhere. */
+export function refusalOf({ refusal }: Plan, limit: number, taken = 0) {
   if (!refusal) return
   const enough = refusal.enough()
   return limitExceeded(
-    `This job does not fit into ${mib(limit)} of working memory. ${refusal.problem} Choose a smaller part of the image${enough ? ` or allow about ${mib(enough)}` : ''}.`,
+    `This job does not fit into ${mib(limit + taken)} of working memory. ${refusal.problem} Choose a smaller part of the image${enough ? ` or allow about ${mib(enough + taken)} with maxWorkingBytes in "limits"` : ''}.`,
   )
 }
 
@@ -70,10 +70,16 @@ const requestValue = (
   begin: (made) => ({ finish: () => answer([...made]) }),
 })
 
+export interface EngineOptions {
+  readonly size?: number
+  readonly keep?: number
+  readonly after?: Work
+}
+
 export class Engine {
   readonly memory: Memory
   /** What was really computed. Compare it with the work of a plan. */
-  readonly work = new Work()
+  readonly work: Work
   readonly #keys: Keys
   readonly #ready = new Map<string, Pick<Task, 'bytes' | 'grown'> & { readonly made: unknown }>()
   /** How many unfinished values, requests and views need a value. The last one lets it go. */
@@ -82,9 +88,13 @@ export class Engine {
   readonly #running = new Set<Promise<void>>()
   #rested = 0
 
-  /** `size` is about the side of a stored tile. `keep` is for tiles that a later call may use. */
-  constructor(limit: number, { size = 256, keep = 0 } = {}) {
+  /**
+   * `size` is about the side of a stored tile. `keep` is for tiles that a later call may use.
+   * `after` is what another engine did before with the same sources.
+   */
+  constructor(limit: number, { size = 256, keep = 0, after }: EngineOptions = {}) {
     this.memory = new Memory(limit, keep)
+    this.work = new Work(after)
     this.#keys = new Keys(size)
   }
 
@@ -94,7 +104,7 @@ export class Engine {
   }
   #plan(wanted: readonly EngineValue[]) {
     const passes = order(wanted, this.#ready, this.#keys.size)
-    return makePlan(passes, this.memory, this.#claims, this.#keys)
+    return makePlan(passes, this.memory, this.#claims, this.#keys, this.work)
   }
 
   /**

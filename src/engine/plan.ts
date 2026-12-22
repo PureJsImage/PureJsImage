@@ -1,5 +1,4 @@
-import { ImageError } from '../errors.ts'
-import { Course, type Memory, type Uses } from './memory.ts'
+import { Course, type Memory, NoRoom, type Uses } from './memory.ts'
 import { countTiles, gridOf, pixelBytes, tilesOf } from './tile.ts'
 import type { Area, EngineImage, EngineValue } from './types.ts'
 
@@ -10,7 +9,12 @@ export class Work {
   /** Stored tiles decoded and decoder starts, by the key of the source. */
   readonly stored: Record<string, { tiles: number; starts: number }> = {}
   /** The next row that each forward decoder gives, and the rows of tiles that it has decoded. */
-  readonly #rows = new Map<string, { readonly next: number; readonly done: number }>()
+  readonly #rows: Map<string, { readonly next: number; readonly done: number }>
+
+  /** `after` is the work before this one. Its decoders can go on where they stopped. */
+  constructor(after?: Work) {
+    this.#rows = new Map(after ? after.#rows : [])
+  }
 
   add({ name, key, tile, forward, ahead = 0, inputs, width, height }: EngineImage, area: Area) {
     this.pixels[name] = (this.pixels[name] ?? 0) + area.width * area.height
@@ -168,10 +172,11 @@ function rehearse(
   claims: Map<string, number>,
   keys: Keys,
   uses?: Uses,
+  after?: Work,
 ) {
   const course = new Course(uses ?? new Map())
   const seen = new Map<number, number[]>()
-  const work = new Work()
+  const work = new Work(after)
   const states = new Map<string, number>()
   memory.courses.add(course)
 
@@ -264,20 +269,22 @@ export function makePlan(
   memory: Memory,
   claims: ReadonlyMap<string, number>,
   keys: Keys,
+  after?: Work,
 ): Plan {
   const claimed = () => claim(new Map(claims), passes)
   // First without a limit, to learn when each tile is used. Then as it will really go.
-  const free = rehearse(passes, memory.copy(Number.POSITIVE_INFINITY), claimed(), keys)
+  const endless = memory.copy(Number.POSITIVE_INFINITY)
+  const free = rehearse(passes, endless, claimed(), keys, undefined, after)
   function attempt(limit: number) {
     const copy = memory.copy(limit)
     try {
-      const { work } = rehearse(passes, copy, claimed(), keys, free.uses)
+      const { work } = rehearse(passes, copy, claimed(), keys, free.uses, after)
       const times = timesDecoded(work, free.work)
       const problem =
         times > mostDecodes ? `The file would be decoded ${Math.round(times)} times.` : undefined
       return { work, peakBytes: copy.peak, problem }
     } catch (error) {
-      if (!(error instanceof ImageError)) throw error
+      if (!(error instanceof NoRoom)) throw error
       return { work: free.work, peakBytes: limit, problem: 'The tiles of one step do not fit.' }
     }
   }
