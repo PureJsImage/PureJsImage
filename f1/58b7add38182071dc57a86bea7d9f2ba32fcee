@@ -1,0 +1,44 @@
+src/convert/photo.ts
+  s_1fa78b4529b428::t_ae0cf13a4b6764 9,104-105
+tests/inspection-errors.test.ts
+  s_1fa78b4529b428::t_759bf64c58ffe5 11-30
+  s_1fa78b4529b428::t_ffbf2b3a38c164 1-10,31-34
+src/inspect/error.ts
+  s_1fa78b4529b428::t_759bf64c58ffe5 16
+src/scientific/astronomy/wcs-sphere.ts
+  s_1fa78b4529b428::t_759bf64c58ffe5 22
+src/blocks/source.ts
+  s_1fa78b4529b428::t_759bf64c58ffe5 4
+  s_1fa78b4529b428::t_ae0cf13a4b6764 206
+src/analysis/roi.ts
+  s_1fa78b4529b428::t_759bf64c58ffe5 5
+  s_1fa78b4529b428::t_ae0cf13a4b6764 140
+src/engine/memory.ts
+  s_1fa78b4529b428::t_ae0cf13a4b6764 15
+src/inspect/preview.ts
+  s_1fa78b4529b428::t_759bf64c58ffe5 196
+  s_1fa78b4529b428::t_ae0cf13a4b6764 25
+src/inspect/geometry.ts
+  s_1fa78b4529b428::t_759bf64c58ffe5 38-40
+  s_1fa78b4529b428::t_ae0cf13a4b6764 36-37
+src/inspect/source.ts
+  s_1fa78b4529b428::t_759bf64c58ffe5 37-39
+src/scientific/astronomy/wcs-distortion.ts
+  s_1fa78b4529b428::t_ae0cf13a4b6764 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f158b7add38182071dc57a86bea7d9f2ba32fcee",
+  "prompts": {},
+  "sessions": {
+    "s_1fa78b4529b428": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e4b-6080-7110-9261-eaf2840ba477",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
