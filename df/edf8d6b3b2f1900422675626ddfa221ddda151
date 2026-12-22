@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_cafdea3c218b6e::t_038fc4bdb729d9 7-10
+docs-astro/src/data/docs/scientific.ts
+  s_cafdea3c218b6e::t_5ceb721c6b9f91 7
+docs/inspect.md
+  s_cafdea3c218b6e::t_70777ce4c399e2 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dfedf8d6b3b2f1900422675626ddfa221ddda151",
+  "prompts": {},
+  "sessions": {
+    "s_cafdea3c218b6e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29f24-3ee9-7ae1-ba6c-a5c8a962f12d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
