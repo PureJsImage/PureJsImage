@@ -105,7 +105,7 @@ const capabilities = (axes: readonly [string, string]) =>
   }) as const
 
 /** Ordinary pictures of a TIFF or JP2 also open as stored samples when a plane is requested. */
-function usesCodec({ opened }: Session, { at, axes, channel, level }: SelectionOptions) {
+export function usesCodec({ opened }: Session, { at, axes, channel, level }: SelectionOptions) {
   if (opened.kind !== 'image') return
   const plane = at || axes || channel !== undefined || level !== undefined
   if (!plane) return opened
@@ -115,7 +115,7 @@ function usesCodec({ opened }: Session, { at, axes, channel, level }: SelectionO
 
 type Photo = NonNullable<ReturnType<typeof usesCodec>>
 
-async function photoPlane(
+export async function photoPlane(
   { inspection }: Session,
   { codec, source, metadata }: Photo,
   select: SelectionOptions,
@@ -265,7 +265,10 @@ async function nativeSource(
 // A damaged file is not the fault of the step that asked for its pixels.
 const reading = <T>(blocks: AsyncIterable<T>) => namedReads(0, 'open', blocks)
 
-function sampleType({ sampleType, bytesPerSample }: PixelStorageDescriptor): RasterSampleType {
+export function sampleType({
+  sampleType,
+  bytesPerSample,
+}: PixelStorageDescriptor): RasterSampleType {
   if (sampleType === 'floating-point')
     return bytesPerSample === 2 ? 'float16' : bytesPerSample === 4 ? 'float32' : 'float64'
   if (sampleType === 'signed-integer') return bytesPerSample === 1 ? 'int8' : 'int16'
@@ -273,7 +276,10 @@ function sampleType({ sampleType, bytesPerSample }: PixelStorageDescriptor): Ras
   return bytesPerSample === 2 ? 'uint16' : bytesPerSample === 4 ? 'uint32' : 'uint64'
 }
 
-function photoRanges(decoder: ImageDecoder, storage: PixelStorageDescriptor): readonly Range[] {
+export function photoRanges(
+  decoder: ImageDecoder,
+  storage: PixelStorageDescriptor,
+): readonly Range[] {
   const levels = 2 ** (8 * storage.bytesPerSample)
   return Array.from({ length: storage.channels }, (_, channel): Range => {
     if (storage.sampleType === 'floating-point') return [0, 1]
