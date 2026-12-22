@@ -18,6 +18,32 @@ const axis = (id: string, length: number): ScientificAxisDescriptor => ({
   coordinates: { type: 'index' },
 })
 
+/** Three pixels that no file holds. */
+const area = { x: 0, y: 0, width: 3, height: 1 }
+const threePixels = (
+  data: Samples,
+  kind: ImageKind,
+  type: SampleType,
+  missing: Markers,
+  key: string = kind,
+): Step => {
+  const layout: Layout = {
+    ...{ x: 0, y: 0, scaleX: 1, scaleY: 1, factorX: 1, factorY: 1 },
+    axes: [axis('x', 3), axis('y', 1)],
+  }
+  return {
+    image: {
+      ...{ key, name: key, width: 3, height: 1, channels: 1, kind, type },
+      ...{ place: pixelPlace(1, 3, 1), keep: false, inputs: [], values: [], needs: (part) => part },
+      compute: (part) => ({ ...part, channels: 1, stride: 3, data }),
+    },
+    layout,
+    components: [{ id: 'value', kind: 'scalar', missing }],
+    automatic: [],
+    notes: [],
+  }
+}
+
 describe('calculate', () => {
   it('reads one file once, whatever the number of images from it', async () => {
     const data = await fixture('colors.tif')
@@ -100,25 +126,8 @@ describe('calculate', () => {
 
 describe('mask', () => {
   it('keeps whole numbers that float64 cannot hold when the file has a marker', async () => {
-    const place = pixelPlace(1, 3, 1)
-    const area = { x: 0, y: 0, width: 3, height: 1 }
-    const layout: Layout = {
-      ...{ x: 0, y: 0, scaleX: 1, scaleY: 1, factorX: 1, factorY: 1 },
-      axes: [axis('x', 3), axis('y', 1)],
-    }
-    const step = (data: Samples, kind: ImageKind, type: SampleType, missing: Markers): Step => ({
-      image: {
-        ...{ key: kind, name: kind, width: 3, height: 1, channels: 1, place, kind, type },
-        ...{ keep: false, inputs: [], values: [], needs: (part) => part },
-        compute: (part) => ({ ...part, channels: 1, stride: 3, data }),
-      },
-      layout,
-      components: [{ id: 'value', kind: 'scalar', missing }],
-      automatic: [],
-      notes: [],
-    })
-    const values = step(BigInt64Array.of(2n ** 60n + 1n, 7n, 9n), 'values', 'int64', [-1n])
-    const marks = step(Uint8Array.of(1, 0, 1), 'mask', 'uint8', [])
+    const values = threePixels(BigInt64Array.of(2n ** 60n + 1n, 7n, 9n), 'values', 'int64', [-1n])
+    const marks = threePixels(Uint8Array.of(1, 0, 1), 'mask', 'uint8', [])
     const others = new Map([['with', marks]])
     const { image } = mask(values, {}, { step: 1, block: 'mask', images: new Map(), others })
     const tiles = [values, marks].map(({ image }) => image.compute(area, [], []))
@@ -160,5 +169,91 @@ describe('mask', () => {
     expect(() => checkProgram([{ mask: { with: { steps: [{ blur: { sigma: 1 } }] } } }])).toThrow(
       '"with" needs a mask or numbered objects, and that image holds measured values',
     )
+  })
+})
+
+describe('match', () => {
+  const inputs = async () =>
+    files({ before: await fixture('before.tif'), point: await fixture('point.tif') })
+  const onto = (open = {}) => ({ match: { with: { open: { file: 'before', ...open } } } })
+
+  it('reads only the grid of the other image, and keeps positions in the file', async () => {
+    const data = await fixture('after.tif')
+    const steps = [onto({ level: 1 })]
+    const made = await pixels({ data, inputs: await inputs(), steps })
+    expect([made.width, made.height, made.sampleType]).toEqual([71, 56, 'float32'])
+    // `before` starts 10 pixels to the left of `after` and 12 pixels above it.
+    expect(made.region).toEqual({ x: -10, y: -12, width: 142, height: 112 })
+    expect(made.cost.work.stored).toEqual(
+      (await pixels({ data, inputs: await inputs(), steps: [] })).cost.work.stored,
+    )
+    // A region after the step counts the same pixels of `after`.
+    const region = { x: 51, y: 21, width: 40, height: 30 }
+    const part = await pixels({ data, inputs: await inputs(), steps: [...steps, { region }] })
+    expect([part.width, part.height]).toEqual([21, 16])
+    expect(part.data[0]).toBe(made.data[16 * 71 + 30])
+    expect(part.data[0]).toBeGreaterThan(0)
+  })
+
+  it('makes the second image of a step fit', async () => {
+    const data = await fixture('before.tif')
+    const after = {
+      open: { file: 'after' },
+      steps: [{ match: { with: { open: { file: 'source', level: 1 } } } }],
+    }
+    const program = (value: unknown) => [
+      { calculate: { formula: 'image - a', with: { a: value } } },
+    ]
+    const all = files({ after: await fixture('after.tif') })
+    await expect(
+      pixels({
+        data,
+        inputs: all,
+        open: { level: 1 },
+        steps: program({ open: { file: 'after' } }),
+      }),
+    ).rejects.toThrow(
+      'The pixels of the two images have different sizes: 60 x 60 and 30 x 30. Put "a" on the grid',
+    )
+    const made = await pixels({ data, inputs: all, open: { level: 1 }, steps: program(after) })
+    expect([made.width, made.height]).toEqual([71, 56])
+  })
+
+  it('takes the position of a picture of the same size, and refuses what cannot fit', async () => {
+    const data = smallTiff({
+      width: 141,
+      height: 111,
+      bytesPerSample: 1,
+      samples: new Uint8Array(141 * 111).fill(7),
+    })
+    const others = await inputs()
+    const with_ = { before: { open: { file: 'before' } } }
+    const minus = { calculate: { formula: 'image - before', with: with_ } }
+    await expect(pixels({ data, inputs: others, steps: [minus] })).rejects.toThrow(
+      'Only one of the two images has a position',
+    )
+    const made = await pixels({ data, inputs: others, steps: [onto(), minus] })
+    expect([made.width, made.height]).toEqual([141, 111])
+    await expect(pixels({ data, inputs: others, steps: [onto({ level: 1 })] })).rejects.toThrow(
+      'Only one of the two images has a position, and their sizes differ: 141 x 111 and 71 x 56.',
+    )
+    const scene = await fixture('after.tif')
+    const far = [{ match: { with: { open: { file: 'point' } } } }]
+    await expect(pixels({ data: scene, inputs: others, steps: far })).rejects.toThrow(
+      'The two images use different coordinate systems or units: EPSG 32610 and EPSG 4326.',
+    )
+  })
+
+  it('draws an outline only on the pixels that the objects count', async () => {
+    const data = await fixture('after.tif')
+    const steps = [onto({ level: 1 }), { threshold: { above: 9000 } }, { objects: {} }]
+    const run = (more: readonly unknown[]) =>
+      inputs().then((inputs) => pixels({ data, inputs, steps: more }))
+    await expect(run([...steps, { outline: { on: 'source' } }])).rejects.toThrow(
+      'has another size than the objects',
+    )
+    const [first, ...rest] = steps
+    const drawn = await run([{ ...first, name: 'small' }, ...rest, { outline: { on: 'small' } }])
+    expect([drawn.width, drawn.height]).toEqual([71, 56])
   })
 })

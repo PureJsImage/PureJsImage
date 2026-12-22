@@ -11,6 +11,7 @@ import { calculate } from './calculate/block.ts'
 import { accepts, checkKeys, expected, StepError } from './definitions.ts'
 import { gray } from './gray/block.ts'
 import { mask } from './mask/block.ts'
+import { match } from './match/block.ts'
 import { objects } from './objects/block.ts'
 import { checkOther, type Other, type OtherProgram } from './other.ts'
 import { outline } from './outline/block.ts'
@@ -31,6 +32,7 @@ export const blocks: ReadonlyMap<string, BlockDefinition> = new Map(
     outline,
     calculate,
     mask,
+    match,
   }),
 )
 

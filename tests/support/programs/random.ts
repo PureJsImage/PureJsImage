@@ -198,8 +198,8 @@ const rules = {
     if (!first || blockName(first) !== 'region' || 'region' in test.open) return ''
     // Before image programs, `open.region` counted pixels of the level.
     if (test.open.level && engine.rules === 'blocks') return ''
-    // A second image starts from the opened image, so it would have other neighbours at the edges.
-    if (JSON.stringify(rest).includes('"steps"')) return ''
+    // A second image starts from the opened image, so it would be smaller or have other neighbours.
+    if (/"steps"|"match"/u.test(JSON.stringify(rest))) return ''
     const open = { ...request.open, region: parametersOf(first) }
     return difference(await one({ ...request, open, steps: rest }), alone)
   },
@@ -395,6 +395,7 @@ const special: Readonly<
 
 /** A second image for the parameter `with` of each block. It covers at least the working area. */
 const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
+  match: ({ random, names }) => pick(random, ['source', ...names]),
   calculate({ random, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }

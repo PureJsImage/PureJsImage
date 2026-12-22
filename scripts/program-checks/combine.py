@@ -14,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import numpy as np, rasterio
 from rasterio.enums import Resampling
-from rasterio.transform import from_origin
+from rasterio.transform import Affine, from_origin
+from rasterio.warp import reproject
 from rasterio.windows import Window
 
 from make import OUT, ROOT, Plane, bands, between, gray, pixels, raster
@@ -83,6 +84,31 @@ def two_dates():
         program('index', {}, [{'calculate': {'formula': '(image - before) / (image + before)', 'with': {'before': {'open': {'file': 'before'}}}}}], (a - b) / (a + b), before),
     ]
 
+def grids():
+    """One date on the pixels of the other, where the positions do not fit or the pixels have other sizes."""
+    def onto(name, level, onto_level, label=None):
+        # GDAL spreads the 71 pixels of the smaller level over 141 pixels. Each one is the mean of 2 x 2.
+        def read(name, level):
+            with rasterio.open(OUT / f'{name}.tif', **({'overview_level': 0} if level else {})) as f: a = f.read(1).astype('f8')
+            with rasterio.open(OUT / f'{name}.tif') as f: return a, f.transform * Affine.scale(2 ** level), f.crs
+        a, t, crs = read(name, level); b, grid, _ = read('before', onto_level); shape = b.shape
+        a[a == 0] = np.nan
+        source = np.where(np.isnan(a), -1, a) if label is None else (a > label).astype('f8')
+        out = np.zeros(shape)
+        wider = min(1, t.a / grid.a), min(1, t.e / grid.e)
+        reproject(source, out, src_transform=t, src_crs=crs, dst_transform=grid, dst_crs=crs, src_nodata=-1 if label is None else None, dst_nodata=np.nan if label is None else None,
+                  resampling=Resampling.bilinear if label is None else Resampling.nearest, XSCALE=wider[0], YSCALE=wider[1])
+        return out
+    match = lambda level: {'match': {'with': {'open': {'file': 'before', 'level': level}}}}
+    before, bright = {'before': 'before.tif'}, between(scene('after')[0], 70)
+    b = scene('before', 1)[0]
+    return [
+        program('larger-pixels', {}, [match(1)], onto('after', 0, 1), before, value=2e-3),
+        program('smaller-pixels', {'level': 1}, [match(0)], onto('after', 1, 0), before, value=2e-3),
+        program('mask-larger-pixels', {}, [{'threshold': {'above': bright}}, match(1)], onto('after', 0, 1, bright), before),
+        program('change-after-match', {}, [match(1), {'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', 'level': 1}}}}}], onto('after', 0, 1) - b, before, value=2e-3),
+    ]
+
 def colors():
     a = bands(OUT / 'colors.tif', {})[0]; g = gray(Plane(a), True).a[..., None]
     level = between(g, 40)
@@ -101,7 +127,7 @@ def holes():
         program('logarithm', {}, [{'calculate': {'formula': 'log(image) * exp(-image / 1e3)'}}], np.log(a) * np.exp(-a / 1e3), value=1e-15 * 8),
     ]
 
-FILES = [('two-dates', 'after.tif', two_dates), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
+FILES = [('two-dates', 'after.tif', two_dates), ('second-grid', 'after.tif', grids), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
 
 
 def main():
