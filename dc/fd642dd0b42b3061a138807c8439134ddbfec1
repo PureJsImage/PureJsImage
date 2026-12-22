@@ -1,0 +1,39 @@
+scripts/bundle-size-budgets.ts
+  s_2e5ebeda0985de::t_a7049ea5a9a381 134,234-235
+src/scientific/formats/hdf5-reader.ts
+  s_2e5ebeda0985de::t_a64bee8093fce7 6,19,40,112,189,284-285,301
+src/scientific/readers/ims.ts
+  s_14301a9f9f06ec::t_d3108a09522c45 1-87,94
+benchmark/generated/package-metrics.json
+  s_2e5ebeda0985de::t_35705e1db7cdf5 179,1485,1491,1660,1665,1668,1671,1716,1725,1731,1740,1743,1746,1755,1761,1920,1923,1926,2271,2325,2328,2331,2355,2358,2361,2415,2418,2421,2430,2433,2436,2460,2463,2466,2490,2496,2511,2526,2625,2631,2715,2721,2850,2856,3870,3873,3876,3915,3918,3921
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_32caba6852f1de 218-220,223-225,238-239,248,1267,3197
+docs-astro/src/data/package-metrics.json
+  s_2e5ebeda0985de::t_c1b869fa4ddeb1 179,1485,1491,1660,1665,1668,1671,1716,1725,1731,1740,1743,1746,1755,1761,1920,1923,1926,2271,2325,2328,2331,2355,2358,2361,2415,2418,2421,2430,2433,2436,2460,2463,2466,2490,2496,2511,2526,2625,2631,2715,2721,2850,2856,3870,3873,3876,3915,3918,3921
+docs/performance-and-size.md
+  s_2e5ebeda0985de::t_1dcb6ffe99d143 74,76,93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dcfd642dd0b42b3061a138807c8439134ddbfec1",
+  "prompts": {},
+  "sessions": {
+    "s_14301a9f9f06ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e8e-dce3-7d80-b41b-cf785e91f560",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
