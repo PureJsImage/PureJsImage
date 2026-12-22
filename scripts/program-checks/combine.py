@@ -1,0 +1,117 @@
+"""The same as make.py, for blocks that use a second image or several planes.
+
+    python -I scripts/program-checks/combine.py [--inputs CORPUS]
+    npx biome format --write tests/fixtures/program-checks
+
+`--inputs` also writes the input files again. CORPUS is the folder with the materialized files of
+the image corpus. `before.tif` and `after.tif` are cut from two Landsat 4 and 5 scenes of the U.S.
+Geological Survey, which are in the public domain. The other files are generated.
+"""
+import hashlib, json, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+import numpy as np, rasterio
+from rasterio.enums import Resampling
+from rasterio.transform import from_origin
+from rasterio.windows import Window
+
+from make import OUT, ROOT, Plane, bands, between, gray, pixels, raster
+
+HERE = 'tests/fixtures/program-checks/'
+
+SCENES = {'before': 'lt04-044034-19890727/*_SR_B4.TIF', 'after': 'lt05-044034-20091115/*_SR_B4.TIF'}
+
+
+def write_inputs(corpus):
+    # Two dates of one place, at the edge of both scenes. The windows overlap in part, and their odd
+    # sizes give the smaller level a pixel that is not exactly twice as wide.
+    windows = {'before': Window(5260, 680, 141, 111), 'after': Window(5230, 692, 151, 121)}
+    for name, pattern in SCENES.items():
+        with rasterio.open(next((corpus / 'geo/landsat').glob(pattern))) as f:
+            data, transform = f.read(1, window=windows[name]), f.window_transform(windows[name])
+        height, width = data.shape
+        with rasterio.open(OUT / f'{name}.tif', 'w', driver='GTiff', width=width, height=height, count=1, dtype='uint16', nodata=0, crs='EPSG:32610',
+                           transform=transform, compress='deflate', predictor=2, tiled=True, blockxsize=64, blockysize=64) as f:
+            f.write(data, 1)
+            f.build_overviews([2], Resampling.average)
+    # Heights whose stated position is the middle of the first sample.
+    with rasterio.open(OUT / 'point.tif', 'w', driver='GTiff', width=12, height=9, count=1, dtype='int16', nodata=-32768, crs='EPSG:4326',
+                       transform=from_origin(37, -2, 1 / 1200, 1 / 1200)) as f:
+        f.update_tags(AREA_OR_POINT='Point')
+        f.write(np.arange(108, dtype='i2').reshape(9, 12), 1)
+
+
+# Images. A plane of samples as float64 with NaN for missing, and the corner of its first pixel.
+
+def scene(name, level=0):
+    """One date, and where it starts in pixels of its level. GDAL gives the corner of the first pixel."""
+    path = OUT / f'{name}.tif'
+    a = raster(path, {'level': level})[0]
+    with rasterio.open(path) as f: return a, f.transform.c / 30 / 2 ** level, -f.transform.f / 30 / 2 ** level
+
+def common(first, second):
+    """The part that two scenes share."""
+    (a, ax, ay), (b, bx, by) = first, second
+    left, top = max(ax, bx), max(ay, by)
+    right, bottom = min(ax + a.shape[1], bx + b.shape[1]), min(ay + a.shape[0], by + b.shape[0])
+    assert all(v == int(v) for v in (left - ax, top - ay, left - bx, top - by))
+    cut = lambda v, x, y: v[int(top - y):int(bottom - y), int(left - x):int(right - x)]
+    return cut(a, ax, ay), cut(b, bx, by)
+
+
+# Checks: name, open, steps, answer, and optionally other files, or how far a number may be off.
+
+def program(name, open_, steps, answer, inputs={}, value=0):
+    expect = answer if isinstance(answer, dict) else pixels(answer)
+    # The order in which samples are added changes the last digits of a mean, so only samples are exact.
+    largest = 0 if isinstance(answer, dict) else float(np.nanmax(np.abs(answer[np.isfinite(answer)])))
+    files = {'inputs': {key: HERE + path for key, path in inputs.items()}} if inputs else {}
+    return {'name': name, 'rules': 'programs', 'open': open_, **files, 'steps': steps, 'expect': expect,
+            'tolerance': {'value': value, 'mean': value + 1e-12 * largest, 'share': 0}}
+
+def two_dates():
+    before = {'before': 'before.tif'}
+    difference = lambda **open_: [{'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', **open_}}}}}]
+    a, b = common(scene('after'), scene('before')); c, d = common(scene('after', 1), scene('before', 1))
+    bright = between(b, 60)
+    return [
+        program('bright-before', {}, [{'mask': {'with': {'open': {'file': 'before'}, 'steps': [{'threshold': {'above': bright}}]}}}], np.where(b > bright, a, np.nan), before),
+        program('change', {}, difference(), a - b, before),
+        program('change-half-size', {'level': 1}, difference(level=1), c - d, before),
+        program('index', {}, [{'calculate': {'formula': '(image - before) / (image + before)', 'with': {'before': {'open': {'file': 'before'}}}}}], (a - b) / (a + b), before),
+    ]
+
+def colors():
+    a = bands(OUT / 'colors.tif', {})[0]; g = gray(Plane(a), True).a[..., None]
+    level = between(g, 40)
+    return [
+        program('dark-part', {}, [{'mask': {'with': {'steps': [{'threshold': {'below': level}}]}}}], np.where(g < level, a, np.nan)),
+        program('share-of-gray', {}, [{'calculate': {'formula': 'min(image, 40000) / (g + 1) * -2e-1', 'with': {'g': {'steps': [{'gray': {}}]}}}}], np.minimum(a, 40000) / (g + 1) * -.2),
+    ]
+
+def holes():
+    a = raster(OUT / 'holes.tif', {})[0]
+    # A missing sample to the power of 0 is still missing.
+    some = np.where(np.isfinite(a), np.sqrt(np.abs(a - 450)) + 1, np.nan)
+    return [
+        program('high-part', {}, [{'mask': {'with': {'steps': [{'threshold': {'above': 450.03}}]}}}], np.where(a > 450.03, a, np.nan)),
+        program('functions', {}, [{'calculate': {'formula': 'sqrt(abs(image - 450)) + pow(image, 0)'}}], some),
+        program('logarithm', {}, [{'calculate': {'formula': 'log(image) * exp(-image / 1e3)'}}], np.log(a) * np.exp(-a / 1e3), value=1e-15 * 8),
+    ]
+
+FILES = [('two-dates', 'after.tif', two_dates), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
+
+
+def main():
+    if '--inputs' in sys.argv: write_inputs(Path(sys.argv[sys.argv.index('--inputs') + 1]))
+    by = {'reader': f'rasterio {rasterio.__version__} with GDAL {rasterio.__gdal_version__}', 'steps': f'NumPy {np.__version__}', 'script': 'scripts/program-checks/combine.py'}
+    for name, path, checks in FILES:
+        data = (OUT / path).read_bytes()
+        out = {'schemaVersion': 1, 'input': {'path': HERE + path, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}, 'answeredBy': by, 'checks': checks()}
+        (OUT / f'{name}.check.json').write_text(json.dumps(out, allow_nan=False) + '\n')
+        print(name, len(out['checks']), 'checks')
+
+
+if __name__ == '__main__': main()

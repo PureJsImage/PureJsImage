@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { bindImageSourceSignal, readExactly, SourceReader } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import { cameraSequence } from '../formats/spe-sif.ts'
@@ -281,7 +281,7 @@ export const sifReader: ScientificReader = Object.freeze({
     const dataOffset = input.reader.position
     const frameStride = width * height * 4
     const end = dataOffset + frames * frameStride
-    if (end > source.size - 4) throw invalidInput('SIF primary sequence is truncated')
+    if (end > source.size - 4) throw truncatedInput('SIF primary sequence is truncated')
     const trailer = await readExactly(source, end, 4, context)
     if (
       trailer[0] !== 48 ||

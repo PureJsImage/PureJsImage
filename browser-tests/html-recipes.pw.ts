@@ -13,6 +13,7 @@ import {
   htmlSamples,
   recipes,
 } from '../docs-astro/src/data/recipes.ts'
+import { isExports, resolveExport } from '../scripts/package-exports.ts'
 
 // The one-file recipes import the published package from unpkg and fetch samples from
 // purejsimage.com. CI must not depend on either, so this test serves both from the
@@ -28,19 +29,11 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 const packageJson: unknown = JSON.parse(await readFile('package.json', 'utf8'))
 const exportsMap = isRecord(packageJson) ? packageJson.exports : undefined
+if (!isExports(exportsMap)) throw new Error('package.json has no exports')
 
 // Mirrors how unpkg resolves `purejsimage@<version>/<subpath>` for a browser import.
-function exportTarget(subpath: string): string | undefined {
-  if (!isRecord(exportsMap)) return undefined
-  const entry = exportsMap[`./${subpath}`]
-  if (typeof entry === 'string') return entry
-  if (!isRecord(entry)) return undefined
-  for (const condition of ['browser', 'import', 'default']) {
-    const target = entry[condition]
-    if (typeof target === 'string') return target
-  }
-  return undefined
-}
+const exportTarget = (subpath: string) =>
+  resolveExport(exportsMap, `./${subpath}`, ['browser', 'import'])
 
 const cors = { 'access-control-allow-origin': '*' }
 const root = resolve('.')

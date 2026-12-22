@@ -2,7 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { openTiffDocument } from '../../codecs/tiff.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { ImageSource } from '../../source.ts'
 import type { ScientificResolutionAxisCoordinates } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
@@ -60,7 +60,7 @@ const probeRead = async (
     offset > source.size ||
     length > source.size - offset
   ) {
-    throw invalidInput(`OME-TIFF probe range ${offset}+${length} is outside the source`)
+    throw truncatedInput(`OME-TIFF probe range ${offset}+${length} is outside the source`)
   }
   const bytes = await source.read(offset, length, {
     ...(signal === undefined ? {} : { signal }),

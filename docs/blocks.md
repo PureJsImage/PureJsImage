@@ -1,24 +1,12 @@
 # Find, measure and draw objects in any image
 
-## Quick Answer
-
-Import `open` from `purejsimage/blocks/node` for a path or from
-`purejsimage/blocks` in a browser. It opens every file that
-[`inspect`](image-inspector.md) opens. Add steps such as `blur`, `threshold`
-and `objects`, then ask for a table, a file, the pixels or a picture of every
-step. The chain saves as JSON.
-
-**Unreleased.** The `purejsimage/blocks` entry points need a
-[local build](image-inspector.md#install-the-local-build).
-
-## Count bright spots in a photo
-
-Download the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg)
-as `galaxy.jpg`. Save this as `spots.mjs` and run `node spots.mjs`.
+`open` from `purejsimage/blocks` opens every file that [`inspect`](inspect.md) opens. Steps such as
+`blur`, `threshold` and `objects` follow. The result is a table, a file, the pixels or a picture of
+every step. The chain saves as JSON. It needs a version after 0.28.0.
 
 ```js
 import { writeFile } from 'node:fs/promises'
-import { open } from 'purejsimage/blocks/node'
+import { open } from 'purejsimage/blocks'
 
 const image = await open('galaxy.jpg')
 const spots = image.blur({ sigma: 1 }).threshold({ above: 200 }).objects()
@@ -34,7 +22,9 @@ const steps = await spots.outline().look()
 await writeFile('steps.png', steps.bytes)
 ```
 
-`steps.png` shows every step side by side. Look at it before you trust a count.
+The sample is the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg).
+`steps.png` shows every step side by side. A wrong threshold is easy to see there and hard to see
+in a count. In a browser, `open` takes a `File`, `Blob`, `Uint8Array` or `URL` instead of a path.
 
 A chain never changes. Each call returns a new chain and reads no pixels, so
 `image` above can start several chains. Changing an options object or the result
@@ -49,9 +39,15 @@ follow work on that plane. With an explicit `level`, the `region` in `open`
 counts pixels of that level, as it does in `preview`. The `region` step always
 counts full-resolution pixels.
 
-```js
-const cells = await open('stack.lif', { dataset: 0, at: { z: 3 }, channel: 1 })
+```js continued
+const band = await open('raman.wdf', { at: { shift: 2 } })
+console.log((await band.statistics().table()).row(0).mean) // 23.5
 ```
+
+Some maps store their southern row first. `file()` and `look()` draw them with
+north at the top. `region`, object positions and `pixels()` still count rows in
+the order of the file, so row 0 is at the bottom of the picture. The caption in
+`look()` says so.
 
 ## Blocks
 
@@ -113,7 +109,7 @@ exact values.
 at full resolution. That stays true after a crop and on a smaller `level`, so
 pass a row to `region` to look at one object.
 
-```js
+```js continued
 const row = table.row(0)
 const closeUp = await image.region(row).file()
 ```
@@ -124,8 +120,8 @@ On a smaller `level`, `sigma` and the outline width count pixels of that level.
 
 ## Save a chain and run it again
 
-```js
-import { run } from 'purejsimage/blocks/node'
+```js continued
+import { run } from 'purejsimage/blocks'
 
 const text = JSON.stringify(spots)
 const again = await run('galaxy.jpg', JSON.parse(text))
@@ -153,7 +149,7 @@ the name in the step, and `outline({ on: 'smooth' })` draws on that image.
 Write one loop over a typed array. It runs on each component of each tile.
 
 ```js
-import { defineBlock, open } from 'purejsimage/blocks/node'
+import { defineBlock, open } from 'purejsimage/blocks'
 
 const localContrast = defineBlock({
   name: 'my.local-contrast',
@@ -175,6 +171,7 @@ const localContrast = defineBlock({
 
 const image = await open('galaxy.jpg')
 const chain = image.use(localContrast, { radius: 6 }).threshold({ above: 20 }).objects()
+console.log((await chain.table()).rowCount) // 2188
 ```
 
 - `neighbours` is how far the loop reads from each pixel, from 0 to 192.

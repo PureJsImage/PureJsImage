@@ -26,7 +26,7 @@ npm run build
 work=$(mktemp -d)
 npm run demo:inspect -- "$work/experiment"
 cp tests/fixtures/scientific-containers/raman.wdf "$work/"
-archive=$(npm pack --offline --ignore-scripts --silent --pack-destination "$work")
+archive=$(npm pack ./.tmp/package --offline --ignore-scripts --silent --pack-destination "$work")
 cd "$work"
 npm install --offline --ignore-scripts --no-audit --no-fund "./$archive"
 export PATH="$PWD/node_modules/.bin:$PATH"
@@ -38,9 +38,9 @@ unchanged. Choose new output names on a second run.
 
 ## Choose an inspection function
 
-Use `purejsimage/inspect` in a browser. A `File` supplies both the name and the
-bytes. Nothing is uploaded. The Node entry point, `purejsimage/inspect/node`,
-also accepts a path and can resolve sibling files.
+Import from `purejsimage/inspect` in Node.js and in browsers. In a browser, a `File`
+supplies both the name and the bytes. Nothing is uploaded. In Node.js the same
+import also accepts a path and can find sibling files.
 
 | Call | What you get |
 | --- | --- |
@@ -167,7 +167,10 @@ without a wavelength unit. Keep that unit unknown.
 
 Read `datasets` in order. `--dataset N` chooses a dataset by index
 and starts an inspection page there. Follow `nextDataset` for more than
-eight datasets. Choose channels or spectral bands explicitly. A single
+eight datasets. Slide files and DM3 or DM4 files store smaller pictures
+beside the main one. Their datasets have a `role`: `main`, `label`,
+`overview` or `thumbnail`. The only `main` dataset is the default, and the
+message names it. Choose channels or spectral bands explicitly. A single
 dataset with clear X and Y can default to frame, time or Z index zero.
 Check `selection.defaults`, `selection.fixed` and `selection.region`.
 
@@ -253,7 +256,7 @@ Keep a document open for repeated interactive reads of **unchanged** inputs.
 Await each read before starting another. Close and reopen on replacement.
 
 ```js
-import { openInspection } from 'purejsimage/inspect/node'
+import { openInspection } from 'purejsimage/inspect'
 
 const surface = await openInspection('experiment/hela-z.gsf')
 try {
@@ -272,7 +275,7 @@ and run `node band.mjs` in the same directory.
 
 ```js
 import { writeFile } from 'node:fs/promises'
-import { inspect, preview, readPoint } from 'purejsimage/inspect/node'
+import { inspect, preview, readPoint } from 'purejsimage/inspect'
 
 const input = 'experiment/apple/square.hdr'
 const info = await inspect(input)

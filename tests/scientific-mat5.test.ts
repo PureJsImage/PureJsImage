@@ -217,7 +217,9 @@ describe('MATLAB Level 5', () => {
     ] as const) {
       const data = fixture()
       data.writeUInt32LE(value, offset)
-      await expect(open(data)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(open(data)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
     }
     await expect(open(Buffer.concat([fixture(), fixture().subarray(128, 240)]))).rejects.toThrow(
       'Duplicate dataset A',

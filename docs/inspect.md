@@ -1,0 +1,201 @@
+# Find out what a file is and read its values
+
+`inspect` names the format and size of any supported image or scientific file. `preview` makes a
+picture of it. `readPoint` and `extract` return original values. The file is never changed or
+uploaded.
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { extract, inspect, preview, readPoint } from 'purejsimage/inspect'
+
+const info = await inspect('hela-z.gsf')
+console.log(info.status, info.format) // open Gwyddion Simple Field
+const [surface] = info.datasets
+console.log(surface.width, surface.height, surface.operations.join(' ')) // 300 300 preview point extract
+
+const picture = await preview('hela-z.gsf', { width: 300, palette: 'viridis' })
+await writeFile('surface.png', picture.bytes)
+
+const { value, unit, valid } = await readPoint('hela-z.gsf', { x: 144, y: 81 })
+console.log(value, unit, valid) // 0.0000013661323237101897 m true
+
+const { npy } = await extract('hela-z.gsf', { region: { x: 143, y: 81, width: 3, height: 2 } })
+await writeFile('heights.npy', npy)
+```
+
+The sample is a [height map of a HeLa cell](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf)
+in metres. `purejsimage` itself also exports `inspect`, for code that needs nothing else.
+
+These calls need a version after 0.28.0.
+
+## Inputs
+
+| Where | Accepted |
+| --- | --- |
+| Node.js | A path, `Uint8Array`, `Blob`, or a `URL` object |
+| Browser | A `File`, `Blob`, `Uint8Array`, or a `URL` object |
+
+- A string is always a path. `inspect(new URL('https://...'))` reads a file from a server that
+  supports byte ranges. A browser also needs permission from that server (CORS).
+- Some formats use two files, such as an ENVI header with its data. In Node.js the second file is
+  found next to the first. In a browser, `companions: [file]` supplies it.
+- A `Uint8Array` has no name. `name: 'scan.hdr'` helps when the format depends on the name.
+
+## The report from inspect
+
+`inspect` does not throw for a file that it cannot read. `status` says what happened.
+
+| `status` | Meaning |
+| --- | --- |
+| `open` | The header was read. `datasets[].operations` lists what works on each dataset. |
+| `partial` | Some datasets are available. `message` gives the reason for the rest. |
+| `missing-companion` | A second file is needed. `required` names it when it is known. |
+| `ambiguous` | A choice is needed: a reader, a dataset or a plane. |
+| `unsupported`, `recognized` | No reader opened the file, or the format has a name but no reader here. |
+| `malformed`, `unreadable`, `limit-exceeded` | `message` gives the cause. |
+
+| Field | Content |
+| --- | --- |
+| `format`, `reader.id` | The format in words and the reader that opened it |
+| `image` | Width, height, displayed size, bit depth and alpha of an ordinary image |
+| `datasets` | Size, axes with units, sample type, channels and `operations`, up to eight per call |
+| `datasetCount`, `nextDataset` | The total, and where the next page of datasets starts |
+
+An `open` status covers the header only. Damaged pixel data shows up when it is read.
+
+## Choose a plane
+
+Every call after `inspect` works on one plane of one dataset.
+
+| Option | Meaning |
+| --- | --- |
+| `dataset` | Zero-based index in `datasets` |
+| `channel` | A color channel or spectral band |
+| `at` | Index on any other axis, such as `{ z: 3 }` |
+| `frame` | Frame of an animation or time series |
+| `axes` | The two axes to show, such as `['x', 'z']` |
+| `level` | A smaller stored copy of a large image. 0 is full size. |
+| `reader` | A reader id, when the choice must not be automatic |
+
+A file with a choice that has no safe default throws an `InspectionError`. The message lists the
+valid values.
+
+```js
+import { readPoint } from 'purejsimage/inspect'
+
+const failure = await readPoint('raman.wdf', { x: 1, y: 1 }).catch((error) => error)
+console.log(failure.message) // Set "at.shift" to an index from 0 through 3.
+
+const point = await readPoint('raman.wdf', { x: 1, y: 1, at: { shift: 2 } })
+console.log(point.value, point.unit) // 25 counts
+console.log(point.selection.fixed[0].coordinate) // 575
+```
+
+`selection.defaults` in each result lists the choices that were made for the caller.
+
+## preview
+
+`preview(file, options)` returns `bytes`, `mimeType`, `width`, `height` and `display`.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `width`, `height` | 512 | The box to fit in, up to 4,096. A small image is not enlarged. |
+| `format`, `quality` | `png` | `jpeg` for photos |
+| `region` | All | `{ x, y, width, height }` in full-size pixels |
+| `palette` | `grayscale` | `viridis`, `magma` and others, for one measured value per pixel |
+| `range` | Percentiles 1 and 99 | `[low, high]` for black and white, in the unit of the data |
+| `contactSheet` | Off | `true` or `{ axis: 'z', count: 9 }` for several planes in one picture |
+
+`display` records the range and the palette that were used. A preview is for looking. Its colors are
+not measurements.
+
+## readPoint and extract
+
+- `readPoint(file, { x, y })` returns `value`, `unit`, `valid` and `position`. A point with
+  `valid: false` is missing data. 64-bit integers and non-finite values are strings.
+- `extract(file, { region })` returns `npy`, `sidecar`, `sampleType` and `unit`. `npy` holds a
+  complete NumPy file with little-endian samples and the shape `[height, width]`, or
+  `[height, width, components]`. `sidecar` is JSON text with the axes, units and source.
+- `extract` writes no file and refuses option names that it does not know. One call covers up to
+  64 MiB of samples.
+- Photos have `preview` only. For their pixels, use `toRaw()` in [convert.md](convert.md) or
+  `pixels()` in [blocks.md](blocks.md).
+
+```py
+import numpy
+heights = numpy.load("heights.npy")  # float32, shape (2, 3)
+```
+
+## Many reads of one file
+
+`openInspection` keeps the header in memory between calls.
+
+```js
+import { openInspection } from 'purejsimage/inspect'
+
+const surface = await openInspection('hela-z.gsf')
+const a = await surface.readPoint({ x: 144, y: 81 })
+const b = await surface.readPoint({ x: 81, y: 144 })
+await surface.close()
+console.log(((a.value - b.value) * 1e9).toFixed(2), 'nm') // 7.81 nm
+```
+
+## Folders
+
+`scan(files)` groups files that belong together and lists what each group is. `scanDirectory(path)`
+does the same for a folder in Node.js.
+
+```js
+import { scanDirectory } from 'purejsimage/inspect'
+
+const { summary, entries } = await scanDirectory('scans')
+console.log(summary.files, summary.open) // 2 2
+for (const { primary, format } of entries) console.log(primary, format)
+```
+
+## Command line
+
+Each command prints one JSON object. Exit code 0 means success, 1 an error and 2 a file that needs a
+choice or a second file.
+
+```sh
+npx purejsimage inspect hela-z.gsf
+npx purejsimage preview hela-z.gsf --palette magma --output magma.png
+npx purejsimage extract hela-z.gsf --point 144,81
+npx purejsimage extract hela-z.gsf --region 143,81,3,2 --output crop.npy
+npx purejsimage extract raman.wdf --at shift=2 --point 1,1
+```
+
+`npx purejsimage --help` lists every option. An output file must not exist yet.
+
+## In a browser
+
+The same import works in a browser bundle. `preview` returns bytes for an `<img>`.
+
+```js
+import { inspect, preview } from 'purejsimage/inspect'
+
+const picker = document.querySelector('input[type=file]')
+picker.onchange = async () => {
+  const [file] = picker.files
+  const { status, message } = await inspect(file)
+  if (status !== 'open') return console.log(message)
+  const { bytes, mimeType } = await preview(file, { width: 480 })
+  document.querySelector('img').src = URL.createObjectURL(new Blob([bytes], { type: mimeType }))
+}
+```
+
+## Limits
+
+`limits` in the options lowers or raises what one call may use. A service that takes uploads can set
+`{ maxPixels: 12_000_000, maxInputBytes: 16_777_216 }`. The error or `message` names the limit that
+was reached.
+
+| Limit | Default |
+| --- | --- |
+| `maxInputBytes` | 256 MiB for ordinary images. Large scientific files are read in parts. |
+| `maxPixels`, `maxDecodedBytes` | 268,435,456 pixels, 1 GiB |
+| `maxWorkingBytes` | 512 MiB, up to 1 GiB |
+
+The [full inspector guide](https://purejsimage.com/docs/image-inspector/) has more samples, all
+limits and notes on single formats.

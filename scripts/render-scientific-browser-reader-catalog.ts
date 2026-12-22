@@ -1,48 +1,16 @@
 import { readFile, writeFile } from 'node:fs/promises'
+import packageJson from '../package.json' with { type: 'json' }
 import { readCapabilityManifest } from './capability-manifest.ts'
+import { resolveExport } from './package-exports.ts'
 
 const outputPath = 'src/scientific/browser-reader-catalog.generated.ts'
 const checkOnly = process.argv.includes('--check')
 
-interface PackageExportTarget {
-  readonly import?: string
-  readonly default?: string
-}
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const packageExports = (value: unknown): Readonly<Record<string, PackageExportTarget>> => {
-  if (!isRecord(value) || !isRecord(value.exports)) {
-    throw new Error('package.json exports must be an object')
-  }
-  const exports: Record<string, PackageExportTarget> = {}
-  for (const [key, target] of Object.entries(value.exports)) {
-    if (!isRecord(target)) throw new Error(`Package export ${key} must be an object`)
-    const imported = target.import
-    const fallback = target.default
-    if (imported !== undefined && typeof imported !== 'string') {
-      throw new Error(`Package export ${key} import target must be a string`)
-    }
-    if (fallback !== undefined && typeof fallback !== 'string') {
-      throw new Error(`Package export ${key} default target must be a string`)
-    }
-    exports[key] = {
-      ...(imported === undefined ? {} : { import: imported }),
-      ...(fallback === undefined ? {} : { default: fallback }),
-    }
-  }
-  return exports
-}
-
 const manifest = await readCapabilityManifest()
-const parsedPackage: unknown = JSON.parse(await readFile('package.json', 'utf8'))
-const exports = packageExports(parsedPackage)
 
 const entries = manifest.scientificReaders.map((reader) => {
   const exportKey = `./${reader.packageExport.slice('purejsimage/'.length)}`
-  const target = exports[exportKey]
-  const path = target?.import ?? target?.default
+  const path = resolveExport(packageJson.exports, exportKey, ['import'])
   if (path === undefined) throw new Error(`${reader.packageExport} is not exported by package.json`)
   const match = path.match(/^\.\/dist\/scientific\/readers\/([a-z0-9-]+)\.js$/u)
   if (match === null) {

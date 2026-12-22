@@ -14,7 +14,15 @@ async function install(directory: string) {
   // starts the installed CLI in this otherwise empty consumer.
   execFileSync(
     'npm',
-    ['pack', '--offline', '--ignore-scripts', '--silent', '--pack-destination', directory],
+    [
+      'pack',
+      '.tmp/package',
+      '--offline',
+      '--ignore-scripts',
+      '--silent',
+      '--pack-destination',
+      directory,
+    ],
     { stdio: 'pipe' },
   )
   const [archive] = await readdir(directory)

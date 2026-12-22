@@ -13,6 +13,8 @@ export interface SmallTiff {
   readonly rowsPerStrip?: number
   readonly tile?: readonly [width: number, height: number]
   readonly deflate?: boolean
+  /** The EXIF number for a picture that is stored turned or mirrored. */
+  readonly orientation?: number
   /** Extra bytes between two strips or tiles. */
   readonly gap?: number
   /** Big-endian interleaved samples to store. Defaults to `smallTiffSamples`. */
@@ -29,6 +31,7 @@ export function smallTiffSamples({ width, height, channels = 1, bytesPerSample }
 export function smallTiff(options: SmallTiff): Uint8Array {
   const { width, height, channels = 1, bytesPerSample, sampleFormat = 1, gap = 0 } = options
   const { littleEndian = true, planar = false, rowsPerStrip = height, tile, deflate } = options
+  const { orientation = 1 } = options
   const { samples = smallTiffSamples(options) } = options
   const [partWidth, partHeight] = tile ?? [width, rowsPerStrip]
   const planes = planar ? channels : 1
@@ -65,6 +68,7 @@ export function smallTiff(options: SmallTiff): Uint8Array {
     [259, short, [deflate ? 8 : 1]],
     [262, short, [1]],
     ...(tile ? [] : [[273, long, offsets] as const]),
+    ...(orientation === 1 ? [] : [[274, short, [orientation]] as const]),
     [277, short, [channels]],
     ...(tile
       ? []

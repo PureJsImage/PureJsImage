@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import type { GeoBandDescriptor } from '../contracts.ts'
 import { gridReader, gridSize, gridView } from './terrain-grid.ts'
@@ -63,8 +63,9 @@ export const lcpReader = gridReader(
       height = v.getInt32(4168, true)
     const count = gridSize(width, height, 2147483647)
     const bands = activeBands(v, crown === 21, ground === 21)
-    if (source.size !== headerBytes + 2 * count * bands.length)
-      throw invalidInput('LCP grid length disagrees with active themes')
+    const end = headerBytes + 2 * count * bands.length
+    checkFileEnd(end, source.size)
+    if (source.size !== end) throw invalidInput('LCP grid length disagrees with active themes')
     const east = v.getFloat64(4172, true),
       west = v.getFloat64(4180, true),
       north = v.getFloat64(4188, true),

@@ -7,6 +7,7 @@ import {
   normalizeScientificRelativeName,
   type ScientificCompanionResolver,
   type ScientificResource,
+  storeContentOf,
 } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
@@ -190,6 +191,9 @@ export function namedInput(file: File | NamedInput): NamedInput {
 }
 
 export function sourceFor(input: ImageInput, signal?: AbortSignal) {
+  // Both runtimes share one set of types, so a path can get here without a type error.
+  if (typeof input === 'string')
+    throw invalidInput('A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.')
   return createImageSource(input, inputLimits, {
     buffering: 'none',
     ...(signal ? { signal } : {}),
@@ -214,6 +218,7 @@ export function companionSet(files: InspectionOptions['companions']) {
       const input = byName.get(name)
       if (input) return { name, id: name, source: await sourceFor(input, options?.signal) }
     },
+    storeContent: async () => storeContentOf(names, 'not-supplied'),
   }
   return { names, resolver }
 }
@@ -264,6 +269,7 @@ export function meteredCompanions(
   const resolved = new Map<string, ScientificResource | undefined>()
   let resolutions = 0
   return {
+    storeContent: async () => (await resolver.storeContent?.()) ?? 'data',
     async resolve(raw, options) {
       throwIfAborted(signal)
       const request = normalizeScientificCompanionRequest(raw)

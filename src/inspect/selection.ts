@@ -11,7 +11,11 @@ import {
   type ScientificDataset,
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
-import { getScientificDatasetIdentity, identifyScientificDataset } from '../scientific/reader.ts'
+import {
+  getScientificDatasetIdentity,
+  identifyScientificDataset,
+  mainDatasetIndex,
+} from '../scientific/reader.ts'
 import { axisKey, photoGeometry, unitField, xyAxes } from './describe.ts'
 import { InspectionError, type Session } from './inspect.ts'
 import type { InspectionOptions } from './types.ts'
@@ -60,6 +64,9 @@ export function choose(
   throw new InspectionError({ ...session.inspection, status: 'ambiguous', code, message })
 }
 
+const defaultDataset = ({ opened }: Session) =>
+  opened.kind === 'native' ? (mainDatasetIndex(opened.document.datasets) ?? 0) : 0
+
 export async function selectedDataset(session: Session, options: SelectionOptions) {
   const { opened } = session
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
@@ -67,13 +74,14 @@ export async function selectedDataset(session: Session, options: SelectionOption
     throw unsupportedOperation(
       'Use preview for ordinary images. A numeric operation needs a native dataset.',
     )
-  if (document.datasets.length !== 1 && options.dataset === undefined)
+  const index = options.dataset ?? mainDatasetIndex(document.datasets)
+  if (index === undefined)
     choose(
       session,
       'CHOOSE_DATASET',
       `This file has ${document.datasets.length} datasets. Set "dataset" to a zero-based index from 0 through ${document.datasets.length - 1}.`,
     )
-  const entry = document.datasets[options.dataset ?? 0]
+  const entry = document.datasets[index]
   if (!entry) throw invalidInput('Dataset index is outside the document')
   const result = await document.openDataset(entry.id, options)
   const dataset = 'scientificDataset' in result ? result.scientificDataset : result
@@ -127,7 +135,7 @@ function orientedTiff(
           if (!stored || (stored.forward && (swap || flipY))) return
           const [across, down] = swap ? [stored.tile[1], stored.tile[0]] : stored.tile
           if (!fits(flipX, geometry.width, across) || !fits(flipY, geometry.height, down)) return
-          return { tile: [across, down], forward: stored.forward }
+          return { ...stored, tile: [across, down] }
         },
       },
     }),
@@ -366,7 +374,7 @@ export function selectPlane(
     request,
     ...(reduced && region ? { previewSize: reduced.target } : {}),
     selection: {
-      dataset: options.dataset ?? 0,
+      dataset: options.dataset ?? defaultDataset(session),
       level,
       axes: [publicKey(descriptor, displayAxes[0]), publicKey(descriptor, displayAxes[1])],
       fixed: request.fixedIndices.map(({ axisId, index }) =>

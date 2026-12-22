@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import type { ImageSource } from '../../source.ts'
@@ -14,6 +14,7 @@ import type {
   ScientificPlaneReadRequest,
   ScientificSeriesBlock,
   ScientificSeriesReadRequest,
+  ScientificStorage,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -29,6 +30,7 @@ import type {
   TiaSerIndexLimits,
 } from '../formats/tia-ser.ts'
 import { indexTiaSer } from '../formats/tia-ser.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -654,6 +656,16 @@ class TiaSerScientificDataset implements ScientificDataset {
   readonly #index: TiaSerIndex
   readonly #layout: TiaSerDatasetLayout
   readonly #limits: TiaSerReaderLimits
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async ({ displayAxes: [horizontal] }) => {
+      // In a map at one energy, every pixel comes from another stored spectrum.
+      if (this.#index.dataKind !== 'image' && horizontal !== 'energy') return
+      const width = this.descriptor.axes.find(({ id }) => id === horizontal)?.length ?? 0
+      return { tile: [width, 1], forward: false }
+    },
+  }
 
   constructor(
     source: ImageSource,
@@ -760,6 +772,7 @@ class TiaSerScientificDataset implements ScientificDataset {
           data.set(sample, column * bytesPerSample)
         }
       }
+      this.#counts.tiles++
       yield Object.freeze({
         x: normalized.x,
         y: normalized.y + row,
@@ -869,7 +882,10 @@ export const createTiaSerReader = (
       const layouts = buildLayouts(index, context.primary.id, limits.maxDatasets)
       if (layouts.length === 0) {
         const first = index.invalidElements[0]
-        throw unsupportedOperation(
+        const failure = first?.reason.endsWith('is truncated')
+          ? truncatedInput
+          : unsupportedOperation
+        throw failure(
           first === undefined
             ? 'TIA SER contains no valid elements'
             : `TIA SER element ${first.index} ${first.reason}`,

@@ -6,16 +6,24 @@ import { type Cost, runTogether } from '../../../src/blocks/session.ts'
 import type { SourceOptions } from '../../../src/blocks/source.ts'
 import { Table } from '../../../src/blocks/table.ts'
 import { browserPlatform } from '../../../src/browser-platform.ts'
+import type { Work } from '../../../src/engine/plan.ts'
 import { localInput } from '../../../src/inspect/node-input.ts'
+import type { SelectionOptions } from '../../../src/inspect/selection.ts'
 import { inspectionInput } from '../../../src/inspect/source.ts'
 import { nodePlatform } from '../../../src/node-platform.ts'
-import type { Answer, Engine, Pixels } from './engine.ts'
+import type { Answer, Engine, Pixels, TestInput } from './engine.ts'
 
-/** A rule or an object is described as a number. `special` in random.ts writes the others. */
-const plain = (field: Parameter): BlockParameter =>
-  'anyOf' in field || field.type === 'object'
-    ? { type: 'number', description: field.description ?? '' }
-    : field
+/**
+ * A rule or an object is described as a number, and other images and ranges as text. `special` in
+ * random.ts writes the values of those.
+ */
+function plain(field: Parameter): BlockParameter {
+  const text = { description: field.description ?? '' }
+  if ('anyOf' in field || field.type === 'object') return { type: 'number', ...text }
+  if (field.type === 'image' || field.type === 'images' || field.type === 'span')
+    return { type: 'string', ...text }
+  return field
+}
 
 function description([name, definition]: [string, BlockDefinition]): BlockDescription {
   const { purpose, parameters, choose = [], some = [], optional = [], example, table } = definition
@@ -60,9 +68,13 @@ function pixels({ width, height, data, components }: PixelsResult): Pixels {
 }
 
 /** Pixels of each step, and the stored tiles and decoder starts of all sources. */
-function amounts({ pixels, stored }: Cost['work'], decoded?: Cost['decoded']) {
-  const sources = Object.values(stored)
+function amounts(works: readonly Work[], decoded?: Cost['decoded']) {
+  const sources = works.flatMap(({ stored }) => Object.values(stored))
   const sum = (name: 'tiles' | 'starts') => sources.reduce((total, item) => total + item[name], 0)
+  const pixels: Record<string, number> = {}
+  for (const work of works)
+    for (const [name, count] of Object.entries(work.pixels))
+      pixels[name] = (pixels[name] ?? 0) + count
   return {
     ...Object.fromEntries(Object.entries(pixels).sort(([a], [b]) => (a < b ? -1 : 1))),
     'stored tiles': decoded?.tiles ?? sum('tiles'),
@@ -77,7 +89,7 @@ export function programsEngine(): Engine {
     rules: 'programs',
     blocks: [...blocks].map(description),
     check: (steps) => void checkProgram(steps),
-    async run({ data, name, companions }, requests, { tile, maxWorkingBytes } = {}) {
+    async run({ data, name, companions, inputs }, requests, { tile, maxWorkingBytes } = {}) {
       const [first] = requests
       if (!first) throw Error('Ask for at least one result')
       const { open } = first
@@ -89,14 +101,30 @@ export function programsEngine(): Engine {
         ...(typeof data === 'string' ? {} : { name }),
         ...(companions ? { companions } : {}),
       }
+      const opener =
+        ({ data }: TestInput) =>
+        (options: SelectionOptions) =>
+          typeof data === 'string' ? localInput(data, options) : inspectionInput(data, options)
+      const files = new Map(
+        Array.from(inputs ?? [], ([key, file]) => [
+          key,
+          {
+            resolve: opener(file),
+            select: typeof file.data === 'string' ? {} : { name: file.name },
+          },
+        ]),
+      )
       const { answers, cost } = await runTogether(
         {
           select,
           platform: async () => (typeof data === 'string' ? nodePlatform : browserPlatform),
-          resolve: (options) =>
-            typeof data === 'string' ? localInput(data, options) : inspectionInput(data, options),
+          resolve: opener({ data, name }),
         },
-        requests.map(({ steps, want }) => ({ steps: checkProgram(steps), want: { kind: want } })),
+        requests.map(({ steps, want }) => ({
+          steps: checkProgram(steps),
+          inputs: files,
+          want: { kind: want },
+        })),
         tile === undefined ? {} : { size: tile },
       )
       return {
@@ -109,8 +137,17 @@ export function programsEngine(): Engine {
           if ('components' in value) return { result: pixels(value), saved }
           throw Error('The checks did not ask for a file')
         }),
-        ...(cost
-          ? { work: { planned: amounts(cost.plan.work), real: amounts(cost.work, cost.decoded) } }
+        // A result that turned out too large runs again, which no plan can know.
+        ...(cost.runs.every(({ complete }) => complete)
+          ? {
+              work: {
+                planned: amounts(cost.runs.map(({ plan }) => plan.work)),
+                real: amounts(
+                  cost.runs.map(({ work }) => work),
+                  cost.decoded,
+                ),
+              },
+            }
           : {}),
       }
     },

@@ -1,5 +1,5 @@
 import type { InspectedDataset, PointResult } from 'purejsimage/inspect'
-import { heightMap, type Settings, type View } from './model.ts'
+import { heightMap, planeIndex, type Settings, type View } from './model.ts'
 
 export function el(id: string) {
   const element = document.getElementById(id)
@@ -57,7 +57,7 @@ function sample(point: PointResult, height: boolean) {
 }
 
 function field(dataset: InspectedDataset) {
-  const [x, y] = ['x', 'y'].map((id) => dataset.axes.find((a) => a.id === id))
+  const [x, y] = [dataset.axes[planeIndex(dataset, 0)], dataset.axes[planeIndex(dataset, 1)]]
   if (
     !x ||
     !y ||
@@ -73,7 +73,10 @@ function field(dataset: InspectedDataset) {
 }
 
 function extent(dataset: InspectedDataset, settings: Settings, axis: string) {
-  const i = dataset.axes.findIndex((a) => a.id.toLowerCase() === axis.toLowerCase())
+  const i =
+    axis === 'x' || axis === 'y'
+      ? planeIndex(dataset, axis === 'x' ? 0 : 1)
+      : dataset.axes.findIndex((a) => a.id.toLowerCase() === axis.toLowerCase())
   const level = dataset.levels?.find((l) => l.level === settings.level)
   return level?.lengths[i] ?? dataset.axes[i]?.length ?? 1
 }
@@ -97,6 +100,7 @@ export function controls(change: (settings: Settings) => void) {
   let draft: Settings | undefined
   let chosen = 0
   let grid = { width: 1, height: 1 }
+  let flipY = false
   function choose(index: number) {
     chosen = index
     for (const [i, node] of el('point-inputs').querySelectorAll('button').entries()) {
@@ -151,10 +155,11 @@ export function controls(change: (settings: Settings) => void) {
       grid.width - 1,
       Math.max(0, Math.floor(((event.clientX - rect.left) * grid.width) / rect.width)),
     )
-    point.y = Math.min(
+    const row = Math.min(
       grid.height - 1,
       Math.max(0, Math.floor(((event.clientY - rect.top) * grid.height) / rect.height)),
     )
+    point.y = flipY ? grid.height - 1 - row : row
     input(`point-${chosen}-x`).value = String(point.x)
     input(`point-${chosen}-y`).value = String(point.y)
     if (draft?.points.length === 2) choose(1 - chosen)
@@ -319,6 +324,8 @@ export function controls(change: (settings: Settings) => void) {
     show('output', !!preview)
     if (!preview) return
     const display = preview.display
+    // Points count rows in file order. A map can show its last row at the top.
+    flipY = display !== undefined && display.method !== 'image' && display.flipY === true
     if (display && (display.method === 'percentile' || display.method === 'explicit')) {
       el('ramp').dataset.palette = display.palette
       const k = heightMap(view) ? 1e9 : 1
@@ -352,7 +359,8 @@ export function controls(change: (settings: Settings) => void) {
       const [x, y] = point.position
       const marker = el(pin(i))
       marker.style.left = `${(100 * (x.index + 0.5)) / grid.width}%`
-      marker.style.top = `${(100 * (y.index + 0.5)) / grid.height}%`
+      const row = flipY ? grid.height - 1 - y.index : y.index
+      marker.style.top = `${(100 * (row + 0.5)) / grid.height}%`
       text(`native-${i}`, sample(point, heightMap(view)))
       el(`native-${i}`).title = `${point.value} ${point.unit ?? ''}`
     }

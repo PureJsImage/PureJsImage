@@ -54,6 +54,7 @@ const openStore = async (
     const name = normalizeZarrObjectPath(primary.name)
     const store = createZarrStore(
       {
+        storeContent: async () => (await companions.storeContent?.()) ?? 'data',
         async resolve(relative, readSignal) {
           if (relative === name) return primary
           return companions.resolve(

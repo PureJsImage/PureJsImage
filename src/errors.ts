@@ -4,6 +4,13 @@ export type ImageErrorCode =
   | 'TRUNCATED_INPUT'
   | 'UNSUPPORTED_FORMAT'
   | 'UNSUPPORTED_OPERATION'
+  /** The file holds several images. `convert` lists them and suggests a recipe. */
+  | 'CHOOSE_DATASET'
+  | 'CHOOSE_PLANE'
+  | 'CHOOSE_COMPONENT'
+  | 'CHOOSE_READER'
+  /** The file opens, but it holds no image, such as a single spectrum. */
+  | 'NOT_AN_IMAGE'
 
 export class ImageError extends Error {
   readonly code: ImageErrorCode
@@ -23,6 +30,14 @@ export const limitExceeded = (message: string): ImageError =>
 
 export const truncatedInput = (message: string): ImageError =>
   new ImageError('TRUNCATED_INPUT', message)
+
+/** Data that goes on after the end of the file means that the file was cut off. */
+export const checkFileEnd = (end: number, fileSize: number): void => {
+  if (end > fileSize)
+    throw truncatedInput(
+      `The file is cut off. Its data goes on to byte ${end}, and the file has ${fileSize} bytes`,
+    )
+}
 
 export const unsupportedFormat = (message: string): ImageError =>
   new ImageError('UNSUPPORTED_FORMAT', message)

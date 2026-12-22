@@ -507,9 +507,16 @@ const measureBundle = async (
   const split = target.splitOutput !== undefined
   const result = await build({
     bundle: true,
-    // Jimp's debug dependency optionally probes supports-color. Only the Node-RED
-    // test host installs it, so measure the same Jimp graph with or without workspaces.
-    external: target.id === 'jimp' ? ['supports-color'] : [],
+    external:
+      target.id === 'jimp'
+        ? // Jimp's debug dependency optionally probes supports-color. Only the Node-RED
+          // test host installs it, so measure the same Jimp graph with or without workspaces.
+          ['supports-color']
+        : target.contents.includes("'./src/index.ts'")
+          ? // The root loads this code only when an app calls inspect(). An app that converts
+            // images never loads it, but one output file would contain all of it.
+            ['./src/inspect/node.ts']
+          : [],
     charset: 'utf8',
     format: 'esm',
     legalComments: 'none',

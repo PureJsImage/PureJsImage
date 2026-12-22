@@ -1,5 +1,4 @@
 import type { GeoRasterDescriptor } from '../geo/contracts.ts'
-import type { CropOptions } from '../pipeline.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
@@ -8,15 +7,18 @@ import {
   supportsScientificPlaneRead,
 } from '../scientific/dataset.ts'
 import type { PhotoMetadata } from './discover.ts'
+import { photoGeometry } from './geometry.ts'
 import { displayPlane } from './limits.ts'
 import { discoveryBytes } from './source.ts'
 import type { InspectedAxis, InspectedDataset, Inspection } from './types.ts'
+
+export { photoGeometry } from './geometry.ts'
 
 const maximum = 16
 
 // Do not forward arbitrary channel names, dataset paths, CRS text, or embedded labels.
 export function unitField(value: string | undefined) {
-  return value && /^[\p{L}\d%°Åµ²³⁻+*·^./()-]{1,24}$/u.test(value) && !value.startsWith('/')
+  return value && /^[\p{L}\d%°Åµ²³⁻+*·^./()_-]{1,24}$/u.test(value) && !value.startsWith('/')
     ? { unit: value }
     : {}
 }
@@ -38,6 +40,7 @@ export function describeAxis(axis: ScientificAxisDescriptor, index: number): Ins
     kind: axis.kind,
     length: axis.length,
     ...unitField(axis.unit),
+    ...(axis.direction ? { direction: axis.direction } : {}),
     ...(sources ? { calibration: [...new Set(sources.map(({ kind }) => kind))] } : {}),
     coordinates:
       coordinates.type === 'lookup'
@@ -97,6 +100,16 @@ export function xyAxes(descriptor: Descriptor): readonly [string, string] | unde
   const x = descriptor.axes.find((axis) => axis.id.toLowerCase() === 'x')
   const y = descriptor.axes.find((axis) => axis.id.toLowerCase() === 'y')
   if (x && y && supportsScientificPlaneRead(descriptor, [x.id, y.id])) return [x.id, y.id]
+  const [east, ...easts] = descriptor.axes.filter((axis) => axis.direction === 'east')
+  const [north, ...norths] = descriptor.axes.filter((axis) => axis.direction === 'north')
+  if (
+    east &&
+    north &&
+    !easts.length &&
+    !norths.length &&
+    supportsScientificPlaneRead(descriptor, [east.id, north.id])
+  )
+    return [east.id, north.id]
   const planes = descriptor.capabilities.planeReads
   if (planes.kind === 'ordered-axis-pairs' && planes.pairs.length === 1) {
     const pair = planes.pairs[0]
@@ -113,8 +126,9 @@ export function describeDataset(
 ): InspectedDataset {
   const { axes, levels, components, sampleType } = descriptor
   const xy = xyAxes(descriptor)
-  const width = axes.find((axis) => axis.id === xy?.[0])?.length
-  const height = axes.find((axis) => axis.id === xy?.[1])?.length
+  const [column, row] = [xy?.[0], xy?.[1]].map((id) => axes.findIndex((axis) => axis.id === id))
+  const across = axes[column ?? -1]
+  const down = axes[row ?? -1]
   const frames = axes.find(
     (axis) => axis.id === 'frame' || axis.id === 'page' || axis.kind === 'time',
   )?.length
@@ -140,7 +154,13 @@ export function describeDataset(
   }
   return {
     index,
-    ...(width && height ? { width, height } : {}),
+    ...(across && down
+      ? {
+          width: across.length,
+          height: down.length,
+          plane: [axisKey(across, column ?? 0), axisKey(down, row ?? 0)],
+        }
+      : {}),
     axes: axes.slice(0, maximum).map(describeAxis),
     sampleType,
     regionReads: descriptor.capabilities.regionReads,
@@ -166,24 +186,6 @@ export function describeDataset(
     ...(Object.values(omitted).some(Boolean) ? { omitted } : {}),
     operations,
   }
-}
-
-// Undo display reflections before transposing the crop into stored pixels.
-export function photoGeometry(metadata: PhotoMetadata) {
-  const { orientation = 1 } = metadata
-  const swap = orientation >= 5 && orientation <= 8
-  const width = swap ? metadata.height : metadata.width
-  const height = swap ? metadata.width : metadata.height
-  const flipX = [2, 3, 6, 7].includes(orientation)
-  const flipY = [3, 4, 7, 8].includes(orientation)
-  function stored(region: CropOptions) {
-    const x = flipX ? width - region.x - region.width : region.x
-    const y = flipY ? height - region.y - region.height : region.y
-    return swap
-      ? { x: y, y: x, width: region.height, height: region.width }
-      : { x, y, width: region.width, height: region.height }
-  }
-  return { width, height, orientation, swap, flipX, flipY, stored }
 }
 
 export function describeImage(
@@ -214,6 +216,7 @@ export function describeImage(
         index: 0,
         width,
         height,
+        plane: ['x', 'y'],
         axes: [
           { id: 'x', length: width, kind: 'space', coordinates: { type: 'index' } },
           { id: 'y', length: height, kind: 'space', coordinates: { type: 'index' } },
@@ -226,8 +229,17 @@ export function describeImage(
   }
 }
 
+/** Positions of the default display axes in `axes` and in the lengths of each level. */
+export function planeIndices({ axes, plane }: InspectedDataset): readonly [number, number] {
+  return [
+    axes.findIndex(({ id }) => id === plane?.[0]),
+    axes.findIndex(({ id }) => id === plane?.[1]),
+  ]
+}
+
 // Use the smallest overview that still supplies the requested side, independent of level order.
-export function previewLevel(dataset: InspectedDataset, x: number, y: number, side: number) {
+export function previewLevel(dataset: InspectedDataset, side: number) {
+  const [x, y] = planeIndices(dataset)
   let best: NonNullable<InspectedDataset['levels']>[number] | undefined
   let area = Infinity
   for (const level of dataset.levels ?? []) {
@@ -247,19 +259,21 @@ export function nextStep(
   reader: string,
   limits: Inspection['limits'],
   explicitReader?: string,
-) {
+  isDefault = false,
+): Pick<Inspection, 'next' | 'message'> {
   if (dataset.operations.includes('preview')) {
     const maxBytes = limits.maxWorkingBytes
     const args = explicitReader ? ['--reader', explicitReader] : []
     if (count > 1) args.push('--dataset', String(dataset.index))
-    const choices = dataset.axes.filter((axis) => axis.length > 1 && !/^[xy]$/iu.test(axis.id))
+    const choices = dataset.axes.filter(
+      (axis) => axis.length > 1 && !dataset.plane?.includes(axis.id),
+    )
     for (const axis of choices) args.push('--at', `${axis.id}=0`)
     const { width, height, sampleType, components } = dataset
     if (width && height && sampleType && components) {
       const bytes = components.length * rasterSampleBytes(sampleType)
-      const x = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'x')
-      const y = dataset.axes.findIndex((axis) => axis.id.toLowerCase() === 'y')
-      const level = previewLevel(dataset, x, y, 512)
+      const [x, y] = planeIndices(dataset)
+      const level = previewLevel(dataset, 512)
       const size = displayPlane(
         { width: level?.lengths[x] ?? width, height: level?.lengths[y] ?? height },
         { width: 512, height: 512 },
@@ -311,7 +325,10 @@ export function nextStep(
       next: ['preview', 'INPUT', ...args, '--output', 'preview.png'],
       ...(choices.length || count > 1
         ? {
-            message: `This file has ${count} dataset${count === 1 ? '' : 's'}. The example uses "dataset" ${dataset.index} and index 0 on each extra axis.`,
+            message:
+              count > 1 && isDefault
+                ? `This file has ${count} datasets. "dataset" ${dataset.index} is the main picture and the default.${choices.length ? ' The example uses index 0 on each extra axis.' : ''}`
+                : `This file has ${count} dataset${count === 1 ? '' : 's'}. The example uses "dataset" ${dataset.index} and index 0 on each extra axis.`,
           }
         : {}),
     }

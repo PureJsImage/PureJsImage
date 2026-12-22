@@ -44,7 +44,7 @@ describe('scientific height fields', () => {
   it('applies FRT vertical scale and reverses row order', async () => {
     const bytes = frtFixture()
     expect((await inspect(frtReader, 'x.frt', bytes)).values).toEqual([0, 5, 0, 0, 0, 2.5])
-    await expect(inspect(frtReader, 'x.frt', bytes.slice(0, -1))).rejects.toThrow('Truncated')
+    await expect(inspect(frtReader, 'x.frt', bytes.slice(0, -1))).rejects.toThrow('cut off')
   })
   it('reads signed MDT heights with nonzero origin', async () => {
     const bytes = mdtFixture()

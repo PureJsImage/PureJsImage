@@ -54,6 +54,8 @@ const region = (width: number, height: number, request: DecodeRequest = {}): Jpe
 const mcuRows = (jpeg: BaselineJpeg | JpegCoefficientRenderImage): ScientificPlaneStorage => ({
   tile: [jpeg.width, Math.min(jpeg.height, jpeg.maximumVerticalSampling * 8)],
   forward: true,
+  // The colors of the last rows are smoothed with the rows below them.
+  ahead: 1,
 })
 
 const scaleDenominator = (request: DecodeRequest): 1 | 2 | 4 | 8 => {

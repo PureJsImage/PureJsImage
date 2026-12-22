@@ -77,7 +77,7 @@ const parseTable = (text: string) => {
     dynamics = dimension('dynamics')
   if (dimension('cardiacphases') !== 1) throw unsupportedOperation('Multiple PAR cardiac phases')
   if (depth * echoes * dynamics !== rows.length)
-    throw invalidInput('Incomplete or ambiguous PAR image grid')
+    throw invalidInput('PAR image grid has missing or repeated images')
   const angles = vector(field('angulationmidslice(ap,fh,rl)[degr]', 3))
   const center = vector(field('offcentremidslice(ap,fh,rl)[mm]', 3))
   const repetitionTimeMs = fields.has('repetitiontime[ms]')

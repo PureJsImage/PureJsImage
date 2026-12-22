@@ -53,7 +53,7 @@ import {
   type ZarrStoreLimits,
 } from './zarr.ts'
 import { storageCounter } from '../plane-storage.ts'
-import { readZarrPlane, zarrPlaneStorage } from './zarr-plane.ts'
+import { readZarrPlane, zarrPlaneStorage } from '../../zarr/plane.ts'
 import { isZipBytes, openZarrZipStore } from '../../zarr/zip-store.ts'
 import { scientificResourceHints } from '../readers/shared.ts'
 
@@ -1849,6 +1849,7 @@ export const openOmeZarr = async (
     )
     store = createZarrStore(
       {
+        storeContent: async () => (await companions.storeContent?.()) ?? 'data',
         async resolve(request, options) {
           // Companions may omit the primary file or contain a different copy.
           if (request.kind === 'relative-name' && request.name === primaryKey) return primary

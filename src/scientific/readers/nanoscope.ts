@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -217,12 +217,9 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
       const bytes = storage(version, file, image)
       const dataOffset = integer(image.get('data offset'))
       const dataLength = integer(image.get('data length'))
-      if (
-        dataOffset !== next ||
-        dataLength !== width * height * bytes ||
-        dataOffset > source.size - dataLength
-      )
+      if (dataOffset !== next || dataLength !== width * height * bytes)
         throw invalidInput('Inconsistent NanoScope image extent')
+      checkFileEnd(dataOffset + dataLength, source.size)
       next = dataOffset + dataLength
       if (
         image.get('data type') !== 'AFM' ||

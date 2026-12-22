@@ -127,7 +127,7 @@ interface Layout {
   readonly rows: Uint16Array
 }
 
-function layoutOf({ x, y, width, height }: Grid, size: number): Layout {
+function layoutOf({ x, y, width, height }: Grid, size: number, flipY: boolean): Layout {
   const scale = Math.min(1, size / Math.max(width, height))
   const across = Math.max(1, Math.round(width * scale))
   const down = Math.max(1, Math.round(height * scale))
@@ -136,7 +136,10 @@ function layoutOf({ x, y, width, height }: Grid, size: number): Layout {
     width: across,
     height: down,
     columns: Uint16Array.from({ length: width }, (_, i) => Math.floor((i * across) / width)),
-    rows: Uint16Array.from({ length: height }, (_, i) => Math.floor((i * down) / height)),
+    rows: Uint16Array.from({ length: height }, (_, i) => {
+      const row = Math.floor((i * down) / height)
+      return flipY ? down - 1 - row : row
+    }),
   }
 }
 
@@ -222,7 +225,7 @@ function labelled(labels: Grid, { width, height, columns, rows }: Layout): Paint
 
 /** Show the whole opened image with the kept rectangle, using a small level where one exists. */
 async function overview(evaluation: Evaluation, kept: Grid, width: number, height: number) {
-  const { session, platform, signal, source } = evaluation
+  const { session, platform, signal, source, flipY } = evaluation
   const { region: _region, level: _level, ...select } = evaluation.select
   try {
     const { bytes } = await previewIn(session, { ...select, width, height }, platform)
@@ -239,7 +242,8 @@ async function overview(evaluation: Evaluation, kept: Grid, width: number, heigh
     const across = canvas.width / (source.width * source.scaleX)
     const down = canvas.height / (source.height * source.scaleY)
     const x = Math.min(canvas.width - 4, Math.floor(box.x * across))
-    const y = Math.min(canvas.height - 4, Math.floor(box.y * down))
+    const top = flipY ? source.height * source.scaleY - box.y - box.height : box.y
+    const y = Math.min(canvas.height - 4, Math.floor(top * down))
     const w = Math.max(4, Math.min(canvas.width - x, Math.ceil(box.width * across)))
     const h = Math.max(4, Math.min(canvas.height - y, Math.ceil(box.height * down)))
     for (const edge of [
@@ -271,9 +275,10 @@ function describe({ block, values }: CheckedStep, used?: string, table?: Table) 
 }
 
 /** Pictures without colors show one value per pixel. Name it when there are more. */
-function openedAs(grid: Grid) {
+function openedAs(grid: Grid, flipY: boolean) {
   const { components } = grid.dataset.descriptor
-  const size = `${Math.round(grid.width * grid.scaleX)} x ${Math.round(grid.height * grid.scaleY)}`
+  const full = `${Math.round(grid.width * grid.scaleX)} x ${Math.round(grid.height * grid.scaleY)}`
+  const size = flipY ? `${full}, row 0 at the bottom` : full
   const first = components[0]?.id
   return components.length === 1 || isColor(grid) ? size : `${size}, component 0: ${first}`
 }
@@ -306,10 +311,10 @@ async function draw(
   steps: readonly CheckedStep[],
   size: number,
 ): Promise<LookResult> {
-  const { budget, opened, source, platform, signal, tileSize, values } = evaluation
+  const { budget, opened, source, platform, signal, tileSize, values, flipY } = evaluation
   const grids = values.map((value) => (value.kind === 'objects' ? value.found.grid : value.grid))
   const last = grids.at(-1) ?? opened
-  const layout = layoutOf(last, size)
+  const layout = layoutOf(last, size, flipY)
 
   const count = steps.length + 1
   const across = Math.ceil(Math.sqrt(count))
@@ -349,7 +354,7 @@ async function draw(
     const block = step?.block ?? 'open'
     const name = step?.name
     const title = `${index} ${block}${name ? ` as ${name}` : ''}`
-    const detail = step ? describe(step, values[index - 1]?.used, table) : openedAs(opened)
+    const detail = step ? describe(step, values[index - 1]?.used, table) : openedAs(opened, flipY)
     const x = gap + (index % across) * cell.width
     const y = gap + Math.floor(index / across) * cell.height
     canvas.text(title, x, y, scale, size)

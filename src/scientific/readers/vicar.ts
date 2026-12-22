@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { imageAxes, imageRecords, imageStrides } from '../formats/planetary-image.ts'
@@ -33,8 +33,8 @@ const labelSize = async (context: ScientificOpenContext, offset: number) => {
   if (offset >= source.size) throw invalidInput('Missing VICAR label')
   const bytes = await readExactly(source, offset, Math.min(64, source.size - offset), context)
   const size = Number(new TextDecoder().decode(bytes).match(labelPattern)?.[1])
-  if (!Number.isSafeInteger(size) || size < 10 || size > source.size - offset)
-    throw invalidInput('Invalid VICAR label size')
+  if (!Number.isSafeInteger(size) || size < 10) throw invalidInput('Invalid VICAR label size')
+  checkFileEnd(offset + size, source.size)
   if (size > 4194304) throw limitExceeded('VICAR label exceeds 4 MiB')
   return size
 }

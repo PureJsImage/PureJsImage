@@ -22,6 +22,7 @@ import { rplReader } from '../src/scientific/readers/rpl.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
 import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
 import { checkReleasedBlocks } from './helpers/released-blocks.ts'
+import { middlePlane, readStoredTiles } from './helpers/stored-tiles.ts'
 import { planeValues, seriesValues } from './instrument-fixtures.ts'
 
 class TrackingSource implements ImageSource {
@@ -246,7 +247,7 @@ describe('Milestone H interchange and detector readers', () => {
     await expect(planeValues(f)).resolves.toEqual([1, 2, 3, 4, 5, 6])
   })
 
-  it('coalesces sequential packed NPY rows into one source read per output block', async () => {
+  it('reads sequential packed NPY rows of several output blocks at once', async () => {
     const values = Array.from({ length: 32 }, (_value, index) => index + 1)
     const bytes = npy([8, 4], values)
     const dataOffset = 10 + new DataView(bytes.buffer).getUint16(8, true)
@@ -258,10 +259,7 @@ describe('Milestone H interchange and detector readers', () => {
     const headerReads = source.reads.length
     const dataset = await document.openDataset('array')
     await expect(planeValues(dataset)).resolves.toEqual(values)
-    expect(source.reads.slice(headerReads)).toEqual([
-      { offset: dataOffset, length: 32 },
-      { offset: dataOffset + 32, length: 32 },
-    ])
+    expect(source.reads.slice(headerReads)).toEqual([{ offset: dataOffset, length: 64 }])
   })
 
   it('keeps windowed interchange reads on selected row spans', async () => {
@@ -743,6 +741,8 @@ ElementDataFile = image.raw
       block.release?.()
     }
     expect(bottomRight).toEqual([8])
+    const stored = await readStoredTiles(diffraction, middlePlane(diffraction, ['kx', 'ky']))
+    expect(stored).toMatchObject({ tile: [2, 1], tiles: 2, same: true })
   })
 
   it('reads processed Merlin MIB frames and rejects packed raw R64 data', async () => {
@@ -880,10 +880,10 @@ encoding: gzip
 
     await expect(
       npyReader.open(context('truncated.npy', npy([2, 2], [1, 2, 3, 4]).slice(0, -1))),
-    ).rejects.toThrow(/exactly one complete array/u)
+    ).rejects.toThrow(/cut off/u)
     await expect(
       blockfileReader.open(context('truncated.blo', blockfile().slice(0, -1))),
-    ).rejects.toThrow(/file size/u)
+    ).rejects.toThrow(/cut off/u)
     await expect(mibReader.open(context('truncated.mib', mib().slice(0, -1)))).rejects.toThrow(
       /incomplete frame/u,
     )

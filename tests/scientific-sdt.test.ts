@@ -143,7 +143,7 @@ describe('Becker & Hickl SDT', () => {
     bad.writeUInt16LE(0, 40)
     await expect(open(sdtReader, new MemorySource(bad))).rejects.toThrow(/checksum/)
     await expect(open(sdtReader, new MemorySource(fixture.subarray(0, -1)))).rejects.toThrow(
-      /extent/,
+      /cut off/,
     )
     await expect(open(sdtReader, new MemorySource(new Uint8Array(128)))).rejects.toMatchObject({
       code: 'UNSUPPORTED_FORMAT',

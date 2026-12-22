@@ -8,6 +8,8 @@ import { acquire } from '../src/inspect/inspect.ts'
 import { selectedDataset } from '../src/inspect/selection.ts'
 import { getScientificDatasetIdentity, resolveNumericTileSource } from '../src/scientific/index.ts'
 import { jpegWithExifOrientation } from './helpers/jpegxl-untagged-input.ts'
+import { createNetCdfClassicFixture } from './helpers/netcdf-classic-fixture.ts'
+import { rmfBytes } from './helpers/rmf.ts'
 import { tiledGeoTiff } from './helpers/stac-cog.ts'
 
 const library = createImageLibrary([jpegCodec, pngCodec, tiffCodec])
@@ -524,4 +526,36 @@ describe('displayed photo coordinates', () => {
       expect(await pixels(cropped.bytes)).toEqual(expected.data)
     },
   )
+})
+
+describe('grids without a map position', () => {
+  it('opens the arrays by index and says what is missing', async () => {
+    const { bytes: input } = createNetCdfClassicFixture({
+      version: 1,
+      dimensions: ['y', 'x'].map((name, i) => ({ name, length: i ? 3 : 2 })),
+      variables: [
+        { name: 'depth', dimensions: ['y', 'x'], type: 'short', values: [1, 2, 3, 4, 5, 6] },
+      ],
+    })
+    if (!input) throw new Error('The fixture has no bytes')
+    const inspection = await inspect(input, { name: 'depth.nc' })
+    expect(inspection).toMatchObject({
+      status: 'open',
+      datasetCount: 1,
+      datasets: [{ width: 3, height: 2, sampleType: 'int16' }],
+      next: ['preview', 'INPUT', '--output', 'preview.png'],
+      message: 'The file gives no regular map grid, so its arrays are read by pixel index.',
+    })
+    const { npy } = await extract(input, { name: 'depth.nc' })
+    const view = new DataView(npy.buffer, npy.byteOffset + npy.length - 12, 12)
+    expect(Array.from({ length: 6 }, (_, i) => view.getInt16(i * 2))).toEqual([1, 2, 3, 4, 5, 6])
+    expect((await preview(input, { name: 'depth.nc' })).width).toBe(3)
+  })
+
+  it('says that palette samples are indexes', async () => {
+    const input = rmfBytes(4, 4, 1, [Uint8Array.of(0x32, 0x10)])
+    const { status, message } = await inspect(input, { name: 'map.rsw' })
+    expect(status).toBe('open')
+    expect(message).toContain('The samples are palette indexes, not brightness.')
+  })
 })

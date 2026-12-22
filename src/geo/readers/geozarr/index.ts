@@ -25,7 +25,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../../../scientific/dataset.ts'
-import { readZarrPlane, zarrPlaneStorage } from '../../../scientific/formats/zarr-plane.ts'
+import { readZarrPlane, zarrPlaneStorage } from '../../../zarr/plane.ts'
 import { rasterBlockToNumericTile } from '../../../scientific/numeric-tile.ts'
 import { storageCounter } from '../../../scientific/plane-storage.ts'
 import type {
@@ -2121,6 +2121,8 @@ const contextObjectStore = (
   companions: ScientificCompanionResolver | undefined,
 ): ZarrObjectStore =>
   Object.freeze({
+    storeContent: async () =>
+      companions ? ((await companions.storeContent?.()) ?? 'data') : 'not-supplied',
     async resolve(relative: string, signal?: AbortSignal): Promise<ZarrObject | undefined> {
       if (relative === primaryName) return primary
       if (companions === undefined) return undefined

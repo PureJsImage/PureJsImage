@@ -61,6 +61,43 @@ describe('CZI scenes, mosaics and pyramid levels', () => {
     expect(await samples(second)).toEqual([101, 102, 103, 104])
   })
 
+  it('reports the pixel size of the file in micrometres on every level', async () => {
+    const withMetadata = (xml: string) => {
+      const text = new TextEncoder().encode(xml)
+      const mosaic = file()
+      const bytes = new Uint8Array(mosaic.length + 288 + text.length)
+      bytes.set(mosaic)
+      bytes.set(new TextEncoder().encode('ZISRAWMETADATA'), mosaic.length)
+      bytes.set(text, mosaic.length + 288)
+      const view = new DataView(bytes.buffer)
+      view.setBigUint64(92, BigInt(mosaic.length), true)
+      view.setBigUint64(mosaic.length + 16, BigInt(256 + text.length), true)
+      view.setBigUint64(mosaic.length + 24, BigInt(256 + text.length), true)
+      view.setUint32(mosaic.length + 32, text.length, true)
+      return open(bytes)
+    }
+    const distance = (id: string, value: string) =>
+      `<Distance${id}><Value>${value}</Value><DefaultUnitFormat>µm</DefaultUnitFormat></Distance>`
+    // The experiment block also holds distances. They are not the pixel size.
+    const doc = await withMetadata(
+      `<ImageDocument><Metadata><Experiment>${distance('', '0.0011')}</Experiment><Scaling><Items>${distance(' Id="X"', '1.8E-07')}${distance(' Id="Y"', '2E-07')}</Items></Scaling></Metadata></ImageDocument>`,
+    )
+    const { descriptor } = await doc.openDataset('scene-0')
+    expect(descriptor.axes).toMatchObject([
+      { id: 'x', unit: 'µm', coordinates: { origin: 0, step: expect.closeTo(0.18, 12) } },
+      { id: 'y', unit: 'µm', coordinates: { origin: 0, step: expect.closeTo(0.2, 12) } },
+    ])
+    expect(descriptor.axes[0]?.calibration).toMatchObject({ kind: 'embedded' })
+    expect(descriptor.levels[1]?.axisCoordinates).toMatchObject([
+      { axisId: 'x', coordinates: { step: expect.closeTo(0.36, 12) } },
+      { axisId: 'y', coordinates: { step: expect.closeTo(0.4, 12) } },
+    ])
+
+    const broken = await withMetadata('<ImageDocument><Metadata>')
+    expect(broken.metadata.calibrationWarning).toContain('XML')
+    expect(await samples(await broken.openDataset('scene-1'))).toEqual([101, 102, 103, 104])
+  })
+
   it('reuses the validated raw plane offset between cropped reads', async () => {
     const source = new MemorySource(file())
     let headers = 0

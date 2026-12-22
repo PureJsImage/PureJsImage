@@ -7,13 +7,13 @@ import { painter, shownChannels } from '../shared/paint.ts'
 import {
   around,
   type Context,
-  cut,
   given,
   kindNames,
   ownImage,
   type Range,
   type Step,
   stepKey,
+  under,
 } from '../step.ts'
 
 /**
@@ -72,13 +72,10 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     )
   const named = context.images.get(String(values.on))
   if (!named) throw invalidInput(`There is no earlier image named "${String(values.on)}".`)
-  const x = layout.x - named.layout.x
-  const y = layout.y - named.layout.y
+  const picture = under(context, objects, named)
+  if (!picture)
+    throw invalidInput('Draw on an image that covers every object and has pixels of the same size.')
   const { width, height, place } = image
-  if (x < 0 || y < 0 || x + width > named.image.width || y + height > named.image.height)
-    throw invalidInput('Draw on an image that covers every object.')
-  const covered = `${named.image.key}/under ${x} ${y} ${width} ${height}`
-  const picture = cut(context, named, covered, { x, y, width, height })
   // The width counts full-resolution pixels. A line is at least one sample wide.
   const factor = Math.sqrt(layout.factorX * layout.factorY)
   const line = Math.max(1, Math.round(Number(values.width) / factor))
@@ -112,7 +109,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       return { ...area, channels: 3, stride: area.width * 3, data }
     },
   })
-  const { objects: _objects, ...rest } = input
+  const { objects: _objects, smaller: _smaller, ...rest } = input
   return {
     ...rest,
     image: drawn,

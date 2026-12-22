@@ -143,7 +143,7 @@ describe('engine', () => {
     expect(text.match(new RegExp(`\\b(?:${names.join('|')})\\b`, 'giu')) ?? []).toEqual([])
     expect(new Set(text.match(/from '[^']+'/gu))).toEqual(
       new Set(
-        ['memory', 'plan', 'tile', 'types']
+        ['memory', 'plan', 'tile', 'turn', 'types']
           .map((name) => `from './${name}.ts'`)
           .concat(["from '../abort.ts'", "from '../errors.ts'"]),
       ),
@@ -203,11 +203,17 @@ describe('engine', () => {
     const { image } = source(rows)
     const upside = digest({ ...around(image, 0), key: 'upside', needs: (area) => turned(area) })
     const enough = new Engine(8 * megabyte, { size: 32 })
+    const { stored } = enough.plan([{ values: [upside] }]).work
     await answers(enough, [{ values: [upside] }])
     // It asks for the last rows first. Every row of tiles above starts at the top again.
     expect(enough.work.stored).toEqual({ source: { tiles: 17 + 12 + 8 + 4, starts: 4 } })
-    const { stored } = enough.plan([{ values: [upside] }]).work
     expect(stored).toEqual(enough.work.stored)
+    // The next job finds the decoder below the first rows, and goes on from there.
+    const next = new Engine(8 * megabyte, { size: 32, after: enough.work })
+    const planned = next.plan([{ values: [upside] }]).work.stored
+    await answers(next, [{ values: [upside] }])
+    expect(next.work.stored).toEqual({ source: { tiles: 41 - 4, starts: 3 } })
+    expect(planned).toEqual(next.work.stored)
     // Rows that are passed over are decoded too.
     const low: Area = { x: 0, y: 64, width, height: 32 }
     const view = new Engine(megabyte, { size: 32 })

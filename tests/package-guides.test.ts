@@ -1,0 +1,91 @@
+import { readFileSync } from 'node:fs'
+import { posix } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { anchors, guidePrograms, relativeLinks } from '../scripts/package-guides.ts'
+import { packedFiles, packedManifest } from '../scripts/stage-package.ts'
+
+const text = Object.fromEntries(
+  Object.entries(packedFiles).map(([name, source]) => [name, readFileSync(source, 'utf8')]),
+)
+const guides = Object.keys(text).filter((name) => name.endsWith('.md'))
+const bytes = (value = '') => Buffer.byteLength(value)
+
+describe('packed guides', () => {
+  it('stay small enough to read in one go', async () => {
+    const limits: Record<string, number> = {
+      'AGENTS.md': 2,
+      'CLAUDE.md': 2,
+      'README.md': 15,
+      'docs/blocks.md': 10,
+      'docs/convert.md': 10,
+      'docs/index.md': 8,
+      'docs/inspect.md': 10,
+    }
+    expect(guides.toSorted()).toEqual(Object.keys(limits))
+    for (const [name, limit] of Object.entries(limits))
+      expect(bytes(text[name]), name).toBeLessThanOrEqual(limit * 1024)
+    expect(bytes(await packedManifest())).toBeLessThanOrEqual(15 * 1024)
+    expect(bytes(readFileSync('docs-astro/public/llms.txt', 'utf8'))).toBeLessThanOrEqual(8 * 1024)
+    expect(text['CLAUDE.md']).toBe(text['AGENTS.md'])
+  })
+
+  it('link only to files and headings inside the package', () => {
+    const missing: string[] = []
+    for (const guide of guides) {
+      for (const link of relativeLinks(text[guide] ?? '')) {
+        const [path = '', heading] = link.split('#')
+        const target = path ? posix.join(posix.dirname(guide), path) : guide
+        const markdown = text[target]
+        if (markdown === undefined || (heading && !anchors(markdown).has(heading)))
+          missing.push(`${guide}: ${link}`)
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
+  it('show AGENTS.md in a first look that is cut to 10,000 characters', async () => {
+    const readme = (text['README.md'] ?? '').split('\n').slice(0, 60).join('\n')
+    const manifest = await packedManifest()
+    // An agent prints these in any order. The start or the end of the output can be missing.
+    for (const names of [Object.keys(packedFiles), []]) {
+      const list = ['package.json', 'dist', ...names].join('\n')
+      for (const parts of [
+        [manifest, list, readme],
+        [list, manifest, readme],
+        [readme, list, manifest],
+      ])
+        expect(parts.join('\n').slice(0, 10_000)).toContain('AGENTS.md')
+    }
+    expect(readme).toContain('AGENTS.md')
+    expect(manifest.split('\n').slice(0, 6).join('\n')).toContain('AGENTS.md')
+  })
+
+  it('open with a complete program', () => {
+    for (const guide of guides.filter((name) => name !== 'docs/index.md')) {
+      const [first] = guidePrograms(guide, text[guide] ?? '')
+      expect(first?.code, guide).toMatch(/^import .+ from 'purejsimage/mu)
+    }
+  })
+
+  it('describe HEIC as experimental and separate from the MIT license', () => {
+    for (const guide of ['README.md', 'docs/convert.md'])
+      expect(text[guide]?.replaceAll(/\s+/gu, ' '), guide).toMatch(
+        /HEIC is experimental.+MIT license.+patent rights/u,
+      )
+  })
+})
+
+describe('guide examples', () => {
+  it('joins continued blocks and reads the promised output', () => {
+    const markdown =
+      '```js\nconst a = 1\nconsole.log(a) // 1\n```\n\n```js continued\nconsole.log(a + 1) // 2\n```\n\n```json\n{}\n```\n'
+    expect(guidePrograms('x.md', markdown)).toEqual([
+      {
+        name: 'x.md example 1',
+        language: 'js',
+        code: 'const a = 1\nconsole.log(a) // 1\nconsole.log(a + 1) // 2\n',
+        output: ['1', '2'],
+      },
+    ])
+  })
+})

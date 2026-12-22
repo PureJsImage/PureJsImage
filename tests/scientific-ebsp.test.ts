@@ -114,7 +114,7 @@ describe('Oxford binary EBSP', () => {
     const tooMany = Buffer.alloc(8 + 65537 * 8)
     tooMany.writeBigInt64LE(-2n)
     await expect(registry.open(input(tooMany))).rejects.toThrow('65536')
-    await expect(registry.open(input(fixture.subarray(0, -1)))).rejects.toThrow('contiguous')
+    await expect(registry.open(input(fixture.subarray(0, -1)))).rejects.toThrow('cut off')
   })
 
   it('stops indexing when a caller aborts during a beam position read', async () => {
@@ -138,7 +138,7 @@ describe('Oxford binary EBSP', () => {
   it.each([
     [8, 86, 'Duplicate'],
     [8, 133, 'misaligned'],
-    [8, 180, 'outside'],
+    [8, 180, 'cut off'],
     [24, 8, 'outside'],
     [40, 1, 'Compressed'],
     [52, 13, 'byte count'],

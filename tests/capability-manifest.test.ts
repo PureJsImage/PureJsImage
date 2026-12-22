@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import packageJson from '../package.json' with { type: 'json' }
 import { capabilityClaims, readCapabilityManifest } from '../scripts/capability-manifest.ts'
+import { isPublic } from '../scripts/package-exports.ts'
 import type { ImageCodec } from '../src/codec.ts'
 import { avifCodec } from '../src/codecs/avif.ts'
 import { bmpCodec } from '../src/codecs/bmp.ts'
@@ -390,16 +392,16 @@ describe('generated codec capability contract', () => {
     if (!jpegxl) throw new Error('Missing JPEG XL capability manifest')
 
     expect(jpegxl.packageFormat).toBe('jpegxl')
-    const readme = readFileSync('README.md', 'utf8')
-    expect(readme).toContain(`| [JPEG XL](${jpegxl.supportFile}) | Yes | Yes |`)
-    expect(readme).toContain('| [AVIF](docs/codecs/avif-codec-support.md) | Yes | Yes |')
+    const formats = readFileSync('docs/formats.md', 'utf8')
+    expect(formats).toContain('| [JPEG XL](codecs/jpegxl-codec-support.md) | Yes | Yes |')
+    expect(formats).toContain('| [AVIF](codecs/avif-codec-support.md) | Yes | Yes |')
     const page = readFileSync('docs-astro/src/pages/codecs.astro', 'utf8')
     expect(page).toContain('<strong>JPEG XL</strong>')
     expect(page).toContain('<summary>JPEG XL format limits</summary>')
     expect(page).toContain('<summary>JPEG XL memory use</summary>')
     expect(page).not.toContain('Future WASM codec providers')
 
-    const llmsGuide = readFileSync('docs-astro/public/llms.txt', 'utf8')
+    const llmsGuide = readFileSync('docs-astro/public/llms-full.txt', 'utf8')
     expect(llmsGuide).toContain('### JPEG XL')
     expect(llmsGuide).toContain("from 'purejsimage/codecs/jpegxl'")
     expect(codecCapabilityExpectations.codecs).toContainEqual(
@@ -447,16 +449,6 @@ describe('generated scientific reader capability contract', () => {
     expect([...descriptors.keys()].sort()).toEqual(
       manifest.scientificReaders.map(({ id }) => id).sort(),
     )
-    const packageValue: unknown = JSON.parse(readFileSync('package.json', 'utf8'))
-    if (
-      typeof packageValue !== 'object' ||
-      packageValue === null ||
-      !('exports' in packageValue) ||
-      typeof packageValue.exports !== 'object' ||
-      packageValue.exports === null
-    ) {
-      throw new Error('package.json exports are missing')
-    }
     for (const reader of manifest.scientificReaders) {
       const descriptor = descriptors.get(reader.id)
       if (descriptor === undefined) throw new Error(`Missing runtime reader ${reader.id}`)
@@ -467,8 +459,7 @@ describe('generated scientific reader capability contract', () => {
         extensions: reader.extensions,
         mediaTypes: reader.mediaTypes,
       })
-      const packageKey = `.${reader.packageExport.slice('purejsimage'.length)}`
-      expect(packageKey in packageValue.exports, reader.packageExport).toBe(true)
+      expect(isPublic(packageJson.exports, reader.packageExport), reader.packageExport).toBe(true)
     }
   })
 

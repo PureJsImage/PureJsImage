@@ -1,15 +1,19 @@
 import { type AbortOptions, combineAbortSignals, waitForPromise } from './abort.ts'
 import { invalidInput, limitExceeded } from './errors.ts'
-import { type ImageSink, sinkSignal } from './sink.ts'
+import { checkPatch, type ImageSink, sinkSignal } from './sink.ts'
 import type { ImageSource } from './source.ts'
 
-/** The sink owns the writable until close or abort. Acquire the lock on first use. */
+/**
+ * The sink owns the writable until close or abort. Acquire the lock on first use. A file stream
+ * (`FileSystemFileHandle.createWritable`) can also replace earlier bytes, for formats that need it.
+ */
 export function webSink(
   stream: WritableStream<Uint8Array>,
   { signal }: AbortOptions = {},
 ): ImageSink {
-  let writer: WritableStreamDefaultWriter<Uint8Array> | undefined
+  let writer: WritableStreamDefaultWriter<Uint8Array | WriteParams> | undefined
   let closed = false
+  let written = 0
   const ownSignal = signal
   // Direct callers have no pipeline to call abort() between writes.
   function cancel() {
@@ -30,6 +34,9 @@ export function webSink(
     writer?.releaseLock()
     writer = undefined
   }
+  const isFile =
+    typeof FileSystemWritableFileStream === 'function' &&
+    stream instanceof FileSystemWritableFileStream
   return {
     [sinkSignal](execution) {
       signal = combineAbortSignals(execution, signal)
@@ -38,7 +45,18 @@ export function webSink(
       signal?.throwIfAborted()
       // A TransformStream can queue the chunk for a reader after write resolves.
       await waitForPromise(acquire().write(Uint8Array.from(chunk)), signal)
+      written += chunk.byteLength
     },
+    ...(isFile && {
+      async patch(offset: number, bytes: Uint8Array) {
+        signal?.throwIfAborted()
+        checkPatch(offset, bytes, written)
+        const data = Uint8Array.from(bytes)
+        const file = acquire()
+        await waitForPromise(file.write({ type: 'write', position: offset, data }), signal)
+        await waitForPromise(file.write({ type: 'seek', position: written }), signal)
+      },
+    }),
     async close() {
       signal?.throwIfAborted()
       try {
