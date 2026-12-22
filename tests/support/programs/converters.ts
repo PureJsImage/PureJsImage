@@ -20,7 +20,11 @@ export const blocksConverter: Converter = {
       : undefined,
   async convert({ input: { data, name }, open, item }, output) {
     if (!(data instanceof Uint8Array)) throw Error('The matrix makes files in memory')
-    const { openImage } = createEntry<ImageInput>(inspectionInput, async () => browserFormats)
+    const { openImage } = createEntry<ImageInput>(
+      inspectionInput,
+      async () => browserFormats,
+      () => import('../../../src/blocks/host.ts'),
+    )
     const { bytes } = await openImage(data, { name, ...open }).file({
       format: output,
       ...(output === 'jpeg' || output === 'webp' || output === 'avif' ? { quality } : {}),

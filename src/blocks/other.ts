@@ -2,9 +2,8 @@ import type { ImageKind } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
 import type { ProgramStep } from './check.ts'
-import { checkKeys } from './definitions.ts'
+import { checkKeys, kindNames } from './definitions.ts'
 import type { SourceOptions } from './source.ts'
-import { kindNames } from './step.ts'
 
 /** What a second image reads. Fields that are left out are those of the program around it. */
 export interface OtherOpen

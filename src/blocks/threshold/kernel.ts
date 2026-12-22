@@ -1,10 +1,18 @@
 import type { Area, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../../operations/descriptor.ts'
-import { levelOf, type Rule } from '../shared/levels.ts'
+import type { Rule } from '../shared/levels.ts'
 import { measured } from '../shared/measured.ts'
 import { type Reading, readWindow, scratch } from '../shared/window.ts'
-import { type Context, isWide, oneComponent, pixelImage, type Step, stepKey } from '../step.ts'
+import {
+  type Automatic,
+  type Context,
+  isWide,
+  oneComponent,
+  pixelImage,
+  type Step,
+  stepKey,
+} from '../step.ts'
 
 type Buffer = ReturnType<typeof scratch>
 type Marks = { [index: number]: number }
@@ -74,15 +82,21 @@ function ruleOf(value: OperationJsonValue): Rule {
 
 const sides = ['above', 'below'] as const
 
-export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
+export async function connect(
+  input: Step,
+  values: OperationJsonObject,
+  context: Context,
+): Promise<Step> {
   const chosen = measured(input, values, context)
   const { image, channel, missing } = chosen
-  const automatic = sides.flatMap((parameter) => {
+  const automatic: Automatic[] = []
+  for (const parameter of sides) {
     const wanted = values[parameter]
-    if (wanted === undefined || typeof wanted === 'number') return []
+    if (wanted === undefined || typeof wanted === 'number') continue
+    const { levelOf } = await import('../shared/levels.ts')
     const value = levelOf(context, chosen, ruleOf(wanted), parameter === 'below')
-    return [{ step: context.step, parameter, value }]
-  })
+    automatic.push({ step: context.step, parameter, value })
+  }
   const levels = (found: readonly unknown[]) => {
     const number = (parameter: 'above' | 'below', open: number) => {
       const index = automatic.findIndex((item) => item.parameter === parameter)

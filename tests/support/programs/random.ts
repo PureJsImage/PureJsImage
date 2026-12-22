@@ -687,6 +687,12 @@ async function randomCase(
   async function add(chosen: TestBlock) {
     const next = [...steps]
     const known = [...names]
+    // Gray preserves object numbers. Merge needs a mask or intensities for each color.
+    if (
+      chosen.name === 'merge' &&
+      ['objects', 'keep', 'split'].includes(blockName(next.at(-1) ?? {}))
+    )
+      next.push({ threshold: { above: 0 } })
     if (chosen.name === 'montage' && next.length) {
       const name = `step ${next.length}`
       next[next.length - 1] = { ...next.at(-1), name }
@@ -749,11 +755,7 @@ async function randomCase(
     } catch (error) {
       if (!(error instanceof ImageError)) throw error
       // The description does not say which kinds a block takes. This one is right to refuse.
-      if (
-        /the step before it gives|that image holds numbered|Use gray or component on one of them/u.test(
-          error.message,
-        )
-      )
+      if (/the step before it gives|Use gray or component on one of them/u.test(error.message))
         return
       // A second image that starts from the file is turned with the first, but only by right angles.
       const turned = steps.some((step) => Number(parametersOf(step).degrees ?? 0) % 90)

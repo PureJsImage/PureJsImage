@@ -87,6 +87,8 @@ test('installed browser imports are inert and work without the measurement CLI',
         const run = await session.run(plan)
         return {
           sameBrowserEntry: api.root.createImageLibrary === api.browser.createImageLibrary,
+          sameBlocks:
+            api.root.openImage === api.blocks.openImage && api.root.runMany === api.blocks.runMany,
           native: [point.value, point.valid, point.selection.fixed[0]?.coordinate],
           statistics: [statistics.width, statistics.height, statistics.count],
           display: [preview.width, preview.height, preview.selection?.fixed[0]?.index],
@@ -104,6 +106,7 @@ test('installed browser imports are inert and work without the measurement CLI',
   )
   expect(result).toEqual({
     sameBrowserEntry: true,
+    sameBlocks: true,
     native: [25, true, 575],
     statistics: [3, 2, 6],
     display: [3, 2, 2],

@@ -3,11 +3,8 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
-import {
-  type ScientificCompanionResolver,
-  type ScientificStoreContent,
-  storeContentOf,
-} from '../scientific/reader.ts'
+import { storeContentOf } from '../scientific/names.ts'
+import type { ScientificCompanionResolver, ScientificStoreContent } from '../scientific/reader.ts'
 import { compareNames, maximumFiles, storeRoots } from './collection.ts'
 import { inspectionInput, relativeName } from './source.ts'
 import type { InspectionOptions } from './types.ts'

@@ -26,8 +26,13 @@ const full = {
   formats,
   wasmFormats,
   slow: true,
+  slowTests: '',
   smoke: true,
 }
+
+// The slow tests that read and write every format. A codec change needs them, but only JPEG and
+// JPEG XL need the encoder searches in the rest of the slow tier.
+const everyFormatTests = 'tests/conversions-all.test.ts tests/program-random-all.test.ts'
 
 // Only examples with known consumers get focused checks. The rest get full CI.
 const exampleTests: Record<string, string[]> = {
@@ -155,7 +160,7 @@ export const ciPlan = (paths: readonly string[]) => {
   if (demoFiles === paths.length) return { ...selected, scope: 'measurement-site', matrix: [] }
   if (site || codecs.size) {
     if (site && tests.size) return full
-    const slow =
+    const searches =
       codecs.has('jpegxl') ||
       codecs.has('jpeg') ||
       [...tests].some((path) => path.startsWith('tests/jpegxl'))
@@ -163,7 +168,7 @@ export const ciPlan = (paths: readonly string[]) => {
     for (const suite of ['pipeline', 'photos']) {
       const { testMatch } = browserFiles(suite)
       if (
-        slow ||
+        searches ||
         (suite === 'pipeline' && codecs.has('png')) ||
         specs.some((spec) => testMatch.some((glob) => matchesGlob(spec, glob)))
       )
@@ -176,8 +181,9 @@ export const ciPlan = (paths: readonly string[]) => {
       matrix: matrix(suites),
       formats: formats.filter((name) => codecs.has('png') || codecs.has(name)),
       wasmFormats: wasmFormats.filter((name) => codecs.has(name)),
-      slow,
-      smoke: smoke || slow,
+      slow: searches || codecs.size > 0,
+      slowTests: codecs.size && !searches ? everyFormatTests : '',
+      smoke: smoke || searches,
     }
   }
 
@@ -428,7 +434,9 @@ if (import.meta.main && process.argv[2] === '--guide-bytes') {
     ...selected,
     reused,
     matrix: browserShards(selected.matrix, process.env.PUREJSIMAGE_JPEGXL_EXHAUSTIVE === '1'),
-    slowShards: Array.from({ length: slowShardCount }, (_, i) => `${i + 1}/${slowShardCount}`),
+    slowShards: selected.slowTests
+      ? ['1/1']
+      : Array.from({ length: slowShardCount }, (_, i) => `${i + 1}/${slowShardCount}`),
   }
   console.log(plan)
   if (process.env.GITHUB_OUTPUT) {

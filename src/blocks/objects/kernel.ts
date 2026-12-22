@@ -13,6 +13,7 @@ import {
   stepKey,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
+import { measure } from './measure.ts'
 
 /** Sums over the pixels of each object. Positions count from its first pixel, so they stay exact. */
 export function moments({ height, first, from, to, object, count }: Runs) {
@@ -177,7 +178,6 @@ export async function connect(
   context: Context,
 ): Promise<Step> {
   const other = context.others?.get('measure')
-  // Only a second image needs this code.
   const [input, bright] = other
     ? (await import('../shared/align.ts')).shared(context, whole, other, 'measure')
     : [whole]
@@ -196,9 +196,7 @@ export async function connect(
     found,
     notes = [],
     advice = [],
-  } = bright
-    ? (await import('./measure.ts')).measure(context, key, runs, shapes, bright)
-    : { table: shapes, found: undefined }
+  } = bright ? measure(context, key, runs, shapes, bright) : { table: shapes, found: undefined }
   const result = {
     ...{ runs, table, measured: table },
     ...(found ? { found } : {}),

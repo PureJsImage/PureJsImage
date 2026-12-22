@@ -55,15 +55,15 @@ export function blockMeantBy(name: string): string | undefined {
   return result ? `Steps only change or measure the image. Use ${result} on the chain.` : undefined
 }
 
-/** Every other name with the call that it stands for. */
-export function otherMethods(): ReadonlyMap<string, string> {
-  const methods = new Map<string, string>()
-  for (const { otherNames } of blocks.values())
-    for (const name of otherNames) {
-      const found = meant(name)
-      if (found && !methods.has(name)) methods.set(name, callOf(found.block, found.values))
-    }
-  for (const [method, names] of Object.entries(results))
-    for (const name of names) if (!methods.has(name)) methods.set(name, method)
-  return methods
+/** Every name that people try for a method. */
+export const otherNames = (): readonly string[] => [
+  ...Array.from(blocks.values(), ({ otherNames }) => otherNames).flat(),
+  ...Object.values(results).flat(),
+]
+
+/** The call that such a name stands for. */
+export function callMeantBy(name: string): string | undefined {
+  const found = meant(name)
+  if (found) return callOf(found.block, found.values)
+  return Object.keys(results).find((method) => results[method]?.includes(name))
 }
