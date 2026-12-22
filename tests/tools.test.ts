@@ -64,7 +64,7 @@ describe('createTools', () => {
     const more = createTools({ codecs: [pngCodec], readers: [netcdf4Reader] })
     const made = await more.convert(file, { format: 'png' })
     expect(made).toEqual(await convert(file, { format: 'png' }))
-    expect(made.report).toContain('44.4% of the samples are missing.')
+    expect(made.report).toContain('66.7% of the samples are missing.')
   })
 
   it('gives the values that a file describes, in their unit', async () => {
