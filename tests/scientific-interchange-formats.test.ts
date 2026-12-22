@@ -22,6 +22,7 @@ import { rplReader } from '../src/scientific/readers/rpl.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
 import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
 import { checkReleasedBlocks } from './helpers/released-blocks.ts'
+import { middlePlane, readStoredTiles } from './helpers/stored-tiles.ts'
 import { planeValues, seriesValues } from './instrument-fixtures.ts'
 
 class TrackingSource implements ImageSource {
@@ -740,6 +741,8 @@ ElementDataFile = image.raw
       block.release?.()
     }
     expect(bottomRight).toEqual([8])
+    const stored = await readStoredTiles(diffraction, middlePlane(diffraction, ['kx', 'ky']))
+    expect(stored).toMatchObject({ tile: [2, 1], tiles: 2, same: true })
   })
 
   it('reads processed Merlin MIB frames and rejects packed raw R64 data', async () => {
