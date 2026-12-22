@@ -252,8 +252,9 @@ export function rasterize(
     for (let i = 1; i < ends.length; i++) {
       const top = ends[i - 1] ?? 0,
         bottom = ends[i] ?? 0
-      if (bottom <= top) continue
       const mid = (top + bottom) / 2
+      // Lines may cross one rounding step above the next row. Its edges are not active yet.
+      if (mid >= bottom) continue
       band.length = 0
       for (const edge of active) if (edge.top <= mid && edge.bottom > mid) band.push(edge)
       band.sort((a, b) => xAt(a, mid) - xAt(b, mid))
