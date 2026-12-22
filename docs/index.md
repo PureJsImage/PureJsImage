@@ -23,10 +23,12 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - morphology(operation radius): Grow or shrink the marked pixels of a mask with a disc. 'open' removes marks that the disc does not fit in, and 'close' fills narrow gaps.
 - fillHoles(maxArea): Mark the background that is closed in by marked pixels.
 - split(depth): Separate round objects that touch, and number the parts.
-- objects(connectivity): Find groups of touching marked pixels and measure each one.
+- objects(connectivity measure): Find groups of touching marked pixels and measure each one.
 - keep(area touchingEdge): Keep the objects that fit, in the table and in the picture.
 - statistics(component): Measure one component: sample counts, minimum, maximum, mean and population standard deviation of the samples that are present.
 - outline(on width): Draw the edges of marked pixels or numbered objects in green on the source picture or on a named earlier image.
+- compare(with size): Find out how two images of the same place differ.
+- expect(rows marked): Fail when a result is not as expected, so that a saved program can check new files.
 - table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
 
 ## Inspect
