@@ -2,7 +2,7 @@ import { constants, type FileHandle, open, rm, stat } from 'node:fs/promises'
 import { invalidInput } from './errors.ts'
 import { localFiles } from './node-source.ts'
 import type { ImageSink } from './sink.ts'
-import { Uint8ArraySink } from './sink.ts'
+import { checkPatch, Uint8ArraySink } from './sink.ts'
 import type { ImageSource } from './source.ts'
 
 export class BufferSink implements ImageSink {
@@ -10,6 +10,10 @@ export class BufferSink implements ImageSink {
 
   write(chunk: Uint8Array): Promise<void> {
     return this.#sink.write(chunk)
+  }
+
+  patch(offset: number, bytes: Uint8Array): Promise<void> {
+    return this.#sink.patch(offset, bytes)
   }
 
   close(): Promise<void> {
@@ -39,9 +43,25 @@ async function pathMatchesFile(path: string, file: FileIdentity) {
   }
 }
 
+// Pipes and terminals refuse a position. Without one, bytes go to the end of what was written.
+async function writeAll(file: FileHandle, bytes: Uint8Array, position?: number) {
+  let offset = 0
+  while (offset < bytes.byteLength) {
+    const { bytesWritten } = await file.write(
+      bytes,
+      offset,
+      bytes.byteLength - offset,
+      position === undefined ? null : position + offset,
+    )
+    if (bytesWritten === 0) throw new Error('File sink could not make write progress')
+    offset += bytesWritten
+  }
+}
+
 export class FileSink implements ImageSink {
   readonly #path: string
   #handle: FileHandle | undefined
+  #length = 0
 
   readonly #input: ReturnType<typeof localFiles.get>
   constructor(path: string, source?: ImageSource) {
@@ -63,17 +83,19 @@ export class FileSink implements ImageSink {
         }
         // Only attach a handle once abort() can safely remove partial output.
         this.#handle = file
+        this.#length = 0
       } catch (error) {
         await file.close()
         throw error
       }
     }
-    let offset = 0
-    while (offset < chunk.byteLength) {
-      const { bytesWritten } = await this.#handle.write(chunk, offset, chunk.byteLength - offset)
-      if (bytesWritten === 0) throw new Error('File sink could not make write progress')
-      offset += bytesWritten
-    }
+    await writeAll(this.#handle, chunk)
+    this.#length += chunk.byteLength
+  }
+
+  async patch(offset: number, bytes: Uint8Array): Promise<void> {
+    checkPatch(offset, bytes, this.#length)
+    if (this.#handle) await writeAll(this.#handle, bytes, offset)
   }
 
   async close(): Promise<void> {

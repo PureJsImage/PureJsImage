@@ -16,6 +16,8 @@ export type Samples =
   | Int32Array
   | Float32Array
   | Float64Array
+  | BigInt64Array
+  | BigUint64Array
 
 export type SampleType =
   | 'uint8'
@@ -26,6 +28,8 @@ export type SampleType =
   | 'int32'
   | 'float32'
   | 'float64'
+  | 'int64'
+  | 'uint64'
 
 /** The kind decides which blocks accept an image, how it is drawn and how it is made smaller. */
 export type ImageKind = 'color' | 'values' | 'mask' | 'labels'
