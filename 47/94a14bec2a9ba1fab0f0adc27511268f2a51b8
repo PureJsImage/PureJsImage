@@ -1,0 +1,51 @@
+docs/block-reference.md
+  s_2e5ebeda0985de::t_3f45ba247afe53 60-84
+docs/convert.md
+  s_2e5ebeda0985de::t_79192a3b03d709 40,45,150-152,161
+scripts/check-package-guides.ts
+  s_2e5ebeda0985de::t_20635ac9b28c91 13
+scripts/render-geo-capabilities.ts
+  s_2e5ebeda0985de::t_e99fca1d3edcc8 236
+src/analysis/measurements/cli.ts
+  s_2e5ebeda0985de::t_96f263e2185b97 20
+src/blocks/choice.ts
+  s_2e5ebeda0985de::t_75fabac975938b 49-50
+src/blocks/color-planes.ts
+  s_2e5ebeda0985de::t_c36629ea882f1f 1-59
+src/blocks/native-source.ts
+  s_2e5ebeda0985de::t_21c033e239b375 3,149-155,161,263,294-301,324-326
+src/convert/choice.ts
+  s_2e5ebeda0985de::t_853c53768194af 5-14,17,48,50-56,84,97-98,102-103,120,128-133,143-147,149,152,161,181,237,242
+src/convert/cli.ts
+  s_2e5ebeda0985de::t_655c9444a39d57 26,100,103-110
+src/convert/data.ts
+  s_2e5ebeda0985de::t_e3ebf6369b83f1 15,142,156,163-164,188-190,202
+src/convert/recipe.ts
+  s_2e5ebeda0985de::t_da601afeea5a13 20-23,175-176,178,261-265,303
+src/inspect/describe-dataset.ts
+  s_2e5ebeda0985de::t_c49ac9ee35d8e4 111-118
+src/inspect/planes.ts
+  s_2e5ebeda0985de::t_2e2269c2e9eff3 1-176
+src/view/levels.ts
+  s_2e5ebeda0985de::t_61c4493a790c3f 9,149-150
+tests/array-files.test.ts
+  s_2e5ebeda0985de::t_5e91eb2f3e1d9f 1-132
+tests/fixtures/arrays/make.py
+  s_2e5ebeda0985de::t_c674a5226fdaef 1-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4794a14bec2a9ba1fab0f0adc27511268f2a51b8",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
