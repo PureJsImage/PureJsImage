@@ -1,0 +1,33 @@
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_04e610e25fef36 1038,1040
+docs/index.md
+  s_2e5ebeda0985de::t_35734efa3712c1 110,115
+npm/AGENTS.md
+  s_2e5ebeda0985de::t_fd8fcdd1edd84e 5-9
+package.json
+  s_2e5ebeda0985de::t_cef2c36e9e02f8 5
+scripts/render-docs-index.ts
+  s_2e5ebeda0985de::t_a1d81e36c85c23 83-85
+src/zarr/core.ts
+  s_2e5ebeda0985de::t_52e8cf5f445448 110-113
+tests/package-guides.test.ts
+  s_2e5ebeda0985de::t_6406352ce3fe32 4-5,20-21,37-49
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_004c8999725ca0 161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "743494c45d32a0a0fcec1e71913c7626e6e26557",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
