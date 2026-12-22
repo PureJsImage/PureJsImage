@@ -15,6 +15,7 @@ import {
   resolveScientificPlaneComponents,
   type ScientificConversion,
 } from '../scientific/dataset.ts'
+import { jp2ColorRanges, stretchColor16 } from '../scientific/formats/jp2-colors.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
@@ -249,7 +250,9 @@ async function ordinary(
 }
 
 function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) {
-  const { components, sampleType, capabilities } = native.dataset.descriptor
+  const { components, sampleType, capabilities, metadata } = native.dataset.descriptor
+  const ranges = jp2ColorRanges(metadata?.jp2ColorRanges, components.length)
+  const signed = ranges && (sampleType === 'int16' || sampleType === 'int32')
   if (
     components.length !== 1 &&
     !(
@@ -257,7 +260,7 @@ function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) 
       ['uint8', 'uint16', 'float16', 'float32', 'float64'].includes(sampleType)
     ) &&
     (!['red,green,blue', 'red,green,blue,alpha'].includes(components.map((c) => c.kind).join()) ||
-      !['uint8', 'uint16'].includes(sampleType))
+      (!signed && !['uint8', 'uint16'].includes(sampleType)))
   )
     throw unsupportedOperation(
       'Export the native components. Their display colors are not defined.',
@@ -279,7 +282,7 @@ function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) 
         ? 'The selected plane exceeds the preview row or working limit. Choose a smaller "region" or a coarser "level".'
         : 'This reader requires the entire plane. Choose a smaller source or a coarser "level".',
     )
-  return { ...size, pixelBytes, maxBytes }
+  return { ...size, pixelBytes, maxBytes, ranges }
 }
 
 async function scientificImage(
@@ -363,20 +366,34 @@ async function scientificImage(
   const data = sampled?.data ?? new Uint8Array(pixels * pixelBytes)
   if (!sampled) await copyNativePlane(dataset, request, data, width)
   if (flipY) reverseRows(data, width * pixelBytes)
-  const deep = sampleType === 'uint16'
-  if (deep) swapSampleBytes(data, 2)
+  const deep = sampleType === 'uint16' || sampleType === 'int16' || sampleType === 'int32'
+  const colors = deep
+    ? new Uint16Array(data.buffer, data.byteOffset, pixels * components.length)
+    : undefined
+  if (colors) {
+    swapSampleBytes(data, rasterSampleBytes(sampleType))
+    if (layout.ranges) {
+      const samples =
+        sampleType === 'int16'
+          ? new Int16Array(data.buffer, data.byteOffset, colors.length)
+          : sampleType === 'int32'
+            ? new Int32Array(data.buffer, data.byteOffset, colors.length)
+            : colors
+      stretchColor16(colors, components.length, Float64Array.from(layout.ranges.flat()), samples)
+    }
+  }
   if (hasAssociatedAlpha(components)) {
     const float = sampleType.startsWith('float')
     if (float) swapSampleBytes(data, rasterSampleBytes(sampleType))
-    const samples = deep
-      ? new Uint16Array(data.buffer)
-      : sampleType === 'float16'
+    const samples =
+      colors ??
+      (sampleType === 'float16'
         ? Float32Array.from(new Uint16Array(data.buffer), halfFloat)
         : sampleType === 'float32'
           ? new Float32Array(data.buffer)
           : sampleType === 'float64'
             ? new Float64Array(data.buffer)
-            : data
+            : data)
     const n = components.length
     straighten(samples, n)
     if (n === 2 || float) {
@@ -407,7 +424,7 @@ async function scientificImage(
     }
   }
   const format = components.length === 4 ? (deep ? 'rgba16' : 'rgba8') : deep ? 'rgb16' : 'rgb8'
-  const image = library.fromRaw(deep ? new Uint16Array(data.buffer) : data, {
+  const image = library.fromRaw(colors ?? data, {
     width,
     height,
     format,

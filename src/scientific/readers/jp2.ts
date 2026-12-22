@@ -71,7 +71,12 @@ export const jp2Reader: ScientificReader = {
     const pixelBytes = channels * rasterSampleBytes(sampleType)
     validateImageDimensions(width, height, 1, limits, pixelBytes)
     const reference = await jp2Map(input, width, height)
-    const colors = ['red', 'green', 'blue', 'alpha'] as const
+    const colors = ['red', 'green', 'blue'] as const
+    const grayBits = bitDepths[0] ?? 8
+    const deepColor =
+      channels > 1 &&
+      sampleType !== 'uint8' &&
+      (signed.some(Boolean) || bitDepths.some((bits) => bits < 16))
     const levels = []
     for (let level = 0; level < resolutionLevels; level++) {
       const scale = 2 ** level
@@ -95,14 +100,41 @@ export const jp2Reader: ScientificReader = {
       ],
       sampleType,
       components: bitDepths.map((_, i) => {
-        const color = container.colorSpace === 'srgb' && !container.palette ? colors[i] : undefined
-        return channels === 1
-          ? { id: 'grayscale', name: 'Grayscale intensity', kind: 'intensity' }
-          : { id: color ?? `component-${i}`, kind: color ?? 'scalar' }
+        const definition = container.channelDefinitions.find(
+          ({ channel }) => container.channelMappings[channel]?.component === i,
+        )
+        if (channels === 1)
+          return { id: 'grayscale', name: 'Grayscale intensity', kind: 'intensity' }
+        if (!container.palette && definition) {
+          if (definition.type !== 0)
+            return {
+              id: 'alpha',
+              kind: 'alpha',
+              ...(definition.type === 2 ? { associatedAlpha: true } : {}),
+            }
+          const color =
+            container.colorSpace === 'srgb' ? colors[definition.association - 1] : undefined
+          if (color) return { id: color, kind: color }
+          if (container.colorSpace === 'gray') return { id: 'grayscale', kind: 'intensity' }
+        }
+        return { id: `component-${i}`, kind: 'scalar' }
       }),
       levels,
       ...(reference ? { spatialReference: reference } : {}),
-      metadata: { 'purejsimage:image-codec': { format: 'jp2', frame: 0, image } },
+      metadata: {
+        'purejsimage:image-codec': { format: 'jp2', frame: 0, image },
+        ...(deepColor
+          ? {
+              jp2ColorRanges: bitDepths.map((bits, i) => {
+                const half = 2 ** (bits - 1)
+                return signed[i] ? [-half, half - 1] : [0, Math.max(255, 2 * half - 1)]
+              }),
+            }
+          : {}),
+        ...(channels === 1 && !signed[0] && grayBits < 8
+          ? { expandedGrayMax: 2 ** grayBits - 1 }
+          : {}),
+      },
       capabilities: {
         regionReads: true,
         resolutionLevels: levels.length > 1,

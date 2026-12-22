@@ -11,6 +11,7 @@ import {
   type ScientificAxisDescriptor,
   type ScientificSpatialReference,
 } from '../scientific/dataset.ts'
+import { jp2ColorRanges } from '../scientific/formats/jp2-colors.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { storesSouthFirst } from '../scientific/north-up.ts'
 import { type SampleNoData, sampleNoData } from '../scientific/scalar-no-data.ts'
@@ -18,6 +19,7 @@ import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { Budget, pieceReader } from './pieces.ts'
 import { pixelPlace } from './shared/align.ts'
 import type { Markers } from './shared/window.ts'
+import { short } from './shared/words.ts'
 import {
   engineType,
   nativeTile,
@@ -275,6 +277,10 @@ export async function nativeSource(
     stated || states?.spatialReference ? placeAt(resolutionLevel, scaleX, scaleY) : undefined
   const place = own ?? { ...full, stepX: full.stepX * scaleX, stepY: full.stepY * scaleY }
   const white = type === 'uint8' ? 255 : 65535
+  const colorRanges = jp2ColorRanges(
+    descriptor.metadata?.jp2ColorRanges,
+    descriptor.components.length,
+  )
   const associated =
     !drawn &&
     !numbers &&
@@ -352,8 +358,11 @@ export async function nativeSource(
           factorY,
           axes,
         },
-        ...(((components[0]?.kind === 'red' && bytesOfColor) || associated) && !scaled
-          ? { ranges: components.map((): Range => [0, bytesOfColor ? white : 1]) }
+        ...(((components[0]?.kind === 'red' && (bytesOfColor || colorRanges)) || associated) &&
+        !scaled
+          ? {
+              ranges: colorRanges ?? components.map((): Range => [0, bytesOfColor ? white : 1]),
+            }
           : {}),
       },
       {
@@ -423,6 +432,15 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  const max = descriptor.metadata?.expandedGrayMax
+  if (typeof max === 'number' && max > 0 && max < 255)
+    step = {
+      ...step,
+      notes: [
+        ...step.notes,
+        `The file stores numbers from 0 to ${max}. They were multiplied by ${short(255 / max)}, so white is 255.`,
+      ],
+    }
   if (descriptor.metadata?.modisVegetation === true)
     step = {
       ...step,

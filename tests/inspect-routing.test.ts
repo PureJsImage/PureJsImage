@@ -134,6 +134,14 @@ describe('picture and data inspection', () => {
     new DataView(bytes.buffer).setUint32(10 + 5 * 12 + 8, 8, true)
     await expect(openImage(bytes).pixels()).rejects.toThrow(/overlaps.*directory/i)
   })
+  it('reports the scale of four-bit gray JP2', async () => {
+    for (const options of [{}, { reader: 'purejsimage/jp2' }]) {
+      const table = await openImage(jp2(4), options).statistics().table()
+      expect(table.row(0).mean).toBe(136)
+      expect(table.report).toContain('multiplied by 17')
+    }
+  })
+
   it('keeps JP2 measurements at their declared precision', async () => {
     for (let bits = 9; bits <= 16; bits++) {
       for (const signed of [false, true]) {

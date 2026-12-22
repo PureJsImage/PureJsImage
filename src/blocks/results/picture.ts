@@ -4,6 +4,7 @@ import { invalidInput } from '../../errors.ts'
 import type { PixelBlock } from '../../pixel.ts'
 import type { OutputOptions } from '../../programs/types.ts'
 import { swapSampleBytes } from '../../sample-bytes.ts'
+import { stretchColor16 } from '../../scientific/formats/jp2-colors.ts'
 import { rangeOf } from '../shared/histogram.ts'
 import { onlyDown } from '../shared/north-up.ts'
 import { type Painted, painter, shownChannels } from '../shared/paint.ts'
@@ -37,13 +38,14 @@ export interface Drawing {
   paint(tile: Tile, levels: Float64Array, counts: Painted): Uint8Array
 }
 
-const deepRange = ([black, white]: Range) => black === 0 && white === 65535
+const deepRange = ([black, white]: Range) => black === 0 && white >= 255 && white <= 65535
 
-function deepBytes({ data, width, height, stride, channels }: Tile) {
+function deepBytes({ data, width, height, stride, channels }: Tile, levels: Float64Array) {
   const row = width * channels
   const samples = new Uint16Array(row * height)
   for (let y = 0; y < height; y++)
     samples.set(data.subarray(y * stride, y * stride + row) as Uint16Array, y * row)
+  stretchColor16(samples, channels, levels)
   const bytes = new Uint8Array(samples.buffer)
   swapSampleBytes(bytes, 2)
   return bytes
