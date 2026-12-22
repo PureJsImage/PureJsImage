@@ -75,8 +75,13 @@ Run every mandatory gate from a clean install:
 npm ci
 npm run check:full
 npm run fuzz:release
-npm pack --dry-run --json
+npm run build
+npm pack ./.tmp/package
 ```
+
+`npm run build` collects the published files in `.tmp/package`: `dist`, the guides, a short
+`package.json` and the licence files. The repository root is marked `private` so that npm refuses to
+publish it. Always pack and publish that folder.
 
 `npm run check:full` runs `npm run check` and the slow test tier. Also run
 `npm run browser:test:full` when the release changes browser-reachable code; CI runs it on the
@@ -114,8 +119,9 @@ Proceed through each state change only when it was explicitly authorized:
 4. Prefer npm trusted publishing with provenance when it has been configured for this repository.
    Otherwise stop at the authentication boundary and have Aaron complete npm authentication
    privately. Do not claim provenance unless npm shows a registry attestation.
-5. Publish the already-verified tarball or verify that a fresh pack is byte-for-byte the intended
-   artifact. Do not rebuild from a changed worktree.
+5. Publish the already-verified tarball with `npm publish ./purejsimage-<version>.tgz`, or verify
+   that a fresh pack of `.tmp/package` is byte-for-byte the intended artifact. Do not rebuild from a
+   changed worktree.
 6. Create the GitHub release from the same tag. Use the matching changelog section for release notes
    and mark it latest unless Aaron explicitly identifies it as a prerelease.
 

@@ -73,6 +73,7 @@ describe('software citation metadata', () => {
     const homePage = readFileSync('docs-astro/src/pages/index.astro', 'utf8')
     const footer = readFileSync('docs-astro/src/components/SiteFooter.astro', 'utf8')
     const readme = readFileSync('README.md', 'utf8')
+    const docsIndex = readFileSync('docs/README.md', 'utf8')
 
     expect(homePage).toContain("import codeMeta from '../../../codemeta.json'")
     expect(homePage).toContain("'@type': codeMeta.type")
@@ -86,8 +87,8 @@ describe('software citation metadata', () => {
     expect(footer).toContain('PureJsImage/blob/main/CITATION.cff')
     expect(footer).toContain('https://doi.org/10.5281/zenodo.22087667')
     expect(readme).toContain('## Citation')
-    expect(readme).toContain('[`CITATION.cff`](CITATION.cff)')
-    expect(readme).toContain('10.5281/zenodo.25130571')
+    expect(docsIndex).toContain('[`CITATION.cff`](../CITATION.cff)')
+    expect(docsIndex).toContain('10.5281/zenodo.25130571')
     expect(readme).toContain('10.5281/zenodo.22087667')
   })
 

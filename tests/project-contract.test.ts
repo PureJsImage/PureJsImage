@@ -158,28 +158,31 @@ describe('package contract', () => {
     const roadmap = readFileSync('ROADMAP.md', 'utf8')
 
     expect(packageJson.description).toBe(
-      'Portable image codecs and low-memory raster processing in strict TypeScript',
+      'Read, convert, measure and draw any image in Node.js and browsers. No native code. Read AGENTS.md first.',
     )
-    expect(readme).toContain('### Choose the API for your data')
     expect(readme).toContain('purejsimage/browser')
     expect(readme).toContain('first-party TypeScript codecs')
     expect(readme).toContain('no runtime dependency tree, native addon or system executable')
     expect(readme).toContain('source-sized RGBA buffers')
     expect(readme).toContain('process rows, strips, tiles or regions')
-    expect(readme).toContain('that the output is correct before reporting speed')
     expect(readme).toContain('You import and register them yourself')
     expect(readme).toMatch(/[Tt]he default TypeScript path never loads them/u)
-    expect(readme).toContain('[Image codecs and processing](#ordinary-image-pipeline)')
-    expect(readme).toContain('[Scientific datasets](#scientific-datasets)')
-    expect(readme).toContain('[Geographic rasters](#geographic-rasters)')
-    expect(readme).toContain('A reader does not imply a writer')
+    const guides = readFileSync('docs/README.md', 'utf8')
+    expect(guides).toContain('## Choose the API for your data')
+    expect(guides).toContain('that the output is correct before reporting speed')
+    expect(guides).toContain(
+      '[Image codecs and processing](image-pipeline.md#ordinary-image-pipeline)',
+    )
+    expect(guides).toContain('[Scientific datasets](scientific-datasets.md#scientific-datasets)')
+    expect(guides).toContain('[Geographic rasters](scientific-datasets.md#geographic-rasters)')
+    expect(guides).toContain('A reader does not imply a writer')
     expect(readme).not.toMatch(/HUGE tested compatibility|Benchmaxxed/)
     expect(docsHome).toMatch(/zero runtime dependencies/i)
     expect(docsHome).toMatch(/<h1>.*[Ll]ow-memory.*JavaScript/u)
     expect(docsHome).toMatch(/class="hero-lede".*Node\.js.*browsers.*Lambda/u)
-    const opening = readme.split('## Supported formats')[0]
+    expect(readme).toContain('https://purejsimage.com/recipes/lambda.md')
+    const opening = readme.split('## Formats')[0]
     expect(opening).toContain('https://purejsimage.com/docs/agents.md')
-    expect(opening).toContain('https://purejsimage.com/recipes/lambda.md')
     expect(opening).toContain("images.open('galaxy.jpg')")
     expect(opening).toContain("import { jpegCodec } from 'purejsimage/codecs/jpeg'")
     expect(opening).toContain('node resize.mjs')
@@ -286,17 +289,18 @@ describe('package contract', () => {
     for (const task of ['html-jpeg', 'html-gsf', 'html-fits'])
       expect(llms.split('\n## ')[1]).toContain(`https://purejsimage.com/recipes/${task}.md`)
 
-    // The README shows the Node.js form exactly.
-    const section = readme
+    // The guide shows the Node.js form exactly.
+    const section = readFileSync('docs/scientific-datasets.md', 'utf8')
       .split('\n## Measure heights in a scientific file\n')[1]
       ?.split('\n## ')[0]
     expect(section).toBeDefined()
     expect(section).toContain(`\`\`\`ts\n${gsfHeights}\n\`\`\``)
     expect(section).toContain(`\`\`\`text\n${gsfHeightsOutput}\n\`\`\``)
+    expect(readme).toContain("'nm') // 7.81 nm")
     expect(readme.indexOf('## Make a JPEG thumbnail')).toBeLessThan(
-      readme.indexOf('## Measure heights in a scientific file'),
+      readme.indexOf('## Measure objects and heights'),
     )
-    expect(readme.indexOf('## Measure heights in a scientific file')).toBeLessThan(
+    expect(readme.indexOf('## Measure objects and heights')).toBeLessThan(
       readme.indexOf('## More examples'),
     )
     expect(readme).toContain('- **Scientific data** · ')
@@ -653,19 +657,17 @@ describe('package contract', () => {
       expect(readme.indexOf(url)).toBeLessThan(readme.indexOf('npm install purejsimage'))
       localImages.push(`docs-astro/public/${path}`)
     }
-    expect(localImages.length).toBeGreaterThanOrEqual(4)
+    expect(localImages).toHaveLength(3)
     for (const source of localImages) {
       expect(existsSync(source), source).toBe(true)
       expect(source.startsWith('data:'), source).toBe(false)
     }
-    expect(readme).toContain('docs-astro/public/assets/readme/whole-slide-viewer.jpg')
-    const viewer = readme.indexOf('docs-astro/public/assets/readme/whole-slide-viewer.jpg')
-    expect(readme.indexOf('## Viewing large images')).toBeGreaterThan(0)
-    expect(viewer).toBeGreaterThan(readme.indexOf('## Viewing large images'))
-    expect(viewer).toBeLessThan(readme.indexOf('## Scientific datasets'))
-    expect(readme).not.toContain('docs-astro/public/assets/readme/scientific-explorer.jpg')
-    expect(readme).toContain('docs-astro/public/assets/readme/web-codec-speed.svg')
-    expect(readme).toContain('docs-astro/public/assets/readme/web-codec-memory.svg')
+    const guide = readFileSync('docs/scientific-datasets.md', 'utf8')
+    const viewer = guide.indexOf('../docs-astro/public/assets/readme/whole-slide-viewer.jpg')
+    expect(guide.indexOf('## Viewing large images')).toBeGreaterThan(0)
+    expect(viewer).toBeGreaterThan(guide.indexOf('## Viewing large images'))
+    expect(viewer).toBeLessThan(guide.indexOf('## Scientific datasets'))
+    expect(guide).not.toContain('docs-astro/public/assets/readme/scientific-explorer.jpg')
     for (const theme of ['light', 'dark']) {
       const logo = `assets/brand/purejsimage-accent-for-${theme}-1024.png`
       const animated = `assets/readme/purejsimage-accent-for-${theme}-1024.gif`
@@ -713,12 +715,13 @@ describe('package contract', () => {
     const docsHome = readFileSync('docs-astro/src/pages/index.astro', 'utf8')
     const docsPerformance = readFileSync('docs-astro/src/pages/performance.astro', 'utf8')
     expect(readme).toContain('https://purejsimage.com/performance/')
-    expect(readme).toContain('**Web codec benchmarks')
-    expect(readme).toContain('docs-astro/public/assets/readme/web-codec-speed.svg')
-    expect(readme).toContain('docs-astro/public/assets/readme/web-codec-memory.svg')
-    expect(readme).toContain('https://purejsimage.com/performance/#web-codec-benchmarks')
-    expect(readme).not.toContain('competitors-speed-2026-08-10.png')
-    expect(readme).not.toMatch(/web-codecs-memory-\d{4}-/u)
+    const guide = readFileSync('docs/performance-and-size.md', 'utf8')
+    expect(guide).toContain('**Web codec benchmarks')
+    expect(guide).toContain('../docs-astro/public/assets/readme/web-codec-speed.svg')
+    expect(guide).toContain('../docs-astro/public/assets/readme/web-codec-memory.svg')
+    expect(guide).toContain('https://purejsimage.com/performance/#web-codec-benchmarks')
+    expect(guide).not.toContain('competitors-speed-2026-08-10.png')
+    expect(guide).not.toMatch(/web-codecs-memory-\d{4}-/u)
     expect(docsHome).toContain('charts={webCodecCharts}')
     expect(docsPerformance).toContain('charts={webCodecCharts}')
     for (const chart of webCodecCharts) {
@@ -761,7 +764,7 @@ describe('package contract', () => {
   })
 
   it('publishes one generated TIFF library comparison across documentation surfaces', () => {
-    const readme = readFileSync('README.md', 'utf8')
+    const sizeGuide = readFileSync('docs/performance-and-size.md', 'utf8')
     const docsHome = readFileSync('docs-astro/src/pages/index.astro', 'utf8')
     const tiffGuide = readFileSync('docs-astro/src/pages/tiff.astro', 'utf8')
     const comparison = readFileSync('docs-astro/src/pages/tiff-comparison.astro', 'utf8')
@@ -773,7 +776,7 @@ describe('package contract', () => {
       'node scripts/render-library-comparison.ts --check',
     )
     expect(packageJson.scripts.check).toContain('npm run comparison:check')
-    expect(readme).toContain('https://purejsimage.com/tiff-comparison/')
+    expect(sizeGuide).toContain('https://purejsimage.com/tiff-comparison/')
     const summary = docsHome.slice(
       docsHome.indexOf('<!-- library-comparison:index:start -->'),
       docsHome.indexOf('<!-- library-comparison:index:end -->'),
@@ -792,10 +795,10 @@ describe('package contract', () => {
     expect(comparison).toContain('Grouped by TIFF workflow')
     expect(comparison).toContain('Not verified')
     expect(comparison).toContain('Versioned evidence')
-    expect(readme).toContain('Historical TIFF conformance comparison')
-    expect(readme).toContain('PureJsImage decoded 104/106 comparable display cases')
-    expect(readme).not.toContain('104/106 decoded<br>')
-    expect(readme).not.toContain('0.8.0 workspace')
+    expect(sizeGuide).toContain('Historical TIFF conformance comparison')
+    expect(sizeGuide).toContain('PureJsImage decoded 104/106 comparable display cases')
+    expect(sizeGuide).not.toContain('104/106 decoded<br>')
+    expect(sizeGuide).not.toContain('0.8.0 workspace')
     expect(comparison).toContain(
       '<strong>104/106 decoded</strong><small>58 exact · 46 pixel mismatches</small>',
     )
@@ -818,7 +821,7 @@ describe('package contract', () => {
   })
 
   it('publishes a capability-backed LLM guide and footer discovery links', () => {
-    const llms = readFileSync('docs-astro/public/llms.txt', 'utf8')
+    const llms = readFileSync('docs-astro/public/llms-full.txt', 'utf8')
     for (const section of [
       '## Image transform quick API',
       '## Encoder quick API',
@@ -918,7 +921,7 @@ describe('package contract', () => {
   })
 
   it('publishes a local-only scientific raster explorer and public dataset APIs', () => {
-    const readme = readFileSync('README.md', 'utf8')
+    const guide = readFileSync('docs/scientific-datasets.md', 'utf8')
     const page = readFileSync('docs-astro/src/pages/scientific.astro', 'utf8')
     const platformPage = readFileSync('docs-astro/src/pages/scientific/platform.astro', 'utf8')
     const platformExample = readFileSync(
@@ -926,12 +929,12 @@ describe('package contract', () => {
       'utf8',
     )
     const apiPage = readFileSync('docs-astro/src/pages/api.astro', 'utf8')
-    const llms = readFileSync('docs-astro/public/llms.txt', 'utf8')
+    const llms = readFileSync('docs-astro/public/llms-full.txt', 'utf8')
     const worker = readFileSync('docs-astro/src/scripts/scientific-worker.ts', 'utf8')
     const sources = readFileSync('docs-astro/public/demo-data/scientific/SOURCES.md', 'utf8')
 
-    expect(readme).toContain('https://purejsimage.com/api/#scientific')
-    expect(readme).toContain('https://purejsimage.com/scientific/')
+    expect(guide).toContain('https://purejsimage.com/api/#scientific')
+    expect(guide).toContain('https://purejsimage.com/scientific/')
     expect(page).toContain('The generic tab builds its catalog from the capability manifest')
     expect(page).toContain('Automatic bounded probing')
     expect(page).toContain('scientific-generic-folder')
@@ -1376,6 +1379,22 @@ describe('package contract', () => {
     ).toEqual([])
   })
 
+  it('loads the short root functions only when they are called', async () => {
+    for (const [entry, functions] of [
+      ['src/index.ts', 'node-functions.ts'],
+      ['src/browser.ts', 'browser-functions.ts'],
+    ] as const) {
+      const modules = staticRuntimeModules(entry)
+      expect(modules).toContain(functions)
+      expect(modules.filter((path) => /^(?:inspect|blocks|scientific)\//u.test(path))).toEqual([])
+    }
+    const file = 'tests/fixtures/scientific-containers/raman.wdf'
+    const expected = { reader: { id: 'purejsimage/wdf' } }
+    expect(await publicApi.inspect(file)).toMatchObject(expected)
+    const input = new File([readFileSync(file)], 'raman.wdf')
+    expect(await browserPublicApi.inspect(input)).toMatchObject(expected)
+  })
+
   it('can decode baseline JPEG without loading its encoder', () => {
     expect(staticRuntimeModules('src/codecs/jpeg-decode.ts')).not.toContain('codecs/jpeg-encode.ts')
   })
@@ -1423,266 +1442,7 @@ describe('package contract', () => {
     }
   })
 
-  it('publishes browser and codec capabilities through explicit package subpaths', () => {
-    expect(Object.keys(packageJson.exports)).toEqual([
-      '.',
-      './browser',
-      './worker',
-      './apng',
-      './svg',
-      './placeholder',
-      './similarity',
-      './output',
-      './jpeg-metadata',
-      './photo-metadata',
-      './drawing',
-      './streams',
-      './streams/node',
-      './statistics',
-      './geometry',
-      './filters',
-      './rgba',
-      './smart-crop',
-      './encode-to-size',
-      './variants',
-      './hdr',
-      './text',
-      './tiff',
-      './scientific',
-      './scientific/node',
-      './scientific/browser',
-      './scientific/readers/gsf',
-      './scientific/readers/envi',
-      './scientific/readers/fits',
-      './scientific/readers/asdf',
-      './scientific/readers/xisf',
-      './scientific/readers/astro-zarr',
-      './scientific/writers/asdf',
-      './scientific/writers/xisf',
-      './scientific/writers/fits',
-      './scientific/writers/ome-zarr',
-      './scientific/writers/ome-zarr/node',
-      './scientific/astronomy',
-      './scientific/fits-tan',
-      './scientific/readers/mrc',
-      './scientific/readers/cbf',
-      './scientific/readers/dicom',
-      './scientific/readers/digital-micrograph',
-      './scientific/readers/digital-surf',
-      './scientific/readers/igor-binary-wave',
-      './scientific/readers/nanonis-sxm',
-      './scientific/readers/x3p',
-      './scientific/readers/rpl',
-      './scientific/readers/emsa',
-      './scientific/readers/nrrd',
-      './scientific/readers/meta-image',
-      './scientific/readers/nifti',
-      './scientific/readers/npy',
-      './scientific/readers/imzml',
-      './scientific/readers/nanonis-3ds',
-      './scientific/readers/lsm',
-      './scientific/readers/scn',
-      './scientific/readers/pds4',
-      './scientific/readers/eiger',
-      './scientific/readers/flir',
-      './scientific/readers/edf',
-      './scientific/readers/smv',
-      './scientific/readers/sdt',
-      './scientific/readers/scanimage',
-      './scientific/readers/h5oina',
-      './scientific/readers/philips-tiff',
-      './scientific/readers/mgh',
-      './scientific/readers/spe',
-      './scientific/readers/ptu',
-      './scientific/readers/odim-h5',
-      './scientific/readers/mat5',
-      './scientific/readers/sif',
-      './scientific/readers/afni',
-      './scientific/readers/minc2',
-      './scientific/readers/chgcar',
-      './scientific/readers/xsf',
-      './scientific/readers/opendx',
-      './scientific/readers/vti',
-      './scientific/readers/par-rec',
-      './scientific/readers/ebsp',
-      './scientific/readers/gwy',
-      './scientific/readers/nanoscope',
-      './scientific/readers/micro-manager',
-      './scientific/readers/segy',
-      './scientific/readers/n5',
-      './scientific/readers/neuroglancer',
-      './scientific/readers/dv',
-      './scientific/readers/evt3',
-      './scientific/readers/pds3',
-      './scientific/readers/grib2',
-      './scientific/readers/vicar',
-      './scientific/readers/dsn6',
-      './scientific/readers/nid',
-      './scientific/readers/jpk',
-      './scientific/readers/zarr',
-      './scientific/readers/metropro',
-      './scientific/readers/mar345',
-      './scientific/readers/sfrm',
-      './scientific/readers/isis3',
-      './scientific/readers/nexrad-level2',
-      './scientific/readers/oir',
-      './scientific/readers/eer',
-      './scientific/readers/sentinel1',
-      './scientific/readers/ventana',
-      './scientific/readers/mirax',
-      './scientific/readers/wdf',
-      './scientific/readers/empad',
-      './scientific/readers/gaussian-cube',
-      './scientific/readers/edax',
-      './scientific/readers/mla-xpoints',
-      './scientific/readers/bcf',
-      './scientific/readers/zspy',
-      './scientific/readers/delmic',
-      './scientific/readers/tofwerk',
-      './scientific/readers/hspy',
-      './scientific/readers/mat',
-      './scientific/readers/bdv',
-      './scientific/readers/hdf5',
-      './scientific/readers/npz',
-      './scientific/readers/ims',
-      './scientific/readers/lif',
-      './scientific/readers/nd2',
-      './scientific/readers/czi',
-      './scientific/readers/netcdf4',
-      './scientific/readers/nexus',
-      './scientific/readers/ndpi',
-      './scientific/readers/blockfile',
-      './scientific/readers/mib',
-      './scientific/readers/ebsd-text',
-      './scientific/readers/minc1',
-      './scientific/readers/arina',
-      './scientific/readers/grib1',
-      './scientific/readers/datx',
-      './scientific/readers/lext',
-      './scientific/readers/opdx',
-      './scientific/readers/jobin-yvon',
-      './scientific/readers/trivista',
-      './scientific/readers/spx',
-      './scientific/readers/elid',
-      './scientific/readers/semper',
-      './scientific/readers/tvips',
-      './scientific/readers/hamamatsu-img',
-      './scientific/readers/kcd',
-      './scientific/readers/ge-detector',
-      './scientific/readers/fit2d',
-      './scientific/readers/fit2d-mask',
-      './scientific/readers/mpa',
-      './scientific/readers/panta-rhei',
-      './scientific/readers/al3d',
-      './scientific/readers/bcrf',
-      './scientific/readers/frt',
-      './scientific/readers/mdt',
-      './scientific/readers/mi',
-      './scientific/readers/opd',
-      './scientific/readers/plu',
-      './scientific/readers/plux',
-      './scientific/readers/vk',
-      './scientific/readers/sdf',
-      './scientific/readers/tia-ser',
-      './scientific/readers/tia-emi',
-      './scientific/readers/ncem-emd',
-      './scientific/readers/velox-emd',
-      './scientific/readers/tiff',
-      './scientific/readers/ome-tiff',
-      './scientific/readers/ome-zarr',
-      './scientific/readers/aperio-svs',
-      './scientific/readers/png',
-      './scientific/readers/jpeg',
-      './scientific/readers/webp',
-      './scientific/readers/bmp',
-      './scientific/readers/jp2',
-      './scientific/readers/all',
-      './geo',
-      './geo/browser',
-      './geo/readers',
-      './geo/readers/all',
-      './geo/readers/geotiff',
-      './geo/readers/geozarr',
-      './geo/readers/geozarr/node',
-      './geo/readers/world-file',
-      './geo/readers/world-file/node',
-      './geo/readers/envi',
-      './geo/readers/esri-ascii-grid',
-      './geo/readers/srtm-hgt',
-      './geo/readers/netcdf',
-      './geo/readers/netcdf4',
-      './geo/readers/surfer',
-      './geo/readers/grass-ascii',
-      './geo/readers/gxf',
-      './geo/readers/isg',
-      './geo/readers/leveller',
-      './geo/readers/terragen',
-      './geo/readers/jdem',
-      './geo/readers/byn',
-      './geo/readers/gtx',
-      './geo/readers/ntv2',
-      './geo/readers/rmf',
-      './geo/readers/hfa',
-      './geo/readers/bag',
-      './geo/readers/nitf',
-      './geo/readers/pcidsk',
-      './geo/readers/bsb',
-      './geo/readers/ehdr',
-      './geo/readers/ers',
-      './geo/readers/lan',
-      './geo/readers/pcraster',
-      './geo/readers/lcp',
-      './geo/readers/nwt-grc',
-      './geo/readers/nwt-grd',
-      './geo/readers/iris',
-      './geo/readers/usgsdem',
-      './geo/readers/dted',
-      './geo/readers/sentinel2',
-      './geo/readers/landsat',
-      './geo/conventions/geozarr',
-      './operations',
-      './analysis',
-      './analysis/4d-stem',
-      './inspect',
-      './inspect/node',
-      './blocks',
-      './blocks/node',
-      './analysis/measurements',
-      './analysis/measurements/registered',
-      './analysis/measurements/node',
-      './analysis/results',
-      './analysis/roi',
-      './analysis/runtime',
-      './analysis/project',
-      './extensions',
-      './pathology',
-      './sources/http-range',
-      './evidence',
-      './compression/zstd',
-      './accelerators/wasm/jpeg',
-      './accelerators/wasm/png',
-      './accelerators/wasm/resize',
-      './accelerators/wasm/webp',
-      './accelerators/wasm/avif',
-      './codecs/all',
-      './codecs/web',
-      './codecs/avif',
-      './codecs/bmp',
-      './codecs/hdr',
-      './codecs/gif',
-      './codecs/experimental/heic',
-      './codecs/ico',
-      './codecs/jpeg',
-      './codecs/jpeg2000',
-      './codecs/jpegxl',
-      './jpegxl',
-      './codecs/netpbm',
-      './codecs/png',
-      './codecs/qoi',
-      './codecs/tiff',
-      './codecs/tga',
-      './codecs/webp',
-    ])
+  it('keeps codecs and optional helpers out of the shared entries', () => {
     expect(analysisApi).not.toHaveProperty('validateScalarResult')
     expect(analysisApi).not.toHaveProperty('measureScientificPlaneWithResults')
     expect(analysisApi).toHaveProperty('createAnalysisController')

@@ -139,8 +139,8 @@ data ignore value = -999.9
       const map = reduceSpectralRange(image, { ...range, from: 450, to: 500 })
       const { npy, sidecar } = await exportScientificNpy(map, plane)
       const values = new DataView(npy.buffer, npy.length - 16)
-      expect(values.getFloat64(0)).toBe(3)
-      expect(values.getFloat64(8)).toBeNaN()
+      expect(values.getFloat64(0, true)).toBe(3)
+      expect(values.getFloat64(8, true)).toBeNaN()
       expect(JSON.parse(sidecar)).toMatchObject({ noDataValue: 'NaN' })
     } finally {
       await doc.close?.()
