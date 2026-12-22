@@ -14,6 +14,12 @@ export interface OpenSelection
   readonly at?: Readonly<Record<string, number | 'all'>>
   /** What the samples mean, when the file does not say it: a mask, or numbered objects. */
   readonly kind?: ImageKind
+  /**
+   * Many files store small whole numbers with a scale and an offset. Blocks use the values that the
+   * numbers stand for, in their unit. Set this to use the numbers. A mask and numbered objects
+   * always do.
+   */
+  readonly stored?: boolean
 }
 
 /** Another image of a step: a program of its own. */

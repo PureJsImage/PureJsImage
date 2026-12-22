@@ -170,6 +170,10 @@ export async function describeDataset(
     ...(frames ? { frames } : {}),
     ...(channels ? { channels } : {}),
     ...(await spatial(descriptor, geo)),
+    ...(descriptor.otherNoDataValues
+      ? { otherNoData: descriptor.otherNoDataValues.slice(0, maximum).map(nativeNumber) }
+      : {}),
+    ...(descriptor.validRange ? { validRange: descriptor.validRange } : {}),
     ...(levels.length > 1
       ? {
           levels: levels.slice(0, maximum).map((level) => ({

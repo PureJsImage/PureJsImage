@@ -25,7 +25,7 @@
     },
     "verbatimModuleSyntax": true
   },
-  "include": ["docs-astro/src/scripts/measurements/**/*.ts"],
+  "include": ["docs-astro/src/scripts/app/**/*.ts", "docs-astro/src/scripts/measurements/**/*.ts"],
   "files": [
     "src/browser.ts",
     "src/worker.ts",

@@ -77,7 +77,10 @@ export function shared(
   const input = other === second ? whole : { ...whole, notes: [...whole.notes, turnNote] }
   const a = input.image.place
   const b = other.image.place
-  const match = `Put "${id}" on the grid of this image with match first, or match this image to "${id}".`
+  const text = context.written?.(id)
+  const match = `Add a match step before this one. It gives both images the pixels of "${id}"${
+    text ? `: {"match":{"with":${text}}}` : ''
+  }.`
   if (a.space !== b.space) {
     if (hasPosition(a) !== hasPosition(b)) {
       const only = `nly one of the two images has a position (${hasPosition(a) ? a.space : b.space})`

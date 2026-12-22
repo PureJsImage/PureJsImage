@@ -117,7 +117,7 @@ const saved = await images.open('photo.webp')
 const { mimeType, width, height } = await saved.metadata()
 console.log(mimeType, width, height)`,
         expected: 'The sample writes photo.webp and prints image/webp 1400 864.',
-        links: [{ href: '/demo/', label: 'Try the image converter in your browser' }],
+        links: [{ href: '/convert/', label: 'Try the image converter in your browser' }],
       },
       {
         id: 'choose',

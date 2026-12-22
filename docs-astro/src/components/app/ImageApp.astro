@@ -1,0 +1,288 @@
+---
+// One page in three states: facts of a file, a new file from it, or a program of steps.
+import '../../styles/image-app.css'
+
+interface Props {
+  readonly state: 'inspect' | 'convert' | 'playground'
+  readonly title: string
+  /** An app inside a longer page. Its title is not the title of the page, and the wheel scrolls. */
+  readonly embedded?: boolean
+  /** A program to run at the start, as a link would hold it. */
+  readonly start?: object
+  readonly language?: 'browser' | 'html' | 'node' | 'json' | 'command'
+}
+const { state, title, embedded = false, start, language = 'browser' } = Astro.props
+const Title = embedded ? 'h2' : 'h1'
+const forms = [
+  { id: 'browser', label: 'Browser' },
+  { id: 'html', label: 'HTML page' },
+  { id: 'node', label: 'Node.js' },
+  { id: 'json', label: 'JSON' },
+  { id: 'command', label: 'Command' },
+]
+const tabs = [
+  { id: 'steps', label: 'Steps' },
+  { id: 'results', label: 'Table' },
+  { id: 'code', label: 'Code' },
+  { id: 'output', label: 'Output' },
+  { id: 'facts', label: 'File' },
+]
+const side = { inspect: 'facts', convert: 'output', playground: 'code' }[state]
+const all = [
+  {
+    id: 'galaxy',
+    title: 'Find bright objects',
+    detail: 'The cores of two galaxies',
+    image: '/demo-data/app/galaxy-thumb.webp',
+  },
+  {
+    id: 'screenshot',
+    title: 'Shrink a screenshot',
+    detail: 'For the limits of an AI model',
+    image: '/demo-data/app/screenshot-thumb.webp',
+  },
+  {
+    id: 'heights',
+    title: 'Measure heights',
+    detail: 'Surface of a cell, in nm',
+    image: '/demo-data/scientific/hela/thumb.webp',
+  },
+  {
+    id: 'nuclei',
+    title: 'Count nuclei',
+    detail: 'Beside labels made by hand',
+    image: '/demo-data/app/nuclei-thumb.webp',
+  },
+  {
+    id: 'satellite',
+    title: 'Zoom over HTTP',
+    detail: 'Green areas in a satellite image',
+    image: '/demo-data/app/satellite-thumb.webp',
+  },
+  {
+    id: 'vegetation',
+    title: 'Compare two dates',
+    detail: 'Vegetation in 2002 and 2024',
+    image: '/demo-data/app/vegetation-thumb.webp',
+  },
+  {
+    id: 'photo',
+    title: 'Old Faithful',
+    detail: 'JPEG photo',
+    image: '/demo-data/old-faithful-preview.jpg',
+  },
+  {
+    id: 'hela',
+    title: 'Height map',
+    detail: 'float32 heights in a GSF file',
+    image: '/demo-data/scientific/hela/thumb.webp',
+  },
+  {
+    id: 'apple',
+    title: 'Apple spectrum',
+    detail: '120 bands, ENVI',
+    image: '/demo-data/scientific/apple/thumb.webp',
+  },
+  {
+    id: 'leica',
+    title: 'Dendrite stack',
+    detail: '7 planes in a LIF file',
+    image: '/demo-data/scientific/leica/thumb.webp',
+  },
+  {
+    id: 'animation',
+    title: 'JPEG XL animation',
+    detail: '3 frames',
+    image: '/demo-data/app/animation-thumb.webp',
+  },
+  {
+    id: 'header',
+    title: 'Missing data file',
+    detail: 'An ENVI header alone',
+    image: '/demo-data/scientific/apple/thumb.webp',
+  },
+  {
+    id: 'collection',
+    title: 'Mixed folder',
+    detail: '6 files, one pair incomplete',
+    image: '/demo-data/scientific/leica/thumb.webp',
+  },
+]
+const wanted = {
+  inspect: ['photo', 'hela', 'apple', 'leica', 'animation', 'header', 'collection'],
+  convert: ['photo', 'screenshot', 'animation', 'hela', 'leica', 'apple'],
+  playground: [
+    'galaxy',
+    'screenshot',
+    'heights',
+    'nuclei',
+    'satellite',
+    'vegetation',
+    'photo',
+    'leica',
+    'animation',
+  ],
+}[state]
+const samples = wanted.flatMap((id) => all.filter((sample) => sample.id === id))
+---
+<section class="app" id="app" data-state={state} data-side={side} data-tab={state === 'playground' ? 'steps' : side} data-embedded={embedded || undefined} data-start={start && JSON.stringify(start)} aria-label={title}>
+  <header class="app-bar">
+    <Title class="app-title">{title}</Title>
+    <p class="app-file" id="file-line"><strong id="file-name" dir="auto">No file yet</strong> <span id="file-facts"></span></p>
+    <div class="app-actions">
+      <button type="button" id="undo" class="icon-only" aria-label="Undo" title="Undo" disabled>
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8h8a4 4 0 010 8H8M4 8l4-4M4 8l4 4"/></svg>
+      </button>
+      <button type="button" id="redo" class="icon-only" aria-label="Redo" title="Redo" disabled>
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 8H8a4 4 0 000 8h4M16 8l-4-4M16 8l-4 4"/></svg>
+      </button>
+      <button type="button" id="copy-link" disabled aria-describedby="link-note">Copy link</button>
+      <button type="button" id="open" class="primary" data-late disabled aria-expanded="true" aria-controls="start">Open…</button>
+    </div>
+  </header>
+
+  <div class="app-picture" id="picture-area">
+    <div class="picture-head">
+      <div class="switch" role="group" aria-label="Picture to show" id="which" hidden>
+        <button type="button" id="show-step" aria-pressed="false">This step</button>
+        <button type="button" id="show-last" aria-pressed="true">Final result</button>
+      </div>
+      <p id="quality" class="quality" role="status"></p>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <span id="zoom-text" class="zoom-text"></span>
+        <button type="button" id="zoom-out" class="icon-only" aria-label="Zoom out" title="Zoom out"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+        <button type="button" id="zoom-in" class="icon-only" aria-label="Zoom in" title="Zoom in"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+        <button type="button" id="zoom-fit" title="Show the whole picture">Fit</button>
+        <button type="button" id="zoom-one" title="One picture pixel for each screen pixel">1:1</button>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="canvas" tabindex="0" role="application" aria-label="Picture" aria-describedby="canvas-help"></canvas>
+      <p id="canvas-help" class="visually-hidden">Arrow keys move the picture. Plus and minus zoom. 0 shows all of it. Enter chooses the object in the middle.</p>
+      <p id="readout" class="readout" aria-hidden="true"></p>
+      <p id="wait" class="wait" hidden>Reading the file…</p>
+      <div id="gallery" class="gallery" hidden></div>
+      <div id="start" class="start">
+        <div id="linked" class="linked" hidden></div>
+        <div class="drop" id="drop">
+          <h2>Open an image or a data file</h2>
+          <p>Drop files here. Put headers and data files in together.</p>
+          <div class="row">
+            <button type="button" id="choose-files" class="primary" data-late disabled>Choose files</button>
+            <button type="button" id="choose-folder" data-late disabled hidden>Open a folder</button>
+          </div>
+          <p class="hint">Your files stay on this device.</p>
+          <form id="address-form" class="address">
+            <label for="address">Or an address</label>
+            <input id="address" type="url" inputmode="url" placeholder="https://example.org/scan.tif" autocomplete="off" spellcheck="false" required />
+            <button type="submit" data-late disabled>Open</button>
+          </form>
+        </div>
+        <h2 id="samples-title">Try an example</h2>
+        <div class="samples" role="group" aria-labelledby="samples-title">
+          {samples.map(({ id, title, detail, image }) => (
+            <button type="button" data-sample={id}>
+              <img src={image} alt="" width="116" height="72" loading="lazy" decoding="async" />
+              <span><strong>{title}</strong><small>{detail}</small></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+    <div id="legend" class="legend" hidden></div>
+    <div id="problem" class="problem-bar" role="alert" hidden></div>
+  </div>
+
+  <div class="app-tabs" role="tablist" aria-label="Panels" id="tabs">
+    {tabs.map(({ id, label }) => (
+      <button type="button" role="tab" id={`tab-${id}`} data-tab={id} aria-controls={`panel-${id}`} aria-selected="false" tabindex="-1">{label}</button>
+    ))}
+  </div>
+
+  <section class="app-steps panel" id="panel-steps" aria-label="Steps">
+    <ol id="steps"></ol>
+    <div class="add-step">
+      <button type="button" id="add-step" data-late disabled aria-expanded="false" aria-controls="picker">Add a step</button>
+      <div id="picker" class="picker" hidden>
+        <input type="search" id="picker-search" placeholder="Search, such as crop or count" aria-label="Search the steps" autocomplete="off" spellcheck="false" />
+        <div id="picker-list" class="picker-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="app-results panel" id="panel-results" aria-label="Results">
+    <ul id="checks" class="checks" aria-label="Advice"></ul>
+    <div class="results-head" id="table-head">
+      <h2 id="table-title">Table</h2>
+      <span id="table-note" class="hint"></span>
+      <div class="row" id="table-actions" hidden>
+        <button type="button" id="table-csv">CSV</button>
+        <button type="button" id="table-json">JSON</button>
+      </div>
+    </div>
+    <div id="table" class="table"></div>
+    <details class="report" id="report-box">
+      <summary>Report</summary>
+      <pre id="report" tabindex="0"></pre>
+    </details>
+  </section>
+
+  <section class="app-side panel" id="panel-code" aria-label="Code">
+    <div class="code-head">
+      <label class="visually-hidden" for="language">Form of the code</label>
+      <select id="language">
+        {forms.map(({ id, label }) => <option value={id} selected={id === language}>{label}</option>)}
+      </select>
+      <label class="visually-hidden" for="code-kind">What the code does</label>
+      <select id="code-kind">
+        <option value="result">This result</option>
+        <option value="facts">Read the facts</option>
+      </select>
+      <button type="button" id="copy-code" data-late disabled>Copy</button>
+    </div>
+    <pre id="code" tabindex="0" aria-label="Code for the present settings"></pre>
+    <p id="code-note" class="hint"></p>
+    <details class="load">
+      <summary>Load a program</summary>
+      <label for="load-text">Paste a link or JSON</label>
+      <textarea id="load-text" rows="5" spellcheck="false" autocomplete="off"></textarea>
+      <div class="row">
+        <button type="button" id="load" data-late disabled>Load</button>
+        <button type="button" id="save-look" data-late disabled>Save the steps as a picture</button>
+      </div>
+      <p class="hint">The saved picture holds the program. Drop it on this page to get the steps back.</p>
+    </details>
+  </section>
+
+  <section class="app-side panel" id="panel-output" aria-label="Output"></section>
+
+  <section class="app-side panel" id="panel-facts" aria-label="File"></section>
+
+  <p id="status" class="visually-hidden" role="status"></p>
+  <p id="link-note" class="visually-hidden">A link holds the steps and their settings. It never holds your file.</p>
+  <input id="link-text" class="link-text" type="text" readonly hidden aria-label="Link to this program" />
+  <input id="pick-files" type="file" multiple hidden aria-label="Choose files" />
+  <input id="pick-folder" type="file" multiple webkitdirectory="" hidden aria-label="Choose a folder" />
+  <input id="pick-more" type="file" multiple hidden aria-label="Add files that belong to this one" />
+  <input id="pick-input" type="file" hidden aria-label="Choose another image for this step" />
+  <noscript>Turn on JavaScript to use this page.</noscript>
+</section>
+<script is:inline>
+  // A click that comes before the app is ready is kept, and the app repeats it.
+  document.getElementById('app').addEventListener(
+    'click',
+    (event) => {
+      const button = event.target.closest('button')
+      if (!button || 'ready' in event.currentTarget.dataset) return
+      event.stopPropagation()
+      event.currentTarget.querySelector('button[aria-busy]')?.removeAttribute('aria-busy')
+      button.setAttribute('aria-busy', 'true')
+    },
+    true,
+  )
+</script>
+<script>
+  import { startApp } from '../../scripts/app/main.ts'
+
+  startApp()
+</script>
