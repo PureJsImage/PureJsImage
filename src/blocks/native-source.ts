@@ -272,6 +272,23 @@ export async function nativeSource(
   const own =
     stated || states?.spatialReference ? placeAt(resolutionLevel, scaleX, scaleY) : undefined
   const place = own ?? { ...full, stepX: full.stepX * scaleX, stepY: full.stepY * scaleY }
+  // In WGS 84 UTM and Web Mercator the grid gives metres at pixel corners.
+  const code = map?.epsg ?? 0
+  const metres =
+    map?.straight &&
+    (code === 3857 || (code >= 32601 && code <= 32660) || (code >= 32701 && code <= 32760))
+  const projected = (
+    axis: ScientificAxisDescriptor,
+    edge: number,
+    step: number,
+  ): ScientificAxisDescriptor => ({
+    ...axis,
+    unit: 'm',
+    coordinates: { type: 'linear', origin: edge + step / 2, step },
+  })
+  const grid: Axes = metres
+    ? [projected(axes[0], place.x, place.stepX), projected(axes[1], place.y, place.stepY)]
+    : axes
   const white = type === 'uint8' ? 255 : 65535
   const { ranges: colorRanges, note } = sampleDisplay.get(descriptor) ?? {}
   const associated =
@@ -355,7 +372,7 @@ export async function nativeSource(
           scaleY,
           factorX,
           factorY,
-          axes,
+          axes: grid,
         },
         ...(((components[0]?.kind === 'red' && (bytesOfColor || colorRanges)) || associated) &&
         !scaled

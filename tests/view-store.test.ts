@@ -65,11 +65,12 @@ it('gives every level the type of level 0 and its own place', async () => {
     expect(samples).toHaveLength(256 * 256)
     expect(samples[0]).toBe(types[level]?.data[0])
   }
-  // The region starts in the middle of a pixel of level 1, which begins one pixel earlier.
+  // Rasterio places the first centre at (500115, 4199925) in metres.
+  // The half-size centre is 5 m west and north. Zarr counts rows down from zero.
   const [scale, translation] = datasets[1].coordinateTransformations
   expect([scale.scale, translation.translation]).toEqual([
-    [2, 2],
-    [-0.5, -0.5],
+    [20, 20],
+    [-5, 500110],
   ])
 })
 
@@ -78,4 +79,37 @@ it('fails when a tile cannot be made, instead of showing an empty one', async ()
   await store.get('zarr.json')
   await view.close()
   await expect(store.get('0/c/0/0')).rejects.toThrow('closed')
+})
+
+it('does not round a present preview value to a fill value', async () => {
+  const original = await file('levels.tif').view({ tileSize: 64 })
+  view = original
+  const store = zarrStore({
+    ...original,
+    kind: 'values',
+    async tile(at) {
+      const tile = await original.tile(at)
+      return {
+        ...tile,
+        pixels: () => ({
+          ...tile.pixels(),
+          ...(!at.level
+            ? {
+                sampleType: 'uint8' as const,
+                components: [{ id: 'value', missing: [0, 1, 254, 255] }],
+                data: new Uint8Array(tile.width * tile.height),
+              }
+            : {
+                sampleType: 'float32' as const,
+                components: [{ id: 'value' }],
+                data: Float32Array.from({ length: tile.width * tile.height }, (_, i) =>
+                  i % 2 ? 254.9 : 0.1,
+                ),
+              }),
+        }),
+      }
+    },
+  })
+  const bytes = await store.get('1/c/0/0')
+  expect(bytes?.slice(0, 2)).toEqual(Uint8Array.of(2, 253))
 })

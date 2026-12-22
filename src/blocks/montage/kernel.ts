@@ -12,12 +12,14 @@ async function captions(
   across: number,
   down: number,
   background: number,
+  scale: number,
 ) {
   const { contrast, labels, letterSize } = await import('../shared/label.ts')
   const make = labels()
-  const font = letterSize(across, down)
+  const font = Math.max(1, Math.round(letterSize(across * scale, down * scale) / scale))
+  const minimum = Math.max(1, Math.round(8 / scale))
   const pad = Math.ceil(font / 3)
-  const lines = names.map((name) => make(String(name), across - 2 * pad, Infinity, font))
+  const lines = names.map((name) => make(String(name), across - 2 * pad, Infinity, font, minimum))
   return {
     lines,
     pad,
@@ -41,9 +43,13 @@ export async function connect(
     throw invalidInput('Give one label per picture in "labels".')
   const notes = [...input.notes]
   const steps: Step[] = []
+  const scale = context.viewScale ?? 1
   const resize =
     typeof values.size === 'number'
-      ? { size: values.size, shrink: (await import('../resize/kernel.ts')).shrink }
+      ? {
+          size: Math.max(1, Math.ceil(values.size / scale)),
+          shrink: (await import('../resize/kernel.ts')).shrink,
+        }
       : undefined
   for (const [i, original] of images.entries()) {
     let step = original
@@ -67,12 +73,14 @@ export async function connect(
     Number(values.columns ?? Math.ceil(Math.sqrt(images.length))),
   )
   const rows = Math.ceil(images.length / columns)
-  const gap = Number(values.gap ?? Math.round(Math.min(across, down) / 40))
+  const gap = Math.round(
+    typeof values.gap === 'number' ? values.gap / scale : Math.min(across, down) / 40,
+  )
   const background = Number.parseInt(String(values.background).slice(1), 16)
   const red = background >> 16
   const green = (background >> 8) & 255
   const blue = background & 255
-  const labels = names ? await captions(names, across, down, background) : undefined
+  const labels = names ? await captions(names, across, down, background, scale) : undefined
   const extra = labels?.height ?? 0
   const width = columns * across + (columns - 1) * gap
   const height = rows * (down + extra) + (rows - 1) * gap
@@ -137,5 +145,15 @@ export async function connect(
     },
   })
   const { map: _map, southFirst: _south, earlier: _earlier, ...rest } = colored(input, image)
-  return { ...rest, layout: pictureLayout(key, width, height), notes }
+  return {
+    ...rest,
+    layout: {
+      ...pictureLayout(key, width, height),
+      factorX: scale,
+      factorY: scale,
+      scaleX: scale,
+      scaleY: scale,
+    },
+    notes,
+  }
 }

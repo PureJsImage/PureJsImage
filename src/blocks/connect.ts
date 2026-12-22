@@ -56,6 +56,7 @@ const writtenIn =
   }
 
 export interface ConnectOptions {
+  readonly viewScale?: number
   /** The part of a turned photo that is in memory at once. */
   readonly band?: number
   /** Steps at the start of a program that its opened image already contains. */
@@ -74,7 +75,7 @@ export interface ConnectOptions {
 export function connector(
   sources: Pick<Sources, 'start'> & Partial<Pick<SourceSet, 'panel'>>,
   main: Opening,
-  { band = 1, skip = 0, adapt }: ConnectOptions = {},
+  { band = 1, skip = 0, adapt, viewScale }: ConnectOptions = {},
 ) {
   // The same text can name other files in another request.
   const all = new Map<Inputs | undefined, Map<string, Promise<Step>>>()
@@ -170,6 +171,7 @@ export function connector(
       }
       const context: Context = {
         step: index + 1,
+        ...(viewScale ? { viewScale } : {}),
         block,
         images: new Map(images),
         panel,

@@ -174,6 +174,8 @@ export type SmallerPhoto = Pick<EngineImage, 'type' | 'kind' | 'tile' | 'forward
 
 /** The place of a step in its program. */
 export interface Context {
+  /** Full size output pixels per preview pixel. */
+  readonly viewScale?: number
   /** Counts from 1. */
   readonly step: number
   readonly block: string

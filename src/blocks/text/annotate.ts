@@ -17,16 +17,18 @@ export function annotate(
 ): Step {
   const step = northFirst(context, input)
   const { width, height, place } = step.image
-  const size = Number(values.size ?? letterSize(width, height))
+  const scale = context.viewScale ?? 1
+  const full = Number(values.size ?? letterSize(width * scale, height * scale))
+  const size = Math.max(1, Math.round(full / scale))
   const pad = Math.max(1, Math.round(size / 4))
-  const thick = bar ? Math.max(2, Math.round(size / 5)) : 0
+  const thick = bar ? Math.max(1, Math.round(Math.max(2, Math.round(full / 5)) / scale)) : 0
   const extra = bar ? thick + pad : 0
   const label = labels()(
     text,
     width - 4 * pad,
     height - 4 * pad - extra,
     size,
-    values.size === undefined ? 8 : size,
+    values.size === undefined ? Math.max(1, Math.round(8 / scale)) : size,
   )
   const w = Math.max(label.width, bar) + 2 * pad
   const h = label.height + extra + 2 * pad
