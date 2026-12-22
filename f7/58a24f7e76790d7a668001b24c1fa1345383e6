@@ -1,0 +1,131 @@
+scripts/random-programs.ts
+  s_2e5ebeda0985de::t_a3d05ed03d731f 42
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_ed15752871b029 72-73,75
+src/blocks/chain.ts
+  s_2e5ebeda0985de::t_d40d39327905ab 1,4-33,36-66,69-82,85-117,120-121,124-127,130-154,157-159,162-166,169-176,179-180,183-188,191-194,197-224,227-240,242,244,247-250,252-275,278-296,299-301,304-305,307,309-321,323,326-352,354-372,375-383,385-396
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_7eaaced7621ffb 26,137,195,203-204,207-210,213-215,227,229-234,238-251
+src/blocks/connect.ts
+  s_2e5ebeda0985de::t_0c45f2fbb70ab4 5,22,31,49,58,119,125-127
+src/blocks/custom/block.ts
+  s_2e5ebeda0985de::t_0911f4cabc8538 1-38
+src/blocks/custom/kernel.ts
+  s_2e5ebeda0985de::t_ec956b221837ca 1-6,8,11-12,14-15,18-57,67-68,71-98,100-103,106-107,109-111
+src/blocks/definitions.ts
+  s_2e5ebeda0985de::t_0151b82f3a3928 2,58,135
+src/blocks/describe.ts
+  s_2e5ebeda0985de::t_be0c83fd45020e 1-96
+src/blocks/entry.ts
+  s_2e5ebeda0985de::t_1cfc484b0ecc8c 1-147
+src/blocks/facts.ts
+  s_2e5ebeda0985de::t_6fdf5ac24f8ed2 1-57
+src/blocks/host.ts
+  s_2e5ebeda0985de::t_31edbfadfa9cb0 1,3,5-8,11-12,14-25,27-30,33-34,37-39,41-61,63-69,71-87,89-91,94-104,107-110,113-115
+src/blocks/index.ts
+  s_2e5ebeda0985de::t_1fceb3632e1915 2,4-5,14-19,21-22,25-26
+src/blocks/names.ts
+  s_2e5ebeda0985de::t_c503c487092990 1-69
+src/blocks/nested.ts
+  s_2e5ebeda0985de::t_c9474147fdc302 2
+src/blocks/node.ts
+  s_2e5ebeda0985de::t_97f2fabebb44ba 3-5,14-19,21-22,25-26
+src/blocks/options.ts
+  s_2e5ebeda0985de::t_78067a78141ce6 1-115
+src/blocks/other.ts
+  s_2e5ebeda0985de::t_c68c6aaad7fcdb 38
+src/blocks/outputs.ts
+  s_2e5ebeda0985de::t_5e74c2d9d84ceb 1-72
+src/blocks/plan.ts
+  s_2e5ebeda0985de::t_521773895c9ead 1-93
+src/blocks/public.ts
+  s_2e5ebeda0985de::t_ebbaec09c69d51 3-15,25-29
+src/blocks/report.ts
+  s_2e5ebeda0985de::t_13c5c907fa5c8b 1-110
+src/blocks/results/canvas.ts
+  s_2e5ebeda0985de::t_5986c5aa1f9e17 1,3-5,11-12,17-24,26-27,50,67-69,75-95,97
+src/blocks/results/changes.ts
+  s_2e5ebeda0985de::t_1c9f2f6934a73a 5,9,53,71
+src/blocks/results/look-options.ts
+  s_2e5ebeda0985de::t_6f1bcf95730eb6 1-55
+src/blocks/results/look.ts
+  s_2e5ebeda0985de::t_5afb5faa6451be 1-18,20-24,27,29,32,35-42,44-45,47-57,60-67,71-75,79-122,124-134,136,139,143-168,171-173,175-183,186-205,210-211,213-227,229-247,249-271,273-296,299-383,385
+src/blocks/results/pixels.ts
+  s_2e5ebeda0985de::t_af13460678511e 3-5,8-26
+src/blocks/results/table-file.ts
+  s_2e5ebeda0985de::t_0a3cc146265406 1-26
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_78bd302cdcaa3f 8,11-12,14,16-18,20,30,42,49-52,81-82,93,105-111,118-122,155,163-164,170-171,173-176,183-184,198-199,203-208,214-219,225,233-237,254-256,258-279
+src/blocks/shared/findings.ts
+  s_2e5ebeda0985de::t_abba7790158d64 1-281
+src/blocks/shared/measured.ts
+  s_2e5ebeda0985de::t_f0591066551261 6,25-29,54-58
+src/blocks/shared/words.ts
+  s_2e5ebeda0985de::t_68c9113c843883 1-10
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_8c2715045fc6b7 96-97,408-427,449
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_3fdb8c8b31ed42 5-7,22-27,148-152,165-167,273-293,300-305
+src/blocks/statistics/kernel.ts
+  s_2e5ebeda0985de::t_d32e21f66b0d9b 120
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_8554d5bc37639a 95-102
+src/blocks/table.ts
+  s_2e5ebeda0985de::t_0efe2ae2331d9c 3,20,25-31,33-44,48-51,87
+src/convert/recipe.ts
+  s_2e5ebeda0985de::t_0687f66b53f49d 294,320,325-326,331-338
+src/programs/types.ts
+  s_2e5ebeda0985de::t_8827f97fd292a3 1,28-30,32-36,38,43-44
+tests/blocks-every-format.test.ts
+  s_2e5ebeda0985de::t_e35fd92c68e457 2,132-134,154,211
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_d015837f508c77 6,11,17,23,47-48,100,199,215,220,225-227,234,239-240,255,311-313,317-320,322,339,346,362-364,387,415,422,462,469,486,496,505,527,545,557,580,630,632-633,640,676-682,684,688-695,704,715,726,755,757,772,780,815,843,871,881-886,889,904-906,910,925,958,983,1006,1020-1021,1029,1034,1038-1039,1046,1051,1055,1069-1074,1076,1087,1116-1119,1123,1125,1130,1140,1160,1184-1189,1198-1199,1201-1205
+tests/inspect-url.test.ts
+  s_2e5ebeda0985de::t_12fe5d3c471e76 8,125
+tests/inspect.test.ts
+  s_2e5ebeda0985de::t_e26deb79353dae 326,328
+tests/north-up.test.ts
+  s_2e5ebeda0985de::t_019e75becba651 3,80,88,92
+tests/plane-reads.test.ts
+  s_2e5ebeda0985de::t_deafd1ac04323b 3,79
+tests/plane-storage.test.ts
+  s_2e5ebeda0985de::t_a628990bed4a0d 6,197-201,203-211
+tests/program-checks.test.ts
+  s_2e5ebeda0985de::t_41941469603ad7 18,24-32
+tests/program-large-files.test.ts
+  s_2e5ebeda0985de::t_14e7b61731b946 2,68,81-92
+tests/program-random-all.test.ts
+  s_2e5ebeda0985de::t_64cf61b9ecb557 9-18
+tests/program-random.test.ts
+  s_2e5ebeda0985de::t_43495d0af6af9e 10-22
+tests/scientific-height-fields.test.ts
+  s_2e5ebeda0985de::t_25fd9937a1c9bc 2,163
+tests/support/blocks-run.ts
+  s_2e5ebeda0985de::t_4eb126f3ee46aa 2
+tests/support/programs/checks.ts
+  s_2e5ebeda0985de::t_cc22e643b89331 127
+tests/support/programs/converters.ts
+  s_2e5ebeda0985de::t_b8c7eff1417430 1,16-17,19-20,23,27-33
+tests/support/programs/engine.ts
+  s_2e5ebeda0985de::t_22a5162ab98331 1,4,52-63,70
+tests/support/programs/programs-engine.ts
+  s_2e5ebeda0985de::t_d3f29a1e362363 2,4-5,15,29-30,37-46,78-79,83-84,117
+tests/support/programs/random.ts
+  s_2e5ebeda0985de::t_5b5de7ff9d910e 1,4-13,85,205,208-209,384-385,477,484-485,491,546,570,580,583,656,660
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f758a24f7e76790d7a668001b24c1fa1345383e6",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
