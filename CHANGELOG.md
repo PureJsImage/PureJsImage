@@ -16,6 +16,12 @@ All notable changes to PureJsImage are documented in this file.
   numbers and their place on a map in TIFF, COG and NPY. `accept` picks the format from the pixels,
   `maxBytes` and `maxBase64Bytes` are never passed, and `changes` lists what the output no longer
   holds. `convertMany` makes several files from one read. See the [convert guide](docs/convert.md).
+- Write stacks as OME-TIFF or OME-Zarr 0.5 with `convert`, the `convert` command or `file()`, with
+  every plane along time, channel and depth. Sample types, pixel sizes and channel names are kept.
+  OME-Zarr has smaller levels and goes to a folder with `folderSink()`, or to one ZIP file. In a
+  chain, `openImage(file, { at: { z: 'all' } })` runs each step on every plane.
+- Read any file and chain as an OME-Zarr image without writing it: `zarrStore(view)` from
+  `purejsimage/blocks` calculates each chunk when a program such as GDAL or zarr-python asks for it.
 - Compare two images with `purejsimage compare before.png after.png`. It prints the share of pixels
   that differ, the mean and largest difference, the similarity and the largest changed rectangles.
   `--output NEW.png` writes a picture of both images and the difference.

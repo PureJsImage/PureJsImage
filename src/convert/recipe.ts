@@ -1,5 +1,6 @@
 import { type ImageError, invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
+import { holdsPlanes } from '../programs/planes.ts'
 import type {
   Output,
   OutputFormat,
@@ -17,7 +18,7 @@ export interface ConvertRecipe extends OutputOptions {
   readonly dataset?: number
   /** The axes that run across and down. */
   readonly axes?: readonly [string, string]
-  /** One index for each other axis. `all` for the axis that holds the colors. */
+  /** One index for each other axis. `all` for the colors, or for every plane of an OME file. */
   readonly at?: Readonly<Record<string, number | 'all'>>
   /** The positions along one axis are red, green and blue, and perhaps opacity. */
   readonly kind?: 'color'
@@ -42,7 +43,7 @@ export interface ConvertRecipe extends OutputOptions {
 type Field = keyof ConvertRecipe
 
 const pictures = ['jpeg', 'png', 'webp', 'avif', 'gif'] as const
-const values = ['npy', 'tiff', 'cog'] as const
+const values = ['npy', 'tiff', 'cog', 'ome-tiff', 'ome-zarr'] as const
 const formats: readonly OutputFormat[] = [...pictures, ...values]
 const fits = ['inside', 'cover', 'contain', 'fill'] as const
 const palettes = ['grayscale', 'viridis', 'magma', 'plasma', 'inferno'] as const
@@ -146,6 +147,8 @@ function oneOf(field: string, value: unknown, allowed: readonly string[]) {
           .replace(/^(?:image\/|\.)/u, '')
           .replace(/^jpe?g$/u, 'jpeg')
           .replace(/^tif$/u, 'tiff')
+          .replace(/^ome[ ._-]?tiff?$/u, 'ome-tiff')
+          .replace(/^(?:ome[ ._-]?)?zarr$/u, 'ome-zarr')
           .replace(/^gr[ae]y$/u, 'grayscale')
       : ''
   throw invalidInput(
@@ -265,7 +268,7 @@ export function checkRecipe(input: unknown): ConvertRecipe {
 function checkCombination(recipe: ConvertRecipe) {
   const { format, accept, quality, lossless, fit = 'inside', width, height } = recipe
   const all = Object.values(recipe.at ?? {}).filter((index) => index === 'all').length
-  if (all !== (recipe.kind ? 1 : 0))
+  if (recipe.kind ? all !== 1 : all > 0 && !holdsPlanes(recipe))
     throw invalidInput(
       'To read an axis as colors, set "kind" to "color" and the position of that axis in "at" to "all".',
     )

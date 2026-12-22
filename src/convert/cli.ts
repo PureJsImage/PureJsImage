@@ -1,6 +1,5 @@
-import { extname } from 'node:path'
 import { commandArguments, onceEach } from '../cli/arguments.ts'
-import { extensions, formatsOf } from '../cli/files.ts'
+import { endingOf, endings, formatsOf } from '../cli/files.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import {
   atArgument,
@@ -12,9 +11,16 @@ import {
   regionArgument,
 } from '../inspect/cli.ts'
 import { fileInfo } from '../inspect/node-input.ts'
-import { writeNewFiles } from '../inspect/output.ts'
-import { ChoiceError, type ConvertRecipe, convert } from './node.ts'
-import { checkRecipe } from './recipe.ts'
+import { writeNewFile, writeNewFiles } from '../inspect/output.ts'
+import { FileSink } from '../node-sink.ts'
+import {
+  ChoiceError,
+  type ConvertOptions,
+  type ConvertRecipe,
+  convert,
+  folderSink,
+} from './node.ts'
+import { checkRecipe, isPictureFormat } from './recipe.ts'
 import { formatName } from './report.ts'
 
 const string = { type: 'string' } as const
@@ -106,7 +112,7 @@ function readRecipe(
   fields.format = values.format ?? (accept === undefined ? named : undefined)
   if (fields.format === undefined && accept === undefined)
     throw invalidInput(
-      `Set --format, or end the output name in ${Object.keys(extensions).join(', ')}.`,
+      `Set --format, or end the output name in ${Object.keys(endings).join(', ')}.`,
     )
   return checkRecipe(fields)
 }
@@ -115,8 +121,24 @@ function checkName(output: string, format: string) {
   const named = formatsOf(output)
   if (named && !named.some((known) => known === format))
     throw invalidInput(
-      `The output is ${formatName(format)}, but its name ends in ${extname(output)}. Choose a name that fits.`,
+      `The output is ${formatName(format)}, but its name ends in ${endingOf(output)}. Choose a name that fits.`,
     )
+}
+
+/** Files of numbers can be large, so they go to disk while they are made. */
+async function convertToDisk(
+  input: Parameters<typeof convert>[0],
+  output: string,
+  recipe: ConvertRecipe,
+  options: ConvertOptions,
+) {
+  if (recipe.format === 'ome-zarr' && !/\.(?:zip|ozx)$/iu.test(output))
+    return convert(input, recipe, { ...options, sink: folderSink(output) })
+  return writeNewFile(
+    output,
+    (path) => convert(input, recipe, { ...options, sink: new FileSink(path) }),
+    options.signal,
+  )
 }
 
 /** `purejsimage convert INPUT OUTPUT [options]`. A needed choice is a result, not an error. */
@@ -132,11 +154,19 @@ export async function convertCommand(args: string[], signal: AbortSignal) {
     if (recipe.format) checkName(output, recipe.format)
     if (await fileInfo(output))
       throw invalidInput('The output file exists already. Choose a new name.')
+    // The recipe names the dataset.
+    const { dataset: _dataset, ...flags } = values
+    const options = await inspectionOptions(flags, signal)
+    if (recipe.format && !isPictureFormat(recipe.format)) {
+      const file = commandInput(input)
+      const { program: _program, ...facts } = await convertToDisk(file, output, recipe, options)
+      return { schemaVersion: 1, output, ...facts }
+    }
     const {
       bytes,
       program: _program,
       ...facts
-    } = await convert(commandInput(input), recipe, await inspectionOptions(values, signal))
+    } = await convert(commandInput(input), recipe, options)
     checkName(output, facts.mimeType.slice('image/'.length))
     await writeNewFiles([{ path: output, data: bytes }], signal)
     return { schemaVersion: 1, output, ...facts }

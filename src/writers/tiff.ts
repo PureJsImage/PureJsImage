@@ -9,7 +9,7 @@ const xml = (text: string) =>
   text.replace(/[&<>]/gu, (letter) => escapes[letter as keyof typeof escapes])
 
 /** Scale, offset and unit of the samples in the XML that GDAL and rasterio read. */
-function meaningFields({ conversions = [] }: WrittenImage): Field[] {
+export function meaningFields({ conversions = [] }: WrittenImage): Field[] {
   const item = (channel: number, name: string, text: string) =>
     `  <Item name="${name}" sample="${channel}" role="${name.toLowerCase()}">${xml(text)}</Item>`
   const items = conversions.flatMap(({ scale, offset, unit }, channel) => [

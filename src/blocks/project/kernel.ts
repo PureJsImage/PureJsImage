@@ -99,9 +99,14 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       'project needs every plane of an axis. Open the file with "at": { "z": "all" }, with the name of the axis from inspect.',
     )
   const { axis, method } = values
-  if (axis !== undefined && axis !== planes.axis)
+  const [along, ...more] = planes.axes
+  if (more.length)
     throw invalidInput(
-      `The file was opened with every position along "${planes.axis}", not "${String(axis)}".`,
+      `project combines one axis. Open the file with "all" for only one of ${planes.axes.join(' and ')}.`,
+    )
+  if (axis !== undefined && axis !== along)
+    throw invalidInput(
+      `The file was opened with every position along "${along}", not "${String(axis)}".`,
     )
   if (method !== 'maximum' && method !== 'minimum' && method !== 'mean')
     throw invalidInput('Set "method" to maximum, minimum or mean.')
@@ -112,7 +117,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   // 64-bit whole numbers are compared as float64.
   const type: SampleType = mean || isWide(image.type) ? 'float64' : image.type
   const marked = !mean && !isWide(image.type)
-  const key = `${stepKey(input, context, values)} of ${planes.steps.length}`
+  const key = `${stepKey(input, context, values)} along ${along}`
   const count = width * height * channels
   const buffer = scratch()
   const empty = components.map(({ missing }) => startOf(type, marked ? missing : [], larger))
@@ -164,9 +169,10 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   for (const [i, plane] of planes.steps.entries()) last = pass(plane, i, i ? [last] : [])
 
   const kind: ImageKind = mean && image.kind !== 'color' ? 'values' : image.kind
-  const { planes: _planes, ranges, ...rest } = withoutObjects(input)
+  const { planes: _planes, others, ranges, ...rest } = withoutObjects(input)
   return {
     ...rest,
+    ...(others ? { others: others.filter(({ key }) => key !== along) } : {}),
     ...(ranges && kind === image.kind ? { ranges } : {}),
     image: ownImage(context, {
       key,

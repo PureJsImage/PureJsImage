@@ -1,10 +1,11 @@
 import { basename } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
+import { openImage } from '../src/blocks/node.ts'
 import { readNpy, readTiff } from '../tests/support/programs/read-values.ts'
 
-test('converts local photos and offers a choice in a browser', async ({ page }) => {
+async function serve(page: Page, address: string): Promise<() => number> {
   const { outputFiles } = await build({
     entryPoints: ['src/convert/index.ts'],
     platform: 'browser',
@@ -17,17 +18,20 @@ test('converts local photos and offers a choice in a browser', async ({ page }) 
   })
   const scripts = new Map(outputFiles.map((file) => [basename(file.path), file.text]))
   let loaded = 0
-  await page.route('/convert/*.js', (route) => {
+  await page.route('**/convert/*.js', (route) => {
     const body = scripts.get(basename(route.request().url()))
     // A shared module can be empty.
     if (body === undefined) throw new Error('Missing browser module')
     loaded += body.length
     return route.fulfill({ contentType: 'text/javascript', body })
   })
-  await page.route('/convert.html', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '' }),
-  )
-  await page.goto('/convert.html')
+  await page.route(address, (route) => route.fulfill({ contentType: 'text/html', body: '' }))
+  await page.goto(address)
+  return () => loaded
+}
+
+test('converts local photos and offers a choice in a browser', async ({ baseURL, page }) => {
+  const loaded = await serve(page, new URL('/convert.html', baseURL).href)
 
   // Red on the left and blue on the right as stored, so red is on top when it is upright.
   const [width, height] = [160, 100]
@@ -88,7 +92,7 @@ test('converts local photos and offers a choice in a browser', async ({ page }) 
   expect(result.changes).toContain('TURNED')
   expect(result.wrong).toContain('Use "width"')
   // A photo does not load the readers of scientific files.
-  const photoOnly = loaded
+  const photoOnly = loaded()
   expect(photoOnly).toBeLessThan(900_000)
 
   const values = [1, 2, 3, 4].flatMap((n) => Array.from({ length: 30 }, () => n))
@@ -111,6 +115,7 @@ test('converts local photos and offers a choice in a browser', async ({ page }) 
         tiff: { format: 'tiff', at: { axis0: 2 } },
         cog: { format: 'cog', at: { axis0: 3 } },
         png: { format: 'png', at: { axis0: 1 }, range: [0, 4], width: 3 },
+        zarr: { format: 'ome-zarr' },
       })
       return {
         error,
@@ -122,17 +127,70 @@ test('converts local photos and offers a choice in a browser', async ({ page }) 
   const { code, suggested } = JSON.parse(choice.error)
   expect(code).toBe('CHOOSE_PLANE')
   expect(suggested).toMatchObject({ format: 'png' })
-  expect(loaded).toBeGreaterThan(photoOnly)
+  expect(loaded()).toBeGreaterThan(photoOnly)
 
   // The files hold the samples, also when a browser compresses them in its own way.
-  const [npy = [], tiff = [], cog = [], png = []] = choice.files
+  const [npy = [], tiff = [], cog = [], png = [], zarr = []] = choice.files
   const plane = (value: number) => Array.from({ length: 30 }, () => value)
   expect(Array.from(readNpy(Uint8Array.from(npy)).data)).toEqual(plane(2))
   expect(Array.from(readTiff(Uint8Array.from(tiff)).data)).toEqual(plane(3))
   expect(Array.from(readTiff(Uint8Array.from(cog)).data)).toEqual(plane(4))
+  const stack = openImage(Uint8Array.from(zarr), { name: 'stack.ozx', at: { t: 3 } })
+  expect(Array.from((await stack.pixels()).data, Number)).toEqual(plane(4))
   const { data, info } = await sharp(Uint8Array.from(png))
     .extractChannel(0)
     .raw()
     .toBuffer({ resolveWithObject: true })
   expect([info.width, info.height, ...new Set(data)]).toEqual([3, 3, 128])
+})
+
+test('writes OME-Zarr into a folder of private storage', async ({
+  baseURL,
+  browserName,
+  page: windowed,
+  playwright,
+}, info) => {
+  // WebKit has no private storage without a profile on disk.
+  const context =
+    browserName === 'webkit' &&
+    (await playwright.webkit.launchPersistentContext(info.outputPath('profile')))
+  const page = context ? await context.newPage() : windowed
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const found = await page.evaluate(async (path) => {
+    const api: typeof import('purejsimage/convert') = await import(path)
+    // Four planes of 5 by 6 values: 1, 2, 3 and 4.
+    const header = "{'descr': '<f4', 'fortran_order': False, 'shape': (4, 5, 6), }".padEnd(117)
+    const head = new TextEncoder().encode(`${header}\n`)
+    const start = Uint8Array.of(0x93, 78, 85, 77, 80, 89, 1, 0, head.length, 0)
+    const values = Float32Array.from({ length: 120 }, (_, i) => 1 + Math.floor(i / 30))
+    const file = new File([start, head, values], 'stack.npy')
+    const root = await navigator.storage.getDirectory()
+    const name = `stack-${crypto.randomUUID()}`
+    const folder = await root.getDirectoryHandle(name, { create: true })
+    const write = () =>
+      api.convert(file, { format: 'ome-zarr' }, { sink: api.folderSink(folder) }).then(
+        ({ mimeType }) => mimeType,
+        (caught: unknown) => String(caught),
+      )
+    const written = [await write(), await write()]
+    const names: string[] = []
+    for await (const entry of Reflect.get(folder, 'keys').call(folder)) names.push(entry)
+    let chunk: number[] = []
+    if (names.length) {
+      let at = folder
+      for (const part of ['0', 'c', '2', '0']) at = await at.getDirectoryHandle(part)
+      const stored = await (await at.getFileHandle('0')).getFile()
+      const plain = stored.stream().pipeThrough(new DecompressionStream('gzip'))
+      chunk = Array.from(new Float32Array(await new Response(plain).arrayBuffer()).slice(0, 7))
+    }
+    await root.removeEntry(name, { recursive: true })
+    return { written, names: names.sort(), chunk }
+  }, '/convert/index.js')
+  if (context) await context.close()
+  expect(found).toEqual({
+    // A folder that was written once is not empty the second time.
+    written: ['application/vnd.zarr', expect.stringContaining('is not empty')],
+    names: ['0', 'zarr.json'],
+    chunk: [3, 3, 3, 3, 3, 3, 0],
+  })
 })

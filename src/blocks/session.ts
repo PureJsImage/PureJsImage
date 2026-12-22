@@ -5,6 +5,7 @@ import type { Plan, Work } from '../engine/plan.ts'
 import type { EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
+import { holdsPlanes } from '../programs/planes.ts'
 import type { Change } from '../programs/types.ts'
 import type { ProgramStep } from './check.ts'
 import { checkFlat, connector, savedProgram } from './connect.ts'
@@ -134,8 +135,8 @@ const untoldLine =
   'The working memory had no room to find out what each step gave. Raise maxWorkingBytes to see it.'
 const readAgain = 'Read again. Ask for results together to read once.'
 
-const writtenLine = ({ mimeType, width, height, size }: WrittenFile) =>
-  `Wrote ${mimeType}, ${width} x ${height}, ${count(size)} bytes.`
+const writtenLine = ({ mimeType, width, height, planes, size }: WrittenFile) =>
+  `Wrote ${mimeType}, ${width} x ${height}, ${planes ? `${count(planes)} planes, ` : ''}${count(size)} bytes.`
 
 function isAnswer(value: unknown): value is Answer['value'] {
   return typeof value === 'object' && value !== null && ('rowCount' in value || 'width' in value)
@@ -180,8 +181,8 @@ export async function prepare(
 ) {
   const trail: Step[] = []
   const step = await connect(request, (made) => trail.push(made))
-  checkFlat(step)
   const { want } = request
+  if (want.kind !== 'file' || !holdsPlanes(want)) checkFlat(step)
   const held =
     want.kind === 'file' && want.sink
       ? (await import('./results/once.ts')).heldSink(request, want.sink)
