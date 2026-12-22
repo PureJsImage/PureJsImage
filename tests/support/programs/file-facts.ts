@@ -160,17 +160,30 @@ export function fileFacts() {
     )
   })
 
+  it('measures signed OpenJPEG colors and maps their full range for preview', async () => {
+    const file = Buffer.from(
+      'AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAABAAAAAQAA4sHAAAAAAAPY29scgEAAAAAABAAAADGanAyY/9P/1EALwAAAAAABAAAAAQAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAA4sBAYsBAYsBAf9SAAwAAAABAQAEBAAB/1wABEBg/2QAJQABQ3JlYXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAAATgAB/5PH7BgXKuFkAnEXuALl72/f4FAX1etUZr/HyhMZ5aFVfDHD7Zl3wd/gXBFCGdq0gOujPTJSk2G5mFDIGOyghxtd/9k=',
+      'base64',
+    )
+    const stored = await openImage(file).pixels()
+    expect(stored.sampleType).toBe('int16')
+    expect(Array.from(stored.data.slice(0, 6), Number)).toEqual([-2048, 0, 2047, 2047, -2048, 0])
+    expect((await grays((await preview(file)).bytes)).slice(0, 2)).toEqual([0, 255])
+  })
+
   it('keeps 12-bit OpenJPEG colors through conversion to PNG', async () => {
     const file = Buffer.from(
       'AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAABAAAAAQAAwsHAAAAAAAPY29scgEAAAAAABAAAADFanAyY/9P/1EALwAAAAAABAAAAAQAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAwsBAQsBAQsBAf9SAAwAAAABAQAEBAAB/1wABEBg/2QAJQABQ3JlYXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAAATQAB/5PP5DARZt2Ccq1kd/HMGXXf4FghZ/5FJ3r6EHmeu5CSCs0Hic4ulAdP3+BQIWfjkjGCVNluyiRVlERxA+Mo0Uz/2Q==',
       'base64',
     )
-    const expected = [0, 1, 1024, 4095, 2048, 2].map((v) => Math.round((v * 65535) / 4095))
-    for (const data of [
-      (await openImage(file).pixels()).data,
-      await pixels((await convert(file, { format: 'png' })).bytes),
-    ])
-      expect(Array.from(data.slice(0, 6), Number)).toEqual(expected)
+    const raw = [0, 1, 1024, 4095, 2048, 2]
+    const stored = (await openImage(file).pixels()).data
+    expect(Array.from(stored.slice(0, 6), Number)).toEqual(raw)
+    const data = await pixels((await convert(file, { format: 'png' })).bytes)
+    expect(Array.from(data.slice(0, 6), Number)).toEqual(
+      raw.map((v) => Math.round((v * 65535) / 4095)),
+    )
+    expect((await grays((await preview(file)).bytes)).slice(0, 2)).toEqual([0, 255])
   })
 
   it('uses MAXVAL for PGM samples and for a resized row', async () => {

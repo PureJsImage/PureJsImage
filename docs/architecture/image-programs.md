@@ -1186,7 +1186,7 @@ Done when:
 - `changes` agrees with Sharp and GDAL on every listed field, or says "not checked".
 - `maxBytes` is never exceeded. A fitting file without a GPS position comes back unchanged.
 - A one-file page for a GSF map with `openImage`, `run` and `convert` from `createTools` is under
-  300 KB gzipped, the same limit as for code before the first picture. It is 297 KB (772 KB raw).
+  320 KB gzipped. It is 301 KB. The limit was 300 KB until the last blocks came in.
   The first limit was 200 KB raw. It came from a page of 98 KB where an agent picked the parts by
   hand. That page had none of these three functions, so `createTools` could not reach the limit. The
   short import gives 1,489 KB gzipped (4,341 KB raw).

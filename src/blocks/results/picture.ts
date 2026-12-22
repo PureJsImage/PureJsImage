@@ -37,13 +37,20 @@ export interface Drawing {
   paint(tile: Tile, levels: Float64Array, counts: Painted): Uint8Array
 }
 
-const deepRange = ([black, white]: Range) => black === 0 && white === 65535
+const deepRange = ([black, white]: Range) => black === 0 && white >= 255 && white <= 65535
 
-function deepBytes({ data, width, height, stride, channels }: Tile) {
+function deepBytes({ data, width, height, stride, channels }: Tile, levels: Float64Array) {
   const row = width * channels
   const samples = new Uint16Array(row * height)
   for (let y = 0; y < height; y++)
     samples.set(data.subarray(y * stride, y * stride + row) as Uint16Array, y * row)
+  for (let c = 0; c < channels; c++) {
+    const white = levels[2 * c + 1] ?? 65535
+    if (white === 65535) continue
+    const factor = 65535 / white
+    for (let i = c; i < samples.length; i += channels)
+      samples[i] = Math.min(65535, Math.round((samples[i] ?? 0) * factor))
+  }
   const bytes = new Uint8Array(samples.buffer)
   swapSampleBytes(bytes, 2)
   return bytes

@@ -1,19 +1,10 @@
 import { throwIfAborted } from '../../abort.ts'
 import type { ZipLimits } from '../../archive/zip.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import {
-  isRecord,
-  requiredString,
-  finiteNumber,
-  trimTrailingSlashes,
-  joinZarrPath,
-  resolveTransformValues,
-  coordinateGraph,
-  sceneImages,
-  type CoordinateGroup,
-} from './ome-zarr-transforms.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
+import { readZarrPlane, zarrPlaneStorage } from '../../zarr/plane.ts'
+import { isZipBytes, openZarrZipStore } from '../../zarr/zip-store.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisCoordinates,
@@ -33,6 +24,7 @@ import {
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -43,19 +35,28 @@ import {
   identifyScientificDataset,
   normalizeScientificRelativeName,
 } from '../reader.ts'
+import { scientificResourceHints } from '../readers/shared.ts'
+import {
+  type CoordinateGroup,
+  coordinateGraph,
+  finiteNumber,
+  isRecord,
+  joinZarrPath,
+  requiredString,
+  resolveTransformValues,
+  sceneImages,
+  trimTrailingSlashes,
+} from './ome-zarr-transforms.ts'
 import {
   createZarrStore,
   parseZarrNodeJson,
   readZarrJsonBytes,
-  zarrStorePrefix,
   type ZarrArrayMetadata,
   type ZarrStore,
   type ZarrStoreLimits,
+  zarrStorePrefix,
 } from './zarr.ts'
-import { storageCounter } from '../plane-storage.ts'
-import { readZarrPlane, zarrPlaneStorage } from '../../zarr/plane.ts'
-import { isZipBytes, openZarrZipStore } from '../../zarr/zip-store.ts'
-import { scientificResourceHints } from '../readers/shared.ts'
+import { missingValue, zarrValues } from './zarr-values.ts'
 
 export interface OmeZarrLimits extends ZarrStoreLimits {
   readonly maxMultiscales: number
@@ -1626,13 +1627,21 @@ class OmeZarrDataset implements ScientificDataset {
       }),
     )
     const components: readonly ScientificComponentDescriptor[] = Object.freeze([
-      Object.freeze({ id: 'value', name: 'Value', kind: 'scalar' as const }),
+      Object.freeze({
+        id: 'value',
+        name: 'Value',
+        kind: 'scalar' as const,
+        ...zarrValues(base.array),
+      }),
     ])
     const fill = base.array.fill
+    // OME uses the chunk fill for padding. Only an explicit marker means missing data.
+    const missing = missingValue(base.array)
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: Object.freeze(axes),
       sampleType: base.array.dataType,
+      ...(missing === undefined ? {} : { noDataValue: missing }),
       components,
       levels: Object.freeze(levels),
       metadata: normalizeScientificMetadataObject({

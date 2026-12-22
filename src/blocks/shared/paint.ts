@@ -77,7 +77,10 @@ export function painter(step: Step, look: Look = {}) {
   const behind = colorOf(look.background ?? '#000000')
   const buffer = scratch()
 
-  /** One component as bytes, every `step` bytes from `first`. A missing sample gets `empty`. */
+  /**
+   * One component as bytes, every `step` bytes from `first`. A missing sample gets `empty`. The
+   * answer holds the samples, or nothing when none can be missing.
+   */
   function shade(
     tile: Tile,
     channel: number,
@@ -88,8 +91,7 @@ export function painter(step: Step, look: Look = {}) {
     empty: number,
     counts: Painted | undefined,
   ) {
-    const reading = { channel, missing: missing[channel] ?? [] }
-    const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
+    const { data, width, height, stride, channels: apart } = tile
     const low = range[2 * channel] ?? 0
     const high = range[2 * channel + 1] ?? 1
     // The colors of a palette follow the numbers.
@@ -98,6 +100,27 @@ export function painter(step: Step, look: Look = {}) {
     const curve = !palette ? components[channel]?.grayCurve : undefined
     const last = curve ? curve.length - 1 : 255
     const scale = last / (reversed ? low - high : high - low)
+    const shown = (value: number) => {
+      const shade = Math.max(0, Math.min(last, Math.round((value - black) * scale)))
+      return curve?.[shade] ?? shade
+    }
+    if (data instanceof Uint8Array && !missing[channel]?.length) {
+      const shades = Uint8Array.from({ length: 256 }, (_, value) => shown(value))
+      let clipped = 0
+      for (let row = 0, to = first; row < height; row++)
+        for (let x = 0, from = row * stride + channel; x < width; x++, from += apart, to += step) {
+          const value = data[from] ?? 0
+          if (value < low || value > high) clipped++
+          output[to] = shades[value] ?? 0
+        }
+      if (counts) {
+        counts.present += width * height
+        counts.clipped += clipped
+      }
+      return undefined
+    }
+    const reading = { channel, missing: missing[channel] ?? [] }
+    const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
     let present = 0
     let clipped = 0
     for (let i = 0, to = first; i < samples.length; i++, to += step) {
@@ -108,22 +131,21 @@ export function painter(step: Step, look: Look = {}) {
       }
       present++
       if (value < low || value > high) clipped++
-      const shade = Math.max(0, Math.min(last, Math.round((value - black) * scale)))
-      output[to] = curve?.[shade] ?? shade
+      output[to] = shown(value)
     }
     if (counts) {
       counts.present += present
       counts.missing += samples.length - present
       counts.clipped += clipped
     }
+    return samples
   }
 
-  /** Give each gray its color. The samples in `buffer` still say which ones are missing. */
-  function color(gray: Uint8Array, output: Uint8Array) {
-    const samples = buffer(gray.length)
+  /** Give each gray its color, and each missing sample the background. */
+  function color(gray: Uint8Array, samples: Float64Array | undefined, output: Uint8Array) {
     const [red, green, blue] = behind
     for (let i = 0, to = 0; i < gray.length; i++, to += channels) {
-      if (Number.isNaN(samples[i])) {
+      if (samples && Number.isNaN(samples[i])) {
         output[to] = red
         output[to + 1] = green
         output[to + 2] = blue
@@ -145,8 +167,7 @@ export function painter(step: Step, look: Look = {}) {
     }
     if (image.kind !== 'color' && channels > 1) {
       const gray = new Uint8Array(width * height)
-      shade(tile, 0, range, gray, 0, 1, 0, counts)
-      color(gray, output)
+      color(gray, shade(tile, 0, range, gray, 0, 1, 0, counts), output)
       if (channels === 4) shade(tile, 1, range, output, 3, 4, 0, undefined)
       return output
     }

@@ -74,7 +74,7 @@ export const isWhole = ({ width, height }: EngineImage, part: Area) =>
   part.width === width && part.height === height
 
 /** The rectangle of a step that a result reads. */
-function partOf(context: Context, step: Step, part: Area) {
+export function partOf(context: Context, step: Step, part: Area) {
   const { x, y, width, height } = part
   return cut(context, step, `${step.image.key}/read ${x} ${y} ${width} ${height}`, part)
 }
@@ -125,49 +125,6 @@ function marks(marked: number, all: number, where: string, most: number): Findin
     })
   return new Finding(`${percent(share)} marked${where}`, advice)
 }
-
-/** Which values are drawn as black and white, and how many of those that a result reads lie outside. */
-export const clippedShare =
-  (context: Context, name: string, step: Step, range: EngineValue<Float64Array>) =>
-  (reads: Reads): EngineValue<Finding> | undefined => {
-    const part = reads.area(step.image)
-    if (!part) return
-    const { image, components } = partOf(context, step, part)
-    const reading = { channel: 0, missing: components[0]?.missing ?? [] }
-    const buffer = scratch()
-    return ownValue(context, {
-      key: `${image.key}:clipped ${range.key}`,
-      name: 'clipped share',
-      needs: [range],
-      image,
-      block: 256,
-      bytes: 0,
-      begin([made]) {
-        const [black = 0, white = 0] = given(made, Float64Array)
-        let present = 0
-        let clipped = 0
-        let missing = 0
-        return {
-          add(tile) {
-            const { samples } = readWindow(tile, tile, reading, 0, 0, buffer)
-            for (let i = 0; i < samples.length; i++) {
-              const value = samples[i] ?? 0
-              if (Number.isNaN(value)) {
-                missing++
-                continue
-              }
-              present++
-              if (value < black || value > white) clipped++
-            }
-          },
-          finish: () =>
-            new Finding(
-              `${name} shows ${short(black)} to ${short(white)} and clips ${percent(clipped, present || 1)}${missing ? `, with ${percent(missing, present + missing)} missing` : ''}`,
-            ),
-        }
-      },
-    })
-  }
 
 /** How many objects there are and how large. `apart` is true when touching objects were split. */
 export const objectSizes = (

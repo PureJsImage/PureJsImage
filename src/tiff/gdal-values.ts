@@ -1,7 +1,7 @@
 import type { GeoTiffProfile } from '../geotiff.ts'
 
 export const gdalItem = (
-  profile: GeoTiffProfile,
+  profile: Pick<GeoTiffProfile, 'gdalMetadata'>,
   component: number,
   names: readonly string[],
 ): string | undefined => {
@@ -23,7 +23,7 @@ const finiteGdalNumber = (value: string | undefined): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined
 }
 
-export function gdalValues(profile: GeoTiffProfile, component: number) {
+export function gdalValues(profile: Pick<GeoTiffProfile, 'gdalMetadata'>, component: number) {
   const unit = gdalItem(profile, component, ['UNITTYPE', 'UNIT'])
   const declared = finiteGdalNumber(gdalItem(profile, component, ['SCALE', 'SCALE_FACTOR']))
   const offset = finiteGdalNumber(gdalItem(profile, component, ['OFFSET', 'ADD_OFFSET']))

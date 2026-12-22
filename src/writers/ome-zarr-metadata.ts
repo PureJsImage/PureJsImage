@@ -69,11 +69,12 @@ export function meaningChanges(image: WrittenImage): Change[] {
 }
 
 /** Attributes of an array as in NetCDF, which GDAL and xarray read. */
-function meaning(image: WrittenImage) {
+function meaning(image: WrittenImage, marker?: number) {
   const { scale = 1, offset = 0, unit } = oneConversion(image) ?? {}
   return {
     ...(scale === 1 && offset === 0 ? {} : { scale_factor: scale, add_offset: offset }),
     ...(unit ? { units: unit } : {}),
+    ...(Number.isFinite(marker) ? { _FillValue: marker } : {}),
   }
 }
 
@@ -130,7 +131,8 @@ export function omeZarrMetadata(
         },
         ...(gzip ? [{ name: 'gzip', configuration: { level: 6 } }] : []),
       ],
-      attributes: meaning(image),
+      // In Zarr v3 the fill of an unwritten chunk can also be a valid sample.
+      attributes: meaning(image, missing.marker),
       dimension_names: [...leading.map(({ name }) => name), 'y', 'x'],
     }
   }

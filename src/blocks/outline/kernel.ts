@@ -26,21 +26,21 @@ export function findEdges(objects: Tile, { x, y, width, height }: Area, line: nu
   const left = objects.x - x + line
   const top = objects.y - y + line
   // Outside the image is background, so an object is closed at the border.
-  const at = (column: number, row: number) =>
-    column < left || column >= left + objects.width
-      ? 0
-      : Number(data[(row - top) * stride + column - left] ?? 0)
+  const values = new Float64Array(width + 2 * line)
   // For each column: rows in a line whose whole width holds the same object, and that object.
   const streaks = new Uint32Array(width)
   const owners = new Float64Array(width)
   const own = new Float64Array((line + 1) * width)
   const edges = new Uint8Array(width * height)
   for (let row = 0; row < height + 2 * line; row++) {
-    const inside = row >= top && row < top + objects.height
+    const from = (row - top) * stride
+    if (row >= top && row < top + objects.height)
+      for (let i = 0; i < objects.width; i++) values[left + i] = Number(data[from + i])
+    else values.fill(0)
     let same = 0
     let last = 0
-    for (let column = 0; column < width + 2 * line; column++) {
-      const value = inside ? at(column, row) : 0
+    for (let column = 0; column < values.length; column++) {
+      const value = values[column] ?? 0
       same = value && value === last ? same + 1 : value ? 1 : 0
       last = value
       const to = column - 2 * line
@@ -49,8 +49,7 @@ export function findEdges(objects: Tile, { x, y, width, height }: Area, line: nu
       owners[to] = value
     }
     // Remember the middle column of each window until its last row is known.
-    const kept = (row % (line + 1)) * width
-    for (let i = 0; i < width; i++) own[kept + i] = inside ? at(i + line, row) : 0
+    own.set(values.subarray(line, line + width), (row % (line + 1)) * width)
     const output = row - 2 * line
     if (output < 0) continue
     const middle = ((row - line) % (line + 1)) * width

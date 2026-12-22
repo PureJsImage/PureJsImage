@@ -3,8 +3,12 @@ import { throwIfAborted } from '../../abort.ts'
 import { openTiffDocument } from '../../codecs/tiff.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { readGdalValues } from '../../geotiff.ts'
+import { storedUnit } from '../../netcdf/cf.ts'
 import type { ImageSource } from '../../source.ts'
+import { gdalValues } from '../../tiff/gdal-values.ts'
 import type { ScientificResolutionAxisCoordinates } from '../dataset.ts'
+import { normalizeScientificDatasetDescriptor } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
 import { probeMicroManagerIndex } from '../formats/micro-manager-index.ts'
 import { openOmeTiffImage, readOmeTiffMetadata } from '../ome-tiff.ts'
@@ -27,7 +31,7 @@ const maximumProbeReadBytes = 16_384
 
 export const omeTiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/ome-tiff',
-  version: '1.1.0',
+  version: '1.2.0',
   format: 'OME-TIFF',
   extensions: Object.freeze(['tif', 'tiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),
@@ -281,37 +285,55 @@ export const omeTiffReader: ScientificReader = Object.freeze({
         const timing = legacy.timeAxis
         const timeAttribute =
           timing?.coordinates.type === 'lookup' ? '/Plane@DeltaT' : '@TimeIncrement'
-        const dataset = identifyScientificDataset(
-          toScientificDataset(legacy, {
-            levels,
-            semanticSingletonAxes: ['z', 'channel', 'time'],
-            calibrationEvidence: {
-              ...(timing === undefined
-                ? {}
-                : {
-                    time: {
-                      kind: 'embedded' as const,
-                      resourceId: context.primary.id,
-                      locator: `ome:Image/${index}/Pixels${timeAttribute}`,
-                    },
-                  }),
-              x: {
-                kind: 'embedded',
-                resourceId: context.primary.id,
-                locator: `ome:Image/${index}/Pixels@PhysicalSizeX`,
-              },
-              y: {
-                kind: 'embedded',
-                resourceId: context.primary.id,
-                locator: `ome:Image/${index}/Pixels@PhysicalSizeY`,
-              },
-              z: {
-                kind: 'embedded',
-                resourceId: context.primary.id,
-                locator: `ome:Image/${index}/Pixels@PhysicalSizeZ`,
-              },
+        const adapted = toScientificDataset(legacy, {
+          levels,
+          semanticSingletonAxes: ['z', 'channel', 'time'],
+          calibrationEvidence: {
+            ...(timing === undefined
+              ? {}
+              : {
+                  time: {
+                    kind: 'embedded' as const,
+                    resourceId: context.primary.id,
+                    locator: `ome:Image/${index}/Pixels${timeAttribute}`,
+                  },
+                }),
+            x: {
+              kind: 'embedded',
+              resourceId: context.primary.id,
+              locator: `ome:Image/${index}/Pixels@PhysicalSizeX`,
             },
+            y: {
+              kind: 'embedded',
+              resourceId: context.primary.id,
+              locator: `ome:Image/${index}/Pixels@PhysicalSizeY`,
+            },
+            z: {
+              kind: 'embedded',
+              resourceId: context.primary.id,
+              locator: `ome:Image/${index}/Pixels${legacy.zAxis ? '/Plane@PositionZ' : '@PhysicalSizeZ'}`,
+            },
+          },
+        })
+        const profile = await readGdalValues(legacy.firstPlane)
+        const { noData } = profile
+        const descriptor = normalizeScientificDatasetDescriptor({
+          ...adapted.descriptor,
+          axes: adapted.descriptor.axes.map((axis) =>
+            axis.id === 'z' && legacy.zAxis ? { ...axis, ...legacy.zAxis } : axis,
+          ),
+          components: adapted.descriptor.components.map((component, i) => {
+            const { unit, scale, offset } = gdalValues(profile, i)
+            return { ...component, ...storedUnit(unit, scale, offset) }
           }),
+          ...(typeof noData === 'number' && Number.isFinite(noData) ? { noDataValue: noData } : {}),
+        })
+        const dataset = identifyScientificDataset(
+          {
+            descriptor,
+            ...(adapted.storage ? { storage: adapted.storage } : {}),
+            readPlane: (request) => adapted.readPlane(request),
+          },
           identity,
         )
         return Object.freeze({ id, dataset, identity })
