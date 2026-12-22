@@ -4,8 +4,7 @@ import { features, type Gray, pop, reduce } from './features.ts'
 // Four words of comparisons and one word for position, size and direction.
 const words = 5,
   limit = 1000,
-  tables = 12,
-  buckets = 1 << 17
+  tables = 12
 const magic = 0x31494a50
 function describe(image: Gray) {
   const f = features(reduce(image), limit)
@@ -21,7 +20,7 @@ function describe(image: Gray) {
   return record
 }
 
-function key(data: Uint32Array, i: number, t: number) {
+function key(data: Uint32Array, i: number, t: number, buckets: number) {
   const a = Number(data[i + (t & 3)]),
     b = Number(data[i + ((t + 1) & 3)])
   const shift = (t >> 2) * 10
@@ -33,13 +32,14 @@ interface Entry {
   data: Uint32Array
 }
 function build(entries: Entry[]) {
+  const buckets = 1 << Math.min(17, 9 + Math.floor(Math.log2(Math.max(1, entries.length))))
   const count = entries.reduce((n, e) => n + e.data.length / words, 0)
   const start = new Uint32Array(tables * buckets + 1),
     ids = new Uint32Array(count * tables)
   for (const { data } of entries)
     for (let i = 0; i < data.length; i += words)
       for (let t = 0; t < tables; t++) {
-        const k = t * buckets + key(data, i, t)
+        const k = t * buckets + key(data, i, t, buckets)
         start[k] = Number(start[k]) + 1
       }
   let end = 0
@@ -52,13 +52,13 @@ function build(entries: Entry[]) {
     if (!data) continue
     for (let i = 0; i < data.length; i += words)
       for (let t = 0; t < tables; t++) {
-        const k = t * buckets + key(data, i, t)
+        const k = t * buckets + key(data, i, t, buckets)
         const at = Number(start[k]) - 1
         start[k] = at
         ids[at] = j * limit + i / words
       }
   }
-  return { entries, start, ids }
+  return { entries, start, ids, buckets }
 }
 
 /** Candidate ids only. Verify each candidate with locate before reporting a copy. */
@@ -84,7 +84,7 @@ export class PictureIndex {
   }
   candidates(picture: Gray, take = 20) {
     this.#lookup ??= build(Array.from(this.#records, ([id, data]) => ({ id, data })))
-    const { entries, start, ids } = this.#lookup
+    const { entries, start, ids, buckets } = this.#lookup
     const f = features(reduce(picture))
     const scores = new Float64Array(entries.length)
     // Vote in bins of scale and angle. Downweight corners that occur in many files.
@@ -103,7 +103,7 @@ export class PictureIndex {
         let n = 0
         const offset = i * 4
         for (let t = 0; t < tables; t++) {
-          const k = t * buckets + key(bits, offset, t),
+          const k = t * buckets + key(bits, offset, t, buckets),
             from = Number(start[k]),
             to = Number(start[k + 1])
           if (to - from > 512) continue

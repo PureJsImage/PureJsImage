@@ -55,6 +55,7 @@ it('keeps candidates after loading and drops removed ids', () => {
   expect(saved.length).toBeLessThan(200000)
   const restored = PictureIndex.load(saved)
   expect(restored.candidates(image)[0]).toBe(2)
+  expect(restored.bytes).toBeLessThan(200000)
   restored.remove(2)
   expect(restored.candidates(image)).not.toContain(2)
 })
