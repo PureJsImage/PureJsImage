@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { openImage } from '../src/blocks/index.ts'
 import { loadCandidateScientificBrowserReaders } from '../src/scientific/browser.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { copyNativePlane } from '../src/scientific/native-plane.ts'
@@ -1091,4 +1092,17 @@ it('rejects the wrong number of NRRD color samples', async () => {
 it('keeps unnamed NRRD colors distinct without assigning red, green and blue', async () => {
   const dataset = await openDataset(nrrdReader, context('colors.nrrd', colorNrrd('3-color', 3)))
   expect(dataset.descriptor.components.map((c) => c.kind)).toEqual(['scalar', 'scalar', 'scalar'])
+})
+
+it('offers all three NRRD picture planes with the fastest axis across first', async () => {
+  const volume = colorNrrd('RGB-color', 3, 2)
+  await expect(openImage(volume)).rejects.toMatchObject({
+    code: 'CHOOSE_PLANE',
+    suggested: { open: { axes: ['axis1', 'axis2'] } },
+    choices: expect.arrayContaining([
+      { axes: ['axis1', 'axis2'], size: [3, 2] },
+      { axes: ['axis1', 'axis3'], size: [3, 2] },
+      { axes: ['axis2', 'axis3'], size: [2, 2] },
+    ]),
+  })
 })

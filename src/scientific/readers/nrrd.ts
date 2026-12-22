@@ -259,6 +259,15 @@ function colorComponents(
   return colors.slice(0, count).map((kind) => ({ id: kind, kind }))
 }
 
+// Put the fastest remaining axis across first. Beyond the inspection limit avoid a quadratic list.
+function planePairs(axes: readonly ScientificAxisDescriptor[]) {
+  if (axes.length > 16) return 'any'
+  const ids = axes.map((axis) => axis.id)
+  return ids.flatMap((across) =>
+    ids.filter((down) => down !== across).map((down) => [across, down] as const),
+  )
+}
+
 const axesFor = (
   header: ParsedHeader,
   sizes: readonly number[],
@@ -399,6 +408,7 @@ export const createNrrdReader = (options: Readonly<NrrdReaderOptions> = {}): Sci
       const sizes = integerList(required(header.fields, 'sizes'), 'sizes')
       if (sizes.length !== dimension)
         throw invalidInput('NRRD sizes count does not match dimension')
+      const colors = colorComponents(header, sizes)
       let elements = 1
       for (const size of sizes) {
         elements *= size
@@ -460,7 +470,6 @@ export const createNrrdReader = (options: Readonly<NrrdReaderOptions> = {}): Sci
         fields: header.fields,
         keyValues: header.keyValues,
       })
-      const colors = colorComponents(header, sizes)
       const stored = axesFor(header, sizes, header.attached ? context.primary.id : resource.id)
       const axes = colors ? stored.slice(1) : stored
       const dataset = createContiguousArrayDataset({
@@ -469,7 +478,7 @@ export const createNrrdReader = (options: Readonly<NrrdReaderOptions> = {}): Sci
         sourceSampleType: type,
         sourceLittleEndian: endian !== 'big',
         axes,
-        ...(axes.length > 2 ? { planePairs: 'any' } : {}),
+        ...(axes.length > 2 ? { planePairs: planePairs(axes) } : {}),
         components: colors ?? [
           Object.freeze({ id: 'value', name: header.fields.content ?? 'Value', kind: 'scalar' }),
         ],
