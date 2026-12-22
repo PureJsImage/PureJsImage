@@ -1,0 +1,23 @@
+docs-astro/src/data/documentation-data.json
+  s_45005f20d66345::t_442689dcb5193d 248
+benchmark/generated/package-metrics.json
+  s_45005f20d66345::t_26a41ec0033b5c 179,1710,1716,1725,1731
+docs-astro/src/data/package-metrics.json
+  s_45005f20d66345::t_8f5158f014adba 179,1710,1716,1725,1731
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "abc297c02a4249181f6308c878d07a96b4ddf8e2",
+  "prompts": {},
+  "sessions": {
+    "s_45005f20d66345": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e29-cbce-7e81-9d39-3857d1db1d78",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
