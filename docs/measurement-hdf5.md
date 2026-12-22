@@ -9,7 +9,7 @@ stay **8, 10, 9, 20, 11**.
 
 ## Reproduce the five reads
 
-With Node.js 26, [install PureJsImage 0.29.0](/cli/#install-from-npm).
+With Node.js 26, [install PureJsImage](/cli/#install-from-npm).
 Download [hdf5-cache.ts](/measurements/v1/hdf5-cache.ts)
 and [signal.nxs](/measurements/v1/signal.nxs) into the install directory.
 

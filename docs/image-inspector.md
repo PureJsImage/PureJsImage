@@ -17,7 +17,7 @@ These commands and the `purejsimage/inspect` entry point need version
 Use Node.js 22 or newer.
 
 ```sh
-npm install purejsimage@0.29.0
+npm install purejsimage
 npx purejsimage inspect FILE
 ```
 
@@ -31,7 +31,7 @@ work=$(mktemp -d)
 npm run demo:inspect -- "$work/experiment"
 cp tests/fixtures/scientific-containers/raman.wdf "$work/"
 cd "$work"
-npm install purejsimage@0.29.0
+npm install purejsimage
 export PATH="$PWD/node_modules/.bin:$PATH"
 purejsimage --help
 ```

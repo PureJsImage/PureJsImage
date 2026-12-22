@@ -18,7 +18,7 @@ Open the [Raman map](/scientific/raman/) and choose **Four-channel control**. Yo
 
 ## Inspect, plan and run
 
-Use Node.js 26 and [install PureJsImage 0.29.0](/cli/#install-from-npm) in an empty directory.
+Use Node.js 26 and [install PureJsImage](/cli/#install-from-npm) in an empty directory.
 
 Download [index.ts](/measurements/v1/index.ts), [check.ts](/measurements/v1/check.ts), [raman.wdf](/measurements/v1/raman.wdf), [bcf-map.bcf](/measurements/v1/bcf-map.bcf), [sentinel.zip](/measurements/v1/sentinel.zip) and the [Raman](/measurements/v1/raman.json), [EDS](/measurements/v1/eds.json) and [NDVI](/measurements/v1/ndvi.json) requests. Put all eight files in the same directory as your local installation.
 

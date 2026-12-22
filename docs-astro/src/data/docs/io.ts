@@ -317,7 +317,7 @@ const thumbnail = await photo.autoOrient()
   .jpeg({ quality: 80 })
   .toBuffer()
 console.log(Buffer.isBuffer(thumbnail), thumbnail.byteLength)`,
-    expected: 'Prints `true 20518` with 0.29.0.',
+    expected: 'Prints `true 20518`.',
     pitfall:
       'Choose an encoder such as `jpeg()` first. To work with individual pixels, call `toRaw()` before encoding.',
     memory:
@@ -340,8 +340,7 @@ const bytes = await photo.autoOrient().resize({ width: 350 })
   .jpeg({ quality: 80 }).toUint8Array()
 const preview = new Response(bytes, { headers: { 'Content-Type': 'image/jpeg' } })
 console.log(preview.headers.get('Content-Type'), bytes.byteLength)`,
-    expected:
-      'Prints `image/jpeg 20518` with 0.29.0. The second value is the preview size in bytes.',
+    expected: 'Prints `image/jpeg 20518`. The second value is the preview size in bytes.',
     pitfall:
       'Set the response Content-Type to match the chosen encoder. The byte array alone has no MIME type.',
     memory:
@@ -365,7 +364,7 @@ const form = new FormData()
 form.append('photo', preview, 'preview.jpg')
 console.log(preview.type, preview.size, form.has('photo'))`,
     expected:
-      'Prints `image/jpeg 20518 true` with 0.29.0. The form contains the preview and is ready to upload.',
+      'Prints `image/jpeg 20518 true`. The form contains the preview and is ready to upload.',
     pitfall:
       'Choose an encoder before calling `toBlob()`. Changing the filename in FormData does not change the file format.',
     memory:

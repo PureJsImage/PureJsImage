@@ -13,8 +13,9 @@ import tiffReport from '../benchmark/results/tiff-competitor-conformance.json' w
 import viewerLanePackageJson from '../benchmark/viewers/package.json' with { type: 'json' }
 import { workflows, workflowsForProfile } from '../benchmark/workflows.ts'
 import capabilityManifestJson from '../capabilities/manifest.json' with { type: 'json' }
-import { docsVersion } from '../docs-astro/src/data/docs/catalog.ts'
+import { docsVersion } from '../docs-astro/src/data/docs/version.ts'
 import documentationData from '../docs-astro/src/data/documentation-data.json' with { type: 'json' }
+import { llms, llmsFull } from '../docs-astro/src/data/llms.ts'
 import packageMetrics from '../docs-astro/src/data/package-metrics.json' with { type: 'json' }
 import {
   cdnBase,
@@ -288,7 +289,6 @@ describe('package contract', () => {
     expect(htmlGsf).toContain(
       gsfHeightsBrowser.split('\n').slice(5).join('\n').replaceAll('console.log(', 'show('),
     )
-    const llms = readFileSync('docs-astro/public/llms.txt', 'utf8')
     expect(llms.split('\n## ')[1]).toContain(cdnBase)
     for (const task of ['html-jpeg', 'html-gsf', 'html-fits'])
       expect(llms.split('\n## ')[1]).toContain(`https://purejsimage.com/recipes/${task}.md`)
@@ -793,9 +793,10 @@ describe('package contract', () => {
     )
     expect(summary).toContain('href="tiff-comparison/"')
     expect(summary).toContain(tiffReport.generatedAt.slice(0, 10))
-    expect(summary).toContain('PureJsImage decoded 104 of 106 TIFF display images')
-    expect(summary).toContain(
-      '64 matched the reference pixels exactly and 40 had pixel differences',
+    // npm run comparison:check compares these numbers with the report.
+    expect(summary).toMatch(/PureJsImage decoded \d+ of \d+ TIFF display images/u)
+    expect(summary).toMatch(
+      /\d+ matched the reference pixels exactly and \d+ had pixel differences/u,
     )
     expect(summary).not.toContain('<table')
     expect(summary).not.toContain('comparison-mobile-summary')
@@ -806,11 +807,11 @@ describe('package contract', () => {
     expect(comparison).toContain('Not verified')
     expect(comparison).toContain('Versioned evidence')
     expect(sizeGuide).toContain('Historical TIFF conformance comparison')
-    expect(sizeGuide).toContain('PureJsImage decoded 104/106 comparable display cases')
-    expect(sizeGuide).not.toContain('104/106 decoded<br>')
+    expect(sizeGuide).toMatch(/PureJsImage decoded \d+\/\d+ comparable display cases/u)
+    expect(sizeGuide).not.toMatch(/\d+\/\d+ decoded<br>/u)
     expect(sizeGuide).not.toContain('0.8.0 workspace')
-    expect(comparison).toContain(
-      '<strong>104/106 decoded</strong><small>64 exact · 40 pixel mismatches</small>',
+    expect(comparison).toMatch(
+      /<strong>\d+\/\d+ decoded<\/strong><small>\d+ exact · \d+ pixel mismatches<\/small>/u,
     )
     expect(comparison).toContain('This table covers TIFF, OME microscopy')
     expect(docsHome).toContain('assets/whole-slide-viewer-showcase.jpg')
@@ -822,7 +823,7 @@ describe('package contract', () => {
     expect(wholeSlidePosition).toBeLessThan(benchmarkPosition)
     expect(benchmarkPosition).toBeLessThan(memoryModelPosition)
     expect(memoryModelPosition).toBeLessThan(tiffComparisonPosition)
-    expect(comparison).toContain('31 at or above 40 dB PSNR')
+    expect(comparison).toMatch(/\d+ at or above 40 dB PSNR/u)
     expect(comparison).toContain('Jimp uses utif2 for TIFF internally')
     expect(tiffGuide).toContain('Decoded / comparable')
     expect(comparison).toContain(`benchmark snapshot at commit ${tiffReport.purejsimage.gitCommit}`)
@@ -831,7 +832,6 @@ describe('package contract', () => {
   })
 
   it('publishes a capability-backed LLM guide and footer discovery links', () => {
-    const llms = readFileSync('docs-astro/public/llms-full.txt', 'utf8')
     for (const section of [
       '## Image transform quick API',
       '## Encoder quick API',
@@ -842,7 +842,7 @@ describe('package contract', () => {
       '## Replace @jsquash packages',
       '## Replace GeoTIFF.js or UTIF.js/utif2',
     ]) {
-      expect(llms).toContain(section)
+      expect(llmsFull).toContain(section)
     }
     for (const codec of [
       '### JPEG',
@@ -856,17 +856,17 @@ describe('package contract', () => {
       '### AVIF',
       '### HEIF / HEIC (experimental)',
     ]) {
-      expect(llms).toContain(codec)
+      expect(llmsFull).toContain(codec)
     }
-    expect(llms).toContain('<!-- capabilities:llms:start -->')
-    expect(llms).toContain('<!-- capabilities:llms:end -->')
+    expect(llmsFull).toContain('<!-- capabilities:llms:start -->')
+    expect(llmsFull).toContain('<!-- capabilities:llms:end -->')
     for (const api of [
       'window({ center, width })',
       'lut({ table, format })',
       'options?: { signal?: AbortSignal }',
       'tile(column, row, { signal })',
     ]) {
-      expect(llms).toContain(api)
+      expect(llmsFull).toContain(api)
     }
 
     const footer = readFileSync('docs-astro/src/components/SiteFooter.astro', 'utf8')
@@ -892,10 +892,10 @@ describe('package contract', () => {
     expect(demo).toContain('Rust/WASM JPEG decoder')
     expect(demo).toContain('demo-metric-comparison')
     expect(demo).toContain('Max observed JS heap')
-    // The CDN can serve only published versions, including while a release is in review.
-    expect(demo).toContain(`purejsimage@${docsVersion}/dist/browser.js`)
+    // The CDN can serve only published versions, so the example follows the website's version.
+    expect(demo).toContain(`purejsimage@\${docsVersion}/dist/browser.js`)
     for (const format of ['jpeg', 'webp']) {
-      expect(demo).toContain(`purejsimage@${docsVersion}/dist/codec-entries/${format}.js`)
+      expect(demo).toContain(`purejsimage@\${docsVersion}/dist/codec-entries/${format}.js`)
     }
     expect(demo).not.toMatch(/<script[^>]+src=["']https?:/)
     expect(packageJson.scripts['docs:build']).toBe('node scripts/build-docs-site.ts')
@@ -915,6 +915,9 @@ describe('package contract', () => {
     expect(pagesWorkflow).toContain('actions/upload-pages-artifact@v5')
     expect(pagesWorkflow).toContain('actions/deploy-pages@v5')
     expect(pagesWorkflow).toContain('path: benchmark/.tmp/docs-site')
+    // A release reaches main before npm has it, so the deployment waits for that version.
+    expect(pagesWorkflow).toContain('https://registry.npmjs.org/purejsimage/$version')
+    expect(pagesWorkflow).toContain("needs.version.outputs.published == 'true'")
     expect(pagesWorkflow).toContain('INDEXNOW_KEY: $' + '{{ secrets.INDEXNOW_KEY }}')
     expect(pagesWorkflow).toContain('run: npm run indexnow:prepare')
     expect(pagesWorkflow).toContain('run: npm run indexnow:submit')
@@ -939,7 +942,6 @@ describe('package contract', () => {
       'utf8',
     )
     const apiPage = readFileSync('docs-astro/src/pages/api.astro', 'utf8')
-    const llms = readFileSync('docs-astro/public/llms-full.txt', 'utf8')
     const worker = readFileSync('docs-astro/src/scripts/scientific-worker.ts', 'utf8')
     const sources = readFileSync('docs-astro/public/demo-data/scientific/SOURCES.md', 'utf8')
 
@@ -1137,14 +1139,14 @@ describe('package contract', () => {
       'purejsimage/extensions',
     ]) {
       expect(apiPage).toContain(`<code>${entry}</code>`)
-      expect(llms).toContain(`\`${entry}\``)
+      expect(llmsFull).toContain(`\`${entry}\``)
       expect(rootTsconfig.compilerOptions.paths).toHaveProperty(entry)
     }
-    const platform = llms.split('## Scientific application platform')[1]?.split('\n## ')[0]
+    const platform = llmsFull.split('## Scientific application platform')[1]?.split('\n## ')[0]
     expect(platform).toContain('The application APIs are alpha.')
     expect(platform).toContain('first shipped in PureJsImage 0.10.0')
     for (const topic of ['ROI masks', 'statistics', 'histograms', 'line profiles']) {
-      expect(llms).toContain(topic)
+      expect(llmsFull).toContain(topic)
     }
     expect(packageJson.exports).toHaveProperty('./scientific/node')
     expect(scientificApi).not.toHaveProperty('openGsf')

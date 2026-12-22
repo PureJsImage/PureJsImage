@@ -23,7 +23,7 @@ deploy it on a server without installing native libraries. For a phone photo,
 Browse [all guides](https://purejsimage.com/guides/) for framework integrations and
 [the examples directory](../examples/) for projects you can run.
 
-[Website](https://purejsimage.com/) · [YouTube explainers](https://www.youtube.com/playlist?list=PLBcQMC3bJffc) · [Integrations](https://purejsimage.com/integrations/) · [0.29.0 API in JSON](https://purejsimage.com/docs/v/0.29.0/index.json) · [Agent index](https://purejsimage.com/llms.txt) · [Full agent reference](https://purejsimage.com/llms-full.txt)
+[Website](https://purejsimage.com/) · [YouTube explainers](https://www.youtube.com/playlist?list=PLBcQMC3bJffc) · [Integrations](https://purejsimage.com/integrations/) · [API in JSON](https://purejsimage.com/docs/index.json) · [Agent index](https://purejsimage.com/llms.txt) · [Full agent reference](https://purejsimage.com/llms-full.txt)
 
 ## Find a working example
 

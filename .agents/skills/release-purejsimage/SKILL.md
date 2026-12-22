@@ -27,45 +27,36 @@ report exactly which gate has passed.
    `[Unreleased]` changelog section.
 2. Choose the version only after reviewing user-visible compatibility, API, codec, security, and
    performance changes. Do not overstate unsupported behavior.
-3. Move all completed `[Unreleased]` entries into a dated version section. Leave a fresh empty
-   `[Unreleased]` section and update comparison links at the bottom of `CHANGELOG.md`.
-4. Update `package.json` and `package-lock.json` to the exact same version. Do not create a tag as a
-   side effect of this edit.
-5. Update documentation when the release changes public APIs, supported formats, limitations,
+3. Check that every change since the last release has an entry under `[Unreleased]`.
+4. On a clean branch from `main` run:
+
+   ```sh
+   npm run release:prepare -- <version>
+   ```
+
+   It dates the changelog, sets the version in `package.json`, the lockfile, `CITATION.cff` and
+   `codemeta.json`, saves the reference of the previous release with its checksums, removes the
+   `unreleased` labels, turns "a version after <old>" into "version <new> or newer", and regenerates
+   the measurement build identity, package sizes and documentation. It does not commit or tag.
+5. Follow what it prints at the end. It lists text about unreleased work, and tells you when the
+   codecs changed since the TIFF comparison was measured.
+6. Update documentation when the release changes public APIs, supported formats, limitations,
    performance claims, compatibility, or security guidance.
-6. Review the complete candidate diff. Exclude benchmark corpora, local results, secrets, temporary
+7. Review the complete candidate diff. Exclude benchmark corpora, local results, secrets, temporary
    files, and unrelated changes unless they are intentional published project artifacts.
 
-## Measurement builds and versioned guides
+Keep the historical bundles in `tests/fixtures/measurement-v1/` unchanged so the new verifier still
+checks older producers.
 
-After an authorized version change or a change to the portable measurement sources, run
-`npm run measurement:build-id` and commit `src/analysis/measurements/build-id.generated.ts`.
-Run `npm run measurement:build-id:check` before packing. A version-only change updates
-`packageVersion` and can leave the source fingerprint unchanged. The generated `dev-sha256`
-fingerprint covers the portable code and excludes the CLI. Keep the six historical bundles in
-`tests/fixtures/measurement-v1/` unchanged so the new verifier still checks older producers.
+## Where the version lives
 
-Update the local tarball filename in `docs/measurement-cli.md` to match `npm pack`. Keep the
-offline install and `npm exec` examples runnable. The `package:types` step in `check:full` installs
-the tarball, runs the documented Raman commands and checks all three verification modes and the
-limit error. Check the reported producer and verifier against the generated identity.
+`package.json` is the only source. The website, `llms.txt` and the versioned reference read it
+through `docs-astro/src/data/docs/version.ts`. Do not write the current version in a page or a guide:
+use `docsVersion` for a link that needs it and leave it out otherwise. `tests/docs-reference.test.ts`
+rejects a copy. Sentences about history, such as "needs version 0.29.0 or newer", keep their number.
 
-Keep the current npm reference and unreleased labels until the new version is available on npm.
-For the documentation update after publication, follow these steps.
-
-1. Preserve the previous built `index.json` and `api.md` under `docs-astro/public/docs/v/<old>/`
-   before moving the live routes in `docs-astro/src/pages/docs/v/` to the new version. Use the
-   previous published reference for the snapshot. Update `docsVersion` and the previous-version
-   link in `docs-astro/src/data/docs/catalog.ts`.
-2. Promote only shipped APIs and examples. Review `data/docs/markdown.ts`, `data/measurement-guides.ts`,
-   `layouts/MeasurementLayout.astro`, search, navigation, the README and `docs/measurement-*.md`.
-   Check for old npm pins, “unreleased” and “development build” labels, including the CLI install
-   instructions. Keep historical examples and unshipped work clearly identified.
-3. Run `npm run build`, `npm run docs:build` and `npm run docs:examples -- --published <consumer>`
-   with a clean install of the exact registry version in that directory. Development examples
-   still use the checkout. Check both version URLs and update the release expectations in
-   `tests/docs-reference.test.ts` and `browser-tests/site/measurement-discovery.spec.ts`.
-   Run those tests and check that the previous downloads are unchanged.
+The documentation belongs in the release pull request. The website is not deployed until npm has the
+version in `package.json`, so it cannot promise a version that people cannot install yet.
 
 ## Validate before publication
 
@@ -138,7 +129,12 @@ After publication, independently confirm:
 3. The npm artifact, annotated git tag, GitHub release, changelog section, and release commit all use
    the same version and commit lineage.
 4. The GitHub release is visible and correctly marked latest or prerelease.
-5. Any configured documentation deployment completed for the release commit.
+5. Start the website deployment with `gh workflow run pages.yml --ref main` and check
+   `/docs/v/<version>/index.json`, `/docs/v/<old>/index.json` and `/llms.txt` when it is done.
+6. `npm run docs:examples -- --published <consumer>` passes with a clean install of the registry
+   version in that directory.
+7. Examples with their own lockfile use the new version where they need it. `docs:examples` lists
+   the older ones.
 
 Conclude with a compact release record: version, commit, tag, npm status, GitHub release status,
 provenance status, checks run, release-fuzz seed and case count, fixture or benchmark evidence, and

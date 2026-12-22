@@ -6,7 +6,7 @@ Use `purejsimage/scientific/readers/tofwerk` to read stored nominal peak intensi
 
 ## Check one pixel by hand
 
-Unzip the [generated control and TypeScript examples](/measurements/v1/registered-example.zip) in the directory with the [PureJsImage 0.29.0 installation](/cli/#install-from-npm). Use Node.js 26.
+Unzip the [generated control and TypeScript examples](/measurements/v1/registered-example.zip) in the directory with the [PureJsImage installation](/cli/#install-from-npm). Use Node.js 26.
 
 ```sh
 ./node_modules/.bin/purejsimage inspect --reader tofwerk --input fibtof.h5

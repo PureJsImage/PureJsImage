@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { docsVersion, linksFor, methods, pages } from '../docs-astro/src/data/docs/catalog.ts'
+import { linksFor, methods, pages } from '../docs-astro/src/data/docs/catalog.ts'
 import { pageMarkdown, reference } from '../docs-astro/src/data/docs/markdown.ts'
+import {
+  docsVersion,
+  previousVersion,
+  previousVersions,
+} from '../docs-astro/src/data/docs/version.ts'
+import { llms, llmsFull } from '../docs-astro/src/data/llms.ts'
 import { measurementGuideForReader } from '../docs-astro/src/data/measurement-guides.ts'
 import { GET as searchIndex } from '../docs-astro/src/pages/search.json.ts'
 
@@ -59,28 +66,50 @@ describe('documentation index', () => {
   })
 
   it('keeps earlier downloads byte for byte identical to the published reference', () => {
-    for (const [name, digest] of [
-      ['0.27.0/api.md', '4e437366973f85d93a5b9a86d303ba872f2946772520fbcde431783d77dc74fd'],
-      ['0.27.0/index.json', '8bcc85b947705ce863f81aaf1d134740ae2ac8ceeb9a502f1eeb188d63426595'],
-      ['0.28.0/api.md', '5cd9be273b17f084ae02b740fe67e3106e7c24b70a8025ab5f5bba2f08474626'],
-      ['0.28.0/index.json', '452e1eab421d2fc6367f06313906fa98ac45279afa6f41009f2f67b4f9e2dfbf'],
-    ] as const) {
-      const bytes = readFileSync(`docs-astro/public/docs/v/${name}`)
-      expect(createHash('sha256').update(bytes).digest('hex')).toBe(digest)
+    const saved = globSync('*/*', { cwd: 'docs-astro/public/docs/v' }).sort()
+    expect(saved).toEqual(
+      Object.entries(previousVersions)
+        .flatMap(([version, files]) => Object.keys(files).map((name) => join(version, name)))
+        .sort(),
+    )
+    for (const [version, files] of Object.entries(previousVersions)) {
+      expect(version).not.toBe(docsVersion)
+      expect(Object.keys(files).sort()).toEqual(['api.md', 'index.json'])
+      for (const [name, digest] of Object.entries(files)) {
+        const bytes = readFileSync(`docs-astro/public/docs/v/${version}/${name}`)
+        expect(createHash('sha256').update(bytes).digest('hex'), `${version}/${name}`).toBe(digest)
+      }
     }
+  })
+
+  it('takes the current version from package.json instead of repeating it', () => {
+    const repeated = globSync(
+      ['README.md', 'npm/*.md', 'docs/**/*.md', 'docs-astro/src/**/*.{astro,ts,txt}'],
+      { exclude: ['**/node_modules/**'] },
+    ).filter((path) => {
+      const text = readFileSync(path, 'utf8')
+      return [
+        `purejsimage@${docsVersion}`,
+        `purejsimage-${docsVersion}.tgz`,
+        `/docs/v/${docsVersion}/`,
+        `/v${docsVersion}/`,
+      ].some((pin) => text.includes(pin))
+    })
+    expect(repeated).toEqual([])
+    expect(llms).toContain(`purejsimage@${docsVersion}/`)
+    expect(llms).not.toContain('{{')
+    expect(llmsFull).not.toContain('{{')
   })
 
   it('links published measurement guides from search and both current references', async () => {
     const { measurementGuides } = reference()
     expect(reference(true).measurementGuides).toEqual(measurementGuides)
     const previous: unknown = JSON.parse(
-      readFileSync('docs-astro/public/docs/v/0.28.0/index.json', 'utf8'),
+      readFileSync(`docs-astro/public/docs/v/${previousVersion}/index.json`, 'utf8'),
     )
-    expect(previous).toMatchObject({ version: '0.28.0' })
-    expect(previous).not.toHaveProperty('packageGuide')
+    expect(previous).toMatchObject({ version: previousVersion })
     expect(new Set(measurementGuides.map(({ href }) => href)).size).toBe(15)
     const search: unknown = await searchIndex().json()
-    const llms = readFileSync('docs-astro/public/llms.txt', 'utf8')
     for (const { title, description, href, markdown, version } of measurementGuides) {
       expect(version).toBe(docsVersion)
       expect(description.length).toBeGreaterThan(0)

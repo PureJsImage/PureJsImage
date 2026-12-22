@@ -205,9 +205,9 @@ border trimming and visual comparisons.
 
 ### Create a canvas and add a border
 
-Install `purejsimage@0.29.0` to run the editing examples. Save each Node example as
+Install `purejsimage` to run the editing examples. Save each Node example as
 `example.mjs` and run `node example.mjs`. See the
-[0.29.0 API reference](https://purejsimage.com/docs/v/0.29.0/api.md).
+[API reference](https://purejsimage.com/docs/api/).
 
 `images.create()` starts a solid or transparent
 RGBA8 image. This Node example creates a blue badge with a white border and rounded

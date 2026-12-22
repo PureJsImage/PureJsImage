@@ -9,7 +9,7 @@ input bytes twice, even for a few pixels.
 
 ## Try both paths on the same Raman map
 
-Use Node.js 26 and [install PureJsImage 0.29.0](https://purejsimage.com/cli/#install-from-npm).
+Use Node.js 26 and [install PureJsImage](https://purejsimage.com/cli/#install-from-npm).
 Save the [920-byte map](https://purejsimage.com/measurements/v1/raman.wdf)
 and [request](https://purejsimage.com/measurements/v1/raman.json) in that directory.
 

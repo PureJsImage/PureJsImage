@@ -13,12 +13,11 @@ import { methodPrograms, playgroundLink } from './playground.ts'
 import { production } from './production.ts'
 import { scientific } from './scientific.ts'
 import type { Chapter, Method } from './types.ts'
+import { docsVersion, previousVersion, versionPath } from './version.ts'
 import { workflows } from './workflows.ts'
 
-// The examples target a published package, even when main has newer exports.
-export const docsVersion = '0.29.0'
+export { docsVersion, versionPath }
 export const nodeSetup = 'Use Node.js 26 LTS for new projects. Node.js 22 and 24 also work.'
-export const versionPath = `/docs/v/${docsVersion}/`
 export const sample = '/assets/readme/whole-slide-viewer.jpg'
 export const lake = '/fixtures/exif/orientation-1.jpg'
 export const site = 'https://purejsimage.com'
@@ -99,7 +98,7 @@ const agents: Chapter = {
       links: [
         { href: `${versionPath}index.json`, label: `${docsVersion} signatures and defaults` },
         { href: `${versionPath}api.md`, label: `${docsVersion} methods (Markdown)` },
-        { href: '/docs/v/0.28.0/index.json', label: '0.28.0 reference' },
+        { href: `/docs/v/${previousVersion}/index.json`, label: `${previousVersion} reference` },
       ],
     },
     {

@@ -242,11 +242,10 @@ const validateData = async (report: ConformanceReport): Promise<void> => {
     if (library.conformanceEngine === undefined) continue
     const total = report.totals.get(library.conformanceEngine)
     if (total === undefined) throw new Error(`Missing report engine ${library.conformanceEngine}`)
-    const reportVersion =
-      library.id === 'purejsimage'
-        ? report.purejsimage.packageVersion
-        : report.versions[library.conformanceEngine]
-    if (reportVersion !== library.version) {
+    // The page names the measured commit of PureJsImage. Measure again after a change to the TIFF
+    // code. A new version number alone does not need it.
+    const reportVersion = report.versions[library.conformanceEngine]
+    if (library.id !== 'purejsimage' && reportVersion !== library.version) {
       throw new Error(
         `${library.id} version drift: data has ${library.version}, report has ${reportVersion ?? 'none'}`,
       )
