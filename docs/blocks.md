@@ -205,7 +205,7 @@ the file in the first column.
 import { runMany } from 'purejsimage'
 
 const all = await runMany('scans', spots)
-console.log(all.rowCount, all.failed.length) // 7 0
+console.log(all.rowCount, all.failed.length) // 2 0
 await writeFile('all.csv', all.toCSV())
 ```
 

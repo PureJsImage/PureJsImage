@@ -15,6 +15,7 @@ import { stripRows } from './copies.ts'
 import { halfOf, halved } from './halve.ts'
 import { tooLarge } from './levels.ts'
 import type { OpenFile } from './open-file.ts'
+import { type PicturePlace, placeOf } from './place.ts'
 import {
   levelsOf,
   marked,
@@ -73,7 +74,7 @@ export interface TileRequest {
 }
 
 /** One image at any zoom, in tiles. */
-export interface ImageView {
+export interface ImageView extends PicturePlace {
   readonly width: number
   readonly height: number
   readonly tileSize: number
@@ -547,6 +548,7 @@ async function show(
     height,
     tileSize,
     kind,
+    ...placeOf(result),
     ...(pixelSize ? { pixelSize } : {}),
     levels: Object.freeze(levels.map(({ facts }) => facts)),
     notes: Object.freeze(notes),
