@@ -21,7 +21,6 @@ import { InspectionError, type Session } from './inspect.ts'
 import type { InspectionOptions } from './types.ts'
 
 export interface SelectionOptions extends InspectionOptions {
-  readonly page?: number
   readonly axes?: readonly [string, string]
   readonly at?: Readonly<Record<string, number>>
   readonly level?: number

@@ -35,7 +35,7 @@ const blocks = describeBlocks().map(({ name, purpose, parameters }) => {
 })
 
 const inspectCalls = [
-  `- inspect(${options<InspectionOptions>('reader', 'dataset', 'companions', 'name', 'limits', 'signal')}): Say what a file is.`,
+  `- inspect(${options<InspectionOptions>('reader', 'dataset', 'page', 'companions', 'name', 'limits', 'signal')}): Say what a file is.`,
   `- preview(${options<PreviewOptions>('width', 'height', 'format', 'quality', 'region', 'range', 'palette', 'contactSheet')}): PNG or JPEG for viewing.`,
   `- readPoint(${options<PointOptions>('x', 'y')}): One original value with its unit.`,
   `- extract(${options<SelectionOptions>('region')}): Original values as a NumPy file.`,

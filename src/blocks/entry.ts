@@ -24,11 +24,13 @@ export interface KeepOptions {
 
 /** What to read from the file. */
 export interface OpenOptions
-  extends Omit<InspectionOptions, 'dataset'>,
+  extends Omit<InspectionOptions, 'dataset' | 'page'>,
     OpenSelection,
     KeepOptions {}
 
-export interface RunOptions<Source> extends Omit<InspectionOptions, 'dataset'>, KeepOptions {
+export interface RunOptions<Source>
+  extends Omit<InspectionOptions, 'dataset' | 'page'>,
+    KeepOptions {
   /** The other files that the program names in "open.file". */
   readonly inputs?: Readonly<Record<string, Source>>
   /** The custom blocks that the program names. */

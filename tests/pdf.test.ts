@@ -5,7 +5,8 @@ import { ImageError } from '../src/errors.ts'
 import { convert, inspect, openImage } from '../src/index.ts'
 import { preview } from '../src/inspect/node.ts'
 import { openPdf } from '../src/readers/pdf.ts'
-import { draw, gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
+import { draw, gray, objects, packedPdf, parts, pdf, streamObject } from './helpers/pdf.ts'
+import { encrypted } from './helpers/pdf-encrypted.ts'
 
 async function samples(
   file: Uint8Array,
@@ -151,8 +152,6 @@ it('bounds 512 seeded mutations through the public PDF entry', async () => {
   }
 }, 2500)
 
-import { encrypted } from './helpers/pdf-encrypted.ts'
-
 it('checks an empty user password and returns permission flags for revisions 2 through 6', async () => {
   const fromHex = (s: string) => Buffer.from(s, 'hex').toString('latin1')
   for (const [revision, security, contents, pixels] of encrypted) {
@@ -168,4 +167,42 @@ it('checks an empty user password and returns permission flags for revisions 2 t
       /password/,
     )
   }
+})
+it('opens object streams with and without a hybrid table', async () => {
+  for (const hybrid of [false, true]) {
+    const file = packedPdf(hybrid)
+    expect((await inspect(file)).pdf?.rebuilt).toBe(false)
+    expect(await samples(file)).toEqual(blackWhite)
+  }
+})
+it('selects a later page without renumbering its figures', async () => {
+  const items = parts()
+  items[1] = (items[1] ?? '').replace('3 0 R', '3 0 R 6 0 R').replace('/Count 1', '/Count 2')
+  items.push(
+    '<</Type/Page/Parent 2 0 R/Contents 7 0 R>>',
+    streamObject('', '-2 0 0 1 2 0 cm /X Do'),
+  )
+  const file = objects(items)
+  const report = await inspect(file, { page: 2 })
+  expect(report.pdf?.pages).toMatchObject([{ page: 2, count: 1, firstDataset: 1 }])
+  expect(report.datasets.map((d) => d.index)).toEqual([1])
+  expect(await samples(file, { page: 2 })).toEqual([255, 255, 255, 0, 0, 0])
+  await expect(convert(file, { format: 'png' })).rejects.toThrow(/Choose a scan/)
+})
+it('samples a scan over the integer rectangle covered by its outer edges', async () => {
+  const file = pdf('2.01 0 0 1 0 0 cm /X Do')
+  expect(await samples(file)).toEqual([0, 0, 0, 170, 170, 170])
+})
+it('respects byte-aligned CCITT rows, color limits and expansion limits', async () => {
+  const fax = streamObject(
+    '/Subtype/Image/Width 2/Height 2/ColorSpace/DeviceGray/BitsPerComponent 1/Filter/CCITTFaxDecode/DecodeParms<</K -1/Columns 2/EncodedByteAlign true>>',
+    '\x80\x80',
+  )
+  expect(await samples(pdf(draw, fax), { dataset: 0 })).toEqual(Array(12).fill(255))
+  await expect(
+    samples(pdf(draw, gray('\0\x01', '/ColorSpace [/DeviceN [/X /Y] /DeviceRGB <<>>]'))),
+  ).rejects.toThrow(/tint/)
+  await expect(samples(pdf(draw, gray('\0\x01', '/Width 99999999')))).rejects.toMatchObject({
+    code: 'LIMIT_EXCEEDED',
+  })
 })

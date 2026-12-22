@@ -32,3 +32,35 @@ export function parts(code = draw, picture = gray('\0\xff'), attrs = '', extra: 
   ]
 }
 export const pdf = (...args: Parameters<typeof parts>) => objects(parts(...args))
+
+// Store page 3 inside object stream 6. In a hybrid file, only its index is in the stream.
+export function packedPdf(hybrid: boolean) {
+  const items = parts()
+  const page = items[2] ?? ''
+  items[2] = 'null'
+  items.push(streamObject('/Type/ObjStm/N 1/First 4', `3 0 ${page}`))
+  const file = objects(items)
+  const offset = file.indexOf('xref')
+  const header = file.subarray(0, offset)
+  const rows = Buffer.alloc(8 * 7)
+  for (let i = 1; i < 8; i++) {
+    const at = i * 7
+    rows[at] = i === 3 ? 2 : 1
+    rows.writeUInt32BE(i === 3 ? 6 : i === 7 ? offset : header.indexOf(`${i} 0 obj`), at + 1)
+  }
+  const entries = hybrid ? rows.subarray(21, 28) : rows
+  const xref = streamObject(
+    `/Type/XRef /W[1 4 2]/Root 1 0 R/Size 8 ${hybrid ? '/Index [3 1]' : ''}`,
+    entries.toString('latin1'),
+  )
+  const object = Buffer.from(`7 0 obj\n${xref}\nendobj\n`, 'latin1')
+  const table = hybrid
+    ? file.subarray(offset, file.indexOf('trailer')).toString() +
+      `trailer\n<</Root 1 0 R/Size 8/XRefStm ${offset}>>\n`
+    : ''
+  return Buffer.concat([
+    header,
+    object,
+    Buffer.from(`${table}startxref\n${offset + (hybrid ? object.length : 0)}\n%%EOF\n`),
+  ])
+}

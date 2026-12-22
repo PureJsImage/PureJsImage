@@ -8,10 +8,9 @@ import type { InspectionOptions } from './types.ts'
 type Names<T> = Readonly<Record<keyof T, true>>
 
 const file = { companions: true, limits: true, name: true, reader: true } as const
-const inspect: Names<InspectionOptions> = { dataset: true, ...file, signal: true }
+const inspect: Names<InspectionOptions> = { dataset: true, page: true, ...file, signal: true }
 const place = {
   at: true,
-  page: true,
   axes: true,
   channel: true,
   frame: true,

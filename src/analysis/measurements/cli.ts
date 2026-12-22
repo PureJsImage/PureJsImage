@@ -25,6 +25,7 @@ const flags = {
   image: string,
   reader: string,
   dataset: string,
+  page: string,
   input: string,
   request: string,
   plan: string,
@@ -75,10 +76,11 @@ async function command(args: string[], signal: AbortSignal) {
     action === 'inspect' &&
     (!measurementReader ||
       positionals.length === 1 ||
+      values.page !== undefined ||
       values.dataset !== undefined ||
       isHttpInput(values.input ?? ''))
   ) {
-    const accepted = new Set(['input', 'reader', 'limits', 'dataset'])
+    const accepted = new Set(['input', 'reader', 'limits', 'dataset', 'page'])
     for (const token of tokens) {
       if (token.kind === 'option' && !accepted.delete(token.name))
         throw invalidInput(`Unexpected or duplicate --${token.name}`)

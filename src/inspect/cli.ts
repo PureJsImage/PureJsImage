@@ -73,6 +73,7 @@ export function cliReport<T extends { readonly message?: string }>(report: T) {
 }
 
 interface SourceFlags {
+  page?: string | undefined
   reader?: string | undefined
   dataset?: string | undefined
   limits?: string | undefined
@@ -90,6 +91,7 @@ export async function inspectionOptions(
         })
   return {
     signal,
+    ...(values.page !== undefined ? { page: indexArgument(values.page, '--page') } : {}),
     ...(values.reader !== undefined ? { reader: values.reader } : {}),
     ...(values.dataset !== undefined
       ? { dataset: indexArgument(values.dataset, '--dataset') }
@@ -99,7 +101,6 @@ export async function inspectionOptions(
 }
 
 interface SelectionFlags extends SourceFlags {
-  page?: string | undefined
   axes?: string | undefined
   at?: string[] | undefined
   level?: string | undefined
@@ -117,7 +118,6 @@ export async function selectionOptions(
     ...(values.axes !== undefined ? { axes: pair(values.axes, 'axes') } : {}),
     ...(values.at ? { at: atArgument(values.at) } : {}),
     ...(values.level !== undefined ? { level: indexArgument(values.level, '--level') } : {}),
-    ...(values.page !== undefined ? { page: indexArgument(values.page, '--page') } : {}),
     ...(values.frame !== undefined ? { frame: indexArgument(values.frame, '--frame') } : {}),
     ...(values.channel !== undefined
       ? { channel: indexArgument(values.channel, '--channel') }

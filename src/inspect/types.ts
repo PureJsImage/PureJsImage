@@ -37,6 +37,8 @@ export interface InspectionOptions extends AbortOptions {
   readonly reader?: string
   /** Zero-based index. Inspection starts a page here. Other operations use this one dataset. */
   readonly dataset?: number
+  /** One-based PDF page. Inspection lists the figures on this page. */
+  readonly page?: number
   readonly limits?: InspectionLimits
 }
 

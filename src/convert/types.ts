@@ -9,7 +9,7 @@ import type { ConvertRecipe } from './recipe.ts'
 export type ConvertInput<Source = ImageInput> = Source | URL | Chain
 
 /** What is not part of the recipe, because it cannot be saved as JSON. */
-export interface ConvertOptions extends Omit<InspectionOptions, 'dataset'> {
+export interface ConvertOptions extends Omit<InspectionOptions, 'dataset' | 'page'> {
   /** Codecs to use before the built-in ones, such as the experimental HEIC codec. */
   readonly codecs?: readonly ImageCodec[]
 }

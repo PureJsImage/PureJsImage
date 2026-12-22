@@ -31,9 +31,19 @@ export { InspectionError }
 const pageSize = 8
 
 async function describe(opened: Opened, options: InspectionOptions, available: boolean) {
-  const start = options.dataset ?? 0
+  const pdf = opened.kind === 'native' ? opened.pdf : undefined
+  const selected = options.page !== undefined ? pdf?.report.pages[options.page - 1] : undefined
+  if (options.page !== undefined) {
+    if (!pdf) throw invalidInput('Use "page" only for PDF scans.')
+    if (options.dataset !== undefined) throw invalidInput('Choose either "page" or "dataset".')
+    if (!Number.isSafeInteger(options.page) || !selected)
+      throw invalidInput(`Set "page" to a number from 1 through ${pdf.report.pageCount}.`)
+  }
+  const start = selected?.firstDataset ?? options.dataset ?? 0
   const count = opened.kind === 'native' ? opened.document.datasets.length : 1
-  if (start >= count && count > 0) throw invalidInput('Dataset index is outside the document')
+  const end = selected ? start + selected.count : count
+  if (!selected && start >= count && count > 0)
+    throw invalidInput('Dataset index is outside the document')
   if (opened.kind === 'image')
     return {
       datasetCount: 1,
@@ -42,7 +52,7 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
   const { document } = opened
   const { describeDataset, orientedDescriptor } = await import('./describe-dataset.ts')
   const datasets: InspectedDataset[] = []
-  for (let index = start; index < Math.min(count, start + pageSize); index++) {
+  for (let index = start; index < Math.min(end, start + pageSize); index++) {
     throwIfAborted(options.signal)
     const item = document.datasets[index]
     if (!item) throw invalidInput('Dataset is missing')
@@ -72,10 +82,16 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
   return {
     datasetCount: count,
     ...(opened.pdf
-      ? { pdf: { ...opened.pdf.report, omittedDatasets: count - datasets.length } }
+      ? {
+          pdf: {
+            ...opened.pdf.report,
+            ...(selected ? { pages: [selected] } : {}),
+            omittedDatasets: count - datasets.length,
+          },
+        }
       : {}),
     datasets,
-    ...(start + pageSize < count ? { nextDataset: start + pageSize } : {}),
+    ...(start + pageSize < end ? { nextDataset: start + pageSize } : {}),
   }
 }
 
@@ -207,9 +223,20 @@ async function prepare(
           : {}
       if (opened.kind === 'native' && opened.pdf) {
         const { pageCount, pages } = opened.pdf.report
-        const scan = pages.find((p) => p.scan && !p.unsupported)
-        step.message = `This PDF has ${pageCount} page${pageCount === 1 ? '' : 's'} and ${count} figure${count === 1 ? '' : 's'}. ${scan ? 'Choose a scan with "page" starting at 1.' : pages.some((p) => p.unsupported) ? 'JBIG2 pages need a PDF program.' : 'Rendering a page needs a PDF program.'}${count ? ' Choose a figure with "dataset" starting at 0.' : ''}`
-        if (scan) step.next = ['convert', 'INPUT', 'page.png', '--page', String(scan.page)]
+        const selected = options.page === undefined ? undefined : pages[options.page - 1]
+        const scan = selected ?? pages.find((p) => p.scan && !p.unsupported)
+        const hint = [
+          `This PDF has ${pageCount} page${pageCount === 1 ? '' : 's'} and ${count} figure${count === 1 ? '' : 's'}.`,
+        ]
+        if (first) step.next = ['convert', 'INPUT', 'figure.png', '--dataset', String(first.index)]
+        if (scan?.scan && !scan.unsupported) {
+          hint.push(`For the scan on page ${scan.page}, set "page" to ${scan.page}.`)
+          step.next = ['convert', 'INPUT', 'page.png', '--page', String(scan.page)]
+        } else if (selected?.unsupported || (!selected && pages.some((p) => p.unsupported)))
+          hint.push('JBIG2 pages need a PDF program.')
+        else hint.push('Rendering a page needs a PDF program.')
+        if (first) hint.push(`For the first listed figure, set "dataset" to ${first.index}.`)
+        step.message = hint.join(' ')
       }
       const notes = [
         ...(state.note ? [state.note] : []),
