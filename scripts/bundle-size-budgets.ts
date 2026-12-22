@@ -131,9 +131,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-22, owner approved: raised by 26,000 bytes for ENVI map coordinates, PNG chunks,
   // uncompressed TIFF rows, map coordinates of derived grids, CF scale and offset, swapped plane
   // axes, missing values, JPEG 2000 metadata and decoders that continue at the next row.
-  // 2026-12-22: 1,014,000 is owner approved. The last 1,000 bytes wait for owner approval. They
-  // hold the smaller copies in Sentinel-2 products, which make a preview 50 times faster.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_015_000 },
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_014_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   // 2026-12-22, owner approved: the reader checks the coordinate system in
   // the ENVI header and uses it to interpret map positions.
@@ -233,8 +231,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // coordinates and operations read every kind of missing-value marker.
   // 2026-12-22, owner approved: raised by 12,000 bytes for ENVI and derived map coordinates,
   // swapped plane axes, larger joined reads, sample conversions and missing ranges.
-  // 2026-12-22: 495,000 is owner approved. The last 1,000 bytes wait for owner approval, for the
-  // same Sentinel-2 change.
+  // 2026-12-22: 495,000 is owner approved. The last 1,000 bytes wait for owner approval. They
+  // hold the smaller copies in Sentinel-2 products, which make a preview 50 times faster.
   'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 496_000 },
   'analysis-results': { baselineMinifiedBytes: 55_713, maxMinifiedBytes: 72_427 },
   'analysis-roi': { baselineMinifiedBytes: 32_622, maxMinifiedBytes: 42_409 },

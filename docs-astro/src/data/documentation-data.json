@@ -215,14 +215,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 257635,
-      "gzipBytes": 318691,
-      "minifiedBytes": 1014623
+      "brotliBytes": 257138,
+      "gzipBytes": 318350,
+      "minifiedBytes": 1013827
     },
     "allReaders": {
-      "brotliBytes": 502596,
-      "gzipBytes": 639582,
-      "minifiedBytes": 1996472
+      "brotliBytes": 503104,
+      "gzipBytes": 640207,
+      "minifiedBytes": 1998150
     },
     "allStableCodecs": {
       "brotliBytes": 527597,
@@ -235,8 +235,8 @@
       "minifiedBytes": 964462
     },
     "core": {
-      "brotliBytes": 22084,
-      "gzipBytes": 24518,
+      "brotliBytes": 22081,
+      "gzipBytes": 24520,
       "minifiedBytes": 68718
     },
     "geoPlatform": {
@@ -245,7 +245,7 @@
       "minifiedBytes": 160756
     },
     "installedPackage": {
-      "bytes": 20727439,
+      "bytes": 20734903,
       "productionPackageCount": 1
     },
     "packageVersion": "0.28.0",
@@ -1264,7 +1264,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/ims",
       "resourceModel": "single",
-      "supportBoundary": "Read Imaris HDF5 DataSet pyramids with one Z/Y/X dataset per time point and channel. ImageSize attributes exclude storage padding. Requires consecutive levels with matching scalar types."
+      "supportBoundary": "Read Imaris HDF5 DataSet pyramids with one Z/Y/X dataset per time point and channel. ImageSize attributes exclude storage padding. ExtMin and ExtMax give the pixel size and position, in µm unless Unit says otherwise. Requires consecutive levels with matching scalar types."
     },
     {
       "benchmarkCoverage": {
@@ -3194,7 +3194,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/datx",
       "resourceModel": "single",
-      "supportBoundary": "Read a single double precision Zygo DATX surface in /Data/Surface. Return stored values, including any invalid-value sentinel, with indexed axes. No unit conversion or mask."
+      "supportBoundary": "Read a single double precision Zygo DATX surface in /Data/Surface. Return stored heights in the unit of the file. The No Data value marks heights that were not measured. Lateral Resolution gives the pixel size in meters."
     },
     {
       "benchmarkCoverage": {

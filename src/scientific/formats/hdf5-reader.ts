@@ -3,6 +3,7 @@ import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '.
 import { storedUnit } from '../../netcdf/cf.ts'
 import {
   normalizeScientificDatasetDescriptor,
+  type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificMetadataObject,
 } from '../dataset.ts'
@@ -15,7 +16,7 @@ import type {
 import { arrayDocument, resourceHasHint } from '../readers/shared.ts'
 import { storedMissing } from '../scalar-no-data.ts'
 import { probeHdf5Signature } from './hdf5.ts'
-import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
+import { hdf5StringAttributeValue } from './hdf5-attributes.ts'
 import { packingFor, text } from './hdf5-cf.ts'
 import { openHdf5FileWithCache } from './hdf5-chunk-cache.ts'
 import type { Hdf5DatasetObject, Hdf5File } from './hdf5-file.ts'
@@ -36,7 +37,7 @@ export const imageDataset = (
   volume = false,
   meaning: ReturnType<typeof storedUnit> = {},
   missing: ReturnType<typeof storedMissing> = {},
-  place?: Awaited<ReturnType<typeof imsPlaces>>,
+  place?: (length: number, index: number) => Partial<ScientificAxisDescriptor> | undefined,
 ) => {
   const base = levels[0]
   if (!base) throw invalidInput('Missing HDF5 base level')
@@ -100,39 +101,6 @@ export const attributeMap = async (
   options: AbortOptions,
 ) => new Map((await file.attributes(path, names, options))?.map((a) => [a.name, a]))
 
-// Imaris stores some attributes as arrays of one-byte ASCII strings.
-const imsText = (attr: Hdf5Attribute) =>
-  attr.datatype.kind === 'fixed-string' && attr.datatype.byteLength === 1
-    ? new TextDecoder().decode(attr.data).replace(/\0+$/, '')
-    : hdf5StringAttributeValue(attr)
-const imsLength = (attr: Hdf5Attribute | undefined, max: number) => {
-  if (!attr) return max
-  const n = Number(imsText(attr))
-  if (!Number.isSafeInteger(n) || n < 1 || n > max) throw invalidInput('Invalid Imaris image size')
-  return n
-}
-
-/** The extents of an Imaris image reach from the outer edge of its first sample to its last one. */
-const imsPlaces = async (file: Hdf5File, options: AbortOptions) => {
-  const names = ['ExtMin2', 'ExtMax2', 'ExtMin1', 'ExtMax1', 'ExtMin0', 'ExtMax0']
-  const attrs = await attributeMap(file, '/DataSetInfo/Image', [...names, 'Unit'], options)
-  const extents = names.map((name) => {
-    const attr = attrs.get(name)
-    return attr && imsText(attr).trim() ? Number(imsText(attr)) : Number.NaN
-  })
-  const unit = attrs.get('Unit')
-  const stored = unit ? imsText(unit).trim() : ''
-  // Imaris works in micrometers and often leaves the unit empty.
-  const name = stored === '' || stored === 'um' ? 'µm' : stored
-  return (length: number, index: number) => {
-    const start = extents[2 * index] ?? Number.NaN
-    const step = ((extents[2 * index + 1] ?? Number.NaN) - start) / length
-    return step > 0 && Number.isFinite(step)
-      ? { unit: name, coordinates: { type: 'linear' as const, origin: start + step / 2, step } }
-      : undefined
-  }
-}
-
 export const hdf5NumericArrays = async (
   file: Hdf5File,
   kind: Container,
@@ -140,9 +108,8 @@ export const hdf5NumericArrays = async (
   describe = true,
 ) => {
   const entries: ReturnType<typeof imageDataset>[] = []
-  const pyramids = new Map<string, Map<number, Level>>()
   const seen = new Set<bigint>()
-  const stack = [kind === 'ims' ? '/DataSet' : '/']
+  const stack = ['/']
   let visited = 0
   while (stack.length > 0) {
     throwIfAborted(options.signal)
@@ -219,23 +186,7 @@ export const hdf5NumericArrays = async (
     }
     if (object.kind !== 'dataset' || kind === 'nexus') continue
     const { datatype, dataspace } = object.metadata
-    if (kind === 'ims') {
-      const match = /^\/DataSet\/ResolutionLevel (\d+)\/TimePoint (\d+)\/Channel (\d+)\/Data$/.exec(
-        path,
-      )
-      if (!match) continue
-      if (dataspace.rank !== 3)
-        throw unsupportedOperation('Imaris Data arrays must have rank three')
-      const id = `TimePoint ${match[2]}/Channel ${match[3]}`
-      const levels = pyramids.get(id) ?? new Map<number, Level>()
-      const names = ['ImageSizeZ', 'ImageSizeY', 'ImageSizeX']
-      const attrs = await attributeMap(file, path.slice(0, -5), names, options)
-      const shape = dataspace.dimensions.map((max, i) => imsLength(attrs.get(names[i] ?? ''), max))
-      const index = Number(match[1])
-      if (levels.has(index)) throw invalidInput('Repeated Imaris level')
-      levels.set(index, { object, shape })
-      pyramids.set(id, levels)
-    } else if (
+    if (
       (datatype.kind === 'float' ||
         datatype.kind === 'integer' ||
         (kind === 'hdf5' && packedHdf5Samples(datatype) !== undefined)) &&
@@ -307,16 +258,6 @@ export const hdf5NumericArrays = async (
       )
     }
   }
-  const place = pyramids.size ? await imsPlaces(file, options) : undefined
-  for (const [id, map] of pyramids) {
-    const levels: Level[] = []
-    for (let i = 0; i < map.size; i++) {
-      const level = map.get(i)
-      if (!level) throw invalidInput('Missing Imaris resolution level')
-      levels.push(level)
-    }
-    entries.push(imageDataset(file, id, levels, {}, true, {}, {}, place))
-  }
   return entries.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
@@ -340,6 +281,8 @@ export const createHdf5ContainerReader = (
   extensions: string[],
   mediaTypes: string[],
   version = '1.0.0',
+  enumerate: Parameters<typeof openHdf5Document>[2] = (file, options) =>
+    hdf5NumericArrays(file, kind, options),
 ): ScientificReader => {
   const descriptor = Object.freeze({
     id: `purejsimage/${kind}`,
@@ -355,9 +298,7 @@ export const createHdf5ContainerReader = (
       return probeHdf5Container(context, kind, descriptor)
     },
     async open(context: Readonly<ScientificOpenContext>) {
-      return openHdf5Document(context, descriptor, (file, options) =>
-        hdf5NumericArrays(file, kind, options),
-      )
+      return openHdf5Document(context, descriptor, enumerate)
     },
   })
 }
