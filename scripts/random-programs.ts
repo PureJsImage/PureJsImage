@@ -10,9 +10,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { inspect } from '../src/inspect/node.ts'
-import { everyFormat } from '../tests/support/every-format.ts'
-import { blocksEngine, type TestInput } from '../tests/support/programs/engine.ts'
+import { blocksEngine } from '../tests/support/programs/engine.ts'
 import {
   type Failure,
   type RandomFile,
@@ -21,7 +19,12 @@ import {
   seedOf,
   tryRandomProgram,
 } from '../tests/support/programs/random.ts'
-import { customBlocks, planeOf, randomFiles } from '../tests/support/programs/random-files.ts'
+import {
+  customBlocks,
+  formatFiles,
+  inspectedFile,
+  randomFiles,
+} from '../tests/support/programs/random-files.ts'
 
 const today = Number(new Date().toISOString().slice(0, 10).replaceAll('-', ''))
 const { values: options } = parseArgs({
@@ -42,12 +45,6 @@ const seed = Number(options.seed)
 /** Files are opened one after another, because the corpus is larger than the memory. */
 type Entry = readonly [id: string, file: () => Promise<RandomFile | undefined>]
 
-const inspected = async (id: string, input: TestInput) => {
-  const { data, name, companions } = input
-  const found = await inspect(data, { name, ...(companions ? { companions } : {}) })
-  return planeOf(engine, id, input, found, seeded(seedOf(id, seed)))
-}
-
 function corpusEntries(root: string) {
   return globSync('catalog/cases/**/*.json', { cwd: root })
     .sort()
@@ -58,24 +55,16 @@ function corpusEntries(root: string) {
       const { id, layout } = item
       if (typeof id !== 'string' || typeof layout !== 'object' || layout === null) return []
       if (!('entrypoint' in layout) || typeof layout.entrypoint !== 'string') return []
-      const data = join(root, '.cache/materialized', id, layout.entrypoint)
+      const name = layout.entrypoint
+      const data = join(root, '.cache/materialized', id, name)
       if (id.startsWith('negative/') || !existsSync(data)) return []
-      return [[id, () => inspected(id, { name: layout.entrypoint as string, data })]]
+      return [[id, () => inspectedFile(engine, id, { name, data }, seed)]]
     })
 }
 
 const entries: readonly Entry[] = [
   ...randomFiles().map((file): Entry => [file.id, async () => file]),
-  ...everyFormat.map(
-    ({ id, input }): Entry => [
-      id,
-      async () => {
-        const { primary, companions } = await input()
-        const name = primary.name ?? id
-        return inspected(id, { name, data: primary.source, ...(companions ? { companions } : {}) })
-      },
-    ],
-  ),
+  ...formatFiles(engine, seed).map(({ id, open }): Entry => [id, open]),
   ...(options.corpus ? corpusEntries(options.corpus) : []),
 ]
 

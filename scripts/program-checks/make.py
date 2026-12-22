@@ -62,6 +62,12 @@ def write_inputs():
     with rasterio.open(OUT / 'levels.tif', 'w', **profile) as f:
         f.write(spots, 1)
         f.build_overviews([2, 4], Resampling.average)
+    # Colors with 16 bits, whose gray is almost never a whole number before it is rounded.
+    y, x = np.mgrid[0:70, 0:90].astype('f8')
+    colors = [30000 + 25000 * np.sin(x / a + c) * np.cos(y / b) + rng.normal(0, 300, x.shape) for c, (a, b) in enumerate([(11, 19), (17, 7), (23, 13)])]
+    profile = dict(driver='GTiff', width=90, height=70, count=3, dtype='uint16', photometric='RGB', interleave='pixel', compress='deflate', predictor=2)
+    with rasterio.open(OUT / 'colors.tif', 'w', **profile) as f:
+        f.write(np.clip(np.round(colors), 0, 65535).astype('u2'))
 
 
 # Readers. Each returns full-resolution samples as float64 with NaN for missing, and its name.
@@ -92,6 +98,11 @@ def raster(path, open_):
     with rasterio.open(path, **({'overview_level': level - 1} if level else {})) as f:
         a, missing = f.read(1).astype('f8'), f.nodata
         return np.where(a == missing, np.nan, a) if missing is not None else a, f'rasterio {rasterio.__version__} with GDAL {rasterio.__gdal_version__}'
+
+
+def bands(path, open_):
+    with rasterio.open(path) as f:
+        return np.moveaxis(f.read(), 0, -1).astype('f8'), f'rasterio {rasterio.__version__} with GDAL {rasterio.__gdal_version__}'
 
 
 # Steps. `Plane` keeps where its first pixel lies in the source and how many source pixels one covers.
@@ -226,6 +237,13 @@ def tiff_levels(p):
         ('half-size-open-region', {'level': 1, 'region': box}, [{'blur': {'sigma': 3}}, {'threshold': {'above': between(blur(half, 1.5), 80)}}, {'objects': {}}]),
     ]
 
+def tiff_colors(p):
+    return [
+        ('gray', {}, [{'gray': {}}]),
+        ('green-measure', {}, [{'region': {'x': 13, 'y': 8, 'width': 51, 'height': 40}}, {'statistics': {'component': 1}}]),
+        ('gray-count', {}, [{'threshold': {'above': between(gray(p, True).a, 70)}}, {'objects': {}}]),
+    ]
+
 SITE = 'docs-astro/public/'
 FILES = [
     ('jpeg-photo', SITE + 'assets/readme/hubble-nebula.jpg', pillow, jpeg_photo, True),
@@ -233,6 +251,7 @@ FILES = [
     ('fits-galaxy', SITE + 'fixtures/astronomy/m51-f814w.fits', fits_image, fits_galaxy, False),
     ('gsf-heights', SITE + 'demo-data/scientific/hela/hela-z.gsf', gsf, gsf_heights, False),
     ('tiff-holes', 'tests/fixtures/program-checks/holes.tif', raster, tiff_holes, False),
+    ('tiff-colors', 'tests/fixtures/program-checks/colors.tif', bands, tiff_colors, True),
     ('tiff-levels', 'tests/fixtures/program-checks/levels.tif', raster, tiff_levels, True),
 ]
 

@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { defineBlock } from '../../../src/blocks/definitions.ts'
+import { inspect } from '../../../src/inspect/node.ts'
 import type { Inspection } from '../../../src/inspect/types.ts'
+import { everyFormat } from '../every-format.ts'
 import type { Engine, Json, TestInput } from './engine.ts'
 import { npy, png, type Raster, sceneRaster, tiff } from './files.ts'
-import { type RandomFile, whole } from './random.ts'
+import { type RandomFile, seeded, seedOf, whole } from './random.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const site = 'docs-astro/public/'
@@ -57,7 +59,7 @@ export function randomFiles(): readonly RandomFile[] {
 }
 
 /** Choose a plane of any file from what `inspect` says. Returns nothing for a file without one. */
-export async function planeOf(
+async function planeOf(
   engine: Engine,
   id: string,
   input: TestInput,
@@ -86,6 +88,24 @@ export async function planeOf(
   const color = image ? components > 2 : /^red,green,blue(?:,alpha)?$/u.test(kinds)
   return { id, input, open, width, height, color }
 }
+
+/** Inspect a file and choose a plane with a seed. Returns nothing for a file without one. */
+export async function inspectedFile(engine: Engine, id: string, input: TestInput, seed: number) {
+  const { data, name, companions } = input
+  const found = await inspect(data, { name, ...(companions ? { companions } : {}) })
+  return planeOf(engine, id, input, found, seeded(seedOf(id, seed)))
+}
+
+/** A small file of every format that `inspect` opens. */
+export const formatFiles = (engine: Engine, seed: number) =>
+  everyFormat.map(({ id, input }) => ({
+    id,
+    async open() {
+      const { primary, companions } = await input()
+      const file = { name: primary.name ?? id, data: primary.source }
+      return inspectedFile(engine, id, { ...file, ...(companions ? { companions } : {}) }, seed)
+    },
+  }))
 
 /** Custom blocks whose result shows at once when a tile gets the wrong neighbours. */
 export const customBlocks = [

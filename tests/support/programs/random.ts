@@ -504,7 +504,8 @@ async function randomCase(
         random,
         rules: engine.rules,
         file,
-        largest: Math.ceil(side / 8),
+        // A blur reaches four times this far, which leaves room for tiles without an image edge.
+        largest: Math.ceil(side / 24),
         area: left,
         names: known,
         samples,
@@ -546,14 +547,17 @@ async function randomCase(
   return { test, refused }
 }
 
-/** One small and one larger size. Half of the time the last tile is a single row or column. */
+/**
+ * The small size puts tile edges inside the image, where a window needs its neighbours. Half of the
+ * time the other one leaves a single row or column for the last tile.
+ */
 function tileSizes(random: Random, { width, height }: CropOptions) {
   const narrow = Array.from({ length: 170 }, (_, i) => i + 31).filter(
     (size) => (width - 1) % size === 0 || (height - 1) % size === 0,
   )
   return [
-    narrow.length && random() < 0.5 ? pick(random, narrow) : whole(random, 31, 75),
-    whole(random, 90, 200),
+    whole(random, 13, 41),
+    narrow.length && random() < 0.5 ? pick(random, narrow) : whole(random, 60, 200),
   ]
 }
 

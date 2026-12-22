@@ -10,9 +10,10 @@ const exclude = [
   'browser-tests/site/**',
 ]
 
-// JPEG XL encoder searches run separately from the fast suite. The same files use
-// full-size stress inputs when PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1.
+// JPEG XL encoder searches and the wide program checks run separately from the fast suite. The
+// JPEG XL files use full-size stress inputs when PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1.
 export const slowTests = [
+  'tests/conversions-all.test.ts',
   'tests/jpegxl-artwork.test.ts',
   'tests/jpegxl-cone-selection.test.ts',
   'tests/jpegxl-dc-model.test.ts',
@@ -25,6 +26,7 @@ export const slowTests = [
   'tests/jpegxl-m7-lossless.test.ts',
   'tests/jpegxl-m7-vardct-encode.test.ts',
   'tests/jpegxl-opaque-color-tools.test.ts',
+  'tests/program-random-all.test.ts',
 ]
 
 export default defineConfig({

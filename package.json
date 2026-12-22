@@ -1458,6 +1458,7 @@
     "bench:tests": "node scripts/bench-tests.ts",
     "bench:tests:slow": "node scripts/bench-tests.ts --slow",
     "test:all": "vitest run",
+    "test:nightly": "node scripts/random-programs.ts && node scripts/conversions.ts --large",
     "test:watch": "vitest",
     "prepack": "npm run build",
     "prepublishOnly": "npm run check",
