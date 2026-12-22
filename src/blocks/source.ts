@@ -1,4 +1,3 @@
-import { throwIfAborted } from '../abort.ts'
 import { blankTile } from '../engine/tile.ts'
 import type { Area, EngineImage, ImageKind, Place, SampleType, Tile } from '../engine/types.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
@@ -11,7 +10,6 @@ import {
   normalizedPixelFormat,
   normalizePixelBlocks,
   orderedPixelBlocks,
-  type PixelBlock,
   pixelStorage,
 } from '../pixel.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
@@ -26,14 +24,18 @@ import { nativeView } from '../scientific/numeric-tile.ts'
 import { sampleNoData } from '../scientific/scalar-no-data.ts'
 import { Budget, photoPlane, photoRanges, sampleType, usesCodec } from './grid.ts'
 import { pieceReader } from './pieces.ts'
+import { RowReader } from './rows.ts'
 import { orient } from './shared/orient.ts'
 import type { Markers } from './shared/window.ts'
+import { smallerFormat, smallerRows } from './smaller-photo.ts'
 import {
   type Component,
   type Context,
   type Layout,
   ownImage,
   type Range,
+  type SmallerPhoto,
+  type SmallerSize,
   type Step,
 } from './step.ts'
 
@@ -302,6 +304,11 @@ async function nativeSource(session: Session, select: SourceOptions): Promise<So
   }
 }
 
+const photoComponents = (channels: number): Component[] =>
+  (channels === 1 ? (['intensity'] as const) : (['red', 'green', 'blue', 'alpha'] as const))
+    .slice(0, channels)
+    .map((kind) => ({ id: kind, kind, missing: [] }))
+
 /** Rows of one step of a decoder that does not say how the file is stored. */
 const photoRows = 16
 
@@ -334,19 +341,6 @@ async function photoSource(
   const rowBytes = decoder.width * channels * storage.bytesPerSample
   const { tile = [decoder.width, photoRows], forward = true, ahead = 0 } = decoder.storage ?? {}
   const counter = { tiles: 0, starts: 0 }
-  // The next row that the decoder gives.
-  let position = 0
-  let rows: AsyncGenerator<PixelBlock> | undefined
-  let block: PixelBlock | undefined
-
-  async function stop() {
-    const active = rows
-    block?.release?.()
-    block = undefined
-    rows = undefined
-    position = 0
-    await active?.return(undefined)
-  }
   function decode(area: Area, signal: AbortSignal | undefined) {
     const { width, height } = area
     const part = height < decoder.height || width < decoder.width ? area : {}
@@ -360,36 +354,7 @@ async function photoSource(
     return orderedPixelBlocks(converted, width, height, format, signal)
   }
   const whole = { x: 0, y: 0, width: decoder.width, height: decoder.height }
-  /** The rows from `area.y`, from the decoder that is running when it has not passed them. */
-  async function readBelow(area: Area, signal?: AbortSignal) {
-    const bytes = new Uint8Array(area.height * rowBytes)
-    try {
-      if (area.y < position) await stop()
-      rows ??= decode(whole, lifetime)
-      while (position < area.y + area.height) {
-        if (!block) {
-          throwIfAborted(signal)
-          const next = await rows.next()
-          if (next.done) throw invalidInput('Incomplete pixel rows')
-          block = next.value
-        }
-        const { y, height, stride, data } = block
-        const end = Math.min(y + height, area.y + area.height)
-        for (let row = Math.max(position, area.y); row < end; row++) {
-          const from = (row - y) * stride
-          bytes.set(data.subarray(from, from + rowBytes), (row - area.y) * rowBytes)
-        }
-        position = Math.max(position, end)
-        if (position < y + height) break
-        block.release?.()
-        block = undefined
-      }
-    } catch (error) {
-      await stop()
-      throw error
-    }
-    return nativeTile(area, channels, type, bytes)
-  }
+  const rows = new RowReader(rowBytes, () => decode(whole, lifetime))
   /** Any rectangle, for files whose tiles can be decoded alone. */
   async function readPart(area: Area, signal?: AbortSignal) {
     const across = area.width * channels * storage.bytesPerSample
@@ -404,10 +369,35 @@ async function photoSource(
   }
 
   const alone = queue()
-  const kinds =
-    channels === 1
-      ? (['intensity'] as const)
-      : (['red', 'green', 'blue', 'alpha'] as const).slice(0, channels)
+  const active = [rows]
+  /** The photo pipeline makes a part of the upright photo smaller while it decodes. */
+  function smaller({ width, resize }: SmallerSize, area: Area): SmallerPhoto | undefined {
+    const format = smallerFormat(codec, decoder.pixelFormat, resize)
+    if (!format) return
+    const { channels, bytesPerSample } = pixelStorage(format)
+    const type = bytesPerSample === 1 ? 'uint8' : 'uint16'
+    const input = { codec, source, limits: codecLimits, options, geometry, platform }
+    const rows = new RowReader(width * channels * bytesPerSample, () =>
+      smallerRows(input, area, resize, format),
+    )
+    active.push(rows)
+    return {
+      type,
+      kind: channels > 1 ? 'color' : 'values',
+      tile: [width, photoRows],
+      forward: true,
+      components: photoComponents(channels),
+      ranges: Array.from(
+        { length: channels },
+        (): Range => [0, bytesPerSample === 1 ? 255 : 65535],
+      ),
+      compute: (area, _inputs, _values, signal) =>
+        alone(async () =>
+          nativeTile(area, channels, type, await rows.read(area.y, area.height, signal)),
+        ),
+    }
+  }
+
   const axis = (id: string, length: number): ScientificAxisDescriptor => ({
     id,
     length,
@@ -416,14 +406,14 @@ async function photoSource(
   })
   const upright = { scaleX: 1, scaleY: 1, factorX: 1, factorY: 1, x: 0, y: 0 }
   const place = { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 }
-  const stored = sourceStep(
+  const read = sourceStep(
     {
       key: reading,
       width: decoder.width,
       height: decoder.height,
       type,
       place,
-      components: kinds.map((kind) => ({ id: kind, kind, missing: [] })),
+      components: photoComponents(channels),
       layout: { ...upright, axes: [axis('x', decoder.width), axis('y', decoder.height)] },
       ranges: photoRanges(decoder, storage),
     },
@@ -432,16 +422,24 @@ async function photoSource(
       forward,
       ahead,
       compute: (area, _inputs, _values, signal) =>
-        forward ? alone(() => readBelow(area, signal)) : readPart(area, signal),
+        forward
+          ? alone(async () =>
+              nativeTile(area, channels, type, await rows.read(area.y, area.height, signal)),
+            )
+          : readPart(area, signal),
     },
     kind,
   )
+  // A mask or numbered objects are no picture, so the pipeline must not blend them.
+  const stored = kind === 'mask' || kind === 'labels' ? read : { ...read, smaller }
   const turned = forward && (swap || flipY)
   return {
     turned,
     readerBytes: 0,
     ...(decoder.storage ? { decoded: () => counter } : {}),
-    close: stop,
+    async close() {
+      for (const rows of active) await rows.stop()
+    },
     step(band) {
       if (!swap && !flipX && !flipY) return stored
       const { image } = stored

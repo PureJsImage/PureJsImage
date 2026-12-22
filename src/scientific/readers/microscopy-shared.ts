@@ -1,4 +1,4 @@
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded } from '../../errors.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../../source.ts'
 import type { ScientificAxisDescriptor, ScientificAxisKind } from '../dataset.ts'
 
@@ -33,6 +33,11 @@ export const checkExtent = (offset: number, length: number, size: number) => {
     throw invalidInput('Microscope data range is outside its container')
 }
 
+export const checkFileExtent = (offset: number, length: number, fileSize: number) => {
+  checkExtent(offset, length, Number.MAX_SAFE_INTEGER)
+  checkFileEnd(offset + length, fileSize)
+}
+
 // ContiguousArrayDataset only reads within the selected XY plane. Resolve
 // the corresponding chunk header on demand and cache its validated offset.
 export const indexedPlaneSource = (
@@ -55,7 +60,7 @@ export const indexedPlaneSource = (
       let start = offsets.get(index)
       if (start === undefined) {
         start = await locate(index, options)
-        checkExtent(start, planeBytes, source.size)
+        checkFileExtent(start, planeBytes, source.size)
         offsets.set(index, start)
       }
       return source.read(start + within, length, options)

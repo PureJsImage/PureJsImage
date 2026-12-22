@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -61,6 +61,7 @@ const geometry = async (context: ScientificOpenContext) => {
   const phase = rectangle(header, 64)
   const intensityBytes = header.getUint32(60)
   const phaseBytes = header.getUint32(72)
+  checkFileEnd(headerBytes + intensityBytes + phaseBytes, source.size)
   if (
     intensityBytes !== intensity.width * intensity.height * 2 ||
     phaseBytes !== phase.width * phase.height * 4 ||

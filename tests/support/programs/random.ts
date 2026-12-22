@@ -262,6 +262,8 @@ const rules = {
     if ('component' in parametersOf(last)) return ''
     const before = request.steps.slice(0, -1)
     if (blockName(before.at(-1) ?? {}) !== 'threshold') return ''
+    // The table counts full-resolution pixels, and the scale of a resized image is not whole.
+    if (before.some((step) => blockName(step) === 'resize')) return ''
     const { result: mask } = await one({ ...request, steps: before, want: 'pixels' })
     if (mask.kind !== 'pixels') return 'no mask'
     let marked = 0
@@ -419,6 +421,14 @@ function ranged(
     : Number(value.toPrecision(3))
 }
 
+/** It needs one side, and the fits that cut or fill need both. */
+function randomSize({ random, area }: Draft): Json {
+  const width = whole(random, 1, area.width)
+  if (random() < 0.5) return { resize: { width } }
+  const height = whole(random, 1, area.height)
+  return { resize: { width, height, fit: pick(random, ['inside', 'cover', 'contain', 'fill']) } }
+}
+
 function randomRegion({ random, area }: Draft): Json {
   const width = whole(random, Math.ceil(area.width / 2), area.width)
   const height = whole(random, Math.ceil(area.height / 2), area.height)
@@ -432,6 +442,7 @@ async function randomStep(
   draft: Draft,
 ): Promise<Json> {
   if (name === 'region') return randomRegion(draft)
+  if (name === 'resize') return randomSize(draft)
   const { random } = draft
   const shown = parametersOf(example.find((step) => blockName(step) === name) ?? {})
   const { oneOf, required, properties } = parameters
@@ -537,6 +548,9 @@ async function randomCase(
   const final = block ? engine.blocks.filter(({ name }) => name === block) : engine.blocks
   if (!final.length) throw Error(`There is no block "${block}"`)
   const attempt = async (chosen: BlockDescription) => {
+    // Several measured values without colors have no gray.
+    if (chosen.name === 'gray' && !file.color && (latest ?? (await image(steps))).components > 1)
+      return
     try {
       await add(chosen)
     } catch (error) {

@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded } from '../../errors.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type {
@@ -114,6 +114,7 @@ const parseBlockfile = async (
     throw limitExceeded(`BLO header exceeds ${limits.maxHeaderBytes} bytes`)
   const recordBytes = 6 + framePixels
   const expected = dataOffset2 + frames * recordBytes
+  checkFileEnd(expected, source.size)
   if (!Number.isSafeInteger(expected) || expected !== source.size)
     throw invalidInput('BLO file size does not match its dimensions')
   const noteBytes = await readExactly(

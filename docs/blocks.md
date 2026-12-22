@@ -53,6 +53,11 @@ counts full-resolution pixels.
 const cells = await open('stack.lif', { dataset: 0, at: { z: 3 }, channel: 1 })
 ```
 
+Some maps store their southern row first. `file()` and `look()` draw them with
+north at the top. `region`, object positions and `pixels()` still count rows in
+the order of the file, so row 0 is at the bottom of the picture. The caption in
+`look()` says so.
+
 ## Blocks
 
 <!-- Checked against describeBlocks() by tests/blocks.test.ts. -->

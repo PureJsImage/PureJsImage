@@ -308,7 +308,9 @@ describe('Nanonis 3DS bias grids', () => {
       replaceHeader('X (m);Y (m)', 'X (m);X (m)'),
       replaceHeader(':HEADER_END:', ':END:'),
     ])
-      await expect(read(invalid)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(read(invalid)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
   })
 
   it('rejects unsupported maps and unverified or non-monotonic sweeps', async () => {

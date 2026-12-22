@@ -56,6 +56,11 @@ export interface ZarrObject {
 /** Runtime-neutral object-store adapter used by the generic Zarr engine. */
 export interface ZarrObjectStore {
   resolve(relative: string, signal?: AbortSignal): Promise<ZarrObject | undefined>
+  /**
+   * `not-supplied` when the caller gave metadata without its store. A chunk that does not resolve
+   * is then an error. Otherwise the chunk was never written and has the fill value.
+   */
+  storeContent?(): Promise<'data' | 'metadata-only' | 'not-supplied'>
   close?(): void | Promise<void>
 }
 
@@ -1986,6 +1991,10 @@ class ObjectZarrStore implements ZarrStore {
           Math.min(regionLastInner[axis] ?? 0, origin + (innersPerShard[axis] ?? 1) - 1) - origin,
       )
       if (resource === undefined) {
+        if ((await this.#resolver.storeContent?.()) === 'not-supplied')
+          throw invalidInput(
+            `Zarr chunk ${key} was not supplied. Select the folder that holds the chunks.`,
+          )
         if (array.fill.kind === 'undefined') {
           throw invalidInput(`Zarr chunk ${key} is missing and fill_value is undefined`)
         }

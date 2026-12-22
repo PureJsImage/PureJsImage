@@ -11,7 +11,7 @@ import { stepFailure } from './definitions.ts'
 import type { FileOptions, FileResult, Input, PixelsResult } from './engine.ts'
 import { connect as region } from './region/kernel.ts'
 import { type Decoded, openSource, type Source, type SourceOptions } from './source.ts'
-import type { Context, Step } from './step.ts'
+import { type Context, isExact, type Step } from './step.ts'
 import type { Table } from './table.ts'
 
 export type Want =
@@ -30,6 +30,8 @@ export interface Answer {
   readonly value: Table | PixelsResult | FileResult
   /** The steps with every automatic choice replaced by the number that was used. */
   readonly steps: readonly OperationJsonObject[]
+  /** False when a smaller level was read, or when `resize` made the image smaller. */
+  readonly exact: boolean
   /** What was decided for the caller, as plain sentences. */
   readonly notes: readonly string[]
 }
@@ -88,6 +90,7 @@ async function connect(steps: readonly ProgramStep[], made: Map<string, Promise<
         })
     made.set(key, next)
     current = await next
+    if (current.source) images.set('source', current.source)
     if (name) images.set(name, current)
   }
   return current
@@ -235,7 +238,8 @@ export async function runTogether(
             const step = programs[i]?.step
             if (!step || !isAnswer(value)) throw invalidInput('The program gave no result')
             const { steps } = requests[group[i] ?? 0] ?? { steps: [] }
-            return { value, steps: saved(steps, step, numbers), notes: step.notes }
+            const { notes } = step
+            return { value, steps: saved(steps, step, numbers), exact: isExact(step), notes }
           }),
         )
         await engine.idle()

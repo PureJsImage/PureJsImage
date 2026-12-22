@@ -149,6 +149,8 @@ describe('Bruker FORMAT 100 SFRM', () => {
       duplicate,
       missing,
     ])
-      await expect(open(new MemorySource(data))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(open(new MemorySource(data))).rejects.toMatchObject({
+        code: data.length < fixture.length ? 'TRUNCATED_INPUT' : 'INVALID_INPUT',
+      })
   })
 })

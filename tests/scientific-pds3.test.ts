@@ -160,7 +160,7 @@ describe('NASA PDS3 image objects', () => {
       ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     await expect(
       raw.open(context(label, new MemorySource(bytes.subarray(0, -1)))),
-    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    ).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
     await expect(
       raw.open(context(label.replace('", 2)', '", 9007199254740991)'))),
     ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })

@@ -1,4 +1,4 @@
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import { ascii, gridReader, gridSize, gridView } from './terrain-grid.ts'
 
@@ -23,7 +23,7 @@ export const levellerReader = gridReader(
       const key = ascii(entry.subarray(0, n))
       const size = gridView(entry).getUint32(n, true)
       pos += 5 + n
-      if (pos + size > source.size) throw invalidInput('Truncated Leveller tag')
+      checkFileEnd(pos + size, source.size)
       if (key === 'hf_data') {
         const width = fields.get('hf_w'),
           height = fields.get('hf_b'),

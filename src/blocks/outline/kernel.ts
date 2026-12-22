@@ -72,6 +72,10 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
     )
   const named = context.images.get(String(values.on))
   if (!named) throw invalidInput(`There is no earlier image named "${String(values.on)}".`)
+  if (layout.scaleX !== named.layout.scaleX || layout.scaleY !== named.layout.scaleY)
+    throw invalidInput(
+      `"${String(values.on)}" has another size than the objects. Name the step that resizes, and set "on" to that name.`,
+    )
   const x = layout.x - named.layout.x
   const y = layout.y - named.layout.y
   const { width, height, place } = image
@@ -112,7 +116,7 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
       return { ...area, channels: 3, stride: area.width * 3, data }
     },
   })
-  const { objects: _objects, ...rest } = input
+  const { objects: _objects, smaller: _smaller, ...rest } = input
   return {
     ...rest,
     image: drawn,

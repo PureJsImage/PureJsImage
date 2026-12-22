@@ -9,6 +9,7 @@ import type { InspectionOptions } from '../inspect/types.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { CropOptions } from '../pipeline.ts'
 import type { ScientificAxisDescriptor, ScientificDataset } from '../scientific/dataset.ts'
+import { storesSouthFirst } from '../scientific/north-up.ts'
 import {
   type DirectNumericTileDataset,
   type NumericArray,
@@ -141,6 +142,8 @@ export interface Evaluation {
   /** The complete selected plane, and the part chosen in `open`. */
   readonly source: Grid
   readonly opened: Grid
+  /** Pictures show the last row at the top, because the file stores its southern row first. */
+  readonly flipY: boolean
   /** One value per step. */
   readonly values: readonly Value[]
   measure(index: number): Promise<{ table: Table; labels?: Grid }>
@@ -255,6 +258,7 @@ export async function evaluate<T>(
         signal: lifetime,
         source,
         opened: first,
+        flipY: storesSouthFirst(source.dataset.descriptor, source.axes),
         values,
         async measure(index) {
           const value = values[index]
@@ -322,7 +326,7 @@ export const readPixels = (input: Input, steps: readonly CheckedStep[], signal?:
   })
 
 /** Give the existing encoders a picture that is computed row by row. */
-function gridCodec(grid: Grid, { budget, tileSize, signal }: Evaluation): ImageCodec {
+function gridCodec(grid: Grid, { budget, tileSize, signal, flipY }: Evaluation): ImageCodec {
   const { width, height } = grid
   const channels = displayChannels(grid)
   const mimeType = 'application/octet-stream'
@@ -345,7 +349,7 @@ function gridCodec(grid: Grid, { budget, tileSize, signal }: Evaluation): ImageC
           scaledDecode: false,
           progressive: false,
         },
-        decode: () => displayRows(grid, tileSize, budget, signal),
+        decode: () => displayRows(grid, tileSize, budget, signal, flipY),
       }
     },
   }
@@ -366,7 +370,7 @@ async function encode(
   evaluation: Evaluation,
   { format = 'png', quality = 82, maxBytes }: FileOptions,
 ): Promise<FileResult> {
-  const { platform, budget, signal, session } = evaluation
+  const { platform, budget, signal, session, flipY } = evaluation
   const grid = lastImage(evaluation)
   const { width, height } = grid
   const options = signal ? { signal } : {}
@@ -381,7 +385,7 @@ async function encode(
     const stride = width * channels
     budget.reserve(stride * height)
     const data = new Uint8Array(stride * height)
-    for await (const rows of displayRows(grid, evaluation.tileSize, budget, signal))
+    for await (const rows of displayRows(grid, evaluation.tileSize, budget, signal, flipY))
       data.set(rows.data, rows.y * stride)
     const pixelFormat = channels === 1 ? 'gray8' : channels === 3 ? 'rgb8' : 'rgba8'
     picture = library.fromRaw(data, {

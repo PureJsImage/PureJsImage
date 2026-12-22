@@ -218,6 +218,8 @@ export type ScientificWorkerResponse =
       readonly width: number
       readonly height: number
       readonly pixels: Uint8ClampedArray<ArrayBuffer>
+      /** The picture shows the last stored row at the top, so that north is up. */
+      readonly flipY: boolean
       readonly renderMilliseconds: number
       readonly fileReads?: { readonly bytes: number; readonly count: number }
       readonly rangeLabel: string

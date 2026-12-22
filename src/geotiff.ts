@@ -1,6 +1,6 @@
 import { invalidInput, unsupportedOperation } from './errors.ts'
-import type { TiffDirectory, TiffTagReadOptions, TiffTagValue } from './tiff/types.ts'
 import type { TiffProfile, TiffProfileContext } from './tiff/profiles.ts'
+import type { TiffDirectory, TiffTagReadOptions, TiffTagValue } from './tiff/types.ts'
 import { parseXmlDocument, xmlChildren, xmlLocalName } from './xml.ts'
 
 const tagModelPixelScale = 33_550
@@ -513,9 +513,14 @@ async function readRpcTag(directory: TiffDirectory, options: Readonly<TiffTagRea
   return Object.freeze([...values])
 }
 
+export interface GeoTiffDirectoryOptions extends TiffTagReadOptions {
+  /** Set to `false` to skip the GDAL_METADATA text. Position, CRS and no-data are still read. */
+  readonly gdalMetadata?: boolean
+}
+
 export const openGeoTiffDirectory = async (
   directory: TiffDirectory,
-  options: Readonly<TiffTagReadOptions> = {},
+  { gdalMetadata = true, ...options }: Readonly<GeoTiffDirectoryOptions> = {},
 ): Promise<GeoTiffProfile> => {
   const [
     rawScale,
@@ -534,7 +539,7 @@ export const openGeoTiffDirectory = async (
     directory.getTag(tagGeoKeyDirectory, options),
     directory.getTag(tagGeoDoubleParams, options),
     directory.getTag(tagGeoAsciiParams, options),
-    directory.getTag(tagGdalMetadata, options),
+    gdalMetadata ? directory.getTag(tagGdalMetadata, options) : undefined,
     directory.getTag(tagGdalNoData, options),
     readRpcTag(directory, options),
   ])

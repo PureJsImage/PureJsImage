@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
@@ -75,7 +75,8 @@ const parseHeader = (bytes: Uint8Array, size: number) => {
   if (extendedBytes < 0 || extendedBytes % 4 !== 0 || integers < 0 || reals < 0)
     throw invalidInput('Invalid DeltaVision extended header lengths')
   const payload = pixels * sections * rasterSampleBytes(type)
-  if (!Number.isSafeInteger(payload) || payload > size - dataOffset)
+  checkFileEnd(dataOffset + payload, size)
+  if (!Number.isSafeInteger(payload))
     throw invalidInput('Invalid or truncated DeltaVision pixel data')
   const spacing = [40, 44, 48].map((offset) => view.getFloat32(offset, little))
   const wavelengths = Array.from({ length: channels }, (_, i) => i16(198 + i * 2))

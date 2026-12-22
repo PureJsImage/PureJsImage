@@ -1,4 +1,4 @@
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
 import { gridReader, gridSize, gridView } from './terrain-grid.ts'
 
@@ -22,6 +22,7 @@ export const gtxReader = gridReader(
     const height = v.getInt32(32),
       width = v.getInt32(36)
     const count = gridSize(width, height, 2147483647)
+    checkFileEnd(40 + 4 * count, source.size)
     if (source.size !== 40 + 4 * count)
       throw unsupportedOperation('Expected one complete float32 GTX grid')
     const north = south + dy * (height - 1)

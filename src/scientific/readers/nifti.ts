@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly, type ImageSource } from '../../source.ts'
@@ -219,6 +219,7 @@ const parseNifti = (
     bytes.subarray(detected.version === 1 ? 148 : 240, detected.version === 1 ? 228 : 320),
   )
   const payloadBytes = elements * rasterSampleBytes(type)
+  checkFileEnd(dataOffset + payloadBytes, sourceSize)
   if (!Number.isSafeInteger(payloadBytes) || dataOffset + payloadBytes !== sourceSize) {
     throw invalidInput('NIfTI payload size does not match its dimensions')
   }

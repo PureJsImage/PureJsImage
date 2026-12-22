@@ -207,7 +207,9 @@ describe('ESRF EDF', () => {
       onePixel('SignedByte', 'ff', 'Dim_2=2;'),
       onePixel('UnsignedByte', '00', 'SaxsDataVersion=2.40;PSize_1=NaN;'),
     ])
-      await expect(read(malformed)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(read(malformed)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(?:INVALID|TRUNCATED)_INPUT$/u),
+      })
   })
 
   it('rejects unsupported frame encodings and unrelated files sharing the EDF extension', async () => {
