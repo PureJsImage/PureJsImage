@@ -8,7 +8,10 @@ import { instrument } from './instrument-array.ts'
 import { indexAxis } from './microscopy-shared.ts'
 import { resourceHasHint } from './shared.ts'
 
-export const datxReaderDescriptor = instrument('datx', 'Zygo DATX', ['datx'])
+export const datxReaderDescriptor = Object.freeze({
+  ...instrument('datx', 'Zygo DATX', ['datx']),
+  version: '1.1.0',
+})
 export const datxReader: ScientificReader = Object.freeze({
   descriptor: datxReaderDescriptor,
   async probe(context: Readonly<ScientificOpenContext>) {

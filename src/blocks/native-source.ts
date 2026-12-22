@@ -1,6 +1,6 @@
 import type { Area, Place } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
-import { xyAxes } from '../inspect/describe-dataset.ts'
+import { arrayAxes, rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { rasterSampleBytes } from '../raster.ts'
@@ -109,7 +109,13 @@ const placeOfAxes = (axes: Axes) => compass(axes)?.place ?? axisPlace(axes)
 function axisPlace([across, down]: Axes): Place | undefined {
   const { coordinates: x, unit } = across
   const { coordinates: y } = down
-  if (!unit || unit !== down.unit || /^(?:px|pixels?)$/iu.test(unit)) return
+  // An angle counts from the reference pixel of this image, so it places no other image.
+  if (
+    !unit ||
+    unit !== down.unit ||
+    /^(?:px|pixels?|deg(?:rees?)?|arc(?:min|sec)|rad)$/iu.test(unit)
+  )
+    return
   if (x.type !== 'linear' || y.type !== 'linear') return
   return {
     space: unit,
@@ -145,14 +151,20 @@ export async function nativeSource(
 ): Promise<Source> {
   const dataset = await selectedDataset(session, select)
   const { region: _region, kind, ...choice } = select
-  const { request, selection } = selectPlane(session, dataset, choice)
-  const { displayAxes, resolutionLevel } = request
   const { descriptor, storage } = dataset
+  const array = await arrayAxes(descriptor, choice)
+  const shown = choice.axes ?? array
+  const { request, selection } = selectPlane(session, dataset, {
+    ...choice,
+    ...(shown ? { axes: shown } : {}),
+  })
+  const { displayAxes, resolutionLevel } = request
   const [horizontal, vertical] = displayAxes
   const axis = (id: string, level = resolutionLevel) =>
     resolveScientificAxisAtResolutionLevel(descriptor, id, level)
   const axes: Axes = [axis(horizontal), axis(vertical)]
   const [{ length: width }, { length: height }] = axes
+  const colors = all !== undefined && kind === 'color'
   const fullWidth = axis(horizontal, 0).length
   const fullHeight = axis(vertical, 0).length
   const { sampleType: type, noDataValue } = descriptor
@@ -254,7 +266,7 @@ export async function nativeSource(
         compute: (area, _inputs, _values, signal) =>
           stored && !stored.forward ? read(area, signal) : alone(() => read(area, signal)),
       },
-      kind,
+      colors ? undefined : kind,
     )
     const step: Step = {
       ...source,
@@ -285,6 +297,7 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  if (array && !choice.axes) step = { ...step, notes: [...step.notes, rowsByColumns(array)] }
   const open = request.fixedIndices.flatMap(({ axisId }, i) => {
     const key = selection.fixed[i]?.axis ?? axisId
     const { length } = axis(axisId)
@@ -307,7 +320,9 @@ export async function nativeSource(
       steps.push(made.step)
       known &&= made.known
     }
-    step = { ...step, planes: { axis: all, steps } }
+    step = colors
+      ? (await import('./color-planes.ts')).colorOfPlanes(steps, all, inside)
+      : { ...step, planes: { axis: all, steps } }
   }
   return {
     step: () => step,

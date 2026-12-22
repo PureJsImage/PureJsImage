@@ -9,6 +9,7 @@ export const netcdf4Reader = createHdf5ContainerReader(
   'NetCDF-4',
   ['nc', 'nc4', 'netcdf'],
   ['application/x-netcdf'],
+  '1.1.0',
 )
 export const netcdf4ReaderDescriptor = netcdf4Reader.descriptor
 

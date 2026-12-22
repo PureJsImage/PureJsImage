@@ -96,7 +96,7 @@ describe('ROI geometry and calibrated coordinates', () => {
   it('maps pixel centers through exact linear and descending lookup calibration', () => {
     expect(pixelToPhysicalPoint(descriptor, ['x', 'y'], { x: 0.5, y: 0.5 })).toEqual({
       point: { x: 10, y: 30 },
-      units: ['um', 'um'],
+      units: ['µm', 'µm'],
     })
     expect(pixelToPhysicalPoint(descriptor, ['x', 'y'], { x: 1.5, y: 1.5 }).point).toEqual({
       x: 12,

@@ -1,27 +1,24 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
-import { axisKey } from '../inspect/describe.ts'
-import { xyAxes } from '../inspect/describe-dataset.ts'
+import { rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
+import {
+  type Axis,
+  axesOf,
+  colorAxis,
+  isChannel,
+  isFlat,
+  isFrame,
+  type Plane,
+  planesOf,
+} from '../inspect/planes.ts'
 import { selectedDataset } from '../inspect/selection.ts'
 import type { Change } from '../programs/types.ts'
-import type {
-  NormalizedScientificDatasetDescriptor as Descriptor,
-  ScientificAxisDescriptor,
-} from '../scientific/dataset.ts'
+import type { NormalizedScientificDatasetDescriptor as Descriptor } from '../scientific/dataset.ts'
 import { mainDatasetIndex } from '../scientific/reader.ts'
 import { ChoiceError } from './choice-error.ts'
 import { type ConvertRecipe, isPictureFormat } from './recipe.ts'
 import { change, count, listed } from './report.ts'
-
-/** An image inside a dataset: two axes, and one index for each other axis. */
-interface Plane {
-  readonly dataset: number
-  readonly axes: readonly [string, string]
-  readonly size: readonly [number, number]
-  readonly at: Readonly<Record<string, number>>
-  readonly score: number
-}
 
 interface Listed {
   readonly index: number
@@ -31,76 +28,12 @@ interface Listed {
   readonly planes: readonly Plane[]
 }
 
-/** An axis under the name that `inspect` shows. */
-interface Axis {
-  readonly key: string
-  readonly axis: ScientificAxisDescriptor
-}
-
 const maximumListed = 64
-const isColor = ({ components }: Descriptor) =>
-  /^red,green,blue(?:,alpha)?$/u.test(components.map(({ kind }) => kind).join())
-const isChannel = ({ axis }: Axis) => axis.kind === 'channel' || axis.kind === 'spectral'
-const isFrame = ({ axis }: Axis) => axis.id === 'page' || axis.id === 'frame'
+/** Colors, or one value for each pixel. Both can have an opacity. */
+const isPicture = ({ components }: Descriptor) =>
+  /^(?:red,green,blue|[^,]+)(?:,alpha)?$/u.test(components.map(({ kind }) => kind).join())
 /** The axes that `frame` stands for. */
 const isTime = (item: Axis) => isFrame(item) || item.axis.kind === 'time'
-
-/** How likely it is that two axes show what a person wants to see. */
-function pairScore(across: ScientificAxisDescriptor, down: ScientificAxisDescriptor) {
-  const both = (...kinds: string[]) => kinds.includes(across.kind) && across.kind === down.kind
-  if (across.id.toLowerCase() === 'x' && down.id.toLowerCase() === 'y') return 5
-  if (both('space')) return 4
-  if (both('reciprocal-space', 'angle', 'index')) return 3
-  return across.kind === 'spectral' || down.kind === 'spectral' ? 1 : 2
-}
-
-function planesOf(descriptor: Descriptor, axes: readonly Axis[], dataset: number, all: boolean) {
-  const { planeReads } = descriptor.capabilities
-  const usual = xyAxes(descriptor)
-  const pairs: (readonly [string, string])[] = []
-  if (usual && !all) pairs.push(usual)
-  // Without axis names, the first pair is the one that the reader takes for the picture.
-  else if (planeReads.kind === 'ordered-axis-pairs')
-    pairs.push(
-      ...planeReads.pairs.slice(
-        0,
-        !all && axes.every(({ axis }) => axis.kind === 'index') ? 1 : undefined,
-      ),
-    )
-  else if (planeReads.kind === 'any-axis-pair')
-    for (const { axis: a } of axes) for (const { axis: b } of axes) pairs.push([a.id, b.id])
-  const planes: Plane[] = []
-  for (const [across, down] of pairs) {
-    const a = axes.findIndex(({ axis }) => axis.id === across)
-    const b = axes.findIndex(({ axis }) => axis.id === down)
-    const x = axes[a]
-    const y = axes[b]
-    if (!x || !y || a === b) continue
-    const others = axes.filter((item) => item !== x && item !== y && item.axis.length > 1)
-    const { length: width } = x.axis
-    const { length: height } = y.axis
-    // One line of values has no picture, unless the recipe names both axes.
-    if (!all && width === 1 && height === 1 && others.length) continue
-    // An array without axis names is stored row by row, so its last axis runs across.
-    const stored = (a === axes.length - 1 ? 0.6 : 0) + (b === axes.length - 2 ? 0.3 : 0)
-    planes.push({
-      dataset,
-      axes: [x.key, y.key],
-      size: [width, height],
-      at: Object.fromEntries(
-        others.map((item) => [
-          item.key,
-          isChannel(item) || isFrame(item) ? 0 : item.axis.length >> 1,
-        ]),
-      ),
-      score:
-        Math.log2(width * height) +
-        2 * pairScore(x.axis, y.axis) +
-        (planeReads.kind === 'any-axis-pair' ? stored : 0),
-    })
-  }
-  return planes.sort((a, b) => b.score - a.score)
-}
 
 const indices = (length: number) =>
   length > 5
@@ -113,10 +46,15 @@ const nothingListed = () =>
     'This file opens, but its reader lists no image. The pixels may be stored in a form that is not supported.',
   )
 
-async function load(session: Session, index: number, all: boolean, options: AbortOptions) {
+async function load(session: Session, index: number, recipe: ConvertRecipe, options: AbortOptions) {
   const { descriptor } = await selectedDataset(session, { ...options, dataset: index })
-  const axes = descriptor.axes.map((axis, i): Axis => ({ key: axisKey(axis, i), axis }))
-  return { index, descriptor, axes, planes: planesOf(descriptor, axes, index, all) }
+  const axes = axesOf(descriptor)
+  return {
+    index,
+    descriptor,
+    axes,
+    planes: planesOf(descriptor, axes, index, !!recipe.axes, recipe.at),
+  }
 }
 
 /** Check the indices that the recipe gives, and list the axes that still need one. */
@@ -144,7 +82,7 @@ function openAxes(recipe: ConvertRecipe, { axes }: Listed, plane: Plane) {
   const fixed = [given('channel', channel, isChannel), given('frame', frame, isTime)]
   for (const { key, axis } of others) {
     const index = at[key]
-    if (index !== undefined && index >= axis.length)
+    if (index !== undefined && index !== 'all' && index >= axis.length)
       throw invalidInput(`"at.${key}" is ${index}. Use ${indices(axis.length)}.`)
   }
   const open = others.filter(
@@ -157,11 +95,13 @@ function openAxes(recipe: ConvertRecipe, { axes }: Listed, plane: Plane) {
 function complete(recipe: ConvertRecipe, image: Listed, plane: Plane, many: boolean) {
   const { choose, ...rest } = recipe
   const { others, open } = openAxes(recipe, image, plane)
-  const at: Record<string, number> = { ...recipe.at }
+  const at: Record<string, number | 'all'> = { ...recipe.at }
+  const color = open.find((item) => item === colorsOf(recipe, image, plane))
   let { channel, frame } = recipe
   for (const item of open) {
     const value = plane.at[item.key] ?? 0
-    if (isChannel(item) && others.filter(isChannel).length === 1) channel = value
+    if (item === color) at[item.key] = 'all'
+    else if (isChannel(item) && others.filter(isChannel).length === 1) channel = value
     else if (isFrame(item) && others.filter(isTime).length === 1) frame = value
     else at[item.key] = value
   }
@@ -170,7 +110,7 @@ function complete(recipe: ConvertRecipe, image: Listed, plane: Plane, many: bool
   const { components } = image.descriptor
   // A file of numbers has room for all of them.
   const component =
-    components.length > 1 && !isColor(image.descriptor) && !holdsSamples(recipe)
+    components.length > 1 && !isPicture(image.descriptor) && !holdsSamples(recipe)
       ? 0
       : recipe.component
   const result: ConvertRecipe = {
@@ -178,12 +118,19 @@ function complete(recipe: ConvertRecipe, image: Listed, plane: Plane, many: bool
     ...(many ? { dataset: plane.dataset } : {}),
     ...(recipe.axes || usual.length !== 2 ? { axes: plane.axes } : {}),
     ...(Object.keys(at).length ? { at } : {}),
+    ...(color ? { kind: 'color' as const } : {}),
     ...(channel === undefined ? {} : { channel }),
     ...(frame === undefined ? {} : { frame }),
     ...(component === undefined ? {} : { component: recipe.component ?? component }),
   }
   return result
 }
+
+/** The axis whose positions a picture shows as colors, unless the recipe says otherwise. */
+const colorsOf = (recipe: ConvertRecipe, { descriptor, axes }: Listed, plane: Plane) =>
+  holdsSamples(recipe) || recipe.kind || recipe.component !== undefined
+    ? undefined
+    : colorAxis(descriptor, axes, plane)
 
 const holdsSamples = ({ format }: ConvertRecipe) => format !== undefined && !isPictureFormat(format)
 
@@ -194,12 +141,16 @@ function question(
   plane: Plane,
 ): ConstructorParameters<typeof ChoiceError> | undefined {
   const { descriptor, planes, axes } = image
+  const color = colorAxis(descriptor, axes, plane)
+  const colors =
+    color && recipe.at?.[color.key] === undefined
+      ? ` If "${color.key}" holds the colors, set "at.${color.key}" to "all" and "kind" to "color".`
+      : ''
   // With two axes, every pair shows the same image. The rows of the file run across.
-  const flat = axes.filter(({ axis }) => axis.length > 1).length < 3
-  if (!recipe.axes && !xyAxes(descriptor) && planes.length > 1 && !flat)
+  if (!recipe.axes && !xyAxes(descriptor) && planes.length > 1 && !isFlat(axes, recipe.at))
     return [
       'CHOOSE_PLANE',
-      `Several pairs of axes can be shown. Set "axes" to the ones that run across and down, such as ${JSON.stringify(plane.axes)}.`,
+      `Several pairs of axes can be shown. Set "axes" to the ones that run across and down, such as ${JSON.stringify(plane.axes)}.${colors}`,
       planes.slice(0, maximumListed).map(({ axes, size }) => ({ axes, size })),
     ]
   const open = openAxes(recipe, image, plane).open.filter((item) => !isFrame(item))
@@ -208,14 +159,14 @@ function question(
       'CHOOSE_PLANE',
       `This image has more than one plane. Set ${listed(
         open.map(({ key, axis }) => `"at.${key}" to ${indices(axis.length)}`),
-      )}.`,
+      )}.${colors}`,
       open.map(({ key, axis }) => ({ axis: key, length: axis.length })),
     ]
   const { components } = descriptor
   if (
     recipe.component === undefined &&
     components.length > 1 &&
-    !isColor(descriptor) &&
+    !isPicture(descriptor) &&
     !holdsSamples(recipe)
   )
     return [
@@ -228,7 +179,7 @@ function question(
 
 function droppedParts(total: number, recipe: ConvertRecipe, image: Listed, plane: Plane) {
   const { others } = openAxes(recipe, image, plane)
-  const long = others.filter(({ axis }) => axis.length > 1)
+  const long = others.filter(({ key, axis }) => axis.length > 1 && recipe.at?.[key] !== 'all')
   const frames = long.filter(isFrame)
   const planes = long.filter((item) => !isFrame(item))
   const changes: Change[] = []
@@ -265,7 +216,12 @@ export async function chooseImage(
   session: Session,
   recipe: ConvertRecipe,
   options: AbortOptions,
-): Promise<{ readonly recipe: ConvertRecipe; readonly changes: readonly Change[] }> {
+): Promise<{
+  readonly recipe: ConvertRecipe
+  readonly changes: readonly Change[]
+  /** What was decided about the axes. */
+  readonly note?: string
+}> {
   const { opened } = session
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document) {
@@ -284,12 +240,12 @@ export async function chooseImage(
   let dataset = recipe.dataset ?? mainDatasetIndex(document.datasets)
   let pictures = total
   let images: Listed[] = []
-  if (dataset !== undefined) images.push(await load(session, dataset, !!recipe.axes, options))
+  if (dataset !== undefined) images.push(await load(session, dataset, recipe, options))
   else
     for (let index = 0; index < Math.min(total, maximumListed); index++) {
       throwIfAborted(options.signal)
       try {
-        images.push(await load(session, index, !!recipe.axes, options))
+        images.push(await load(session, index, recipe, options))
       } catch {
         // One damaged image does not hide the others.
         throwIfAborted(options.signal)
@@ -376,5 +332,9 @@ export async function chooseImage(
       ),
     )
   }
-  return { recipe: finished, changes }
+  const found =
+    !recipe.axes && !xyAxes(image.descriptor) && isFlat(image.axes, recipe.at)
+      ? { note: rowsByColumns(plane.axes) }
+      : {}
+  return { recipe: finished, changes, ...found }
 }

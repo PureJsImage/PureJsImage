@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { applyRgbIcc, parseRgbIccTransform } from '../src/codecs/icc.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { parseJpegCoefficientImage } from '../src/codecs/jpeg-coefficients.ts'
+import { convert, explainConvert } from '../src/convert/index.ts'
 import { ImageError } from '../src/index.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import type { PixelBlock } from '../src/pixel.ts'
@@ -1368,6 +1369,20 @@ describe('JPEG pixel pipeline', () => {
     await expect((await Image.open(primary)).metadata()).resolves.not.toHaveProperty(
       'auxiliaryImages',
     )
+    const { changes } = await convert(input, { format: 'webp' })
+    expect(changes).toEqual([
+      {
+        code: 'PICTURES_DROPPED',
+        message:
+          'The file holds 1 more picture, such as a gain map or a second view. The output leaves it out.',
+      },
+      { code: 'METADATA_DROPPED', message: 'Left out XMP.' },
+    ])
+    expect((await explainConvert(input, { format: 'webp' })).changes).toEqual(changes)
+    // One component goes another way through convert.
+    const red = await convert(input, { format: 'png', component: 0 })
+    expect(red.changes).toContainEqual(changes[0])
+    expect((await convert(primary, { format: 'webp' })).changes).toEqual([])
     // The written file has no second picture.
     const written = image.jpeg()
     await expect(written.metadata()).resolves.not.toHaveProperty('auxiliaryImages')

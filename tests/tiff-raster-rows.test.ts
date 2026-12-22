@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { openTiffDocument } from '../src/codecs/tiff.ts'
 import { MemorySource } from '../src/source.ts'
+import { pixelsOf } from './helpers/engine-job.ts'
 import { type SmallTiff, smallTiff, smallTiffSamples } from './helpers/small-tiff.ts'
 
 const picture = { width: 19, height: 41 }
@@ -61,5 +62,25 @@ describe('TIFF raster rows', () => {
               expectedRegion(options),
             )
           }
+  })
+
+  it('reads signed whole numbers of 64 bits exactly', async () => {
+    const values = [-(2n ** 63n), 2n ** 63n - 1n, 2n ** 53n + 1n, -1n, 0n, -(2n ** 53n) - 1n]
+    const view = new DataView(new ArrayBuffer(48))
+    values.forEach((value, i) => {
+      view.setBigInt64(8 * i, value)
+    })
+    const options = { width: 3, height: 2, bytesPerSample: 8, sampleFormat: 2 } as const
+    for (const layout of [
+      {},
+      { littleEndian: false },
+      { tile: [16, 16], deflate: true },
+    ] as const) {
+      const samples = new Uint8Array(view.buffer)
+      const file = smallTiff({ ...options, ...layout, samples })
+      const { data, sampleType } = await pixelsOf(file, [])
+      expect(sampleType).toBe('int64')
+      expect(data).toEqual(BigInt64Array.from(values))
+    }
   })
 })

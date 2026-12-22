@@ -52,7 +52,9 @@ describe('files that are cut off', () => {
     const cut = header.subarray(0, header.length * 0.7)
     expect(await inspect(cut, { name: 'dynamics.PAR', companions })).toMatchObject({
       code: 'INVALID_INPUT',
-      message: 'The file is incomplete or inconsistent with the selected format.',
+      message: expect.stringMatching(
+        /^The file is incomplete or inconsistent with the selected format\. Reason: .+\.$/u,
+      ),
     })
   })
 })

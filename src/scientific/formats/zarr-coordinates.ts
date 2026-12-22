@@ -1,6 +1,12 @@
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError } from '../../errors.ts'
-import { cfAxisMeaning, cfProjection, cfReferenceSystem, storedUnit } from '../../netcdf/cf.ts'
+import {
+  cfAxisMeaning,
+  cfPixelToModel,
+  cfProjection,
+  cfReferenceSystem,
+  storedUnit,
+} from '../../netcdf/cf.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import type { ZarrArrayMetadata, ZarrStore } from '../../zarr/core.ts'
 import type {
@@ -10,6 +16,7 @@ import type {
   ScientificSpatialReference,
 } from '../dataset.ts'
 import { readRasterSample } from '../samples.ts'
+import { isRecord } from './zarr-group.ts'
 
 type Attributes = Readonly<Record<string, unknown>>
 
@@ -85,14 +92,16 @@ export const createZarrPlaces = (
   const vectors = new Map<string, Omit<ScientificAxisDescriptor, 'id'> | undefined>()
   const nodes = new Map<string, Attributes>()
 
-  const attributesOf = async (path: string, kind: 'array' | 'group'): Promise<Attributes> => {
+  // A grid mapping is an array without a shape, so only its attributes are read.
+  const attributesOf = async (path: string): Promise<Attributes> => {
     const known = declared.get(path) ?? nodes.get(path)
     if (known) return known
     let found: Attributes = {}
     try {
-      found = (
-        await (kind === 'array' ? store.openArray(path, signal) : store.openGroup(path, signal))
-      ).attributes
+      const file = store.format === 3 ? 'zarr.json' : '.zattrs'
+      const json = await store.readJsonOptional(path ? `${path}/${file}` : file, signal)
+      const attributes = store.format === 3 && isRecord(json) ? json.attributes : json
+      if (isRecord(attributes)) found = attributes
     } catch (error) {
       throwIfAborted(signal)
       if (!(error instanceof ImageError)) throw error
@@ -153,7 +162,7 @@ export const createZarrPlaces = (
     const folder = image.path.slice(0, image.path.lastIndexOf('/') + 1)
     const names = image.dimensionNames ?? []
     const mapping = text(image.attributes.grid_mapping)
-    const group = folder ? await attributesOf(folder.slice(0, -1), 'group') : {}
+    const group = image.path ? await attributesOf(folder.slice(0, -1)) : {}
     const rowsAndColumns = names.at(-2) === 'y' && names.at(-1) === 'x'
     const transform = rowsAndColumns ? sixNumbers(group['spatial:transform']) : undefined
     const mapped = rowsAndColumns && (mapping || transform)
@@ -197,9 +206,7 @@ export const createZarrPlaces = (
     const [y, ...ys] = axes.filter(({ direction }) => direction === 'north')
     if (!x || !y || xs.length || ys.length) return undefined
     const described =
-      mapping && /^[\w-][\w.-]*$/u.test(mapping)
-        ? await attributesOf(folder + mapping, 'array')
-        : undefined
+      mapping && /^[\w-][\w.-]*$/u.test(mapping) ? await attributesOf(folder + mapping) : undefined
     const projection = described && cfProjection((name) => described[name])
     const wkt = described && (text(described.crs_wkt) ?? text(described.spatial_ref))
     const code = /^EPSG:([1-9]\d*)$/u.exec(text(group['proj:code']) ?? '')?.[1]
@@ -219,12 +226,14 @@ export const createZarrPlaces = (
         metadata,
       }
     const [column, row] = [x.coordinates, y.coordinates]
+    const grid =
+      column.type === 'linear' && row.type === 'linear'
+        ? cfPixelToModel([column, x.unit], [row, y.unit], projection, crs, wkt)
+        : undefined
     return {
       crs,
       pixelInterpretation: 'pixel-is-point',
-      ...(column.type === 'linear' && row.type === 'linear'
-        ? { pixelToModel: [column.step, 0, column.origin, 0, row.step, row.origin] as const }
-        : {}),
+      ...(grid ? { pixelToModel: grid.pixelToModel } : {}),
       metadata,
     }
   }

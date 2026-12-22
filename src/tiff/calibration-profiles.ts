@@ -1,5 +1,6 @@
 import { invalidInput } from '../errors.ts'
 import type { ScientificCalibrationEvidenceKind } from '../scientific/dataset.ts'
+import { plainUnit } from '../units.ts'
 import type { TiffProfile, TiffProfileContext } from './profiles.ts'
 import type { TiffDirectory, TiffDocument, TiffTagValue } from './types.ts'
 
@@ -161,17 +162,8 @@ const readNumber = async (directory: TiffDirectory, tag: number): Promise<number
 
 const normalizedUnit = (value: string): string => {
   const normalized = value.trim()
-  const lowercase = normalized.toLowerCase().replaceAll('μ', 'µ')
-  if (
-    lowercase === 'um' ||
-    lowercase === 'µm' ||
-    lowercase === 'micron' ||
-    lowercase === 'microns' ||
-    lowercase === 'micrometer' ||
-    lowercase === 'micrometers'
-  ) {
-    return 'µm'
-  }
+  const lowercase = plainUnit(normalized.toLowerCase())
+  if (lowercase === 'µm') return lowercase
   if (lowercase === 'nanometer' || lowercase === 'nanometers') return 'nm'
   if (lowercase === 'millimeter' || lowercase === 'millimeters') return 'mm'
   if (lowercase === 'centimeter' || lowercase === 'centimeters') return 'cm'
@@ -376,7 +368,11 @@ const parseImageJDescription = (description: string): ReadonlyMap<string, string
     const separator = line.indexOf('=')
     if (separator < 1) continue
     const key = line.slice(0, separator).trim().toLowerCase()
-    const value = line.slice(separator + 1).trim()
+    // ImageJ reads and writes these lines as Java properties, with escapes such as \\u00B5.
+    const value = line
+      .slice(separator + 1)
+      .trim()
+      .replace(/\\u([\da-f]{4})/giu, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
     if (key.length !== 0 && value.length !== 0 && !entries.has(key)) entries.set(key, value)
   }
   return entries

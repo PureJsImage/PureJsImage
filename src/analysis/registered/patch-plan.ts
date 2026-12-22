@@ -7,6 +7,7 @@ import {
   type ScientificDataset,
   type ScientificSpatialReference,
 } from '../../scientific/dataset.ts'
+import { plainUnit } from '../../units.ts'
 import { canonicalJson, hashCanonicalJson } from '../canonical-json.ts'
 import type { RoiTileRegion } from '../roi-sampling.ts'
 import {
@@ -219,7 +220,7 @@ export async function planPatches(
     throw invalidInput('Choose finite positive spacing')
   if (spacing.unit !== 'pixel') {
     const calibration = physicalAxes(base)
-    if (base.axes.some((a) => a.unit !== spacing.unit))
+    if (base.axes.some((a) => a.unit !== plainUnit(spacing.unit)))
       throw invalidInput('Patch spacing unit must match both axes')
     dx /= Math.abs(calibration[0])
     dy /= Math.abs(calibration[4])

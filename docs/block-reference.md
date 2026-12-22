@@ -53,15 +53,117 @@ also `NaN` when the samples are too large to add up. JSON has no `NaN`, so
 | Red, green and blue | Gray is used, with the Rec. 709 weights of `grayscale()`. Alpha is left out. |
 | Several other values, such as elevation and uncertainty | The step fails and lists the values to choose from. |
 
-The choice changes the result. In the galaxy photo of the guide, gray gives 8 spots, red (0) gives 4,
+The choice changes the result. In the galaxy photo of the guide, gray gives 7 spots, red (0) gives 4,
 green (1) gives 8 and blue (2) gives 20. The report says when gray was used. Set `component`, or add
 `gray()` first, to make the choice visible in the saved program too.
+
+## CHECK lines
+
+A `CHECK` line in a report names something that is often a mistake. There is at most one of each
+kind.
+
+| `CHECK` line | When it appears |
+| --- | --- |
+| Nothing is marked, or no objects | A step found nothing. |
+| Marked pixels | Under 0.01% or over 60% of the pixels are marked. For objects the limit is 50%. |
+| Small objects | Over half of the objects are under 10 px. |
+| One large object | It holds over 40% of the marked area, and three times its even share. |
+| Large objects with dents | They hold over 20% of the marked area, and no `split` step came before. |
+| Largest value | Over 1% of the samples in a mean or maximum have the largest value of 8 or more bits, such as 255 or 4,095. |
+| Colors read as gray | Over a fifth of the color differences do not show in gray. |
+| Missing samples | Over half are missing, or over 10% when the result is a share of the image. |
+| Slices or channels | The file has several and the program chose none. |
+
+The limits were tested on 60 programs that nobody used to choose them. The lines named 29 of 30 wrong
+programs, and 3 of 30 right ones by mistake. They cannot see that the wrong channel or slice was
+read, or that a threshold is a little too low.
+
+## Arrays without axis names
+
+NumPy, MATLAB and many HDF5 files hold plain arrays. They do not say which axis runs across.
+`openImage` and `convert` use the same rules:
+
+| Array | What happens |
+| --- | --- |
+| 2D, or 2D with extra axes of length 1 | It is read as rows by columns, and the report says so. |
+| A stack, such as 100 x 480 x 640 | The error `CHOOSE_PLANE` asks for a position, such as `at: { axis0: 50 }`. |
+| Colors, such as 480 x 640 x 3 | `CHOOSE_PLANE` too. Choose one color, or read the axis as colors. |
+
+```js
+import { openImage } from 'purejsimage/blocks'
+
+// 12 rows, 16 columns and 3 colors, written by numpy.save
+const colors = await openImage('colors.npy', { at: { axis2: 'all' }, kind: 'color' }).pixels()
+console.log(colors.width, colors.height, colors.data.length) // 16 12 576
+const green = await openImage('colors.npy', { at: { axis2: 1 } }).pixels()
+console.log(green.data[0]) // 50
+```
+
+An axis that is read as colors needs 3 positions for red, green and blue, or 4 with opacity. NumPy
+and HDF5 axes are named `axis0`, `axis1` and so on. MATLAB axes are `row`, `column` and `dim3`. Add
+`axes: ['axis1', 'axis0']` to set the axes that run across and down yourself.
 
 ## Maps with the southern row first
 
 Some maps store their southern row first. `file()` and `look()` draw them with north at the top.
 `region`, object positions and `pixels()` still count rows in the order of the file, so row 0 is at
 the bottom of the picture. The caption in `look()` says so.
+
+## Many files, or one axis
+
+`runMany(files, program, options)` runs a chain or a saved program on each file and joins the rows.
+Files are read one after another, so memory does not grow with their number. Only the rows stay.
+
+```js
+import { openImage, runMany } from 'purejsimage'
+
+const mean = openImage('raman.wdf').statistics()
+const spectrum = await runMany('raman.wdf', mean, { each: 'shift' })
+console.log(spectrum.rowCount) // 4
+console.log(spectrum.report)
+```
+
+- `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. For a name of your own,
+  use `{ name: 'left', input: file }`.
+- A folder is read with its subfolders. Its files are sorted by name.
+- `each` runs once for every position on an axis, such as `z`, `time` or `frame`. The table has
+  a column with that name.
+- `failed` lists each file or position without a result, with `file`, `code` and `message`. A file
+  with a different unit in a column is listed there as well.
+- `results` has the `program`, `report` and `rowCount` of each file. An automatic threshold is found
+  in each file again, and that `program` holds the number.
+- `toCSV()`, `toJSON()`, `rows()` and `column(name)` read the table.
+- An unknown block or parameter stops the run before the first file.
+
+## Numbers for a model
+
+`pixels` with a `type` gives the input of a neural network:
+
+```js
+import { openImage } from 'purejsimage'
+
+const input = await openImage('galaxy.jpg')
+  .resize({ width: 224, height: 224, fit: 'cover' })
+  .pixels({
+    type: 'float32',
+    layout: 'nchw',
+    scale: 1 / 255,
+    mean: [0.485, 0.456, 0.406],
+    std: [0.229, 0.224, 0.225],
+  })
+console.log(input.shape.join(' x ')) // 1 x 3 x 224 x 224
+```
+
+| Option | Meaning |
+| --- | --- |
+| `type` | `float32` or `uint8`. Whole numbers are rounded, and cut off at 0 and 255. |
+| `layout` | `hwc` (the default), `chw`, `nhwc` or `nchw`. `n` is a first axis of length 1. |
+| `scale`, `mean`, `std` | Each number is `(sample * scale - mean) / std`. `mean` and `std` take one number, or one for each component. |
+| `missing` | The number for a missing sample. Without it, `float32` holds `NaN` and `uint8` holds 0. |
+| `background` | The color behind transparent pixels. White by default. Alpha is left out. |
+
+`data` is the typed array and `shape` its size. `changes` says when values were cut off or missing.
+Without `type`, `pixels()` gives the samples as they are stored.
 
 ## Write your own block
 
@@ -92,7 +194,7 @@ const chain = openImage('galaxy.jpg')
   .use(localContrast, { radius: 6 })
   .threshold({ above: 20 })
   .objects()
-console.log((await chain.table()).rowCount) // 2188
+console.log((await chain.table()).rowCount) // 2177
 ```
 
 - `neighbours` is how far the loop reads from each pixel, from 0 to 192.
@@ -104,3 +206,12 @@ console.log((await chain.table()).rowCount) // 2188
   `run(file, program, { blocks: [localContrast] })`.
 - The loop is code that you trust. A saved program from someone else can only
   name blocks. It cannot carry code.
+
+## What uses memory
+
+- A photo is decoded from top to bottom for each pass, and only a band of rows is kept. One that is
+  stored sideways or upside down needs more rows, up to the whole picture.
+- A tiled or uncompressed scientific file reads the parts it needs. An image in one compressed part
+  is decoded whole.
+- `pixels()` and `file({ maxBytes })` hold the complete result.
+- The process uses more than `limits.maxWorkingBytes`, for decoders, the encoder and JavaScript.

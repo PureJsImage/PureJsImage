@@ -12,7 +12,7 @@ import { pictureChanges } from '../blocks/results/changes.ts'
 import { Picture } from '../blocks/results/picture.ts'
 import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/session.ts'
 import type { SourceOptions } from '../blocks/source.ts'
-import { usesCodec } from '../blocks/source.ts'
+import { planeChoice, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
@@ -40,7 +40,15 @@ import {
 } from './encode.ts'
 import { heldMetadata, isGray } from './metadata.ts'
 import { byteLimit, type ConvertRecipe, isPictureFormat, outputOf, toProgram } from './recipe.ts'
-import { change, count, dimensions, formatName, limitChanges, metadataChanges } from './report.ts'
+import {
+  change,
+  count,
+  dimensions,
+  extraPictures,
+  formatName,
+  limitChanges,
+  metadataChanges,
+} from './report.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
 
@@ -54,6 +62,8 @@ export interface DataRequest extends AbortOptions {
   readonly show: 'stored' | 'range'
   /** What the choice of an image leaves out. Put these before the changes of the engine. */
   readonly changes: readonly Change[]
+  /** What the choice of an image decided. */
+  readonly note?: string
   readonly platform: ConvertPlatform
   readonly codecs: readonly ImageCodec[]
   /** Write the file here and return no bytes. */
@@ -139,7 +149,7 @@ const turnedChange = (orientation: number) =>
 
 async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const { recipe, show, signal } = request
-  const { dataset, axes, at, channel, frame, component, region } = recipe
+  const { dataset, axes, at, kind, channel, frame, component, region } = recipe
   const { opened, inspection } = session
   // As a photo, gray with opacity has four channels. The reader gives the two that are stored.
   const two =
@@ -153,13 +163,15 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     ...(dataset === undefined ? {} : { dataset }),
     ...(axes ? { axes } : {}),
     ...(at || two ? { at: at ?? {} } : {}),
+    ...(kind ? { kind } : {}),
     ...(channel === undefined ? {} : { channel }),
     ...(frame === undefined ? {} : { frame }),
     ...(component === undefined ? {} : { component }),
     ...(region ? { region } : {}),
   }
   const abort = signal ? { signal } : {}
-  const photo = usesCodec(session, open)
+  const { select } = planeChoice(open)
+  const photo = usesCodec(session, select)
   if (photo) {
     if (dataset)
       throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
@@ -178,14 +190,15 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
       full: { width, height },
       changes: [
         ...(orientation !== undefined && orientation > 1 ? [turnedChange(orientation)] : []),
+        ...extraPictures(metadata),
         ...metadataChanges(await heldMetadata(codec, source, limits, frame ?? 0, signal)),
       ],
       from: formatName(metadata.format),
     }
   }
-  const image = await selectedDataset(session, { ...open, ...abort })
-  const { region: _region, component: _component, ...plane } = open
-  const { request: read } = selectPlane(session, image, { ...plane, at: at ?? {} })
+  const image = await selectedDataset(session, { ...select, ...abort })
+  const { region: _region, ...plane } = select
+  const { request: read } = selectPlane(session, image, { ...plane, at: select.at ?? {} })
   const { descriptor } = image
   const { width, height, displayAxes } = read
   const level = smallestLevel(descriptor, displayAxes, recipe)
@@ -197,7 +210,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         ? undefined
         : opened.metadata.orientation
   const [first] = descriptor.components
-  const color = first?.kind === 'red' && component === undefined
+  const color = (first?.kind === 'red' && component === undefined) || kind === 'color'
   const gray = !color && descriptor.sampleType === 'uint8'
   return {
     open: { ...open, ...(level ? { level: level.level } : {}) },
@@ -333,7 +346,7 @@ async function runJobs(jobs: readonly Job[], dry = false) {
           resolve: () => Promise.reject(invalidInput('This file is open already')),
           platform: async () => platform,
         }
-      : stateOf(from.chain).host.input
+      : (await stateOf(from.chain).host()).input
   const wanted = jobs.map((job) => job.wanted)
   const options = { dry, ...(signal ? { signal } : {}) }
   const { answers, cost } = await runTogether(input, wanted, options).catch((error) => {
@@ -424,6 +437,7 @@ function factsOf(job: Job, answer: Pick<Answer, 'exact' | 'steps' | 'notes'>, ma
         quality === undefined ? '' : `, quality ${quality}`
       }${lossless ? ', lossless' : ''}.`,
       sourceLine(job),
+      ...(request.note ? [request.note] : []),
       ...changes.map(({ message }) => message),
       ...answer.notes,
     ].join('\n'),

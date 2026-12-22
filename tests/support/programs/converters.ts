@@ -14,20 +14,20 @@ const quality = 95
 export const blocksConverter: Converter = {
   name: 'blocks',
   takes: () => true,
-  known({ type, channels, layout, output }) {
-    if (!isTiff(layout)) return
-    if (type === 'uint8' && channels === 2 && keepsValues(output))
-      return 'A photo in gray with alpha is written in color.'
-    if (type === 'int64') return 'No reader opens a TIFF with whole numbers of 64 bits.'
-    if (type !== 'uint16') return
-    if (channels === 2 && !keepsValues(output)) return 'A gray TIFF with 16 bits loses its alpha.'
-  },
-  async convert({ input: { data, name }, open }, output) {
+  known: ({ type, channels, layout, output }) =>
+    isTiff(layout) && type === 'uint8' && channels === 2 && keepsValues(output)
+      ? 'A photo in gray with alpha is written in color.'
+      : undefined,
+  async convert({ input: { data, name }, open, item }, output) {
     if (!(data instanceof Uint8Array)) throw Error('The matrix makes files in memory')
     const { openImage } = createEntry<ImageInput>(inspectionInput, async () => browserPlatform)
     const { bytes } = await openImage(data, { name, ...open }).file({
       format: output,
       ...(output === 'jpeg' || output === 'webp' || output === 'avif' ? { quality } : {}),
+      // The matrix compares gray with alpha over the full range of its samples.
+      ...(item.type === 'uint16' && item.channels === 2 && !keepsValues(output)
+        ? { range: [0, 65535] }
+        : {}),
     })
     // convert adds what the choice of an image leaves out, so that is not compared here.
     return { bytes }

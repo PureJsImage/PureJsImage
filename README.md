@@ -66,13 +66,13 @@ The calls in this table need a version after 0.28.0.
 | [Measure](#measure-objects-and-heights): count objects, read original values | `openImage`, `readPoint` | [docs/blocks.md](docs/blocks.md) |
 | [View](#view-an-image): make a preview, zoom into a large file | `preview` | [docs/inspect.md](docs/inspect.md) |
 
-[docs/index.md](docs/index.md) lists every block, option and format, one per line.
+[docs/index.md](docs/index.md) lists every block and option.
 
 <a id="usage"></a>
 
 ## Make a thumbnail
 
-Download the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`. Save this as `resize.mjs`.
+Download the [Whirlpool Galaxy JPEG](https://purejsimage.com/assets/readme/hubble-galaxy.jpg) as `galaxy.jpg`. Save this as `resize.mjs`:
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -83,8 +83,8 @@ await writeFile('thumb.webp', small.bytes)
 console.log(small.width, small.height) // 480 326
 ```
 
-Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail that is never larger
-than 20,000 bytes. The [convert guide](docs/convert.md) shows how to fit the limits of an upload or a
+Run `node resize.mjs` with Node.js 22 or newer to get a **480 × 326** thumbnail of 20,000 bytes
+or less. The [convert guide](docs/convert.md) shows how to fit the limits of an upload or a
 model, make several files at once and use a page without a build step. From a shell, use
 `npx purejsimage convert galaxy.jpg thumb.webp --width 480`.
 
@@ -119,15 +119,16 @@ uploading the file.
 
 ## Measure objects and heights
 
-Count the bright spots in the photo, and save a picture that shows every step.
+Find the bright cores of two galaxies. Save a picture of every step.
 
 ```js
 import { writeFile } from 'node:fs/promises'
 import { openImage } from 'purejsimage'
 
-const spots = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 }).objects()
+const bright = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 })
+const spots = bright.objects().keep({ area: { min: 20 } })
 const [table, steps] = await Promise.all([spots.table(), spots.outline().look()])
-console.log(table.rowCount) // 8
+console.log(table.rowCount) // 2
 console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```

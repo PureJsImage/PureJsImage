@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import type { RasterBlock, RasterFormat, RasterSampleType } from '../raster.ts'
+import { plainUnit } from '../units.ts'
 import {
   arrayValue,
   finiteNumber,
@@ -394,6 +395,11 @@ const optionalString = (value: unknown, label: string): string | undefined => {
   return requiredString(value, label)
 }
 
+const optionalUnit = (value: unknown, label: string): string | undefined => {
+  const unit = optionalString(value, label)
+  return unit && plainUnit(unit)
+}
+
 export const nonNegativeInteger = (value: unknown, label: string): number => {
   if (!Number.isSafeInteger(value) || typeof value !== 'number' || value < 0) {
     throw invalidInput(`${label} must be a non-negative safe integer`)
@@ -502,7 +508,7 @@ const normalizeAxisEntry = (
   onlyKeys(input, ['id', 'name', 'unit', 'conversion', 'color', 'spectral'], entryLabel)
   const id = optionalString(input.id, `${entryLabel}.id`)
   const name = optionalString(input.name, `${entryLabel}.name`)
-  const unit = optionalString(input.unit, `${entryLabel}.unit`)
+  const unit = optionalUnit(input.unit, `${entryLabel}.unit`)
   const conversion = optionalConversion(input.conversion, `${entryLabel}.conversion`)
   const color =
     input.color === undefined ? undefined : finiteNumber(input.color, `${entryLabel}.color`)
@@ -523,7 +529,7 @@ const normalizeAxisEntry = (
     const spectralInput = recordValue(input.spectral, `${entryLabel}.spectral`)
     onlyKeys(spectralInput, ['center', 'unit', 'fwhm'], `${entryLabel}.spectral`)
     const center = finiteNumber(spectralInput.center, `${entryLabel}.spectral.center`)
-    const spectralUnit = optionalString(spectralInput.unit, `${entryLabel}.spectral.unit`)
+    const spectralUnit = optionalUnit(spectralInput.unit, `${entryLabel}.spectral.unit`)
     const fwhm =
       spectralInput.fwhm === undefined
         ? undefined
@@ -610,7 +616,7 @@ const normalizeAxisCoordinates = (
   mode: ParseMode,
   label: string,
 ) => {
-  const unit = optionalString(input.unit, `${label}.unit`)
+  const unit = optionalUnit(input.unit, `${label}.unit`)
   const coordinates = normalizeCoordinates(input.coordinates, length, mode, `${label}.coordinates`)
   const calibration =
     input.calibration === undefined
@@ -664,7 +670,7 @@ const optionalConversion = (value: unknown, label: string): ScientificConversion
   if (value === undefined) return undefined
   const input = recordValue(value, label)
   onlyKeys(input, ['scale', 'offset', 'unit'], label)
-  const unit = optionalString(input.unit, `${label}.unit`)
+  const unit = optionalUnit(input.unit, `${label}.unit`)
   return Object.freeze({
     scale: finiteNumber(input.scale, `${label}.scale`),
     offset: finiteNumber(input.offset, `${label}.offset`),
@@ -683,7 +689,7 @@ const normalizeComponent = (value: unknown, index: number): ScientificComponentD
   const id = requiredString(input.id, `${label}.id`)
   const name = optionalString(input.name, `${label}.name`)
   const kind = enumValue(input.kind, componentKinds, `${label}.kind`)
-  const unit = optionalString(input.unit, `${label}.unit`)
+  const unit = optionalUnit(input.unit, `${label}.unit`)
   const conversion = optionalConversion(input.conversion, `${label}.conversion`)
   const { valueTable } = input
   if (valueTable !== undefined && valueTable !== 'not-applied')

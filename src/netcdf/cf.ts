@@ -1,4 +1,6 @@
 import type {
+  ScientificAffineTransform,
+  ScientificAxisCoordinates,
   ScientificAxisDescriptor,
   ScientificComponentDescriptor,
   ScientificCoordinateReferenceSystem,
@@ -130,5 +132,48 @@ export const cfReferenceSystem = (
       : (cfGridMappings.find((entry) => entry.name === name)?.coordinateSystemType ?? 'unknown'),
     ...(authority && code ? { authority, code } : {}),
     ...(name ? { name } : {}),
+  }
+}
+
+type LinearCoordinates = Extract<ScientificAxisCoordinates, { type: 'linear' }>
+
+/** Meters in one unit of a coordinate vector on a flat map. */
+const metersOf = (unit: string | undefined, projection: CfProjection | undefined) => {
+  const name = unit?.trim() ?? ''
+  if (/^(?:m|met(?:er|re)s?)$/iu.test(name)) return 1
+  if (/^(?:km|kilomet(?:er|re)s?)$/iu.test(name)) return 1000
+  // A scan angle of a satellite counts from its axis. PROJ places it at angle times height.
+  const angle = /^(?:(micro|µ|u)rad(?:ians?)?|rad(?:ians?)?)$/iu.exec(name)
+  const height = projection?.parameters.perspective_point_height
+  if (!angle || projection?.name !== 'geostationary' || typeof height !== 'number') return
+  return height > 0 ? (angle[1] ? height * 1e-6 : height) : undefined
+}
+
+/**
+ * Column and row to the coordinates of the reference system. CF allows vectors in km or radians
+ * for a system in meters. The unit is that of the vectors when they cannot be converted.
+ */
+export const cfPixelToModel = (
+  [x, xUnit]: readonly [LinearCoordinates, string | undefined],
+  [y, yUnit]: readonly [LinearCoordinates, string | undefined],
+  projection: CfProjection | undefined,
+  { kind }: Pick<ScientificCoordinateReferenceSystem, 'kind'>,
+  wkt: string | undefined,
+): { readonly pixelToModel: ScientificAffineTransform; readonly unit?: string } => {
+  // The last unit of a projected system in WKT is that of its axes.
+  const own = Number(
+    [...(wkt ?? '').matchAll(/UNIT\s*\[\s*"[^"]*"\s*,\s*([\d.eE+-]+)/giu)].at(-1)?.[1] ?? 1,
+  )
+  const [across, down] =
+    kind === 'projected' && own > 0
+      ? [metersOf(xUnit, projection), metersOf(yUnit, projection)]
+      : []
+  const known = across !== undefined && down !== undefined
+  const [scaleX, scaleY] = known ? [across / own, down / own] : [1, 1]
+  const converted = scaleX !== 1 || scaleY !== 1
+  const unit = converted ? (own === 1 ? 'm' : undefined) : xUnit === yUnit ? xUnit : undefined
+  return {
+    pixelToModel: [x.step * scaleX, 0, x.origin * scaleX, 0, y.step * scaleY, y.origin * scaleY],
+    ...(unit ? { unit } : {}),
   }
 }

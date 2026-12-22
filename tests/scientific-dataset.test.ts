@@ -299,6 +299,23 @@ describe('ScientificDataset descriptors', () => {
       ).toThrow('must be')
   })
 
+  it('writes micrometers in one way, whatever the reader gives', () => {
+    const same = '\u00b5m'
+    const spellings = ['um', '\u00b5m', '\u03bcm', 'micron', 'Microns', 'micrometer', 'micrometres']
+    for (const unit of spellings) {
+      const { axes, components } = normalizeScientificDatasetDescriptor({
+        ...descriptorInput([{ ...axis('x', 'space', 2), unit }, axis('y', 'space', 2)]),
+        components: [{ id: 'height', kind: 'scalar', conversion: { scale: 2, offset: 0, unit } }],
+      })
+      expect([axes[0]?.unit, components[0]?.conversion?.unit]).toEqual([same, same])
+    }
+    // A molar concentration and other units stay as they are.
+    for (const unit of ['uM', '\u00b5M', 'mm', 'um/s', 'number']) {
+      const input = descriptorInput([{ ...axis('x', 'space', 2), unit }, axis('y', 'space', 2)])
+      expect(normalizeScientificDatasetDescriptor(input).axes[0]?.unit).toBe(unit)
+    }
+  })
+
   it('normalizes an honest one-dimensional spectral dataset without a synthetic axis', () => {
     const descriptor = new SyntheticScientificSeriesDataset().descriptor
     const lookup = normalizeScientificDatasetDescriptor({

@@ -708,7 +708,7 @@
         },
         {
           "status": "supported",
-          "text": "Apply `gAMA` as the PNG specification describes, with the same result for gray, RGB, palette, 8-bit and 16-bit samples. `cICP`, `iCCP` and `sRGB` take priority, in that order. `gAMA` alone within 5% of 1/2.2 means sRGB, and the samples stay unchanged. Chrome, Firefox and WebKit also do this. Dark samples can differ by a few levels between browsers."
+          "text": "Apply `gAMA` as the PNG specification describes, with the same result for gray, RGB, palette, 8-bit and 16-bit samples. `cICP`, `iCCP` and `sRGB` take priority, in that order. `gAMA` alone within 5% of 1/2.2 means sRGB, and the samples stay unchanged. Chrome, Firefox and WebKit also do this. Dark samples can differ by a few levels between browsers. All ignore a value of 0."
         },
         {
           "status": "supported",
@@ -1955,6 +1955,7 @@
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
+        "tests/tiff-raster-rows.test.ts",
         "tests/scientific-aperio-reader.test.ts",
         "tests/scientific-whole-slide-bridge.test.ts",
         "tests/scientific-sentinel1.test.ts",
@@ -2174,6 +2175,10 @@
         {
           "status": "supported",
           "text": "Signed 8- and 16-bit grayscale and RGB with raw numeric preservation"
+        },
+        {
+          "status": "supported",
+          "text": "Signed 64-bit samples through native raster output, exact above JavaScript's safe-integer range. Display decoding is unsupported"
         },
         {
           "status": "supported",
@@ -3003,7 +3008,7 @@
         },
         {
           "status": "supported",
-          "text": "Return selected-image dimensions and total embedded image count from metadata"
+          "text": "Return selected-image dimensions and one frame from metadata, with the number of other embedded images in `auxiliaryImages`"
         },
         {
           "status": "supported",
@@ -8187,7 +8192,7 @@
     },
     {
       "id": "purejsimage/fits",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FITS",
       "packageExport": "purejsimage/scientific/readers/fits",
       "extensions": ["fits", "fit", "fts", "fz", "gz"],
@@ -8336,7 +8341,7 @@
     },
     {
       "id": "purejsimage/jpeg",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "JPEG",
       "packageExport": "purejsimage/scientific/readers/jpeg",
       "extensions": ["jpg", "jpeg", "jpe"],
@@ -8401,7 +8406,7 @@
     },
     {
       "id": "purejsimage/tiff",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "format": "TIFF",
       "packageExport": "purejsimage/scientific/readers/tiff",
       "extensions": ["tif", "tiff"],
@@ -8429,7 +8434,7 @@
     },
     {
       "id": "purejsimage/ome-tiff",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "OME-TIFF",
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "extensions": ["tif", "tiff"],
@@ -8477,7 +8482,7 @@
     },
     {
       "id": "purejsimage/aperio-svs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Aperio SVS",
       "packageExport": "purejsimage/scientific/readers/aperio-svs",
       "extensions": ["svs"],
@@ -8491,7 +8496,7 @@
     },
     {
       "id": "purejsimage/digital-micrograph",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Gatan DigitalMicrograph",
       "packageExport": "purejsimage/scientific/readers/digital-micrograph",
       "extensions": ["dm3", "dm4"],
@@ -8587,7 +8592,7 @@
     },
     {
       "id": "purejsimage/velox-emd",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FEI/Thermo Velox EMD",
       "packageExport": "purejsimage/scientific/readers/velox-emd",
       "extensions": ["emd"],
@@ -8691,7 +8696,7 @@
     },
     {
       "id": "purejsimage/dicom",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "DICOM Part 10 Image",
       "packageExport": "purejsimage/scientific/readers/dicom",
       "extensions": ["dcm", "dicom"],
@@ -8819,7 +8824,7 @@
     },
     {
       "id": "purejsimage/czi",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Zeiss CZI",
       "packageExport": "purejsimage/scientific/readers/czi",
       "extensions": ["czi"],
@@ -8840,7 +8845,7 @@
     },
     {
       "id": "purejsimage/netcdf4",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "NetCDF-4",
       "packageExport": "purejsimage/scientific/readers/netcdf4",
       "extensions": ["nc", "nc4", "netcdf"],
@@ -8848,7 +8853,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. No calendar conversion, projection, auxiliary coordinates, _Unsigned reinterpretation or packed 64-bit integers.",
+      "boundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. Integers with _Unsigned become unsigned. Set coordinates instead to keep stored samples with their coordinates, units, fill marker and map position. No calendar conversion, projection, auxiliary coordinates or packed 64-bit integers.",
       "evidence": [
         "tests/scientific-containers.test.ts",
         "browser-tests/scientific.pw.ts",
@@ -8879,7 +8884,7 @@
     },
     {
       "id": "purejsimage/ndpi",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Hamamatsu NDPI",
       "packageExport": "purejsimage/scientific/readers/ndpi",
       "extensions": ["ndpi"],
@@ -9059,7 +9064,7 @@
     },
     {
       "id": "purejsimage/scn",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Leica SCN",
       "packageExport": "purejsimage/scientific/readers/scn",
       "extensions": ["scn"],
@@ -9116,7 +9121,7 @@
     },
     {
       "id": "purejsimage/flir",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "FLIR radiometric JPEG",
       "packageExport": "purejsimage/scientific/readers/flir",
       "extensions": ["jpg", "jpeg"],
@@ -9210,7 +9215,7 @@
     },
     {
       "id": "purejsimage/philips-tiff",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Philips TIFF",
       "packageExport": "purejsimage/scientific/readers/philips-tiff",
       "extensions": ["tif", "tiff"],
@@ -9676,7 +9681,7 @@
       "resourceModel": "directory-like",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. No inferred physical calibration or group listing. Shares the Zarr chunk and shard decoders.",
+      "boundary": "Open a numeric v2 .zarray or v3 zarr.json with its chunks. Use createZarrReader({ arrayPaths }) to select up to 64 arrays by relative path under a group, or arrayPaths: 'listed' for the numeric arrays that a group lists. Read explicit pairs of axes or a series along one axis. Keep dimension names or use dim0, dim1 and so on. Set coordinates for the coordinate arrays, units, missing value and CF grid mapping of the group. No other calibration. Shares the Zarr chunk and shard decoders.",
       "evidence": ["tests/scientific-zarr.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": [
         "tests/fixtures/scientific-containers/sample-array.zarr/zarr.json",
@@ -9836,7 +9841,7 @@
     },
     {
       "id": "purejsimage/ventana",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Ventana BIF",
       "packageExport": "purejsimage/scientific/readers/ventana",
       "extensions": ["bif"],
@@ -9850,7 +9855,7 @@
     },
     {
       "id": "purejsimage/mirax",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "MIRAX MRXS",
       "packageExport": "purejsimage/scientific/readers/mirax",
       "extensions": ["mrxs"],
@@ -10400,7 +10405,7 @@
     },
     {
       "id": "purejsimage/datx",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "format": "Zygo DATX",
       "packageExport": "purejsimage/scientific/readers/datx",
       "extensions": ["datx"],
