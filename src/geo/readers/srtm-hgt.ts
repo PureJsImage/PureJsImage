@@ -17,11 +17,13 @@ import {
   identifyScientificDataset,
 } from '../../scientific/reader.ts'
 import type { RasterBlock } from '../../raster.ts'
-import { readExactly, type ImageSource } from '../../source.ts'
+import type { ImageSource } from '../../source.ts'
 import type { GeoAffineTransform, GeoRasterDataset, GeoSpatialReference } from '../contracts.ts'
 import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contracts.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
+import { oneTileShape } from '../../scientific/plane-storage.ts'
+import { rawRows } from '../../scientific/raw-rows.ts'
 
 export interface SrtmHgtLocation {
   /** Integer latitude of the tile's southwest corner. */
@@ -85,11 +87,13 @@ class HgtScientificDataset implements ScientificDataset {
   readonly #source: ImageSource
   readonly #dimension: number
   readonly #maxRegionBytes: number
+  readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(source: ImageSource, dimension: number, maximum: number) {
     this.#source = source
     this.#dimension = dimension
     this.#maxRegionBytes = maximum
+    this.storage = oneTileShape(dimension, 1)
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: [
@@ -127,20 +131,25 @@ class HgtScientificDataset implements ScientificDataset {
     if (rowBytes > this.#maxRegionBytes)
       throw limitExceeded('HGT selected row exceeds maxRegionBytes')
     const rowsPerBlock = Math.max(1, Math.floor(this.#maxRegionBytes / rowBytes))
+    const rows = rawRows(
+      this.#source,
+      {
+        offset: (selected.y * this.#dimension + selected.x) * 2,
+        rowBytes,
+        step: this.#dimension * 2,
+        rows: selected.height,
+        maxBytes: this.#maxRegionBytes,
+      },
+      selected.signal === undefined ? {} : { signal: selected.signal },
+    )
     for (let localY = 0; localY < selected.height; localY += rowsPerBlock) {
       throwIfAborted(selected.signal)
       const height = Math.min(rowsPerBlock, selected.height - localY)
       const data = new Uint8Array(rowBytes * height)
       for (let row = 0; row < height; row += 1) {
-        const sourceY = selected.y + localY + row
-        const bytes = await readExactly(
-          this.#source,
-          (sourceY * this.#dimension + selected.x) * 2,
-          rowBytes,
-          { ...(selected.signal === undefined ? {} : { signal: selected.signal }) },
-        )
-        data.set(bytes, row * rowBytes)
+        data.set(await rows.read(localY + row, 1), row * rowBytes)
       }
+      this.storage.counts.tiles += height
       yield Object.freeze({
         x: selected.x,
         y: selected.y + localY,

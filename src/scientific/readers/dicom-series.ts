@@ -24,6 +24,7 @@ import { readDicomNativePlane } from '../formats/dicom/native-pixel.ts'
 import { decodeDicomUid, dicomTag, parseDicomPart10 } from '../formats/dicom/parser.ts'
 import { describeDicomPixels } from '../formats/dicom/pixel-description.ts'
 import { dicomStoredValueTransformsEqual } from '../formats/dicom/presentation.ts'
+import { storageCounter } from '../plane-storage.ts'
 import {
   normalizeScientificRelativeName,
   type ScientificOpenContext,
@@ -366,8 +367,16 @@ const volumeDataset = (slices: Slice[], limits: Readonly<DicomLimits>) => {
     },
   })
   const planes = slices.map(({ source, pixels }) => ({ source, pixels }))
+  const counts = storageCounter()
+  const width = slices[0]?.pixels.columns ?? 0
   const dataset: ScientificDataset = {
     descriptor,
+    storage: {
+      counts,
+      // A row along Y takes one sample from every stored row.
+      plane: async ({ displayAxes }) =>
+        displayAxes[0] === 'x' ? { tile: [width, 1], forward: false } : undefined,
+    },
     async *readPlane(request) {
       const r = normalizeScientificPlaneReadRequest(descriptor, request)
       const [horizontal, vertical] = r.displayAxes
@@ -392,6 +401,7 @@ const volumeDataset = (slices: Slice[], limits: Readonly<DicomLimits>) => {
           ...(r.signal === undefined ? {} : { signal: r.signal }),
         })
         for await (const block of region) {
+          counts.tiles += block.height
           // A contiguous one-column block is a row segment of the YZ plane.
           if (xy) yield block
           else

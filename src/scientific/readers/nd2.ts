@@ -244,6 +244,7 @@ export const nd2Reader: ScientificReader = Object.freeze({
     }
     const dataset = createContiguousArrayDataset({
       source: planes,
+      decodesOnRead: compression === 0,
       dataOffset: 0,
       sourceSampleType: bits === 8 ? 'uint8' : 'uint16',
       sourceLittleEndian: true,

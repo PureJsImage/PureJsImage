@@ -15,6 +15,8 @@ export interface SmallTiff {
   readonly deflate?: boolean
   /** Extra bytes between two strips or tiles. */
   readonly gap?: number
+  /** Big-endian interleaved samples to store. Defaults to `smallTiffSamples`. */
+  readonly samples?: Uint8Array
 }
 
 /** Samples in big-endian order, interleaved. Every byte differs from its neighbours. */
@@ -24,11 +26,10 @@ export function smallTiffSamples({ width, height, channels = 1, bytesPerSample }
   return samples
 }
 
-/** A TIFF whose samples are `smallTiffSamples`. */
 export function smallTiff(options: SmallTiff): Uint8Array {
   const { width, height, channels = 1, bytesPerSample, sampleFormat = 1, gap = 0 } = options
   const { littleEndian = true, planar = false, rowsPerStrip = height, tile, deflate } = options
-  const samples = smallTiffSamples(options)
+  const { samples = smallTiffSamples(options) } = options
   const [partWidth, partHeight] = tile ?? [width, rowsPerStrip]
   const planes = planar ? channels : 1
   const each = planar ? 1 : channels

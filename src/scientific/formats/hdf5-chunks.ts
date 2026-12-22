@@ -2,6 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { EvidenceContext } from '../../evidence.ts'
+import type { DecodeCounter } from '../../raster.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
 import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
 import type { Hdf5DatasetMetadata, Hdf5SimpleDataspace } from './hdf5-dataset.ts'
@@ -32,6 +33,7 @@ export interface Hdf5ChunkReadLimits {
 export interface Hdf5ChunkReadOptions extends AbortOptions, Hdf5ChunkReadLimits {
   readonly objectPath?: string
   readonly evidence?: EvidenceContext
+  readonly counter?: DecodeCounter
 }
 
 export interface Hdf5PlannedChunk {

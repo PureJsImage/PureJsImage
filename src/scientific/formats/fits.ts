@@ -17,11 +17,13 @@ import {
   MemorySource,
   readExactly,
 } from '../../source.ts'
+import type { ScientificPlaneStorage } from '../dataset.ts'
 import type {
   MultidimensionalRasterDataset,
   RasterChannelInfo,
   RasterPlaneRequest,
 } from '../legacy-dataset.ts'
+import { rawRows } from '../raw-rows.ts'
 import { openFitsGzip } from './fits-compression.ts'
 import { type FitsTable, openFitsTable } from './fits-tables.ts'
 import { type FitsTileLayout, parseFitsTileLayout, readFitsTiles } from './fits-tiles.ts'
@@ -642,6 +644,12 @@ class FitsRasterDataset implements FitsDataset {
     }
   }
 
+  async storage(): Promise<ScientificPlaneStorage | undefined> {
+    if (!this.#tiles) return { tile: [this.sizeX, 1], forward: false }
+    const [width = 1, height = 1] = this.#tiles.shape
+    return { tile: [width, height], forward: false }
+  }
+
   async *readPlane(request: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
     throwIfAborted(request.signal)
     const region = validateRequest(request, this.sizeX, this.sizeY, this.sizeZ)
@@ -666,6 +674,7 @@ class FitsRasterDataset implements FitsDataset {
         this.#limits,
         request.signal,
       )) {
+        if (request.counter) request.counter.tiles++
         const stride = tile.width * outputBytes
         for (let localY = 0; localY < tile.height; localY += rowsPerBlock) {
           throwIfAborted(request.signal)
@@ -682,19 +691,33 @@ class FitsRasterDataset implements FitsDataset {
       }
       return
     }
+    const firstSample = (request.z * this.sizeY + region.y) * this.sizeX + region.x
+    const step = this.sizeX * inputBytes
+    const inputRowBytes = region.width * inputBytes
+    const rows = rawRows(
+      this.#source,
+      {
+        offset: this.hdu.dataByteOffset + firstSample * inputBytes,
+        rowBytes: inputRowBytes,
+        step,
+        rows: region.height,
+        maxBytes: this.#limits.maxDecodedBytes,
+      },
+      request.signal === undefined ? {} : { signal: request.signal },
+    )
     for (let localY = 0; localY < region.height; localY += rowsPerBlock) {
       const blockHeight = Math.min(rowsPerBlock, region.height - localY)
       const output = new Uint8Array(rowBytes * blockHeight)
       const outputView = new DataView(output.buffer)
-      for (let row = 0; row < blockHeight; row += 1) {
-        const sampleIndex =
-          request.z * this.sizeX * this.sizeY + (region.y + localY + row) * this.sizeX + region.x
-        const inputOffset = this.hdu.dataByteOffset + sampleIndex * inputBytes
-        const input = await readExactly(this.#source, inputOffset, region.width * inputBytes, {
-          ...(request.signal === undefined ? {} : { signal: request.signal }),
-        })
-        this.#copyRow(output, outputView, row * rowBytes, input, inputBytes, outputBytes)
+      const together = rows.joined ? blockHeight : 1
+      for (let top = 0; top < blockHeight; top += together) {
+        const span = await rows.read(localY + top, together)
+        for (let row = 0; row < together; row += 1) {
+          const input = span.subarray(row * step, row * step + inputRowBytes)
+          this.#copyRow(output, outputView, (top + row) * rowBytes, input, inputBytes, outputBytes)
+        }
       }
+      if (request.counter) request.counter.tiles += blockHeight
       yield {
         x: region.x,
         y: region.y + localY,

@@ -5,6 +5,7 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from '../../scientific/dataset.ts'
+import { oneTileShape } from '../../scientific/plane-storage.ts'
 import { arrayDocument } from '../../scientific/reader.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
@@ -144,8 +145,10 @@ function reflectivity(source: ImageSource, cols: number, rows: number): Scientif
     },
   })
   const format = Object.freeze({ sampleType: 'float32' as const, channels: 1, planar: false })
+  const storage = oneTileShape(cols, 1)
   return {
     descriptor,
+    storage,
     async *readPlane(request) {
       const { x, y, width, height } = normalizeScientificPlaneReadRequest(descriptor, request)
       const stride = width * 4
@@ -167,6 +170,7 @@ function reflectivity(source: ImageSource, cols: number, rows: number): Scientif
             out.setFloat32(pos, code === 0 || code === 255 ? missing : (code - 64) * 0.5)
           }
         }
+        storage.counts.tiles += count
         yield { x, y: top, width, height: count, stride, format, data }
       }
     },

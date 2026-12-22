@@ -3,6 +3,7 @@ import { throwIfAborted } from './abort.ts'
 import { invalidInput } from './errors.ts'
 import { halfFloat } from './float16.ts'
 import type { PixelBlock } from './pixel.ts'
+import type { ScientificPlaneStorage } from './scientific/dataset.ts'
 
 export type RasterSampleType =
   | 'uint8'
@@ -39,14 +40,23 @@ export interface RasterBlock {
   readonly release?: () => void
 }
 
+/** What a decoder raises while it works. `ScientificStorageCounts` says what the numbers mean. */
+export interface DecodeCounter {
+  tiles: number
+  starts: number
+}
+
 export interface RasterDecoder {
   readonly width: number
   readonly height: number
   readonly format: RasterFormat
+  /** How the file stores the pixels. A decoder that states it also raises `counter`. */
+  readonly storage?: ScientificPlaneStorage
   decode(request?: RasterDecodeRequest): AsyncIterable<RasterBlock>
 }
 
 export interface RasterDecodeRequest extends AbortOptions {
+  readonly counter?: DecodeCounter
   readonly x?: number
   readonly y?: number
   readonly width?: number

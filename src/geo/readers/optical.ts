@@ -6,6 +6,7 @@ import {
   type ScientificDataset,
   type ScientificMetadataObject,
 } from '../../scientific/dataset.ts'
+import { sameStorage } from '../../scientific/plane-storage.ts'
 import {
   arrayDocument,
   normalizeScientificRelativeName,
@@ -102,6 +103,7 @@ export function nativeOpticalPlane(
   })
   return {
     descriptor,
+    ...sameStorage(image),
     readPlane(request) {
       return image.readPlane(normalizeScientificPlaneReadRequest(descriptor, request))
     },

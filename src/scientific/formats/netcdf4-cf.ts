@@ -10,6 +10,7 @@ import {
   type ScientificPlaneReadRequest,
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
+import { sameStorage } from '../plane-storage.ts'
 import { readRasterSample } from '../samples.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
 import type { Hdf5File } from './hdf5-file.ts'
@@ -150,6 +151,7 @@ const cfDataset = (
   const format = Object.freeze({ sampleType: 'float64' as const, channels: 1, planar: false })
   return Object.freeze({
     descriptor,
+    ...sameStorage(raw),
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       if (!packing) return yield* raw.readPlane(request)
       const { width, height } = normalizeScientificPlaneReadRequest(descriptor, request)
