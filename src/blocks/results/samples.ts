@@ -6,6 +6,7 @@ import type { Change } from '../../programs/types.ts'
 import type { SampleWriter, WrittenImage } from '../../programs/writer.ts'
 import { type ImageSink, Uint8ArraySink } from '../../sink.ts'
 import { createSampleWriter } from '../../writers/index.ts'
+import { lengthUnit } from '../../writers/units.ts'
 import { onlyDown, reversed } from '../shared/north-up.ts'
 import { type Context, given, imageBytes, ownValue, type Step } from '../step.ts'
 import { northMessage, pixelSize } from './changes.ts'
@@ -47,7 +48,7 @@ class Counted implements ImageSink {
 function lost(step: Step, format: SampleFormat, turned: boolean): Change[] {
   const { map, image, components } = step
   const unit = components.find((component) => component.unit)?.unit
-  const size = !map && image.place.space.startsWith('pixels') ? pixelSize(step) : undefined
+  const size = !map && !lengthUnit(image.place.space) ? pixelSize(step) : undefined
   return [
     ...(turned ? [northMessage] : []),
     ...(format === 'npy' && step.southFirst
@@ -84,8 +85,10 @@ export async function samplesOf(
     channels,
     type,
     kind,
-    // A turned grid must not look like a straight one.
-    place: map && !map.straight ? { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 } : place,
+    // A turned grid must not look like a straight one, and other units are no coordinate system.
+    place: (map ? map.straight : lengthUnit(place.space))
+      ? place
+      : { space: 'pixels', x: 0, y: 0, stepX: 1, stepY: 1 },
     ...(missing ? { missing } : {}),
     ...(map?.straight && (map.epsg || map.wkt)
       ? {

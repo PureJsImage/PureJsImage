@@ -288,7 +288,13 @@ const placeOfAxes = (axes: Axes) => compass(axes)?.place ?? axisPlace(axes)
 function axisPlace([across, down]: Axes): Place | undefined {
   const { coordinates: x, unit } = across
   const { coordinates: y } = down
-  if (!unit || unit !== down.unit || /^(?:px|pixels?)$/iu.test(unit)) return
+  // An angle counts from the reference pixel of this image, so it places no other image.
+  if (
+    !unit ||
+    unit !== down.unit ||
+    /^(?:px|pixels?|deg(?:rees?)?|arc(?:min|sec)|rad)$/iu.test(unit)
+  )
+    return
   if (x.type !== 'linear' || y.type !== 'linear') return
   return {
     space: unit,
