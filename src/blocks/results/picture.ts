@@ -5,8 +5,9 @@ import type { PixelBlock } from '../../pixel.ts'
 import type { OutputOptions } from '../../programs/types.ts'
 import { swapSampleBytes } from '../../sample-bytes.ts'
 import { rangeOf } from '../shared/histogram.ts'
-import { onlyDown, reversed } from '../shared/north-up.ts'
+import { onlyDown } from '../shared/north-up.ts'
 import { type Painted, painter, shownChannels } from '../shared/paint.ts'
+import { northFirst } from '../shared/turn.ts'
 import { type Context, given, ownValue, type Range, type Step } from '../step.ts'
 
 export interface LookOptions extends Pick<OutputOptions, 'range' | 'palette' | 'background'> {
@@ -65,7 +66,7 @@ export async function drawingOf(
     )
   const turned = input.southFirst === true
   const backwards = turned && onlyDown(input.image)
-  const step = turned && !backwards ? reversed(context, input) : input
+  const step = turned && !backwards ? northFirst(context, input) : input
   const { image, components, ranges } = step
   const look = {
     ...(colored

@@ -3,8 +3,9 @@ import { connector, savedProgram } from '../blocks/connect.ts'
 import { isObject } from '../blocks/other.ts'
 import { Histogram, histogramOf, rangeOf } from '../blocks/shared/histogram.ts'
 import { measured } from '../blocks/shared/measured.ts'
-import { onlyDown, reversed } from '../blocks/shared/north-up.ts'
+import { onlyDown } from '../blocks/shared/north-up.ts'
 import { painter, shownChannels } from '../blocks/shared/paint.ts'
+import { northFirst } from '../blocks/shared/turn.ts'
 import type { Request } from '../blocks/sources.ts'
 import { type Context, given, imageBytes, ownValue, type Step, wholeArea } from '../blocks/step.ts'
 import { Table } from '../blocks/table.ts'
@@ -89,7 +90,7 @@ function barsOf({ counts, first, width }: Histogram, component: string): ValueHi
 
 /** The picture of a step, in one array. A map has its northern row first. */
 function pictureOf(context: Context, made: Step, range: EngineValue<Float64Array>) {
-  const step = made.southFirst && !onlyDown(made.image) ? reversed(context, made) : made
+  const step = onlyDown(made.image) ? made : northFirst(context, made)
   const { image } = step
   const { width, height } = image
   const channels = shownChannels(image)

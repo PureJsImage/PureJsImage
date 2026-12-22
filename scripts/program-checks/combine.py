@@ -13,16 +13,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import numpy as np, rasterio, tifffile
+from PIL import Image
 from scipy import ndimage
+from skimage import measure
+from skimage.metrics import structural_similarity
 from rasterio.enums import Resampling
 from rasterio.transform import Affine, from_origin
 from rasterio.warp import reproject
 from rasterio.windows import Window
 
-from make import OUT, ROOT, Plane, bands, between, gray, pixels, raster
+from make import OUT, ROOT, Plane, bands, between, blur, gray, pixels, raster
 
 HERE = 'tests/fixtures/program-checks/'
 
+CHANGES = [(10, 8, 30, 12), (60, 40, 21, 17), (90, 5, 1, 1)]
 SCENES = {'before': 'lt04-044034-19890727/*_SR_B4.TIF', 'after': 'lt05-044034-20091115/*_SR_B4.TIF'}
 
 
@@ -51,6 +55,14 @@ def write_inputs(corpus):
     stack = np.stack([marks, other]) + random.poisson(300, (2, *z.shape)) // 8 * 8
     tifffile.imwrite(OUT / 'stack.tif', stack.astype('u2'), ome=True, metadata={'axes': 'CZYX', 'PhysicalSizeX': .5, 'PhysicalSizeY': .5, 'PhysicalSizeXUnit': 'µm', 'PhysicalSizeYUnit': 'µm', 'UUID': '00000000-0000-0000-0000-000000000001'},
                      tile=(32, 32), compression='zlib', predictor=True, software='combine.py')
+    # The same cells as somebody would draw them. One is missing, and one was drawn that is not there.
+    drawn = np.zeros((48, 64), 'u1')
+    for i, (_, dy, dx, r) in enumerate([*cells[:4], (0, 10, 58, 4)], 1): drawn[(x[0] - dx) ** 2 + (y[0] - dy) ** 2 < (r + 1) ** 2] = 10 * i
+    tifffile.imwrite(OUT / 'cells.tif', drawn, compression='zlib', software='combine.py')
+    # Two pictures of a page. Three parts of the second one changed, one of them by a single pixel.
+    before = np.stack([(np.mgrid[:72, :96][i % 2] * (i + 2) + random.integers(0, 9, (72, 96))) % 256 for i in range(3)], 2).astype('u1'); after = before.copy()
+    for left, top, width, height in CHANGES: after[top:top + height, left:left + width] = 255 - after[top:top + height, left:left + width]
+    for name, picture in (('page-before', before), ('page-after', after)): Image.fromarray(picture).save(OUT / f'{name}.png')
 
 
 # Images. A plane of samples as float64 with NaN for missing, and the corner of its first pixel.
@@ -81,15 +93,30 @@ def program(name, open_, steps, answer, inputs={}, value=0):
     return {'name': name, 'rules': 'programs', 'open': open_, **files, 'steps': steps, 'expect': expect,
             'tolerance': {'value': value, 'mean': value + 1e-12 * largest, 'share': 0}}
 
+def rows(names, values, count=None):
+    return {'rowCount': count or len(values), 'columns': names, 'rows': [[float(v) for v in row] for row in values]}
+
+def overlap(mine, right):
+    """Objects of two label images that share more than half of their pixels."""
+    joint = np.zeros((mine.max() + 1, right.max() + 1)); np.add.at(joint, (mine.ravel(), right.ravel()), 1)
+    share = joint / (joint.sum(1)[:, None] + joint.sum(0)[None] - joint); share = share[1:, 1:]
+    size = lambda labels: len(np.unique(labels)) - 1
+    matched = int((share > .5).sum()); return [size(mine), matched, size(right) - matched, size(mine) - matched, 2 * matched / (size(mine) + size(right))]
+
 def two_dates():
     before = {'before': 'before.tif'}
     difference = lambda **open_: [{'calculate': {'formula': 'image - before', 'with': {'before': {'open': {'file': 'before', **open_}}}}}]
     a, b = common(scene('after'), scene('before')); c, d = common(scene('after', 1), scene('before', 1))
-    bright = between(b, 60)
+    bright = between(b, 60); apart = np.abs(a - b); assert not (apart == 0).any()
+    # Nearly everything changed, so the one changed rectangle is the whole image. Pixels that no date has count in neither row.
+    top, left = (int(v.min()) for v in np.nonzero(np.isfinite(a) | np.isfinite(b))); assert np.isnan(apart).any()
+    changed = [left, top, a.shape[1] - left, a.shape[0] - top, 1, np.nanmean(apart), np.nanmax(apart)]
     return [
         program('bright-before', {}, [{'mask': {'with': {'open': {'file': 'before'}, 'steps': [{'threshold': {'above': bright}}]}}}], np.where(b > bright, a, np.nan), before),
+        program('changed-dates', {}, [{'compare': {'with': {'open': {'file': 'before'}}}}], rows(['x', 'y', 'width', 'height', 'different', 'mean', 'largest'], [changed, changed]), before, value=1e-8),
         program('change', {}, difference(), a - b, before),
         program('change-half-size', {'level': 1}, difference(level=1), c - d, before),
+        program('ratio', {}, [{'calculate': {'formula': 'image / before', 'with': {'before': {'open': {'file': 'before'}}}}}], a / b, before),
         program('index', {}, [{'calculate': {'formula': '(image - before) / (image + before)', 'with': {'before': {'open': {'file': 'before'}}}}}], (a - b) / (a + b), before),
     ]
 
@@ -139,10 +166,35 @@ def holes():
 def stack():
     a = tifffile.imread(OUT / 'stack.tif').astype('f8')
     planes = lambda channel: {'at': {'channel': channel, 'z': 'all'}}
-    make = lambda name, method, answer: program(name, planes(0), [{'project': {'axis': 'z', 'method': method}}], answer)
-    return [make('maximum-over-depth', 'maximum', a[0].max(0)), make('minimum-over-depth', 'minimum', a[0].min(0)), make('mean-over-depth', 'mean', a[0].mean(0))]
+    project = lambda method: {'project': {'axis': 'z', 'method': method}}
+    make = lambda name, method, answer: program(name, planes(0), [project(method)], answer)
+    marks, other = a.max(1); smooth = blur(marks, 1); level = between(smooth, 80)
+    labels = measure.label(smooth > level, connectivity=2)
+    t = measure.regionprops_table(labels, properties=('bbox', 'area')); x, y, right, bottom = (t[f'bbox-{i}'] for i in (1, 0, 3, 2))
+    bright = zip(x, y, right - x, bottom - y, t['area'], *(f(other, labels, np.arange(1, len(x) + 1)) for f in (ndimage.mean, ndimage.minimum, ndimage.maximum)))
+    find = [project('maximum'), {'blur': {'sigma': 1}}, {'threshold': {'above': level}}]
+    drawn = tifffile.imread(OUT / 'cells.tif')
+    second = {'open': {'channel': 1}, 'steps': [project('maximum')]}
+    return [
+        make('maximum-over-depth', 'maximum', a[0].max(0)), make('minimum-over-depth', 'minimum', a[0].min(0)), make('mean-over-depth', 'mean', a[0].mean(0)),
+        program('brightness-inside-objects', planes(0), [*find, {'objects': {'measure': second}}], rows(['x', 'y', 'width', 'height', 'area', 'mean', 'minimum', 'maximum'], list(bright)), value=1e-8),
+        # The drawn cells state no pixel size, so match says that both images show the same place.
+        program('objects-against-drawn-ones', planes(0), [*find, {'objects': {}}, *({block: {'with': {'open': {'file': 'drawn', 'kind': 'labels'}}}} for block in ('match', 'compare'))],
+                rows(['objects', 'matched', 'missed', 'extra', 'f1'], [overlap(labels, drawn)]), {'drawn': 'cells.tif'}, value=1e-15),
+    ]
 
-FILES = [('two-dates', 'after.tif', two_dates), ('second-grid', 'after.tif', grids), ('planes', 'stack.tif', stack), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
+def page():
+    a, b = (np.asarray(Image.open(OUT / f'page-{name}.png')).astype('f8') for name in ('after', 'before')); d = np.abs(a - b)
+    part = lambda x, y, width, height: [x, y, width, height, (d[y:y + height, x:x + width].max(2) > 0).mean(), d[y:y + height, x:x + width].mean(), d[y:y + height, x:x + width].max()]
+    compare = lambda **open_: {'compare': {'with': {'open': {'file': 'before', **open_}}}}
+    before, equal = {'before': 'page-before.png'}, {'x': 0, 'y': 30, 'width': 50, 'height': 42}
+    return [
+        program('changed-parts', {}, [compare()], rows(['x', 'y', 'width', 'height', 'different', 'mean', 'largest'], [part(0, 0, 96, 72), *(part(*change) for change in CHANGES)]), before, value=1e-10),
+        program('similarity', {}, [compare()], rows(['similarity'], [[structural_similarity(a, b, data_range=255, channel_axis=2)]], 4), before, value=1e-10),
+        program('equal-part', {}, [{'region': equal}, compare(region=equal)], rows(['different', 'mean', 'largest', 'similarity'], [[0, 0, 0, 1]]), before),
+    ]
+
+FILES = [('two-dates', 'after.tif', two_dates), ('second-grid', 'after.tif', grids), ('planes', 'stack.tif', stack), ('page', 'page-after.png', page), ('second-colors', 'colors.tif', colors), ('second-holes', 'holes.tif', holes)]
 
 
 def main():

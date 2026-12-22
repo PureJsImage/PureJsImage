@@ -26,6 +26,12 @@ const usage = {
     result:
       'Write one new file and print what it no longer carries. The format comes from the output name. A size limit is never exceeded. When the file holds several images, exit code 2 comes with the choices and a suggested recipe.',
   },
+  compare: {
+    commands: [`compare BEFORE AFTER [--output NEW.png] ${selectionFlags} [--region X,Y,W,H]`],
+    examples: ['purejsimage compare before.png after.png --output difference.png'],
+    result:
+      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to five changed rectangles. The picture shows BEFORE, AFTER and the difference. Images that differ exit 0. The selection applies to both files.',
+  },
   scan: {
     commands: [
       'scan DIRECTORY [--strict] [--limits LIMITS.json]',
@@ -184,6 +190,10 @@ async function command(args: string[], signal: AbortSignal) {
     if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
     return (await import('../../inspect/scan-cli.ts')).scanCommand(args.slice(1), signal)
   }
+  if (first === 'compare') {
+    if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
+    return (await import('../../blocks/compare/cli.ts')).compareCommand(args.slice(1), signal)
+  }
   if (first === 'convert') {
     if (args.length === 2 && (args[1] === '--help' || args[1] === '-h')) return help(first)
     return (await import('../../convert/cli.ts')).convertCommand(args.slice(1), signal)
@@ -205,7 +215,7 @@ async function command(args: string[], signal: AbortSignal) {
     (action !== 'inspect' && action !== 'plan' && action !== 'run' && action !== 'verify')
   )
     throw invalidInput(
-      'Choose convert, inspect, preview, extract, scan, plan, run or verify. Use --help.',
+      'Choose convert, compare, inspect, preview, extract, scan, plan, run or verify. Use --help.',
     )
   if (values.help) {
     if (args.length !== 2) throw invalidInput('Use COMMAND --help without other flags.')

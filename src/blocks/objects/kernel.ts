@@ -1,4 +1,5 @@
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
+import { shared } from '../shared/align.ts'
 import { drawn, needKind, objectsOf } from '../shared/drawn.ts'
 import { Runs } from '../shared/runs.ts'
 import {
@@ -6,11 +7,14 @@ import {
   derived,
   given,
   type Layout,
+  pixelArea,
   type Step,
   sourceArea,
+  sourcePoint,
   stepKey,
 } from '../step.ts'
 import { Table, type TableColumn } from '../table.ts'
+import { measure } from './measure.ts'
 
 /** Sums over the pixels of each object. Positions count from its first pixel, so they stay exact. */
 export function moments({ height, first, from, to, object, count }: Runs) {
@@ -80,7 +84,8 @@ const tableBytes = ({ count }: Runs, { axes }: Layout) =>
 export function objectTable(runs: Runs, layout: Layout): Table {
   const { count, numbers } = runs
   const sums = moments(runs)
-  const { scaleX, scaleY, axes } = layout
+  const { scaleX, scaleY, axes, swapped } = layout
+  const covered = pixelArea(layout)
   const physical = physicalPixel(axes)
   const columns: TableColumn[] = []
   const add = (name: string, unit?: string) => {
@@ -133,8 +138,9 @@ export function objectTable(runs: Runs, layout: Layout): Table {
     const sumY = sums.y[i] ?? 0
     const meanX = (sums.startX[i] ?? 0) + sumX / n
     const meanY = top + sumY / n
-    centroidX[i] = (layout.x + meanX + 0.5) * scaleX
-    centroidY[i] = (layout.y + meanY + 0.5) * scaleY
+    const [middleX, middleY] = sourcePoint(layout, meanX + 0.5, meanY + 0.5)
+    centroidX[i] = middleX
+    centroidY[i] = middleY
     // Whole numbers, so nothing is lost before the division.
     const xx = (n * (sums.xx[i] ?? 0) - sumX * sumX) / (n * n)
     const yy = (n * (sums.yy[i] ?? 0) - sumY * sumY) / (n * n)
@@ -145,38 +151,48 @@ export function objectTable(runs: Runs, layout: Layout): Table {
       stepX: number,
       stepY: number,
     ) => {
-      const found = ellipse(xx * stepX * stepX, yy * stepY * stepY, xy * stepX * stepY)
+      const [a, b] = [xx * stepX * stepX, yy * stepY * stepY]
+      const found = ellipse(swapped ? b : a, swapped ? a : b, xy * stepX * stepY)
       ;[2 * Math.sqrt(pixelArea / Math.PI), ...found].forEach((value, c) => {
         const column = to[c]
         if (column) column[i] = value
       })
     }
-    area[i] = n * scaleX * scaleY
-    write(shape, n * scaleX * scaleY, scaleX, scaleY)
+    area[i] = n * covered
+    write(shape, n * covered, scaleX, scaleY)
     if (!measured) continue
     const size = n * Math.abs(measured.x.step * measured.y.step)
     measured.area[i] = size
-    measured.centroidX[i] = measured.x.origin + meanX * measured.x.step
-    measured.centroidY[i] = measured.y.origin + meanY * measured.y.step
+    const across = measured.x.origin + meanX * measured.x.step
+    const down = measured.y.origin + meanY * measured.y.step
+    measured.centroidX[i] = swapped ? down : across
+    measured.centroidY[i] = swapped ? across : down
     write(measured.shape, size, measured.x.step, measured.y.step)
   }
-  return new Table(count, columns, [axes[0].id, axes[1].id])
+  const [across, down] = swapped ? [axes[1], axes[0]] : axes
+  return new Table(count, columns, [across.id, down.id])
 }
 
-export function connect(input: Step, values: OperationJsonObject, context: Context): Step {
+export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
+  const other = context.others?.get('measure')
+  const [input, bright] = other ? shared(context, whole, other, 'measure') : [whole]
   const { image, layout } = input
   needKind(context, image, ['mask', 'labels'])
-  const key = stepKey(input, context, values)
+  const key = stepKey(whole, context, values)
   const corners = values.connectivity === 8
   const runs = objectsOf(context, input, corners)
-  const table = derived(context, `${key}:table`, [runs], ([made], grow) => {
+  const shapes = derived(context, `${key}:table`, [runs], ([made], grow) => {
     const found = given(made, Runs)
     grow(tableBytes(found, layout))
     return objectTable(found, layout)
   })
+  const { table, notes } = bright
+    ? measure(context, key, runs, shapes, bright)
+    : { table: shapes, notes: [] }
+  const result = { runs, table, measured: table, notes: [...input.notes, ...notes] }
   // The numbers that a file stores are the numbers in the table.
-  if (image.kind === 'labels') return { ...input, runs, table, measured: table }
+  if (image.kind === 'labels') return { ...input, ...result }
   // Objects of a mask never touch when corners join, so their edges are the edges of the mask.
   const objects = corners ? { objects: input } : {}
-  return { ...drawn(context, input, key, runs, 'labels'), table, measured: table, ...objects }
+  return { ...drawn(context, input, key, runs, 'labels'), ...result, ...objects }
 }

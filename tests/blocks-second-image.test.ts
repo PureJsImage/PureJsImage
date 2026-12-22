@@ -8,8 +8,9 @@ import type { Layout, Step } from '../src/blocks/step.ts'
 import { Engine } from '../src/engine/engine.ts'
 import type { ImageKind, Samples, SampleType } from '../src/engine/types.ts'
 import type { ScientificAxisDescriptor } from '../src/scientific/dataset.ts'
-import { files, fixture, pixels } from './helpers/second-image.ts'
+import { files, fixture, pixels, png } from './helpers/second-image.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
+import { tiledGeoTiff } from './helpers/stac-cog.ts'
 
 // `program-checks.test.ts` compares the numbers of these blocks with other software.
 
@@ -178,6 +179,26 @@ describe('match', () => {
   const inputs = async () =>
     files({ before: await fixture('before.tif'), point: await fixture('point.tif') })
   const onto = (open = {}) => ({ match: { with: { open: { file: 'before', ...open } } } })
+
+  it('takes the direction of the rows from the other image', async () => {
+    /** The same three rows, stored from north to south or from south to north. */
+    const map = (step: 10 | -10) =>
+      tiledGeoTiff({
+        ...{ width: 16, height: 3, tile: 16, bits: 8, epsg: 32610 },
+        transform: [10, 0, 500000, 0, step, step > 0 ? 4000000 : 4000030],
+        sample: (_, y) => 10 * (step > 0 ? y : 2 - y),
+      })
+    const steps = [{ match: { with: { open: { file: 'other' } } } }]
+    for (const step of [10, -10] as const) {
+      const job = { data: map(step), inputs: files({ other: map(step > 0 ? -10 : 10) }), steps }
+      const made = await pixels(job)
+      const rows = [0, 1, 2].map((y) => Number(made.data[y * 16]))
+      expect(rows).toEqual(step > 0 ? [20, 10, 0] : [0, 10, 20])
+      // A picture always has the northern row on top.
+      const picture = await pixels({ data: await png(job), steps: [] })
+      expect([0, 1, 2].map((y) => Number(picture.data[y * 16]))).toEqual([255, 128, 0])
+    }
+  })
 
   it('reads only the grid of the other image, and keeps positions in the file', async () => {
     const data = await fixture('after.tif')

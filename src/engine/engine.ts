@@ -79,7 +79,7 @@ export interface EngineOptions {
 
 export class Engine {
   readonly memory: Memory
-  /** What was really computed. Compare it with the work of a plan. */
+  /** What was really computed. It should equal the work of the plan. */
   readonly work: Work
   readonly #keys: Keys
   readonly #ready = new Map<string, Pick<Task, 'bytes' | 'grown'> & { readonly made: unknown }>()

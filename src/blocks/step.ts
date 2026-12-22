@@ -37,13 +37,18 @@ export interface Layout {
   /** The first pixel, in pixels of the level that was read. */
   readonly x: number
   readonly y: number
-  /** Full-resolution pixels under one pixel. Positions and areas use this. */
+  /**
+   * Full-resolution pixels under one pixel. Positions and areas use this. Negative when the pixels
+   * of this step run against those of the source. Then `x` and `y` are negative as well.
+   */
   readonly scaleX: number
   readonly scaleY: number
   /** The same, as the whole number that the file meant. 7981 / 3991 is meant to be 2. */
   readonly factorX: number
   readonly factorY: number
   readonly axes: readonly [ScientificAxisDescriptor, ScientificAxisDescriptor]
+  /** After a quarter turn, the columns of this step are rows of the source. */
+  readonly swapped?: true
 }
 
 export interface MapPlace {
@@ -349,7 +354,11 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
 }
 
 /** True when one pixel of a step is one full-resolution pixel. */
-export const isExact = ({ layout }: Step) => layout.scaleX === 1 && layout.scaleY === 1
+export const isExact = ({ layout }: Step) =>
+  Math.abs(layout.scaleX) === 1 && Math.abs(layout.scaleY) === 1
+
+/** Full-resolution pixels that one pixel covers. */
+export const pixelArea = ({ scaleX, scaleY }: Layout) => Math.abs(scaleX * scaleY)
 
 // A scale such as 1003 / 700 is rounded. A border on a pixel must not take in the next one.
 const near = 1e-6
@@ -363,6 +372,7 @@ export function under(context: Context, { image, layout }: Step, other: Step): S
   if (
     layout.scaleX !== other.layout.scaleX ||
     layout.scaleY !== other.layout.scaleY ||
+    layout.swapped !== other.layout.swapped ||
     x < 0 ||
     y < 0 ||
     x + width > other.image.width ||
@@ -374,15 +384,32 @@ export function under(context: Context, { image, layout }: Step, other: Step): S
 }
 
 /** A rectangle of a step as whole full-resolution pixels of the source. */
-export function sourceArea({ x: left, y: top, scaleX, scaleY }: Layout, area: Area): Area {
-  const x = Math.floor((left + area.x) * scaleX + near)
-  const y = Math.floor((top + area.y) * scaleY + near)
-  return {
-    x,
-    y,
-    width: Math.ceil((left + area.x + area.width) * scaleX - near) - x,
-    height: Math.ceil((top + area.y + area.height) * scaleY - near) - y,
+export function sourceArea({ x, y, scaleX, scaleY, swapped }: Layout, area: Area): Area {
+  const side = (first: number, count: number, scale: number) => {
+    const [a, b] = [first * scale, (first + count) * scale]
+    const start = Math.floor(Math.min(a, b) + near)
+    return [start, Math.ceil(Math.max(a, b) - near) - start] as const
   }
+  const across = side(x + area.x, area.width, scaleX)
+  const down = side(y + area.y, area.height, scaleY)
+  const [[left, width], [top, height]] = swapped ? [down, across] : [across, down]
+  return { x: left, y: top, width, height }
+}
+
+/** A point of a step in full-resolution pixels of the source. */
+export function sourcePoint(
+  { x, y, scaleX, scaleY, swapped }: Layout,
+  across: number,
+  down: number,
+) {
+  const [a, b] = [(x + across) * scaleX, (y + down) * scaleY]
+  return swapped ? ([b, a] as const) : ([a, b] as const)
+}
+
+/** A point of the source in pixels of a step. */
+export function stepPoint({ x, y, scaleX, scaleY, swapped }: Layout, across: number, down: number) {
+  const [a, b] = swapped ? [down, across] : [across, down]
+  return [a / scaleX - x, b / scaleY - y] as const
 }
 
 export const wholeArea = ({ width, height }: EngineImage): Area => ({ x: 0, y: 0, width, height })
@@ -392,6 +419,12 @@ export const imageBytes = (image: EngineImage) => image.width * image.height * p
 
 export const componentList = (components: readonly Component[]) =>
   components.map(({ id }, i) => `${i} (${id})`).join(', ')
+
+/** The components without transparency. */
+export const colors = ({ components }: Step) =>
+  components.at(-1)?.kind === 'alpha' && components.length > 1
+    ? components.slice(0, -1)
+    : components
 
 export const isWide = (type: SampleType) => type === 'int64' || type === 'uint64'
 

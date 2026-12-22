@@ -250,7 +250,8 @@ export function stepFailure(
   const text = cause instanceof Error ? cause.message : ''
   let fix = `Check the parameters of ${block} and the image it receives.`
   // This message already says what helps.
-  if (/\bRaise maxBytes\b/u.test(text)) fix = ''
+  if (cause instanceof ImageError && cause.code === 'EXPECT_FAILED') fix = ''
+  else if (/\bRaise maxBytes\b/u.test(text)) fix = ''
   else if (/^Measurement execution/u.test(text))
     fix = 'Choose a smaller region or raise maxExecutionBytes and maxExecutionReads in "limits".'
   else if (cause instanceof ImageError && cause.code === 'LIMIT_EXCEEDED')

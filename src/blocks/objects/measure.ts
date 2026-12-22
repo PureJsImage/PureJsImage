@@ -1,0 +1,122 @@
+import type { EngineValue, Tile } from '../../engine/types.ts'
+import { digitsNote, measured } from '../shared/measured.ts'
+import { Runs } from '../shared/runs.ts'
+import { type Reading, readWindow, scratch } from '../shared/window.ts'
+import { type Context, derived, given, ownValue, type Step } from '../step.ts'
+import { Table } from '../table.ts'
+
+/** The samples of another image inside each object. */
+class Brightness {
+  readonly sums: Float64Array
+  readonly counts: Float64Array
+  readonly minima: Float64Array
+  readonly maxima: Float64Array
+  constructor(objects: number) {
+    this.sums = new Float64Array(objects)
+    this.counts = new Float64Array(objects)
+    this.minima = new Float64Array(objects).fill(Number.POSITIVE_INFINITY)
+    this.maxima = new Float64Array(objects).fill(Number.NEGATIVE_INFINITY)
+  }
+}
+
+/** Add the samples of a tile to the objects under them. Missing samples are left out. */
+function collect(
+  { first, from, to, object }: Runs,
+  { x, y, width, height }: Tile,
+  samples: Float64Array,
+  { sums, counts, minima, maxima }: Brightness,
+) {
+  const right = x + width
+  for (let row = 0; row < height; row++) {
+    const end = first[y + row + 1] ?? 0
+    // Find the first run that ends behind the left edge.
+    let low = first[y + row] ?? 0
+    let high = end
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if ((to[middle] ?? 0) <= x) low = middle + 1
+      else high = middle
+    }
+    const line = row * width - x
+    for (let run = low; run < end && (from[run] ?? 0) < right; run++) {
+      const i = (object[run] ?? 0) - 1
+      const last = line + Math.min(right, to[run] ?? 0)
+      // Short sums first, which keeps more digits in large objects.
+      let sum = 0
+      let count = 0
+      let least = minima[i] ?? 0
+      let most = maxima[i] ?? 0
+      for (let at = line + Math.max(x, from[run] ?? 0); at < last; at++) {
+        const sample = samples[at] ?? 0
+        if (Number.isNaN(sample)) continue
+        sum += sample
+        count++
+        if (sample < least) least = sample
+        if (sample > most) most = sample
+      }
+      sums[i] = (sums[i] ?? 0) + sum
+      counts[i] = (counts[i] ?? 0) + count
+      minima[i] = least
+      maxima[i] = most
+    }
+  }
+}
+
+/** Add the mean, the smallest and the largest sample of `other` inside each object to its row. */
+export function measure(
+  context: Context,
+  key: string,
+  runs: EngineValue<Runs>,
+  shapes: EngineValue<Table>,
+  other: Step,
+) {
+  const { step, image, channel, missing, component } = measured(other, {}, context)
+  const reading: Reading = { channel, missing }
+  const brightness = ownValue(context, {
+    key: `${key}:brightness`,
+    needs: [runs],
+    image,
+    block: 256,
+    bytes: 0,
+    begin([made], grow) {
+      const objects = given(made, Runs)
+      grow(objects.count * 4 * 8)
+      const found = new Brightness(objects.count)
+      const buffer = scratch()
+      return {
+        add: (tile) =>
+          collect(objects, tile, readWindow(tile, tile, reading, 0, 0, buffer).samples, found),
+        finish: () => found,
+      }
+    },
+  })
+  const table = derived(context, `${key}:measured`, [shapes, brightness], ([one, two]) => {
+    const { rowCount, columns, axes } = given(one, Table)
+    const { sums, counts, minima, maxima } = given(two, Brightness)
+    const { unit } = component
+    const column = (name: string, values: Float64Array) => ({
+      name,
+      // An object without a sample has no answer.
+      values: values.map((value, i) => (counts[i] ? value : Number.NaN)),
+      ...(unit ? { unit } : {}),
+    })
+    return new Table(
+      rowCount,
+      [
+        ...columns,
+        column(
+          'mean',
+          sums.map((sum, i) => sum / (counts[i] ?? 0)),
+        ),
+        column('minimum', minima),
+        column('maximum', maxima),
+      ],
+      axes,
+    )
+  })
+  // The usual advice names a parameter that objects does not have.
+  const gray =
+    step.image === other.image ? [] : [`Step ${context.step} (objects) read the colors as gray.`]
+  const chosen = step.notes.slice(other.notes.length)
+  return { table, notes: [...chosen, ...gray, ...digitsNote(image, context)] }
+}

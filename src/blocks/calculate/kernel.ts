@@ -13,6 +13,7 @@ import { type Markers, readWindow, scratch } from '../shared/window.ts'
 import {
   type Component,
   type Context,
+  colors,
   componentList,
   ownImage,
   type Step,
@@ -148,11 +149,6 @@ function checkNames(formula: string, names: readonly string[]) {
   const unused = names.find((name) => name !== 'image' && !used.has(name))
   if (unused) throw invalidInput(`The formula does not use "${unused}".`)
 }
-
-const colors = ({ components }: Step) =>
-  components.at(-1)?.kind === 'alpha' && components.length > 1
-    ? components.slice(0, -1)
-    : components
 
 export function connect(whole: Step, values: OperationJsonObject, context: Context): Step {
   const { formula: text } = values

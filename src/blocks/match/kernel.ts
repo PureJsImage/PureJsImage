@@ -195,10 +195,15 @@ export function connect(input: Step, _values: OperationJsonObject, context: Cont
   checkPlaces(image, other.image)
   const target = other.image
   const { width, height, place } = target
+  // The rows and the map of "with" replace those of the input.
+  const { map: _map, southFirst: _southFirst, ...unplaced } = input
+  const { map, southFirst } = other
+  const grid = { ...(map ? { map } : {}), ...(southFirst ? { southFirst } : {}) }
   const onlyPosition = image.place.space !== place.space && !samePicture(image.place, place)
   if (onlyPosition)
     return {
-      ...input,
+      ...unplaced,
+      ...grid,
       image: { ...image, key: `${image.key} at ${JSON.stringify(place)}`, place },
       layout: { ...layout, axes: other.layout.axes },
     }
@@ -249,7 +254,8 @@ export function connect(input: Step, _values: OperationJsonObject, context: Cont
     },
   })
   return {
-    ...withoutObjects(input),
+    ...withoutObjects(unplaced),
+    ...grid,
     image: made,
     ...(nearest ? {} : { components: components.map((item) => ({ ...item, missing: [] })) }),
     layout: turned ? other.layout : placed(layout, across, down, other.layout),
@@ -268,6 +274,7 @@ export function connect(input: Step, _values: OperationJsonObject, context: Cont
 /** Positions still count the pixels of the input. */
 function placed(from: Layout, across: Line, down: Line, { axes }: Layout): Layout {
   return {
+    ...from,
     x: near((from.x + across.start) / across.step, 1e-6),
     y: near((from.y + down.start) / down.step, 1e-6),
     scaleX: from.scaleX * across.step,

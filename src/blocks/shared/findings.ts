@@ -7,6 +7,7 @@ import {
   given,
   type Layout,
   ownValue,
+  pixelArea,
   type Step,
 } from '../step.ts'
 import { Table } from '../table.ts'
@@ -110,13 +111,13 @@ function marks(marked: number, all: number): Finding {
 /** How many objects there are and how large. */
 export const objectSizes = (
   context: Context,
-  { scaleX, scaleY }: Layout,
+  layout: Layout,
   runs: EngineValue,
 ): EngineValue<Finding> =>
   derived(context, `${runs.key}:sizes`, [runs], ([made], grow) => {
     const found = given(made, Runs)
     grow(9 * found.count)
-    return sizes(found, scaleX * scaleY)
+    return sizes(found, pixelArea(layout))
   })
 
 function sizes({ width, height, first, from, to, object, count: total }: Runs, pixel: number) {

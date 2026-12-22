@@ -187,7 +187,8 @@ const rules = {
       return found ? '' : `The object ${JSON.stringify(row)} is not found inside its own box`
     }
     const covered = coveredArea(test)
-    if (!covered || result.width !== covered.width || result.height !== covered.height) return ''
+    const turned = covered && turnedBy(test, { x: 0, y: 0, ...sizeOf(covered) }, covered)
+    if (!covered || result.width !== turned?.width || result.height !== turned.height) return ''
     const [fx, fy, fw, fh] = test.part
     const width = Math.max(1, Math.ceil(fw * covered.width))
     const height = Math.max(1, Math.ceil(fh * covered.height))
@@ -195,9 +196,10 @@ const rules = {
     const top = Math.floor(fy * (covered.height - height + 1))
     const region = { x: covered.x + left, y: covered.y + top, width, height }
     const { result: part } = await one({ open, steps: [...steps, { region }], want: 'pixels' })
-    if (part.kind !== 'pixels' || part.width !== width || part.height !== height)
+    const box = turnedBy(test, { x: left, y: top, width, height }, covered)
+    if (part.kind !== 'pixels' || part.width !== box?.width || part.height !== box.height)
       return `The part ${JSON.stringify(region)} has another size`
-    const found = pixelDifference(part, result, left, top, true)
+    const found = pixelDifference(part, result, box.x, box.y, true)
     return found && `The part ${JSON.stringify(region)}: ${found}`
   },
 
@@ -309,6 +311,21 @@ function coveredArea({ open, steps }: Case) {
   return last && rectangle(parametersOf(last))
 }
 
+const sizeOf = ({ width, height }: CropOptions) => ({ width, height })
+
+/** Where a rectangle of the covered area lies after every flip. */
+function turnedBy({ steps }: Case, area: CropOptions, { width, height }: CropOptions) {
+  let box = area
+  for (const step of steps) {
+    if (blockName(step) !== 'flip') continue
+    const across = parametersOf(step).direction === 'horizontal'
+    box = across
+      ? { ...box, x: width - box.x - box.width }
+      : { ...box, y: height - box.y - box.height }
+  }
+  return box
+}
+
 /** Run the program alone, then check rules. The result names each rule that fails and why. */
 async function judge(
   engine: Engine,
@@ -407,6 +424,7 @@ const special: Readonly<
         ? values.above + Math.abs(await quantile(draft, values)) + 1
         : Number.MAX_VALUE,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
+  color: async ({ random }) => pick(random, ['#00ff00', '#FF8000', '#102030']),
   area: async ({ random }) => ({
     min: whole(random, 0, 60),
     ...(random() < 0.3 ? { max: 900 } : {}),
@@ -415,6 +433,15 @@ const special: Readonly<
   percentile: async ({ random }, { surface }) =>
     surface === undefined ? whole(random, 0, 100) : undefined,
   with: async (draft, _values, block) => second[block]?.(draft),
+  measure: async ({ random, file: { color } }) =>
+    random() < 0.4
+      ? undefined
+      : color
+        ? 'source'
+        : { steps: [{ blur: { sigma: 1.5, component: 0 } }] },
+  // The program must pass. The rules compare results, not failures.
+  rows: async () => ({ min: 0 }),
+  marked: async () => ({ min: 0, max: 100 }),
   formula: async ({ random }, { with: others }) =>
     others === undefined
       ? pick(random, ['image / 7 - 1', 'pow(abs(image), 0.5)', 'max(image, 3) * image'])
@@ -424,6 +451,7 @@ const special: Readonly<
 /** A second image for the parameter `with` of each block. It covers at least the working area. */
 const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
   match: ({ random, names }) => pick(random, ['source', ...names]),
+  compare: () => 'source',
   calculate({ random, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }

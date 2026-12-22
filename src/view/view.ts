@@ -2,8 +2,8 @@ import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import { type ConnectOptions, checkFlat, connector } from '../blocks/connect.ts'
 import type { PixelsResult } from '../blocks/results/pixels.ts'
 import { rangeOf } from '../blocks/shared/histogram.ts'
-import { reversed } from '../blocks/shared/north-up.ts'
 import { painter, shownChannels } from '../blocks/shared/paint.ts'
+import { northFirst } from '../blocks/shared/turn.ts'
 import type { Opening, Request } from '../blocks/sources.ts'
 import { type Context, cut, given, type Step, sourceArea, wholeArea } from '../blocks/step.ts'
 import { refusalOf } from '../engine/engine.ts'
@@ -11,7 +11,6 @@ import { before, valuesOf } from '../engine/plan.ts'
 import { blankTile, copyTile } from '../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, ImageKind, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
-import type { ScientificAxisDescriptor } from '../scientific/dataset.ts'
 import { stripRows } from './copies.ts'
 import { halfOf, halved } from './halve.ts'
 import { tooLarge } from './levels.ts'
@@ -258,26 +257,12 @@ const tileArea = ({ width, height }: EngineImage, size: number, x: number, y: nu
   height: Math.min(size, height - y * size),
 })
 
-/** The same positions in the other direction. */
-function backwards(axis: ScientificAxisDescriptor): ScientificAxisDescriptor {
-  const { entries: _entries, coordinates: from, ...rest } = axis
-  if (from.type === 'lookup')
-    return { ...rest, coordinates: { ...from, values: from.values.toReversed() } }
-  if (from.type === 'labels')
-    return { ...rest, coordinates: { ...from, values: from.values.toReversed() } }
-  const { origin, step } = from.type === 'linear' ? from : { origin: 0, step: 1 }
-  const last = origin + step * (axis.length - 1)
-  return { ...rest, coordinates: { type: 'linear', origin: last, step: -step } }
-}
-
 /** The samples of a tile with their meaning, as `pixels()` gives them for a whole image. */
 function samplesOf(step: Step, tile: Tile, full: Area): PixelsResult {
-  const { components, image, southFirst } = step
-  const { x, width, height, data } = tile
-  const y = southFirst ? image.height - tile.y - height : tile.y
+  const { components, image } = step
+  const { x, y, width, height, data } = tile
   const { layout } = cut(context, step, 'tile', { x, y, width, height })
   const area = sourceArea(layout, { x: 0, y: 0, width, height })
-  const [across, down] = layout.axes
   return {
     width,
     height,
@@ -288,7 +273,7 @@ function samplesOf(step: Step, tile: Tile, full: Area): PixelsResult {
       ...(unit ? { unit } : {}),
       ...(missing.length ? { missing } : {}),
     })),
-    axes: [across, southFirst ? backwards(down) : down],
+    axes: layout.axes,
     region: {
       x: area.x,
       y: area.y,
@@ -397,10 +382,10 @@ async function show(
     probe(image, { x: 0, y: 0, width: image.width, height: Math.min(stripRows, image.height) }),
   )
 
-  const levels = shown.map(({ step, exact, source }) => {
-    const { layout } = step
+  const levels = shown.map(({ step: made, exact, source }) => {
     // A map is drawn with its northern row first.
-    const { image } = step.southFirst ? reversed(context, step) : step
+    const step = northFirst(context, made)
+    const { image, layout } = step
     const { tile: _tile, forward: _forward, scratch: _scratch, ...shape } = image
     /** The result, once the range of the display is known. */
     const picture: EngineImage = {
