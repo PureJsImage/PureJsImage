@@ -2017,30 +2017,55 @@ const renderHalfWidthChromaRows = (
       target += 3
     }
     const end = lumaRow + endX
-    for (; source + 1 < end; source += 2, target += 6) {
-      column++
-      const blueRight =
-        (blueChromaPlane[topRow + column] ?? 0) * topWeight +
-        (blueChromaPlane[bottomRow + column] ?? 0) * bottomWeight
-      const redRight =
-        (redChromaPlane[topRow + column] ?? 0) * topWeight +
-        (redChromaPlane[bottomRow + column] ?? 0) * bottomWeight
-      writeYcbcrPixel(
-        data,
-        target,
-        luminancePlane[source] ?? 0,
-        (3 * blueLeft + blueRight + oddRound) >> 4,
-        (3 * redLeft + redRight + oddRound) >> 4,
-      )
-      writeYcbcrPixel(
-        data,
-        target + 3,
-        luminancePlane[source + 1] ?? 0,
-        (blueLeft + 3 * blueRight + evenRound) >> 4,
-        (redLeft + 3 * redRight + evenRound) >> 4,
-      )
-      blueLeft = blueRight
-      redLeft = redRight
+    // Two loops keep the rounding constant, which is faster at 4:2:0.
+    if (halfHeight) {
+      for (; source + 1 < end; source += 2, target += 6) {
+        column++
+        const blueRight =
+          (blueChromaPlane[topRow + column] ?? 0) * topWeight +
+          (blueChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+        const redRight =
+          (redChromaPlane[topRow + column] ?? 0) * topWeight +
+          (redChromaPlane[bottomRow + column] ?? 0) * bottomWeight
+        writeYcbcrPixel(
+          data,
+          target,
+          luminancePlane[source] ?? 0,
+          (3 * blueLeft + blueRight + 7) >> 4,
+          (3 * redLeft + redRight + 7) >> 4,
+        )
+        writeYcbcrPixel(
+          data,
+          target + 3,
+          luminancePlane[source + 1] ?? 0,
+          (blueLeft + 3 * blueRight + 8) >> 4,
+          (redLeft + 3 * redRight + 8) >> 4,
+        )
+        blueLeft = blueRight
+        redLeft = redRight
+      }
+    } else {
+      for (; source + 1 < end; source += 2, target += 6) {
+        column++
+        const blueRight = 4 * (blueChromaPlane[topRow + column] ?? 0)
+        const redRight = 4 * (redChromaPlane[topRow + column] ?? 0)
+        writeYcbcrPixel(
+          data,
+          target,
+          luminancePlane[source] ?? 0,
+          (3 * blueLeft + blueRight + 8) >> 4,
+          (3 * redLeft + redRight + 8) >> 4,
+        )
+        writeYcbcrPixel(
+          data,
+          target + 3,
+          luminancePlane[source + 1] ?? 0,
+          (blueLeft + 3 * blueRight + 4) >> 4,
+          (redLeft + 3 * redRight + 4) >> 4,
+        )
+        blueLeft = blueRight
+        redLeft = redRight
+      }
     }
     // A final unpaired odd x can reach the padded right edge.
     if (source < end) {
