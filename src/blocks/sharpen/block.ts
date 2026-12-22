@@ -24,7 +24,7 @@ export const sharpen = {
 
 export const text = {
   purpose:
-    'Make edges stronger: add the difference between the image and a blurred copy of it. Colors stay in their range and opacity does not change. Measured values may go beyond their old range, so do not measure brightness after it. A missing sample stays missing, and the edge of the image repeats outside.',
+    'Add the difference from a blurred copy to strengthen edges. Opacity and missing samples stay unchanged. Measure brightness before sharpening.',
   parameters: {
     sigma: 'Standard deviation of the blur in full-resolution pixels, at every level.',
     amount: 'How much of the difference is added.',

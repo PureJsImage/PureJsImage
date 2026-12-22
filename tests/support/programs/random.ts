@@ -191,6 +191,17 @@ const rules = {
     const covered = coveredArea(test)
     const turned = covered && turnedBy(test, { x: 0, y: 0, ...sizeOf(covered) }, covered)
     if (!covered || result.width !== turned?.width || result.height !== turned.height) return ''
+    // Two equal flips change nothing, except that a map stored from south to north is turned first.
+    const flips = steps.some((step) =>
+      ['flip', 'rotate', 'text', 'scaleBar', 'merge', 'overlay'].includes(blockName(step)),
+    )
+    const flip = { flip: { direction: 'horizontal' } }
+    const upward =
+      flips &&
+      difference(
+        await one({ open, steps: [{ region: { ...covered } }, flip, flip], want: 'pixels' }),
+        await one({ open, steps: [{ region: { ...covered } }], want: 'pixels' }),
+      ) !== ''
     const [fx, fy, fw, fh] = test.part
     const width = Math.max(1, Math.ceil(fw * covered.width))
     const height = Math.max(1, Math.ceil(fh * covered.height))
@@ -198,7 +209,8 @@ const rules = {
     const top = Math.floor(fy * (covered.height - height + 1))
     const region = { x: covered.x + left, y: covered.y + top, width, height }
     const { result: part } = await one({ open, steps: [...steps, { region }], want: 'pixels' })
-    const box = turnedBy(test, { x: left, y: top, width, height }, covered)
+    const from = upward ? covered.height - top - height : top
+    const box = turnedBy(test, { x: left, y: from, width, height }, covered)
     if (part.kind !== 'pixels' || part.width !== box?.width || part.height !== box.height)
       return `The part ${JSON.stringify(region)} has another size`
     const found = pixelDifference(part, result, box.x, box.y, true)
@@ -307,7 +319,7 @@ const rectangle = (value: Json): CropOptions => ({
 /** The full-resolution rectangle that a program without `resize` covers. */
 function coveredArea({ open, steps }: Case) {
   // At a level the edges fall between pixels. `tiles` covers those cases.
-  if (open.level) return
+  if (open.level || steps.some((step) => blockName(step) === 'montage')) return
   // Positions count other pixels after a turn by any other angle.
   if (steps.some((step) => blockName(step) === 'rotate' && Number(parametersOf(step).degrees) % 90))
     return
@@ -417,6 +429,19 @@ const level = async (draft: Draft, values: Json) => {
   return pick(random, ['otsu', 'li', { deviations: whole(random, 0, 4) }])
 }
 
+/** What a second image holds is decided by its last step. */
+const lastBlock = (other: Json[string] | undefined) => {
+  const steps = isObject(other) && Array.isArray(other.steps) ? other.steps : []
+  const last = steps.at(-1)
+  return isObject(last) ? blockName(last) : ''
+}
+
+/** The first color of merge is the image before it, and the others start from the source. */
+const light = async ({ names, grid, file: { color } }: Draft, values: Json) =>
+  Object.keys(values).length
+    ? { steps: [...grid, color ? { gray: {} } : { component: { index: 0 } }] }
+    : names.at(-1)
+
 /**
  * Values that a range cannot describe, by parameter name. A new block needs an entry here only
  * when its parameter has no range, no list, no default and no value in the example.
@@ -438,7 +463,16 @@ const special: Readonly<
         ? values.above + Math.abs(await quantile(draft, values)) + 1
         : Number.MAX_VALUE,
   on: async ({ random, names }) => pick(random, ['source', ...names]),
-  color: async ({ random }) => pick(random, ['#00ff00', '#FF8000', '#102030']),
+  color: async ({ random }, { with: other }) =>
+    other === undefined || lastBlock(other) === 'threshold'
+      ? pick(random, ['#00ff00', '#FF8000', '#102030'])
+      : undefined,
+  palette: async ({ random }, { with: other }) =>
+    lastBlock(other) === 'blur' ? pick(random, ['viridis', 'grayscale']) : undefined,
+  range: async (draft, { with: other }) =>
+    lastBlock(other) === 'blur' && draft.random() < 0.5
+      ? { [pick(draft.random, ['min', 'max'])]: await quantile(draft, {}) }
+      : undefined,
   area: async ({ random }) => ({
     min: whole(random, 0, 60),
     ...(random() < 0.3 ? { max: 900 } : {}),
@@ -451,23 +485,35 @@ const special: Readonly<
     random() < 0.4
       ? undefined
       : color
-        ? 'source'
+        ? grid.length
+          ? { steps: grid }
+          : 'source'
         : { steps: [...grid, { blur: { sigma: 1.5, component: 0 } }] },
   degrees: async ({ random }) => pick(random, [90, 180, 270, -90, 31, -7.5]),
   // The program must pass. The rules compare results, not failures.
   rows: async () => ({ min: 0 }),
   marked: async () => ({ min: 0, max: 100 }),
+  ...Object.fromEntries(
+    ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'gray'].map((key) => [key, light]),
+  ),
+  ranges: async (draft, values) => {
+    const { random } = draft
+    const [color] = Object.keys(values)
+    if (!color || random() < 0.5) return undefined
+    const low = await quantile(draft, {})
+    return { [color]: pick(random, [{ min: low }, { min: low, max: low + 50 }]) }
+  },
   formula: async ({ random }, { with: others }) =>
     others === undefined
       ? pick(random, ['image / 7 - 1', 'pow(abs(image), 0.5)', 'max(image, 3) * image'])
       : pick(random, ['image - b * 0.5', '(image - b) / (image + b)', 'min(b, image)']),
 }
 
-/** A second image starts at the size of the source, so it needs the same steps after a resize. */
-const gridOf = (steps: readonly Json[]) =>
-  steps.some((step) => blockName(step) === 'resize')
+/** Replay geometry in order so the second image covers the same pixels. */
+export const gridOf = (steps: readonly Json[]) =>
+  steps.some((step) => ['resize', 'rotate', 'flip'].includes(blockName(step)))
     ? steps
-        .filter((step) => ['region', 'resize'].includes(blockName(step)))
+        .filter((step) => ['region', 'resize', 'rotate', 'flip'].includes(blockName(step)))
         .map(({ name: _, ...step }) => step)
     : []
 
@@ -476,6 +522,12 @@ const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined
   match: ({ random, names }) => pick(random, ['source', ...names]),
   compare: () => 'source',
   matchColor: () => 'source',
+  overlay({ random, grid, file: { color } }) {
+    const one = color ? {} : { component: 0 }
+    const mask = { threshold: { above: 'otsu', ...one } }
+    const steps = pick(random, [[mask], [mask, { objects: {} }], [{ blur: { sigma: 2, ...one } }]])
+    return { steps: [...grid, ...steps] }
+  },
   calculate({ random, grid, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }
@@ -530,6 +582,16 @@ async function randomStep(
   { name, properties, choices, required, example }: TestBlock,
   draft: Draft,
 ): Promise<Json> {
+  if (name === 'montage') {
+    const previous = draft.names.at(-1) ?? 'source'
+    return {
+      montage: {
+        images: [previous, previous],
+        columns: whole(draft.random, 1, 2),
+        gap: whole(draft.random, 0, 5),
+      },
+    }
+  }
   if (name === 'region') return randomRegion(draft)
   if (name === 'resize') return randomSize(draft)
   const { random } = draft
@@ -542,6 +604,7 @@ async function randomStep(
   const fields = Object.entries(properties).sort(([a], [b]) => first(b) - first(a))
   for (const [key, field] of fields) {
     if (others.includes(key)) continue
+    if (key === 'size' && (name === 'text' || name === 'scaleBar')) continue
     const needed = required.includes(key) || chosen.includes(key)
     const make = special[key]
     if (!make && !needed && random() < 0.4) continue
@@ -602,6 +665,11 @@ async function randomCase(
   async function add(chosen: TestBlock) {
     const next = [...steps]
     const known = [...names]
+    if (chosen.name === 'montage' && next.length) {
+      const name = `step ${next.length}`
+      next[next.length - 1] = { ...next.at(-1), name }
+      known.push(name)
+    }
     let left = area
     for (const example of chosen.example) {
       const description = descriptionOf(engine, example)
@@ -630,7 +698,7 @@ async function randomCase(
         left = { x: 0, y: 0, width: Math.max(1, width - 8), height: Math.max(1, height - 8) }
       }
       const name = `step ${next.length + 1}`
-      const named = description.gives === 'image' && random() < 0.3
+      const named = description.gives === 'image' && ('name' in example || random() < 0.3)
       if (named) known.push(name)
       next.push(named ? { ...step, name } : step)
       engine.check(next)
@@ -641,10 +709,16 @@ async function randomCase(
   }
 
   const refused: string[] = []
-  const images = engine.blocks.filter(({ gives }) => gives === 'image')
+  // A montage starts its own grid, so use it as the final step.
+  const images = engine.blocks.filter(({ gives, name }) => gives === 'image' && name !== 'montage')
   const final = block ? engine.blocks.filter(({ name }) => name === block) : engine.blocks
   if (!final.length) throw Error(`There is no block "${block}"`)
   const attempt = async (chosen: TestBlock) => {
+    // Small fixtures can have just one row. Only ask for labels where a line will fit.
+    if (chosen.name === 'text' || chosen.name === 'scaleBar') {
+      const { width, height } = latest ?? (await image(steps))
+      if (chosen.name === 'text' ? width < 24 || height < 28 : width < 96 || height < 32) return
+    }
     // Several measured values without colors have no gray.
     if (chosen.name === 'gray' && !file.color && (latest ?? (await image(steps))).components > 1)
       return
@@ -655,15 +729,15 @@ async function randomCase(
       // The description does not say which kinds a block takes. This one is right to refuse.
       if (/the step before it gives|Use gray or component on one of them/u.test(error.message))
         return
-      // A second image that starts from the file is not turned.
-      const turned = steps.some((step) => ['flip', 'rotate'].includes(blockName(step)))
+      // A second image that starts from the file is turned with the first, but only by right angles.
+      const turned = steps.some((step) => Number(parametersOf(step).degrees ?? 0) % 90)
       if (
         turned &&
-        /opposite directions|different (?:sizes|places|coordinate)|has a position|covers? every/u.test(
-          error.message,
-        )
+        /different (?:sizes|places|coordinate)|has a position|covers? every/u.test(error.message)
       )
         return
+      // The program sets one end of a range, and the measured other end lies before it.
+      if (/goes from .* Set "min" to less than "max"/u.test(error.message)) return
       // The description allows what the engine refuses. The caller counts these.
       refused.push(`${chosen.name}: ${error.message}`)
     }

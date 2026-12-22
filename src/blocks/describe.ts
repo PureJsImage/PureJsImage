@@ -17,17 +17,22 @@ import { text as mask } from './mask/block.ts'
 import { text as match } from './match/block.ts'
 import { text as matchColor } from './matchColor/block.ts'
 import { text as median } from './median/block.ts'
+import { text as merge } from './merge/block.ts'
+import { text as montage } from './montage/block.ts'
 import { text as morphology } from './morphology/block.ts'
 import { text as objects } from './objects/block.ts'
 import { text as outline } from './outline/block.ts'
+import { text as overlay } from './overlay/block.ts'
 import { text as project } from './project/block.ts'
 import { text as region } from './region/block.ts'
 import { text as resize } from './resize/block.ts'
 import { text as rotate } from './rotate/block.ts'
+import { text as scaleBar } from './scaleBar/block.ts'
 import { text as sharpen } from './sharpen/block.ts'
 import { text as split } from './split/block.ts'
 import { text as statistics } from './statistics/block.ts'
 import { text as subtractBackground } from './subtractBackground/block.ts'
+import { description as text } from './text/block.ts'
 import { text as threshold } from './threshold/block.ts'
 
 const texts = {
@@ -54,6 +59,11 @@ const texts = {
   keep,
   statistics,
   outline,
+  merge,
+  overlay,
+  montage,
+  text,
+  scaleBar,
   compare,
   expect,
 } satisfies { readonly [Name in keyof typeof builtIn]: BlockText<(typeof builtIn)[Name]> }
@@ -98,19 +108,28 @@ const image = {
   ],
 }
 
+const span = {
+  type: 'object',
+  properties: { min: { type: 'number' }, max: { type: 'number' } },
+  minProperties: 1,
+  additionalProperties: false,
+}
+
 function schemaOf(
   field: Parameter,
   description: string | undefined = field.description,
 ): OperationJsonObject {
   const text = description ? { description } : {}
+  if (field.type === 'array')
+    return { ...field, ...text, items: field.items === 'image' ? image : { type: 'string' } }
   if (field.type === 'image') return { ...text, ...image }
   if (field.type === 'images') return { ...text, type: 'object', additionalProperties: image }
-  if (field.type === 'span')
+  if (field.type === 'span') return { ...text, ...span }
+  if (field.type === 'spans')
     return {
       ...text,
       type: 'object',
-      properties: { min: { type: 'number' }, max: { type: 'number' } },
-      minProperties: 1,
+      properties: Object.fromEntries(field.names.map((name) => [name, span])),
       additionalProperties: false,
     }
   const plain = { ...field, ...text }

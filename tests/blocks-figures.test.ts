@@ -137,11 +137,135 @@ describe('matchColor', () => {
     expect(gone).toBeNaN()
   })
 
+  it('gives a far sample its exact value, and says how far the others can be off', async () => {
+    const steps = [{ calculate: { formula: 'image * 2' } }, { matchColor: { with: 'source' } }]
+    const far = npy(
+      300,
+      Float32Array.from({ length: 300 }, (_, i) => (i < 299 ? i / 10 : 1e7)),
+    )
+    const { data, report } = await pixels(far, steps)
+    expect(data[299]).toBe(1e7)
+    // All others share one bin, which is 256 wide in the other image.
+    const off = /new values of 300 samples are estimates and can be off by up to (\S+)\. /u
+    const bound = Number(off.exec(report)?.[1])
+    expect(bound).toBeGreaterThan(29)
+    expect(bound).toBeLessThan(600)
+    expect((await pixels(light, steps)).report).not.toContain('estimates')
+  })
+
   it('says what to do when one image has colors and the other one has not', async () => {
     const file = join(import.meta.dirname, 'fixtures/program-checks/page-before.png')
     const steps = [{ component: { index: 0 } }, { matchColor: { with: 'source' } }]
     await expect(pixels(file, steps, { select: {} })).rejects.toThrow(
       /measured values with 1 channel, and "with" holds colors with 3 channels. Use gray or component/u,
     )
+  })
+})
+
+describe('merge', () => {
+  const ramp = npy(4, Float32Array.from([0, 50, 100, Number.NaN]))
+  const falling = { steps: [{ calculate: { formula: '100 - image' } }] }
+
+  it('adds light of each color, stops at full color and adds nothing for a missing sample', async () => {
+    const ranges = { red: { min: 0, max: 100 }, yellow: { min: 0, max: 50 } }
+    const { data } = await pixels(ramp, [{ merge: { red: 'source', yellow: falling, ranges } }])
+    const colors = [
+      [255, 255, 0],
+      [255, 255, 0],
+      [255, 0, 0],
+      [0, 0, 0],
+    ]
+    expect(Array.from(data, Number)).toEqual(colors.flat())
+  })
+
+  it('saves the ranges that it found, and says how much lies outside', async () => {
+    const merge = { green: 'source', blue: falling, ranges: { green: { max: 50 } } }
+    const { steps, report, data } = await pixels(ramp, [{ merge }])
+    expect(steps).toMatchObject([
+      { merge: { ranges: { green: { min: 0, max: 50 }, blue: { min: 0, max: 100 } } } },
+    ])
+    expect(report).toContain(
+      'green shows 0 to 50 and clips 33.3%, with 25% missing. blue shows 0 to 100 and clips 0%',
+    )
+    expect((await pixels(ramp, steps)).data).toEqual(data)
+  })
+
+  it.each([
+    [{ red: falling }, 'Give the step before it a name'],
+    [{ red: 'source', ranges: { blue: { min: 1 } } }, 'which has no image in this step'],
+    [{ red: 'source', ranges: { red: { min: 200 } } }, 'goes from 200 to 100'],
+    [{ ranges: {} }, 'or several'],
+  ])('refuses %j', async (merge, message) => {
+    await expect(pixels(ramp, [{ merge }])).rejects.toThrow(message)
+  })
+})
+
+describe('overlay', () => {
+  // Percentiles 1 and 99 are 0 and 255, so each number is its own gray.
+  const picture = npy(4, Uint8Array.from([0, 100, 255, 40]))
+  const bright = { threshold: { above: 50 } }
+  const over = async (steps: readonly object[], options: object) =>
+    pixels(picture, [{ overlay: { with: { steps }, ...options } }])
+  const grays = (...values: readonly number[]) => values.flatMap((value) => [value, value, value])
+
+  it('draws marked pixels in a color, and leaves the others as they are', async () => {
+    const { data } = await over([bright], { color: '#c80064', opacity: 0.25 })
+    const [one, two] = [
+      [125, 75, 100],
+      [241, 191, 216],
+    ]
+    expect(Array.from(data, Number)).toEqual([0, 0, 0, ...one, ...two, 40, 40, 40])
+  })
+
+  it('draws values in a palette and leaves missing ones out', async () => {
+    const ratio = [{ calculate: { formula: 'image / (image - 100)' } }]
+    const range = { min: 0, max: 1 }
+    const made = await over(ratio, { palette: 'grayscale', range, opacity: 1 })
+    expect(Array.from(made.data, Number)).toEqual(grays(0, 100, 255, 0))
+    expect(made.report).toContain('the palette shows 0 to 1 and clips 66.7%, with 25% missing')
+    const measured = await over(ratio, { palette: 'grayscale', opacity: 1 })
+    expect(measured.steps).toMatchObject([
+      { overlay: { range: { min: 40 / -60, max: 255 / 155 } } },
+    ])
+  })
+
+  it.each([
+    [[bright], { palette: 'magma' }, '"palette" and "range" are for measured values'],
+    [[], { color: '#ffffff' }, '"color" is for a mask, and "with" holds measured values'],
+  ])('refuses settings that do nothing', async (steps, options, message) => {
+    await expect(over(steps, options)).rejects.toThrow(message)
+  })
+})
+
+describe('a second image that starts from the file, after a turn', () => {
+  // Every pixel has its own value, so a wrong order cannot pass.
+  const picture = npy(
+    6,
+    Uint8Array.from({ length: 24 }, (_, i) => 3 * i + 20),
+  )
+  const quarter = { rotate: { degrees: -90 } }
+  const mirrored = { flip: { direction: 'horizontal' } }
+  const again = { steps: [{ calculate: { formula: 'image' } }] }
+
+  it.each([
+    ['a quarter turn', [quarter]],
+    ['a flip', [mirrored]],
+    ['both, after a crop', [{ region: { x: 1, y: 1, width: 4, height: 2 } }, quarter, mirrored]],
+  ])('lies on the same positions after %s', async (_, steps) => {
+    const minus = { calculate: { formula: 'image - a', with: { a: again } } }
+    const made = await pixels(picture, [...steps, minus])
+    expect(Array.from(made.data, Number)).toEqual(new Array(made.width * made.height).fill(0))
+    expect(made.report).toContain('turned "a" like this image')
+    const matched = await pixels(picture, [{ match: { with: { steps } } }])
+    const turned = await pixels(picture, steps)
+    expect(Array.from(matched.data, Number)).toEqual(Array.from(turned.data, Number))
+  })
+
+  it('is measured under the turned objects', async () => {
+    const mark = [{ threshold: { above: 60 } }, { objects: { measure: again } }]
+    const [plain] = (await table(picture, mark)).rows
+    const [turned] = (await table(picture, [quarter, ...mark])).rows
+    expect(plain).toMatchObject({ area: 10, mean: 75.5 })
+    expect(turned).toEqual(plain)
   })
 })

@@ -11,13 +11,13 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - region(x y width height): Keep a rectangle.
 - component(index): Keep one value of each pixel, such as the red of a color or the real part of a complex number.
 - resize(width height fit background): Make an image smaller.
-- flip(direction): Mirror an image.
-- rotate(degrees): Turn an image clockwise.
+- flip(direction): Mirror the pixels.
+- rotate(degrees): Turn clockwise.
 - gray(): Turn colors into one gray component with Rec. 709 weights, as grayscale() does.
 - blur(sigma component): Smooth one component with a Gaussian that reaches four sigma.
 - median(radius component): Replace each sample by the median of the square around it.
-- sharpen(sigma amount): Make edges stronger: add the difference between the image and a blurred copy of it.
-- matchColor(with): Give an image the brightness and colors of another one, so that both can be compared by eye: each channel gets the histogram of the same channel in "with".
+- sharpen(sigma amount): Add the difference from a blurred copy to strengthen edges.
+- matchColor(with): Match each channel histogram to another image for display.
 - subtractBackground(size surface percentile component): Make an uneven background flat, so that one threshold suits the whole image. "size" is for light that changes from place to place, and "surface" is for a tilted or bent height map.
 - calculate(formula with): Calculate every sample with a formula. "image" is the present image, and "with" gives names to other images of the same place.
 - match(with): Resample the image onto the pixels of another image in the same coordinate system.
@@ -31,6 +31,11 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - keep(area touchingEdge): Keep the objects that fit, in the table and in the picture.
 - statistics(component): Measure one component: sample counts, minimum, maximum, mean and population standard deviation of the samples that are present.
 - outline(on width color fill): Draw the edges of marked pixels or numbered objects on the source picture or on a named earlier image.
+- merge(red green blue cyan magenta yellow gray ranges): Add single channels as colored light.
+- overlay(with opacity color palette range): Blend a mask, numbered objects or a heat map over the image.
+- montage(images columns labels gap size background): Center pictures in equal cells.
+- text(text position size color): Label one corner.
+- scaleBar(length position size color): Draw a horizontal scale in file units or pixels.
 - compare(with size): Find out how two images of the same place differ.
 - expect(rows marked): Fail when a result is not as expected, so that a saved program can check new files.
 - table(), file(), pixels(), look(), results(): Results. explain(), toJSON(): The plan and the program.
