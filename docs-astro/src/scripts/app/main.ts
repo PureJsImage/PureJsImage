@@ -681,7 +681,8 @@ export function startApp() {
   // The code.
   const language = byId('language', HTMLSelectElement)
   const kind = byId('code-kind', HTMLSelectElement)
-  if (page === 'inspect') kind.value = 'facts'
+  /** In the inspector the code follows the page until a person chooses what it does. */
+  let follows = page === 'inspect'
   function renderCode() {
     const id = isLanguage(language.value) ? language.value : 'browser'
     const wantsOutput = page === 'convert' || !same(recipe, firstRecipe)
@@ -693,6 +694,10 @@ export function startApp() {
       ...(wantsOutput || shows ? { recipe: fullRecipe() } : {}),
       ...(inputs.length ? { inputs } : {}),
       ...(opened?.companions.length ? { companions: opened.companions } : {}),
+    }
+    if (follows) {
+      const plain = !program.steps.length && !Object.keys(program.open).length
+      kind.value = points.length || plain ? 'facts' : 'result'
     }
     const facts = kind.value === 'facts' && id !== 'json'
     const library = exact?.program.library
@@ -710,7 +715,10 @@ export function startApp() {
           : 'First run npm install purejsimage.'
   }
   language.addEventListener('change', renderCode)
-  kind.addEventListener('change', renderCode)
+  kind.addEventListener('change', () => {
+    follows = false
+    renderCode()
+  })
 
   async function copy(text: string) {
     try {
