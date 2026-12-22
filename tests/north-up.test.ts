@@ -77,7 +77,7 @@ describe('maps are drawn north up', () => {
       ],
     })
     const { npy } = await extract(south, {})
-    expect([1, 3, 5, 7, 9, 11].map((at) => npy.at(at - 12))).toEqual([0, 1, 100, 101, 255, 254])
+    expect([0, 2, 4, 6, 8, 10].map((at) => npy.at(at - 12))).toEqual([0, 1, 100, 101, 255, 254])
 
     const north = await preview(grid([52, 51, 50]), { range })
     expect(await firstColumn(north.bytes)).toEqual([0, 100, 255])

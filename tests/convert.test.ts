@@ -428,8 +428,8 @@ describe('convert choices', () => {
   })
 
   it('tells a single line of values from an image, and asks once for a stack', async () => {
-    const array = (shape: readonly number[]) => {
-      const text = `{'descr': '<f4', 'fortran_order': False, 'shape': (${shape.join()},), }`
+    const array = (shape: readonly number[], columns = 'False') => {
+      const text = `{'descr': '<f4', 'fortran_order': ${columns}, 'shape': (${shape.join()},), }`
       const values = new Float32Array(shape.reduce((product, length) => product * length, 1))
       const head = [Uint8Array.of(0x93, 78, 85, 77, 80, 89, 1, 0, 118, 0), text.padEnd(117), '\n']
       return new File([...head, values], 'values.npy')
@@ -453,6 +453,14 @@ describe('convert choices', () => {
       message: 'This image has more than one plane. Set "at.axis0" to 0, 1, 2 or 3.',
       suggested: { axes: ['axis2', 'axis1'], at: { axis0: 2 } },
     })
+    // The picture does not depend on the order in which NumPy stored the samples.
+    for (const columns of ['False', 'True']) {
+      const { input, options } = await localInput(array([5, 6], columns), {})
+      const { recipe } = await withInput(input, options, (session) =>
+        chooseImage(session, { format: 'npy' }, {}),
+      )
+      expect(recipe).toMatchObject({ axes: ['axis1', 'axis0'] })
+    }
   })
 
   it('treats 16-bit gray as measured values and names the opt-in for HEIC', async () => {

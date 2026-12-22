@@ -58,7 +58,14 @@ function planesOf(descriptor: Descriptor, axes: readonly Axis[], dataset: number
   const usual = xyAxes(descriptor)
   const pairs: (readonly [string, string])[] = []
   if (usual && !all) pairs.push(usual)
-  else if (planeReads.kind === 'ordered-axis-pairs') pairs.push(...planeReads.pairs)
+  // Without axis names, the first pair is the one that the reader takes for the picture.
+  else if (planeReads.kind === 'ordered-axis-pairs')
+    pairs.push(
+      ...planeReads.pairs.slice(
+        0,
+        !all && axes.every(({ axis }) => axis.kind === 'index') ? 1 : undefined,
+      ),
+    )
   else if (planeReads.kind === 'any-axis-pair')
     for (const { axis: a } of axes) for (const { axis: b } of axes) pairs.push([a.id, b.id])
   const planes: Plane[] = []

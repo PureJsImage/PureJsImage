@@ -127,7 +127,7 @@ function orientedTiff(dataset: ScientificDataset, orientation: number, budget: n
         counts: storage.counts,
         async plane(plane) {
           const stored = await storage.plane(plane)
-          const { width, height, swap, flipX, flipY } = geometryAt(plane.resolutionLevel ?? 0)
+          const { swap, flipX, flipY, width, height } = geometryAt(plane.resolutionLevel ?? 0)
           if (!stored || (stored.forward && (swap || flipY))) return
           const [across, down] = swap ? [stored.tile[1], stored.tile[0]] : stored.tile
           if (!fits(flipX, width, across) || !fits(flipY, height, down)) return

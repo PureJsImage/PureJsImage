@@ -29,7 +29,7 @@ export interface MetaImageReaderOptions {
 const defaults: Readonly<MetaImageReaderLimits> = Object.freeze({
   maxHeaderBytes: 1_048_576,
   maxDimensions: 8,
-  maxElements: 1_000_000_000,
+  maxElements: Number.MAX_SAFE_INTEGER,
   maxChannels: 16,
   maxRegionBytes: 67_108_864,
   maxReadOperations: 1_048_576,
