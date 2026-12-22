@@ -260,6 +260,7 @@ export function startApp() {
     stopFull()
     if (!runnable()) return
     busy = true
+    exact = undefined
     el('panel-results').toggleAttribute('data-stale', true)
     const asked = {
       program: saved(),
@@ -285,7 +286,13 @@ export function startApp() {
         steps.update(stepsState())
         const failed = Array.from(results.values()).find(({ error }) => error !== undefined)
         problem(undefined)
-        if (failed) return finish(`Step ${failed.step} failed. ${failed.error}`)
+        if (failed) {
+          const text = `Step ${failed.step}, ${failed.block}: ${failed.error}`
+          // The open step shows its own message.
+          if (failed.step !== step) problem(text)
+          renderResults()
+          return finish(text)
+        }
         if (!isMoving) timer = setTimeout(() => void settle(), rest)
       } catch (error) {
         if (signal.aborted) return
@@ -1270,7 +1277,7 @@ export function startApp() {
   // Programs from outside: a person's script or an agent.
   const failure = () => {
     const failed = Array.from(results.values()).find(({ error }) => error !== undefined)
-    if (failed) return { error: `Step ${failed.step}: ${failed.error}` }
+    if (failed) return { error: `Step ${failed.step}, ${failed.block}: ${failed.error}` }
     const text = el('problem').textContent
     return text ? { error: text } : {}
   }

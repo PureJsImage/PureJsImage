@@ -6,6 +6,7 @@ import {
   type Opening,
   type Program,
   run,
+  StepError,
   type StepReport,
 } from 'purejsimage/blocks'
 import { ChoiceError, type ConvertRecipe, convert } from 'purejsimage/convert'
@@ -109,6 +110,20 @@ const upTo = (program: Saved, step: number): Saved => ({
   ...program,
   steps: program.steps.slice(0, step),
 })
+
+/** The steps that can run, and why the next one cannot. */
+function startOf(program: Saved): { chain: Chain; refused?: StepResult } {
+  try {
+    return { chain: chainOf(program) }
+  } catch (error) {
+    if (!(error instanceof StepError) || !error.step) throw error
+    const { step, block, message } = error
+    // The page says itself which step failed.
+    const reason = message.replace(`Step ${step} (${block}) failed. `, '')
+    const refused = { step, block, used: {}, found: [], notes: [], error: reason }
+    return { chain: startOf(upTo(program, step - 1)).chain, refused }
+  }
+}
 
 /** Values as colors. The picture has 256 grays from `black` to `white`. */
 function paint(
@@ -252,16 +267,21 @@ export const answers: Answers = {
   async trace({ program, size, shown, small, show }, signal, part) {
     const start = performance.now()
     let before: StepReport | undefined
-    for await (const report of chainOf(program).trace({ size, signal })) {
+    /** A failed step shows the picture before it. */
+    const pictureBefore = async (step: number) => {
+      if (!before || step > shown) return {}
+      const { picture } = await resultOf(before, { shown: before.step, small: false, show })
+      return picture ? { picture } : {}
+    }
+    const { chain, refused } = startOf(program)
+    for await (const report of chain.trace({ size, signal })) {
       const result = await resultOf(report, { shown, small, show })
-      // A failed step shows the picture before it.
-      const picture =
-        report.error !== undefined && report.step <= shown && before
-          ? (await resultOf(before, { shown: before.step, small: false, show })).picture
-          : undefined
-      part({ ...result, ...(picture ? { picture } : {}) })
+      const failed = report.error !== undefined
+      part({ ...result, ...(failed ? await pictureBefore(report.step) : {}) })
+      if (failed) return { milliseconds: performance.now() - start }
       before = report
     }
+    if (refused) part({ ...refused, ...(await pictureBefore(refused.step)) })
     return { milliseconds: performance.now() - start }
   },
 
