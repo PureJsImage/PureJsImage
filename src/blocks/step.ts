@@ -1,13 +1,5 @@
 import { blankTile, pixelBytes } from '../engine/tile.ts'
-import type {
-  Area,
-  EngineImage,
-  EngineValue,
-  ImageKind,
-  Samples,
-  SampleType,
-  Tile,
-} from '../engine/types.ts'
+import type { Area, EngineImage, EngineValue, Samples, SampleType, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 import type { ResizeOptions } from '../pipeline.ts'
@@ -22,6 +14,8 @@ import type { Finding, Reads } from './shared/findings.ts'
 import type { Rows } from './shared/runs.ts'
 import type { Markers } from './shared/window.ts'
 import type { Table } from './table.ts'
+
+export { kindNames } from './definitions.ts'
 
 /** Values shown as black and white. */
 export type Range = readonly [black: number, white: number]
@@ -547,11 +541,4 @@ export function oneComponent(
 ): Step {
   const { ranges: _ranges, ...rest } = withoutObjects(input)
   return { ...rest, image, components: [component], ...(range ? { ranges: [range] } : {}) }
-}
-
-export const kindNames: Readonly<Record<ImageKind, string>> = {
-  color: 'colors',
-  values: 'measured values',
-  mask: 'a mask',
-  labels: 'numbered objects',
 }

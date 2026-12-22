@@ -170,6 +170,36 @@ export async function checkPackageExports(consumerDirectory: string) {
 /** `purejsimage/inspect` and `purejsimage/blocks` open a path in Node.js and stay portable elsewhere. */
 export async function checkOneImport(consumerDirectory: string, imagePath: string) {
   const directory = await realpath(consumerDirectory)
+  // Count files in fresh processes, before the first call can load a codec or a reader.
+  for (const entry of [
+    'purejsimage',
+    'purejsimage/blocks',
+    'purejsimage/inspect',
+    'purejsimage/convert',
+  ]) {
+    const run = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `
+      import { registerHooks } from 'node:module'
+      let files = 0
+      registerHooks({ load(url, context, next) {
+        if (url.startsWith('file:')) files++
+        return next(url, context)
+      } })
+      await import(process.argv[1])
+      console.log(files)
+    `,
+        entry,
+      ],
+      { cwd: directory, encoding: 'utf8' },
+    )
+    assert.equal(run.status, 0, run.stderr)
+    const count = Number(run.stdout)
+    assert(count > 0 && count <= 40, `${entry} loaded ${count} files`)
+  }
   const source = `import { openImage } from 'purejsimage/blocks'
 import { inspect } from 'purejsimage/inspect'
 

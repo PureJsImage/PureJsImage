@@ -53,6 +53,7 @@ jobs:
       smoke: ${{ steps.plan.outputs.smoke }}
       slow: ${{ steps.plan.outputs.slow }}
       slowShards: ${{ steps.plan.outputs.slowShards }}
+      slowTests: ${{ steps.plan.outputs.slowTests }}
       reused: ${{ steps.plan.outputs.reused }}
     steps:
       - uses: actions/checkout@v7
@@ -319,7 +320,12 @@ jobs:
         run: npm ci --workspaces=false
 
       - name: Run slow test tier
-        run: npm run test:slow -- --shard=${{ matrix.shard }} --maxWorkers=3
+        env:
+          TEST_FILES: ${{ needs.changes.outputs.slowTests }}
+        run: |
+          # Without names the whole tier runs.
+          read -ra files <<< "$TEST_FILES"
+          npm run test:slow -- --shard=${{ matrix.shard }} --maxWorkers=3 "${files[@]}"
 
   benchmark-lane-types:
     needs: changes

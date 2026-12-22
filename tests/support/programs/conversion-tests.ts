@@ -7,8 +7,10 @@ import { type Converter, checkConversion } from './conversions.ts'
 export const conversions = parseCases(
   readFileSync(join(import.meta.dirname, '../../fixtures/conversions.json'), 'utf8'),
 )
-/** The first cases cover the most pairs, so every pull request runs these. */
-export const quickCount = 30
+// Keep 30 cases in the fast tier. The wide five-channel TIFF takes longer to convert.
+export const quickConversions = conversions
+  .filter((item) => caseName(item) !== 'uint32 x 5, wide, tiff deflate tiles to webp')
+  .slice(0, 30)
 
 export function testConversions(
   converters: readonly Converter[],

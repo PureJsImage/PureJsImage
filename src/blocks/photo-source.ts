@@ -13,7 +13,7 @@ import type { RasterSampleType } from '../raster.ts'
 import type { ScientificAxisDescriptor } from '../scientific/dataset.ts'
 import { photoPlane, photoRanges, sampleType, smallerFormat } from './photo.ts'
 import { RowReader } from './rows.ts'
-import { pixelPlace } from './shared/align.ts'
+import { pixelPlace } from './shared/place.ts'
 import {
   nativeTile,
   type PhotoDecode,

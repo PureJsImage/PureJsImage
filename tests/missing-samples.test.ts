@@ -11,8 +11,7 @@ import {
 import { sampleNoData } from '../src/scientific/scalar-no-data.ts'
 import { readNpy } from './support/programs/read-values.ts'
 
-// The reader takes `missing_value` and `valid_range` from the file. Some tests put other rules in
-// their place.
+// The file supplies the missing values and valid range. Only the per-row scales need a mock.
 type Extra = Partial<
   Pick<ScientificDatasetDescriptor, 'otherNoDataValues' | 'validRange' | 'noDataRange' | 'axes'>
 >
@@ -54,8 +53,11 @@ describe('more markers and a range of valid numbers', () => {
     await expect(pixels()).rejects.toThrow(
       'Each position along "axis0" has a scale and an offset of its own',
     )
-    // The first samples are outside the valid range.
-    expect((await pixels({ stored: true })).data[15]).toBe(-495)
+    const { data } = await pixels({ stored: true })
+    // The first value is outside the valid range. Row 1, column 20 has a scale of 2.
+    expect(data[0]).toBe(-32768)
+    expect(data[15]).toBe(-495)
+    expect(data[60]).toBe(-420)
   })
 
   it('leaves out what netCDF4 leaves out', async () => {

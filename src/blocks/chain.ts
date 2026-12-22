@@ -18,7 +18,7 @@ import { OpenChoiceError } from './choice.ts'
 import { customDefinition } from './custom/block.ts'
 import { type Block, type BlockArguments, type BlockParameters, checkKeys } from './definitions.ts'
 import type { Host } from './host.ts'
-import { otherMethods } from './names.ts'
+import { callMeantBy, otherNames } from './names.ts'
 import { type ChainValue, nestedProgram } from './nested.ts'
 import type { BlockMethods } from './options.ts'
 import { checkFileOptions, checkOutputs, isTableOutput, stepsFor } from './outputs.ts'
@@ -146,6 +146,7 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
   readonly #checked: readonly ProgramStep[]
 
   constructor(state: ChainState) {
+    if (!methodsReady) installMethods()
     this.#state = state
     this.#checked = checkProgram(state.steps, customBlocks(state.blocks))
     if (state.outputs) checkOutputs(state.outputs, this.#checked)
@@ -423,24 +424,29 @@ const method = (run: (this: Steps, ...values: never[]) => unknown, enumerable = 
   configurable: true,
   writable: true,
 })
-for (const block of Object.keys(builtIn))
-  Object.defineProperty(
-    Steps.prototype,
-    block,
-    method(function (this: Steps, parameters: object = {}) {
-      // A row of a table has more columns than a region needs.
-      return this.add(block, block === 'region' ? rectangle(parameters) : parameters)
-    }),
-  )
-for (const [name, call] of otherMethods())
-  if (!(name in Steps.prototype))
+// Most imports never open a chain. Install the methods once, on the first one.
+let methodsReady = false
+function installMethods() {
+  for (const block of Object.keys(builtIn))
     Object.defineProperty(
       Steps.prototype,
-      name,
-      method(() => {
-        throw invalidInput(`There is no method ${name}(). Use ${call}.`)
+      block,
+      method(function (this: Steps, parameters: object = {}) {
+        // A row of a table has more columns than a region needs.
+        return this.add(block, block === 'region' ? rectangle(parameters) : parameters)
       }),
     )
+  for (const name of otherNames())
+    if (!(name in Steps.prototype))
+      Object.defineProperty(
+        Steps.prototype,
+        name,
+        method(() => {
+          throw invalidInput(`There is no method ${name}(). Use ${callMeantBy(name)}.`)
+        }),
+      )
+  methodsReady = true
+}
 
 export const createChain = (state: ChainState): Chain => ready(new Steps(state))
 function ready(steps: object): Chain {
