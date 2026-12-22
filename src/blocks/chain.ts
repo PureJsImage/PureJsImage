@@ -1,6 +1,6 @@
 import { measurementBuild } from '../analysis/measurements/build-id.generated.ts'
 import { invalidInput } from '../errors.ts'
-import { normalizeOperationJsonObject, type OperationJsonObject } from '../operations/descriptor.ts'
+import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import type {
   FileFacts,
   FileResult,
