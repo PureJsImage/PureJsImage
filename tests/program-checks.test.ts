@@ -18,6 +18,8 @@ const checks = files.flatMap((path) => {
 const engine = programsEngine()
 
 it('has the checks', () => {
+  for (const path of files)
+    expect(readFileSync(join(root, path), 'utf8'), path).not.toMatch(/"rules"\s*:/u)
   expect(checks.length).toBeGreaterThanOrEqual(25)
 })
 

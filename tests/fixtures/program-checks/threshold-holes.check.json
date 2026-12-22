@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "holes-li-below",
-      "rules": "programs",
       "open": {},
       "steps": [{ "threshold": { "below": "li" } }],
       "expect": {
@@ -50,7 +49,6 @@
     },
     {
       "name": "holes-deviations",
-      "rules": "programs",
       "open": {},
       "steps": [{ "threshold": { "above": { "deviations": 1 } } }],
       "expect": {

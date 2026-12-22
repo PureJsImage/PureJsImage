@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "high-part",
-      "rules": "programs",
       "open": {},
       "steps": [{ "mask": { "with": { "steps": [{ "threshold": { "above": 450.03 } }] } } }],
       "expect": {
@@ -50,7 +49,6 @@
     },
     {
       "name": "functions",
-      "rules": "programs",
       "open": {},
       "steps": [{ "calculate": { "formula": "sqrt(abs(image - 450)) + pow(image, 0)" } }],
       "expect": {
@@ -87,7 +85,6 @@
     },
     {
       "name": "logarithm",
-      "rules": "programs",
       "open": {},
       "steps": [{ "calculate": { "formula": "log(image) * exp(-image / 1e3)" } }],
       "expect": {

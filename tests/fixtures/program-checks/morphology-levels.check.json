@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "spots-open",
-      "rules": "programs",
       "open": {},
       "steps": [
         { "threshold": { "above": 1200 } },
@@ -53,7 +52,6 @@
     },
     {
       "name": "spots-close",
-      "rules": "programs",
       "open": {},
       "steps": [
         { "threshold": { "above": 1200 } },
@@ -75,7 +73,6 @@
     },
     {
       "name": "spots-dilate-level-1",
-      "rules": "programs",
       "open": { "level": 1 },
       "steps": [
         { "threshold": { "above": 1200 } },

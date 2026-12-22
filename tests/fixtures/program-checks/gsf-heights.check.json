@@ -70,7 +70,6 @@
     },
     {
       "name": "crop-blur",
-      "rules": "programs",
       "open": {},
       "steps": [
         { "region": { "x": 40, "y": 33, "width": 187, "height": 201 } },

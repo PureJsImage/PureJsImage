@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "spots-all-level-1",
-      "rules": "programs",
       "open": { "level": 1 },
       "steps": [{ "threshold": { "below": 1500 } }, { "fillHoles": {} }, { "objects": {} }],
       "expect": {
@@ -26,7 +25,6 @@
     },
     {
       "name": "spots-small-level-1",
-      "rules": "programs",
       "open": { "level": 1 },
       "steps": [{ "threshold": { "below": 1500 } }, { "fillHoles": { "maxArea": 60 } }],
       "expect": {

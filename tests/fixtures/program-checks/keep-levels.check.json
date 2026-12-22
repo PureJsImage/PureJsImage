@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "spots-inside",
-      "rules": "programs",
       "open": {},
       "steps": [
         { "threshold": { "above": 1200 } },
@@ -35,7 +34,6 @@
     },
     {
       "name": "spots-edge-level-1",
-      "rules": "programs",
       "open": { "level": 1 },
       "steps": [
         { "threshold": { "above": 1200 } },
@@ -57,7 +55,6 @@
     },
     {
       "name": "spots-numbers-level-1",
-      "rules": "programs",
       "open": { "level": 1 },
       "steps": [
         { "threshold": { "above": 1200 } },

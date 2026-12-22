@@ -13,7 +13,6 @@
   "checks": [
     {
       "name": "holes-size",
-      "rules": "programs",
       "open": {},
       "steps": [{ "subtractBackground": { "size": 12 } }],
       "expect": {
@@ -50,7 +49,6 @@
     },
     {
       "name": "holes-plane",
-      "rules": "programs",
       "open": {},
       "steps": [{ "subtractBackground": { "surface": 1 } }],
       "expect": {

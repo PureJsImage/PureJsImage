@@ -7,13 +7,12 @@
   },
   "answeredBy": {
     "reader": "rasterio 1.5.2 with GDAL 3.12.2",
-    "steps": "Pillow 13.0.0, NumPy 2.5.5",
+    "steps": "Pillow 13.0.0, NumPy 2.5.5, SciPy 1.18.1, scikit-image 0.26.0",
     "script": "scripts/program-checks/figures.py"
   },
   "checks": [
     {
       "name": "objects-level-1",
-      "rules": "programs",
       "open": { "level": 1 },
       "steps": [
         { "flip": { "direction": "horizontal" } },
