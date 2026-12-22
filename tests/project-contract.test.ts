@@ -297,7 +297,7 @@ describe('package contract', () => {
     expect(section).toContain(`\`\`\`ts\n${gsfHeights}\n\`\`\``)
     expect(section).toContain(`\`\`\`text\n${gsfHeightsOutput}\n\`\`\``)
     expect(readme).toContain("'nm') // 7.81 nm")
-    expect(readme.indexOf('## Make a JPEG thumbnail')).toBeLessThan(
+    expect(readme.indexOf('## Make a thumbnail')).toBeLessThan(
       readme.indexOf('## Measure objects and heights'),
     )
     expect(readme.indexOf('## Measure objects and heights')).toBeLessThan(

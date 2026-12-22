@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import geoManifest from '../capabilities/geo-manifest.json' with { type: 'json' }
 import manifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import { describeBlocks } from '../src/blocks/index.ts'
+import type { ConvertOptions, ConvertRecipe } from '../src/convert/index.ts'
 import type { SizeTargetOptions } from '../src/encode-to-size.ts'
 import type { PointOptions, SelectionOptions } from '../src/inspect/index.ts'
 import type { PreviewOptions } from '../src/inspect/preview.ts'
@@ -42,6 +43,12 @@ const inspectCalls = [
   '- scan(files), scanDirectory(path), openInspection(file): Many files, or many reads of one.',
 ]
 
+const convertCalls = [
+  `- convert(file, recipe): New size, format or byte limit. Recipe: ${options<ConvertRecipe>('format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'frame', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Third argument: ${options<ConvertOptions>('limits', 'signal', 'codecs')} sink.`,
+  '- convertMany(file, recipes): Several files from one decode.',
+  '- explainConvert(file, recipe): Size, losses and memory without decoding.',
+]
+
 const imageCalls = [
   '- autoOrient(): Apply the EXIF rotation.',
   `- resize(${options<ResizeOptions>('width', 'height', 'fit', 'position', 'kernel', 'background', 'withoutEnlargement')}): Change the size.`,
@@ -70,7 +77,7 @@ const codecs = manifest.codecs.flatMap(({ id, name, experimental, packageFormat,
     ? [
         `- experimental/heic: ${uses}. ${name}. Opt-in only. The MIT license grants no patent rights for HEVC.`,
       ]
-    : [`- ${id}: ${uses}. ${name}`]
+    : [`- ${id}: ${uses}${name.toLowerCase() === id ? '' : `. ${name}`}`]
 })
 
 const codecIds = new Set(manifest.codecs.map(({ id }) => id))
@@ -111,7 +118,11 @@ ${inspectCalls.join('\n')}
 
 ## Convert
 
-Chained after \`images.open(file)\`. See [convert.md](convert.md).
+From \`purejsimage\`. See [convert.md](convert.md).
+
+${convertCalls.join('\n')}
+
+Other steps, chained after \`createImageLibrary(codecs).open(file)\`:
 
 ${imageCalls.join('\n')}
 
