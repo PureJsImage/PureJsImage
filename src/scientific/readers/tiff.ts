@@ -42,12 +42,15 @@ import type {
   ScientificPlaneReadRequest,
   ScientificResolutionLevel,
   ScientificSpatialReference,
+  ScientificStorage,
+  ScientificStoragePlane,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -56,6 +59,7 @@ import type {
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
 import { affineBounds, regridSpatialReference } from '../spatial-reference.ts'
+import { TiffRows } from '../tiff-rows.ts'
 import { resourceHasHint } from './shared.ts'
 import {
   setTiffScientificDocumentBridge,
@@ -1134,6 +1138,12 @@ class TiffScientificDataset implements ScientificDataset {
   readonly #pages: readonly TiffPageDescription[]
   readonly #pageAxes: readonly ScientificAxisDescriptor[]
   readonly #source: ImageSource
+  readonly #counts = storageCounter()
+  readonly #rows = new TiffRows()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async (plane) => (await this.#level(plane).directory.createRasterDecoder()).storage,
+  }
 
   constructor(series: TiffSeriesDescription, source: ImageSource) {
     this.descriptor = series.descriptor
@@ -1142,21 +1152,24 @@ class TiffScientificDataset implements ScientificDataset {
     this.#source = source
   }
 
-  async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
-    const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
-    throwIfAborted(normalized.signal)
+  #level({ fixedIndices = [], resolutionLevel = 0 }: Readonly<ScientificStoragePlane>) {
     let pageIndex = 0
     let stride = 1
     for (const axis of this.#pageAxes) {
-      pageIndex +=
-        stride * (normalized.fixedIndices.find(({ axisId }) => axisId === axis.id)?.index ?? 0)
+      pageIndex += stride * (fixedIndices.find(({ axisId }) => axisId === axis.id)?.index ?? 0)
       stride *= axis.length
     }
-    const page = this.#pages[pageIndex]
-    const level = page?.levels[normalized.resolutionLevel]
-    if (page === undefined || level === undefined) {
+    const level = this.#pages[pageIndex]?.levels[resolutionLevel]
+    if (level === undefined) {
       throw invalidInput('TIFF page or resolution-level selection is unavailable')
     }
+    return level
+  }
+
+  async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
+    const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
+    throwIfAborted(normalized.signal)
+    const level = this.#level(normalized)
     const source = bindImageSourceSignal(this.#source, normalized.signal)
     const managed = isSessionManagedSource(source)
     let sessionEnded = !managed
@@ -1185,24 +1198,16 @@ class TiffScientificDataset implements ScientificDataset {
       ) {
         throw invalidInput('TIFF raster selection changed after document opening')
       }
-      for await (const block of decoder.decode({
-        x: normalized.x,
-        y: normalized.y,
-        width: normalized.width,
-        height: normalized.height,
-        ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
-      })) {
+      const { x, y, width, height, signal } = normalized
+      const area = { x, y, width, height, ...(signal ? { signal } : {}) }
+      for await (const block of this.#rows.read(level.directory, decoder, area, this.#counts)) {
         let transferred = false
         try {
-          throwIfAborted(normalized.signal)
-          validateRasterBlock(block, decoder, normalized)
-          const rebased = Object.freeze({
-            ...block,
-            x: normalized.x + block.x,
-            y: normalized.y + block.y,
-          })
+          throwIfAborted(signal)
+          const relative = { ...block, x: block.x - x, y: block.y - y }
+          validateRasterBlock(relative, decoder, normalized)
           transferred = true
-          yield rebased
+          yield Object.freeze(block)
         } finally {
           if (!transferred) block.release?.()
         }

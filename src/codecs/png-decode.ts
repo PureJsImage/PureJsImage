@@ -9,6 +9,8 @@ import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } fro
 import { type ImageLimits, validateAnimationPixels } from '../limits.ts'
 import { renderSrgb } from '../pipeline-color.ts'
 import { type PixelBlock, type PixelFormat, resumePixelBlocks } from '../pixel.ts'
+import type { DecodeCounter } from '../raster.ts'
+import type { ScientificPlaneStorage } from '../scientific/dataset.ts'
 import { type ImageSource, readExactly, stableSourceBuffers } from '../source.ts'
 import { updateCrc32 } from './crc32.ts'
 import {
@@ -723,6 +725,7 @@ class PngDecoder implements ImageDecoder {
     scaledDecode: false,
     progressive: false,
   })
+  readonly storage?: ScientificPlaneStorage
   readonly #source: ImageSource
   readonly #description: PngDescription
   readonly #limits: ImageLimits
@@ -747,6 +750,12 @@ class PngDecoder implements ImageDecoder {
     this.width = description.width
     this.height = description.height
     this.pixelFormat = outputFormat(description)
+    // The last Adam7 pass fills every second row, so no row is complete before the end.
+    if (!accelerations.length)
+      this.storage = {
+        tile: [this.width, description.interlace === 1 ? this.height : 1],
+        forward: true,
+      }
     // Packed gray expands to full-range bytes in both JS and accelerated decoders.
     if (this.pixelFormat === 'gray8' && description.bitDepth < 8)
       this.expandedGrayMax = 2 ** description.bitDepth - 1
@@ -833,10 +842,15 @@ class PngDecoder implements ImageDecoder {
       }
       break
     }
+    const { counter } = request
+    if (counter) {
+      counter.starts++
+      if (passes) counter.tiles++
+    }
     const chunks = this.#inflatedChunks(Number(inflatedBytes))
     const blocks = passes
       ? this.#decodeAdam7(region, bitsPerPixel, passes, chunks)
-      : this.#decodeRows(region, bitsPerPixel, chunks)
+      : this.#decodeRows(region, bitsPerPixel, chunks, counter)
     yield* firstOutputRow === 0 ? blocks : resumePixelBlocks(blocks, firstOutputRow)
   }
 
@@ -844,6 +858,7 @@ class PngDecoder implements ImageDecoder {
     region: PngRegion,
     bitsPerPixel: number,
     chunks: AsyncIterable<Uint8Array>,
+    counter: DecodeCounter | undefined,
   ): AsyncGenerator<PixelBlock> {
     const rowBytes = Math.ceil((this.width * bitsPerPixel) / 8)
     const filterBytesPerPixel = Math.max(1, Math.ceil(bitsPerPixel / 8))
@@ -885,6 +900,7 @@ class PngDecoder implements ImageDecoder {
         if (filled !== scanline.byteLength) continue
 
         unfilter(scanline, previous.pixels, filterBytesPerPixel, current.words, previous.words)
+        if (counter) counter.tiles++
         if (row >= region.y && row < region.y + region.height) {
           const offset = blockHeight * outputStride
           if (colors && packed) {

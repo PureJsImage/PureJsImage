@@ -32,12 +32,22 @@ export type Output = { readonly from?: string } & (
 )
 export type Outputs = Readonly<Record<string, Output>>
 
+/** Make an image smaller. The first step of a converted file. */
+export interface ResizeStep {
+  readonly resize: {
+    readonly width?: number
+    readonly height?: number
+    readonly fit?: 'inside' | 'cover' | 'contain' | 'fill'
+  }
+  readonly name?: string
+}
+
 export interface Program {
   readonly version: 1
   /** The library version that saved this program. */
   readonly library?: string
-  readonly open?: OpenSelection
-  readonly steps: readonly Step[]
+  readonly open?: OpenSelection & { readonly component?: number }
+  readonly steps: readonly (Step | ResizeStep)[]
   readonly outputs?: Outputs
 }
 

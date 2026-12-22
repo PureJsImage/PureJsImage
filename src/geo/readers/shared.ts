@@ -11,6 +11,7 @@ import {
   normalizeScientificDatasetDescriptor,
   resolveScientificDescriptorAtResolutionLevel,
 } from '../../scientific/dataset.ts'
+import { sameStorage } from '../../scientific/plane-storage.ts'
 import { getScientificDatasetIdentity, identifyScientificDataset } from '../../scientific/reader.ts'
 import type {
   GeoAffineTransform,
@@ -159,6 +160,7 @@ const decorateScientificDataset = (
   const readSeries = source.readSeries
   const decorated: ScientificDataset = Object.freeze({
     descriptor,
+    ...sameStorage(source),
     readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       return source.readPlane(request)
     },

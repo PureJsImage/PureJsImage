@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { allCodecs } from '../src/codec-entries/all.ts'
 import { inspectJpegXlStructure } from '../src/codecs/jpegxl.ts'
@@ -6,6 +6,7 @@ import { encodeTiffDocument, openTiffDocument } from '../src/codecs/tiff.ts'
 import { defaultImageLimits, ImageError, type ImageSource } from '../src/index.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
+import { createImageSource as createNodeSource, FileSource } from '../src/node-source.ts'
 import type { PixelBlock } from '../src/pixel.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { createImageSource, SourceReader } from '../src/source.ts'
@@ -435,4 +436,13 @@ it('can validate planned section reads without adding automatic read-ahead', asy
   )
   expect((await source.read(100, 7)).length).toBe(7)
   expect(reads).toEqual([[100, 7]])
+})
+
+it('does not copy the blocks of a file source that is already open', async () => {
+  const file = await FileSource.open('package.json')
+  const block = Uint8Array.of(1, 2, 3, 4)
+  vi.spyOn(file, 'read').mockResolvedValue(block)
+  const source = await createNodeSource(file, defaultImageLimits)
+  await source.read(1, 2)
+  expect((await source.read(1, 2)).buffer).toBe(block.buffer)
 })

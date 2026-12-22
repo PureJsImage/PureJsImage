@@ -5,6 +5,7 @@ import { type RasterBlock, rasterSampleBytes } from '../raster.ts'
 import type {
   NormalizedScientificPlaneReadRequest,
   ScientificDataset,
+  ScientificPlaneStorage,
 } from '../scientific/dataset.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { ImageSource } from '../source.ts'
@@ -70,6 +71,9 @@ function repeats(before: Taken, now: Taken) {
 
 const smallest = 256
 
+/** The smallest piece of complete stored tiles that is not less than 256 pixels. */
+const whole = (tile: number) => tile * Math.ceil(smallest / tile)
+
 /** Double `size` until one aligned block holds both positions. */
 function holding(a: number, b: number, size: number) {
   let block = Math.max(size, smallest)
@@ -116,6 +120,8 @@ const covers = (a: CropOptions, b: CropOptions) => {
  * stored part, so the next read asks for the aligned block that holds both and keeps it. The block
  * doubles until the next one takes other bytes. No format is named here. A reader that takes only
  * what a tile needs never repeats bytes, and its reads pass through unchanged.
+ *
+ * A reader that states its stored tiles needs no learning. Its pieces are complete stored tiles.
  */
 export function pieceReader(
   dataset: ScientificDataset,
@@ -123,13 +129,16 @@ export function pieceReader(
   meter: SessionMeter,
   budget: Budget,
   windowBytes: number,
+  tile?: ScientificPlaneStorage['tile'],
 ) {
   const { sampleType, components } = dataset.descriptor
   const pixelBytes = rasterSampleBytes(sampleType) * components.length
   const size = ({ width, height }: CropOptions) => width * height * pixelBytes
+  const unitWidth = tile ? whole(tile[0]) : smallest
+  const unitHeight = tile ? whole(tile[1]) : smallest
   // Zero until bytes repeat. Reads pass through until then.
-  let pieceWidth = 0
-  let pieceHeight = 0
+  let pieceWidth = tile ? unitWidth : 0
+  let pieceHeight = tile ? unitHeight : 0
   let largest = windowBytes
   // The last few reads, and the first read of the last row of tiles.
   const recent: Read[] = []
@@ -148,6 +157,7 @@ export function pieceReader(
   }
 
   function learn(area: CropOptions, bytes: Taken) {
+    if (tile) return
     const below = first !== undefined && area.y >= first.area.y + first.area.height
     const before =
       below && first && apart(first.area, area)
@@ -211,8 +221,8 @@ export function pieceReader(
     let height = pieceHeight
     const area = (x: number, y: number) => overlap({ x, y, width, height }, plane)
     while (size(area(0, 0)) > limit) {
-      if (height > smallest) height /= 2
-      else if (width > smallest) width /= 2
+      if (height > unitHeight) height /= 2
+      else if (width > unitWidth) width /= 2
       else return
     }
     const output = new Uint8Array(size(request))
@@ -231,7 +241,7 @@ export function pieceReader(
           for (const item of held) {
             const shared = overlap(item.area, request)
             // A piece one tile high serves only this row. Taller ones are kept for later rows.
-            const passed = height === smallest && (shared.width <= 0 || shared.height <= 0)
+            const passed = height === unitHeight && (shared.width <= 0 || shared.height <= 0)
             if (passed || kept + size(next) > limit) drop(item)
           }
           try {

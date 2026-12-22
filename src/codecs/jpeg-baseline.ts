@@ -12,6 +12,7 @@ import {
   unsupportedOperation,
 } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
+import type { DecodeCounter } from '../raster.ts'
 import { type ImageSource, SourceReader } from '../source.ts'
 import { ascii } from './helpers.ts'
 import {
@@ -2500,7 +2501,9 @@ export const decodeBaselineJpeg = async function* (
   tolerantDecoding = false,
   nativeChannels?: number,
   additionalScales?: readonly JpegScaleDenominator[],
+  counter?: DecodeCounter,
 ): AsyncGenerator<PixelBlock> {
+  if (counter) counter.starts++
   const blockSize = outputSizeForScale(scaleDenominator)
   const mcuWidth = jpeg.maximumHorizontalSampling * blockSize
   const mcuHeight = jpeg.maximumVerticalSampling * blockSize
@@ -2580,7 +2583,7 @@ export const decodeBaselineJpeg = async function* (
       mcuRow <= reconstructLastRow &&
       mcuColumn >= reconstructFirstColumn &&
       mcuColumn <= reconstructLastColumn
-    if (!entropyEnded && reader instanceof JpegEntropyReader && reader.available < 8_192) {
+    if (!entropyEnded && reader instanceof JpegEntropyReader && reader.needsMcuRefill) {
       await reader.refill()
     }
     if (mcu === nextRestartMcu) {
@@ -2683,6 +2686,7 @@ export const decodeBaselineJpeg = async function* (
       }
     }
     if (mcuColumn !== jpeg.mcusPerLine - 1) continue
+    if (counter) counter.tiles++
     if (mcuRow < reconstructFirstRow) continue
     const output = renderer.advance(mcuRow)
     if (output) yield output
@@ -3829,7 +3833,9 @@ export const decodeJpegCoefficientImage = async function* (
   jpeg: JpegCoefficientRenderImage,
   region: JpegRegion,
   scaleDenominator: JpegScaleDenominator = 1,
+  counter?: DecodeCounter,
 ): AsyncGenerator<PixelBlock> {
+  if (counter) counter.starts++
   const coefficientStride = jpeg.components[0]?.coefficientStride ?? 8
   const blockLength = coefficientStride * coefficientStride
   if (outputSizeForScale(scaleDenominator) > coefficientStride)
@@ -3878,6 +3884,7 @@ export const decodeJpegCoefficientImage = async function* (
         }
       }
     }
+    if (counter) counter.tiles++
     const output = renderer.advance(mcuRow)
     if (output) yield output
     if (mcuRow > lastOutputMcuRow) return

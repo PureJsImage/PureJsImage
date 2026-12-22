@@ -7,6 +7,7 @@ import type {
   ScientificAxisDescriptor,
   ScientificDataset,
   ScientificPlaneReadRequest,
+  ScientificStorage,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -16,6 +17,7 @@ import { toScientificDataset } from '../dataset-adapters.ts'
 import type { FitsDocument, FitsHdu, FitsOpenOptions } from '../formats/fits.ts'
 import { openFits } from '../formats/fits.ts'
 import { probeFitsGzip } from '../formats/fits-compression.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -175,6 +177,19 @@ class FitsRankedDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #document: FitsDocument
   readonly #hdu: FitsHdu
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async ({ fixedIndices = [] }) => {
+      const higher = this.#hdu.dimensions
+        .slice(2)
+        .map((_, i) => fixedIndices.find(({ axisId }) => axisId === `axis-${i + 3}`)?.index ?? 0)
+      return (await this.#document.openImageSlice(this.#hdu.index, higher)).storage?.({
+        z: 0,
+        t: 0,
+      })
+    },
+  }
 
   private constructor(
     document: FitsDocument,
@@ -220,10 +235,18 @@ class FitsRankedDataset implements ScientificDataset {
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
     // Normalization enforces XY and orders the remaining indices by descriptor axis.
     const higherIndices = normalized.fixedIndices.map(({ index }) => index)
-    const slice = toScientificDataset(
-      await this.#document.openImageSlice(this.#hdu.index, higherIndices),
-    )
-    yield* slice.readPlane({ ...normalized, fixedIndices: [] })
+    const slice = await this.#document.openImageSlice(this.#hdu.index, higherIndices)
+    const { x, y, width, height, signal } = normalized
+    yield* slice.readPlane({
+      z: 0,
+      t: 0,
+      x,
+      y,
+      width,
+      height,
+      counter: this.#counts,
+      ...(signal ? { signal } : {}),
+    })
   }
 }
 

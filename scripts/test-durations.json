@@ -1,4 +1,6 @@
 {
+  "tests/conversions-all.test.ts": 9000,
+  "tests/program-random-all.test.ts": 46000,
   "exhaustive:tests/jpegxl-alpha-palette.test.ts": 22033,
   "exhaustive:tests/jpegxl-artwork.test.ts": 54333,
   "exhaustive:tests/jpegxl-cone-selection.test.ts": 341387,

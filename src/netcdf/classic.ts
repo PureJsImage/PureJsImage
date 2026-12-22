@@ -7,6 +7,7 @@ import {
   unsupportedOperation,
 } from '../errors.ts'
 import type { RasterSampleType } from '../raster.ts'
+import { rawRows } from '../scientific/raw-rows.ts'
 import { readRasterSample } from '../scientific/samples.ts'
 import { type ImageSource, type ImageSourceReadOptions, readExactly } from '../source.ts'
 
@@ -785,31 +786,45 @@ export const readNetCdfVariableSection = async (
   const strides = dimensionStrides(variable)
   const xStride = strides[xIndex] ?? 0
   const output = new Uint8Array(outputBytes)
+  const signal = request.signal === undefined ? {} : { signal: request.signal }
+  if (xStride === 1) {
+    if (request.height > limits.maxReadOperations)
+      throw limitExceeded('NetCDF section exceeds maxReadOperations')
+    indices[yIndex] = request.y
+    indices[xIndex] = request.x
+    const rowBytes = request.width * variable.elementBytes
+    const step =
+      variable.record && yIndex === 0
+        ? file.recordStride
+        : (strides[yIndex] ?? 0) * variable.elementBytes
+    const rows = rawRows(
+      file.source,
+      {
+        offset: elementOffset(file, variable, indices, strides),
+        rowBytes,
+        step,
+        rows: request.height,
+        maxBytes: limits.maxBytes,
+      },
+      signal,
+    )
+    for (let row = 0; row < request.height; row += 1) {
+      throwIfAborted(request.signal)
+      output.set(await rows.read(row, 1), row * rowBytes)
+    }
+    return output
+  }
   let reads = 0
   for (let row = 0; row < request.height; row += 1) {
     throwIfAborted(request.signal)
     indices[yIndex] = request.y + row
-    indices[xIndex] = request.x
-    if (xStride === 1) {
-      reads += 1
-      if (reads > limits.maxReadOperations)
-        throw limitExceeded('NetCDF section exceeds maxReadOperations')
-      const offset = elementOffset(file, variable, indices, strides)
-      const bytes = await readExactly(file.source, offset, request.width * variable.elementBytes, {
-        ...(request.signal === undefined ? {} : { signal: request.signal }),
-      })
-      output.set(bytes, row * request.width * variable.elementBytes)
-      continue
-    }
     for (let column = 0; column < request.width; column += 1) {
       indices[xIndex] = request.x + column
       reads += 1
       if (reads > limits.maxReadOperations)
         throw limitExceeded('NetCDF section exceeds maxReadOperations')
       const offset = elementOffset(file, variable, indices, strides)
-      const bytes = await readExactly(file.source, offset, variable.elementBytes, {
-        ...(request.signal === undefined ? {} : { signal: request.signal }),
-      })
+      const bytes = await readExactly(file.source, offset, variable.elementBytes, signal)
       output.set(bytes, (row * request.width + column) * variable.elementBytes)
     }
   }

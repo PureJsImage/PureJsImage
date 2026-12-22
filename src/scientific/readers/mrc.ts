@@ -4,6 +4,7 @@ import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
   ScientificPlaneReadRequest,
+  ScientificStorage,
 } from '../dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -12,6 +13,7 @@ import {
 } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
 import { type MrcDataset, type MrcOpenOptions, openMrc } from '../formats/mrc.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type {
   ScientificOpenContext,
   ScientificReader,
@@ -101,6 +103,16 @@ class MrcScientificDataset implements ScientificDataset {
     })
   }
 
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: async ({ displayAxes: [horizontal] }) =>
+      // The samples of one row touch each other only when x is the fastest axis of the file.
+      horizontal === 'x' && this.#source.header.MAPC === 1
+        ? { tile: [this.#source.sizeX, 1], forward: false }
+        : undefined,
+  }
+
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
     const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
     const [horizontal, vertical] = normalized.displayAxes
@@ -114,6 +126,7 @@ class MrcScientificDataset implements ScientificDataset {
         y: normalized.y,
         width: normalized.width,
         height: normalized.height,
+        counter: this.#counts,
         ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
       })
       return
@@ -130,6 +143,7 @@ class MrcScientificDataset implements ScientificDataset {
         y: horizontal === 'x' ? fixed : normalized.x,
         width: horizontal === 'x' ? normalized.width : 1,
         height: horizontal === 'x' ? 1 : normalized.width,
+        counter: this.#counts,
         ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
       })) {
         yield horizontal === 'x'

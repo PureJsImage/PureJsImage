@@ -11,6 +11,7 @@ import {
   type ScientificReaderCapability,
 } from './capability-manifest.ts'
 import { type GeoCapabilityManifest, readGeoCapabilityManifest } from './geo-capability-manifest.ts'
+import { isPublic } from './package-exports.ts'
 
 const checkOnly = process.argv.includes('--check')
 const generatedMarkdownNotice =
@@ -72,11 +73,17 @@ const canWrite = ({ write }: CodecCapability): boolean =>
 
 const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`
 
+// The format page is in docs, next to the codec checklists.
+const fromDocs = (path: string) => path.replace(/^docs\//u, '')
+
 const codecTable = (codecs: readonly CodecCapability[]): readonly string[] => [
   '| Format | Read | Write | Animation | Optional WASM |',
   '| --- | --- | --- | --- | --- |',
   ...codecs.map((codec) => {
-    const hasWasm = Object.hasOwn(packageJson.exports, `./accelerators/wasm/${codec.packageFormat}`)
+    const hasWasm = isPublic(
+      packageJson.exports,
+      `purejsimage/accelerators/wasm/${codec.packageFormat}`,
+    )
     if (hasWasm !== Boolean(codec.wasmSummary))
       throw new Error(`WASM summary/export mismatch for ${codec.id}`)
     const wasm = codec.wasmSummary
@@ -86,7 +93,7 @@ const codecTable = (codecs: readonly CodecCapability[]): readonly string[] => [
       codec.readmeAvailabilityLabel && (level.status === 'supported' || level.status === 'limited')
         ? codec.readmeAvailabilityLabel
         : level.label
-    return `| [${codec.name}](${codec.supportFile}) | ${label(codec.read)} | ${label(codec.write)} | ${codec.readmeAnimation ?? 'No'} | ${wasm} |`
+    return `| [${codec.name}](${fromDocs(codec.supportFile)}) | ${label(codec.read)} | ${label(codec.write)} | ${codec.readmeAnimation ?? 'No'} | ${wasm} |`
   }),
 ]
 
@@ -160,7 +167,23 @@ const readmeStrip = (
     '</p>',
   ].join('\n')
 
-const readmeBlock = (
+// A short table for the README. docs/formats.md has every name.
+const readmeSummary = (
+  stableCodecs: readonly CodecCapability[],
+  readers: readonly ScientificReaderCapability[],
+  geoReaders: GeoCapabilityManifest['formats'],
+): string => {
+  const some = (names: readonly string[]) => names.slice(0, 8).join(', ')
+  return [
+    '| Kind | Formats | Examples |',
+    '| --- | ---: | --- |',
+    `| Ordinary images | ${stableCodecs.length}, ${stableCodecs.filter(canWrite).length} with writing | ${stableCodecs.map(displayName).join(', ')} |`,
+    `| Scientific readers | ${readers.length} | ${some(['FITS', 'DICOM Part 10 Image', 'OME-TIFF', 'Aperio SVS', 'Zeiss CZI', 'NIfTI-1/2', 'HDF5', 'Gwyddion Simple Field'].filter((name) => readers.some(({ format }) => format === name)))} |`,
+    `| Geographic raster readers | ${geoReaders.length} | ${some(geoReaders.map(({ name }) => name))} |`,
+  ].join('\n')
+}
+
+const formatsBlock = (
   stableCodecs: readonly CodecCapability[],
   experimentalCodecs: readonly CodecCapability[],
   readers: readonly ScientificReaderCapability[],
@@ -182,9 +205,9 @@ const readmeBlock = (
       ({ label, anchor, formats }) =>
         `| [${label}](https://purejsimage.com/scientific-formats/#${anchor}) | ${formats.length} | ${formats.join(', ')} |`,
     ),
-    `| [Geographic rasters](#geographic-rasters) | ${geoReaders.length} | ${geoReaders.map(({ name }) => name).join(', ')} |`,
+    `| [Geographic rasters](scientific-datasets.md#geographic-rasters) | ${geoReaders.length} | ${geoReaders.map(({ name }) => name).join(', ')} |`,
     '',
-    'The first three rows are codecs for the [image pipeline](#ordinary-image-pipeline). The next seven are [scientific readers](#scientific-datasets) that return the original numeric samples. The last row uses the [geographic API](#geographic-rasters). A format can appear in more than one row, so the counts do not add up to a number of unique formats.',
+    'The first three rows are codecs for the [image pipeline](image-pipeline.md#ordinary-image-pipeline). The next seven are [scientific readers](scientific-datasets.md#scientific-datasets) that return the original numeric samples. The last row uses the [geographic API](scientific-datasets.md#geographic-rasters). A format can appear in more than one row, so the counts do not add up to a number of unique formats.',
     '',
     '<a id="stable-ordinary-codecs"></a>',
     '<a id="experimental-codecs"></a>',
@@ -202,7 +225,7 @@ const readmeBlock = (
     '',
     ...codecs.map((codec) => {
       if (!codec.readmeSummary) throw new Error(`Missing README summary for ${codec.id}`)
-      return `- **[${codec.name}](${codec.supportFile}):** ${codec.readmeSummary}`
+      return `- **[${codec.name}](${fromDocs(codec.supportFile)}):** ${codec.readmeSummary}`
     }),
     '',
     '</details>',
@@ -411,17 +434,25 @@ outputs.set(
       'readme-strip',
       readmeStrip(stableCodecs, manifest.scientificReaders, geoReaders),
     ),
-    'readme',
-    readmeBlock(stableCodecs, experimentalCodecs, manifest.scientificReaders, geoReaders),
+    'readme-summary',
+    readmeSummary(stableCodecs, manifest.scientificReaders, geoReaders),
+  ),
+)
+outputs.set(
+  'docs/formats.md',
+  replaceRegion(
+    await readFile('docs/formats.md', 'utf8'),
+    'formats',
+    formatsBlock(stableCodecs, experimentalCodecs, manifest.scientificReaders, geoReaders),
   ),
 )
 
-let llmsGuide = await readFile('docs-astro/public/llms.txt', 'utf8')
+let llmsGuide = await readFile('docs-astro/public/llms-full.txt', 'utf8')
 llmsGuide = llmsGuide.replace(
   /`allCodecs` contains JPEG, PNG, WebP, BMP, TIFF, GIF, ICO, JPEG 2000, AVIF, and [^\n]+/,
   '`allCodecs` contains JPEG, PNG, WebP, BMP, TIFF, GIF, ICO, JPEG 2000, AVIF, and the limited JPEG XL codec. It intentionally excludes experimental HEIF/HEIC. JPEG XL operations outside their documented subset fail explicitly; explicit sequence and native APIs have separate contracts.',
 )
-outputs.set('docs-astro/public/llms.txt', replaceRegion(llmsGuide, 'llms', llmsBlock(codecs)))
+outputs.set('docs-astro/public/llms-full.txt', replaceRegion(llmsGuide, 'llms', llmsBlock(codecs)))
 
 let codecPage = await readFile('docs-astro/src/pages/codecs.astro', 'utf8')
 codecPage = replaceRegion(codecPage, 'matrix', matrixBlock(codecs))

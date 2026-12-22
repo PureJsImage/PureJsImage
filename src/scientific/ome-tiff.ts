@@ -8,13 +8,14 @@ import {
 import type { TiffProfile, TiffProfileContext } from '../tiff/profiles.ts'
 import type { TiffDirectory, TiffDocument } from '../tiff/types.ts'
 import { parseXmlDocument, xmlChild, xmlChildren, xmlLocalName, type XmlElement } from '../xml.ts'
-import type { ScientificAxisCoordinates } from './dataset.ts'
+import type { ScientificAxisCoordinates, ScientificPlaneStorage } from './dataset.ts'
 import type {
   MultidimensionalRasterDataset,
   PhysicalPixelSize,
   RasterChannelInfo,
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
+import { TiffRows } from './tiff-rows.ts'
 
 const imageDescriptionTag = 270
 const validDimensionOrders = new Set(['XYZCT', 'XYZTC', 'XYCZT', 'XYCTZ', 'XYTCZ', 'XYTZC'])
@@ -357,6 +358,8 @@ const combinedPlaneBlocks = async function* (
   }
 }
 
+type OmePlane = Readonly<Pick<RasterPlaneRequest, 'z' | 'c' | 't' | 'resolutionLevel'>>
+
 class OmeTiffRasterDataset implements OmeTiffDataset {
   readonly sizeX: number
   readonly sizeY: number
@@ -372,6 +375,7 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
   readonly timeAxis?: OmeTimeAxis
   readonly resolutionLevels: readonly OmeTiffResolutionLevel[]
   readonly #planes: ReadonlyMap<string, TiffDirectory>
+  readonly #rows = new TiffRows()
 
   constructor(options: {
     readonly sizeX: number
@@ -425,6 +429,25 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
     this.#planes = options.planes
   }
 
+  #directories(channels: readonly number[], { z, t, resolutionLevel = 0 }: OmePlane) {
+    return channels.map((channel) => {
+      const directory = this.#planes.get(coordinateKey(z, channel, t))
+      if (!directory) throw invalidInput('OME plane mapping is incomplete')
+      const selected = directoryLevel(directory, resolutionLevel)
+      if (!selected) throw invalidInput(`OME resolutionLevel ${resolutionLevel} is unavailable`)
+      return selected
+    })
+  }
+
+  /** Not known for a plane that is put together from several TIFF images. */
+  async storage(plane: OmePlane): Promise<ScientificPlaneStorage | undefined> {
+    const channels = typeof plane.c === 'object' ? plane.c : [plane.c ?? 0]
+    const [directory, other] = new Set(this.#directories(channels, plane))
+    if (!directory || other || (plane.c === undefined && this.sizeC > directory.samplesPerPixel))
+      return undefined
+    return (await directory.createRasterDecoder()).storage
+  }
+
   async *readPlane(options: Readonly<RasterPlaneRequest>): AsyncGenerator<RasterBlock> {
     if (
       !Number.isSafeInteger(options.z) ||
@@ -455,21 +478,8 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
     if (!Number.isSafeInteger(level) || level < 0) {
       throw invalidInput('OME resolutionLevel must be a non-negative safe integer')
     }
-    const directories = channels.map((channel) => {
-      const directory = this.#planes.get(coordinateKey(options.z, channel, options.t))
-      if (!directory) throw invalidInput('OME plane mapping is incomplete')
-      const selected = directoryLevel(directory, level)
-      if (!selected) throw invalidInput(`OME resolutionLevel ${level} is unavailable`)
-      return selected
-    })
+    const directories = this.#directories(channels, options)
     const unique = new Set(directories)
-    const decodeRequest = {
-      ...(options.x === undefined ? {} : { x: options.x }),
-      ...(options.y === undefined ? {} : { y: options.y }),
-      ...(options.width === undefined ? {} : { width: options.width }),
-      ...(options.height === undefined ? {} : { height: options.height }),
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-    }
     if (unique.size === 1) {
       const directory = directories[0]
       if (!directory) throw invalidInput('OME plane directory is missing')
@@ -481,15 +491,10 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
         throw unsupportedOperation('OME TIFF decoder changed the number of channel samples')
       }
       const selections = channels.map((channel) => channel % sourceChannels)
-      for await (const block of decoder.decode(decodeRequest)) {
-        // TIFF decoders count from the crop. Scientific planes count from the level origin.
-        const selected = selectedBlock(block, selections, this.sampleType)
-        yield {
-          ...selected,
-          x: (options.x ?? 0) + selected.x,
-          y: (options.y ?? 0) + selected.y,
-        }
-      }
+      const { x = 0, y = 0, width = decoder.width - x, height = decoder.height - y } = options
+      const area = { x, y, width, height, ...(options.signal ? { signal: options.signal } : {}) }
+      for await (const block of this.#rows.read(directory, decoder, area, options.counter))
+        yield selectedBlock(block, selections, this.sampleType)
       return
     }
     if (unique.size !== directories.length) {

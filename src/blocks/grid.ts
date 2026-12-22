@@ -28,6 +28,7 @@ import {
   resolveScientificAxisAtResolutionLevel,
   type ScientificDataset,
 } from '../scientific/dataset.ts'
+import { storageCounter } from '../scientific/plane-storage.ts'
 import { namedReads } from './definitions.ts'
 import { pieceReader } from './pieces.ts'
 
@@ -105,7 +106,7 @@ const capabilities = (axes: readonly [string, string]) =>
   }) as const
 
 /** Ordinary pictures of a TIFF or JP2 also open as stored samples when a plane is requested. */
-function usesCodec({ opened }: Session, { at, axes, channel, level }: SelectionOptions) {
+export function usesCodec({ opened }: Session, { at, axes, channel, level }: SelectionOptions) {
   if (opened.kind !== 'image') return
   const plane = at || axes || channel !== undefined || level !== undefined
   if (!plane) return opened
@@ -115,7 +116,7 @@ function usesCodec({ opened }: Session, { at, axes, channel, level }: SelectionO
 
 type Photo = NonNullable<ReturnType<typeof usesCodec>>
 
-async function photoPlane(
+export async function photoPlane(
   { inspection }: Session,
   { codec, source, metadata }: Photo,
   select: SelectionOptions,
@@ -230,7 +231,8 @@ async function nativeSource(
   })
   const pixelBytes = rasterSampleBytes(source.sampleType) * source.components.length
   const plane = { ...request, x: 0, y: 0, width, height }
-  const read = pieceReader(dataset, plane, session.meter, budget, windowBytes)
+  const stored = await dataset.storage?.plane(plane)
+  const read = pieceReader(dataset, plane, session.meter, budget, windowBytes, stored?.tile)
   // Colors have a fixed scale. Measured samples get one from their own values when shown.
   const white = source.sampleType === 'uint8' ? 255 : 65535
   const color =
@@ -239,6 +241,9 @@ async function nativeSource(
     grid: {
       dataset: {
         descriptor,
+        ...(dataset.storage && stored
+          ? { storage: { plane: async () => stored, counts: dataset.storage.counts } }
+          : {}),
         readPlane(input) {
           const { x, y, width, height, signal } = normalizeScientificPlaneReadRequest(
             descriptor,
@@ -265,7 +270,10 @@ async function nativeSource(
 // A damaged file is not the fault of the step that asked for its pixels.
 const reading = <T>(blocks: AsyncIterable<T>) => namedReads(0, 'open', blocks)
 
-function sampleType({ sampleType, bytesPerSample }: PixelStorageDescriptor): RasterSampleType {
+export function sampleType({
+  sampleType,
+  bytesPerSample,
+}: PixelStorageDescriptor): RasterSampleType {
   if (sampleType === 'floating-point')
     return bytesPerSample === 2 ? 'float16' : bytesPerSample === 4 ? 'float32' : 'float64'
   if (sampleType === 'signed-integer') return bytesPerSample === 1 ? 'int8' : 'int16'
@@ -273,7 +281,10 @@ function sampleType({ sampleType, bytesPerSample }: PixelStorageDescriptor): Ras
   return bytesPerSample === 2 ? 'uint16' : bytesPerSample === 4 ? 'uint32' : 'uint64'
 }
 
-function photoRanges(decoder: ImageDecoder, storage: PixelStorageDescriptor): readonly Range[] {
+export function photoRanges(
+  decoder: ImageDecoder,
+  storage: PixelStorageDescriptor,
+): readonly Range[] {
   const levels = 2 ** (8 * storage.bytesPerSample)
   return Array.from({ length: storage.channels }, (_, channel): Range => {
     if (storage.sampleType === 'floating-point') return [0, 1]
@@ -322,6 +333,9 @@ async function photoSource(
   let end = 0
   let stored: AsyncGenerator<PixelBlock> | undefined
   let block: PixelBlock | undefined
+  // A turned photo needs a pass over the whole file for every read outside the window.
+  const counts = storageCounter()
+  const partRows = upright ? (decoder.storage?.tile[1] ?? 1) : height
 
   async function stop() {
     const active = stored
@@ -331,6 +345,7 @@ async function photoSource(
     await active?.return(undefined)
   }
   function start() {
+    counts.starts++
     const pixels = decoder.decode({ runtime: platform.runtime, ...(signal ? { signal } : {}) })
     return orderedPixelBlocks(
       convert ? normalizePixelBlocks(pixels, decoder.pixelFormat, options) : pixels,
@@ -355,6 +370,7 @@ async function photoSource(
       held.set(block.data.subarray(from, from + stride), to)
       if (flipX) reverse(held.subarray(to, to + stride), bytes)
       end++
+      if (end % partRows === 0 || end === height) counts.tiles++
       first = Math.max(first, end - rows)
       if (end === block.y + block.height) {
         block.release?.()
@@ -384,6 +400,7 @@ async function photoSource(
       }
       pixels.release?.()
     }
+    counts.tiles++
   }
 
   async function hold(top: number, bottom: number) {
@@ -436,7 +453,11 @@ async function photoSource(
   }
   return {
     grid: {
-      dataset: { descriptor, readPlane: (input) => reading(dataset.readPlane(input)) },
+      dataset: {
+        descriptor,
+        storage: { counts, plane: async () => ({ tile: [width, partRows], forward: true }) },
+        readPlane: (input) => reading(dataset.readPlane(input)),
+      },
       axes: ['x', 'y'],
       width,
       height,

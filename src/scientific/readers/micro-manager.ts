@@ -9,6 +9,7 @@ import {
 } from '../dataset.ts'
 import { readMicroManagerStack } from '../formats/micro-manager.ts'
 import { probeMicroManagerIndex } from '../formats/micro-manager-index.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits } from './microscopy-shared.ts'
@@ -102,8 +103,10 @@ export const microManagerReader: ScientificReader = Object.freeze({
           planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
         },
       })
+      const storage = oneTileShape(descriptor.axes[0]?.length ?? 0, 1)
       const dataset: ScientificDataset = {
         descriptor,
+        storage,
         async *readPlane(request) {
           const selection = normalizeScientificPlaneReadRequest(descriptor, request)
           throwIfAborted(selection.signal)
@@ -121,6 +124,7 @@ export const microManagerReader: ScientificReader = Object.freeze({
             sourceSampleType: sampleType,
             sourceLittleEndian: stack.little,
             limits: microscopyLimits,
+            counter: storage.counts,
           })
           yield* plane.readPlane({ ...selection, fixedIndices: [] })
         },

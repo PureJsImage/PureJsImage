@@ -105,11 +105,33 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
   }
 }
 
+const extractOptions: Readonly<Record<keyof SelectionOptions, true>> = {
+  at: true,
+  axes: true,
+  channel: true,
+  companions: true,
+  dataset: true,
+  frame: true,
+  level: true,
+  limits: true,
+  name: true,
+  reader: true,
+  region: true,
+  signal: true,
+}
+
 /** Keep original samples and their precision, including all components. */
 export async function extract(
   input: ImageInput,
   options: SelectionOptions = {},
 ): Promise<ExtractResult> {
+  for (const key of Object.keys(options)) {
+    if (Object.hasOwn(extractOptions, key)) continue
+    const hint = /^(?:output|path|file)$/iu.test(key)
+      ? 'extract returns the file as "npy". Write those bytes yourself.'
+      : `Use ${Object.keys(extractOptions).join(', ')}.`
+    throw invalidInput(`Unknown extract option "${key.slice(0, 64)}". ${hint}`)
+  }
   return withInput(input, options, async (session) => {
     const dataset = await selectedDataset(session, options)
     const { request, selection } = selectPlane(session, dataset, options)

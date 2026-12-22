@@ -14,6 +14,7 @@ import {
   type ImageInput,
   type ImageSource,
   readLength,
+  sameSourceBuffers,
 } from '../source.ts'
 import type { InspectionSession } from './session.ts'
 import type { InspectionOptions, NamedInput } from './types.ts'
@@ -93,6 +94,7 @@ async function httpInput<T extends InspectionOptions>(input: URL, options: T) {
     const failed = new AbortController()
     const signal = combineAbortSignals(failed.signal, lifetime)
     const source: ImageSource = {
+      ...sameSourceBuffers(remote),
       size: remote.size,
       async read(offset, length, readOptions) {
         try {
@@ -188,6 +190,9 @@ export function namedInput(file: File | NamedInput): NamedInput {
 }
 
 export function sourceFor(input: ImageInput, signal?: AbortSignal) {
+  // Both runtimes share one set of types, so a path can get here without a type error.
+  if (typeof input === 'string')
+    throw invalidInput('A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.')
   return createImageSource(input, inputLimits, {
     buffering: 'none',
     ...(signal ? { signal } : {}),
@@ -222,6 +227,7 @@ export async function discoverySource(source: ImageSource, signal?: AbortSignal)
     await source.read(0, Math.min(discoveryBytes, source.size), signal ? { signal } : {}),
   )
   const shared: ImageSource = {
+    ...sameSourceBuffers(source),
     size: source.size,
     async read(offset, length, options) {
       throwIfAborted(options?.signal)
@@ -241,6 +247,7 @@ export class SessionMeter extends ReadMeter {
   override measure(source: ImageSource): ImageSource {
     const measured = super.measure(source)
     return Object.freeze({
+      ...sameSourceBuffers(source),
       size: measured.size,
       read: (offset: number, length: number, options?: AbortOptions) => {
         this.observe?.(source, offset, length)

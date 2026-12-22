@@ -28,6 +28,7 @@ import type { DicomPixelDescription } from '../formats/dicom/pixel-description.t
 import { describeDicomPixels } from '../formats/dicom/pixel-description.ts'
 import { openDicomWsi } from '../formats/dicom/wsi.ts'
 import { isWholeSlideColor, wsiSelectedTags } from '../formats/dicom/wsi-layout.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type {
   ScientificOpenContext,
   ScientificReader,
@@ -65,6 +66,7 @@ class DicomScientificDataset implements ScientificDataset {
   readonly #source: ImageSource
   readonly #pixels: DicomPixelDescription
   readonly #limits: Readonly<DicomLimits>
+  readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(
     source: ImageSource,
@@ -76,6 +78,9 @@ class DicomScientificDataset implements ScientificDataset {
     this.#source = source
     this.#pixels = pixels
     this.#limits = limits
+    // An encapsulated frame is decoded completely for every read.
+    const rows = pixels.encoding === 'native' ? 1 : pixels.rows
+    this.storage = oneTileShape(pixels.columns, rows)
     const spacing = metadata.pixelSpacingMm
     const spatialAxis = (
       id: 'x' | 'y',
@@ -194,10 +199,15 @@ class DicomScientificDataset implements ScientificDataset {
       limits: this.#limits,
       ...(selected.signal === undefined ? {} : { signal: selected.signal }),
     }
+    const { counts } = this.storage
     if (this.#pixels.encoding === 'native') {
-      yield* readDicomNativePlane(this.#source, this.#pixels, plane)
+      for await (const block of readDicomNativePlane(this.#source, this.#pixels, plane)) {
+        counts.tiles += block.height
+        yield block
+      }
       return
     }
+    counts.tiles++
     yield* readDicomEncapsulatedPlane(this.#source, this.#pixels, plane)
   }
 }

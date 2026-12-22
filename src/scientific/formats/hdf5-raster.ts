@@ -7,9 +7,13 @@ import {
   normalizeScientificSeriesReadRequest,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
+  type ScientificPlaneStorage,
   type ScientificSeriesBlock,
   type ScientificSeriesReadRequest,
+  type ScientificStorage,
+  type ScientificStoragePlane,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type { Hdf5Datatype } from './hdf5-dataset.ts'
 import type { Hdf5File } from './hdf5-file.ts'
 
@@ -139,16 +143,24 @@ const canonicalData = (
   return output
 }
 
+/** Without `get`, the storage of the arrays is not known. */
+type Hdf5Arrays = Pick<Hdf5File, 'readDataset'> & Partial<Pick<Hdf5File, 'get'>>
+
 export class Hdf5ScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
-  readonly #file: Pick<Hdf5File, 'readDataset'>
+  readonly #file: Hdf5Arrays
   readonly #storageAxes: NormalizedScientificDatasetDescriptor['axes']
   readonly #paths: readonly string[]
   readonly #littleEndian: boolean
   readonly #maxPlaneBytes: number
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    plane: (plane) => this.#stored(plane),
+  }
 
   constructor(
-    file: Pick<Hdf5File, 'readDataset'>,
+    file: Hdf5Arrays,
     paths: readonly string[],
     datatype: Hdf5Datatype,
     descriptor: NormalizedScientificDatasetDescriptor,
@@ -165,6 +177,27 @@ export class Hdf5ScientificDataset implements ScientificDataset {
       primitive.byteOrder === 'little-endian'
     this.descriptor = descriptor
     this.#maxPlaneBytes = maxPlaneBytes
+  }
+
+  async #stored({
+    displayAxes,
+    resolutionLevel = 0,
+  }: Readonly<ScientificStoragePlane>): Promise<ScientificPlaneStorage | undefined> {
+    const path = this.#paths[resolutionLevel]
+    const object = path === undefined ? undefined : await this.#file.get?.(path)
+    if (object?.kind !== 'dataset') return
+    const { layout, dataspace } = object.metadata
+    const horizontal = this.#storageAxes.findIndex(({ id }) => id === displayAxes[0])
+    const vertical = this.#storageAxes.findIndex(({ id }) => id === displayAxes[1])
+    if (layout.kind === 'chunked') {
+      const width = layout.chunkDimensions[horizontal]
+      const height = layout.chunkDimensions[vertical]
+      return width && height ? { tile: [width, height], forward: false } : undefined
+    }
+    // Without chunks only the last axis has its samples side by side.
+    const width = dataspace.dimensions[horizontal]
+    const rows = horizontal === dataspace.rank - 1 && vertical === horizontal - 1
+    return rows && width ? { tile: [width, 1], forward: false } : undefined
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
@@ -196,7 +229,10 @@ export class Hdf5ScientificDataset implements ScientificDataset {
     for await (const block of this.#file.readDataset(
       path,
       { start, shape },
-      normalized.signal === undefined ? {} : { signal: normalized.signal },
+      {
+        counter: this.#counts,
+        ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
+      },
     )) {
       throwIfAborted(normalized.signal)
       const width = block.shape[horizontalAxis]
@@ -254,7 +290,10 @@ export class Hdf5ScientificDataset implements ScientificDataset {
     for await (const block of this.#file.readDataset(
       path,
       { start, shape },
-      normalized.signal === undefined ? {} : { signal: normalized.signal },
+      {
+        counter: this.#counts,
+        ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
+      },
     )) {
       throwIfAborted(normalized.signal)
       const blockStart = block.start[selectedAxis]

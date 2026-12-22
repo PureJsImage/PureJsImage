@@ -19,12 +19,14 @@ import type {
   ScientificDataset,
   ScientificMetadataObject,
   ScientificPlaneReadRequest,
+  ScientificStorage,
 } from '../../scientific/dataset.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
   normalizeScientificPlaneReadRequest,
 } from '../../scientific/dataset.ts'
+import { storageCounter } from '../../scientific/plane-storage.ts'
 import type { ScientificOpenContext, ScientificReaderDescriptor } from '../../scientific/reader.ts'
 import {
   arrayDocument,
@@ -445,6 +447,15 @@ class NetCdfScientificDataset implements ScientificDataset {
   readonly #xDimension: NetCdfDimension
   readonly #yDimension: NetCdfDimension
   readonly #limits: ResolvedReaderLimits
+  readonly #counts = storageCounter()
+  readonly storage: ScientificStorage = {
+    counts: this.#counts,
+    // Samples of a row touch each other only when X is the last dimension.
+    plane: async () =>
+      this.#variable.dimensions.at(-1)?.id === this.#xDimension.id
+        ? { tile: [this.#xDimension.length, 1], forward: false }
+        : undefined,
+  }
 
   constructor(options: {
     readonly descriptor: NormalizedScientificDatasetDescriptor
@@ -492,6 +503,7 @@ class NetCdfScientificDataset implements ScientificDataset {
       },
       ...(selected.signal === undefined ? {} : { signal: selected.signal }),
     })
+    this.#counts.tiles += selected.height
     yield Object.freeze({
       x: selected.x,
       y: selected.y,

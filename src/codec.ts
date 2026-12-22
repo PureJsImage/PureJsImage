@@ -6,7 +6,9 @@ import type { encodedGainMap, GainMapPayload } from './gain-map-pipeline.ts'
 import { ftypProbeLength, recognizeInputFormat } from './input-format.ts'
 import type { ImageLimits } from './limits.ts'
 import type { PixelBlock, PixelFormat } from './pixel.ts'
+import type { DecodeCounter } from './raster.ts'
 import type { ImageRuntime } from './runtime.ts'
+import type { ScientificPlaneStorage } from './scientific/dataset.ts'
 import type { ImageSink } from './sink.ts'
 import type { ImageSource } from './source.ts'
 
@@ -100,6 +102,7 @@ export interface DecoderCapabilities {
 }
 
 export interface DecodeRequest extends AbortOptions {
+  readonly counter?: DecodeCounter
   readonly runtime?: ImageRuntime
   readonly x?: number
   readonly y?: number
@@ -142,6 +145,8 @@ export interface ImageDecoder {
   readonly pixelFormat: PixelFormat
   readonly colorSemantics?: PixelColorSemantics
   readonly capabilities: DecoderCapabilities
+  /** How the file stores the pixels. A decoder that states it also raises `counter`. */
+  readonly storage?: ScientificPlaneStorage
   decode(request?: DecodeRequest): AsyncIterable<PixelBlock>
 }
 

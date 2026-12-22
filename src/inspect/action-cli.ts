@@ -2,12 +2,14 @@ import { parseArgs } from 'node:util'
 import { invalidInput } from '../errors.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
 import {
+  atArgument,
   cliReport,
   commandInput,
   indexArgument,
   inputArgument,
   inspectionOptions,
   pair,
+  regionArgument,
 } from './cli.ts'
 import { extract, InspectionError, preview, readPoint } from './node.ts'
 import { writeNewFiles } from './output.ts'
@@ -45,13 +47,6 @@ function argumentsFor(args: string[]) {
   }
 }
 
-function region(value: string) {
-  const [x, y, width, height, ...rest] = value.split(',').map((n) => indexArgument(n, '--region'))
-  if (x === undefined || y === undefined || !width || !height || rest.length)
-    throw invalidInput('Use --region X,Y,WIDTH,HEIGHT')
-  return { x, y, width, height }
-}
-
 function palette(value: string): ScientificPalette {
   if (
     value === 'grayscale' ||
@@ -67,23 +62,6 @@ function palette(value: string): ScientificPalette {
 function displayRange(value: string) {
   const [low, high] = pair(value, 'range')
   return [Number(low), Number(high)] as const
-}
-
-function at(values: readonly string[]) {
-  const entries = new Map<string, number>()
-  for (const value of values) {
-    const [axis, index, ...rest] = value.split('=')
-    if (
-      !axis ||
-      index === undefined ||
-      entries.has(axis) ||
-      rest.length ||
-      !/^[a-z][a-z0-9-]{0,63}$/iu.test(axis)
-    )
-      throw invalidInput('Use --at AXIS=INDEX once per fixed axis')
-    entries.set(axis, indexArgument(index, '--at'))
-  }
-  return Object.fromEntries(entries)
 }
 
 export async function selectionCommand(
@@ -122,13 +100,13 @@ export async function selectionCommand(
   const selection: SelectionOptions = {
     ...(await inspectionOptions(values, signal)),
     ...(values.axes !== undefined ? { axes: pair(values.axes, 'axes') } : {}),
-    ...(values.at ? { at: at(values.at) } : {}),
+    ...(values.at ? { at: atArgument(values.at) } : {}),
     ...(values.level !== undefined ? { level: indexArgument(values.level, '--level') } : {}),
     ...(values.frame !== undefined ? { frame: indexArgument(values.frame, '--frame') } : {}),
     ...(values.channel !== undefined
       ? { channel: indexArgument(values.channel, '--channel') }
       : {}),
-    ...(values.region !== undefined ? { region: region(values.region) } : {}),
+    ...(values.region !== undefined ? { region: regionArgument(values.region) } : {}),
   }
   const output = values.output
   try {

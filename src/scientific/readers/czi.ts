@@ -1,13 +1,15 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { decodeZstd } from '../../compression/zstd/decode.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { rasterSampleBytes } from '../../raster.ts'
+import { type DecodeCounter, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   type ScientificPlaneReadRequest,
+  type ScientificStoragePlane,
 } from '../dataset.ts'
+import { storageCounter } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { type CziTile, cziLayout, cziScenes, cziLabel as label } from './czi-layout.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
@@ -102,6 +104,7 @@ const tileDataset = async (
   tile: CziTile,
   sampleType: Layout['sampleType'],
   options: AbortOptions,
+  counts: DecodeCounter,
 ) => {
   const range = await tileRange(source, tile, sampleType, options)
   const { length, expected } = range
@@ -114,8 +117,10 @@ const tileDataset = async (
     throwIfAborted(options.signal)
     payload = new MemorySource(decompress(tile, input, expected, sampleType))
     dataOffset = 0
+    counts.tiles++
   }
   return createContiguousArrayDataset({
+    ...(tile.compression === 0 ? { counter: counts } : {}),
     source: payload,
     dataOffset,
     sourceSampleType: sampleType,
@@ -186,20 +191,36 @@ const sceneDataset = (source: ImageSource, scene: number, layout: Layout) => {
       planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
     },
   })
+  const tilesOf = ({ fixedIndices, resolutionLevel = 0 }: Readonly<ScientificStoragePlane>) => {
+    const fixed = new Map(fixedIndices.map(({ axisId, index }) => [axisId, index]))
+    const index =
+      (fixed.get('channel') ?? 0) +
+      channels * ((fixed.get('z') ?? 0) + depth * (fixed.get('time') ?? 0))
+    const tiles = levels[resolutionLevel]?.planes.get(index)
+    if (!tiles) throw invalidInput('Missing CZI plane')
+    return tiles
+  }
+  const counts = storageCounter()
   return {
     descriptor,
+    storage: {
+      counts,
+      // The tiles of a mosaic have their own sizes and may overlap.
+      plane: async (plane: Readonly<ScientificStoragePlane>) => {
+        const [tile, second] = tilesOf(plane)
+        if (!tile || second) return undefined
+        // A compressed tile is decoded completely for every read.
+        const rows = tile.compression === 0 ? 1 : tile.height
+        return { tile: [tile.width, rows] as const, forward: false }
+      },
+    },
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       const selected = normalizeScientificPlaneReadRequest(descriptor, request)
       const { x, y, width, height, signal } = selected
       const options = signal ? { signal } : {}
-      const fixed = new Map(selected.fixedIndices.map(({ axisId, index }) => [axisId, index]))
-      const index =
-        (fixed.get('channel') ?? 0) +
-        channels * ((fixed.get('z') ?? 0) + depth * (fixed.get('time') ?? 0))
-      const tiles = levels[selected.resolutionLevel]?.planes.get(index)
-      if (!tiles) throw invalidInput('Missing CZI plane')
+      const tiles = tilesOf(selected)
       if (tiles.length === 1 && tiles[0]) {
-        const data = await tileDataset(source, tiles[0], sampleType, options)
+        const data = await tileDataset(source, tiles[0], sampleType, options, counts)
         yield* data.readPlane({ ...selected, resolutionLevel: 0, fixedIndices: [] })
         return
       }
@@ -228,7 +249,7 @@ const sceneDataset = (source: ImageSource, scene: number, layout: Layout) => {
           operations += last - first
           if (operations > microscopyLimits.maxReadOperations)
             throw limitExceeded('CZI mosaic exceeds row read limit')
-          const input = await tileDataset(source, tile, sampleType, options)
+          const input = await tileDataset(source, tile, sampleType, options, counts)
           for await (const block of input.readPlane({
             displayAxes: ['x', 'y'],
             fixedIndices: [],

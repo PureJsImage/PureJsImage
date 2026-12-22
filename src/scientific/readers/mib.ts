@@ -23,6 +23,7 @@ import type {
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
 import { resourceHasHint } from './shared.ts'
+import { oneTileShape } from '../plane-storage.ts'
 
 export interface MibReaderLimits {
   readonly maxFrames?: number
@@ -190,6 +191,7 @@ class MibDataset implements ScientificDataset {
   readonly #scanX: number
   readonly #scanY: number
   readonly #limits: Readonly<ResolvedLimits>
+  readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(
     source: ImageSource,
@@ -205,6 +207,7 @@ class MibDataset implements ScientificDataset {
     this.#scanX = scanX
     this.#scanY = scanY
     this.#limits = limits
+    this.storage = oneTileShape(header.width, 1)
     const navigationAxes =
       scanY > 1
         ? [
@@ -325,6 +328,7 @@ class MibDataset implements ScientificDataset {
           row * rowBytes,
         )
       }
+      this.storage.counts.tiles += height
       yield {
         x: selected.x,
         y: selected.y + localY,

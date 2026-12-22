@@ -4,6 +4,7 @@ import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { type XmlElement, xmlChildren } from '../../xml.ts'
 import type { ScientificAxisDescriptor, ScientificDataset } from '../dataset.ts'
 import { readVtiXml, vtiBinary, vtiSpans } from '../formats/vti.ts'
+import { sameStorage, storageCounter } from '../plane-storage.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { xmlRootPrefix } from '../../xml-prefix.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
@@ -208,9 +209,12 @@ export const vtiReader: ScientificReader = Object.freeze({
           context,
         )
       }
+      const counter = storageCounter()
       const create = () =>
         createContiguousArrayDataset({
+          counter,
           source: open(),
+          decodesOnRead: format !== 'ascii' && Boolean(compressor),
           dataOffset: 0,
           sourceSampleType: sampleType,
           sourceLittleEndian: little,
@@ -221,6 +225,7 @@ export const vtiReader: ScientificReader = Object.freeze({
         })
       const dataset: ScientificDataset = {
         descriptor: create().descriptor,
+        ...sameStorage(create()),
         readPlane(request) {
           return create().readPlane(request)
         },

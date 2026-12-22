@@ -11,6 +11,7 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
 } from '../dataset.ts'
+import { sameStorage } from '../plane-storage.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -60,6 +61,7 @@ export const descriptorWithFormatMetadata = (
   })
   const wrapped = Object.freeze({
     descriptor,
+    ...sameStorage(dataset),
     readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       return dataset.readPlane(request)
     },

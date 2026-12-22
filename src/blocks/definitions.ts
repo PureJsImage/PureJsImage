@@ -74,7 +74,7 @@ export interface Block<F extends BlockParameters = BlockParameters> {
   ) => void
 }
 
-const component = {
+export const component = {
   type: 'integer',
   minimum: 0,
   description:
@@ -220,7 +220,7 @@ export function checkKeys(value: object, allowed: readonly string[], what = 'fie
       )
 }
 
-function expected(field: BlockParameter) {
+export function expected(field: BlockParameter) {
   if (field.type === 'boolean') return 'true or false'
   if (field.enum) return `one of ${field.enum.join(', ')}`
   if (field.type === 'string') return 'text'
@@ -234,7 +234,7 @@ function expected(field: BlockParameter) {
   return rules.length ? `${kind}, ${rules.join(' and ')}` : kind
 }
 
-function accepts(field: BlockParameter, value: unknown) {
+export function accepts(field: BlockParameter, value: unknown) {
   if (field.type === 'boolean') return typeof value === 'boolean'
   if (field.type === 'string')
     return typeof value === 'string' && (!field.enum || field.enum.includes(value))
