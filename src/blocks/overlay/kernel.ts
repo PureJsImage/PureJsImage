@@ -97,7 +97,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     ? coverValues(other, scientificPaletteTable(paletteOf(palette)))
     : coverMarks(other, Number.parseInt(String(color ?? '#ff00ff').slice(1), 16))
   const opacity = Number(values.opacity)
-  const channels = shownChannels(input.image)
+  const channels = shownChannels(input)
   const paint = painter(input)
   const [green, blue] = channels === 1 ? [0, 0] : [1, 2]
   const image = ownImage(context, {
