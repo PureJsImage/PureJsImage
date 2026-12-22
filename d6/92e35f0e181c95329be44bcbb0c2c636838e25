@@ -1,0 +1,35 @@
+src/blocks/expect/block.ts
+  s_2e5ebeda0985de::t_cf41a8f0899f40 1-26
+src/blocks/expect/kernel.ts
+  s_2e5ebeda0985de::t_f4c00b0aa28f6e 1-102
+src/blocks/check.ts
+  s_0f095265f164d3::t_77a6a6f29043a8 13,41
+tests/blocks-expect.test.ts
+  s_0f095265f164d3::t_baf469f7d8e2b4 1-53
+tests/support/programs/random.ts
+  s_0f095265f164d3::t_30b0703b8984ef 396-398
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d692e35f0e181c95329be44bcbb0c2c636838e25",
+  "prompts": {},
+  "sessions": {
+    "s_0f095265f164d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a33fb236b3e0d293e",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
