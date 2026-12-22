@@ -595,7 +595,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "volume"
     ],
     "directRangeReads": false,
-    "boundary": "NRRD0001 through NRRD0005 scalar numeric arrays with attached or one-file detached raw data, bounded gzip data, endian conversion, linear spacing or direction-vector calibration, origin, units, labels, kinds, and key/value metadata; ASCII, bzip2, and multi-file sequences are rejected."
+    "boundary": "Read planes of NRRD0001 through NRRD0005 numeric arrays. A leading RGB-color, RGBA-color, 3-color or 4-color axis gives the components of each pixel. Read attached or one-file detached raw or bounded gzip data with endian conversion, spacing or direction vectors, origin, units, labels, kinds and key/value metadata. ASCII, bzip2 and multi-file sequences are rejected."
   },
   {
     "id": "purejsimage/meta-image",
