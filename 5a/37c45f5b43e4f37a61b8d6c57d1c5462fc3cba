@@ -1,0 +1,37 @@
+scripts/program-checks/shapes.py
+  s_2e5ebeda0985de::t_6a5497500fc745 8,14-16,40-46,52,78-86
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_a90b3c6957c455 12,22
+src/blocks/median/block.ts
+  s_2e5ebeda0985de::t_4fcac8f6336c04 1-23
+src/blocks/median/kernel.ts
+  s_2e5ebeda0985de::t_bb456fddf65eaf 1-485
+src/blocks/shared/reach.ts
+  s_2e5ebeda0985de::t_15e2f3ea4fe7d0 1-14
+tests/blocks-shapes.test.ts
+  s_2e5ebeda0985de::t_3e26a208f19ab1 69-121
+tests/fixtures/program-checks/median-hela-z.check.json
+  s_2e5ebeda0985de::t_f327f7b6984574 1-52
+tests/fixtures/program-checks/median-holes.check.json
+  s_2e5ebeda0985de::t_fb9cedd70bf3dd 1-89
+tests/fixtures/program-checks/median-levels.check.json
+  s_2e5ebeda0985de::t_9db6c139f378e0 1-89
+tests/fixtures/program-checks/median-m51-f814w.check.json
+  s_2e5ebeda0985de::t_fa9fa07bda992e 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5a37c45f5b43e4f37a61b8d6c57d1c5462fc3cba",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
