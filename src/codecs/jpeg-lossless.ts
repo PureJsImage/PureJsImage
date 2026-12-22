@@ -202,6 +202,8 @@ class LosslessBitReader {
 
   receiveAndExtend(length: number): number {
     if (length === 0) return 0
+    // ITU T.81 H.1.2.2 assigns category 16 a single difference with no extra bits.
+    if (length === 16) return 32768
     if (length > 16) throw invalidInput('JPEG lossless difference category is invalid')
     const value = this.readBits(length)
     const threshold = 1 << (length - 1)
