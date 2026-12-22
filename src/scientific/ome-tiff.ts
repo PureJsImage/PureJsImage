@@ -29,7 +29,6 @@ export interface OmeTiffResolutionLevel {
 export interface OmeTiffDataset extends MultidimensionalRasterDataset {
   readonly resolutionLevels: readonly OmeTiffResolutionLevel[]
   readonly zAxis?: OmePlaneAxis
-  readonly firstPlane: TiffDirectory
   readonly timeAxis?: OmePlaneAxis
 }
 
@@ -568,7 +567,7 @@ export const openOmeTiffImage = async (
   metadata: OmeMetadata,
   imageIndex: number,
   resolveFile?: (name: string, uuid: string) => Promise<TiffDocument>,
-): Promise<OmeTiffDataset> => {
+): Promise<OmeTiffDataset & { readonly firstPlane: TiffDirectory }> => {
   const image = metadata.images[imageIndex]
   if (!image) throw invalidInput(`OME Image index ${imageIndex} is unavailable`)
   const pixels = xmlChild(image, 'Pixels')

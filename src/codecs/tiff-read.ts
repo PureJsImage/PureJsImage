@@ -588,8 +588,10 @@ class TiffSegmentTable {
           encodedBytes > 0 &&
           offset < this.#directory.end &&
           offset + encodedBytes > this.#directory.offset
-        )
+        ) {
+          if (!wanted.has(index)) continue
           throw invalidInput(`TIFF segment ${index} overlaps its image directory`)
+        }
         this.#offsets.set(index, offset)
         this.#counts.set(index, encodedBytes)
       }
