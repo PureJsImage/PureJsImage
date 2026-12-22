@@ -1189,6 +1189,15 @@ describe('JPEG XL JPEG reconstruction metadata', () => {
     )
 
     expect(() =>
+      reconstructJpegFromCoefficientImage(
+        { ...header, appMarkers: header.appMarkers.map((marker) => ({ ...marker, type: 'icc' })) },
+        blobs,
+        coefficients,
+        {},
+        limits.maxReconstructedJpegBytes,
+      ),
+    ).toThrow('Cannot restore the original JPEG because its ICC profile needs to be rebuilt')
+    expect(() =>
       reconstructJpegFromCoefficientImage(header, blobs, coefficients, {}, 16 * 1_024 * 1_024),
     ).toThrowError(expect.objectContaining({ code: 'INVALID_INPUT' }))
     expect(() =>
