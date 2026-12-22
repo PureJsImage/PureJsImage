@@ -13,6 +13,7 @@ export class InspectionError extends ImageError {
           : 'INVALID_INPUT',
       inspection.message ?? 'Cannot open the selected input',
     )
+    this.name = 'InspectionError'
     this.inspection = inspection
   }
 }

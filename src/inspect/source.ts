@@ -34,7 +34,9 @@ function urlName(url: URL) {
   }
 }
 
-class ChangedSource extends ImageError {}
+class ChangedSource extends ImageError {
+  override name = 'ChangedSource'
+}
 
 // Fetch errors and their causes can include the request URL. Only forward known diagnostics.
 function httpError(error: unknown, size?: number) {

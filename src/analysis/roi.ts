@@ -1,8 +1,8 @@
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject, OperationValidationIssue } from '../operations/descriptor.ts'
 import { normalizeOperationJsonObject } from '../operations/descriptor.ts'
-import { createValueTypeDefinition, createValueTypeRegistry } from '../operations/registry.ts'
 import type { ValueTypeDefinition, ValueTypeRegistry } from '../operations/registry.ts'
+import { createValueTypeDefinition, createValueTypeRegistry } from '../operations/registry.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
@@ -137,6 +137,7 @@ const isRecord = (value: unknown): value is UnknownRecord =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
 class RoiValidationFailure extends Error {
+  override name = 'RoiValidationFailure'
   readonly code: OperationValidationIssue['code']
   readonly path: string
 

@@ -33,3 +33,8 @@ export function checkedRegion(region: CropOptions | undefined) {
     throw invalidInput('Use a nonnegative origin and positive integer width and height')
   return { x, y, width, height }
 }
+
+export const fixedPhotoAxes = () =>
+  invalidInput(
+    'This picture has fixed horizontal and vertical axes. Leave out "axes". Use "region" to crop it.',
+  )
