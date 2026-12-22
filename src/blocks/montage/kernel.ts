@@ -1,13 +1,30 @@
 import { blankTile } from '../../engine/tile.ts'
 import { invalidInput } from '../../errors.ts'
 import type { OperationJsonObject } from '../../operations/descriptor.ts'
-import { shrink } from '../resize/kernel.ts'
 import { rangeOf } from '../shared/histogram.ts'
-import { contrast, draw, labels, letterSize, rgb } from '../shared/label.ts'
 import { panel } from '../shared/panel.ts'
 import { colored } from '../shared/rgb.ts'
 import { northFirst } from '../shared/turn.ts'
 import { type Context, ownImage, pictureLayout, type Step, stepKey } from '../step.ts'
+
+async function captions(
+  names: readonly unknown[],
+  across: number,
+  down: number,
+  background: number,
+) {
+  const { contrast, labels, letterSize } = await import('../shared/label.ts')
+  const make = labels()
+  const font = letterSize(across, down)
+  const pad = Math.ceil(font / 3)
+  const lines = names.map((name) => make(String(name), across - 2 * pad, Infinity, font))
+  return {
+    lines,
+    pad,
+    color: contrast(background),
+    height: 2 * pad + Math.max(...lines.map((line) => line.height)),
+  }
+}
 
 export async function connect(
   input: Step,
@@ -24,10 +41,14 @@ export async function connect(
     throw invalidInput('Give one label per picture in "labels".')
   const notes = [...input.notes]
   const steps: Step[] = []
-  const size = values.size
+  const resize =
+    typeof values.size === 'number'
+      ? { size: values.size, shrink: (await import('../resize/kernel.ts')).shrink }
+      : undefined
   for (const [i, original] of images.entries()) {
     let step = original
-    if (typeof size === 'number') {
+    if (resize) {
+      const { size, shrink } = resize
       const smaller = await context.panel?.(original, size)
       if (smaller) {
         step = smaller.step
@@ -47,13 +68,12 @@ export async function connect(
   )
   const rows = Math.ceil(images.length / columns)
   const gap = Number(values.gap ?? Math.round(Math.min(across, down) / 40))
-  const background = rgb(String(values.background))
-  const make = labels()
-  const font = letterSize(across, down)
-  const pad = Math.ceil(font / 3)
-  const captions =
-    names?.map((name: unknown) => make(String(name), across - 2 * pad, Infinity, font)) ?? []
-  const extra = names ? 2 * pad + Math.max(...captions.map((line) => line.height)) : 0
+  const background = Number.parseInt(String(values.background).slice(1), 16)
+  const red = background >> 16
+  const green = (background >> 8) & 255
+  const blue = background & 255
+  const labels = names ? await captions(names, across, down, background) : undefined
+  const extra = labels?.height ?? 0
   const width = columns * across + (columns - 1) * gap
   const height = rows * (down + extra) + (rows - 1) * gap
   if (!Number.isSafeInteger(width * height * 3)) throw invalidInput('Use a smaller montage size.')
@@ -95,17 +115,22 @@ export async function connect(
     },
     compute(area, tiles, levels) {
       const output = blankTile({ channels: 3, type: 'uint8' }, area)
-      draw(output, area, background)
+      const { data } = output
+      for (let i = 0; i < data.length; i += 3) {
+        data[i] = red
+        data[i + 1] = green
+        data[i + 2] = blue
+      }
       for (const [i, cell] of cells.entries()) {
         const tile = tiles[i]
         if (tile?.width) cell.copy(tile, levels[i], output, cell.x, cell.y)
-        const line = captions[i]
-        if (line)
+        const line = labels?.lines[i]
+        if (line && labels)
           line.paint(
             output,
             cell.left + Math.floor((across - line.width) / 2),
-            cell.top + down + pad,
-            contrast(background),
+            cell.top + down + labels.pad,
+            labels.color,
           )
       }
       return output
