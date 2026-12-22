@@ -54,6 +54,28 @@ also accepts a path and can resolve sibling files.
 The [interactive inspector](/tools/image-inspector/) shows the selected dataset
 and copies the same options into JavaScript or a CLI command.
 
+## Open a file by address
+
+Pass a `URL` object in JavaScript, or put the address in the command. The server
+must support byte ranges, and a browser also needs CORS access.
+
+```js
+import { inspect, preview } from 'purejsimage/inspect'
+
+const slide = new URL('https://example.com/slide.ndpi')
+const { datasets } = await inspect(slide)
+const picture = await preview(slide, { dataset: 0, width: 1024 })
+```
+
+```sh
+purejsimage inspect https://example.com/slide.ndpi
+```
+
+Only the parts needed for each call are read. A plain string is treated as a file
+path, so use `new URL(...)` in code. Companion files are not fetched from the
+address. If the file changes on the server during a session, later reads fail
+and you need to open it again.
+
 ## Open a file without an extension
 
 ```sh

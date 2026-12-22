@@ -13,10 +13,11 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   type ScientificPlaneReadRequest,
+  type ScientificResolutionAxisCoordinates,
 } from '../dataset.ts'
 import { type NdpiRestartTable, readNdpiRestartRegion } from '../formats/ndpi-restart.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
-import { checkExtent, indexAxis, uint64, viewOf } from './microscopy-shared.ts'
+import { checkExtent, uint64, viewOf } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
 export const ndpiReaderDescriptor = Object.freeze({
@@ -62,7 +63,8 @@ const readDirectory = async (context: ScientificOpenContext, offset: number) => 
     const tag = view.getUint16(entry, true)
     if (
       ![
-        256, 257, 259, 262, 273, 274, 277, 278, 279, 284, 65420, 65421, 65424, 65426, 65432,
+        256, 257, 259, 262, 273, 274, 277, 278, 279, 282, 283, 284, 296, 65420, 65421, 65424, 65426,
+        65432,
       ].includes(tag)
     )
       continue
@@ -74,9 +76,12 @@ const readDirectory = async (context: ScientificOpenContext, offset: number) => 
     const length = view.getUint32(entry + 4, true)
     const type = view.getUint16(entry + 2, true)
     const pos = entry + 8
-    if (tag === 273 || tag === 279 || tag === 65426 || tag === 65432) {
+    const resolution = tag === 282 || tag === 283
+    if (tag === 296 && (type !== 3 || length !== 1)) continue
+    if (resolution || tag === 273 || tag === 279 || tag === 65426 || tag === 65432) {
+      if (resolution && (type !== 5 || length !== 1)) continue
       if (!length) throw invalidInput('Empty NDPI table')
-      if (type !== 3 && type !== 4 && type !== 16)
+      if (!resolution && type !== 3 && type !== 4 && type !== 16)
         throw unsupportedOperation('Unsupported NDPI offset type')
       if ((tag === 65426 || tag === 65432) && type !== 4)
         throw unsupportedOperation('NDPI restart tables require 32-bit words')
@@ -135,8 +140,44 @@ interface Layer {
   readonly sizes: Float64Array
   readonly rows: number
   readonly lens: number
+  readonly x: ScientificResolutionAxisCoordinates
+  readonly y: ScientificResolutionAxisCoordinates
   readonly restarts?: NdpiRestartTable
 }
+
+const resolutionAxis = async (
+  context: ScientificOpenContext,
+  ifd: number,
+  axisId: 'x' | 'y',
+  unit: number | undefined,
+  tables: ReadonlyMap<number, Table>,
+): Promise<ScientificResolutionAxisCoordinates> => {
+  const tag = axisId === 'x' ? 282 : 283
+  const resolution = tables.get(tag)
+  const micrometres = unit === 3 ? 10000 : unit === 2 ? 25400 : undefined
+  if (micrometres && resolution) {
+    const value = viewOf(await readExactly(context.primary.source, resolution.value, 8, context))
+    const numerator = value.getUint32(0, true)
+    const denominator = value.getUint32(4, true)
+    if (numerator && denominator) {
+      return {
+        axisId,
+        unit: 'µm',
+        coordinates: { type: 'linear', origin: 0, step: (micrometres * denominator) / numerator },
+        calibration: {
+          kind: 'derived',
+          resourceId: context.primary.id,
+          locator: `tiff:ifd:${ifd}/tag:${tag},296`,
+          formula: `step = ${micrometres} / ${axisId.toUpperCase()}Resolution`,
+        },
+      }
+    }
+  }
+  return { axisId, coordinates: { type: 'index' } }
+}
+
+const spatialAxis = ({ axisId, ...axis }: ScientificResolutionAxisCoordinates, length: number) =>
+  ({ id: axisId, name: axisId, kind: 'space', length, ...axis }) as const
 
 const rgb = Object.freeze({ sampleType: 'uint8', channels: 3, planar: false })
 export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificReader => {
@@ -231,6 +272,8 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
           sizes,
           rows,
           lens,
+          x: await resolutionAxis(context, seen.size - 1, 'x', tags.get(296), tables),
+          y: await resolutionAxis(context, seen.size - 1, 'y', tags.get(296), tables),
           ...(low ? { restarts: { low, high } } : {}),
         })
         groups.set(id, layers)
@@ -253,15 +296,16 @@ export const createNdpiReader = (limits: ImageLimitOptions = {}): ScientificRead
         if (!base) throw invalidInput('Missing NDPI base image')
         const descriptor = normalizeScientificDatasetDescriptor({
           schemaVersion: 1,
-          axes: [indexAxis('x', base.width, 'space'), indexAxis('y', base.height, 'space')],
+          axes: [spatialAxis(base.x, base.width), spatialAxis(base.y, base.height)],
           sampleType: 'uint8',
           components: [
             { id: 'red', kind: 'red' },
             { id: 'green', kind: 'green' },
             { id: 'blue', kind: 'blue' },
           ],
-          levels: layers.map(({ width, height }, level) => ({
+          levels: layers.map(({ width, height, x, y }, level) => ({
             level,
+            axisCoordinates: [x, y],
             axisLengths: [
               { axisId: 'x', length: width },
               { axisId: 'y', length: height },

@@ -42,6 +42,22 @@ describe('QOI', () => {
     ])
   })
 
+  it('crops a region from the sequential stream and rejects invalid requests', async () => {
+    // A run crosses the row boundary, so later rows need the earlier pixels.
+    const input = qoiFixture(3, 2, 3, [0xfe, 10, 20, 30, 0xc3, 0x76])
+    expect([...(await decodeFixture(qoiCodec, input, { x: 1, y: 1 })).pixels]).toEqual([
+      10, 20, 30, 11, 19, 30,
+    ])
+    for (const request of [{ x: 3 }, { y: -1 }, { width: 4 }, { height: 0 }, { x: 0.5 }]) {
+      await expect(decodeFixture(qoiCodec, input, request)).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+      })
+    }
+    await expect(decodeFixture(qoiCodec, input, { scaleDenominator: 2 })).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+  })
+
   it('accepts the maximum legal run and both channel headers', async () => {
     const rgba = await decodeFixture(qoiCodec, qoiFixture(63, 1, 4, [0xff, 4, 3, 2, 1, 0xfd]))
     expect(rgba.pixels).toHaveLength(63 * 4)

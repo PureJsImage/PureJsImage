@@ -429,6 +429,11 @@ JSON-safe. Keeping the names separate avoids implying that persisted analysis gr
 arbitrary image pipeline stages or that changing the new graph engine is necessary to preserve
 `resize().jpeg()`.
 
+Superseded in part on 21 December 2026: the approved [blocks design](blocks.md) lets one saved
+program hold both scientific and photo steps. Block programs are their own JSON format. They run on
+the analysis graph, and a program made only of photo steps uses the image pipeline.
+`PipelineOperation` still stays out of `purejsimage/operations`.
+
 ## Ten-PR implementation runbook
 
 Each PR is independently reviewable and keeps `npm run check` as its final gate. A completed public
@@ -2759,3 +2764,16 @@ and geographic readers separate. Persist only data and verified identities.
 - [x] Check bounded inventories, companion binding and explicit local reopening in Science.
       The published reader and the local package both reproduced the HeLa
       and apple values. A mismatched file left the previous specimen open.
+
+### Blocks
+
+The [blocks design](blocks.md) and the [convert recipe](convert.md) were approved on 21 December
+2026. Keep the ordinary image pipeline and its memory behavior unchanged.
+
+- [x] Fix the five inspector problems, accept URLs and correct the two NDPI defects.
+- [x] Build the connector: `open`, saved programs, `run`, `look`, `describeBlocks` and `defineBlock`.
+      The four prototype files run through the public API with no special cases, and a 24 MP photo
+      takes less than 3 seconds.
+- [x] Write twenty agent tasks and one shared test that covers every block with every reader.
+- [ ] Run the tasks with and without PureJsImage and record the results.
+- [ ] Add `convert`, wrappers for the existing operations and the new blocks.

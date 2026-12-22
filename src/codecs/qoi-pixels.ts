@@ -7,6 +7,7 @@ import type {
   ImageEncoder,
 } from '../codec.ts'
 import type { PixelColorSemantics } from '../color.ts'
+import { cropPixelBlocks } from '../crop.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { renderSrgb } from '../pipeline-color.ts'
@@ -66,20 +67,38 @@ class QoiDecoder implements ImageDecoder {
     }
   }
 
-  async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
-    if (
-      (request.x !== undefined && request.x !== 0) ||
-      (request.y !== undefined && request.y !== 0) ||
-      (request.width !== undefined && request.width !== this.width) ||
-      (request.height !== undefined && request.height !== this.height) ||
-      request.scaleDenominator !== undefined
-    ) {
-      throw unsupportedOperation('QOI region and scaled decode are unsupported')
+  decode(request: DecodeRequest = {}): AsyncIterable<PixelBlock> {
+    if (request.scaleDenominator !== undefined) {
+      throw unsupportedOperation('QOI scaled decode is unsupported')
     }
+    const { x = 0, y = 0 } = request
+    const { width = this.width - x, height = this.height - y } = request
+    if (
+      ![x, y, width, height].every(Number.isSafeInteger) ||
+      x < 0 ||
+      y < 0 ||
+      width < 1 ||
+      height < 1 ||
+      x + width > this.width ||
+      y + height > this.height
+    ) {
+      throw invalidInput('QOI decode region is invalid')
+    }
+    // Each pixel depends on the ones before it, so a region still reads the whole stream.
+    return cropPixelBlocks(
+      this.#decodeRows(request.signal),
+      this.width,
+      this.height,
+      this.pixelFormat,
+      { x, y, width, height },
+    )
+  }
+
+  async *#decodeRows(signal: AbortSignal | undefined): AsyncGenerator<PixelBlock> {
     const cursor = new SourceCursor(
       this.#source,
       headerBytes,
-      request.signal === undefined ? {} : { signal: request.signal },
+      signal === undefined ? {} : { signal },
     )
     const index = new Uint32Array(64)
     let red = 0

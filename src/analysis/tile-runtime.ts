@@ -466,6 +466,7 @@ const normalizeTarget = (value: TileTarget | undefined): TileTarget | undefined 
     sampleType !== 'uint16' &&
     sampleType !== 'uint32' &&
     sampleType !== 'uint64' &&
+    sampleType !== 'int64' &&
     sampleType !== 'int8' &&
     sampleType !== 'int16' &&
     sampleType !== 'int32' &&

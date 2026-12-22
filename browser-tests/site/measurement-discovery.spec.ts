@@ -167,6 +167,8 @@ test('@smoke inspect a height and fetch the matching binary only after confirmat
   await expect(page.locator('#difference')).toBeVisible()
   await expect(page.locator('#credits')).toBeHidden()
   await expect(page.locator('#operations')).toContainText('Read a point')
+  await expect(page.locator('#palette')).toHaveValue('grayscale')
+  await expect(page.locator('#snippet')).toContainText("palette: 'grayscale'")
   await page.locator('#example-kind').selectOption('inspect')
   await expect(page.locator('#snippet')).toContainText('await inspect(input)')
   await expect(page.locator('#snippet')).not.toContainText('readPoint')
@@ -189,6 +191,7 @@ test('@smoke inspect a height and fetch the matching binary only after confirmat
   await expect(page.locator('#snippet')).toContainText(
     'extract square.hdr --at channel=35 --point 8,12',
   )
+  await expect(page.locator('#snippet')).toContainText('--palette grayscale')
   await page.locator('#reset').click()
   await page.locator('[data-sample="jxl"]').click()
   await expect(page.locator('#original')).toContainText('3 frames')

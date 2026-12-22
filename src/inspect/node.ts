@@ -4,7 +4,8 @@ import { extract as extractSource, type PointOptions, readPoint as pointSource }
 import { localInput } from './node-input.ts'
 import type { PreviewOptions } from './preview.ts'
 import type { SelectionOptions } from './selection.ts'
-import { interactive } from './session.ts'
+import { type InspectionSession, interactive } from './session.ts'
+import { openUrlSession } from './source.ts'
 import type { InspectionOptions } from './types.ts'
 
 export { InspectionError } from './inspect.ts'
@@ -19,8 +20,8 @@ export type {
   NamedInput,
 } from './types.ts'
 
-/** Inspect a local file or Zarr root with exact sibling resolution. */
-export async function inspect(input: ImageInput, options: InspectionOptions = {}) {
+/** Inspect an HTTP(S) URL or a local file or Zarr root. Only local paths resolve siblings. */
+export async function inspect(input: ImageInput | URL, options: InspectionOptions = {}) {
   const local = await localInput(input, options)
   return inspectSource(local.input, local.options)
 }
@@ -28,18 +29,18 @@ export async function inspect(input: ImageInput, options: InspectionOptions = {}
 export type { ExtractResult, PointOptions, PointResult } from './native.ts'
 export type { SelectedIndex, Selection, SelectionOptions } from './selection.ts'
 
-export async function readPoint(input: ImageInput, options: PointOptions) {
+export async function readPoint(input: ImageInput | URL, options: PointOptions) {
   const local = await localInput(input, options)
   return pointSource(local.input, local.options)
 }
 
-export async function extract(input: ImageInput, options: SelectionOptions = {}) {
+export async function extract(input: ImageInput | URL, options: SelectionOptions = {}) {
   const local = await localInput(input, options)
   return extractSource(local.input, local.options)
 }
 
 export type { DisplayPolicy, PreviewOptions, PreviewPanel, PreviewResult } from './preview.ts'
-export async function preview(input: ImageInput, options: PreviewOptions = {}) {
+export async function preview(input: ImageInput | URL, options: PreviewOptions = {}) {
   const local = await localInput(input, options)
   const { previewWithPlatform } = await import('./preview.ts')
   const { nodePlatform } = await import('../node-platform.ts')
@@ -61,14 +62,18 @@ export async function scanToFile(directory: string, options: import('./batch.ts'
   return (await import('./batch.ts')).scanToFile(directory, options)
 }
 
-export type { InspectionSession } from './session.ts'
+export type { InspectionSession }
 
 /** Reuse metadata for a stable input. Call close() and reopen when any file changes. */
-export async function openInspection(input: ImageInput, options: InspectionOptions = {}) {
+export async function openInspection(
+  input: ImageInput | URL,
+  options: InspectionOptions = {},
+): Promise<InspectionSession> {
+  if (input instanceof URL) return openUrlSession(input, options, openInspection)
   const local = await localInput(input, options)
   return interactive(
     await acquire(local.input, local.options),
     async () => (await import('../node-platform.ts')).nodePlatform,
-    options.signal,
+    local.options.signal,
   )
 }

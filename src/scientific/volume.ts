@@ -10,6 +10,7 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
+  resolveScientificDescriptorAtResolutionLevel,
 } from './dataset.ts'
 import { isScientificDataset } from './dataset-adapters.ts'
 import type {
@@ -19,7 +20,9 @@ import type {
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
 import { writeRasterSample } from './samples.ts'
+import { scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { readLegacyScalarStrips, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
+import { derivedSpatialReference } from './spatial-reference.ts'
 
 export type ScientificSliceAxis = 'xy' | 'xz' | 'yz'
 export type ScientificProjectionMode = 'max' | 'min' | 'mean'
@@ -296,11 +299,6 @@ const projectionSampleType = (
   return integer ? 'float64' : sourceSampleType
 }
 
-const usableProjectionValue = (value: number, noDataValue: number | undefined): boolean =>
-  Number.isFinite(value) &&
-  (noDataValue === undefined ||
-    (Number.isNaN(noDataValue) ? !Number.isNaN(value) : value !== noDataValue))
-
 class VolumeProjectionDataset implements MultidimensionalRasterDataset {
   readonly sizeX: number
   readonly sizeY: number
@@ -351,6 +349,7 @@ class VolumeProjectionDataset implements MultidimensionalRasterDataset {
     const region = validateDerivedRequest(request, this.sizeX, this.sizeY)
     const bytesPerSample = rasterSampleBytes(this.sampleType)
     const rowBytes = region.width * bytesPerSample
+    const missing = scalarNoData(this.#source)
     for (let localY = 0; localY < region.height; localY += this.#rowsPerBlock) {
       const blockHeight = Math.min(this.#rowsPerBlock, region.height - localY)
       const sampleCount = region.width * blockHeight
@@ -369,7 +368,7 @@ class VolumeProjectionDataset implements MultidimensionalRasterDataset {
         })
         for (let index = 0; index < sampleCount; index += 1) {
           const value = plane[index] ?? Number.NaN
-          if (!usableProjectionValue(value, this.#source.noDataValue)) continue
+          if (!usableScalar(value, missing)) continue
           if (this.#mode === 'mean') {
             values[index] = (counts[index] === 0 ? 0 : (values[index] ?? 0)) + value
           } else if (this.#mode === 'min') {
@@ -410,12 +409,22 @@ const scientificDerivedDescriptor = (
   displayAxes: readonly [string, string],
   sampleType: RasterSampleType,
   operation: string,
+  /** The output still stores source values, so the source marker still applies. */
+  keepNoData: boolean,
 ): NormalizedScientificDatasetDescriptor => {
   const axes = displayAxes.map((axisId) => {
     const axis = source.descriptor.axes.find((candidate) => candidate.id === axisId)
     if (axis === undefined) throw invalidInput(`Scientific volume axis ${axisId} is unknown`)
     return axis
   })
+  const spatialReference = (level: number) => {
+    const resolved = resolveScientificDescriptorAtResolutionLevel(source.descriptor, level)
+    return derivedSpatialReference(
+      resolved,
+      resolved.axes.filter(({ id }) => displayAxes.includes(id)),
+      { keepNoData },
+    )
+  }
   const levels = source.descriptor.levels.map((level) => ({
     level: level.level,
     axisLengths: displayAxes.map((axisId) => {
@@ -430,6 +439,9 @@ const scientificDerivedDescriptor = (
             displayAxes.includes(entry.axisId),
           ),
         }),
+    ...(level.spatialReference === undefined
+      ? {}
+      : { spatialReference: spatialReference(level.level) }),
   }))
   return normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
@@ -437,11 +449,12 @@ const scientificDerivedDescriptor = (
     sampleType,
     components: source.descriptor.components,
     levels,
-    ...(source.descriptor.noDataValue === undefined || sampleType === 'float64'
+    ...(source.descriptor.noDataValue === undefined || (sampleType === 'float64' && !keepNoData)
       ? sampleType === 'float64'
         ? { noDataValue: Number.NaN }
         : {}
       : { noDataValue: source.descriptor.noDataValue }),
+    spatialReference: spatialReference(0),
     metadata: {
       source: source.descriptor.metadata ?? {},
       derived: { operation },
@@ -473,6 +486,7 @@ class ScientificSliceDataset implements ScientificDataset {
       selection.displayAxes,
       source.descriptor.sampleType,
       `slice ${selection.displayAxes.join('/')}`,
+      true,
     )
   }
 
@@ -554,6 +568,7 @@ class ScientificProjectionDataset implements ScientificDataset {
       selection.displayAxes,
       sampleType,
       `${options.mode} projection over ${options.axis}`,
+      false,
     )
   }
 
@@ -571,6 +586,7 @@ class ScientificProjectionDataset implements ScientificDataset {
       this.#axis,
       normalized.resolutionLevel,
     ).length
+    const missing = scalarNoData(this.#source.descriptor, normalized.resolutionLevel)
     for (let localY = 0; localY < normalized.height; localY += this.#rowsPerBlock) {
       const blockHeight = Math.min(this.#rowsPerBlock, normalized.height - localY)
       const sampleCount = normalized.width * blockHeight
@@ -590,7 +606,7 @@ class ScientificProjectionDataset implements ScientificDataset {
         })
         for (let index = 0; index < sampleCount; index += 1) {
           const value = plane[index] ?? Number.NaN
-          if (!usableProjectionValue(value, this.#source.descriptor.noDataValue)) continue
+          if (!usableScalar(value, missing)) continue
           if (this.#mode === 'mean') {
             values[index] = (counts[index] === 0 ? 0 : (values[index] ?? 0)) + value
           } else if (this.#mode === 'min') {
@@ -671,8 +687,8 @@ export function sliceScientificVolume(
  * Returns a lazy maximum, minimum, or mean projection along Z. Each output block
  * scans all contributing Z planes but retains only `rowsPerBlock` output rows,
  * one float accumulator per output sample, and one count per output sample.
- * NaN, infinity, and the source no-data value are ignored. A location with no
- * valid contributing sample is NaN. Mean output is float64.
+ * NaN, infinity, and samples that match a source no-data marker are ignored. A
+ * location with no valid contributing sample is NaN. Mean output is float64.
  */
 export function projectScientificVolume(
   dataset: MultidimensionalRasterDataset,

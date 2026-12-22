@@ -1,4 +1,5 @@
 import type { GeoRasterDescriptor } from '../geo/contracts.ts'
+import type { CropOptions } from '../pipeline.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
@@ -21,6 +22,7 @@ export function unitField(value: string | undefined) {
 }
 
 export function axisKey(axis: ScientificAxisDescriptor, index: number) {
+  if (axis.id === 'page') return 'frame'
   return /^(?:x|y|z|c|t|time|frame|channel|energy|shift|series|wavelength|mz|band|depth|azimuth|range|row|column|axis\d+|dim\d+)$/iu.test(
     axis.id,
   )
@@ -113,7 +115,9 @@ export function describeDataset(
   const xy = xyAxes(descriptor)
   const width = axes.find((axis) => axis.id === xy?.[0])?.length
   const height = axes.find((axis) => axis.id === xy?.[1])?.length
-  const frames = axes.find((axis) => axis.id === 'frame' || axis.kind === 'time')?.length
+  const frames = axes.find(
+    (axis) => axis.id === 'frame' || axis.id === 'page' || axis.kind === 'time',
+  )?.length
   const channels = axes.find((axis) => axis.kind === 'channel' || axis.kind === 'spectral')?.length
   const omitted = {
     axes: Math.max(0, axes.length - maximum),
@@ -164,19 +168,42 @@ export function describeDataset(
   }
 }
 
+// Undo display reflections before transposing the crop into stored pixels.
+export function photoGeometry(metadata: PhotoMetadata) {
+  const { orientation = 1 } = metadata
+  const swap = orientation >= 5 && orientation <= 8
+  const width = swap ? metadata.height : metadata.width
+  const height = swap ? metadata.width : metadata.height
+  const flipX = [2, 3, 6, 7].includes(orientation)
+  const flipY = [3, 4, 7, 8].includes(orientation)
+  function stored(region: CropOptions) {
+    const x = flipX ? width - region.x - region.width : region.x
+    const y = flipY ? height - region.y - region.height : region.y
+    return swap
+      ? { x: y, y: x, width: region.height, height: region.width }
+      : { x, y, width: region.width, height: region.height }
+  }
+  return { width, height, orientation, swap, flipX, flipY, stored }
+}
+
 export function describeImage(
   metadata: PhotoMetadata,
   available: boolean,
+  nativeComponents?: number,
 ): Pick<Inspection, 'image' | 'datasets'> {
-  const { width, height, hasAlpha, orientation, bitDepth, frames } = metadata
-  const swap = orientation !== undefined && orientation >= 5 && orientation <= 8
+  const { hasAlpha, orientation, bitDepth, frames } = metadata
+  const operations: InspectedDataset['operations'][number][] = []
+  if (available) operations.push('preview')
+  if (nativeComponents === 1) operations.push('point')
+  if (nativeComponents) operations.push('extract')
+  const { width, height } = photoGeometry(metadata)
   const channels = metadata.channels ?? metadata.components
   return {
     image: {
-      width,
-      height,
-      displayWidth: swap ? height : width,
-      displayHeight: swap ? width : height,
+      width: metadata.width,
+      height: metadata.height,
+      displayWidth: width,
+      displayHeight: height,
       ...(orientation ? { orientation } : {}),
       ...(bitDepth ? { bitDepth } : {}),
       ...(metadata.animation ? { animation: metadata.animation } : {}),
@@ -193,7 +220,7 @@ export function describeImage(
         ],
         ...(frames ? { frames } : {}),
         ...(channels ? { channels } : {}),
-        operations: available ? ['preview'] : [],
+        operations,
       },
     ],
   }
@@ -249,7 +276,7 @@ export function nextStep(
         if (width * size.height * bytes - discoveryBytes > limits.maxExecutionBytes)
           return {
             message:
-              'The preview exceeds maxExecutionBytes. Choose a smaller --region or raise the read budget.',
+              'The preview exceeds maxExecutionBytes. Choose a smaller "region" or raise the read budget.',
           }
         if (
           size.sampled &&
@@ -258,7 +285,7 @@ export function nextStep(
         )
           return {
             message:
-              'The sampled rows exceed maxExecutionReads. Choose a smaller --height or raise the read budget.',
+              'The sampled rows exceed maxExecutionReads. Choose a smaller "height" or raise the read budget.',
           }
       }
       if (!size) {
@@ -284,8 +311,7 @@ export function nextStep(
       next: ['preview', 'INPUT', ...args, '--output', 'preview.png'],
       ...(choices.length || count > 1
         ? {
-            message:
-              'Choose a dataset and plane by zero-based index. The example uses the displayed dataset and index 0 on each extra axis.',
+            message: `This file has ${count} dataset${count === 1 ? '' : 's'}. The example uses "dataset" ${dataset.index} and index 0 on each extra axis.`,
           }
         : {}),
     }

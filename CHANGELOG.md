@@ -9,9 +9,17 @@ All notable changes to PureJsImage are documented in this file.
 - Inspect files, companion pairs and Zarr directories with `purejsimage inspect FILE`.
   Use `purejsimage/inspect` with browser files or bytes and `purejsimage/inspect/node`
   with local paths. Explicit measurement commands keep their existing JSON.
+- Find, measure and draw objects in any file that `inspect` opens with `open`
+  from `purejsimage/blocks` or `purejsimage/blocks/node`. Chain `region`, `gray`,
+  `blur`, `threshold`, `objects`, `statistics`, `outline` and your own blocks,
+  then ask for a table, a file, the pixels or a picture of every step. A chain
+  saves as JSON for `run`. Colors are measured in gray unless a step names a
+  component. See the [blocks guide](docs/blocks.md).
 - Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
 - Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
   for the current selection. Use `openInspection` to reuse metadata across interactive reads.
+- Inspect a file by HTTP or HTTPS address. Pass a `URL` object, or put the address in the command.
+  Only the needed byte ranges are read.
 - Use `preview` for PNG or JPEG thumbnails and contact sheets. Read a point or
   save native samples with `extract`. The NumPy file has a JSON sidecar
   with the selected axes and coordinates.
@@ -22,6 +30,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Read short JPEG regions within the planned tile memory limit, including
+  Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
+  pixel spacing in µm when the TIFF resolution tags specify a physical unit.
 - Preserve ENVI map coordinates in inspection. Refuse a rotated map in the
   geographic reader and keep scientific pixel access available.
 - Read compact Keysight MI images with 16-bit or 32-bit topography.
@@ -34,6 +45,41 @@ All notable changes to PureJsImage are documented in this file.
   ([#109](https://github.com/PureJsImage/PureJsImage/issues/109)). Recheck
   saved image coordinates, regions and transforms from 0.28.0 or earlier.
   SpectrumStream detector coordinates stay the same.
+- Move the map transform and bounds when the analysis operations crop a GeoTIFF or another
+  map. Version 0.28.0 kept the origin of the full map. Recheck
+  map coordinates computed from crops.
+- Keep the map transform through slice, resample, projection, blur and connected-component
+  labels. It is dropped when a slice or projection removes a map axis.
+- Keep source sample numbers when cropping an axis without calibration. The cropped axis is
+  now `linear` with step 1 and has no unit.
+- Leave missing samples out of statistics, histograms, profiles, blur and labels when the
+  marker is in the map metadata, differs between components or is a decimal stored as float32.
+  Threshold masks no longer carry the source markers.
+- Change the build fingerprint of the analysis and 4D-STEM reference providers to `v2`,
+  because the fixes in this list change results. A project pinned to the `v1` fingerprint
+  no longer finds a provider. Pin it to `v2` after you check its results.
+- Mark the red, green and blue bands of NITF and RMF maps as colors.
+- Place the overviews of point GeoTIFFs, such as Landsat, at the center of the pixels they cover.
+  Version 0.28.0 kept the full-resolution origin, which was half a pixel off at the first
+  overview and about 31 pixels off at the seventh level. Recheck map coordinates read from
+  overviews. An overview's own map tags still win, and correct tags no longer cause a warning.
+- Scale the map transform for a reduced level that has none of its own.
+- Leave missing samples out of volume projections and 4D-STEM reductions when the marker is in
+  the map metadata, differs between components, is NaN or is a decimal stored as float32.
+  Slices and projections of a volume now keep the map transform, and slices keep the marker.
+- Read longitude as X when a geographic dataset stores `lat` before `lon`.
+- Run analysis operations and registered measurements on datasets that use NaN for missing data,
+  such as GRIB2.
+- Recognize classic NetCDF, uncompressed TGA and binary Surfer and Northwood grids without
+  naming a reader. The ASCII grid reader no longer stops detection on a binary `.grd` file.
+- Treat unmeasured heights in Zygo DATX files as missing. Statistics no longer
+  count the marker as a height.
+- Merge signed 64-bit tiles, accept planar tiles in crop and slice, and measure
+  derived float64 datasets.
+- Give the same sampled percentiles for every tile size. Values change slightly when the
+  selection is larger than `percentileMaxSamples`.
+- Read HDR images as float32 with `createImageCodecScientificReader()`, and read regions
+  of QOI images.
 
 ### Documentation
 

@@ -21,6 +21,32 @@ export function inputArgument(positional: string | undefined, input: string | un
   return input || positional || ''
 }
 
+export function isHttpInput(value: string) {
+  return /^https?:/iu.test(value)
+}
+
+export function commandInput(value: string) {
+  if (!isHttpInput(value)) return value
+  try {
+    return new URL(value)
+  } catch {
+    throw invalidInput('Use a valid HTTP or HTTPS URL')
+  }
+}
+
+// Inspector messages quote option names. Translate only those names at the CLI boundary.
+export function cliMessage(message: string) {
+  return message
+    .replaceAll('"contactSheet.axis"', '--axis')
+    .replaceAll('"point.reference"', '--like')
+    .replace(/"at\.([a-z][a-z0-9-]*)"/giu, '--at $1=INDEX')
+    .replace(/"(dataset|reader|limits|axes|at|region|level|height|point|resume)"/gu, '--$1')
+}
+
+export function cliReport<T extends { readonly message?: string }>(report: T) {
+  return report.message ? { ...report, message: cliMessage(report.message) } : report
+}
+
 interface SourceFlags {
   reader?: string | undefined
   dataset?: string | undefined
@@ -49,5 +75,5 @@ export async function inspectionOptions(
 
 export async function inspectCommand(path: string, values: SourceFlags, signal: AbortSignal) {
   const { inspect } = await import('./node.ts')
-  return inspect(path, await inspectionOptions(values, signal))
+  return cliReport(await inspect(commandInput(path), await inspectionOptions(values, signal)))
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
-import { inputArgument, inspectCommand } from '../../inspect/cli.ts'
+import { cliMessage, inputArgument, inspectCommand, isHttpInput } from '../../inspect/cli.ts'
 import { inspectionLimits } from '../../inspect/limits.ts'
 import type { MeasurementSession } from './index.ts'
 import { measurementJson } from './request.ts'
@@ -28,7 +28,7 @@ const usage = {
   },
   preview: {
     commands: [
-      `preview FILE --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+      `preview FILE|URL --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
     ],
     examples: [
       'purejsimage preview hela-z.gsf --output surface.png',
@@ -40,8 +40,8 @@ const usage = {
   },
   extract: {
     commands: [
-      `extract FILE --point X,Y ${selectionFlags}`,
-      `extract FILE --output NEW.npy [--region X,Y,W,H] ${selectionFlags}`,
+      `extract FILE|URL --point X,Y ${selectionFlags}`,
+      `extract FILE|URL --output NEW.npy [--region X,Y,W,H] ${selectionFlags}`,
     ],
     examples: [
       'purejsimage extract hela-z.gsf --point 144,81',
@@ -52,8 +52,8 @@ const usage = {
   },
   inspect: {
     commands: [
-      'inspect FILE [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
-      'inspect --input FILE [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
+      'inspect FILE|URL [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
+      'inspect --input FILE|URL [--reader ID] [--dataset INDEX] [--limits LIMITS.json]',
       `inspect ${sourceFlags} [--verbose]`,
       `inspect ${registeredFlags}`,
       'inspect --reader mla-xpoints --input FILE [--jkf FILE]',
@@ -107,6 +107,8 @@ function help(action?: keyof typeof usage) {
     commands: entries.flatMap((entry) => entry.commands),
     examples: entries.flatMap((entry) => entry.examples),
     result: action ? usage[action].result : 'Use purejsimage COMMAND --help for details.',
+    inputs:
+      'Inspect, preview and extract accept HTTP and HTTPS URLs with byte range support. Download companion files and their primary file together for local inspection.',
     readers:
       'Inspect uses automatic detection. Use --reader with --input for a measurement profile. Open an ENVI .hdr beside its data file or Sentinel-2 MTD_MSIL2A.xml with its SAFE companions.',
     limits:
@@ -185,7 +187,10 @@ async function command(args: string[], signal: AbortSignal) {
     ['wdf', 'bcf', 'envi', 'sentinel2', 'edax', 'mla-xpoints', 'tofwerk'].includes(values.reader)
   if (
     action === 'inspect' &&
-    (!measurementReader || positionals.length === 2 || values.dataset !== undefined)
+    (!measurementReader ||
+      positionals.length === 2 ||
+      values.dataset !== undefined ||
+      isHttpInput(values.input ?? ''))
   ) {
     const accepted = new Set(['input', 'reader', 'limits', 'dataset'])
     for (const token of tokens) {
@@ -315,7 +320,7 @@ try {
   const message = aborted
     ? 'Measurement cancelled'
     : error instanceof ImageError
-      ? error.message
+      ? cliMessage(error.message)
       : 'Cannot read or write the requested measurement files'
   // Node filesystem exceptions include absolute paths. Do not dump the exception,
   // the command line, a stack or an unbounded user-supplied string.

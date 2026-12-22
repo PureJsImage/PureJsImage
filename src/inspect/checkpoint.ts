@@ -112,7 +112,7 @@ export async function checkpoint(root: string, names: readonly string[], options
   const existing = await fileInfo(state)
   if (existing) {
     if (!options.resume || !existing.isDirectory())
-      throw invalidInput('Choose a fresh inventory or use --resume with the original scan')
+      throw invalidInput('Choose a fresh inventory or use "resume" with the original scan')
     if (text.decode(await read(binding, 128, options)) !== owner)
       throw invalidInput('The checkpoint belongs to a different directory or inventory')
   } else {

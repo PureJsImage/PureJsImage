@@ -53,7 +53,11 @@ export function tileDataset(grid: TiledRaster, band?: number): ScientificDataset
     ],
     sampleType: type,
     components: bands
-      .map((id, i) => ({ id: grid.bandNames?.[i] ?? id, kind: 'scalar' }))
+      .map((color, i) => {
+        // One band on its own is a measurement, also when the file calls it red.
+        const shown = band === undefined && /^(?:red|green|blue|alpha)$/u.test(color)
+        return { id: grid.bandNames?.[i] ?? color, kind: shown ? color : 'scalar' }
+      })
       .filter((_, i) => band === undefined || band === i),
     ...(noData === undefined ? {} : { noDataValue: noData }),
     metadata: grid.metadata,

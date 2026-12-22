@@ -64,7 +64,7 @@ export function imageConstraint(metadata: PhotoMetadata, limits: Limits) {
   if (format !== 'jpeg' && bytes > limits.maxWorkingBytes) {
     const needed = bytes.toLocaleString('en-US')
     const allowed = limits.maxWorkingBytes.toLocaleString('en-US')
-    return `This image needs a preview budget of ${needed} bytes even for a crop. Use a smaller source or raise maxWorkingBytes (currently ${allowed}) in JavaScript or with --limits.`
+    return `This image needs a preview budget of ${needed} bytes even for a crop. Use a smaller source or raise maxWorkingBytes (currently ${allowed}) in "limits".`
   }
   return undefined
 }
@@ -81,21 +81,24 @@ export function displayPlane(
   pixelBytes: number,
   regions: boolean,
   maxBytes: number,
+  target?: Size,
 ) {
   const pixels = source.width * source.height
   const bytes = Math.max(4, pixelBytes) * pixels + source.height * 4
   if (pixels <= 4_194_304 && bytes <= maxBytes)
-    return { width: source.width, height: source.height, sampled: false }
+    return { width: source.width, height: source.height, sampled: false as const }
   const scale = Math.min(bounds.width / source.width, bounds.height / source.height, 1)
   if (!regions || scale === 1)
     return pixels <= 16_777_216 && bytes <= maxBytes
-      ? { width: source.width, height: source.height, sampled: false }
+      ? { width: source.width, height: source.height, sampled: false as const }
       : undefined
-  const width = Math.max(1, Math.round(source.width * scale))
-  const height = Math.max(1, Math.round(source.height * scale))
+  const width = target?.width ?? Math.max(1, Math.round(source.width * scale))
+  const height = target?.height ?? Math.max(1, Math.round(source.height * scale))
   const rowBytes = source.width * pixelBytes
-  // One source row, the horizontal index, packed samples and the display conversion.
-  const peak = rowBytes + 4 * width + width * height * (pixelBytes + 12)
-  if (peak > maxBytes || rowBytes > 8 * mib || source.width * height > 67_108_864) return undefined
-  return { width, height, sampled: true }
+  // Reserve the index, packed samples and display conversion before sizing the
+  // reusable band. copyNativePlane also tracks four bytes per source row.
+  const remaining = maxBytes - 4 * width - width * height * (pixelBytes + 12)
+  const maxBandRows = Math.floor(Math.min(remaining, 16 * mib) / (rowBytes + 4))
+  if (maxBandRows < 1 || rowBytes > 8 * mib || source.width * height > 67_108_864) return undefined
+  return { width, height, sampled: true as const, maxBandRows }
 }

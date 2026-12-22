@@ -91,7 +91,7 @@ export async function scanToFile(root: string, options: BatchOptions) {
       point.y >= (reference.datasets[0]?.height ?? 0))
   )
     throw invalidInput(
-      'Choose an in-bounds --point and a calibrated scalar --like reference from this inventory',
+      'Choose an in-bounds "point" and a calibrated scalar "point.reference" from this inventory',
     )
   const products: Product[] = []
   const n = Math.min(entries.length, 16)

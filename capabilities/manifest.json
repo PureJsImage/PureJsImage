@@ -802,11 +802,12 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "pyramid"],
       "directRangeReads": false,
-      "boundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Images must use top-left orientation and decrease in size within each focus plane. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB.",
+      "boundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Each level reports X and Y spacing in µm for axes with a positive TIFF resolution in pixels per inch or centimetre. Other axes use pixel indices. Images must use top-left orientation and decrease in size within each focus plane. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB.",
       "evidence": [
         "tests/scientific-containers.test.ts",
         "browser-tests/scientific.pw.ts",
-        "tests/scientific-ndpi.test.ts"
+        "tests/scientific-ndpi.test.ts",
+        "browser-tests/scientific-ndpi.pw.ts"
       ],
       "fixtures": [
         "tests/fixtures/scientific-containers/slide.ndpi",
@@ -6991,6 +6992,8 @@
         "- [x] `QOI_OP_RGB`",
         "- [x] `QOI_OP_RGBA`",
         "- [x] Sequential bounded-row output",
+        "- [x] Region decode. Every row up to the end of the file is still read, because each pixel",
+        "  depends on the ones before it.",
         "",
         "## Encode",
         "",

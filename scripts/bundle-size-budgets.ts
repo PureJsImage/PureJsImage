@@ -120,7 +120,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Satellite product metadata and selective JPEG 2000 tile reads.
   // Additional TM and ETM+ metadata and spectral role validation.
   // Selected GeoZarr group pyramids and CF latitude/longitude coordinate validation.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 985_000 },
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 988_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.
@@ -206,8 +206,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   operations: { baselineMinifiedBytes: 44_252, maxMinifiedBytes: 58_000 },
   analysis: { baselineMinifiedBytes: 270_789, maxMinifiedBytes: 353_000 },
   // The single-file measurement build includes the lazy ENVI reader, pair
-  // resolution and replay. Measured 477,562 bytes with this fourth reader.
-  'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 480_000 },
+  // resolution and replay. Measured 481,563 bytes after derived datasets kept map
+  // coordinates and operations read every kind of missing-value marker.
+  'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 483_000 },
   'analysis-results': { baselineMinifiedBytes: 55_713, maxMinifiedBytes: 72_427 },
   'analysis-roi': { baselineMinifiedBytes: 32_622, maxMinifiedBytes: 42_409 },
   'analysis-runtime': { baselineMinifiedBytes: 57_784, maxMinifiedBytes: 75_120 },

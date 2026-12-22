@@ -1,5 +1,4 @@
 import { throwIfAborted } from '../abort.ts'
-import { ReadMeter } from '../analysis/measurements/source.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
@@ -16,6 +15,7 @@ import {
   discoverySource,
   meteredCompanions,
   relativeName,
+  SessionMeter,
   sourceFor,
 } from './source.ts'
 import type { InspectedDataset, Inspection, InspectionOptions } from './types.ts'
@@ -60,7 +60,10 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
   const count = opened.kind === 'native' ? opened.document.datasets.length : 1
   if (start >= count) throw invalidInput('Dataset index is outside the document')
   if (opened.kind === 'image')
-    return { datasetCount: 1, ...describeImage(opened.metadata, available) }
+    return {
+      datasetCount: 1,
+      ...describeImage(opened.metadata, available, opened.native?.components),
+    }
   const { document } = opened
   const datasets: InspectedDataset[] = []
   for (let index = start; index < Math.min(count, start + pageSize); index++) {
@@ -125,7 +128,7 @@ async function incompleteEnvi(context: ScientificOpenContext): Promise<Inspected
 export interface Session {
   opened: Opened
   inspection: Inspection
-  meter: ReadMeter
+  meter: SessionMeter
 }
 
 async function prepare(
@@ -137,12 +140,12 @@ async function prepare(
   const { signal, dataset, reader } = options
   throwIfAborted(signal)
   if (dataset !== undefined && (!Number.isSafeInteger(dataset) || dataset < 0))
-    throw invalidInput('Use a zero-based dataset index')
+    throw invalidInput('Use a zero-based index for "dataset"')
   if (
     reader !== undefined &&
     !/^(?:purejsimage\/)?(?:(?:geo|codecs)\/)?[a-z0-9-]{1,64}$/u.test(reader)
   )
-    throw invalidInput('Use a catalog reader ID')
+    throw invalidInput('Set "reader" to a catalog reader ID')
   const inferred =
     input instanceof Blob && 'name' in input && typeof input.name === 'string'
       ? ('webkitRelativePath' in input &&
@@ -152,7 +155,7 @@ async function prepare(
       : undefined
   const name = options.name ?? inferred
   const readerId = reader?.replace(/^(?:purejsimage\/)?/u, 'purejsimage/')
-  const meter = new ReadMeter(limits)
+  const meter = new SessionMeter(limits)
   const resources = new Map([['primary', { role: 'primary', byteLength: raw.size }]])
   const state: Discovery = { candidates: [], limits }
   const common = () => {
@@ -208,7 +211,7 @@ async function prepare(
           datasets: [],
           reads: meter.snapshot(),
           message: count
-            ? `Choose a dataset index from 0 through ${count - 1}.`
+            ? `This file has ${count} dataset${count === 1 ? '' : 's'}. Set "dataset" to an index from 0 through ${count - 1}.`
             : 'The document has no accessible numeric datasets.',
         })
       }

@@ -369,7 +369,7 @@ describe('package contract', () => {
           maxMinifiedBytes,
         ]),
     ).toEqual([
-      ['analysis-measurements', 433_580, 480_000],
+      ['analysis-measurements', 433_580, 483_000],
       ['analysis-registered', undefined, undefined],
       ['analysis-results', 55_713, 72_427],
       ['analysis-roi', 32_622, 42_409],
@@ -1645,6 +1645,8 @@ describe('package contract', () => {
       './analysis/4d-stem',
       './inspect',
       './inspect/node',
+      './blocks',
+      './blocks/node',
       './analysis/measurements',
       './analysis/measurements/registered',
       './analysis/measurements/node',

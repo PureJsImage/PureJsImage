@@ -7,6 +7,7 @@ import {
   type ScientificSpatialReference,
 } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
+import { jsonNoDataValue } from '../../scientific/scalar-no-data.ts'
 import { hashCanonicalJson } from '../canonical-json.ts'
 import { maxChannels, maxPixels, maxSubsetBytes, measurementJson } from '../measurements/request.ts'
 import type { MeasurementLimits } from '../measurements/source.ts'
@@ -68,7 +69,7 @@ function describe(plane: BoundPlane) {
       ...spatial(spatialReference),
       levels: levels.map(({ spatialReference: ref, ...level }) => ({ ...level, ...spatial(ref) })),
       capabilities,
-      ...(noDataValue === undefined ? {} : { noDataValue }),
+      ...(noDataValue === undefined ? {} : { noDataValue: jsonNoDataValue(noDataValue) }),
     },
   }
 }

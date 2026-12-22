@@ -400,6 +400,8 @@ try {
     'dist/analysis/four-d-stem.js',
     'dist/inspect/index.js',
     'dist/inspect/node.js',
+    'dist/blocks/index.js',
+    'dist/blocks/node.js',
     'dist/inspect/geo.generated.js',
     'dist/analysis/measurements/index.js',
     'dist/analysis/registered/index.js',
@@ -429,6 +431,8 @@ try {
   for (const entry of [
     './inspect',
     './inspect/node',
+    './blocks',
+    './blocks/node',
     './analysis/measurements',
     './analysis/measurements/registered',
     './analysis/measurements/node',
@@ -771,6 +775,9 @@ export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffra
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
 export { inspect } from 'purejsimage/inspect'
 export { inspect as inspectPath } from 'purejsimage/inspect/node'
+import { defineBlock, describeBlocks, open, run, StepError } from 'purejsimage/blocks'
+import type { Chain, FileResult, Program, Step, Table, TableRow } from 'purejsimage/blocks'
+export { open as openBlocksPath, run as runBlocksPath } from 'purejsimage/blocks/node'
 export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
 export { coordinateFrame, planRegisteredSpectrum, fitRegistration, planPatches, readPatches, collectPredictions, readMeasurementZip, writeMeasurementZip } from 'purejsimage/analysis/measurements/registered'
 export type { MeasurementPlan, MeasurementRequest, MeasurementSession } from 'purejsimage/analysis/measurements'
@@ -793,6 +800,53 @@ import { explainImage } from 'purejsimage/evidence'
 export type { EvidenceContext, ExecutionEvidenceReport, ImageExecutionPlanDescription } from 'purejsimage/evidence'
 export { computeAnalysisProjectHashes, normalizeAnalysisProjectV1, validateAnalysisProjectV1 }
 export type { AnalysisProjectV1 }
+
+const localContrast = defineBlock({
+  name: 'consumer.local-contrast',
+  neighbours: 2,
+  parameters: { radius: { type: 'integer', minimum: 1, maximum: 2, default: 1 }, gain: { type: 'number' } },
+  run(input, output, { radius, gain }, { width, height, start, stride }) {
+    const reach: number = radius
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const at = start + y * stride + x
+        output[y * width + x] = gain * ((input[at] ?? 0) - (input[at - reach] ?? 0))
+      }
+  },
+})
+const blockSteps: readonly Step[] = [
+  { blur: { sigma: 1 }, name: 'smooth' },
+  { 'consumer.local-contrast': { gain: 2 } },
+  { threshold: { above: 60 } },
+  { objects: {} },
+  { outline: { on: 'smooth' } },
+]
+export const blockProgram: Program = { version: 1, open: { channel: 1, at: { z: 3 } }, steps: blockSteps }
+export const blockNames: readonly string[] = describeBlocks([localContrast]).map(({ name }) => name)
+export const findCells = async (file: File): Promise<Table> => {
+  const cells: Chain = (await open(file, { channel: 1 })).use(localContrast, { gain: 2 }).threshold({ below: 60 }).objects()
+  const table = await cells.table()
+  const row: TableRow = table.row(0)
+  await (await open(file)).region(row).look()
+  return table
+}
+export const drawCells = async (file: File): Promise<FileResult> =>
+  (await run(file, blockProgram, { blocks: [localContrast] })).file({ format: 'jpeg', maxBytes: 100_000 })
+export const wrongBlockUse = async (file: File) => {
+  const chain = await open(file)
+  // @ts-expect-error A custom parameter without a default is required.
+  chain.use(localContrast, { radius: 1 })
+  // @ts-expect-error A threshold needs one side.
+  chain.threshold({})
+  // @ts-expect-error A threshold takes one side only.
+  chain.threshold({ above: 1, below: 2 })
+  // @ts-expect-error Objects touch along 4 or 8 neighbours.
+  chain.objects({ connectivity: 6 })
+  // @ts-expect-error There is no such block.
+  const step: Step = { sharpen: { sigma: 1 } }
+  return step
+}
+export const failedStep = (error: unknown) => (error instanceof StepError ? error.step : undefined)
 
 const nodeOptions: NodeImageLibraryOptions = { temporaryFiles: true }
 const nodeImages = createImageLibrary([pngCodec, jpegxlCodec], nodeOptions)

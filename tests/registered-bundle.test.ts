@@ -161,6 +161,49 @@ it('replays patch validity from the spatial missing marker without private metad
   }
 })
 
+it('plans, saves and replays an image that marks missing samples with NaN', async () => {
+  const pair = examplePair()
+  // The value 204 occurs once in the example image. Store NaN there instead.
+  const pixels = new DataView(pair.image.buffer, pair.image.byteLength - 320)
+  for (let p = 0; p < 80; p++)
+    if (pixels.getFloat32(p * 4, true) === 204) pixels.setFloat32(p * 4, Number.NaN, true)
+  const session = await open(pair, {
+    ...gsfReader,
+    async open(context) {
+      const document = await gsfReader.open(context)
+      return {
+        ...document,
+        async openDataset(id, options) {
+          const plane = await document.openDataset(id, options)
+          return {
+            ...plane,
+            descriptor: normalizeScientificDatasetDescriptor({
+              ...plane.descriptor,
+              noDataValue: Number.NaN,
+            }),
+          }
+        },
+      }
+    },
+  })
+  try {
+    const plan = await session.plan(request(session))
+    expect(plan.image.descriptor.noDataValue).toBe('NaN')
+    const { files, summary } = await createRegisteredBundle(
+      await session.run(plan, { embedSubset: true }),
+    )
+    expect(summary.patches).toMatchObject({ positive: 15, covered: 79 })
+    const restored = await openRegisteredBundle(files)
+    expect(restored.prepared.image.descriptor.noDataValue).toBeNaN()
+    for (const mode of ['integrity', 'subset', 'original'] as const)
+      expect((await verifyRegisteredMeasurement(files, { mode, source: session })).verified).toBe(
+        true,
+      )
+  } finally {
+    await session.close()
+  }
+})
+
 it('keeps the hashed inputs and subset opt-in fixed while an operation is pending', async () => {
   const a = examplePair()
   const image = { reader: gsfReader, source: new MemorySource(a.image) }

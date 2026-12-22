@@ -26,6 +26,8 @@ import {
 } from '../scientific/dataset.ts'
 import type { NumericTile } from '../scientific/numeric-tile.ts'
 import { numericTileSampleOffset } from '../scientific/numeric-tile.ts'
+import { type SampleNoData, sampleNoData, usableSample } from '../scientific/scalar-no-data.ts'
+import { derivedSpatialReference } from '../scientific/spatial-reference.ts'
 import {
   accountAnalysisResultMemory,
   tableResultValueTypeId,
@@ -194,6 +196,7 @@ const labelsDescriptor = (
     sampleType: 'uint32',
     components: [{ id: 'label', name: 'Object label', kind: 'scalar' }],
     noDataValue: 0,
+    spatialReference: derivedSpatialReference(source, axes, { keepNoData: false }),
     metadata: {
       semanticKind: 'connected-components',
       operation: analysisConnectedComponentsOperationId,
@@ -318,6 +321,7 @@ const localFind = (parents: Uint32Array, label: number): number => {
 }
 
 const localUnion = (parents: Uint32Array, left: number, right: number): number => {
+  if (left === right) return left
   const leftRoot = localFind(parents, left)
   const rightRoot = localFind(parents, right)
   if (leftRoot === rightRoot) return leftRoot
@@ -331,20 +335,18 @@ const foreground = (
   x: number,
   y: number,
   component: number,
-  noDataValue: number | undefined,
+  missing: SampleNoData,
 ): boolean => {
   const sample = tile.data[numericTileSampleOffset(tile, x, y, component)]
-  if (typeof sample === 'bigint') return sample !== 0n
-  if (sample === undefined || !Number.isFinite(sample)) return false
-  if (noDataValue !== undefined && sample === noDataValue) return false
-  return sample !== 0
+  if (sample === undefined || !usableSample(sample, missing)) return false
+  return typeof sample === 'bigint' ? sample !== 0n : sample !== 0
 }
 
 const labelLocalTile = (
   tile: NumericTile,
   component: number,
   connectivity: 4 | 8,
-  noDataValue: number | undefined,
+  missing: SampleNoData,
   signal: AbortSignal,
 ): LocalLabels => {
   const pixels = checkedProduct(tile.width, tile.height, 'Connected-components local tile')
@@ -357,7 +359,7 @@ const labelLocalTile = (
     signal.throwIfAborted()
     for (let x = 0; x < tile.width; x += 1) {
       const index = y * tile.width + x
-      if (!foreground(tile, x, y, component, noDataValue)) continue
+      if (!foreground(tile, x, y, component, missing)) continue
       let selected = 0
       const left = x > 0 ? (labels[index - 1] ?? 0) : 0
       const top = y > 0 ? (labels[index - tile.width] ?? 0) : 0
@@ -954,7 +956,7 @@ const prepareComponents = async (
           tile,
           selection.component,
           selection.connectivity,
-          source.descriptor.noDataValue,
+          sampleNoData(source.descriptor, selection.component),
           signal,
         )
         const nextMappingUsed = checkedSum(
@@ -1110,7 +1112,7 @@ export const reconstructConnectedComponentsLabelTile = async (
               tile,
               selection.component,
               selection.connectivity,
-              source.descriptor.noDataValue,
+              sampleNoData(source.descriptor, selection.component),
               signal,
             )
             const tileIndex = tileY * prepared.tilesAcross + tileX

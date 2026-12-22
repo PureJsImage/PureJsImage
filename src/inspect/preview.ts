@@ -13,7 +13,7 @@ import { swapSampleBytes } from '../sample-bytes.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { ScientificPalette } from '../scientific/palettes.ts'
 import type { ImageInput } from '../source.ts'
-import { axisKey, unitField } from './describe.ts'
+import { axisKey, photoGeometry, unitField } from './describe.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
 import {
@@ -131,8 +131,10 @@ export async function previewLibrary(
   )
 }
 
-const fitPreview = (image: DisplayImage, bounds: Bounds) =>
-  image.resize({ ...bounds, fit: 'inside', withoutEnlargement: true })
+const fitPreview = (image: DisplayImage, bounds: Bounds, target?: Bounds) =>
+  target
+    ? image.resize({ ...target, fit: 'fill' })
+    : image.resize({ ...bounds, fit: 'inside', withoutEnlargement: true })
 
 async function encode(image: DisplayImage, options: PreviewOptions) {
   const jpeg = options.format === 'jpeg'
@@ -165,6 +167,12 @@ async function ordinary(
 ) {
   const { opened } = session
   if (opened.kind !== 'image') throw invalidInput('Expected a still image')
+  if (opened.native && (options.range || options.palette)) {
+    return {
+      reader: opened.native.reader,
+      ...(await nativePreview(session, library, options, bounds)),
+    }
+  }
   if (
     options.at ||
     options.axes ||
@@ -175,13 +183,10 @@ async function ordinary(
     options.contactSheet
   )
     throw invalidInput('Use a frame and an optional crop for an ordinary image')
-  const { width, height, orientation = 1, frames = 1 } = opened.metadata
+  const { frames = 1 } = opened.metadata
   const frame = options.frame ?? 0
   if (!Number.isSafeInteger(frame) || frame < 0 || frame >= frames)
     throw invalidInput('Choose a frame listed by inspect')
-  const region = checkedRegion(options.region) ?? { x: 0, y: 0, width, height }
-  if (region.x + region.width > width || region.y + region.height > height)
-    throw invalidInput('Crop is outside the stored image')
   const { limits } = session.inspection
   if (opened.metadata.unsupportedPreview)
     throw unsupportedOperation(opened.metadata.unsupportedPreview)
@@ -196,7 +201,14 @@ async function ordinary(
     ...(frames > 1 || opened.metadata.animation ? { frame } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
   })
-  if (options.region) image = image.crop(region)
+  // TIFF pages may carry different orientation tags.
+  const metadata =
+    frame > 0 && opened.codec.format === 'tiff' ? await image.metadata(options) : opened.metadata
+  const { orientation, width, height, stored } = photoGeometry(metadata)
+  const region = checkedRegion(options.region) ?? { x: 0, y: 0, width, height }
+  if (region.x + region.width > width || region.y + region.height > height)
+    throw invalidInput('Crop is outside the displayed image')
+  if (options.region) image = image.crop(stored(region))
   const selection: Selection = {
     dataset: 0,
     level: 0,
@@ -227,17 +239,25 @@ function planeLayout(native: NativeSelection, bounds: Bounds, maxBytes: number) 
       'Export the native components. Their display colors are not defined.',
     )
   const pixelBytes = components.length * rasterSampleBytes(sampleType)
-  const size = displayPlane(native.request, bounds, pixelBytes, capabilities.regionReads, maxBytes)
+  const size = displayPlane(
+    native.request,
+    bounds,
+    pixelBytes,
+    capabilities.regionReads,
+    maxBytes,
+    native.previewSize,
+  )
   if (!size)
     throw limitExceeded(
       capabilities.regionReads
-        ? 'The selected plane exceeds the preview row or working limit. Choose a smaller --region or a coarser --level.'
-        : 'This reader requires the entire plane. Choose a smaller source or a coarser --level.',
+        ? 'The selected plane exceeds the preview row or working limit. Choose a smaller "region" or a coarser "level".'
+        : 'This reader requires the entire plane. Choose a smaller source or a coarser "level".',
     )
   return { ...size, pixelBytes, maxBytes }
 }
 
 async function scientificImage(
+  session: Session,
   library: Library,
   native: NativeSelection,
   options: PreviewOptions,
@@ -248,14 +268,14 @@ async function scientificImage(
     throw invalidInput('Apply a palette or range only to scalar samples')
   const { width, height, maxBytes, pixelBytes } = layout
   const sampled = layout.sampled
-    ? await (await import('./sampling.ts')).sampleGrid(native, width, height, pixelBytes)
+    ? await (await import('./sampling.ts')).sampleGrid(session, native, layout)
     : undefined
   const { dataset, request } = sampled ?? native
   const { x, y } = request
   const pixels = width * height
   if (components.length === 1) {
     const { renderScientificPlane } = await import('../scientific/render.ts')
-    const palette = options.palette ?? 'viridis'
+    const palette = options.palette ?? 'grayscale'
     const range = options.range
     const rendered = await renderScientificPlane(dataset, {
       plane: request,
@@ -340,9 +360,9 @@ async function nativePreview(
   if (!options.contactSheet) {
     const native = selectPlane(session, dataset, options, bounds)
     const layout = planeLayout(native, bounds, limit)
-    const { image, display } = await scientificImage(library, native, options, layout)
+    const { image, display } = await scientificImage(session, library, native, options, layout)
     return {
-      ...(await encode(fitPreview(image, bounds), options)),
+      ...(await encode(fitPreview(image, bounds, native.previewSize), options)),
       selection: native.selection,
       display,
     }
@@ -363,7 +383,7 @@ async function nativePreview(
     choose(
       session,
       'CHOOSE_PLANE',
-      'Choose one varying --axis for the sheet. Fix the other axes with --at.',
+      'Set "contactSheet.axis" to one varying axis. Fix the other axes with "at".',
     )
   const desired = sheet.count ?? 9
   if (!Number.isSafeInteger(desired) || desired < 2 || desired > 16)
@@ -388,11 +408,11 @@ async function nativePreview(
     if (work > 67_108_864)
       throw limitExceeded('Reduce the number of planes or choose a smaller region')
     try {
-      const { image, display } = await scientificImage(library, native, options, layout)
+      const { image, display } = await scientificImage(session, library, native, options, layout)
       const fitted =
         request.width < grid.bounds.width && request.height < grid.bounds.height
           ? image.resize({ ...grid.bounds, fit: 'inside', kernel: 'nearest' })
-          : fitPreview(image, grid.bounds)
+          : fitPreview(image, grid.bounds, native.previewSize)
       const panel = await fitted
         .flatten({ background: '#ffffff' })
         .convertPixelFormat({ format: 'rgb8' })

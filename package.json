@@ -1192,6 +1192,16 @@
       "import": "./dist/inspect/node.js",
       "default": "./dist/inspect/node.js"
     },
+    "./blocks": {
+      "types": "./dist/blocks/index.d.ts",
+      "import": "./dist/blocks/index.js",
+      "default": "./dist/blocks/index.js"
+    },
+    "./blocks/node": {
+      "types": "./dist/blocks/node.d.ts",
+      "import": "./dist/blocks/node.js",
+      "default": "./dist/blocks/node.js"
+    },
     "./analysis/measurements": {
       "types": "./dist/analysis/measurements/index.d.ts",
       "import": "./dist/analysis/measurements/index.js",

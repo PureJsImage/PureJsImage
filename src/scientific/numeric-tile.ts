@@ -87,7 +87,8 @@ const once = (callback: (() => void) | undefined): (() => void) => {
   }
 }
 
-const numericSampleBytes = (sampleType: NumericSampleType): 1 | 2 | 4 | 8 => {
+/** @internal */
+export const numericSampleBytes = (sampleType: NumericSampleType): 1 | 2 | 4 | 8 => {
   if (sampleType === 'uint8' || sampleType === 'int8') return 1
   if (sampleType === 'uint16' || sampleType === 'int16') return 2
   if (sampleType === 'uint32' || sampleType === 'int32' || sampleType === 'float32') {
@@ -109,7 +110,11 @@ export const arraySampleType = (data: NumericArray): NumericSampleType => {
   return 'float64'
 }
 
-const allocateArray = (sampleType: NumericSampleType, length: number): NumericArray => {
+/** @internal */
+export const allocateNumericArray = (
+  sampleType: NumericSampleType,
+  length: number,
+): NumericArray => {
   if (sampleType === 'uint8') return new Uint8Array(length)
   if (sampleType === 'uint16') return new Uint16Array(length)
   if (sampleType === 'uint32') return new Uint32Array(length)
@@ -197,7 +202,7 @@ const acquireStorage = (
     options.destination !== undefined
       ? { data: options.destination }
       : (options.allocator?.allocate({ sampleType, minimumElements }) ?? {
-          data: allocateArray(sampleType, minimumElements),
+          data: allocateNumericArray(sampleType, minimumElements),
         })
   try {
     validateStorage(storage, sampleType, minimumElements)
@@ -841,7 +846,7 @@ class DatasetNumericTileSource implements NumericTileSource {
             const data =
               reusable?.length === minimumElements && arraySampleType(reusable) === sampleType
                 ? reusable
-                : allocateArray(sampleType, minimumElements)
+                : allocateNumericArray(sampleType, minimumElements)
             return {
               data,
               release: () => {

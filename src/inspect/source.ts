@@ -1,6 +1,6 @@
-import { throwIfAborted } from '../abort.ts'
-import type { ReadMeter } from '../analysis/measurements/source.ts'
-import { invalidInput, limitExceeded } from '../errors.ts'
+import { type AbortOptions, combineAbortSignals, throwIfAborted } from '../abort.ts'
+import { ReadMeter } from '../analysis/measurements/source.ts'
+import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
 import { resolveLimits } from '../limits.ts'
 import {
   normalizeScientificCompanionRequest,
@@ -15,10 +15,161 @@ import {
   type ImageSource,
   readLength,
 } from '../source.ts'
+import type { InspectionSession } from './session.ts'
 import type { InspectionOptions, NamedInput } from './types.ts'
 
 const inputLimits = resolveLimits({ maxInputBytes: Number.MAX_SAFE_INTEGER })
 export const discoveryBytes = 2048
+
+function urlName(url: URL) {
+  const segment = url.pathname.slice(url.pathname.lastIndexOf('/') + 1)
+  if (!segment) return
+  try {
+    // Decoding a suffix must not turn the detection hint into a path.
+    return decodeURIComponent(segment).replace(/[/\\:\p{Cc}]/gu, '_')
+  } catch {
+    return segment
+  }
+}
+
+class ChangedSource extends ImageError {}
+
+// Fetch errors and their causes can include the request URL. Only forward known diagnostics.
+function httpError(error: unknown, size?: number) {
+  const message = error instanceof ImageError ? error.message : ''
+  const status = message.match(/returned status (\d{3})$/u)?.[1]
+  if (
+    message.startsWith('HTTP size probe') ||
+    message.startsWith('HTTP range response is missing a valid Content-Range')
+  )
+    return invalidInput(
+      'Could not read the file size. The server may need to expose Content-Range through Access-Control-Expose-Headers. Try downloading the file first.',
+    )
+  if (status === '200' || status === '416')
+    return invalidInput(
+      'The server did not provide usable HTTP byte ranges. Download the file first.',
+    )
+  if (status) return invalidInput(`The HTTP request returned status ${status}.`)
+  if (/^HTTP range source (etag|last-modified|x-amz-version-id|size) changed/u.test(message))
+    return new ChangedSource('INVALID_INPUT', message)
+  // A shorter final block fails range validation before HttpRangeSource compares sizes.
+  const total = message.match(
+    /^HTTP range response bytes \d+-\d+\/(\d+) does not match requested bytes/u,
+  )?.[1]
+  if (size !== undefined && total && Number(total) !== size)
+    return new ChangedSource('INVALID_INPUT', 'HTTP range source size changed during reading')
+  return invalidInput('Could not read the HTTP source. Check access or download the file first.')
+}
+
+export async function inspectionInput<T extends InspectionOptions>(
+  input: ImageInput | URL,
+  options: T,
+) {
+  if (!(input instanceof URL)) return { input, options }
+  const remote = await httpInput(input, options)
+  return remote.reader()
+}
+
+async function httpInput<T extends InspectionOptions>(input: URL, options: T) {
+  throwIfAborted(options.signal)
+  const url = new URL(input.href)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    throw invalidInput('Use an HTTP or HTTPS URL')
+  if (url.username || url.password) throw invalidInput('Use a URL without embedded credentials')
+  const name = options.name ?? urlName(url)
+  const { HttpRangeSource } = await import('../sources/http-range.ts')
+  const remote = await HttpRangeSource.open(url, {
+    allowHeadSizeFallback: true,
+    ...(options.signal ? { openSignal: options.signal } : {}),
+  }).catch((error: unknown) => {
+    throwIfAborted(options.signal)
+    throw httpError(error)
+  })
+  const changed = new AbortController()
+  const lifetime = combineAbortSignals(changed.signal, options.signal)
+  // Reader probes can swallow errors. Abort that reader on any failed range, but keep
+  // the original HTTP cache and validators across retries unless the file changed.
+  function reader() {
+    const failed = new AbortController()
+    const signal = combineAbortSignals(failed.signal, lifetime)
+    const source: ImageSource = {
+      size: remote.size,
+      async read(offset, length, readOptions) {
+        try {
+          return await remote.read(offset, length, readOptions)
+        } catch (error) {
+          throwIfAborted(readOptions?.signal)
+          const failure = httpError(error, remote.size)
+          if (failure instanceof ChangedSource) changed.abort(failure)
+          failed.abort(failure)
+          throw failure
+        }
+      },
+    }
+    return { input: source, options: { ...options, signal, ...(name ? { name } : {}) }, failed }
+  }
+  return { lifetime, reader }
+}
+
+export async function openUrlSession(
+  url: URL,
+  options: InspectionOptions,
+  open: (input: ImageSource, options: InspectionOptions) => Promise<InspectionSession>,
+): Promise<InspectionSession> {
+  const { lifetime, reader } = await httpInput(url, options)
+  async function openReader(create: typeof reader, signal?: AbortSignal) {
+    throwIfAborted(signal)
+    const source = create()
+    // Only the operation that triggered a reopen can cancel that metadata read.
+    const cancel = () => source.failed.abort(signal?.reason)
+    signal?.addEventListener('abort', cancel, { once: true })
+    try {
+      const session = await open(source.input, source.options)
+      return { session, signal: source.options.signal, create }
+    } finally {
+      signal?.removeEventListener('abort', cancel)
+    }
+  }
+  let active: Awaited<ReturnType<typeof openReader>> | undefined = await openReader(reader)
+  let busy = false
+  async function run<T>(
+    signal: AbortSignal | undefined,
+    operation: (session: InspectionSession) => Promise<T>,
+  ) {
+    if (!active) throw invalidInput('Inspection is closed')
+    if (busy) throw invalidInput('Inspection is busy')
+    throwIfAborted(lifetime)
+    throwIfAborted(signal)
+    busy = true
+    try {
+      if (active.signal.aborted) {
+        // A reader may cache a rejected promise or an incomplete dataset.
+        await active.session.close()
+        active = await openReader(active.create, signal)
+      }
+      return await operation(active.session)
+    } finally {
+      busy = false
+    }
+  }
+  const session: InspectionSession = {
+    inspection: active.session.inspection,
+    preview(options) {
+      return run(options?.signal, (current) => current.preview(options))
+    },
+    readPoint(options) {
+      return run(options.signal, (current) => current.readPoint(options))
+    },
+    async close() {
+      if (!active) return
+      if (busy) throw invalidInput('Inspection is busy')
+      const { session } = active
+      active = undefined
+      await session.close()
+    },
+  }
+  return Object.freeze(session)
+}
 
 export function relativeName(name: string) {
   const normalized = normalizeScientificRelativeName(name)
@@ -81,6 +232,22 @@ export async function discoverySource(source: ImageSource, signal?: AbortSignal)
     },
   }
   return { header, shared }
+}
+
+/** The read meter of one session. It can also tell which bytes each read asks for. */
+export class SessionMeter extends ReadMeter {
+  observe: ((source: ImageSource, offset: number, length: number) => void) | undefined
+
+  override measure(source: ImageSource): ImageSource {
+    const measured = super.measure(source)
+    return Object.freeze({
+      size: measured.size,
+      read: (offset: number, length: number, options?: AbortOptions) => {
+        this.observe?.(source, offset, length)
+        return measured.read(offset, length, options)
+      },
+    })
+  }
 }
 
 /** Share a single read budget across the primary and all discovered members. */
