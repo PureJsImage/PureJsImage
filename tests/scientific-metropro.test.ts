@@ -5,6 +5,7 @@ import { rasterBlockToNumericTile } from '../src/scientific/numeric-tile.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { metroproReader } from '../src/scientific/readers/metropro.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
+import { middlePlane, readStoredTiles } from './helpers/stored-tiles.ts'
 
 const bytes = readFileSync('tests/fixtures/scientific-containers/phase.dat')
 const open = (source: ImageSource) =>
@@ -72,6 +73,8 @@ describe('Zygo MetroPro format 1', () => {
         },
       ],
     })
+    const stored = await readStoredTiles(height, middlePlane(height, ['x', 'y']))
+    expect(stored).toMatchObject({ tile: [3, 1], tiles: 2, same: true })
     const values = await plane(height)
     expect(values).toEqual([-(2 ** -22), 0, 2 ** -22, 2 ** -21, Number.NaN, -(2 ** -21)])
     expect((values[2] ?? 0) - (values[0] ?? 0)).toBe(2 ** -21)

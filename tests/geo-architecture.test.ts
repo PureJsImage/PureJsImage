@@ -92,6 +92,8 @@ describe('geo architecture boundaries', () => {
     const allowed = new Set([
       'scientific/dataset.ts',
       'scientific/numeric-tile.ts',
+      // Counters and shapes for the public ScientificDataset.storage.
+      'scientific/plane-storage.ts',
       'scientific/reader.ts',
       'scientific/readers/tiff.ts',
       'scientific/readers/tiff-bridge.ts',

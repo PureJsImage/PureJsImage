@@ -56,14 +56,16 @@ function checkValue(key: string, field: Parameter, value: OperationJsonValue | u
 }
 
 function resolve(definition: BlockDefinition, raw: OperationJsonObject) {
-  const { parameters, choose = [], optional = [] } = definition
+  const { parameters, choose = [], either = [], optional = [] } = definition
   checkKeys(raw, Object.keys(parameters), 'parameter')
   if (choose.length && choose.filter((key) => Object.hasOwn(raw, key)).length !== 1)
     throw invalidInput(`Set exactly one of ${choose.join(' or ')}.`)
+  if (either.length && !either.some((key) => Object.hasOwn(raw, key)))
+    throw invalidInput(`Set ${either.map((key) => `"${key}"`).join(' or ')}, or both.`)
   const values: Record<string, OperationJsonValue> = { ...raw }
   for (const [key, field] of Object.entries(parameters)) {
     if (!Object.hasOwn(raw, key)) {
-      if (choose.includes(key) || optional.includes(key)) continue
+      if ([...choose, ...either, ...optional].includes(key)) continue
       if ('default' in field && field.default !== undefined) values[key] = field.default
     }
     checkValue(key, field, values[key])

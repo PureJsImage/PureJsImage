@@ -111,6 +111,7 @@ async function* readRegion(
       const x = Math.max(request.x, (first + start) * tileWidth)
       const width = Math.min(right, (first + index) * tileWidth) - x
       if (!present[start]) {
+        counter.tiles += index - start
         const stride = width * 4
         for (let y = top; y < end; y += 32) {
           throwIfAborted(request.signal)

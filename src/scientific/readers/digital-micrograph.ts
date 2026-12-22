@@ -28,6 +28,7 @@ import type {
   DigitalMicrographValueNode,
 } from '../formats/digital-micrograph.ts'
 import { indexDigitalMicrograph } from '../formats/digital-micrograph.ts'
+import { oneTileShape } from '../plane-storage.ts'
 import type {
   ScientificDatasetRole,
   ScientificDocument,
@@ -777,6 +778,7 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
   readonly #source: ImageSource
   readonly #layout: DigitalMicrographImageLayout
   readonly #limits: Readonly<DigitalMicrographReaderLimits>
+  readonly storage: ReturnType<typeof oneTileShape>
 
   constructor(
     source: ImageSource,
@@ -787,6 +789,7 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
     this.#source = source
     this.#layout = layout
     this.#limits = limits
+    this.storage = oneTileShape(layout.dimensions[0] ?? 0, 1)
     this.descriptor = normalizeScientificDatasetDescriptor({
       schemaVersion: 1,
       axes: layout.axes,
@@ -956,6 +959,7 @@ class DigitalMicrographScientificDataset implements ScientificDataset {
         } else {
           data = this.#canonicalSamples(sourceRow)
         }
+        this.storage.counts.tiles++
         yield Object.freeze({
           x: normalized.x,
           y: normalized.y + row + batchRow,

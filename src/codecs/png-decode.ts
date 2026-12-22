@@ -750,12 +750,14 @@ class PngDecoder implements ImageDecoder {
     this.width = description.width
     this.height = description.height
     this.pixelFormat = outputFormat(description)
-    // The last Adam7 pass fills every second row, so no row is complete before the end.
+    // Rows are given out in blocks. The last Adam7 pass fills every second row, so no row is
+    // complete before the end.
+    const rows =
+      description.interlace === 1
+        ? this.height
+        : decodeBlockRows(this.width * bytesPerPixel(this.pixelFormat))
     if (!accelerations.length)
-      this.storage = {
-        tile: [this.width, description.interlace === 1 ? this.height : 1],
-        forward: true,
-      }
+      this.storage = { tile: [this.width, Math.min(this.height, rows)], forward: true }
     // Packed gray expands to full-range bytes in both JS and accelerated decoders.
     if (this.pixelFormat === 'gray8' && description.bitDepth < 8)
       this.expandedGrayMax = 2 ** description.bitDepth - 1
@@ -877,6 +879,7 @@ class PngDecoder implements ImageDecoder {
     let outputY = 0
     let filled = 0
     let row = 0
+    const tileRows = this.storage?.tile[1] ?? 1
 
     const outputBlock = (): PixelBlock => ({
       x: 0,
@@ -900,7 +903,7 @@ class PngDecoder implements ImageDecoder {
         if (filled !== scanline.byteLength) continue
 
         unfilter(scanline, previous.pixels, filterBytesPerPixel, current.words, previous.words)
-        if (counter) counter.tiles++
+        if (counter && row % tileRows === 0) counter.tiles++
         if (row >= region.y && row < region.y + region.height) {
           const offset = blockHeight * outputStride
           if (colors && packed) {

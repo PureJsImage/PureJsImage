@@ -1,6 +1,7 @@
 import { checkProgram } from '../../src/blocks/check.ts'
 import {
   type Answer,
+  type Cost,
   runTogether,
   type SessionOptions,
   type Want,
@@ -17,9 +18,7 @@ export async function answerOf(
   want: Want,
   select: SourceOptions = {},
   options: SessionOptions = {},
-): Promise<
-  Answer & { readonly cost: NonNullable<Awaited<ReturnType<typeof runTogether>>['cost']> }
-> {
+): Promise<Answer & { readonly cost: Cost }> {
   const { answers, cost } = await runTogether(
     { select, resolve: (given) => localInput(data, given), platform: async () => nodePlatform },
     [{ steps: checkProgram(steps), want }],
@@ -27,7 +26,6 @@ export async function answerOf(
   )
   const [answer] = answers
   if (answer?.status !== 'fulfilled') throw answer?.reason ?? Error('There is no answer')
-  if (!cost) throw Error('There is no cost')
   return { ...answer.value, cost }
 }
 

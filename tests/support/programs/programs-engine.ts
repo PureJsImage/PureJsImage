@@ -6,6 +6,7 @@ import { type Cost, runTogether } from '../../../src/blocks/session.ts'
 import type { SourceOptions } from '../../../src/blocks/source.ts'
 import { Table } from '../../../src/blocks/table.ts'
 import { browserPlatform } from '../../../src/browser-platform.ts'
+import type { Work } from '../../../src/engine/plan.ts'
 import { localInput } from '../../../src/inspect/node-input.ts'
 import { inspectionInput } from '../../../src/inspect/source.ts'
 import { nodePlatform } from '../../../src/node-platform.ts'
@@ -16,7 +17,15 @@ const plain = (field: Parameter): BlockParameter =>
   'anyOf' in field ? { type: 'number', description: field.description ?? '' } : field
 
 function description([name, definition]: [string, BlockDefinition]): BlockDescription {
-  const { purpose, parameters, choose = [], optional = [], example, table } = definition
+  const {
+    purpose,
+    parameters,
+    choose = [],
+    either = [],
+    optional = [],
+    example,
+    table,
+  } = definition
   const properties = Object.fromEntries(
     Object.entries(parameters).map(([key, field]) => [key, plain(field)]),
   )
@@ -31,7 +40,8 @@ function description([name, definition]: [string, BlockDefinition]): BlockDescri
       properties,
       required: Object.entries(properties)
         .filter(
-          ([key, field]) => field.default === undefined && ![...choose, ...optional].includes(key),
+          ([key, field]) =>
+            field.default === undefined && ![...choose, ...either, ...optional].includes(key),
         )
         .map(([key]) => key),
       additionalProperties: false,
@@ -53,9 +63,13 @@ function pixels({ width, height, data, components }: PixelsResult): Pixels {
 }
 
 /** Pixels of each step, and the stored tiles and decoder starts of all sources. */
-function amounts({ pixels, stored }: Cost['work'], decoded?: Cost['decoded']) {
-  const sources = Object.values(stored)
+function amounts(works: readonly Work[], decoded?: Cost['decoded']) {
+  const sources = works.flatMap(({ stored }) => Object.values(stored))
   const sum = (name: 'tiles' | 'starts') => sources.reduce((total, item) => total + item[name], 0)
+  const pixels: Record<string, number> = {}
+  for (const work of works)
+    for (const [name, count] of Object.entries(work.pixels))
+      pixels[name] = (pixels[name] ?? 0) + count
   return {
     ...Object.fromEntries(Object.entries(pixels).sort(([a], [b]) => (a < b ? -1 : 1))),
     'stored tiles': decoded?.tiles ?? sum('tiles'),
@@ -102,8 +116,17 @@ export function programsEngine(): Engine {
           if ('components' in value) return { result: pixels(value), saved }
           throw Error('The checks did not ask for a file')
         }),
-        ...(cost
-          ? { work: { planned: amounts(cost.plan.work), real: amounts(cost.work, cost.decoded) } }
+        // A result that turned out too large runs again, which no plan can know.
+        ...(cost.runs.every(({ complete }) => complete)
+          ? {
+              work: {
+                planned: amounts(cost.runs.map(({ plan }) => plan.work)),
+                real: amounts(
+                  cost.runs.map(({ work }) => work),
+                  cost.decoded,
+                ),
+              },
+            }
           : {}),
       }
     },

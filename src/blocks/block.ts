@@ -17,6 +17,8 @@ export interface BlockDefinition {
   readonly parameters: Readonly<Record<string, Parameter>>
   /** Exactly one of these parameters is required. */
   readonly choose?: readonly string[]
+  /** At least one of these parameters is required. */
+  readonly either?: readonly string[]
   /** These parameters may be left out, although they have no default. */
   readonly optional?: readonly string[]
   /** Kinds of image that the block takes. */

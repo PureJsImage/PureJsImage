@@ -283,8 +283,6 @@ export async function connect(
     values.fit === 'cover' || values.fit === 'contain' || values.fit === 'fill'
       ? values.fit
       : 'inside'
-  if (width === undefined && height === undefined)
-    throw invalidInput('Set "width", "height" or both.')
   if (fit !== 'inside' && (width === undefined || height === undefined))
     throw invalidInput(`"fit": "${fit}" needs both "width" and "height".`)
   if (typeof background !== 'string' || !/^#[0-9a-f]{6}$/iu.test(background))

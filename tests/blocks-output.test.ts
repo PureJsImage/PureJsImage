@@ -118,7 +118,7 @@ describe('resize', () => {
     expect(contain).toMatchObject({ width: 10, height: 9 })
     expect([...contain.data.slice(0, 10)].every(Number.isNaN)).toBe(true)
     expect([...contain.data.slice(20, 23)]).toEqual([1.5, 5.5, 9.5])
-    await expect(run({})).rejects.toThrow(/Set "width", "height" or both/u)
+    await expect(run({})).rejects.toThrow(/Set "width" or "height", or both/u)
     await expect(run({ width: 4, fit: 'cover' })).rejects.toThrow(/needs both/u)
   })
 

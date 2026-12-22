@@ -244,7 +244,14 @@ export function cut(context: Context, step: Step, key: string, area: Area): Step
   const { image, layout, smaller, table: _table, objects: _objects, ...rest } = step
   const { x, y, width, height } = area
   if (x === 0 && y === 0 && width === image.width && height === image.height) return step
-  const { tile: _tile, forward: _forward, scratch: _scratch, place, ...shape } = image
+  const {
+    tile: _tile,
+    forward: _forward,
+    ahead: _ahead,
+    scratch: _scratch,
+    place,
+    ...shape
+  } = image
   const [across, down] = layout.axes
   return {
     ...rest,
