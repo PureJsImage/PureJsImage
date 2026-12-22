@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkProgram } from '../src/blocks/check.ts'
+import { openImage } from '../src/blocks/index.ts'
 import { fixture, pixels } from './helpers/second-image.ts'
 
 describe('expect', () => {
@@ -13,7 +14,14 @@ describe('expect', () => {
       step: 3,
       block: 'expect',
       code: 'EXPECT_FAILED',
-      message: 'Step 3 (expect) failed. The table has 5 rows, expected 40 to 80.',
+      // The report says what was measured.
+      message: [
+        'Step 3 (expect) failed. The table has 5 rows, expected 40 to 80.',
+        'Input 64 x 48 uint8 image. Read at full size.',
+        '1 threshold above 0: 26.1% marked',
+        '2 objects: 5 found. Median 145 px. The largest holds 31.1% of the marked area.',
+        '3 expect rows 40 to 80.',
+      ].join('\n'),
     })
     const made = await run({ rows: { min: 5, max: 5 }, marked: { max: 60 } })
     const plain = await pixels({
@@ -68,5 +76,17 @@ describe('expect', () => {
     expect(() => checkProgram([{ expect: { rows: { least: 1 } } }])).toThrow(
       'Set it to { "min": 40, "max": 80 } or to one of the two.',
     )
+  })
+
+  it('fails after a sink has received its file, as the description says', async () => {
+    const seen: string[] = []
+    const note = (what: string) => async () => void seen.push(what)
+    const sink = { write: note('write'), close: note('close'), abort: note('abort') }
+    const file = new File([await fixture('cells.tif')], 'cells.tif')
+    const checked = openImage(file)
+      .threshold({ above: 0 })
+      .expect({ marked: { max: 1 } })
+    await expect(checked.file({ sink })).rejects.toMatchObject({ code: 'EXPECT_FAILED' })
+    expect([...new Set(seen)]).toEqual(['write', 'close'])
   })
 })

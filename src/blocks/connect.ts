@@ -5,7 +5,14 @@ import type { ProgramStep } from './check.ts'
 import type { Inside } from './definitions.ts'
 import { isObject, type Other, savedStep } from './other.ts'
 import { openContext } from './source.ts'
-import { type Inputs, type Opening, openingOf, type Request, type Sources } from './sources.ts'
+import {
+  firstOf,
+  type Inputs,
+  type Opening,
+  openingOf,
+  type Request,
+  type Sources,
+} from './sources.ts'
 import { type Context, failureAt, type Step } from './step.ts'
 
 type Path = readonly (string | number)[]
@@ -153,7 +160,13 @@ export function connector(
   }
   /** `seen` gets the opened image and then what each step gives. */
   return (request: Request, seen?: (step: Step) => void) =>
-    follow(request, () => main, '', undefined, seen)
+    follow(
+      request,
+      () => firstOf(main, request),
+      request.open ? JSON.stringify(request.open) : '',
+      undefined,
+      seen,
+    )
 }
 
 const planesError = (axis: string, id?: string) =>

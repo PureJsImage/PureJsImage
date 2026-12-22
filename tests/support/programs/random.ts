@@ -381,6 +381,8 @@ interface Draft {
   /** The part of the image that is left, in full-resolution pixels. */
   readonly area: CropOptions
   readonly names: readonly string[]
+  /** The steps that give another image the size of this one. */
+  readonly grid: readonly Json[]
   /** The image that the next step receives. */
   samples(): Promise<Pixels>
 }
@@ -433,12 +435,12 @@ const special: Readonly<
   percentile: async ({ random }, { surface }) =>
     surface === undefined ? whole(random, 0, 100) : undefined,
   with: async (draft, _values, block) => second[block]?.(draft),
-  measure: async ({ random, file: { color } }) =>
+  measure: async ({ random, grid, file: { color } }) =>
     random() < 0.4
       ? undefined
       : color
         ? 'source'
-        : { steps: [{ blur: { sigma: 1.5, component: 0 } }] },
+        : { steps: [...grid, { blur: { sigma: 1.5, component: 0 } }] },
   // The program must pass. The rules compare results, not failures.
   rows: async () => ({ min: 0 }),
   marked: async () => ({ min: 0, max: 100 }),
@@ -448,18 +450,27 @@ const special: Readonly<
       : pick(random, ['image - b * 0.5', '(image - b) / (image + b)', 'min(b, image)']),
 }
 
+/** A second image starts at the size of the source, so it needs the same steps after a resize. */
+const gridOf = (steps: readonly Json[]) =>
+  steps.some((step) => blockName(step) === 'resize')
+    ? steps
+        .filter((step) => ['region', 'resize'].includes(blockName(step)))
+        .map(({ name: _, ...step }) => step)
+    : []
+
 /** A second image for the parameter `with` of each block. It covers at least the working area. */
 const second: Readonly<Record<string, (draft: Draft) => Json[string] | undefined>> = {
   match: ({ random, names }) => pick(random, ['source', ...names]),
   compare: () => 'source',
-  calculate({ random, file: { color } }) {
+  calculate({ random, grid, file: { color } }) {
     if (random() < 0.3) return undefined
     const smooth = { blur: { sigma: 1.5, ...(color ? {} : { component: 0 }) } }
-    return { b: random() < 0.4 ? 'source' : { steps: [smooth] } }
+    return { b: random() < 0.4 ? 'source' : { steps: [...grid, smooth] } }
   },
-  mask({ random, file: { color } }) {
+  mask({ random, grid, file: { color } }) {
     const side = random() < 0.5 ? 'above' : 'below'
-    return { steps: [{ threshold: { [side]: 'otsu', ...(color ? {} : { component: 0 }) } }] }
+    const threshold = { [side]: 'otsu', ...(color ? {} : { component: 0 }) }
+    return { steps: [...grid, { threshold }] }
   },
 }
 
@@ -591,6 +602,7 @@ async function randomCase(
         largest: Math.ceil(side / 24),
         area: left,
         names: known,
+        grid: gridOf(before),
         samples,
       })
       if (blockName(step) === 'region') left = rectangle(parametersOf(step))

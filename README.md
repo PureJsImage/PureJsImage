@@ -63,7 +63,7 @@ The calls in this table need a version after 0.28.0.
 | --- | --- | --- |
 | [Inspect](#inspect-a-file): find out what a file is | `inspect` | [docs/inspect.md](docs/inspect.md) |
 | [Convert](#make-a-thumbnail): new size, format or byte limit | `convert` | [docs/convert.md](docs/convert.md) |
-| [Measure](#measure-objects-and-heights): count objects, read original values | `open`, `readPoint` | [docs/blocks.md](docs/blocks.md) |
+| [Measure](#measure-objects-and-heights): count objects, read original values | `openImage`, `readPoint` | [docs/blocks.md](docs/blocks.md) |
 | [View](#view-an-image): make a preview, zoom into a large file | `preview` | [docs/inspect.md](docs/inspect.md) |
 
 [docs/index.md](docs/index.md) lists every block, option and format, one per line.
@@ -123,13 +123,16 @@ Count the bright spots in the photo, and save a picture that shows every step.
 
 ```js
 import { writeFile } from 'node:fs/promises'
-import { open } from 'purejsimage/blocks'
+import { openImage } from 'purejsimage'
 
-const image = await open('galaxy.jpg')
-const spots = image.blur({ sigma: 1 }).threshold({ above: 200 }).objects()
-console.log((await spots.table()).rowCount) // 8
-await writeFile('steps.png', (await spots.outline().look()).bytes)
+const spots = openImage('galaxy.jpg').blur({ sigma: 1 }).threshold({ above: 200 }).objects()
+const [table, steps] = await Promise.all([spots.table(), spots.outline().look()])
+console.log(table.rowCount) // 8
+console.log(table.report)
+await writeFile('steps.png', steps.bytes)
 ```
+
+The report says what each step found and names likely mistakes.
 
 Scientific files keep their original numbers and units. In this
 [height map of a HeLa cell](https://purejsimage.com/demo-data/scientific/hela/hela-z.gsf)

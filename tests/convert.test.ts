@@ -377,9 +377,10 @@ describe('convert choices', () => {
     expect(code).toMatch(/^CHOOSE_/u)
     expect(choices.length).toBeGreaterThan(0)
     expect(suggested).toMatchObject({ format: 'png', width: 64 })
-    // The engine for measured values is connected later. Until then it says so.
-    for (const recipe of [suggested, { format: 'png', choose: 'suggested' } as const])
-      await expect(convert(lif, recipe)).rejects.toThrow('Not built yet')
+    const first = await convert(lif, suggested)
+    const second = await convert(lif, { format: 'png', width: 64, choose: 'suggested' })
+    expect(Buffer.compare(first.bytes, second.bytes)).toBe(0)
+    expect(second.recipe).toEqual(first.recipe)
   })
 
   /** The settled recipe and what it leaves out, before the engine runs. */
@@ -464,7 +465,9 @@ describe('convert choices', () => {
 
   it('treats 16-bit gray as measured values and names the opt-in for HEIC', async () => {
     const gray = await raw(3).toColourspace('grey16').png().toBuffer()
-    await expect(convert(gray, { format: 'png' })).rejects.toThrow('Not built yet')
+    const { kind, recipe } = await convert(gray, { format: 'png' })
+    expect(kind).toBe('values')
+    expect(recipe.range).toHaveLength(2)
     const heic = Buffer.from('0000001866747970686569630000000068656963', 'hex')
     await expect(
       convert(Buffer.concat([heic, Buffer.alloc(64)]), { format: 'png' }),

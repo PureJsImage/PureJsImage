@@ -54,6 +54,8 @@ export interface Decoded {
 export interface SourceOptions extends Omit<SelectionOptions, 'at'> {
   /** What the samples mean, when the file does not say it: a mask, or numbered objects. */
   readonly kind?: ImageKind
+  /** Keep one value of each pixel, as the `component` block does. */
+  readonly component?: number
   /** One index for each axis. `all` opens every plane of one axis, for `project`. */
   readonly at?: Readonly<Record<string, number | 'all'>>
 }
@@ -205,6 +207,7 @@ function sourceStep(
     components,
     layout,
     ...(known ? { ranges: known } : {}),
+    stored: image.type,
     automatic: [],
     notes: [],
   }
@@ -277,6 +280,33 @@ function mapPlace(
     stepY: factorY,
   }
 }
+
+/**
+ * Axes that count to the east and to the north lie on a map, also when the file names no coordinate
+ * system. The grid is missing when the coordinates are not evenly spaced.
+ */
+function compass([across, down]: Axes):
+  | { readonly map: MapPlace; readonly place?: Place }
+  | undefined {
+  if (across.direction !== 'east' || down.direction !== 'north') return
+  const { coordinates: x, unit = '' } = across
+  const { coordinates: y, unit: other = '' } = down
+  const degrees = [unit, other].every((name) => /^deg/iu.test(name))
+  if (x.type !== 'linear' || y.type !== 'linear' || (unit !== other && !degrees))
+    return { map: { straight: false } }
+  return {
+    map: { straight: true },
+    place: {
+      space: degrees ? 'geographic' : `projected in ${unit || 'an unknown unit'}`,
+      x: x.origin - x.step / 2,
+      y: y.origin - y.step / 2,
+      stepX: x.step,
+      stepY: y.step,
+    },
+  }
+}
+
+const placeOfAxes = (axes: Axes) => compass(axes)?.place ?? axisPlace(axes)
 
 /** The grid that both axes measure in one unit. */
 function axisPlace([across, down]: Axes): Place | undefined {
@@ -356,12 +386,15 @@ async function nativeSource(
   // A map transform describes the plane of its own two axes only.
   const usual = xyAxes(descriptor)
   const mapped = displayAxes.every((id) => usual?.includes(id))
-  const map = mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined
+  const map =
+    (mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined) ?? compass(axes)?.map
   const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
   const placeAt = (level: number, factorX = 1, factorY = 1) => {
     const own = descriptor.levels.find((item) => item.level === level)?.spatialReference
     const map = own ? mapPlace(own, factorX, factorY) : mapPlace(descriptor.spatialReference, 1, 1)
-    return (mapped ? map : undefined) ?? axisPlace([axis(horizontal, level), axis(vertical, level)])
+    return (
+      (mapped ? map : undefined) ?? placeOfAxes([axis(horizontal, level), axis(vertical, level)])
+    )
   }
   const full = placeAt(0) ?? pixelPlace(file, fullWidth, fullHeight)
   const place = levelPlace(full, placeAt(resolutionLevel, factorX, factorY), factorX, factorY)

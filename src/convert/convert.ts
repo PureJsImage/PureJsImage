@@ -22,6 +22,7 @@ import {
 import { ChoiceError } from './choice-error.ts'
 import type { DataRequest } from './data.ts'
 import type { ConvertPlatform } from './encode.ts'
+import { isGray } from './metadata.ts'
 import type { PhotoFile, PhotoJob } from './photo.ts'
 import { type ConvertRecipe, checkRecipe, needsValues } from './recipe.ts'
 import type {
@@ -111,10 +112,7 @@ const pictureOnly = [
 ]
 
 /** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
-function holdsValues({ colorSpace = '', bitDepth = 8, channels, components }: PhotoMetadata) {
-  const gray = /gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3
-  return gray && bitDepth > 8 && colorSpace !== 'indexed'
-}
+const holdsValues = (metadata: PhotoMetadata) => isGray(metadata) && (metadata.bitDepth ?? 8) > 8
 
 async function pictureMetadata(
   codec: ImageCodec,
@@ -223,7 +221,8 @@ async function storedPicture(
     return { whole: false }
   }
   const placed = descriptor.spatialReference !== undefined
-  return { whole: true, file: { codec, source, metadata, limits, placed } }
+  const picture = { codec, source, metadata, limits, placed }
+  return { whole: true, file: { ...picture, reader: `purejsimage/codecs/${format}` } }
 }
 
 /** Translate the errors of `inspect` that ask for a choice. */
@@ -397,9 +396,10 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       const job = await start(options, false)
       const outputs: Record<string, Output> = {}
       if (isChain(input)) {
-        const { runData } = await import('./data.ts')
-        for (const [name, recipe] of Object.entries(recipes))
-          outputs[name] = await runData(chainRequest(input, recipe, job))
+        const names = Object.keys(recipes)
+        const requests = Object.values(recipes).map((recipe) => chainRequest(input, recipe, job))
+        const made = await (await import('./data.ts')).runAll(requests)
+        for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
       } else {
         const values = Object.values(recipes).some(needsValues)
         await open(input, values, options, async (place) => {
@@ -410,8 +410,15 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
             const { convertPhotos } = await import('./photo.ts')
             Object.assign(outputs, await convertPhotos(place.photo, pictures, job))
           }
-          for (const [name, recipe] of Object.entries(recipes))
-            outputs[name] ??= await run(place, recipe, job)
+          const names = Object.keys(recipes).filter((name) => !outputs[name])
+          const requests: DataRequest[] = []
+          for (const name of names) {
+            const recipe = recipes[name]
+            if (recipe) requests.push(await dataRequest(place, recipe, job))
+          }
+          if (!requests.length) return
+          const made = await (await import('./data.ts')).runAll(requests)
+          for (const [i, output] of made.entries()) outputs[names[i] ?? ''] = output
         })
       }
       const results: Partial<Record<K, ConvertResult>> = {}

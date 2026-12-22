@@ -55,6 +55,7 @@ const gap = 8
 
 /** The part of a step that shows an area of the source, as far as it has pixels there. */
 function partOf(context: Context, step: Step, area: Area): Step {
+  if (step.sheet) return step
   const cover = sourceArea(step.layout, wholeArea(step.image))
   const x = Math.max(area.x, cover.x)
   const y = Math.max(area.y, cover.y)
@@ -255,7 +256,10 @@ export async function lookOf(
     const { block = 'open', name } = steps[index - 1] ?? {}
     return { step: index, block, ...(name ? { name } : {}) }
   }
-  const numbered = trail.findLast(({ table, runs }) => table && runs)?.table
+  // Rows are written on the pixels that they describe.
+  const numbered = last.sheet
+    ? undefined
+    : trail.findLast(({ table, runs }) => table && runs)?.table
   const { automatic } = last
   const found = automatic.map(({ value }) => value)
   const captionOf = (index: number, numbers: readonly unknown[], table?: unknown) => {
@@ -305,7 +309,8 @@ export async function lookOf(
     })
   }
 
-  const area = sourceArea(last.layout, wholeArea(last.image))
+  const { layout, image } = trail.findLast(({ sheet }) => !sheet) ?? opened
+  const area = sourceArea(layout, wholeArea(image))
   const cover = sourceArea(opened.layout, wholeArea(opened.image))
   const all = await overview(panelSize)
   const whole = all && sourceArea(all.layout, wholeArea(all.image))

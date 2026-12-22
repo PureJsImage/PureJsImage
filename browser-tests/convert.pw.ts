@@ -2,6 +2,7 @@ import { basename } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
+import { readNpy, readTiff } from '../tests/support/programs/read-values.ts'
 
 test('converts local photos and offers a choice in a browser', async ({ page }) => {
   const { outputFiles } = await build({
@@ -18,7 +19,8 @@ test('converts local photos and offers a choice in a browser', async ({ page }) 
   let loaded = 0
   await page.route('/convert/*.js', (route) => {
     const body = scripts.get(basename(route.request().url()))
-    if (!body) throw new Error('Missing browser module')
+    // A shared module can be empty.
+    if (body === undefined) throw new Error('Missing browser module')
     loaded += body.length
     return route.fulfill({ contentType: 'text/javascript', body })
   })
@@ -98,17 +100,39 @@ test('converts local photos and offers a choice in a browser', async ({ page }) 
       const head = new TextEncoder().encode(`${header}\n`)
       const start = Uint8Array.of(0x93, 78, 85, 77, 80, 89, 1, 0, head.length, 0)
       const file = new File([start, head, new Float32Array(values)], 'stack.npy')
+      let error = ''
       try {
         await api.convert(file, { format: 'png' })
-      } catch (error) {
-        return JSON.stringify(error)
+      } catch (caught) {
+        error = JSON.stringify(caught)
       }
-      return ''
+      const outputs = await api.convertMany(file, {
+        npy: { format: 'npy', at: { axis0: 1 } },
+        tiff: { format: 'tiff', at: { axis0: 2 } },
+        cog: { format: 'cog', at: { axis0: 3 } },
+        png: { format: 'png', at: { axis0: 1 }, range: [0, 4], width: 3 },
+      })
+      return {
+        error,
+        files: Object.values(outputs).map(({ bytes }) => Array.from(bytes)),
+      }
     },
     { path: '/convert/index.js', values },
   )
-  const { code, suggested } = JSON.parse(choice)
+  const { code, suggested } = JSON.parse(choice.error)
   expect(code).toBe('CHOOSE_PLANE')
   expect(suggested).toMatchObject({ format: 'png' })
   expect(loaded).toBeGreaterThan(photoOnly)
+
+  // The files hold the samples, also when a browser compresses them in its own way.
+  const [npy = [], tiff = [], cog = [], png = []] = choice.files
+  const plane = (value: number) => Array.from({ length: 30 }, () => value)
+  expect(Array.from(readNpy(Uint8Array.from(npy)).data)).toEqual(plane(2))
+  expect(Array.from(readTiff(Uint8Array.from(tiff)).data)).toEqual(plane(3))
+  expect(Array.from(readTiff(Uint8Array.from(cog)).data)).toEqual(plane(4))
+  const { data, info } = await sharp(Uint8Array.from(png))
+    .extractChannel(0)
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  expect([info.width, info.height, ...new Set(data)]).toEqual([3, 3, 128])
 })

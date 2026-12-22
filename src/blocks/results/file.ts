@@ -3,6 +3,7 @@ import {
   type Encoding,
   encode,
   encodingFor,
+  mimeTypes,
   outputCodec,
   Renderer,
   writeWithinLimit,
@@ -28,6 +29,8 @@ import { type Drawing, drawingOf, Painting } from './picture.ts'
 export interface FileRequest extends OutputOptions {
   /** Write the file here. The result then has no bytes. */
   readonly sink?: ImageSink
+  /** Encoders to use before the built-in ones. */
+  readonly codecs?: readonly ImageCodec[]
 }
 
 /** A written file, with what was chosen for it and what it does not hold. */
@@ -41,14 +44,6 @@ export interface WrittenFile {
   /** With every default and every measured value. The same options give the same file again. */
   readonly output: OutputOptions
   readonly changes: readonly Change[]
-}
-
-const mimeTypes: Readonly<Record<PictureFormat, string>> = {
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  avif: 'image/avif',
-  gif: 'image/gif',
 }
 
 // The engine has checked the size of the picture and keeps the memory.
@@ -148,6 +143,7 @@ async function fitted(
   painting: Painting,
   recipe: ConvertRecipe,
   sink: ImageSink | undefined,
+  codecs: readonly ImageCodec[],
   platform: PreviewPlatform,
 ) {
   const { step, format, hasAlpha } = drawing
@@ -167,7 +163,7 @@ async function fitted(
     limit: byteLimit(recipe),
     ...(sink ? { sink } : {}),
     async render(wanted) {
-      const library = createImageLibraryForPlatform([await outputCodec(wanted, [])], platform)
+      const library = createImageLibraryForPlatform([await outputCodec(wanted, codecs)], platform)
       const { data } = painting
       const pixels = { width, height, format, limits, ownership: 'borrow' as const }
       return new Renderer(settings, library.fromRaw(data, pixels), size)
@@ -184,7 +180,7 @@ async function fitted(
 export async function fileOf(
   context: Context,
   step: Step,
-  { sink, ...options }: FileRequest,
+  { sink, codecs = [], ...options }: FileRequest,
   platform: PreviewPlatform,
 ): Promise<EngineValue<WrittenFile>> {
   const recipe = checked(options)
@@ -202,7 +198,7 @@ export async function fileOf(
   // Every quality that is tried needs all rows again, so they are kept.
   const whole = !format || backwards || byteLimit(recipe) < Number.POSITIVE_INFINITY
   const encoding = format && encodingFor(format, recipe)
-  const codec = format && (await outputCodec(format, []))
+  const codec = format && (await outputCodec(format, codecs))
   const rows = whole ? height : Math.min(256, height)
 
   /** Encode the rows of `input` in one go. */
@@ -248,10 +244,11 @@ export async function fileOf(
         },
         async finish(): Promise<WrittenFile> {
           input.end()
-          const written = await (done ?? fitted(drawing, painting, recipe, open(), platform))
+          const written = await (done ??
+            fitted(drawing, painting, recipe, open(), codecs, platform))
           const { encoding, length, bytes } = written
           const { accept: _accept, format: _format, ...kept } = recipe
-          const output: OutputOptions = {
+          const output = {
             ...kept,
             ...(painting.range ? { range: painting.range } : {}),
             ...(drawing.hasAlpha && encoding.format === 'jpeg'

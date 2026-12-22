@@ -2,13 +2,15 @@ import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
 import { axisKey, xyAxes } from '../inspect/describe.ts'
 import type { Session } from '../inspect/inspect.ts'
+import { selectedDataset } from '../inspect/selection.ts'
 import type { Change } from '../programs/types.ts'
 import type {
   NormalizedScientificDatasetDescriptor as Descriptor,
   ScientificAxisDescriptor,
 } from '../scientific/dataset.ts'
+import { mainDatasetIndex } from '../scientific/reader.ts'
 import { ChoiceError } from './choice-error.ts'
-import type { ConvertRecipe } from './recipe.ts'
+import { type ConvertRecipe, isPictureFormat } from './recipe.ts'
 import { change, count, listed } from './report.ts'
 
 /** An image inside a dataset: two axes, and one index for each other axis. */
@@ -35,9 +37,6 @@ interface Axis {
 }
 
 const maximumListed = 64
-// Slides keep pictures of their label and of the whole glass next to the scan.
-const besideScan = /^(?:associated\/)?(label|macro|thumbnail|overview|probability)(?:-\d+)?$/u
-
 const isColor = ({ components }: Descriptor) =>
   /^red,green,blue(?:,alpha)?$/u.test(components.map(({ kind }) => kind).join())
 const isChannel = ({ axis }: Axis) => axis.kind === 'channel' || axis.kind === 'spectral'
@@ -79,7 +78,8 @@ function planesOf(descriptor: Descriptor, axes: readonly Axis[], dataset: number
     const others = axes.filter((item) => item !== x && item !== y && item.axis.length > 1)
     const { length: width } = x.axis
     const { length: height } = y.axis
-    if (width === 1 && height === 1 && others.length) continue
+    // One line of values has no picture, unless the recipe names both axes.
+    if (!all && width === 1 && height === 1 && others.length) continue
     // An array without axis names is stored row by row, so its last axis runs across.
     const stored = (a === axes.length - 1 ? 0.6 : 0) + (b === axes.length - 2 ? 0.3 : 0)
     planes.push({
@@ -112,13 +112,8 @@ const nothingListed = () =>
     'This file opens, but its reader lists no image. The pixels may be stored in a form that is not supported.',
   )
 
-type Document = Extract<Session['opened'], { kind: 'native' }>['document']
-
-async function load(document: Document, index: number, all: boolean, options: AbortOptions) {
-  const entry = document.datasets[index]
-  if (!entry) throw invalidInput('This dataset is missing')
-  const result = await document.openDataset(entry.id, options)
-  const { descriptor } = 'scientificDataset' in result ? result.scientificDataset : result
+async function load(session: Session, index: number, all: boolean, options: AbortOptions) {
+  const { descriptor } = await selectedDataset(session, { ...options, dataset: index })
   const axes = descriptor.axes.map((axis, i): Axis => ({ key: axisKey(axis, i), axis }))
   return { index, descriptor, axes, planes: planesOf(descriptor, axes, index, all) }
 }
@@ -172,7 +167,11 @@ function complete(recipe: ConvertRecipe, image: Listed, plane: Plane, many: bool
   const [x, y] = xyAxes(image.descriptor) ?? []
   const usual = image.axes.filter(({ axis }) => axis.id === x || axis.id === y)
   const { components } = image.descriptor
-  const component = components.length > 1 && !isColor(image.descriptor) ? 0 : undefined
+  // A file of numbers has room for all of them.
+  const component =
+    components.length > 1 && !isColor(image.descriptor) && !holdsSamples(recipe)
+      ? 0
+      : recipe.component
   const result: ConvertRecipe = {
     ...rest,
     ...(many ? { dataset: plane.dataset } : {}),
@@ -185,14 +184,18 @@ function complete(recipe: ConvertRecipe, image: Listed, plane: Plane, many: bool
   return result
 }
 
+const holdsSamples = ({ format }: ConvertRecipe) => format !== undefined && !isPictureFormat(format)
+
 /** The first choice that the recipe leaves open, with all its answers. */
 function question(
   recipe: ConvertRecipe,
   image: Listed,
   plane: Plane,
 ): ConstructorParameters<typeof ChoiceError> | undefined {
-  const { descriptor, planes } = image
-  if (!recipe.axes && !xyAxes(descriptor) && planes.length > 1)
+  const { descriptor, planes, axes } = image
+  // With two axes, every pair shows the same image. The rows of the file run across.
+  const flat = axes.filter(({ axis }) => axis.length > 1).length < 3
+  if (!recipe.axes && !xyAxes(descriptor) && planes.length > 1 && !flat)
     return [
       'CHOOSE_PLANE',
       `Several pairs of axes can be shown. Set "axes" to the ones that run across and down, such as ${JSON.stringify(plane.axes)}.`,
@@ -208,7 +211,12 @@ function question(
       open.map(({ key, axis }) => ({ axis: key, length: axis.length })),
     ]
   const { components } = descriptor
-  if (recipe.component === undefined && components.length > 1 && !isColor(descriptor))
+  if (
+    recipe.component === undefined &&
+    components.length > 1 &&
+    !isColor(descriptor) &&
+    !holdsSamples(recipe)
+  )
     return [
       'CHOOSE_COMPONENT',
       `Each pixel holds ${components.length} values that are not colors. Set "component" to ${indices(components.length)}.`,
@@ -271,26 +279,42 @@ export async function chooseImage(
         ? 'This file has one image. Set "dataset" to 0 or leave it out.'
         : `"dataset" is ${recipe.dataset}. This file has ${total} images. Use ${indices(total)}.`,
     )
-  const scans = document.datasets.flatMap(({ id }, index) => (besideScan.test(id) ? [] : [index]))
-  const dataset = recipe.dataset ?? (scans.length === 1 ? scans[0] : undefined)
-  const images: Listed[] = []
-  if (dataset !== undefined) images.push(await load(document, dataset, !!recipe.axes, options))
+  // A slide has a scan next to pictures of its label and of the whole glass.
+  let dataset = recipe.dataset ?? mainDatasetIndex(document.datasets)
+  let pictures = total
+  let images: Listed[] = []
+  if (dataset !== undefined) images.push(await load(session, dataset, !!recipe.axes, options))
   else
     for (let index = 0; index < Math.min(total, maximumListed); index++) {
       throwIfAborted(options.signal)
       try {
-        images.push(await load(document, index, !!recipe.axes, options))
+        images.push(await load(session, index, !!recipe.axes, options))
       } catch {
         // One damaged image does not hide the others.
         throwIfAborted(options.signal)
       }
     }
-  // DigitalMicrograph stores a small preview before the measured images.
-  const preview = total > 1 && session.inspection.reader?.id === 'purejsimage/digital-micrograph'
   let image: Listed | undefined
   let plane: Plane | undefined
+  const beside = (index: number) => {
+    const entry = document.datasets[index]
+    return entry !== undefined && 'role' in entry && (entry.role ?? 'main') !== 'main'
+  }
+  const alone = images.every(({ index }) => beside(index))
+  if (dataset === undefined && images.length === total) {
+    // Lines of values, such as the coordinates of a map, often lie next to the only image.
+    const flat = images.filter(
+      ({ index, planes: [best] }) => !beside(index) && best && Math.min(...best.size) > 1,
+    )
+    if (flat.length === 1) {
+      dataset = flat[0]?.index
+      images = flat
+      pictures = 1
+    }
+  }
   for (const item of images) {
-    if (preview && dataset === undefined && item.index === 0) continue
+    // Nobody wants the label or the thumbnail of a file that also has a picture.
+    if (dataset === undefined && !alone && beside(item.index)) continue
     const { axes } = recipe
     const [best] = axes
       ? item.planes.filter((p) => p.axes[0] === axes[0] && p.axes[1] === axes[1])
@@ -338,7 +362,7 @@ export async function chooseImage(
   const { components } = image.descriptor
   if (finished.component !== undefined && finished.component >= components.length)
     throw invalidInput(`"component" is ${finished.component}. Use ${indices(components.length)}.`)
-  const changes = droppedParts(total, finished, image, plane)
+  const changes = droppedParts(pictures, finished, image, plane)
   if (asked) {
     const { dataset, axes, at = {}, channel, component } = finished
     const used = Object.entries({ dataset, ...at, channel, component }).flatMap(([key, value]) =>

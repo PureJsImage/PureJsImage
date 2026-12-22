@@ -19,9 +19,9 @@ describe('objects with measure', () => {
 
   it('measures colors as gray and says so', async () => {
     const data = await fixture('page-after.png')
-    const steps = [{ threshold: { above: 200 } }, { objects: { measure: 'source' } }]
-    const { notes, rows } = await table({ data, steps })
-    expect(notes).toContain('Step 2 (objects) read the colors as gray.')
+    const steps = [{ gray: {} }, { threshold: { above: 200 } }, { objects: { measure: 'source' } }]
+    const { report, rows } = await table({ data, steps })
+    expect(report).toContain('CHECK Step 3 (objects) measured the colors of "measure" as gray.')
     expect(rows.every(({ minimum = 0 }) => minimum > 200)).toBe(true)
   })
 })

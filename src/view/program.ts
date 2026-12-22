@@ -1,10 +1,10 @@
 import type { ProgramStep } from '../blocks/check.ts'
 import type { Opening, Request, Sources } from '../blocks/sources.ts'
-import { keyOf } from '../blocks/sources.ts'
+import { keyOf, partOf } from '../blocks/sources.ts'
 import { type Context, pixelImage, type Step } from '../blocks/step.ts'
 import type { Area, EngineImage, EngineValue } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
-import { cutTo, type LevelOptions, type Levels, type SourceLevel } from './levels.ts'
+import type { LevelOptions, Levels, SourceLevel } from './levels.ts'
 import type { OpenFile } from './open-file.ts'
 
 /** A step that reads an image of its own. An earlier image, named by its step, is not one. */
@@ -57,7 +57,8 @@ export async function levelsOf(
     const step = opened.get(keyOf(opening))?.levels[level]?.step
     if (!step) throw invalidInput('There is no such level')
     // The levels start at the region already, or they are those of the whole image.
-    return options.region ? step : cutTo(step, opening.select.region)
+    const { region, ...select } = opening.select
+    return partOf(step, options.region || !region ? select : { ...select, region })
   }
   return {
     levels: first.levels,

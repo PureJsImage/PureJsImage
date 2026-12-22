@@ -254,7 +254,8 @@ describe('view', () => {
   })
 
   it('uses stored levels that fit, and runs a program on them', async () => {
-    const steps = [{ region: { x: 512, y: 256, width: 512, height: 300 } }, { gray: {} }]
+    const region = { x: 512, y: 256, width: 512, height: 300 }
+    const steps = [{ region }, { gray: {} }]
     const view = await show(pyramid, steps, { dataset: 0 }, { tileSize: 96 })
     expect(view.levels.map(({ width, height, source }) => [width, height, source])).toEqual([
       [512, 300, 'stored'],
@@ -267,6 +268,12 @@ describe('view', () => {
       expect(differences((await together(view, level)).samples, data)).toBe(0)
     }
     await view.close()
+    // The opening can choose the part and the component as well.
+    const green = await show(pyramid, [], { dataset: 0, component: 1, region }, { tileSize: 256 })
+    const { data } = await whole(pyramid, [], { dataset: 0, component: 1, region })
+    expect(differences((await together(green, 0)).samples, data)).toBe(0)
+    expect(await green.tile({ level: 1, x: 0, y: 0 })).toMatchObject({ width: 256, height: 150 })
+    await green.close()
   })
 
   it('reads photos from top to bottom once, also when they are turned or cut', async () => {
@@ -525,6 +532,27 @@ describe('trace', () => {
     )
     expect(objects?.result?.table?.rowCount).toBeGreaterThan(20)
     expect(failed?.error).toContain('Step 4 (blur) failed. There is no component 3.')
+  })
+  it('checks a condition only at full size', async () => {
+    const program = [
+      { threshold: { above: 400 } },
+      { objects: {} },
+      { expect: { rows: { max: 1 } } },
+    ]
+    const last = async (size: number) => {
+      let report: StepReport | undefined
+      for await (const made of trace(fileInput(numbers, plane), program, { size })) report = made
+      return report
+    }
+    expect(await last(512)).toMatchObject({
+      step: 3,
+      error: expect.stringMatching(
+        /^Step 3 \(expect\) failed\. The table has \d+ rows, expected at/u,
+      ),
+    })
+    const small = await last(128)
+    expect(small?.error).toBeUndefined()
+    expect(small?.notes.at(-1)).toContain('was not checked, because it needs the image at full')
   })
   it('works on a small copy, and on the region that the program names', async () => {
     const region = { x: 1024, y: 512, width: 256, height: 128 }

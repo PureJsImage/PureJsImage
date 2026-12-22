@@ -431,7 +431,7 @@ arbitrary image pipeline stages or that changing the new graph engine is necessa
 
 Superseded in part on 21 December 2026: the approved [blocks design](blocks.md) lets one saved
 program hold both scientific and photo steps. Block programs are their own JSON format. They run on
-the analysis graph, and a program made only of photo steps uses the image pipeline.
+the engine in `src/engine/`, not on the analysis graph.
 `PipelineOperation` still stays out of `purejsimage/operations`.
 
 ## Ten-PR implementation runbook
@@ -2774,6 +2774,8 @@ The [blocks design](blocks.md) and the [convert recipe](convert.md) were approve
 - [x] Build the connector: `open`, saved programs, `run`, `look`, `describeBlocks` and `defineBlock`.
       The four prototype files run through the public API with no special cases, and a 24 MP photo
       takes less than 3 seconds.
+- [x] Move Blocks from the analysis graph to an engine that plans a job first, and rename `open` to
+      `openImage`. Random programs were compared between both before the graph path was removed.
 - [x] Write twenty agent tasks and one shared test that covers every block with every reader.
 - [ ] Run the tasks with and without PureJsImage and record the results.
 - [ ] Add `convert`, wrappers for the existing operations and the new blocks.

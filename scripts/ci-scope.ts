@@ -244,6 +244,7 @@ const addsCodecAliases = (
 // These guides ship in the npm package. npm/AGENTS.md ships twice, also as CLAUDE.md.
 const guides: Readonly<Record<string, number>> = {
   'README.md': 1,
+  'docs/block-reference.md': 1,
   'docs/blocks.md': 1,
   'docs/convert.md': 1,
   'docs/index.md': 1,

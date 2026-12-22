@@ -186,10 +186,16 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     grow(tableBytes(found, layout))
     return objectTable(found, layout)
   })
-  const { table, notes } = bright
-    ? measure(context, key, runs, shapes, bright)
-    : { table: shapes, notes: [] }
-  const result = { runs, table, measured: table, notes: [...input.notes, ...notes] }
+  const {
+    table,
+    notes = [],
+    advice = [],
+  } = bright ? measure(context, key, runs, shapes, bright) : { table: shapes }
+  const result = {
+    ...{ runs, table, measured: table },
+    notes: [...input.notes, ...notes],
+    ...(advice.length ? { advice: [...(input.advice ?? []), ...advice] } : {}),
+  }
   // The numbers that a file stores are the numbers in the table.
   if (image.kind === 'labels') return { ...input, ...result }
   // Objects of a mask never touch when corners join, so their edges are the edges of the mask.

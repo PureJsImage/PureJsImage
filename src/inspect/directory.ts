@@ -1,5 +1,5 @@
 import { opendir } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
 import { FileSource } from '../node-source.ts'
@@ -11,7 +11,7 @@ import {
   type SkippedInput,
   scanInputs,
 } from './collection.ts'
-import { checkDirectory, fileInfo } from './node-input.ts'
+import { fileInfo, namedPath } from './node-input.ts'
 import { relativeName } from './source.ts'
 import type { NamedInput } from './types.ts'
 
@@ -19,8 +19,7 @@ import type { NamedInput } from './types.ts'
  * identities before publishing a report or using it as a checkpoint. */
 export async function enumerate(root: string, options: ScanOptions) {
   if (!root) throw invalidInput('Select a directory')
-  const directory = resolve(root)
-  await checkDirectory(directory)
+  const directory = await namedPath(root, 'folder')
   const files: NamedInput[] = []
   const skipped: SkippedInput[] = []
   const seen = new Set<string>()
