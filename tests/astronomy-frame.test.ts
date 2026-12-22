@@ -97,3 +97,21 @@ it('does not mutate Node Buffer inputs when extracting subregions', async () => 
   expect([...data]).toEqual([1, 2, 3, 4, 5, 6])
   expect([...mask]).toEqual([1, 1, 1, 0, 0, 0])
 })
+
+it('uses all four missing sample fields for a scientific plane', async () => {
+  const file = await openFits(
+    await encodeFits({ dimensions: [7, 1], values: Float64Array.of(0, 1, 2, 3, 4, 5, 6) }),
+  )
+  const original = await file.openImage(0)
+  const plane = astroPlane({
+    ...original,
+    readPlane: original.readPlane.bind(original),
+    noDataValue: 1,
+    otherNoDataValues: [2],
+    noDataRange: [3, 4],
+    validRange: [0, 5],
+  })
+  expect((await plane.read({ x: 0, y: 0, width: 7, height: 1 })).mask).toEqual(
+    Uint8Array.of(1, 0, 0, 0, 0, 1, 0),
+  )
+})

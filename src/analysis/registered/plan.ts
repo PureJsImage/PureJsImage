@@ -7,7 +7,7 @@ import {
   type ScientificSpatialReference,
 } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
-import { jsonNoDataValue } from '../../scientific/scalar-no-data.ts'
+import { jsonNoDataValue, noDataFields } from '../../scientific/scalar-no-data.ts'
 import { hashCanonicalJson } from '../canonical-json.ts'
 import { maxChannels, maxPixels, maxSubsetBytes, measurementJson } from '../measurements/request.ts'
 import type { MeasurementLimits } from '../measurements/source.ts'
@@ -53,9 +53,9 @@ function spatial(reference: ScientificSpatialReference | undefined) {
 
 // Keep calibration and layout. Drop free-text microscopy metadata and channel names.
 function describe(plane: BoundPlane) {
-  const { axes, sampleType, components, levels, capabilities, noDataValue, spatialReference } =
+  const { axes, sampleType, components, levels, capabilities, spatialReference } =
     plane.dataset.descriptor
-  const { otherNoDataValues, validRange } = plane.dataset.descriptor
+  const { noDataValue } = plane.dataset.descriptor
   return {
     identity: plane.identity,
     descriptor: {
@@ -70,9 +70,8 @@ function describe(plane: BoundPlane) {
       ...spatial(spatialReference),
       levels: levels.map(({ spatialReference: ref, ...level }) => ({ ...level, ...spatial(ref) })),
       capabilities,
+      ...noDataFields(plane.dataset.descriptor),
       ...(noDataValue === undefined ? {} : { noDataValue: jsonNoDataValue(noDataValue) }),
-      ...(otherNoDataValues ? { otherNoDataValues } : {}),
-      ...(validRange ? { validRange } : {}),
     },
   }
 }
