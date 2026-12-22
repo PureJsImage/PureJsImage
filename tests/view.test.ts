@@ -222,13 +222,27 @@ describe('view', () => {
   })
 
   it('compares with the whole image, also when the program reads only a region of it', async () => {
-    const area = { region: { x: 40, y: 30, width: 70, height: 80 } }
-    for (const step of [{ matchColor: { with: 'source' } }, { match: { with: 'source' } }]) {
+    const area = { region: { x: 40, y: 30, width: 70, height: 80 }, name: 'part' }
+    const all = { with: 'source' }
+    for (const step of [
+      { matchColor: all },
+      { match: all },
+      { montage: { images: ['source', 'part'], size: 90 } },
+    ]) {
       const view = await show(numbers, [area, step], plane, { tileSize: 64 })
       const { data } = await whole(numbers, [area, step], plane)
       expect(differences((await together(view, 0)).samples, data)).toBe(0)
       await view.close()
     }
+  })
+
+  it('takes the same stored copies for a montage as pixels() does', async () => {
+    const steps = [{ montage: { images: ['source'], size: 150 } }]
+    const view = await show(pyramid, steps)
+    const { data } = await whole(pyramid, steps)
+    expect(view.levels[0]?.exact).toBe(true)
+    expect(differences((await together(view, 0)).samples, data)).toBe(0)
+    await view.close()
   })
 
   it('gives counted pixels no unit on a smaller level', () => {
