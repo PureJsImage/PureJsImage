@@ -1,4 +1,5 @@
 import { basics } from './basics.ts'
+import { maps, medical } from './domains.ts'
 import { editing } from './editing.ts'
 import { encoders } from './encoders.ts'
 import { formats } from './formats.ts'
@@ -116,16 +117,18 @@ const agents: Chapter = {
     },
     {
       id: 'samples',
-      title: 'Read measurements or map regions',
-      text: 'Use `purejsimage/scientific/readers/gsf` for height samples and `purejsimage/geo/readers/geotiff` for map regions.',
+      title: 'Read measurements, medical images or maps',
+      text: 'An image codec gives colors for display. A scientific or geographic reader gives the original numbers with their units and positions. Each format has a reader of its own.',
       links: [
+        { href: '/docs/science.md', label: 'Read numbers from a scientific file, by format' },
+        { href: '/docs/medical-images.md', label: 'DICOM and NIfTI: Hounsfield units and windows' },
+        { href: '/docs/maps.md', label: 'GeoTIFF: read a window and calculate NDVI' },
         { href: '/recipes/gsf.md', label: 'Measure 7.81 nm from GSF heights in metres' },
         { href: '/recipes/html-gsf.md', label: 'The same GSF heights in one HTML file' },
         {
           href: '/recipes/html-fits.md',
           label: 'FITS cube plane min, max and mean in one HTML file',
         },
-        { href: '/geo/#satellite', label: 'Read a GeoTIFF window with readPixelRegion()' },
       ],
     },
     {
@@ -160,7 +163,7 @@ export const chapterGroups = [
   { label: 'Working with images', items: workflows },
   { label: 'Production', items: production },
   { label: 'Integrations and migration', items: integrations },
-  { label: 'Scientific imaging', items: [science] },
+  { label: 'Scientific imaging', items: [science, medical, maps] },
 ]
 export const chapters: readonly Chapter[] = [
   ...chapterGroups.flatMap((group) => group.items),

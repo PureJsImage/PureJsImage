@@ -144,6 +144,30 @@ describe('What the samples of a DICOM file mean', () => {
     expect(await extract(input(bytes))).toMatchObject({ conversion })
   })
 
+  it.each([
+    { slope: 1, intercept: -1024, samples: [24, 1024, 1084, 2024] },
+    { slope: -2, intercept: 1048, samples: [1024, 524, 494, 24] },
+  ])('draws one CT window in every call for slope $slope', async (rule) => {
+    const { slope, intercept, samples } = rule
+    const image = input(file(rescale(slope, intercept, 'HU'), { samples }))
+    const range = [-160, 240] as const
+    const gray = async (bytes: Uint8Array) => {
+      const drawn = await createImageLibrary([pngCodec]).open(bytes)
+      return [...(await drawn.grayscale().toRaw()).data]
+    }
+    for (const palette of ['grayscale', 'viridis'] as const) {
+      const drawn = await preview(image, { range, palette })
+      expect(drawn.display).toMatchObject({ min: -160, max: 240, unit: 'HU' })
+      const pixels = await gray(drawn.bytes)
+      // Air is black, water is at 40% and bone is white.
+      if (palette === 'grayscale') expect(pixels).toEqual([0, 102, 140, 255])
+      const same = await convert(image, { format: 'png', range, palette })
+      expect(pixels).toEqual(await gray(same.bytes))
+    }
+    const { display } = await preview(image)
+    expect(display).toMatchObject({ method: 'percentile', min: -1000, max: 1000, unit: 'HU' })
+  })
+
   it('gives samples a unit only when the rule does not change them', async () => {
     expect(await component(file(rescale(1, 0, 'HU')))).toMatchObject({ unit: 'HU' })
     expect(await component(file(rescale(1, 0, 'HU')))).not.toHaveProperty('conversion')
@@ -250,7 +274,7 @@ describe('What the samples of a DICOM file mean', () => {
       noDataRange: [-10, -8],
     })
     const result = await preview(input(bytes), { format: 'png' })
-    expect(result.display).toMatchObject({ finite: 3, min: 0, max: 100 })
+    expect(result.display).toMatchObject({ finite: 3, min: -5, max: 195, unit: 'HU' })
     const image = await createImageLibrary([pngCodec]).open(result.bytes)
     const { data } = await image.convertPixelFormat({ format: 'rgb8' }).toRaw()
     expect([...data.filter((_, i) => i % 3 === 0)]).toEqual([0, 0, 0, 255, 127, 0])

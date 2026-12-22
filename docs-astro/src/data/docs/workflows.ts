@@ -160,6 +160,31 @@ console.log(result.width, result.height, result.quality, result.bytes)`,
         ],
       },
       {
+        id: 'widths',
+        title: 'Make WebP files in two widths for a web page',
+        text: 'With a fixed width, only the quality can change. Set `quality` and `minQuality` yourself: the search starts at 100 and goes down to 1 when you leave them out. `withoutEnlargement` keeps a small photo at its own size.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { webpCodec } from 'purejsimage/codecs/webp'
+import { encodeToSize } from 'purejsimage/encode-to-size'
+
+const images = createImageLibrary([jpegCodec, webpCodec])
+for (const width of [480, 960]) {
+  const photo = await images.open('photo.jpg')
+  const small = photo.autoOrient().resize({ width, withoutEnlargement: true })
+  const result = await encodeToSize(small.webp({ quality: 80 }), {
+    maxBytes: 60_000,
+    minQuality: 40,
+  })
+  await writeFile(\`photo-\${width}.webp\`, result.data)
+  console.log(result.width, result.height, result.quality, result.bytes)
+}`,
+        expected:
+          'The sample prints 480 296 80 28738 and 960 592 54 59692. The wide file needed quality 54 to fit into 60,000 bytes.',
+        links: [{ href: '/resize-image-nodejs/#srcset', label: 'Use the widths in a srcset' }],
+      },
+      {
         id: 'failure',
         title: 'Handle an upload that still does not fit',
         text: 'If no attempt fits, `encodeToSize()` throws `LIMIT_EXCEEDED` before the script writes the file. Try a smaller width or lower the minimum quality. Avoid recompressing a JPEG that already meets your requirements. Another encode can increase its size.',

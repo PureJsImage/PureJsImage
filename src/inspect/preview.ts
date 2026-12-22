@@ -11,10 +11,7 @@ import {
 } from '../image-core.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import { swapSampleBytes } from '../sample-bytes.ts'
-import {
-  resolveScientificPlaneComponents,
-  type ScientificConversion,
-} from '../scientific/dataset.ts'
+import { resolveScientificPlaneComponents } from '../scientific/dataset.ts'
 import { stretchColor16 } from '../scientific/formats/jp2-colors.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { reverseRows, storesSouthFirst } from '../scientific/north-up.ts'
@@ -22,7 +19,7 @@ import type { ScientificPalette } from '../scientific/palettes.ts'
 import { sampleDisplay } from '../scientific/sample-display.ts'
 import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
-import { axisKey, componentUnit } from './describe.ts'
+import { axisKey, unitField } from './describe.ts'
 import { discover } from './discover.ts'
 import { checkedRegion, fixedPhotoAxes, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
@@ -46,7 +43,7 @@ export interface PreviewOptions extends SelectionOptions {
   readonly format?: 'jpeg' | 'png'
   readonly quality?: number
   readonly palette?: ScientificPalette
-  /** Explicit scalar display endpoints. Otherwise sample percentiles 1 and 99. */
+  /** Values of black and white, in the unit of the data. Otherwise sample percentiles 1 and 99. */
   readonly range?: readonly [number, number]
   readonly contactSheet?: boolean | { readonly axis?: string; readonly count?: number }
 }
@@ -67,12 +64,11 @@ export type DisplayPolicy =
        * Regions and points still count rows in file order.
        */
       readonly flipY?: true
+      /** The values of the first and the last color, in `unit`. */
       readonly min: number
       readonly max: number
       readonly palette: ScientificPalette
       readonly unit?: string
-      /** `min` and `max` are stored counts. The value is `count * scale + offset`, in this unit. */
-      readonly conversion?: ScientificConversion
       readonly missing: 'black'
       readonly low?: number
       readonly high?: number
@@ -307,7 +303,15 @@ async function scientificImage(
   if (components.length === 1) {
     const { renderScientificPlane } = await import('../scientific/render.ts')
     const palette = options.palette ?? 'grayscale'
-    const range = options.range
+    const { range } = options
+    const component = resolveScientificPlaneComponents(dataset.descriptor, request.fixedIndices)[0]
+    // The renderer counts in stored numbers. A scale of 0 says nothing about them.
+    const { scale, offset, unit } = component?.conversion?.scale
+      ? component.conversion
+      : { scale: 1, offset: 0, unit: component?.unit }
+    const [min = 0, max = 0] = (range ?? [])
+      .map((value) => (value - offset) / scale)
+      .sort((a, b) => a - b)
     const rendered = await renderScientificPlane(dataset, {
       plane: request,
       x,
@@ -316,7 +320,7 @@ async function scientificImage(
       height,
       palette,
       range: range
-        ? { mode: 'explicit', min: range[0], max: range[1] }
+        ? { mode: 'explicit', min, max }
         : {
             mode: 'percentile',
             low: 1,
@@ -345,16 +349,18 @@ async function scientificImage(
       }
     }
     if (row !== height) throw invalidInput('Incomplete scientific display')
+    const ends = [rendered.range.min, rendered.range.max]
+      .map((count) => count * scale + offset)
+      .sort((a, b) => a - b)
     const display: DisplayPolicy = {
       method: range ? 'explicit' : 'percentile',
       ...(sampled ? { sampling: 'nearest' } : {}),
       ...(flipY ? { flipY } : {}),
-      ...rendered.range,
+      min: range?.[0] ?? ends[0] ?? 0,
+      max: range?.[1] ?? ends[1] ?? 0,
       palette,
       missing: 'black',
-      ...componentUnit(
-        resolveScientificPlaneComponents(dataset.descriptor, request.fixedIndices)[0],
-      ),
+      ...unitField(unit),
       ...(!range
         ? { low: 1, high: 99, finite: rendered.finiteSamples, samples: rendered.sampledValues }
         : {}),

@@ -194,7 +194,12 @@ describe('numbers with a scale and an offset', () => {
     expect(hidden).not.toHaveProperty('described')
     expect(file).toMatchObject({ sampleType: 'int16', conversion })
     expect(shown.datasets[0]?.components?.[0]).toMatchObject({ conversion })
-    expect(picture.display).toMatchObject({ conversion })
+    // The picture is described in kelvin.
+    const { display } = picture
+    if (display?.method !== 'percentile') throw new Error('Expected a percentile display')
+    expect(display.unit).toBe('K')
+    expect(display.min).toBeCloseTo(287.305, 9)
+    expect(display.max).toBeCloseTo(293.86, 9)
   })
 })
 

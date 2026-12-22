@@ -54,10 +54,25 @@ The same library reads microscopy, astronomy and satellite data in the browser.<
 npm install purejsimage
 ```
 
-For a coding agent, add this line to your project's `AGENTS.md` or `CLAUDE.md`:
+## Quickstart with agents
+
+Paste this into your coding agent and add your task. Versions after 0.28.0 also bring their own guide, `node_modules/purejsimage/AGENTS.md`.
 
 ```text
-For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.
+Use purejsimage for the images in this project (npm install purejsimage). It reads, converts
+and measures images in Node.js and browsers, with no native code. Read the guide for the task
+before you write code. If node_modules/purejsimage/AGENTS.md exists, start there, because it
+matches the installed version.
+
+- Any task, versions and recipes: https://purejsimage.com/docs/agents.md
+- Resize and crop photos: https://purejsimage.com/docs/resize-and-crop.md
+- Convert to WebP, AVIF, PNG or JPEG: https://purejsimage.com/docs/convert.md
+- Web images and uploads with a size limit: https://purejsimage.com/docs/compression.md
+- Microscopy, astronomy and other scientific files: https://purejsimage.com/docs/science.md
+- Medical images, DICOM and NIfTI: https://purejsimage.com/docs/medical-images.md
+- Satellite images and maps, GeoTIFF: https://purejsimage.com/docs/maps.md
+
+My task:
 ```
 
 <a id="usage"></a>
@@ -72,8 +87,9 @@ For images, use purejsimage and read node_modules/purejsimage/AGENTS.md first.
 | Count and measure objects | [Blocks](docs/blocks.md) | [Playground](https://purejsimage.com/playground/) |
 | Crop, draw, add text or animate | [Image pipeline](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md) | [Save Canvas pixels as PNG](https://purejsimage.com/raw-pixels/) |
 | Zoom into a file of several gigabytes | [Large images](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#viewing-large-images) | [2.12 GB slide](https://purejsimage.com/wsi/) · [OME-Zarr volume](https://purejsimage.com/ome-zarr/) |
-| Read microscopy, astronomy or medical data | [Scientific datasets](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) | [Explorer](https://purejsimage.com/scientific/) · [Hubble in FITS](https://purejsimage.com/astronomy/#galaxy) |
-| Read satellite images and maps | [Geographic rasters](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |
+| Read microscopy or astronomy data | [Scientific images](https://purejsimage.com/docs/science/) · [All datasets](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) | [Explorer](https://purejsimage.com/scientific/) · [Hubble in FITS](https://purejsimage.com/astronomy/#galaxy) |
+| Look into medical images | [DICOM and NIfTI](https://purejsimage.com/docs/medical-images/) | [Explorer](https://purejsimage.com/scientific/) |
+| Read satellite images and maps | [GeoTIFF](https://purejsimage.com/docs/maps/) · [All map formats](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |
 
 `inspect`, `convert` and blocks need a version after 0.28.0. [Every option in one page](docs/index.md)
 
@@ -286,7 +302,7 @@ Import only what you use. Sizes are for one import on its own, bundled for brows
 
 | Component | Import | What it is for | Minified | gzip |
 | --- | --- | --- | ---: | ---: |
-| [Scientific datasets](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) | `purejsimage/scientific` | Original values with axes and units | 279.4&nbsp;KiB | 93.4&nbsp;KiB |
+| [Scientific datasets](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#scientific-datasets) | `purejsimage/scientific` | Original values with axes and units | 279.6&nbsp;KiB | 93.4&nbsp;KiB |
 | [All scientific readers](https://purejsimage.com/scientific-formats/) | `purejsimage/scientific/readers/all` | Every scientific format. Each one has its own import too | 1951.4&nbsp;KiB | 625.2&nbsp;KiB |
 | [OME-Zarr writer](https://github.com/PureJsImage/PureJsImage/blob/main/docs/ome-zarr-stack.md) | `purejsimage/scientific/writers/ome-zarr` | Calibrated stacks for microscopy | 50.5&nbsp;KiB | 17.6&nbsp;KiB |
 | [Geographic rasters](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-datasets.md#geographic-rasters) | `purejsimage/geo` | Map coordinates, windows and grids | 157.0&nbsp;KiB | 44.9&nbsp;KiB |
@@ -323,7 +339,8 @@ The sizes of Core, Convert and Blocks cover the part that loads first. The code 
 | HDR and JPEG XL | [Gain maps](https://github.com/PureJsImage/PureJsImage/blob/main/docs/hdr-surgery.md) · [HDR JPEG resize](https://purejsimage.com/blog/hdr-jpeg-resize/) · [JPEG XL](https://github.com/PureJsImage/PureJsImage/blob/main/docs/jpeg-xl.md) · [Sample precision](https://github.com/PureJsImage/PureJsImage/blob/main/docs/native-precision.md) |
 | Microscopy | [Heights in a cell scan](https://purejsimage.com/scientific/gsf/#cell) · [Leica stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/?sample=leica#conversion-lab) · [Electron microscopy lab](https://lab.purejsimage.com/) · [4D-STEM](https://purejsimage.com/4d-stem/) |
 | Astronomy | [Pillars of Creation](https://purejsimage.com/astronomy/#nebula) · [Align three Hubble exposures](https://purejsimage.com/astronomy/hubble/) · [Spectrum from a FITS cube](https://github.com/PureJsImage/PureJsImage/blob/main/docs/astronomy.md#try-a-fits-cube) · [TESS light curve](https://purejsimage.com/blog/tess-light-curve/) |
-| Maps | [Geographic readers](https://github.com/PureJsImage/PureJsImage/blob/main/docs/geo-architecture.md) · [TIFF and COG](https://purejsimage.com/tiff/) · [NetCDF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/netcdf-cf.md) · [GeoZarr](https://github.com/PureJsImage/PureJsImage/blob/main/docs/geozarr-reader.md) |
+| Medical | [CT slices, series and NIfTI](https://purejsimage.com/docs/medical-images/) |
+| Maps | [NDVI from a GeoTIFF](https://purejsimage.com/docs/maps/) · [Geographic readers](https://github.com/PureJsImage/PureJsImage/blob/main/docs/geo-architecture.md) · [TIFF and COG](https://purejsimage.com/tiff/) · [NetCDF](https://github.com/PureJsImage/PureJsImage/blob/main/docs/netcdf-cf.md) · [GeoZarr](https://github.com/PureJsImage/PureJsImage/blob/main/docs/geozarr-reader.md) |
 | No build step | [Compress a JPEG](https://purejsimage.com/recipes/html-jpeg.md) · [Measure heights](https://purejsimage.com/recipes/html-gsf.md) · [Read a FITS cube](https://purejsimage.com/recipes/html-fits.md) |
 | Coding agents | [Agent guide](https://purejsimage.com/docs/agents.md) · [llms.txt](https://purejsimage.com/llms.txt) · [Docs as JSON](https://purejsimage.com/docs/index.json) · [Formats as JSON](https://purejsimage.com/capabilities.json) |
 | Everything | [Documentation](https://purejsimage.com/docs/) · [All guides](https://purejsimage.com/guides/) · [Guide index](https://github.com/PureJsImage/PureJsImage/blob/main/docs/README.md) · [Example projects](https://github.com/PureJsImage/PureJsImage/tree/main/examples) · [Blog](https://purejsimage.com/blog/) · [YouTube](https://www.youtube.com/playlist?list=PLBcQMC3bJffc) |

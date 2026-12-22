@@ -119,12 +119,30 @@ console.log(point.selection.fixed[0].coordinate) // 575
 | `range` | Percentiles 1 and 99 | `[low, high]` for black and white, in the unit of the data |
 | `contactSheet` | Off | `true` or `{ axis: 'z', count: 9 }` for several planes in one picture |
 
+For a CT slice, give the window in Hounsfield units. `preview` applies the slope and intercept of the
+file:
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { preview, readPoint } from 'purejsimage/inspect'
+
+const bone = await readPoint('ct-phantom.dcm', { x: 84, y: 64 })
+console.log(bone.value, bone.described, bone.conversion.unit) // 2024 1000 HU
+
+const tissue = await preview('ct-phantom.dcm', { range: [-160, 240] })
+await writeFile('slice.png', tissue.bytes)
+```
+
+The [sample slice](https://purejsimage.com/demo-data/scientific/ct-phantom.dcm) is computed and holds no
+patient data. PureJsImage is not validated for diagnostic use.
+
 `display` records the range and the palette that were used. A preview is for looking. Its colors are
 not measurements.
 
 ## readPoint and extract
 
-- `readPoint(file, { x, y })` returns `value`, `unit`, `valid` and `position`. A point with
+- `readPoint(file, { x, y })` returns `value`, `unit`, `valid` and `position`. When the file stores
+  counts, `described` is the value they stand for, by the rule in `conversion`. A point with
   `valid: false` is missing data. 64-bit integers and non-finite values are strings.
 - `extract(file, { region })` returns `npy`, `sidecar`, `sampleType` and `unit`. `npy` holds a
   complete NumPy file with little-endian samples and the shape `[height, width]`, or

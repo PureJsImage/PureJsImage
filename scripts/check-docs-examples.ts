@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { PNG } from 'pngjs'
 import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
 import { gsfHeights, gsfHeightsBrowser, gsfHeightsOutput } from '../docs-astro/src/data/recipes.ts'
@@ -83,7 +83,10 @@ try {
       join(cwd, 'node_modules/purejsimage'),
       'junction',
     )
-    for (const [name, bytes] of inputs) writeFileSync(join(cwd, name), bytes)
+    for (const [name, bytes] of inputs) {
+      mkdirSync(dirname(join(cwd, name)), { recursive: true })
+      writeFileSync(join(cwd, name), bytes)
+    }
     writeFileSync(join(cwd, file), code)
 
     const result = spawnSync(process.execPath, [file], {
@@ -94,7 +97,7 @@ try {
     if (result.error || result.status !== 0)
       throw new Error(`${label} failed\n${result.error?.message ?? result.stderr}`)
     const outputs = readdirSync(cwd).filter(
-      (name) => name !== 'node_modules' && name !== file && !inputs.has(name),
+      (name) => !['node_modules', 'scan', file].includes(name) && !inputs.has(name),
     )
     if (!result.stdout.trim() && outputs.length === 0)
       throw new Error(`${label} produced no output`)
@@ -107,6 +110,15 @@ try {
     'hela-z.gsf',
     readFileSync(join(root, 'docs-astro/public/demo-data/scientific/hela/hela-z.gsf')),
   )
+  const samples = [
+    ['ct-phantom.dcm', 'docs-astro/public/demo-data/scientific/ct-phantom.dcm'],
+    ['red.tif', 'docs-astro/public/demo-data/app/vegetation/red.tif'],
+    ['nir.tif', 'docs-astro/public/demo-data/app/vegetation/nir.tif'],
+    ...['slice-a.dcm', 'slice-b.dcm', 'slice-c.dcm'].map(
+      (name) => [`scan/${name}`, `tests/fixtures/scientific-containers/${name}`] as const,
+    ),
+  ] as const
+  for (const [name, path] of samples) inputs.set(name, readFileSync(join(root, path)))
   for (const { data, path } of pages) {
     if (data.runtime !== 'Node.js') continue
     if ('example' in data) {
@@ -115,10 +127,17 @@ try {
         throw new Error(`${path} printed ${JSON.stringify(stdout)}`)
       continue
     }
-    for (const { id, code } of data.sections) {
-      if (code !== undefined) run(`${path}#${id}`, code)
+    for (const { id, code, expected } of data.sections) {
+      if (code === undefined) continue
+      const { stdout } = run(`${path}#${id}`, code)
+      // The guides for medical images and maps state every line that their code prints.
+      if (data.id !== 'medical-images' && data.id !== 'maps') continue
+      for (const line of stdout.trim().split('\n'))
+        if (!expected?.includes(`\`${line}\``))
+          throw new Error(`${path}#${id} does not mention ${JSON.stringify(line)}`)
     }
   }
+  for (const [name] of samples) inputs.delete(name)
   for (const problem of problems) {
     if (problem.runtime !== 'Node.js') continue
     if (problem.id === 'heic-to-jpeg') {

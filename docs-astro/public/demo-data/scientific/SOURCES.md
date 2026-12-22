@@ -173,6 +173,14 @@ scaled three-plane cube available for testing.
 - Storage: primary image array with big-endian samples and 2880-byte header/data alignment
 - SHA-256: `796a0ae06ee02463bee6fecab8ea0a51be32df5001f0d3ddc077c497b2a03993`
 
+## `ct-phantom.dcm`
+
+- Format source: [DICOM PS3.10](https://dicom.nema.org/medical/dicom/current/output/html/part10.html)
+- Content: a computed CT slice of a water cylinder in air with a bone, a fat and an air insert. No patient data
+- Geometry: 128 × 128 signed int16 stored samples, 2 mm apart
+- Rescale: slope 1 and intercept -1024 give 0 HU for water, 1000 for bone, -100 for fat and -1000 for air
+- SHA-256: `2e8cf3d0ed141cc0e77667517f1debada13bdc2c5be29b5581f7c4b1a0b5cc6d`
+
 Regenerate just the synthetic fixtures from the repository root:
 
 ```sh

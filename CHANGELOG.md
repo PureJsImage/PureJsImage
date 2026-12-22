@@ -59,6 +59,10 @@ All notable changes to PureJsImage are documented in this file.
 - Read `node_modules/purejsimage/AGENTS.md` for a short guide to the installed version. The
   package also has `docs/index.md` with one line per block, option and format, and guides to
   [inspecting](docs/inspect.md), [converting](docs/convert.md) and [measuring](docs/blocks.md).
+- Give your coding agent the short text under "Quickstart with agents" in the README. It links to a
+  guide for each kind of image. New guides show how to measure
+  [CT slices, DICOM series and NIfTI volumes](https://purejsimage.com/docs/medical-images/) and how to
+  calculate NDVI from a [window of a GeoTIFF](https://purejsimage.com/docs/maps/).
 - Print the installed version with `purejsimage --version`.
 - Scan a folder with `purejsimage scan`. Resume a local run to add thumbnails or a contact sheet.
 - Open samples or local files in the website's image inspector. Copy JavaScript or CLI commands
@@ -77,10 +81,11 @@ All notable changes to PureJsImage are documented in this file.
 - Datasets of Aperio, NDPI, SCN, Ventana, Philips, DM3 and DM4 files have a `role`: `main`,
   `label`, `overview` or `thumbnail`. When a file has one main picture, `inspect`, `preview`,
   `extract` and `purejsimage/blocks` use it without a `dataset`.
-- `inspect`, `preview`, `readPoint` and `extract` give the rule for stored counts as
+- `inspect`, `readPoint` and `extract` give the rule for stored counts as
   `conversion: { scale, offset, unit }`, now for NetCDF files. The value is
-  `sample * scale + offset`. `inspect` also names the CF projection of a NetCDF map with its
-  numbers, such as the satellite height and longitude of GOES.
+  `sample * scale + offset`. The `range` of `preview` is in that unit, as in `convert`, so
+  `[-160, 240]` is a CT window in Hounsfield units. `inspect` also names the CF projection of a
+  NetCDF map with its numbers, such as the satellite height and longitude of GOES.
 - A dataset can have more than one missing value. Next to `noDataValue`, its descriptor has
   `otherNoDataValues`, a list, and `validRange: [minimum, maximum]`. Both are stored numbers. A
   sample outside the range is missing. `inspect` shows them as `otherNoData` and `validRange`.

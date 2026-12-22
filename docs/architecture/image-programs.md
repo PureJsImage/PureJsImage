@@ -1040,7 +1040,7 @@ An agent meets the package in this order, so each layer has a budget:
 | `AGENTS.md` and an identical `CLAUDE.md` in the package | The formats by name, one import, three examples, the commands, three checks | 2.5 KB |
 | `docs/index.md` | One line per block, option and format, made for `grep` | 8 KB |
 | `docs/convert.md`, `docs/blocks.md`, `docs/inspect.md` | One complete program first, then options | 10 KB each |
-| README | For people: tables of formats, capabilities, speed and components, two charts, lists of links, references and citation. No code examples. The maintainer asked for this on 2026-12-22 after seeing a 15 KB version with four examples | 45 KB, from 123 KB |
+| README | For people: tables of formats, capabilities, speed and components, two charts, lists of links, references and citation. No code examples. The maintainer asked for this on 2026-12-22 after seeing a 15 KB version with four examples. The section for agents is a short text to paste into an agent, with a link to a Markdown guide for each kind of image | 45 KB, from 123 KB |
 | `llms.txt` on the website | Links in the same order | 8 KB, from 122 KB |
 
 Every example in these files runs in CI from the packed tarball. The files describe the library and

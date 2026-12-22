@@ -12,6 +12,9 @@ Start with the [short agent guide](https://purejsimage.com/docs/agents.md). The 
 - [Fit a JPEG under 100 KB before upload](https://purejsimage.com/recipes/upload.md)
 - [Resize an image in AWS Lambda](https://purejsimage.com/recipes/lambda.md)
 - [Switch from Jimp](https://purejsimage.com/recipes/jimp.md) or [from Sharp](https://purejsimage.com/recipes/sharp.md)
+- [Read numbers from a microscope or telescope file](https://purejsimage.com/docs/science.md)
+- [Measure Hounsfield units in a CT slice, read a DICOM series or a NIfTI volume](https://purejsimage.com/docs/medical-images.md)
+- [Calculate NDVI from a window of a GeoTIFF](https://purejsimage.com/docs/maps.md)
 - [Measure a 7.81 nm height difference in a HeLa GSF](https://purejsimage.com/recipes/gsf.md)
 - One HTML file with no npm or build step: [compress a JPEG](https://purejsimage.com/recipes/html-jpeg.md), [measure GSF heights](https://purejsimage.com/recipes/html-gsf.md) or [read a FITS cube plane](https://purejsimage.com/recipes/html-fits.md)
 
