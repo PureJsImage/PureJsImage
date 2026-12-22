@@ -221,6 +221,27 @@ test('the converter keeps a limit, names the losses and downloads the file', asy
   expect(seen).toEqual([])
 })
 
+test('a limit typed while the format changes is kept', async ({ page }) => {
+  await page.goto('/convert/')
+  await page.locator('#pick-files').setInputFiles(galaxy)
+  await settled(page)
+  await expect(page.locator('#output-size')).toContainText('WEBP, 696 × 472')
+  // All in one task, so that the form is drawn again before the browser reports the number.
+  await page.evaluate(() => {
+    const format = document.querySelector<HTMLSelectElement>('#output-format')
+    const limit = document.querySelector<HTMLInputElement>('#output-maxBytes')
+    if (!format || !limit) throw new Error('Missing controls')
+    format.value = 'jpeg'
+    format.dispatchEvent(new Event('change'))
+    limit.focus()
+    limit.value = '12'
+  })
+  await expect(page.locator('#output-size')).toContainText('JPEG')
+  await expect(page.locator('#output-maxBytes')).toHaveValue('12')
+  await page.locator('#output-maxBytes').blur()
+  await expect(page.locator('#changes')).toContainText('12,000 bytes', { timeout: 20_000 })
+})
+
 test('the page works by keyboard and offers the same to scripts', async ({ page }) => {
   await page.goto('/playground/')
   await settled(page)

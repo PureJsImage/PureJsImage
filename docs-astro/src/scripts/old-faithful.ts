@@ -2,7 +2,7 @@ import { recordAction } from './recipe-events.ts'
 import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 async function compress(file: Blob, maxBytes: number): Promise<Blob> {
-  const worker = new Worker(new URL('./old-faithful-worker.ts', import.meta.url), {
+  const worker = new Worker(new URL('./old-faithful-worker-entry.ts', import.meta.url), {
     type: 'module',
   })
   try {

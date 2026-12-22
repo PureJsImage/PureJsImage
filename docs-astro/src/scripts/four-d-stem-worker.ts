@@ -52,10 +52,8 @@ import {
   merlinRing,
   practiceRing,
 } from './four-d-stem-types.ts'
-import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 interface WorkerScope {
-  addEventListener(type: 'message', listener: (event: MessageEvent<unknown>) => void): void
   postMessage(
     message: FourDStemWorkerResponse,
     options: { readonly transfer: readonly Transferable[] },
@@ -561,9 +559,8 @@ const reducedDiffraction = async (
   }
 }
 
-scope.addEventListener('message', (event: MessageEvent<unknown>) => {
-  if (!isDedicatedWorkerMessage(event)) return
-  if (!isFourDStemWorkerRequest(event.data)) {
+export function receive(request: unknown): void {
+  if (!isFourDStemWorkerRequest(request)) {
     post({
       version: 1,
       type: 'error',
@@ -573,7 +570,6 @@ scope.addEventListener('message', (event: MessageEvent<unknown>) => {
     })
     return
   }
-  const request = event.data
   latestSequence = Math.max(latestSequence, request.sequence)
   if (request.type === 'cancel') {
     if (activeAbort !== undefined) {
@@ -782,4 +778,4 @@ scope.addEventListener('message', (event: MessageEvent<unknown>) => {
       if (activeAbort === abort) activeAbort = undefined
     }
   })()
-})
+}

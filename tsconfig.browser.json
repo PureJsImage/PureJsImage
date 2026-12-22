@@ -91,6 +91,7 @@
     "docs-astro/src/scripts/scientific-worker.ts",
     "docs-astro/src/scripts/four-d-stem-explorer.ts",
     "docs-astro/src/scripts/four-d-stem-worker.ts",
+    "docs-astro/src/scripts/four-d-stem-worker-entry.ts",
     "docs-astro/src/scripts/geo-showcase.ts",
     "docs-astro/src/scripts/geo-showcase-worker.ts",
     "docs-astro/src/scripts/geo-showcase-types.ts"

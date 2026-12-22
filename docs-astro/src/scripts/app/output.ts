@@ -433,9 +433,22 @@ export function createOutput(panel: HTMLElement, events: OutputEvents) {
       ])
       if (next !== shape) {
         shape = next
-        const active = document.activeElement?.id
+        const active = document.activeElement
         renderForm(state)
-        if (active) document.getElementById(active)?.focus({ preventScroll: true })
+        const again = active?.id ? document.getElementById(active.id) : null
+        again?.focus({ preventScroll: true })
+        // Keep what was typed since the last change. The browser reports only what is typed later.
+        if (
+          again !== active &&
+          active instanceof HTMLInputElement &&
+          again instanceof HTMLInputElement &&
+          active.value !== active.defaultValue
+        ) {
+          again.value = active.value
+          again.addEventListener('blur', () => again.dispatchEvent(new Event('change')), {
+            once: true,
+          })
+        }
       }
       renderOutcome(state)
     },

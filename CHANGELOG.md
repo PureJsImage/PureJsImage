@@ -123,6 +123,9 @@ All notable changes to PureJsImage are documented in this file.
   JPEG 2000 and LZW decoding are faster too.
 - Give NRRD images with a color axis red, green and blue components. The colors were an axis of
   the volume, so the first plane was a strip of three rows.
+- `serveImageWorker()` answers each job once in Safari when a bundler splits the worker into several
+  files, and keeps the error code of codecs that load later. The
+  [worker guide](docs/browser-support.md#workers-in-safari) shows what your own workers need.
 - Find the data of an ENVI header in `.bsq`, `.bil`, `.bip` and `.sli` files, next to `.img`,
   `.dat`, `.raw` and `.bin`.
 - Name the file to open when you open a part of a data set, such as a slide's `Data0000.dat`, a

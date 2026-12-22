@@ -173,7 +173,7 @@ export const startFourDStemExplorer = (): void => {
   const evidenceOperation = requiredElement('stem-evidence-operation', HTMLElement)
   const evidenceProvider = requiredElement('stem-evidence-provider', HTMLElement)
   const evidenceTimeline = requiredElement('stem-evidence-timeline', HTMLOListElement)
-  const worker = new Worker(new URL('./four-d-stem-worker.ts', import.meta.url), {
+  const worker = new Worker(new URL('./four-d-stem-worker-entry.ts', import.meta.url), {
     type: 'module',
   })
   let sequence = 0

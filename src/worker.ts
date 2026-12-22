@@ -399,6 +399,8 @@ export const createImageWorker = (
   }
 }
 
+const serving = Symbol.for('purejsimage.worker')
+
 /** Install in a dedicated worker with the application's explicit codec registration. */
 export const serveImageWorker = (
   library: ImageLibrary,
@@ -425,7 +427,12 @@ export const serveImageWorker = (
   const { maxCacheBytes } = options
   if (maxCacheBytes !== undefined) nonnegative(maxCacheBytes, 'maxCacheBytes')
   let busy = false
+  // Safari runs the main file of a module worker again when another file of its bundle imports from
+  // it. The last copy answers, because codecs that load later belong to it.
+  const token = {}
+  Reflect.set(globalThis, serving, token)
   globalThis.addEventListener('message', async ({ data }: MessageEvent<unknown>) => {
+    if (Reflect.get(globalThis, serving) !== token) return
     if (!record(data) || typeof data.id !== 'number') return
     const { id, input } = data
     if (busy) {
@@ -492,7 +499,8 @@ export const serveImageWorker = (
       globalThis.postMessage({
         id,
         reason: error instanceof Error ? error.message : String(error),
-        code: error instanceof ImageError ? error.code : undefined,
+        // A codec that loads later can come with its own copy of ImageError.
+        code: record(error) && typeof error.code === 'string' ? error.code : undefined,
       })
     } finally {
       busy = false

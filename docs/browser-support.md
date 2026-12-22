@@ -71,6 +71,21 @@ It does not enable parallel codec execution.
   compressed data and browser overhead are additional. These limits
   cannot cap the browser process's total memory.
 
+### Workers in Safari
+
+Some bundlers split a worker into several files, such as Vite with `worker.format: 'es'`.
+Safari then runs the main file of the worker again as soon as another file imports from it.
+Your worker would have two listeners and two sets of variables. `serveImageWorker()` handles this.
+In a worker of your own, keep the main file small and load your code from it:
+
+```js
+// worker.js
+const work = import('./work.js')
+addEventListener('message', async ({ data }) => (await work).receive(data))
+```
+
+`work.js` exports `receive` and imports PureJsImage. Webpack is not affected.
+
 See the [browser comparison](../benchmark/ordinary/README.md#browser-thumbnail)
 for the same 12 MP JPEG resized to 800 pixels on the page and in a worker.
 

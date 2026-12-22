@@ -1,20 +1,18 @@
 import { encodeFits } from '../../../src/scientific/writers/fits.ts'
 import { runStack, type StackReply, type StackRequest } from './sky-stack-compute.ts'
-import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 let output: Awaited<ReturnType<typeof runStack>>['output'] | undefined
 const send = (reply: StackReply, transfer: ArrayBuffer[] = []) =>
   self.postMessage(reply, { transfer })
-self.onmessage = async (event: MessageEvent<StackRequest | 'save'>) => {
-  if (!isDedicatedWorkerMessage(event)) return
+export async function receive(request: StackRequest | 'save'): Promise<void> {
   try {
-    if (event.data === 'save') {
+    if (request === 'save') {
       if (!output) throw new Error('No stack available.')
       const file = await encodeFits(output)
       send({ kind: 'file', file }, [file.buffer])
       return
     }
-    const { result, output: product } = await runStack(event.data, (message) =>
+    const { result, output: product } = await runStack(request, (message) =>
       send({ kind: 'progress', message }),
     )
     output = product

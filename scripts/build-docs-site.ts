@@ -396,6 +396,31 @@ await copyFile(resolve('src/accelerator-entries/png-codec-simd.wasm'), outputSim
 await copyFile(resolve('src/accelerator-entries/webp-codec.wasm'), outputWebpWasm)
 await copyFile(resolve('src/accelerator-entries/webp-codec-simd.wasm'), outputSimdWebpWasm)
 
+// WebKit runs a worker again when another file imports from it. Such a worker needs an entry file.
+for (const folder of ['_astro', 'assets']) {
+  const names = (await readdir(join(outputDirectory, folder))).filter((name) =>
+    name.endsWith('.js'),
+  )
+  const texts = await Promise.all(
+    names.map((name) => readFile(join(outputDirectory, folder, name), 'utf8')),
+  )
+  const workers = texts.flatMap((text) =>
+    [...text.matchAll(/new Worker\(\s*new URL\([^)]*?([\w.-]+\.js)["'`]/gu)].map(
+      ([, name]) => name,
+    ),
+  )
+  if (folder === '_astro' && workers.length === 0) throw new Error('No worker found in the site')
+  const imported = new Set(
+    texts.flatMap((text) =>
+      [...text.matchAll(/(?:from|import)\s*\(?\s*["'`]\.\/([\w.-]+\.js)["'`]/gu)].map(
+        ([, name]) => name,
+      ),
+    ),
+  )
+  const twice = [...new Set(workers)].filter((name) => imported.has(name))
+  if (twice.length) throw new Error(`WebKit runs ${twice.join(', ')} twice. Use startWorker().`)
+}
+
 const demoHtml = await readFile(join(outputDirectory, 'demo/index.html'), 'utf8')
 if (!demoHtml.includes('assets/demo-app.js')) {
   throw new Error('Generated docs demo does not reference assets/demo-app.js')
