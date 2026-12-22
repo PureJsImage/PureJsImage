@@ -116,6 +116,7 @@ def two_dates():
         program('changed-dates', {}, [{'compare': {'with': {'open': {'file': 'before'}}}}], rows(['x', 'y', 'width', 'height', 'different', 'mean', 'largest'], [changed, changed]), before, value=1e-8),
         program('change', {}, difference(), a - b, before),
         program('change-half-size', {'level': 1}, difference(level=1), c - d, before),
+        program('ratio', {}, [{'calculate': {'formula': 'image / before', 'with': {'before': {'open': {'file': 'before'}}}}}], a / b, before),
         program('index', {}, [{'calculate': {'formula': '(image - before) / (image + before)', 'with': {'before': {'open': {'file': 'before'}}}}}], (a - b) / (a + b), before),
     ]
 
