@@ -1,0 +1,45 @@
+src/convert/choice-error.ts
+  s_2e5ebeda0985de::t_651b867c3ed16d 1-41
+src/convert/choice.ts
+  s_2e5ebeda0985de::t_663653cd470183 1-343
+src/convert/convert.ts
+  s_2e5ebeda0985de::t_ffa731722cf235 1-442
+src/convert/data.ts
+  s_2e5ebeda0985de::t_f57c03bba62955 1-45
+src/convert/index.ts
+  s_2e5ebeda0985de::t_5f921788e6cbfd 1-65
+src/convert/metadata.ts
+  s_2e5ebeda0985de::t_e884e401a3ce0d 1-237
+src/convert/node.ts
+  s_2e5ebeda0985de::t_99df5d827a89cc 1-87
+src/convert/photo.ts
+  s_2e5ebeda0985de::t_a30ed1398e2cdc 1-832
+src/convert/public.ts
+  s_2e5ebeda0985de::t_a914e8a43ed1b8 1-10
+src/convert/recipe.ts
+  s_2e5ebeda0985de::t_2b6e141339dd07 1-333
+src/convert/report.ts
+  s_2e5ebeda0985de::t_c92675b636774f 1-58
+src/convert/rows.ts
+  s_2e5ebeda0985de::t_5fda470b4b8189 1-117
+src/convert/size.ts
+  s_2e5ebeda0985de::t_49ccdd368a52c2 1-77
+src/convert/types.ts
+  s_2e5ebeda0985de::t_6e8b0f44d9cda8 1-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57115068614691e0a1b421d737242b3951d3256c",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
