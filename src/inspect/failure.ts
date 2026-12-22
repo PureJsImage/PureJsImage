@@ -106,6 +106,8 @@ export function failure(error: unknown, state: Discovery) {
       message:
         'The store metadata names an array that was not found. Select the whole store folder.',
     } as const
+  if (state.stray && !state.selected && error.code === 'UNSUPPORTED_FORMAT')
+    return { status: 'unsupported', code: 'UNKNOWN_FORMAT', message: state.stray } as const
   if (state.missing)
     return { status: 'unsupported', code: 'UNKNOWN_FORMAT', message: state.missing } as const
   if (error.code === 'UNSUPPORTED_OPERATION' || error.code === 'UNSUPPORTED_FORMAT') {

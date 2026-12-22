@@ -17,6 +17,7 @@ import type { ImageSource } from '../source.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
 import { imageCodec } from './image-codec.ts'
 import { bestReader, image, openedArrays, openGeo, tiffPicture } from './open-with.ts'
+import { strayFile } from './stray.ts'
 import type { InspectedDataset, Inspection, InspectionLimits } from './types.ts'
 
 export interface PhotoMetadata extends ImageMetadata {
@@ -52,6 +53,8 @@ export interface Discovery {
   note?: string
   /** Why nothing opened the input, when only some codecs and readers are there. */
   missing?: string
+  /** What the input is when it is no image at all. */
+  stray?: string | undefined
   /** Describe an ENVI header without its data file. */
   headerOnly?: (context: ScientificOpenContext) => Promise<HeaderOnly>
 }
@@ -172,6 +175,7 @@ export async function discover(
   const extension = name?.match(/\.([^./]+)$/u)?.[1]?.toLowerCase() ?? ''
   const recognized = recognizeInputFormat(header)
   if (recognized) state.recognized = recognized
+  else state.stray = strayFile(header)
   state.headerOnly = async (context) => (await import('./envi-header.ts')).enviHeader(context)
   const format = recognized?.registeredFormat
   if (format === 'heif') throw unsupportedFormat('HEIF needs explicit opt-in outside inspection')

@@ -614,7 +614,11 @@ export const createCropOperation = (options: CropOptions): PipelineOperation => 
   const { x, y, width, height } = options
   for (const [name, value] of Object.entries({ x, y, width, height })) {
     if (!Number.isSafeInteger(value) || (name === 'x' || name === 'y' ? value < 0 : value < 1)) {
-      throw invalidInput(`Crop ${name} is invalid`)
+      throw invalidInput(
+        value === undefined
+          ? `Crop needs ${name}. Use crop({ x, y, width, height }) with whole pixels.`
+          : `Crop ${name} is invalid. Use whole pixels: x and y from 0, width and height from 1.`,
+      )
     }
   }
   return Object.freeze({ type: 'crop', x, y, width, height })

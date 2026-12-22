@@ -4,6 +4,13 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- `inspect`, `convert` and `openImage` say what a file is when it is no image: empty, a Git LFS
+  pointer, an HTML page or JSON text. Such files often carry the name of an image.
+- `crop()` with a missing or wrong number says which names and numbers it takes. It takes `x` and
+  `y`, not `left` and `top`.
+
 ### Fixed
 
 - MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
