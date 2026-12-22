@@ -31,10 +31,10 @@ const small = 10
 const upper = (text: string) => `${text[0]?.toUpperCase()}${text.slice(1)}`
 
 /** What some values read, by the keys of images and values. */
-export function readBy(values: readonly EngineValue[]) {
+export function readBy(values: readonly Pick<EngineValue, 'key' | 'needs' | 'image'>[]) {
   const seen = new Set<string>()
   const areas = new Map<string, Area>()
-  function visit({ key, needs, image }: EngineValue) {
+  function visit({ key, needs, image }: (typeof values)[number]) {
     if (seen.has(key)) return
     seen.add(key)
     needs.forEach(visit)
@@ -73,12 +73,18 @@ function partOf(context: Context, step: Step, part: Area) {
   return cut(context, step, `${step.image.key}/read ${x} ${y} ${width} ${height}`, part)
 }
 
-/** The share of marked pixels, over the part of a mask that a result reads. */
-export function markedShare(context: Context, mask: Step, part: Area): EngineValue<Finding> {
+/** The share of marked pixels. `shown` is true when a result shows a part of the image only. */
+export function markedShare(
+  context: Context,
+  mask: Step,
+  part: Area,
+  shown: boolean,
+): EngineValue<Finding> {
   const { image } = partOf(context, mask, part)
+  const where = shown && !isWhole(mask.image, part) ? ' in the part that is shown' : ''
   const { channels } = image
   return ownValue(context, {
-    key: `${image.key}:marked`,
+    key: `${image.key}:marked${where}`,
     name: 'marked share',
     needs: [],
     image,
@@ -91,13 +97,13 @@ export function markedShare(context: Context, mask: Step, part: Area): EngineVal
           for (let y = 0; y < height; y++)
             for (let x = 0, i = y * stride; x < width; x++, i += channels) if (data[i]) marked++
         },
-        finish: () => marks(marked, image.width * image.height),
+        finish: () => marks(marked, image.width * image.height, where),
       }
     },
   })
 }
 
-function marks(marked: number, all: number): Finding {
+function marks(marked: number, all: number, where: string): Finding {
   const share = marked / all
   const advice: Advice[] = []
   if (!marked)
@@ -105,9 +111,9 @@ function marks(marked: number, all: number): Finding {
   else if (share < 0.0001 || share > 0.9)
     advice.push({
       kind: 'marked',
-      text: `${upper(percent(share))} of the pixels are marked. Check the value and the side that is marked.`,
+      text: `${upper(percent(share))} of the pixels are marked${where}. Check the value and the side that is marked.`,
     })
-  return new Finding(`${percent(share)} marked`, advice)
+  return new Finding(`${percent(share)} marked${where}`, advice)
 }
 
 /** Which values are drawn as black and white, and how many of those that a result reads lie outside. */

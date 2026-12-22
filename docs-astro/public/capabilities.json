@@ -708,7 +708,7 @@
         },
         {
           "status": "supported",
-          "text": "Apply `gAMA` as the PNG specification describes, with the same result for gray, RGB, palette, 8-bit and 16-bit samples. `cICP`, `iCCP` and `sRGB` take priority, in that order. `gAMA` alone within 5% of 1/2.2 means sRGB, and the samples stay unchanged. Chrome, Firefox and WebKit also do this. Dark samples can differ by a few levels between browsers."
+          "text": "Apply `gAMA` as the PNG specification describes, with the same result for gray, RGB, palette, 8-bit and 16-bit samples. `cICP`, `iCCP` and `sRGB` take priority, in that order. `gAMA` alone within 5% of 1/2.2 means sRGB, and the samples stay unchanged. Chrome, Firefox and WebKit also do this. Dark samples can differ by a few levels between browsers. All ignore a value of 0."
         },
         {
           "status": "supported",
@@ -1955,6 +1955,7 @@
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
+        "tests/tiff-raster-rows.test.ts",
         "tests/scientific-aperio-reader.test.ts",
         "tests/scientific-whole-slide-bridge.test.ts",
         "tests/scientific-sentinel1.test.ts",
@@ -2174,6 +2175,10 @@
         {
           "status": "supported",
           "text": "Signed 8- and 16-bit grayscale and RGB with raw numeric preservation"
+        },
+        {
+          "status": "supported",
+          "text": "Signed 64-bit samples through native raster output, exact above JavaScript's safe-integer range. Display decoding is unsupported"
         },
         {
           "status": "supported",
@@ -3003,7 +3008,7 @@
         },
         {
           "status": "supported",
-          "text": "Return selected-image dimensions and total embedded image count from metadata"
+          "text": "Return selected-image dimensions and one frame from metadata, with the number of other embedded images in `auxiliaryImages`"
         },
         {
           "status": "supported",

@@ -755,7 +755,7 @@ try {
   frames?: number
   auxiliaryImages?: number
 &#125;</code></pre></div>
-              <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset. A JPEG always has one frame. Its <code>auxiliaryImages</code> counts the extra pictures in the file, such as an Ultra HDR gain map. Use <a href="#entry-hdr"><code>purejsimage/hdr</code></a> to read a gain map.</p>
+              <p>Optional fields depend on what the container and registered codec can determine safely. HEIF and AVIF expose validated ICC descriptions when present or the numeric nclx primaries, transfer characteristics, matrix coefficients, and range. Animated formats may report frame counts even when the current pixel decoder handles only a still subset. A JPEG or ICO file always has one frame. <code>auxiliaryImages</code> counts the pictures that <code>frame</code> cannot select: the extra pictures of a JPEG, the gain map of an AVIF or JPEG XL file, or the smaller sizes of an icon. Use <a href="#entry-hdr"><code>purejsimage/hdr</code></a> to read a gain map.</p>
             </article>
             <article class="api-item" data-search-item>
               <ApiMethod id="auto-orient">autoOrient()</ApiMethod>

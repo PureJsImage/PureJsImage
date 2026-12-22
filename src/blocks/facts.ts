@@ -17,13 +17,15 @@ export interface Fact {
 }
 
 /**
- * What the report says about each step. Every fact is found while `wanted` is made, from pixels
- * that it reads anyway, so none needs a pass of its own.
+ * What the report says about each step. The facts depend on the steps alone, so a table, a picture
+ * and a file of the same steps have the same report. They come from the pixels that the last image
+ * and the tables need. `part` is what a result makes that shows only a part of the image. Then the
+ * facts are about the pixels that it reads, because the others can be many.
  */
 export function factsOf(
   trail: readonly Step[],
   steps: readonly ProgramStep[],
-  wanted: readonly EngineValue[],
+  part?: readonly EngineValue[],
 ): readonly Fact[] {
   const facts: Fact[] = []
   const at = (step: number): Context => ({
@@ -31,11 +33,15 @@ export function factsOf(
     block: steps[step - 1]?.block ?? 'open',
     images: new Map(),
   })
-  const read = readBy(wanted)
+  const last = trail.at(-1)
+  const tables = trail.flatMap(({ table }) => table ?? [])
+  const read = readBy(
+    part ?? (last ? [{ key: 'the last image', needs: tables, image: last.image }] : []),
+  )
   const [start] = trail
   const measures = steps.some(({ definition: { table, gives } }) => table || gives === 'mask')
-  const part = start && measures ? read.area(start.image) : undefined
-  const quality = start && part && sampleQuality(at(0), start, part)
+  const opened = start && measures ? read.area(start.image) : undefined
+  const quality = start && opened && sampleQuality(at(0), start, opened)
   if (quality) facts.push({ step: 0, value: quality })
   for (let step = 1; step < trail.length; step++) {
     const before = trail[step - 1]
@@ -44,14 +50,13 @@ export function factsOf(
     const { image, layout, runs, table } = after
     const context = at(step)
     const add = (value: EngineValue<Finding>) => facts.push({ step, value })
-    const part = read.area(image)
-    if (image.kind === 'mask' && image !== before.image && part)
-      add(markedShare(context, after, part))
+    const area = read.area(image)
+    if (image.kind === 'mask' && image !== before.image && area)
+      add(markedShare(context, after, area, part !== undefined))
     if (!table || table === before.table) continue
-    // Sizes come from the parts of rows, and only when the result finds all objects.
     if (runs && image.kind === 'labels') {
-      if (read.makes(runs)) add(objectSizes(context, layout, runs))
-    } else if (read.makes(table)) add(rowNumbers(context, table))
+      if (!part || read.makes(runs)) add(objectSizes(context, layout, runs))
+    } else if (!part || read.makes(table)) add(rowNumbers(context, table))
   }
   for (const { step, value } of trail.at(-1)?.found ?? []) {
     const made = value(read)

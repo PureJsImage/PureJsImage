@@ -175,6 +175,8 @@ const rules = {
     const last = steps.at(-1)
     if (result.kind === 'table') {
       // An object fits in its own box, so it must be found there again.
+      // `keep` and `expect` need the table of the step before them, and a region has none.
+      if (last && ['keep', 'expect'].includes(blockName(last))) return ''
       const row = result.rows[Math.floor(test.part[0] * result.rows.length)]
       if (!row || !last || !('area' in row)) return ''
       const { x = 0, y = 0, width = 0, height = 0 } = row
@@ -624,9 +626,12 @@ async function randomCase(
   let steps: readonly Json[] = complete && random() < 0.5 ? [] : [{ region: { ...area } }]
   let names: readonly string[] = []
   let latest: Pixels | undefined
+  const run = async (steps: readonly Json[], want: 'pixels' | 'table') => {
+    const { answers } = await engine.run(file.input, [{ open: file.open, steps, want }])
+    return answers[0]?.result
+  }
   const image = async (steps: readonly Json[]) => {
-    const { answers } = await engine.run(file.input, [{ open: file.open, steps, want: 'pixels' }])
-    const result = answers[0]?.result
+    const result = await run(steps, 'pixels')
     if (result?.kind !== 'pixels') throw Error('The engine gave no pixels')
     return result
   }
@@ -668,8 +673,9 @@ async function randomCase(
       next.push(named ? { ...step, name } : step)
       engine.check(next)
     }
-    const result = wanted(engine, next) === 'pixels' ? await image(next) : undefined
-    ;[steps, names, area, latest] = [next, known, left, result]
+    const result = await run(next, wanted(engine, next))
+    ;[steps, names, area] = [next, known, left]
+    latest = result?.kind === 'pixels' ? result : undefined
   }
 
   const refused: string[] = []

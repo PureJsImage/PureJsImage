@@ -168,6 +168,7 @@
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
+        "tests/tiff-raster-rows.test.ts",
         "tests/scientific-aperio-reader.test.ts",
         "tests/scientific-whole-slide-bridge.test.ts",
         "tests/scientific-sentinel1.test.ts",
