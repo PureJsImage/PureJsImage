@@ -36,7 +36,15 @@ All notable changes to PureJsImage are documented in this file.
   gray files too. The JavaScript and WASM decoders both change, and so do JPEG tiles in
   TIFF, NDPI, Philips, MIRAX and DICOM files. Most samples stay the same or gain one level.
   Saved pixel hashes of decoded JPEG files will differ, and a thumbnail made from a JPEG
-  can change by a few bytes.
+  can change by a few bytes. CMYK files stored as YCCK were about a third of a level too
+  bright and now match as well.
+- Interpolate half-size color channels in RGB, CMYK and YCCK JPEG files, as YCbCr files
+  already did. Each stored sample was repeated over a 2 by 2 square, so sharp edges could be
+  wrong by up to 111 levels in one channel.
+- Report one frame for a JPEG that holds a second picture, such as an Ultra HDR photo.
+  `metadata()` said 2 frames, but `Image.open()` can only read the first one. The number of
+  extra pictures is now in `auxiliaryImages`. Code that compared `frames` with 1 to find
+  these files should read the new field.
 - Read short JPEG regions within the planned tile memory limit, including
   Gaussian blur edges on Hamamatsu NDPI slides. NDPI now reports each level's
   pixel spacing in µm when the TIFF resolution tags specify a physical unit.
