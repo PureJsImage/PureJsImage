@@ -11,7 +11,7 @@ import { northFirst } from '../shared/turn.ts'
 import { type Context, given, imageBytes, ownValue, type Step } from '../step.ts'
 import { northMessage, pixelSize } from './changes.ts'
 import type { WrittenFile } from './file.ts'
-import { onceOnly } from './once.ts'
+import { numberOf, onceOnly } from './once.ts'
 
 type SampleFormat = 'tiff' | 'cog' | 'npy'
 
@@ -102,7 +102,7 @@ export async function samplesOf(
   const wanted = await create(sink ?? new Uint8ArraySink())
   const { passes, workingBytes } = wanted
   const [block] = wanted.tile
-  const key = `${image.key}:${format} file${sink ? ' to a sink' : ''}`
+  const key = `${image.key}:${format} file${sink ? ` to sink ${numberOf(sink)}` : ''}`
   const open = onceOnly(sink)
 
   const scan = <T>(start: () => Promise<Open>, end: (file: Open) => Promise<T>): Scan<T> => {

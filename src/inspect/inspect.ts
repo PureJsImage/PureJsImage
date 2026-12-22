@@ -1,19 +1,14 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import { mainDatasetIndex, type ScientificOpenContext } from '../scientific/reader.ts'
+import { mainDatasetIndex } from '../scientific/names.ts'
+import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
   type ImageInput,
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import {
-  describeDataset,
-  describeImage,
-  nextStep,
-  orientedDescriptor,
-  unitField,
-} from './describe.ts'
+import { describeImage, nextStep, unitField } from './describe.ts'
 import { type Discovery, discover, failure, type Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
 import { imageConstraint, inspectionLimits } from './limits.ts'
@@ -59,6 +54,7 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
       ...describeImage(opened.metadata, available, opened.native?.components),
     }
   const { document } = opened
+  const { describeDataset, orientedDescriptor } = await import('./describe-dataset.ts')
   const datasets: InspectedDataset[] = []
   for (let index = start; index < Math.min(count, start + pageSize); index++) {
     throwIfAborted(options.signal)

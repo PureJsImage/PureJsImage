@@ -2,7 +2,7 @@ import { type BlockDefinition, everyKind } from '../block.ts'
 
 export const expect = {
   purpose:
-    'Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked. A file that goes to a sink is already written when this step fails.',
+    'Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked. When it fails, a file that goes to a sink is aborted and not closed.',
   parameters: {
     rows: {
       type: 'span',
