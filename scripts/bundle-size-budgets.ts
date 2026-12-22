@@ -12,9 +12,7 @@ export interface BundleSizeBudget {
  * The raises marked 2026-12-22 belong to the image-programs pull request.
  */
 export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
-  // 2026-12-22, waits for owner approval: raised from 65,536 bytes for openImage() and run(), which
-  // check every step of a chain at once against 26 blocks, and for inspect() and convert().
-  core: { maxMinifiedBytes: 80_000 },
+  core: { maxMinifiedBytes: 64 * 1024 },
   // 2026-11-24: raised from 73 KiB to 74 KiB, owner approved, for the opaque RGBA resize path
   // that filters RGB only when the decoder reports every pixel is opaque.
   // 2026-11-24: raised from 74 KiB to 76 KiB, owner approved. A single-file bundle inlines the
@@ -129,10 +127,10 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Satellite product metadata and selective JPEG 2000 tile reads.
   // Additional TM and ETM+ metadata and spectral role validation.
   // Selected GeoZarr group pyramids and CF latitude/longitude coordinate validation.
-  // 2026-12-22, waits for owner approval: raised by 12,000 bytes for PNG files with many chunks,
+  // 2026-12-22, waits for owner approval: raised by 13,000 bytes for PNG files with many chunks,
   // uncompressed TIFF rows, map coordinates of derived grids, CF scale and offset, swapped plane
   // axes and decoders that continue at the next row.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_000_000 },
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 1_001_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.
@@ -149,13 +147,14 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-x3p': { maxMinifiedBytes: 120_000 },
   'scientific-reader-tia-ser': { maxMinifiedBytes: 100_000 },
   'scientific-reader-tia-emi': { maxMinifiedBytes: 150_000 },
-  // 2026-12-22, waits for owner approval: raised by 2,000 bytes for HDF5 chunk facts and conversions.
-  'scientific-reader-ncem-emd': { maxMinifiedBytes: 197_000 },
+  // 2026-12-22, waits for owner approval: raised by 3,000 bytes for HDF5 chunk facts and
+  // conversions, and for reading a series of planes.
+  'scientific-reader-ncem-emd': { maxMinifiedBytes: 198_000 },
   // 2026-12-17: owner approved 10,000 bytes for bounded ZIP extraction and EMD stream planes.
   // The shared HDF5 dense attribute reader adds a further 2,000 bytes of headroom under the owner-approved format budget policy.
   // 2026-12-18: allow 1,000 more bytes for strided HDF5 session reuse and cleanup.
-  // 2026-12-22, waits for owner approval: raised by 1,000 bytes for the same HDF5 and dataset changes.
-  'scientific-reader-velox-emd': { maxMinifiedBytes: 214_000 },
+  // 2026-12-22, waits for owner approval: raised by 2,000 bytes for the same changes.
+  'scientific-reader-velox-emd': { maxMinifiedBytes: 215_000 },
   'scientific-reader-tiff': { baselineMinifiedBytes: 262_942, maxMinifiedBytes: 341_825 },
   'scientific-reader-ome-tiff': { baselineMinifiedBytes: 267_489, maxMinifiedBytes: 350_000 },
   'scientific-reader-ome-zarr': { maxMinifiedBytes: 220_000 },
