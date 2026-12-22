@@ -148,9 +148,10 @@ export class Unmet {
     this.#context = context
     this.#text = text
   }
-  /** The failure of the step, with everything that is known about the result. */
-  failure(report: string) {
-    return failureAt(this.#context, new ImageError('EXPECT_FAILED', `${this.#text}\n${report}`))
+  /** The failure of the step, with the report of the result when there is one. */
+  failure(report?: string) {
+    const text = report === undefined ? this.#text : `${this.#text}\n${report}`
+    return failureAt(this.#context, new ImageError('EXPECT_FAILED', text))
   }
 }
 
@@ -222,6 +223,7 @@ export const derived = <T>(
     needs,
     block: 0,
     bytes,
+    ...(needs.length && needs.every(({ summary }) => summary) ? { summary: true } : {}),
     begin: (made, grow) => ({ finish: () => make(made, grow) }),
   })
 
@@ -318,6 +320,15 @@ export function withoutObjects(step: Step) {
     ...rest
   } = step
   return rest
+}
+
+/** Change an image, and in the same way every plane that was opened with it. */
+export function eachPlane(step: Step, change: (step: Step) => Step): Step {
+  const { planes } = step
+  return {
+    ...change(step),
+    ...(planes ? { planes: { ...planes, steps: planes.steps.map(change) } } : {}),
+  }
 }
 
 /** Keep a rectangle, given in pixels of this step. No samples are copied. */

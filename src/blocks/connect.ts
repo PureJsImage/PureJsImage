@@ -1,3 +1,4 @@
+import type { EngineImage } from '../engine/types.ts'
 import { invalidInput } from '../errors.ts'
 import type { OperationJsonObject, OperationJsonValue } from '../operations/descriptor.ts'
 import type { ProgramStep } from './check.ts'
@@ -40,11 +41,27 @@ function withOther(
   }
 }
 
+export interface ConnectOptions {
+  /** The part of a turned photo that is in memory at once. */
+  readonly band?: number
+  /** Steps at the start of a program that its opened image already contains. */
+  readonly skip?: number
+  /**
+   * Change what a step gives before the next one gets it. `known` are the images before it. Steps
+   * of second images are not changed.
+   */
+  readonly adapt?: (step: Step, index: number, known: ReadonlySet<EngineImage>) => Step
+}
+
 /**
  * Follow the steps of programs from their openings. Programs that begin alike share their steps.
  * Nothing is read here.
  */
-export function connector(sources: Sources, main: Opening, band: number) {
+export function connector(
+  sources: Pick<Sources, 'start'>,
+  main: Opening,
+  { band = 1, skip = 0, adapt }: ConnectOptions = {},
+) {
   // The same text can name other files in another request.
   const all = new Map<Inputs | undefined, Map<string, Promise<Step>>>()
 
@@ -67,6 +84,7 @@ export function connector(sources: Sources, main: Opening, band: number) {
       throw failureAt(openContext(inside), error)
     }
     const images = new Map([['source', current]])
+    const known = new Set([current.image])
     let key = path
 
     /** The images that a step uses besides the one before it. */
@@ -111,18 +129,29 @@ export function connector(sources: Sources, main: Opening, band: number) {
       }
     }
 
+    async function connected(item: ProgramStep, index: number, context: Context) {
+      const next = await connect(item, current, context)
+      return adapt && !inside ? adapt(next, index, known) : next
+    }
+
     for (const [index, item] of steps.entries()) {
       const { block, values, name } = item
       key += JSON.stringify([block, values, name])
+      if (index < skip && !inside) {
+        seen?.(current)
+        if (name) images.set(name, current)
+        continue
+      }
       const context: Context = {
         step: index + 1,
         block,
         images: new Map(images),
         ...(inside ? { inside } : {}),
       }
-      const next = made.get(key) ?? connect(item, current, context)
+      const next = made.get(key) ?? connected(item, index, context)
       made.set(key, next)
       current = await next
+      known.add(current.image)
       seen?.(current)
       for (const [earlier, step] of current.earlier ?? []) images.set(earlier, step)
       if (name) images.set(name, current)

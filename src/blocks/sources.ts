@@ -15,11 +15,12 @@ import {
   type Decoded,
   openContext,
   openSource,
+  type PhotoDecode,
   planeChoice,
   type Source,
   type SourceOptions,
 } from './source.ts'
-import { failureAt, type Step } from './step.ts'
+import { eachPlane, failureAt, type Step } from './step.ts'
 
 /** What is needed to open an input again. A chain keeps this and never keeps a file open. */
 export interface Input {
@@ -105,7 +106,7 @@ function idOf({ resolve }: FileInput) {
   return id
 }
 /** The text of an opening. A region is a step of its own, so it is left out. */
-function keyOf({ file, select }: Opening) {
+export function keyOf({ file, select }: Opening) {
   const { region: _region, limits: _limits, signal: _signal, companions: _, ...rest } = select
   return `${idOf(file)} ${JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)))}`
 }
@@ -121,13 +122,13 @@ export interface Request {
 export const firstOf = (main: Opening, { open }: Request): Opening =>
   open ? { file: main.file, select: { ...main.select, ...open } } : main
 
-interface Needed {
+export interface Needed {
   readonly opening: Opening
   readonly inside?: Inside
 }
 
 /** Every image that some programs start from, by its key. */
-function neededBy(main: Opening, requests: readonly Request[]) {
+export function neededBy(main: Opening, requests: readonly Request[]): ReadonlyMap<string, Needed> {
   const needed = new Map<string, Needed>()
   if (!requests.length) needed.set(keyOf(main), { opening: main })
   for (const request of requests) {
@@ -155,6 +156,9 @@ function neededBy(main: Opening, requests: readonly Request[]) {
   return needed
 }
 
+/** The part of the text of an opening that decides how its file is opened. */
+export const sessionKey = ({ file, select }: Opening) => `${idOf(file)} ${select.reader ?? ''}`
+
 /** The open images of one run. */
 export interface Sources {
   /** The first step of a program. `band` is the part of a turned photo that is in memory at once. */
@@ -181,6 +185,7 @@ const mostOverview = 64_000_000
 
 /** Open the files one inside the other. One that fails is kept as its error. */
 async function withSessions<T>(
+  main: Opening,
   files: readonly (readonly [key: string, opening: Opening])[],
   sessions: Map<string, Session | { readonly error: unknown }>,
   work: () => Promise<T>,
@@ -188,9 +193,10 @@ async function withSessions<T>(
   const [first, ...rest] = files
   if (!first) return work()
   const [key, { file, select }] = first
-  if (file.session) {
+  // Another reader opens the first file again.
+  if (file.session && !(sessions.size && file.resolve === main.file.resolve)) {
     sessions.set(key, file.session)
-    return withSessions(rest, sessions, work)
+    return withSessions(main, rest, sessions, work)
   }
   let open = false
   try {
@@ -198,14 +204,14 @@ async function withSessions<T>(
     return await withInput(input.input, input.options, (session) => {
       open = true
       sessions.set(key, session)
-      return withSessions(rest, sessions, work)
+      return withSessions(main, rest, sessions, work)
     })
   } catch (error) {
     // The first file is the input of every program.
     if (open || !sessions.size) throw error
     throwIfAborted(select.signal)
     sessions.set(key, { error })
-    return withSessions(rest, sessions, work)
+    return withSessions(main, rest, sessions, work)
   }
 }
 
@@ -216,6 +222,174 @@ function namer(main: FileInput) {
     if (file.resolve !== main.resolve) return `source ${idOf(file)} ${plane}`
     first ??= plane
     return plane === first ? 'source' : `source ${plane}`
+  }
+}
+
+/** What an opening keeps of an image: one component, a region, or both. */
+export function partOf(step: Step, { region, component }: SourceOptions): Step {
+  if (!region && component === undefined) return step
+  return eachPlane(step, (whole) => {
+    const context = openContext()
+    const one = component === undefined ? whole : pickOne(whole, { index: component }, context)
+    if (!region) return one
+    const { x, y, width, height } = region
+    return cutRegion(one, { x, y, width, height }, context)
+  })
+}
+
+/** Open images, by the opening that names them. The first one is the main image. */
+export class SourceSet implements Sources {
+  readonly #main: Opening
+  readonly #platform: Input['platform']
+  readonly #sessionOf: (opening: Opening) => Session | Promise<Session>
+  readonly #nameOf: ReturnType<typeof namer>
+  readonly #opened = new Map<string, Source | { readonly error: unknown }>()
+  /** Two choices can name the same plane. They share one decoder. */
+  readonly #byPixels = new Map<string, Source>()
+  readonly #sessions = new Set<Session>()
+  /** What was decoded before the start, by the counter that goes on. */
+  readonly #before = new Map<Decoded | undefined, Decoded>()
+  readonly #overviews = new Map<string, Promise<Step | undefined>>()
+  /** Smaller levels that only a picture reads. */
+  readonly #smaller: Source[] = []
+  #count = 1
+  #last: Promise<unknown> = Promise.resolve()
+
+  constructor(
+    main: Opening,
+    platform: Input['platform'],
+    sessionOf: (opening: Opening) => Session | Promise<Session>,
+  ) {
+    this.#main = main
+    this.#platform = platform
+    this.#sessionOf = sessionOf
+    this.#nameOf = namer(main.file)
+  }
+
+  /**
+   * Open the images that are not open yet. A second image that cannot be opened fails only the
+   * programs that name it.
+   */
+  open(needed: ReadonlyMap<string, Needed>): Promise<void> {
+    const work = this.#last.then(async () => {
+      this.#count = Math.max(this.#count, needed.size)
+      for (const [key, item] of needed) {
+        const known = this.#opened.get(key)
+        // A file that was not there can be there the next time.
+        if (!known || 'error' in known) await this.#openOne(key, item)
+      }
+    })
+    this.#last = work.catch(() => {})
+    return work
+  }
+
+  async #openOne(key: string, { opening, inside }: Needed) {
+    let session: Session | undefined
+    try {
+      session = await this.#sessionOf(opening)
+      const source = await this.another(opening, {}, inside)
+      this.#sessions.add(session)
+      const { image, planes } = source.step(1)
+      const pixels = `${image.key} ${planes?.axis ?? ''}`
+      const known = this.#byPixels.get(pixels)
+      if (known) await source.close()
+      else this.#byPixels.set(pixels, source)
+      const { counts } = source
+      if (!this.#before.has(counts))
+        this.#before.set(counts, { tiles: counts?.tiles ?? 0, starts: counts?.starts ?? 0 })
+      this.#opened.set(key, known ?? source)
+    } catch (error) {
+      throwIfAborted(this.#main.select.signal)
+      if (inside) {
+        this.#opened.set(key, { error: failureAt(openContext(inside), error) })
+        return
+      }
+      const choice = session && (await openChoice(session, opening.select))
+      throw choice ?? (error instanceof InspectionError ? error : failureAt(openContext(), error))
+    }
+  }
+
+  session(opening: Opening): Session | Promise<Session> {
+    return this.#sessionOf(opening)
+  }
+
+  /** The image with a decoder of its own, for example at another size. The caller closes it. */
+  async another(opening: Opening, decode: PhotoDecode = {}, inside?: Inside): Promise<Source> {
+    const { file, select } = opening
+    const settings = {
+      platform: this.#platform,
+      file: idOf(file),
+      keyOf: this.#nameOf(file),
+      count: this.#count,
+      ...(inside ? { inside } : {}),
+    }
+    return openSource(await this.#sessionOf(opening), select, settings, decode)
+  }
+
+  /** The complete image of an opening, without its region. */
+  source(opening: Opening): Source {
+    const source = this.#opened.get(keyOf(opening))
+    if (!source) throw invalidInput('There is no source')
+    if ('error' in source) throw source.error
+    return source
+  }
+
+  start(opening: Opening, band: number): Step {
+    return partOf(this.source(opening).step(band), opening.select)
+  }
+
+  async overview(opening: Opening, side: number, band: number): Promise<Step | undefined> {
+    const key = `${keyOf(opening)} ${side} ${band}`
+    const made = this.#overviews.get(key) ?? this.#overview(opening, side, band)
+    this.#overviews.set(key, made)
+    return made
+  }
+
+  async #overview({ file, select }: Opening, side: number, band: number) {
+    const { region: _region, ...whole } = select
+    const source = this.source({ file, select: whole })
+    let step = source.step(band)
+    if (step.planes) return
+    const level = source.levelFor?.(side)
+    if (level !== undefined && level !== (select.level ?? 0)) {
+      const smaller = await this.another({ file, select: { ...whole, level } })
+      this.#smaller.push(smaller)
+      step = smaller.step(band)
+    }
+    const { width, height } = step.image
+    return width * height > mostOverview ? undefined : step
+  }
+
+  get turned() {
+    return [...this.#byPixels.values()].some((source) => source.turned)
+  }
+
+  get readerBytes() {
+    let bytes = 0
+    for (const source of this.#byPixels.values()) bytes += source.readerBytes
+    return bytes
+  }
+  get workingBytes() {
+    const [first] = this.#sessions
+    return (first?.inspection.limits.maxWorkingBytes ?? 0) - this.readerBytes
+  }
+
+  bytesRead() {
+    return [...this.#sessions].reduce((sum, { meter }) => sum + meter.snapshot().bytes, 0)
+  }
+  decoded() {
+    const found = { tiles: 0, starts: 0 }
+    for (const [now, before] of this.#before) {
+      if (!now) return
+      found.tiles += now.tiles - before.tiles
+      found.starts += now.starts - before.starts
+    }
+    return found
+  }
+
+  async close(): Promise<void> {
+    await this.#last
+    for (const source of [...this.#byPixels.values(), ...this.#smaller]) await source.close()
   }
 }
 
@@ -230,123 +404,23 @@ export async function withSources<T>(
   work: (sources: Sources) => Promise<T>,
 ): Promise<T> {
   const needed = neededBy(main, requests)
-  const sessionKey = ({ file, select }: Opening) => `${idOf(file)} ${select.reader ?? ''}`
   const files = new Map<string, Opening>()
   for (const { opening } of needed.values()) {
     const key = sessionKey(opening)
     if (!files.has(key)) files.set(key, opening)
   }
   const sessions = new Map<string, Session | { readonly error: unknown }>()
-  return withSessions([...files], sessions, async () => {
-    const opened = new Map<string, Source | { readonly error: unknown }>()
-    // Two choices can name the same plane. They share one decoder.
-    const byPixels = new Map<string, Source>()
-    const nameOf = namer(main.file)
-    const { signal } = main.select
+  return withSessions(main, [...files], sessions, async () => {
+    const sources = new SourceSet(main, platform, (opening) => {
+      const session = sessions.get(sessionKey(opening))
+      if (!session || 'error' in session) throw session?.error
+      return session
+    })
     try {
-      for (const [key, { opening, inside }] of needed) {
-        const { file, select } = opening
-        try {
-          const session = sessions.get(sessionKey(opening))
-          if (!session || 'error' in session) throw session?.error
-          const source = await openSource(session, select, {
-            platform,
-            file: idOf(file),
-            keyOf: nameOf(file),
-            count: needed.size,
-            ...(inside ? { inside } : {}),
-          })
-          const { image, planes } = source.step(1)
-          const pixels = `${image.key} ${planes?.axis ?? ''}`
-          const known = byPixels.get(pixels)
-          if (known) await source.close()
-          else byPixels.set(pixels, source)
-          opened.set(key, known ?? source)
-        } catch (error) {
-          throwIfAborted(signal)
-          if (!inside) {
-            const session = sessions.get(sessionKey(opening))
-            const choice =
-              session && !('error' in session) ? await openChoice(session, select) : undefined
-            throw (
-              choice ?? (error instanceof InspectionError ? error : failureAt(openContext(), error))
-            )
-          }
-          const failure = failureAt(openContext(inside), error)
-          opened.set(key, { error: failure })
-        }
-      }
-      const sources = [...byPixels.values()]
-      const counts = new Set(sources.map((source) => source.counts))
-      const total = (name: keyof Decoded) =>
-        [...counts].reduce((sum, item) => sum + (item?.[name] ?? 0), 0)
-      const before = { tiles: total('tiles'), starts: total('starts') }
-      const sessionsOpen = [...sessions.values()].flatMap((item) => ('error' in item ? [] : [item]))
-      const [first] = sessionsOpen
-      const get = (opening: Opening) => {
-        const source = opened.get(keyOf(opening))
-        if (!source) throw invalidInput('There is no source')
-        if ('error' in source) throw source.error
-        return source
-      }
-      const overviews = new Map<string, Promise<Step | undefined>>()
-      async function overview({ file, select }: Opening, side: number, band: number) {
-        const { region: _region, ...whole } = select
-        const source = get({ file, select: whole })
-        const { image, planes } = source.step(band)
-        const level = source.levelFor?.(side)
-        let step: Step | undefined = source.step(band)
-        const session = sessions.get(sessionKey({ file, select }))
-        if (planes || !session || 'error' in session) return
-        if (level !== undefined && level !== (select.level ?? 0)) {
-          const smaller = await openSource(
-            session,
-            { ...whole, level },
-            { platform, file: idOf(file), keyOf: nameOf(file), count: needed.size },
-          )
-          byPixels.set(`${image.key} level ${level}`, smaller)
-          step = smaller.step(band)
-        }
-        const { width, height } = step.image
-        return width * height > mostOverview ? undefined : step
-      }
-      const readerBytes = sources.reduce((sum, source) => sum + source.readerBytes, 0)
-      return await work({
-        turned: sources.some(({ turned }) => turned),
-        workingBytes: (first?.inspection.limits.maxWorkingBytes ?? 0) - readerBytes,
-        readerBytes,
-        overview(opening, side, band) {
-          const key = `${keyOf(opening)} ${side} ${band}`
-          const made = overviews.get(key) ?? overview(opening, side, band)
-          overviews.set(key, made)
-          return made
-        },
-        bytesRead: () => sessionsOpen.reduce((sum, { meter }) => sum + meter.snapshot().bytes, 0),
-        decoded: () =>
-          counts.has(undefined)
-            ? undefined
-            : { tiles: total('tiles') - before.tiles, starts: total('starts') - before.starts },
-        start(opening, band) {
-          const step = get(opening).step(band)
-          const { region, component } = opening.select
-          if (!region && component === undefined) return step
-          const cut = (whole: Step) => {
-            const context = openContext()
-            const one =
-              component === undefined ? whole : pickOne(whole, { index: component }, context)
-            if (!region) return one
-            const { x, y, width, height } = region
-            return cutRegion(one, { x, y, width, height }, context)
-          }
-          const { planes } = step
-          return {
-            ...cut(step),
-            ...(planes ? { planes: { ...planes, steps: planes.steps.map(cut) } } : {}),
-          }
-        },
-      })
+      await sources.open(needed)
+      return await work(sources)
     } finally {
-      for (const source of byPixels.values()) await source.close()
+      await sources.close()
     }
   })
 }
