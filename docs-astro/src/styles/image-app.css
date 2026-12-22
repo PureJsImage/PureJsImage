@@ -1,0 +1,1354 @@
+/* The image app: steps, picture, table and code on one screen. */
+.app {
+  --gap: 12px;
+  --stage: #e6e8ef;
+  --small: 0.8125rem;
+  --tiny: 0.75rem;
+  display: grid;
+  grid-template: "bar" auto "picture" auto "tabs" auto "panel" auto / minmax(0, 1fr);
+  color: var(--text);
+  font-size: var(--small);
+  line-height: 1.45;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+[data-theme="dark"] .app {
+  --stage: #0a0d19;
+}
+.app [hidden],
+.app-page [hidden] {
+  display: none !important;
+}
+.app .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.app h2,
+.app h3 {
+  margin: 0;
+  font-size: var(--small);
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+.app p,
+.app ul,
+.app ol,
+.app dl,
+.app dd,
+.app figure {
+  margin: 0;
+}
+.app .hint {
+  color: var(--text-faint);
+  font-size: var(--tiny);
+}
+
+/* Controls */
+.app button,
+.app .button,
+.app select,
+.app input:not([type="range"], [type="checkbox"], [type="color"]),
+.app textarea {
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 500 var(--small) / 1.4 var(--font-sans);
+}
+.app button,
+.app .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.app button:hover:not(:disabled),
+.app .button:hover {
+  border-color: var(--brand);
+}
+.app button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.app .primary {
+  border-color: #5942d9;
+  background: #5942d9;
+  color: #fff;
+}
+.app .primary:hover {
+  background: #4933b8;
+}
+.app .quiet {
+  min-height: 24px;
+  padding: 1px 6px;
+  border-color: transparent;
+  background: none;
+  color: var(--text-soft);
+  font-size: var(--tiny);
+}
+.app .icon-only {
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--text-soft);
+}
+.app .icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app :focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.app input[type="number"],
+.app td {
+  font-variant-numeric: tabular-nums;
+}
+.app input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+.app input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+.app input[type="color"] {
+  width: 44px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.app .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.app .check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* The bar on top */
+.app-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 4px 16px;
+  min-width: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.app .app-title {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.app-file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-file strong {
+  margin-right: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+.app-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.app-actions #copy-link {
+  margin: 0 4px;
+}
+.app .link-text {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--header-height) + 52px);
+  right: 14px;
+  width: min(460px, calc(100% - 28px));
+  box-shadow: var(--shadow-lg);
+}
+
+/* The picture */
+.app-picture {
+  grid-area: picture;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+}
+.picture-head {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--surface-soft);
+}
+.app .switch button {
+  min-height: 25px;
+  padding: 1px 9px;
+  border-color: transparent;
+  background: none;
+  color: var(--text-soft);
+  font-size: var(--tiny);
+}
+.app .switch [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(20, 27, 21, 0.14);
+}
+.quality {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: var(--tiny);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quality:not(:empty)::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  content: "";
+}
+.quality[data-kind="exact"]::before {
+  background: #21a179;
+}
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.app .zoom button:not(.icon-only) {
+  min-height: 26px;
+  padding: 1px 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--text-soft);
+  font-size: var(--tiny);
+}
+.zoom-text {
+  min-width: 42px;
+  color: var(--text-faint);
+  font-size: var(--tiny);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--stage);
+}
+.stage canvas#canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.stage canvas#canvas:active {
+  cursor: grabbing;
+}
+.stage canvas#canvas.drawing {
+  cursor: crosshair;
+}
+.stage canvas#canvas:focus-visible {
+  outline-offset: -2px;
+}
+.readout {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(12, 15, 28, 0.8);
+  color: #fff;
+  font: 500 var(--tiny) / 1.4 var(--font-mono);
+  pointer-events: none;
+  white-space: pre;
+}
+.readout:empty {
+  display: none;
+}
+.wait {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 7px 14px;
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transform: translate(-50%, -50%);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+}
+.app .legend input {
+  width: 88px;
+}
+.ramp {
+  flex: 1;
+  min-width: 60px;
+  max-width: 260px;
+  height: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+.ramp.grayscale {
+  background: linear-gradient(90deg, #000, #fff);
+}
+.ramp.viridis {
+  background: linear-gradient(90deg, #440154, #3b528b, #21918c, #5ec962, #fde725);
+}
+.ramp.magma {
+  background: linear-gradient(90deg, #000004, #4f127b, #b5367a, #fb8761, #fcfdbf);
+}
+.ramp.plasma {
+  background: linear-gradient(90deg, #0d0887, #7e03a8, #cc4778, #f89540, #f0f921);
+}
+.ramp.inferno {
+  background: linear-gradient(90deg, #000004, #57106e, #bc3754, #f98e09, #fcffa4);
+}
+.problem-bar {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Where a file comes from */
+.start {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  padding: clamp(14px, 3vw, 28px);
+  background: var(--surface);
+}
+.start > * {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto !important;
+}
+.start::before,
+.start::after {
+  flex: 1;
+  content: "";
+}
+.drop,
+.linked {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 18px 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+}
+.linked {
+  border-style: solid;
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.app .drop h2,
+.app .linked h2 {
+  font-size: 1.05rem;
+}
+.address-text {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--tiny);
+}
+.address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.app .address input {
+  flex: 1 1 200px;
+}
+.samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  gap: 8px;
+}
+.app .samples button {
+  justify-content: start;
+  gap: 10px;
+  min-height: 0;
+  padding: 6px;
+  text-align: left;
+  white-space: normal;
+}
+.samples img {
+  flex: none;
+  width: 64px;
+  height: 44px;
+  border-radius: 4px;
+  background: var(--stage);
+  object-fit: cover;
+}
+.samples small {
+  display: block;
+  color: var(--text-faint);
+  font-size: var(--tiny);
+  font-weight: 400;
+}
+/* Pressed before the app was ready. */
+.app button[aria-busy="true"] {
+  border-color: var(--brand);
+  cursor: progress;
+}
+.samples button[aria-busy="true"] small {
+  font-size: 0;
+}
+.samples button[aria-busy="true"] small::after {
+  content: "Starting…";
+  font-size: var(--tiny);
+}
+.samples strong {
+  font-weight: 600;
+}
+.app.drag .stage::after {
+  position: absolute;
+  z-index: 5;
+  inset: 8px;
+  border: 2px dashed var(--brand);
+  border-radius: 8px;
+  background: var(--brand-soft);
+  content: "";
+}
+
+/* Several files */
+.gallery {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  padding: 14px;
+  background: var(--surface);
+}
+.gallery-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+.app .cards button {
+  align-items: start;
+  padding: 7px;
+  text-align: left;
+  white-space: normal;
+}
+.cards button > span {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+}
+.cards canvas {
+  width: 100%;
+  border-radius: 4px;
+  background: var(--stage);
+}
+.cards strong,
+.cards span span {
+  overflow-wrap: anywhere;
+}
+.cards small {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+/* Tabs */
+.app-tabs {
+  grid-area: tabs;
+  display: flex;
+  overflow-x: auto;
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+}
+.app .app-tabs button {
+  flex: 1 0 auto;
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-soft);
+}
+.app .app-tabs [aria-selected="true"] {
+  border-bottom-color: var(--brand);
+  color: var(--text);
+  font-weight: 600;
+}
+.app .app-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+.panel {
+  grid-area: panel;
+  min-width: 0;
+  min-height: 0;
+}
+.app-side {
+  padding: 12px 14px 20px;
+}
+
+/* Steps */
+.app ol {
+  padding: 0;
+  list-style: none;
+}
+.step {
+  border-bottom: 1px solid var(--line);
+}
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+}
+.step.open .step-head {
+  background: var(--brand-soft);
+}
+.step-number {
+  width: 14px;
+  color: var(--text-faint);
+  font-size: var(--tiny);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.thumb {
+  flex: none;
+  width: 52px;
+  height: 39px;
+  border-radius: 4px;
+  background: var(--stage);
+}
+.app .step-name {
+  flex: 1;
+  justify-content: start;
+  min-height: 40px;
+  padding: 2px 6px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+.step-label {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.step-label strong {
+  font-weight: 600;
+}
+.step-label em {
+  margin-left: 6px;
+  color: var(--brand-strong);
+  font-size: var(--tiny);
+  font-style: normal;
+}
+.told {
+  display: block;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--tiny);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.step.failed .told {
+  color: var(--danger);
+  font-weight: 600;
+}
+/* The buttons of a step show when it is open, under the pointer or in focus. */
+.step-head {
+  position: relative;
+}
+.step-tools {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  background: var(--surface);
+  opacity: 0;
+}
+.step.open .step-tools {
+  background: linear-gradient(var(--brand-soft), var(--brand-soft)), var(--surface);
+}
+.step.open .step-tools,
+.step-head:hover .step-tools,
+.step-head:focus-within .step-tools {
+  opacity: 1;
+}
+.app .step-tools .icon-only {
+  width: 24px;
+}
+.step-body {
+  display: grid;
+  gap: 12px;
+  padding: 10px 14px 14px;
+}
+.step-body > .button,
+.step-body > button {
+  justify-self: start;
+}
+.purpose {
+  color: var(--text-soft);
+}
+.controls {
+  display: grid;
+  gap: 12px;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+  font-weight: 600;
+}
+.field-head label::first-letter,
+.field-head span::first-letter {
+  text-transform: uppercase;
+}
+.app .field > input:not([type="color"], [type="checkbox"]),
+.app .field > select,
+.app .controls > select {
+  width: 100%;
+}
+.number {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.number > input {
+  flex: 1;
+}
+.number .box {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.app .number .box input {
+  width: 84px;
+}
+.number .box:only-child {
+  flex: 1;
+}
+.app .number .box:only-child input {
+  flex: 1;
+}
+.unit {
+  color: var(--text-faint);
+}
+.span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.app .span input {
+  flex: 1;
+  width: 40px;
+}
+.stack {
+  display: grid;
+  gap: 8px;
+}
+.read-as {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--text-soft);
+  font-size: var(--tiny);
+}
+.stack .pair {
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pair input {
+  width: 100%;
+}
+.pair label {
+  color: var(--text-soft);
+  font-size: var(--tiny);
+}
+.group {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.app .field textarea,
+.app .load textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: var(--tiny);
+}
+.live:empty {
+  display: none;
+}
+.live {
+  display: grid;
+  gap: 6px;
+}
+.chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  border-radius: 6px;
+  background: var(--surface-soft);
+}
+.app .chosen button {
+  min-height: 25px;
+  font-size: var(--tiny);
+}
+.problem {
+  padding: 8px 10px;
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+  overflow-wrap: anywhere;
+}
+.histogram svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+  border-bottom: 1px solid var(--line-strong);
+  touch-action: none;
+}
+.histogram svg.movable {
+  cursor: ew-resize;
+}
+.histogram .rest {
+  fill: var(--text-faint);
+  opacity: 0.45;
+}
+.histogram .kept {
+  fill: var(--brand);
+}
+.histogram .limit {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.histogram figcaption {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-faint);
+  font-size: var(--tiny);
+  font-variant-numeric: tabular-nums;
+}
+.add-step {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 16px;
+}
+.app #add-step {
+  border-style: dashed;
+}
+.picker {
+  display: grid;
+  gap: 6px;
+}
+.picker-list {
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.app .picker-list button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  white-space: normal;
+}
+.app .picker-list button:hover,
+.app .picker-list button:focus-visible {
+  background: var(--brand-soft);
+}
+.app .picker-list button:focus-visible {
+  outline-offset: -2px;
+}
+.picker-list strong::first-letter {
+  text-transform: uppercase;
+}
+.picker-list small {
+  display: block;
+  color: var(--text-faint);
+  font-size: var(--tiny);
+  font-weight: 400;
+}
+.app .picker-list [aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.picker-list [aria-disabled="true"] strong {
+  color: var(--text-faint);
+}
+.picker-list > .hint {
+  padding: 10px;
+}
+
+/* Table and report */
+.app-results {
+  overflow: auto;
+  transition: opacity 120ms;
+}
+.app-results[data-stale] #table,
+.app-results[data-stale] .report,
+.app-results[data-stale] .checks {
+  opacity: 0.45;
+}
+/* Only the table moves sideways. */
+.app-results > :not(.table) {
+  position: sticky;
+  left: 0;
+}
+.results-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 14px;
+}
+.results-head .row {
+  margin-left: auto;
+}
+.app .results-head button {
+  min-height: 26px;
+  font-size: var(--tiny);
+}
+.app .checks {
+  padding: 0;
+  list-style: none;
+}
+.checks li {
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-soft);
+}
+.checks .check-line {
+  background: color-mix(in srgb, var(--amber) 18%, var(--surface));
+  color: var(--text);
+}
+.app .checks button {
+  min-height: 26px;
+  margin-left: 8px;
+  font-size: var(--tiny);
+}
+.checks .check-line::before {
+  margin-right: 7px;
+  color: var(--orange);
+  content: "Check";
+  font-weight: 700;
+}
+.app table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tiny);
+}
+.app th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 0;
+  background: var(--surface-soft);
+  text-align: right;
+}
+.app th button {
+  width: 100%;
+  min-height: 28px;
+  justify-content: end;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: var(--tiny);
+  font-weight: 600;
+}
+.app th button::first-letter {
+  text-transform: uppercase;
+}
+.app th small {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.app th[aria-sort="ascending"] button::after {
+  content: "↑";
+}
+.app th[aria-sort="descending"] button::after {
+  content: "↓";
+}
+.app td {
+  padding: 4px 9px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.app tbody tr {
+  cursor: pointer;
+}
+.app tbody tr:hover {
+  background: var(--surface-soft);
+}
+.app tbody tr[aria-selected="true"] {
+  background: var(--brand-soft);
+  box-shadow: inset 3px 0 var(--brand);
+}
+.app tbody tr:focus-visible {
+  outline-offset: -2px;
+}
+.more:not(:empty) {
+  padding: 8px 14px;
+}
+.app .report {
+  padding: 8px 14px 14px;
+}
+.app summary {
+  cursor: pointer;
+  color: var(--text-soft);
+  font-weight: 600;
+}
+.app pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 0;
+  border-radius: 7px;
+  background: var(--surface-code);
+  color: #e6e9f7;
+  font: 400 var(--tiny) / 1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  white-space: pre-wrap;
+}
+.app .report pre {
+  margin-top: 8px;
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+/* The side panels */
+.app #panel-code,
+.app #panel-output,
+.app #panel-facts {
+  display: none;
+}
+.code-head {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.code-head select {
+  flex: 1;
+}
+#code-note {
+  margin: 8px 0 14px;
+}
+.load {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.load label {
+  display: block;
+  margin: 8px 0 4px;
+}
+.load .row {
+  margin: 8px 0;
+}
+.outcome > div {
+  display: grid;
+  gap: 10px;
+}
+/* The size of the new file stays in view while its settings change. */
+.outcome {
+  display: contents;
+}
+.made {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  margin: 16px -14px 0;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.losses {
+  margin-top: 4px;
+}
+/* A control that gets the focus stops above that line. */
+#panel-output :is(input, select, button, summary) {
+  scroll-margin-bottom: 110px;
+}
+#panel-output .outcome :is(input, button, summary) {
+  scroll-margin-bottom: 0;
+}
+.outcome[data-busy] > div {
+  opacity: 0.55;
+}
+.new-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  color: var(--text-soft);
+}
+.new-size strong {
+  color: var(--text);
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+.new-size .less {
+  color: var(--mint);
+  font-weight: 600;
+}
+.new-size .extra {
+  color: var(--orange);
+  font-weight: 600;
+}
+.app #changes {
+  display: grid;
+  gap: 5px;
+  padding-left: 17px;
+  color: var(--text-soft);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 14px;
+}
+.facts dt {
+  color: var(--text-faint);
+}
+.facts dd {
+  overflow-wrap: anywhere;
+}
+.app #panel-facts > * + * {
+  margin-top: 14px;
+}
+.notice {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--amber) 18%, var(--surface));
+}
+.points {
+  display: grid;
+  gap: 7px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.point {
+  display: grid;
+  grid-template-columns: 14px 74px 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+}
+.point output,
+.difference {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.json .row {
+  margin: 8px 0;
+}
+.json pre {
+  max-height: 340px;
+}
+.credit {
+  color: var(--text-faint);
+  font-size: var(--tiny);
+}
+
+/* A phone: the picture stays on top, one panel below it. */
+@media (max-width: 759.98px) {
+  .app-picture {
+    position: sticky;
+    z-index: 3;
+    top: var(--header-height);
+    height: 42dvh;
+  }
+  .app-picture:has(#start:not([hidden])),
+  .app-picture:has(#gallery:not([hidden])) {
+    position: static;
+    height: auto;
+  }
+  .app-picture:has(#start:not([hidden])) .start,
+  .app-picture:has(#gallery:not([hidden])) .gallery {
+    position: static;
+  }
+  .app-tabs {
+    position: sticky;
+    z-index: 3;
+    top: calc(var(--header-height) + 42dvh);
+  }
+  .app-picture:has(#start:not([hidden])) ~ .app-tabs,
+  .app-picture:has(#gallery:not([hidden])) ~ .app-tabs {
+    position: static;
+  }
+  .app-bar {
+    flex-wrap: wrap;
+  }
+  .app-actions {
+    gap: 0;
+  }
+  .app-actions #copy-link {
+    margin: 0 6px 0 0;
+  }
+  .app-file {
+    order: 3;
+    flex: 1 1 100%;
+  }
+  .app-actions {
+    margin-left: auto;
+  }
+  .app-steps,
+  .app-results {
+    display: none;
+  }
+  .app[data-tab="steps"] .app-steps,
+  .app[data-tab="results"] .app-results,
+  .app[data-tab="code"] #panel-code,
+  .app[data-tab="output"] #panel-output,
+  .app[data-tab="facts"] #panel-facts {
+    display: block;
+    min-height: 40vh;
+  }
+  .app button,
+  .app select,
+  .app input:not([type="range"], [type="checkbox"]) {
+    min-height: 38px;
+  }
+  .app .icon-only,
+  .app .step-tools .icon-only {
+    width: 36px;
+    min-height: 38px;
+  }
+  .app .switch button,
+  .app .zoom button:not(.icon-only) {
+    min-height: 34px;
+  }
+  .app input[type="range"] {
+    height: 34px;
+  }
+  /* A small font makes the browser of a phone zoom in. */
+  .app select,
+  .app input:not([type="range"], [type="checkbox"]),
+  .app textarea {
+    font-size: 16px;
+  }
+  .zoom-text,
+  .app #zoom-in,
+  .app #zoom-out {
+    display: none;
+  }
+  .picker-list {
+    max-height: none;
+  }
+}
+
+/* Steps on the left, the picture on the right, and one panel below it. */
+@media (min-width: 760px) {
+  .app {
+    grid-template:
+      "bar bar" auto
+      "steps picture" minmax(0, 1fr)
+      "steps tabs" 41px
+      "steps panel" minmax(0, 40%) / 296px minmax(0, 1fr);
+    height: calc(100dvh - var(--header-height));
+    min-height: 620px;
+  }
+  .app-steps {
+    grid-area: steps;
+    overflow: auto;
+    border-right: 1px solid var(--line);
+  }
+  .app-results,
+  .app-side {
+    grid-area: panel;
+    overflow: auto;
+  }
+  /* As much as the padding of the panel, so that nothing shows below. */
+  .made {
+    bottom: -20px;
+  }
+  .app .app-tabs #tab-steps {
+    display: none;
+  }
+  .app .app-tabs button {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding-inline: 16px;
+  }
+}
+
+@media (min-width: 760px) and (max-width: 1179.98px) {
+  .app-results {
+    display: none;
+  }
+  .app:is([data-tab="steps"], [data-tab="results"]) .app-results,
+  .app[data-tab="code"] #panel-code,
+  .app[data-tab="output"] #panel-output,
+  .app[data-tab="facts"] #panel-facts {
+    display: block;
+  }
+  .app-side > * {
+    max-width: 620px;
+  }
+}
+
+/* Room for the table and the code at the same time. */
+@media (min-width: 1180px) {
+  .app {
+    grid-template:
+      "bar bar bar" auto
+      "steps picture tabs" 41px
+      "steps picture side" minmax(0, 1fr)
+      "steps results side" minmax(0, 34%) / 304px minmax(0, 1fr) 372px;
+  }
+  /* The picture gets the room of an empty table. */
+  .app:has(#table:empty) {
+    grid-template-rows: auto 41px minmax(0, 1fr) minmax(0, max-content);
+  }
+  .app-results {
+    grid-area: results;
+    border-top: 1px solid var(--line);
+  }
+  .app .app-tabs #tab-results {
+    display: none;
+  }
+  .app-tabs {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .app-side {
+    grid-area: side;
+    border-left: 1px solid var(--line);
+  }
+  .app[data-side="code"] #panel-code,
+  .app[data-side="output"] #panel-output,
+  .app[data-side="facts"] #panel-facts {
+    display: block;
+  }
+}
+
+/* The app inside a longer page */
+.app[data-embedded] {
+  border-block: 1px solid var(--line);
+}
+
+/* The text below the app */
+.app-page {
+  max-width: 860px;
+  padding-block: 40px 64px;
+}
+.app-page h2 {
+  margin: 32px 0 8px;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+.app-page > :first-child {
+  margin-top: 0;
+}
+.app-page p,
+.app-page li {
+  color: var(--text-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-results {
+    transition: none;
+  }
+}

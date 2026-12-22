@@ -5,7 +5,12 @@ import type { ScientificConversion } from '../scientific/dataset.ts'
 import { recordValue } from '../scientific/input-values.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { exportScientificNpy } from '../scientific/npy-export.ts'
-import { scalarNoData, usableScalar } from '../scientific/scalar-no-data.ts'
+import {
+  sampleNoData,
+  scalarNoData,
+  usableSample,
+  usableScalar,
+} from '../scientific/scalar-no-data.ts'
 import { readScientificValue } from '../scientific/value.ts'
 import type { ImageInput } from '../source.ts'
 import { componentUnit, nativeNumber } from './describe.ts'
@@ -39,6 +44,8 @@ interface NativeResult {
 export interface PointResult extends NativeResult {
   /** Nonfinite values and 64-bit integers are exact JSON strings. */
   readonly value: number | string
+  /** The value that the stored number stands for, by `conversion`. */
+  readonly described?: number
   readonly valid: boolean
   readonly position: readonly [SelectedIndex, SelectedIndex]
 }
@@ -59,14 +66,9 @@ async function sample({ dataset, request }: NativeSelection) {
     const bytes = new Uint8Array(8)
     await copyNativePlane(dataset, request, bytes, 1)
     const view = new DataView(bytes.buffer)
-    const value = String(
-      descriptor.sampleType === 'uint64' ? view.getBigUint64(0) : view.getBigInt64(0),
-    )
-    const missing =
-      descriptor.levels.find((l) => l.level === request.resolutionLevel)?.spatialReference
-        ?.noData ?? descriptor.spatialReference?.noData
-    const marker = missing?.kind === 'scalar' ? missing.value : missing?.values[0]
-    return { value, valid: value !== String(descriptor.noDataValue) && value !== String(marker) }
+    const value = descriptor.sampleType === 'uint64' ? view.getBigUint64(0) : view.getBigInt64(0)
+    const missing = sampleNoData(descriptor, 0, request.resolutionLevel)
+    return { value: String(value), valid: usableSample(value, missing) }
   }
   const value = await readScientificValue(dataset, { x: request.x, y: request.y, plane: request })
   return {
@@ -95,16 +97,22 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
   })
   const { request, selection } = native
   const { descriptor } = dataset
+  const [component] = descriptor.components
+  const { conversion } = component ?? {}
+  const found = await sample(native)
   return {
     schemaVersion: 1,
     selection,
     sampleType: descriptor.sampleType,
-    ...componentUnit(descriptor.components[0]),
+    ...componentUnit(component),
     position: [
       selectedIndex(descriptor, request.displayAxes[0], options.x, request.resolutionLevel),
       selectedIndex(descriptor, request.displayAxes[1], options.y, request.resolutionLevel),
     ],
-    ...(await sample(native)),
+    ...found,
+    ...(conversion && found.valid
+      ? { described: Number(found.value) * conversion.scale + conversion.offset }
+      : {}),
     reads: session.meter.snapshot(),
   }
 }
@@ -163,7 +171,8 @@ export async function extract(
         spatialNoData:
           descriptor.levels.find((level) => level.level === request.resolutionLevel)
             ?.spatialReference?.noData ?? descriptor.spatialReference?.noData,
-        validity: 'Exclude nonfinite values and declared no-data markers at the source precision.',
+        validity:
+          'Exclude nonfinite values and declared no-data markers at the source precision, and values outside validRange.',
       }),
       reads: session.meter.snapshot(),
     }

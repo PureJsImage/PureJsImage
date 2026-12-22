@@ -16,6 +16,7 @@ import type { Budget, pieceReader } from './pieces.ts'
 import { pixelPlace } from './shared/align.ts'
 import type { Markers } from './shared/window.ts'
 import {
+  engineType,
   nativeTile,
   type PlaneSelection,
   planeAdvice,
@@ -53,12 +54,12 @@ function mapOf(reference: ScientificSpatialReference | undefined): MapPlace | un
 
 /**
  * The grid of a map. A turned map counts along its own rows and columns, in pixels that are
- * `factorX` and `factorY` times smaller than those of `reference`.
+ * `scaleX` and `scaleY` times smaller than those of `reference`.
  */
 function mapPlace(
   reference: ScientificSpatialReference | undefined,
-  factorX: number,
-  factorY: number,
+  scaleX: number,
+  scaleY: number,
 ): Place | undefined {
   const { crs, pixelToModel, pixelInterpretation } = reference ?? {}
   if (!crs || !pixelToModel) return
@@ -69,12 +70,16 @@ function mapPlace(
   if (b === 0 && d === 0) return { space, x: c - half * a, y: f - half * e, stepX: a, stepY: e }
   const size = a * e - b * d
   if (!size) return
+  // Every level has the same directions, apart from the last digits.
+  const along = [a / scaleX, b / scaleY, d / scaleX, e / scaleY].map((value) =>
+    Number(value.toPrecision(12)),
+  )
   return {
-    space: `${space} along ${[a / factorX, b / factorY, d / factorX, e / factorY].join(', ')}`,
-    x: ((c * e - f * b) / size - half) * factorX,
-    y: ((f * a - c * d) / size - half) * factorY,
-    stepX: factorX,
-    stepY: factorY,
+    space: `${space} along ${along.join(', ')}`,
+    x: ((c * e - f * b) / size - half) * scaleX,
+    y: ((f * a - c * d) / size - half) * scaleY,
+    stepX: scaleX,
+    stepY: scaleY,
   }
 }
 
@@ -126,22 +131,6 @@ function axisPlace([across, down]: Axes): Place | undefined {
   }
 }
 
-/**
- * Where a level lies. Its lengths are rounded, so a file can give 59.9925 m for a pixel of twice
- * 30 m. Whole multiples of the full resolution are meant, unless the level starts elsewhere.
- */
-function levelPlace(full: Place, own: Place | undefined, factorX: number, factorY: number): Place {
-  const apart = (a: number, b: number, step: number) => Math.abs((a - b) / step) > 0.01
-  if (
-    own &&
-    (own.space !== full.space ||
-      apart(own.x, full.x, full.stepX) ||
-      apart(own.y, full.y, full.stepY))
-  )
-    return own
-  return { ...full, stepX: full.stepX * factorX, stepY: full.stepY * factorY }
-}
-
 /** Read the samples of a scientific file. */
 export async function nativeSource(
   session: Session,
@@ -150,7 +139,7 @@ export async function nativeSource(
   all: string | undefined,
 ): Promise<Source> {
   const dataset = await selectedDataset(session, select)
-  const { region: _region, kind, ...choice } = select
+  const { region: _region, kind, stored: numbers, ...choice } = select
   const { descriptor, storage } = dataset
   const array = await arrayAxes(descriptor, choice)
   const shown = choice.axes ?? array
@@ -177,7 +166,10 @@ export async function nativeSource(
     ...(noDataValue === undefined ? {} : { noDataValue }),
     ...(reference ? { spatialReference: reference } : {}),
   }
-  const components = descriptor.components.map(({ id, kind, name, unit }, i) => {
+  const components = descriptor.components.map(({ id, kind, name, unit, conversion }, i) => {
+    const { scale = 1, offset = 0, unit: valueUnit } = conversion ?? {}
+    const plain = scale === 1 && offset === 0
+    const named = unit ?? (plain ? valueUnit : undefined)
     const found = sampleNoData(markers, i)
     const wide = type === 'int64' || type === 'uint64'
     const missing: Markers = wide
@@ -188,9 +180,17 @@ export async function nativeSource(
       kind,
       missing: [...new Set(missing)],
       ...(name ? { name } : {}),
-      ...(unit ? { unit } : {}),
+      ...(named ? { unit: named } : {}),
+      ...(conversion && !plain ? { conversion } : {}),
     }
   })
+  // A mask and numbered objects are numbers, whatever the file says about them.
+  const drawn = kind === 'mask' || kind === 'labels'
+  const rule =
+    !drawn && components.some(({ conversion }) => conversion)
+      ? await import('./described.ts')
+      : undefined
+  const values = numbers ? undefined : rule?.valuesOf(engineType(type), components)
   const factorX = meant(fullWidth, width)
   const factorY = meant(fullHeight, height)
   // A map transform describes the plane of its own two axes only.
@@ -199,15 +199,23 @@ export async function nativeSource(
   const map =
     (mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined) ?? compass(axes)?.map
   const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
-  const placeAt = (level: number, factorX = 1, factorY = 1) => {
+  const placeAt = (level: number, scaleX = 1, scaleY = 1) => {
     const own = descriptor.levels.find((item) => item.level === level)?.spatialReference
-    const map = own ? mapPlace(own, factorX, factorY) : mapPlace(descriptor.spatialReference, 1, 1)
+    const map = own ? mapPlace(own, scaleX, scaleY) : mapPlace(descriptor.spatialReference, 1, 1)
     return (
       (mapped ? map : undefined) ?? placeOfAxes([axis(horizontal, level), axis(vertical, level)])
     )
   }
+  // A smaller copy covers the same ground. So 7881 pixels in 247 are 31.907 each, and not 32.
+  const [scaleX, scaleY] = [fullWidth / width, fullHeight / height]
   const full = placeAt(0) ?? pixelPlace(file, fullWidth, fullHeight)
-  const place = levelPlace(full, placeAt(resolutionLevel, factorX, factorY), factorX, factorY)
+  const states = descriptor.levels.find(({ level }) => level === resolutionLevel)
+  const stated = displayAxes.every((id) =>
+    states?.axisCoordinates?.some(({ axisId }) => axisId === id),
+  )
+  const own =
+    stated || states?.spatialReference ? placeAt(resolutionLevel, scaleX, scaleY) : undefined
+  const place = own ?? { ...full, stepX: full.stepX * scaleX, stepY: full.stepY * scaleY }
   const white = type === 'uint8' ? 255 : 65535
   const bytesOfColor = type === 'uint8' || type === 'uint16'
   // A reader that does not say how the file is stored may decode a large part for every tile.
@@ -237,32 +245,42 @@ export async function nativeSource(
       const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
       const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
       await copyNativePlane(await reader(), part, bytes, width)
-      return nativeTile(area, components.length, type, bytes)
+      const tile = nativeTile(area, components.length, type, bytes)
+      return values ? values.convert(tile) : tile
     }
     const source = sourceStep(
       {
-        key: keyOf(JSON.stringify([selection.dataset, displayAxes, fixedIndices, resolutionLevel])),
+        key: keyOf(
+          JSON.stringify([
+            selection.dataset,
+            displayAxes,
+            fixedIndices,
+            resolutionLevel,
+            ...(values ? ['values'] : []),
+          ]),
+        ),
         width,
         height,
-        type,
-        components,
+        type: values?.type ?? type,
+        components: values?.components ?? components,
         place,
         inside,
         layout: {
           x: 0,
           y: 0,
-          scaleX: fullWidth / width,
-          scaleY: fullHeight / height,
+          scaleX,
+          scaleY,
           factorX,
           factorY,
           axes,
         },
-        ...(components[0]?.kind === 'red' && bytesOfColor
+        ...(components[0]?.kind === 'red' && bytesOfColor && !values
           ? { ranges: components.map((): Range => [0, white]) }
           : {}),
       },
       {
         ...stored,
+        ...values?.image,
         compute: (area, _inputs, _values, signal) =>
           stored && !stored.forward ? read(area, signal) : alone(() => read(area, signal)),
       },
@@ -270,6 +288,8 @@ export async function nativeSource(
     )
     const step: Step = {
       ...source,
+      stored: engineType(type),
+      ...(rule ? { meaning: rule.meaningOf(components, !values) } : {}),
       ...(map ? { map } : {}),
       ...(southFirst ? { southFirst } : {}),
     }

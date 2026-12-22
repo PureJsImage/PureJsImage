@@ -103,7 +103,13 @@ export function connect(input: Step, values: OperationJsonObject, context: Conte
   return {
     ...rest,
     ...(ranges && color ? { ranges } : {}),
-    components: color ? components : components.map((item) => ({ ...item, missing: [] })),
+    components: color
+      ? components
+      : components.map(({ conversion: _own, ...item }, channel) => {
+          // The samples now follow those of the other image, so they stand for its values.
+          const { conversion } = wanted[channel] ?? {}
+          return { ...item, missing: [], ...(conversion ? { conversion } : {}) }
+        }),
     notes: [...notes, ...digitsNote(image, context)],
     image: pixelImage(
       context,

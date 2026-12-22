@@ -1,0 +1,42 @@
+# Sources of the playground files
+
+The two `nuclei` files, the satellite files and the screenshot are examples for `/playground/`.
+
+## nuclei.tif and nuclei-labels.tif
+
+- Source: image set BBBC039v1, https://bbbc.broadinstitute.org/BBBC039
+- File: `IXMtest_C14_s8_w1612E3D43-FA7E-4FFB-BE53-F34A3A0CAFCD.tif` and the label image that belongs to it.
+- Credit: We used image set BBBC039v1 Caicedo et al. 2018, available from the Broad Bioimage Benchmark
+  Collection [Ljosa et al., Nature Methods, 2012].
+- Licence: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+- Changes: written again as Deflate TIFF without the microscope metadata. Every pixel value is the same.
+  The 72 pixels per inch of the original file is left out, because it is not the scale of the microscope.
+
+## satellite.tif
+
+- Source: Landsat 7 Collection 2 Level-2, path 44, row 34, 29 June 2002,
+  product `LE07_L2SP_044034_20020629_20200916_02_T1`, bands 3, 2 and 1.
+- Credit: Landsat image courtesy of the U.S. Geological Survey.
+- Licence: public domain,
+  https://www.usgs.gov/faqs/are-landsat-data-cloud-still-considered-be-within-public-domain
+- Changes: a square of 4,096 pixels, surface reflectance from 0 to 0.32 with gamma 0.6 as 8-bit color,
+  written as a Cloud Optimized GeoTIFF with JPEG tiles of quality 75. It is a picture, not a measurement.
+
+## vegetation
+
+- `red.tif` and `nir.tif`: Landsat 9 Collection 2 Level-2, path 44, row 34, 25 June 2024,
+  product `LC09_L2SP_044034_20240625_20240626_02_T1`, bands 4 and 5.
+- `red2002.tif` and `nir2002.tif`: the Landsat 7 product above, bands 3 and 4.
+- Credit: Landsat images courtesy of the U.S. Geological Survey.
+- Licence: public domain, as above.
+- Changes: the same 512 × 512 pixels of farmland in California. Values are surface reflectance times
+  10,000, limited to 1 to 20,000 and stored as 16-bit integers. Clouds and shadows are not removed.
+
+## screenshot.png
+
+A picture of `/docs/api/resize/` on this site, made for this page.
+
+## galaxy-thumb.webp
+
+A small version of `/assets/readme/hubble-galaxy.jpg`: NASA, ESA, S. Beckwith (STScI) and the Hubble
+Heritage Team (STScI/AURA), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/

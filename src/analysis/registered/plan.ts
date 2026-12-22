@@ -55,6 +55,7 @@ function spatial(reference: ScientificSpatialReference | undefined) {
 function describe(plane: BoundPlane) {
   const { axes, sampleType, components, levels, capabilities, noDataValue, spatialReference } =
     plane.dataset.descriptor
+  const { otherNoDataValues, validRange } = plane.dataset.descriptor
   return {
     identity: plane.identity,
     descriptor: {
@@ -70,6 +71,8 @@ function describe(plane: BoundPlane) {
       levels: levels.map(({ spatialReference: ref, ...level }) => ({ ...level, ...spatial(ref) })),
       capabilities,
       ...(noDataValue === undefined ? {} : { noDataValue: jsonNoDataValue(noDataValue) }),
+      ...(otherNoDataValues ? { otherNoDataValues } : {}),
+      ...(validRange ? { validRange } : {}),
     },
   }
 }

@@ -63,6 +63,9 @@ All notable changes to PureJsImage are documented in this file.
   `conversion: { scale, offset, unit }`, now for NetCDF files. The value is
   `sample * scale + offset`. `inspect` also names the CF projection of a NetCDF map with its
   numbers, such as the satellite height and longitude of GOES.
+- A dataset can have more than one missing value. Next to `noDataValue`, its descriptor has
+  `otherNoDataValues`, a list, and `validRange: [minimum, maximum]`. Both are stored numbers. A
+  sample outside the range is missing. `inspect` shows them as `otherNoData` and `validRange`.
 - A companion resolver can report with `storeContent()` whether a Zarr, N5 or Neuroglancer
   store was supplied with its chunks.
 

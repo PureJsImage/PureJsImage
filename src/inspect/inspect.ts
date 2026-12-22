@@ -104,6 +104,8 @@ export interface Session {
   opened: Opened
   inspection: Inspection
   meter: SessionMeter
+  /** The only dataset that holds an image, when the reader does not say so. Found on demand. */
+  main?: number
 }
 
 async function prepare(

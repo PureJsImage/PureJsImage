@@ -41,6 +41,16 @@ function withOther(
   }
 }
 
+/** The text of a second image of a step. */
+const writtenIn =
+  ({ values, others = [] }: ProgramStep) =>
+  (id: string) => {
+    const path = others.find((other) => other.id === id)?.path ?? []
+    let value: OperationJsonValue | undefined = values
+    for (const key of path) value = isObject(value) ? value[key] : undefined
+    return path.length ? JSON.stringify(value) : undefined
+  }
+
 export interface ConnectOptions {
   /** The part of a turned photo that is in memory at once. */
   readonly band?: number
@@ -117,7 +127,7 @@ export function connector(
         let next = await connect(
           input,
           values,
-          others.length ? { ...context, others: found } : context,
+          others.length ? { ...context, others: found, written: writtenIn(item) } : context,
         )
         for (const other of others) {
           const step = found.get(other.id)

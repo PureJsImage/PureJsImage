@@ -290,6 +290,15 @@ async function inspectGroup(
   } satisfies InventoryEntry
 }
 
+const meaning = (dataset: InventoryEntry['datasets'][number]) =>
+  JSON.stringify([
+    dataset.components,
+    dataset.spatialReference,
+    dataset.noData,
+    dataset.otherNoData,
+    dataset.validRange,
+  ])
+
 /** Compare single datasets from the same reader, without implying physical registration. */
 export function differences(reference: InventoryEntry, entry: InventoryEntry): Difference[] {
   if (entry.status !== 'open') return ['incomplete']
@@ -317,8 +326,7 @@ export function differences(reference: InventoryEntry, entry: InventoryEntry): D
     result.push('shape')
   if (left.sampleType !== right.sampleType) result.push('sample-type')
   if (
-    JSON.stringify([left.components, left.spatialReference, left.noData]) !==
-      JSON.stringify([right.components, right.spatialReference, right.noData]) ||
+    meaning(left) !== meaning(right) ||
     left.axes.some((axis, index) => {
       const b = right.axes[index]
       return (
