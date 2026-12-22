@@ -91,6 +91,7 @@ const picture = Float64Array.from({ length: wide * high }, (_, i) =>
   sample(i % wide, Math.floor(i / wide)),
 )
 const file = npy(wide, picture)
+const pyramid = join(import.meta.dirname, 'fixtures/cog/showcase-subifd-deflate-rotated.tif')
 
 describe('blocks on the engine', () => {
   it('smooths like scikit-image and keeps missing samples missing', async () => {
@@ -120,7 +121,6 @@ describe('blocks on the engine', () => {
   })
 
   it('counts windows in full-resolution pixels at every level', async () => {
-    const pyramid = join(import.meta.dirname, 'fixtures/cog/showcase-subifd-deflate-rotated.tif')
     const area = { x: 512, y: 256, width: 256, height: 128 }
     const small = { dataset: 0, level: 1, region: area }
     const level = await pixels(pyramid, [], small)
@@ -140,6 +140,15 @@ describe('blocks on the engine', () => {
     const skipped = await pixels(pyramid, [{ blur: { sigma: 0.9, component: 1 } }], small)
     expect(Array.from(skipped.data, Number)).toEqual([...green])
     expect(skipped.notes.join(' ')).toMatch(/blur\) was skipped\. Its sigma of 0\.9 is less/u)
+  })
+
+  it('decodes only the tiles under a region of a TIFF picture', async () => {
+    const region = { x: 1700, y: 800, width: 90, height: 70 }
+    const { made, cost } = await job(pyramid, { region }, [[[], 'pixels']])
+    expect(cost.decoded).toEqual({ tiles: cost.plan.work.stored.source?.tiles, starts: 0 })
+    expect(cost.decoded?.tiles).toBeLessThanOrEqual(4)
+    const stored = await pixels(pyramid, [], { dataset: 0, region })
+    expect(made[0]?.value).toMatchObject({ width: 90, height: 70, data: stored.data })
   })
 
   it('keeps every digit of large whole numbers, or says that it cannot', async () => {
