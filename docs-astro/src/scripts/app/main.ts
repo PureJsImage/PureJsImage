@@ -608,6 +608,11 @@ export function startApp() {
   })
 
   // The table and the report.
+  // A browser leaves a heading half hidden when it gets the focus.
+  el('table').addEventListener('focusin', ({ target }) => {
+    if (target instanceof HTMLElement)
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
   const table = createTable(el('table'), (row, area) => {
     const label = row === undefined ? '' : String(row + 1)
     viewer.mark(area ? [{ ...area, label }] : [])

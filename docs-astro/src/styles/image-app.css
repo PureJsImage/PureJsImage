@@ -889,6 +889,11 @@
 .app-results[data-stale] .checks {
   opacity: 0.45;
 }
+/* Only the table moves sideways. */
+.app-results > :not(.table) {
+  position: sticky;
+  left: 0;
+}
 .results-head {
   display: flex;
   align-items: center;
@@ -1040,20 +1045,32 @@
 .load .row {
   margin: 8px 0;
 }
-.outcome,
 .outcome > div {
   display: grid;
   gap: 10px;
 }
-/* The new file stays in view while its settings change. */
+/* The size of the new file stays in view while its settings change. */
 .outcome {
+  display: contents;
+}
+.made {
   position: sticky;
   z-index: 2;
-  bottom: -20px;
-  margin: 16px -14px -20px;
-  padding: 12px 14px 20px;
+  bottom: 0;
+  margin: 16px -14px 0;
+  padding: 12px 14px;
   border-top: 1px solid var(--line);
   background: var(--surface);
+}
+.losses {
+  margin-top: 4px;
+}
+/* A control that gets the focus stops above that line. */
+#panel-output :is(input, select, button, summary) {
+  scroll-margin-bottom: 110px;
+}
+#panel-output .outcome :is(input, button, summary) {
+  scroll-margin-bottom: 0;
 }
 .outcome[data-busy] > div {
   opacity: 0.55;
@@ -1170,21 +1187,6 @@
   .app-actions #copy-link {
     margin: 0 6px 0 0;
   }
-  .outcome {
-    display: contents;
-  }
-  .made {
-    position: sticky;
-    z-index: 2;
-    bottom: 0;
-    margin: 16px -14px 0;
-    padding: 10px 14px;
-    border-top: 1px solid var(--line);
-    background: var(--surface);
-  }
-  .losses {
-    margin-top: 12px;
-  }
   .app-file {
     order: 3;
     flex: 1 1 100%;
@@ -1257,6 +1259,10 @@
   .app-side {
     grid-area: panel;
     overflow: auto;
+  }
+  /* As much as the padding of the panel, so that nothing shows below. */
+  .made {
+    bottom: -20px;
   }
   .app .app-tabs #tab-steps {
     display: none;
