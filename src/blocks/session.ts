@@ -126,6 +126,8 @@ async function resultOf(
   throw invalidInput('table() needs a step that measures. Add objects or statistics.')
 }
 
+const untoldLine =
+  'The working memory had no room to find out what each step gave. Raise maxWorkingBytes to see it.'
 const readAgain = 'Read again. Ask for results together to read once.'
 
 const writtenLine = ({ mimeType, width, height, planes, size }: WrittenFile) =>
@@ -174,22 +176,41 @@ export async function prepare(
 ) {
   const trail: Step[] = []
   const step = await connect(request, (made) => trail.push(made))
-  if (request.want.kind !== 'file' || !holdsPlanes(request.want)) checkFlat(step)
-  const result = await resultOf(request, step, platform, {
+  const { want } = request
+  if (want.kind !== 'file' || !holdsPlanes(want)) checkFlat(step)
+  const held =
+    want.kind === 'file' && want.sink
+      ? (await import('./results/once.ts')).heldSink(request, want.sink)
+      : undefined
+  const wanted = held ? { ...request, want: { ...want, sink: held.sink } } : request
+  const result = await resultOf(wanted, step, platform, {
     trail,
     overview: (side) => sources.overview(firstOf(main, request), side, band),
   })
   const values = [result, ...step.automatic.map(({ value }) => value), ...(step.checks ?? [])]
   const lifetime = combineAbortSignals(signal, request.signal)
-  const facts = factsOf(trail, request.steps, values)
-  return { step, trail, values, facts, ...(lifetime ? { signal: lifetime } : {}) }
+  const partly = want.kind === 'look' && want.region !== undefined
+  const facts = factsOf(trail, request.steps, partly ? values : undefined)
+  return {
+    ...{ step, trail, values, facts },
+    ...(lifetime ? { signal: lifetime } : {}),
+    ...(held ? { held } : {}),
+  }
 }
 type Prepared = Awaited<ReturnType<typeof prepare>>
 
 /** The answer, from what the engine made: the values of the request and then its facts. */
 export function answerOf(
   request: Pick<Wanted, 'steps' | 'open'>,
-  { step, trail, facts }: Pick<Prepared, 'step' | 'trail' | 'facts'>,
+  {
+    step,
+    trail,
+    facts,
+    untold,
+  }: Pick<Prepared, 'step' | 'trail' | 'facts'> & {
+    /** The facts had no room, so the report says that they are missing. */
+    readonly untold?: boolean
+  },
   [value, ...numbers]: readonly unknown[],
   { sources, main, band, again }: Job,
 ): Answer {
@@ -216,6 +237,7 @@ export function answerOf(
     more: [
       ...('output' in value ? [writtenLine(value)] : []),
       ...changes.map(({ message }) => message),
+      ...(untold ? [untoldLine] : []),
       ...(again ? [readAgain] : []),
     ],
   })
@@ -273,7 +295,12 @@ export async function runTogether(
           const { values, facts, ...program } = item.value
           const used = told ? facts : []
           return [
-            { ...program, facts: used, values: [...values, ...used.map(({ value }) => value)] },
+            {
+              ...program,
+              facts: used,
+              untold: used.length < facts.length,
+              values: [...values, ...used.map(({ value }) => value)],
+            },
           ]
         })
         const engine = new Engine(limit, { size: way.size, ...(after ? { after } : {}) })
@@ -317,14 +344,15 @@ export async function runTogether(
       type Chosen = Awaited<ReturnType<typeof attempt>>
       const start = async ({ group, way, programs, engine, plan }: Chosen) => {
         const running = dry ? [] : engine.run(programs)
+        const made = running.map(async (found, i): Promise<Answer> => {
+          const numbers = await found
+          const program = programs[i]
+          const request = requests[group[i] ?? 0]
+          if (!program || !request) throw invalidInput('The program gave no result')
+          return answerOf(request, program, numbers, jobOf(way.band))
+        })
         const results = await Promise.allSettled(
-          running.map(async (found, i): Promise<Answer> => {
-            const numbers = await found
-            const program = programs[i]
-            const request = requests[group[i] ?? 0]
-            if (!program || !request) throw invalidInput('The program gave no result')
-            return answerOf(request, program, numbers, jobOf(way.band))
-          }),
+          made.map((answer, i) => programs[i]?.held?.after(answer) ?? answer),
         )
         await engine.idle()
         const { work, memory } = engine

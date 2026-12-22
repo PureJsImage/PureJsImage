@@ -46,3 +46,7 @@ export const unsupportedFormat = (message: string): ImageError =>
 
 export const unsupportedOperation = (message: string): ImageError =>
   new ImageError('UNSUPPORTED_OPERATION', message)
+
+/** The code of an error for a log, without its message. */
+export const failureCode = (error: unknown): string =>
+  error instanceof ImageError ? error.code : 'UNKNOWN'

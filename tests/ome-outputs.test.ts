@@ -188,6 +188,18 @@ describe('places for large outputs', () => {
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
+  it('keeps a folder only when expect passes', async () => {
+    const image = openImage(source, { at: { time: 0, channel: 0, z: 0 } }).threshold({ above: 1 })
+    const write = (name: string, max: number) =>
+      image
+        .expect({ marked: { max } })
+        .file({ format: 'ome-zarr', sink: folderSink(join(folder, name)) })
+    await expect(write('refused.zarr', 0)).rejects.toMatchObject({ code: 'EXPECT_FAILED' })
+    await write('kept.zarr', 100)
+    const found = ['refused.zarr', 'kept.zarr'].map((name) => existsSync(join(folder, name)))
+    expect(found).toEqual([false, true])
+  })
+
   it('removes an unfinished folder when the work stops', async () => {
     const target = join(folder, 'stopped.zarr')
     const controller = new AbortController()

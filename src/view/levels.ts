@@ -1,7 +1,6 @@
-import { usesCodec } from '../blocks/photo.ts'
 import { regionArea } from '../blocks/region/kernel.ts'
 import { orient } from '../blocks/shared/orient.ts'
-import { planeChoice, type Source } from '../blocks/source.ts'
+import { planeChoice, type Source, usesCodec } from '../blocks/source.ts'
 import type { Opening } from '../blocks/sources.ts'
 import { type Context, cut, eachPlane, ownImage, type Step } from '../blocks/step.ts'
 import { blankTile } from '../engine/tile.ts'

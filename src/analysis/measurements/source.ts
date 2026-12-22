@@ -4,7 +4,6 @@ import type { EvidenceContext, EvidenceSession } from '../../evidence.ts'
 import { positiveInteger, recordValue } from '../../scientific/input-values.ts'
 import type { ScientificDatasetResourceIdentity } from '../../scientific/reader.ts'
 import { type ImageSource, readLength, sameSourceBuffers } from '../../source.ts'
-import { hashImageSource } from '../../source-identity.ts'
 import { maxChannels, maxPixels, maxSubsetBytes, measurementKeys } from './request.ts'
 
 export interface MeasurementLimits {
@@ -200,6 +199,8 @@ export async function identifyResources(
   const bytes = resourceBytes(resources)
   if (bytes > limits.maxIdentityBytes)
     throw limitExceeded(`Source identity exceeds ${limits.maxIdentityBytes} bytes`)
+  // Only here, so that counting reads does not load the hash.
+  const { hashImageSource } = await import('../../source-identity.ts')
   const identities: ScientificDatasetResourceIdentity[] = []
   let reads = 0
   let largestRead = 0

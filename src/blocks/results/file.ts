@@ -24,7 +24,7 @@ import type { ImageSink } from '../../sink.ts'
 import type { EntrySink } from '../../writers/entries.ts'
 import { type Context, given, ownValue, type Step } from '../step.ts'
 import { pictureChanges } from './changes.ts'
-import { onceOnly } from './once.ts'
+import { numberOf, onceOnly } from './once.ts'
 import { type Drawing, drawingOf, Painting } from './picture.ts'
 
 export interface FileRequest extends OutputOptions {
@@ -230,7 +230,7 @@ export async function fileOf(
   }
 
   return ownValue(context, {
-    key: `${image.key}:${JSON.stringify(recipe)}${sink ? ' to a sink' : ''}`,
+    key: `${image.key}:${JSON.stringify(recipe)}${sink ? ` to sink ${numberOf(sink)}` : ''}`,
     name: `${format ?? 'picture'} file`,
     needs: [drawing.range],
     image,

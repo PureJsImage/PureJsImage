@@ -1,19 +1,14 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
-import { mainDatasetIndex, type ScientificOpenContext } from '../scientific/reader.ts'
+import { mainDatasetIndex } from '../scientific/names.ts'
+import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
   type ImageInput,
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import {
-  describeDataset,
-  describeImage,
-  nextStep,
-  orientedDescriptor,
-  unitField,
-} from './describe.ts'
+import { describeImage, nextStep, unitField } from './describe.ts'
 import { type Discovery, discover, failure, type Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
 import { imageConstraint, inspectionLimits } from './limits.ts'
@@ -59,6 +54,7 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
       ...describeImage(opened.metadata, available, opened.native?.components),
     }
   const { document } = opened
+  const { describeDataset, orientedDescriptor } = await import('./describe-dataset.ts')
   const datasets: InspectedDataset[] = []
   for (let index = start; index < Math.min(count, start + pageSize); index++) {
     throwIfAborted(options.signal)
@@ -67,7 +63,7 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
     if ('diagnostics' in item) {
       const geo = await document.openDataset(item.id, options)
       if (!('scientificDataset' in geo)) throw invalidInput('Expected a geo dataset')
-      datasets.push(describeDataset(geo.scientificDataset.descriptor, index, item.descriptor))
+      datasets.push(await describeDataset(geo.scientificDataset.descriptor, index, item.descriptor))
     } else {
       const opaque =
         document.reader.id === 'purejsimage/velox-emd' && /^[0-9a-f]{32}$/iu.test(item.id)
@@ -80,10 +76,10 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
         ['thermal', 'preview', 'visible'].includes(item.id)
       const orientation = opened.orientations?.get(item.id)
       datasets.push({
-        ...describeDataset(
+        ...(await describeDataset(
           orientation ? orientedDescriptor(item.descriptor, orientation) : item.descriptor,
           index,
-        ),
+        )),
         ...(orientation ? { orientation } : {}),
         ...('role' in item && item.role ? { role: item.role } : {}),
         ...(grid ? { spatialReference: grid } : {}),

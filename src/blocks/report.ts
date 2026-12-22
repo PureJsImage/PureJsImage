@@ -98,9 +98,10 @@ export function reportOf({ input, trail, steps, used, findings, more }: Told): s
   }
   for (const [step, found] of findings) {
     // A later choice of objects has numbers of its own.
-    const chosen = steps
-      .slice(step)
-      .some(({ definition: { table, gives } }) => table && gives === 'labels')
+    const chosen = steps.some(
+      ({ definition: { table, gives } }, i) =>
+        i >= step && table && gives === 'labels' && findings.has(i + 1),
+    )
     if (!chosen || steps[step - 1]?.definition.gives !== 'labels')
       found.flatMap((finding) => finding.advice).forEach(add)
   }

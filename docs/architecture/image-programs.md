@@ -237,7 +237,8 @@ Two images must cover the same place:
 
 - If both have map or physical coordinates in the same system, those decide. A shift by whole pixels
   needs no resampling, and the common area is used.
-- If neither has coordinates, the sizes must match.
+- If only one of them has coordinates, or neither, the sizes must match. Labels of a microscope image
+  often have no pixel size. The report says that such a pair was joined by pixel position.
 - Otherwise the step fails and names the `match` block, which resamples one image onto the other.
 
 Nothing is resampled without being asked for. `calculate` works on each component of color images.
@@ -674,6 +675,11 @@ Input 6000 x 4000 color photo. Read at full size.
 CHECK 78% of the objects are under 10 px. This is usually noise. Blur first, or use keep.
 CHECK One object holds 46% of the marked area. It may be background or several touching objects.
 ```
+
+The report depends on the steps alone. A table, a picture and a file of the same steps have the same
+lines. A file adds a line about its size and lines about what it no longer carries.
+`look({ region })` reads only that part, so its share of marked pixels says "in the part that is
+shown". When the working memory has no room for these findings, the report says that instead.
 
 `CHECK` lines are advice, at most one of each kind. The first set is: nothing found, most objects
 under 10 px, one object with over 40% of the marked area, over 90% or under 0.01% marked, clipped

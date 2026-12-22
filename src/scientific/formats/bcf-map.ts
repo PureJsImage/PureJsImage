@@ -4,12 +4,12 @@ import { type XmlElement, xmlChild } from '../../xml.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { packedSpectra } from '../spectra-source.ts'
 
 // A pixel can contain a packed event list, runs of counts, or both. During

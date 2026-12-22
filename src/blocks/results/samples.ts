@@ -13,7 +13,7 @@ import { northFirst } from '../shared/turn.ts'
 import { type Context, given, imageBytes, ownValue, type Step } from '../step.ts'
 import { northMessage, sizeChanges } from './changes.ts'
 import type { WrittenFile } from './file.ts'
-import { onceOnly } from './once.ts'
+import { numberOf, onceOnly } from './once.ts'
 import { stackOf } from './stack.ts'
 
 type SampleFormat = Exclude<OutputFormat, PictureFormat>
@@ -192,7 +192,7 @@ export async function samplesOf(
   const { passes, workingBytes } = writer
   const [block] = writer.tile
   const along = input.planes ? ` along ${input.planes.axes.join()}` : ''
-  const key = `${image.key}${along}:${format} file${sink ? ' to a sink' : ''}`
+  const key = `${image.key}${along}:${format} file${sink ? ` to sink ${numberOf(sink)}` : ''}`
   const open = sink && onceOnly(sink)
 
   const start = ownValue<Open>(context, {

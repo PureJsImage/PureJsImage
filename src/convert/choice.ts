@@ -1,6 +1,7 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
-import { axisKey, xyAxes } from '../inspect/describe.ts'
+import { axisKey } from '../inspect/describe.ts'
+import { xyAxes } from '../inspect/describe-dataset.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { selectedDataset } from '../inspect/selection.ts'
 import type { Change } from '../programs/types.ts'

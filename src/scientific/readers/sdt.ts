@@ -5,7 +5,6 @@ import { readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
-  normalizeScientificSeriesReadRequest,
   type ScientificDataset,
   type ScientificPlaneReadRequest,
   type ScientificSeriesBlock,
@@ -13,6 +12,7 @@ import {
 } from '../dataset.ts'
 import { delayAxis, type PhotonTimeGate, selectTimeGate, timeGate } from '../formats/tcspc.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { normalizeScientificSeriesReadRequest } from '../series.ts'
 import { checkFileExtent, indexAxis, viewOf } from './microscopy-shared.ts'
 import { resourceHasHint, singleDatasetDocument } from './shared.ts'
 
