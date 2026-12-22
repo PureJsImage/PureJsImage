@@ -1,0 +1,31 @@
+src/blocks/results/changes.ts
+  s_2e5ebeda0985de::t_f0214090875798 34
+src/blocks/results/samples.ts
+  s_2e5ebeda0985de::t_5dc5efda27b83a 47,53-55,146
+src/convert/data.ts
+  s_2e5ebeda0985de::t_06e19147223c66 341-348
+src/geo/readers/shared.ts
+  s_2e5ebeda0985de::t_c8e267d9569f59 24
+tests/blocks-output.test.ts
+  s_2e5ebeda0985de::t_ab6eab3bdda438 308-310
+tests/convert-data.test.ts
+  s_2e5ebeda0985de::t_03fb457fd90ac8 1-250
+tests/support/programs/convert-adapter.ts
+  s_2e5ebeda0985de::t_30cb346ab80d6d 25-28,36,40,45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e60b4ccca9eda6988dcea1e8d5adb381d3c21e1a",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
