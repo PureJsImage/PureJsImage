@@ -1,0 +1,24 @@
+tests/ico.test.ts
+  s_5476533962d4aa::t_1f1c8dca98d935 349-353,355-357,359-371
+  s_5476533962d4aa::t_d9d9bf71b08367 354,358
+src/codecs/ico-pixels.ts
+  s_5476533962d4aa::t_d77bcd8bcf1184 68,92-100
+src/codecs/ico.ts
+  s_5476533962d4aa::t_64577a6f4fd739 362,364-370
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6340fd9e6e80169199c1010d8691e9f869b1d49d",
+  "prompts": {},
+  "sessions": {
+    "s_5476533962d4aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9d2f-7492-9261-7b7276848331",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
