@@ -1,0 +1,31 @@
+src/blocks/resize/kernel.ts
+  s_2e5ebeda0985de::t_ce5a47fe992f22 79,99-101
+src/geo/readers/srtm-hgt.ts
+  s_2e5ebeda0985de::t_2f8b89e03433cd 91-96,110-111,119-120,273-278
+src/scientific/readers/fits.ts
+  s_2e5ebeda0985de::t_b42d5eca599b77 99-101,129-162,164,178-185,203,207,210,214-215
+tests/fits.test.ts
+  s_2e5ebeda0985de::t_4939e520ca3ac4 559-573,643-678
+tests/fixtures/analysis-formats.txt
+  s_2e5ebeda0985de::t_11531d51b99be4 173
+tests/geo-contained-readers.test.ts
+  s_2e5ebeda0985de::t_8c53bf2c3b05da 399-402
+tests/inspect-detection.test.ts
+  s_2e5ebeda0985de::t_bf5e1a1ebaebea 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d37c45c5ad460f5b22dfead7564ddde4d7e4d01e",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
