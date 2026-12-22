@@ -53,6 +53,8 @@ export interface Decoded {
 export interface SourceOptions extends Omit<SelectionOptions, 'at'> {
   /** What the samples mean, when the file does not say it: a mask, or numbered objects. */
   readonly kind?: ImageKind
+  /** Keep one value of each pixel, as the `component` block does. */
+  readonly component?: number
   /** One index for each axis. `all` opens every plane of one axis, for `project`. */
   readonly at?: Readonly<Record<string, number | 'all'>>
 }
@@ -187,6 +189,7 @@ function sourceStep(
     components,
     layout,
     ...(known ? { ranges: known } : {}),
+    stored: image.type,
     automatic: [],
     notes: [],
   }

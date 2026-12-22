@@ -38,6 +38,8 @@ export interface ResizeStep {
     readonly width?: number
     readonly height?: number
     readonly fit?: 'inside' | 'cover' | 'contain' | 'fill'
+    /** Border of `contain` around colors. */
+    readonly background?: string
   }
   readonly name?: string
 }

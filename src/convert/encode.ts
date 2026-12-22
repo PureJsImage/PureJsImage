@@ -64,6 +64,13 @@ export interface Written {
   readonly seen?: SeenRows
 }
 
+export const mimeTypes: Readonly<Record<PictureFormat, string>> = {
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  gif: 'image/gif',
+}
 const lossyFormats: readonly PictureFormat[] = ['jpeg', 'webp', 'avif']
 /** Above this share of repeated pixels, the image is a screenshot, a drawing or a logo. */
 const flatShare = 0.5

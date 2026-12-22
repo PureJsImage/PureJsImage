@@ -27,6 +27,8 @@ export interface Wanted {
   readonly steps: readonly ProgramStep[]
   /** The files that second images name in `open.file`. */
   readonly inputs?: Inputs
+  /** What this program reads, in place of the selection of the input. */
+  readonly open?: SourceOptions
   readonly want: Want
   readonly signal?: AbortSignal
 }

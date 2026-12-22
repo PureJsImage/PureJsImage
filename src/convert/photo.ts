@@ -20,6 +20,7 @@ import {
   encoderChoice,
   encodingFor,
   encodings,
+  mimeTypes,
   outputCodec,
   type Picture,
   pictureFormat,
@@ -29,7 +30,16 @@ import {
 } from './encode.ts'
 import { type Held, heldMetadata, mayHoldPosition } from './metadata.ts'
 import { byteLimit, type ConvertRecipe, toProgram } from './recipe.ts'
-import { change, count, dimensions, formatName, metadataChanges } from './report.ts'
+import {
+  alphaChanges,
+  blankChanges,
+  change,
+  count,
+  dimensions,
+  formatName,
+  limitChanges,
+  metadataChanges,
+} from './report.ts'
 import { SeenRows, watched } from './rows.ts'
 import { type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
@@ -231,44 +241,16 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
 
 function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[] {
   const { file, recipe, background, limit, animated } = plan
-  const { format, quality } = encoding
+  const { format } = encoding
+  const wanted = encodingFor(format, recipe).quality
   const changes: Change[] = []
   const bits = storedBits(file.metadata)
   const kept = format === 'png' && !animated ? (seen?.bits ?? 8) : 8
   if (bits > kept)
     changes.push(change('PRECISION_REDUCED', `${bits} bits for each sample became ${kept}.`))
-  if (seen?.transparent && format === 'jpeg')
-    changes.push(
-      change('ALPHA_FLATTENED', `JPEG has no transparency. It was filled with ${background}.`),
-    )
-  if (seen?.partial && format === 'gif')
-    changes.push(
-      change(
-        'ALPHA_FLATTENED',
-        'GIF has no partly transparent pixels. They became clear or solid.',
-      ),
-    )
-  const wanted = encodingFor(format, recipe).quality
-  const smaller = size !== plan.size
-  if (limit < Infinity && (smaller || (quality !== undefined && quality !== wanted)))
-    changes.push(
-      change(
-        'QUALITY_CHOSEN',
-        `${[
-          ...(quality === undefined ? [] : [`quality ${quality}`]),
-          ...(smaller ? [`${dimensions(size)} pixels instead of ${dimensions(plan.size)}`] : []),
-        ]
-          .join(' and ')
-          .replace(/^q/u, 'Q')} to stay within ${count(limit)} bytes.`,
-      ),
-    )
-  if (seen?.blank)
-    changes.push(
-      change(
-        'BLANK_OUTPUT',
-        seen.empty ? 'Every pixel is transparent.' : 'Every pixel has the same color.',
-      ),
-    )
+  if (seen) changes.push(...alphaChanges(seen, format, background))
+  changes.push(...limitChanges({ ...encoding, wanted, limit, size, planned: plan.size }))
+  if (seen) changes.push(...blankChanges(seen))
   return changes
 }
 
@@ -299,14 +281,6 @@ const sourceLine = ({ file, geometry, recipe }: Plan) => {
   return `From ${formatName(metadata.format)}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
     region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
   }.`
-}
-
-const mimeTypes: Readonly<Record<PictureFormat, string>> = {
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  avif: 'image/avif',
-  gif: 'image/gif',
 }
 
 function facts(plan: Plan, written: Written, held: Held): ConvertFacts {

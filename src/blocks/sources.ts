@@ -3,6 +3,7 @@ import { invalidInput } from '../errors.ts'
 import { InspectionError, type Session, withInput } from '../inspect/inspect.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
 import type { ProgramStep } from './check.ts'
+import { connect as pickOne } from './component/kernel.ts'
 import type { Inside } from './definitions.ts'
 import type { Input } from './engine.ts'
 import type { OtherOpen } from './other.ts'
@@ -78,7 +79,14 @@ function keyOf({ file, select }: Opening) {
 export interface Request {
   readonly steps: readonly ProgramStep[]
   readonly inputs?: Inputs
+  /** What this program reads, in place of the selection that all programs share. */
+  readonly open?: SourceOptions
 }
+
+/** The opening of one program. */
+export const firstOf = (main: Opening, { open }: Request): Opening =>
+  open ? { file: main.file, select: { ...main.select, ...open } } : main
+
 interface Needed {
   readonly opening: Opening
   readonly inside?: Inside
@@ -86,7 +94,12 @@ interface Needed {
 
 /** Every image that some programs start from, by its key. */
 function neededBy(main: Opening, requests: readonly Request[]) {
-  const needed = new Map<string, Needed>([[keyOf(main), { opening: main }]])
+  const needed = new Map<string, Needed>()
+  if (!requests.length) needed.set(keyOf(main), { opening: main })
+  for (const request of requests) {
+    const opening = firstOf(main, request)
+    needed.set(keyOf(opening), { opening })
+  }
   const visit = (opening: Opening, { steps, inputs }: Request, inside?: Inside) => {
     for (const [index, { block, others = [] }] of steps.entries())
       for (const { id, image } of others) {
@@ -104,7 +117,7 @@ function neededBy(main: Opening, requests: readonly Request[]) {
         visit(next, { steps: image.steps, ...(inputs ? { inputs } : {}) }, place)
       }
   }
-  for (const request of requests) visit(main, request)
+  for (const request of requests) visit(firstOf(main, request), request)
   return needed
 }
 
@@ -242,10 +255,16 @@ export async function withSources<T>(
               : { tiles: total('tiles') - before.tiles, starts: total('starts') - before.starts },
           start(opening, band) {
             const step = get(opening).step(band)
-            const { region } = opening.select
-            if (!region) return step
-            const { x, y, width, height } = region
-            const cut = (one: Step) => cutRegion(one, { x, y, width, height }, openContext())
+            const { region, component } = opening.select
+            if (!region && component === undefined) return step
+            const cut = (whole: Step) => {
+              const context = openContext()
+              const one =
+                component === undefined ? whole : pickOne(whole, { index: component }, context)
+              if (!region) return one
+              const { x, y, width, height } = region
+              return cutRegion(one, { x, y, width, height }, context)
+            }
             const { planes } = step
             return {
               ...cut(step),

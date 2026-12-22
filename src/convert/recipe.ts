@@ -313,6 +313,9 @@ function pick<T extends object, K extends keyof T>(
   return result
 }
 
+/** How a recipe shows and writes the picture. */
+export const outputOf = (recipe: ConvertRecipe): OutputOptions => pick(recipe, outputFields)
+
 /** The name of the output of a converted program. */
 export const outputName = 'picture'
 
@@ -323,7 +326,7 @@ export const outputName = 'picture'
 export function toProgram(recipe: ConvertRecipe): Program {
   const open = pick(recipe, openFields)
   const resize = pick(recipe, ['width', 'height', 'fit'])
-  const output: Output = pick(recipe, outputFields)
+  const output: Output = outputOf(recipe)
   return {
     version: 1,
     ...(Object.keys(open).length ? { open } : {}),

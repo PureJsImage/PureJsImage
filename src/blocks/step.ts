@@ -81,6 +81,8 @@ export interface Step {
   readonly measured?: EngineValue<Table>
   /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
   readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
+  /** Type of the samples in the file, whatever the steps made of them. */
+  readonly stored?: SampleType
   /** The place on a map that the file states. */
   readonly map?: MapPlace
   /** The file stores the southern row of a map first. Pictures are drawn with the northern one. */

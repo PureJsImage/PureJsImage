@@ -48,6 +48,9 @@ export interface RunOptions extends Pick<InspectionOptions, 'name' | 'companions
   readonly signal?: AbortSignal
 }
 
+/** @internal For `convert`, which runs a chain together with a size and an output. */
+export const chainParts = Symbol.for('purejsimage.chainParts')
+
 const defined = (value: object) =>
   Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined))
 
@@ -72,6 +75,11 @@ export class Chain {
     this.#blocks = blocks
     this.#steps = Object.freeze([...steps])
     this.#checked = checkSteps(steps, blocks)
+  }
+
+  /** @internal */
+  [chainParts](): { readonly input: Input; readonly steps: readonly OperationJsonObject[] } {
+    return { input: this.#input, steps: this.#steps }
   }
 
   #add(name: string, parameters: object, blocks = this.#blocks) {

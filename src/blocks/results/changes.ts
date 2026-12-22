@@ -1,7 +1,7 @@
-import { change } from '../../convert/report.ts'
+import { alphaChanges, blankChanges, change } from '../../convert/report.ts'
 import { arrays } from '../../engine/tile.ts'
 import type { SampleType } from '../../engine/types.ts'
-import type { Change, OutputOptions } from '../../programs/types.ts'
+import type { Change, OutputOptions, PictureFormat } from '../../programs/types.ts'
 import type { Step } from '../step.ts'
 import type { Drawing, Painting } from './picture.ts'
 
@@ -36,12 +36,17 @@ export const northMessage = change(
 
 /** What a picture no longer says about the samples it was made from. */
 export function pictureChanges(
-  { step, turned, hasAlpha }: Drawing,
+  { step, turned }: Drawing,
   { range, painted, seen }: Painting,
-  { format, palette, background }: OutputOptions,
+  {
+    format,
+    palette,
+    background,
+  }: Pick<OutputOptions, 'palette' | 'background'> & { readonly format: PictureFormat },
 ): Change[] {
   const { image, components, map } = step
-  const { kind, type } = image
+  const { stored = image.type } = step
+  const { kind } = image
   const changes: Change[] = []
   if (turned) changes.push(northMessage)
   if (range) {
@@ -62,9 +67,9 @@ export function pictureChanges(
   }
   if (kind === 'labels')
     changes.push(change('VALUES_TO_COLORS', 'The numbers of the objects became colors.'))
-  if (kind !== 'labels' && bitsOf(type) > seen.bits)
+  if (kind !== 'labels' && bitsOf(stored) > seen.bits)
     changes.push(
-      change('PRECISION_REDUCED', `${bitsOf(type)} bits for each sample became ${seen.bits}.`),
+      change('PRECISION_REDUCED', `${bitsOf(stored)} bits for each sample became ${seen.bits}.`),
     )
   const total = image.width * image.height * image.channels
   const missing = kind === 'labels' ? 0 : total - painted.present
@@ -79,23 +84,7 @@ export function pictureChanges(
   if (size) changes.push(change('UNITS_DROPPED', `The pixel size of ${size} was left out.`))
   if (map)
     changes.push(change('POSITION_DROPPED', 'The file has a place on a map. The output has none.'))
-  if (hasAlpha && seen.transparent && format === 'jpeg')
-    changes.push(
-      change('ALPHA_FLATTENED', `JPEG has no transparency. It was filled with ${background}.`),
-    )
-  if (seen.partial && format === 'gif')
-    changes.push(
-      change(
-        'ALPHA_FLATTENED',
-        'GIF has no partly transparent pixels. They became clear or solid.',
-      ),
-    )
-  if (seen.blank)
-    changes.push(
-      change(
-        'BLANK_OUTPUT',
-        seen.empty ? 'Every pixel is transparent.' : 'Every pixel has the same color.',
-      ),
-    )
+  changes.push(...alphaChanges(seen, format, background ?? '#ffffff'))
+  changes.push(...blankChanges(seen))
   return changes
 }

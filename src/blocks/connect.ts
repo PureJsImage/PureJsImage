@@ -4,7 +4,14 @@ import type { ProgramStep } from './check.ts'
 import type { Inside } from './definitions.ts'
 import { type Other, savedStep } from './other.ts'
 import { openContext } from './source.ts'
-import { type Inputs, type Opening, openingOf, type Request, type Sources } from './sources.ts'
+import {
+  firstOf,
+  type Inputs,
+  type Opening,
+  openingOf,
+  type Request,
+  type Sources,
+} from './sources.ts'
 import { type Context, failureAt, type Step } from './step.ts'
 
 type Path = readonly (string | number)[]
@@ -118,7 +125,8 @@ export function connector(sources: Sources, main: Opening, band: number) {
     }
     return current
   }
-  return (request: Request) => follow(request, () => main, '')
+  return (request: Request) =>
+    follow(request, () => firstOf(main, request), request.open ? JSON.stringify(request.open) : '')
 }
 
 const planesError = (axis: string, id?: string) =>
