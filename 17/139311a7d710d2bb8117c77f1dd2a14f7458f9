@@ -1,0 +1,21 @@
+tests/blocks-every-format.test.ts
+  s_a1afa9a192687a::t_6d4a5eab83d1f8 31-32,40-44
+tests/missing-samples.test.ts
+  s_a1afa9a192687a::t_ca34d655e07ac6 14,36,56-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17139311a7d710d2bb8117c77f1dd2a14f7458f9",
+  "prompts": {},
+  "sessions": {
+    "s_a1afa9a192687a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9ca4-7151-b84f-8b7d1b63239c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
