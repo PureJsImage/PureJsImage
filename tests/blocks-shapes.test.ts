@@ -314,3 +314,73 @@ describe('split', () => {
     )
   })
 })
+
+describe('keep', () => {
+  // Object 2 touches 3 only at a side, so the numbers decide which is which.
+  const file = npy(
+    8,
+    Uint16Array.from([
+      ...[1, 0, 0, 0, 0, 0, 0, 0],
+      ...[0, 0, 7, 7, 9, 9, 9, 0],
+      ...[0, 0, 7, 7, 9, 9, 9, 0],
+      ...[0, 0, 0, 0, 0, 0, 0, 0],
+      ...[0, 5, 5, 5, 5, 0, 0, 0],
+      ...[0, 0, 0, 0, 0, 0, 0, 4],
+    ]),
+  )
+  const select = { ...plane, kind: 'labels' } as const
+  const kept = async (values: object) => {
+    const steps = [{ objects: {} }, { keep: values }]
+    const { rows } = await table(file, steps, { select })
+    const picture = await pixels(file, steps, { select })
+    const numbers = [...new Set(Array.from(picture.data, Number))].filter(Boolean).sort()
+    expect(rows.map(({ label }) => label)).toEqual(numbers)
+    return numbers
+  }
+  it('keeps the objects that fit, with their numbers', async () => {
+    expect(await kept({ area: { min: 4 } })).toEqual([5, 7, 9])
+    expect(await kept({ area: { min: 4, max: 4 } })).toEqual([5, 7])
+    expect(await kept({ area: { max: 4 }, height: { min: 2 } })).toEqual([7])
+    expect(await kept({ touchingEdge: true })).toEqual([1, 4])
+    expect(await kept({ touchingEdge: false, width: { min: 3 } })).toEqual([5, 9])
+    expect(await kept({ area: { min: 100 } })).toEqual([])
+    // A row of pixels has a short axis of zero, so it has no aspect ratio and fits no limit.
+    expect(await kept({ aspectRatio: { min: 0 } })).toEqual([7, 9])
+  })
+
+  it('works after split, twice, and before outline', async () => {
+    const steps = [
+      ...marks,
+      { split: {} },
+      { objects: {} },
+      { keep: { touchingEdge: false } },
+      { keep: { area: { min: 100 } } },
+    ]
+    const image = discs(60, 40, [
+      [2, 20, 9],
+      [30, 15, 8],
+      [43, 18, 8],
+      [20, 33, 3],
+    ])
+    const { rows } = await table(image, steps)
+    expect(rows.map(({ label }) => label)).toEqual([1, 2])
+    const drawn = await pixels(image, [...steps, { outline: {} }])
+    expect(drawn.sampleType).toBe('uint8')
+  })
+
+  it('says what is wrong with its limits', async () => {
+    const steps = (values: object) => [...marks, { objects: {} }, { keep: values }]
+    expect(problem(...steps({}))).toContain('Set "area" or "touchingEdge", or a column')
+    expect(problem(...steps({ area: 5 }))).toContain('{ "min": 40, "max": 80 }')
+    expect(problem(...steps({ area: { min: 5, max: 2 } }))).toContain('Invalid "area"')
+    expect(problem(...steps({ roundness: { smallest: 2 } }))).toContain('Invalid "roundness"')
+    expect(problem(...marks, { keep: { area: { min: 5 } } })).toMatch(
+      /needs numbered objects.*Use objects first/u,
+    )
+    await expect(table(file, steps({ roundness: { min: 0.5 } }))).rejects.toThrow(
+      /no column "roundness"\. Columns: label, x/u,
+    )
+    const early = [{ keep: { area: { min: 5 } } }]
+    await expect(table(file, early, { select })).rejects.toThrow(/Use objects first/u)
+  })
+})
