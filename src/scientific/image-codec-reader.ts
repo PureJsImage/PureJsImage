@@ -473,6 +473,16 @@ const normalizedReaderDescriptor = (
 /** Wrap one explicit ImageCodec as a low-confidence ScientificReader fallback. */
 export const createImageCodecScientificReader = (
   options: Readonly<ImageCodecScientificReaderOptions>,
+): ScientificReader => imageCodecReader(options)
+
+// Keep the JP2 map parser out of readers for unrelated image formats.
+export const imageCodecReader = (
+  options: Readonly<ImageCodecScientificReaderOptions>,
+  readMap?: (
+    source: ImageSource,
+    width: number,
+    height: number,
+  ) => Promise<ScientificSpatialReference | undefined>,
 ): ScientificReader => {
   const descriptor = normalizedReaderDescriptor(options.descriptor)
   const codec = options.codec
@@ -518,14 +528,11 @@ export const createImageCodecScientificReader = (
         limits,
         context.signal,
       )
-      const spatialReference =
-        codec.format === 'jp2'
-          ? await (await import('./formats/jp2-map.ts')).jp2Map(
-              context.primary.source,
-              metadata.width,
-              metadata.height,
-            )
-          : undefined
+      const spatialReference = await readMap?.(
+        context.primary.source,
+        metadata.width,
+        metadata.height,
+      )
       const normalizedMetadata = normalizeScientificMetadataObject(metadata)
       const summaries: ScientificDatasetSummary[] = []
       const datasets = new Map<string, ScientificDataset>()
