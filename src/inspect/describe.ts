@@ -1,7 +1,10 @@
+import { invalidInput } from '../errors.ts'
 import type { GeoRasterDescriptor } from '../geo/contracts.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
   type NormalizedScientificDatasetDescriptor as Descriptor,
+  normalizeScientificDatasetDescriptor,
+  type ScientificAxisCoordinates,
   type ScientificAxisDescriptor,
   type ScientificNoData,
   supportsScientificPlaneRead,
@@ -186,6 +189,41 @@ export function describeDataset(
     ...(Object.values(omitted).some(Boolean) ? { omitted } : {}),
     operations,
   }
+}
+
+/** Describe a stored plane as the picture that its Orientation tag asks for. Samples keep their positions. */
+export function orientedDescriptor(descriptor: Descriptor, orientation: number): Descriptor {
+  const { swap, flipX, flipY } = photoGeometry({ width: 1, height: 1, orientation })
+  const turned = (id: string) => (swap && id === 'x' ? 'y' : swap && id === 'y' ? 'x' : id)
+  const along = (id: string, length: number, coordinates: ScientificAxisCoordinates) => {
+    if (!(id === 'x' ? flipX : id === 'y' && flipY) || coordinates.type === 'index')
+      return coordinates
+    if (coordinates.type !== 'linear')
+      return { ...coordinates, values: [...coordinates.values].reverse() }
+    const { origin, step } = coordinates
+    return { ...coordinates, origin: origin + step * (length - 1), step: -step }
+  }
+  return normalizeScientificDatasetDescriptor({
+    ...descriptor,
+    axes: descriptor.axes.map(({ id }) => {
+      const stored = descriptor.axes.find((axis) => axis.id === turned(id))
+      if (!stored) throw invalidInput('An Orientation tag needs X and Y axes')
+      return { ...stored, id, coordinates: along(id, stored.length, stored.coordinates) }
+    }),
+    levels: descriptor.levels.map(({ axisLengths, axisCoordinates, ...level }) => ({
+      ...level,
+      axisLengths: axisLengths.map(({ axisId, length }) => ({ axisId: turned(axisId), length })),
+      ...(axisCoordinates
+        ? {
+            axisCoordinates: axisCoordinates.map((stored) => {
+              const id = turned(stored.axisId)
+              const length = axisLengths.find((axis) => axis.axisId === stored.axisId)?.length ?? 1
+              return { ...stored, axisId: id, coordinates: along(id, length, stored.coordinates) }
+            }),
+          }
+        : {}),
+    })),
+  })
 }
 
 export function describeImage(

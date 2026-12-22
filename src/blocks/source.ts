@@ -330,9 +330,7 @@ async function nativeSource(
   // A map transform describes the plane of its own two axes only.
   const usual = xyAxes(descriptor)
   const mapped = displayAxes.every((id) => usual?.includes(id))
-  const map = mapped
-    ? mapOf(referenceAt(resolutionLevel) ?? descriptor.spatialReference)
-    : undefined
+  const map = mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined
   const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
   const placeAt = (level: number) =>
     (mapped ? mapPlace(referenceAt(level) ?? descriptor.spatialReference) : undefined) ??
@@ -352,7 +350,7 @@ async function nativeSource(
     const stored = await storage?.plane({ displayAxes, fixedIndices, resolutionLevel })
     const plane = { ...request, fixedIndices, x: 0, y: 0, width, height }
     let pieces: ReturnType<typeof pieceReader> | undefined
-    function source() {
+    function reader() {
       if (stored) return dataset
       if (!pieces) {
         // Give back the pieces of the plane before this one.
@@ -365,10 +363,10 @@ async function nativeSource(
       const { x, y, width, height } = area
       const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
       const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
-      await copyNativePlane(source(), part, bytes, width)
+      await copyNativePlane(reader(), part, bytes, width)
       return nativeTile(area, components.length, type, bytes)
     }
-    const step = sourceStep(
+    const source = sourceStep(
       {
         key: keyOf(JSON.stringify([selection.dataset, displayAxes, fixedIndices, resolutionLevel])),
         width,
@@ -397,12 +395,12 @@ async function nativeSource(
       },
       kind,
     )
-    const known = stored !== undefined
-    if (!map && !southFirst) return { step, known }
-    return {
-      step: { ...step, ...(map ? { map } : {}), ...(southFirst ? { southFirst } : {}) },
-      known,
+    const step: Step = {
+      ...source,
+      ...(map ? { map } : {}),
+      ...(southFirst ? { southFirst } : {}),
     }
+    return { step, known: stored !== undefined }
   }
 
   let { step, known } = await planeStep(request.fixedIndices)

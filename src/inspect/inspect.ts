@@ -7,7 +7,13 @@ import {
   type ImageSource,
   withSourceSession,
 } from '../source.ts'
-import { describeDataset, describeImage, nextStep, unitField } from './describe.ts'
+import {
+  describeDataset,
+  describeImage,
+  nextStep,
+  orientedDescriptor,
+  unitField,
+} from './describe.ts'
 import { type Discovery, discover, failure, type Opened } from './discover.ts'
 import { imageConstraint, inspectionLimits } from './limits.ts'
 import {
@@ -84,8 +90,13 @@ async function describe(opened: Opened, options: InspectionOptions, available: b
       const cameraRole =
         document.reader.id === 'purejsimage/flir' &&
         ['thermal', 'preview', 'visible'].includes(item.id)
+      const orientation = opened.orientations?.get(item.id)
       datasets.push({
-        ...describeDataset(item.descriptor, index),
+        ...describeDataset(
+          orientation ? orientedDescriptor(item.descriptor, orientation) : item.descriptor,
+          index,
+        ),
+        ...(orientation ? { orientation } : {}),
         ...('role' in item && item.role ? { role: item.role } : {}),
         ...(grid ? { spatialReference: grid } : {}),
         ...(opaque || cameraRole ? { id: item.id } : {}),

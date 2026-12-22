@@ -2,7 +2,7 @@ import type { CropOptions } from '../pipeline.ts'
 import type { PhotoMetadata } from './discover.ts'
 
 // Undo display reflections before transposing the crop into stored pixels.
-export function photoGeometry(metadata: PhotoMetadata) {
+export function photoGeometry(metadata: Pick<PhotoMetadata, 'width' | 'height' | 'orientation'>) {
   const { orientation = 1 } = metadata
   const swap = orientation >= 5 && orientation <= 8
   const width = swap ? metadata.height : metadata.width

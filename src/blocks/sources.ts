@@ -20,6 +20,8 @@ import { failureAt, type Step } from './step.ts'
 /** A file that a caller supplies. One `resolve` stands for one file, however often it is named. */
 export interface FileInput {
   readonly resolve: Input['resolve']
+  /** The file is open already, and the caller closes it. */
+  readonly session?: Session
   /** How to open it, such as its name and companions. Limits and signals come from the run. */
   readonly select?: SourceOptions
 }
@@ -156,6 +158,10 @@ async function withSessions<T>(
   const [first, ...rest] = files
   if (!first) return work()
   const [key, { file, select }] = first
+  if (file.session) {
+    sessions.set(key, file.session)
+    return withSessions(rest, sessions, work)
+  }
   let open = false
   try {
     const input = await file.resolve(planeChoice(select).select)

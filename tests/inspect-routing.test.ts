@@ -509,6 +509,51 @@ describe('displayed photo coordinates', () => {
     },
   )
 
+  it.each([2, 3, 4, 5, 6, 7, 8])(
+    'turns 16-bit samples like 8-bit samples for orientation %i',
+    async (orientation) => {
+      const size = { width: 2, height: 3, orientation }
+      const samples = [10, 20, 30, 40, 50, 60]
+      const byte = makeTiff({ ...size, pages: [samples] })
+      const word = makeTiff({ ...size, bits: 16, pages: [samples.flatMap((v) => [v, v])] })
+      const [picture] = (await inspect(byte)).datasets
+      const [array] = (await inspect(word)).datasets
+      const { width = 0, height = 0 } = picture ?? {}
+      expect(array).toMatchObject({ width, height, orientation, sampleType: 'uint16' })
+      const expected = [...(await extract(byte)).npy.slice(-6)]
+      const { npy } = await extract(word)
+      expect([...npy.slice(-12)]).toEqual(expected.flatMap((v) => [v, v]))
+      const drawn = await preview(word, { range: [0, 65535] })
+      expect(drawn).toMatchObject({ width, height })
+      expect([...(await pixels(drawn.bytes))]).toEqual(expected.flatMap((v) => [v, v, v]))
+      // A reader that the caller names keeps the stored order.
+      const stored = await extract(word, { reader: 'tiff' })
+      expect([...stored.npy.slice(-12)]).toEqual(samples.flatMap((v) => [v, v]))
+    },
+  )
+
+  it('keeps the position of every sample of a turned scan', async () => {
+    const pages = [[1, 0, 2, 0]]
+    const input = makeTiff({ bits: 16, orientation: 8, dpi: true, position: true, pages })
+    // The stored X axis starts at 400 inches and has 400 pixels per inch.
+    const position = async (options: object, y: number) =>
+      (await readPoint(input, { ...options, x: 0, y })).position
+    expect(await position({}, 0)).toEqual([
+      { axis: 'x', index: 0, coordinate: 0, unit: 'µm' },
+      { axis: 'y', index: 0, coordinate: 10_160_063.5, unit: 'µm' },
+    ])
+    expect((await readPoint(input, { x: 0, y: 0 })).value).toBe(2)
+    expect((await position({}, 1))[1]).toMatchObject({ index: 1, coordinate: 10_160_000 })
+  })
+
+  it('reads pages with different orientations as stored, and says so', async () => {
+    const input = tiff(16, 1, [1, 0, 2, 0], [3, 0, 4, 0])
+    new DataView(input.buffer).setUint16(8 + 256 + 2 + 6 * 12 + 8, 6, true)
+    const { datasets, message } = await inspect(input)
+    expect(datasets[0]).toMatchObject({ width: 2, height: 1 })
+    expect(message).toContain('The pages have different Orientation tags')
+  })
+
   it.each([1, 2, 3, 4, 5, 6, 7, 8])(
     'crops the full preview for orientation %i',
     async (orientation) => {
