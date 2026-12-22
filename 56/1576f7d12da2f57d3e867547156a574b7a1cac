@@ -1,0 +1,19 @@
+tests/pdf.test.ts
+  s_6b52d8b3a14cb4::t_36156a2bc6ffbb 259-289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "561576f7d12da2f57d3e867547156a574b7a1cac",
+  "prompts": {},
+  "sessions": {
+    "s_6b52d8b3a14cb4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a011-10a7-7bf2-abb7-dc08bca8f08e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
