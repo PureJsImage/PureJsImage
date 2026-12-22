@@ -1,0 +1,37 @@
+src/blocks/overlay/block.ts
+  s_7de604652521f5::t_bed0c6d031b5d2 23
+src/blocks/flip/block.ts
+  s_7de604652521f5::t_bed0c6d031b5d2 19
+src/blocks/matchColor/block.ts
+  s_7de604652521f5::t_bed0c6d031b5d2 22
+src/blocks/merge/block.ts
+  s_7de604652521f5::t_bed0c6d031b5d2 33
+src/blocks/sharpen/block.ts
+  s_7de604652521f5::t_bed0c6d031b5d2 27
+docs/block-reference.md
+  s_7de604652521f5::t_bacae73a79af44 3-4,15-16,20-21,35-39,43-44,50-52,54,57-63,76-77,81,95-96,206,210-213
+src/blocks/rotate/block.ts
+  s_7de604652521f5::t_bed0c6d031b5d2 20
+src/blocks/montage/block.ts
+  s_7de604652521f5::t_abf0dc22d9caf1 28
+src/blocks/scaleBar/block.ts
+  s_7de604652521f5::t_647edd8f627bfb 20
+src/blocks/text/block.ts
+  s_7de604652521f5::t_f4778ec1197f37 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ce2cef7cedf9693b3635b3969c9e7c8988bd4ae",
+  "prompts": {},
+  "sessions": {
+    "s_7de604652521f5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9dc7-7a30-96a2-98436c0f755f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
