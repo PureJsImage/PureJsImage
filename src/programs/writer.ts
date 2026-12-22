@@ -20,6 +20,8 @@ export interface WrittenAxis {
   readonly step?: number
   /** Position of the first plane. */
   readonly start?: number
+  /** Position of every plane, when the distance is not always the same. */
+  readonly positions?: readonly number[]
   readonly unit?: string
   /** Names of the channels. */
   readonly labels?: readonly string[]

@@ -2,7 +2,7 @@ import type { SampleType } from '../engine/types.ts'
 import { unsupportedOperation } from '../errors.ts'
 import type { SampleWriter, WrittenAxis, WrittenImage } from '../programs/writer.ts'
 import type { ImageSink } from '../sink.ts'
-import { omeChanges, stackAxes } from './ome.ts'
+import { omeChanges, stackAxes, unevenChanges } from './ome.ts'
 import { pagesWriter, textField, valueFields } from './tiff-file.ts'
 import { checkImage, missingMarkers, type WriterOptions } from './tiles.ts'
 import { lengthUnit, pixelScale, timeUnit } from './units.ts'
@@ -33,6 +33,9 @@ export function createOmeTiffWriter(
       code: 'POSITION_DROPPED',
       message: `The position of the image, ${scale.startX}, ${scale.startY} ${scale.unit}, is not in the file.`,
     })
+  const { t, z } = stackAxes(image)
+  if (!timeUnit(t?.unit)) changes.push(...unevenChanges(t, 'OME-TIFF'))
+  if (!lengthUnit(z?.unit)) changes.push(...unevenChanges(z, 'OME-TIFF'))
   const first = [...values.fields, textField(270, omeXml(image))]
   return pagesWriter(
     sink,
@@ -58,6 +61,31 @@ const element = (name: string, attributes: Attributes, content = '') => {
     .map(([key, value]) => ` ${key}="${xmlText(String(value))}"`)
     .join('')
   return content ? `<${name}${list}>${content}</${name}>` : `<${name}${list}/>`
+}
+
+/** The time and the depth of every plane, unless the size of a step says it all. */
+function planePositions(axes: readonly WrittenAxis[]) {
+  const unitOf = ({ name, unit }: WrittenAxis) =>
+    name === 't' ? timeUnit(unit) : name === 'z' ? lengthUnit(unit) : undefined
+  const needed = axes.some(
+    (axis) =>
+      unitOf(axis) && (axis.positions || axis.start || (axis.step !== undefined && axis.step < 0)),
+  )
+  if (!needed) return ''
+  let planes: Attributes[] = [{ TheZ: 0, TheC: 0, TheT: 0 }]
+  for (const axis of axes) {
+    const { name, length, start = 0, step = 0, positions } = axis
+    const unit = unitOf(axis)?.symbol
+    const field = name === 't' ? 'DeltaT' : 'PositionZ'
+    planes = planes.flatMap((plane) =>
+      Array.from({ length }, (_, i) => ({
+        ...plane,
+        [`The${name.toUpperCase()}`]: i,
+        ...(unit ? { [field]: positions?.[i] ?? start + i * step, [`${field}Unit`]: unit } : {}),
+      })),
+    )
+  }
+  return planes.map((plane) => element('Plane', plane)).join('')
 }
 
 /** The schema fixes the order of the elements. */
@@ -109,7 +137,8 @@ function omeXml(image: WrittenImage) {
       ...time(t),
     },
     Array.from({ length: c?.length ?? 1 }, channel).join('') +
-      element('TiffData', { IFD: 0, PlaneCount: planes }),
+      element('TiffData', { IFD: 0, PlaneCount: planes }) +
+      planePositions(axes),
   )
   const text = description ? `<Description>${xmlText(description)}</Description>` : ''
   const schema = 'http://www.openmicroscopy.org/Schemas/OME/2016-06'

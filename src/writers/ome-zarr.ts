@@ -4,7 +4,7 @@ import type { SampleWriter, WrittenAxis, WrittenImage } from '../programs/writer
 import type { ImageRuntime } from '../runtime.ts'
 import type { EntrySink } from './entries.ts'
 import { type LevelTile, levelBytes, levelMaker, levelSizes } from './levels.ts'
-import { omeChanges, stackAxes } from './ome.ts'
+import { omeChanges, stackAxes, unevenChanges } from './ome.ts'
 import {
   allocate,
   bytesOf,
@@ -118,7 +118,10 @@ export function createOmeZarrWriter(
     const scale = pixelScale(image)
     const space = scale && lengthUnit(scale.unit)?.name
     const unit = (axis: WrittenAxis) =>
-      (axis.name === 't' ? timeUnit(axis.unit) : lengthUnit(axis.unit))?.name
+      // Without a step, a unit would say that the planes are one unit apart.
+      axis.step
+        ? (axis.name === 't' ? timeUnit(axis.unit) : lengthUnit(axis.unit))?.name
+        : undefined
     const typeOf = (name: string) => (name === 't' ? 'time' : name === 'c' ? 'channel' : 'space')
     const described = (name: string, unit?: string) => ({
       name,
@@ -149,7 +152,11 @@ export function createOmeZarrWriter(
                   coordinateTransformations: [
                     {
                       type: 'scale',
-                      scale: [...leading.map(({ step }) => step || 1), y * factor, x * factor],
+                      scale: [
+                        ...leading.map(({ step }) => Math.abs(step || 1)),
+                        y * factor,
+                        x * factor,
+                      ],
                     },
                     {
                       type: 'translation',
@@ -192,7 +199,17 @@ export function createOmeZarrWriter(
   }
   const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
 
-  const changes = omeChanges(image, 'OME-Zarr')
+  const changes = [
+    ...omeChanges(image, 'OME-Zarr'),
+    ...unevenChanges(t, 'OME-Zarr'),
+    ...unevenChanges(z, 'OME-Zarr'),
+  ]
+  if (z?.step && z.step < 0)
+    changes.push({
+      code: 'POSITION_DROPPED',
+      message:
+        'The planes along z go down. Their order is kept, and OME-Zarr states them as going up.',
+    })
   if (missing.marker !== undefined)
     changes.push({
       code: 'METADATA_DROPPED',
