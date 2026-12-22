@@ -4,7 +4,7 @@ import Example from '../../components/docs/Example.astro'
 import Inline from '../../components/docs/Inline.astro'
 import { blockProgram, playgroundLink } from '../../data/docs/playground.ts'
 import SiteLayout from '../../layouts/SiteLayout.astro'
-import { chainText } from '../../scripts/app/program.ts'
+import { chainText, literal } from '../../scripts/app/program.ts'
 
 const blocks = describeBlocks()
 const first = {
@@ -51,7 +51,7 @@ const guide = 'https://github.com/PureJsImage/PureJsImage/blob/main/docs/'
       <p>Each example works on the image before it. Open one to move its sliders on a sample.</p>
       {blocks.map((block) => {
         const program = blockProgram(block)
-        const open = program.open ? ", { at: { z: 'all' } }" : ''
+        const open = program.open ? `, ${literal(program.open)}` : ''
         return (
           <section id={block.name}>
             <h3><code>{block.name}</code></h3>

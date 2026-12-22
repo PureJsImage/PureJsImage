@@ -72,7 +72,7 @@ export async function writeLink({ program, sample, address, recipe }: Shared): P
 export const holdsProgram = (hash: string) => /^#(?:v1|program)=/u.test(hash)
 
 /** What a recipe says about the file, next to what it says about the new file. */
-const plane = ['dataset', 'axes', 'at', 'channel', 'frame']
+const plane = ['dataset', 'axes', 'at', 'channel', 'frame', 'stored']
 
 /** A recipe for `convert`, without steps. */
 export function sharedOfRecipe(given: Values) {
