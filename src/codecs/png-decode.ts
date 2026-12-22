@@ -9,8 +9,7 @@ import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } fro
 import { type ImageLimits, validateAnimationPixels } from '../limits.ts'
 import { renderSrgb } from '../pipeline-color.ts'
 import { type PixelBlock, type PixelFormat, resumePixelBlocks } from '../pixel.ts'
-import { type ImageSource, readExactly, stableSourceBuffers } from '../source.ts'
-import { updateCrc32 } from './crc32.ts'
+import type { ImageSource } from '../source.ts'
 import {
   ColorManagedDecoder,
   ColorManagedDecoder16,
@@ -25,19 +24,13 @@ import {
   parseRgbIccTransform16,
 } from './icc.ts'
 import type { PngAcceleration, PngColorType, PngInflater, PngRegion } from './png.ts'
+import { readImageData } from './png-chunks.ts'
 import { bytesPerPixel, decodeBlockRows, paeth, scanlineBlockRows } from './png-common.ts'
 import { inflateWebPng } from './png-inflate.ts'
 import { defaultDecoding, type PngDecoding } from './png-input.ts'
-import {
-  type ChunkRange,
-  isGrayProfile,
-  type PngDescription,
-  parsePng,
-  sourceReadSize,
-} from './png-metadata.ts'
+import { isGrayProfile, type PngDescription, parsePng } from './png-metadata.ts'
 import { getPaethOffsets, paethByte } from './png-paeth.ts'
 
-const idatType = Uint8Array.of(73, 68, 65, 84)
 interface Adam7Pass {
   readonly startX: number
   readonly startY: number
@@ -161,51 +154,6 @@ const pngColorSemantics = (description: PngDescription): PixelColorSemantics => 
         : Object.freeze({ kind: 'srgb' as const }),
     provenance: 'container-signaled',
   })
-}
-
-const readCompressedChunks = async function* (
-  source: ImageSource,
-  chunks: readonly ChunkRange[],
-  reuseInput: boolean,
-): AsyncGenerator<Uint8Array<ArrayBuffer>> {
-  const stable = stableSourceBuffers in source && source[stableSourceBuffers] === true
-  let scratch: Uint8Array<ArrayBuffer> | undefined
-  for (const chunk of chunks) {
-    let crc = chunk.crcSeed ?? updateCrc32(0xffffffff, idatType)
-    let position = 0
-    while (position < chunk.length) {
-      const data = await readExactly(
-        source,
-        chunk.offset + position,
-        Math.min(sourceReadSize, chunk.length - position),
-      )
-      // Concurrent reads may invalidate a custom source's previous view. Check the CRC on
-      // the same bytes the inflater will receive, including when shared memory backs the input.
-      let bytes: Uint8Array<ArrayBuffer>
-      if (!reuseInput) {
-        // The web stream can retain its input after its write promise resolves.
-        bytes = Uint8Array.from(data)
-      } else if (stable && data.buffer instanceof ArrayBuffer) {
-        bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
-      } else {
-        // The Node adapter drains its write before advancing. A single bounded snapshot
-        // protects caller-owned buffers across concurrent reads, mutations and transfers.
-        if (!scratch || scratch.length < data.length) scratch = new Uint8Array(data.length)
-        bytes = scratch.length === data.length ? scratch : scratch.subarray(0, data.length)
-        bytes.set(data)
-      }
-      crc = updateCrc32(crc, bytes)
-      position += bytes.byteLength
-      yield bytes
-    }
-    if ((crc ^ 0xffffffff) >>> 0 !== chunk.expectedCrc) {
-      throw invalidInput(
-        chunk.crcSeed === undefined
-          ? 'PNG IDAT checksum does not match its data'
-          : 'APNG fdAT checksum does not match its data',
-      )
-    }
-  }
 }
 
 // Consume the entire stream, including the inflater's zlib and IDAT checks,
@@ -754,8 +702,11 @@ class PngDecoder implements ImageDecoder {
   }
 
   #inflatedChunks(scanlineBytes: number): AsyncIterable<Uint8Array> {
+    const { imageData } = this.#description
+    if (!imageData) throw invalidInput('PNG is missing image data')
     const chunks = this.#inflate(
-      readCompressedChunks(this.#source, this.#description.idat, this.#inflate !== inflateWebPng),
+      // The Node adapter drains its write before advancing, so it can share one input buffer.
+      readImageData(this.#source, imageData, this.#description, this.#inflate !== inflateWebPng),
       this.#limits.maxDecodedBytes,
     )
     return this.#maxExtraInflatedBytes > 0
@@ -1204,7 +1155,7 @@ const animationDecoder = async (
           ...description,
           width: frame.width,
           height: frame.height,
-          idat: frame.data,
+          imageData: frame.data,
           frames: 1,
           animation: undefined,
         },
@@ -1227,7 +1178,7 @@ export const createPngAnimationDecoder = async (
     await parsePng(
       source,
       limits,
-      true,
+      'decode',
       decoding.recoverPalette && options.tolerantDecoding !== false,
     ),
     limits,
@@ -1246,7 +1197,7 @@ export const createPngDecoder = async (
   const description = await parsePng(
     source,
     limits,
-    true,
+    'decode',
     decoding.recoverPalette && options.tolerantDecoding !== false,
   )
   const { frame } = options

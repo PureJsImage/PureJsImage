@@ -1088,7 +1088,7 @@ describe('checks and errors', () => {
       size: data.length,
       async read(offset: number, length: number) {
         reads++
-        if (reads === 6) controller.abort(reason)
+        if (reads === 2) controller.abort(reason)
         return data.slice(offset, offset + length)
       },
     }

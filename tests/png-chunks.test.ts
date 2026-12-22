@@ -106,3 +106,103 @@ describe('PNG files with many chunks', () => {
     expect(count.bytes).toBeLessThan(1024 * 1024)
   })
 })
+
+describe('PNG source reads', () => {
+  it('opens a still PNG at its first IDAT chunk and reads the image data once', async () => {
+    const { pixels, data } = noise(1024, 916)
+    const input = Buffer.concat([
+      start(1024, 916),
+      ...split(data, Math.ceil(data.length / 8192)),
+      chunk('IEND'),
+    ])
+    const { source, count } = countingSource(input)
+    const decoder = await openDecoder(source)
+    expect(count.reads).toBeLessThanOrEqual(2)
+
+    const blocks: Uint8Array[] = []
+    for await (const block of decoder.decode())
+      blocks.push(block.data.slice(0, block.height * block.stride))
+    expect(Buffer.concat(blocks).equals(pixels)).toBe(true)
+    expect(count.reads).toBeLessThanOrEqual(2 + Math.ceil(input.length / 262_144))
+    expect(count.bytes).toBeLessThan(input.length + 1024)
+  })
+
+  it('reads chunk headers and checksums at every position around the end of a window', async () => {
+    const { pixels, data } = noise(300, 320)
+    const pieces = split(data, Math.ceil(data.length / 4096))
+    const before = Buffer.concat(pieces.slice(0, 63))
+    for (let shift = -13; shift <= 13; shift += 1) {
+      // Pad so that the header of chunk 64 starts `shift` bytes after the first 256 KiB.
+      const padding = 262_144 + shift - before.length - 33 - 12
+      const input = Buffer.concat([
+        start(300, 320),
+        chunk('tEXt', Buffer.alloc(padding, 'a')),
+        ...pieces,
+        chunk('IEND'),
+      ])
+      // This source reuses one buffer, so a view is valid only until the next read.
+      const reused = Buffer.alloc(300_000)
+      const decoded = await decode({
+        size: input.length,
+        async read(offset, length) {
+          reused.fill(0)
+          return reused.subarray(0, input.copy(reused, 0, offset, offset + length))
+        },
+      })
+      expect(decoded.equals(pixels), `shift ${shift}`).toBe(true)
+    }
+  })
+
+  it('still checks the chunks after the image data', async () => {
+    const data = chunk('IDAT', deflateSync(Uint8Array.of(0, 1, 2, 3)))
+    const exif = chunk('eXIf', Buffer.from('MM\0*\0\0\0\b\0\0\0\0\0\0', 'latin1'))
+    const file = (...parts: Buffer[]) => countingSource(Buffer.concat([start(1, 1), ...parts]))
+    await expect(decode(file(data).source)).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+    for (const parts of [
+      [exif, data, exif, chunk('IEND')],
+      [data, chunk('gAMA', Uint8Array.of(0, 0, 177, 143)), chunk('IEND')],
+      [data, chunk('ABCD'), chunk('IEND')],
+      [data, chunk('fcTL', Buffer.alloc(26)), chunk('IEND')],
+      [data, chunk('IEND', Uint8Array.of(1))],
+    ])
+      await expect(decode(file(...parts).source)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+
+    const { source } = file(data, exif, chunk('IEND'))
+    expect(await decode(source)).toEqual(Buffer.of(1, 2, 3))
+    // EXIF data after the pixels is still found when it has to be kept.
+    const kept = await pngCodec.preservedMetadata?.(source, defaultImageLimits)
+    expect(kept?.exif).toEqual(new Uint8Array(exif.subarray(8, 22)))
+  })
+
+  it('keeps an APNG frame together when another chunk stands between its fdAT chunks', async () => {
+    const number = (value: number) => {
+      const bytes = Buffer.alloc(4)
+      bytes.writeUInt32BE(value)
+      return bytes
+    }
+    const control = (sequence: number) =>
+      chunk(
+        'fcTL',
+        Buffer.concat([...[sequence, 1, 1, 0, 0].map(number), Buffer.from([0, 1, 0, 1, 0, 0])]),
+      )
+    const second = deflateSync(Uint8Array.of(0, 4, 5, 6))
+    const input = Buffer.concat([
+      start(1, 1),
+      chunk('acTL', Buffer.concat([number(2), number(0)])),
+      control(0),
+      chunk('IDAT', deflateSync(Uint8Array.of(0, 1, 2, 3))),
+      control(1),
+      chunk('fdAT', Buffer.concat([number(2), second.subarray(0, 5)])),
+      chunk('tEXt', Buffer.from('key\0value')),
+      chunk('fdAT', Buffer.concat([number(3), second.subarray(5)])),
+      chunk('IEND'),
+    ])
+    for (const [frame, pixel] of [
+      [0, [1, 2, 3, 255]],
+      [1, [4, 5, 6, 255]],
+    ] as const) {
+      const raw = await (await Image.open(input, { frame })).toRaw()
+      expect([...raw.data]).toEqual(pixel)
+    }
+  })
+})
