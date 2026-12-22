@@ -1386,13 +1386,22 @@ describe('package contract', () => {
     ] as const) {
       const modules = staticRuntimeModules(entry)
       expect(modules).toContain(functions)
-      expect(modules.filter((path) => /^(?:inspect|blocks|scientific)\//u.test(path))).toEqual([])
+      expect(
+        modules.filter((path) => /^(?:inspect|convert|blocks|scientific)\//u.test(path)),
+      ).toEqual([])
     }
     const file = 'tests/fixtures/scientific-containers/raman.wdf'
     const expected = { reader: { id: 'purejsimage/wdf' } }
     expect(await publicApi.inspect(file)).toMatchObject(expected)
     const input = new File([readFileSync(file)], 'raman.wdf')
     expect(await browserPublicApi.inspect(input)).toMatchObject(expected)
+    const photo = new Blob([readFileSync('docs-astro/public/assets/readme/hubble-galaxy.jpg')])
+    for (const { convert, convertMany, explainConvert } of [publicApi, browserPublicApi]) {
+      const recipe = { format: 'png', width: 32 } as const
+      expect(await convert(photo, recipe)).toMatchObject({ mimeType: 'image/png', width: 32 })
+      expect((await convertMany(photo, { tiny: recipe })).tiny.width).toBe(32)
+      expect((await explainConvert(photo, recipe)).width).toBe(32)
+    }
   })
 
   it('can decode baseline JPEG without loading its encoder', () => {

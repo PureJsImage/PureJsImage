@@ -35,6 +35,16 @@ export type {
   PixelRange,
   PixelTransferFunction,
 } from './color.ts'
+export type {
+  Change,
+  ChangeCode,
+  ConvertFacts,
+  ConvertInput,
+  ConvertOptions,
+  ConvertPlan,
+  ConvertRecipe,
+  ConvertResult,
+} from './convert/public.ts'
 export type { ImageErrorCode } from './errors.ts'
 export { ImageError } from './errors.ts'
 export type {
@@ -58,7 +68,7 @@ export type {
 export type { Inspection, InspectionOptions } from './inspect/types.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
 export { defaultImageLimits } from './limits.ts'
-export { inspect } from './node-functions.ts'
+export { convert, convertMany, explainConvert, inspect } from './node-functions.ts'
 export { BufferSink, FileSink } from './node-sink.ts'
 export type { ImageInput } from './node-source.ts'
 export { FileSource } from './node-source.ts'
