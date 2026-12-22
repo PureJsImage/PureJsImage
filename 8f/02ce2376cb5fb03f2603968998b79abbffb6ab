@@ -1,0 +1,19 @@
+scripts/prepare-release.ts
+  s_cafdea3c218b6e::t_c63bfa792805d2 34-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f02ce2376cb5fb03f2603968998b79abbffb6ab",
+  "prompts": {},
+  "sessions": {
+    "s_cafdea3c218b6e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29f24-3ee9-7ae1-ba6c-a5c8a962f12d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
