@@ -1,0 +1,104 @@
+src/blocks/sources.ts
+  s_7de604652521f5::t_fd26b4a7026c65 350,352
+  s_7de604652521f5::t_0de70ed9309703 351,353-357
+  s_7de604652521f5::t_30c5c7117366f2 346-349,358-359,365
+  s_7de604652521f5::t_9c927a1e77c1cb 360-364
+src/blocks/text/kernel.ts
+  s_7de604652521f5::t_0de70ed9309703 11-12,15-67,69,71
+  s_7de604652521f5::t_3acdc86abbb364 1-10,13-14,68,70,72
+src/view/levels.ts
+  s_7de604652521f5::t_0de70ed9309703 306
+src/blocks/step.ts
+  s_7de604652521f5::t_fd26b4a7026c65 167
+  s_7de604652521f5::t_0de70ed9309703 168
+src/engine/types.ts
+  s_7de604652521f5::t_30c5c7117366f2 84
+src/blocks/montage/block.ts
+  s_7de604652521f5::t_0de70ed9309703 12,15-23,28-29,31-32,34-35
+  s_7de604652521f5::t_b73fd962c030d8 1-11,13-14,24-27,30,33,36-40
+src/blocks/shared/label.ts
+  s_7de604652521f5::t_3acdc86abbb364 1-6,10-11,29-31,39-42,45-46,58,68,95,97-99
+  s_7de604652521f5::t_0de70ed9309703 7-9,12-28,32-38,43-44,47-57,59-67,69-94,96
+src/blocks/shared/panel.ts
+  s_7de604652521f5::t_3acdc86abbb364 1-6,9,34-38
+  s_7de604652521f5::t_0de70ed9309703 7-8,10-33
+tests/blocks-panels.test.ts
+  s_7de604652521f5::t_0de70ed9309703 1-2,4-5,7-9,12-18,23-26,29-47,52-57,61-71,73-79,83-93,95,105-107,112-117,120,122-129,133-143,147-166,169-188
+  s_7de604652521f5::t_fd26b4a7026c65 94,97-102
+  s_7de604652521f5::t_4ef2feef04e45c 3,6,10-11,19-22,27-28,48-51,58-60,72,80-82,96,103-104,108-111,118-119,121,130-132,144-146,167-168,189
+src/blocks/connect.ts
+  s_7de604652521f5::t_30c5c7117366f2 14,86-87,170
+  s_7de604652521f5::t_0de70ed9309703 75,82-85,102
+  s_7de604652521f5::t_b73fd962c030d8 213
+docs/block-reference.md
+  s_7de604652521f5::t_c263a1bf1cbb73 38-40
+  s_7de604652521f5::t_4ef2feef04e45c 51-76
+src/blocks/shared/findings.ts
+  s_7de604652521f5::t_0de70ed9309703 49
+src/blocks/chain.ts
+  s_7de604652521f5::t_b73fd962c030d8 180
+  s_7de604652521f5::t_0de70ed9309703 181
+src/blocks/options.ts
+  s_7de604652521f5::t_0de70ed9309703 64-74
+  s_7de604652521f5::t_b73fd962c030d8 62-63
+src/blocks/report.ts
+  s_7de604652521f5::t_b73fd962c030d8 43-44
+src/blocks/montage/kernel.ts
+  s_7de604652521f5::t_30c5c7117366f2 1-11,37,39,41,73,95,110-111,113,116
+  s_7de604652521f5::t_0de70ed9309703 12-36,38,40,42-72,74-94,96-109,112,114-115
+src/blocks/overlay/kernel.ts
+  s_7de604652521f5::t_0de70ed9309703 11,134-137
+src/engine/engine.ts
+  s_7de604652521f5::t_0de70ed9309703 430-434
+src/blocks/shared/turn.ts
+  s_7de604652521f5::t_0de70ed9309703 94
+src/blocks/scaleBar/block.ts
+  s_7de604652521f5::t_b73fd962c030d8 1-13,15-19,22,25-29
+  s_7de604652521f5::t_0de70ed9309703 14,20-21,23-24
+src/engine/plan.ts
+  s_7de604652521f5::t_0de70ed9309703 124
+  s_7de604652521f5::t_30c5c7117366f2 189
+src/blocks/merge/kernel.ts
+  s_7de604652521f5::t_0de70ed9309703 9,98
+src/blocks/shared/letters.ts
+  s_7de604652521f5::t_3acdc86abbb364 1,4-67,80-90,92-93,95-96,108,115
+  s_7de604652521f5::t_0de70ed9309703 2-3,68-79,91,94,97-107,109-114,116-124
+src/blocks/describe.ts
+  s_7de604652521f5::t_b73fd962c030d8 21,64-66,123
+  s_7de604652521f5::t_0de70ed9309703 30,35,124
+src/blocks/text/block.ts
+  s_7de604652521f5::t_b73fd962c030d8 1-2,4-16,18-30
+  s_7de604652521f5::t_0de70ed9309703 3,17
+src/blocks/block.ts
+  s_7de604652521f5::t_b73fd962c030d8 57-63,65
+tests/support/programs/programs-engine.ts
+  s_7de604652521f5::t_b73fd962c030d8 27
+src/blocks/scaleBar/kernel.ts
+  s_7de604652521f5::t_0de70ed9309703 7-11,13,16-17,19-33,35-48
+  s_7de604652521f5::t_3acdc86abbb364 1-6,12,14-15,34,49
+  s_7de604652521f5::t_30c5c7117366f2 18
+src/blocks/resize/kernel.ts
+  s_7de604652521f5::t_30c5c7117366f2 293
+src/blocks/check.ts
+  s_7de604652521f5::t_b73fd962c030d8 12,31,78-80,109,198-199,203,207-208
+  s_7de604652521f5::t_0de70ed9309703 42,48,200-202,204-206,209
+browser-tests/blocks.pw.ts
+  s_7de604652521f5::t_00032167e710e2 194,196,230,232-233
+  s_7de604652521f5::t_0de70ed9309703 195,197-229,231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6940b212a3f83f69203a1e61176a27975d150161",
+  "prompts": {},
+  "sessions": {
+    "s_7de604652521f5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e04-9dc7-7a30-96a2-98436c0f755f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
