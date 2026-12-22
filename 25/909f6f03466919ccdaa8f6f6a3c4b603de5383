@@ -1,0 +1,77 @@
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_0285b109d9c158 1-36
+src/blocks/blur/block.ts
+  s_2e5ebeda0985de::t_0bfc958c13fc38 1-22
+src/blocks/blur/kernel.ts
+  s_2e5ebeda0985de::t_44e73a9fa2de89 1-158
+src/blocks/check.ts
+  s_2e5ebeda0985de::t_94f81ccef248f7 1-116
+src/blocks/definitions.ts
+  s_2e5ebeda0985de::t_5005e70ca19fe5 77,223,237
+src/blocks/gray/block.ts
+  s_2e5ebeda0985de::t_51cf386a53f04c 1-12
+src/blocks/gray/kernel.ts
+  s_2e5ebeda0985de::t_ee4fb44fd46957 1-78
+src/blocks/grid.ts
+  s_2e5ebeda0985de::t_dbd2ccf58c884a 108,118,268-271,279-282
+src/blocks/objects/block.ts
+  s_2e5ebeda0985de::t_e6c0ad1dc5e6b6 1-20
+src/blocks/objects/kernel.ts
+  s_2e5ebeda0985de::t_d585f0237532a9 1-229
+src/blocks/outline/block.ts
+  s_2e5ebeda0985de::t_b630f5cd980d79 1-26
+src/blocks/outline/kernel.ts
+  s_2e5ebeda0985de::t_bb4951afc27515 1-126
+src/blocks/region/block.ts
+  s_2e5ebeda0985de::t_e28ac7c1836ca7 1-17
+src/blocks/region/kernel.ts
+  s_2e5ebeda0985de::t_454715439d9a3f 1-29
+src/blocks/results/file.ts
+  s_2e5ebeda0985de::t_fda9cecc2c4c5a 1-193
+src/blocks/results/pixels.ts
+  s_2e5ebeda0985de::t_2ba860cbc20634 1-34
+src/blocks/session.ts
+  s_2e5ebeda0985de::t_ba004f8b170e17 1-219
+src/blocks/shared/histogram.ts
+  s_2e5ebeda0985de::t_d402db5452f7d1 1-205
+src/blocks/shared/measured.ts
+  s_2e5ebeda0985de::t_a8af5cafbc8860 1-64
+src/blocks/shared/orient.ts
+  s_2e5ebeda0985de::t_9610728b0cc519 1-30
+src/blocks/shared/paint.ts
+  s_2e5ebeda0985de::t_9b1ef4ba5dbd57 1-60
+src/blocks/shared/runs.ts
+  s_2e5ebeda0985de::t_03ffeaae0e5921 1-208
+src/blocks/shared/window.ts
+  s_2e5ebeda0985de::t_50ef4669d01b29 1-80
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_dd03e0fe90195f 1-446
+src/blocks/statistics/block.ts
+  s_2e5ebeda0985de::t_de15cd69e8add8 1-15
+src/blocks/statistics/kernel.ts
+  s_2e5ebeda0985de::t_8438b9b2c333e7 1-121
+src/blocks/step.ts
+  s_2e5ebeda0985de::t_35e53ae0756f49 1-295
+src/blocks/threshold/block.ts
+  s_2e5ebeda0985de::t_7d2c47ce156357 1-21
+src/blocks/threshold/kernel.ts
+  s_2e5ebeda0985de::t_c4aced295a89b4 1-75
+src/sample-bytes.ts
+  s_2e5ebeda0985de::t_0ab35b3c43620e 9-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25909f6f03466919ccdaa8f6f6a3c4b603de5383",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
