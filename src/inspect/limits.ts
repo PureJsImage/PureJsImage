@@ -1,7 +1,7 @@
 import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
 import { limitExceeded } from '../errors.ts'
 import { defaultImageLimits, resolveLimits } from '../limits.ts'
-import { positiveInteger, recordValue } from '../scientific/dataset.ts'
+import { positiveInteger, recordValue } from '../scientific/input-values.ts'
 import type { PhotoMetadata } from './discover.ts'
 import type { InspectionLimits } from './types.ts'
 
