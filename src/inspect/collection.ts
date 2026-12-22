@@ -1,10 +1,7 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
-import {
-  normalizeScientificCompanionRequest,
-  type ScientificCompanionResolver,
-  storeContentOf,
-} from '../scientific/reader.ts'
+import { normalizeScientificCompanionRequest, storeContentOf } from '../scientific/names.ts'
+import type { ScientificCompanionResolver } from '../scientific/reader.ts'
 import { type ImageSource, withSourceSession } from '../source.ts'
 import { hashImageSource } from '../source-identity.ts'
 import { planeIndices, previewLevel } from './describe.ts'

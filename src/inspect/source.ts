@@ -5,10 +5,9 @@ import { resolveLimits } from '../limits.ts'
 import {
   normalizeScientificCompanionRequest,
   normalizeScientificRelativeName,
-  type ScientificCompanionResolver,
-  type ScientificResource,
   storeContentOf,
-} from '../scientific/reader.ts'
+} from '../scientific/names.ts'
+import type { ScientificCompanionResolver, ScientificResource } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
   createImageSource,

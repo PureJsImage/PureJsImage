@@ -1,0 +1,307 @@
+import type { Area, Place } from '../engine/types.ts'
+import { invalidInput } from '../errors.ts'
+import { xyAxes } from '../inspect/describe-dataset.ts'
+import type { Session } from '../inspect/inspect.ts'
+import { selectedDataset, selectPlane } from '../inspect/selection.ts'
+import { rasterSampleBytes } from '../raster.ts'
+import {
+  type NormalizedScientificPlaneReadRequest,
+  resolveScientificAxisAtResolutionLevel,
+  type ScientificSpatialReference,
+} from '../scientific/dataset.ts'
+import { copyNativePlane } from '../scientific/native-plane.ts'
+import { storesSouthFirst } from '../scientific/north-up.ts'
+import { sampleNoData } from '../scientific/scalar-no-data.ts'
+import { Budget, pieceReader } from './pieces.ts'
+import { pixelPlace } from './shared/align.ts'
+import type { Markers } from './shared/window.ts'
+import {
+  nativeTile,
+  type PlaneSelection,
+  planeAdvice,
+  queue,
+  type Source,
+  type SourceSettings,
+  sourceStep,
+} from './source.ts'
+import type { Layout, MapPlace, Range, Step } from './step.ts'
+
+const mib = 2 ** 20
+type Plane = NormalizedScientificPlaneReadRequest
+
+/** 7981 / 3991 is meant to be 2, because the lengths of levels are rounded. */
+function meant(full: number, level: number) {
+  const near = Math.round(full / level)
+  return Math.abs(full - near * level) < near ? near : full / level
+}
+
+type Axes = Layout['axes']
+
+/** The coordinate system of a file that lies on a map. */
+function mapOf(reference: ScientificSpatialReference | undefined): MapPlace | undefined {
+  if (!reference) return
+  const { crs, pixelToModel: map, metadata } = reference
+  const { authority, code, kind, name } = crs
+  if (kind === 'unknown' && !authority && !name && !map) return
+  const wkt = metadata?.wkt
+  return {
+    ...(authority?.toUpperCase() === 'EPSG' && Number(code) > 0 ? { epsg: Number(code) } : {}),
+    ...(typeof wkt === 'string' ? { wkt } : {}),
+    straight: map !== undefined && map[1] === 0 && map[3] === 0,
+  }
+}
+
+/** The grid of a map. A turned map counts along its own rows and columns. */
+function mapPlace(reference: ScientificSpatialReference | undefined): Place | undefined {
+  const { crs, pixelToModel, pixelInterpretation } = reference ?? {}
+  if (!crs || !pixelToModel) return
+  const [a, b, c, d, e, f] = pixelToModel
+  // Whole numbers are the corners of pixels, or their centers when the samples are points.
+  const half = pixelInterpretation === 'pixel-is-point' ? 0.5 : 0
+  const space = `${crs.authority ?? crs.kind} ${crs.code ?? crs.name ?? ''}`.trim()
+  if (b === 0 && d === 0) return { space, x: c - half * a, y: f - half * e, stepX: a, stepY: e }
+  const size = a * e - b * d
+  if (!size) return
+  return {
+    space: `${space} along ${[a, b, d, e].join(', ')}`,
+    x: (c * e - f * b) / size - half,
+    y: (f * a - c * d) / size - half,
+    stepX: 1,
+    stepY: 1,
+  }
+}
+
+/**
+ * Axes that count to the east and to the north lie on a map, also when the file names no coordinate
+ * system. The grid is missing when the coordinates are not evenly spaced.
+ */
+function compass([across, down]: Axes):
+  | { readonly map: MapPlace; readonly place?: Place }
+  | undefined {
+  if (across.direction !== 'east' || down.direction !== 'north') return
+  const { coordinates: x, unit = '' } = across
+  const { coordinates: y, unit: other = '' } = down
+  const degrees = [unit, other].every((name) => /^deg/iu.test(name))
+  if (x.type !== 'linear' || y.type !== 'linear' || (unit !== other && !degrees))
+    return { map: { straight: false } }
+  return {
+    map: { straight: true },
+    place: {
+      space: degrees ? 'geographic' : `projected in ${unit || 'an unknown unit'}`,
+      x: x.origin - x.step / 2,
+      y: y.origin - y.step / 2,
+      stepX: x.step,
+      stepY: y.step,
+    },
+  }
+}
+
+const placeOfAxes = (axes: Axes) => compass(axes)?.place ?? axisPlace(axes)
+
+/** The grid that both axes measure in one unit. */
+function axisPlace([across, down]: Axes): Place | undefined {
+  const { coordinates: x, unit } = across
+  const { coordinates: y } = down
+  if (!unit || unit !== down.unit || /^(?:px|pixels?)$/iu.test(unit)) return
+  if (x.type !== 'linear' || y.type !== 'linear') return
+  return {
+    space: unit,
+    x: x.origin - x.step / 2,
+    y: y.origin - y.step / 2,
+    stepX: x.step,
+    stepY: y.step,
+  }
+}
+
+/**
+ * Where a level lies. Its lengths are rounded, so a file can give 59.9925 m for a pixel of twice
+ * 30 m. Whole multiples of the full resolution are meant, unless the level starts elsewhere.
+ */
+function levelPlace(full: Place, own: Place | undefined, factorX: number, factorY: number): Place {
+  const apart = (a: number, b: number, step: number) => Math.abs((a - b) / step) > 0.01
+  if (
+    own &&
+    (own.space !== full.space ||
+      apart(own.x, full.x, full.stepX) ||
+      apart(own.y, full.y, full.stepY))
+  )
+    return own
+  return { ...full, stepX: full.stepX * factorX, stepY: full.stepY * factorY }
+}
+
+/** Read the samples of a scientific file. */
+export async function nativeSource(
+  session: Session,
+  select: PlaneSelection,
+  { file, keyOf, count, inside }: SourceSettings,
+  all: string | undefined,
+): Promise<Source> {
+  const dataset = await selectedDataset(session, select)
+  const { region: _region, kind, ...choice } = select
+  const { request, selection } = selectPlane(session, dataset, choice)
+  const { displayAxes, resolutionLevel } = request
+  const { descriptor, storage } = dataset
+  const [horizontal, vertical] = displayAxes
+  const axis = (id: string, level = resolutionLevel) =>
+    resolveScientificAxisAtResolutionLevel(descriptor, id, level)
+  const axes: Axes = [axis(horizontal), axis(vertical)]
+  const [{ length: width }, { length: height }] = axes
+  const fullWidth = axis(horizontal, 0).length
+  const fullHeight = axis(vertical, 0).length
+  const { sampleType: type, noDataValue } = descriptor
+  const referenceAt = (at: number) =>
+    descriptor.levels.find(({ level }) => level === at)?.spatialReference ??
+    (at === resolutionLevel ? descriptor.spatialReference : undefined)
+  const reference = referenceAt(resolutionLevel)
+  const markers = {
+    sampleType: type,
+    ...(noDataValue === undefined ? {} : { noDataValue }),
+    ...(reference ? { spatialReference: reference } : {}),
+  }
+  const components = descriptor.components.map(({ id, kind, name, unit }, i) => {
+    const found = sampleNoData(markers, i)
+    const wide = type === 'int64' || type === 'uint64'
+    const missing: Markers = wide
+      ? [found.exactSample, found.exactSpatial].filter((marker) => marker !== undefined)
+      : [found.sample, found.spatial].filter((marker) => !Number.isNaN(marker))
+    return {
+      id,
+      kind,
+      missing: [...new Set(missing)],
+      ...(name ? { name } : {}),
+      ...(unit ? { unit } : {}),
+    }
+  })
+  const factorX = meant(fullWidth, width)
+  const factorY = meant(fullHeight, height)
+  // A map transform describes the plane of its own two axes only.
+  const usual = xyAxes(descriptor)
+  const mapped = displayAxes.every((id) => usual?.includes(id))
+  const map =
+    (mapped ? mapOf(reference ?? descriptor.spatialReference) : undefined) ?? compass(axes)?.map
+  const southFirst = storesSouthFirst(descriptor, displayAxes, resolutionLevel)
+  const placeAt = (level: number) =>
+    (mapped ? mapPlace(referenceAt(level) ?? descriptor.spatialReference) : undefined) ??
+    placeOfAxes([axis(horizontal, level), axis(vertical, level)])
+  const full = placeAt(0) ?? pixelPlace(file, fullWidth, fullHeight)
+  const place = levelPlace(full, placeAt(resolutionLevel), factorX, factorY)
+  const white = type === 'uint8' ? 255 : 65535
+  const bytesOfColor = type === 'uint8' || type === 'uint16'
+  // A reader that does not say how the file is stored may decode a large part for every tile.
+  const { maxWorkingBytes } = session.inspection.limits
+  const pieceBytes = Math.min(64 * mib, Math.floor(maxWorkingBytes / 4 / count))
+  const budget = new Budget(pieceBytes)
+  const alone = queue()
+
+  /** One plane. A tile of it is read when the engine asks for it. */
+  async function planeStep(fixedIndices: Plane['fixedIndices']) {
+    const stored = await storage?.plane({ displayAxes, fixedIndices, resolutionLevel })
+    const plane = { ...request, fixedIndices, x: 0, y: 0, width, height }
+    let pieces: ReturnType<typeof pieceReader> | undefined
+    function reader() {
+      if (stored) return dataset
+      if (!pieces) {
+        // Give back the pieces of the plane before this one.
+        budget.release()
+        pieces = pieceReader(dataset, plane, session.meter, budget, pieceBytes)
+      }
+      return { descriptor, readPlane: pieces }
+    }
+    const read = async (area: Area, signal?: AbortSignal) => {
+      const { x, y, width, height } = area
+      const bytes = new Uint8Array(width * height * components.length * rasterSampleBytes(type))
+      const part = { ...plane, x, y, width, height, ...(signal ? { signal } : {}) }
+      await copyNativePlane(reader(), part, bytes, width)
+      return nativeTile(area, components.length, type, bytes)
+    }
+    const source = sourceStep(
+      {
+        key: keyOf(JSON.stringify([selection.dataset, displayAxes, fixedIndices, resolutionLevel])),
+        width,
+        height,
+        type,
+        components,
+        place,
+        inside,
+        layout: {
+          x: 0,
+          y: 0,
+          scaleX: fullWidth / width,
+          scaleY: fullHeight / height,
+          factorX,
+          factorY,
+          axes,
+        },
+        ...(components[0]?.kind === 'red' && bytesOfColor
+          ? { ranges: components.map((): Range => [0, white]) }
+          : {}),
+      },
+      {
+        ...stored,
+        compute: (area, _inputs, _values, signal) =>
+          stored && !stored.forward ? read(area, signal) : alone(() => read(area, signal)),
+      },
+      kind,
+    )
+    const step: Step = {
+      ...source,
+      ...(map ? { map } : {}),
+      ...(southFirst ? { southFirst } : {}),
+    }
+    return { step, known: stored !== undefined }
+  }
+
+  // A copy that is also smaller along another axis holds other planes.
+  const levels = descriptor.levels
+    .map(({ level }) => level)
+    .filter((level) =>
+      request.fixedIndices.every(
+        ({ axisId }) => axis(axisId, level).length === axis(axisId).length,
+      ),
+    )
+  const levelFor = (side: number) => {
+    let best = resolutionLevel
+    let size = Math.max(width, height)
+    for (const level of levels) {
+      const longer = Math.max(axis(horizontal, level).length, axis(vertical, level).length)
+      if (longer >= size || longer < side) continue
+      best = level
+      size = longer
+    }
+    return best
+  }
+
+  let { step, known } = await planeStep(request.fixedIndices)
+  const open = request.fixedIndices.flatMap(({ axisId }, i) => {
+    const key = selection.fixed[i]?.axis ?? axisId
+    const { length } = axis(axisId)
+    return length > 1 && selection.defaults.includes(key) ? [{ key, length }] : []
+  })
+  if (open.length) step = { ...step, advice: [planeAdvice(open)] }
+  if (all !== undefined) {
+    const index = selection.fixed.findIndex((item) => item.axis === all)
+    const axisId = request.fixedIndices[index]?.axisId
+    if (axisId === undefined)
+      throw invalidInput(
+        `There is no axis "${all}" to read completely. Axes: ${selection.fixed.map((item) => item.axis).join(', ') || 'none besides the two of the image'}.`,
+      )
+    const steps: Step[] = []
+    for (let i = 0; i < axis(axisId).length; i++) {
+      const fixed = request.fixedIndices.map((item) =>
+        item.axisId === axisId ? { axisId, index: i } : item,
+      )
+      const made = await planeStep(fixed)
+      steps.push(made.step)
+      known &&= made.known
+    }
+    step = { ...step, planes: { axis: all, steps } }
+  }
+  return {
+    step: () => step,
+    levelFor,
+    turned: false,
+    readerBytes: known ? 0 : pieceBytes,
+    ...(known && storage ? { counts: storage.counts } : {}),
+    async close() {},
+  }
+}

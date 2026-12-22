@@ -1,7 +1,7 @@
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
-import { recordValue } from '../scientific/dataset.ts'
+import { recordValue } from '../scientific/input-values.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { exportScientificNpy } from '../scientific/npy-export.ts'
 import { scalarNoData, usableScalar } from '../scientific/scalar-no-data.ts'

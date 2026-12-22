@@ -19,7 +19,8 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
   await page.route('/blocks/*.js', (route) => {
     const name = basename(route.request().url())
     const body = scripts.get(name)
-    if (!body) throw new Error('Missing browser module')
+    // esbuild also writes chunks without any text.
+    if (body === undefined) throw new Error(`Missing browser module ${name}`)
     loaded.push(name)
     return route.fulfill({ contentType: 'text/javascript', body })
   })
@@ -102,7 +103,7 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
     rows,
     unit: 'm²',
     same: true,
-    report: expect.stringContaining('2 objects'),
+    report: expect.stringContaining('objects: 2 found'),
     bitmap: [width, height],
     sheet: true,
     captions: [
@@ -110,7 +111,7 @@ test('runs, saves and draws a chain on local files in a browser', async ({ page 
       '1 browser.double',
       '2 threshold: above 9',
       '3 objects: 2 found',
-      '4 outline: on source',
+      '4 outline',
     ],
     inner: [
       [501, 21, 64],
