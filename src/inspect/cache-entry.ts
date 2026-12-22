@@ -41,7 +41,7 @@ function dataset(value: unknown) {
   if (
     !fields(
       value,
-      'index id role orientation axes plane width height channels frames regionReads operations sampleType noData components spatialReference levels omitted',
+      'index id role orientation axes plane width height channels frames regionReads operations sampleType noData noDataRange components spatialReference levels omitted',
     ) ||
     !count(value.index) ||
     !optional(value.id, short) ||
@@ -55,7 +55,8 @@ function dataset(value: unknown) {
     !optional(value.sampleType, (t) =>
       oneOf(t, 'int8 uint8 int16 uint16 int32 uint32 int64 uint64 float16 float32 float64'),
     ) ||
-    !optional(value.noData, (x) => marker(x) || list(x, 16, marker))
+    !optional(value.noData, (x) => marker(x) || list(x, 16, marker)) ||
+    !optional(value.noDataRange, (x) => list(x, 2, number))
   )
     return false
   return (
@@ -64,9 +65,12 @@ function dataset(value: unknown) {
         v,
         16,
         (c) =>
-          fields(c, 'kind unit conversion') &&
+          fields(c, 'kind unit conversion conversionAxis valueTable whiteIsZero') &&
           oneOf(c.kind, 'scalar intensity red green blue alpha vector other') &&
           optional(c.unit, short) &&
+          optional(c.conversionAxis, short) &&
+          optional(c.valueTable, (v) => v === 'not-applied') &&
+          optional(c.whiteIsZero, (v) => v === true) &&
           optional(
             c.conversion,
             (v) =>

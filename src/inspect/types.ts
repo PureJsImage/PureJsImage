@@ -98,6 +98,12 @@ export interface InspectedDataset {
     readonly unit?: string
     /** Set when samples are stored counts. The value is `sample * scale + offset`, in this unit. */
     readonly conversion?: ScientificConversion
+    /** Each index of this axis has a `conversion` of its own. Reading a point or a plane states it. */
+    readonly conversionAxis?: string
+    /** The file has a table for the values of its samples. It is not applied. */
+    readonly valueTable?: 'not-applied'
+    /** 0 is white in this file. Pictures show larger samples darker. */
+    readonly whiteIsZero?: true
   }[]
   readonly frames?: number
   readonly channels?: number
@@ -105,6 +111,8 @@ export interface InspectedDataset {
   /** TIFF Orientation tag. The width, height, axes and pixels are already those of the turned picture. */
   readonly orientation?: number
   readonly noData?: number | string | readonly (number | string)[]
+  /** Samples from the first number through the second are missing too. */
+  readonly noDataRange?: readonly [low: number, high: number]
   readonly spatialReference?: {
     readonly kind: string
     readonly authority?: string

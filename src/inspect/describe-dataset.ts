@@ -127,6 +127,8 @@ export async function describeDataset(
     levels: Math.max(0, levels.length - maximum),
     components: Math.max(0, components.length - maximum),
   }
+  const ruled = axes.findIndex(({ entries }) => entries?.some(({ conversion }) => conversion))
+  const ruling = axes[ruled]
   const operations: InspectedDataset['operations'][number][] = []
   if (descriptor.capabilities.planeReads.kind !== 'none' && axes.length >= 2 && !omitted.axes) {
     if (
@@ -153,12 +155,17 @@ export async function describeDataset(
     axes: axes.slice(0, maximum).map(describeAxis),
     sampleType,
     regionReads: descriptor.capabilities.regionReads,
-    components: components
-      .slice(0, maximum)
-      .map((component) => ({ kind: component.kind, ...componentUnit(component) })),
+    components: components.slice(0, maximum).map((component) => ({
+      kind: component.kind,
+      ...componentUnit(component),
+      ...(ruling ? { conversionAxis: axisKey(ruling, ruled) } : {}),
+      ...(component.valueTable ? { valueTable: component.valueTable } : {}),
+      ...(component.whiteIsZero ? { whiteIsZero: true } : {}),
+    })),
     ...(frames ? { frames } : {}),
     ...(channels ? { channels } : {}),
     ...(await spatial(descriptor, geo)),
+    ...(descriptor.noDataRange ? { noDataRange: descriptor.noDataRange } : {}),
     ...(levels.length > 1
       ? {
           levels: levels.slice(0, maximum).map((level) => ({

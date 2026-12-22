@@ -1,7 +1,10 @@
 import type { MeasurementReads } from '../analysis/measurements/source.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
-import type { ScientificConversion } from '../scientific/dataset.ts'
+import {
+  resolveScientificPlaneComponents,
+  type ScientificConversion,
+} from '../scientific/dataset.ts'
 import { recordValue } from '../scientific/input-values.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import { exportScientificNpy } from '../scientific/npy-export.ts'
@@ -98,7 +101,7 @@ export async function pointIn(session: Session, options: PointOptions): Promise<
     schemaVersion: 1,
     selection,
     sampleType: descriptor.sampleType,
-    ...componentUnit(descriptor.components[0]),
+    ...componentUnit(resolveScientificPlaneComponents(descriptor, request.fixedIndices)[0]),
     position: [
       selectedIndex(descriptor, request.displayAxes[0], options.x, request.resolutionLevel),
       selectedIndex(descriptor, request.displayAxes[1], options.y, request.resolutionLevel),
@@ -139,6 +142,7 @@ export async function extract(
     const dataset = await selectedDataset(session, options)
     const { request, selection } = selectPlane(session, dataset, options)
     const { descriptor } = dataset
+    const components = resolveScientificPlaneComponents(descriptor, request.fixedIndices)
     const bytes =
       request.width *
       request.height *
@@ -154,7 +158,7 @@ export async function extract(
       schemaVersion: 1,
       selection,
       sampleType: descriptor.sampleType,
-      ...(descriptor.components.length === 1 ? componentUnit(descriptor.components[0]) : {}),
+      ...(components.length === 1 ? componentUnit(components[0]) : {}),
       npy,
       sidecar: JSON.stringify({
         ...recordValue(JSON.parse(sidecar), 'NPY sidecar'),

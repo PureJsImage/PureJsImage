@@ -373,7 +373,7 @@ describe('Explicit DICOM series', () => {
       await expect(open(mr(2, invalid), middle, first)).rejects.toThrow(/Echo Time/u)
   })
 
-  it('requires orthonormal axes and consistent pixel and rescale metadata', async () => {
+  it('requires orthonormal axes, consistent pixels and the same kind of values', async () => {
     const bad = (tag: number, ...values: number[]): DicomWriteElement => ({
       tag,
       vr: 'DS',
@@ -389,7 +389,12 @@ describe('Explicit DICOM series', () => {
     await expect(open(slice(2, [bad(dicomTag.pixelSpacing, 0.5, 1)]))).rejects.toThrow(
       /Pixel Spacing/u,
     )
-    await expect(open(slice(2, [bad(dicomTag.rescaleSlope, 2)]))).rejects.toThrow(/rescale/u)
+    const type: DicomWriteElement = {
+      tag: dicomTag.rescaleType,
+      vr: 'LO',
+      value: dicomTextBytes('US'),
+    }
+    await expect(open(slice(2, [type]))).rejects.toThrow(/rescale/u)
     await expect(open(slice(2, [bad(dicomTag.rescaleSlope, 0)]))).rejects.toThrow(/rescale/u)
     await expect(
       open(slice(2, [bad(dicomTag.rescaleSlope, 1), bad(dicomTag.rescaleSlope, 1)])),

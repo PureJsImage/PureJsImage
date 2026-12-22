@@ -15,13 +15,19 @@ import { readDicomEncapsulatedPlane } from '../formats/dicom/encapsulated-pixel.
 import type { DicomFileMetaConformance } from '../formats/dicom/file-meta.ts'
 import type { DicomLimitOptions, DicomLimits } from '../formats/dicom/limits.ts'
 import { defaultDicomLimits, resolveDicomLimits } from '../formats/dicom/limits.ts'
+import {
+  dicomConversion,
+  dicomIntensity,
+  dicomNoData,
+  dicomRules,
+} from '../formats/dicom/meaning.ts'
 import type {
   DicomStoredValueTransform,
   DicomTechnicalMetadata,
   DicomVoiLutFunction,
   DicomVoiPreset,
 } from '../formats/dicom/metadata.ts'
-import { createDicomTechnicalMetadata } from '../formats/dicom/metadata.ts'
+import { createDicomTechnicalMetadata, dicomFrameTransforms } from '../formats/dicom/metadata.ts'
 import { readDicomNativePlane } from '../formats/dicom/native-pixel.ts'
 import { parseDicomPart10 } from '../formats/dicom/parser.ts'
 import type { DicomPixelDescription } from '../formats/dicom/pixel-description.ts'
@@ -72,6 +78,7 @@ class DicomScientificDataset implements ScientificDataset {
     source: ImageSource,
     pixels: DicomPixelDescription,
     metadata: DicomTechnicalMetadata,
+    { conversion, entries }: ReturnType<typeof dicomRules>,
     resourceId: string,
     limits: Readonly<DicomLimits>,
   ) {
@@ -134,6 +141,7 @@ class DicomScientificDataset implements ScientificDataset {
       kind: 'index' as const,
       length: pixels.numberOfFrames,
       coordinates: Object.freeze({ type: 'index' as const }),
+      ...(entries && !metadata.modalityLut ? { entries } : {}),
     })
     const axes =
       pixels.numberOfFrames > 1
@@ -150,12 +158,9 @@ class DicomScientificDataset implements ScientificDataset {
               name: 'Stored palette index',
               kind: 'scalar' as const,
             })
-          : Object.freeze({
-              id: 'intensity',
-              name: 'Stored intensity',
-              kind: 'intensity' as const,
-            }),
+          : dicomIntensity(conversion, metadata),
       ]),
+      ...dicomNoData(metadata.pixelPadding),
       metadata: normalizeScientificMetadataObject({
         photometricInterpretation: pixels.photometricInterpretation,
         monochromeInverted: metadata.monochromeInverted,
@@ -165,6 +170,10 @@ class DicomScientificDataset implements ScientificDataset {
         ...(metadata.storedValueTransformConflict === undefined
           ? {}
           : { storedValueTransformConflict: metadata.storedValueTransformConflict }),
+        ...(metadata.modalityLut ? { modalityLut: metadata.modalityLut } : {}),
+        ...(metadata.realWorldValueMapping
+          ? { realWorldValueMapping: metadata.realWorldValueMapping }
+          : {}),
         ...(metadata.voiPresets === undefined ? {} : { voiPresets: metadata.voiPresets }),
         ...(metadata.voiPresetConflict === undefined
           ? {}
@@ -262,11 +271,17 @@ export const createDicomReader = (options: Readonly<DicomReaderOptions> = {}): S
       )
       const technical = createDicomTechnicalMetadata(parsed.fileMeta, parsed.dataset, pixels)
       const formatMetadata = normalizeScientificMetadataObject(technical)
+      const { storedValueTransform, storedValueTransformConflict } = technical
+      const conversion = dicomConversion(parsed.dataset, technical.sopClassUid)
+      const transforms = storedValueTransformConflict
+        ? dicomFrameTransforms(parsed.dataset, pixels.numberOfFrames)
+        : [storedValueTransform]
       const dataset = descriptorWithFormatMetadata(
         new DicomScientificDataset(
           context.primary.source,
           pixels,
           technical,
+          dicomRules(transforms.map((transform) => transform && conversion(transform))),
           context.primary.id,
           limits,
         ),

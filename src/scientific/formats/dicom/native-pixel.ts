@@ -15,7 +15,11 @@ export interface DicomNativePlaneRead extends AbortOptions {
   readonly maxRegionBytes: number
 }
 
-const normalizeStoredSample = (allocated: number, bitsStored: number, signed: boolean): number => {
+export const normalizeStoredSample = (
+  allocated: number,
+  bitsStored: number,
+  signed: boolean,
+): number => {
   const mask = bitsStored === 16 ? 0xffff : (1 << bitsStored) - 1
   const masked = allocated & mask
   if (!signed) return masked
