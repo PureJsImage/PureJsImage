@@ -1,0 +1,27 @@
+src/inspect/describe.ts
+  s_2e5ebeda0985de::t_45855d86de82c5 278
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_634e385cfa9933 46-47,174-191
+src/inspect/inspect.ts
+  s_2e5ebeda0985de::t_58969c6dc01b19 216,234-240,250
+tests/inspect-routing.test.ts
+  s_2e5ebeda0985de::t_b494c1591917ce 11-12,530-561
+tests/store-chunks.test.ts
+  s_2e5ebeda0985de::t_f75726fd088d08 116-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "12e98b99e0492be21ab1f3dae76f7b6961f49e2e",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
