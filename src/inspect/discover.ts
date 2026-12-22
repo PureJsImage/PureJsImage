@@ -6,16 +6,13 @@ import type { GeoRasterDocument, GeoRasterReader } from '../geo/readers/index.ts
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
 import { type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
 import { resolveLimits, validateInputSize } from '../limits.ts'
-import {
-  candidateReaders,
-  loadScientificBrowserReader,
-  type ReaderIndexEntry,
-} from '../scientific/browser-reader-index.ts'
+import type { ReaderIndexEntry } from '../scientific/browser-reader-index.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
   ScientificReaderDescriptor,
 } from '../scientific/reader.ts'
+import { photoCandidates } from '../scientific/reader-signatures.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import type { TiffDirectory } from '../tiff/types.ts'
 import { geoExtensions } from './geo-extensions.generated.ts'
@@ -128,6 +125,7 @@ async function selectReader(
       if (codec) return { reader: { ...ordinary, format: recognized.name }, codec }
     }
   }
+  const { loadScientificBrowserReader } = await import('../scientific/browser-reader-index.ts')
   const readers = await Promise.all(
     candidates.map(async (item) => {
       // Keep stored samples, and report the coordinates that place them.
@@ -429,12 +427,18 @@ export async function discover(
     const geo = await geoByHint(context, state, extension)
     if (geo) return geo
   }
-  const candidates = candidateReaders({
-    header,
-    companionNames,
-    ...(name ? { name } : {}),
-    ...(readerId ? { readerId } : {}),
-  })
+  const photo =
+    !readerId && format && (!name || extension) && !companionNames.length
+      ? photoCandidates(header, format, extension)
+      : undefined
+  const candidates =
+    photo ??
+    (await import('../scientific/browser-reader-index.ts')).candidateReaders({
+      header,
+      companionNames,
+      ...(name ? { name } : {}),
+      ...(readerId ? { readerId } : {}),
+    })
   if (candidates.length > 20) throw limitExceeded('Narrow the reader selection')
   state.candidates.push(...candidates.map((item) => item.id))
   const selected = await selectReader(context, candidates, recognized).catch(

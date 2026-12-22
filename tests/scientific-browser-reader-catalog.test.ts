@@ -8,7 +8,9 @@ import {
   scientificBrowserReaderCatalog,
 } from '../src/scientific/browser.ts'
 import { selectScientificBrowserReaders } from '../src/scientific/browser-reader-catalog.ts'
+import { candidateReaders } from '../src/scientific/browser-reader-index.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
+import { photoCandidates } from '../src/scientific/reader-signatures.ts'
 import { BufferedSource, MemorySource } from '../src/source.ts'
 
 const manifest = parseCapabilityManifest(
@@ -16,6 +18,24 @@ const manifest = parseCapabilityManifest(
 )
 
 describe('generated browser scientific reader catalog', () => {
+  it('keeps reader order for pictures and falls back for conflicting signatures or names', () => {
+    for (const [format, extension, bytes] of [
+      ['jpeg', 'jpg', [255, 216, 255]],
+      ['png', 'png', [137, 80, 78, 71, 13, 10, 26, 10]],
+      ['bmp', 'bmp', [66, 77]],
+      ['webp', 'webp', [82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80]],
+    ] as const) {
+      const header = new Uint8Array(132)
+      header.set(bytes)
+      const expected = candidateReaders({ header, name: `image.${extension}` })
+      expect(photoCandidates(header, format, extension)).toEqual(expected)
+      expect(photoCandidates(header, format, '')).toEqual(candidateReaders({ header }))
+      expect(photoCandidates(header, format, 'mrxs')).toBeUndefined()
+      header.set([68, 73, 67, 77], 128)
+      expect(photoCandidates(header, format, extension)).toBeUndefined()
+    }
+  })
+
   it('skips only complete XML prolog entries and never joins fragments into a root', () => {
     const ids = (xml: string) =>
       candidateScientificBrowserReaders({ header: new TextEncoder().encode(xml) }).map(
