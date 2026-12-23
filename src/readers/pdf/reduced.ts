@@ -126,7 +126,7 @@ function colorMeans(pixels: Uint8Array, width: number, u: Cells, v: Cells): Row 
 }
 
 /** The mean of each square of pixels. The squares at the right and the bottom can be cut. */
-async function shrink(
+export async function shrink(
   pixels: Uint8Array,
   width: number,
   height: number,
@@ -157,11 +157,12 @@ export async function reduceRows(
   rows: Awaited<ReturnType<typeof openRows>>,
   { width, height }: Pick<Figure, 'width' | 'height'>,
   scale: Scale,
+  workingBytes: number,
   signal?: AbortSignal,
 ) {
   try {
-    bound(width * height <= 24000000)
     const across = Math.ceil(width / scale)
+    bound(across * Math.ceil(height / scale) * 3 + width * Math.min(height, 32) * 8 <= workingBytes)
     const out = new Uint8Array(across * Math.ceil(height / scale) * 3)
     const turns = new Turns(signal)
     for (let y = 0; y < height; y += 32) {
@@ -305,6 +306,7 @@ export async function composeReduced(
   const { width, height } = pageSize(page)
   const across = Math.ceil(width / scale),
     down = Math.ceil(height / scale)
+  bound(across * down * 3 <= file.workingBytes)
   // Place partial layers and apply masks before averaging. Otherwise a strip
   // can disappear, or a hidden color can show through. Keep the smaller JPEG
   // levels and packed JBIG2 text for scans with full-page layers.
@@ -344,7 +346,7 @@ export async function composeReduced(
     return !spec.stencil || spec.width !== f.width || spec.height !== f.height
   })
   if (placeFirst) {
-    bound((width * height + across * down) * 3 <= maxWorkingBytes)
+    bound((width * height + across * down) * 3 <= file.workingBytes)
     return shrink(await compose(file, page, layers), width, height, scale, file.budget.turns)
   }
   if (maskedLayer)
@@ -399,7 +401,7 @@ export async function composeReduced(
       const { width: w, height: h } = layer
       const wide = Math.ceil(w / by),
         high = Math.ceil(h / by)
-      work += w * h
+      work += wide * high
       bound(work <= 120000000)
       const { u, v } = cellsOf(w / by, h / by)
       const bits = await packedBits(file, layer)
@@ -407,7 +409,7 @@ export async function composeReduced(
         const colors = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
         return bitMeans(bits.data, bits.row, colors, u, v)
       }
-      bound(out.length + 4 * wide * high <= 110 << 20)
+      bound(out.length + 4 * wide * high <= file.workingBytes)
       return colorMeans((await decode(file, layer, true, by)).pixels, wide, u, v)
     }
     if (!fig.stencil && upright && a > 0 && e < 0 && fig.width < n) {
