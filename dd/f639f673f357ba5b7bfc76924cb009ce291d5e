@@ -1,0 +1,21 @@
+.github/workflows/ci.yml
+  s_2e5ebeda0985de::t_f495fb2367b277 23-24,36,83,189,197,335,356,358,360-361,363,392-399,402
+.gitignore
+  s_2e5ebeda0985de::t_31438fab9ef2d8 152-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ddf639f673f357ba5b7bfc76924cb009ce291d5e",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
