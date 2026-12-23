@@ -4,8 +4,24 @@ import { fits, modelSize, type SizeOptions } from '../view/model-sizes.ts'
 import { partOf } from '../view/open-view.ts'
 import type { PdfPages } from './index.ts'
 
-// A letter page at this width fits in 34 by 44 of the default model's 28 pixel squares.
-export const pageWidth = 952
+/**
+ * The largest width at which the default model gets the whole page without a resize: 952 pixels for
+ * US Letter and 924 for A4. The commands use it as the grid for word boxes and zoom.
+ */
+export function pageWidth(paper: PdfPages, number: number) {
+  const page = pageOf(paper, number)
+  const size = modelSize({})
+  let width = size.maxEdge
+  while (width > 1 && !fits(width, pageHeight(page, width), size)) width--
+  return width
+}
+function pageOf({ pages }: PdfPages, number: number) {
+  const page = pages[number - 1]
+  if (!page) throw invalidInput(`Choose a PDF page from 1 through ${pages.length}.`)
+  return page
+}
+const pageHeight = (page: { width: number; height: number }, width: number) =>
+  Math.ceil(page.height * (width / page.width) - 1e-9)
 
 /** Use whole multiples of the text coordinates so a zoom starts at the exact requested pixel. */
 export async function drawDetail(
@@ -14,10 +30,9 @@ export async function drawDetail(
   zoom: Area,
   options: SizeOptions,
 ) {
-  const page = paper.pages[number - 1]
-  if (!page) throw invalidInput(`Choose a PDF page from 1 through ${paper.pages.length}.`)
-  const rows = page.height * (pageWidth / page.width)
-  const grid = { width: pageWidth, height: Math.ceil(rows - 1e-9) }
+  const page = pageOf(paper, number)
+  const width = pageWidth(paper, number)
+  const grid = { width, height: pageHeight(page, width) }
   const area = partOf(zoom, grid)
   const size = modelSize(options)
   let times = 1
@@ -28,11 +43,8 @@ export async function drawDetail(
     x: area.x * times,
     y,
     width: area.width * times,
-    height: Math.min(
-      area.height * times,
-      Math.ceil(page.height * ((pageWidth * times) / page.width) - 1e-9) - y,
-    ),
+    height: Math.min(area.height * times, pageHeight(page, width * times) - y),
   }
-  const drawn = await paper.draw(number, { width: pageWidth * times, region })
+  const drawn = await paper.draw(number, { width: width * times, region })
   return { drawn, area, grid, times, region }
 }

@@ -70,11 +70,12 @@ async function drawing({ file, page }: Address, signal: AbortSignal) {
   const { drawDetail, pageWidth } = await import('../../../../src/pdf-pages/detail.ts')
   const paper = await openPdfPages(file, { signal })
   try {
-    const drawn = await paper.draw(page, { width: pageWidth })
+    const width = pageWidth(paper, page)
+    const drawn = await paper.draw(page, { width })
     return {
       drawn,
       close: paper.close,
-      width: pageWidth,
+      width,
       zoom: (area: Area, model: string) => drawDetail(paper, page, area, { for: model }),
     }
   } catch (error) {

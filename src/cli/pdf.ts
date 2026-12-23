@@ -88,7 +88,9 @@ export async function commandPage(
   try {
     const { drawDetail, pageWidth } = await import('../pdf-pages/detail.ts')
     const detail = view?.zoom && (await drawDetail(paper, page.page, view.zoom, view.size))
-    const drawn = detail?.drawn ?? (await paper.draw(page.page, { width: width ?? pageWidth }))
+    const drawn =
+      detail?.drawn ??
+      (await paper.draw(page.page, { width: width ?? pageWidth(paper, page.page) }))
     return { drawn, detail, number: page.page }
   } finally {
     paper.close()
@@ -112,9 +114,11 @@ export async function textCommand(args: string[], signal: AbortSignal) {
   const { pdf } = await inspect(input, { ...options, page: number })
   const scan = pdf?.pages[0]
   const { pageWidth } = await import('../pdf-pages/detail.ts')
-  const width = scan?.scan ? Math.max(1, Math.round(scan.width * scan.scale)) : pageWidth
   const paper = await document(input, options, values.fonts)
   try {
+    const width = scan?.scan
+      ? Math.max(1, Math.round(scan.width * scan.scale))
+      : pageWidth(paper, number)
     const result = await paper.text(number, { width })
     if (values.json) return JSON.stringify({ page: number, ...result })
     for (const note of result.notes) process.stderr.write(`${JSON.stringify(note)}\n`)

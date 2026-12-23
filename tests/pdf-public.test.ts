@@ -7,9 +7,10 @@ import { textCommand } from '../src/cli/pdf.ts'
 import { convertCommand } from '../src/convert/cli.ts'
 import { convert, locate, openImage, openView } from '../src/index.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
+import { pageWidth } from '../src/pdf-pages/detail.ts'
 import { openPdfPages } from '../src/pdf-pages/node.ts'
 import { viewCommand } from '../src/view/cli.ts'
-import { pdf } from './helpers/pdf.ts'
+import { objects, pdf } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
 import { textFontFixture } from './text-font-fixture.ts'
 
@@ -94,9 +95,9 @@ it('uses the word grid for view and draws the detail again with a supplied font'
     expect(await textCommand(page, signal)).toBe('A')
     const words: unknown = JSON.parse(await textCommand([...page, '--json'], signal))
     expect(words).toMatchObject({
-      width: 952,
-      height: 952,
-      lines: [[['A', 95, expect.any(Number), expect.any(Number), expect.any(Number)]]],
+      width: 1092,
+      height: 1092,
+      lines: [[['A', 109, expect.any(Number), expect.any(Number), expect.any(Number)]]],
     })
     await writeFile(join(folder, 'Courier.ttf'), textFontFixture())
     const detail = await viewCommand(
@@ -114,7 +115,7 @@ it('uses the word grid for view and draws the detail again with a supplied font'
       signal,
     )
     expect(detail).toMatchObject({
-      fileSize: { width: 952, height: 952 },
+      fileSize: { width: 1092, height: 1092 },
       region: { x: 80, y: 100, width: 120, height: 150 },
       zoom: expect.stringContaining('--fonts'),
     })
@@ -124,7 +125,7 @@ it('uses the word grid for view and draws the detail again with a supplied font'
     const paper = await openPdfPages(path, { fonts: { Courier: textFontFixture() } })
     const times = width / 120
     const region = { x: 80 * times, y: 100 * times, width, height: 150 * times }
-    const drawn = await paper.draw(1, { width: 952 * times, region })
+    const drawn = await paper.draw(1, { width: 1092 * times, region })
     paper.close()
     const actual = await openImage(await readFile(out)).pixels()
     const expected = await openImage(drawn).pixels()
@@ -138,6 +139,21 @@ it('uses the word grid for view and draws the detail again with a supplied font'
   }
 })
 
+it('gives each page shape the largest size that a model gets without a resize', async () => {
+  const sizes = []
+  for (const box of ['612 792', '595.28 841.89', '960 540']) {
+    const paper = await openPdfPages(
+      objects([
+        '<</Type/Catalog/Pages 2 0 R>>',
+        '<</Type/Pages/Count 1/Kids[3 0 R]>>',
+        `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${box}]>>`,
+      ]),
+    )
+    sizes.push(pageWidth(paper, 1))
+    paper.close()
+  }
+  expect(sizes).toEqual([952, 924, 1456])
+})
 it('keeps scan and figure samples, and prints notes for a page with text', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'paper-'))
   const signal = new AbortController().signal

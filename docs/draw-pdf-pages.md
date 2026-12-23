@@ -15,10 +15,10 @@ The second command gives words and boxes. Leave out `--json` to print lines of t
 The third draws a detail starting 80 pixels from the left and 90 from the top.
 Use a word box from the second reply to choose your own detail.
 
-For a page with text or drawings the commands use a page 952 pixels wide. A US letter
-page is then 1,232 pixels high and fits the default model budget. Use `fileSize` for
-coordinates even when the overview is smaller. A small zoom draws the page again at
-a larger scale. Note boxes on that drawing use the larger scale.
+For a page with text or drawings the commands choose the largest size that the default model
+gets without a resize: 952 pixels wide for US Letter, 924 for A4 and 1,456 for a 16:9 slide.
+Boxes and `--zoom` use this size, and `fileSize` states it. A small zoom draws the page
+again at a larger scale. Note boxes on that drawing use the larger scale.
 A [scan or figure](pdf.md) keeps its original pixels. Choose a figure with `--dataset`.
 
 ## Write a page to a file
