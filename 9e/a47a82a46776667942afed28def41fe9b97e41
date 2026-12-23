@@ -1,0 +1,21 @@
+src/copies/question.ts
+  s_8b866d56b95d70::t_4f5b9c27003551 175-179,191-193
+tests/copies.test.ts
+  s_8b866d56b95d70::t_f8bfa4d074d342 1352-1377
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ea47a82a46776667942afed28def41fe9b97e41",
+  "prompts": {},
+  "sessions": {
+    "s_8b866d56b95d70": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a375-b9b8-7f22-be1c-54e6a8161605",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
