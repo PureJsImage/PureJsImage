@@ -966,8 +966,22 @@ that no matcher was installed, and built its own. Four places now lead to the sa
 
 - The skill holds the reasons to use the library and a few short recipes. Facts that change with a version stay in the package, so there
   is one place to correct.
-- In Claude Code with Sonnet 5.6, the skill opened for 27 of 30 fitting requests and for 2 of 30 others. All three misses are one
-  request about scanned pages. Both wrong ones ask to keep an existing Sharp pipeline. Codex is not measured yet.
+- How often an agent opened the guide for requests that fit. The new tasks are to find copies, compare, look at large pictures and
+  read PDF figures. The last set was put aside while the descriptions changed.
+
+  | Requests that fit | Skill 0.1.0 | One skill, new description | Three skills, named by task | The line |
+  | --- | --- | --- | --- | --- |
+  | Claude Code, tasks of 0.29.0 | 27 of 30 | 9 of 10 | 8 of 10 | 10 of 10 |
+  | Claude Code, new tasks | 3 of 20 | 20 of 20 | 10 of 10 | 10 of 10 |
+  | Claude Code, new tasks set aside | 8 of 20 | 16 of 20 | 9 of 10 | 10 of 10 |
+  | Codex, tasks of 0.29.0 | 22 of 30 | 7 of 10 | 5 of 10 | 9 of 10 |
+  | Codex, new tasks | 1 of 10 | 2 of 10 | 6 of 10 | 9 of 10 |
+  | Codex, new tasks set aside | 4 of 10 | 4 of 10 | 8 of 10 | 10 of 10 |
+
+  For requests that do not fit, 0.1.0 opened for 2 of 30 and the new description for 1 of 10, both in Claude Code with the tasks of
+  0.29.0. With the line, agents also read the guide for 15 of 30 (Claude Code) and 9 of 30 (Codex) requests that do not need it.
+- The line works best in both clients. Codex shows only the names and paths of skills at the start, so the name matters more than the
+  description there. Open decision: one skill, or three skills named by task.
 - The recipes of the skill pass with the package of this branch, in Node.js and Chrome.
 - The skill learns to find copies, compare, look and read PDF pictures after these functions are on npm.
 - [Issue 118](https://github.com/PureJsImage/PureJsImage/issues/118) has the rollout plan and the state of each directory.
