@@ -104,6 +104,12 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
   for (let i = 0; i < letters.length; i++) {
     const a = letters[i]
     if (!a) continue
+    if (a.text === ' ') {
+      if (mixed) finish()
+      last = undefined
+      previous = undefined
+      continue
+    }
     const next = letters[i + 1]
     if (
       last &&
@@ -149,6 +155,7 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
       union(next, a)
       continue
     }
+    if (mark) warn('Check an unattached accent in the drawing.')
     if (previous && duplicate(previous, a)) continue
     previous = a
     for (const b of parts(a)) {
@@ -259,7 +266,8 @@ export function lines(
   let count = 0,
     mixed = false
   for (const a of letters) {
-    a.text = a.text.replace(/[ﬀ-ﬆ\ufb50-\ufdff\ufe70-\ufefc]/gu, (c) => c.normalize('NFKC'))
+    if (a.text.length > 1 || a.text.charCodeAt(0) >= 0xfb00)
+      a.text = a.text.replace(/[ﬀ-ﬆ\ufb50-\ufdff\ufe70-\ufefc]/gu, (c) => c.normalize('NFKC'))
     count += a.text.length
     bound(count <= 200000 && a.text.length <= 8192)
     mixed ||= rtl.test(a.text)
@@ -268,6 +276,7 @@ export function lines(
   const groups = new Map<number, Letter[]>()
   for (const w of runs) {
     const key = angle(w)
+    if (key % 45) warn('Check word breaks and boxes on angled labels.')
     const group = groups.get(key)
     if (group) group.push(w)
     else groups.set(key, [w])

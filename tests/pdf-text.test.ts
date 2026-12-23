@@ -510,3 +510,12 @@ it('reads a page number after leader dots and keeps an infix sign separate', asy
   )
   expect(strings(page)).toEqual(['..... 12', '3 + 7'])
 })
+
+it('flags angled labels and detached accents and expands ligatures within a span', async () => {
+  const page = await read(
+    `BT /F 8 Tf .8 .6 -.6 .8 18 20 Tm (Road) Tj ET /Span <</ActualText <FEFF0061FB0300200062>>> BDC ${show('aaaa b')} EMC BT /F 10 Tf 2 50 Td <C2> Tj ET`,
+  )
+  expect(strings(page)).toContain('affi b')
+  expect(page.notes.join()).toContain('angled')
+  expect(page.notes.join()).toContain('accent')
+})
