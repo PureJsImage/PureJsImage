@@ -281,7 +281,8 @@ export async function openPageFont(
           ? number(missingWidth, 0) / 1000
           : (shape?.width ??
             type3Widths.get(n) ??
-            metric(style, character ? glyphName(character) : n, code))
+            // A character that a Type 3 font does not list has no width.
+            (type3 ? 0 : metric(style, character ? glyphName(character) : n, code)))
     const substitute = !textOnly && !shape && !procedure
     let unknown = false
     if (substitute) {

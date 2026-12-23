@@ -206,7 +206,7 @@ content follows the default state of the file.
   was 55 ms for 1,728 painted letters and 66 ms for 10,000 digits at 1,200 by 1,600.
   Peak RSS rose by at most 11.1 MB and 23.5 MB respectively. The 5,000 by 7,000 version
   of the first page used at most 12.1 MB extra when each band was released.
-- [ ] 2 Complete pages. The held sample and command remain unchecked. Before adding paint,
+- [ ] 2 Complete pages. The command remains open (milestone 5). Before adding paint,
   the renderer added 37,561 gzip bytes to the reader, above the 35 kB aim.
 - [x] 3 Drawing tests for shading types 1 through 7, tiling patterns, transparency and inks.
   At 1,200 pixels across, 26 of 29 generated pages passed against Poppler and 27 against
@@ -226,7 +226,14 @@ content follows the default state of the file.
   runs was 67 ms for the same 1,728 letters and 78 ms for 10,000 digits. Peak RSS
   rose by at most 11.4 MB and 24.7 MB. The larger page took 309 ms and at most
   11.3 MB extra. The two large maps now draw and pass at 1,200 pixels across.
-- [ ] 3 Check complete pages against the 97% target on the held set.
+- [x] 3 Check complete pages on the held set, up to 14 pages from each of 49 documents, 187 pages. Of the 166 pages
+  with all their fonts, 162 pass (97.6%), and no word is missing. The first run had 160. It found three defects, now
+  fixed: the stroke color and the missing widths of Type 3 glyphs, and a page of 20 MB of drawing commands in small
+  compressed parts. The four others: color burn follows PDF 2.0 where Poppler does not, dashes at corners, and pattern
+  lines that Poppler draws from a smaller copy.
+- [ ] 3 The 21 pages with a replaced font: 2 pass. With the font files that Poppler takes, 5 of the 17 pages of the ten
+  documents pass. The others show forms and annotations without a saved appearance, letters that the file does not
+  contain, and one Japanese font.
 - [x] 4 Measure [text with places](../draw-pdf-pages.md#find-a-word-and-draw-its-surroundings)
   on all 1,388 pages of 77 open files. At one pixel per point, 412,970 of 427,532 words
   matched Poppler with the same crop and at least 0.5 intersection over union. That is

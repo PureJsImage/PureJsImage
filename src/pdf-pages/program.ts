@@ -333,7 +333,8 @@ export async function program(
         const n = file.get(obj.dict.get('Length'))
         return sum + (typeof n === 'number' ? n : 0)
       }, 0) >
-        8 << 20
+        // Drawing commands often shrink to a quarter or less.
+        2 << 20
     let index = large ? 0 : sources.length
     let lex = new Lexer(code || large ? new Uint8Array() : await joined(file, sources), budget)
     let size = 0
