@@ -1,0 +1,133 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_03947b8ef39bf9 15-19
+README.md
+  s_2e5ebeda0985de::t_ce6fdbf908c00d 136,171,195
+browser-tests/psd.pw.ts
+  s_2e5ebeda0985de::t_9361c3b61c23d9 1-66
+capabilities/manifest.json
+  s_2e5ebeda0985de::t_2938f8b385b907 5851-5929
+docs-astro/public/capabilities.json
+  s_2e5ebeda0985de::t_84b1310cf5bc19 5990-6135
+docs-astro/src/data/format-comparison.ts
+  s_2e5ebeda0985de::t_5be672c26650bb 77-78
+docs-astro/src/data/format-overview.json
+  s_2e5ebeda0985de::t_afc96bb3b0d899 136-143
+docs-astro/src/data/llms-full.txt
+  s_2e5ebeda0985de::t_0abaf782481b63 601-611
+docs-astro/src/pages/codecs.astro
+  s_2e5ebeda0985de::t_cc49e0d7042b86 53,86,135
+docs/README.md
+  s_2e5ebeda0985de::t_9ce694f14b6099 17
+docs/architecture/find-compare-read.md
+  s_2e5ebeda0985de::t_ecd6f613374f5a 330-331,363-367
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_c020240e302260 534
+docs/codecs/psd-codec-support.md
+  s_2e5ebeda0985de::t_3be14a81be59ba 1-47
+docs/convert.md
+  s_2e5ebeda0985de::t_4e26ab13da8cb5 125,130-131,136
+docs/formats.md
+  s_2e5ebeda0985de::t_71e0d88545275d 14,49,73
+docs/index.md
+  s_2e5ebeda0985de::t_5623a327260ccc 39,100
+docs/inspect.md
+  s_2e5ebeda0985de::t_73b30a8e8d87cc 73
+docs/psd.md
+  s_2e5ebeda0985de::t_258d20779f9d00 1-112
+scripts/ci-scope.ts
+  s_2e5ebeda0985de::t_ee6fba0bd13c51 69
+scripts/render-docs-index.ts
+  s_2e5ebeda0985de::t_89446279abbc81 76-81
+src/blocks/photo-source.ts
+  s_2e5ebeda0985de::t_c2779f0b833f29 195,240-242
+src/blocks/source.ts
+  s_2e5ebeda0985de::t_fea3634c37eb45 6,202-205,208
+src/codec-entries/psd.ts
+  s_2e5ebeda0985de::t_f9f8a2fdcb0d85 1
+src/codec.ts
+  s_2e5ebeda0985de::t_ac3e73307bafd9 30
+src/codecs/psd-descriptor.ts
+  s_2e5ebeda0985de::t_432b58cb98bf25 1-176
+src/codecs/psd-file.ts
+  s_2e5ebeda0985de::t_5dd4a376b4f064 1-228
+src/codecs/psd-layers.ts
+  s_2e5ebeda0985de::t_f0976a688fdb3e 1-423
+src/codecs/psd-pictures.ts
+  s_2e5ebeda0985de::t_0f30393ddeb339 1-385
+src/codecs/psd-pixels.ts
+  s_2e5ebeda0985de::t_7f85e505f03206 1-686
+src/codecs/psd-planes.ts
+  s_2e5ebeda0985de::t_b8e23b7eddeb3d 1-358
+src/codecs/psd.ts
+  s_2e5ebeda0985de::t_422fdba23a27f2 1-159
+src/convert/convert.ts
+  s_2e5ebeda0985de::t_577f28821afbae 133,137-138
+src/convert/data.ts
+  s_2e5ebeda0985de::t_5e6950ed80f081 183-184,193,203
+src/convert/photo.ts
+  s_2e5ebeda0985de::t_2d6357cbc4f9b5 11,85-86,99,104-105,150,237,257,283,288,304-305,460-461
+src/input-format.ts
+  s_2e5ebeda0985de::t_0c06a405f036a2 13,51-52
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_eec3a30e516aef 21,30-35
+src/inspect/image-codec.ts
+  s_2e5ebeda0985de::t_8f5fe3d3966686 33-34
+src/inspect/inspect.ts
+  s_2e5ebeda0985de::t_64061ad9c18454 11,17-18,35,45-46,175-178,197-198,201-207,211,256-258,268
+src/inspect/limits.ts
+  s_2e5ebeda0985de::t_4a3d8ab5f4bfe5 51,54,79
+src/inspect/pictures.ts
+  s_2e5ebeda0985de::t_c1d20873f75473 1-67
+src/inspect/preview.ts
+  s_2e5ebeda0985de::t_007ae936e48226 27,187-188,232,586
+src/inspect/types.ts
+  s_2e5ebeda0985de::t_09e9fcd0a4bd47 142-183,214-215
+src/programs/types.ts
+  s_2e5ebeda0985de::t_895455d3a7c6ee 60
+tests/analysis-every-format.test.ts
+  s_2e5ebeda0985de::t_7ea137724a83b9 27-30
+tests/capability-manifest.test.ts
+  s_2e5ebeda0985de::t_18ee79755538bb 19,184
+tests/fixtures/analysis-formats.txt
+  s_2e5ebeda0985de::t_d64852773507f6 205
+tests/fixtures/psd/LICENSE
+  s_2e5ebeda0985de::t_f17da8ae2a5462 1-19
+tests/fixtures/psd/README.md
+  s_2e5ebeda0985de::t_01bf31f30851ef 1-12
+tests/format-comparison.test.ts
+  s_2e5ebeda0985de::t_a2045e4a2f8dcd 18
+tests/generated/capability-expectations.json
+  s_2e5ebeda0985de::t_73d1af0f5886ad 428-444
+tests/package-metrics.test.ts
+  s_2e5ebeda0985de::t_17c193083efb8a 60,82
+tests/project-contract.test.ts
+  s_2e5ebeda0985de::t_f98c6126a2d04e 1465,1515
+tests/psd-damaged.test.ts
+  s_2e5ebeda0985de::t_9148228101f703 1-162
+tests/psd-layers.test.ts
+  s_2e5ebeda0985de::t_d6a4eb3853efa1 1-256
+tests/psd.test.ts
+  s_2e5ebeda0985de::t_a50411447ff6ac 1-247
+tests/support/every-format.ts
+  s_2e5ebeda0985de::t_08f0fb00f6a713 136-138
+tests/support/format-inputs.ts
+  s_2e5ebeda0985de::t_c4bd06def552c3 10,70-75,174
+tests/support/make-psd.ts
+  s_2e5ebeda0985de::t_d15aa1168bca49 1-195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b844a417ad7d0c06dc82e85a401f217e55de8e6f",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
