@@ -8,6 +8,7 @@ import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { fixedPhotoAxes, photoGeometry } from '../inspect/geometry.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
+import { pictureAt } from '../inspect/pictures.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import type { Background, CropOptions } from '../pipeline.ts'
 import type { Change, PictureFormat, Program } from '../programs/types.ts'
@@ -81,6 +82,8 @@ interface Plan {
   readonly hasAlpha: boolean
   readonly background: Background
   readonly limit: number
+  /** What the pixels of the chosen picture leave out. */
+  readonly missing: string | undefined
   readonly signal: { readonly signal?: AbortSignal }
 }
 
@@ -93,14 +96,13 @@ const isAnimated = ({ codec, metadata }: PhotoFile, { format, accept, frame }: C
   (metadata.frames ?? 1) > 1
 
 async function planPhoto(
-  file: PhotoFile,
+  whole: PhotoFile,
   recipe: ConvertRecipe,
   { signal }: AbortOptions,
 ): Promise<Plan> {
-  const { codec, source, metadata, limits } = file
   const { dataset, axes, at, channel, region, frame = 0 } = recipe
-  if (dataset)
-    throw invalidInput('This file holds one picture. Set "dataset" to 0 or leave it out.')
+  const file = { ...whole, ...pictureAt({ kind: 'image', ...whole }, dataset) }
+  const { codec, source, metadata, limits } = file
   if (axes) throw fixedPhotoAxes()
   if (at || channel !== undefined)
     throw invalidInput(
@@ -145,6 +147,7 @@ async function planPhoto(
     hasAlpha: page.hasAlpha,
     background,
     limit: byteLimit(recipe),
+    missing: await metadata.notDrawn?.(),
     signal: signal ? { signal } : {},
   }
 }
@@ -231,7 +234,7 @@ const storedBits = ({ format, bitDepth = 8, channelBitDepths }: PhotoMetadata) =
 
 /** What the headers alone tell about the loss. */
 function plannedChanges(plan: Plan, held: Held): Change[] {
-  const { file, frame, frames, animated, geometry } = plan
+  const { file, frame, frames, animated, geometry, missing } = plan
   return [
     ...(geometry.orientation > 1
       ? [
@@ -242,6 +245,14 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
         ]
       : []),
     ...(frames > 1 && !animated ? [framesChange(frames, frame)] : []),
+    ...(file.codec.format === 'dng' && file.metadata.dngNote
+      ? [
+          change(
+            file.metadata.variant === 'preview' ? 'LEVEL_USED' : 'VALUES_TO_COLORS',
+            file.metadata.dngNote,
+          ),
+        ]
+      : []),
     ...(file.codec.format === 'exr'
       ? [
           change(
@@ -251,6 +262,7 @@ function plannedChanges(plan: Plan, held: Held): Change[] {
         ]
       : []),
     ...extraPictures(file.metadata),
+    ...(missing ? [change('PARTS_NOT_DRAWN', missing)] : []),
     ...(file.placed
       ? [change('POSITION_DROPPED', 'The file has a place on a map. The output has none.')]
       : []),
@@ -276,11 +288,12 @@ function writtenChanges(plan: Plan, { encoding, size, seen }: Written): Change[]
 /** The recipe that gives this output again, whatever the pixels decided. */
 function finishedRecipe(plan: Plan, encoding: Encoding, size: OutputSize): ConvertRecipe {
   const { recipe, frame, frames, animated, background, hasAlpha } = plan
-  const { region, maxBytes, maxBase64Bytes } = recipe
+  const { dataset, region, maxBytes, maxBase64Bytes } = recipe
   const { format, quality, lossless } = encoding
   const filled = (format === 'jpeg' && hasAlpha) || size.recipe.fit === 'contain'
   return {
     version: 1,
+    ...(dataset ? { dataset } : {}),
     ...(frames > 1 && !animated ? { frame } : {}),
     ...(region ? { region } : {}),
     ...size.recipe,
@@ -296,8 +309,8 @@ function finishedRecipe(plan: Plan, encoding: Encoding, size: OutputSize): Conve
 const sourceLine = ({ file, geometry, recipe }: Plan) => {
   const { metadata } = file
   const print = metadata.colorSpace === 'cmyk' || metadata.colorSpace === 'ycck'
-  const { region } = recipe
-  return `From ${formatName(metadata.format)}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
+  const { region, dataset } = recipe
+  return `From ${formatName(metadata.format)}${dataset ? `, "dataset" ${dataset}` : ''}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
     region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
   }.`
 }
@@ -452,7 +465,8 @@ export async function convertPhotos(
       !plan.animated &&
       !recipe.region &&
       file.codec.format !== 'jpegxl' &&
-      (shared[0]?.plan.frame ?? plan.frame) === plan.frame
+      (shared[0]?.plan.frame ?? plan.frame) === plan.frame &&
+      (shared[0]?.plan.recipe.dataset ?? 0) === (recipe.dataset ?? 0)
     )
       shared.push({ name, plan, encoding: encodingFor(format, recipe), format })
   }

@@ -103,6 +103,7 @@ add('n+2', ['nifti'], 4)
 add([31, 139, 8], ['nifti', 'fits', 'mgh'])
 add([80, 75, 3, 4], ['npz', 'x3p', 'ome-zarr', 'zspy', 'velox-emd', 'panta-rhei', 'plux'])
 const tiff = [
+  'dng',
   'lext',
   'eer',
   'ventana',

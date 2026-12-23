@@ -5,14 +5,14 @@ What PureJsImage reads and writes. The [index](index.md) has one line for each f
 ## Supported formats
 
 <!-- capabilities:formats:start -->
-PureJsImage reads **14 image formats** and writes 13 of them. It also has **139 scientific readers** and **36 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
+PureJsImage reads **14 image formats** and writes 13 of them. It also has **140 scientific readers** and **36 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
 
 | Group | Count | Formats |
 | --- | ---: | --- |
 | [Web images](#image-codecs) | 6 | JPEG, PNG, WebP, AVIF, JPEG XL, GIF |
 | [Other image formats](#image-codecs) | 8 | BMP, TIFF, ICO, JPEG 2000 / JP2, Radiance HDR / RGBE, QOI, Netpbm and PFM, TGA / TARGA |
-| [Experimental](#image-codecs) | 1 | HEIF / HEIC |
-| [Common raster and whole-slide](https://purejsimage.com/scientific-formats/#common-raster-whole-slide) | 26 | OpenEXR, PNG, JPEG, WebP, BMP, JPEG 2000 / JP2, TIFF, OME-TIFF, OME-Zarr, Aperio SVS, Imaris IMS, Leica LIF, Nikon ND2, Zeiss CZI, Hamamatsu NDPI, BigDataViewer HDF5, Zeiss LSM, Leica SCN, FLIR radiometric JPEG, ScanImage TIFF, Philips TIFF, Micro-Manager multipage TIFF, DeltaVision DV, Olympus OIR, Ventana BIF, MIRAX MRXS |
+| [Experimental](#image-codecs) | 2 | HEIF / HEIC, PSD / PSB |
+| [Common raster and whole-slide](https://purejsimage.com/scientific-formats/#common-raster-whole-slide) | 27 | DNG, OpenEXR, PNG, JPEG, WebP, BMP, JPEG 2000 / JP2, TIFF, OME-TIFF, OME-Zarr, Aperio SVS, Imaris IMS, Leica LIF, Nikon ND2, Zeiss CZI, Hamamatsu NDPI, BigDataViewer HDF5, Zeiss LSM, Leica SCN, FLIR radiometric JPEG, ScanImage TIFF, Philips TIFF, Micro-Manager multipage TIFF, DeltaVision DV, Olympus OIR, Ventana BIF, MIRAX MRXS |
 | [Electron microscopy](https://purejsimage.com/scientific-formats/#electron-microscopy) | 22 | Gatan DigitalMicrograph, FEI/Thermo TIA SER, FEI/Thermo TIA EMI, NCEM EMD 0.2, FEI/Thermo Velox EMD, Delmic Odemis HDF5, HyperSpy HSpy, HyperSpy ZSpy, Oxford H5OINA, Oxford EBSP, Cryo-EM EER, EMPAD XML + RAW, EDAX TEAM / Genesis, FEI / Thermo MLA xpoints, Bruker BCF, NanoMegas ASTAR blockfile, Quantum Detectors Merlin MIB, Phenom ELID EDS, SEMPER UNF, TVIPS recording, Panta Rhei PRZ, Dectris ARINA |
 | [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 24 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange, Nanonis 3DS, Gwyddion GWY, Bruker NanoScope raw images, Nanosurf NID, JPK image TIFF, Zygo MetroPro DAT, Alicona AL3D, BCR float heights, FRT MicroProf, NT-MDT scanned height, Molecular Imaging MI, Wyko OPD, Sensofar PLU, Sensofar PLU-X, Keyence VK3, VK4 and VK6, ISO 25178 SDF, Zygo DATX, Olympus LEXT, Bruker OPDx |
 | [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 17 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image, FreeSurfer MGH / MGZ, AFNI HEAD + BRIK, MINC2, VASP CHGCAR, XCrySDen XSF, OpenDX, VTK XML ImageData, Philips PAR + REC, SEG-Y, DSN6 / BRIX, Gaussian Cube, MINC1 stored voxels |
@@ -46,6 +46,7 @@ The first three rows are codecs for the [image pipeline](image-pipeline.md#ordin
 | [Netpbm and PFM](codecs/netpbm-codec-support.md) | Yes | Yes | No | No |
 | [TGA / TARGA](codecs/tga-codec-support.md) | Yes | Yes | No | No |
 | [HEIF / HEIC (experimental)](codecs/heif-codec-support.md) | Yes | No | Read only | No |
+| [PSD / PSB (experimental)](codecs/psd-codec-support.md) | Yes | No | No | No |
 
 Click a format for its full support list, or see the [codec support matrix](https://purejsimage.com/codecs/). Read and write cover the cases listed there. Experimental codecs need a separate import and are excluded from `allCodecs`.
 
@@ -69,6 +70,7 @@ WASM is optional and covers only the work shown. Everything else runs in TypeScr
 - **[Netpbm and PFM](codecs/netpbm-codec-support.md):** PBM, PGM, PPM, PAM and float32 PFM; one image per file.
 - **[TGA / TARGA](codecs/tga-codec-support.md):** Palette, grayscale and RGB/RGBA inputs, including RLE; RGB/RGBA output.
 - **[HEIF / HEIC (experimental)](codecs/heif-codec-support.md):** Opt-in stills, thumbnails and selected HEVC sequences. Patent notice below.
+- **[PSD / PSB (experimental)](codecs/psd-codec-support.md):** The finished picture and each layer of Photoshop files. Read only.
 
 </details>
 <!-- capabilities:formats:end -->

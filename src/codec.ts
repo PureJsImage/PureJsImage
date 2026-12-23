@@ -27,6 +27,7 @@ export type BuiltInFormat =
   | 'jp2'
   | 'netpbm'
   | 'png'
+  | 'psd'
   | 'qoi'
   | 'tga'
   | 'tiff'
@@ -250,6 +251,17 @@ export interface EncodeRequest extends AbortOptions {
   readonly runtime?: ImageRuntime
   readonly limits?: Readonly<ImageLimits>
 }
+
+/** Key of a document whose samples also make one color picture. */
+export const asPicture: unique symbol = Symbol('asPicture')
+interface PictureSize {
+  readonly width: number
+  readonly height: number
+}
+/** `fits` accepts a smaller copy inside the file, by its upright size and that of the whole picture. */
+export type PictureOf = (
+  fits?: (copy: PictureSize, whole: PictureSize) => boolean,
+) => Promise<ImageCodec>
 
 /** Key of `ImageCodec` for what `inspect` and `convert` ask about a file, beyond `metadata`. */
 export const sourceFacts: unique symbol = Symbol('sourceFacts')

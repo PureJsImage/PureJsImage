@@ -89,6 +89,7 @@ export const exrDisplay: ImageCodec = {
           request.scaleDenominator !== undefined
         )
           throw invalidInput('Invalid OpenEXR display region')
+        if (request.counter) request.counter.starts++
         for await (const row of stripes(
           source,
           p,

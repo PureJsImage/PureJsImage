@@ -190,6 +190,18 @@ export const scientificReaderWorkloads: readonly ScientificWorkload[] = Object.f
     descriptorAssertion: { sampleType: 'int32', componentCount: 1 },
   }),
   workload({
+    id: 'dng-mosaic',
+    title: 'DNG sensor crop',
+    readerId: 'purejsimage/dng',
+    fixtureId: 'dng-mosaic',
+    selection: plane({
+      datasetId: 'raw',
+      displayAxes: ['x', 'y'],
+      region: { x: 1, y: 1, width: 2, height: 1 },
+    }),
+    descriptorAssertion: { sampleType: 'uint16', componentCount: 1 },
+  }),
+  workload({
     id: 'exr-zip',
     title: 'OpenEXR ZIP crop',
     readerId: 'purejsimage/exr',

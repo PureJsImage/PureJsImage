@@ -165,13 +165,14 @@ export const jp2Reader: ScientificReader = {
         async function* read(top: number, bottom: number, signal?: AbortSignal) {
           throwIfAborted(signal)
           const { parseCodestream } = await import('../../codecs/jpeg2000-packets.ts')
+          const { HtDecoder } = await import('../../codecs/jpeg2000-ht.ts')
           const { jp2Rows } = await import('../formats/jp2-rows.ts')
           const bytes = await readExactly(
             bindImageSourceSignal(source, signal),
             container.codestreamOffset,
             container.codestreamLength,
           )
-          const parsed = parseCodestream(bytes, limits)
+          const parsed = parseCodestream(bytes, limits, { Ht: HtDecoder })
           validateContainerSize(container, parsed.size)
           counts.starts++
           for (const block of jp2Rows(bytes, parsed, sampleType, scale, x, width, top, bottom)) {

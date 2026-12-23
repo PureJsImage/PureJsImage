@@ -1,6 +1,6 @@
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
-import { HtDecoder } from './jpeg2000-ht.ts'
+import type { HtDecoder } from './jpeg2000-ht.ts'
 import type {
   ComponentSpec,
   Jp2DisplayLayout,
@@ -168,6 +168,7 @@ const reconstructComponent = (
   componentIndex: number,
   specification: ComponentSpec,
   scaleDenominator: number,
+  Ht: ParsedCodestream['Ht'],
 ): ReconstructedComponent => {
   const component = tile.components[componentIndex]
   if (!component) throw invalidInput('JPEG 2000 tile component is missing')
@@ -175,7 +176,11 @@ const reconstructComponent = (
   const selectedLevel = Math.max(0, component.style.decompositionLevels - requestedReduction)
   const componentScale = 2 ** (component.style.decompositionLevels - selectedLevel)
   const levels: Jpeg2000ResolutionCoefficients[] = []
-  const ht = component.style.ht ? new HtDecoder(codestream) : undefined
+  if (component.style.ht && !Ht)
+    throw unsupportedOperation(
+      'HTJ2K tiles are read from JP2, JPH, raw stream and DICOM files, and not inside this kind of file.',
+    )
+  const ht = component.style.ht && Ht ? new Ht(codestream) : undefined
   let sequentialStep = 0
   for (const resolution of component.resolutions) {
     const width = resolution.x1 - resolution.x0
@@ -322,7 +327,7 @@ export const reconstructTile = (
   scaleDenominator: number,
 ): ReconstructedTile => {
   const components = parsed.size.components.map((specification, index) =>
-    reconstructComponent(codestream, tile, index, specification, scaleDenominator),
+    reconstructComponent(codestream, tile, index, specification, scaleDenominator, parsed.Ht),
   )
   if (tile.style.transformComponents) {
     const first = parsed.size.components[0]

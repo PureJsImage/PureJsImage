@@ -41,10 +41,7 @@ async function* compressed(
     fig.encoding === 'DCTDecode'
       ? await (await import('../../codecs/jpeg-decoder-entry.ts')).decodeJpeg(source, limits)
       : data[0] === 255 && data[1] === 79
-        ? (await import('../../codecs/jpeg2000-codestream.ts')).createJpeg2000CodestreamDecoder(
-            data,
-            limits,
-          )
+        ? (await import('../../codecs/jpeg2000-codestream.ts')).codestreamDecoder(data, limits)
         : await (await import('../../codecs/jpeg2000-file.ts')).createJpeg2000Decoder(
             source,
             limits,

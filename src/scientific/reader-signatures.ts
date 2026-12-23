@@ -1,4 +1,4 @@
-import { isRawHt } from '../codecs/jpeg2000-signature.ts'
+import { isRawHt } from '../input-format.ts'
 import { photoReaders, readerSignatures } from './browser-reader-signatures.generated.ts'
 
 export function signatureMatches(header: Uint8Array) {

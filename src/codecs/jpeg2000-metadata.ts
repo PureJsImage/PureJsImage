@@ -1,10 +1,11 @@
 import type { ImageMetadata, PreservedMetadata } from '../codec.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
+import { isRawHt } from '../input-format.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
-import { isJp2, isRawHt, signature } from './jpeg2000-signature.ts'
+import { isJp2, signature } from './jpeg2000-signature.ts'
 
 const maximumBoxes = 4096
 const maximumComponents = 16

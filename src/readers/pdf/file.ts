@@ -1,7 +1,7 @@
 import { ImageError, unsupportedOperation } from '../../errors.ts'
+import { pdfStart } from '../../input-format.ts'
 import { decodeFilter, filterName } from './filters.ts'
 import { type Security, security } from './security.ts'
-import { pdfStart } from './start.ts'
 import {
   ascii,
   Budget,

@@ -8,7 +8,7 @@ import {
   type Jp2Header,
   rawCodestreamHeader,
 } from './jpeg2000-metadata.ts'
-import { type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
+import { type HtBlocks, type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
 
 interface Jpeg2000Description {
   readonly container: Jp2Header
@@ -98,13 +98,15 @@ export type Jpeg2000CodestreamOptions = ImageLimitOptions & {
   readonly colorSpace?: Jpeg2000CodestreamColorSpace
 }
 
-export const createJpeg2000CodestreamDecoder = (
+/** `Ht` is left out for streams inside a TIFF or PDF, which do not hold HTJ2K. */
+export const codestreamDecoder = (
   codestream: Uint8Array,
-  options: Readonly<Jpeg2000CodestreamOptions> = {},
+  options: Readonly<Jpeg2000CodestreamOptions>,
+  Ht?: HtBlocks,
 ): ImageDecoder => {
   const limits = resolveLimits(options)
   validateInputSize(codestream.byteLength, limits)
-  const parsed = parseCodestream(codestream, limits)
+  const parsed = parseCodestream(codestream, limits, Ht ? { Ht } : {})
   const colorSpace =
     options.colorSpace === 'rgb'
       ? 'srgb'

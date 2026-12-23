@@ -1,6 +1,7 @@
 import { inspectJpegCodestream } from '../../../codecs/jpeg-codestream.ts'
 import { decodeJpeg } from '../../../codecs/jpeg-decoder-entry.ts'
 import { decodeJpegLosslessFrame } from '../../../codecs/jpeg-lossless.ts'
+import { HtDecoder } from '../../../codecs/jpeg2000-ht.ts'
 import { decodeJpeg2000NativeGrayFrame } from '../../../codecs/jpeg2000-native.ts'
 import { invalidInput, unsupportedOperation } from '../../../errors.ts'
 import { resolveLimits } from '../../../limits.ts'
@@ -240,6 +241,7 @@ export const decodeDicomJpeg2000Frame = (
       : {}),
     ...jpegLimits(limits),
     allowTrailingBytes: true,
+    Ht: HtDecoder,
   })
   requireDicomJpeg2000Padding(encoded, decoded.consumedBytes)
   if (decoded.width !== description.columns || decoded.height !== description.rows) {

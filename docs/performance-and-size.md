@@ -61,9 +61,9 @@ Recorded 2026-12-16 with PureJsImage 0.24.0 (workspace), Node v26.15.0, Linux 6.
 
 Generated from the repository manifests and recorded package metrics (package version 0.29.0). A repository checkout can include APIs newer than the published package.
 
-**14 stable ordinary codecs** and **1 experimental codec** are listed in the [format tables](formats.md#supported-formats). Read/write subsets remain separate.
+**14 stable ordinary codecs** and **2 experimental codecs** are listed in the [format tables](formats.md#supported-formats). Read/write subsets remain separate.
 
-**138 scientific readers** are grouped in the [format table](formats.md#supported-formats). This count includes ordinary image adapters; it is not an additional count of unique file formats.
+**139 scientific readers** are grouped in the [format table](formats.md#supported-formats). This count includes ordinary image adapters; it is not an additional count of unique file formats.
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |

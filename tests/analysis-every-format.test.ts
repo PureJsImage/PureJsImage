@@ -24,8 +24,10 @@ it('has exactly one sample and report row per scientific reader, geo reader and 
     .filter((file) => file.endsWith('.ts') && file !== 'web.ts' && file !== 'all.ts')
     .map((file) => file.replaceAll('\\', '/').slice(0, -3))
     .map((id) => (id === 'experimental/heic' ? 'heif' : id === 'jpeg2000' ? 'jp2' : id))
-  expect(allCodecs.some((codec) => codec.format === 'heif')).toBe(false)
-  expect(entries.sort()).toEqual([...allCodecs.map((codec) => codec.format), 'heif'].sort())
+  // Experimental codecs have an entry of their own.
+  const separate = ['heif', 'psd']
+  expect(allCodecs.some((codec) => separate.includes(codec.format))).toBe(false)
+  expect(entries.sort()).toEqual([...allCodecs.map((codec) => codec.format), ...separate].sort())
   const geo = geoCandidates.map((reader) => reader.id)
   expect(geo.sort()).toEqual(geoReaders.map((reader) => reader.descriptor.id).sort())
   const ids = everyFormat.map((sample) => sample.id).sort()

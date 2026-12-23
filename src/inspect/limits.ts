@@ -48,10 +48,10 @@ export function inspectionLimits(value: unknown): Limits {
   })
 }
 
-/** JPEG streams rows. JPEG XL limits the display canvas and the decoder's private storage separately. */
+/** JPEG and PSD stream rows. JPEG XL limits the display canvas and the decoder's private storage separately. */
 export function imageLimits(limits: Limits, format: string) {
   const { maxInputBytes, maxPixels, maxDecodedBytes, maxWorkingBytes } = limits
-  if (format === 'jpeg' || format === 'jpegxl')
+  if (format === 'jpeg' || format === 'psd' || format === 'jpegxl')
     return resolveLimits({ maxInputBytes, maxPixels, maxDecodedBytes })
   const bytes = Math.min(maxWorkingBytes, maxDecodedBytes)
   return resolveLimits({
@@ -76,7 +76,7 @@ export function imageConstraint(metadata: PhotoMetadata, limits: Limits) {
     return `Image needs ${bytes} decoded bytes. Raise maxDecodedBytes (${limits.maxDecodedBytes}) or use a smaller source.`
   if (metadata.decoderBytes && metadata.decoderBytes > limits.maxDecodedBytes)
     return `The decoder needs at least ${metadata.decoderBytes} bytes. Raise maxDecodedBytes (${limits.maxDecodedBytes}) or use a smaller source.`
-  if (format !== 'jpeg' && bytes > limits.maxWorkingBytes) {
+  if (format !== 'jpeg' && format !== 'psd' && bytes > limits.maxWorkingBytes) {
     const needed = bytes.toLocaleString('en-US')
     const allowed = limits.maxWorkingBytes.toLocaleString('en-US')
     return `This image needs a preview budget of ${needed} bytes even for a crop. Use a smaller source or raise maxWorkingBytes (currently ${allowed}) in "limits".`

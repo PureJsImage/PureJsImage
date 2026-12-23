@@ -66,7 +66,6 @@ export async function* stripes(
   const options = region.signal ? { signal: region.signal } : {}
   const stride = width * channels.length * 4
   const indices = channels.map((c) => p.channels.indexOf(c))
-  if (counter) counter.starts++
   for (let first = y; first < y + height; ) {
     const row = Math.floor((first * sy) / p.th)
     const last = Math.min(y + height, Math.ceil(((row + 1) * p.th) / sy))

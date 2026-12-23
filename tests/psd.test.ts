@@ -1,0 +1,247 @@
+import { readFile } from 'node:fs/promises'
+import { describe, expect, it } from 'vitest'
+import { openImage } from '../src/blocks/open-node.ts'
+import { pngCodec } from '../src/codec-entries/png.ts'
+import { psdCodec } from '../src/codec-entries/psd.ts'
+import { convert, createImageLibrary, inspect } from '../src/index.ts'
+import { decodeFixture } from './small-codec-helpers.ts'
+import {
+  bytes,
+  type MadePsd,
+  makePsd,
+  type PsdCompression,
+  u16,
+  u32,
+  unicode,
+} from './support/make-psd.ts'
+
+const width = 5
+const height = 4
+const count = width * height
+
+/** Samples that change from pixel to pixel and from channel to channel. */
+const samples = (channel: number): number[] =>
+  Array.from({ length: count }, (_, i) => (i * 41 + channel * 67 + (i >> 2) * 13) & 255)
+
+function plane(values: readonly number[], depth: number): Uint8Array {
+  if (depth === 8) return Uint8Array.from(values)
+  const view = new DataView(new ArrayBuffer((values.length * depth) / 8))
+  values.forEach((value, i) => {
+    if (depth === 16) view.setUint16(2 * i, value * 257)
+    else view.setFloat32(4 * i, value / 255)
+  })
+  return new Uint8Array(view.buffer)
+}
+
+const made = (channels: number, options: Partial<MadePsd> = {}) =>
+  makePsd({
+    width,
+    height,
+    planes: Array.from({ length: channels }, (_, k) => plane(samples(k), options.depth ?? 8)),
+    ...options,
+  })
+
+const pixelsOf = async (input: Uint8Array, request = {}) => decodeFixture(psdCodec, input, request)
+
+const interleaved = (...channels: readonly (readonly number[])[]): number[] =>
+  Array.from({ length: count }, (_, i) => channels.map((channel) => channel[i] ?? 0)).flat()
+
+const toSrgb = (value: number): number =>
+  value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055
+
+/** Photoshop wrote the file. The second value tells whether the merged picture is a real one. */
+const version = (merged: boolean): readonly [number, Uint8Array] => [
+  1057,
+  bytes(u32(1), merged ? 1 : 0, unicode('Adobe Photoshop'), unicode('Adobe Photoshop'), u32(1)),
+]
+
+describe('the merged picture of a PSD', () => {
+  for (const big of [false, true])
+    for (const depth of [8, 16, 32] as const)
+      for (const compression of [0, 1, 2, 3] as const satisfies readonly PsdCompression[])
+        it(`reads ${big ? 'PSB' : 'PSD'} with ${depth} bits and compression ${compression}`, async () => {
+          const input = made(3, { big, depth, compression })
+          const { decoder, pixels } = await pixelsOf(input)
+          const wanted = interleaved(samples(0), samples(1), samples(2))
+          expect(decoder.pixelFormat).toBe(depth === 8 ? 'rgb8' : 'rgb16')
+          if (depth === 8) expect([...pixels]).toEqual(wanted)
+          else {
+            const view = new DataView(pixels.buffer)
+            wanted.forEach((value, i) => {
+              // 32-bit samples are light, and the output is sRGB.
+              const expected = depth === 16 ? value * 257 : 65_535 * toSrgb(value / 255)
+              expect(Math.abs(view.getUint16(2 * i) - expected)).toBeLessThanOrEqual(1)
+            })
+          }
+          const part = await pixelsOf(input, { x: 1, y: 2, width: 3, height: 1 })
+          const size = pixels.length / count
+          expect(part.pixels).toEqual(pixels.slice(11 * size, 14 * size))
+        })
+
+  it('reads black and white, gray, duotone and indexed pictures', async () => {
+    // A set bit is black.
+    const bitmap = makePsd({
+      mode: 'bitmap',
+      depth: 1,
+      width: 10,
+      height: 2,
+      planes: [Uint8Array.of(0b10110000, 0b01000000, 0b00000001, 0b10000000)],
+    })
+    const [b, w] = [0, 255]
+    const expected = [b, w, b, b, w, w, w, w, w, b, w, w, w, w, w, w, w, b, b, w]
+    expect([...(await pixelsOf(bitmap)).pixels]).toEqual(expected)
+    for (const mode of ['gray', 'duotone'] as const) {
+      const { decoder, pixels } = await pixelsOf(made(1, { mode }))
+      expect(decoder.pixelFormat).toBe('gray8')
+      expect([...pixels]).toEqual(samples(0))
+    }
+    // The palette holds all reds, then all greens, then all blues.
+    const palette = Uint8Array.from({ length: 768 }, (_, i) => (i * 3 + (i >> 8) * 50) & 255)
+    const color = (index: number) => [0, 1, 2].map((c) => palette[256 * c + index] ?? 0)
+    const indexed = await pixelsOf(made(1, { mode: 'indexed', palette }))
+    expect([...indexed.pixels]).toEqual(samples(0).flatMap(color))
+    const clear = samples(0)[3] ?? 0
+    const holed = await pixelsOf(
+      made(1, { mode: 'indexed', palette, resources: [[1047, u16(clear)]] }),
+    )
+    expect(holed.decoder.pixelFormat).toBe('rgba8')
+    expect(holed.pixels[15]).toBe(0)
+    expect(holed.pixels[11]).toBe(255)
+  })
+
+  it('reads CMYK, where 0 is the full ink', async () => {
+    const { pixels } = await pixelsOf(made(4, { mode: 'cmyk' }))
+    const [c, m, y, k] = [0, 1, 2, 3].map(samples)
+    pixels.forEach((value, i) => {
+      const ink = [c, m, y][i % 3]?.[Math.floor(i / 3)] ?? 0
+      const black = k?.[Math.floor(i / 3)] ?? 0
+      expect(Math.abs(value - (ink * black) / 255)).toBeLessThanOrEqual(1)
+    })
+  })
+
+  it('reads the Lab colors of Photoshop', async () => {
+    const input = await readFile('tests/fixtures/psd/4x4-16bit-lab.psd')
+    const { pixels } = await pixelsOf(input)
+    const view = new DataView(pixels.buffer)
+    // From LittleCMS, relative colorimetric, without its lookup table.
+    const row = [9, 1, 178, 170, 0, 97, 255, 0, 0, 255, 164, 0]
+    row.forEach((value, i) => {
+      expect(Math.abs(view.getUint16(2 * i) / 257 - value)).toBeLessThanOrEqual(1)
+    })
+  })
+
+  it('tells transparency apart from a saved selection', async () => {
+    const layer = { name: 'a', width, height, channels: [] }
+    const alpha = await inspect(made(4, { layers: [layer], transparent: true }))
+    const selection = await inspect(made(4, { layers: [layer] }))
+    expect(alpha.image?.hasAlpha).toBe(true)
+    expect(selection.image?.hasAlpha).toBe(false)
+    expect(selection.message).toContain('1 saved selection')
+    expect((await pixelsOf(made(4, { layers: [layer] }))).decoder.pixelFormat).toBe('rgb8')
+  })
+
+  it('takes out the white of Photoshop and keeps the color of other programs', async () => {
+    const alphas = samples(3).map((value) => Math.max(1, value))
+    const colors = [100, 50, 200]
+    const flat = colors.map((color) => Array.from({ length: count }, () => color))
+    const onWhite = colors.map((color) =>
+      alphas.map((a) => Math.round((color * a + 255 * (255 - a)) / 255)),
+    )
+    const layers = [{ name: 'a', width, height }]
+    const file = (channels: readonly (readonly number[])[], adobe: boolean) =>
+      makePsd({
+        width,
+        height,
+        planes: [...channels, alphas].map((values) => Uint8Array.from(values)),
+        layers,
+        transparent: true,
+        ...(adobe ? { resources: [version(true)] } : {}),
+      })
+    for (const input of [file(onWhite, true), file(onWhite, false), file(flat, false)]) {
+      const { pixels } = await pixelsOf(input)
+      alphas.forEach((alpha, i) => {
+        expect(pixels[4 * i + 3]).toBe(alpha)
+        // Rounding to whole numbers costs more where little of the color is left.
+        const room = 1 + 128 / alpha
+        colors.forEach((color, c) => {
+          expect(Math.abs((pixels[4 * i + c] ?? 0) - color)).toBeLessThanOrEqual(room)
+        })
+      })
+    }
+  })
+
+  it('gives resolution, profile, EXIF and XMP to the paths of other pictures', async () => {
+    const density = bytes(u32(300 << 16), u16(1), u16(1), u32(150 << 16), u16(1), u16(1))
+    const input = made(3, { resources: [[1005, density]] })
+    const library = createImageLibrary([psdCodec, pngCodec])
+    expect(await (await library.open(input)).metadata()).toMatchObject({
+      format: 'psd',
+      variant: 'PSD',
+      width,
+      height,
+      pixelDensity: { x: 300, y: 150, unit: 'inch' },
+    })
+    const real = await readFile('tests/fixtures/psd/mask-density-layervectormask.psd')
+    const png = await (await library.open(real)).keepIcc().keepExif().png().toUint8Array()
+    expect(Buffer.from(png).includes('iCCP')).toBe(true)
+    expect(Buffer.from(png).includes('eXIf')).toBe(true)
+    const { report } = await convert(real, { format: 'png' })
+    expect(report).toContain('Left out EXIF, the ICC profile and XMP.')
+  })
+
+  it('refuses separate channels as one picture and opens each of them', async () => {
+    const input = made(2, { mode: 'multichannel' })
+    const report = await inspect(input)
+    expect(report).toMatchObject({ datasetCount: 3 })
+    expect(report.message).toContain('2 separate channels')
+    await expect(convert(input, { format: 'png' })).rejects.toThrow('"dataset" 1 to 2')
+    const second = await openImage(input, { dataset: 2 }).pixels({ type: 'uint8' })
+    expect([...second.data]).toEqual(samples(1))
+  })
+})
+
+describe('a PSD without a merged picture', () => {
+  const white = Uint8Array.from({ length: count }, () => 255)
+  const layer = {
+    name: 'drawing',
+    width,
+    height,
+    channels: [0, 1, 2].map((id) => [id, plane(samples(id), 8)] as const),
+  }
+
+  it('never gives the blank picture and names the layers', async () => {
+    const input = makePsd({
+      width,
+      height,
+      planes: [white, white, white],
+      resources: [version(false)],
+      layers: [layer],
+    })
+    const report = await inspect(input)
+    expect(report.message).toContain('has no merged picture')
+    expect(report.message).toContain('The only layer with pixels is "dataset" 1')
+    expect(report.next).toContain('1')
+    for (const attempt of [
+      () => convert(input, { format: 'png' }),
+      () => openImage(input).file({ format: 'png' }),
+    ])
+      await expect(attempt()).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+        message: expect.stringContaining('"dataset" 1'),
+      })
+    await expect(pixelsOf(input)).rejects.toThrow('Maximize Compatibility')
+    const result = await convert(input, { format: 'png', dataset: 1 })
+    expect(result).toMatchObject({ width, height })
+  })
+
+  it('offers the small preview of a file from Photoshop', async () => {
+    const input = await readFile('tests/fixtures/psd/layer-name-emoji.psd')
+    const report = await inspect(input)
+    expect(report.message).toContain('"dataset" 1 is a small preview of the whole drawing')
+    expect(report.layers?.items[0]).toMatchObject({ name: '👽', dataset: 2, opacity: 0.5 })
+    const small = await convert(input, { format: 'png', dataset: 1 })
+    expect(small.report).toContain('small preview')
+    const drawn = await convert(input, { format: 'png', dataset: 2 })
+    expect(drawn.report).toContain('Not applied: the opacity of 50%')
+  })
+})

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { createJpeg2000CodestreamDecoder, jpeg2000Codec } from '../src/codec-entries/jpeg2000.ts'
+import { codestreamDecoder } from '../src/codecs/jpeg2000-codestream.ts'
 import { ImageError } from '../src/errors.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
 import { jp2Reader } from '../src/scientific/readers/jp2.ts'
@@ -214,4 +215,9 @@ it('keeps the fourth component in the raw HTJ2K decoder', async () => {
     result.push(...block.data)
   expect(result).toEqual(Array.from({ length: 24 }, (_, i) => i))
   expect([...(await pixels(stream))]).toEqual(result)
+})
+
+it('says that a TIFF cannot hold HTJ2K tiles', async () => {
+  const rows = codestreamDecoder(fixture('tiny.jhc'), {}).decode()
+  await expect(rows[Symbol.asyncIterator]().next()).rejects.toThrow('HTJ2K tiles are read from JP2')
 })

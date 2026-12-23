@@ -5,6 +5,7 @@ import type { ReaderIndexEntry } from './browser-reader-index.ts'
 
 // ID, version, extensions and media types.
 const rows = `
+purejsimage/dng 1.0.0 dng image/x-adobe-dng
 purejsimage/exr 1.0.0 exr image/x-exr
 purejsimage/gsf 1.0.0 gsf application/x-gwyddion-spm
 purejsimage/nanonis-sxm 1.0.0 sxm application/x-nanonis-sxm
@@ -156,6 +157,7 @@ export const readerIndex: readonly ReaderIndexEntry[] = Object.freeze(
 
 export const importReader = (id: string): Promise<unknown> => {
   switch (id) {
+    case "purejsimage/dng": return import('./readers/dng.ts')
     case "purejsimage/exr": return import('./readers/exr.ts')
     case "purejsimage/gsf": return import('./readers/gsf.ts')
     case "purejsimage/nanonis-sxm": return import('./readers/nanonis-sxm.ts')

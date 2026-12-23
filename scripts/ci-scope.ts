@@ -66,7 +66,7 @@ const codecFamily = (path: string) => {
   if (
     name &&
     (formats.includes(name) ||
-      ['jpegxl', 'jpeg2000', 'avif', 'hdr', 'ico', 'netpbm', 'tga', 'qoi'].includes(name))
+      ['jpegxl', 'jpeg2000', 'avif', 'hdr', 'ico', 'netpbm', 'tga', 'qoi', 'psd'].includes(name))
   )
     return name
   return undefined

@@ -133,6 +133,14 @@
           "write": false,
           "animation": "Read only",
           "wasm": false
+        },
+        {
+          "id": "psd",
+          "name": "PSD / PSB",
+          "read": true,
+          "write": false,
+          "animation": "No",
+          "wasm": false
         }
       ]
     }
@@ -142,6 +150,7 @@
       "label": "Common raster and whole-slide",
       "anchor": "common-raster-whole-slide",
       "formats": [
+        "DNG",
         "OpenEXR",
         "PNG",
         "JPEG",

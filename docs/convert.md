@@ -122,18 +122,18 @@ AVIF in the list. An animation gives its first frame, unless `accept` has only o
 | --- | --- |
 | `TURNED` | The picture was stored on its side, or a map upside down. |
 | `METADATA_DROPPED` | EXIF, a GPS position, a color profile or XMP. |
-| `METADATA_NOT_CHECKED` | This format was not checked for them. |
+| `METADATA_NOT_CHECKED` | Not checked for them. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
-| `FRAMES_DROPPED` | The file has more frames. |
 | `VALUES_TO_COLORS` | Measured values became colors. |
 | `PRECISION_REDUCED` | The file has more bits for each sample. |
 | `LEVEL_USED` | Made from a smaller copy. |
-| `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more images or planes. |
+| `FRAMES_DROPPED`, `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more. |
+| `PARTS_NOT_DRAWN` | PSD effects or inks are missing. |
 | `PICTURES_DROPPED` | A gain map, second picture or more icon sizes. |
 | `UNITS_DROPPED` | Units were lost. |
 | `MISSING_SAMPLES` | Missing samples became colors. |
 | `QUALITY_CHOSEN` | A size limit lowered the quality or the size. |
-| `POSITION_DROPPED` | The file has a place on a map. |
+| `POSITION_DROPPED` | It has a place on a map. |
 | `BLANK_OUTPUT` | Every pixel is the same or transparent. |
 
 HEIC gives no `PICTURES_DROPPED`.

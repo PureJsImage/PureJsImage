@@ -12,6 +12,7 @@ import {
   type Quantization,
   type SizeMarker,
 } from './jpeg2000-metadata.ts'
+import type { HtDecoder } from './jpeg2000-ht.ts'
 import type { Jpeg2000Subband } from './jpeg2000-tier1.ts'
 
 const maximumPackets = 4_194_304
@@ -109,11 +110,15 @@ interface Packet {
   readonly blocks: readonly CodeBlock[]
 }
 
+/** The decoder for HTJ2K blocks. Files that can hold them pass it, so the others stay small. */
+export type HtBlocks = new (codestream: Uint8Array) => HtDecoder
+
 export interface ParsedCodestream {
   readonly size: SizeMarker
   readonly tiles: readonly Tile[]
   readonly resolutionLevels: number
   readonly endOffset: number
+  readonly Ht?: HtBlocks
 }
 
 const tileBounds = (
@@ -864,6 +869,7 @@ export const parseCodestream = (
     readonly requireReversible?: string
     // Called with the SIZ marker before any tile is read, so a container can reject a mismatch.
     readonly checkSize?: (size: SizeMarker) => void
+    readonly Ht?: HtBlocks
   } = {},
 ): ParsedCodestream => {
   if (data.byteLength < 6 || be16(data, 0) !== 0xff4f) {
@@ -1178,5 +1184,6 @@ export const parseCodestream = (
         ),
       ),
     endOffset: position,
+    ...(options.Ht ? { Ht: options.Ht } : {}),
   }
 }
