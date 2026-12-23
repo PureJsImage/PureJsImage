@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createJpeg2000CodestreamDecoder, jpeg2000Codec } from '../src/codec-entries/jpeg2000.ts'
 import { codestreamDecoder } from '../src/codecs/jpeg2000-codestream.ts'
 import { ImageError } from '../src/errors.ts'
@@ -367,4 +367,37 @@ it.each(['empty.j2k', 'layers.j2k'])('reads classic JPEG 2000 packets in %s', as
           Uint8Array.from({ length: 48 * 48 }, (_, i) => 17 * i + Math.floor((i * i) / 7)),
         )
   expect(Buffer.concat(rows)).toEqual(expected)
+})
+
+it('lets the caller cancel while a single HT tile gives out rows', async () => {
+  const bytes = packet('00')
+  // One tall tile. Every coefficient is zero.
+  bytes.writeUInt32BE(512, 12)
+  bytes.writeUInt32BE(512, 28)
+  const doc = await jp2Reader.open({ primary: { id: 'image', source: new MemorySource(bytes) } })
+  const dataset = await doc.openDataset('image')
+  const control = new AbortController()
+  const reason = new Error('Stop after the first rows')
+  let now = 0
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => control.abort(reason)
+  try {
+    const read = async () => {
+      for await (const block of dataset.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        signal: control.signal,
+      })) {
+        if (!block.y) port2.postMessage(null)
+        now += 200
+      }
+    }
+    await expect(read()).rejects.toBe(reason)
+  } finally {
+    port1.close()
+    port2.close()
+    clock.mockRestore()
+    await doc.close?.()
+  }
 })

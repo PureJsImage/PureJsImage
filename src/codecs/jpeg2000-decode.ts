@@ -716,6 +716,7 @@ export const reconstructPixelBlocks = async function* (
       turns,
     )
     for (let outputY = rowStart; outputY < rowEnd; outputY += blockRows) {
+      if (turns.due) await turns.next()
       throwIfAborted(signal)
       const rows = Math.min(blockRows, rowEnd - outputY)
       const stride = region.width * pixelBytes
