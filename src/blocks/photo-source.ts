@@ -237,7 +237,9 @@ export async function photoSource(
           ],
         }
       : read
-  const noted = gray ? { ...first, notes: gray.notes } : first
+  const missing = await metadata.notDrawn?.()
+  const notes = [...(gray?.notes ?? []), ...(missing ? [missing] : [])]
+  const noted = notes.length ? { ...first, notes } : first
   // A mask or numbered objects are no picture, so the pipeline must not blend them.
   const stored =
     kind === 'mask' || kind === 'labels'

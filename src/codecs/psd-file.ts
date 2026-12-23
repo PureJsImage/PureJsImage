@@ -77,6 +77,7 @@ export const resource = {
   version: 1057,
   exif: 1058,
   xmp: 1060,
+  channelKinds: 1077,
 } as const
 
 const used = new Set<number>(Object.values(resource))

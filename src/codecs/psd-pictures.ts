@@ -7,7 +7,7 @@ import type { InspectedLayer, InspectedLayers } from '../inspect/types.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
 import { hasMergedAlpha, maximize, mergedIssue, type PsdOpened, psdCodec } from './psd.ts'
-import { colorChannels, type PsdFile, resource, uint32 } from './psd-file.ts'
+import { colorChannels, type PsdFile, readResource, resource, uint32 } from './psd-file.ts'
 import { type PsdLayer, type PsdMask, readLayers } from './psd-layers.ts'
 import { createPictureDecoder, type PsdPicture } from './psd-pixels.ts'
 import { layerPlane, mergedPlanes, type Plane } from './psd-planes.ts'
@@ -270,6 +270,15 @@ async function thumbnail(
   }
 }
 
+/** Channels that a printer fills with an ink of its own. Photoshop shows them, and this does not. */
+async function spotColors(source: ImageSource, file: PsdFile): Promise<number> {
+  const kinds = await readResource(source, file, resource.channelKinds, 65_536)
+  let count = 0
+  // A version, then 13 bytes for each channel after the colors. The last one is the kind.
+  for (let at = 4 + 12; kinds && at < kinds.length; at += 13) if (kinds[at] === 2) count++
+  return count
+}
+
 const listed = (first: number, last: number) =>
   first === last ? `"dataset" ${first}` : `"dataset" ${first} to ${last}`
 
@@ -321,6 +330,16 @@ export async function listPictures(
     ...(layers.length ? { layers: listLayers } : {}),
   }
   const extra = file.channels - colorChannels[file.mode] - Number(hasMergedAlpha(file, start))
+  const spots = Math.min(extra, await spotColors(source, file))
+  const saved = extra - spots
+  const missing = [
+    ...(file.mode === 'duotone'
+      ? ['The inks of this duotone are not applied. The picture is gray.']
+      : []),
+    ...(spots
+      ? [`The file has ${spots} spot color channel${spots === 1 ? '' : 's'}. Not drawn.`]
+      : []),
+  ]
   const notes = [
     ...(drawn.length
       ? [
@@ -329,15 +348,9 @@ export async function listPictures(
             : `The layers with pixels are ${listed(first, last)}, from the bottom up.`,
         ]
       : []),
-    ...(file.mode === 'duotone'
-      ? ['The inks of this duotone are not applied. It is shown in gray.']
-      : []),
     ...(file.depth === 32 ? ['Values brighter than white are cut off when it is shown.'] : []),
-    ...(extra > 0
-      ? [
-          `The file has ${extra} more channel${extra === 1 ? '' : 's'}, such as a saved selection or a spot color. ${extra === 1 ? 'It is' : 'They are'} not drawn.`,
-        ]
-      : []),
+    ...(saved ? [`It also holds ${saved} saved selection${saved === 1 ? '' : 's'}.`] : []),
+    ...missing,
   ]
   const offers = [
     ...(small
@@ -349,6 +362,7 @@ export async function listPictures(
   ]
   return {
     ...metadata,
+    ...(missing.length ? { notDrawn: async () => missing.join(' ') } : {}),
     ...(last ? { pictures } : layers.length ? { pictures: { ...pictures, count: 1 } } : {}),
     ...(issue
       ? { unsupportedPreview: [issue, ...offers, maximize].join(' ') }
