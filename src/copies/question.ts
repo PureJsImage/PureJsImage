@@ -329,12 +329,14 @@ export async function lookup(
 
 // A channel or a sensor plane is not necessarily a default entry. When
 // its own file was supplied, we already opened and verified this choice.
-export function finishQuestion(report: CopyReport, query: Entry, name: string | undefined) {
+export function finishQuestion(
+  report: CopyReport,
+  query: Entry,
+  name: string | undefined,
+  nothing: string,
+) {
   if (!name) {
-    if (!report.places.length && !report.unchecked)
-      report.notes.push(
-        'No place was confirmed. Check the selected files or try a larger crop with more detail.',
-      )
+    if (!report.places.length && !report.unchecked) report.notes.push(nothing)
     return
   }
 

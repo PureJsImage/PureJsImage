@@ -459,7 +459,7 @@ if (found.answer === 'yes') {
         name: 'options.maxEntriesPerFile',
         type: 'number',
         default: '256',
-        description: 'How many pictures to read from one file, from 1 to 1024.',
+        description: 'How many pictures to read from one file, from 1 to 65536.',
       },
       {
         name: 'options.onProgress',

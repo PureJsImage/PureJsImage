@@ -5,6 +5,7 @@ import { arrayValue, recordValue, requiredString } from '../scientific/input-val
 import { type Failure, failure, index, load, readLink, save } from './cache.ts'
 import { addPart, buildPart, capacity, damaged, type Part, type Store } from './lists.ts'
 import { maxScan } from './pack.ts'
+import { noPictures } from './picture.ts'
 import type { CopyLink, Entry } from './types.ts'
 
 interface Block {
@@ -54,6 +55,27 @@ export function empty(): Catalog {
     complete: false,
   }
 }
+/** Files without pictures were read, so they are no failures. The index keeps them with those. */
+export function outcome({ failed }: Catalog) {
+  const bare = failed.filter((f) => f.message === noPictures).map((f) => f.file)
+  const more = bare.length > 10 ? ` and ${bare.length - 10} more` : ''
+  return {
+    failed: failed
+      .filter((f) => f.message !== noPictures)
+      .map(({ file, message }) => ({ file, message })),
+    notes: bare.length
+      ? [
+          `No pictures in ${bare.slice(0, 10).join(', ')}${more}. Text and drawings of a PDF are not searched.`,
+        ]
+      : [],
+  }
+}
+
+export function nothingFound({ count, removed }: Catalog) {
+  const pictures = count - removed.length
+  return `No place was confirmed. The search covered ${pictures} ${pictures === 1 ? 'picture' : 'pictures'}. Text and drawings of a PDF are not searched. If you expected a match, check the selected files or try a larger crop with more detail.`
+}
+
 /** Files with more pictures that this limit lets us read, and how many the index has. */
 export function cutShort({ notes }: Catalog, limit: number) {
   const files = new Map<string, number>()

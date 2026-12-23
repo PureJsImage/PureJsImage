@@ -70,8 +70,8 @@ export async function findCopiesWith(
   const { index } = options
   const originals = new Map<string, ImageInput>()
   let self: string | undefined
-  function opened({ report }: Awaited<ReturnType<typeof run>>) {
-    if (query) finishQuestion(report, query, self)
+  function opened({ report, nothing }: Awaited<ReturnType<typeof run>>) {
+    if (query) finishQuestion(report, query, self, nothing)
     return reopen(report, (name) => {
       const input = originals.get(name)
       if (!input) throw invalidInput('A selected file is missing. Choose the files again.')

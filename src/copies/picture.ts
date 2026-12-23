@@ -309,6 +309,9 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
   } else yield {}
 }
 
+/** The search keeps this with the files it could not read, and reports it apart from them. */
+export const noPictures = 'This PDF has no pictures. Text and drawings are not searched.'
+
 function pageOf(pages: readonly PdfPage[], { page, dataset }: Omit<Address, 'file'>) {
   if (dataset === undefined) return page
   return pages.find((p) => dataset >= p.firstDataset && dataset < p.firstDataset + p.count)?.page
@@ -356,6 +359,10 @@ export async function describe(
         throwIfAborted(options.signal)
         const picture = { file, ...choice }
         const name = label(picture)
+        const page =
+          original.opened.kind === 'native' && original.opened.pdf
+            ? pageOf(original.opened.pdf.report.pages, choice)
+            : 0
         let picked: Described
         try {
           const { inspection, opened } = original
@@ -405,8 +412,6 @@ export async function describe(
               : !pixels && !reduced
                 ? 'Only a preview fits. Extract a smaller plane to compare exact samples.'
                 : ''
-          const page =
-            opened.kind === 'native' && opened.pdf ? pageOf(opened.pdf.report.pages, choice) : 0
           const facts = {
             name,
             picture,
@@ -426,7 +431,7 @@ export async function describe(
           throwIfAborted(options.signal)
           if (only || file === name) throw error
           notes.push(
-            `${name} was skipped. ${error instanceof Error ? error.message : 'Check its format.'}`,
+            `${name}${page ? ` on page ${page}` : ''} was skipped. ${error instanceof Error ? error.message : 'Check its format.'}`,
           )
           continue
         }
@@ -435,6 +440,7 @@ export async function describe(
           await stream.take(picked, count)
         } else results.push(picked)
       }
+      if (!count) throw invalidInput(noPictures)
       if (!results.length && !taken)
         throw invalidInput('No pictures could be read. Check the file with inspect.')
       return results

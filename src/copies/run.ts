@@ -17,7 +17,9 @@ import {
   commit,
   cutShort,
   empty,
+  nothingFound,
   openCatalog,
+  outcome,
   readBlock,
   saveProgress,
 } from './catalog.ts'
@@ -57,8 +59,8 @@ export function checkInput(files: unknown, options: CopyOptions & { of?: unknown
     throw invalidInput(
       'Use maxChecks together with "of". It limits the checks for that one picture.',
     )
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1024)
-    throw invalidInput('Set maxEntriesPerFile to an integer from 1 to 1024.')
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 65_536)
+    throw invalidInput('Set maxEntriesPerFile to an integer from 1 to 65536.')
   if (options.signal !== undefined && !(options.signal instanceof AbortSignal))
     throw invalidInput('Pass an AbortSignal in "signal".')
   if (options.onProgress !== undefined && typeof options.onProgress !== 'function')
@@ -264,9 +266,9 @@ async function scanInputs(
   const cut = (file: string, limit: number) => ({
     file,
     message:
-      limit < 1024
-        ? `${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`
-        : `${file} has more pictures than the 1024 that were read. Save the rest in another file to check them.`,
+      limit < 65_536
+        ? `${file} has more pictures. Set maxEntriesPerFile above ${limit}, up to 65536, to read them.`
+        : `${file} has more pictures than the 65536 that were read. Save the rest in another file to check them.`,
     limit,
   })
   // A stopped run loses little more than this many milliseconds of work.
@@ -362,13 +364,14 @@ async function scanInputs(
     throw invalidInput(
       'File names overlap with page or dataset names. Rename the conflicting file.',
     )
+  const told = outcome(catalog)
   const report: CopyReport = {
     places: [],
     files: [],
     groups: [],
     links: [],
-    notes: [...notes, ...catalog.notes.map((n) => n.message)],
-    failed: catalog.failed.map(({ file, message }) => ({ file, message })),
+    notes: [...notes, ...catalog.notes.map((n) => n.message), ...told.notes],
+    failed: told.failed,
     unchecked: 0,
     reused: reused.size,
   }
@@ -412,5 +415,5 @@ async function scanInputs(
     catalog.inventory = inventory
     await commit(store, catalog, options.signal)
   }
-  return { report, cache: { entries } }
+  return { report, cache: { entries }, nothing: nothingFound(catalog) }
 }
