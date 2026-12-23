@@ -94,7 +94,7 @@ quality can drop to 1. If nothing fits, the error gives the smallest size tried.
 
 ## Send a picture to a service or a model
 
-Look up the limits of the service first.
+Look up the limits of the service.
 
 ```js
 import { convert } from 'purejsimage'
