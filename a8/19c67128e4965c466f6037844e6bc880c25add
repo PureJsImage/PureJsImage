@@ -1,0 +1,63 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_23c129189be375 17
+docs/block-reference.md
+  s_2e5ebeda0985de::t_e1dc15fad3d808 185
+docs/blocks.md
+  s_2e5ebeda0985de::t_8fd817b142bf06 203-204
+docs/find-copies.md
+  s_2e5ebeda0985de::t_8ce37b759d92e1 120-121
+docs/picture-addresses.md
+  s_2e5ebeda0985de::t_00fccabc815476 11-12,51-54
+src/blocks/entry.ts
+  s_236702903813a3::t_e5ddf9396807c7 5,176-181,199-209
+src/blocks/many/run.ts
+  s_2e5ebeda0985de::t_587fdb5359c56f 8-9,23,31-40,56-57,73,76-89,234-235,241,261,263,266-269,280,288,296-299,314-315,318
+src/blocks/open-browser.ts
+  s_236702903813a3::t_1320b36e7b1a34 35
+src/blocks/open-node.ts
+  s_236702903813a3::t_7a2e31a6a0c0f2 32
+src/copies/address.ts
+  s_236702903813a3::t_679f98d6ff7470 56-57,59,62-64
+src/copies/cache.ts
+  s_236702903813a3::t_d1e892674161a4 4,12
+src/copies/cli.ts
+  s_2e5ebeda0985de::t_6b97763ba4f214 10,12-16
+src/copies/picture.ts
+  s_236702903813a3::t_211ced887ef534 13
+src/copies/question.ts
+  s_236702903813a3::t_4ace6392eb3d75 6,11
+src/copies/types.ts
+  s_2e5ebeda0985de::t_f5ea6329290b5e 16-17,61-62
+src/picture-label.ts
+  s_236702903813a3::t_0e7b478983460c 1-7
+src/picture.ts
+  s_236702903813a3::t_ea63370a93e27a 40-50
+tests/blocks-many.test.ts
+  s_2e5ebeda0985de::t_82efbb8b2d518e 7-8,10,48-78
+tests/copies.test.ts
+  s_2e5ebeda0985de::t_e3f2add38ce16d 1,3,145-189,383-384,386,419-420,581
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a819c67128e4965c466f6037844e6bc880c25add",
+  "prompts": {},
+  "sessions": {
+    "s_236702903813a3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a085-de64-76b0-9dab-be5e58791a91",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
