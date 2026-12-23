@@ -419,11 +419,12 @@ console.log(places[0].picture, places[0].box)`,
     name: 'openView',
     runtime: 'Node.js',
     unreleased: true,
-    signature: 'openView(input: ImageInput | URL, options?: OpenViewOptions): Promise<View>',
+    signature:
+      'openView(input: ImageInput | URL | PictureAddress, options?: OpenViewOptions): Promise<OpenView>',
     summary:
       'Show a large image to a vision model. Gives an overview, says what is too small to read in it, and zooms.',
     parameters: [
-      input,
+      { ...input, type: 'ImageInput | URL | PictureAddress' },
       {
         name: 'options.for',
         type: 'string',
@@ -438,8 +439,8 @@ console.log(places[0].picture, places[0].box)`,
       },
       {
         name: 'options.dataset, options.page, options.at, options.channel',
-        type: 'number | object',
-        default: 'the only image of the file',
+        type: 'number | string | object',
+        default: 'the default picture or a request to choose one',
         description: 'Choose an image, a page of a PDF, a plane or a channel.',
       },
       signal,

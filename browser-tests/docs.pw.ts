@@ -111,3 +111,11 @@ test('search links to the same Markdown as the docs and links to the right packa
     /\/docs\/api\/perceptual-hash\.md$/u,
   )
 })
+
+test('the API and Markdown use the exported OpenView result type', async ({ page, request }) => {
+  await page.goto('/api/')
+  await expect(page.locator('.api-item').filter({ has: page.locator('#open-view') })).toContainText(
+    'Promise<OpenView>',
+  )
+  expect(await (await request.get('/docs/api/open-view.md')).text()).toContain('Promise<OpenView>')
+})
