@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, unsupportedOperation } from '../errors.ts'
-import { paint } from '../readers/pdf/colors.ts'
+import { noInk, paint } from '../readers/pdf/colors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { inline, joined, type Matrix, multiply } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
@@ -31,6 +31,7 @@ import {
   lineStyle,
   list,
   numeric,
+  pageColors,
   resource,
   type State,
   setInk,
@@ -63,10 +64,10 @@ export async function program(
   region: Area,
   room: Room,
   options: PageFontOptions,
-  _unused?: undefined,
   reader?: TextReader,
 ) {
   let marks: Mark[] = []
+  const pageRegion = region
   const notes = new Map<string, Note>()
   file.budget.tokens = 4_000_000
   const visible = layers(file, root)
@@ -80,10 +81,12 @@ export async function program(
   const active = new Set<Stream>()
   const { budget } = file
   function note(kind: string, edges?: Pick<Edges, 'left' | 'top' | 'right' | 'bottom'>) {
-    const left = Math.max(region.x, Math.floor(edges?.left ?? region.x)),
-      top = Math.max(region.y, Math.floor(edges?.top ?? region.y))
-    const right = Math.min(region.x + region.width, Math.ceil(edges?.right ?? Infinity)),
-      bottom = Math.min(region.y + region.height, Math.ceil(edges?.bottom ?? Infinity))
+    // A pattern cell can repeat anywhere in the requested area.
+    if (region !== pageRegion) edges = undefined
+    const left = Math.max(pageRegion.x, Math.floor(edges?.left ?? pageRegion.x)),
+      top = Math.max(pageRegion.y, Math.floor(edges?.top ?? pageRegion.y))
+    const right = Math.min(pageRegion.x + pageRegion.width, Math.ceil(edges?.right ?? Infinity)),
+      bottom = Math.min(pageRegion.y + pageRegion.height, Math.ceil(edges?.bottom ?? Infinity))
     if (right <= left || bottom <= top) return
     const old = notes.get(kind)
     if (!old) bound(notes.size < 1024)
@@ -126,7 +129,7 @@ export async function program(
     if (!(value instanceof Map)) return
     let found = fonts.get(value)
     if (!found) {
-      found = await openPageFont(file, value, options, !!reader, reader ? undefined : room)
+      found = await openPageFont(file, value, options, !!reader, room)
       fonts.set(value, found)
     }
     return found
@@ -220,7 +223,10 @@ export async function program(
     let pic = cache.get(key)
     if (!pic) {
       try {
-        pic = await loadPicture(file, obj, resources, m, room, edges)
+        const colors = pageColors(file, resources, obj.dict, !!obj.inline)
+        if (noInk(file, resources, colors.get('ColorSpace'))) return
+        const source = colors === obj.dict ? obj : { ...obj, dict: colors }
+        pic = await loadPicture(file, source, resources, m, room, edges)
       } catch (e) {
         throwIfAborted(options.signal)
         if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e
@@ -350,6 +356,8 @@ export async function program(
     let tm = identity,
       line = identity,
       textClip: Path | undefined,
+      textStart = -1,
+      knockout = false,
       shown = true
     const text = reader?.stream(resources)
     const warn = (why: string) => note(why, s.clip?.shape)
@@ -384,6 +392,7 @@ export async function program(
         )
       }
       room.take(v.length * (text ? 768 : s.mode >= 4 ? 480 : 96))
+      if (shown && s.textKnockout && (s.ca < 1 || s.CA < 1 || s.soft || s.blend)) knockout = true
       for (const glyph of s.font.glyphs(v)) {
         const space = glyph.bytes === 1 && glyph.code === 32
         if (text) {
@@ -719,9 +728,29 @@ export async function program(
           break
         }
         case 'BT':
+          knockout = false
+          textStart = marks.length
           tm = line = identity
           break
         case 'ET':
+          // A transparent text object normally knocks out earlier letters where they overlap.
+          if (knockout && textStart >= 0 && marks.length > textStart) {
+            const { group } = await import('./layers.ts')
+            const letters = marks.splice(textStart)
+            let left = Infinity,
+              top = Infinity,
+              right = -Infinity,
+              bottom = -Infinity
+            for (const { shape } of letters) {
+              left = Math.min(left, Math.floor(shape.left))
+              top = Math.min(top, Math.floor(shape.top))
+              right = Math.max(right, Math.ceil(shape.right))
+              bottom = Math.max(bottom, Math.ceil(shape.bottom))
+            }
+            const box = rectangle(identity, left, top, right - left, bottom - top).fill(room)
+            add(initial(identity), box, false, undefined, group(letters, false, true))
+          }
+          textStart = -1
           if (textClip) {
             s.clip = { shape: textClip.fill(room), parent: s.clip }
             textClip = undefined

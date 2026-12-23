@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { pageFile } from '../tests/helpers/pdf-page.ts'
 
 declare const pageReader: typeof import('../src/pdf-pages/index.ts')
-test('finds a word in a scan text layer and draws that region from a Blob', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   const bundle = await build({
     entryPoints: ['src/pdf-pages/index.ts'],
     platform: 'browser',
@@ -13,6 +13,9 @@ test('finds a word in a scan text layer and draws that region from a Blob', asyn
     write: false,
   })
   await page.addScriptTag({ content: bundle.outputFiles[0]?.text ?? '' })
+})
+
+test('finds a word in a scan text layer and draws that region from a Blob', async ({ page }) => {
   const input = pageFile(
     '10 78 12 10 re f BT /F 10 Tf 3 Tr 10 80 Td (Hi there) Tj ET',
     '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
@@ -36,4 +39,29 @@ test('finds a word in a scan text layer and draws that region from a Blob', asyn
     [...input],
   )
   expect(result).toEqual({ word: ['Hi', 20, 24, 24, 20], black: 24 * 20 * 3, notes: [] })
+})
+
+test('reads just the selected amount in an ActualText span', async ({ page }) => {
+  const input = pageFile(
+    'BT /F 10 Tf 10 50 Td /Span <</ActualText(100 200)>> BDC (100 200) Tj EMC ET',
+    '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
+  )
+  const lines = await page.evaluate(
+    async (bytes) => {
+      const doc = await pageReader.openPdfPages(new File([Uint8Array.from(bytes)], 'prices.pdf'))
+      const region = { x: 34, y: 40, width: 18, height: 20 }
+      const [text, drawing] = await Promise.all([doc.text(1, { region }), doc.draw(1, { region })])
+      doc.close()
+      for await (const band of drawing.dataset.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+      })) {
+        if (!band.data.some((value) => value < 128)) throw Error('Missing amount')
+        band.release?.()
+      }
+      return text.lines
+    },
+    [...input],
+  )
+  expect(lines).toEqual([[['200', 0, 2, 18, 10]]])
 })

@@ -248,3 +248,82 @@ it('leaves no line on the edge of an inverted solid alpha mask', async () => {
   const p = await read(pageFile('/M gs 0 0 100 99.8 re f', res, [mask]))
   expect(p.at(20, 0)).toBe(0xffffff)
 })
+
+it('keeps the page visible through a picture with only the None ink', async () => {
+  const picture = streamObject(
+    '/Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/Spot',
+    '\xff',
+  )
+  const page = await read(
+    pageFile(
+      `1 0 0 rg ${full} 100 0 0 100 0 0 cm /X Do`,
+      `/ColorSpace<</Spot[/Separation/None/DeviceRGB ${red}]>>/XObject<</X 5 0 R>>`,
+      [picture],
+    ),
+  )
+  expect(page.at()).toBe(0xff0000)
+})
+
+it('uses the initial black ink of named CMYK and resolves short resource names', async () => {
+  const resources = '/ColorSpace<</Ink/DeviceCMYK/G/DeviceRGB>>'
+  const black = await read(pageFile(`/Ink cs ${full}`, resources))
+  expect(black.at()).toBe(0x231f20)
+  const green = await read(pageFile(`/G cs 0 1 0 sc ${full}`, resources))
+  expect(green.at()).toBe(0x00ff00)
+})
+
+it('reports a replacement inside a repeating tile in page coordinates', async () => {
+  const cell = streamObject(
+    '/Type/Pattern/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 10 10]/XStep 10/YStep 10' +
+      '/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Courier>>>>>>',
+    'BT /F 8 Tf 1 2 Td (A) Tj ET',
+  )
+  const region = { x: 40, y: 30, width: 30, height: 30 }
+  const page = await read(
+    pageFile('/Pattern cs /P scn 40 40 30 30 re f', '/Pattern<</P 5 0 R>>', [cell]),
+    { region },
+  )
+  expect(page.notes).toMatchObject([{ kind: 'Font Courier replaced', box: region }])
+})
+
+it('leaves a vertical path with zero fill area empty', async () => {
+  const page = await read(pageFile('50 0 m 50 100 l f'))
+  expect(page.at()).toBe(0xffffff)
+})
+
+it('uses DefaultRGB for named paint, pictures and gradients', async () => {
+  // Swap the red and blue primaries. Poppler and Ghostscript give blue in all four cases.
+  const resources =
+    '/ColorSpace<</C/DeviceRGB/DefaultRGB[/CalRGB<</WhitePoint[.95047 1 1.08883]' +
+    '/Matrix[.18044 .07217 .95030 .35758 .71515 .11919 .41246 .21267 .01933]>>]>>' +
+    '/XObject<</X 5 0 R>>/Shading<</S<</ShadingType 2/ColorSpace/DeviceRGB' +
+    '/Coords[0 0 100 0]/Function<</FunctionType 2/Domain[0 1]/C0[1 0 0]/C1[1 0 0]/N 1>>>>>>'
+  const picture = streamObject(
+    '/Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB',
+    '\xff\0\0',
+  )
+  for (const code of [
+    `/C cs 1 0 0 sc ${full}`,
+    '100 0 0 100 0 0 cm /X Do',
+    '100 0 0 100 0 0 cm BI /W 1 /H 1 /CS /RGB /BPC 8 ID \xff\0\0 EI',
+    '/S sh',
+  ]) {
+    const page = await read(pageFile(code, resources, [picture]))
+    expect(page.at(), code).toBe(0x0000ff)
+  }
+})
+
+it('keeps the same budget across reads of a rotated large tile', async () => {
+  const spec =
+    '/Type/Pattern/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 5000 5000]' +
+    '/XStep 5000/YStep 5000/Matrix[1 .25 -.25 1 0 0]'
+  const paper = await openPdfPages(tiled(spec, '0 0 5000 5000 re f'))
+  const { dataset } = await paper.draw(1, { width: 8, limits: { maxWorkingBytes: 4096 } })
+  paper.close()
+  for (let i = 0; i < 40; i++) {
+    for await (const band of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+      expect(band.data[0]).toBe(0)
+      band.release?.()
+    }
+  }
+})

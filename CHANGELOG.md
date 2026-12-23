@@ -99,6 +99,7 @@ For contributors:
 
 ### Fixed
 
+- The PDF preview keeps cropped words in place and uses the page’s color defaults for pictures and gradients.
 - `findCopies` checks TIFF stacks opened by the scientific reader and reports limits on selected pages.
   It rejects different paths with the same name and detects changes to local files during a search.
 - Saved conversion programs can fill a 16-bit PNG background under a byte limit.

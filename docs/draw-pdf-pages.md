@@ -56,6 +56,8 @@ The PDF object cache, decoder scratch space and buffers kept by the caller cost 
 
 Each note gives a kind, a count and a box in scaled page pixels. The box covers all occurrences.
 For an unknown operator it can cover the entire clip or page.
+A note inside a repeating pattern covers the requested region. Its count applies
+to one cell, even when the drawing repeats that cell many times.
 
 For example, `Font Helvetica replaced` counts the glyphs drawn with the built-in alphabet
 in the requested area. Spaces with no ink do not count. The reader uses the widths in the PDF
@@ -179,7 +181,8 @@ Arabic presentation forms become ordinary letters.
 Digits and Latin text keep their left to right order. Check mixed lines and
 punctuation against the page. A replacement supplied by the PDF in ActualText
 takes precedence. Its words share the available space by character count on a
-horizontal line. For other angles they can share one box.
+horizontal line. Cropping keeps each word at its original position on that line.
+For other angles the words can share one box.
 
 Invisible scan text counts. Unknown letters appear as � with a count and font in
 `notes`. Complex clips use bounds and can leave extra words. Missing character maps,

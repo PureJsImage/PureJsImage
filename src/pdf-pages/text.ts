@@ -42,7 +42,7 @@ function reader({ file, region, room }: View) {
     bound(notes.size < 1024)
     notes.set(message, (notes.get(message) ?? 0) + 1)
   }
-  let actual: { text: string; first?: Letter } | undefined
+  let actual: { text: string; start?: number; first?: Letter } | undefined
   function stream(resources: Dict) {
     let depth = -1
     let path = new TextClip(),
@@ -137,14 +137,19 @@ function reader({ file, region, room }: View) {
         if (g.text !== ' ' && right > left && bottom > low)
           union(textClip, { left, right, top: low, bottom })
       }
+      // Divide ActualText across the full advance, even when only one word is visible.
+      const start = x * dx + y * dy
+      if (actual) {
+        actual.start ??= start
+        if (actual.first) actual.first.end = Math.max(actual.first.end, start + width)
+      }
       if (right <= left || bottom <= low) return
       if (actual?.first) {
         union(actual.first, { left, right, top: low, bottom })
-        actual.first.end = Math.max(actual.first.end, x * dx + y * dy + width)
         return
       }
       const label = font.label ?? 'unnamed'
-      if (!actual && font.missingMap)
+      if (!actual && (font.missingMap || g.issue))
         warn(`Check the character map in ${label}. Export with ToUnicode.`)
       let text = actual?.text ?? g.text
       if (!actual && (!text || (/[\p{Cc}\p{Cs}\ufffd]/u.test(text) && !/^\s+$/u.test(text)))) {
@@ -152,7 +157,6 @@ function reader({ file, region, room }: View) {
         text = '�'
       }
       if (!text) return
-      const start = x * dx + y * dy
       const letter = {
         left,
         right,
@@ -160,7 +164,7 @@ function reader({ file, region, room }: View) {
         bottom,
         dx,
         dy,
-        start,
+        start: actual?.start ?? start,
         end: start + width,
         base: y * dx - x * dy,
         size,
@@ -183,7 +187,7 @@ function reader({ file, region, room }: View) {
 export async function readText(view: View) {
   const { file, root, leaf, region, room, settings } = view
   const text = reader(view)
-  const result = await program(file, root, leaf, region, room, settings, undefined, text)
+  const result = await program(file, root, leaf, region, room, settings, text)
   throwIfAborted(settings.signal)
   const rows = lines(text.letters, region, leaf.matrix[0] <= 0, text.warn)
   const notes = [...text.notes, ...result.notes.map((n) => [n.kind, n.count] as const)].map(
