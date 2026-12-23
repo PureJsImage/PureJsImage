@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import sharp from 'sharp'
 import { openPdfPages } from '../../src/pdf-pages/index.ts'
+import { systemFonts } from '../../src/pdf-pages/system-fonts.ts'
 import { examples } from '../../tests/helpers/pdf-page.ts'
 
 import { shadings, tiles, transparency } from '../../tests/helpers/pdf-paint.ts'
@@ -56,7 +57,7 @@ function words(path: string, range: string[], a: Buffer, b: Buffer, h: number, s
   }
   return { total, missing }
 }
-// For placement checks only. The renderer never searches the host for fonts.
+// For placement checks only. SUBSTITUTES asks Poppler which files it used.
 function substitutes(path: string) {
   const fonts: Record<string, Uint8Array> = {}
   const rows = execFileSync('pdffonts', ['-subst', path], { encoding: 'utf8', timeout: 10000 })
@@ -71,6 +72,9 @@ function substitutes(path: string) {
   return fonts
 }
 
+// SYSTEM_FONTS=1 uses local discovery. A directory puts those fonts first.
+const system = process.env.SYSTEM_FONTS
+const fonts = system && systemFonts(system === '1' ? undefined : system)
 let passed = 0,
   tested = 0
 console.log('page\t% over 48\tmax block\tmissing/ink\tresult\tnotes')
@@ -79,7 +83,7 @@ for (const path of files) {
   try {
     const doc = await openPdfPages(
       readFileSync(path),
-      process.env.SUBSTITUTES ? { fonts: substitutes(path) } : {},
+      fonts ? { fonts } : process.env.SUBSTITUTES ? { fonts: substitutes(path) } : {},
     )
     const first = Number(process.env.FIRST ?? 1)
     for (const page of doc.pages.slice(

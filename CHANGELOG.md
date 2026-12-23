@@ -8,6 +8,7 @@ All notable changes to PureJsImage are documented in this file.
 
 Find, compare and look:
 
+- [Use installed fonts for PDF pages](docs/pdf-page-fonts.md#use-installed-fonts-in-nodejs) in Node.js. Drawing notes name the substitutes and give boxes relative to the returned picture.
 - [Draw PDF pages](docs/draw-pdf-pages.md) with text, scans and graphics in RGB bands from the source checkout. Check the count and location of letters drawn with a substitute font.
 - [Read filled forms and comments](docs/draw-pdf-pages.md#read-a-filled-form-or-a-comment) in the PDF preview. Draw missing field pictures and check which value was shown.
 - [Find PDF words and their boxes](docs/draw-pdf-pages.md#find-a-word-and-draw-its-surroundings) with `paper.text()` in the source preview.

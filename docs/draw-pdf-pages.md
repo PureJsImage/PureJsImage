@@ -68,9 +68,11 @@ when available. A box in a word marks a shape it could not find. Check the origi
 quoting that word. If the reader cannot identify any visible letters, the draw can fail.
 Try saving the PDF with embedded fonts and character maps.
 
-To supply a missing font, pass its bytes when opening the document, as in
-`openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`. See [PDF page fonts](pdf-page-fonts.md)
-for the formats and limits. The reader never looks up fonts on your computer.
+For a closer match, [use installed fonts in Node.js](pdf-page-fonts.md#use-installed-fonts-in-nodejs)
+or supply the original bytes with `openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`.
+The library leaves installed fonts off by default. A note such as
+`Helvetica drawn with Liberation Sans` identifies the substitute. Check the named
+font before comparing pages drawn on different computers.
 
 If a form, annotation, shading, pattern or font is damaged, the preview can skip it and
 draw the rest. Check the box in a PDF viewer before using the result. A note can cover
