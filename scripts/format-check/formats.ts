@@ -27,10 +27,11 @@ export interface Format {
   writer: (o: Oracle) => Promise<string>
   compare: (o: Oracle) => Promise<void>
 }
-const pending = {
-  date: '2026-12-22',
-  plan: 'docs/architecture/find-compare-read.md#10-polish-before-the-release',
-  clear: false,
+// Reviewers who did not write the code cleared all five formats on this day.
+const cleared = {
+  date: '2026-12-23',
+  plan: 'docs/architecture/find-compare-read.md#last-outside-review',
+  clear: true,
 }
 
 async function resizeHeader(path: string, at: number, little = false) {
@@ -47,8 +48,8 @@ export const formats: Record<string, Format> = {
     required: ['ImageMagick psd', 'ImageMagick layer'],
     guide: 'docs/psd.md',
     manifest: ['psd'],
-    claims: '40752ec80caaaeaed046b6f4c720155f53c1bbc88d78be416f522e16d92740a8',
-    review: pending,
+    claims: '591157c84c1198a8250f5c8a80db2e416052a7747791555967803e85b31dea82',
+    review: cleared,
     async *read(file) {
       const source = new MemorySource(file)
       const opened = await openPsd(source, defaultImageLimits)
@@ -117,8 +118,8 @@ export const formats: Record<string, Format> = {
     required: ['sensor', 'DNG development'],
     guide: 'docs/dng.md',
     manifest: ['purejsimage/dng'],
-    claims: '9df74a7cd900c282204b2051aa9bfa6c27e8bbc93b1195ff9f7fce53dbc95d82',
-    review: pending,
+    claims: '7debdc46e346cc4dc9ccb98201f291344259650d42ea5608a63aee73b080acba',
+    review: cleared,
     read: (file) => scientific(dngReader, file),
     missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
     huge: () => resizeHeader('dng/sensor.dng', 18, true),
@@ -165,8 +166,8 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/openexr.md',
     manifest: ['purejsimage/exr'],
-    claims: 'a9fbde0f4443ddbebb2756cbba7066eb609f861ec2da127ec87249427afd9a4d',
-    review: pending,
+    claims: '27c49663f922922ecdc0b6387ab08c9be02903af4bc74e423e2e723522032f42',
+    review: cleared,
     read: (file) => scientific(exrReader, file),
     missing: /deep|DWAA|DWAB/i,
     huge: () => resizeHeader('exr/rgb.exr', 95, true),
@@ -191,8 +192,8 @@ export const formats: Record<string, Format> = {
     required: ['OpenJPEG reversible', 'OpenJPEG irreversible'],
     guide: 'docs/htj2k.md',
     manifest: ['purejsimage/jp2', 'jpeg2000'],
-    claims: 'dd63df782938f883dadd04dbc983f3fe077b566f2c51b55f5988a24646172baa',
-    review: pending,
+    claims: '00f32f631db41c5621f09697794beadf2cdf9d5891bdd295817e5c6dfcb013cc',
+    review: cleared,
     read: (file) => scientific(jp2Reader, file),
     missing: /Part 2|mixed blocks/i,
     huge: () => resizeHeader('htj2k/tiny.jhc', 8),
@@ -229,8 +230,8 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: 'b5cd017bbbf2498cde79a5e429dfbf898f82464096b746a93adceadbcc9c69db',
-    review: pending,
+    claims: 'aa7dcf2f1db5d9b667fe269356248b2abbae3b2be42952eab1e57750269d846e',
+    review: cleared,
     async *read(file) {
       const pdf = await openPdf(file)
       if (!pdf.pictures.length && pdf.report.pages[0]?.unsupported) await pdf.select({ page: 1 })

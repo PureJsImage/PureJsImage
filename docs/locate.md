@@ -95,8 +95,8 @@ save it again. Look for it in the next row and in the picture of `changes.look()
 
 ### Read the places
 
-The first row measures the full overlap. The next rows give up to 20 of the largest changed
-places. The list stops at five when noise was found and `with` is the smaller picture. On 8-bit
+The first row measures the overlap. The next rows give up to 20 of the largest changed places.
+For compression noise, the list stops at five if `with` is smaller. On 8-bit
 RGB and gray pictures, `compare` looks for small differences spread across the picture, even
 without `align`. If it finds them, the report and the `noise` column give an estimate out of 255.
 
@@ -114,15 +114,16 @@ A pixel then counts if a component differs by more than that many sample units.
 
 ### Compare two scans or photos
 
-Two scans of one page differ almost everywhere in paper, light, contrast and sharpness. So do two
-versions of a photo when one was made brighter or warmer. `compare` takes this out of its places
-and says so: "This picture is darker than "with", and it has less contrast." The first row still
-counts every difference.
+`compare` leaves changes in paper, light, contrast, sharpness and overall color out of the
+places. It checks shadows and highlights against the whole picture and looks for nearby
+pixels that changed color together. The first row still counts every difference.
 
-In a test on 122 simulated pairs of scans, edited photos and screenshots, the list had 296 of 333
-changes and 28 wrong places. It missed about half of the words that only changed color, and some
-digits, thin lines and pale marks. At least the outer 8 pixels are not judged. A gray scan cannot
-show a change of color. If the pictures do not fit each other, every difference counts.
+For an almost blank page, include distinct marks across the page in both scans. With a small
+turn, even scattered marks can give a position. Check the alignment in `changes.look()`.
+If the scans already line up and have the same size, omit `align`.
+
+The list can miss letters, thin lines and pale marks. It skips at least the outer 8 pixels.
+A gray scan loses color. If the pictures do not fit, every difference counts.
 
 ### Read the alignment and numbers
 

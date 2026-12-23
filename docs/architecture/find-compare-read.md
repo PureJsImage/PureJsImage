@@ -366,7 +366,7 @@ hold except the time of a lookup that finds nothing. The defects below, which no
 
 | Condition | Result |
 | --- | --- |
-| 200 copies among 1,000 photos, on 4 cores | 196 found, no wrong group, 4.4 minutes, 644 MiB |
+| 200 copies among 1,000 photos, on 4 cores | 196 found, no wrong group, 4.4 minutes, 644 MiB. On 23 December 2026: 1.6 to 2.3 minutes, 498 MiB for a folder |
 | Lookup among 100,000 entries | 0.71 to 1.40 s, 149 MiB |
 | The same for a picture that is not there | 2.5 to 4.6 s, 217 MiB, on a busy machine. It checks up to 20 candidates instead of 3, because 3 missed a figure in a folder of papers. This is over the aim of 2 seconds |
 | Adding 100 files to them | 17 s, and the old data stays byte for byte. Needs 412 MiB |
@@ -616,7 +616,7 @@ where two new parts meet. So this milestone checks and hardens what is there.
 4. **Names and defaults.** They are easy to change now and hard to change after the release. One look at every new name, option
    and default, together with the promise for saved programs in milestone 8.
 5. **Speed and memory.** A lookup that finds nothing takes 2 seconds or less among 100,000 entries. Grouping 1,000
-   photos needs less than 512 MiB.
+   photos needs less than 512 MiB. The memory goal is met on 23 December 2026: a folder of 1,000 photos needs 498 MiB.
 6. **The front door.** The homepage shows the three new tools and one example that uses several functions together,
    and links the results of milestone 8.
 
@@ -685,8 +685,8 @@ A format leaves the experimental state when a script says so, not after a waitin
 | Claims | Every supported variant in the guide has a test |
 | Review | An outside review by area has no open defect |
 
-PSD, DNG, OpenEXR and HTJ2K go through it in this pull request. A format that fails stays experimental, and the plan
-says which check failed. HEIC stays opt-in because of patents, whatever this table says.
+PSD, DNG, OpenEXR, HTJ2K and PDF went through it on 23 December 2026 and passed. `allCodecs` contains PSD
+since then. HEIC stays opt-in because of patents, whatever this table says.
 
 #### Results of the format check
 
@@ -701,7 +701,7 @@ The tables count distinct files by SHA-256. Writer counts use metadata and recor
 the samples were made. A name can be absent or wrong. Regions count five seeded crops per plane at every exposed level.
 Browser counts compare each of Chromium, Firefox and WebKit to Node. Limits give the
 extra peak resident bytes for a width near one billion. The limit is 67,108,864 bytes.
-After fixes, the affected files were checked again. No format passed every row.
+The last run used the final code. All five formats pass every row.
 
 ##### PSD and PSB
 
@@ -709,12 +709,12 @@ After fixes, the affected files were checked again. No format passed every row.
 | --- | --- | --- | --- |
 | Independent software | Passed | 46 of 46 explained. 17 exact, 18 more within one unit. Alpha exact throughout | 2026-12-23 |
 | Real files | Passed | 28 opened. Photoshop, Illustrator, GIMP, ImageMagick and psd-tools | 2026-12-23 |
-| Damaged files | Failed | No complete result for 200,000 PSD files | 2026-12-23 |
-| Regions | Passed | 230 of 230 on 25 merged pictures and 21 first pixel layers | 2026-12-23 |
-| Limits | Passed | 749,568 bytes | 2026-12-23 |
+| Damaged files | Passed | 200,000 files, 97,041 opened, all others ended in an `ImageError` | 2026-12-23 |
+| Regions | Passed | 230 of 230 across 46 planes and levels | 2026-12-23 |
+| Limits | Passed | 770,048 bytes | 2026-12-23 |
 | Browsers | Passed | 28 of 28 in each | 2026-12-23 |
 | Claims | Passed | 37 named cases passed | 2026-12-23 |
-| Review | Failed | No dated clearance for PSD | 2026-12-23 |
+| Review | Passed | Cleared, see [the last outside review](#last-outside-review) | 2026-12-23 |
 
 [All 41 original comparisons](format-check.md#psd-differences) include checks against
 ImageMagick, GIMP or LittleCMS. Opening a layer keeps its opacity and fill separate.
@@ -724,14 +724,14 @@ ImageMagick wrote a merged picture with three ZIP streams. Each expands to 899 b
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Passed | 37 of 37 sensor planes exact with tifffile. All 33 raw pictures within one level per channel at 1,089 points each | 2026-12-23 |
-| Real files | Passed | 33 opened. Six writers by software or maker, HDR+, Apple, Leica, Ricoh, Adobe DNG Converter and Pentax | 2026-12-23 |
-| Damaged files | Failed | No complete result for 200,000 DNG files | 2026-12-23 |
-| Regions | Passed | 185 of 185 on sensor values | 2026-12-23 |
-| Limits | Passed | 1,028,096 bytes | 2026-12-23 |
-| Browsers | Passed | 33 of 33 sensor grids in each | 2026-12-23 |
+| Independent software | Passed | 32 of 32 sensor planes exact with tifffile. All 28 raw pictures within one level per channel at 1,089 points each. An earlier run had 5 more files with the same result | 2026-12-23 |
+| Real files | Passed | 28 opened. Six writers by software or maker, HDR+, Apple, Leica, Ricoh, Adobe DNG Converter and Pentax | 2026-12-23 |
+| Damaged files | Passed | 200,000 files, 124,764 opened, all others ended in an `ImageError` | 2026-12-23 |
+| Regions | Passed | 160 of 160 across 32 planes and levels | 2026-12-23 |
+| Limits | Passed | 946,176 bytes | 2026-12-23 |
+| Browsers | Passed | 28 of 28 sensor grids in each | 2026-12-23 |
 | Claims | Passed | 13 named cases passed | 2026-12-23 |
-| Review | Failed | No dated clearance for DNG | 2026-12-23 |
+| Review | Passed | Cleared, see [the last outside review](#last-outside-review) | 2026-12-23 |
 
 HDR+ counts once across phones. Four additional CC0 files cover Pentax K-50,
 Apple ProRAW and the same Canon exposure converted by Adobe with lossless and lossy JPEG.
@@ -769,12 +769,12 @@ not say how much the brightness changed.
 | --- | --- | --- | --- |
 | Independent software | Passed | 58 exact. Imagecodecs checked 48 floating point channels and 4 UINT channels. OpenEXRCore checked 6 channels in two files with subsampling | 2026-12-23 |
 | Real files | Passed | 19 opened and 2 named deep data. FFmpeg, GIMP, ImageMagick, imagecodecs and the OpenEXR tiled RGBA writer | 2026-12-23 |
-| Damaged files | Failed | No complete result for 200,000 EXR files | 2026-12-23 |
-| Regions | Passed | 2,490 of 2,490 across 498 channel and level pairs | 2026-12-23 |
-| Limits | Passed | 856,064 bytes | 2026-12-23 |
+| Damaged files | Passed | 200,000 files, 46,265 opened, all others ended in an `ImageError` | 2026-12-23 |
+| Regions | Passed | 2,490 of 2,490 across 498 planes and levels | 2026-12-23 |
+| Limits | Passed | 761,856 bytes | 2026-12-23 |
 | Browsers | Passed | 19 pixel matches and 2 matching refusals in each | 2026-12-23 |
 | Claims | Passed | 6 named cases passed | 2026-12-23 |
-| Review | Failed | No dated clearance for OpenEXR | 2026-12-23 |
+| Review | Passed | Cleared, see [the last outside review](#last-outside-review) | 2026-12-23 |
 
 ##### HTJ2K
 
@@ -782,12 +782,12 @@ not say how much the brightness changed.
 | --- | --- | --- | --- |
 | Independent software | Passed | OpenJPEG matched 14 reversible files exactly. All 9 irreversible files differed by at most one sample unit | 2026-12-23 |
 | Real files | Passed | 23 opened and 1 named Part 2 extensions. OpenJPH, OpenHTJ2K, Grok, Kakadu and a Python tile writer | 2026-12-23 |
-| Damaged files | Failed | No complete result for 200,000 HTJ2K files | 2026-12-23 |
-| Regions | Passed | 655 of 655 across 131 levels including full size | 2026-12-23 |
-| Limits | Passed | 1,228,800 bytes | 2026-12-23 |
+| Damaged files | Passed | 200,000 files, 48,696 opened, all others ended in an `ImageError` | 2026-12-23 |
+| Regions | Passed | 655 of 655 across 131 planes and levels | 2026-12-23 |
+| Limits | Passed | 1,167,360 bytes | 2026-12-23 |
 | Browsers | Passed | 23 pixel matches and 1 matching refusal in each | 2026-12-23 |
 | Claims | Passed | 10 named cases passed | 2026-12-23 |
-| Review | Failed | No dated clearance for HTJ2K | 2026-12-23 |
+| Review | Passed | Cleared, see [the last outside review](#last-outside-review) | 2026-12-23 |
 
 The Python writer sets the headers, tile order and quality layers. It uses OpenJPH
 packets, so the set covers four block encoders. The first run also checked profile
@@ -797,14 +797,14 @@ packets, so the set covers four block encoders. The first run also checked profi
 
 | Check | Result | Numbers | Date |
 | --- | --- | --- | --- |
-| Independent software | Passed | Poppler agreed on 26 inventories, 6 masks, 20 of 20 first figures and 9 of 9 first scans within tolerance | 2026-12-23 |
-| Real files | Passed | 26 opened, 9 producers | 2026-12-23 |
-| Damaged files | Failed | No complete result for 200,000 PDF files | 2026-12-23 |
-| Regions | Passed | 310 of 310 across 62 planes and levels | 2026-12-23 |
-| Limits | Passed | 909,312 bytes | 2026-12-23 |
-| Browsers | Passed | 20 pixel matches and 6 files without figures in each | 2026-12-23 |
-| Claims | Passed | 20 named cases passed | 2026-12-23 |
-| Review | Failed | No dated clearance for PDF | 2026-12-23 |
+| Independent software | Passed | Poppler agreed on 27 inventories, 6 masks, 21 of 21 first figures and 10 of 10 first scans within tolerance | 2026-12-23 |
+| Real files | Passed | 27 opened, 9 producers | 2026-12-23 |
+| Damaged files | Passed | 200,000 files, 31,660 opened, all others ended in an `ImageError` | 2026-12-23 |
+| Regions | Passed | 470 of 470 across 94 planes and levels | 2026-12-23 |
+| Limits | Passed | 1,908,736 bytes | 2026-12-23 |
+| Browsers | Passed | 21 pixel matches and 6 files without figures in each | 2026-12-23 |
+| Claims | Passed | 23 named cases passed | 2026-12-23 |
+| Review | Passed | Cleared, see [the last outside review](#last-outside-review) | 2026-12-23 |
 
 The limit for JPEG remains three levels. All 573 channel errors above it in the
 rotated NASA scan were in the last column, x = 2381. The 4:2:2 interpolation used
@@ -835,6 +835,38 @@ An outside review on 23 December 2026 checked 475 pages and 1,814 placements of 
 generated pages, 24 agreed with Poppler. The other five were one-bit strips, an Indexed picture, a tiny picture in an
 object stream, two strips and a hybrid file. Ghostscript matched all five exactly. The hybrid file broke the
 rules for its table. It is now laid out as Word writes it, and Poppler reads it too.
+
+##### Last outside review
+
+Two reviewers who did not write the code read it again on 23 December 2026, after the work against hostile files was
+merged. They fixed what they could prove with a failing test. What they left open is settled here. A third
+reviewer read those last changes and cleared all five formats on the same day.
+
+| Format | Checked | Found and fixed | Left open, and the decision |
+| --- | --- | --- | --- |
+| HTJ2K | 95 streams from OpenJPEG, OpenJPH and FFmpeg, 6.2 million samples equal | Empty packets with an end marker, later layers without new bytes, a source that uses its buffer again | A region of interest in HT files. None of the three programs could verify the pixels, so the reader now refuses it with a message |
+| OpenEXR | 2.0 million samples in 256 reads equal to OpenEXR 3.5.4 | Output after a cancelled read | Nothing |
+| PSD | 144 masks, 6 modes and depths, GIMP and indexed files | Wrong colors from a source that uses its buffer again, readers left open after a cancel | The run with extreme values had stopped early. It was run again, see below |
+| DNG | 28 camera files against tifffile | Output after a cancelled read | The brightness of a developed raw photo, see below |
+| PDF | 27 files with 867 pages and 2,241 placements against Poppler, 1,440 reads against the code before | Smaller pages that lost a strip or mixed hidden colors into the ink, output after a cancelled read | Memory and time of smaller pages, see below |
+
+- **Brightness of a raw photo.** A small preview inside the file can still guide the brightness when its light and dark areas
+  have the same order. The reviewer built a preview of another picture that passes, and recommends the recorded exposure as the
+  default. We keep the guide. It is used in 14 of our 28 camera files, and in all of them the preview shows the same photo. The mean
+  brightness is then within 7 of 255 of the camera's own picture. With the recorded exposure alone it is off by 4 to 88. The report says
+  that another picture can pass, and `dng-raw` gives the recorded exposure. The gain is not reported. It is known only after
+  the pixels were read.
+- **Smaller PDF pages.** A check across the page missed one word. At half size the largest error on the word
+  was 67 of 255, even though the page average was below 0.1. The reader now applies the JBIG2 mask to the ink
+  and paper at full size before averaging. On NIST FIPS 81 page 4, Papuan I page 45 and Papuan II page 36,
+  all 17,338,110 color values at half, quarter and eighth size matched the rounded averages of the full pages.
+  In separate Node.js 26 processes, NIST at eighth size took 2.54 seconds and 262 MiB peak RSS.
+  With the earlier check it took 0.78 seconds and 136 MiB.
+  A search in two such reports with 112 pages takes 47% more processor time, 238 in place of 162 seconds. Most of it goes into
+  ink that the mask hides. When the finest detail of the ink is empty, a reader could keep it at half size and calculate
+  only the visible pixels. That would be exact too, with a quarter of the memory. It is not built.
+- **Extreme values in every field.** Ten small PSD and DNG files got extreme values at each of their first 6,000 bytes. The list has
+  413,659 changes. An even sample of 74,411 was tried, two files completely, and nothing was found.
 
 ### 12. Checks that follow the change
 
@@ -937,7 +969,7 @@ request and the first push to `main` still run everything.
 - [x] 3: `openView`
 - [x] 4: `findCopies` and `compare` with `align`. Bursts of a still scene without capture times can pass as copies
 - [x] 5: pictures of a PDF. Figures with a mask, about half of those in papers, are laid on white. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
-- [x] 6: PSD, HTJ2K, OpenEXR and DNG, all four experimental
+- [x] 6: PSD, HTJ2K, OpenEXR and DNG. All four are stable since 23 December 2026
 - [x] 7: three website tools
 - [ ] 8: proof
 - [x] 9: everything works with everything. Agents solve the example with the packed guides, but three of seven did not notice the library

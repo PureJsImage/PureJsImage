@@ -405,6 +405,12 @@ const createTile = (options: {
     if (!specification) throw invalidInput('JPEG 2000 component specification is missing')
     const style = options.componentStyles.get(index) ?? options.defaultStyle
     const quantization = options.componentQuantizations.get(index) ?? options.defaultQuantization
+    const roiShift = options.componentRoiShifts.get(index) ?? 0
+    // OpenJPEG, OpenJPH and FFmpeg refuse these files, so nothing could confirm the pixels.
+    if (style.ht && roiShift)
+      throw unsupportedOperation(
+        'This HTJ2K file stores a region of interest at higher quality, which is not supported. Export it without one',
+      )
     const component: TileComponent = {
       x0: Math.ceil(bounds.x0 / specification.xSampling),
       y0: Math.ceil(bounds.y0 / specification.ySampling),
@@ -412,7 +418,7 @@ const createTile = (options: {
       y1: Math.ceil(bounds.y1 / specification.ySampling),
       style,
       quantization,
-      roiShift: options.componentRoiShifts.get(index) ?? 0,
+      roiShift,
       resolutions: [],
     }
     component.resolutions = buildResolutions(component, options.counter)
@@ -763,7 +769,7 @@ const readBlocks = (
         const length = bits.read(block.lblock + floorLog2(cleanup))
         if (length < 2)
           throw invalidInput(
-            `HTJ2K cleanup needs at least two bytes, and this one has ${length}. The file is damaged`,
+            `HTJ2K cleanup needs at least two bytes, and this one has ${length}. Export the original picture again or ask for a new copy`,
           )
         contributions.push({ block, length, codingPasses: cleanup })
         if (remaining > cleanup) {
@@ -775,7 +781,9 @@ const readBlocks = (
       }
       const lengthBits = block.lblock + floorLog2(passes)
       const length = bits.read(lengthBits)
-      if (length < 1) throw invalidInput('JPEG 2000 code-block contribution is empty')
+      // A later MQ pass can use bytes already included in an earlier layer.
+      if (!length && !block.chunks.length)
+        throw invalidInput('JPEG 2000 code-block contribution is empty')
       contributions.push({ block, length, codingPasses: passes })
     }
   }
@@ -786,9 +794,10 @@ function* parsePacketData(
   start: number,
   end: number,
   tile: Tile,
-  plt?: Uint8Array,
+  lengths: Uint8Array[],
 ): Generator<undefined, number> {
   const bits = new PacketBitReader(data, start, end)
+  let plt = lengths.shift()
   let lengthIndex = 0
   let expectedEnd = start
   while (tile.nextPacket < tile.packets.length && bits.position < end) {
@@ -800,6 +809,11 @@ function* parsePacketData(
         if (byte === undefined || i >= 5) throw invalidInput('Invalid JPEG 2000 PLT entry')
         length = length * 128 + (byte & 127)
         if (byte < 128) break
+      }
+      // Every marker ends with a complete length.
+      if (lengthIndex === plt.length && lengths.length) {
+        plt = lengths.shift()
+        lengthIndex = 0
       }
       expectedEnd += length
       if (!length || expectedEnd > end) throw invalidInput('Invalid JPEG 2000 PLT length')
@@ -818,10 +832,13 @@ function* parsePacketData(
     if (!packet) throw invalidInput('JPEG 2000 packet sequence is invalid')
     tile.nextPacket += 1
     if (tile.nextPacket % 1024 === 0) yield
-    if (bits.read(1) === 0) continue
+    const present = bits.read(1)
+    // An empty packet still ends with EPH when the marker is enabled.
+    if (!present && !tile.style.eph) continue
     const contributions: Contribution[] = []
     const ht = tile.components[packet.component]?.style.ht === true
-    for (const band of packet.source.bands) readBlocks(bits, band, packet, ht, contributions)
+    if (present)
+      for (const band of packet.source.bands) readBlocks(bits, band, packet, ht, contributions)
     bits.align()
     if (tile.style.eph) {
       if (bits.byte() !== 0xff || bits.byte(1) !== 0x92) {
@@ -1003,7 +1020,7 @@ export function* codestreamSteps(
       const tileComponentQuantizations = new Map(componentQuantizations)
       let headerPosition = segment.end
       let sawData = false
-      let plt: Uint8Array | undefined
+      const plt: Uint8Array[] = []
       const existingTile = tiles.get(tileIndex)
       if (partIndex !== (existingTile?.nextPart ?? 0)) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} part ${partIndex} is out of order`)
@@ -1066,10 +1083,11 @@ export function* codestreamSteps(
         } else if (tileMarker === 0xff64) {
           // COM is bounded opaque metadata and does not alter reconstruction.
         } else if (tileMarker === 0xff58) {
-          if (plt || tileSegment.payload[0] !== 0)
-            throw unsupportedOperation('Expected one JPEG 2000 PLT marker per tile-part')
+          // A long list of packet lengths is split over numbered markers.
+          if (tileSegment.payload[0] !== plt.length)
+            throw unsupportedOperation('JPEG 2000 PLT markers are not in order')
           if (tileSegment.payload.length < 2) throw invalidInput('Empty JPEG 2000 PLT')
-          plt = tileSegment.payload.subarray(1)
+          plt.push(tileSegment.payload.subarray(1))
         } else {
           throw unsupportedOperation(
             `JPEG 2000 tile marker 0x${tileMarker.toString(16)} is unsupported`,
@@ -1104,7 +1122,7 @@ export function* codestreamSteps(
       if (partCount !== 0) tile.partCount = partCount
       if (!hasCap && (size.capabilities & 0x4000 || tile.components.some((c) => c.style.ht)))
         throw invalidInput('HTJ2K requires a Part 15 CAP marker')
-      if (plt && (tile.style.sop || tile.style.eph))
+      if (plt.length && (tile.style.sop || tile.style.eph))
         throw unsupportedOperation('JPEG 2000 PLT with SOP or EPH is unsupported')
       yield
       const consumed = yield* parsePacketData(data, headerPosition, tileEnd, tile, plt)

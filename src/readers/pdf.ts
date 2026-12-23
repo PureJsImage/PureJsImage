@@ -159,13 +159,14 @@ function dataset(
       const samples = mask ? 4 : 3
       const { maxPixels, maxWorkingBytes, maxDecodedBytes } = limits
       const max = Math.min(maxPixels, maxWorkingBytes / samples, maxDecodedBytes / samples)
+      const byRows = scale === 1 ? storage : undefined
+      if (byRows)
+        bound(width * height <= Math.min(maxPixels, 24000000) && w * h * samples <= maxDecodedBytes)
       const saved = cache.stream
       delete cache.stream
-      const byRows = scale === 1 ? storage : undefined
       const resume = byRows && saved?.owner === this && w === across && y >= saved.next
       if (saved && !resume) await saved.rows.close()
       if (byRows) {
-        bound(width * height <= Math.min(maxPixels, 24000000) && w * h * samples <= maxDecodedBytes)
         const step = Math.min(128, Math.floor(Math.min(1 << 20, maxWorkingBytes) / (width * 8)))
         bound(step >= 1)
         delete cache.data
@@ -191,6 +192,7 @@ function dataset(
             throwIfAborted(signal)
             yield { x, y: top, width: w, height: count, stride: w * samples, format, data }
           }
+          throwIfAborted(signal)
           if (forward && w === across && y + h < down && !cache.stream) {
             cache.stream = { owner: this, next: y + h, rows }
             rows = undefined
@@ -249,9 +251,9 @@ function dataset(
                 ? (await decode(own, first, false, scale, region)).pixels
                 : scale === 1
                   ? await compose(own, page ?? bad(), layers)
-                  : storage && first.bits > 1
+                  : storage && (first.bits > 1 || masked(first))
                     ? await reduceRows(await openRows(own, first, true), first, scale, signal)
-                    : await composeReduced(own, page ?? bad(), layers, scale)
+                    : await composeReduced(own, page ?? bad(), layers, scale, maxWorkingBytes)
         } catch (e) {
           throwIfAborted(signal)
           if (e instanceof ImageError) throw e
@@ -303,7 +305,9 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
   if (source.size > limits.maxInputBytes || source.size > 256 << 20)
     throw limitExceeded('Split the PDF into smaller files.')
   const { signal } = context
+  throwIfAborted(signal)
   const file = new File(await readExactly(source, 0, source.size, context), signal)
+  throwIfAborted(signal)
   try {
     const { pages, figures } = await readPages(file, await file.open())
     const cache: Cache = {}
@@ -396,6 +400,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         return Promise.resolve(dataset(cache, file, limits, layers, selected))
       },
     }
+    throwIfAborted(signal)
     return { kind: 'native' as const, document, pdf }
   } catch (e) {
     throwIfAborted(signal)

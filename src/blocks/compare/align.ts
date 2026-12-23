@@ -7,6 +7,7 @@ import { type Location, match, type Picture } from '../../locate/match.ts'
 import { type Context, colors, derived, given, ownImage, ownValue, type Step } from '../step.ts'
 
 import { Plain, sameShape, straight } from './plain.ts'
+import { sparsePage } from './sparse.ts'
 
 class Overview {
   readonly plain: Plain | undefined
@@ -85,7 +86,9 @@ function overview(context: Context, step: Step, check: false | 'same' | 'resized
 
 export class Alignment {
   readonly found: Location
-  constructor(found: Location) {
+  readonly sparse: boolean
+  constructor(found: Location, sparse = false) {
+    this.sparse = sparse
     this.found = found
   }
 }
@@ -106,9 +109,13 @@ export function alignment(context: Context, key: string, a: Step, b: Step) {
         q = given(two, Overview)
       if (q.plain && p.plain?.agrees(q.plain)) return new Alignment(straight(p.picture, q.picture))
       const found = match(p.picture, q.picture)
+      if (found.answer === 'unclear') {
+        const page = sparsePage(p.picture, q.picture)
+        if (page) return new Alignment(page, true)
+      }
       if (found.answer !== 'yes')
         throw invalidInput(
-          `Cannot align these images (${found.answer}). ${found.reason} Choose matching regions or omit align.`,
+          `Cannot align these images (${found.answer}). ${found.reason} Include distinct marks across the page. If the images have the same size and already line up, omit align.`,
         )
       return new Alignment(found)
     },

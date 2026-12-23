@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createJpeg2000CodestreamDecoder, jpeg2000Codec } from '../src/codec-entries/jpeg2000.ts'
 import { codestreamDecoder } from '../src/codecs/jpeg2000-codestream.ts'
 import { ImageError } from '../src/errors.ts'
 import { extract } from '../src/inspect/node.ts'
+import { defaultImageLimits } from '../src/limits.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
 import { jp2Reader } from '../src/scientific/readers/jp2.ts'
 import { MemorySource } from '../src/source.ts'
+import { reusedSource } from './hostile-source.ts'
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/htj2k/${name}`)
 const images = createNodeImageLibrary([jpeg2000Codec])
@@ -95,8 +97,11 @@ it('uses the cleanup after placeholder passes', async () => {
   expect(await signed(packet('c001d100ea0ad300'))).toEqual([2, 0, 0, -3])
 })
 
-it('refuses an empty cleanup and a second cleanup, which no other decoder confirms', async () => {
-  await expect(signed(packet('c00100'))).rejects.toThrow('this one has 0. The file is damaged')
+it('refuses an empty cleanup and a second cleanup with advice for the caller', async () => {
+  await expect(signed(packet('c00100'))).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+    message: expect.stringContaining('this one has 0. Export the original picture again'),
+  })
   // The first set ends with two empty refinement passes. The next
   // layer adds a cleanup at plane zero.
   await expect(signed(packet('c001c400ea0ad300c8ea0ad300', 2))).rejects.toMatchObject({
@@ -340,4 +345,103 @@ it('stops reading packet headers when the signal is aborted', async () => {
   }
   const region = { x: 0, y: 0, width: 8, height: 8 }
   await expect(extract(source, { region, signal: control.signal })).rejects.toBe(reason)
+})
+
+it.each([0, 1])('honors cancellation after %i HTJ2K blocks', async (count) => {
+  const decoder = createJpeg2000CodestreamDecoder(fixture('tiles.jhc'))
+  const control = new AbortController()
+  const blocks = decoder.decode({ signal: control.signal })[Symbol.asyncIterator]()
+  if (count) expect((await blocks.next()).done).toBe(false)
+  const reason = new Error('Stop decoding')
+  control.abort(reason)
+  await expect(blocks.next()).rejects.toBe(reason)
+  expect((await blocks.next()).done).toBe(true)
+})
+
+it.each(['empty.j2k', 'layers.j2k'])('reads classic JPEG 2000 packets in %s', async (file) => {
+  const decoder = createJpeg2000CodestreamDecoder(fixture(file))
+  const rows: Uint8Array[] = []
+  for await (const block of decoder.decode()) rows.push(block.data)
+  const expected =
+    file === 'empty.j2k'
+      ? Buffer.alloc(128 * 128, 128)
+      : Buffer.from(
+          Uint8Array.from({ length: 48 * 48 }, (_, i) => 17 * i + Math.floor((i * i) / 7)),
+        )
+  expect(Buffer.concat(rows)).toEqual(expected)
+})
+
+it('lets the caller cancel while a single HT tile gives out rows', async () => {
+  const bytes = packet('00')
+  // One tall tile. Every coefficient is zero.
+  bytes.writeUInt32BE(512, 12)
+  bytes.writeUInt32BE(512, 28)
+  const doc = await jp2Reader.open({ primary: { id: 'image', source: new MemorySource(bytes) } })
+  const dataset = await doc.openDataset('image')
+  const control = new AbortController()
+  const reason = new Error('Stop after the first rows')
+  let now = 0
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => control.abort(reason)
+  try {
+    const read = async () => {
+      for await (const block of dataset.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        signal: control.signal,
+      })) {
+        if (!block.y) port2.postMessage(null)
+        now += 200
+      }
+    }
+    await expect(read()).rejects.toBe(reason)
+  } finally {
+    port1.close()
+    port2.close()
+    clock.mockRestore()
+    await doc.close?.()
+  }
+})
+
+it('keeps HTJ2K packet bytes when the source reuses its buffer', async () => {
+  const source = reusedSource(fixture('tiny.jhc'))
+  const decoder = await jpeg2000Codec.createDecoder?.(source, defaultImageLimits)
+  if (!decoder) throw new Error('Missing JPEG 2000 decoder')
+  await source.read(0, 12)
+  const result: number[] = []
+  for await (const block of decoder.decode()) result.push(...block.data)
+  expect(result).toEqual([1, 2, 3, 4])
+})
+
+it('keeps unread HTJ2K tiles when another read uses the same buffer', async () => {
+  const bytes = fixture('tiles.jhc')
+  const source = reusedSource(bytes)
+  const doc = await jp2Reader.open({ primary: { id: 'image', source } })
+  const dataset = await doc.openDataset('image')
+  const result: Uint8Array[] = []
+  try {
+    for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+      result.push(block.data)
+      await source.read(0, 12)
+    }
+    expect(Buffer.concat(result)).toEqual(Buffer.from(await pixels(bytes)))
+  } finally {
+    await doc.close?.()
+  }
+})
+
+it('names a region of interest, which no other program could confirm in HT files', async () => {
+  const [ht, classic] = [
+    fixture('tiny.jhc'),
+    readFileSync('tests/fixtures/dicom/lossless-gray8.j2k'),
+  ]
+  // RGN for component 0 with a shift of 5 bits, in front of the first tile.
+  const marked = (bytes: Buffer) => {
+    const at = bytes.indexOf(Buffer.from([0xff, 0x90]))
+    const region = Buffer.from([0xff, 0x5e, 0, 5, 0, 0, 5])
+    return Buffer.concat([bytes.subarray(0, at), region, bytes.subarray(at)])
+  }
+  await expect(pixels(marked(ht))).rejects.toThrow('stores a region of interest')
+  expect(() => createJpeg2000CodestreamDecoder(marked(classic))).not.toThrow()
 })

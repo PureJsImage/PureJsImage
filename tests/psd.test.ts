@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { openImage } from '../src/blocks/open-node.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { psdCodec } from '../src/codec-entries/psd.ts'
-import { convert, createImageLibrary, inspect } from '../src/index.ts'
+import { convert, createImageLibrary, defaultImageLimits, inspect } from '../src/index.ts'
+import { reusedSource } from './hostile-source.ts'
 import { decodeFixture } from './small-codec-helpers.ts'
 import {
   bytes,
@@ -364,3 +365,77 @@ it('suggests PackBits when the runtime cannot open ZIP streams', async () => {
     vi.unstubAllGlobals()
   }
 })
+
+it('stops before reading another PSD channel when cancelled during a read', async () => {
+  const bytes = made(3)
+  const control = new AbortController()
+  const reason = new Error('Stop reading')
+  let reading = false
+  let reads = 0
+  const source = {
+    size: bytes.length,
+    async read(offset: number, length: number) {
+      if (reading) {
+        reads++
+        control.abort(reason)
+      }
+      return bytes.subarray(offset, offset + length)
+    },
+  }
+  const decoder = await psdCodec.createDecoder?.(source, defaultImageLimits)
+  if (!decoder) throw new Error('Missing PSD decoder')
+  reading = true
+  const blocks = decoder.decode({ signal: control.signal })[Symbol.asyncIterator]()
+  await expect(blocks.next()).rejects.toBe(reason)
+  expect(reads).toBe(1)
+})
+
+it('closes the ZIP reader if cancellation interrupts the PSD transparency check', async () => {
+  const bytes = made(4, {
+    compression: 2,
+    transparent: true,
+    layers: [{ name: 'a', width, height }],
+  })
+  const control = new AbortController()
+  const reason = new Error('Stop opening')
+  const stop = vi.spyOn(ReadableStreamDefaultReader.prototype, 'cancel')
+  const source = {
+    size: bytes.length,
+    async read(offset: number, length: number) {
+      if (offset > 0 && offset + length === bytes.length && bytes[offset] === 0x78)
+        control.abort(reason)
+      return bytes.subarray(offset, offset + length)
+    },
+  }
+  try {
+    await expect(
+      psdCodec.createDecoder?.(source, defaultImageLimits, { signal: control.signal }),
+    ).rejects.toBe(reason)
+    expect(stop).toHaveBeenCalled()
+  } finally {
+    stop.mockRestore()
+  }
+})
+
+it('keeps indexed colors when a PSD source reuses its read buffer', async () => {
+  const palette = Uint8Array.from({ length: 768 }, (_, i) => i + (i >> 8) * 41)
+  const bytes = made(1, { mode: 'indexed', palette, resources: [[1047, u16(0)]] })
+  const decoder = await psdCodec.createDecoder?.(reusedSource(bytes), defaultImageLimits)
+  if (!decoder) throw new Error('Missing PSD decoder')
+  const pixels: number[] = []
+  for await (const block of decoder.decode()) pixels.push(...block.data)
+  expect(pixels.slice(0, 8)).toEqual([0, 41, 82, 0, 41, 82, 123, 255])
+})
+
+it.each([0, 1] as const)(
+  'keeps later PSD rows on a reused buffer with compression %i',
+  async (compression) => {
+    const planes = [12, 76, 143].map((value) => new Uint8Array(65).fill(value))
+    const bytes = makePsd({ width: 1, height: 65, planes, compression })
+    const decoder = await psdCodec.createDecoder?.(reusedSource(bytes), defaultImageLimits)
+    if (!decoder) throw new Error('Missing PSD decoder')
+    const pixels: number[] = []
+    for await (const block of decoder.decode()) pixels.push(...block.data)
+    expect(pixels.slice(-3)).toEqual([12, 76, 143])
+  },
+)

@@ -53,3 +53,95 @@ test('reads an HT stream with profile 3', async ({ page }) => {
   )
   expect(result).toEqual([1, 2, 3, 4])
 })
+
+test('stops HTJ2K output between tile rows', async ({ page }) => {
+  await loadBundles(page, { jp2: 'src/codec-entries/jpeg2000.ts' })
+  const result = await page.evaluate(
+    async (bytes) => {
+      const decoder = jp2.createJpeg2000CodestreamDecoder(Uint8Array.from(bytes))
+      const control = new AbortController()
+      let count = 0
+      try {
+        for await (const _block of decoder.decode({ signal: control.signal })) {
+          count++
+          control.abort()
+        }
+      } catch (error) {
+        if (error === control.signal.reason) return count
+        throw error
+      }
+      return -1
+    },
+    [...(await readFile('tests/fixtures/htj2k/tiles.jhc'))],
+  )
+  expect(result).toBe(1)
+})
+
+test('reads empty packets and later MQ passes without extra bytes', async ({ page }) => {
+  await loadBundles(page, { jp2: 'src/codec-entries/jpeg2000.ts' })
+  for (const file of ['empty.j2k', 'layers.j2k']) {
+    const result = await page.evaluate(
+      async (bytes) => {
+        const decoder = jp2.createJpeg2000CodestreamDecoder(Uint8Array.from(bytes))
+        const output: number[] = []
+        for await (const block of decoder.decode()) output.push(...block.data)
+        return output
+      },
+      [...(await readFile(`tests/fixtures/htj2k/${file}`))],
+    )
+    const expected =
+      file === 'empty.j2k'
+        ? new Uint8Array(128 * 128).fill(128)
+        : Uint8Array.from({ length: 48 * 48 }, (_, i) => 17 * i + Math.floor((i * i) / 7))
+    expect(result).toEqual([...expected])
+  }
+})
+
+test('opens an HTJ2K view without reading the stream for each level', async ({ page }) => {
+  await loadBundles(page, { browserImages: 'src/browser.ts' })
+  const reads = await page.evaluate(
+    async (input) => {
+      const bytes = Uint8Array.from(input)
+      let count = 0
+      const source = {
+        size: bytes.length,
+        async read(offset: number, length: number) {
+          if (length === bytes.length) count++
+          return bytes.subarray(offset, offset + length)
+        },
+      }
+      const view = await browserImages.openView(source, { maxEdge: 64 })
+      await view.close()
+      return count
+    },
+    [...(await readFile('tests/fixtures/htj2k/tiles.jhc'))],
+  )
+  expect(reads).toBeLessThanOrEqual(2)
+})
+
+declare const limits: typeof import('../src/limits.ts')
+
+test('keeps HTJ2K packet data across reads from one buffer', async ({ page }) => {
+  await loadBundles(page, { jp2: 'src/codec-entries/jpeg2000.ts', limits: 'src/limits.ts' })
+  const pixels = await page.evaluate(
+    async (input) => {
+      const scratch = new Uint8Array(input.length)
+      const source = {
+        size: input.length,
+        async read(offset: number, length: number) {
+          scratch.fill(0)
+          scratch.set(input.slice(offset, offset + length))
+          return scratch.subarray(0, length)
+        },
+      }
+      const decoder = await jp2.jpeg2000Codec.createDecoder?.(source, limits.defaultImageLimits)
+      if (!decoder) throw new Error('Missing JPEG 2000 decoder')
+      await source.read(0, 12)
+      const output: number[] = []
+      for await (const block of decoder.decode()) output.push(...block.data)
+      return output
+    },
+    [...(await readFile('tests/fixtures/htj2k/tiny.jhc'))],
+  )
+  expect(pixels).toEqual([1, 2, 3, 4])
+})

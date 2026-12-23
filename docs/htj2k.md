@@ -3,8 +3,7 @@
 ## Quick Answer
 
 Use `jpeg2000Codec` for a JPH file or a raw HTJ2K stream. Use the scientific
-DICOM reader for an encapsulated frame. HTJ2K decoding is experimental and
-needs a version after 0.29.0.
+DICOM reader for an encapsulated frame. HTJ2K decoding needs a version after 0.29.0.
 
 This Node.js example reads a small lossless picture from the repository.
 Run it from the root of a built checkout as an ES module.
@@ -48,16 +47,20 @@ when color is marked unknown. Use JPH with explicit channel and color
 information for other layouts.
 
 The [JPEG 2000 limits](codecs/jpeg2000-codec-support.md) apply. A crop reads the
-whole compressed stream and its packet headers. The decoder reconstructs only
+whole compressed stream and its packet headers. If a source can reuse its read
+buffer, the decoder keeps a copy of the compressed bytes. It reconstructs only
 the tiles that touch the crop. It keeps their component planes for one tile
 row at a time. A single large tile can still require full component planes
 even for a one-pixel crop. A reduced decode skips finer wavelet levels. The HT
 decoder reuses one block of up to 4,096 coefficients per tile component.
 
-A block can have one cleanup pass and its refinement. For a file with a
-second cleanup in a later quality layer, export it with one quality layer.
+A block can have one cleanup pass and its refinement. The cleanup needs at
+least two bytes. If it has fewer, ask for a new copy or export the original
+picture again. An empty packet is allowed. If a later quality layer adds a
+second cleanup to a block, export with one quality layer.
 
 HT and classic coding can differ by tile or component. If the file switches
 coders within a tile component, export it with one coder per component.
 For Part 2 wavelet extensions, export with the standard 5/3 or 9/7 wavelet.
+If a file stores a region of interest at higher quality, export it without one.
 PureJsImage has no HTJ2K encoder.

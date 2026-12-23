@@ -606,8 +606,8 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Import: `import { jpeg2000Codec } from 'purejsimage/codecs/jpeg2000'`
 - Decode: Yes (`supported`)
 - Encode: No (`unsupported`)
-- Implemented scope: Decodes static Part 1 JP2 and experimental Part 15 HTJ2K images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.
-- Primary boundary: Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset. Experimental HTJ2K reads JPH and raw streams with one block coder per tile component. Excludes POC, packed packet headers, arithmetic bypass, pass termination, JPX/JPM, animation and encoding.
+- Implemented scope: Decodes static Part 1 JP2 and Part 15 HTJ2K images with reversible 5/3 or irreversible 9/7 wavelets, all five progression orders, multiple tiles and tile-parts, RCT/ICT, maxshift ROI, restricted RGB matrix/TRC ICC profiles, palettes, channel mapping, and straight or premultiplied alpha.
+- Primary boundary: Static Part 1 JP2 decode for 1-16-bit integer grayscale, RGB, sYCC, palette, and cdef alpha images using the documented MQ-coded wavelet subset. HTJ2K reads JPH and raw streams with one block coder per tile component. Excludes POC, packed packet headers, arithmetic bypass, pass termination, JPX/JPM, animation and encoding.
 - Memory model: Metadata inspection reads bounded headers only. Decode retains the compressed codestream plus the selected-resolution component planes for one tile row, emits ordered 32-row pixel blocks and skips unrelated tiles. Large whole-image resizes can use lower wavelet levels. Crops use full-resolution samples. For a single tile this can require full component planes.
 - Recommended output use: Static image/jp2 uploads within the documented Part 1 subset, including common lossless and lossy grayscale, RGB, and sYCC files.
 - Full checked capability contract: https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md
@@ -634,14 +634,14 @@ This section is generated from `capabilities/manifest.json`. Status and boundary
 - Recommended output use: Evaluate compatibility and applicable HEVC patent licensing obligations before opting in, especially for commercial distribution or services.
 - Full checked capability contract: https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/heif-codec-support.md
 
-### PSD / PSB (experimental)
+### PSD / PSB
 
 - Import: `import { psdCodec } from 'purejsimage/codecs/psd'`
-- Decode: Experimental (`limited`)
+- Decode: Yes (`supported`)
 - Encode: No (`unsupported`)
-- Implemented scope: Reads PSD and PSB with 1, 8, 16 and 32 bits for each sample in bitmap, gray, duotone (as gray), indexed, RGB, CMYK and Lab. Handles raw, PackBits, ZIP and ZIP with prediction. inspect lists the layers with name, kind, place, opacity, blend mode, groups and effects. The dataset option of inspect, convert, preview and openImage opens one layer with its transparency and mask. A file without a merged picture is reported, and its blank stored picture is never returned. Multichannel files open one channel at a time.
-- Primary boundary: The merged picture and single layers with pixels. No blending of layers, no layer effects, no drawing of text or adjustments, and no writing. Excluded from allCodecs.
-- Memory model: Rows are read and decoded in bands of up to 64 rows. The list of layers is read in one pass and keeps a few numbers and the name of each layer. A crop in a ZIP picture unpacks the rows above it.
+- Implemented scope: Reads PSD and PSB with 1, 8, 16 and 32 bits for each sample in bitmap, gray, duotone (as gray), indexed, RGB, CMYK and Lab. Handles raw and PackBits. ZIP with or without prediction needs DecompressionStream with deflate. inspect lists the layers with name, kind, place, opacity, blend mode, groups and effects. The dataset option of inspect, convert, preview and openImage opens one layer with its transparency and mask. A file without a merged picture is reported, and its blank stored picture is never returned. Multichannel files open one channel at a time.
+- Primary boundary: The merged picture and single layers with pixels. No blending of layers, no layer effects, no drawing of text or adjustments, and no writing.
+- Memory model: Rows are read and decoded in bands of up to 64 rows. The list of layers is read in one pass and keeps a few numbers and the name of each layer. The check for white can sample rows outside a crop. A crop in a ZIP picture unpacks the rows above it. A scan with a 64 KiB buffer locates separate channel streams.
 - Recommended output use: Thumbnails and web copies of Photoshop files, and reading what the layers hold. Use an image editor to change or write PSD files.
 - Full checked capability contract: https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/psd-codec-support.md
 

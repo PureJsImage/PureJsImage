@@ -198,8 +198,34 @@ export function tintsOf({ across, down, colors }: Small): Tints {
   const inSecond = places(second, first, across)
   const loses = (one: typeof inFirst, other: typeof inFirst) =>
     one.alone > 4 && other.all < 0.3 * one.alone
-  const gray = loses(inSecond, inFirst) ? 1 : loses(inFirst, inSecond) ? 2 : 0
+  // A scan with strong colors of its own did not lose all color.
+  const gray =
+    loses(inSecond, inFirst) && !one.far.some((v) => v > 24)
+      ? 1
+      : loses(inFirst, inSecond) && !two.far.some((v) => v > 24)
+        ? 2
+        : 0
   if (gray) strength.fill(0)
+  else {
+    // Compression can dilute ink across cells. Count a weaker change when
+    // nearby cells shifted in the same direction in the color plane.
+    const supported = present.fill(0)
+    for (let i = across; i < cells - across; i++) {
+      const x = i % across
+      if (!x || x === across - 1 || Number(strength[i]) < 1.4 || Number(strength[i]) >= 2) continue
+      let votes = 0
+      for (let v = -1; v <= 1; v++)
+        for (let u = -1; u <= 1; u++) {
+          const j = i + v * across + u
+          if (j === i || Number(strength[j]) < 1.2) continue
+          const dot = Number(du[i]) * Number(du[j]) + Number(dv[i]) * Number(dv[j])
+          if (dot > 0.85 * Number(apart[i]) * Number(apart[j]))
+            votes += Number(strength[j]) >= 2 ? 2 : 1
+        }
+      if (votes >= 2) supported[i] = 1
+    }
+    for (let i = 0; i < cells; i++) if (supported[i]) strength[i] = 2
+  }
   return { strength, group, strong, red: two.red - one.red, blue: two.blue - one.blue, gray }
 }
 

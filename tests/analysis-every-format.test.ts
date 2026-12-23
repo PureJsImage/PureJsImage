@@ -24,8 +24,8 @@ it('has exactly one sample and report row per scientific reader, geo reader and 
     .filter((file) => file.endsWith('.ts') && file !== 'web.ts' && file !== 'all.ts')
     .map((file) => file.replaceAll('\\', '/').slice(0, -3))
     .map((id) => (id === 'experimental/heic' ? 'heif' : id === 'jpeg2000' ? 'jp2' : id))
-  // Experimental codecs have an entry of their own.
-  const separate = ['heif', 'psd']
+  // HEIC is experimental and stays out of allCodecs.
+  const separate = ['heif']
   expect(allCodecs.some((codec) => separate.includes(codec.format))).toBe(false)
   expect(entries.sort()).toEqual([...allCodecs.map((codec) => codec.format), ...separate].sort())
   const geo = geoCandidates.map((reader) => reader.id)
@@ -99,8 +99,8 @@ it('samples the same percentile positions whatever the tile order of the 4 by 3 
   expect(new Set(medians).size, String(medians)).toBe(1)
 })
 
-// TIFF and JPEG 2000 already have native inspection routes. HEIC is opt-in only.
-it.each(allCodecs.filter((codec) => codec.format !== 'tiff' && codec.format !== 'jp2'))(
+// TIFF, JPEG 2000 and PSD already have native inspection routes. HEIC is opt-in only.
+it.each(allCodecs.filter(({ format }) => !['tiff', 'jp2', 'psd'].includes(format)))(
   'expected failure: ordinary $format photos cannot be measured through inspection',
   async ({ format }) => {
     await expect(

@@ -2,8 +2,12 @@ import { deflateSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
-import { sharedPdf } from '../tests/helpers/jbig2.ts'
+import { bits, page as maskPage, region, segment, sharedPdf } from '../tests/helpers/jbig2.ts'
 import { draw, gray, inkFigure, pdf, streamObject } from '../tests/helpers/pdf.ts'
+import { thinInk } from '../tests/helpers/pdf-ink.ts'
+import { loadBundles } from './load-bundles.ts'
+
+declare const pdfReader: typeof import('../src/readers/pdf.ts')
 
 test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => {
   const { outputFiles } = await build({
@@ -89,4 +93,62 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
     )
     expect(answer).toEqual([1, 0, 0, 0, 255, 255, 255, 255, 255])
   }
+})
+
+test('applies the mask before shrinking a PDF page', async ({ page }) => {
+  await loadBundles(page, { pdfReader: 'src/readers/pdf.ts' })
+  const mask = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
+  const file = pdf(draw, gray('\x80', '/BitsPerComponent 1/Mask 6 0 R'), '', [mask])
+  const jpeg = await sharp(Buffer.of(255, 0), { raw: { width: 2, height: 1, channels: 1 } })
+    .toColourspace('b-w')
+    .jpeg({ quality: 100 })
+    .toBuffer()
+  const text = streamObject(
+    '/Subtype/Image/Width 2/Height 1/Filter/JBIG2Decode/ImageMask true',
+    Buffer.from([
+      ...maskPage(),
+      ...segment(2, 38, [...region(), 1, ...bits('0000100101')]),
+    ]).toString('latin1'),
+  )
+  const photo = pdf(draw, gray(jpeg.toString('latin1'), '/Filter/DCTDecode/Mask 6 0 R'), '', [text])
+  for (const input of [file, photo]) {
+    const result = await page.evaluate(
+      async (bytes) => {
+        const doc = await pdfReader.openPdf(Uint8Array.from(bytes))
+        const scan = await doc.select({ page: 1 })
+        for await (const block of scan.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          resolutionLevel: 1,
+        }))
+          return [...block.data]
+      },
+      [...input],
+    )
+    expect(result).toEqual([255, 255, 255])
+  }
+})
+
+test('keeps thin black lines in a small PDF scan', async ({ page }) => {
+  await loadBundles(page, { pdfReader: 'src/readers/pdf.ts' })
+  const colors = await page.evaluate(
+    async (bytes) => {
+      const doc = await pdfReader.openPdf(Uint8Array.from(bytes))
+      const scan = await doc.select({ page: 1 })
+      const values = []
+      for (const resolutionLevel of [1, 2, 3]) {
+        for await (const block of scan.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          resolutionLevel,
+        })) {
+          const scale = 1 << resolutionLevel
+          values.push(block.data[((64 * block.width + 32) / scale) * 3])
+        }
+      }
+      return values
+    },
+    [...(await thinInk())],
+  )
+  expect(colors).toEqual([128, 128, 128])
 })

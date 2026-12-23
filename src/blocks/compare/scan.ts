@@ -25,7 +25,11 @@ export interface Everywhere {
  * all of that out of the first picture, and then look for places that still differ. Nothing when the
  * two pictures do not fit each other.
  */
-export function compareScans(small: Small, mark: (place: number, x: number, y: number) => void) {
+export function compareScans(
+  small: Small,
+  sparse: boolean,
+  mark: (place: number, x: number, y: number) => void,
+) {
   const { width, height } = small
   const means = cellMeans(small, small.a, small.b)
   const contrast = contrastOf(small, means)
@@ -37,8 +41,10 @@ export function compareScans(small: Small, mark: (place: number, x: number, y: n
   const { a, b, softened } = evenSharpness(followed, small.b.slice(), width, height)
   evenTones(small, a, b, tints.strong)
   evenRest(small, a, b, tints.group)
-  const { level, match } = findPlaces(a, b, width, height, tints.strength, mark)
-  if (match > 0.7) return
+  const { level, match } = findPlaces(a, b, small, tints.strength, mark)
+  // On sparse pages the few busy windows can all lie on the edge of the paper.
+  // Alignment already checked scattered marks across the page.
+  if (!sparse && match > 0.7) return
   const present = means.share.map((share, i) => (share ? i + 1 : 0)).filter((i) => i > 0)
   const apart = present.map((i) => Number(means.second[i - 1]) - Number(means.first[i - 1]))
   const usual = middle(present.map((i) => Number(means.first[i - 1])))

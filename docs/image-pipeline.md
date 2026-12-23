@@ -61,7 +61,7 @@ A library reads and writes only the codecs that are passed to it.
 | --- | --- |
 | `jpegCodec` from `purejsimage/codecs/jpeg` | JPEG. The other codecs follow the same pattern. |
 | `allWebCodecs` from `purejsimage/codecs/web` | JPEG, PNG, WebP and AVIF |
-| `allCodecs` from `purejsimage/codecs/all` | Those, and JPEG XL, GIF, TIFF, BMP, ICO, TGA, QOI, Netpbm, Radiance HDR and JPEG 2000 (read only) |
+| `allCodecs` from `purejsimage/codecs/all` | Those, and JPEG XL, GIF, TIFF, BMP, ICO, TGA, QOI, Netpbm, Radiance HDR, JPEG 2000 (read only) and PSD (read only) |
 
 Animated GIF, WebP and APNG files stay animated with `images.open(file, { animated: true })`.
 

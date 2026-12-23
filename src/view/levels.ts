@@ -141,6 +141,8 @@ async function storedLevels({ sources }: OpenFile, opening: Opening, base: Step,
   }
   const photo = usesCodec(session, select)
   if (photo) {
+    // A wavelet level in metadata need not be selectable as a separate picture.
+    if (!photo.codec.selection?.resolutionLevels) return found
     const { resolutionLevels = 1 } = photo.metadata
     for (let stored = 1; stored < resolutionLevels; stored++) {
       const source = await sources.another(opening, { level: stored })

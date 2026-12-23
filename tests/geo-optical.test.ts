@@ -276,6 +276,31 @@ describe('satellite reflectance products', () => {
     )
     expect(await checkOptical(mission, context)).toBe(110880)
   })
+  it('reads packet lengths that are split over numbered markers', async () => {
+    const mission = missions.find((m) => m.reader === sentinel2Reader)
+    if (!mission) throw Error('Missing Sentinel-2 control')
+    const file = readFileSync(`${root}precinct.jp2`)
+    const tile = file.indexOf(Buffer.from([255, 144]))
+    const start = tile + 17
+    const lengths = file.subarray(start, tile + 14 + file.readUInt16BE(tile + 14))
+    // The first marker takes the first two lengths. Each has two bytes.
+    const read = (second: number) => {
+      const marker = (index: number, entries: Buffer) =>
+        Buffer.concat([Buffer.from([255, 88, 0, entries.length + 3, index]), entries])
+      const input = Buffer.concat([
+        file.subarray(0, tile + 12),
+        marker(0, lengths.subarray(0, 4)),
+        marker(second, lengths.subarray(4)),
+        file.subarray(start + lengths.length),
+      ])
+      input.writeUInt32BE(file.readUInt32BE(tile + 6) + 5, tile + 6)
+      const box = input.indexOf('jp2c') - 4
+      if (input.readUInt32BE(box)) input.writeUInt32BE(input.readUInt32BE(box) + 5, box)
+      return checkOptical(mission, setup(xml, (path, b) => (path === b2 ? input : b)).context)
+    }
+    expect(await read(1)).toBe(110880)
+    await expect(read(2)).rejects.toThrow('JPEG 2000 PLT markers are not in order')
+  })
   it('checks 15-bit samples across split tiles and verifies every PLT length', async () => {
     const band = b2.replace('_B02_', '_B08_')
     const split = readFileSync(`${root}split.jp2`)

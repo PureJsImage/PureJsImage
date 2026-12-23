@@ -3,7 +3,7 @@ import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } fro
 import { isRawHt } from '../input-format.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
-import { type ImageSource, readExactly } from '../source.ts'
+import { hasStableSourceBuffers, type ImageSource, MemorySource, readExactly } from '../source.ts'
 import { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
 import { isJp2, signature } from './jpeg2000-signature.ts'
 
@@ -130,6 +130,25 @@ export interface Jp2Header {
   readonly displayResolution?: Jp2Resolution
   readonly codestreamOffset: number
   readonly codestreamLength: number
+}
+
+// Packets refer to this stream until the last tile has been decoded.
+export async function readJpeg2000Stream(
+  source: ImageSource,
+  header: Jp2Header,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted()
+  const bytes = await readExactly(
+    source,
+    header.codestreamOffset,
+    header.codestreamLength,
+    signal ? { signal } : {},
+  )
+  signal?.throwIfAborted()
+  return source instanceof MemorySource || hasStableSourceBuffers(source)
+    ? bytes
+    : Uint8Array.from(bytes)
 }
 
 interface MutableJp2Header {

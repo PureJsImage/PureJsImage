@@ -1,8 +1,8 @@
 # Read a PSD or PSB file
 
 PureJsImage reads Photoshop files (`.psd`) and large ones (`.psb`) in Node.js and in browsers. It
-gives you the finished picture, a list of the layers, and each layer as a picture of its own. PSD
-support is experimental and read only. It needs a version after 0.29.0.
+gives you the finished picture, a list of the layers, and each layer as a picture of its own. It does
+not write PSD files. It needs a version after 0.29.0.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -33,7 +33,8 @@ when you give no `dataset`.
 
 | Color mode | Result |
 | --- | --- |
-| RGB, gray, indexed, black and white | The colors of the file, changed to sRGB with its color profile |
+| RGB, gray, indexed | The colors of the file, changed to sRGB when a supported profile is present |
+| Black and white | Black and white. The reader ignores the color profile. |
 | CMYK | sRGB with the color profile. Without a profile, a simple formula that is only close. |
 | Lab | sRGB |
 | Duotone | The gray picture. The inks are not applied, and the report says so. |
@@ -121,7 +122,7 @@ const image = await images.open(await readFile('art.psd'))
 await writeFile('art.png', await image.keepIcc().png().toUint8Array())
 ```
 
-`allCodecs` does not contain it while it is experimental.
+`allCodecs` from `purejsimage/codecs/all` contains it too.
 
 ## Memory
 

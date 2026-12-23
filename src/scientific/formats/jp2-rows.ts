@@ -52,6 +52,7 @@ export async function* jp2Rows(
       row.push({ x0, x1, ...(await inTurns(tileSteps(bytes, parsed, tile, scale), turns)) })
     }
     for (let y = y0; y < y1; y += 32) {
+      if (turns.due) await turns.next()
       const height = Math.min(y1 - y, 32)
       const data = new Uint8Array(stride * height)
       const view = new DataView(data.buffer)

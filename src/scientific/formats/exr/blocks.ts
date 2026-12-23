@@ -20,9 +20,11 @@ async function chunk(
     viewOf(await readExactly(source, p.table + id * 8, 8, options)).getBigUint64(0, true),
   )
   const n = (p.multi ? 4 : 0) + (p.tiled ? 20 : 8)
+  throwIfAborted(options.signal)
   if (!Number.isSafeInteger(offset) || offset < p.first || offset + n > source.size)
     throw invalidInput('Invalid OpenEXR block offset')
   const header = viewOf(await readExactly(source, offset, n, options))
+  throwIfAborted(options.signal)
   const start = p.multi ? 4 : 0
   const top = row * p.th
   if (
@@ -41,6 +43,7 @@ async function chunk(
   if (length > block.size || offset + n + length > source.size)
     throw invalidInput('Invalid OpenEXR block length')
   const data = await readExactly(source, offset + n, length, options)
+  throwIfAborted(options.signal)
   return {
     planes: block.planes,
     view: viewOf(await unpack(p.mode, block, top, height, data, options.signal)),
@@ -76,6 +79,7 @@ export async function* stripes(
     for (let col = Math.floor((x * sx) / p.tw); col * p.tw < (x + width) * sx; col++) {
       throwIfAborted(region.signal)
       const { view, planes } = await chunk(source, p, l, col, row, options)
+      throwIfAborted(region.signal)
       if (counter) counter.tiles++
       for (const [i, index] of indices.entries()) {
         const plane = planes[index]

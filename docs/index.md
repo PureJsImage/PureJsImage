@@ -122,7 +122,7 @@ Codecs in `purejsimage/codecs/NAME`.
 - jpeg2000: read. JPEG 2000 / JP2
 - avif: read write
 - experimental/heic: read. HEIF / HEIC (experimental). Opt-in only. The MIT license grants no patent rights for HEVC.
-- psd: read. PSD / PSB (experimental). Not in `allCodecs`
+- psd: read. PSD / PSB
 - jpegxl: read write. JPEG XL
 - hdr: read write. Radiance HDR / RGBE
 - qoi: read write

@@ -1,7 +1,13 @@
 import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
-import { type ImageSource, SourceReader } from '../source.ts'
+import {
+  hasStableSourceBuffers,
+  type ImageSource,
+  MemorySource,
+  readExactly,
+  SourceReader,
+} from '../source.ts'
 import { type PsdFile, type Span, uint16, uint32 } from './psd-file.ts'
 import { zipSpans } from './psd-zip.ts'
 
@@ -24,20 +30,31 @@ export const planeRowBytes = ({ width, depth }: PlaneShape): number =>
 const readAhead = 65_536
 const cutOff = () => truncatedInput('The pixels of this PSD are cut off')
 
+// Channel readers take turns. Only keep read-ahead bytes if another channel cannot overwrite them.
+function channelReader(source: ImageSource, start: number) {
+  if (!(source instanceof MemorySource) && !hasStableSourceBuffers(source))
+    return (offset: number, length: number) => readExactly(source, offset, length)
+  const reader = new SourceReader(source, start, readAhead)
+  return (offset: number, length: number) => {
+    reader.position = offset
+    return reader.read(length)
+  }
+}
+
 class RawPlane implements Plane {
-  readonly #reader: SourceReader
+  readonly #read: ReturnType<typeof channelReader>
   readonly #offset: number
   readonly #rowBytes: number
 
   constructor(source: ImageSource, offset: number, rowBytes: number) {
-    this.#reader = new SourceReader(source, offset, readAhead)
+    this.#read = channelReader(source, offset)
     this.#offset = offset
     this.#rowBytes = rowBytes
   }
 
   async read(row: number, count: number, output: Uint8Array): Promise<void> {
-    this.#reader.position = this.#offset + row * this.#rowBytes
-    output.set(await this.#reader.read(count * this.#rowBytes))
+    const position = this.#offset + row * this.#rowBytes
+    output.set(await this.#read(position, count * this.#rowBytes))
   }
 
   async close(): Promise<void> {}
@@ -79,7 +96,7 @@ export function unpackRow(
 }
 
 class PackedPlane implements Plane {
-  readonly #reader: SourceReader
+  readonly #read: ReturnType<typeof channelReader>
   readonly #lengths: Uint32Array
   readonly #offset: number
   readonly #rowBytes: number
@@ -87,7 +104,7 @@ class PackedPlane implements Plane {
   #position: number
 
   constructor(source: ImageSource, offset: number, lengths: Uint32Array, rowBytes: number) {
-    this.#reader = new SourceReader(source, offset, readAhead)
+    this.#read = channelReader(source, offset)
     this.#lengths = lengths
     this.#offset = offset
     this.#position = offset
@@ -103,8 +120,7 @@ class PackedPlane implements Plane {
     while (this.#row < row) this.#position += lengths[this.#row++] ?? 0
     let bytes = 0
     for (let i = 0; i < count; i++) bytes += lengths[row + i] ?? 0
-    this.#reader.position = this.#position
-    const packed = await this.#reader.read(bytes)
+    const packed = await this.#read(this.#position, bytes)
     let start = 0
     for (let i = 0; i < count; i++) {
       const end = start + (lengths[row + i] ?? 0)
@@ -146,7 +162,9 @@ class Inflater {
         pull: async (controller) => {
           try {
             if (position >= end) return controller.close()
+            throwIfAborted(signal)
             const bytes = await source.read(position, Math.min(32_768, end - position))
+            throwIfAborted(signal)
             if (!bytes.length) throw cutOff()
             position += bytes.length
             controller.enqueue(Uint8Array.from(bytes))
@@ -183,6 +201,7 @@ class Inflater {
     try {
       throwIfAborted(this.#signal)
       next = await this.#reader.read()
+      throwIfAborted(this.#signal)
     } catch (error) {
       throwIfAborted(this.#signal)
       if (this.#sourceError) throw this.#sourceError

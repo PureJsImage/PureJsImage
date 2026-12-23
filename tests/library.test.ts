@@ -242,6 +242,7 @@ describe('configured image library', () => {
       'hdr',
       'ico',
       'netpbm',
+      'psd',
       'qoi',
       'tga',
       'tiff',

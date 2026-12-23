@@ -220,6 +220,7 @@ export async function* bands(d: Dng, r: Region) {
             throw invalidInput('DNG JPEG precision exceeds BitsPerSample.')
           let j = y0
           for (const row of frame.rows) {
+            throwIfAborted(r.signal)
             if (turns.due) await turns.next()
             if (j >= first && j < last) {
               unpack(
@@ -275,16 +276,20 @@ export async function* bands(d: Dng, r: Region) {
               deflate && d.t.littleEndian,
               float,
             )
-            if (nx === 1 && j + 1 < last && (j + 1 - first) % lines === 0)
+            if (nx === 1 && j + 1 < last && (j + 1 - first) % lines === 0) {
+              throwIfAborted(r.signal)
               yield { y: j + 1 - lines, height: lines, out }
+            }
           }
         }
       }
       if (compression !== 1 && nx === 1) {
         const remaining = ((last - first - 1) % lines) + 1
+        throwIfAborted(r.signal)
         yield { y: last - remaining, height: remaining, out }
         break
       }
+      throwIfAborted(r.signal)
       yield { y, height: end - y, out }
     }
   }

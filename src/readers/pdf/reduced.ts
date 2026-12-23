@@ -3,10 +3,10 @@ import { Turns } from '../../turns.ts'
 import { paint, rgb, spaceOf } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, type Figure, info, type Page, pageSize } from './pages.ts'
-import { compose, decode, packedBits, type Scale } from './pixels.ts'
-import { placeRgb } from './place.ts'
+import { compose, compressedRgb, decode, packedBits, type Scale } from './pixels.ts'
+import { placeRgb, rgbRow } from './place.ts'
 import type { openRows } from './rows.ts'
-import { bound, stream } from './syntax.ts'
+import { bad, bound, stream } from './syntax.ts'
 
 /** The samples `from` up to `to` along one side of a layer, for each pixel of the smaller page. */
 interface Cells {
@@ -110,7 +110,13 @@ function colorMeans(pixels: Uint8Array, width: number, u: Cells, v: Cells): Row 
 }
 
 /** The mean of each square of pixels. The squares at the right and the bottom can be cut. */
-function shrink(pixels: Uint8Array, width: number, height: number, scale: Scale) {
+async function shrink(
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  scale: Scale,
+  turns: Turns,
+) {
   const across = Math.ceil(width / scale),
     down = Math.ceil(height / scale)
   const edge = (length: number) => (at: number) => (at * scale) / length
@@ -123,6 +129,7 @@ function shrink(pixels: Uint8Array, width: number, height: number, scale: Scale)
   const out = new Uint8Array(across * down * 3),
     row = new Float64Array(across * 3)
   for (let y = 0; y < down; y++) {
+    if (turns.due) await turns.next()
     means(y, row)
     for (let i = 0; i < row.length; i++) out[y * row.length + i] = Math.round(Number(row[i]))
   }
@@ -146,7 +153,7 @@ export async function reduceRows(
       if (turns.due) await turns.next()
       const count = Math.min(32, height - y)
       const band = await rows.read(0, y, width, count, signal)
-      out.set(shrink(band, width, count, scale), (y / scale) * across * 3)
+      out.set(await shrink(band, width, count, scale, turns), (y / scale) * across * 3)
     }
     return out
   } finally {
@@ -164,18 +171,140 @@ async function decodedScale(file: File, fig: Figure, across: number, down: numbe
   return fits(8) ? 8 : fits(4) ? 4 : fits(2) ? 2 : 1
 }
 
-/**
- * `compose` for a page with 2, 4 or 8 times fewer pixels on each side. JPEG and JPEG 2000 layers are
- * decoded smaller. Each pixel gets the mean of the samples that it covers in each layer. A mask can
- * have more samples than the color under it, so both have their own cells.
- */
-export async function composeReduced(file: File, page: Page, layers: Figure[], scale: Scale) {
+// Apply the mask at the center of each full-size page pixel, just as in compose.
+// Keep one row of paper and the sums for one reduced row. Even at 8 by 8 they fit in 16 bits.
+async function inkRows(
+  file: File,
+  fig: Figure,
+  paper: Figure | undefined,
+  page: Page,
+  scale: Scale,
+  maxWorkingBytes: number,
+) {
   const { width, height } = pageSize(page)
-  // A color can stand for "transparent". Means would mix it with the others.
-  if (layers.some((fig) => Array.isArray(file.get(fig.source.dict.get('Mask')))))
-    return shrink(await compose(file, page, layers), width, height, scale)
+  const across = Math.ceil(width / scale)
+  const length = 3 * across * Math.ceil(height / scale)
+  const rows = Math.min(32, fig.height, Math.floor((1 << 20) / (3 * fig.width)))
+  const maskBytes = Math.ceil(fig.width / 8) * fig.height
+  // Paper pixels, two interpolated rows, column positions and fractions.
+  const paperBytes = paper ? 3 * paper.width * paper.height + 60 * width : 0
+  bound(
+    length + maskBytes + paperBytes + 7 * width + 6 * across + 4 * rows * fig.width <=
+      Math.min(maxWorkingBytes, 110 << 20),
+  )
+  const mask = stream(file.get(fig.source.dict.get('Mask'))) ?? bad()
+  const cover = { ...fig, ...info(file, mask), source: mask }
+  const bits = (await packedBits(file, cover)) ?? bad()
+  const sx = width / page.width,
+    sy = height / page.height
+  const background = paper
+    ? rgbRow((await decode(file, paper, true)).pixels, paper, sx, sy, 0, width)
+    : undefined
+  const line = new Uint8Array(3 * width).fill(255)
+  const out = new Uint8Array(length)
+  const sums = new Uint16Array(3 * across)
+  const [a, , , e, tx, ty] = fig.matrix
+  const det = a * e
+  if (!Number.isFinite(det) || !det) bad()
+  const columns = new Uint32Array(width)
+  for (let x = 0; x < width; x++) {
+    const u = (((x + 0.5) / sx - tx) * e) / det
+    if (!(u >= 0 && u < 1)) bad()
+    columns[x] = Math.floor(u * fig.width)
+  }
+  const { turns } = file.budget
+  let top = 0,
+    y = 0,
+    at = 0
+  for await (const pixels of compressedRgb(file, fig, 1, undefined, rows)) {
+    const end = top + pixels.length / (3 * fig.width)
+    while (y < height) {
+      if (turns.due) await turns.next()
+      const v = 1 - (((y + 0.5) / sy - ty) * a) / det
+      if (!(v >= 0 && v < 1)) bad()
+      const source = Math.floor(v * fig.height)
+      if (source >= end) break
+      const row = (source - top) * fig.width * 3
+      background?.(y, line, 0)
+      for (let x = 0, p = 0; x < width; p += 3) {
+        const stop = Math.min(width, x + scale)
+        let r = 0,
+          g = 0,
+          b = 0
+        for (; x < stop; x++) {
+          const i = Number(columns[x])
+          const hidden = Number(bits.data[source * bits.row + (i >> 3)]) & (128 >> (i & 7))
+          const data = hidden ? line : pixels
+          const pos = hidden ? x * 3 : row + i * 3
+          r += Number(data[pos])
+          g += Number(data[pos + 1])
+          b += Number(data[pos + 2])
+        }
+        sums[p] = Number(sums[p]) + r
+        sums[p + 1] = Number(sums[p + 1]) + g
+        sums[p + 2] = Number(sums[p + 2]) + b
+      }
+      y++
+      if (y % scale && y < height) continue
+      const lines = y % scale || scale
+      for (let x = 0, p = 0; x < width; x += scale) {
+        const count = lines * Math.min(scale, width - x)
+        for (let k = 0; k < 3; k++) out[at++] = Math.round(Number(sums[p++]) / count)
+      }
+      sums.fill(0)
+    }
+    top = end
+  }
+  if (top !== fig.height || y !== height) bad()
+  return out
+}
+
+/** Average each visible square. Full-page JPEG backgrounds can use smaller decoder levels. */
+export async function composeReduced(
+  file: File,
+  page: Page,
+  layers: Figure[],
+  scale: Scale,
+  maxWorkingBytes: number,
+) {
+  const { width, height } = pageSize(page)
   const across = Math.ceil(width / scale),
     down = Math.ceil(height / scale)
+  // Place partial layers and apply masks before averaging. Otherwise a strip
+  // can disappear, or a hidden color can show through. Keep the smaller JPEG
+  // levels and packed JBIG2 text for scans with full-page layers.
+  const maskedLayer = layers.find((f) => f.mask)
+  const placeFirst = layers.some((f) => {
+    const [x, y, r, bottom] = bounds(f)
+    if (x > 0 || y > 0 || r < page.width || bottom < page.height) return true
+    const d = f.source.dict
+    if (Array.isArray(file.get(d.get('Mask')))) return true
+    if (f.encoding !== 'DCTDecode' && f.encoding !== 'JPXDecode')
+      return layers.length > 1 || f.mask || f.width * f.height !== width * height
+    if (!maskedLayer) return false
+    // Stream a single ink layer over white or one upright background.
+    const [a, b, c, e] = f.matrix
+    if (layers.length > 2 || maskedLayer !== layers.at(-1) || b || c || a <= 0 || e >= 0)
+      return true
+    if (!f.mask) return false
+    const mask = stream(file.get(d.get('Mask')))
+    if (!mask || f.mask !== 'JBIG2Decode' || d.has('SMask') || mask.dict.has('Decode')) return true
+    const spec = info(file, mask)
+    return !spec.stencil || spec.width !== f.width || spec.height !== f.height
+  })
+  if (placeFirst) {
+    bound((width * height + across * down) * 3 <= maxWorkingBytes)
+    return shrink(await compose(file, page, layers), width, height, scale, file.budget.turns)
+  }
+  if (maskedLayer)
+    return inkRows(
+      file,
+      maskedLayer,
+      layers.length === 2 ? layers[0] : undefined,
+      page,
+      scale,
+      maxWorkingBytes,
+    )
   const out = new Uint8Array(across * down * 3).fill(255)
   const sx = width / page.width,
     sy = height / page.height
@@ -220,31 +349,21 @@ export async function composeReduced(file: File, page: Page, layers: Figure[], s
       bound(out.length + 4 * wide * high <= 110 << 20)
       return colorMeans((await decode(file, layer, true, by)).pixels, wide, u, v)
     }
-    const { dict: d } = fig.source
-    const soft = stream(file.get(d.get('SMask')))
-    const mask = soft ?? stream(file.get(d.get('Mask')))
-    const by = await decodedScale(file, fig, n, m)
-    if (!mask && !fig.stencil && upright && a > 0 && e < 0 && fig.width < n) {
+    if (!fig.stencil && upright && a > 0 && e < 0 && fig.width < n) {
       // Interpolate a layer with fewer samples than the page, as at full size.
       const { pixels } = await decode(file, fig, true)
       placeRgb(out, across, pixels, fig, sx / scale, sy / scale, x0, y0, x1, y1)
       continue
     }
-    const color = await means(fig, by)
-    const cover = mask && { ...fig, ...info(file, mask), source: mask }
-    const opacity = cover && (await means(cover, await decodedScale(file, cover, n, m)))
+    const color = await means(fig, await decodedScale(file, fig, n, m))
     const ink = fig.stencil ? paint(fig.color) : 0
-    const row = new Float64Array(3 * n),
-      seen = new Float64Array(3 * n)
+    const row = new Float64Array(3 * n)
     for (let j = 0; j < m; j++) {
       if (turns.due) await turns.next()
       color(j, row)
-      opacity?.(j, seen)
       for (let i = 0; i < n; i++) {
         const p = 3 * (upright ? (y0 + j) * across + x0 + i : (y0 + i) * across + x0 + j)
-        // A soft mask is white where the color shows. A plain mask and a stencil are black there.
-        const light = Number(fig.stencil ? row[3 * i] : seen[3 * i]) / 255
-        const share = fig.stencil ? 1 - light : !opacity ? 1 : soft ? light : 1 - light
+        const share = fig.stencil ? 1 - Number(row[3 * i]) / 255 : 1
         for (let k = 0; k < 3; k++) {
           const value = fig.stencil ? (ink >>> (16 - 8 * k)) & 255 : Number(row[3 * i + k])
           out[p + k] = Math.round(share * value + (1 - share) * Number(out[p + k]))

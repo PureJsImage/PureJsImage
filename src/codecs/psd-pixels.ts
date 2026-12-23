@@ -431,10 +431,12 @@ class PsdDecoder implements ImageDecoder {
         for (const [index, plane] of color.entries()) {
           const target = planes[index]
           if (target) await plane.read(top, rows, target.subarray(0, rows * rowBytes))
+          throwIfAborted(signal)
         }
         if (cover) {
           const covered = cover.subarray(0, rows * rowBytes)
           if (alpha) await alpha.read(top, rows, covered)
+          throwIfAborted(signal)
           if (onWhite)
             for (const [index, plane] of planes.entries())
               removeWhite(
@@ -446,8 +448,10 @@ class PsdDecoder implements ImageDecoder {
               )
           if (masks && weights) {
             await readMask(masks.mask, masks.origin, top, rows, fullWidth, bytes, weights)
+            throwIfAborted(signal)
             if (masks.drawn && others) {
               await readMask(masks.drawn, masks.origin, top, rows, fullWidth, bytes, others)
+              throwIfAborted(signal)
               joinMasks(weights, others, masks)
             } else weaken(weights, masks.mask.settings.density)
             applyMask(covered, weights, rows * fullWidth, bytes, !!alpha)
@@ -596,9 +600,9 @@ const semantics = (
 export async function readPalette(source: ImageSource, file: PsdFile): Promise<PsdPalette> {
   const { offset, length } = file.modeData
   if (length < 768) throw invalidInput('This indexed PSD has no complete palette')
-  const stored = await source.read(offset, 768)
   const entry = await readResource(source, file, resource.transparentIndex, 64)
   const clear = entry && entry.length >= 2 ? read16(entry, 0) : -1
+  const stored = await source.read(offset, 768)
   const colors = new Uint8Array(1024)
   for (let i = 0; i < 256; i++) {
     colors[4 * i] = stored[i] ?? 0
