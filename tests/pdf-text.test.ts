@@ -253,3 +253,49 @@ it('keeps the main orientation first and follows a gently curved label', async (
     expect(strings(page)).toEqual(['Main title', 'Body', 'ABC'])
   }
 })
+
+it('keeps the running header and spanning caption outside both columns', async () => {
+  const line = (s: string, x: number, y: number) => show(s, x, y).replace('/F 10', '/F 5')
+  const page = await read(
+    [
+      line('Header', 72, 95),
+      line('Left', 5, 78),
+      line('Right', 55, 78),
+      line('more', 5, 71),
+      line('end', 55, 71),
+      line('Figure 1. Blue sky', 22, 60),
+      line('A', 5, 45),
+      line('B', 55, 45),
+      line('C', 5, 38),
+      line('D', 55, 38),
+      line('Page 1', 5, 5),
+    ].join(' '),
+  )
+  expect(strings(page)).toEqual([
+    'Header',
+    'Left',
+    'more',
+    'Right',
+    'end',
+    'Figure 1. Blue sky',
+    'A',
+    'C',
+    'B',
+    'D',
+    'Page 1',
+  ])
+})
+
+it('distinguishes a narrow column gap from repeated wide spaces in a scan', async () => {
+  const text = [80, 63, 46]
+  const columns = await read(
+    text.map((y) => `${show('left', 6, y)} ${show('right', 39, y)}`).join(' '),
+  )
+  expect(strings(columns)).toEqual(['left', 'left', 'left', 'right', 'right', 'right'])
+  const scan = await read(
+    text
+      .map((y) => ['A', 'B', 'C', 'D', 'E'].map((w, i) => show(w, 6 + i * 15, y)).join(' '))
+      .join(' '),
+  )
+  expect(strings(scan)).toEqual(text.map(() => 'A B C D E'))
+})

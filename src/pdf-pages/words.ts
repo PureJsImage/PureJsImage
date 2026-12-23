@@ -1,6 +1,8 @@
 import type { Area } from '../readers/pdf/pixels.ts'
 import { bound } from '../readers/pdf/syntax.ts'
 
+import { columns } from './columns.ts'
+
 interface Box {
   left: number
   right: number
@@ -178,80 +180,6 @@ function words(letters: Letter[], mixed = false) {
   }
   if (mixed) finish()
   return result
-}
-
-// Find a gutter shared by several lines. A heading across it ends the current columns.
-function columns(rows: Letter[][], depth = 0): Letter[][] {
-  if (rows.length < 2 || depth === 3) return rows
-  // Keep rows of numbers together, including invoice lines and their headings.
-  let numericRows = 0
-  for (const row of rows) {
-    let numbers = 0
-    for (const word of row) if (/\d/u.test(word.text)) numbers++
-    if (numbers >= 2 && numbers * 3 >= row.length) numericRows++
-  }
-  if (numericRows >= rows.length * 0.4) return rows
-  let left = Infinity,
-    right = -Infinity
-  for (const row of rows)
-    for (const w of row) {
-      left = Math.min(left, w.start)
-      right = Math.max(right, w.end)
-    }
-  const unit = (right - left) / 128
-  if (!(unit > 0)) return rows
-  const votes = new Int32Array(129)
-  for (const row of rows) {
-    let end = -Infinity
-    for (const w of row) {
-      if (end !== -Infinity && w.start - end > 1.1 * w.size) {
-        const i = Math.ceil((end - left) / unit),
-          j = Math.floor((w.start - left) / unit)
-        if (i <= j) {
-          votes[i] = (votes[i] ?? 0) + 1
-          votes[j + 1] = (votes[j + 1] ?? 0) - 1
-        }
-      }
-      end = Math.max(end, w.end)
-    }
-  }
-  let best = 0,
-    cut = 0,
-    n = 0
-  for (let i = 0; i < 128; i++) {
-    n += votes[i] ?? 0
-    if (
-      i >= 20 &&
-      i <= 108 &&
-      (n > best || (n === best && Math.abs(i - 64) < Math.abs(cut - 64)))
-    ) {
-      best = n
-      cut = i
-    }
-  }
-  if (best < Math.max(2, rows.length * 0.18)) return rows
-  const x = left + unit * cut
-  const out: Letter[][] = []
-  let a: Letter[][] = [],
-    b: Letter[][] = []
-  function flush() {
-    for (const side of [a, b]) for (const row of columns(side, depth + 1)) out.push(row)
-    a = []
-    b = []
-  }
-  for (const row of rows) {
-    if (row.some((w) => w.start < x && w.end > x)) {
-      flush()
-      out.push(row)
-    } else {
-      const l = row.filter((w) => w.start < x),
-        r = row.slice(l.length)
-      if (l.length) a.push(l)
-      if (r.length) b.push(r)
-    }
-  }
-  flush()
-  return out
 }
 
 export function lines(letters: Letter[], region: Area, warn: (message: string) => void) {
