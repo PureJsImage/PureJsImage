@@ -97,7 +97,7 @@ it('keeps column order, line-end hyphens, spaced letters, bold overprints and su
   const page = await read(
     `${show('Bold')} ${show('Bold', 10.2)} BT /F 10 Tf 10 60 Td 4 Tc (ABC) Tj 0 Tc 0 -20 Td (X) Tj 4 Ts /F 6 Tf (2) Tj ET`,
   )
-  expect(strings(page)).toEqual(['Bold', 'ABC', 'X 2'])
+  expect(strings(page)).toEqual(['Bold', 'ABC', 'X2'])
   const row = await read([show('7', 75), show('Item'), show('2', 55)].join(' '))
   expect(strings(row)).toEqual(['Item 2 7'])
   expect(
@@ -236,5 +236,20 @@ it('reads Hebrew, Arabic forms, Latin and digits in either drawing order', async
       font,
     )
     expect(strings(page)).toEqual(['العربية', 'גד 123 אב', 'גד xy 45 אב', 'xy גד12אב z', '45 אב'])
+  }
+})
+
+it('joins touching superscripts and subscripts and leaves a margin number and another cell alone', async () => {
+  const page = await read(
+    'BT /F 10 Tf 10 80 Td (H) Tj /F 8 Tf -5 Ts (2) Tj /F 10 Tf 0 Ts (O, x) Tj /F 8 Tf 5 Ts (2) Tj /F 10 Tf 0 Ts (.) Tj 0 -25 Td (note) Tj /F 6 Tf 4 Ts (12) Tj 65 0 Td (7) Tj -74 0 Td (8) Tj ET',
+  )
+  expect(strings(page)).toEqual(['H2O, x2.', '8 note12 7'])
+  expect(page.lines[0]?.[0]).toEqual(['H2O,', 10, 12, 23, 15])
+})
+it('keeps the main orientation first and follows a gently curved label', async () => {
+  const content = `BT /F 8 Tf 1 0 0 1 8 10 Tm (A) Tj .998 .06 -.06 .998 18 10 Tm (B) Tj .993 .12 -.12 .993 28 11 Tm (C) Tj ET ${show('Main title')} ${show('Body', 10, 60)}`
+  for (const rotate of [0, 90, 180, 270]) {
+    const page = await read(content, font, [], `/Rotate ${rotate}`)
+    expect(strings(page)).toEqual(['Main title', 'Body', 'ABC'])
   }
 })

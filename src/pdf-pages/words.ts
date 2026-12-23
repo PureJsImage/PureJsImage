@@ -119,13 +119,20 @@ function words(letters: Letter[], mixed = false) {
         last = undefined
         continue
       }
-      if (
-        last &&
-        Math.abs(last.base - b.base) < 0.15 * b.size &&
-        last.dx * b.dx + last.dy * b.dy > 0.9999 &&
-        Math.abs(last.size - b.size) < b.size * 0.1
-      ) {
-        const gap = b.start - last.end - last.space
+      if (last && last.dx * b.dx + last.dy * b.dy > 0.985) {
+        // Project the next origin onto the tangent at the previous letter.
+        const dot = last.dx * b.dx + last.dy * b.dy
+        const cross = last.dx * b.dy - last.dy * b.dx
+        const rise = Math.abs(b.base * dot + b.start * cross - last.base)
+        const gap = b.start * dot - b.base * cross - last.end - last.space
+        const same = Math.abs(last.size - b.size) < 0.1 * b.size
+        const small =
+          b.size < 0.87 * last.size &&
+          b.size > 0.35 * last.size &&
+          rise > 0.16 * last.size &&
+          rise < 0.64 * last.size &&
+          Math.abs(gap) < 0.065 * last.size
+        const curved = Math.abs(cross) > 0.001 && gap < 1.25 * b.size && /^\p{Lu}$/u.test(b.text)
         // A repeated gap between individual letters can be tracking set with TJ.
         const tracked =
           gap >= 0.1 * b.size &&
@@ -137,10 +144,22 @@ function words(letters: Letter[], mixed = false) {
             Math.abs(next.start - b.end - gap) < 0.02 * b.size &&
             /^\p{L}$/u.test(next.text)) ||
             (last.text.length > 1 && Math.abs(tracking - gap) < 0.02 * b.size))
-        if ((gap < 0.1 * b.size || tracked) && gap > -0.2 * b.size) {
+        if (
+          small ||
+          (same &&
+            rise < 0.15 * b.size &&
+            (gap < 0.1 * b.size || tracked || curved) &&
+            gap > -0.2 * b.size)
+        ) {
           last.text += b.text
           bound(last.text.length <= 8192)
           if (mixed) clusters.push(b.text)
+          if (cross && !small) {
+            last.start = last.start * dot + last.base * cross
+            last.base = b.base
+            last.dx = b.dx
+            last.dy = b.dy
+          }
           last.end = b.end
           tracking = tracked ? gap : 0
           last.space = b.space
@@ -244,44 +263,52 @@ export function lines(letters: Letter[], region: Area, warn: (message: string) =
   }
   bound(count <= 200000)
   const runs = mixed ? letters : words(letters)
-  runs.sort((a, b) => angle(a) - angle(b) || a.base - b.base || a.start - b.start)
-  const rows: Letter[][] = []
-  let first: Letter | undefined
+  const groups = new Map<number, Letter[]>()
   for (const w of runs) {
-    if (
-      !first ||
-      angle(first) !== angle(w) ||
-      Math.abs(w.base - first.base) > 0.5 * Math.max(first.size, w.size)
-    ) {
-      rows.push([w])
-      first = w
-    } else rows.at(-1)?.push(w)
+    const key = angle(w)
+    const group = groups.get(key)
+    if (group) group.push(w)
+    else groups.set(key, [w])
   }
-  for (const row of rows) row.sort(byPosition)
   const result: Word[][] = []
-  for (const row of columns(
-    mixed ? rows.map((r) => words(r, true)).filter((r) => r.length) : rows,
+  for (const [, group] of [...groups].sort(
+    ([a, u], [b, v]) =>
+      v.length * (b ? 1 : 2) - u.length * (a ? 1 : 2) || Math.abs(a) - Math.abs(b),
   )) {
-    if (mixed && row.some((a) => rtl.test(a.text))) {
-      warn('Check mixed right-to-left text. Word order follows positions.')
-      logical(row)
+    group.sort((a, b) => a.base - b.base || a.start - b.start)
+    const rows: Letter[][] = []
+    let first: Letter | undefined
+    for (const w of group) {
+      if (!first || Math.abs(w.base - first.base) > 0.5 * Math.max(first.size, w.size)) {
+        rows.push([w])
+        first = w
+      } else rows.at(-1)?.push(w)
     }
-    const line: Word[] = []
-    let last: Letter | undefined
-    for (const w of row) {
-      if (last && duplicate(last, w)) continue
-      last = w
-      const x = Math.min(region.x + region.width - 1, Math.round(w.left)),
-        y = Math.min(region.y + region.height - 1, Math.round(w.top))
-      line.push([
-        w.text,
-        x - region.x,
-        y - region.y,
-        Math.max(1, Math.round(w.right) - x),
-        Math.max(1, Math.round(w.bottom) - y),
-      ])
+    for (const row of rows) row.sort(byPosition)
+    for (const row of columns(
+      mixed ? rows.map((r) => words(r, true)).filter((r) => r.length) : rows,
+    )) {
+      if (mixed && row.some((a) => rtl.test(a.text))) {
+        warn('Check mixed right-to-left text. Word order follows positions.')
+        logical(row)
+      }
+      const line: Word[] = []
+      let last: Letter | undefined
+      for (const w of row) {
+        if (last && duplicate(last, w)) continue
+        last = w
+        const x = Math.min(region.x + region.width - 1, Math.round(w.left)),
+          y = Math.min(region.y + region.height - 1, Math.round(w.top))
+        line.push([
+          w.text,
+          x - region.x,
+          y - region.y,
+          Math.max(1, Math.round(w.right) - x),
+          Math.max(1, Math.round(w.bottom) - y),
+        ])
+      }
+      result.push(line)
     }
-    result.push(line)
   }
   return result
 }
