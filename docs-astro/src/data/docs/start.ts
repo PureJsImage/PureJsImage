@@ -329,7 +329,7 @@ console.log(all.rowCount, all.failed.length)`,
       },
     ],
     returns:
-      'A promise for an object with `answer` (`yes`, `no` or `unclear`), `reason`, `kind`, `corners`, `scale`, `turn` and `share`. `toWhole(x, y)` and `toPart(x, y)` convert positions.',
+      'A promise for `answer` (`yes`, `no` or `unclear`) and `reason`. Only `yes` gives `kind`, `corners`, `scale`, `turn`, `share` and the methods `toWhole(x, y)` and `toPart(x, y)`.',
     example: `import { writeFile } from 'node:fs/promises'
 import { locate, openImage } from 'purejsimage'
 
@@ -338,8 +338,12 @@ const crop = await openImage('galaxy.jpg', { region }).file({ format: 'png' })
 await writeFile('crop.png', crop.bytes)
 
 const found = await locate('crop.png', { in: 'galaxy.jpg' })
-const { x, y } = found.toWhole(0, 0)
-console.log(found.answer, found.kind, Math.round(x), Math.round(y))`,
+if (found.answer === 'yes') {
+  const { x, y } = found.toWhole(0, 0)
+  console.log(found.answer, found.kind, Math.round(x), Math.round(y))
+} else {
+  console.log(found.answer, found.reason)
+}`,
     expected: `${galaxy} The code prints \`yes copy 200 100\`, the top left corner of the crop.`,
     pitfall:
       'Read `kind` on a `yes`. A `shared` region or a `variant` is not a copy. Very small crops, repeated patterns and smooth pictures can give `unclear`.',
@@ -399,14 +403,16 @@ import { convert, findCopies } from 'purejsimage'
 const small = await convert('galaxy.jpg', { format: 'webp', width: 400 })
 await writeFile('small.webp', small.bytes)
 
-const { groups, notes } = await findCopies(['galaxy.jpg', 'photo.jpg', 'small.webp'])
-console.log(groups[0].files, notes)
+const report = await findCopies(['galaxy.jpg', 'photo.jpg', 'small.webp'])
+console.log(report.failed, report.notes)
+for (const group of report.groups) console.log(group.files)
 
-const { places } = await findCopies(['galaxy.jpg', 'photo.jpg'], { of: 'small.webp' })
-console.log(places[0].picture, places[0].box)`,
+const { places, failed, notes } = await findCopies(['galaxy.jpg', 'photo.jpg'], { of: 'small.webp' })
+console.log(failed, notes)
+for (const place of places) console.log(place.picture, place.box)`,
     expected: `${galaxy} Use any other picture as \`photo.jpg\`. The code prints the names of the two copies, then \`galaxy.jpg\` with a box that covers all of it.`,
     pitfall:
-      'Read `notes` and `failed` before you treat the list as complete. They name the candidates that were not checked and the files that could not be read.',
+      'Read `notes` and `failed` before you treat the list as complete. They tell you how many candidates were skipped and which files could not be read.',
     memory:
       'Keeps a small description of each picture, not its pixels. A folder of 1,000 photos took 644 MiB in our test.',
     related: ['locate', 'open-view', 'scan-directory'],

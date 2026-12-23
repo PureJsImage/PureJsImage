@@ -131,3 +131,12 @@ test('the copies reference explains how to reuse a relative path', async ({ requ
   const text = await (await request.get('/docs/api/find-copies.md')).text()
   expect(text).toContain('working directory')
 })
+test('the search guides check for a match before using its coordinates', async ({ request }) => {
+  const locate = await (await request.get('/docs/api/locate.md')).text()
+  expect(locate).toMatch(/if \(found.answer === 'yes'\)[\s\S]*found\.toWhole/u)
+  for (const path of ['/docs/api/find-copies.md', '/docs/find-and-compare.md', '/llms-full.txt']) {
+    const text = await (await request.get(path)).text()
+    expect(text, path).not.toMatch(/places\[\d+\]\.picture/u)
+    expect(text, path).toContain('failed')
+  }
+})

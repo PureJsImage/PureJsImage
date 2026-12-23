@@ -68,16 +68,24 @@ await photo.autoOrient()
         code: `import { writeFile } from 'node:fs/promises'
 import { findCopies, openView } from 'purejsimage'
 
-const { places, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
+const { places, failed, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
 for (const { picture, box } of places) console.log(picture, box)
-console.log(notes)
+console.log(failed, notes)
 
-const view = await openView(places[0].picture)
-const detail = await view.zoom(places[0].box)
-await writeFile(detail.mimeType === 'image/png' ? 'detail.png' : 'detail.jpg', detail.bytes)
-await view.close()`,
+const [first] = places
+if (first) {
+  const view = await openView(first.picture)
+  try {
+    const detail = await view.zoom(first.box)
+    await writeFile(detail.mimeType === 'image/png' ? 'detail.png' : 'detail.jpg', detail.bytes)
+  } finally {
+    await view.close()
+  }
+} else {
+  console.log('No match confirmed. Try a larger crop.')
+}`,
         expected:
-          'It prints galaxy.jpg with a box at (148, 90), and figure 0 of paper.pdf with a box at (74, 45). `notes` is empty, so nothing was skipped.',
+          'It prints galaxy.jpg with a box at (148, 90), and figure 0 of paper.pdf with a box at (74, 45). Both `failed` and `notes` are empty for these files.',
         links: [
           { href: '/assets/readme/hubble-galaxy.jpg', label: 'Save as galaxy.jpg' },
           { href: '/demo-data/app/copies/paper.pdf', label: 'Save paper.pdf' },

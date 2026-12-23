@@ -21,10 +21,9 @@ twice first. Its top left should map to (0, 0).
 import { locate } from 'purejsimage'
 
 const found = await locate('crop.jpg', { in: 'galaxy.jpg' })
-console.log(found.answer, found.kind) // yes copy
-console.log(found.reason)
+console.log(found.answer, found.reason)
 if (found.answer === 'yes') {
-  console.log(found.corners, found.share)
+  console.log(found.kind, found.corners, found.share)
   const { x, y } = found.toWhole(10, 20)
   console.log(x, y, found.toPart(x, y))
 }
