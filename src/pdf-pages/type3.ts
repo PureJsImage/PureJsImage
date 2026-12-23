@@ -6,19 +6,20 @@ import type { Room } from './path.ts'
 // Each use can have a different matrix, color and clip. Save the operands and
 // operators, including inline images, and run them in the current state.
 export class Procedures {
-  private cache = new Map<Stream, Value[]>()
+  private cache = new Map<Stream, { values: Value[]; tokens: number }>()
 
   async read(file: File, source: Stream, room: Room) {
-    let values = this.cache.get(source)
-    if (values) {
-      file.budget.tokens -= values.length
+    const saved = this.cache.get(source)
+    if (saved) {
+      file.budget.tokens -= saved.tokens
       bound(file.budget.tokens >= 0)
-      return values
+      return saved.values
     }
     const bytes = await file.data(source, false, undefined, 1 << 20)
     const lex = new Lexer(bytes, file.budget)
     lex.room = room.left
-    values = []
+    const start = file.budget.tokens
+    const values: Value[] = []
     for (;;) {
       lex.skip()
       if (lex.p >= bytes.length) break
@@ -28,7 +29,7 @@ export class Procedures {
       bound(values.length <= 65536)
     }
     room.take(room.left - lex.room + bytes.length + values.length * 32 + 128)
-    this.cache.set(source, values)
+    this.cache.set(source, { values, tokens: start - file.budget.tokens })
     return values
   }
 }

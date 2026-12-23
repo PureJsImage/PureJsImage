@@ -578,3 +578,9 @@ it('uses the same reduction for an image ending on a horizontal edge', async () 
   )
   expect([p.at(0, 97), p.at(0, 98), p.at(0, 99)]).toEqual([0, 0x0a0a0a, 0x1e1e1e])
 })
+it('counts array entries on each use of a Type 3 glyph', async () => {
+  const input = pageFile(`BT /A 10 Tf (${'A'.repeat(101)}) Tj ET`, type3, [
+    streamObject('', `600 0 d0 [${'0 '.repeat(40000)}] d0`),
+  ])
+  await expect(read(input)).rejects.toThrow(/work limit/)
+}, 1500)
