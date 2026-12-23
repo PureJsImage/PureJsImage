@@ -1,0 +1,19 @@
+docs/locate.md
+  s_f1f3b1970a5220::t_a27ddf31bbf5a0 87-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "48a52028a668566f7855e5550d0098a827547622",
+  "prompts": {},
+  "sessions": {
+    "s_f1f3b1970a5220": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a103-2501-7ea3-be24-6a2b32269599",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
