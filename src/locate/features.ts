@@ -380,15 +380,28 @@ export function pop(v: number) {
   return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24
 }
 
+/** Counts the bits of three words together. */
+export function pop3(u: number, v: number, w: number) {
+  u -= (u >>> 1) & 0x55555555
+  v -= (v >>> 1) & 0x55555555
+  w -= (w >>> 1) & 0x55555555
+  u =
+    (u & 0x33333333) +
+    ((u >>> 2) & 0x33333333) +
+    (v & 0x33333333) +
+    ((v >>> 2) & 0x33333333) +
+    (w & 0x33333333) +
+    ((w >>> 2) & 0x33333333)
+  return Math.imul((u & 0x0f0f0f0f) + ((u >>> 4) & 0x0f0f0f0f), 0x01010101) >>> 24
+}
+
 export function normalize(samples: Float32Array | Float64Array | Uint16Array) {
   let low = Infinity,
     high = -Infinity
   for (let i = 0; i < samples.length; i++) {
     const v = Number(samples[i])
-    if (Number.isFinite(v)) {
-      low = Math.min(low, v)
-      high = Math.max(high, v)
-    }
+    if (v < low && v !== -Infinity) low = v
+    if (v > high && v !== Infinity) high = v
   }
   const data = new Uint8Array(samples.length)
   if (high > low)

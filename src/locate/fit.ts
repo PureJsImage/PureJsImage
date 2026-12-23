@@ -1,4 +1,4 @@
-import { type Features, pop } from './features.ts'
+import { type Features, pop, pop3 } from './features.ts'
 import { perspective } from './perspective.ts'
 
 export interface Matrix {
@@ -64,21 +64,8 @@ function matches(part: Features, whole: Features, mirror: boolean) {
       alt = -1
     for (let j = 0; j < whole.count; j++) {
       const k = j * 4
-      // Count the bits of three words together. Most corners are too far apart already.
-      let u = a ^ Number(other[k]),
-        v = b ^ Number(other[k + 1]),
-        w = c ^ Number(other[k + 2])
-      u -= (u >>> 1) & 0x55555555
-      v -= (v >>> 1) & 0x55555555
-      w -= (w >>> 1) & 0x55555555
-      u =
-        (u & 0x33333333) +
-        ((u >>> 2) & 0x33333333) +
-        (v & 0x33333333) +
-        ((v >>> 2) & 0x33333333) +
-        (w & 0x33333333) +
-        ((w >>> 2) & 0x33333333)
-      let diff = Math.imul((u & 0x0f0f0f0f) + ((u >>> 4) & 0x0f0f0f0f), 0x01010101) >>> 24
+      // Most corners are too far apart in three words already.
+      let diff = pop3(a ^ Number(other[k]), b ^ Number(other[k + 1]), c ^ Number(other[k + 2]))
       if (diff >= next) continue
       diff += pop(d ^ Number(other[k + 3]))
       if (diff >= next) continue

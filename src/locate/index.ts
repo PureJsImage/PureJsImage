@@ -1,5 +1,5 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
-import { type Features, features, type Gray, pop, reduce } from './features.ts'
+import { type Features, features, type Gray, pop, pop3, reduce } from './features.ts'
 
 // Four words of comparisons and one word for position, size and direction.
 const words = 5,
@@ -107,6 +107,10 @@ export class PictureIndex {
       for (let i = 0; i < f.count; i++) {
         let n = 0
         const offset = i * 4
+        const a = Number(bits[offset]),
+          b = Number(bits[offset + 1]),
+          c = Number(bits[offset + 2]),
+          d = Number(bits[offset + 3])
         for (let t = 0; t < tables; t++) {
           const k = t * buckets + key(bits, offset, t, buckets),
             from = Number(start[k]),
@@ -114,13 +118,18 @@ export class PictureIndex {
           if (to - from > maxBucket) continue
           for (let at = from; at < to; at++) {
             const id = Number(ids[at]),
-              owner = Math.floor(id / limit),
-              j = (id % limit) * words
+              owner = (id / limit) | 0,
+              j = (id - owner * limit) * words
             const data = entries[owner]?.data
             if (!data) continue
-            let distance = 0
-            for (let b = 0; b < 4; b++)
-              distance += pop(Number(bits[offset + b]) ^ Number(data[j + b]))
+            // Three words tell most corners apart.
+            let distance = pop3(
+              a ^ Number(data[j]),
+              b ^ Number(data[j + 1]),
+              c ^ Number(data[j + 2]),
+            )
+            if (distance > 31) continue
+            distance += pop(d ^ Number(data[j + 3]))
             if (distance > 31 || distance >= Number(best[owner])) continue
             if (best[owner] === 255) touched[n++] = owner
             best[owner] = distance
