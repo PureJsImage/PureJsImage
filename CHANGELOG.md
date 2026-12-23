@@ -34,6 +34,7 @@ All notable changes to PureJsImage are documented in this file.
 - Read [HTJ2K](docs/htj2k.md) pictures in JPH files, raw streams and monochrome DICOM frames.
   This decoder is experimental.
 - [OpenEXR](docs/openexr.md) reads named channels, parts and levels by region. PNG previews report clipping above white.
+- `locate` and `findCopies` tell a copy from [another photo of the same scene](docs/find-copies.md#separate-shots) when it is smaller, turned, cropped or on a page. They measure how parts of the picture moved against each other. `reason` says when the pixels do not settle it.
 - [Locate](docs/locate.md) finds copies, variants and shared regions. Compare can line up different versions, skip regions, allow small differences and report CIEDE2000 for RGB.
 - Read PSD and PSB files with `inspect`, `convert`, `preview` and `openImage`. Without a `dataset` they
   use the finished picture that Photoshop stores. `inspect` lists the layers with name, kind, place,

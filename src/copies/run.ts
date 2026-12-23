@@ -21,6 +21,7 @@ import {
   readBlock,
   saveProgress,
 } from './catalog.ts'
+import type { Look } from './closer.ts'
 import { capacity, DamagedIndex, type Store, signatures } from './lists.ts'
 import { shelve } from './pack.ts'
 import { describe } from './picture.ts'
@@ -167,7 +168,7 @@ async function scanInputs(
   store: Store,
   options: CopyOptions,
   platform: FormatPlatform,
-  question?: Entry & { detail: () => Promise<Entry> },
+  question?: Entry & { detail: Look },
   verify?: () => Promise<void>,
   persist = true,
   snapshot?: Snapshot,

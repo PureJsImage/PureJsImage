@@ -5,6 +5,7 @@ import { features, reduce } from '../locate/features.ts'
 import { PictureIndex } from '../locate/index.ts'
 import { type Location, match } from '../locate/match.ts'
 import { hammingDistance } from '../similarity.ts'
+import { settle } from './closer.ts'
 import { separate } from './detail.ts'
 import { whole } from './pack.ts'
 import { crop, cropScore, frame, repeat, wholeFrame, wholeScore } from './patch.ts'
@@ -30,27 +31,6 @@ export function equal(a: Entry, b: Entry, foundBy: 'bytes' | 'pixels'): CopyLink
     same: 1,
     share: 1,
   }
-}
-
-// A reduced JPEG is enough to find a candidate. Only read its full
-// rows if a whole-picture match would join two equal-size photos.
-export async function checkDetail(
-  a: Entry,
-  b: Entry,
-  found: CopyLink,
-  first: () => Promise<Entry>,
-  second: () => Promise<Entry>,
-) {
-  if (
-    !a.facts.reduced ||
-    !b.facts.reduced ||
-    a.facts.width !== b.facts.width ||
-    a.facts.height !== b.facts.height ||
-    !['edited', 'resized', 'reencoded'].includes(found.kind)
-  )
-    return found
-  const reason = separate(await first(), await second())
-  return reason ? { ...found, kind: 'separate-shot' as const, reason } : found
 }
 
 function link(a: Entry, b: Entry, found: Location, hash: boolean): CopyLink {
@@ -131,7 +111,7 @@ export async function search(
   previous: CopyLink[],
   unchanged: Set<string>,
   options: CopyOptions,
-  load: (entry: Entry, detail?: boolean) => Promise<Entry>,
+  load: (entry: Entry, look?: 'detail' | number) => Promise<Entry>,
   prepared: Map<Entry, ReturnType<typeof features>>,
   find?: (entry: Entry) => Promise<{ file: string; score: number }[]>,
 ) {
@@ -293,17 +273,21 @@ export async function search(
       const a = distinct[Math.floor(key / n)],
         b = distinct[key % n]
       if (!a || !b) continue
-      const found = verify(await open(a), await open(b), candidate)
-      if (found)
+      const p = await open(a),
+        w = await open(b)
+      const found = verify(p, w, candidate)
+      if (found) {
+        const [from, to] = found.from === p.facts.name ? [p, w] : [w, p]
         links.push(
-          await checkDetail(
-            a,
-            b,
+          await settle(
+            from,
+            to,
             found,
-            () => load(a, true),
-            () => load(b, true),
+            (look) => load(from, look),
+            (look) => load(to, look),
           ),
         )
+      }
       options.onProgress?.({
         phase: 'verify',
         file: a.facts.name,

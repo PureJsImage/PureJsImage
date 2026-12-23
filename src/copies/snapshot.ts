@@ -3,6 +3,7 @@ import { invalidInput } from '../errors.ts'
 import { collectionInput } from '../inspect/collection.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { cutShort, openCatalog } from './catalog.ts'
+import type { Look } from './closer.ts'
 import { DamagedIndex, type Store } from './lists.ts'
 import { whole } from './pack.ts'
 import { describe } from './picture.ts'
@@ -26,7 +27,7 @@ export function loader(
   options: CopyOptions,
   platform: FormatPlatform,
 ) {
-  return async (entry: Entry, detail = false) => {
+  return async (entry: Entry, detail?: 'detail' | number) => {
     const e = detail ? entry : { ...entry, gray: whole(entry.gray) }
     const { picture } = e.facts
     if (
@@ -44,7 +45,7 @@ export function loader(
       1,
       [],
       picture,
-      detail ? 'detail' : true,
+      detail ?? true,
     )
     if (!item || (!detail && item.hash !== e.hash))
       throw invalidInput('The selected picture changed. Run the search again.')
@@ -55,7 +56,7 @@ export function loader(
 export async function ask(
   store: Store,
   options: CopyOptions,
-  query: Entry & { detail: () => Promise<Entry> },
+  query: Entry & { detail: Look },
   snapshot: Snapshot,
   platform: FormatPlatform,
 ) {

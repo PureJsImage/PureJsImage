@@ -23,7 +23,7 @@ import { patchRow } from './detail.ts'
 import { metadata } from './metadata.ts'
 import type { Address, Entry } from './types.ts'
 
-const edge = 512
+const usualEdge = 512
 function hash(gray: Gray) {
   const small = reduce(gray, 32)
   const data = new Uint8Array(4096)
@@ -63,13 +63,19 @@ function graySamples(data: Uint8Array, channels: number, bytes: number, line: Fl
   }
 }
 
+/**
+ * `true` reads a picture again for a comparison, without the digest of its pixels. `detail` never
+ * uses a reduced JPEG. A number is the longest side of the gray view, for a closer look.
+ */
+export type Reading = boolean | 'detail' | number
+
 // Sum each box while the decoder still owns its rows. Hash all channels,
 // including hidden colors under transparency, before making a gray view.
 async function photograph(
   session: Session,
   platform: FormatPlatform,
   options: SelectionOptions,
-  verify: boolean | 'detail' = false,
+  verify: Reading = false,
 ) {
   if (session.opened.kind !== 'image') throw invalidInput('Choose a photo.')
   const photo = pictureAt(session.opened, options.dataset)
@@ -78,6 +84,7 @@ async function photograph(
     verify !== 'detail' &&
     !!photo.codec[sourceFacts]?.decodesEighth &&
     size.width * size.height > 4000000
+  const edge = typeof verify === 'number' ? verify : usualEdge
   const { image, selection } = await previewImage(
     session,
     options,
@@ -154,7 +161,13 @@ async function photograph(
   }
 }
 
-async function plane(session: Session, platform: FormatPlatform, options: SelectionOptions) {
+async function plane(
+  session: Session,
+  platform: FormatPlatform,
+  options: SelectionOptions,
+  verify: Reading = false,
+) {
+  const edge = typeof verify === 'number' ? verify : usualEdge
   const dataset = await selectedDataset(session, options)
   const { sampleType, components, axes, capabilities } = dataset.descriptor
   const numpy = session.inspection.reader?.id === 'purejsimage/npy'
@@ -192,6 +205,7 @@ async function plane(session: Session, platform: FormatPlatform, options: Select
   // Rows arrive in canonical big-endian order, independent of file storage.
   // A NumPy export has shape [height,width,components]. Keep every component.
   if (
+    typeof verify !== 'number' &&
     !reduced &&
     !multi &&
     options.component === undefined &&
@@ -302,7 +316,7 @@ export async function describe(
   limit: number,
   notes: string[],
   only?: Address | Address[],
-  verify: boolean | 'detail' = false,
+  verify: Reading = false,
   stream?: Stream,
 ) {
   return withInput(
@@ -353,7 +367,7 @@ export async function describe(
           const result =
             known ??
             (native
-              ? await plane(session, platform, selection)
+              ? await plane(session, platform, selection, verify)
               : await photograph(session, platform, selection, verify))
           if (first !== undefined && !known) {
             const [oldest] = repeated.keys()

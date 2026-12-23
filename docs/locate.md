@@ -10,7 +10,7 @@ as copies.
 | Kind | What matched |
 | --- | --- |
 | `copy` | Most blocks with detail agree across most of the part. The files can differ in size, color or compression. |
-| `variant` | Many distinct details line up, but the pixels differ. Check for an edit or another photo of the same subject. |
+| `variant` | Many details line up, but the pixels differ, or parts of the subject moved. It can be an edit or another photo. |
 | `shared` | The pictures have a region in common. For example, two different pages may contain the same photo. |
 
 This needs a version after 0.29.0. Put a photo `galaxy.jpg` and a part of it, `crop.jpg`, in a
@@ -54,14 +54,16 @@ The first pixel has its center at (0.5, 0.5). An explicit crop or level has its 
 - `matrix` survives JSON. For a point (x, y), divide both `a*x + b*y + tx` and
   `c*x + d*y + ty` by `1 + g*x + h*y`. The point methods are available on the live result.
 
-The search uses views up to 800 pixels per side. It counts distinct corner matches in both pictures.
-With few corners it looks for a connected patch of matching blocks. Scattered matches can give
-`unclear`. A low `same` means few blocks agree. It does not measure
-the accuracy of the position.
-When a small cutout fits in a single native view, it can read that area of the whole again.
-Readers that require a full plane still have their usual limits. Include distinctive surroundings
-when the answer is unclear. Tiny crops, repeated text, large perspective changes and very smooth
-pictures can give missed or wrong positions. A match alone cannot prove the files have the same origin.
+The search uses views up to 800 pixels per side and can read the area of the whole again.
+With few matching corners it looks for a connected patch of matching blocks. Scattered matches can
+give `unclear`. A low `same` means few blocks agree. It does not measure the accuracy of the
+position. Tiny crops, repeated text,
+large perspective changes and very smooth pictures can give missed or wrong positions. Then include
+more of the surroundings.
+
+In another photo of a subject, near and far things move by different amounts. `locate` measures
+this and says `variant`. `reason` says when the moves or the part are too small to decide.
+A second photo from the same spot can still get `copy`.
 
 ## Compare after alignment
 

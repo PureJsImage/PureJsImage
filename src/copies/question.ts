@@ -10,9 +10,10 @@ import { withSourceSession } from '../source.ts'
 import { hashSourceWith, IncrementalSha256 } from '../source-identity.ts'
 import { type Question, split } from './address.ts'
 import { type Catalog, selected } from './catalog.ts'
+import { type Look, settle } from './closer.ts'
 import { candidates, type Store, signatures } from './lists.ts'
 import { describe } from './picture.ts'
-import { checkDetail, equal, joins, verify } from './search.ts'
+import { equal, joins, verify } from './search.ts'
 import type { CopyLink, CopyOptions, CopyReport, Entry, Place } from './types.ts'
 
 export async function question<T extends ImageInput | string>(
@@ -35,28 +36,23 @@ export async function question<T extends ImageInput | string>(
     digest: digest + e.facts.name.slice(name.length),
     members: [],
   }
-  let full: Entry | undefined
-  return {
-    ...original,
-    input: file,
-    async detail() {
-      if (!full) {
-        const [item] = await describe(
-          source,
-          name,
-          abort,
-          platform,
-          1,
-          [],
-          { file: name, ...selection },
-          'detail',
-        )
-        if (!item) throw invalidInput('Cannot read full resolution. Check the question picture.')
-        full = { ...original, gray: item.gray }
-      }
-      return full
-    },
+  // The question meets many pictures. Keep the last view of each kind.
+  let every: Entry | undefined, closer: Entry | undefined, edge: number
+  const detail: Look = async (look) => {
+    const known = look === 'detail' ? every : look === edge ? closer : undefined
+    if (known) return known
+    const only = { file: name, ...selection }
+    const [item] = await describe(source, name, abort, platform, 1, [], only, look)
+    if (!item) throw invalidInput('Cannot read full resolution. Check the question picture.')
+    const read = { ...original, gray: item.gray }
+    if (look === 'detail') every = read
+    else {
+      closer = read
+      edge = look
+    }
+    return read
   }
+  return { ...original, input: file, detail }
 }
 
 // A question can be the larger picture. Then its corners lie around the whole file, and a match of
@@ -127,9 +123,9 @@ export async function shortlist(
   return { ranked, entries, count, scores, store, catalog }
 }
 export async function lookup(
-  a: Entry & { detail: () => Promise<Entry> },
+  a: Entry & { detail: Look },
   options: CopyOptions,
-  load: (e: Entry, detail?: boolean) => Promise<Entry>,
+  load: (e: Entry, look?: 'detail' | number) => Promise<Entry>,
   { ranked, entries, count, scores, store, catalog }: Awaited<ReturnType<typeof shortlist>>,
   notes: string[],
   more?: (entries: Entry[]) => Promise<void>,
@@ -232,7 +228,7 @@ export async function lookup(
         { hash, ...(prior ? { prior } : {}), ...(hash ? { mode: 0 } : {}) },
         true,
       )
-      if (found) found = await checkDetail(a, b, found, a.detail, () => load(b, true))
+      if (found) found = await settle(a, full, found, a.detail, (look) => load(b, look))
       verified.set(b.digest, found)
     }
     if (!found) {

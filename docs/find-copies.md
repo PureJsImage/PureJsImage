@@ -172,15 +172,14 @@ with little unique detail.
 ### Separate shots
 
 A `separate-shot` link has a `reason` and keeps the pair apart. The check looks
-for different original capture times, camera image numbers or raw picture
-dimensions. For aligned photos of the same size it also checks fine detail in up
-to 64 patches of 24 by 24 pixels. Movement in different directions can give away
-a second shot even when the camera recorded the same second.
+for different capture times, camera image numbers or raw picture dimensions. In
+another photo of a scene, near and far things also move by different amounts.
+The search measures this at any size, in a crop, a turned picture or a page. For
+photos of the same size it compares up to 64 patches of 24 by 24 pixels too.
 
-Edits and changed metadata can trigger this warning. Two exposures can still end
-up together if the scene was still or the movement fell between patches. Small
-pictures and resized photos can lack comparable details. Keep the originals
-until you have inspected the files.
+Edits and changed metadata can trigger this warning. Two shots from the same spot
+can still end up together. A copy has a `reason` when it is too small to tell, or
+when its parts moved a little. Keep the originals until you have seen the files.
 
 ## Scientific files
 

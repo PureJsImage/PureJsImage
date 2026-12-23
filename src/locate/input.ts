@@ -8,9 +8,10 @@ import { previewImage } from '../inspect/preview.ts'
 import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/selection.ts'
 import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
-import { normalize } from './features.ts'
-import { match, type Picture, result } from './match.ts'
-import { verify } from './verify.ts'
+import { negativeOf, normalize } from './features.ts'
+import { type Location, match, type Picture, result } from './match.ts'
+import { judge, type Shift, shift, unsettled } from './shift.ts'
+import { rescale, verify } from './verify.ts'
 
 export type LocateInput<Input> = PictureInput<Input, SelectionOptions>
 export interface LocateOptions<Input> extends AbortOptions {
@@ -76,37 +77,82 @@ export async function locateWith<Input>(
   const source = await open(second.file, second.options)
   const w = await picture(source, platform)
   const found = match(p, w)
+  if (found.answer !== 'yes') return found
+  const { matrix } = found
+  const sx = p.width / Number(p.originalWidth),
+    sy = p.height / Number(p.originalHeight)
+  const input = found.inverted ? negativeOf(p) : p
+  const seen = shift(
+    input,
+    w,
+    rescale(matrix, sx, sy, w.width / Number(w.originalWidth), w.height / Number(w.originalHeight)),
+  )
+  // How much larger the area of the whole gets when only that area is read.
+  const side = Math.max(p.width, p.height),
+    placed = (found.scale * side) / sx
+  const gain = Math.min(side, placed) / Math.min(side, (placed * w.width) / Number(w.originalWidth))
+  const closer = found.kind === 'copy' && unsettled(seen, gain)
   // A small placement can be read once at native resolution. A second
   // overview would throw away exactly the pixels needed for refinement.
+  const small = !(found.inverted || matrix.g || matrix.h || sx < 1 || sy < 1)
   if (
-    found.answer !== 'yes' ||
     found.kind === 'variant' ||
-    found.inverted ||
-    found.matrix.g ||
-    found.matrix.h ||
-    p.width !== p.originalWidth ||
-    p.height !== p.originalHeight ||
+    !(small || closer) ||
     (w.width === w.originalWidth && w.height === w.originalHeight) ||
     !w.originalWidth ||
     !w.originalHeight ||
     source.options.region
   )
-    return found
+    return describe(found, seen)
   const xs = found.corners.map((v) => v.x),
     ys = found.corners.map((v) => v.y)
   const x = Math.max(0, Math.floor(Math.min(...xs)) - 6),
     y = Math.max(0, Math.floor(Math.min(...ys)) - 6)
   const width = Math.min(w.originalWidth, Math.ceil(Math.max(...xs)) + 6) - x
   const height = Math.min(w.originalHeight, Math.ceil(Math.max(...ys)) + 6) - y
-  if (width > 800 || height > 800 || width < 36 || height < 36) return found
+  const native = small && width <= 800 && height <= 800
+  if (Math.min(width, height) < 36 || !(native || closer)) return describe(found, seen)
   const patch = await picture(
     { input: source.input, options: { ...source.options, region: { x, y, width, height } } },
     platform,
   )
-  const m = found.matrix
-  const fine = verify(p, patch, { ...m, tx: m.tx - x, ty: m.ty - y })
-  if (fine.matched < 6 || fine.same < found.same * 0.9) return found
+  const at = {
+    ...matrix,
+    a: matrix.a - x * (matrix.g ?? 0),
+    b: matrix.b - x * (matrix.h ?? 0),
+    c: matrix.c - y * (matrix.g ?? 0),
+    d: matrix.d - y * (matrix.h ?? 0),
+    tx: matrix.tx - x,
+    ty: matrix.ty - y,
+  }
+  const fine = verify(input, patch, rescale(at, sx, sy, patch.width / width, patch.height / height))
+  if (fine.matched < 6 || fine.same < found.same * 0.9) return describe(found, seen)
+  const again = shift(input, patch, fine.m)
+  if (!native) return describe(found, again)
   fine.m.tx += x
   fine.m.ty += y
-  return result(p, { ...w, width: w.originalWidth, height: w.originalHeight }, fine, false)
+  return describe(
+    result(p, { ...w, width: w.originalWidth, height: w.originalHeight }, fine, false),
+    again,
+  )
+}
+
+/** Adds what the moves of small blocks say: a copy, or another photo of the same subject. */
+function describe(found: Location, seen: Shift): Location {
+  const view = judge(seen, found.kind !== 'shared')
+  if (view === 'apart')
+    return {
+      ...found,
+      kind: 'variant',
+      reason:
+        'The same subject fits at one position, but its parts are moved by different amounts. This is probably another photo, not a copy.',
+    }
+  if (found.kind !== 'copy' || view === 'copy') return found
+  return {
+    ...found,
+    reason:
+      view === 'little'
+        ? `${found.reason} There is too little detail to tell a copy from another photo of the same subject.`
+        : `${found.reason} Some parts are moved a little. This can be a copy or another photo of the same subject.`,
+  }
 }
