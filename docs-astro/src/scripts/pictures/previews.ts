@@ -46,22 +46,20 @@ export function previews(client: Client) {
     },
     { rootMargin: '400px' },
   )
-  function thumbnail(entry: Entry, address: Address, label: HTMLElement, box?: Area) {
+  function thumbnail(entry: Entry, address: Address, box?: Area) {
     const { width, height } = entry
     const frame = h('div', { class: 'mini' })
     frame.style.aspectRatio = `${width}/${height}`
     frame.style.width = `min(100%, ${(138 * width) / height}px)`
     const outer = h('div', { class: 'preview' }, frame)
-    const title = label.textContent
     load.set(frame, async () => {
       try {
-        const { blob, page, flipX, flipY } = await client.call(
+        const { blob, flipX, flipY } = await client.call(
           'previewCopy',
-          { address, pdf: entry.format.toLowerCase() === 'pdf' },
+          { address },
           { signal: stop.signal },
         )
         if (stop.signal.aborted || !frame.isConnected) return
-        if (page !== undefined) label.textContent = `${title} · page ${page}`
         if (box && !frame.querySelector('.mark'))
           mark(frame, {
             x: (flipX ? width - box.x - box.width : box.x) / width,

@@ -19,7 +19,7 @@ console.log(report.groups, report.failed, report.notes)
 console.log('Reused', report.reused)
 ```
 
-The two names should appear in one group with a `bytes` link. A second run reuses both files. A list can contain paths or named paths such as
+The two names should appear in one group with a `bytes` link. A second run reuses both. A list can contain paths or named paths such as
 `{ name: 'a.jpg', input: '/photos/a.jpg' }`.
 Pass an `AbortSignal` as `signal` to stop.
 
@@ -31,35 +31,37 @@ outside `photos` and search the originals in that folder.
 ```js
 import { findCopies } from 'purejsimage'
 
-const { places, failed, notes } = await findCopies('photos', {
+const { places, truncated, failed, unchecked } = await findCopies('photos', {
   of: 'detail.jpg',
   index: 'photos.index',
 })
 for (const { picture, box, kind, share } of places) {
   console.log(picture, box, kind, share)
 }
-console.log(failed, notes)
+console.log(truncated, failed, unchecked)
 ```
 
-For JSON, run
-`purejsimage copies photos --of detail.jpg --index photos.index`.
-Add `--max-checks 200` when a note says that candidates were not checked. Add `--sheet NEW.png`,
-or `sheet: true` for `report.sheet.bytes`. A sheet needs a match and shows up to 20 places.
+For JSON, run `purejsimage copies photos --of detail.jpg --index photos.index`.
+Add `--sheet NEW.png`, or `sheet: true` for `report.sheet.bytes`. A sheet shows up to 20 places.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
-For PDFs, `page` gives the page number.
+`page` is the page of a PDF.
 The `corners` trace the query in pixels from the top left. The integer `box`
-stops at the picture edges.
-Check [`kind`](#read-the-links) before acting.
+stops at the picture edges. Check [`kind`](#read-the-links) before acting.
 
 With `of`, the search follows links and lists matches in `files`.
 `groups` and `links` stay empty.
 
-**An empty list can mean the search stopped early.** Check `unchecked` and
-`notes`. It can stop after several mismatches or at 128 candidates. Set `maxChecks` to 1 through 1024 to keep checking up
-to that limit. A tiny crop or a repeated pattern can still escape the search.
-Try a larger crop.
+**An empty `places` proves nothing until these are empty or 0:**
+
+| Field | What was left out | What to do |
+| --- | --- | --- |
+| `truncated` | Pictures of `file` after the first `read` | Raise `maxEntriesPerFile` |
+| `failed` | A `file`, or one picture (`name`) | Read `message` |
+| `unchecked` | Candidates after 128 or several misses | Set `maxChecks`, up to 1024 |
+
+Also read `notes`. The search can miss a tiny crop or a repeated pattern. Try a larger one.
 
 Use [`locate`](locate.md) for a cutout on plain paper. On `unclear`, crop one object
 from the page. Search for that crop in the original with `of`.
@@ -110,22 +112,21 @@ appears once, as its page. DNG files use the camera preview or developed photo.
 
 Every entry in `files` has a `picture` and a `name` such as `paper.pdf#dataset=0`.
 Links use the names. A group has `names` and the addresses in `pictures`.
-Use an address in `of` or in the input list to select a particular picture.
+Use an address in `of` or in the input list to select a picture.
 For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just
 that figure. A bare PDF includes its scanned pages and the figures on other pages.
 
-The search reads up to 4096 entries per file and notes any it skips. Raise
-`maxEntriesPerFile` or `--max-entries` up to 65536. A lower limit keeps the entries of an index.
+The search reads up to 4096 entries per file. Raise `maxEntriesPerFile` or
+`--max-entries` up to 65536. A lower limit keeps the entries of an index.
 JPEGs over four megapixels and PDF pages over one
 are read smaller and have `reduced: true`. They match by bytes or view, not
 exact pixels.
 
 ## Read the links
 
-Check `failed` and `notes` first. `files` has
-the dimensions, `format` and `byteLength`. A standard JPEG quantization table can
+`files` has the dimensions, `format` and `byteLength`. A standard JPEG quantization table can
 give an estimate in `jpegQuality`. When known, `exifDate` gives the original,
-digitized or modified time, in that order. No time zone is assumed.
+digitized or modified time, in that order.
 
 Each entry in `links` names two files. Its `foundBy` says what found the pair.
 

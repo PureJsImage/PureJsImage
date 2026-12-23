@@ -12,7 +12,6 @@ import {
 import { reduceRows } from '../readers/pdf/reduced.ts'
 import { canReadRows, openRows } from '../readers/pdf/rows.ts'
 import { bad, bound, type Dict, type Stream, stream } from '../readers/pdf/syntax.ts'
-import { inkPicture } from './inks.ts'
 import { inverse, type Room } from './path.ts'
 
 interface Samples {
@@ -243,7 +242,13 @@ export async function loadPicture(
     const scale = ratio >= 8 ? 8 : 4
     bound(Math.ceil(width / scale) * Math.ceil(height / scale) * 3 <= room.left)
     if (large) file.budget.charge(width * height)
-    const small = await inkPicture(file, fig, inks, scale)
+    const pixels = await compressedPicture(file, fig, scale)
+    const small = {
+      width: Math.ceil(width / scale),
+      height: Math.ceil(height / scale),
+      pixels,
+      alpha: undefined,
+    }
     return { ...(await shrink(file, small, w, h, edges)), stencil, back, smooth }
   }
   const compressed = encoding === 'DCTDecode' || encoding === 'JPXDecode'
@@ -282,15 +287,14 @@ export async function loadPicture(
             await openRows(file, fig, false),
             fig,
             scale,
+            file.workingBytes,
             file.budget.turns.signal,
           ),
           alpha: undefined,
         }
       : masked(fig)
         ? await withOpacity(file, fig, scale)
-        : encoding === 'DCTDecode' && space?.kind === 'cmyk'
-          ? await inkPicture(file, fig, space)
-          : await decode(file, fig, false, scale)
+        : await decode(file, fig, false, scale)
   const src = { ...samples, width: sw, height: sh }
   return {
     ...(sw > w || sh > h
@@ -300,6 +304,11 @@ export async function loadPicture(
     back,
     smooth,
   }
+}
+
+async function compressedPicture(file: File, fig: Figure, scale: Scale) {
+  for await (const pixels of compressedRgb(file, fig, scale)) return pixels
+  return bad()
 }
 
 function mix(data: Uint8Array, at: number, dx: number, dy: number, u: number, v: number) {

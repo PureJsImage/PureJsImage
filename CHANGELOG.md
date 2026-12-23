@@ -15,10 +15,11 @@ Find, compare and look:
   meshes, tiling patterns, printing inks and transparency in RGB bands.
 - The [PDF page preview](docs/draw-pdf-pages.md#large-maps) draws larger maps, adds serifs to
   substitute letters and reports damaged details it skips.
+- Read [CMYK and DeviceN JPEGs in PDFs](docs/pdf.md#printing-inks). Preview, crop or export large JPEG figures with matching masks in bands.
 - Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or
   group the pictures that belong together. It finds resized, cropped, turned and recolored copies, parts of a picture, and
-  figures inside of larger ones. The report counts what it skipped and says why. In a shell, use
+  figures inside of larger ones. `truncated`, `failed` and `unchecked` list what was not searched. In a shell, use
   `purejsimage copies FOLDER --of PICTURE`. `--sheet` writes a contact sheet.
 - `findCopies` builds a PDF index faster. In Node it reports progress within a PDF, waits for other writers
   and resumes from the last save. Earlier indexes rebuild on first use.

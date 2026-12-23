@@ -546,8 +546,15 @@ if (found.answer === 'yes') {
       },
       {
         name: 'failed',
-        type: '{ file, message }[]',
-        description: 'Files that could not be read. The other files are still compared.',
+        type: '{ file, name?, message }[]',
+        description:
+          'Files that could not be read, and single pictures of a file with their `name`. The others are still compared.',
+      },
+      {
+        name: 'truncated',
+        type: '{ file, read }[]',
+        description:
+          'Files with more pictures than the first `read`. Raise `maxEntriesPerFile` to read them all.',
       },
       {
         name: 'unchecked',
@@ -558,7 +565,7 @@ if (found.answer === 'yes') {
       {
         name: 'notes',
         type: 'string[]',
-        description: 'What was skipped or rebuilt, and what to set to check more.',
+        description: 'What else can explain a missing copy, and what to set to check more.',
       },
       {
         name: 'reused',

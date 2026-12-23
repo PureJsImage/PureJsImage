@@ -301,9 +301,9 @@ async function scanInputs(
         total: inputs.length,
       })
       throwIfAborted(options.signal)
-      const messages: string[] = []
+      const skipped: { name: string; message: string }[] = []
       let visited = 0
-      const partial = () => [...messages.map((message) => ({ file, message })), cut(file, visited)]
+      const partial = () => [...skipped.map((s) => ({ file, ...s })), cut(file, visited)]
       try {
         const sha256 = platform.sha256?.() ?? new IncrementalSha256()
         const { digest } = await withSourceSession(source, () =>
@@ -327,7 +327,7 @@ async function scanInputs(
             { ...abort, name, companions },
             platform,
             limit,
-            messages,
+            skipped,
             only?.slice(unfinished.get(file) ?? 0, limit),
             false,
             only
@@ -369,7 +369,7 @@ async function scanInputs(
               : 'Cannot read this file. Check its format and permissions.',
         })
       }
-      for (const message of messages) catalog.notes.push({ file, message })
+      for (const s of skipped) catalog.notes.push({ file, ...s })
       await keep()
     }
     options.onProgress?.({ phase: 'read', file, completed: i + 1, total: inputs.length })
@@ -392,8 +392,9 @@ async function scanInputs(
     files: [],
     groups: [],
     links: [],
-    notes: [...notes, ...catalog.notes.map((n) => n.message), ...told.notes],
+    notes: [...notes, ...told.notes],
     failed: told.failed,
+    truncated: told.truncated,
     unchecked: 0,
     reused: reused.size,
   }

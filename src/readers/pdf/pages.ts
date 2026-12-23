@@ -364,7 +364,7 @@ async function content(
 export function pageSize(page: Page) {
   const width = Math.max(1, Math.round(page.width * page.scale)),
     height = Math.max(1, Math.round(page.height * page.scale))
-  bound(width <= 100000 && height <= 100000 && width * height <= 24000000)
+  bound(width <= 100000 && height <= 100000)
   return { width, height }
 }
 /** Can this annotation change how the page looks? Links without a border and closed notes cannot. */
@@ -413,7 +413,8 @@ function classify(file: File, page: Page, figures: Figure[]) {
     }
   }
   if (covered < 0.9 * grid.length) return
-  pageSize(page)
+  const { width, height } = pageSize(page)
+  if (page.count > 1) bound(width * height * 3 <= file.workingBytes)
   page.scan = true
 }
 function pageBox(file: File, value: Value | undefined): Box {

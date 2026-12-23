@@ -9,11 +9,11 @@ import { previews, zoom } from './previews.ts'
 import type { Entry, Link, Report } from './search.ts'
 import type { Address } from './work.ts'
 
-function title({ picture: p, format }: Entry) {
+function title({ picture: p, page, format }: Entry) {
   if (p.page !== undefined) return `Page ${p.page}`
   if (p.frame !== undefined) return `TIFF page ${p.frame + 1} · frame ${p.frame}`
   if (p.dataset === undefined) return format.toUpperCase()
-  if (/pdf/i.test(format)) return `Figure ${p.dataset}`
+  if (/pdf/i.test(format)) return `Figure ${p.dataset}${page ? ` · page ${page}` : ''}`
   if (/psd|psb/i.test(format)) return p.dataset ? `Layer ${p.dataset}` : 'Composite'
   if (/tiff/i.test(format)) return `TIFF page ${p.dataset + 1}`
   return `Dataset ${p.dataset}`
@@ -53,10 +53,10 @@ function notes(report: Report, more: (() => void) | undefined) {
     )
   for (const f of report.files) if (f.note) list.append(h('p', {}, `${f.name} · ${f.note}`))
   if (report.failed.length) list.append(h('h2', {}, `Could not read ${report.failed.length}`))
-  for (const { file, message } of report.failed)
+  for (const { file, name = file, message } of report.failed)
     list.append(
-      h('p', {}, explainError(message, file).message),
-      h('details', {}, h('summary', {}, `${file} · Error details`), message),
+      h('p', {}, explainError(message, name).message),
+      h('details', {}, h('summary', {}, `${name} · Error details`), message),
     )
 }
 const pixels = (entry: Entry) => entry.width * entry.height
@@ -79,13 +79,12 @@ export function results(
     const file = source.get(picture.file)
     if (!file) throw new Error('Choose the files again.')
     const address: Address = { ...picture, file }
-    const label = h('span', {}, title(entry))
     const item = h(
       'article',
       {},
-      preview.thumbnail(entry, address, label, place?.box),
+      preview.thumbnail(entry, address, place?.box),
       h('strong', {}, picture.file),
-      label,
+      h('span', {}, title(entry)),
       h('span', {}, `${width} × ${height} · ${byteLength.toLocaleString('en-US')} bytes`),
       h('p', {}, text),
     )

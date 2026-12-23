@@ -2,6 +2,7 @@
 import SiteLayout from '../../layouts/SiteLayout.astro'
 import '../../styles/image-app.css'
 import '../../styles/picture-tool.css'
+import { entryLimit } from '../../../../src/copies/types.ts'
 
 interface Props {
   mode: 'view' | 'compare' | 'copies'
@@ -9,6 +10,7 @@ interface Props {
 const { mode } = Astro.props
 const view = mode === 'view'
 const copies = mode === 'copies'
+const most = entryLimit({}).toLocaleString('en-US')
 const title = copies ? 'Find copies' : view ? 'What a model sees' : 'What changed'
 const description = copies
   ? 'Find duplicate photos, crops and pictures in PDFs, PSDs and TIFFs. Search a folder for one picture and save the results as CSV or JSON. No uploads.'
@@ -100,7 +102,7 @@ const description = copies
         <details>
           <summary>Run this in Node.js</summary>
           <p>Use the files in your current folder. This needs a version after 0.29.0.</p>
-          {copies && <p>Put the files in the folder shown below. Keep the picture to find beside it. The command checks up to 64 pictures per file. Use the code for up to 256.</p>}
+          {copies && <p>Put the files in the folder shown below. Keep the picture to find beside it. Both read up to {most} pictures per file. Set <code>--max-entries</code> or <code>maxEntriesPerFile</code> to read more.</p>}
           <h3>Command</h3><pre id="command"></pre>
           <h3>Code</h3><pre id="code"></pre>
         </details>
@@ -111,7 +113,7 @@ const description = copies
         <h2>How to read the groups</h2>
         <p>Start with the seven files. The galaxy also appears in a PDF. The two satellite views share a strip of land. They are listed separately because each shows land the other leaves out.</p>
         <p>Check visual matches before acting. Small edits and separate shots can look alike. A group can connect two pictures through a third. The most pixels do not guarantee the most detail.</p>
-        <p>The search checks up to 256 pictures per file, including PDF figures and scans, PSD layers and TIFF pages. Compare opens the two pictures in a new tab. The index stays in memory until you change the collection or close the page. Another question reuses it and may reopen a few files to check matches.</p>
+        <p>The search reads up to {most} pictures per file, including PDF figures and scans, PSD layers and TIFF pages. Compare opens the two pictures in a new tab. The index stays in memory until you change the collection or close the page. Another question reuses it and may reopen a few files to check matches.</p>
       </> : <>
       <h2>{view?'What to look for':'How to read the difference'}</h2>
       {view ? <p>Try reading the number on the middle tower in the overview. Compare it with the full detail. Models can easily misread codes and numbers when the font is smaller than 10 pixels in the overview. Check them at full size.</p> :

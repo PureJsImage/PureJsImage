@@ -414,7 +414,7 @@ export async function describe(
   options: InspectionOptions,
   platform: FormatPlatform,
   limit: number,
-  notes: string[],
+  skipped: { name: string; message: string }[],
   only?: Address | Address[],
   verify: Reading = false,
   stream?: Stream,
@@ -513,9 +513,10 @@ export async function describe(
           throwIfAborted(options.signal)
           if (only || file === name) throw error
           if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') meter.beginExecution()
-          notes.push(
-            `${name}${page ? ` on page ${page}` : ''} was skipped. ${error instanceof Error ? error.message : 'Check its format.'}`,
-          )
+          skipped.push({
+            name,
+            message: `${page ? `On page ${page}. ` : ''}${error instanceof Error ? error.message : 'Check its format.'}`,
+          })
           continue
         }
         // Report a read that failed. Then give the next picture the full read budget.
