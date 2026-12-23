@@ -272,7 +272,12 @@ it('finds the next ZIP stream across read boundaries and stored Deflate blocks',
       return seed >>> (n === 1 ? 29 : 24)
     }),
   )
-  const input = makePsd({ width: 512, height: 256, planes, compression: 2, separate: true })
-  const { pixels } = await pixelsOf(input, { x: 511, y: 255, width: 1, height: 1 })
-  expect([...pixels]).toEqual(planes.map((p) => p.at(-1)))
+  for (const separate of [false, true]) {
+    const input = makePsd({ width: 512, height: 256, planes, compression: 2, separate })
+    const { pixels } = await pixelsOf(input, { x: 511, width: 1 })
+    for (const row of [0, 63, 64, 127, 128, 255])
+      expect([...pixels.subarray(row * 3, row * 3 + 3)]).toEqual(
+        planes.map((p) => p[row * 512 + 511]),
+      )
+  }
 })

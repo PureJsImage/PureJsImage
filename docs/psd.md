@@ -105,9 +105,9 @@ await writeFile('art.png', await image.keepIcc().png().toUint8Array())
 Rows are read and decoded in bands of up to 64. A thumbnail 400 pixels wide from a picture of 10,000 x
 10,000 pixels needed 13 to 63 MiB of memory above the running program, for files of 43 MB to 1.2 GB.
 A crop reads only its rows in raw and PackBits files. ZIP works with one stream for the whole
-picture or one per channel, including files from ImageMagick. For several channels the reader
-scans the compressed data to find the stream boundaries with a 64 KiB buffer. It stops the scan
-early if one stream holds several channels. It unpacks the rows above a crop too.
+picture or one per channel, including files from ImageMagick. The reader tries one stream first.
+If it ends after one channel, the reader scans the compressed data with a 64 KiB buffer to
+find the other streams. It unpacks the rows above a crop too.
 
 ## Not supported
 
