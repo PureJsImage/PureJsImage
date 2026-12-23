@@ -54,7 +54,7 @@ export const connect: Connect = (input, values, context) => {
   const made = pixelImage(
     context,
     image,
-    { key, type, kind, channels, values: [gains] },
+    { key, type, kind, channels, values: [gains], keep: true },
     (tile, area, out, [value]) => {
       const gain = given(value, Float32Array)
       const data = samples(tile)

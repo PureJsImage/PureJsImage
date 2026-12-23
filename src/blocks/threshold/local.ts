@@ -84,6 +84,7 @@ export function local(
       key: stepKey(step, context, values),
       type: 'uint8',
       kind: 'mask',
+      keep: true,
       reach: [radius, radius],
       scratch: 20,
     },
