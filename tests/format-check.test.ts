@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
 import { formats } from '../scripts/format-check/formats.ts'
-import { distance, Oracle } from '../scripts/format-check/oracle.ts'
+import { distance, Oracle, visibleRgb } from '../scripts/format-check/oracle.ts'
 import { checkRegions, regions, scan } from '../scripts/format-check/pixels.ts'
 import { damaged, fingerprint, passedTests } from '../scripts/format-check/report.ts'
 import { ImageError } from '../src/errors.ts'
@@ -106,3 +106,12 @@ it.runIf(process.platform === 'linux')(
     }
   },
 )
+
+it('checks the color of partly visible PDF pixels and the whole mask', () => {
+  const alpha = Uint8Array.of(0, 1)
+  const ref = Uint8Array.of(0, 0, 0, 4, 5, 6)
+  const { rgb, opacity } = visibleRgb(Uint8Array.of(255, 255, 255, 0, 4, 5, 7, 2), ref, alpha)
+  expect(distance(rgb, ref).max).toBe(1)
+  expect(distance(opacity, alpha).max).toBe(1)
+  expect(() => visibleRgb(rgb, ref, alpha)).toThrow('mask dimensions')
+})

@@ -37,6 +37,23 @@ export function distance(a: Uint8Array, b: Uint8Array) {
   }
   return { max, mean: sum / a.length }
 }
+// A PDF mask hides the color under fully transparent pixels. The reader clears it to white.
+// Check the mask separately so a missing mark cannot disappear from the comparison.
+export function visibleRgb(data: Uint8Array, reference: Uint8Array, alpha: Uint8Array) {
+  if (data.length !== 4 * alpha.length || reference.length !== 3 * alpha.length)
+    throw Error('Different mask dimensions')
+  const rgb = new Uint8Array(reference.length)
+  const opacity = new Uint8Array(alpha.length)
+  for (let i = 0; i < alpha.length; i++) {
+    opacity[i] = data[4 * i + 3] ?? 0
+    for (let j = 0; j < 3; j++) {
+      rgb[3 * i + j] = data[4 * i + j] ?? 0
+      if (alpha[i] === 0) reference[3 * i + j] = 255
+    }
+  }
+  return { rgb, opacity }
+}
+
 export interface Comparison {
   name: string
   max: number
@@ -267,12 +284,7 @@ sys.stdout.buffer.write(a.astype(">f4" if a.dtype.kind=="f" else ">u4").tobytes(
             .greyscale()
             .raw()
             .toBuffer()
-          const rgb = new Uint8Array(ref.length)
-          const opacity = new Uint8Array(alpha.length)
-          for (let i = 0; i < alpha.length; i++) {
-            for (let j = 0; j < 3; j++) rgb[3 * i + j] = data[4 * i + j] ?? 0
-            opacity[i] = data[4 * i + 3] ?? 0
-          }
+          const { rgb, opacity } = visibleRgb(data, ref, alpha)
           this.record('alpha', opacity, alpha)
           data = rgb
         }
