@@ -1,0 +1,45 @@
+.agents/skills/release-purejsimage/SKILL.md
+  s_64fd526a2b74e9::t_5dcb5ca1cae2d7 39-41
+CHANGELOG.md
+  s_2e5ebeda0985de::t_e02fd6e65c7587 9
+docs/architecture/find-compare-read.md
+  s_2e5ebeda0985de::t_ae5f482e7f0cd3 532-534
+docs/blocks.md
+  s_2e5ebeda0985de::t_1d852aca6f9a9a 172-173,190-191
+scripts/prepare-release.ts
+  s_64fd526a2b74e9::t_855256602c149e 113-115
+scripts/saved-programs.ts
+  s_2e5ebeda0985de::t_443015a95b2b75 1-80
+src/blocks/describe.ts
+  s_2e5ebeda0985de::t_547b26c0a9f854 2,204-207
+tests/blocks.test.ts
+  s_2e5ebeda0985de::t_cce3007d917e68 434-435
+tests/fixtures/saved-programs/0.29.0.json
+  s_2e5ebeda0985de::t_b41fec0adf5ebe 1-4837
+tests/saved-programs.test.ts
+  s_2e5ebeda0985de::t_fc3c33c9a66a4e 1-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86d46c27b10204944b0b58eeb5e5030d486637f8",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_64fd526a2b74e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29e46-e759-7700-95a8-8be936b2c26f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
