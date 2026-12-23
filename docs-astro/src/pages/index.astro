@@ -4,9 +4,11 @@ import BenchmarkGallery from '../components/BenchmarkGallery.astro'
 import BrandIllustration from '../components/BrandIllustration.astro'
 import FeatureFinder from '../components/FeatureFinder.astro'
 import FileExamples from '../components/FileExamples.astro'
+import FindExample from '../components/FindExample.astro'
 import FormatComparison from '../components/FormatComparison.astro'
 import FormatGrid from '../components/FormatGrid.astro'
 import HeightMeasurement from '../components/HeightMeasurement.astro'
+import HomeTasks from '../components/HomeTasks.astro'
 import JpegMemoryDiagram from '../components/JpegMemoryDiagram.astro'
 import OldFaithful from '../components/OldFaithful.astro'
 import ProjectStory from '../components/ProjectStory.astro'
@@ -63,7 +65,7 @@ const homepageFaq = [
   {
     question: 'What is PureJsImage?',
     answer:
-      'PureJsImage is a JavaScript image processing library written in TypeScript. You can resize photos, compress uploads and convert images without installing native dependencies. It also reads scientific and geographic data, such as microscopy, astronomy and satellite images, and returns the values stored in the file.',
+      'PureJsImage is a JavaScript image processing library written in TypeScript. You can resize photos, compress uploads and convert images without installing native dependencies. In a version after 0.29.0 it also finds copies of a picture, shows what changed between two versions and prepares pictures for a vision model. It also reads scientific and geographic data, such as microscopy, astronomy and satellite images, and returns the values stored in the file.',
   },
   {
     question: 'Does PureJsImage work in both Node.js and web browsers?',
@@ -106,7 +108,7 @@ const faqPage = JSON.stringify({
 ---
 
 <SiteLayout title="PureJsImage | JavaScript image processing for Node.js and browsers"
-  description="Low-memory image processing in pure JavaScript. Resize photos in Node.js, browsers and AWS Lambda. Read scientific and geographic data without native binaries."
+  description="Inspect, convert, find, compare and view pictures in Node.js and browsers. Pure JavaScript with low memory use. Also reads scientific and geographic data."
   canonical="https://purejsimage.com/" bodyClass="home" home>
 <script type="application/ld+json" set:html={JSON.stringify(organization)} />
 <script type="application/ld+json" set:html={JSON.stringify(website)} />
@@ -118,7 +120,7 @@ const faqPage = JSON.stringify({
         <div class="home-hero-copy">
           <p class="eyebrow">MIT · Zero runtime dependencies in core</p>
           <h1>Low-memory image processing in <span>pure JavaScript</span></h1>
-          <p class="hero-lede">Resize photos in Node.js, browsers and AWS Lambda without native binaries. The same library reads <a href="#real-files">microscopy, astronomy and satellite data</a> in the browser.</p>
+          <p class="hero-lede">Inspect, convert, find, compare and view pictures in Node.js, browsers and AWS Lambda without native binaries. The same library reads <a href="#real-files">microscopy, astronomy and satellite data</a> in the browser.</p>
           <div class="hero-actions">
             <a class="button" id="open-inspector" href="/tools/image-inspector/">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="17" height="17" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 4-4 3 3 5-6 4 4"/></svg>
@@ -140,9 +142,18 @@ const faqPage = JSON.stringify({
         </div>
         <BrandIllustration />
       </div>
+      <HomeTasks />
     </section>
 
     <OldFaithful />
+    <FindExample />
+    {/* AGENT TEST RESULTS, start. The coordinator puts the numbers here once they are measured.
+        Take them from ../data/agent-benchmark.ts and keep the link to the method. */}
+    <section class="container agent-test" id="agent-test" aria-labelledby="agent-test-title">
+      <h2 id="agent-test-title">Tested with coding agents</h2>
+      <p>We give coding agents the same tasks with common image tools and with PureJsImage, and check every answer. <a href="/agent-benchmarks/">All tasks, results and limits</a></p>
+    </section>
+    {/* AGENT TEST RESULTS, end. */}
     <FileExamples />
     <HeightMeasurement />
     <FeatureFinder />
@@ -391,6 +402,9 @@ const faqPage = JSON.stringify({
   .home .home-hero .hero-local { display:inline-flex; align-items:center; gap:6px; font-size:.815rem; color:var(--text-soft) }
   .home .home-hero .hero-install { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin-top:1rem }
   .home .home-hero .install-pill { margin:0; font-size:.81rem; gap:.5rem }
+  .agent-test { padding-block:1.6rem; border-block:1px solid var(--line) }
+  .agent-test h2 { font-size:1.35rem; letter-spacing:-.03em }
+  .agent-test p { margin:.4rem 0 0; max-width:72ch; color:var(--text-soft) }
   .thumbnail-example { display:grid; grid-template-columns:minmax(0,.85fr) minmax(480px,1fr); align-items:center; gap:6%; padding-block:clamp(3rem,6vw,5rem); border-bottom:1px solid var(--line) }
   .thumbnail-intro h2 { font-size:clamp(1.85rem,3vw,2.5rem); letter-spacing:-.04em }
   .thumbnail-intro p:not(.section-label) { color:var(--text-soft); margin:1.15rem 0 0; line-height:1.6 }
@@ -414,13 +428,13 @@ const faqPage = JSON.stringify({
   @media (max-width:720px) {
     .home .home-hero { padding-block:.85rem 1.6rem }
     .home .home-hero-grid { gap:.5rem }
-    .home .home-hero .illustration { grid-row:1; width:clamp(5.5rem,26vw,9rem) }
+    .home .home-hero .illustration { grid-row:1; width:clamp(5rem,21vw,9rem) }
     .home .home-hero .eyebrow { margin-bottom:.7rem; font-size:.68rem; letter-spacing:.04em }
     .home .home-hero h1 { font-size:clamp(2rem,9.65vw,3rem) }
     .home .home-hero .install-pill { font-size:clamp(.75rem,3.5vw,.875rem); gap:6px }
-    .home .home-hero .hero-lede { margin-top:.8rem; font-size:1rem; line-height:1.45 }
+    .home .home-hero .hero-lede { margin-top:.7rem; font-size:1rem; line-height:1.4 }
     .home .home-hero .hero-actions { margin-top:1rem; gap:.55rem }
-    .home .home-hero .hero-install { margin-top:.8rem; gap:.6rem; justify-content:center }
+    .home .home-hero .hero-install { margin-top:.7rem; gap:.5rem; justify-content:center }
   }
   @media (max-width:480px) {
     .home .home-hero .hero-actions .button { font-size:.84rem; padding-inline:12px; gap:6px }

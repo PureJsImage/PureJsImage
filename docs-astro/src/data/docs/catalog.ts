@@ -1,4 +1,5 @@
 import { basics } from './basics.ts'
+import { creators } from './creators.ts'
 import { maps, medical } from './domains.ts'
 import { editing } from './editing.ts'
 import { encoders } from './encoders.ts'
@@ -27,6 +28,7 @@ export const methodUrl = (id: string) => `/docs/api/${id}/`
 
 export const methodGroups = [
   { label: 'One call for a file', items: start },
+  { label: 'One function in one file', items: creators },
   { label: 'Input and metadata', items: io.filter((item) => !item.id.startsWith('to-')) },
   { label: 'Resize and transform', items: geometry },
   { label: 'Pixels and effects', items: pixels },
@@ -208,7 +210,11 @@ export type DocPage = ReturnType<typeof pageFor>
 
 export function exampleSetup(method: Method) {
   if (method.unreleased)
-    return 'Use a source checkout containing this method. Run `npm ci` and `npm run build`, then save this module in the repository root as `example.mjs` and run `node example.mjs`.'
+    return `Use a source checkout containing this method. Run \`npm ci\` and \`npm run build\`, then ${
+      method.runtime === 'Browser'
+        ? 'bundle this module for a browser from the repository root'
+        : 'save this module in the repository root as `example.mjs` and run `node example.mjs`'
+    }.`
   const install = `npm install purejsimage@${docsVersion}`
   return method.runtime === 'Browser'
     ? `Run \`${install}\` in a browser project with an ES module bundler.`

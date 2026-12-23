@@ -226,7 +226,7 @@ describe('package contract', () => {
     const science = `The same library reads ${subjects} in the browser.`
     const scienceLink = `<a href="#real-files">${subjects}</a>`
     expect(docsHome).toContain(
-      `<p class="hero-lede">Resize photos in Node.js, browsers and AWS Lambda without native binaries. ${science.replace(subjects, scienceLink)}</p>`,
+      `<p class="hero-lede">Inspect, convert, find, compare and view pictures in Node.js, browsers and AWS Lambda without native binaries. ${science.replace(subjects, scienceLink)}</p>`,
     )
     expect(docsHome).toContain('id="open-inspector" href="/tools/image-inspector/"')
     expect(docsHome).toContain('Inspect your own image')

@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { PNG } from 'pngjs'
 import { docsVersion, lake, pages, sample } from '../docs-astro/src/data/docs/catalog.ts'
+import { homeExample, homeExampleOutput } from '../docs-astro/src/data/home-example.ts'
 import { gsfHeights, gsfHeightsBrowser, gsfHeightsOutput } from '../docs-astro/src/data/recipes.ts'
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
@@ -184,6 +185,9 @@ try {
   for (const [, text] of code.matchAll(/^console\.log\(.*\) \/\/ (.+)$/gmu))
     if (!printed.includes(text ?? ''))
       throw new Error(`llms-full.txt promises ${JSON.stringify(text)} but prints ${printed}`)
+  const found = run('Homepage, find a picture', homeExample, true).stdout.trim()
+  if (found !== homeExampleOutput)
+    throw new Error(`The homepage example printed ${JSON.stringify(found)}`)
   for (const [name] of samples) inputs.delete(name)
   for (const problem of problems) {
     if (problem.runtime !== 'Node.js') continue

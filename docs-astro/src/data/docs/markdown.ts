@@ -50,6 +50,9 @@ function methodBody(method: Method, pinned: boolean) {
     !method.parameters.length && 'No parameters.',
     '## Returns',
     method.returns,
+    method.fields
+      ?.map(({ name, type, description }) => `- \`${name}\` (\`${type}\`). ${description}`)
+      .join('\n'),
     '## Memory',
     method.memory,
     '## Common mistake',
@@ -145,6 +148,7 @@ export function reference(pinned = false) {
         version: data.unreleased ? 'unreleased' : docsVersion,
         parameters: data.parameters,
         returns: data.returns,
+        ...(data.fields && { fields: data.fields }),
         exampleRuntime: data.runtime,
         source: sourceUrl(data),
         href: methodUrl(data.id),

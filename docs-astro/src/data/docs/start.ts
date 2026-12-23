@@ -312,12 +312,13 @@ console.log(all.rowCount, all.failed.length)`,
     parameters: [
       {
         name: 'part',
-        type: 'string | Uint8Array | Blob | URL | ImageSource',
-        description: 'The crop or copy to look for.',
+        type: 'ImageInput | URL | PictureAddress',
+        description:
+          'The crop or copy to look for. An address such as `{ file, page: 2 }` names one picture of a file.',
       },
       {
         name: 'options.in',
-        type: 'string | Uint8Array | Blob | URL | ImageSource',
+        type: 'ImageInput | URL | PictureAddress',
         description: 'The picture to search.',
       },
       {
@@ -325,11 +326,75 @@ console.log(all.rowCount, all.failed.length)`,
         type: 'SelectionOptions',
         default: 'the only image of each file',
         description:
-          'Choose a page, figure, plane, channel or region on each side, such as `{ page: 2 }`.',
+          'What to read on each side. Choose an image with `dataset`, `page` or `frame`, a plane with `at`, `channel`, `component` or `axes`, and an area with `region` or a stored `level`. `kind` says what the samples mean, and `stored` takes the numbers as they are in the file. `name`, `companions`, `reader` and `limits` work as in `inspect()`. `signal` stops the reading of that side. There is no `signal` next to `in`.',
       },
     ],
     returns:
-      'A promise for `answer` (`yes`, `no` or `unclear`) and `reason`. Only `yes` gives `kind`, `corners`, `scale`, `turn`, `share` and the methods `toWhole(x, y)` and `toPart(x, y)`.',
+      'A promise for an object. `no` and `unclear` have only `answer` and `reason`. Positions count pixel edges from the top left, so the first pixel has its center at (0.5, 0.5).',
+    fields: [
+      {
+        name: 'answer',
+        type: "'yes' | 'no' | 'unclear'",
+        description: '`unclear` means that the pictures have too little detail to tell.',
+      },
+      { name: 'reason', type: 'string', description: 'One or two sentences about the answer.' },
+      {
+        name: 'kind',
+        type: "'copy' | 'variant' | 'shared'",
+        description:
+          '`copy`: most of the part agrees. `variant`: details line up, but the pixels differ. `shared`: the pictures have only an area in common.',
+      },
+      {
+        name: 'corners',
+        type: '{ x, y }[]',
+        description:
+          'The four corners of the part in pixels of the whole, clockwise from the top left of the part. They can lie outside.',
+      },
+      {
+        name: 'turn, mirrored',
+        type: 'number, boolean',
+        description: 'Degrees clockwise, after the part was mirrored left to right.',
+      },
+      {
+        name: 'scale',
+        type: 'number',
+        description: 'The length in the whole of one pixel of the part.',
+      },
+      { name: 'inverted', type: 'boolean', description: 'Light and dark are swapped.' },
+      {
+        name: 'inside',
+        type: 'number',
+        description: 'The fraction of the part that lies inside the whole, from 0 to 1.',
+      },
+      {
+        name: 'same',
+        type: 'number',
+        description:
+          'The fraction of blocks with detail that agree, where the pictures overlap. It does not measure how exact the position is.',
+      },
+      {
+        name: 'share',
+        type: 'number',
+        description:
+          'The fraction of the whole part with matching detail. Blank areas count as nothing.',
+      },
+      {
+        name: 'regions',
+        type: '{ x, y, width, height }[]',
+        description: 'The areas that match, in pixels of the part. They are approximate.',
+      },
+      {
+        name: 'matrix',
+        type: '{ a, b, c, d, tx, ty, g?, h? }',
+        description:
+          'The numbers behind `toWhole`, which stay when you save the result as JSON. A point goes to `a*x + b*y + tx` and `c*x + d*y + ty`, both divided by `1 + g*x + h*y`.',
+      },
+      {
+        name: 'toWhole(x, y), toPart(x, y)',
+        type: '{ x, y }',
+        description: 'Turn a point of one picture into a point of the other one.',
+      },
+    ],
     example: `import { writeFile } from 'node:fs/promises'
 import { locate, openImage } from 'purejsimage'
 
@@ -348,7 +413,7 @@ if (found.answer === 'yes') {
     pitfall:
       'Read `kind` on a `yes`. A `shared` region or a `variant` is not a copy. Very small crops, repeated patterns and smooth pictures can give `unclear`.',
     memory: 'Compares views of up to 800 pixels a side.',
-    related: ['find-copies', 'open-view', 'open-image'],
+    related: ['find-copies', 'compare', 'open-view'],
     source: 'src/locate/input.ts',
     guide: { href: packageGuide('locate'), label: 'Read the position and compare after alignment' },
   },
@@ -364,28 +429,30 @@ if (found.answer === 'yes') {
     parameters: [
       {
         name: 'input',
-        type: 'string | Iterable<ImageInput>',
+        type: 'string | Iterable<ImageInput | NamedInput | PictureAddress>',
         description:
-          'A folder, or a list of paths, bytes, `File` objects or picture addresses. A folder gives absolute paths. A list keeps relative paths, so open them from the same working directory.',
+          'A folder, or a list of paths, bytes, `File` objects, `{ name, input }` pairs or picture addresses. A folder gives absolute paths. A list keeps relative paths, so open them from the same working directory. A browser takes only the list, without paths.',
       },
       {
         name: 'options.of',
-        type: 'ImageInput',
+        type: 'ImageInput | PictureAddress',
         default: 'undefined',
-        description: 'Look for this picture only. The answer is in `places`.',
+        description:
+          'Look for this picture only. The answer is in `places`, and `groups` and `links` stay empty.',
       },
       {
         name: 'options.index',
-        type: 'string',
+        type: 'string | Uint8Array | File | FileSystemFileHandle',
         default: 'undefined',
         description:
-          'Reuse results for unchanged files. A search can reopen candidates to check their pixels.',
+          'Reuse results for unchanged files. Node.js takes a path. A browser takes the `index` of the last report, or a writable file handle. A search can reopen candidates to check their pixels.',
       },
       {
         name: 'options.maxChecks',
         type: 'number',
-        default: 'stops after several misses',
-        description: 'Check up to this many candidates of `of`, from 1 to 1024.',
+        default: '128, or fewer after several misses',
+        description:
+          'Check up to this many candidates of `of`, from 1 to 1024. With a number, misses do not stop the search.',
       },
       {
         name: 'options.maxEntriesPerFile',
@@ -393,10 +460,83 @@ if (found.answer === 'yes') {
         default: '256',
         description: 'How many pictures to read from one file, from 1 to 1024.',
       },
+      {
+        name: 'options.onProgress',
+        type: '(event) => void',
+        default: 'undefined',
+        description:
+          'Called with `phase` (`read`, `index`, `search` or `verify`), `file`, `completed` and `total`. A run can skip phases.',
+      },
       signal,
     ],
-    returns:
-      'A promise for an object with `groups`, `links`, `places`, `files`, `failed` and `notes`. Each place has the `picture`, its `kind` and the `box` in pixels.',
+    returns: 'A promise for an object with these lists.',
+    fields: [
+      {
+        name: 'groups',
+        type: '{ name, files, pictures, links }[]',
+        description:
+          'Pictures that are copies of each other. `files` has their names, and `pictures` has addresses for `openView()` or `convert()`. Two pictures can be connected through a third.',
+      },
+      {
+        name: 'places',
+        type: '{ picture, box, ... }[]',
+        description:
+          'Where `of` occurs, the closest agreement first. `box` is `{ x, y, width, height }` in pixels of `picture`, cut at its edges. The other names are those of a link. When `of` is in the input, it finds itself as `identical`.',
+      },
+      {
+        name: 'links',
+        type: '{ from, to, ... }[]',
+        description:
+          'Every pair that was found, also pairs that are no copies. The names that follow describe one link or place.',
+      },
+      {
+        name: 'kind',
+        type: 'string',
+        description:
+          'Copies: `identical`, `equal-pixels`, `resized`, `reencoded`, `turned`, `mirrored`, `inside` for a crop, and `edited`. Not copies: `shared` for an area in common, `variant` for another version, and `separate-shot`.',
+      },
+      {
+        name: 'step',
+        type: "'bytes' | 'pixels' | 'hash' | 'locate'",
+        description: 'What found the pair.',
+      },
+      {
+        name: 'reason',
+        type: 'string',
+        description: 'Why two photos count as separate shots. Only with that `kind`.',
+      },
+      {
+        name: 'corners, turn, mirrored, scale, inverted, same, share',
+        type: 'see locate()',
+        description: 'The position of `from` in `to`, or of your picture in the place.',
+      },
+      {
+        name: 'files',
+        type: '{ file, picture, width, height, format, bytes, ... }[]',
+        description:
+          'Each picture that was read. When known, it also has `jpegQuality`, `exifDate`, `originalDate`, `frameNumber` of the camera, a `note`, and `reduced` for a large JPEG that was read at a smaller size.',
+      },
+      {
+        name: 'failed',
+        type: '{ file, message }[]',
+        description: 'Files that could not be read. The other files are still compared.',
+      },
+      {
+        name: 'notes',
+        type: 'string[]',
+        description: 'What was skipped or rebuilt, and what to set to check more.',
+      },
+      {
+        name: 'reused',
+        type: 'number',
+        description: 'How many pictures came from the index.',
+      },
+      {
+        name: 'index',
+        type: 'Uint8Array | File | FileSystemFileHandle',
+        description: 'Only in a browser. Pass it to the next call.',
+      },
+    ],
     example: `import { writeFile } from 'node:fs/promises'
 import { convert, findCopies } from 'purejsimage'
 
@@ -437,24 +577,142 @@ for (const place of places) console.log(place.picture, place.box)`,
         name: 'options.for',
         type: 'string',
         default: 'claude',
-        description: 'The model that gets the pictures. It decides their size.',
+        description:
+          'The model that gets the pictures: `claude`, `gpt` or a full name such as `claude-opus-5-6`. It decides their size.',
       },
       {
         name: 'options.maxEdge, options.maxTokens',
         type: 'number',
         default: 'the limits of the model',
-        description: 'Your own limits for each picture.',
+        description:
+          'Your own limits for each picture. `maxEdge` takes 64 to 8192 pixels, and `maxTokens` 16 to 65,536.',
       },
       {
-        name: 'options.dataset, options.page, options.at, options.channel',
+        name: 'options.dataset, options.page, options.frame, options.at, options.channel, options.component, options.axes',
         type: 'number | string | object',
         default: 'the default picture or a request to choose one',
-        description: 'Choose an image, a page of a PDF, a plane or a channel.',
+        description:
+          'Choose an image, a page of a PDF, a frame, a plane, a channel, one value of each pixel or the two axes to show.',
+      },
+      {
+        name: 'options.range',
+        type: '[black, white]',
+        default: 'the 1st and 99th percentile of measured values',
+        description: 'The values that become black and white. Every zoom keeps them.',
+      },
+      {
+        name: 'options.background',
+        type: 'string',
+        default: 'white, black or gray, whichever shows more',
+        description: 'A color such as `#ffffff` behind transparent parts.',
+      },
+      {
+        name: 'options.kind, options.stored',
+        type: 'string, boolean',
+        default: 'what the file says',
+        description:
+          'Treat the samples as `color`, `values`, `mask` or `labels`. `stored: true` shows the numbers as they are in the file.',
+      },
+      {
+        name: 'options.store',
+        type: "'memory' | 'disk'",
+        default: 'memory',
+        description: 'Where smaller copies go that the file does not hold. See Memory use.',
+      },
+      {
+        name: 'options.name, options.companions, options.reader, options.limits',
+        type: 'string | File[] | object',
+        default: 'undefined',
+        description: 'Open the file as `inspect()` does. `limits` also takes `maxWorkingBytes`.',
       },
       signal,
     ],
     returns:
-      'A promise for a view with `overview`, `zoom(region)`, `tiles()` and `close()`. Each picture has `bytes`, `mimeType`, `tokens`, `shows`, `hidden` and `toFile(x, y)`.',
+      'A promise for an open view. Every position counts pixels of the upright picture in the file, from 0.',
+    fields: [
+      {
+        name: 'width, height',
+        type: 'number',
+        description: 'The size of the upright picture in the file.',
+      },
+      {
+        name: 'overview',
+        type: 'ViewPicture',
+        description: 'All of the image, as large as the model takes.',
+      },
+      {
+        name: 'hidden',
+        type: 'string',
+        description:
+          'What cannot be seen in the overview. Give this text to the model with the picture.',
+      },
+      {
+        name: 'fullSize',
+        type: 'number',
+        description: 'The side of the largest square that `zoom` shows at full size.',
+      },
+      {
+        name: 'notes',
+        type: 'string[]',
+        description: 'What was decided about the file, and warnings about repeated reads.',
+      },
+      {
+        name: 'zoom({ x, y, width, height })',
+        type: 'Promise<ViewPicture>',
+        description: 'One part, at full size when it fits. Small parts are enlarged.',
+      },
+      {
+        name: 'tiles({ most })',
+        type: 'AsyncIterable<ViewPicture>',
+        description:
+          'Every part at full size. `count`, `tokens` and `regions` are known before the first one is made. More than 40 parts need a larger `most`.',
+      },
+      {
+        name: 'toFile(x, y), fromFile(x, y)',
+        type: '{ x, y }',
+        description:
+          'From a pixel of the overview to one of the file, and back. `toFile` also gives `stored`, the place in the rows of a photo that is stored turned. `fromFile` gives `undefined` for a pixel that is not shown.',
+      },
+      { name: 'close()', type: 'Promise<void>', description: 'Close the file.' },
+      {
+        name: 'ViewPicture: bytes, mimeType, width, height',
+        type: 'Uint8Array, string, number',
+        description: 'The PNG or JPEG for the model.',
+      },
+      {
+        name: 'ViewPicture: tokens',
+        type: 'number',
+        description: 'An estimate from the rule of the vendor.',
+      },
+      {
+        name: 'ViewPicture: region, scale',
+        type: 'object, number',
+        description:
+          'The part of the file that it shows, which can be a little larger than you asked, and the pixels of the file under one pixel. Below 1 it is enlarged.',
+      },
+      {
+        name: 'ViewPicture: shows, hidden',
+        type: 'string',
+        description: 'Sentences about what is in the picture and what is lost in it.',
+      },
+      {
+        name: 'ViewPicture: position',
+        type: '{ x, y, px?, py? }[]',
+        description:
+          'Formulas for the way back to the file, for a model that calculates. A long page that is cut into strips has one for each strip, and `px` and `py` say where the strip is.',
+      },
+      {
+        name: 'ViewPicture: range, background',
+        type: '{ black, white, unit? }, string',
+        description:
+          'The values that became black and white, and the color behind transparent parts. Left out when there are none.',
+      },
+      {
+        name: 'ViewPicture: toFile(x, y), fromFile(x, y)',
+        type: '{ x, y }',
+        description: 'The same as on the view, for this picture.',
+      },
+    ],
     example: `import { writeFile } from 'node:fs/promises'
 import { openView } from 'purejsimage'
 
@@ -476,6 +734,130 @@ await view.close()`,
     guide: {
       href: packageGuide('view'),
       label: 'Sizes for each model, tiles and the shell command',
+    },
+  },
+  {
+    id: 'compare',
+    name: 'compare',
+    runtime: 'Node.js',
+    unreleased: true,
+    signature: 'openImage(after).compare({ with: before, ...options }): Chain',
+    summary:
+      'List what changed between two pictures and draw it. It can line them up first. 0.29.0 has only `with`, for steps from `openImage()`, and `size`.',
+    parameters: [
+      {
+        name: 'with',
+        type: 'ImageInput | URL | PictureAddress | Chain',
+        description:
+          'The earlier picture. Pass a file, an address such as `{ file, page: 2 }`, or steps from `openImage()`.',
+      },
+      {
+        name: 'align',
+        type: "'auto'",
+        default: 'undefined',
+        description:
+          'Find the position of this picture in the other one and compare the overlap. It stops with a reason when the position is not clear. Without it, both need the same size.',
+      },
+      {
+        name: 'tolerance',
+        type: 'number',
+        default: 'estimated from the noise of 8-bit pictures',
+        description:
+          'A pixel differs when a component differs by more than this. Set 0 to see every difference. Any number turns the estimate off.',
+      },
+      {
+        name: 'ignore',
+        type: '{ x, y, width, height }[]',
+        default: 'undefined',
+        description: 'Up to 128 areas of this picture to leave out, such as a clock.',
+      },
+      {
+        name: 'size',
+        type: 'number',
+        default: '1568',
+        description:
+          'The longest side of the picture of the difference, from 64 to 8192. It does not change the numbers.',
+      },
+    ],
+    returns:
+      'A chain. `table()` gives the numbers. Its first row covers the whole picture, and up to five more rows give the largest changed places. `file()` gives a PNG with both pictures and the difference: red for higher values, blue for lower ones. Read `report` of the table first. These are the columns.',
+    fields: [
+      {
+        name: 'x, y, width, height',
+        type: 'pixel',
+        description: 'The place in this picture, in pixels of the file.',
+      },
+      { name: 'different', type: '0 to 1', description: 'The fraction of pixels that differ.' },
+      {
+        name: 'mean, largest',
+        type: 'unit of the samples',
+        description: 'The mean and the largest difference.',
+      },
+      {
+        name: 'similarity',
+        type: 'number',
+        description:
+          'Structural similarity, 1 for equal pictures. Only the first row has it. It needs an area of 7 by 7 pixels.',
+      },
+      {
+        name: 'ciede2000',
+        type: 'number',
+        description: 'The mean color difference. Only for color pictures.',
+      },
+      {
+        name: 'noise',
+        type: '0 to 255',
+        description:
+          'The estimated noise from compression or resizing. Present only when some was found. Then the places and the picture show only what stands out. The first row counts every difference.',
+      },
+      {
+        name: 'withX, withY, withWidth, withHeight',
+        type: 'pixel',
+        description: 'The same place in the other picture. This and the next names need `align`.',
+      },
+      {
+        name: 'shiftX, shiftY, turn, scale, mirrored',
+        type: 'pixel, degree, number',
+        description: 'Where this picture sits in the other one. `mirrored` is 1 or 0.',
+      },
+      {
+        name: 'variant',
+        type: '1 or 0',
+        description: '1 when the pictures are different versions of the same subject.',
+      },
+      {
+        name: 'same, inside',
+        type: '0 to 1',
+        description: 'How well the position fits, as in `locate()`.',
+      },
+      {
+        name: 'objects, matched, missed, extra, f1',
+        type: 'number',
+        description:
+          'These take the place of the other numbers when both pictures hold numbered objects from `objects()`. An object that only this picture has is `extra`.',
+      },
+    ],
+    example: `import { writeFile } from 'node:fs/promises'
+import { openImage } from 'purejsimage'
+
+const changes = openImage('after.png').compare({ with: 'before.png', align: 'auto' })
+const [table, picture] = await Promise.all([changes.table(), changes.file()])
+
+const [all, ...places] = table.rows()
+console.log(all.different.toFixed(4), places.length)
+for (const { x, y, width, height } of places) console.log(x, y, width, height)
+await writeFile('changes.png', picture.bytes)`,
+    expected:
+      'Save https://purejsimage.com/demo-data/app/before.png and https://purejsimage.com/demo-data/app/after.png beside the script. It prints `0.0171 3`, then the places `100 308 84 33`, `532 215 40 44` and `305 43 30 30`, and writes changes.png.',
+    pitfall:
+      'The first row is the whole picture, so skip it when you list the changes. With an estimate of the noise, small edits can be missing from the list. Set `tolerance: 0` to check. Numbered objects take no `align`, `ignore` or `tolerance`.',
+    memory:
+      'Works in tiles, up to `limits.maxWorkingBytes`. Lining up uses views of up to 800 pixels a side.',
+    related: ['locate', 'find-copies', 'open-image'],
+    source: 'src/blocks/compare/block.ts',
+    guide: {
+      href: `${packageGuide('locate')}#compare-after-alignment`,
+      label: 'Read the places, the noise and the alignment',
     },
   },
   {
