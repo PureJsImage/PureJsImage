@@ -17,3 +17,16 @@ it('keeps the sensor in the suggested command even for one dataset', async () =>
   const { next } = await inspect({ file, dataset: 0 })
   expect(next).toEqual(['preview', 'INPUT', '--dataset', '0', '--output', 'preview.png'])
 })
+
+it('stops reading cached pictures when the caller cancels the view', async () => {
+  const controller = new AbortController()
+  const view = await openView(file, { maxEdge: 64, signal: controller.signal })
+  try {
+    const tiles = view.tiles()
+    controller.abort(new Error('Stop reading'))
+    await expect(view.zoom(view.overview.region)).rejects.toThrow('Stop reading')
+    await expect(tiles[Symbol.asyncIterator]().next()).rejects.toThrow('Stop reading')
+  } finally {
+    await view.close()
+  }
+})

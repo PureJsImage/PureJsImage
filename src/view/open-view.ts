@@ -439,6 +439,7 @@ export class Viewer {
 
   /** A picture of a part, or of all of the image. The format depends on the pixels without `format`. */
   async picture(region?: Readonly<CropOptions>, format?: 'png' | 'jpeg'): Promise<ViewPicture> {
+    this.#file.main.select.signal?.throwIfAborted()
     const { grid, size } = this
     const { width, height } = grid
     const wanted = region ? partOf(region, grid) : { x: 0, y: 0, width, height }
@@ -459,6 +460,7 @@ export class Viewer {
     if (!region || this.#range) this.#unsure = false
     const { tile, holes, flat, background } = drawn
     const { bytes, mimeType } = await encodeShown(flat, plan, this.#platform, format)
+    this.#file.main.select.signal?.throwIfAborted()
     const [black, white] = (this.#range && tile?.range) ?? []
     const unit = tile?.range && tile.pixels().components[0]?.unit
     const range =
@@ -546,6 +548,7 @@ export class Viewer {
 
   /** All parts at full size. */
   tiles({ most = mostTiles }: TilesOptions = {}): ViewTiles {
+    this.#file.main.select.signal?.throwIfAborted()
     const { grid, size } = this
     if (!Number.isSafeInteger(most) || most < 1)
       throw invalidInput('Set "most" to a whole number above 0.')
@@ -581,8 +584,11 @@ export class Viewer {
   }
 
   async close() {
-    await this.#whole?.close()
-    await this.#file.close()
+    try {
+      await this.#whole?.close()
+    } finally {
+      await this.#file.close()
+    }
   }
 }
 
@@ -595,6 +601,10 @@ export async function openViewOf(
   try {
     const overview = await viewer.picture()
     const { grid, fullSize, notes } = viewer
+    const signal = options?.signal
+    signal?.throwIfAborted()
+    const cancel = () => void viewer.close().catch(() => {})
+    signal?.addEventListener('abort', cancel, { once: true })
     return Object.freeze({
       width: grid.width,
       height: grid.height,
@@ -610,7 +620,10 @@ export async function openViewOf(
       tiles: (options?: TilesOptions) => viewer.tiles(options),
       toFile: overview.toFile,
       fromFile: overview.fromFile,
-      close: () => viewer.close(),
+      close() {
+        signal?.removeEventListener('abort', cancel)
+        return viewer.close()
+      },
     })
   } catch (error) {
     await viewer.close()
