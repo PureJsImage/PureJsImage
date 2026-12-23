@@ -40,6 +40,7 @@ export function suggest(
         reader,
         first.index === main,
         dataset !== undefined,
+        opened.kind === 'native' ? opened.guide : undefined,
       )
     : {}
   if (opened.kind === 'native' && opened.pdf) {

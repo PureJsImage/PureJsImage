@@ -35,8 +35,10 @@ export function givenFormats(codecs: readonly ImageCodec[], given: readonly File
       }
     }
     for (const reader of openers)
-      if (readerId ? reader.descriptor.id === readerId : await reader.recognizes(header, context))
+      if (readerId ? reader.descriptor.id === readerId : await reader.recognizes(header, context)) {
+        state.candidates.push(reader.descriptor.id)
         return openFile(reader, context, state)
+      }
     const candidates = readers.map((reader) => ({
       id: reader.descriptor.id,
       load: async () => reader,

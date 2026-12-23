@@ -3,7 +3,7 @@ import type {
   ScientificAxisDescriptor,
   ScientificComponentDescriptor,
 } from '../scientific/dataset.ts'
-import type { PhotoMetadata } from './discover.ts'
+import type { PhotoMetadata, ReaderGuide } from './discover.ts'
 import { photoGeometry } from './geometry.ts'
 import { displayPlane } from './limits.ts'
 import { discoveryBytes } from './source.ts'
@@ -111,6 +111,7 @@ export function nextStep(
   explicitReader?: string,
   isDefault = false,
   explicitDataset = false,
+  guide?: ReaderGuide,
 ): Pick<Inspection, 'next' | 'message'> {
   if (dataset.operations.includes('preview')) {
     const maxBytes = limits.maxWorkingBytes
@@ -134,10 +135,7 @@ export function nextStep(
       )
       // These uncompressed readers must fetch at least the selected rows outside
       // the shared header. Decoded size is not a read estimate for compressed tiles.
-      if (
-        size &&
-        ['purejsimage/gsf', 'purejsimage/envi', 'purejsimage/geo/srtm-hgt'].includes(reader)
-      ) {
+      if (size && guide?.uncompressedRows) {
         if (width * size.height * bytes - discoveryBytes > limits.maxExecutionBytes)
           return {
             message:
@@ -184,7 +182,7 @@ export function nextStep(
         : {}),
     }
   }
-  if (['purejsimage/wdf', 'purejsimage/bcf', 'purejsimage/envi'].includes(reader)) {
+  if (guide?.verboseAxes) {
     return { next: ['inspect', '--reader', reader.slice(12), '--input', 'INPUT', '--verbose'] }
   }
   return {

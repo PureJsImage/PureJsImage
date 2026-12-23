@@ -36,6 +36,7 @@ export async function tiffPicture(
   open: () => Promise<ScientificDocument>,
   tiffCodec?: ImageCodec,
 ): Promise<Opened> {
+  if (state.storedAxes) return { kind: 'native', document: await open() }
   if (!tiffCodec) return tiffArray(await open(), state)
   let document: ScientificDocument
   try {

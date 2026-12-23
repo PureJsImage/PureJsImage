@@ -380,3 +380,16 @@ it('uses a new picture format through the public options alone', async () => {
   expect(copies.files[0]).toMatchObject({ ...size, format: 'swatch' })
   expect(await createLocate(formats)(file, { in: file })).toMatchObject({ answer: 'yes' })
 })
+
+it('keeps the two existing orientations when the caller names the TIFF reader', async () => {
+  const data = await sharp({
+    create: { width: 9, height: 7, channels: 3, background: '#336699' },
+  })
+    .withMetadata({ orientation: 6 })
+    .tiff({ compression: 'none' })
+    .toBuffer()
+  const options = { reader: 'tiff' }
+  const made = createTools({ readers: [tiffReader], codecs: [tiffCodec] })
+  expect(await openImage(data, options).pixels()).toMatchObject({ width: 9, height: 7 })
+  expect(await made.openImage(data, options).pixels()).toMatchObject({ width: 7, height: 9 })
+})

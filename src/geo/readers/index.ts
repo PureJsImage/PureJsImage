@@ -7,9 +7,9 @@ import type {
 } from '../../scientific/reader.ts'
 import type {
   GeoDiagnostic,
+  GeoMetadataObject,
   GeoRasterDataset,
   GeoRasterDescriptor,
-  GeoMetadataObject,
 } from '../contracts.ts'
 
 export interface GeoRasterDatasetSummary {
@@ -33,6 +33,8 @@ export interface GeoRasterDocument {
 
 /** A format adapter over the existing lazy scientific dataset lifecycle and bounded tile engine. */
 export interface GeoRasterReader {
+  /** @internal Advice for inspection reports. */
+  readonly guide?: import('../../inspect/discover.ts').ReaderGuide
   readonly descriptor: ScientificReaderDescriptor
   probe(context: Readonly<ScientificOpenContext>): Promise<ScientificProbeResult>
   open(context: Readonly<ScientificOpenContext>): Promise<GeoRasterDocument>

@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
+import { commonMapImage } from '../geo/readers/world-file-names.ts'
 import {
   foldersIn,
   normalizeScientificCompanionRequest,
@@ -117,7 +118,7 @@ function priority(path: string) {
   if (isStoreMarker(path)) return 0
   if (/\.hdr$/iu.test(path)) return 1
   if (/\.(?:imzml|ome\.tiff?)$/iu.test(path)) return 2
-  if (/\.(?:png|jpe?g|tiff?)$/iu.test(path)) return 3
+  if (commonMapImage(path)) return 3
   return 4
 }
 

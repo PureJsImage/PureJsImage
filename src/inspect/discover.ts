@@ -49,6 +49,7 @@ export type Opened =
   | Photo
   | {
       kind: 'native'
+      guide?: ReaderGuide | undefined
       fullRange?: boolean
       sampleNote?: string
       namedChannels?: { summary: string; rgb: boolean; single: boolean }
@@ -59,7 +60,14 @@ export type Opened =
       orientations?: ReadonlyMap<string, number>
     }
 
+export interface ReaderGuide {
+  readonly uncompressedRows?: boolean
+  readonly verboseAxes?: boolean
+}
+
 export interface Discovery {
+  /** A reader named in the full catalog exposes the axes as stored. */
+  storedAxes?: boolean
   limitMessage?: (message: string) => string | undefined
   /** Only a report needs it, so a table or a picture does not load it. */
   suggest?: (...input: Parameters<typeof suggest>) => Promise<ReturnType<typeof suggest>>
@@ -193,10 +201,13 @@ export async function discover(
   else state.stray = (await import('./stray.ts')).strayFile(header)
   for (const [key, entry] of openers) {
     if (readerId && readerId !== `purejsimage/${key}`) continue
-    if (!readerId && !entry.matches?.(header, state)) continue
-    const opener = await entry.opener?.()
-    if (opener && (readerId || (await opener.recognizes(header, context))))
+    if (!entry.matches?.(header, state, !!readerId)) continue
+    const opener = await entry.opener?.(readerId ? undefined : context)
+    if (opener) {
+      // The full catalog lists scientific probes as candidates on failure.
+      if ('probe' in opener) state.candidates.push(opener.descriptor.id)
       return openFile(opener, context, state)
+    }
   }
   if (!readerId) {
     const cr2 = isTiff(header) && header[8] === 67 && header[9] === 82 && header[10] === 2
@@ -304,5 +315,6 @@ export async function discover(
     selected.implementation.openPicture && readerId ? undefined : await imageCodec(key)
   if (fallback && !selected.implementation.openPicture)
     return image(context, header, state, fallback)
+  if (readerId) state.storedAxes = true
   return openSamples(selected.implementation, context, header, state, open, fallback)
 }

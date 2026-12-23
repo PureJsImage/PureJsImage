@@ -54,13 +54,15 @@ export async function openGeo(
   state.selected = reader.descriptor
   const document = await reader.open(context)
   const { pixelSpace, metadata, reader: identity } = document
-  if (document.datasets.length || !pixelSpace?.datasets.length) return { kind: 'native', document }
+  if (document.datasets.length || !pixelSpace?.datasets.length)
+    return { kind: 'native', document, guide: reader.guide }
   // The arrays are readable. Only a regular grid that places them on a map is missing.
   state.note = 'The file gives no regular map grid, so its arrays are read by pixel index.'
   if (pixelSpace.datasets[0]?.id === 'palette')
     state.note += ' The samples are palette indexes, not brightness.'
   return {
     kind: 'native',
+    guide: reader.guide,
     document: {
       reader: identity,
       format: document.format,
@@ -103,20 +105,6 @@ export async function bestReader<
   return best
 }
 
-/** The arrays of a scientific file, with a note about the ones that are left out. */
-export function openedArrays(document: ScientificDocument, state: Discovery): Opened {
-  const { missingArrays, omittedArrays } = document.metadata
-  const notes = []
-  if (typeof missingArrays === 'number')
-    notes.push(`Arrays that the group lists but that were not found: ${missingArrays}.`)
-  if (typeof omittedArrays === 'number')
-    notes.push(
-      `Arrays left out because they hold text, true or false, single values or nothing: ${omittedArrays}.`,
-    )
-  if (notes.length) state.note = notes.join(' ')
-  return { kind: 'native', document }
-}
-
 /** Let a reader decide whether a picture also gives access to stored samples. */
 export async function openSamples(
   reader: ScientificReader,
@@ -127,11 +115,25 @@ export async function openSamples(
   codec?: ImageCodec,
 ): Promise<Opened> {
   if (reader.openPicture) return reader.openPicture(context, header, state, open, codec)
-  return { ...openedArrays(await open(), state), ...(reader.fullRange ? { fullRange: true } : {}) }
+  const document = await open()
+  const { missingArrays, omittedArrays } = document.metadata
+  const notes = []
+  if (typeof missingArrays === 'number')
+    notes.push(`Arrays that the group lists but that were not found: ${missingArrays}.`)
+  if (typeof omittedArrays === 'number')
+    notes.push(
+      `Arrays left out because they hold text, true or false, single values or nothing: ${omittedArrays}.`,
+    )
+  if (notes.length) state.note = notes.join(' ')
+  return {
+    kind: 'native',
+    document,
+    guide: reader.guide,
+    ...(reader.fullRange ? { fullRange: true } : {}),
+  }
 }
 
 export function openFile(reader: FileOpener, context: ScientificOpenContext, state: Discovery) {
   state.selected = reader.descriptor
-  state.candidates.push(reader.descriptor.id)
   return reader.openFile(context, state)
 }

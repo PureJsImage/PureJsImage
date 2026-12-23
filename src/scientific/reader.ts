@@ -288,6 +288,8 @@ export const imageReader: unique symbol = Symbol('imageReader')
 
 /** Executable reader code kept separate from its JSON-safe descriptor. */
 export interface ScientificReader {
+  /** @internal Advice for inspection reports. */
+  readonly guide?: import('../inspect/discover.ts').ReaderGuide
   /** @internal Use all values for the preview range when they fit. */
   readonly fullRange?: boolean
   /** @internal Choose between the stored samples and the picture codec. */

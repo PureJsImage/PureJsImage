@@ -1,7 +1,7 @@
 import type { ImageCodec } from '../codec.ts'
 import { isTiff } from '../codecs/tiff-signature.ts'
 import { pdfStart } from '../input-format.ts'
-import type { ScientificReader } from '../scientific/reader.ts'
+import type { ScientificOpenContext, ScientificReader } from '../scientific/reader.ts'
 import type { Discovery } from './discover.ts'
 import type { FileOpener, Formats } from './formats.ts'
 
@@ -10,8 +10,8 @@ interface Entry {
   reader?: 'fallback' | 'samples'
   worldFile?: boolean
   array?: () => Promise<ScientificReader>
-  opener?: () => Promise<FileOpener>
-  matches?: (header: Uint8Array, state: Discovery) => boolean
+  opener?: (context?: ScientificOpenContext) => Promise<FileOpener | undefined>
+  matches?: (header: Uint8Array, state: Discovery, explicit: boolean) => boolean
 }
 
 /** Only facts needed before loading a format. Explicit opt-in codecs have no loader here. */
@@ -56,8 +56,15 @@ const entries: Readonly<Record<string, Entry>> = {
   npy: { array: async () => (await import('../scientific/readers/npy.ts')).npyReader },
   nrrd: { array: async () => (await import('../scientific/readers/nrrd.ts')).nrrdReader },
   dng: {
-    matches: isTiff,
-    opener: async () => (await import('../scientific/readers/dng.ts')).dngReader,
+    matches: (header, _state, explicit) => explicit || isTiff(header),
+    async opener(context) {
+      // Only the tag probe is needed for an ordinary TIFF.
+      if (context) {
+        const { isDng } = await import('../scientific/formats/dng/header.ts')
+        if (!(await isDng(context.primary.source, context))) return
+      }
+      return (await import('../scientific/readers/dng.ts')).dngReader
+    },
   },
   pdf: {
     matches: (header, state) =>
@@ -66,7 +73,8 @@ const entries: Readonly<Record<string, Entry>> = {
     opener: async () => (await import('../readers/pdf.ts')).pdfReader,
   },
   exr: {
-    matches: (h) => h[0] === 118 && h[1] === 47 && h[2] === 49 && h[3] === 1,
+    matches: (h, _state, explicit) =>
+      explicit || (h[0] === 118 && h[1] === 47 && h[2] === 49 && h[3] === 1),
     opener: async () => (await import('../scientific/readers/exr.ts')).exrReader,
   },
 }
