@@ -1,0 +1,37 @@
+benchmark/generated/package-metrics.json
+  s_2e5ebeda0985de::t_2de2225b68b816 190,1739,1745,1769
+docs-astro/public/demo-data/app/SOURCES.md
+  s_2e5ebeda0985de::t_600b7158fe13ab 15-18,77-78,82-83
+docs-astro/src/data/blog.ts
+  s_2e5ebeda0985de::t_c1e77bb2666daa 7-13
+docs-astro/src/data/docs/playground.ts
+  s_2e5ebeda0985de::t_6c0ef3884173db 7
+docs-astro/src/data/documentation-data.json
+  s_2e5ebeda0985de::t_3b24f4f2a43b81 251
+docs-astro/src/data/package-metrics.json
+  s_2e5ebeda0985de::t_4edc3dd17d135b 190,1739,1745,1769
+docs-astro/src/data/release-examples.ts
+  s_2e5ebeda0985de::t_808ae18f566147 1-54
+docs-astro/src/pages/blog/purejsimage-0-30.astro
+  s_2e5ebeda0985de::t_254fd428501863 1-270
+scripts/check-docs-examples.ts
+  s_2e5ebeda0985de::t_1113cafa50993d 29-34,228-238
+scripts/pdf-sample.ts
+  s_2e5ebeda0985de::t_28be2236c5fd2f 120-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d9b184736e99a042eab9b067b23ed95585410cef",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
