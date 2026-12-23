@@ -1274,3 +1274,20 @@ it('keeps comparing pages with a common margin after twelve partial matches', as
   expect(report.links.length).toBeGreaterThan(12)
   expect(report.notes).toEqual([])
 })
+
+it('finishes verification progress when one chain connects all frames', async () => {
+  const paint = movingCells(96)
+  const input = stackTiff(4, 96, (i, data) => {
+    paint(0, data)
+    data[197 * i] = 120 + i
+  })
+  let last = 0
+  const report = await findCopies([named('chain.tif', input)], {
+    onProgress(event) {
+      if (event.phase === 'verify') last = event.completed
+    },
+  })
+  expect(report.groups[0]?.names).toHaveLength(4)
+  expect(report.links).toHaveLength(3)
+  expect(last).toBe(6)
+})

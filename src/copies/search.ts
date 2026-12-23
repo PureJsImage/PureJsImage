@@ -284,6 +284,10 @@ export async function search(
       for (let next = chain.get(i); next !== undefined; next = chain.get(i)) i = next
       return i
     }
+    function verified(file: string) {
+      completed++
+      options.onProgress?.({ phase: 'verify', file, completed, total: pairs.size })
+    }
     for (const [key, candidate] of [...pairs].sort(([a], [b]) => a - b)) {
       if (completed % 4 === 3) await nextTurn()
       throwIfAborted(options.signal)
@@ -296,7 +300,7 @@ export async function search(
       const stack = frame !== undefined && file === b.facts.picture.file
       const separate = stack ? (shots.get(file) ?? 0) : 0
       if (stack && (separate >= 12 || end(i) === end(j))) {
-        completed++
+        verified(a.facts.name)
         continue
       }
       const p = await open(a),
@@ -318,12 +322,7 @@ export async function search(
           if (separate === 11) alike(file)
         }
       }
-      options.onProgress?.({
-        phase: 'verify',
-        file: a.facts.name,
-        completed: ++completed,
-        total: pairs.size,
-      })
+      verified(a.facts.name)
     }
   }
   return links.sort((a, b) => compareNames(a.from, b.from) || compareNames(a.to, b.to))
