@@ -104,9 +104,12 @@ async function mainFile(directory: string, primary: string, missingData: boolean
   }
   let found: string | undefined
   for (const name of names) {
-    if (!(await fileInfo(join(directory, name)))?.isFile()) continue
-    if (found) return
-    found = name
+    const path = join(directory, name)
+    if (!(await fileInfo(path))?.isFile()) continue
+    // A case-insensitive filesystem finds one file by two spellings. Use the name it has on disk.
+    const actual = name.slice(0, -basename(name).length) + basename(await realpath(path))
+    if (found && found !== actual) return
+    found = actual
   }
   return found && `Open "${found}" instead.`
 }

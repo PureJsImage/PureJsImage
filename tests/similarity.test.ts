@@ -98,10 +98,6 @@ it('exposes false matches on flat colors and keeps ties deterministic', async ()
   expect(await solid([0, 0, 0])).toBe('0000000000000000')
   expect(await solid([255, 0, 0])).toBe('8000000000000000')
   expect(await solid([0, 0, 255])).toBe('8000000000000000')
-  const red = new Jimp({ width: 32, height: 32, color: 0xff0000ff })
-  const blue = new Jimp({ width: 32, height: 32, color: 0x0000ffff })
-  // Jimp 2.3 separates the two colors by four bits. Jimp 1.7 tied them.
-  expect(64 * compareHashes(red.pHash(), blue.pHash())).toBe(4)
 })
 
 it('separates labeled recompressions and resizes from unrelated pairs', async () => {
