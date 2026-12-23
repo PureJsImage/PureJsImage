@@ -4,8 +4,14 @@
 
 Use `locate(part, { in: whole })` to find a crop, a copy at a different size or a picture on a page.
 It returns `yes`, `no` or `unclear`. Read `reason` before acting on the result.
-A match can cover only part of the two pictures. Check `kind`, `share` and `regions` before treating
-two files as copies.
+A match can cover only part of the two pictures. On `yes`, read `kind` before treating the files
+as copies.
+
+| Kind | What matched |
+| --- | --- |
+| `copy` | Most blocks with detail agree across most of the part. The files can differ in size, color or compression. |
+| `variant` | Many distinct details line up, but the pixels differ. Check for an edit or another photo of the same subject. |
+| `shared` | The pictures have a region in common. For example, two different pages may contain the same photo. |
 
 This needs a version after 0.29.0. In a build of this branch, save this as `find.mjs` and run
 `node find.mjs cutout.png poster.tif`. You can try the same detailed photo twice first.
@@ -45,12 +51,14 @@ The first pixel has its center at (0.5, 0.5). An explicit crop or level has its 
   with detail in the overlap that agree. `share` estimates the fraction of the whole area of
   the part with matching detail. Blank areas contribute nothing to this last number.
 - `regions` gives runs of matching blocks in part pixels. Map their corners with `toWhole`.
-  They are approximate and can include margins. `kind: 'shared'` flags limited agreement or
-  overlap. One shared photo on two pages can explain the match.
+  They are approximate and can include margins. A variant can have few or no matching blocks.
 - `matrix` survives JSON. For a point (x, y), divide both `a*x + b*y + tx` and
   `c*x + d*y + ty` by `1 + g*x + h*y`. The point methods are available on the live result.
 
-The search uses views up to 800 pixels per side and checks blocks of pixels after matching corners.
+The search uses views up to 800 pixels per side. It counts distinct corner matches in both pictures.
+With few corners it looks for a connected patch of matching blocks. Scattered matches can give
+`unclear`. A low `same` means few blocks agree. It does not measure
+the accuracy of the position.
 When a small cutout fits in a single native view, it can read that area of the whole again.
 Readers that require a full plane still have their usual limits. Include distinctive surroundings
 when the answer is unclear. Tiny crops, repeated text, large perspective changes and very smooth
@@ -77,6 +85,8 @@ if (table.rowCount > 1) console.log(table.row(1))
 Auto alignment stops with a reason on `no` or `unclear`. It maps the current image to `with`
 and samples the overlap with bilinear interpolation. Resampling can cause small differences.
 The table gives `turn`, `scale`, `mirrored` (1 or 0), `shiftX`, `shiftY`, `same` and `inside`.
+For different versions the comparison still runs. Read `table.report` for the reason.
+The `variant` column is 1 for a variant and 0 for a copy or a shared region.
 Read `x`, `y`, `width` and `height` in the current source file and `withX`, `withY`,
 `withWidth` and `withHeight` in the other source. These are bounding rectangles.
 Without `align`, the existing size and position rules apply. Numbered objects use their own comparison.

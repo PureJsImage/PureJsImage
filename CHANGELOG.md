@@ -6,7 +6,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
-- [Locate](docs/locate.md) finds one picture in another. Compare can line up pictures, skip regions, allow small differences and report CIEDE2000 for RGB.
+- [Locate](docs/locate.md) finds copies, variants and shared regions. Compare can line up different versions, skip regions, allow small differences and report CIEDE2000 for RGB.
 
 ### Changed
 

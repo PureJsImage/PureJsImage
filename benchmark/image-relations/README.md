@@ -2,7 +2,9 @@
 
 Use Node 26 and the pinned development packages. No files are downloaded. Set `C` to the local
 codec corpus root, `S` to the materialized scientific corpus and `D` to an empty work directory.
-Use `dev` while changing the matcher. Reserve `held` for the final measurement.
+Use `dev` while changing the matcher. The original `held` split is retired. The review examined
+its errors, so it can no longer serve as an independent test. The December results below remain
+the original measurements.
 
 ```sh
 node benchmark/image-relations/measure.ts "$C" dev 0 2 3
@@ -122,3 +124,119 @@ bytes plus 24,000,000 bytes of input. Peak process RSS including fixture creatio
 230,768 KiB. These timings cover three cases on one machine. They do not bound the time of
 all pairs. For 1000 seeded Lab pairs the maximum absolute difference from scikit-image was
 1.28 × 10⁻¹³.
+
+## Review of corner matches
+
+The original split is used up. The reviewer identified the two false matches in it.
+I replayed just those two pairs as regression cases. Both used to return `yes` with
+`kind: 'shared'`. Both now return `no`. This does not update the original 2/1080.
+
+### Reproductions
+
+I used only even numbered groups from the local painting collection. I filtered names
+with `/^g[0-9]{2}[02468]-\d+\.jpg$/` before opening files. The 39 files represent 18 paintings.
+Sort the names and take each pair once, with the earlier name as the part. As in the
+review script, use Sharp to apply orientation, fit inside 800 by 800 without enlargement,
+and read one gray channel. Call `match` with the two decoded views and their original sizes.
+The group label tests identification. It gives no ground truth for corner positions.
+
+I ran the original matcher on all 741 pairs. I also bypassed the 24 by 24 correlation check
+and tried the full pixel checks it would skip. None of those checks added a match. The cutoff
+of 0.5 stays in place for the full frame shortcut. A failed shortcut still leaves the corner
+search available. I checked corner counts and block scores separately on the 24 positives.
+
+A corner now gets one vote per 8 by 8 cell on each side. The votes must span at least
+32 pixels in both views. Even the weakest same-painting pair retained 55 votes. At 36 votes
+the geometry alone can establish a placement. A smaller count needs a connected patch
+where most blocks with detail agree. The search can return `unclear` from eight votes
+with some pixel agreement or ten without it. Independent noise produced eight votes
+with no matching blocks in a regression test.
+
+| Painting pairs | Original | Revised |
+| --- | ---: | ---: |
+| Same painting found | 14/24 | 24/24 |
+| Different paintings called a match | 0/717 | 0/717 |
+| Different paintings marked unclear | 0/717 | 28/717 |
+
+The original answers included eight copies and six shared regions. The revision found
+14 copies and ten variants. Of the six pairs across the two Bedroom groups g034 and g036,
+five gave `no` and one gave `unclear`. I ran the even pairs once before editing and twice
+while developing the revision. I also checked the same-painting pairs, the Bedroom groups
+and uncertain results separately. The odd groups remain unopened.
+
+The public function found all 24 same-painting pairs from JPEG paths in two runs.
+The views made by the public reader and by Sharp can differ. Both runs gave 14 copies
+and ten variants, but g038 changed from variant to copy and g092 from copy to variant
+when using the public reader. Check `same` near the cutoff of 0.65.
+
+### Development pairs
+
+I looked at three complete development runs during review, including partial results.
+I also checked subsets to diagnose small crops, shared pages, brightness and perspective.
+Each column below uses the same 92 sources and the same 1% corner error cutoff as before.
+The first column of results comes from the original development run.
+
+| Change | Before | After |
+| --- | ---: | ---: |
+| Half size | 91 | 91 |
+| Quarter size | 89 | 90 |
+| Brightness and contrast | 89 | 91 |
+| Covered | 92 | 92 |
+| Crop 80% | 92 | 92 |
+| Crop 50% | 91 | 91 |
+| Crop 25% | 84 | 86 |
+| Gray crop | 90 | 91 |
+| Mirror | 92 | 92 |
+| Turn 7 degrees | 92 | 92 |
+| Turn 90 degrees | 92 | 92 |
+| Screenshot | 84 | 88 |
+| Crop, turn and JPEG quality 40 | 92 | 92 |
+| Stretch | 92 | 92 |
+| Perspective | 63 | 89 |
+| Frame | 91 | 92 |
+| Blur | 92 | 92 |
+| Noise | 92 | 92 |
+| Inverse | 92 | 92 |
+| 16-bit | 92 | 92 |
+| Float | 92 | 92 |
+| Shared photo on different pages | 85 | 87 |
+
+All 1961 previously correct placements stayed within 1%. The new total is 2000/2024.
+This includes 914/920 ordinary changes. All 88 located screenshots and 87 located page pairs
+returned `shared`. Their rectangles covered 85.4% and 80.2% of the labelled image respectively
+on average among the matches. There were no positive answers on 276 unrelated pairs
+(18 unclear), 92 layouts with a common header (3 unclear), 92 pairs of adjacent strips
+(20 unclear), plain pictures or periodic patterns.
+
+The three perspective errors were 1.34%, 1.96% and 1.99% of the longer side.
+In each case the search chose an affine map that missed the change in scale across the image.
+The other 21 misses include thin images, crops with too little detail and pictures on
+pages with few distinct matches. One narrow source was only 51 pixels across in the overview.
+The search needs at least 36 pixels on each side of both views.
+
+The search checks the fitted perspective against an affine map using the pixel scores.
+For weak placements outside small crops, at least three corner sizes must agree with the
+scale to within a factor of 1.5. A small crop can have only a few corners at the right scale.
+When the first placement fails for a crop below a quarter of the whole's area, the second
+placement can still pass with a connected patch and at least 85% block agreement.
+
+### Unsuccessful searches
+
+I used Node 26 and the same 39 decoded painting views in filename order. Pair view i
+with view (i + 13) modulo 39. Make one warmup call per matcher, then measure indices
+1 through 39. Alternate which matcher goes first. The original code is at `de9cc617`.
+Under shared load the median fell from 550 to 510 ms. The 95th percentile rose from
+760 to 821 ms. An earlier pass without the check on corner sizes had medians of 371 ms
+for the original and 396 ms for the revised matcher on the same 39 pairs. Compare
+within each run because machine load varied.
+
+On the decoded 12 MP pair from `cost.ts other`, four Node calls took 559–815 ms before
+and 614–890 ms after. The four Chrome calls took 529–618 ms after. These runs missed
+the 500 ms target. The revised matcher allocated 16,358,721 bytes of typed arrays
+in the separate allocation pass, plus 24,000,000 input bytes. Peak Node process RSS
+including the fixture maker reached 265,692 KiB.
+
+I repeated the Node measurement on the same pair in one process, alternating the order
+and collecting garbage before each call. After one warmup per matcher, the median of
+ten calls rose from 492.5 to 535 ms. The new checks can spend more time verifying a
+plausible position where the original fit collapsed to a few pixels.
