@@ -1,0 +1,19 @@
+docs/inspect.md
+  s_af9ac363bad3d3::t_0179340e1509cd 80-106,113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "280c0fab9f4625b0e620c7ae7c435d058927d509",
+  "prompts": {},
+  "sessions": {
+    "s_af9ac363bad3d3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a125-f2dd-7b30-bcd7-a7d40f771f5d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
