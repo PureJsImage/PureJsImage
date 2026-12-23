@@ -587,3 +587,8 @@ it('flags angled labels and detached accents and expands ligatures within a span
   expect(page.notes.join()).toContain('angled')
   expect(page.notes.join()).toContain('accent')
 })
+
+it('keeps repeated digits when a line is much narrower than its font size', async () => {
+  const page = await read('BT /F 10 Tf 10 Tz 10 80 Td (11000.00) Tj ET')
+  expect(strings(page)).toEqual(['11000.00'])
+})

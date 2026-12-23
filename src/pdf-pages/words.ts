@@ -59,6 +59,8 @@ function logical<T extends string | Letter>(parts: T[]) {
 
 function duplicate(a: Letter, b: Letter) {
   return (
+    // Adjacent digits in compressed text can be closer than the overprint tolerance.
+    Math.abs(a.start - b.start) <= Math.abs(b.end - b.start) * 0.5 &&
     Math.abs(a.start - b.start) < 0.08 * b.size &&
     Math.abs(a.base - b.base) < 0.08 * b.size &&
     Math.abs(a.end - b.end) < 0.08 * b.size &&
