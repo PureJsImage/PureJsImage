@@ -5,7 +5,6 @@
 [Try it in your browser](https://purejsimage.com/copies/), or run
 `purejsimage copies photos --index photos.index --sheet groups.png`.
 The command prints JSON. Each group starts on a new row of the gray contact sheet.
-One run covers every pair, so do not compare again.
 Files appear in name order. The report does not pick one to keep.
 
 This needs a version after 0.29.0. In Node.js, put two copies of one image in a
@@ -25,7 +24,8 @@ console.log('Reused', report.reused)
 ```
 
 The two names should appear in one group with a `bytes` link. Run it again.
-The count of reused files should be two. You can also pass a list of paths.
+Expect two reused files. A list can contain paths or named paths such as
+`{ name: 'a.jpg', input: '/photos/a.jpg' }`.
 Pass an `AbortSignal` as `signal` to cancel. The phases are `read`, `index`,
 `search` and `verify`.
 
@@ -52,23 +52,22 @@ The shell command prints the same report as JSON:
 Add `--max-checks 200` when a note says that candidates were not checked.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
-A folder search gives an absolute path. A list gives back the path, bytes or
-File you passed. Pass absolute paths if you will change the working directory.
+A folder gives absolute paths. A list gives back the paths, bytes or files you passed.
+Use absolute paths if you will change the working directory.
 The four `corners` trace the query in that picture's pixels. The integer
 `box` bounds them and stops at the picture edges. The origin is the top left.
 Check [`kind`](#read-the-links) before acting.
 
-A question returns matching entries in `files` and leaves `groups` and
-`links` empty. Exact matches need no pixel check. After a match the search
-also checks its group and links. A crop can lead to a whole photo with many
-more corners. The search can use those to find other versions.
+A question returns matches in `files` and leaves `groups` and `links` empty.
+It follows links to other versions. For up to 512 entries, it also searches
+the thumbnails of pictures over 512 pixels on the long side for small photos,
+upright or turned 90 degrees.
 
-**Read `notes` before treating the list as complete.** The search checks up to
-32 candidates to the end. With more, it stops after several misses or at 128. `unchecked` says how many are left, and a note gives a value for
-`maxChecks`. Set it to 1 to 1024 to keep checking up to that
-limit, even after misses. A tiny crop, a repeated pattern or an edit can
-escape the index or fail the pixel check. Try a larger crop with distinctive
-details.
+**An empty list can mean the search stopped early.** Check `unchecked` and
+`notes`. The search can stop after several different pictures fail to match
+or at 128 candidates. Set `maxChecks` to 1 through 1024 to keep checking up
+to that limit. A tiny crop or a repeated pattern can still escape the search.
+Try a larger crop with distinctive details.
 
 ## Zoom into a figure in a PDF
 
