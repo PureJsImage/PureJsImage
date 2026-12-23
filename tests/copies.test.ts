@@ -542,8 +542,10 @@ it('keeps a PDF without pictures apart from the files that it cannot read', asyn
     await writeFile(join(photos, 'letter.pdf'), pdf('BT ET'))
     const first = await findCopies(photos, { index, of: b })
     expect(first.failed.map((f) => f.file)).toEqual(['broken.pdf'])
-    expect(first.notes).toContainEqual(expect.stringMatching(/^No pictures in letter\.pdf\./))
-    expect(first.notes).toContainEqual(expect.stringContaining('confirmed in 1 picture.'))
+    expect(first.notes).toContain('No pictures in letter.pdf, only text or drawings.')
+    expect(first.notes).toContainEqual(
+      expect.stringMatching(/confirmed in 1 picture\. A photo .* probably not .* not searched\.$/),
+    )
     const again = await findCopies(photos, { index, of: b })
     expect({ ...again, reused: 0 }).toEqual({ ...first, reused: 0 })
     expect(again.reused).toBe(3)
