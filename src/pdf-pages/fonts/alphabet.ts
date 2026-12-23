@@ -1,4 +1,5 @@
 import { emptyOutline } from '../../text/outlines.ts'
+import { roundLetter } from './round.ts'
 
 // Each pair gives x and y on a ten-step cap height. A space lifts the pen.
 // Lowercase starts at 3. Descenders go below A.
@@ -187,6 +188,11 @@ export function strokes(text: string, width: number, style: string) {
   const [ch = '□', mark] = (text === 'fi' ? 'ﬁ' : text === 'fl' ? 'ﬂ' : text).normalize('NFD')
   const letter = ch === 'i' && mark ? 'ı' : (aliases.get(ch) ?? ch)
   if (/^\s$/u.test(ch)) return emptyOutline(0)
+  const slant = style.includes('italic') ? 0.2 : 0
+  if (!mark && !style.includes('bold') && !style.startsWith('courier') && ch === letter) {
+    const round = roundLetter(ch, width, slant)
+    if (round) return round
+  }
   const parts = [...(letters[letter] ?? letters['□'] ?? '').split(' ')]
   const accent = mark ? accents[mark] : undefined
   const body = parts.length
@@ -201,7 +207,6 @@ export function strokes(text: string, width: number, style: string) {
   }
   const out = emptyOutline(segments * 8)
   const weight = style.includes('bold') ? 0.074 : 0.049
-  const slant = style.includes('italic') ? 0.2 : 0
   const scale = Math.min(
     0.105,
     Math.max(0.1, Math.abs(width) - 2 * weight - 0.065) / Math.max(right, 1),

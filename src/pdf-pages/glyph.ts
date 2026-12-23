@@ -68,7 +68,7 @@ export class Glyphs {
   fill(outline: Outline, [a, b, c, d, x, y]: Matrix, error: number, room: Room) {
     const px = Math.floor(x),
       py = Math.floor(y)
-    const fraction = Math.hypot(c, d) > 50 ? 0 : Math.floor((x - px) * 4) / 4
+    const fraction = Math.hypot(c, d) > 40 ? 0 : Math.floor((x - px) * 4) / 4
     const key = [a, b, c, d, fraction, error].join(',')
     let sizes = this.masks.get(outline)
     let shape = sizes?.get(key)

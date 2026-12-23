@@ -437,3 +437,15 @@ it('starts interpolation at the first sample and truncates a reduced pixel mean'
   const tiny = await read(pageFile('1 0 0 1 0 0 cm BI /W 2 /H 1 /CS /G /BPC 8 ID \0\xff EI'))
   expect(tiny.at(0, 99)).toBe(0x7f7f7f)
 })
+it('distinguishes substitute digits and letters at the same origin', async () => {
+  const seen = new Set<string>()
+  for (const c of '0123456789IlO') {
+    const page = await read(
+      pageFile(`BT /A 40 Tf 10 10 Td (${c}) Tj ET`, '/Font<</A<</BaseFont/Helvetica>>>>'),
+    )
+    expect(page.notes[0]?.count).toBe(1)
+    seen.add(Buffer.from(page.data).toString('base64'))
+    if (c === '0') expect(page.at(21, 76)).toBe(white)
+  }
+  expect(seen.size).toBe(13)
+})
