@@ -9,23 +9,27 @@ import type { ImageSource } from '../source.ts'
 import { hasMergedAlpha, maximize, mergedIssue, type PsdOpened, psdCodec } from './psd.ts'
 import { colorChannels, type PsdFile, readResource, resource, uint32 } from './psd-file.ts'
 import { type PsdLayer, type PsdMask, readLayers } from './psd-layers.ts'
-import { createPictureDecoder, type PsdPicture } from './psd-pixels.ts'
+import { createPictureDecoder, mayBeOnWhite, type PsdPicture } from './psd-pixels.ts'
 import { layerPlane, mergedPlanes, type Plane } from './psd-planes.ts'
 
 /** Decode the merged picture. */
 export async function createMergedDecoder(
   source: ImageSource,
-  { file, start }: PsdOpened,
+  { file, start, adobe }: PsdOpened,
   options: Readonly<DecoderOptions>,
 ): Promise<ImageDecoder> {
-  const { mode, width, height } = file
+  const { mode, width, height, depth } = file
   const colors = colorChannels[mode]
   const transparent = hasMergedAlpha(file, start)
   const wanted = Array.from({ length: colors + Number(transparent) }, (_, channel) => channel)
   const planes = await mergedPlanes(source, file, wanted, options)
   const alpha = transparent ? planes[colors] : undefined
   const color = planes.slice(0, colors)
-  const picture = { width, height, mode, color, onWhite: true, ...(alpha ? { alpha } : {}) }
+  // Photoshop mixes the transparent parts with white. Not every other program does.
+  const lights = mode === 'lab' ? color.slice(0, 1) : color
+  const onWhite =
+    !!alpha && (adobe || (await mayBeOnWhite(lights, alpha, width, height, depth / 8)))
+  const picture = { width, height, mode, color, onWhite, ...(alpha ? { alpha } : {}) }
   return createPictureDecoder(source, file, picture, options)
 }
 

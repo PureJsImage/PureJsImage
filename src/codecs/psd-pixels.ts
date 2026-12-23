@@ -306,6 +306,36 @@ function removeWhite(
   }
 }
 
+const sampledRows = 64
+
+/**
+ * A color that is mixed with white has at least the light of that white. One darker color shows that
+ * the program stored the color alone.
+ */
+export async function mayBeOnWhite(
+  color: readonly Plane[],
+  alpha: Plane,
+  width: number,
+  height: number,
+  bytes: number,
+): Promise<boolean> {
+  const colors = new Uint8Array(width * bytes)
+  const cover = new Uint8Array(width * bytes)
+  const [colorView, coverView] = [viewOf(colors), viewOf(cover)]
+  const step = Math.max(1, Math.floor(height / sampledRows))
+  for (let row = Math.min(step >> 1, height - 1); row < height; row += step) {
+    await alpha.read(row, 1, cover)
+    for (const plane of color) {
+      await plane.read(row, 1, colors)
+      for (let at = 0; at < colors.length; at += bytes) {
+        const a = sampleAt(coverView, at, bytes)
+        if (a > 0 && a < 1 && sampleAt(colorView, at, bytes) < 1 - a - 0.01) return false
+      }
+    }
+  }
+  return true
+}
+
 const formats = {
   1: { 1: 'gray8', 3: 'rgb8', 4: 'rgba8' },
   2: { 1: 'gray16', 3: 'rgb16', 4: 'rgba16' },

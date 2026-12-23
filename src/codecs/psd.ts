@@ -14,6 +14,7 @@ import {
   resource,
   uint16,
   uint32,
+  unicodeString,
 } from './psd-file.ts'
 import { type PsdLayerStart, readLayerStart } from './psd-layers.ts'
 
@@ -25,6 +26,8 @@ export interface PsdOpened {
   readonly start: PsdLayerStart
   /** False when the file says that its merged picture is blank. */
   readonly merged: boolean
+  /** Photoshop or Illustrator wrote the file. */
+  readonly adobe: boolean
   readonly metadata: ImageMetadata
 }
 
@@ -68,6 +71,7 @@ export async function openPsd(
   return {
     file,
     start,
+    adobe: !!version && version.length > 9 && /^Adobe/.test(unicodeString(version.subarray(5))),
     merged: !(version && version.length >= 5 && version[4] === 0) && file.picture + 2 < source.size,
     metadata: {
       width,
