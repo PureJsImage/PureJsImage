@@ -137,6 +137,7 @@ describe('PDF page fonts', () => {
     view.setUint16(at + 4, platform)
     view.setUint16(at + 6, id)
     if (!id && platform === 3) {
+      view.setUint16(at + 14, 48) // stale length in a Symbol subset
       view.setUint16(at + 28, 0xf046)
       view.setUint16(at + 36, 0xf041)
       view.setUint16(at + 42, 0x1000 - 63)

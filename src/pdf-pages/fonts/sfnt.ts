@@ -8,7 +8,8 @@ import { type1 } from './type1.ts'
 
 function mapping(table: Table, glyphs: number) {
   const format = table.u16(0)
-  if (format === 4) return cmap4(table, glyphs)
+  // Symbol and Wingdings subsets sometimes include six extra bytes in the length.
+  if (format === 4) return cmap4(table, glyphs, Math.min(table.u16(2), table.length))
   if (format === 12) return cmap12(table, glyphs)
   if (format === 0) table.check(6, 256)
   if (format === 0) return (c: number) => (c >= 0 && c < 256 ? table.u8(6 + c) : 0)
