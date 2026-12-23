@@ -1,0 +1,21 @@
+tests/jpeg2000-ht.test.ts
+  s_d25a21fd3566b8::t_8a077bb019e6ce 183-205
+src/codecs/jpeg2000-decode.ts
+  s_d25a21fd3566b8::t_8a077bb019e6ce 258-259,369
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e3b80bfdc2d96e208041e1da75e3f7f2953ba7fa",
+  "prompts": {},
+  "sessions": {
+    "s_d25a21fd3566b8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a026-9986-75f1-b6cc-6a179a76ccb0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
