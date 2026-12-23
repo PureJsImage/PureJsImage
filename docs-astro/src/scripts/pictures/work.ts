@@ -52,7 +52,7 @@ async function pictures(file: File) {
   return { choices, pages, frames, datasets: info.datasetCount }
 }
 
-const blobOf = ({ bytes, mimeType }: { bytes: Uint8Array; mimeType: string }) =>
+export const blobOf = ({ bytes, mimeType }: { bytes: Uint8Array; mimeType: string }) =>
   new Blob(
     [
       bytes.buffer instanceof ArrayBuffer

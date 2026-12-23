@@ -1,0 +1,257 @@
+/* The PDF tool. It shares the panel, buttons and messages of picture-tool.css. */
+.paper #drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.paper #sample {
+  gap: 8px;
+  padding: 8px 14px 8px 8px;
+  text-align: left;
+}
+.paper #sample img {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.paper #sample small {
+  display: block;
+  color: var(--text-soft);
+  font-weight: 400;
+  white-space: normal;
+}
+/* An open page needs the room more than the way to another file. */
+.paper:has(#viewer:not([hidden])) :is(#sample small, #sample img + img) {
+  display: none;
+}
+.paper:has(#viewer:not([hidden])) #sample img {
+  width: 22px;
+  height: 28px;
+}
+.paper #progress {
+  min-height: 24px;
+  margin-top: 14px;
+}
+.paper #progress .line {
+  margin-top: 0;
+}
+.paper #progress:not(:has(#message:not(:empty))) {
+  display: none;
+}
+.paper #tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.paper #tools .line {
+  margin: 0;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.paper #tools label {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.paper #tools #number {
+  width: 4.4em;
+}
+.paper #tools :is(#smaller, #larger) {
+  width: 38px;
+}
+.paper #zoom {
+  min-width: 2.6em;
+  text-align: center;
+}
+.paper #search {
+  flex: 1 1 190px;
+}
+.paper #phrase {
+  flex: 1 1 auto;
+  min-height: 38px;
+}
+.paper #hits {
+  min-height: 1.45em;
+  margin-top: 10px;
+  color: var(--text-soft);
+}
+.paper .problem {
+  color: color-mix(in srgb, var(--danger) 76%, var(--text));
+}
+.paper .desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 10px;
+}
+.paper .desk h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.paper .side {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+}
+.paper .stage {
+  display: block;
+  padding: 12px;
+  border-radius: 10px;
+}
+.paper .stage + h2 {
+  margin-top: 18px;
+}
+.paper .stage.zoomed {
+  max-height: min(82vh, 1000px);
+  overflow: auto;
+}
+.paper #sheet {
+  position: relative;
+  background: #fff;
+  box-shadow: 0 1px 8px #11162d3d;
+}
+.paper #canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.15s;
+}
+.paper .stale #canvas {
+  opacity: 0.35;
+  transition-delay: 0.25s;
+}
+.paper .mark {
+  scroll-margin: 90px;
+}
+.paper .hit {
+  border-radius: 2px;
+  background: #ffd92e;
+  box-shadow: 0 0 0 1px #ffd92e;
+  mix-blend-mode: multiply;
+}
+.paper .hit.now {
+  background: #ff9d2e;
+  box-shadow: 0 0 0 2px #d14a00;
+}
+.paper #notes {
+  display: grid;
+  gap: 8px;
+  padding-left: 18px;
+  color: var(--text-soft);
+}
+.app.paper #notes button {
+  min-height: 28px;
+  padding: 2px 9px;
+}
+.paper #notes [aria-pressed="true"] {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+.paper #list {
+  display: grid;
+  gap: 6px;
+  max-height: 330px;
+  padding: 2px;
+  overflow: auto;
+  list-style: none;
+}
+.app.paper #list button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  text-align: left;
+  white-space: normal;
+}
+.paper #list span:first-child {
+  display: block;
+  color: var(--text-soft);
+  font-size: var(--tiny);
+}
+.paper #list mark {
+  border-radius: 2px;
+  background: #ffd92e;
+  color: #1b2138;
+}
+.paper #list [aria-current="true"] {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+.paper :is(#copied, #saved) {
+  color: var(--text-soft);
+}
+.paper #saved:not(:empty) {
+  margin-top: 8px;
+}
+.app.paper pre {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: 0.8rem / 1.55 var(--font-sans);
+}
+.app.paper #words {
+  max-height: 260px;
+  overflow: auto;
+}
+.app.paper #command {
+  font-family: var(--font-mono);
+  line-height: 1.7;
+}
+.app-page h3 {
+  margin: 26px 0 6px;
+  font-size: 1.05rem;
+}
+.app-page .code-window {
+  margin: 14px 0 8px;
+  box-shadow: none;
+}
+.app-page .code-window pre {
+  padding: 18px 20px;
+}
+.app-page tbody th {
+  width: 30%;
+  background: none;
+  font-size: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app-page tbody tr:last-child th {
+  border-bottom: 0;
+}
+.app-page .others th small {
+  display: block;
+  color: var(--text-soft);
+  font-weight: 400;
+}
+.app-page .others tbody th {
+  width: 25%;
+}
+.app-page .others td:last-child {
+  white-space: nowrap;
+}
+.app-page .small {
+  font-size: 0.85rem;
+}
+@media (max-width: 860px) {
+  .paper .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .paper .stage {
+    margin-inline: -6px;
+    padding: 6px;
+  }
+  .paper #tools > .line:first-child {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+  .app-page .others {
+    min-width: 640px;
+  }
+}
