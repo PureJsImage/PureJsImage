@@ -1,0 +1,35 @@
+playwright.config.ts
+  s_2e5ebeda0985de::t_b575277e2447aa 53
+scripts/ci-browser.ts
+  s_2e5ebeda0985de::t_7c9a7f0dc19c9a 1-6,8,10-11,13-69
+scripts/ci-bundles.ts
+  s_2e5ebeda0985de::t_0f324d385e7722 1-5,7-9,11-22,24-44,47-59,61-80,83-87
+scripts/ci-playwright.ts
+  s_2e5ebeda0985de::t_ded310e30dad70 1-97
+scripts/ci-site.ts
+  s_dc41b159a2c0dd::t_5715666bb150e9 1-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41b0d00083eae63d4a3180b1278ade965972b94b",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_dc41b159a2c0dd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a191-5386-7b92-afa8-08b51f3560d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
