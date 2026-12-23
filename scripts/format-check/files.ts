@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto'
 import { globSync, readFileSync, statSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { message } from './browsers.ts'
 import type { Format } from './formats.ts'
 import { Oracle } from './oracle.ts'
 import { checkRegions, scan } from './pixels.ts'
+import { writers } from './references.ts'
 
 export function paths(dirs: string[], format: Format) {
   const files: string[] = []
@@ -19,7 +19,7 @@ export function paths(dirs: string[], format: Format) {
 }
 
 export async function writerName(format: Format, oracle: Oracle) {
-  const value = await format.writer(oracle)
+  const value = writers.get(oracle.sha256) ?? (await format.writer(oracle))
   return (
     value
       .split(/\s+(?:v(?:er(?:sion)?)?\.?\s*)?\d/iu)[0]
@@ -31,7 +31,7 @@ export async function writerName(format: Format, oracle: Oracle) {
 export async function examine(path: string, format: Format) {
   const bytes = readFileSync(path)
   const oracle = new Oracle(path, bytes)
-  const sha256 = createHash('sha256').update(bytes).digest('hex')
+  const { sha256 } = oracle
   let regions = 0,
     writer = '',
     writerError = ''

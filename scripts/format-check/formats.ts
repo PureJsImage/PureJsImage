@@ -47,7 +47,7 @@ export const formats: Record<string, Format> = {
     required: ['ImageMagick psd', 'ImageMagick layer'],
     guide: 'docs/psd.md',
     manifest: ['psd'],
-    claims: 'd629630dbf2d93d51af574399999e1b80f220961796cf555a321e20cfd0b0b8f',
+    claims: '398dc34b746ac6999b2441a3584facdddc866f2348ad57c1bc70d6905afdcdd3',
     review: pending,
     async *read(file) {
       const source = new MemorySource(file)
@@ -69,7 +69,7 @@ export const formats: Record<string, Format> = {
       }
       if (unsupportedPreview) yield* picture(psdCodec, file)
     },
-    missing: /no merged picture|no colors for them|separate ZIP/i,
+    missing: /no merged picture|no colors for them/i,
     huge: () => resizeHeader('psd/32bit5x5.psb', 18),
     async writer({ bytes }) {
       const source = new MemorySource(bytes)
@@ -92,6 +92,7 @@ export const formats: Record<string, Format> = {
             ),
           ),
         ),
+        'ZIP per channel': 'reads separate ZIP streams in a merged PSD or PSB',
         'bitmap, gray, duotone, indexed':
           'reads black and white, gray, duotone and indexed pictures',
         CMYK: 'reads CMYK, where 0 is the full ink',
@@ -152,7 +153,13 @@ export const formats: Record<string, Format> = {
   openexr: {
     extensions: ['exr'],
     family: 'exr',
-    required: ['OpenEXR float32', 'OpenEXR uint32'],
+    required: [
+      'OpenEXR float32',
+      'OpenEXR uint32',
+      'OpenEXRCore BY',
+      'OpenEXRCore RY',
+      'OpenEXRCore Y',
+    ],
     guide: 'docs/openexr.md',
     manifest: ['purejsimage/exr'],
     claims: 'a41aca0f6574e4a559dc9afd95b604e2c90924e06f0352da253f83c6aa6dd855',
