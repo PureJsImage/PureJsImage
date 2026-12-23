@@ -4,8 +4,7 @@
 
 Use `locate(part, { in: whole })` to find a crop, a copy at a different size or a picture on a page.
 It returns `yes`, `no` or `unclear`. Read `reason` before acting on the result.
-A match can cover only part of the two pictures. On `yes`, read `kind` before treating the files
-as copies.
+On `yes`, read `kind` before treating the files as copies.
 
 | Kind | What matched |
 | --- | --- |
@@ -31,7 +30,7 @@ if (found.answer === 'yes') {
 
 The shell command `purejsimage locate cutout.png poster.tif` prints JSON. To check the match, add
 `--sheet NEW.png`, or `sheet: true` in code for `found.sheet.bytes`. This PNG shows the part, the
-same place in the whole and the difference, also on `unclear`.
+match and difference. On `unclear`, it can show rejected matches.
 In a browser, import from `purejsimage/browser` and pass files or bytes.
 For measured data, choose a plane on each side with the selections of `extract`,
 for example `locate(a, { in: b, part: { at: { z: 1 } }, whole: { at: { z: 2 } } })`.
@@ -105,8 +104,8 @@ The rows and the difference panel show the blocks that stand out from a small ov
 shift and from the usual error at sharp edges. Blocks start at 8 by 8 pixels and grow for pictures
 that need more than 262,144 blocks. With no sign of noise, a single changed pixel still counts.
 
-The report names a solid mark, such as 8 by 8 pixels and 40 of 255 levels, that would be listed
-in at least 95 of 100 places of these pictures. Weaker marks, thin lines and changes of color alone
+When possible, the report estimates the solid square likely to show at 95 of 100 places
+in the area compared. Weaker marks, thin lines and changes of color alone
 can be missed. `look({ sheet: true })`, or `--sheet NEW.png` in the shell, draws each place large in
 both pictures, or the strongest rejected differences.
 
@@ -143,4 +142,4 @@ The first row still gives `different`, `mean`, `largest` and `similarity` before
 RGB tables include `ciede2000`, the mean CIEDE2000 difference assuming sRGB and D65 white.
 Pixels within tolerance contribute zero. Structural similarity uses the original samples in
 complete 7 by 7 windows outside ignored regions, even with a tolerance. Without
-a complete window, similarity is undefined. Leave some pixels outside `ignore`.
+a complete window, equal pixels with zero tolerance give 1. Otherwise similarity is undefined. Leave some pixels outside `ignore`.
