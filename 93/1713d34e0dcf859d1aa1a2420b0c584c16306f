@@ -1,0 +1,33 @@
+browser-tests/copies.pw.ts
+  s_45c6dd7f930e1b::t_bbfbe1677093ab 1-30
+src/browser-functions.ts
+  s_45c6dd7f930e1b::t_dd1df7ddfe0f4d 37-40
+src/browser.ts
+  s_45c6dd7f930e1b::t_1716912d10781b 136-143
+src/copies/browser.ts
+  s_45c6dd7f930e1b::t_54e6598274db12 1-21
+src/copies/node.ts
+  s_45c6dd7f930e1b::t_c6e9e4e92fd8d5 1-108
+src/copies/run.ts
+  s_45c6dd7f930e1b::t_4d5a9e2e1b0867 1-154
+src/index.ts
+  s_45c6dd7f930e1b::t_50585be6b71468 73-80
+src/node-functions.ts
+  s_45c6dd7f930e1b::t_f4d13ba2051856 37-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "931713d34e0dcf859d1aa1a2420b0c584c16306f",
+  "prompts": {},
+  "sessions": {
+    "s_45c6dd7f930e1b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a053-6d41-7293-ba8c-36d1cb068b08",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
