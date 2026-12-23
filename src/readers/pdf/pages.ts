@@ -153,8 +153,11 @@ export function info(file: File, s: Stream) {
     1,
   )
   bound(width <= 100000 && height <= 100000)
-  const value = stream(file.get(d.get('SMask'))) ?? file.get(d.get('Mask'))
+  const soft = file.get(d.get('SMask'))
+  if (d.get('SMask') != null && !stream(soft) && name(soft) !== 'None') bad()
+  const value = stream(soft) ?? file.get(d.get('Mask'))
   const mask = stream(value)
+  if (d.get('Mask') != null && !mask && !Array.isArray(value)) bad()
   const scanIssue = mask?.dict.has('Matte')
     ? 'Use a PDF program for preblended masks.'
     : Array.isArray(value) && (encoding === 'DCTDecode' || encoding === 'JPXDecode')

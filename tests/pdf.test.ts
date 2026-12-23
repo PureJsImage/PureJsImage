@@ -552,3 +552,15 @@ it('skips a page over the pixel limit when recommending a scan', async () => {
   await expect(samples(file)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
   expect(await samples(file, { dataset: 0 })).toEqual(blackWhite)
 })
+
+it('flags a missing mask object instead of revealing the whole image', async () => {
+  for (const key of ['SMask', 'Mask']) {
+    const file = pdf(draw, gray('\0\0', `/${key} 6 0 R`))
+    expect((await inspect(file)).pdf?.pages[0]).toMatchObject({
+      scan: false,
+      unsupported: 'damaged',
+    })
+    await expect(samples(file)).rejects.toThrow(/damaged/)
+    await expect(samples(file, { dataset: 0 })).rejects.toBeInstanceOf(ImageError)
+  }
+})
