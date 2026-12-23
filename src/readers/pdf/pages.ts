@@ -410,6 +410,19 @@ export async function readPages(file: File, root: Dict) {
         dict(attrs.get('Resources') ?? new Map()),
         { matrix, clip: [0, 0, width, height], color: [0], mode: 0, unsafe: false },
       )
+      // An annotation can paint over a scan without appearing in Contents.
+      const annotations = file.get(node.get('Annots'))
+      if (annotations !== null && !page.text && !page.drawings) {
+        if (!Array.isArray(annotations)) bad()
+        budget.tokens -= annotations.length
+        bound(budget.tokens >= 0)
+        for (const item of annotations) {
+          const annotation = dict(file.get(item))
+          if (integer(file.get(annotation.get('F')) ?? 0) & 2) continue
+          page.drawings = true
+          break
+        }
+      }
       classify(file, page, figures)
     } catch (error) {
       if (!(error instanceof ImageError)) throw error

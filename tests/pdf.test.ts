@@ -424,3 +424,19 @@ it('uses shared JBIG2 symbols in figures and packed page masks', async () => {
     if (!mask) expect(await samples(input, { dataset: 0 })).toEqual(blackWhite)
   }
 })
+
+it('refuses a scan with a visible annotation but keeps its figure', async () => {
+  const annotated = (flags: number) => {
+    const items = parts()
+    items[2] = '<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots[6 0 R]>>'
+    items.push(
+      `<</Type/Annot/Subtype/Square/Rect[0 0 2 1]/F ${flags}/AP<</N 7 0 R>>>>`,
+      streamObject('/Subtype/Form/BBox[0 0 2 1]/Resources<<>>', '0 g 0 0 2 1 re f'),
+    )
+    return objects(items)
+  }
+  expect((await inspect(annotated(4))).pdf?.pages[0]).toMatchObject({ scan: false, drawings: true })
+  await expect(samples(annotated(4))).rejects.toThrow(/drawings/)
+  expect(await samples(annotated(4), { dataset: 0 })).toEqual(blackWhite)
+  expect(await samples(annotated(2))).toEqual(blackWhite)
+})
