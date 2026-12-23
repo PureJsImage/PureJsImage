@@ -188,8 +188,8 @@ describe('commands for programs', () => {
 
   it('lists the commands in short lines, and the flags of one command', () => {
     const { commands } = commandList()
-    const first = ['inspect', 'view', 'look', 'convert', 'run', 'locate', 'compare', 'blocks']
-    expect(commands.slice(0, 8).map((line) => line.split(' ')[0])).toEqual(first)
+    const first = 'inspect view look convert run copies locate compare blocks'.split(' ')
+    expect(commands.slice(0, first.length).map((line) => line.split(' ')[0])).toEqual(first)
     for (const line of commands) expect(line.length).toBeLessThan(90)
     expect(commandHelp('run').commands.filter((line) => line.includes('--plan'))).toHaveLength(2)
     expect(commandHelp('run').commands[0]).toMatch(/^run PROGRAM\.json/u)

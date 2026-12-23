@@ -1,0 +1,289 @@
+import { throwIfAborted } from '../abort.ts'
+import { compareNames } from '../inspect/collection.ts'
+import { features, reduce } from '../locate/features.ts'
+import { PictureIndex } from '../locate/index.ts'
+import { type Location, match } from '../locate/match.ts'
+import { hammingDistance } from '../similarity.ts'
+import { crop, cropScore, frame, wholeScore } from './patch.ts'
+import type { CopyLink, CopyOptions, Entry } from './types.ts'
+
+export function equal(a: Entry, b: Entry, step: 'bytes' | 'pixels'): CopyLink {
+  const { width, height } = a.facts
+  return {
+    from: a.facts.file,
+    to: b.facts.file,
+    step,
+    kind: step === 'bytes' ? 'identical' : 'equal-pixels',
+    corners: [
+      { x: 0, y: 0 },
+      { x: width, y: 0 },
+      { x: width, y: height },
+      { x: 0, y: height },
+    ],
+    scale: 1,
+    turn: 0,
+    mirrored: false,
+    inverted: false,
+    same: 1,
+    share: 1,
+  }
+}
+
+function link(a: Entry, b: Entry, found: Location, hash: boolean): CopyLink {
+  const { turn, mirrored, inverted, scale, corners, same, share } = found
+  const coverage = (scale ** 2 * a.facts.width * a.facts.height) / (b.facts.width * b.facts.height)
+  function change(): CopyLink['kind'] {
+    if (found.kind !== 'copy') return found.kind
+    if (a.facts.note || b.facts.note) return 'variant'
+    // Two pages can have the same frame around different pictures.
+    // Require agreement across the frame before joining a partial match.
+    if (
+      same < 0.95 &&
+      Math.abs(turn) < 0.5 &&
+      !inverted &&
+      a.facts.width === b.facts.width &&
+      a.facts.height === b.facts.height &&
+      !wholeScore(a.gray, b.gray, Number(mirrored))
+    )
+      return 'shared'
+    if (mirrored) return 'mirrored'
+    if (Math.abs(turn) > 0.5) return 'turned'
+    if (coverage < 0.94) return 'inside'
+    if (inverted || same < 0.93) return 'edited'
+    if (Math.abs(scale - 1) > 0.005) return 'resized'
+    return 'reencoded'
+  }
+  return {
+    from: a.facts.file,
+    to: b.facts.file,
+    step: hash ? 'hash' : 'locate',
+    kind: change(),
+    turn,
+    mirrored,
+    inverted,
+    scale,
+    corners,
+    same,
+    share,
+  }
+}
+
+interface Candidate {
+  hash: boolean
+  mode?: number
+  ratio?: number
+}
+export function verify(a: Entry, b: Entry, { hash, mode, ratio }: Candidate, directed = false) {
+  if (!directed && a.facts.width * a.facts.height > b.facts.width * b.facts.height) [a, b] = [b, a]
+  const picture = (e: Entry) => ({
+    ...e.gray,
+    originalWidth: e.facts.width,
+    originalHeight: e.facts.height,
+  })
+  const p = picture(a),
+    w = picture(b)
+  const found = match(p, w)
+  if (found.answer === 'yes' && found.kind === 'copy') return link(a, b, found, hash)
+  // A large scan of a small cutout can have more pixels than the complete image.
+  if (!directed && found.answer === 'yes' && found.kind === 'shared' && found.inside < 0.65) {
+    const other = match(w, p)
+    if (other.answer === 'yes' && other.kind === 'copy') return link(b, a, other, hash)
+  }
+  if (found.answer === 'yes') return link(a, b, found, hash)
+  if (found.answer === 'unclear') return
+  const full = mode !== undefined ? frame(p, w, mode) : undefined
+  if (full) return link(a, b, full, hash)
+  const patch = ratio ? crop(p, w, ratio) : undefined
+  if (patch) return link(a, b, patch, false)
+}
+
+// Give the browser time to paint progress and deliver cancellation.
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+export async function search(
+  entries: Entry[],
+  previous: CopyLink[],
+  unchanged: Set<string>,
+  options: CopyOptions,
+  load: (entry: Entry) => Promise<Entry>,
+  find?: (entry: Entry) => Promise<{ file: string; score: number }[]>,
+) {
+  const links: CopyLink[] = []
+  const bytes = new Map<string, Entry>(),
+    pixels = new Map<string, Entry>()
+  const distinct: Entry[] = []
+  for (const entry of entries) {
+    const { width, height } = entry.facts
+    const key = `${width}/${height}/${entry.pixels}`
+    const twin = bytes.get(entry.digest)
+    if (twin) {
+      links.push(equal(entry, twin, 'bytes'))
+      continue
+    }
+    bytes.set(entry.digest, entry)
+    const same = entry.pixels && pixels.get(key)
+    if (same) {
+      links.push(equal(entry, same, 'pixels'))
+      continue
+    }
+    if (entry.pixels) pixels.set(key, entry)
+    distinct.push(entry)
+  }
+  const names = new Set(distinct.map((e) => e.facts.file))
+  const keep = (file: string) => unchanged.has(file) && names.has(file)
+  for (const l of previous)
+    if ((l.step === 'hash' || l.step === 'locate') && keep(l.from) && keep(l.to)) links.push(l)
+  if (distinct.length > 1 && distinct.some((e) => !keep(e.facts.file))) {
+    const pairs = new Map<number, Candidate>()
+    const small = find ? [] : distinct.map((e) => reduce(e.gray, 48))
+    const positions = new Map(distinct.map((e, i) => [e.facts.file, i]))
+    const n = distinct.length
+    const index = new PictureIndex()
+    // The DCT hash ranks whole pictures. A tiny preview also checks right
+    // angles and searches crops that keep the original aspect ratio.
+    const queries = new Map<number, ReturnType<typeof features>>()
+    for (const [i, e] of distinct.entries()) {
+      if (i % 8 === 7) await pause()
+      options.onProgress?.({ phase: 'index', file: e.facts.file, completed: i, total: n })
+      throwIfAborted(options.signal)
+      if (find) {
+        if (keep(e.facts.file)) continue
+        const matches = await find(await load(e))
+        let count = 0
+        for (const { file, score } of matches) {
+          const j = positions.get(file)
+          const other = j === undefined ? undefined : distinct[j]
+          if (j === undefined || i === j || !other) continue
+          if (n > 12 && (score < 120 || count++ >= 4)) break
+          const hash = hammingDistance(e.hash, other.hash) <= 10
+          const key = Math.min(i, j) * n + Math.max(i, j)
+          pairs.set(key, { hash, ...(hash ? { mode: 0 } : {}) })
+        }
+        continue
+      }
+      const f = features(e.gray)
+      if (f.count >= 3) index.addFeatures(i, f)
+      if (keep(e.facts.file)) continue
+      if (f.count >= 3) queries.set(i, f)
+      const p = small[i]
+      if (!p || Math.min(p.width, p.height) < 12) continue
+      const sizes = new Map<number, ReturnType<typeof reduce>>()
+      let bestScore = 0.88,
+        bestKey = -1,
+        bestRatio = 0
+      let similar = 0
+      for (const [j, other] of distinct.entries()) {
+        const w = small[j]
+        if (i === j || !w) continue
+        const key = Math.min(i, j) * n + Math.max(i, j)
+        const hash = hammingDistance(e.hash, other.hash) <= 10
+        const a = e.facts,
+          b = other.facts
+        if (a.width * a.height <= b.width * b.height) {
+          for (let mode = 0; mode < 4; mode++)
+            if (wholeScore(p, w, mode)) {
+              if (similar++ < 12) pairs.set(key, { hash, mode })
+              break
+            }
+          const r = Math.max(a.width, a.height) / Math.max(b.width, b.height)
+          if (
+            r >= 0.16 &&
+            r < 0.92 &&
+            Math.abs(a.width * b.height - a.height * b.width) <= 2 * Math.max(b.width, b.height)
+          ) {
+            for (let ratio = r; ratio < 0.92; ratio *= 2) {
+              const size = Math.round(48 * ratio)
+              let part = sizes.get(size)
+              if (!part) {
+                part = reduce(e.gray, size)
+                sizes.set(size, part)
+              }
+              const score = cropScore(part, w)
+              if (score > bestScore) {
+                bestScore = score
+                bestKey = key
+                bestRatio = ratio
+              }
+            }
+          }
+        }
+        if (hash && !pairs.has(key) && similar++ < 12) pairs.set(key, { hash })
+      }
+      if (bestKey >= 0) pairs.set(bestKey, { hash: false, ...pairs.get(bestKey), ratio: bestRatio })
+    }
+    options.onProgress?.({
+      phase: 'index',
+      file: distinct.at(-1)?.facts.file ?? '',
+      completed: n,
+      total: n,
+    })
+    let completed = 0
+    for (const [i, f] of queries) {
+      if (completed % 16 === 15) await pause()
+      throwIfAborted(options.signal)
+      const entry = distinct[i]
+      if (!entry) continue
+      // Common corners swamp weak votes. Keep a weaker first choice
+      // when it has twice the support of the next file.
+      const ranked = index.ranked(f, 12, 48).filter((v) => v.id !== i)
+      for (const { id, score } of ranked) {
+        if (n > 12 && score < 3 && (score < 1 || score < 2 * (ranked[1]?.score ?? 0))) continue
+        const key = Math.min(i, id) * n + Math.max(i, id)
+        if (!pairs.has(key)) pairs.set(key, { hash: false })
+      }
+      options.onProgress?.({
+        phase: 'search',
+        file: entry.facts.file,
+        completed: ++completed,
+        total: queries.size,
+      })
+    }
+    completed = 0
+    for (const [key, candidate] of pairs) {
+      if (completed % 4 === 3) await pause()
+      throwIfAborted(options.signal)
+      const a = distinct[Math.floor(key / n)],
+        b = distinct[key % n]
+      if (!a || !b) continue
+      const found = verify(await load(a), await load(b), candidate)
+      if (found) links.push(found)
+      options.onProgress?.({
+        phase: 'verify',
+        file: a.facts.file,
+        completed: ++completed,
+        total: pairs.size,
+      })
+    }
+  }
+  return links.sort((a, b) => compareNames(a.from, b.from) || compareNames(a.to, b.to))
+}
+
+export function groups(entries: Entry[], links: CopyLink[]) {
+  const parent = new Map<string, string>()
+  function root(file: string) {
+    let name = file
+    while (parent.has(name)) name = parent.get(name) ?? name
+    if (file !== name) parent.set(file, name)
+    return name
+  }
+  const copies = links.filter((l) => l.kind !== 'shared' && l.kind !== 'variant')
+  for (const l of copies) {
+    const a = root(l.from),
+      b = root(l.to)
+    if (a !== b) parent.set(a, b)
+  }
+  const byRoot = Map.groupBy(copies, (l) => root(l.from))
+  const result = []
+  for (const [id, items] of Map.groupBy(entries, (e) => root(e.facts.file))) {
+    const files = items.map((e) => e.facts.file)
+    const name = files[0]
+    if (name && files.length > 1)
+      result.push({
+        name,
+        files,
+        pictures: items.map((e) => e.facts.picture),
+        links: byRoot.get(id) ?? [],
+      })
+  }
+  return result
+}

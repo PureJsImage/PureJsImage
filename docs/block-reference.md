@@ -52,21 +52,16 @@ pixels to 0. Use `kind: 'mask'` to read a mask with gaps directly.
 | `flatten` | Fit the four corners of a page to the image rectangle. Use a dark background or give the corners in order. | `corners` |
 | `expect` | Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked. When it fails, a file that goes to a sink is aborted and not closed. | `rows`, `marked` |
 
-With no valid samples, `statistics` gives `finiteCount` 0 and `NaN` for all four measures.
-The mean and deviation can also overflow to `NaN`. JSON writes `NaN` as `null`.
-
-`threshold` needs `above`, `below` or both.
+Without valid samples `statistics` gives `finiteCount` 0 and `NaN`. JSON writes `NaN` as `null`.
 
 ## Figures
 
-Each line after `mask` makes a PNG. Add bars before a montage. Each bar rounds to the
-nearest pixel using the horizontal scale after resizing or turning. Without a length unit
-it counts output pixels (`px`). The report gives the label and pixel count.
+Each line after `mask` makes a PNG. Add bars before a montage. A bar follows the horizontal
+scale, also after resizing or turning. Without a length unit it counts output pixels (`px`).
+The report gives the label and pixel count.
 
-By default the bar is 1, 2 or 5 times a power of ten, as long as a quarter of the width
-allows. For metric lengths it uses nm, µm, mm, m or km to keep the number at least 1 and
-below 1,000 when possible. A file in cm keeps cm in that range. A file in Å keeps Å below
-10. `length` is in the unit of the file: on a map in meters, `scaleBar({ length: 5000 })`
+By default the bar is 1, 2 or 5 times a power of ten and at most a quarter of the width.
+`length` is in the unit of the file: on a map in meters, `scaleBar({ length: 5000 })`
 reads `5 km`.
 
 ```js
@@ -111,7 +106,6 @@ The report flags each likely mistake once.
 | Slices or channels | The file has several and the program chose none. |
 
 On 60 new programs these limits flagged 29 of 30 mistakes and 3 of 30 correct results.
-Check the channel, slice and threshold yourself.
 
 ## Arrays without axis names
 
@@ -140,9 +134,8 @@ and HDF5 axes are named `axis0`, `axis1` and so on. MATLAB axes are `row`, `colu
 
 ## Maps with the southern row first
 
-Some maps store their southern row first. `file()` and `look()` draw them with north at the top.
-`region`, object positions and `pixels()` still count rows in the order of the file, so row 0 is at
-the bottom of the picture. The caption in `look()` says so.
+`file()` and `look()` draw these maps with north at the top. `region`, object positions and
+`pixels()` still count rows in the order of the file, so row 0 is at the bottom of the picture.
 
 ## Stacks
 
@@ -168,8 +161,7 @@ is refused. Set the number, or choose one plane.
 ## Read a program as OME-Zarr
 
 `zarrStore(view)` gives the files of an OME-Zarr 0.5 image without writing any. Each chunk is
-calculated when somebody asks for it, and holds the exact samples of one tile. Programs that read
-Zarr can then open any file that `openImage` reads, with your steps applied.
+calculated when a program asks for it, and holds the exact samples of one tile.
 
 ```js
 import { openImage, zarrStore } from 'purejsimage/blocks'
@@ -181,24 +173,8 @@ console.log(shape.join()) // 472,696
 await view.close()
 ```
 
-A small server makes the store readable for other programs while the view is open:
-
-```javascript
-import { createServer } from 'node:http'
-
-createServer(async ({ url }, response) => {
-  try {
-    const bytes = await store.get(url.replace('/galaxy.zarr/', ''))
-    response.writeHead(bytes ? 200 : 404, { 'content-length': bytes?.length ?? 0 }).end(bytes)
-  } catch {
-    response.writeHead(500).end()
-  }
-}).listen(8080, '127.0.0.1')
-```
-
-GDAL opens it as `ZARR:"/vsicurl/http://127.0.0.1:8080/galaxy.zarr/0"` when
-`GDAL_DISABLE_READDIR_ON_OPEN` is `EMPTY_DIR`. A reader takes a missing chunk as empty, so answer
-404 only when `get()` gives nothing, and 500 when it fails.
+A [small server](https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-ome-zarr.md#serve-a-program-as-ome-zarr) lets GDAL and other
+programs open it.
 
 - Level 0 is the full size. `view.levels[0].exact` is `false` when an automatic number came from a
   smaller level, as for images above about 33 megapixels.
@@ -219,8 +195,8 @@ console.log(spectrum.rowCount) // 4
 console.log(spectrum.report)
 ```
 
-- `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. For a name of your own,
-  use `{ name: 'left', input: file }`.
+- `files` is a path, a folder, a `File`, a `URL`, bytes, or a list of them. `{ name: 'left', input: file }`
+  sets a name.
 - Folders include subfolders in name order. `skipped` explains each omission. Named files always run.
 - `each` runs once for every position on an axis, such as `z`, `time` or `frame`. The table has
   a column with that name.
@@ -308,7 +284,7 @@ console.log((await chain.table()).rowCount) // 2177
 
 - A photo is decoded from top to bottom for each pass, and only a band of rows is kept. One that is
   stored sideways or upside down needs more rows, up to the whole picture.
-- A tiled or uncompressed scientific file reads the parts it needs. An image in one compressed part
-  is decoded whole.
+- A tiled or uncompressed scientific file reads the parts it needs. One compressed part is decoded
+  whole.
 - `pixels()` and `file({ maxBytes })` hold the complete result.
 - The process uses more than `limits.maxWorkingBytes`, for decoders, the encoder and JavaScript.

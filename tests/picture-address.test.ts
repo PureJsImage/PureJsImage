@@ -143,6 +143,7 @@ it('accounts for every registered reader and public operation', () => {
     'createImageLibrary',
     'defaultImageLimits',
     'explainConvert',
+    'findCopies',
     'inspect',
     'locate',
     'openImage',

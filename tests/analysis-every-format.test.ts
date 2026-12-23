@@ -107,7 +107,8 @@ it.each(allCodecs.filter((codec) => codec.format !== 'tiff' && codec.format !== 
       readPoint(await photo(format), { reader: `codecs/${format}`, x: 0, y: 0 }),
     ).rejects.toMatchObject({
       code: 'UNSUPPORTED_OPERATION',
-      message: 'This is an ordinary picture without measured datasets. Use preview to see it, or convert it to NPY to get the number of every pixel.',
+      message:
+        'This is an ordinary picture without measured datasets. Use preview to see it, or convert it to NPY to get the number of every pixel.',
     })
   },
 )

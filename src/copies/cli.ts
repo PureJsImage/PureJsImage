@@ -1,0 +1,67 @@
+import { resolve } from 'node:path'
+import { commandArguments, onceEach } from '../cli/arguments.ts'
+import { checkNewFile, writeFiles } from '../cli/files.ts'
+import { invalidInput } from '../errors.ts'
+import { previewLibrary } from '../inspect/preview.ts'
+import { reduce } from '../locate/features.ts'
+import { nodePlatform } from '../node-platform.ts'
+import { scan } from './node.ts'
+import type { CopyReport, Entry } from './types.ts'
+
+async function sheet(groups: CopyReport['groups'], entries: Entry[], signal: AbortSignal) {
+  const pictures = new Map(entries.map((e) => [e.facts.file, e.gray]))
+  const columns = Math.min(8, Math.max(1, ...groups.map((g) => g.files.length)))
+  const rows = Math.max(
+    1,
+    groups.reduce((n, g) => n + Math.ceil(g.files.length / columns), 0),
+  )
+  const side = Math.min(160, Math.floor(Math.sqrt(16000000 / (rows * columns))))
+  const width = side * columns,
+    height = side * rows
+  const data = new Uint8Array(width * height)
+  let row = 0
+  for (const [i, group] of groups.entries()) {
+    const next = row + Math.ceil(group.files.length / columns)
+    data.fill(i % 2 ? 80 : 30, row * side * width, next * side * width)
+    for (const [j, file] of group.files.entries()) {
+      signal.throwIfAborted()
+      const gray = pictures.get(file)
+      if (!gray) continue
+      const p = reduce(gray, side - 6)
+      const x = (j % columns) * side + Math.floor((side - p.width) / 2)
+      const y = (row + Math.floor(j / columns)) * side + Math.floor((side - p.height) / 2)
+      for (let k = 0; k < p.height; k++)
+        data.set(p.data.subarray(k * p.width, (k + 1) * p.width), (y + k) * width + x)
+    }
+    row = next
+  }
+  const library = await previewLibrary(nodePlatform, 'png')
+  return library
+    .fromRaw(data, { width, height, format: 'gray8', ownership: 'borrow' })
+    .png()
+    .toBuffer({ signal })
+}
+
+export async function copiesCommand(args: string[], signal: AbortSignal) {
+  const { values, positionals, tokens } = commandArguments('copies', args, {
+    index: { type: 'string' },
+    sheet: { type: 'string' },
+  })
+  onceEach(tokens, [])
+  const [folder] = positionals
+  const { index, sheet: path } = values
+  if (!folder || positionals.length !== 1)
+    throw invalidInput('Use purejsimage copies FOLDER [--index FILE] [--sheet NEW.png].')
+  if (path !== undefined) {
+    if (!/\.png$/i.test(path) || (index && resolve(index) === resolve(path)))
+      throw invalidInput('Choose a separate .png file for the contact sheet.')
+    await checkNewFile(path)
+  }
+  const { cache, report } = await scan(folder, {
+    signal,
+    ...(index !== undefined ? { index } : {}),
+  })
+  if (path)
+    await writeFiles([{ path, data: await sheet(report.groups, cache.entries, signal) }], signal)
+  return report
+}

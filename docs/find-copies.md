@@ -1,0 +1,164 @@
+# Find copies of pictures
+
+## Quick Answer
+
+Run `purejsimage copies photos --index photos.index --sheet groups.png`.
+The command prints JSON. Each group starts on a new row of the gray contact sheet.
+Files appear in name order. No file gets a score for which one to keep.
+
+This needs a version after 0.29.0. In Node.js, put two copies of one image in a
+folder called `photos`. Save this as `copies.mjs` and run `node copies.mjs`.
+
+```js
+import { findCopies } from 'purejsimage'
+
+const report = await findCopies('photos', {
+  index: 'photos.index',
+  onProgress({ phase, completed, total }) {
+    if (completed === total) console.error(phase, completed)
+  },
+})
+console.log(report.groups, report.failed, report.notes)
+console.log('Reused', report.reused)
+```
+
+The two names should appear in one group with a `bytes` link. Run it again.
+The count of reused files should be two. You can also pass an array of paths.
+Pass an `AbortSignal` as `signal` to cancel. The phases are `read`, `index`,
+`search` and `verify`. A run can skip phases.
+
+## Find one picture
+
+For example, look for a crop called `detail.jpg` among photos and PDFs in
+`photos`. Keep the crop outside the folder if you want to skip its own file.
+
+```js
+import { findCopies } from 'purejsimage'
+
+const { places, failed, notes } = await findCopies('photos', {
+  of: 'detail.jpg',
+  index: 'photos.index',
+})
+for (const { picture, box, kind, share } of places) {
+  console.log(picture, box, kind, share)
+}
+console.log(failed, notes)
+```
+
+`places` starts with the closest agreement. Each `picture` gives a file name
+relative to the folder. With a list of paths it gives the path you passed.
+The four `corners` trace the query in that picture's pixels. The integer
+`box` bounds them and stops at the picture edges. The origin is the top left.
+A shared region or a variant can appear here. Check `kind` before acting.
+
+A question returns matching entries in `files` and leaves `groups` and
+`links` empty. The index ranks up to 20 candidates. Exact matches need no
+pixel check. Up to four distinct candidates get a visual check. An empty
+list can mean the crop has too few details. Try a larger crop.
+
+## Pictures in a file
+
+| Picture | Example address |
+| --- | --- |
+| PDF scan | `{ file: 'paper.pdf', page: 1 }` |
+| PDF figure | `{ file: 'paper.pdf', dataset: 0 }` |
+| PSD layer | `{ file: 'design.psd', dataset: 1 }` |
+| TIFF page | `{ file: 'stack.tif', frame: 0 }` |
+
+PDF pages start at one. Figures, layers and frames use the zero-based numbers
+from `inspect`. Dataset zero of a PSD is the finished picture. A scan and
+a figure covering the whole page can refer to the same pixels. DNG files use
+the camera preview or developed photo.
+
+Every file entry has a `picture`. Groups give the addresses in `pictures`.
+Names such as `paper.pdf#dataset=0` identify entries in `files` and links.
+Pass the address in `of` to ask about one of them. Use a path relative to
+your working directory or put the browser File in `file`.
+
+Each file has a limit of 64 entries. Set `maxEntriesPerFile` from 1 to 256.
+Check `notes` for skipped entries. For JPEGs above four megapixels,
+`reduced: true` means the decoder made a smaller picture. Those entries
+support byte and visual matches. Exact pixel matches require a full decode.
+
+## Read the links
+
+Check `failed` and `notes` first. A bad image has a file name and a message.
+The other files still get compared. Look in `files` for the dimensions, format
+and byte count. A standard JPEG quantization table can give an estimate in
+`jpegQuality`. When available, `exifDate` gives the original, digitized or
+modified time, in that order of preference. No time zone is assumed.
+
+Each entry in `links` names two files. Its `step` says what found the pair.
+
+| Step | Evidence |
+| --- | --- |
+| `bytes` | The files have the same SHA-256 digest. |
+| `pixels` | The dimensions, sample type, channel count and digest of decoded samples match. |
+| `hash` | The two image hashes were close and a pixel check passed. |
+| `locate` | Matching details or a small preview suggested a placement. A pixel check measured the agreement there. |
+
+Read `corners` as the four corners of `from` in the displayed pixels of `to`,
+starting at the top left of `from`. A scale of 2 doubles the length of a side.
+`turn` is in degrees clockwise. `mirrored` means a horizontal reflection before
+the turn. `same` is the fraction of blocks with detail that agree. `share` is
+the fraction of the whole source view covered by agreeing blocks.
+
+A group contains files connected by copy links. Its name is the first file
+name in sort order. Two group members can be connected through another file.
+A `shared` region, such as one photo on two pages, and a `variant`, where details
+line up but pixels differ, appear only in `links`. Neither connects groups.
+Check visual matches before acting. They use brightness and can miss color
+changes, tiny crops and pictures with little unique detail.
+
+## Scientific files
+
+A TIFF and an NPY export can match at the original sample precision. A 2D
+NumPy array has rows then columns. A third axis of up to four entries holds
+components. The preview of that array uses the first component. Units, labels
+and calibration can differ even when samples match. Read each file's `note`.
+A default plane or frame cannot establish that two stacks are the same.
+If the reader needs a choice, extract the desired plane first.
+
+## Reuse an index
+
+Use a dedicated index path. Allow one writer at a time. Keep the sheet
+outside the folder and choose a new sheet name each time. The index holds
+names, facts, hashes, corner lists, links and small gray thumbnails. Keep it
+private and reuse only your own index for the same collection.
+
+New entries add a part. Eight parts of the same level join into a larger
+one. Each update saves the new data before publishing the new contents.
+An interrupted update can fall back to the previous contents. The reader
+checks lists as it uses them. If it finds damage or an old version it can
+rebuild the index and tell you in `notes`. Choose a new path if the file
+has lost its index signature.
+
+In a browser import `findCopies` from `purejsimage/browser`. Pass the selected
+`File` objects. Save `report.index` and pass that `Uint8Array` as `index` next
+time. For a large index, pass a File and keep the new File in `report.index`, or pass a
+writable `FileSystemFileHandle` from private storage. The handle gets updated
+in place and comes back in `report.index`. Both runtimes accept
+named inputs such as `{ name: 'a.png', input: bytes }`. Use distinct names.
+
+Unchanged files reuse their saved results. Removed names disappear. Node checks
+the device, inode, size and modification time. Browser files use name, size and
+last modification time. Named byte arrays get read each time. If edits preserve
+these identifiers, use a fresh index. A folder scan skips hidden files and
+symbolic links. A new question reads the query, checks file metadata and can
+reopen a few candidates to verify their pixels.
+
+## Space
+
+A test index with 100,000 entries used 1.62 GB after merging. It held 1,000
+real pictures and 99,000 copies of their descriptions with some points dropped
+and some comparisons changed. The number of corners affects the size. Old parts
+can remain in the file after updates. A fresh index reclaims that space.
+
+A lookup uses a 4 MiB score table, a 1 MiB directory per active part read in
+turn, and up to 32 read buffers of 48 KiB each. Allow extra memory for decoding,
+the catalog and results. Building or updating the index and listing all groups
+also need the file inventory. For 1,000 photos and 200 copies the first group
+search used about 618 MiB of process memory. Browser byte indexes have a
+384 MiB limit and an update can hold both versions. Use a file handle for
+large collections. Split the collection before the index reaches 1,048,576
+entries including removed entries, or 16 MiB of catalog data.

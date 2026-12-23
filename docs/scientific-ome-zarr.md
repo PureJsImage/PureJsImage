@@ -343,3 +343,26 @@ The same IDR 6001240 stores also pin sibling `labels/0` groups. Additional CC-BY
 an IDR0010 0.5 plate well, an IDR0001 0.4 plate field, and an IDR0101 0.4 scale+translation image.
 Zarrita, Viv, Vizarr, Neuroglancer, and ITK-Wasm remain comparison targets, not runtime
 dependencies.
+
+## Serve a program as OME-Zarr
+
+`zarrStore(view)` from `purejsimage/blocks` gives the files of an OME-Zarr 0.5 image that a program
+calculates. The [block reference](block-reference.md#read-a-program-as-ome-zarr) shows how to make
+`store`. This server makes the store readable for other programs while the view is open:
+
+```javascript
+import { createServer } from 'node:http'
+
+createServer(async ({ url }, response) => {
+  try {
+    const bytes = await store.get(url.replace('/galaxy.zarr/', ''))
+    response.writeHead(bytes ? 200 : 404, { 'content-length': bytes?.length ?? 0 }).end(bytes)
+  } catch {
+    response.writeHead(500).end()
+  }
+}).listen(8080, '127.0.0.1')
+```
+
+GDAL opens it as `ZARR:"/vsicurl/http://127.0.0.1:8080/galaxy.zarr/0"` when
+`GDAL_DISABLE_READDIR_ON_OPEN` is `EMPTY_DIR`. A reader takes a missing chunk as empty, so answer
+404 only when `get()` gives nothing, and 500 when it fails.

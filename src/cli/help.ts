@@ -98,6 +98,13 @@ const usage = {
       'A program is JSON, such as {"version":1,"steps":[{"threshold":{}},{"objects":{}}]}. NAME is an output of the program, the name of a step, table or picture. Without --out the first rows are printed. Several files, a folder or --each give one table, and files that fail are listed. When the file holds several images, exit code 2 comes with the choices and a suggested program. Exit code 3 means that an expect step failed. With --plan the command runs a measurement plan and creates a new result directory.',
     about: ['measurement', 'inspection'],
   },
+  copies: {
+    line: 'copies FOLDER: group copies and list shared parts',
+    commands: ['copies FOLDER [--index FILE] [--sheet NEW.png]'],
+    examples: ['purejsimage copies photos --index photos.index --sheet groups.png'],
+    result:
+      'Print file facts, links, groups and failures. Reuse the index for this folder. Each group starts on a new row of the sheet.',
+  },
   locate: {
     line: 'locate PART WHOLE: find one picture in another',
     commands: ['locate PART WHOLE'],

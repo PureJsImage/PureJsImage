@@ -55,6 +55,7 @@ async function command(args: string[], signal: AbortSignal) {
   if (args.length === 1 && (first === '--help' || first === '-h')) return commandList()
   const action = commandOf(first)
   if (rest.length === 1 && (rest[0] === '--help' || rest[0] === '-h')) return commandHelp(action)
+  if (action === 'copies') return (await import('../../copies/cli.ts')).copiesCommand(rest, signal)
   if (action === 'scan')
     return (await import('../../inspect/scan-cli.ts')).scanCommand(rest, signal)
   if (action === 'locate') {

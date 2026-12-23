@@ -1,0 +1,159 @@
+import { type Gray, reduce } from '../locate/features.ts'
+import { type Picture, result } from '../locate/match.ts'
+import { verify } from '../locate/verify.ts'
+
+// Find unscaled crops with too few matching corners. At the first level
+// compare the whole template at every offset. Refine only its best position.
+function position(p: Gray, w: Gray, x: number, y: number, radius: number) {
+  let score = 0,
+    bx = 0,
+    by = 0
+  const step = Math.ceil(Math.max(p.width, p.height) / (radius === 48 ? 16 : 32))
+  const right = Math.min(w.width - p.width, x + radius)
+  const bottom = Math.min(w.height - p.height, y + radius)
+  for (let top = Math.max(0, y - radius); top <= bottom; top++)
+    for (let left = Math.max(0, x - radius); left <= right; left++) {
+      let a = 0,
+        b = 0,
+        aa = 0,
+        bb = 0,
+        ab = 0,
+        n = 0
+      for (let j = 0; j < p.height; j += step) {
+        let k = (j + top) * w.width + left
+        for (let i = 0; i < p.width; i += step, k += step) {
+          const u = Number(p.data[j * p.width + i]),
+            v = Number(w.data[k])
+          a += u
+          b += v
+          aa += u * u
+          bb += v * v
+          ab += u * v
+          n++
+        }
+      }
+      const s = (n * ab - a * b) / Math.sqrt((n * aa - a * a) * (n * bb - b * b))
+      if (s > score) {
+        score = s
+        bx = left
+        by = top
+      }
+    }
+  return { score, x: bx, y: by }
+}
+
+export function cropScore(p: Gray, w: Gray) {
+  if (Math.min(p.width, p.height) < 7) return 0
+  return position(p, w, 0, 0, 48).score
+}
+
+export function crop(part: Picture, whole: Picture, ratio: number) {
+  let x = 0,
+    y = 0
+  const last = Math.min(
+    Math.max(whole.width, whole.height),
+    Math.floor(Math.max(part.width, part.height) / ratio),
+  )
+  for (const level of [48, 96, 192, 384, 512]) {
+    const side = Math.min(last, level)
+    const p = reduce(part, Math.round(side * ratio))
+    const w = reduce(whole, side)
+    const found = position(p, w, x, y, side === 48 ? 48 : 3)
+    if (found.score < 0.65) return
+    const factor =
+      (side === last ? Math.max(whole.width, whole.height) : Math.min(last, side * 2, 512)) / side
+    x = Math.round(found.x * factor)
+    y = Math.round(found.y * factor)
+    if (side === last) break
+  }
+  const small = reduce(part, 80)
+  const large = reduce(whole, 80 / ratio)
+  const px = small.width / part.width,
+    py = small.height / part.height
+  const wx = large.width / whole.width,
+    wy = large.height / whole.height
+  const scale = (ratio * Math.max(whole.width, whole.height)) / Math.max(part.width, part.height)
+  const fit = verify(
+    small,
+    large,
+    { a: (scale * wx) / px, b: 0, c: 0, d: (scale * wy) / py, tx: x * wx, ty: y * wy },
+    false,
+  )
+  if (
+    fit.same >= 0.78 &&
+    fit.connected >= 10 &&
+    fit.strong > fit.matched * 0.25 &&
+    fit.inside > 0.94
+  )
+    return result({ ...part, ...small }, { ...whole, ...large }, fit, false)
+}
+
+// Correlate quadrants independently so a caption or sticker can cover one.
+export function wholeScore(p: Gray, w: Gray, mode: number) {
+  const across = mode >= 2 ? w.height : w.width
+  const down = mode >= 2 ? w.width : w.height
+  if (
+    Math.min(p.width, p.height) < 16 ||
+    Math.abs(p.width - across) > 1 ||
+    Math.abs(p.height - down) > 1
+  )
+    return false
+  const width = Math.min(p.width, across),
+    height = Math.min(p.height, down)
+  let passed = 0
+  for (let q = 0; q < 4; q++) {
+    let a = 0,
+      b = 0,
+      aa = 0,
+      bb = 0,
+      ab = 0,
+      n = 0
+    const left = (q % 2) * (width >> 1),
+      top = (q >> 1) * (height >> 1)
+    for (let y = top; y < top + (height >> 1); y += 2)
+      for (let x = left; x < left + (width >> 1); x += 2) {
+        const u = Number(p.data[y * p.width + x])
+        const k =
+          mode === 0
+            ? y * w.width + x
+            : mode === 1
+              ? y * w.width + w.width - 1 - x
+              : mode === 2
+                ? x * w.width + w.width - 1 - y
+                : (w.height - 1 - x) * w.width + y
+        const v = Number(w.data[k])
+        a += u
+        b += v
+        aa += u * u
+        bb += v * v
+        ab += u * v
+        n++
+      }
+    const va = n * aa - a * a,
+      vb = n * bb - b * b
+    if (Math.min(va, vb) > 4 * n * n && n * ab - a * b > 0.9 * Math.sqrt(va * vb)) passed++
+    if (passed < q) return false
+  }
+  return passed >= 3
+}
+
+export function frame(part: Picture, whole: Picture, mode: number) {
+  const p = reduce(part, 96),
+    w = reduce(whole, 96)
+  const a = w.width / p.width,
+    d = w.height / p.height
+  const m =
+    mode < 2
+      ? { a: mode ? -a : a, b: 0, c: 0, d, tx: mode ? w.width : 0, ty: 0 }
+      : {
+          a: 0,
+          b: ((mode === 2 ? -1 : 1) * w.width) / p.height,
+          c: ((mode === 2 ? 1 : -1) * w.height) / p.width,
+          d: 0,
+          tx: mode === 2 ? w.width : 0,
+          ty: mode === 2 ? 0 : w.height,
+        }
+  const fit = verify(p, w, m, false)
+  if (fit.same > 0.72 && fit.connected >= 10 && fit.strong > fit.matched * 0.35)
+    return result({ ...part, ...p }, { ...whole, ...w }, fit, false)
+}

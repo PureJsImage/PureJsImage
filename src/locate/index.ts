@@ -1,13 +1,12 @@
 import { invalidInput, limitExceeded } from '../errors.ts'
-import { features, type Gray, pop, reduce } from './features.ts'
+import { type Features, features, type Gray, pop, reduce } from './features.ts'
 
 // Four words of comparisons and one word for position, size and direction.
 const words = 5,
   limit = 1000,
   tables = 12
 const magic = 0x31494a50
-function describe(image: Gray) {
-  const f = features(reduce(image), limit)
+function describe(f: Features) {
   const record = new Uint32Array(f.count * words)
   for (let i = 0; i < f.count; i++) {
     for (let j = 0; j < 4; j++) record[i * words + j] = Number(f.bits[i * 4 + j])
@@ -66,11 +65,15 @@ export class PictureIndex {
   readonly #records = new Map<number, Uint32Array>()
   #lookup: ReturnType<typeof build> | undefined
   add(id: number, picture: Gray) {
+    this.addFeatures(id, features(reduce(picture), limit))
+  }
+  addFeatures(id: number, f: Features) {
+    if (f.count > limit) throw invalidInput('Use at most 1000 corners.')
     if (!Number.isInteger(id) || id < 0 || id > 0xffffffff)
       throw invalidInput('Use an unsigned 32-bit picture id.')
     if (this.#records.size >= 20000 && !this.#records.has(id))
       throw limitExceeded('Split the index at 20000 pictures.')
-    this.#records.set(id, describe(picture))
+    this.#records.set(id, describe(f))
     this.#lookup = undefined
   }
   remove(id: number) {
@@ -83,9 +86,11 @@ export class PictureIndex {
     return size + (this.#lookup ? this.#lookup.ids.byteLength + this.#lookup.start.byteLength : 0)
   }
   candidates(picture: Gray, take = 20) {
+    return this.ranked(features(reduce(picture)), take).map((v) => v.id)
+  }
+  ranked(f: Features, take: number, maxBucket = 512) {
     this.#lookup ??= build(Array.from(this.#records, ([id, data]) => ({ id, data })))
     const { entries, start, ids, buckets } = this.#lookup
-    const f = features(reduce(picture))
     const scores = new Float64Array(entries.length)
     // Vote in bins of scale and angle. Downweight corners that occur in many files.
     const bins = new Float32Array(entries.length * 17 * 16)
@@ -106,7 +111,7 @@ export class PictureIndex {
           const k = t * buckets + key(bits, offset, t, buckets),
             from = Number(start[k]),
             to = Number(start[k + 1])
-          if (to - from > 512) continue
+          if (to - from > maxBucket) continue
           for (let at = from; at < to; at++) {
             const id = Number(ids[at]),
               owner = Math.floor(id / limit),
@@ -166,7 +171,6 @@ export class PictureIndex {
       .filter((v) => v.score > 0)
       .sort((a, b) => b.score - a.score || a.id - b.id)
       .slice(0, take)
-      .map((v) => v.id)
   }
 
   save() {

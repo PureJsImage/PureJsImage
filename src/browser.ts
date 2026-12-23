@@ -138,6 +138,7 @@ export {
   convert,
   convertMany,
   explainConvert,
+  findCopies,
   inspect,
   locate,
   openView,

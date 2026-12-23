@@ -54,7 +54,7 @@ await view.close()
 
 - `toFile(x, y)` gives the pixel of the file under a pixel of a picture, and `fromFile(x, y)` the
   way back. `view.toFile` is the one of the overview.
-- The first argument can also be a [picture address](picture-addresses.md), such as
+- The first argument can also be a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md), such as
   `{ file: 'scan.pdf', page: 5 }`.
 - Each picture has `bytes`, `mimeType`, `width`, `height`, `tokens`, `region`, `shows` and `hidden`.
 - `view.tiles()` makes every part at full size, for a program that cannot ask twice. `count` and

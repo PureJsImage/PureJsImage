@@ -67,6 +67,7 @@ When a file holds several images and none is chosen, the first result fails. The
 | --- | --- |
 | Choose a part | `region`, `component`, `resize`, `flip`, `rotate`, `project` |
 | Clean | `gray`, `blur`, `median`, `sharpen`, `subtractBackground` |
+| Clean [scanned pages](https://github.com/PureJsImage/PureJsImage/blob/main/docs/pages.md) | `straighten`, `flatten`, `evenLight`, `removeBorders`, `despeckle`, `pageFacts` |
 | Combine two images | `calculate`, `match`, `matchColor`, `mask` |
 | Find objects | `threshold`, `morphology`, `fillHoles`, `split` |
 | Measure | `objects`, `keep`, `statistics` |
