@@ -4,6 +4,10 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- [OpenEXR](docs/openexr.md) reads named channels, parts and levels by region. PNG previews report clipping above white.
+
 ### Changed
 
 - `inspect`, `convert` and `openImage` say what a file is when it is no image: empty, a Git LFS
