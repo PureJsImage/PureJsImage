@@ -61,7 +61,7 @@ purejsimage convert paper.pdf figure.png --dataset 4
 - `pdf.permissions` is the signed permission word from a protected PDF.
   The reader checks the empty user password. For a file that needs a password,
   open it with a PDF program and save a copy you can read. AES needs Web Crypto.
-- `unsupported` on a page says why it cannot be read as a scan: `JBIG2`, `damaged` or `complex`.
+- A page with `unsupported` set to `damaged` or `complex` cannot be read as a scan.
   A damaged page and a page with a very large drawing do not stop the others. Some of
   their figures can be missing from the list.
 - `pdf.rebuilt` means the reader recovered damaged cross-reference data.
@@ -84,7 +84,7 @@ With no choice, a single page opens as a scan. Several pages need a choice.
 JPEG rounding, JPEG 2000 reconstruction, color profiles and the way a viewer
 samples image edges can change the pixel values. Keep the PDF for the original
 samples. The reader handles one-ink Type 2 tint functions. More complex
-DeviceN and Separation functions, skewed scans, preblended masks, JBIG2 and
+DeviceN and Separation functions, skewed scans, preblended masks and
 general page graphics need a PDF program.
 
 Inspection reads the file into memory. The default metadata budget is 64 MiB.
@@ -112,3 +112,53 @@ It counts an attached mask as part of the figure. For a scan it asks
 channel difference above 5 on a scale of 0 to 255. This allows for differences
 in calibrated whites and fractional image edges. A mean can hide a local
 error. Check fine text and marks before using the result.
+
+## JBIG2 scans
+
+Use `page` to keep the printed text on a scan. Some books store the ink as
+a one-bit JBIG2 mask over a color picture. Asking for the picture alone with
+`dataset` leaves out its mask. The page reader finds shared symbols in
+`JBIG2Globals` and applies the mask when it places the picture. This gives
+you the pixels of the text. You still need OCR to search it.
+
+For example, save [Papuan plants I](https://commons.wikimedia.org/wiki/File:Descriptive_notes_on_Papuan_plants_(IA_DescriptivenoteIMuel).pdf)
+as `book.pdf`. Run the following command and check the printed text on page 45.
+
+```sh
+purejsimage convert book.pdf scan.png --page 45
+```
+
+The decoder holds a packed page and the symbols it needs. A row of 1,583
+pixels takes 198 bytes. The finished PDF page also needs space for the RGB
+layers. A decode allows up to 24 million pixels per bitmap, 16,384 segments,
+65,536 references and 65,536 symbols and patterns with up to 32 million
+pixels in total. It also limits the work and the bytes allocated across
+segments. If a scan exceeds these limits, export it at a lower resolution.
+Color extensions and extended generic templates need another decoder.
+
+Check standalone refinement regions that use typical prediction against
+the original scan. Poppler and this decoder disagreed on synthetic
+multirow streams with that flag. The shared symbols and refined text in
+the Papuan books use a different part of the format.
+
+### Read a raw mask in the source checkout
+
+The PDF reader loads JBIG2 when needed. For a separate JBIG2 file or an
+extracted PDF stream, the internal decoder also accepts bytes directly.
+Run this example with Node.js 26 from the repository root. It writes a
+black and white PBM image of the page 45 mask.
+
+```js
+import { readFileSync, writeFileSync } from 'node:fs'
+import { decodeJbig2 } from './src/compression/jbig2.ts'
+
+const stream = readFileSync('tests/fixtures/jbig2/papuan-i-p45.jb2')
+const { width, height, data } = decodeJbig2(stream)
+const header = Buffer.from(`P4\n${width} ${height}\n`)
+writeFileSync('mask.pbm', Buffer.concat([header, data]), { flag: 'wx' })
+```
+
+Each row starts on a byte boundary with the leftmost pixel in the high bit.
+One means black. For a PDF stream with a shared dictionary, pass the decoded
+dictionary stream as `{ globals }`. For a sequential or random access JBIG2
+file, pass `{ page: 2 }` for the second page. The default is page 1.
