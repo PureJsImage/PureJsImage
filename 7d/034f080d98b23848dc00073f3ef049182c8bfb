@@ -1,0 +1,27 @@
+src/pdf-pages/fonts/index.ts
+  s_2e5ebeda0985de::t_a0eb381c8a2d5e 24,322-328,343-345,352-354,365-366,411-414,427
+src/pdf-pages/fonts/vertical.ts
+  s_2e5ebeda0985de::t_9d3f2b17feff31 1-25
+tests/pdf-cjk.test.ts
+  s_2e5ebeda0985de::t_24d161193297f7 162,267-316
+tests/pdf-pages.test.ts
+  s_2e5ebeda0985de::t_4b63cb984092b7 888-896
+tests/pdf-public.test.ts
+  s_2e5ebeda0985de::t_62bb212a424e17 15,227-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d034f080d98b23848dc00073f3ef049182c8bfb",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
