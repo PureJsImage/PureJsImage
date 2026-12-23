@@ -1,0 +1,55 @@
+src/scientific/readers/tiff-picture.ts
+  s_1894f6c6ca4906::t_f7256d3001e3d0 39
+tests/tools.test.ts
+  s_1894f6c6ca4906::t_f7256d3001e3d0 383-395
+src/inspect/discover.ts
+  s_1894f6c6ca4906::t_f7256d3001e3d0 69-70,318
+  s_1894f6c6ca4906::t_7dfa215dcd7c95 206-208,210
+  s_1894f6c6ca4906::t_ad147d773e9c0a 52,63-67,204-205
+src/inspect/collection.ts
+  s_1894f6c6ca4906::t_7dfa215dcd7c95 3,121
+src/inspect/given-formats.ts
+  s_1894f6c6ca4906::t_7dfa215dcd7c95 38-39,41
+src/geo/readers/world-file-names.ts
+  s_1894f6c6ca4906::t_7dfa215dcd7c95 33-38
+src/inspect/image-codec.ts
+  s_1894f6c6ca4906::t_7dfa215dcd7c95 62-65
+  s_1894f6c6ca4906::t_f0718eff341e6c 4,13-14,59-61,66-67,76-77
+src/inspect/open-with.ts
+  s_1894f6c6ca4906::t_9c46a805ed1cbc 118-130
+  s_1894f6c6ca4906::t_9dba857721a4bf 57-58,65,131-133
+src/geo/readers/index.ts
+  s_1894f6c6ca4906::t_ca3399fde5ebe2 10,36-37
+src/geo/readers/srtm-hgt.ts
+  s_1894f6c6ca4906::t_d910b403919357 4,15,21,230
+src/inspect/describe.ts
+  s_1894f6c6ca4906::t_239f750855e78f 6,114,138,185
+src/inspect/suggest.ts
+  s_1894f6c6ca4906::t_78f5bca7b2f097 43
+src/scientific/reader.ts
+  s_1894f6c6ca4906::t_372199a7667ccb 291-292
+src/scientific/readers/bcf.ts
+  s_1894f6c6ca4906::t_9383308c6be4ce 152
+src/scientific/readers/envi.ts
+  s_1894f6c6ca4906::t_60852e619e0121 110
+src/scientific/readers/gsf.ts
+  s_1894f6c6ca4906::t_d4be6be69e7b73 28
+src/scientific/readers/wdf.ts
+  s_1894f6c6ca4906::t_2e4e15e17ec26f 411
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a7284c7357e412a9713be73b339f988a05b7fc54",
+  "prompts": {},
+  "sessions": {
+    "s_1894f6c6ca4906": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a131-2abd-79f0-ae58-a0722b8c6002",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
