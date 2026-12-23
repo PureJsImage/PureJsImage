@@ -222,9 +222,6 @@ export async function viewCommand(args: string[], signal: AbortSignal) {
   }
 }
 
-/** More digits would not change one shade of gray. */
-const digits = (value: number) => Number(value.toPrecision(7))
-
 /** Everything that somebody needs who has never seen this command. */
 function report(
   file: string,
@@ -238,7 +235,7 @@ function report(
   const [first] = position
   const name = nameOf(file)
   const kept = {
-    ...(viewer.range ? { range: viewer.range.map(digits).join(',') } : {}),
+    ...(viewer.range ? { range: viewer.range.join(',') } : {}),
     ...(background ? { background } : {}),
   }
   const strips = position.length > 1
@@ -258,9 +255,7 @@ function report(
       : {}),
     fileSize: { width: grid.width, height: grid.height },
     region,
-    ...(range
-      ? { range: { ...range, black: digits(range.black), white: digits(range.white) } }
-      : {}),
+    ...(range ? { range } : {}),
     ...(background ? { background } : {}),
     zoom: `${commandFor(file, values, kept)} --zoom X,Y,WIDTH,HEIGHT`,
     zoomHelp: `Shows a part. X,Y is its top left corner. All four numbers are pixels of ${name}. A part of up to ${fullSize} x ${fullSize} pixels comes at full size.`,

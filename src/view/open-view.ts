@@ -2,7 +2,7 @@ import { connector } from '../blocks/connect.ts'
 import { checkKeys } from '../blocks/definitions.ts'
 import { checkedOpen, inputOf, type OpenOptions } from '../blocks/entry.ts'
 import { northFirst } from '../blocks/shared/turn.ts'
-import { count, short } from '../blocks/shared/words.ts'
+import { count } from '../blocks/shared/words.ts'
 import { planeChoice, usesCodec } from '../blocks/source.ts'
 import type { Range, Step } from '../blocks/step.ts'
 import type { Area, ImageKind } from '../engine/types.ts'
@@ -552,7 +552,7 @@ export class Viewer {
           ? 'Nothing. Every pixel of the file is shown.'
           : 'Nothing in this part. Every pixel of it is shown.'
     const { black = 0, white = 0, unit } = range ?? {}
-    const value = (number: number) => `${short(number)}${unit ? ` ${unit}` : ''}`
+    const value = (number: number) => `${number}${unit ? ` ${unit}` : ''}`
     const [below, above] = black < white ? ['black', 'white'] : ['white', 'black']
     const cut = range
       ? ` All values up to ${value(Math.min(black, white))} are ${below}, and all from ${value(Math.max(black, white))} are ${above}.`

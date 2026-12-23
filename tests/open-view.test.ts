@@ -534,6 +534,21 @@ describe('purejsimage view', () => {
     expect((await readdir(folder)).filter((name) => name.startsWith('kept'))).toEqual(['kept.jpg'])
   })
 
+  it('keeps close range endpoints distinct in the next zoom command', async () => {
+    const input = 'tests/fixtures/dng/sensor.dng'
+    const first = await view(
+      input,
+      '--dataset',
+      '0',
+      '--range',
+      '10000001,10000002',
+      '--output',
+      at('close.png'),
+    )
+    expect(first.range).toMatchObject({ black: 10000001, white: 10000002 })
+    expect(first.zoom).toContain('--range 10000001,10000002')
+  })
+
   it('keeps the plane and the range in the next command', async () => {
     const stack = at('stack.npy')
     const planes = ['--axes', 'axis2,axis1']
