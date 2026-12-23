@@ -47,7 +47,7 @@ export const formats: Record<string, Format> = {
     required: ['ImageMagick psd', 'ImageMagick layer'],
     guide: 'docs/psd.md',
     manifest: ['psd'],
-    claims: '40752ec80caaaeaed046b6f4c720155f53c1bbc88d78be416f522e16d92740a8',
+    claims: '8503f87975a1b850bf72d727118a1f2272b24d96bcfbba991bf974e764c3a22c',
     review: pending,
     async *read(file) {
       const source = new MemorySource(file)
@@ -117,7 +117,7 @@ export const formats: Record<string, Format> = {
     required: ['sensor', 'DNG development'],
     guide: 'docs/dng.md',
     manifest: ['purejsimage/dng'],
-    claims: '9df74a7cd900c282204b2051aa9bfa6c27e8bbc93b1195ff9f7fce53dbc95d82',
+    claims: '9dd586e44ae2796c620129c22fbc91fae637b7dd8359586c7540a5a49e43b917',
     review: pending,
     read: (file) => scientific(dngReader, file),
     missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
@@ -191,7 +191,7 @@ export const formats: Record<string, Format> = {
     required: ['OpenJPEG reversible', 'OpenJPEG irreversible'],
     guide: 'docs/htj2k.md',
     manifest: ['purejsimage/jp2', 'jpeg2000'],
-    claims: 'dd63df782938f883dadd04dbc983f3fe077b566f2c51b55f5988a24646172baa',
+    claims: '8c0389f7aea5b88e3641a475ea1a1e251d4d2092fb7475de65d7ea74b9d4bb8c',
     review: pending,
     read: (file) => scientific(jp2Reader, file),
     missing: /Part 2|mixed blocks/i,
@@ -229,7 +229,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: 'b5cd017bbbf2498cde79a5e429dfbf898f82464096b746a93adceadbcc9c69db',
+    claims: 'b3848b1e04f054c975b9e4d3c25e0da87e3596ce5490aaa66125fb1d3b02d19c',
     review: pending,
     async *read(file) {
       const pdf = await openPdf(file)
