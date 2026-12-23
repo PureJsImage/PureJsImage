@@ -54,12 +54,18 @@ export function givenFormats(codecs: readonly ImageCodec[], given: readonly File
         : codecOf(reader.descriptor.id.slice('purejsimage/'.length))
       return openSamples(reader, context, header, state, () => reader.open(context), codec)
     }
+    // `inspect` names a measured reader for some pictures, such as purejsimage/png. The codec shows the
+    // same picture. For TIFF and JPEG 2000 the two differ, so there the reader itself is needed.
+    const same = codecOf(/^purejsimage\/(\w+)$/u.exec(readerId ?? '')?.[1] ?? '')
+    const measured = same?.[sourceFacts]?.measuredReader
     const codec = readerId
-      ? undefined
+      ? measured
+        ? undefined
+        : same
       : codecs.find((item) => header.length >= item.minimumBytes && item.detect(header))
     if (codec) return image(context, header, state, codec)
     state.missing = readerId
-      ? `This app has no reader "${readerId}". Pass it in "readers", or its codec in "codecs".`
+      ? `This app has no reader "${readerId}". Pass it in "readers"${measured ? `, or set "reader" to "purejsimage/codecs/${same?.format}" for the picture` : ', or its codec in "codecs"'}.`
       : `This app has no codec or reader that opens this ${recognized ? `${recognized.name} ` : ''}file. Pass one in "codecs" or "readers".`
     throw unsupportedFormat(state.missing)
   }

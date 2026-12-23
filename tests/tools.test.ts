@@ -274,6 +274,22 @@ it('opens packed gray TIFF with both the reader and the codec', async () => {
   })
 })
 
+it('takes the reader ids that inspect prints', async () => {
+  const picture = new File([await readFile('tests/fixtures/color/gray2.png')], 'gray2.png')
+  const { reader } = await inspect(picture)
+  const own = await createInspect({ codecs: [pngCodec] })(picture, { reader: reader?.id ?? '' })
+  expect([reader?.id, own.status, own.image]).toEqual([
+    'purejsimage/png',
+    'open',
+    { ...(await inspect(picture)).image },
+  ])
+  const tiff = new File([await readFile('tests/fixtures/color/gray2.tif')], 'gray2.tif')
+  const only = createInspect({ codecs: [tiffCodec] })
+  const refused = await only(tiff, { reader: 'purejsimage/tiff' })
+  expect(refused.message).toContain('set "reader" to "purejsimage/codecs/tiff"')
+  expect((await only(tiff, { reader: 'purejsimage/codecs/tiff' })).status).toBe('open')
+})
+
 it('recognizes PDF from the header alone', () => {
   const pdf: boolean = pdfReader.recognizes(new TextEncoder().encode('%PDF-1.7\n'))
   expect(pdf).toBe(true)
