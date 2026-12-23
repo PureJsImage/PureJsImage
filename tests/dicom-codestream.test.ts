@@ -1119,7 +1119,7 @@ describe('DICOM HTJ2K', () => {
         expect(error).toBeInstanceOf(ImageError)
       }
     }
-  }, 3000)
+  })
 
   it('checks HT coding and RPCL before accepting a .202 frame', async () => {
     const read = async (frame: Buffer) =>

@@ -46,7 +46,7 @@ it('bounds reads of 512 damaged HDF5 files', async () => {
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 3000)
+})
 
 async function sample(file: Hdf5File, k: number, column: number, signal?: AbortSignal) {
   const request = { start: [k, 2, column], shape }

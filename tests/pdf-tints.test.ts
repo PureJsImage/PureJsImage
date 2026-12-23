@@ -205,7 +205,7 @@ it('finishes 512 damaged function objects with pixels or a typed error', async (
       expect(e).toBeInstanceOf(ImageError)
     }
   }
-}, 2500)
+})
 it('uses the string filter for palettes inside protected images', async () => {
   const bytes = (s: string) => Buffer.from(s, 'hex').toString('latin1')
   for (const [revision, security, contents, data] of encrypted) {

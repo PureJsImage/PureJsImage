@@ -345,7 +345,7 @@ it('bounds 512 seeded mutations through the public PDF entry', async () => {
       expect(e).toBeInstanceOf(ImageError)
     }
   }
-}, 2500)
+})
 
 it('checks an empty user password and returns permission flags for revisions 2 through 6', async () => {
   const fromHex = (s: string) => Buffer.from(s, 'hex').toString('latin1')

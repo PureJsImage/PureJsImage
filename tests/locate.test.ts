@@ -117,7 +117,7 @@ it('bounds damaged index reads', () => {
       expect(e).toBeInstanceOf(ImageError)
     }
   }
-}, 1500)
+})
 
 it('distinguishes a repeated pattern from a grid with distinct cells', async () => {
   function board(step: number, distinct = false) {

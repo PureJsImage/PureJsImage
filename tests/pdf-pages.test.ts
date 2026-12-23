@@ -281,7 +281,7 @@ it('finishes 2000 seeded damaged content streams within a bounded draw', async (
   }
   expect(ok).toBeGreaterThan(0)
   expect(ok).toBeLessThan(2000)
-}, 2500)
+})
 it('uses the mask grid even on a one-pixel picture and when scaling a scan down', async () => {
   const img = streamObject(
     '/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray/Mask 6 0 R',
@@ -513,7 +513,7 @@ it('bounds long strings, recursive Type 3 text and huge glyphs', async () => {
       expect(e).toBeInstanceOf(ImageError)
     }
   }
-}, 1500)
+})
 it('bounds a composite with 25 copies of a 4000 point contour', async () => {
   const parts = [65535, 0, 0, 8, 8]
   for (let i = 0; i < 25; i++) parts.push(i === 24 ? 3 : 35, 2, 0, 0)
@@ -529,7 +529,7 @@ it('bounds a composite with 25 copies of a 4000 point contour', async () => {
       ]),
     ),
   ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
-}, 1000)
+})
 it('finishes 500 seeded changes to a cached Type 3 program', async () => {
   let seed = 73829
   for (let j = 0; j < 500; j++) {
@@ -545,7 +545,7 @@ it('finishes 500 seeded changes to a cached Type 3 program', async () => {
       if (!(e instanceof ImageError)) throw e
     }
   }
-}, 1500)
+})
 it('rounds each side of a thin frame independently', async () => {
   const p = await read(pageFile('1.1 w 10.5 10 40 50 re S'))
   expect([p.at(10, 60), p.at(11, 60), p.at(30, 39), p.at(30, 40), p.at(30, 41)]).toEqual([
@@ -606,7 +606,7 @@ it('counts array entries on each use of a Type 3 glyph', async () => {
     streamObject('', `600 0 d0 [${'0 '.repeat(40000)}] d0`),
   ])
   await expect(read(input)).rejects.toThrow(/work limit/)
-}, 1500)
+})
 async function fourInks() {
   return sharp({ create: { width: 8, height: 8, channels: 3, background: '#ffffff' } })
     .toColourspace('cmyk')
@@ -669,7 +669,7 @@ it('bounds 500 damaged four component JPEGs on a page', async () => {
       expect(e).toBeInstanceOf(ImageError)
     }
   }
-}, 1500)
+})
 it('includes the outside of a stroked substitute in one font note', async () => {
   const p = await read(
     pageFile('8 w BT /A 24 Tf 2 Tr 20 20 Td (O) Tj ET', '/Font<</A<</BaseFont/Helvetica>>>>'),

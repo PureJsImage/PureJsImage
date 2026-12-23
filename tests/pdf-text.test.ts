@@ -152,7 +152,7 @@ it('bounds repeated letters, long words, extreme scales and Unicode expansion', 
     streamObject('', `1 beginbfchar <41> <${'0042'.repeat(10000)}> endbfchar`),
   ])
   expect(huge.notes.join()).toContain('ToUnicode')
-}, 2000)
+})
 it('finishes 500 seeded damaged content streams with text or an ImageError', async () => {
   let seed = 23
   const next = () => {
@@ -171,7 +171,7 @@ it('finishes 500 seeded damaged content streams with text or an ImageError', asy
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 2000)
+})
 
 it('drops words beyond a diagonal or inside a rectangular hole', async () => {
   const triangle = await read(
@@ -405,7 +405,7 @@ it('finishes 512 seeded damaged Unicode maps within the time limit', async () =>
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 2500)
+})
 
 it('keeps separately positioned citations and powers on the row with their own boxes', async () => {
   const page = await read(

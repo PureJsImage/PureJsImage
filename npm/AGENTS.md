@@ -36,7 +36,7 @@ console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-Shell: `npx purejsimage inspect FILE`, `view FILE`, `convert FILE NEW.webp --width 480`,
+Shell: `npx purejsimage inspect FILE`, `view FILE`, `text PDF`, `convert FILE NEW.webp --width 480`,
 `copies FOLDER --of PICTURE`, `compare A B --align auto`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 

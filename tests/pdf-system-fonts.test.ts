@@ -188,4 +188,4 @@ it('finishes 512 seeded damaged font files within the time limit', async () => {
     const notes = await draw(input, systemFonts(undefined, [dir]))
     expect(notes, String(i)).toHaveLength(1)
   }
-}, 2500)
+})

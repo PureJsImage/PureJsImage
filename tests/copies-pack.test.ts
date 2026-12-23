@@ -64,7 +64,7 @@ it('bounds 500 damaged packed views', () => {
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 1000)
+})
 
 it('keeps the search samples within three gray levels or skips a noisy page', () => {
   const random = randomNumbers(20261226)

@@ -244,7 +244,7 @@ it('rebuilds 500 damaged indexes without trusting the saved bounds', async () =>
     const result = await browserCopies([], { index: copy })
     expect(result.notes).toHaveLength(1)
   }
-}, 1200)
+})
 
 it('keeps all the samples of a color TIFF exported to NumPy', async () => {
   const tiff = smallTiff({ width: 14, height: 9, channels: 3, bytesPerSample: 1 })

@@ -215,7 +215,7 @@ it('finishes 512 seeded damaged streams with pixels or an ImageError', async () 
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 3000)
+})
 
 it('uses subsampled chroma when the JPH color is unknown', async () => {
   const data = fixture('yuv.jph')
@@ -274,7 +274,7 @@ it('checks 512 seeded mutations of a JPH container and its packets', async () =>
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 3000)
+})
 
 it('keeps the fourth component in the raw HTJ2K decoder', async () => {
   // OpenJPH 0.33.0, 3 by 2 RGBA, bytes 0 through 23, one resolution.

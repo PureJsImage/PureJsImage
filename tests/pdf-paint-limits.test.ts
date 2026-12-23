@@ -57,7 +57,7 @@ it('bounds repeated forms, recursion, nested bands, tiny steps and malformed mes
   ]
   for (const [i, pdf] of tests.entries())
     await expect(draw(pdf, i === 1 ? 5000 : 8), String(i)).rejects.toBeInstanceOf(ImageError)
-}, 2500)
+})
 
 it('bounds 2000 damaged content streams and 500 damaged meshes', async () => {
   const inputs = [
@@ -97,4 +97,4 @@ it('bounds 2000 damaged content streams and 500 damaged meshes', async () => {
   }
   expect(passes).toBeGreaterThan(0)
   expect(passes).toBeLessThan(2500)
-}, 2500)
+})

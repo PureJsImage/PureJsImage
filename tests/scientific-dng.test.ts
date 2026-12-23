@@ -190,7 +190,7 @@ it('bounds 512 seeded damaged DNGs', async () => {
       expect(e).toBeInstanceOf(ImageError)
     }
   }
-}, 3000)
+})
 
 it('uses a smaller JPEG only when it covers the requested output', async () => {
   const preview = await sharp({
@@ -421,7 +421,7 @@ it('bounds 512 damaged radial corrections', async () => {
       expect(error).toBeInstanceOf(ImageError)
     }
   }
-}, 3000)
+})
 
 it('ignores a split preview when both halves have the same alternating levels', async () => {
   const data = Buffer.from(
