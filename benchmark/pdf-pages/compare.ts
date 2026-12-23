@@ -9,14 +9,17 @@ import { basename, join } from 'node:path'
 import sharp from 'sharp'
 import { openPdfPages } from '../../src/pdf-pages/index.ts'
 import { examples } from '../../tests/helpers/pdf-page.ts'
+import { shadings, tiles, transparency } from '../../tests/helpers/pdf-paint.ts'
 
 sharp.concurrency(1)
 sharp.cache(false)
 const [dir, ...files] = process.argv.slice(2)
 if (!dir) throw Error('Choose an output directory.')
 mkdirSync(dir, { recursive: true })
+// PAINT=1 selects the milestone 3 pages. A tiny grid can time out in the reference.
+const fixtures = process.env.PAINT === '1' ? { ...transparency, ...shadings, ...tiles } : examples
 if (!files.length)
-  for (const [name, bytes] of Object.entries(examples)) {
+  for (const [name, bytes] of Object.entries(fixtures)) {
     const path = join(dir, `${name}.pdf`)
     writeFileSync(path, bytes)
     files.push(path)

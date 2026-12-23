@@ -34,6 +34,15 @@ export function masked(mode: string, options = '') {
 const overlay = `1 0 0 rg ${full} /Inner gs 0 1 0 rg 50 0 50 100 re f`
 export const transparency = {
   blends,
+  overprint: pageFile(
+    `1 0 0 0 k ${full} /O gs 0 1 0 0 k 50 0 50 100 re f`,
+    '/ExtGState<</O<</OP true/op true/OPM 1>>>>',
+  ),
+  spot: pageFile(
+    `/T cs .75 scn ${full} /D CS 1 0 SC 10 w 0 50 m 100 50 l S`,
+    '/ColorSpace<</T[/Separation/Spot/DeviceRGB<</FunctionType 2/Domain[0 1]/C0[1 1 1]/C1[0 1 0]/N 1>>]/D[/DeviceN[/Red /Blue]/DeviceRGB 5 0 R]>>',
+    [streamObject('/FunctionType 4/Domain[0 1 0 1]/Range[0 1 0 1 0 1]', '{ 0 exch }')],
+  ),
   isolated: layer('/I true', `/Inner gs 1 0 0 rg ${full}`, '/BM/Multiply'),
   shared: layer('/I false', `/Inner gs 1 0 0 rg ${full}`, '/BM/Multiply'),
   knockout: layer('/I true/K true', overlay, '/ca .5'),
