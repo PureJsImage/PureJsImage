@@ -1,0 +1,25 @@
+scripts/ci-record.ts
+  s_257571a9ee7956::t_91b4132753c734 210
+scripts/ci-select.ts
+  s_257571a9ee7956::t_a99a1d1668f351 3,136-137
+scripts/ci-vitest.ts
+  s_257571a9ee7956::t_a41862cddd73b3 11,37
+tests/ci-scope.test.ts
+  s_257571a9ee7956::t_75c5b1c6345253 23-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3e5bf8bbaf03a684e6fa51e6b664bbe3bca497ba",
+  "prompts": {},
+  "sessions": {
+    "s_257571a9ee7956": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a11b-2907-72d2-8372-f28caa401333",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
