@@ -1,0 +1,190 @@
+import { rgb, spaceOf } from '../readers/pdf/colors.ts'
+import type { File } from '../readers/pdf/file.ts'
+import { type Figure, info, type Matrix } from '../readers/pdf/pages.ts'
+import { decode, masked, packedBits, type Scale, withOpacity } from '../readers/pdf/pixels.ts'
+import { reduceRows } from '../readers/pdf/reduced.ts'
+import { canReadRows, openRows } from '../readers/pdf/rows.ts'
+import { bad, bound, type Dict, type Stream } from '../readers/pdf/syntax.ts'
+import { inverse, type Room } from './path.ts'
+
+interface Samples {
+  width: number
+  height: number
+  pixels: Uint8Array
+  alpha: Uint8Array | undefined
+}
+export interface Picture extends Samples {
+  back: Matrix
+  smooth: boolean
+  stencil: boolean
+}
+
+// Average source cells before transforming them. A packed scan needs no
+// intermediate RGB bitmap. Weight colors by opacity to avoid white fringes.
+async function shrink(
+  file: File,
+  src: Samples,
+  w: number,
+  h: number,
+  stride = 0,
+  table?: Uint8Array,
+) {
+  const { width, height, pixels, alpha } = src
+  const out = new Uint8Array(w * h * 3),
+    matte = alpha && new Uint8Array(w * h)
+  for (let j = 0, p = 0; j < h; j++) {
+    if (file.budget.turns.due) await file.budget.turns.next()
+    const top = Math.floor((j * height) / h),
+      bottom = Math.floor(((j + 1) * height) / h)
+    for (let i = 0; i < w; i++, p++) {
+      const left = Math.floor((i * width) / w),
+        right = Math.floor(((i + 1) * width) / w)
+      let r = 0,
+        g = 0,
+        b = 0,
+        sum = 0
+      for (let y = top; y < bottom; y++) {
+        for (let x = left; x < right; x++) {
+          const at = y * width + x
+          const a = alpha ? Number(alpha[at]) : 1
+          sum += a
+          const k = table
+            ? 3 * ((Number(pixels[y * stride + (x >> 3)]) >> (7 - (x & 7))) & 1)
+            : at * 3
+          const data = table ?? pixels
+          r += a * Number(data[k])
+          g += a * Number(data[k + 1])
+          b += a * Number(data[k + 2])
+        }
+      }
+      if (matte) matte[p] = Math.round(sum / ((bottom - top) * (right - left)))
+      out[p * 3] = Math.round(r / sum)
+      out[p * 3 + 1] = Math.round(g / sum)
+      out[p * 3 + 2] = Math.round(b / sum)
+    }
+  }
+  return { pixels: out, alpha: matte, width: w, height: h }
+}
+export async function loadPicture(
+  file: File,
+  source: Stream,
+  resources: Dict,
+  matrix: Matrix,
+  room: Room,
+): Promise<Picture> {
+  const fig: Figure = {
+    source,
+    resources,
+    matrix,
+    ...info(file, source),
+    page: 1,
+    index: 0,
+    color: [],
+    clip: [0, 0, 1, 1],
+    mode: 0,
+    unsafe: false,
+  }
+  const { width, height, stencil, encoding } = fig
+  const [a, b, c, d] = matrix
+  const across = Math.hypot(a, b),
+    down = Math.hypot(c, d)
+  const w = Math.min(width, Math.max(1, Math.round(across))),
+    h = Math.min(height, Math.max(1, Math.round(down)))
+  const back = inverse(matrix) ?? bad()
+  const smooth =
+    file.get(source.dict.get('Interpolate')) === true ||
+    (across < 4 * w && down < 4 * h && (across > w + 1 || down > h + 1))
+  bound(width * height <= 24000000)
+  room.take(w * h * 4)
+  file.budget.charge(width * height)
+  const reducing = w < width || h < height
+  if (reducing && fig.bits === 1 && !masked(fig)) {
+    const bits = await packedBits(file, fig)
+    if (bits) {
+      const table = rgb(Uint8Array.of(64), 2, 1, 1, bits.space, bits.decode)
+      if (stencil) for (let i = 0; i < 6; i++) table[i] = 255 - Number(table[i])
+      const small = await shrink(
+        file,
+        { width, height, pixels: bits.data, alpha: undefined },
+        w,
+        h,
+        bits.row,
+        table,
+      )
+      return { ...small, stencil, back, smooth }
+    }
+  }
+  const rows = !masked(fig) && canReadRows(file, fig)
+  const compressed = encoding === 'DCTDecode' || encoding === 'JPXDecode'
+  const ratio = Math.min(width / w, height / h)
+  let scale: Scale = ratio >= 8 ? 8 : ratio >= 4 ? 4 : ratio >= 2 ? 2 : 1
+  if (
+    !rows &&
+    (!compressed ||
+      ['palette', 'tint', 'cmyk'].includes((await spaceOf(file, source.dict, resources)).kind))
+  )
+    scale = 1
+  const sw = Math.ceil(width / scale),
+    sh = Math.ceil(height / scale)
+  bound(sw * sh * 3 <= room.left + 4 * w * h)
+  const samples =
+    rows && scale > 1
+      ? {
+          pixels: await reduceRows(
+            await openRows(file, fig, false),
+            fig,
+            scale,
+            file.budget.turns.signal,
+          ),
+          alpha: undefined,
+        }
+      : masked(fig)
+        ? await withOpacity(file, fig, scale)
+        : await decode(file, fig, false, scale)
+  const src = { ...samples, width: sw, height: sh }
+  return { ...(sw > w || sh > h ? await shrink(file, src, w, h) : src), stencil, back, smooth }
+}
+
+function mix(data: Uint8Array, at: number, dx: number, dy: number, u: number, v: number) {
+  return (
+    (Number(data[at]) * (1 - u) + Number(data[at + dx]) * u) * (1 - v) +
+    (Number(data[at + dy]) * (1 - u) + Number(data[at + dy + dx]) * u) * v
+  )
+}
+// Premultiply once for the bilinear sampler.
+export function prepare(pic: Picture) {
+  const { pixels, alpha } = pic
+  if (!alpha || !pic.smooth) return
+  for (let i = 0; i < pixels.length; i++)
+    pixels[i] = Math.round((Number(pixels[i]) * Number(alpha[Math.floor(i / 3)])) / 255)
+}
+export function sample(pic: Picture, x: number, y: number, paint: number) {
+  const { back, width, height, pixels, alpha, stencil, smooth } = pic
+  const u = Math.max(0, Math.min(width - 1, (x * back[0] + y * back[2] + back[4]) * width))
+  const v = Math.max(0, Math.min(height - 1, (1 - x * back[1] - y * back[3] - back[5]) * height))
+  const i = Math.floor(u),
+    j = Math.floor(v),
+    at = j * width + i,
+    k = at * 3
+  if (!smooth) {
+    if (stencil) return (Number(pixels[k]) << 24) | paint
+    return (
+      ((alpha?.[at] ?? 255) << 24) |
+      (Number(pixels[k]) << 16) |
+      (Number(pixels[k + 1]) << 8) |
+      Number(pixels[k + 2])
+    )
+  }
+  const dx = i === width - 1 ? 0 : 1,
+    dy = j === height - 1 ? 0 : width
+  const r = mix(pixels, k, 3 * dx, 3 * dy, u - i, v - j)
+  if (stencil) return (Math.round(r) << 24) | paint
+  const opacity = alpha ? mix(alpha, at, dx, dy, u - i, v - j) : 255
+  const factor = 255 / (opacity || 1)
+  return (
+    (Math.round(opacity) << 24) |
+    (Math.round(r * factor) << 16) |
+    (Math.round(mix(pixels, k + 1, 3 * dx, 3 * dy, u - i, v - j) * factor) << 8) |
+    Math.round(mix(pixels, k + 2, 3 * dx, 3 * dy, u - i, v - j) * factor)
+  )
+}

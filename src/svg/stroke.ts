@@ -234,7 +234,7 @@ export function strokeContours(
     else {
       if (deferred) cap(origin, firstX, firstY)
       if (connected) cap(last, -prevX, -prevY)
-      else if (index % 2 === 0) {
+      else if (index % 2 === 0 && (!emit || first || !dash[index])) {
         // Zero-length paths and dots at the exact end of a dash period.
         cap(last, prevX, first ? 1 : prevY)
         cap(last, -prevX, first ? -1 : -prevY)

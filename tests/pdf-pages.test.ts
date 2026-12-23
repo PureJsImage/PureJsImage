@@ -1,0 +1,262 @@
+import { expect, it } from 'vitest'
+import { ImageError } from '../src/errors.ts'
+import { openPdfPages } from '../src/pdf-pages/index.ts'
+import { pdf, streamObject, twoPages } from './helpers/pdf.ts'
+import { examples, pageFile } from './helpers/pdf-page.ts'
+
+const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
+type Doc = Awaited<ReturnType<typeof openPdfPages>>
+async function read(input: Uint8Array, options?: Parameters<Doc['draw']>[1]) {
+  const doc = await openPdfPages(input)
+  const result = await doc.draw(1, options)
+  doc.close()
+  const { width, height, dataset } = result
+  const data = new Uint8Array(width * height * 3)
+  for await (const block of dataset.readPlane(plane)) {
+    data.set(block.data, block.y * width * 3)
+    block.release?.()
+  }
+  return {
+    ...result,
+    data,
+    at(x: number, y: number) {
+      const p = (y * width + x) * 3
+      return (Number(data[p]) << 16) | (Number(data[p + 1]) << 8) | Number(data[p + 2])
+    },
+  }
+}
+const white = 0xffffff
+it('draws individual features at page coordinates', async () => {
+  const samples: Record<keyof typeof examples, number[][]> = {
+    winding: [
+      [50, 50, white],
+      [15, 15, 0],
+    ],
+    clip: [
+      [20, 80, 0xff00],
+      [70, 30, white],
+    ],
+    curve: [
+      [50, 50, 0],
+      [50, 10, white],
+    ],
+    dash: [
+      [10, 50, 0],
+      [90, 50, white],
+    ],
+    joins: [[50, 22, 0]],
+    hair: [
+      [50, 50, 0],
+      [50, 49, white],
+    ],
+    inline: [
+      [11, 55, 0],
+      [60, 55, white],
+    ],
+    mirrored: [
+      [11, 55, white],
+      [60, 55, 0],
+    ],
+    skew: [
+      [26, 65, 0],
+      [63, 50, 0x444444],
+    ],
+    smooth: [[29, 50, 0x7c7c7c]],
+    key: [
+      [60, 50, 0xff0000],
+      [20, 50, 0],
+    ],
+    soft: [[60, 50, 0x7f7f7f]],
+    stencil: [
+      [20, 50, 0xff0000],
+      [60, 50, white],
+    ],
+    alpha: [[50, 50, 0x808080]],
+    form: [
+      [60, 70, 255],
+      [20, 70, white],
+    ],
+    rotate: [
+      [20, 20, 0],
+      [40, 60, white],
+    ],
+    layer: [[50, 50, white]],
+    annotation: [
+      [11, 50, 255],
+      [9, 50, white],
+    ],
+  }
+  for (const [key, cases] of Object.entries(samples)) {
+    const input = Object.entries(examples).find(([id]) => id === key)?.[1]
+    if (!input) throw Error(key)
+    const page = await read(input)
+    expect(page.notes, key).toEqual([])
+    for (const [x = 0, y = 0, color] of cases) expect(page.at(x, y), key).toBe(color)
+  }
+})
+it('keeps nested clips across saves, winding reversals and restores', async () => {
+  const page = await read(
+    pageFile(
+      '10 10 80 80 re 30 30 40 40 re W* n q 0 0 50 100 re W n 0 0 100 100 re f Q 1 0 0 rg 60 0 40 100 re f',
+    ),
+  )
+  expect([page.at(20, 50), page.at(40, 50), page.at(80, 50), page.at(95, 50)]).toEqual([
+    0,
+    white,
+    0xff0000,
+    white,
+  ])
+  expect((await read(pageFile('0 0 100 100 re 10 10 80 80 re F'))).at(50, 50)).toBe(0)
+})
+it('uses inherited resources, stroke settings, indexed paint and alpha in a form', async () => {
+  const form = streamObject('/Subtype/Form/BBox[0 0 100 100]', '/S gs /C CS 1 SC 10 50 m 80 50 l S')
+  const p = await read(
+    pageFile(
+      '/X Do',
+      '/XObject<</X 5 0 R>>/ExtGState<</S<</LW 8/CA .5/LC 2/LJ 1/ML 2/D [[10 10] 0]/FL .1>>>>/ColorSpace<</C[/Indexed/DeviceRGB 1 <000000ff0000>]>>',
+      [form],
+    ),
+  )
+  expect(p.at(7, 51)).toBe(0xff8080)
+  expect(p.at(25, 51)).toBe(white)
+})
+it('reads only the chosen region after rotation and UserUnit', async () => {
+  const doc = await openPdfPages(
+    pageFile('10 10 10 10 re f', '', [], '/UserUnit 2/Rotate 270/CropBox[10 10 70 90]'),
+  )
+  expect(doc.pages[0]).toMatchObject({ width: 160, height: 120 })
+  const result = await doc.draw(1, {
+    height: 240,
+    background: [1, 2, 3],
+    region: { x: 270, y: 190, width: 50, height: 50 },
+  })
+  for await (const b of result.dataset.readPlane({ ...plane, x: 9, y: 10, width: 2, height: 1 }))
+    expect([...b.data]).toEqual([1, 2, 3, 0, 0, 0])
+  doc.close()
+  await expect(doc.draw(1)).rejects.toThrow(/again/)
+})
+it('draws two pages independently and rejects a missing page or invalid limits', async () => {
+  const doc = await openPdfPages(twoPages())
+  const p = await doc.draw(2)
+  for await (const b of p.dataset.readPlane(plane))
+    expect([...b.data]).toEqual([255, 255, 255, 0, 0, 0])
+  await expect(doc.draw(3)).rejects.toThrow(/through 2/)
+  await expect(doc.draw(1, { width: 3, height: 4 })).rejects.toThrow(/Choose/)
+  await expect(doc.draw(1, { limits: { maxPixels: 1 } })).rejects.toThrow(/smaller/)
+  await expect(doc.draw(1, { region: { x: -1, y: 0, width: 1, height: 1 } })).rejects.toThrow(
+    /region/,
+  )
+  const control = new AbortController()
+  control.abort()
+  await expect(doc.draw(1, { signal: control.signal })).rejects.toBe(control.signal.reason)
+})
+it('reuses released bands and respects cancellation during a read', async () => {
+  const control = new AbortController()
+  const page = await (await openPdfPages(examples.curve)).draw(1, {
+    width: 1600,
+    signal: control.signal,
+  })
+  const iterator = page.dataset.readPlane(plane)[Symbol.asyncIterator]()
+  const buffers: ArrayBufferLike[] = []
+  for (let i = 0; i < 2; i++) {
+    const block = await iterator.next()
+    if (block.done) throw Error('Expected another band')
+    expect(block.value.data.length).toBeLessThan(4 << 20)
+    buffers.push(block.value.data.buffer)
+    block.value.release?.()
+  }
+  expect(buffers[1]).toBe(buffers[0])
+  control.abort()
+  await expect(iterator.next()).rejects.toBe(control.signal.reason)
+})
+it('explains skipped and substituted content and bounds its location', async () => {
+  const { notes } = await read(
+    pageFile(
+      '10 10 50 60 re W n BX Foo Foo EX /G gs /S sh /Pattern cs /P scn 10 10 5 5 re f',
+      '/ExtGState<</G<</BM/Multiply/SMask<<>>/OP true>>>>',
+    ),
+  )
+  expect(notes[0]).toEqual({
+    kind: 'Unknown PDF operator Foo skipped',
+    count: 2,
+    box: { x: 10, y: 30, width: 50, height: 60 },
+  })
+  expect(notes.map((n) => n.kind).join(' ')).toMatch(
+    /Blend.*soft mask.*Overprint.*Shading.*Pattern/,
+  )
+})
+const fonts = '/Font<</A<</BaseFont/Demo/FirstChar 65/Widths[600 200]>>>>'
+it('places boxes using font widths, text spacing, rise, TJ, leading and both quotes', async () => {
+  const p = await read(
+    pageFile(
+      `BT /A 10 Tf 1 Tc 2 Tw 200 Tz 2 Ts 1 0 0 1 5 70 Tm [(A) -100 (B)] TJ 0 -15 TD (A) Tj (B) ' 3 0 (A A) " ET`,
+      fonts,
+    ),
+  )
+  expect(p.notes[0]?.count).toBe(6)
+  expect([
+    p.at(16, 25),
+    p.at(18, 25),
+    p.at(22, 25),
+    p.at(7, 40),
+    p.at(7, 55),
+    p.at(34, 70),
+  ]).toEqual([0, white, 0, 0, 0, 0])
+})
+it('applies text clips at ET and supports every render mode', async () => {
+  for (let mode = 0; mode <= 7; mode++) {
+    const p = await read(
+      pageFile(
+        `2 w BT /A 20 Tf ${mode} Tr 10 10 Td (A) Tj ET ${mode >= 4 ? '1 0 0 rg 0 0 100 100 re f' : ''}`,
+        fonts,
+      ),
+    )
+    expect(p.at(14, 80)).toBe(mode >= 4 ? 0xff0000 : mode === 1 || mode === 3 ? white : 0)
+    expect(p.at(9, 80)).toBe(mode % 4 === 1 || mode % 4 === 2 ? 0 : white)
+    expect(p.at(50, 80)).toBe(white)
+  }
+  await expect(read(pageFile('BT (lost) Tj ET'))).rejects.toThrow(/embedded fonts/)
+})
+it('stops recursive forms and tiny dash cycles', async () => {
+  await expect(
+    read(pdf('/X Do', streamObject('/Subtype/Form/BBox[0 0 2 1]', '/X Do'))),
+  ).rejects.toBeInstanceOf(ImageError)
+  await expect(
+    read(pageFile('[.0000001 .0000001] 0 d 0 0 m 100 100 l S'), {
+      limits: { maxWorkingBytes: 100000 },
+    }),
+  ).rejects.toBeInstanceOf(ImageError)
+})
+it('finishes 2000 seeded damaged content streams within a bounded draw', async () => {
+  const src = [
+    'q 0 0 10 10 re W n 0.5 w 0 0 m 1 2 4 5 3 3 c S Q',
+    'BI /W 2 /H 1 /CS /G /BPC 8 ID \0\xff EI',
+    'BT /A 8 Tf [(A) 3 (B)] TJ ET',
+    '/OC << /Type /OCG >> BDC 1 0 0 rg 0 0 2 2 re f EMC',
+  ]
+  let seed = 73417,
+    ok = 0
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  for (let i = 0; i < 2000; i++) {
+    const chars = Array.from(src[i % src.length] ?? '')
+    const count = 1 + (rand() % 4)
+    for (let j = 0; j < count; j++) {
+      const at = rand() % chars.length
+      chars[at] = String.fromCharCode((chars[at]?.charCodeAt(0) ?? 0) ^ (1 + (rand() % 255)))
+    }
+    try {
+      await read(pageFile(chars.join(''), fonts), {
+        width: 8,
+        limits: { maxWorkingBytes: 1 << 20, maxPixels: 64 },
+      })
+      ok++
+    } catch (error) {
+      if (!(error instanceof ImageError)) throw error
+    }
+  }
+  expect(ok).toBeGreaterThan(0)
+  expect(ok).toBeLessThan(2000)
+}, 2500)

@@ -1,0 +1,172 @@
+import { ImageError } from '../errors.ts'
+import type { Matrix } from '../readers/pdf/pages.ts'
+import { bad, bound } from '../readers/pdf/syntax.ts'
+import type { PathPoint } from '../svg/path.ts'
+import { type StrokeStyle, strokeContours } from '../svg/stroke.ts'
+
+export const identity: Matrix = [1, 0, 0, 1, 0, 0]
+export function inverse([a, b, c, d, x, y]: Matrix): Matrix | undefined {
+  const det = a * d - b * c
+  if (!det) return
+  return [d / det, -b / det, -c / det, a / det, (c * y - d * x) / det, (b * x - a * y) / det]
+}
+export function point([a, b, c, d, e, f]: Matrix, x: number, y: number) {
+  const u = a * x + c * y + e,
+    v = b * x + d * y + f
+  bound(Math.abs(u) <= 1e10 && Math.abs(v) <= 1e10)
+  return { x: u, y: v }
+}
+
+export class Room {
+  left = 128 << 20
+  take(bytes: number) {
+    this.left -= bytes
+    bound(this.left >= 0)
+  }
+}
+
+// Edges run from top to bottom. Keep their original direction for the winding rule.
+export class Edges {
+  data = new Float64Array(10)
+  length = 0
+  left = Infinity
+  right = -Infinity
+  top = Infinity
+  bottom = -Infinity
+  odd = false
+  contour(points: PathPoint[], matrix: Matrix, room: Room) {
+    let last = points.at(-1) ?? bad()
+    if (matrix !== identity) last = point(matrix, last.x, last.y)
+    for (let p of points) {
+      if (matrix !== identity) p = point(matrix, p.x, p.y)
+      if (p.y !== last.y) {
+        const up = p.y < last.y
+        const a = up ? p : last,
+          b = up ? last : p
+        const i = this.length
+        if (i === this.data.length) {
+          room.take(i * 8)
+          const more = new Float64Array(i * 2)
+          more.set(this.data)
+          this.data = more
+        }
+        this.left = Math.min(this.left, a.x, b.x)
+        this.right = Math.max(this.right, a.x, b.x)
+        this.top = Math.min(this.top, a.y)
+        this.bottom = Math.max(this.bottom, b.y)
+        this.data[i] = a.x
+        this.data[i + 1] = a.y
+        this.data[i + 2] = (b.x - a.x) / (b.y - a.y)
+        this.data[i + 3] = b.y
+        this.data[i + 4] = up ? -1 : 1
+        this.length += 5
+      }
+      last = p
+    }
+  }
+}
+export type Pen = { -readonly [K in keyof StrokeStyle]: StrokeStyle[K] } & {
+  width: number
+  matrix: Matrix
+  adjust: boolean
+}
+export class Path {
+  parts: PathPoint[][] = []
+  closed = new Set<number>()
+  current() {
+    return this.parts.at(-1)?.at(-1) ?? bad()
+  }
+  move(p: PathPoint) {
+    this.parts.push([p])
+  }
+  line(p: PathPoint) {
+    if (this.closed.has(this.parts.length - 1)) this.move(this.current())
+    const part = this.parts.at(-1) ?? bad()
+    part.push(p)
+  }
+  close() {
+    const part = this.parts.at(-1)
+    if (part && !this.closed.has(this.parts.length - 1)) {
+      part.push(part[0] ?? bad())
+      this.closed.add(this.parts.length - 1)
+    }
+  }
+  curve(b: PathPoint, c: PathPoint, d: PathPoint, error: number, room: Room, depth = 0) {
+    const a = this.current()
+    // Second differences bound the distance from the chord, even at a cusp.
+    const bend = Math.max(
+      Math.abs(a.x - 2 * b.x + c.x),
+      Math.abs(a.y - 2 * b.y + c.y),
+      Math.abs(b.x - 2 * c.x + d.x),
+      Math.abs(b.y - 2 * c.y + d.y),
+    )
+    if (bend <= error) {
+      room.take(64)
+      this.line(d)
+      return
+    }
+    bound(depth < 20)
+    const ab = middle(a, b),
+      bc = middle(b, c),
+      cd = middle(c, d),
+      left = middle(ab, bc),
+      right = middle(bc, cd)
+    this.curve(ab, left, middle(left, right), error, room, depth + 1)
+    this.curve(right, cd, d, error, room, depth + 1)
+  }
+  fill(room: Room, odd = false) {
+    const edges = new Edges()
+    edges.odd = odd
+    for (const part of this.parts) edges.contour(part, identity, room)
+    return edges
+  }
+  stroke(room: Room, pen: Pen) {
+    const edges = new Edges()
+    const [a, b, c, d] = pen.matrix
+    const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d))
+    const back = inverse(pen.matrix)
+    if (!back || !scale) return edges
+    const thin = pen.width * scale < 1
+    const width = thin ? 1 : pen.width
+    const paths = thin
+      ? this.parts
+      : this.parts.map((part) => part.map((p) => point(back, p.x, p.y)))
+    // Axis-aligned hairlines occupy one device pixel.
+    if (thin || pen.adjust) {
+      for (const part of paths) {
+        const p = part[0],
+          q = part[1]
+        if (!p || !q || part.length !== 2) continue
+        const shift = (n: number) => Math.floor(n) + 0.5
+        if (thin && p.x === q.x) {
+          part[0] = { x: shift(p.x), y: p.y }
+          part[1] = { x: shift(p.x), y: q.y }
+        } else if (thin && p.y === q.y) {
+          part[0] = { x: p.x, y: shift(p.y) }
+          part[1] = { x: q.x, y: shift(p.y) }
+        }
+      }
+    }
+    try {
+      strokeContours(paths, width, this.closed, pen, thin ? scale : 1, undefined, (part) =>
+        edges.contour(part, thin ? identity : pen.matrix, room),
+      )
+    } catch (error) {
+      if (error instanceof ImageError && error.message.includes('SVG')) bad()
+      throw error
+    }
+    return edges
+  }
+}
+function middle(a: PathPoint, b: PathPoint) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
+export function rectangle(matrix: Matrix, x: number, y: number, w: number, h: number) {
+  const path = new Path()
+  path.move(point(matrix, x, y))
+  path.line(point(matrix, x + w, y))
+  path.line(point(matrix, x + w, y + h))
+  path.line(point(matrix, x, y + h))
+  path.close()
+  return path
+}
