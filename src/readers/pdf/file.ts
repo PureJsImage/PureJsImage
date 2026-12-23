@@ -1,5 +1,6 @@
 import { ImageError, unsupportedOperation } from '../../errors.ts'
 import { pdfStart } from '../../input-format.ts'
+import { defaultImageLimits } from '../../limits.ts'
 import { decodeFilter, filterName } from './filters.ts'
 import { type Security, security } from './security.ts'
 import {
@@ -27,6 +28,8 @@ const smallStream = 65536
 const mostSmall = 4 << 20
 
 export class File {
+  maxPixels = defaultImageLimits.maxPixels
+  workingBytes = 110 << 20
   bytes: Uint8Array
   budget: Budget
   trailer: Dict = new Map()

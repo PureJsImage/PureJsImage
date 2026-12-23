@@ -63,7 +63,8 @@ export async function decodedScale(
   if (fig.encoding !== 'DCTDecode' && fig.encoding !== 'JPXDecode') return 1
   const { kind } = await spaceOf(file, fig.source.dict, fig.resources)
   // The mean of two entries of a palette is another color.
-  if (kind === 'palette' || kind === 'tint' || kind === 'cmyk') return 1
+  if (kind === 'palette' || (fig.encoding === 'JPXDecode' && (kind === 'tint' || kind === 'cmyk')))
+    return 1
   const fits = (by: number) => fig.width >= by * across && fig.height >= by * down
   return fits(8) ? 8 : fits(4) ? 4 : fits(2) ? 2 : 1
 }
