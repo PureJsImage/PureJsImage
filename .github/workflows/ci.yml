@@ -20,7 +20,8 @@ permissions:
 # inputs on the nightly, manually dispatched and tag runs across all runtimes.
 env:
   PUREJSIMAGE_JPEGXL_EXHAUSTIVE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && '1' || '0' }}
-  RECORD: ${{ github.repository_id == '1325931495' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+  # The nightly run uses larger inputs, so its reads and times do not describe a pull request.
+  RECORD: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495' }}
 
 concurrency:
   # Cancel superseded PRs. On main only cancel matching jobs, so a docs push
@@ -32,6 +33,7 @@ jobs:
   changes:
     name: Select checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
@@ -43,7 +45,6 @@ jobs:
       full: ${{ steps.plan.outputs.full }}
       reused: ${{ steps.plan.outputs.reused }}
       codeql: ${{ steps.plan.outputs.codeql }}
-      older: ${{ steps.plan.outputs.older }}
       pack: ${{ steps.plan.outputs.pack }}
       integrations: ${{ steps.plan.outputs.integrations }}
       formats: ${{ steps.plan.outputs.formats }}
@@ -69,7 +70,6 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           GH_TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.token || '' }}
-          FORCED_PUSH: ${{ github.event.forced }}
         run: node scripts/ci-scope.ts
 
   check:
@@ -80,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ${{ fromJSON((needs.changes.outputs.older != 'true' || needs.changes.outputs.pack != 'true' || needs.changes.outputs.reused == 'true') && '[26]' || '[26,22,24]') }}
+        node-version: ${{ fromJSON(needs.changes.outputs.pack == 'true' && needs.changes.outputs.reused != 'true' && '[26,22,24]' || '[26]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -186,7 +186,7 @@ jobs:
 
   codeql:
     needs: changes
-    if: needs.changes.outputs.codeql == 'true'
+    if: needs.changes.outputs.codeql == 'true' && github.ref_type != 'tag'
     permissions:
       contents: read
       security-events: write
@@ -194,7 +194,7 @@ jobs:
 
   imazen:
     needs: changes
-    if: (github.event_name != 'push' || github.ref_type == 'tag') && needs.changes.outputs.formats != '[]'
+    if: (github.event_name != 'push' || github.ref_type == 'tag') && (needs.changes.outputs.formats != '[]' || needs.changes.outputs.wasmFormats != '[]')
     uses: ./.github/workflows/imazen-corpus.yml
     with:
       formats: ${{ needs.changes.outputs.formats }}
@@ -332,7 +332,7 @@ jobs:
           PJI_RECORD: ${{ env.RECORD == 'true' && '.ci/reads' || '' }}
         run: |
           if [ "$RECORD" = true ]; then
-            export PJI_BROWSER=1 NODE_OPTIONS="--import=$PWD/scripts/ci-bundles.ts"
+            export PJI_BROWSER=${{ matrix.browser }} NODE_OPTIONS="--import=$PWD/scripts/ci-playwright.ts"
           fi
           npm run browser:test -- --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v7
@@ -353,13 +353,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Keep the older list if anything failed. Then the next run compares with an older commit.
   store:
-    needs: [changes, check, tests, browser, integrations, benchmark-lane-types, imazen, jpegxl]
+    needs: [changes, check, tests, browser, integrations, benchmark-lane-types]
     if: >-
-      !cancelled() && !failure() &&
-      github.repository_id == '1325931495' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -388,9 +389,17 @@ jobs:
         with:
           path: .ci/store.json
           key: reads-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      # A cache cannot be downloaded by hand. The guide uses this copy.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: check-store
+          path: .ci/store.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
 
   pages:
-    needs: [check, integrations, tests, browser]
+    needs: [check, tests, integrations]
     if: >-
       !cancelled() && !failure() && needs.check.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
