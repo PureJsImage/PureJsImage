@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { inspect, openView } from '../src/index.ts'
+import { twoPages } from './helpers/pdf.ts'
 
 const file = 'tests/fixtures/dng/sensor.dng'
 
@@ -40,4 +41,11 @@ it('counts the tokens of the enlarged picture before making a small tile', async
   } finally {
     await view.close()
   }
+})
+
+it('reports a bad page choice without calling a valid file malformed', async () => {
+  const pdf = twoPages()
+  await expect(inspect({ file: pdf, page: 3 })).rejects.toThrow(/1 through 2/)
+  await expect(inspect({ file: pdf, page: 1, dataset: 0 })).rejects.toThrow(/either/)
+  await expect(inspect({ file, page: 1 })).rejects.toThrow(/only for PDF/)
 })

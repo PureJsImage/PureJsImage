@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
@@ -29,15 +29,12 @@ export { InspectionError }
 
 const pageSize = 8
 
+/** A bad page choice says nothing about the condition of the file. */
+class PageError extends ImageError {}
+
 async function describe(opened: Opened, options: InspectionOptions, limits: Inspection['limits']) {
   const pdf = opened.kind === 'native' ? opened.pdf : undefined
   const selected = options.page !== undefined ? pdf?.report.pages[options.page - 1] : undefined
-  if (options.page !== undefined) {
-    if (!pdf) throw invalidInput('Use "page" only for PDF scans.')
-    if (options.dataset !== undefined) throw invalidInput('Choose either "page" or "dataset".')
-    if (!Number.isSafeInteger(options.page) || !selected)
-      throw invalidInput(`Set "page" to a number from 1 through ${pdf.report.pageCount}.`)
-  }
   const start = selected?.firstDataset ?? options.dataset ?? 0
   if (opened.kind === 'image') return describePictures(opened, start, pageSize, limits)
   const count = opened.document.datasets.length
@@ -172,6 +169,19 @@ async function prepare(
         },
       }
       opened = await discover(context, header, names, state)
+      const { page } = options
+      if (page !== undefined) {
+        if (dataset !== undefined)
+          throw new PageError('INVALID_INPUT', 'Choose either "page" or "dataset".')
+        if (opened.kind !== 'native' || !opened.pdf)
+          throw new PageError('INVALID_INPUT', 'Use "page" only for PDF scans.')
+        const { pageCount } = opened.pdf.report
+        if (!Number.isSafeInteger(page) || page < 1 || page > pageCount)
+          throw new PageError(
+            'INVALID_INPUT',
+            `Set "page" to a number from 1 through ${pageCount}.`,
+          )
+      }
       const count =
         opened.kind === 'image'
           ? (opened.metadata.pictures?.count ?? 1)
@@ -243,7 +253,7 @@ async function prepare(
       }
     } catch (error) {
       throwIfAborted(signal)
-      if (error instanceof InspectionError) throw error
+      if (error instanceof InspectionError || error instanceof PageError) throw error
       let issue = failure(error, state)
       let partial: InspectedDataset | undefined
       if (
