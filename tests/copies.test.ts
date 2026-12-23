@@ -628,7 +628,8 @@ it('goes on after a killed run, and reads only the cut files again for a higher 
         index,
         signal: half.signal,
         onProgress: ({ file, entries }) => {
-          if (file === 'd.pdf' && entries) {
+          // Long work repeats its last event every second.
+          if (file === 'd.pdf' && entries && entries !== inside.at(-1)) {
             inside.push(entries)
             if (entries === 2) half.abort()
           }
@@ -641,7 +642,7 @@ it('goes on after a killed run, and reads only the cut files again for a higher 
     const rest = await findCopies(folder, {
       index,
       onProgress: ({ file, entries }) => {
-        if (file === 'd.pdf' && entries !== undefined) read.push(entries)
+        if (file === 'd.pdf' && entries !== undefined && entries !== read.at(-1)) read.push(entries)
       },
     })
     expect(rest).toEqual({ ...all, reused: 3 })
