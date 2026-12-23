@@ -52,7 +52,8 @@ Add `--max-checks 200` when a note says that candidates were not checked.
 
 `places` starts with the closest agreement. Each `picture` is a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md).
 A folder search gives an absolute path. A list gives back the path, bytes or
-File you passed. Pass the address straight to `convert` or `openView`.
+File you passed. Pass absolute paths if you will change the working directory.
+Use the address with `convert` or `openView`.
 The four `corners` trace the query in that picture's pixels. The integer
 `box` bounds them and stops at the picture edges. The origin is the top left.
 Shared regions, variants and likely separate shots can appear here. Check `kind` before acting.
@@ -118,8 +119,7 @@ from `inspect`. Dataset zero of a PSD is the finished picture. A scan and
 a figure covering the whole page can refer to the same pixels. DNG files use
 the camera preview or developed photo.
 
-Every file entry has a `picture`. Groups give the addresses in `pictures`. All
-of them open from any working directory, like the ones in `places`.
+Every file entry has a `picture`. Groups give the addresses in `pictures`.
 Names such as `paper.pdf#dataset=0` identify entries in `files` and links.
 Use an address in `of` or in the input list to select a particular picture.
 For example, `findCopies([{ file, dataset: 2 }], { of: crop })` checks just

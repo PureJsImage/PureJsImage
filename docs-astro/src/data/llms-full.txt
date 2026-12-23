@@ -73,13 +73,22 @@ Find a picture, compare two versions, read the pictures of a PDF and show a larg
 import { writeFile } from 'node:fs/promises'
 import { convert, findCopies, openImage, openView } from 'purejsimage'
 
-const { places, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
-console.log(places.length, places[1].picture.dataset, notes.length) // 2 0 0
+const { places, failed, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
+console.log(places.length, failed.length, notes.length) // 2 0 0
+console.log(failed, notes)
 
-const view = await openView(places[0].picture)
-const detail = await view.zoom(places[0].box)
-await writeFile('detail.jpg', detail.bytes)
-await view.close()
+const [first] = places
+if (first) {
+  const view = await openView(first.picture)
+  try {
+    const detail = await view.zoom(first.box)
+    await writeFile(detail.mimeType === 'image/png' ? 'detail.png' : 'detail.jpg', detail.bytes)
+  } finally {
+    await view.close()
+  }
+} else {
+  console.log('No match confirmed. Try a larger crop.')
+}
 
 const figure = await convert('paper.pdf', { dataset: 0, format: 'png' })
 const table = await openImage(figure.bytes).compare({ with: 'galaxy.jpg', align: 'auto' }).table()
@@ -87,7 +96,7 @@ console.log(table.rowCount - 1) // 0
 console.log(table.report)
 ```
 
-`findCopies` also takes a folder, and without `of` it groups all copies in it. `compare` lists changed places and ignores compression noise. `openView` says what is too small to read, and `toFile()` turns positions in its pictures into pixels of the file.
+`findCopies` also takes a folder, and without `of` it groups all copies in it. `compare` counts differing pixels in the overlap. It can filter compression noise from the list of changed places. `openView` says what is too small to read, and `toFile()` turns positions in its pictures into pixels of the file.
 
 - [Four tasks with files to try](https://purejsimage.com/docs/find-and-compare.md)
 - [findCopies()](https://purejsimage.com/docs/api/find-copies.md), [locate()](https://purejsimage.com/docs/api/locate.md) and [openView()](https://purejsimage.com/docs/api/open-view.md)

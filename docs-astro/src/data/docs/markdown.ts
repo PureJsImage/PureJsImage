@@ -13,6 +13,7 @@ import {
   methodUrl,
   nodeSetup,
   pageFor,
+  pages,
   sample,
   sampleFor,
   sourceUrl,
@@ -108,7 +109,7 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
 export function reference(pinned = false) {
   return {
     version: docsVersion,
-    scope: 'published',
+    scope: !pinned && pages.some(({ data }) => data.unreleased) ? 'mixed' : 'published',
     packageGuide: `https://unpkg.com/purejsimage@${docsVersion}/AGENTS.md`,
     optionNotes,
     measurementGuides,
@@ -128,6 +129,7 @@ export function reference(pinned = false) {
       topics: chapters.map((data) => ({
         title: data.title,
         summary: data.summary,
+        version: data.unreleased ? 'unreleased' : docsVersion,
         href: chapterUrl(data.id),
         markdown: pageFor(data).markdown,
       })),

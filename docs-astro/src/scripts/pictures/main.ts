@@ -31,6 +31,12 @@ export function start() {
   const files = input('files')
   const addresses = element('addresses')
   const message = element('message')
+  const missed = element('missed-drop')
+  element('main').addEventListener('drop', () => {
+    if (controls.disabled)
+      missed.textContent =
+        'The new files were skipped. Drop again after this finishes or choose Stop.'
+  })
   const say = (text: string) => {
     message.textContent = text
   }
@@ -70,6 +76,7 @@ export function start() {
     run.hidden = !canRun
     retry.hidden = true
     busy(false)
+    missed.textContent = ''
     say('Stopped. Choose a file or try the sample again.')
     element('choose').focus({ preventScroll: true })
   }
@@ -104,6 +111,7 @@ export function start() {
     technical.open = false
     reading = undefined
     message.className = ''
+    missed.textContent = ''
     busy(true)
     const previous = message.textContent
     say(copies && keep ? 'Reading the matching area…' : 'Opening pictures…')
@@ -130,8 +138,8 @@ export function start() {
 
   if (copies) {
     element('stop').onclick = stop
-    dispose = startCopies(job, say, () => {
-      canRun = true
+    dispose = startCopies(job, say, (ready) => {
+      canRun = ready
     })
     return
   }
@@ -293,6 +301,7 @@ export function start() {
   main.ondrop = (e) => {
     e.preventDefault()
     drop.classList.remove('active')
+    if (controls.disabled) return
     const list = Array.from(e.dataTransfer?.files ?? [])
     local(list)
   }

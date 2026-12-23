@@ -34,8 +34,8 @@ and the token estimate:
 ## In code
 
 `openView` takes the same inputs as [`inspect`](inspect.md): a path, bytes, a `URL`, or a `File` in
-a browser. It keeps smaller copies of the image, so many calls of `zoom` read the file once. The
-command opens the file each time.
+a browser. It can keep smaller copies for repeated calls of `zoom`. Check `view.notes` for a warning
+when they do not fit in memory and the file must be read again. The command opens it each time.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -46,7 +46,7 @@ await writeFile('overview.jpg', view.overview.bytes)
 console.log(view.hidden.split('.')[0]) // Letters smaller than about 9 pixels of the file are not readable here, and other small marks can be missing
 
 const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })
-await writeFile('part.jpg', part.bytes)
+await writeFile(part.mimeType === 'image/png' ? 'part.png' : 'part.jpg', part.bytes)
 const { x, y } = part.toFile(100, 50)
 console.log(x, y) // 313 146
 await view.close()
@@ -106,7 +106,7 @@ the tiles under it.
 
 ## Options
 
-The command takes the same names as flags, such as `--max-edge 1024` and `--range 0,4095`.
+Except for `store`, the command takes these options as flags, such as `--max-edge 1024` and `--range 0,4095`.
 
 | Option | Meaning |
 | --- | --- |
@@ -114,7 +114,11 @@ The command takes the same names as flags, such as `--max-edge 1024` and `--rang
 | `range` | The values that become black and white. |
 | `background` | A color such as `#ffffff` behind transparent parts. |
 | `dataset`, `page`, `at`, `channel`, `frame`, `axes`, `component` | Which image, plane or value to show. |
-| `store: 'disk'` | Keep the smaller copies in a temporary file. Without it they stay in memory, up to the limits. |
+| `store: 'disk'` | In code only. Try a temporary file for smaller copies. The default is memory. |
 
-The command writes PNG for drawings and screenshots, and JPEG for photos. `--output NAME.png` sets
+Disk storage lasts until `close()`. Allow up to 4/3 of the decoded image size in free space.
+It can save memory but the system may count cached pages toward process memory. Reads can
+take longer. Browsers need a worker. If storage is unavailable, the copies stay in memory.
+
+The command chooses PNG or JPEG for each picture. `--output NAME.png` sets the format and
 the name. A file that is there and differs is only replaced with `--overwrite`.

@@ -53,10 +53,13 @@ test('find copies on a phone with keys, reuse the index, zoom and compare a PDF 
   await expect(pdf).toContainText('Figure 0 · page 1')
   await expect(pdf.locator('.mark')).toBeVisible()
   await expect(pdf.locator('img')).toBeVisible()
+  await expect(pdf.getByText('Zoom')).toHaveAccessibleName(/Zoom.*paper.pdf.*Figure 0/u)
+  await expect(pdf.getByText('Compare')).toHaveAccessibleName(/Compare.*paper.pdf.*Figure 0/u)
   await pdf.getByText('Zoom').press('Enter')
   await expect(page.getByRole('dialog')).toContainText('185 × 137 pixels')
   await expect(page.locator('dialog img')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(pdf.getByText('Zoom')).toBeFocused()
   const popup = page.waitForEvent('popup', { timeout: 8000 })
   await pdf.getByText('Compare').press('Enter')
   const tab = await popup
@@ -224,4 +227,23 @@ test('folder picker keeps paths and a new collection lists layers and TIFF pages
   await expect(page.locator('#message')).toContainText('10 pictures')
   await expect(page.locator('#places')).toContainText('Layer 3')
   await expect(page.locator('#places')).toContainText('TIFF page 2')
+})
+
+test('rejecting a new collection clears the old files and retry action', async ({ page }) => {
+  await page.goto('/copies/')
+  const picker = page.locator('#files')
+  await picker.setInputFiles(`${files}/before.png`)
+  await ready(page)
+  const file = {
+    name: 'same.png',
+    mimeType: 'image/png',
+    buffer: await readFile(`${files}/after.png`),
+  }
+  await picker.setInputFiles([file, file])
+  await expect(page.locator('#message')).toContainText('Two names overlap')
+  await expect(page.locator('#run')).toBeHidden()
+  await expect(page.locator('#addresses')).toBeEmpty()
+  await page.locator('#groups').press('Enter')
+  await expect(page.locator('#message')).toContainText('Choose a folder')
+  await expect(page.locator('#answer')).toBeHidden()
 })

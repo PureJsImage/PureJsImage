@@ -111,3 +111,73 @@ test('search links to the same Markdown as the docs and links to the right packa
     /\/docs\/api\/perceptual-hash\.md$/u,
   )
 })
+
+test('the API and Markdown use the exported OpenView result type', async ({ page, request }) => {
+  await page.goto('/api/')
+  await expect(page.locator('.api-item').filter({ has: page.locator('#open-view') })).toContainText(
+    'Promise<OpenView>',
+  )
+  expect(await (await request.get('/docs/api/open-view.md')).text()).toContain('Promise<OpenView>')
+})
+
+test('the galaxy examples save enlarged PNG details with PNG names', async ({ request }) => {
+  for (const path of ['/docs/api/open-view.md', '/docs/find-and-compare.md', '/llms-full.txt']) {
+    const text = await (await request.get(path)).text()
+    expect(text, path).not.toMatch(/writeFile\('(detail|part)\.jpg'/u)
+    expect(text, path).toMatch(/(detail|part)\.png/u)
+  }
+})
+
+test('the copies reference explains how to reuse a relative path', async ({ request }) => {
+  const text = await (await request.get('/docs/api/find-copies.md')).text()
+  expect(text).toContain('working directory')
+})
+
+test('the search guides check for a match before using its coordinates', async ({ request }) => {
+  const locate = await (await request.get('/docs/api/locate.md')).text()
+  expect(locate).toMatch(/if \(found.answer === 'yes'\)[\s\S]*found\.toWhole/u)
+  for (const path of ['/docs/api/find-copies.md', '/docs/find-and-compare.md', '/llms-full.txt']) {
+    const text = await (await request.get(path)).text()
+    expect(text, path).not.toMatch(/places\[\d+\]\.picture/u)
+    expect(text, path).toContain('failed')
+  }
+})
+
+test('the docs index tells agents when it includes source-only work', async ({ request }) => {
+  const index: unknown = await (await request.get('/docs/index.json')).json()
+  const pending = pages.filter(({ data }) => data.unreleased)
+  expect(index).toMatchObject({ scope: pending.length ? 'mixed' : 'published' })
+  for (const page of pending) {
+    if ('sections' in page.data)
+      expect(index).toMatchObject({
+        topics: expect.arrayContaining([
+          expect.objectContaining({ href: page.path, version: 'unreleased' }),
+        ]),
+      })
+  }
+})
+
+test('the view guide distinguishes disk storage from command flags', async ({ request }) => {
+  const text = await (await request.get('/docs/api/open-view.md')).text()
+  expect(text).toContain("store: 'disk'")
+  expect(text).toContain('code only')
+})
+
+test('the comparison guide distinguishes differing pixels from local edits', async ({
+  request,
+}) => {
+  const text = await (await request.get('/docs/find-and-compare.md')).text()
+  expect(text).toContain('different')
+  expect(text).not.toContain('do not count as changes')
+})
+
+test('readers can tell which steps need a newer package', async ({ page, request }) => {
+  await page.goto('/docs/blocks/')
+  await expect(page.locator('article')).toContainText(/scanned pages.*version/u)
+  expect(await (await request.get('/docs/blocks.md')).text()).toMatch(/scanned pages.*version/u)
+})
+
+test('the locate source link leads to the pair search', async ({ request }) => {
+  const text = await (await request.get('/docs/api/locate.md')).text()
+  expect(text).toContain('/src/locate/input.ts)')
+})

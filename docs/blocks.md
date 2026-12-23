@@ -1,7 +1,7 @@
 # Find, measure and draw objects in any image
 
-`openImage` opens the files [`inspect`](inspect.md) reads. Chain steps to get a table, pixels or
-a file. Save the chain as JSON. These calls need version 0.29.0 or newer.
+Chain steps with `openImage` to get a table, pixels or a file. This example needs version
+0.29.0 or newer. Cleaning scanned pages, alignment and `findCopies` need a version after 0.29.0.
 
 ```js
 import { writeFile } from 'node:fs/promises'
@@ -58,8 +58,8 @@ Some files store numbers with a scale, an offset and a unit. Steps use the value
 `threshold({ above: 240 })` can mean 240 K. `stored: true` keeps the numbers. Samples that the file
 marks as missing or invalid are left out.
 
-When a file holds several images and none is chosen, the first result fails. The error lists them in
-`choices` with name, size and unit, and `suggested` is a program that runs.
+If a file needs a selection, the error lists `choices` and gives a program in `suggested`.
+Check the report for default selections.
 
 ## Blocks
 

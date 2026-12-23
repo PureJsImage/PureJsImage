@@ -91,17 +91,22 @@ export function results(
     )
     if (place && of) {
       const { x, y, width: w, height: t } = place.box
+      const target = `${picture.file} · ${title(entry)}`
       item.append(
         h('span', {}, `X ${x}, Y ${y} · ${w} × ${t}`),
         h(
           'div',
           { class: 'line' },
-          button('Zoom', () => zoom(job, address, place.box)),
-          button('Compare', () => {
-            const query = of.name === file.name ? new File([of], `query-${of.name}`) : of
-            if (!compare({ file: query }, address))
-              element('message').textContent = 'Allow a new tab to open What changed.'
-          }),
+          button('Zoom', () => zoom(job, address, place.box), { 'aria-label': `Zoom ${target}` }),
+          button(
+            'Compare',
+            () => {
+              const query = of.name === file.name ? new File([of], `query-${of.name}`) : of
+              if (!compare({ file: query }, address))
+                element('message').textContent = 'Allow a new tab to open What changed.'
+            },
+            { 'aria-label': `Compare ${target}` },
+          ),
         ),
       )
     }

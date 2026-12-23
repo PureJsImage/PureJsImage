@@ -99,6 +99,7 @@ export function previews(client: Client) {
 
 // Large matches open a piece at a time. Every file pixel has at least one screen pixel.
 export function zoom(job: Job, address: Address, box: Area) {
+  const trigger = document.activeElement
   const side = 2048
   const across = Math.ceil(box.width / side),
     total = across * Math.ceil(box.height / side)
@@ -118,6 +119,7 @@ export function zoom(job: Job, address: Address, box: Area) {
   function close() {
     URL.revokeObjectURL(url)
     dialog.remove()
+    if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true })
   }
   dialog.onclose = close
   dialog.className = 'copy-zoom'

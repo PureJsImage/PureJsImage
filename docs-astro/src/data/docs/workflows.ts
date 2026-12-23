@@ -68,16 +68,24 @@ await photo.autoOrient()
         code: `import { writeFile } from 'node:fs/promises'
 import { findCopies, openView } from 'purejsimage'
 
-const { places, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
+const { places, failed, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
 for (const { picture, box } of places) console.log(picture, box)
-console.log(notes)
+console.log(failed, notes)
 
-const view = await openView(places[0].picture)
-const detail = await view.zoom(places[0].box)
-await writeFile('detail.jpg', detail.bytes)
-await view.close()`,
+const [first] = places
+if (first) {
+  const view = await openView(first.picture)
+  try {
+    const detail = await view.zoom(first.box)
+    await writeFile(detail.mimeType === 'image/png' ? 'detail.png' : 'detail.jpg', detail.bytes)
+  } finally {
+    await view.close()
+  }
+} else {
+  console.log('No match confirmed. Try a larger crop.')
+}`,
         expected:
-          'It prints galaxy.jpg with a box at (148, 90), and figure 0 of paper.pdf with a box at (74, 45). `notes` is empty, so nothing was skipped.',
+          'It prints galaxy.jpg with a box at (148, 90), and figure 0 of paper.pdf with a box at (74, 45). Both `failed` and `notes` are empty for these files.',
         links: [
           { href: '/assets/readme/hubble-galaxy.jpg', label: 'Save as galaxy.jpg' },
           { href: '/demo-data/app/copies/paper.pdf', label: 'Save paper.pdf' },
@@ -88,7 +96,7 @@ await view.close()`,
       {
         id: 'compare',
         title: 'List what changed between two versions',
-        text: "With `align: 'auto'` the two pictures can differ in size, position and rotation. Small differences from JPEG compression do not count as changes. Set `tolerance: 0` to see every one.",
+        text: "With `align: 'auto'` the two pictures can differ in size, position and rotation. In the first row, `different` is the fraction of pixels that differ in the overlap. In 8-bit color and gray pictures, the list of places can filter out compression noise. It can miss small edits. Set `tolerance: 0` to turn off the filter.",
         code: `import { writeFile } from 'node:fs/promises'
 import { openImage } from 'purejsimage'
 
@@ -137,7 +145,7 @@ await writeFile('overview.jpg', view.overview.bytes)
 console.log(view.overview.tokens, view.overview.hidden)
 
 const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })
-await writeFile('part.jpg', part.bytes)
+await writeFile(part.mimeType === 'image/png' ? 'part.png' : 'part.jpg', part.bytes)
 const { x, y } = part.toFile(100, 50)
 console.log(x, y)
 await view.close()`,

@@ -36,15 +36,20 @@ export function showPhoto(image: PictureCalls['overview']['give']['image'], part
   const filename = (part ? 'detail' : 'overview') + (blob.type === 'image/png' ? '.png' : '.jpg')
   const title = part ? 'Full detail' : 'Model overview'
   const { frame, figure, caption, stage } = panel(title, src, width, height)
-  const actual = button('Actual size', () => {
-    const large = stage.classList.toggle('actual')
-    actual.textContent = large ? 'Fit picture' : 'Actual size'
-    stage.tabIndex = large ? 0 : -1
-    if (large) {
-      stage.scrollLeft = (width - stage.clientWidth) / 2
-      stage.scrollTop = (height - stage.clientHeight) / 2
-    }
-  })
+  const actual = button(
+    'Actual size',
+    () => {
+      const large = stage.classList.toggle('actual')
+      actual.textContent = large ? 'Fit picture' : 'Actual size'
+      actual.setAttribute('aria-label', `${actual.textContent} · ${title}`)
+      stage.tabIndex = large ? 0 : -1
+      if (large) {
+        stage.scrollLeft = (width - stage.clientWidth) / 2
+        stage.scrollTop = (height - stage.clientHeight) / 2
+      }
+    },
+    { 'aria-label': `Actual size · ${title}` },
+  )
   frame.style.setProperty('--pixels', `${width}px`)
   caption.append(actual)
   caption.append(save(src, filename, part ? 'Save detail' : 'Save overview'))

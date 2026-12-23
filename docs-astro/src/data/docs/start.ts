@@ -329,7 +329,7 @@ console.log(all.rowCount, all.failed.length)`,
       },
     ],
     returns:
-      'A promise for an object with `answer` (`yes`, `no` or `unclear`), `reason`, `kind`, `corners`, `scale`, `turn` and `share`. `toWhole(x, y)` and `toPart(x, y)` convert positions.',
+      'A promise for `answer` (`yes`, `no` or `unclear`) and `reason`. Only `yes` gives `kind`, `corners`, `scale`, `turn`, `share` and the methods `toWhole(x, y)` and `toPart(x, y)`.',
     example: `import { writeFile } from 'node:fs/promises'
 import { locate, openImage } from 'purejsimage'
 
@@ -338,14 +338,18 @@ const crop = await openImage('galaxy.jpg', { region }).file({ format: 'png' })
 await writeFile('crop.png', crop.bytes)
 
 const found = await locate('crop.png', { in: 'galaxy.jpg' })
-const { x, y } = found.toWhole(0, 0)
-console.log(found.answer, found.kind, Math.round(x), Math.round(y))`,
+if (found.answer === 'yes') {
+  const { x, y } = found.toWhole(0, 0)
+  console.log(found.answer, found.kind, Math.round(x), Math.round(y))
+} else {
+  console.log(found.answer, found.reason)
+}`,
     expected: `${galaxy} The code prints \`yes copy 200 100\`, the top left corner of the crop.`,
     pitfall:
       'Read `kind` on a `yes`. A `shared` region or a `variant` is not a copy. Very small crops, repeated patterns and smooth pictures can give `unclear`.',
     memory: 'Compares views of up to 800 pixels a side.',
     related: ['find-copies', 'open-view', 'open-image'],
-    source: 'src/locate/index.ts',
+    source: 'src/locate/input.ts',
     guide: { href: packageGuide('locate'), label: 'Read the position and compare after alignment' },
   },
   {
@@ -361,7 +365,8 @@ console.log(found.answer, found.kind, Math.round(x), Math.round(y))`,
       {
         name: 'input',
         type: 'string | Iterable<ImageInput>',
-        description: 'A folder, or a list of paths, bytes, `File` objects or picture addresses.',
+        description:
+          'A folder, or a list of paths, bytes, `File` objects or picture addresses. A folder gives absolute paths. A list keeps relative paths, so open them from the same working directory.',
       },
       {
         name: 'options.of',
@@ -373,7 +378,8 @@ console.log(found.answer, found.kind, Math.round(x), Math.round(y))`,
         name: 'options.index',
         type: 'string',
         default: 'undefined',
-        description: 'Keep the results in this file, so the next run reads only new files.',
+        description:
+          'Reuse results for unchanged files. A search can reopen candidates to check their pixels.',
       },
       {
         name: 'options.maxChecks',
@@ -397,14 +403,16 @@ import { convert, findCopies } from 'purejsimage'
 const small = await convert('galaxy.jpg', { format: 'webp', width: 400 })
 await writeFile('small.webp', small.bytes)
 
-const { groups, notes } = await findCopies(['galaxy.jpg', 'photo.jpg', 'small.webp'])
-console.log(groups[0].files, notes)
+const report = await findCopies(['galaxy.jpg', 'photo.jpg', 'small.webp'])
+console.log(report.failed, report.notes)
+for (const group of report.groups) console.log(group.files)
 
-const { places } = await findCopies(['galaxy.jpg', 'photo.jpg'], { of: 'small.webp' })
-console.log(places[0].picture, places[0].box)`,
+const { places, failed, notes } = await findCopies(['galaxy.jpg', 'photo.jpg'], { of: 'small.webp' })
+console.log(failed, notes)
+for (const place of places) console.log(place.picture, place.box)`,
     expected: `${galaxy} Use any other picture as \`photo.jpg\`. The code prints the names of the two copies, then \`galaxy.jpg\` with a box that covers all of it.`,
     pitfall:
-      'Read `notes` and `failed` before you treat the list as complete. They name the candidates that were not checked and the files that could not be read.',
+      'Read `notes` and `failed` before you treat the list as complete. They tell you how many candidates were skipped and which files could not be read.',
     memory:
       'Keeps a small description of each picture, not its pixels. A folder of 1,000 photos took 644 MiB in our test.',
     related: ['locate', 'open-view', 'scan-directory'],
@@ -419,11 +427,12 @@ console.log(places[0].picture, places[0].box)`,
     name: 'openView',
     runtime: 'Node.js',
     unreleased: true,
-    signature: 'openView(input: ImageInput | URL, options?: OpenViewOptions): Promise<View>',
+    signature:
+      'openView(input: ImageInput | URL | PictureAddress, options?: OpenViewOptions): Promise<OpenView>',
     summary:
       'Show a large image to a vision model. Gives an overview, says what is too small to read in it, and zooms.',
     parameters: [
-      input,
+      { ...input, type: 'ImageInput | URL | PictureAddress' },
       {
         name: 'options.for',
         type: 'string',
@@ -438,8 +447,8 @@ console.log(places[0].picture, places[0].box)`,
       },
       {
         name: 'options.dataset, options.page, options.at, options.channel',
-        type: 'number | object',
-        default: 'the only image of the file',
+        type: 'number | string | object',
+        default: 'the default picture or a request to choose one',
         description: 'Choose an image, a page of a PDF, a plane or a channel.',
       },
       signal,
@@ -453,7 +462,7 @@ const view = await openView('galaxy.jpg', { maxEdge: 480 })
 await writeFile('overview.jpg', view.overview.bytes)
 
 const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })
-await writeFile('part.jpg', part.bytes)
+await writeFile(part.mimeType === 'image/png' ? 'part.png' : 'part.jpg', part.bytes)
 const { x, y } = part.toFile(100, 50)
 console.log(x, y)
 await view.close()`,
@@ -461,7 +470,7 @@ await view.close()`,
     pitfall:
       'A position that a model reads from a picture counts pixels of that picture. Convert it with `toFile()`.',
     memory:
-      'Keeps smaller copies of the image, so more calls of `zoom` do not read the whole file again.',
+      "Check `view.notes` for repeated reads if smaller copies exceed the memory limit. In code only, `store: 'disk'` can use temporary storage until `close()`. Allow up to 4/3 of the decoded image size on disk. Reads can be slower and cached pages can still count as memory.",
     related: ['find-copies', 'preview', 'open-image'],
     source: 'src/view/open-view.ts',
     guide: {

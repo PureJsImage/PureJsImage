@@ -122,6 +122,9 @@ for (const tool of ['view', 'compare']) {
       for (const name of ['Save overview', 'Save detail']) {
         expect((await save(page, name)).subarray(1, 4).toString()).toBe('PNG')
       }
+      await expect(page.getByRole('button', { name: 'Actual size' }).last()).toHaveAccessibleName(
+        /Full detail/u,
+      )
       await page.getByRole('button', { name: 'Actual size' }).first().click()
       expect(await page.locator('.actual img').evaluate((img) => img.clientWidth)).toBe(1389)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -274,3 +277,35 @@ test('explain unrelated pictures and different sizes without losing the original
   await expect(page.locator('#message')).toContainText('different sizes')
   await expect(page.locator('#without')).toBeHidden()
 })
+
+test('the outline covers the selected pixels of an enlarged image', async ({ page }) => {
+  await page.goto('/view/')
+  await page.locator('#files').setInputFiles('tests/fixtures/exr/rgb.exr')
+  await ready(page)
+  const frame = page.locator('.frame').first()
+  const bounds = await frame.boundingBox()
+  expect(bounds).toBeTruthy()
+  expect(await frame.locator('.mark').boundingBox()).toEqual(bounds)
+  await page.locator('#width').fill('1')
+  await page.locator('#width').press('Enter')
+  await ready(page)
+  const mark = await frame.locator('.mark').boundingBox()
+  expect(mark?.width).toBeCloseTo((bounds?.width ?? 0) / 2, 0)
+  expect(mark?.x).toBe(bounds?.x)
+})
+
+for (const tool of ['view', 'compare', 'copies']) {
+  test(`${tool} reports a second drop during a slow request`, async ({ page }) => {
+    await page.goto(`/${tool}/`)
+    await page.route('**/demo-data/app/**', () => {})
+    await page.locator('#sample').press('Enter')
+    await page.locator(tool === 'copies' ? '#query' : '#drop').evaluate((area) => {
+      const data = new DataTransfer()
+      data.items.add(new File(['{}'], 'second.json'))
+      area.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true }))
+    })
+    await expect(page.locator('#progress')).toContainText('Drop again')
+    await page.locator('#stop').press('Enter')
+    await expect(page.locator('#progress')).not.toContainText('Drop again')
+  })
+}
