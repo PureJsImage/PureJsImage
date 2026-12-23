@@ -9,6 +9,7 @@ import {
   order,
   type Pass,
   type Plan,
+  tooManyTiles,
   usesOf,
   valuesOf,
   Work,
@@ -106,7 +107,17 @@ export class Engine {
   plan(requests: readonly Request[]): Plan {
     return this.#plan(requests.map((request, i) => requestValue(request, i)))
   }
-  #plan(wanted: readonly EngineValue[]) {
+  #plan(wanted: readonly EngineValue[]): Plan {
+    const problem = tooManyTiles(wanted, this.#ready, this.#keys.size)
+    if (problem)
+      return {
+        passes: [],
+        uses: new Map(),
+        work: new Work(this.work),
+        repeated: 0,
+        peakBytes: 0,
+        refusal: { problem, enough: () => undefined },
+      }
     const passes = order(wanted, this.#ready, this.#keys.size)
     return makePlan(passes, this.memory, this.#claims, this.#keys, this.work)
   }

@@ -137,9 +137,12 @@ describe.sequential('Node temporary storage', () => {
     const store = await createNodeRuntime({ temporaryFiles: true }).createTemporaryStore({
       expectedBytes: 4,
       prefix: 'probe-',
+      // Nothing fits in memory, so the store must use its file.
+      maxMemoryBytes: 0,
     })
 
-    expect(await readdir(root)).toHaveLength(1)
+    // The file has no name any more, so a process that ends early leaves nothing behind.
+    expect(await readdir(root)).toHaveLength(process.platform === 'win32' ? 1 : 0)
     await store.write(0, Uint8Array.of(1, 2, 3, 4))
     const result = new Uint8Array(4)
     await store.read(0, result)

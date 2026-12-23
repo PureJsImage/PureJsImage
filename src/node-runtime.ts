@@ -200,6 +200,10 @@ const createFileTemporaryStore = async (
       throw new Error('Temporary file probe read did not match its write')
     }
     await file.truncate(0)
+    // The open file stays usable without its name, and no exit can leave it behind. Windows and some
+    // network folders keep the name until the store closes.
+    if (process.platform !== 'win32')
+      await rm(directory, { recursive: true, force: true }).catch(() => {})
     return new NodeTemporaryStore(directory, file, options.expectedBytes, options.maxMemoryBytes)
   } catch (error) {
     try {

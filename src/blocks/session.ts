@@ -324,8 +324,11 @@ export async function runTogether(
         for (const way of ways) {
           if (without?.has(way)) continue
           if (best && way.band !== best.way.band) break
-          last = await attempt(group, way, told, after)
-          const { refusal, repeated } = last.plan
+          const next = await attempt(group, way, told, after)
+          const { refusal, repeated, passes } = next.plan
+          // Smaller tiles are more tiles. The first refusal says more than one about their number.
+          if (last && refusal && !passes.length) continue
+          last = next
           // Smaller tiles cost more calls, so they must save a tenth of the pixels.
           if (!refusal && (!best || pixelsOf(last.plan) < 0.9 * pixelsOf(best.plan))) best = last
           if (!refusal && !repeated) break
