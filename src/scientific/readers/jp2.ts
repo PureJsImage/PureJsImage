@@ -2,6 +2,7 @@ import { throwIfAborted } from '../../abort.ts'
 import {
   inspectJpeg2000,
   jpeg2000MetadataFor,
+  readJpeg2000Stream,
   validateContainerSize,
 } from '../../codecs/jpeg2000-metadata.ts'
 import { isJpeg2000 } from '../../codecs/jpeg2000-signature.ts'
@@ -184,11 +185,7 @@ export const jp2Reader: ScientificReader = {
           const { codestreamSteps } = await import('../../codecs/jpeg2000-packets.ts')
           const { HtDecoder } = await import('../../codecs/jpeg2000-ht.ts')
           const { jp2Rows } = await import('../formats/jp2-rows.ts')
-          const bytes = await readExactly(
-            bindImageSourceSignal(source, signal),
-            container.codestreamOffset,
-            container.codestreamLength,
-          )
+          const bytes = await readJpeg2000Stream(source, container, signal)
           const steps = codestreamSteps(bytes, limits, { Ht: HtDecoder })
           const parsed = await inTurns(steps, new Turns(signal))
           validateContainerSize(container, parsed.size)

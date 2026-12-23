@@ -48,7 +48,8 @@ when color is marked unknown. Use JPH with explicit channel and color
 information for other layouts.
 
 The [JPEG 2000 limits](codecs/jpeg2000-codec-support.md) apply. A crop reads the
-whole compressed stream and its packet headers. The decoder reconstructs only
+whole compressed stream and its packet headers. If a source can reuse its read
+buffer, the decoder keeps a copy of the compressed bytes. It reconstructs only
 the tiles that touch the crop. It keeps their component planes for one tile
 row at a time. A single large tile can still require full component planes
 even for a one-pixel crop. A reduced decode skips finer wavelet levels. The HT

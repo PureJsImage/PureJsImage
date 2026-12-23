@@ -118,3 +118,30 @@ test('opens an HTJ2K view without reading the stream for each level', async ({ p
   )
   expect(reads).toBeLessThanOrEqual(2)
 })
+
+declare const limits: typeof import('../src/limits.ts')
+
+test('keeps HTJ2K packet data across reads from one buffer', async ({ page }) => {
+  await loadBundles(page, { jp2: 'src/codec-entries/jpeg2000.ts', limits: 'src/limits.ts' })
+  const pixels = await page.evaluate(
+    async (input) => {
+      const scratch = new Uint8Array(input.length)
+      const source = {
+        size: input.length,
+        async read(offset: number, length: number) {
+          scratch.fill(0)
+          scratch.set(input.slice(offset, offset + length))
+          return scratch.subarray(0, length)
+        },
+      }
+      const decoder = await jp2.jpeg2000Codec.createDecoder?.(source, limits.defaultImageLimits)
+      if (!decoder) throw new Error('Missing JPEG 2000 decoder')
+      await source.read(0, 12)
+      const output: number[] = []
+      for await (const block of decoder.decode()) output.push(...block.data)
+      return output
+    },
+    [...(await readFile('tests/fixtures/htj2k/tiny.jhc'))],
+  )
+  expect(pixels).toEqual([1, 2, 3, 4])
+})

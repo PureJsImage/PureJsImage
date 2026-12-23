@@ -4,9 +4,11 @@ import { createJpeg2000CodestreamDecoder, jpeg2000Codec } from '../src/codec-ent
 import { codestreamDecoder } from '../src/codecs/jpeg2000-codestream.ts'
 import { ImageError } from '../src/errors.ts'
 import { extract } from '../src/inspect/node.ts'
+import { defaultImageLimits } from '../src/limits.ts'
 import { createNodeImageLibrary } from '../src/node-image.ts'
 import { jp2Reader } from '../src/scientific/readers/jp2.ts'
 import { MemorySource } from '../src/source.ts'
+import { reusedSource } from './hostile-source.ts'
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/htj2k/${name}`)
 const images = createNodeImageLibrary([jpeg2000Codec])
@@ -398,6 +400,33 @@ it('lets the caller cancel while a single HT tile gives out rows', async () => {
     port1.close()
     port2.close()
     clock.mockRestore()
+    await doc.close?.()
+  }
+})
+
+it('keeps HTJ2K packet bytes when the source reuses its buffer', async () => {
+  const source = reusedSource(fixture('tiny.jhc'))
+  const decoder = await jpeg2000Codec.createDecoder?.(source, defaultImageLimits)
+  if (!decoder) throw new Error('Missing JPEG 2000 decoder')
+  await source.read(0, 12)
+  const result: number[] = []
+  for await (const block of decoder.decode()) result.push(...block.data)
+  expect(result).toEqual([1, 2, 3, 4])
+})
+
+it('keeps unread HTJ2K tiles when another read uses the same buffer', async () => {
+  const bytes = fixture('tiles.jhc')
+  const source = reusedSource(bytes)
+  const doc = await jp2Reader.open({ primary: { id: 'image', source } })
+  const dataset = await doc.openDataset('image')
+  const result: Uint8Array[] = []
+  try {
+    for await (const block of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+      result.push(block.data)
+      await source.read(0, 12)
+    }
+    expect(Buffer.concat(result)).toEqual(Buffer.from(await pixels(bytes)))
+  } finally {
     await doc.close?.()
   }
 })
