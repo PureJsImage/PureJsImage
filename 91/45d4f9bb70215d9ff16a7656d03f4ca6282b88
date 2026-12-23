@@ -1,0 +1,22 @@
+docs-astro/src/scripts/pdf/find.ts
+  s_8466af6f61825d::t_1e03848060e13f 39,46,51
+  s_8466af6f61825d::t_578602f794a4f3 49
+tests/pdf-tool.test.ts
+  s_8466af6f61825d::t_f568785b4daa04 55-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9145d4f9bb70215d9ff16a7656d03f4ca6282b88",
+  "prompts": {},
+  "sessions": {
+    "s_8466af6f61825d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a46c-8fd3-7c03-9f32-37aea747337c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
