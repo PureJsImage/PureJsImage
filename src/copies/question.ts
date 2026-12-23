@@ -55,37 +55,87 @@ function place(b: Entry, { from: _, to: __, ...link }: CopyLink): Place {
   return { ...link, picture: b.facts.picture, box: { x, y, width, height } }
 }
 
-export async function shortlist(store: Store, catalog: Catalog, a: Entry, options: CopyOptions) {
-  const ranked = await candidates(
+export async function shortlist(
+  store: Store,
+  catalog: Catalog,
+  a: Entry,
+  options: CopyOptions,
+  asking = false,
+) {
+  const { ranked, count, scores } = await candidates(
     store,
     catalog.parts,
     features(a.gray),
     options.signal,
     signatures(a),
     new Set(catalog.removed),
+    asking ? (options.maxChecks ?? 64) : 20,
   )
   const entries = await selected(
     store,
     catalog,
-    ranked.map((r) => r.id),
+    ranked.slice(0, 20).map((r) => r.id),
   )
-  return { ranked, entries }
+  return { ranked, entries, count, scores, store, catalog }
 }
 export async function lookup(
   a: Entry,
   options: CopyOptions,
   load: (e: Entry) => Promise<Entry>,
-  { ranked, entries }: Awaited<ReturnType<typeof shortlist>>,
+  { ranked, entries, count, scores, store, catalog }: Awaited<ReturnType<typeof shortlist>>,
+  notes: string[],
+  more?: (entries: Entry[]) => Promise<void>,
 ) {
   const places: Place[] = []
   const files = []
   const verified = new Map<string, CopyLink | undefined>()
-  let checked = 0
-  let bestVisual = 0
-  for (const { id, score } of ranked) {
+  const limit = options.maxChecks ?? 64
+  const queue = ranked.map((r) => r.id)
+  const queued = new Set(queue)
+  const done = new Set<number>()
+  const removed = new Set(catalog.removed)
+  const ids = new Map(catalog.linked)
+  const neighbors = new Map<string, string[]>()
+  for (const { from, to } of catalog.links) {
+    for (const [name, other] of [
+      [from, to],
+      [to, from],
+    ] as const) {
+      const list = neighbors.get(name) ?? []
+      list.push(other)
+      neighbors.set(name, list)
+    }
+  }
+  const priority = new Set<number>()
+  function promote(id: number) {
+    if (removed.has(id) || done.has(id)) return
+    if (!queued.has(id)) {
+      queued.add(id)
+      if (!scores[id]) count++
+    }
+    priority.add(id)
+  }
+  let checked = 0,
+    misses = 0,
+    expanded = false
+  while (done.size < limit) {
     throwIfAborted(options.signal)
+    const preferred = priority.values().next().value
+    const id = preferred ?? queue.shift()
+    if (id === undefined) break
+    priority.delete(id)
+    if (done.has(id)) continue
+    if (preferred === undefined && options.maxChecks === undefined && misses >= 3) break
+    if (!entries.has(id)) {
+      const batch = [id, ...priority, ...queue].filter((n) => !entries.has(n)).slice(0, 20)
+      const added = await selected(store, catalog, batch)
+      await more?.([...added.values()])
+      for (const [key, entry] of added) entries.set(key, entry)
+    }
     const b = entries.get(id)
     if (!b) continue
+    done.add(id)
+    let full = b
     let found: CopyLink | undefined
     if (a.digest === b.digest) found = equal(a, b, 'bytes')
     else if (
@@ -97,24 +147,50 @@ export async function lookup(
       found = equal(a, b, 'pixels')
     else if (verified.has(b.digest)) found = verified.get(b.digest)
     else {
-      if (checked >= 4 || (places.length && score < bestVisual * 0.6)) continue
-      if (!checked) bestVisual = score
       const hash = hammingDistance(a.hash, b.hash) <= 10
       options.onProgress?.({
         phase: 'verify',
         file: b.facts.file,
         completed: ++checked,
-        total: Math.min(4, ranked.length),
+        total: Math.min(limit, count),
       })
       throwIfAborted(options.signal)
-      found = verify(a, await load(b), { hash, ...(hash ? { mode: 0 } : {}) }, true)
+      full = await load(b)
+      found = verify(a, full, { hash, ...(hash ? { mode: 0 } : {}) }, true)
       verified.set(b.digest, found)
     }
-    if (found) {
-      files.push(b.facts)
-      places.push(place(b, found))
+    if (!found) {
+      misses++
+      continue
     }
+    misses = 0
+    for (const name of neighbors.get(b.facts.file) ?? []) {
+      const next = ids.get(name)
+      if (next !== undefined) promote(next)
+    }
+    // The first verified picture may have far more detail than the
+    // question. Its strong matches are leads, never proof of a place.
+    if (!expanded && full !== b && done.size < limit && found.kind !== 'variant') {
+      expanded = true
+      const related = await candidates(
+        store,
+        catalog.parts,
+        features(full.gray),
+        options.signal,
+        signatures(full),
+        removed,
+        limit,
+      )
+      for (const r of related.ranked) if (r.score >= 1000) promote(r.id)
+    }
+    files.push(b.facts)
+    places.push(place(b, found))
   }
+  const skipped = count - done.size
+  if (skipped > 0)
+    notes.push(
+      `${skipped} candidates were not checked. ${limit < 1024 ? 'Set maxChecks to ' + Math.min(1024, Math.max(limit + 1, count)) + ' to check more.' : 'Search a smaller collection.'}`,
+    )
   places.sort(
     (a, b) => b.same - a.same || b.share - a.share || compareNames(a.picture.file, b.picture.file),
   )

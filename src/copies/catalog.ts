@@ -24,6 +24,7 @@ export interface Catalog {
   failed: Failure[]
   notes: { file: string; message: string }[]
   links: CopyLink[]
+  linked: [string, number][]
   grouped: boolean
 }
 
@@ -39,6 +40,7 @@ export function empty(limit: number): Catalog {
     failed: [],
     notes: [],
     links: [],
+    linked: [],
     grouped: false,
   }
 }
@@ -96,6 +98,11 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
         file: requiredString(item.file, 'file'),
         message: requiredString(item.message, 'message'),
       }
+    }),
+    linked: arrayValue(raw.linked ?? [], 'linked').map((pair) => {
+      const [name, id] = arrayValue(pair, 'member')
+      if (index(id) >= count) damaged()
+      return [requiredString(name, 'name'), index(id)]
     }),
     links: arrayValue(raw.links, 'links').map(readLink),
     grouped: raw.grouped === true,

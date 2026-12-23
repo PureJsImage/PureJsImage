@@ -58,7 +58,7 @@ export async function ask(
 ) {
   const catalog = await openCatalog(store).catch(() => undefined)
   if (!catalog?.inventory || catalog.limit !== (options.maxEntriesPerFile ?? 64)) return
-  const list = await shortlist(store, catalog, query, options).catch((error) => {
+  const list = await shortlist(store, catalog, query, options, true).catch((error) => {
     if (!(error instanceof DamagedIndex)) throw error
   })
   if (!list) return
@@ -72,14 +72,26 @@ export async function ask(
   throwIfAborted(options.signal)
   options.onProgress?.({ phase: 'search', file: query.facts.file, completed: 1, total: 1 })
   throwIfAborted(options.signal)
-  const result = await lookup(query, options, loader(sources, options, platform), list)
+  const notes = catalog.notes.map((n) => n.message)
+  const load = loader(sources, options, platform)
+  async function more(entries: Entry[]) {
+    const names = new Set<string>()
+    for (const e of entries) {
+      names.add(e.facts.picture.file)
+      for (const [name] of e.members) names.add(name)
+    }
+    const next = await snapshot(names)
+    if (next.inventory !== inventory) throw invalidInput('The collection changed. Ask again.')
+    for (const [name, input] of next.sources) sources.set(name, input)
+  }
+  const result = await lookup(query, options, load, list, notes, more)
   throwIfAborted(options.signal)
   const report: CopyReport = {
     ...result,
     links: [],
     groups: [],
     failed: catalog.failed.map(({ file, message }) => ({ file, message })),
-    notes: catalog.notes.map((n) => n.message),
+    notes,
     reused: count,
   }
   return { report, cache: { entries: [] } }

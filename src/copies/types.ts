@@ -9,6 +9,7 @@ export interface Address {
 }
 export interface CopyOptions extends AbortOptions {
   maxEntriesPerFile?: number
+  maxChecks?: number
   onProgress?: (event: {
     phase: 'read' | 'index' | 'search' | 'verify'
     file: string

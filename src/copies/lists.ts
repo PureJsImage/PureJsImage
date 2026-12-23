@@ -216,6 +216,7 @@ export async function candidates(
   signal?: AbortSignal,
   extra?: Uint32Array,
   removed?: Set<number>,
+  take = 20,
 ) {
   const scores = new Float32Array(capacity)
   const probes = new Map<number, number[]>()
@@ -282,16 +283,19 @@ export async function candidates(
     }
   }
   const ranked: { id: number; score: number }[] = []
-  let threshold = 0
+  let threshold = 0,
+    count = 0
   for (let id = 0; id < scores.length; id++) {
     const score = Number(scores[id])
-    if (score <= threshold || removed?.has(id)) continue
+    if (!score || removed?.has(id)) continue
+    count++
+    if (score <= threshold) continue
     ranked.push({ id, score })
     ranked.sort((a, b) => b.score - a.score)
-    if (ranked.length >= 20) {
-      ranked.length = 20
-      threshold = ranked[19]?.score ?? 0
+    if (ranked.length >= take) {
+      ranked.length = take
+      threshold = ranked[take - 1]?.score ?? 0
     }
   }
-  return ranked
+  return { ranked, count, scores }
 }

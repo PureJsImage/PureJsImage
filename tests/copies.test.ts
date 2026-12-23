@@ -394,3 +394,15 @@ it('selects TIFF pages by frame and reuses a browser File', async () => {
   expect(result.reused).toBe(1)
   expect(result.places).toMatchObject([{ picture: { file: 'stack.tif', frame: 1 }, same: 1 }])
 })
+
+it('reports omitted candidates and lets the caller check every version', async () => {
+  const data = smallTiff({ width: 8, height: 4, bytesPerSample: 1 })
+  const files = Array.from({ length: 50 }, (_, i) => new File([data.slice()], `p${i}.tiff`))
+  const first = await browserCopies(files, { of: data, maxChecks: 5 })
+  expect(first.places).toHaveLength(5)
+  expect(first.notes.join(' ')).toContain('45 candidates were not checked')
+  const second = await browserCopies(files, { of: data, index: first.index, maxChecks: 50 })
+  expect(second.places).toHaveLength(50)
+  expect(second.notes).toEqual([])
+  await expect(browserCopies(files, { of: data, maxChecks: 0 })).rejects.toThrow('maxChecks')
+})

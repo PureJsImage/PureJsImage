@@ -24,8 +24,15 @@ export interface Input extends CollectionSource {
 export function checkOptions(options: CopyOptions) {
   if (!options || typeof options !== 'object')
     throw invalidInput('Pass an options object to findCopies.')
-  checkKeys(options, ['index', 'signal', 'onProgress', 'of', 'maxEntriesPerFile'], 'copies option')
+  checkKeys(
+    options,
+    ['index', 'signal', 'onProgress', 'of', 'maxChecks', 'maxEntriesPerFile'],
+    'copies option',
+  )
   const limit = options.maxEntriesPerFile ?? 64
+  const checks = options.maxChecks ?? 64
+  if (!Number.isSafeInteger(checks) || checks < 1 || checks > 1024)
+    throw invalidInput('Set maxChecks to an integer from 1 to 1024.')
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 256)
     throw invalidInput('Set maxEntriesPerFile to an integer from 1 to 256.')
   if (options.signal !== undefined && !(options.signal instanceof AbortSignal))
@@ -68,6 +75,7 @@ async function reuse(
   sources: Map<string, Input>,
   entries: Entry[],
   question: boolean,
+  ids: Map<string, number>,
 ) {
   const removed = new Set(catalog.removed)
   const reused = new Set<string>()
@@ -82,7 +90,10 @@ async function reuse(
         e.members.every(([path, id]) => id && sources.get(path)?.stamp === id)
       ) {
         reused.add(file)
-        if (!question) entries.push(e)
+        if (!question) {
+          entries.push(e)
+          ids.set(e.facts.file, block.start + i)
+        }
       } else catalog.removed.push(block.start + i)
     }
   }
@@ -135,10 +146,11 @@ async function scanInputs(
   const catalog = await prior(store, limit, notes, rebuild)
   const same = !!inventory && catalog.inventory === inventory
   const entries: Entry[] = []
+  const ids = new Map<string, number>()
   const reused =
     same && question
       ? new Set(sources.keys())
-      : await reuse(store, catalog, sources, entries, !!question)
+      : await reuse(store, catalog, sources, entries, !!question, ids)
   const changed = !same || reused.size !== inputs.length
   if (changed) catalog.notes = catalog.notes.filter((note) => reused.has(note.file))
   const unchanged = new Set<string>()
@@ -210,6 +222,7 @@ async function scanInputs(
       for (const e of added) {
         if (persist || question || large) {
           const id = catalog.count + batch.length
+          if (!question) ids.set(e.facts.file, id)
           const f = features(e.gray)
           points.set(id, f.bits.subarray(0, f.count * 4))
           points.set(id + capacity, signatures(e))
@@ -246,7 +259,13 @@ async function scanInputs(
   if (question) {
     Object.assign(
       report,
-      await lookup(question, options, load, await shortlist(store, catalog, question, options)),
+      await lookup(
+        question,
+        options,
+        load,
+        await shortlist(store, catalog, question, options, true),
+        report.notes,
+      ),
     )
     if (changed) catalog.grouped = false
   } else {
@@ -268,6 +287,8 @@ async function scanInputs(
         load,
         disk ? find : undefined,
       )
+      const names = new Set(catalog.links.flatMap((l) => [l.from, l.to]))
+      catalog.linked = Array.from(ids).filter(([name]) => names.has(name))
       catalog.grouped = true
     }
     report.files = entries.map((e) => e.facts)
