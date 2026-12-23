@@ -1,0 +1,21 @@
+src/blocks/compare/places.ts
+  s_755df308117b09::t_066b09384770dd 137,146-152,182,208
+tests/compare-scans.test.ts
+  s_755df308117b09::t_762e80b904f763 306-325
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ccafe8cf3a8b8a9dfe473c27bf720b3d20203ee",
+  "prompts": {},
+  "sessions": {
+    "s_755df308117b09": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a26e-ab00-7dc1-a374-b707c34f90f5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
