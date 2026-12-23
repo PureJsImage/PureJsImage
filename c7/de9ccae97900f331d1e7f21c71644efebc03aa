@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_7a6d7c03177991 17
+browser-tests/picture-tools.pw.ts
+  s_2e5ebeda0985de::t_a2a69ac9ecfe3a 4,267-296
+docs-astro/src/data/docs/start.ts
+  s_2e5ebeda0985de::t_96e030442c2313 783,811
+docs-astro/src/data/docs/workflows.ts
+  s_2e5ebeda0985de::t_ef2bdd173539b3 99
+docs-astro/src/scripts/pictures/panels.ts
+  s_2e5ebeda0985de::t_306a7e1a190a13 98-104,106-108,114,168
+docs/architecture/find-compare-read.md
+  s_2e5ebeda0985de::t_c370717702f1cf 392-396
+docs/compare-tool.md
+  s_2e5ebeda0985de::t_2b9a3adba301e6 19-25
+docs/locate.md
+  s_2e5ebeda0985de::t_2cc8b2d1827ed8 92,96-99,101-103,105-108,113-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c7de9ccae97900f331d1e7f21c71644efebc03aa",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
