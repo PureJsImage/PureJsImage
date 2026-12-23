@@ -290,3 +290,18 @@ test('stop a page change without leaving the old page under the new number', asy
   await page.locator('#previous').click()
   await ready(page, 'Page 1 of 2 in sample.pdf.')
 })
+
+test('keep the chosen file when a slower sample arrives', async ({ page }) => {
+  await page.goto('/pdf/')
+  const pending = new Promise<import('@playwright/test').Route>((resolve) => {
+    void page.route('**/sample.pdf', resolve)
+  })
+  await page.locator('#sample').click()
+  const route = await pending
+  await choose(page, twoPages())
+  await ready(page, 'Page 1 of 2 in paper.pdf.')
+  await route.fulfill({ path: sample })
+  await page.locator('#next').click()
+  await ready(page, 'Page 2 of 2 in paper.pdf.')
+})
+

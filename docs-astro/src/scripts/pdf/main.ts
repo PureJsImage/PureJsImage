@@ -53,6 +53,7 @@ export function start() {
   let text: Text | undefined
   let found: Found | undefined
   let active = -1
+  let sample = new AbortController()
   let drawing = new AbortController()
   let searching = new AbortController()
   let exporting = new AbortController()
@@ -94,7 +95,7 @@ export function start() {
   }
 
   function disconnect() {
-    for (const work of [drawing, searching, exporting]) work.abort()
+    for (const work of [sample, drawing, searching, exporting]) work.abort()
     worker?.close()
     worker = undefined
     ready = undefined
@@ -139,6 +140,7 @@ export function start() {
       async () => {
         // PDF programs allow a few bytes before the header.
         const head = await input.slice(0, 1024).text()
+        if (signal.aborted) return
         if (!input.size) throw new Error(`Choose another file. ${input.name} is empty.`)
         if (!head.includes('%PDF-'))
           throw new Error(
@@ -421,12 +423,17 @@ export function start() {
     if (first) open(first)
   }
   element('sample').onclick = async () => {
+    sample.abort()
+    sample = new AbortController()
+    const { signal } = sample
     say('Loading the sample…')
     try {
-      const response = await fetch('/demo-data/app/pdf/sample.pdf', { credentials: 'omit' })
+      const response = await fetch('/demo-data/app/pdf/sample.pdf', { credentials: 'omit', signal })
       if (!response.ok) throw new Error()
-      open(new File([await response.blob()], 'sample.pdf', { type: 'application/pdf' }))
+      const blob = await response.blob()
+      if (!signal.aborted) open(new File([blob], 'sample.pdf', { type: 'application/pdf' }))
     } catch {
+      if (signal.aborted) return
       say('The sample could not be loaded. Check your connection and try again.', true)
     }
   }
