@@ -475,3 +475,11 @@ it('refuses a JPEG color key instead of showing the hidden pixels', async () => 
   await expect(samples(file, { dataset: 0 })).rejects.toThrow(/color key/)
   await expect(samples(file)).rejects.toThrow(/color key/)
 })
+
+it('rejects a short soft mask instead of turning missing pixels white', async () => {
+  const file = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [gray('\xff')])
+  await expect(samples(file, { dataset: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  const large = gray('', '/Width 5000/Height 5000')
+  const oversized = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [large])
+  await expect(samples(oversized, { dataset: 0 })).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+})

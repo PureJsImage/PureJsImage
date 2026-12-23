@@ -231,10 +231,11 @@ export async function onWhite(file: File, fig: Figure, scale: Scale) {
   const plain =
     spec.bits === 8 && !mask.dict.has('Decode') && ['raw', 'FlateDecode'].includes(spec.encoding)
   const step = plain ? 1 : 3
-  bound(pixels.length + step * across * down <= 110 << 20)
+  bound(across * down <= 24000000 && pixels.length + step * across * down <= 110 << 20)
   const opacity = plain
     ? await file.data(mask, true, across * down)
     : (await decode(file, { ...fig, ...spec, source: mask }, true)).pixels
+  if (opacity.length < across * down * step) bad()
   const matte = mask.dict.has('Matte') ? file.get(mask.dict.get('Matte')) : undefined
   const mixed = Array.isArray(matte) ? file.nums(matte, matte.length).map((v) => v * 255) : []
   const width = Math.ceil(fig.width / scale),
