@@ -66,21 +66,51 @@ pictures can give missed or wrong positions. A match alone cannot prove the file
 
 ## Compare after alignment
 
-In Node, run the following with two files. In a browser pass another open image as `with`.
+Use `align: 'auto'` when a copy may have changed size or position. Leave out `tolerance` to
+look for local edits through compression noise. Read `table.report` first.
+
+This example needs a version after 0.29.0. In Node, run it with two files named `after.png`
+and `before.jpg`. In a browser pass another open image as `with`.
 
 ```js
 import { openImage } from 'purejsimage'
 
 const changes = openImage('after.png').compare({
-  with: 'before.png',
+  with: 'before.jpg',
   align: 'auto',
-  tolerance: 2,
-  ignore: [{ x: 0, y: 0, width: 80, height: 20 }],
 })
 const table = await changes.table()
-console.log(table.row(0))
-if (table.rowCount > 1) console.log(table.row(1))
+console.log(table.report)
+for (const place of table.rows().slice(1)) console.log(place)
 ```
+
+Try saving the same photo as a JPEG. The first row can show differences at almost every pixel.
+If no local change stands out, the table has just that row. Add a solid square to the photo and
+save it again. Look for its position in the next row and in the difference panel of `changes.look()`.
+
+### Read the places
+
+The first row measures the full overlap. The next rows give up to five of the largest changed
+places. On 8-bit RGB and gray pictures, `compare` looks for small differences spread across the
+picture, even without `align`. If it finds them, the report and the `noise` column give an estimate
+out of 255. This is the 80th percentile of the mean absolute brightness difference in blocks
+with many small differences.
+
+The comparison allows for a small overall brightness shift. It looks for differences that persist
+across a block and for changes to small details inside it. It allows larger errors at sharp edges.
+The rows and the difference panel show the blocks that stand out. Blocks start at 8 by 8 pixels
+and grow for pictures that need more than 262,144 blocks. With no sign of noise, a single changed
+pixel still counts.
+
+A short list can miss weak edits. In a test on 10 screenshots and 10 photos reduced to 37% and
+saved at JPEG quality 50, the list included all 20 strong 8 by 8 squares. It included only 4 of 20
+shifts of 20 in the red channel over 16 by 16 pixels. Compression can also make a sharp edge
+look like an edit. Check the original files when a small change matters.
+
+Set `tolerance: 0` to see every difference. Any explicit `tolerance` turns off the noise estimate.
+A pixel then counts if a component differs by more than that many sample units.
+
+### Read the alignment and numbers
 
 Auto alignment stops with a reason on `no` or `unclear`. It maps the current image to `with`
 and samples the overlap with bilinear interpolation. Resampling can cause small differences.
@@ -91,8 +121,9 @@ Read `x`, `y`, `width` and `height` in the current source file and `withX`, `wit
 `withWidth` and `withHeight` in the other source. These are bounding rectangles.
 Without `align`, the existing size and position rules apply. Numbered objects use their own comparison.
 
-`ignore` skips rectangles in the current image before alignment. A pixel counts as changed
-when a component differs by more than `tolerance` in sample units. The default is zero.
+`ignore` skips rectangles in the current image when measuring differences. For example,
+`ignore: [{ x: 0, y: 0, width: 80, height: 20 }]` leaves out a clock in the top left corner.
+The first row still gives `different`, `mean`, `largest` and `similarity` before noise filtering.
 RGB tables include `ciede2000`, the mean CIEDE2000 difference assuming sRGB and D65 white.
 Pixels within tolerance contribute zero. Structural similarity uses the original samples in
 complete windows outside ignored regions.

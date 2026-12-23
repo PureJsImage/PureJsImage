@@ -358,8 +358,8 @@ least 95% of the copies and no wrong group. A lookup among 100,000 entries takes
 adding 100 files to them does not rewrite the index. For 100 pairs of screenshots with known changes, every
 change of at least 8 x 8 pixels is listed, and equal pictures saved again as JPEG give none.
 
-**State on 22 December 2026.** `findCopies` and `compare` with `align: 'auto'` are merged. Two conditions do not
-hold yet, and work on both goes on.
+**State on 22 December 2026.** `findCopies` and `compare` with `align: 'auto'` are merged. All conditions
+hold. Two defects that no condition named are open, and work on them goes on.
 
 | Condition | Result |
 | --- | --- |
@@ -368,7 +368,7 @@ hold yet, and work on both goes on.
 | Adding 100 files to them | 17 s, and the old data stays byte for byte. Needs 412 MiB |
 | Index file | 16.2 kB for each entry |
 | Photos of paintings, not used while building | all 43 pairs linked, no mixed group |
-| Changes in pairs of screenshots | not met, see below |
+| Changes in pairs of screenshots | all 500 changes in 100 pairs, and none in 100 unchanged JPEG copies |
 
 - **A question gives too few places.** With ten versions of one photo in a folder, the whole photo finds six and a
   crop finds one, without a word about the others.
@@ -377,8 +377,11 @@ hold yet, and work on both goes on.
   gave "96.2% of the pixels differ" and a similarity of 0.473. It now leaves out detail that the smaller picture
   cannot hold. A photo and its copy at 18% have a similarity of 0.991, up from 0.591.
 - **`compare` hides a real change after compression.** One changed patch in photos and screenshots that were saved
-  again was the first listed place in none of 20 pairs. With `tolerance: 48` it was in about 17. A caller cannot
-  know this number, so the default has to be right.
+  again was the first listed place in none of 20 pairs. `compare` now estimates the noise from the pair itself, and the
+  patch is the only listed place in all 20. On 100 pairs of clean screenshots all 500 known changes were found, and 100
+  pictures saved again as JPEG gave none, so this condition holds. A harder set that was set aside before tuning, with resizing down to 37%, WebP and
+  brighter copies, gave 927 of 1,000 changes, 13 wrong places next to them and 20 on 200 unchanged copies. A shift of one color by 20 of 255
+  is missed in 70 of 200 cases, and the report says that small edits can be lost.
 
 ### 5. Pictures of a PDF
 
@@ -597,8 +600,7 @@ it with the README alone.
 - [x] 1: right answers and findable functions
 - [x] 2: `locate` and its test set. One pair takes 0.5 to 0.6 seconds, a little over the aim
 - [x] 3: `openView`
-- [ ] 4: `findCopies` and `compare` with `align`. Merged. Left: all places of a picture, photo bursts, and real
-  changes after compression
+- [ ] 4: `findCopies` and `compare` with `align`. Merged. Left: all places of a picture, and photo bursts
 - [x] 5: pictures of a PDF. One title page of 17 was straightened to 0.25 degrees, and large scans as PNG need a sink
 - [x] 6: PSD, HTJ2K, OpenEXR and DNG, all four experimental
 - [ ] 7: three website tools. "What a model sees" and "What changed" are merged. Left: "Find copies"

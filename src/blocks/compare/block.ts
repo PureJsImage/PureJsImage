@@ -39,11 +39,12 @@ export const compare = {
 
 export const text = {
   purpose:
-    'Show how two images of the same place differ. The first row describes the whole image: the share of pixels that differ, the mean and largest difference, and the structural similarity, 1 for equal images. It is undefined if no 7 by 7 window has finite values. For RGB, ciede2000 is the mean color difference in sRGB. Up to five more rows give the largest changed rectangles, without a similarity. Numbered objects are matched instead: matched, missed and extra objects, and F1. The picture shows "with", this image and the difference: red is higher than in "with", blue is lower. A pixel that is missing in only one image differs.',
+    'Compare two images of the same place. The first row gives the share of pixels that differ, the mean and largest difference, and structural similarity. Similarity is 1 for equal images and undefined if no 7 by 7 window has finite values. For RGB, ciede2000 is the mean color difference. Up to five more rows locate likely changes. For 8-bit pictures, compare can filter out noise from compression and resizing. The noise column gives the estimated level out of 255. This affects the places and the picture. The first row counts every difference. Small edits can be lost. The picture shows "with", this image and the difference. Red marks higher values or a changed color, and blue lower values. A pixel missing in only one image differs. For numbered objects the table gives matched, missed and extra objects and F1.',
   parameters: {
     align: 'Find the position of this picture in the other one. Compare the overlap.',
     ignore: 'Skip these rectangles in the current image.',
-    tolerance: 'Count a change when the largest component difference exceeds this number.',
+    tolerance:
+      'Set a fixed limit instead of estimating noise. A pixel differs if any component differs by more than this number. Set 0 to see every difference.',
     with: 'The image to compare with, such as the earlier version.',
     size: 'Longest side of the picture. The images are made smaller by a whole number.',
   },

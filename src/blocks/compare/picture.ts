@@ -7,6 +7,7 @@ import { type Component, type Context, given, isWide, ownImage, type Range } fro
 import { Alignment, outside } from './align.ts'
 import { exactDifferences } from './difference.ts'
 import { type Filter, ignored } from './filter.ts'
+import type { Noise } from './noise.ts'
 
 /** White pixels between the images. */
 const gap = 8
@@ -67,7 +68,9 @@ export interface Drawn {
 export class Scale {
   readonly range: Range
   readonly full: number
-  constructor(range: Range, full: number) {
+  readonly noise: Noise | undefined
+  constructor(range: Range, full: number, noise?: Noise) {
+    this.noise = noise
     this.range = range
     this.full = full
   }
@@ -123,6 +126,7 @@ function strongest(
   filter: Filter,
   m: Matrix | undefined,
   source: EngineImage,
+  noise: Noise | undefined,
 ) {
   for (let row = 0, to = 0; row < part.height; row++)
     for (let column = 0; column < part.width; column++, to++) {
@@ -133,6 +137,13 @@ function strongest(
       let most = output[to] ?? 0
       for (let v = top; v < bottom; v++)
         for (let u = left, i = v * width + left; u < right; u++, i++) {
+          if (
+            noise &&
+            !noise.keep[
+              Math.floor((y + v) / noise.size) * noise.across + Math.floor((x + u) / noise.size)
+            ]
+          )
+            continue
           const p = a[i] ?? 0
           const q = b[i] ?? 0
           if (ignored(filter.ignore, x + u, y + v) || (m && outside(m, source, x + u, y + v)))
@@ -247,7 +258,7 @@ export function pictureOf(
     },
     compute(area, [one, two], [made, aligned]) {
       if (!one || !two) throw invalidInput('compare needs two images')
-      const { range, full } = given(made, Scale)
+      const { range, full, noise } = given(made, Scale)
       const output = blankTile({ channels: 3, type: 'uint8' }, area)
       const { data } = output
       if (!(data instanceof Uint8Array)) throw invalidInput('compare draws bytes')
@@ -304,6 +315,7 @@ export function pictureOf(
             filter,
             fit ? given(aligned, Alignment).found.matrix : undefined,
             other,
+            noise,
           )
           for (let i = 0; i < pixels; i++) gray[i] = (gray[i] ?? 0) + (small[i] ?? 0) / count
         }

@@ -36,7 +36,7 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 - montage(images columns labels gap size background): Center pictures in equal cells.
 - text(text position size color): Label one corner.
 - scaleBar(length position size color): Draw a horizontal scale bar with a length label.
-- compare(with align tolerance ignore size): Show how two images of the same place differ.
+- compare(with align tolerance ignore size): Compare two images of the same place.
 - despeckle(): Replace isolated dark or light pixels with the surrounding color.
 - removeBorders(): Paint solid black scan borders white.
 - evenLight(): Lighten shadows on paper while keeping the colors of photos.

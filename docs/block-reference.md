@@ -43,7 +43,7 @@ pixels to 0. Use `kind: 'mask'` to read a mask with gaps directly.
 | `montage` | Center pictures in equal cells. Name the previous image too. Missing values are black. | `images`, `columns`, `labels`, `gap`, `size`, `background` = #ffffff |
 | `text` | Label one corner. Missing pixels are black. | `text`, `position` = top-left, `size`, `color` = #ffffff |
 | `scaleBar` | Draw a horizontal scale bar with a length label. Missing pixels are black. | `length`, `position` = bottom-right, `size`, `color` = #ffffff |
-| `compare` | Show how two images of the same place differ. The first row describes the whole image: the share of pixels that differ, the mean and largest difference, and the structural similarity, 1 for equal images. It is undefined if no 7 by 7 window has finite values. For RGB, ciede2000 is the mean color difference in sRGB. Up to five more rows give the largest changed rectangles, without a similarity. Numbered objects are matched instead: matched, missed and extra objects, and F1. The picture shows "with", this image and the difference: red is higher than in "with", blue is lower. A pixel that is missing in only one image differs. | `with`, `align`, `tolerance`, `ignore`, `size` = 1568 |
+| `compare` | Compare two images of the same place. The first row gives the share of pixels that differ, the mean and largest difference, and structural similarity. Similarity is 1 for equal images and undefined if no 7 by 7 window has finite values. For RGB, ciede2000 is the mean color difference. Up to five more rows locate likely changes. For 8-bit pictures, compare can filter out noise from compression and resizing. The noise column gives the estimated level out of 255. This affects the places and the picture. The first row counts every difference. Small edits can be lost. The picture shows "with", this image and the difference. Red marks higher values or a changed color, and blue lower values. A pixel missing in only one image differs. For numbered objects the table gives matched, missed and extra objects and F1. | `with`, `align`, `tolerance`, `ignore`, `size` = 1568 |
 | `despeckle` | Replace isolated dark or light pixels with the surrounding color. Use an 8 or 16 bit scan or a mask. |  |
 | `removeBorders` | Paint solid black scan borders white. Each strip must touch an edge and cover at most 15% of the page. |  |
 | `evenLight` | Lighten shadows on paper while keeping the colors of photos. Use an 8 or 16 bit scan. |  |
@@ -58,7 +58,6 @@ Without valid samples `statistics` gives `finiteCount` 0 and `NaN`. JSON writes 
 
 Each line after `mask` makes a PNG. Add bars before a montage. A bar follows the horizontal
 scale, also after resizing or turning. Without a length unit it counts output pixels (`px`).
-The report gives the label and pixel count.
 
 By default the bar is 1, 2 or 5 times a power of ten and at most a quarter of the width.
 `length` is in the unit of the file: on a map in meters, `scaleBar({ length: 5000 })`
