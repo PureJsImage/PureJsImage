@@ -1,0 +1,19 @@
+tests/open-view.test.ts
+  s_2e5ebeda0985de::t_e230ad3a6a3160 130-132,135,138-139,141,299-300,303,307-310,374,377,383,533-560
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "193994b640102ad56062893ce0b94c930da11daf",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
