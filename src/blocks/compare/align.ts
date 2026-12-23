@@ -1,7 +1,8 @@
 import { blankTile } from '../../engine/tile.ts'
-import type { Area, EngineImage, EngineValue } from '../../engine/types.ts'
+import type { Area, EngineImage, EngineValue, Tile } from '../../engine/types.ts'
 import { invalidInput } from '../../errors.ts'
 import { normalize } from '../../locate/features.ts'
+import { inverse, type Matrix, point } from '../../locate/fit.ts'
 import { type Location, match, type Picture } from '../../locate/match.ts'
 import { type Context, colors, derived, given, ownImage, ownValue, type Step } from '../step.ts'
 
@@ -114,13 +115,12 @@ export function alignment(context: Context, key: string, a: Step, b: Step) {
   )
 }
 
-export function mapped(fit: Location, area: Area, image: EngineImage, border = 0): Area {
-  const { x, y, width, height } = area
+function box(m: Matrix, { x, y, width, height }: Area, image: EngineImage, border = 0): Area {
   const p = [
-    fit.toWhole(x, y),
-    fit.toWhole(x + width, y),
-    fit.toWhole(x, y + height),
-    fit.toWhole(x + width, y + height),
+    point(m, x, y),
+    point(m, x + width, y),
+    point(m, x, y + height),
+    point(m, x + width, y + height),
   ]
   const xs = p.map((v) => v.x),
     ys = p.map((v) => v.y)
@@ -132,16 +132,104 @@ export function mapped(fit: Location, area: Area, image: EngineImage, border = 0
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
-/** Read the bounding rectangle of each transformed tile. */
-export function warped(
+export const mapped = (fit: Location, area: Area, image: EngineImage, border = 0) =>
+  box(fit.matrix, area, image, border)
+
+/** Plan a scaled copy in place. Otherwise every tile appears to need only the first rows, so the
+ * cache drops later rows of a forward decoder too soon. */
+function planned(area: Area, from: EngineImage, to: EngineImage): Area {
+  if (!sameShape(from, to))
+    return {
+      x: 0,
+      y: 0,
+      width: Math.min(to.width, area.width + 2),
+      height: Math.min(to.height, area.height + 2),
+    }
+  const dx = to.width / from.width,
+    dy = to.height / from.height
+  const x = Math.max(0, Math.floor(area.x * dx) - 1),
+    y = Math.max(0, Math.floor(area.y * dy) - 1)
+  return {
+    x,
+    y,
+    width: Math.min(to.width, Math.ceil((area.x + area.width) * dx) + 1) - x,
+    height: Math.min(to.height, Math.ceil((area.y + area.height) * dy) + 1) - y,
+  }
+}
+
+const numbers = (type: 'float64', channels: number, area: Area) => {
+  const output = blankTile({ type, channels }, area)
+  if (output.data instanceof Float64Array) return { output, data: output.data }
+  throw invalidInput('Alignment needs numeric samples.')
+}
+
+/**
+ * Draw `source` on the pixels of another image. A pixel that covers several pixels of the source
+ * gets their mean, as when a picture is made smaller. Pixels outside the source have no value, or
+ * the value at its edge with `edge`.
+ */
+function draw(tile: Tile, source: EngineImage, m: Matrix, area: Area, edge = false) {
+  const { channels, stride, data } = tile
+  const { output, data: out } = numbers('float64', channels, area)
+  const { g = 0, h = 0 } = m
+  const middle = point(m, area.x + area.width / 2, area.y + area.height / 2)
+  const near = point(m, area.x + area.width / 2 + 1, area.y + area.height / 2)
+  const below = point(m, area.x + area.width / 2, area.y + area.height / 2 + 1)
+  const across = Math.max(1, Math.round(Math.hypot(near.x - middle.x, near.y - middle.y)))
+  const down = Math.max(1, Math.round(Math.hypot(below.x - middle.x, below.y - middle.y)))
+  const share = 1 / (across * down)
+  const right = source.width - 1,
+    bottom = source.height - 1
+  for (let j = 0, k = 0; j < area.height; j++)
+    for (let i = 0; i < area.width; i++, k += channels) {
+      const x = area.x + i + 0.5,
+        y = area.y + j + 0.5
+      const z = 1 + g * x + h * y,
+        u = (m.a * x + m.b * y + m.tx) / z,
+        v = (m.c * x + m.d * y + m.ty) / z
+      if (!edge && (u < 0 || v < 0 || u >= source.width || v >= source.height)) {
+        for (let c = 0; c < channels; c++) out[k + c] = Number.NaN
+        continue
+      }
+      for (let n = 0; n < down; n++)
+        for (let l = 0; l < across; l++) {
+          const px = x + (l + 0.5) / across - 0.5,
+            py = y + (n + 0.5) / down - 0.5
+          const w = 1 + g * px + h * py
+          const sx = Math.max(0, Math.min(right, (m.a * px + m.b * py + m.tx) / w - 0.5)),
+            sy = Math.max(0, Math.min(bottom, (m.c * px + m.d * py + m.ty) / w - 0.5))
+          const ix = Math.floor(sx),
+            iy = Math.floor(sy),
+            dx = sx - ix,
+            dy = sy - iy
+          const next = dx ? channels : 0,
+            under = dy ? stride : 0
+          let p = (iy - tile.y) * stride + (ix - tile.x) * channels
+          for (let c = 0; c < channels; c++, p++)
+            out[k + c] =
+              (out[k + c] ?? 0) +
+              share *
+                ((Number(data[p]) * (1 - dx) + Number(data[p + next]) * dx) * (1 - dy) +
+                  (Number(data[p + under]) * (1 - dx) + Number(data[p + under + next]) * dx) * dy)
+        }
+    }
+  return output
+}
+
+/** `source` on the pixels of `grid`. With `back`, the position leads from `source` to `grid`. */
+function onto(
   context: Context,
   key: string,
-  a: Step,
-  b: Step,
+  grid: EngineImage,
+  source: EngineImage,
   fit: EngineValue<Alignment>,
-): Step {
-  const source = b.image
-  const image = ownImage(context, {
+  back = false,
+): EngineImage {
+  const matrix = (value: unknown) => {
+    const { matrix } = given(value, Alignment).found
+    return back ? inverse(matrix) : matrix
+  }
+  return ownImage(context, {
     key,
     inputs: [source],
     values: [fit],
@@ -149,76 +237,88 @@ export function warped(
     kind: source.kind,
     type: 'float64',
     channels: source.channels,
-    width: a.image.width,
-    height: a.image.height,
-    place: a.image.place,
-    needs(area, _input, values) {
-      if (values) return mapped(given(values[0], Alignment).found, area, source, 1)
-      // Plan a scaled copy in place. Otherwise every tile appears to need only
-      // the first rows, so the cache drops later rows of a forward decoder too soon.
-      if (sameShape(a.image, source)) {
-        const dx = source.width / a.image.width,
-          dy = source.height / a.image.height
-        const x = Math.max(0, Math.floor(area.x * dx) - 1),
-          y = Math.max(0, Math.floor(area.y * dy) - 1)
-        return {
-          x,
-          y,
-          width: Math.min(source.width, Math.ceil((area.x + area.width) * dx) + 1) - x,
-          height: Math.min(source.height, Math.ceil((area.y + area.height) * dy) + 1) - y,
-        }
-      }
-      return {
-        x: 0,
-        y: 0,
-        width: Math.min(source.width, area.width + 2),
-        height: Math.min(source.height, area.height + 2),
-      }
-    },
+    width: grid.width,
+    height: grid.height,
+    place: grid.place,
+    needs: (area, _input, values) =>
+      values ? box(matrix(values[0]), area, source, 1) : planned(area, grid, source),
     compute(area, [tile], [value]) {
-      const { matrix: m } = given(value, Alignment).found
       if (!tile) throw invalidInput('The second picture is missing.')
-      const output = blankTile({ type: 'float64', channels: source.channels }, area)
-      if (!(output.data instanceof Float64Array))
-        throw invalidInput('Alignment needs numeric samples.')
-      const { channels, stride, data } = tile
-      for (let j = 0, k = 0; j < area.height; j++)
-        for (let i = 0; i < area.width; i++) {
-          const x = area.x + i + 0.5,
-            y = area.y + j + 0.5
-          const z = 1 + (m.g ?? 0) * x + (m.h ?? 0) * y,
-            u = (m.a * x + m.b * y + m.tx) / z,
-            v = (m.c * x + m.d * y + m.ty) / z
-          if (u < 0 || v < 0 || u >= source.width || v >= source.height) {
-            for (let c = 0; c < channels; c++) output.data[k++] = Number.NaN
-            continue
-          }
-          const sx = Math.max(0, Math.min(source.width - 1, u - 0.5)),
-            sy = Math.max(0, Math.min(source.height - 1, v - 0.5))
-          const ix = Math.floor(sx),
-            iy = Math.floor(sy),
-            dx = sx - ix,
-            dy = sy - iy
-          const right = dx && ix + 1 < source.width ? channels : 0,
-            below = dy && iy + 1 < source.height ? stride : 0
-          let p = (iy - tile.y) * stride + (ix - tile.x) * channels
-          for (let c = 0; c < channels; c++, p++) {
-            output.data[k++] =
-              (Number(data[p]) * (1 - dx) + Number(data[p + right]) * dx) * (1 - dy) +
-              (Number(data[p + below]) * (1 - dx) + Number(data[p + below + right]) * dx) * dy
-          }
-        }
+      return draw(tile, source, matrix(value), area, back)
+    },
+  })
+}
+
+/** The other picture on the pixels of this one. */
+export const warped = (
+  context: Context,
+  key: string,
+  a: Step,
+  b: Step,
+  fit: EngineValue<Alignment>,
+): Step => ({ ...b, image: onto(context, key, a.image, b.image, fit) })
+
+/** Below this size of the other picture, this one has detail that the other cannot hold. */
+export const lessDetail = 0.95
+
+/**
+ * This picture without the detail that a smaller one cannot hold: made as small as the other one,
+ * and drawn large again in the same way. It stays as it is when the other one is not smaller.
+ */
+export function softened(
+  context: Context,
+  key: string,
+  a: Step,
+  b: Step,
+  fit: EngineValue<Alignment>,
+): Step {
+  const { image } = a
+  // Doubles cannot hold all 64-bit integers.
+  if (image.type === 'int64' || image.type === 'uint64') return a
+  const small = onto(context, `${key}/small`, b.image, image, fit, true)
+  const smaller = (value: unknown) => given(value, Alignment).found.scale < lessDetail
+  const none = { x: 0, y: 0, width: 0, height: 0 }
+  const soft = ownImage(context, {
+    key,
+    inputs: [image, small],
+    values: [fit],
+    keep: true,
+    kind: image.kind,
+    type: 'float64',
+    channels: image.channels,
+    width: image.width,
+    height: image.height,
+    place: image.place,
+    needs(area, input, values) {
+      if (!values) return input ? planned(area, image, small) : area
+      const { matrix } = given(values[0], Alignment).found
+      const used = smaller(values[0]) ? 1 : 0
+      if (input !== used) return none
+      return input ? box(matrix, area, small, 1) : area
+    },
+    compute(area, [large, little], [value]) {
+      if (smaller(value)) {
+        if (!little) throw invalidInput('The smaller picture is missing.')
+        return draw(little, small, given(value, Alignment).found.matrix, area)
+      }
+      const { output, data } = numbers('float64', image.channels, area)
+      if (!large) throw invalidInput('The picture is missing.')
+      const wide = area.width * image.channels
+      for (let y = 0, k = 0; y < area.height; y++)
+        for (
+          let x = 0,
+            i = (area.y + y - large.y) * large.stride + (area.x - large.x) * image.channels;
+          x < wide;
+          x++
+        )
+          data[k++] = Number(large.data[i++])
       return output
     },
   })
-  return { ...b, image }
+  return { ...a, image: soft }
 }
-export function outside(
-  m: import('../../locate/fit.ts').Matrix,
-  source: EngineImage,
-  x: number,
-  y: number,
-) {
+
+export function outside(m: Matrix, source: EngineImage, x: number, y: number) {
   const z = 1 + (m.g ?? 0) * (x + 0.5) + (m.h ?? 0) * (y + 0.5),
     u = (m.a * (x + 0.5) + m.b * (y + 0.5) + m.tx) / z,
     v = (m.c * (x + 0.5) + m.d * (y + 0.5) + m.ty) / z

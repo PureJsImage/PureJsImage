@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { deltaE2000 } from '../src/blocks/compare/color.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
@@ -80,6 +81,26 @@ it('maps a resized gradient to the whole picture', async () => {
     const table = await openImage(first).compare({ with: second, align: 'auto' }).table()
     expect(table.row(0)).toMatchObject({ same: 1, scale: 0.5, shiftX: 0, shiftY: 0 })
   }
+})
+it('compares a picture with a smaller copy at the detail that both can hold', async () => {
+  const picture = { raw: { width: 320, height: 240, channels: 3 as const } }
+  const noise = Buffer.from(
+    Array.from({ length: 320 * 240 * 3 }, (_, i) => ((i * 97) ^ Math.floor((i * i) / 2347)) & 255),
+  )
+  // Shapes with some fine detail.
+  const large = await sharp(await sharp(noise, picture).blur(3).normalise().png().toBuffer())
+    .composite([{ input: noise, ...picture, blend: 'soft-light' }])
+    .png()
+    .toBuffer()
+  const small = await sharp(large).resize(80, 60, { kernel: 'cubic' }).png().toBuffer()
+  const [down, up] = await Promise.all([
+    openImage(large).compare({ with: small, align: 'auto' }).table(),
+    openImage(small).compare({ with: large, align: 'auto' }).table(),
+  ])
+  expect(Number(down.row(0).similarity)).toBeGreaterThan(0.95)
+  expect(Number(up.row(0).similarity)).toBeGreaterThan(0.95)
+  expect(down.report).toContain('"with" is 4 times smaller')
+  expect(up.report).not.toContain('times smaller')
 })
 it('filters by component tolerance and rectangles and measures colors in Lab', async () => {
   const a = new Uint8Array(samples.length),

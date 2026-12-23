@@ -24,7 +24,7 @@ import {
   stepKey,
   withoutObjects,
 } from '../step.ts'
-import { Alignment, alignment, warped } from './align.ts'
+import { Alignment, alignment, lessDetail, softened, warped } from './align.ts'
 import { Changes, changeBytes, changeTable, countChanges } from './changes.ts'
 import { differenceImage, Extent, type Pair } from './difference.ts'
 import { filterOf } from './filter.ts'
@@ -145,7 +145,7 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
   const apart = differenceImage(
     context,
     `${key}:difference`,
-    a.image,
+    fit ? softened(context, `${key}/softened`, a, other, fit).image : a.image,
     b.image,
     pair,
     extent,
@@ -217,7 +217,12 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       ? {
           found: derived(context, `${key}:position`, [fit], ([aligned]) => {
             const position = given(aligned, Alignment).found
-            return new Finding(`${position.kind}. ${position.reason}`)
+            const { kind, reason, scale } = position
+            const less =
+              scale < lessDetail
+                ? ` "with" is ${Number((1 / scale).toPrecision(3))} times smaller, so detail that it cannot hold is left out of the comparison.`
+                : ''
+            return new Finding(`${kind}. ${reason}${less}`)
           }),
         }
       : {}),
