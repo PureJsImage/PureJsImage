@@ -127,10 +127,12 @@ test('the galaxy examples save enlarged PNG details with PNG names', async ({ re
     expect(text, path).toMatch(/(detail|part)\.png/u)
   }
 })
+
 test('the copies reference explains how to reuse a relative path', async ({ request }) => {
   const text = await (await request.get('/docs/api/find-copies.md')).text()
   expect(text).toContain('working directory')
 })
+
 test('the search guides check for a match before using its coordinates', async ({ request }) => {
   const locate = await (await request.get('/docs/api/locate.md')).text()
   expect(locate).toMatch(/if \(found.answer === 'yes'\)[\s\S]*found\.toWhole/u)
@@ -138,5 +140,19 @@ test('the search guides check for a match before using its coordinates', async (
     const text = await (await request.get(path)).text()
     expect(text, path).not.toMatch(/places\[\d+\]\.picture/u)
     expect(text, path).toContain('failed')
+  }
+})
+
+test('the docs index tells agents when it includes source-only work', async ({ request }) => {
+  const index: unknown = await (await request.get('/docs/index.json')).json()
+  const pending = pages.filter(({ data }) => data.unreleased)
+  expect(index).toMatchObject({ scope: pending.length ? 'mixed' : 'published' })
+  for (const page of pending) {
+    if ('sections' in page.data)
+      expect(index).toMatchObject({
+        topics: expect.arrayContaining([
+          expect.objectContaining({ href: page.path, version: 'unreleased' }),
+        ]),
+      })
   }
 })
