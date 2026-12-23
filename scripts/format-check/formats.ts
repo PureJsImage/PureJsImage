@@ -27,10 +27,11 @@ export interface Format {
   writer: (o: Oracle) => Promise<string>
   compare: (o: Oracle) => Promise<void>
 }
-const pending = {
-  date: '2026-12-22',
-  plan: 'docs/architecture/find-compare-read.md#10-polish-before-the-release',
-  clear: false,
+// Reviewers who did not write the code cleared all five formats on this day.
+const cleared = {
+  date: '2026-12-23',
+  plan: 'docs/architecture/find-compare-read.md#last-outside-review',
+  clear: true,
 }
 
 async function resizeHeader(path: string, at: number, little = false) {
@@ -48,7 +49,7 @@ export const formats: Record<string, Format> = {
     guide: 'docs/psd.md',
     manifest: ['psd'],
     claims: '591157c84c1198a8250f5c8a80db2e416052a7747791555967803e85b31dea82',
-    review: pending,
+    review: cleared,
     async *read(file) {
       const source = new MemorySource(file)
       const opened = await openPsd(source, defaultImageLimits)
@@ -117,8 +118,8 @@ export const formats: Record<string, Format> = {
     required: ['sensor', 'DNG development'],
     guide: 'docs/dng.md',
     manifest: ['purejsimage/dng'],
-    claims: '96f6efc73298ccbe7756b6a917edfb5c0c5f9539ba8f5951bec12357f5f5a021',
-    review: pending,
+    claims: '7debdc46e346cc4dc9ccb98201f291344259650d42ea5608a63aee73b080acba',
+    review: cleared,
     read: (file) => scientific(dngReader, file),
     missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
     huge: () => resizeHeader('dng/sensor.dng', 18, true),
@@ -166,7 +167,7 @@ export const formats: Record<string, Format> = {
     guide: 'docs/openexr.md',
     manifest: ['purejsimage/exr'],
     claims: '27c49663f922922ecdc0b6387ab08c9be02903af4bc74e423e2e723522032f42',
-    review: pending,
+    review: cleared,
     read: (file) => scientific(exrReader, file),
     missing: /deep|DWAA|DWAB/i,
     huge: () => resizeHeader('exr/rgb.exr', 95, true),
@@ -192,7 +193,7 @@ export const formats: Record<string, Format> = {
     guide: 'docs/htj2k.md',
     manifest: ['purejsimage/jp2', 'jpeg2000'],
     claims: '00f32f631db41c5621f09697794beadf2cdf9d5891bdd295817e5c6dfcb013cc',
-    review: pending,
+    review: cleared,
     read: (file) => scientific(jp2Reader, file),
     missing: /Part 2|mixed blocks/i,
     huge: () => resizeHeader('htj2k/tiny.jhc', 8),
@@ -229,8 +230,8 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: 'b8f343c93dcfb9b365f180cb9d2289b5fb43ea34abb65c2bef48b68053489b97',
-    review: pending,
+    claims: 'aa7dcf2f1db5d9b667fe269356248b2abbae3b2be42952eab1e57750269d846e',
+    review: cleared,
     async *read(file) {
       const pdf = await openPdf(file)
       if (!pdf.pictures.length && pdf.report.pages[0]?.unsupported) await pdf.select({ page: 1 })

@@ -4,6 +4,7 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import { bits, page as maskPage, region, segment, sharedPdf } from '../tests/helpers/jbig2.ts'
 import { draw, gray, inkFigure, pdf, streamObject } from '../tests/helpers/pdf.ts'
+import { thinInk } from '../tests/helpers/pdf-ink.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const pdfReader: typeof import('../src/readers/pdf.ts')
@@ -126,4 +127,28 @@ test('applies the mask before shrinking a PDF page', async ({ page }) => {
     )
     expect(result).toEqual([255, 255, 255])
   }
+})
+
+test('keeps thin black lines in a small PDF scan', async ({ page }) => {
+  await loadBundles(page, { pdfReader: 'src/readers/pdf.ts' })
+  const colors = await page.evaluate(
+    async (bytes) => {
+      const doc = await pdfReader.openPdf(Uint8Array.from(bytes))
+      const scan = await doc.select({ page: 1 })
+      const values = []
+      for (const resolutionLevel of [1, 2, 3]) {
+        for await (const block of scan.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          resolutionLevel,
+        })) {
+          const scale = 1 << resolutionLevel
+          values.push(block.data[((64 * block.width + 32) / scale) * 3])
+        }
+      }
+      return values
+    },
+    [...(await thinInk())],
+  )
+  expect(colors).toEqual([128, 128, 128])
 })

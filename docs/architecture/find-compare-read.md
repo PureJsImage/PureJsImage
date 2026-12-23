@@ -839,25 +839,34 @@ rules for its table. It is now laid out as Word writes it, and Poppler reads it 
 ##### Last outside review
 
 Two reviewers who did not write the code read it again on 23 December 2026, after the work against hostile files was
-merged. They fixed what they could prove with a failing test. What they left open is settled here.
+merged. They fixed what they could prove with a failing test. What they left open is settled here. A third
+reviewer read those last changes and cleared all five formats on the same day.
 
 | Format | Checked | Found and fixed | Left open, and the decision |
 | --- | --- | --- | --- |
-| HTJ2K | 95 streams from OpenJPEG, OpenJPH and FFmpeg, 6.2 million samples equal | Empty packets with an end marker, later layers without new bytes, a source that uses its buffer again | A region of interest in HT files. No other program reads one, so the reader now refuses it with a message |
+| HTJ2K | 95 streams from OpenJPEG, OpenJPH and FFmpeg, 6.2 million samples equal | Empty packets with an end marker, later layers without new bytes, a source that uses its buffer again | A region of interest in HT files. None of the three programs could verify the pixels, so the reader now refuses it with a message |
 | OpenEXR | 2.0 million samples in 256 reads equal to OpenEXR 3.5.4 | Output after a cancelled read | Nothing |
-| PSD | 144 masks, 6 modes and depths, GIMP and indexed files | Wrong colors from a source that uses its buffer again, readers left open after a cancel | The run with extreme values in every field had stopped early. It is complete now, see below |
+| PSD | 144 masks, 6 modes and depths, GIMP and indexed files | Wrong colors from a source that uses its buffer again, readers left open after a cancel | The run with extreme values had stopped early. It was run again, see below |
 | DNG | 28 camera files against tifffile | Output after a cancelled read | The brightness of a developed raw photo, see below |
 | PDF | 27 files with 867 pages and 2,241 placements against Poppler, 1,440 reads against the code before | Smaller pages that lost a strip or mixed hidden colors into the ink, output after a cancelled read | Memory and time of smaller pages, see below |
 
 - **Brightness of a raw photo.** A small preview inside the file can still guide the brightness when its light and dark areas
-  have the same order. The reviewer built a preview of another picture that passes. No camera file of the 28 has one, and
-  without a guide many phone photos come out much darker than the camera shows them. So the default stays. The report says that
-  another picture can pass, and `dng-raw` gives the recorded exposure alone. The gain is not reported. It is known only after
+  have the same order. The reviewer built a preview of another picture that passes, and recommends the recorded exposure as the
+  default. We keep the guide. It is used in 14 of our 28 camera files, and in all of them the preview shows the same photo. The mean
+  brightness is then within 7 of 255 of the camera's own picture. With the recorded exposure alone it is off by 4 to 88. The report says
+  that another picture can pass, and `dng-raw` gives the recorded exposure. The gain is not reported. It is known only after
   the pixels were read.
-- **Smaller PDF pages.** Reading all ink at full size made them right, and 3 to 8 times slower. In 12 pages of three scans the hidden colors
-  differ from the ink by 7 to 42 of 255, and by 140 when the ink holds the whole page. Below 64 the ink is read smaller, and
-  a page at an eighth of the size is off by 0.2 to 1.1 of 255 on average. Above it the ink is read at full size.
-- **Extreme values in every field.** Ten small PSD and DNG files got extreme values at each of their first 6,000 bytes. RUNRESULT
+- **Smaller PDF pages.** A check across the page missed one word. At half size the largest error on the word
+  was 67 of 255, even though the page average was below 0.1. The reader now applies the JBIG2 mask to the ink
+  and paper at full size before averaging. On NIST FIPS 81 page 4, Papuan I page 45 and Papuan II page 36,
+  all 17,338,110 color values at half, quarter and eighth size matched the rounded averages of the full pages.
+  In separate Node.js 26 processes, NIST at eighth size took 2.54 seconds and 262 MiB peak RSS.
+  With the earlier check it took 0.78 seconds and 136 MiB.
+  A search in two such reports with 112 pages takes 47% more processor time, 238 in place of 162 seconds. Most of it goes into
+  ink that the mask hides. When the finest detail of the ink is empty, a reader could keep it at half size and calculate
+  only the visible pixels. That would be exact too, with a quarter of the memory. It is not built.
+- **Extreme values in every field.** Ten small PSD and DNG files got extreme values at each of their first 6,000 bytes. The list has
+  413,659 changes. An even sample of 74,411 was tried, two files completely, and nothing was found.
 
 ### 12. Checks that follow the change
 
