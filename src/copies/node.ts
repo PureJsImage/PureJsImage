@@ -27,7 +27,7 @@ async function local(file: string, source: FileSource, index?: string) {
 }
 
 export type Files = string | Iterable<Question<string | Listed>>
-type Options = CopyOptions & { index?: string; of?: Question<ImageInput> }
+export type Options = CopyOptions & { index?: string; of?: Question<ImageInput> }
 export async function scan(files: Files, options: Options) {
   checkInput(files, options)
   const { index, signal } = options

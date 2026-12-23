@@ -42,9 +42,10 @@ channel on both sides.
 | [DNG](dng.md) sensor | Use `{ file, dataset: 0 }`. The file alone gives the camera preview or a developed picture. Numeric reads always use the sensor. |
 | [OpenEXR](openexr.md) channel | Use the exact name, including a prefix such as `diffuse.R`. If two parts use that name, include the dataset. |
 
-You can also select a frame, choose axes with `axes`, fix positions with `at`, or pick
-one `component` of a pixel. Use `stored` for stored counts and `kind` when a program
-needs to know what the numbers mean. Each call accepts the same choices it accepts
+You can also select a `frame` or a page of a TIFF, choose axes with `axes`, fix positions with
+`at`, or pick one `component` of a pixel. A photo has no `channel`. Its red, green and blue are
+components 0, 1 and 2. Use `stored` for stored counts. In `openImage` and `openView`, `kind`
+says what the numbers mean, such as `labels` for object numbers. Each call accepts the same choices it accepts
 in its options. Put all choices in one place. A crop or an output size can still go
 in the options.
 

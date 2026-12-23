@@ -8,7 +8,7 @@ const registeredFlags =
   '--reader edax|bcf --registered --input FILE [--image FILE] [--spc FILE] [--ipr FILE [--ipr-sha256 DIGEST]]'
 const exampleInput = '--reader wdf --input raman.wdf'
 const selectionFlags =
-  '[--reader ID] [--dataset N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N|NAME] [--frame N] [--limits FILE]'
+  '[--reader ID] [--dataset N | --page N] [--level N] [--axes X,Y] [--at AXIS=N] [--channel N|NAME] [--frame N] [--limits FILE]'
 const programFlags = `[--input NAME=FILE] ${selectionFlags}`
 
 interface Usage {
@@ -140,7 +140,7 @@ const usage = {
   preview: {
     line: 'preview FILE --output NEW.png: a small picture of any image or plane',
     commands: [
-      `preview FILE|URL --output NEW.png|NEW.jpg [--page N] ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
+      `preview FILE|URL --output NEW.png|NEW.jpg ${selectionFlags} [--region X,Y,W,H] [--width W] [--height H] [--palette NAME] [--range MIN,MAX] [--quality Q] [--contact-sheet [--axis ID] [--count N]]`,
     ],
     examples: [
       'purejsimage preview hela-z.gsf --output surface.png',

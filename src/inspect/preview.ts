@@ -24,7 +24,15 @@ import { selectedSamples } from './component.ts'
 import { axisKey, unitField } from './describe.ts'
 import { discover } from './discover.ts'
 import { displayPicture } from './display-picture.ts'
-import { checkedRegion, fixedPhotoAxes, photoGeometry } from './geometry.ts'
+import {
+  checkComponent,
+  checkedRegion,
+  checkFrame,
+  fixedPhotoAxes,
+  noPhotoPlane,
+  pageMessage,
+  photoGeometry,
+} from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
 import { pictureAt } from './pictures.ts'
@@ -202,19 +210,15 @@ async function ordinary(
     }
   }
   if (options.axes) throw fixedPhotoAxes()
-  if (
-    options.at ||
-    options.channel !== undefined ||
-    options.level !== undefined ||
-    options.range ||
-    options.palette ||
-    options.contactSheet
-  )
-    throw invalidInput('Use a frame and an optional crop for an ordinary image')
+  if (options.at || options.channel !== undefined || options.level !== undefined)
+    throw noPhotoPlane(options)
+  if (options.range || options.palette || options.contactSheet)
+    throw invalidInput(
+      'Leave out "range", "palette" and "contactSheet". They are for measured values, and this is an ordinary picture.',
+    )
   const { frames = 1 } = opened.metadata
   const frame = options.frame ?? 0
-  if (!Number.isSafeInteger(frame) || frame < 0 || frame >= frames)
-    throw invalidInput('Choose a frame listed by inspect')
+  checkFrame(frame, frames)
   const { limits } = session.inspection
   if (opened.metadata.unsupportedPreview)
     throw unsupportedOperation(opened.metadata.unsupportedPreview)
@@ -241,6 +245,7 @@ async function ordinary(
   if (options.region) image = image.crop(stored(region))
   const { component } = options
   if (component !== undefined) {
+    checkComponent(component, metadata)
     if (component !== 0 && component !== 1 && component !== 2 && component !== 3)
       throw invalidInput('Choose a "component" from 0 through 3.')
     image = image.extractChannel(component)
@@ -618,8 +623,7 @@ export async function previewImage(
   bounds: Bounds,
 ) {
   const { inspection, opened } = session
-  if (options.page !== undefined && !inspection.pdf)
-    throw invalidInput('Use "page" only for PDF scans.')
+  if (options.page !== undefined && !inspection.pdf) throw invalidInput(pageMessage)
   const display =
     options.range || options.palette || options.contactSheet
       ? undefined

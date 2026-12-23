@@ -42,15 +42,22 @@ export interface Figure extends Picture, State {
 export interface Page {
   /** Why the page cannot be read as a scan. With `damaged` and `complex`, some figures can be missing. */
   unsupported?: 'damaged' | 'complex'
+  /** Starts at 1. */
   page: number
+  /** PDF units after rotation. One unit is usually 1/72 inch. */
   width: number
   height: number
+  /** Degrees clockwise. */
   rotation: number
   text: boolean
   drawings: boolean
+  /** One or more pictures make up the page, so `page` can open it. */
   scan: boolean
+  /** Index of the first figure of the page. */
   firstDataset: number
+  /** Number of figures on the page. */
   count: number
+  /** Pixels for one PDF unit when `page` opens the scan. */
   scale: number
 }
 function multiply([a, b, c, d, e, f]: Matrix, v: number[]): Matrix {

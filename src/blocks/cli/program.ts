@@ -14,6 +14,7 @@ export const openingFlags = {
   input: list,
   reader: string,
   limits: string,
+  page: string,
   dataset: string,
   axes: string,
   at: list,
@@ -87,7 +88,10 @@ export async function programOf(
     ...(limits ? { limits } : {}),
     ...(inputs.length ? { inputs: Object.fromEntries(inputs) } : {}),
   }
-  const chosen = { ...program.open, ...open, ...(Object.keys(at).length ? { at } : {}) }
+  // A page and a dataset exclude each other, so one flag takes the place of both.
+  const { page: _page, dataset: _dataset, ...rest } = program.open ?? {}
+  const kept = open.page === undefined && open.dataset === undefined ? program.open : rest
+  const chosen = { ...kept, ...open, ...(Object.keys(at).length ? { at } : {}) }
   return { program: { ...program, open: chosen }, options }
 }
 

@@ -41,6 +41,9 @@ purejsimage convert paper.pdf scan.png --page 3
 purejsimage convert paper.pdf figure.png --dataset 4
 ```
 
+`view`, `preview`, `extract`, `run`, `look` and `compare` take the same two flags. For example,
+`purejsimage compare old.pdf new.pdf --page 3 --align auto` compares page 3 of two scans.
+
 ## Read the report
 
 - `pdf.pageCount` counts all pages. Each entry in `pdf.pages` gives the

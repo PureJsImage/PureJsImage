@@ -143,6 +143,8 @@ export {
   locate,
   openView,
 } from './browser-functions.ts'
+export type { Options as CopiesOptions } from './copies/browser.ts'
+export type { CopyReport } from './copies/types.ts'
 export type {
   CreateImageOptions,
   ImageChannel,

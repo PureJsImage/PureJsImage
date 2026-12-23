@@ -1,7 +1,7 @@
 import type { DecoderOptions, ImageCodec, ImageDecoder } from '../codec.ts'
 import { sourceFacts } from '../codec.ts'
-import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { photoGeometry } from '../inspect/geometry.ts'
+import { limitExceeded, unsupportedOperation } from '../errors.ts'
+import { checkFrame, photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import type { ResizeOptions } from '../pipeline.ts'
@@ -53,8 +53,7 @@ export async function photoPlane(
   const { limits } = inspection
   const { frame = 0, signal } = select
   const { frames = 1 } = metadata
-  if (!Number.isSafeInteger(frame) || frame < 0 || frame >= frames)
-    throw invalidInput('Choose a frame listed by inspect')
+  checkFrame(frame, frames)
   if (metadata.unsupportedPreview) throw unsupportedOperation(metadata.unsupportedPreview)
   const issue = imageConstraint(metadata, limits, codec)
   if (issue) throw limitExceeded(issue)

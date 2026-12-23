@@ -57,6 +57,7 @@ await view.close()
   way back. `view.toFile` is the one of the overview.
 - The first argument can also be a [picture address](https://github.com/PureJsImage/PureJsImage/blob/main/docs/picture-addresses.md), such as
   `{ file: 'scan.pdf', page: 5 }`.
+- `shows` names the page, figure or color that you chose. Then `hidden` is about that picture.
 - Each picture has `bytes`, `mimeType`, `width`, `height`, `tokens`, `region`, `shows` and `hidden`.
 - `view.tiles()` makes every part at full size, for a program that cannot ask twice. `count` and
   `tokens` are known before the first part is made. More than 40 parts need `{ most: 80 }`. Zoom

@@ -15,6 +15,7 @@ const options = {
   output: string,
   reader: string,
   limits: string,
+  page: string,
   dataset: string,
   axes: string,
   at: { type: 'string', multiple: true },
@@ -25,6 +26,9 @@ const options = {
   align: string,
   tolerance: string,
 } as const
+
+/** The report names parameters of the block. */
+const asFlags = (text: string) => text.replaceAll('Set tolerance to 0', 'Use --tolerance 0')
 
 /** `purejsimage compare BEFORE AFTER [--output NEW.png]`. Images that differ are not an error. */
 export async function compareCommand(args: string[], signal: AbortSignal) {
@@ -78,8 +82,8 @@ export async function compareCommand(args: string[], signal: AbortSignal) {
     ...(changes.length
       ? { changes: changes.map(({ similarity: _similarity, ...change }) => change) }
       : {}),
-    notes: numbers.notes,
-    report: numbers.report,
+    notes: numbers.notes.map(asFlags),
+    report: asFlags(numbers.report),
     ...(output ? { output } : {}),
   }
 }
