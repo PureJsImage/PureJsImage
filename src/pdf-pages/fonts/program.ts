@@ -4,6 +4,7 @@ export interface Program {
   readonly count: number
   readonly height?: number
   readonly encoding?: readonly string[]
+  readonly post?: ReadonlyMap<string, number>
   readonly names?: ReadonlyMap<string, number>
   readonly cids?: Uint16Array
   unicodeId?(code: number): number

@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
+import { ImageError } from '../src/errors.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
+import { textFontFixture } from './text-font-fixture.ts'
 
 function page(
   encoding: string,
@@ -10,10 +12,12 @@ function page(
   options = '',
   objects: string[] = [],
   commands = '',
+  descendant = '',
+  label = 'Test',
 ) {
   return pageFile(
     `BT /F 10 Tf 10 80 Td <${hex}> Tj ${commands} ET`,
-    `/Font<</F<</Type/Font/Subtype/Type0/BaseFont/Test/Encoding ${encoding}/DescendantFonts[<</Subtype/CIDFontType2/CIDSystemInfo<</Registry(Adobe)/Ordering(${ordering})/Supplement 0>>>>]${options}>>>>`,
+    `/Font<</F<</Type/Font/Subtype/Type0/BaseFont/${label}/Encoding ${encoding}/DescendantFonts[<</Subtype/CIDFontType2/CIDSystemInfo<</Registry(Adobe)/Ordering(${ordering})/Supplement 0>>${descendant}>>]${options}>>>>`,
     objects,
   )
 }
@@ -93,4 +97,85 @@ it('keeps punctuation and mixed Latin between gaps, with the right column first'
     ],
     [['日。A', 5, 20, 10, 30]],
   ])
+})
+
+it('names the font to supply for a box and keeps the PDF widths', async () => {
+  const doc = await openPdfPages(
+    page('/90ms-RKSJ-H', '4193fa', '', '', [], '', '/W[264[500]3284[800]]'),
+  )
+  try {
+    expect((await doc.text(1)).lines.flat()).toEqual([['A日', 10, 12, 13, 10]])
+    expect((await doc.draw(1)).notes.map((n) => n.kind).join()).toContain(
+      'Noto Sans CJK JP for Test through fonts',
+    )
+  } finally {
+    doc.close()
+  }
+})
+
+it('keeps the embedded font cmap for Adobe Identity', async () => {
+  const font = Buffer.from(textFontFixture()).toString('latin1')
+  const result = await read(
+    '/Identity-H',
+    '0002',
+    'Identity',
+    '',
+    [streamObject('', font)],
+    '',
+    '/FontDescriptor<</FontFile2 5 0 R>>',
+  )
+  expect(result.lines.flat()[0]?.[0]).toBe('A')
+})
+
+it('bounds 512 seeded changes to names, CIDSystemInfo and font files', async () => {
+  let seed = 2341
+  function random() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed
+  }
+  function damage(s: string) {
+    const at = random() % s.length
+    return s.slice(0, at) + String.fromCharCode(33 + (random() % 94)) + s.slice(at + 1)
+  }
+  const font = Buffer.from(textFontFixture({ cff: { cid: 3 } })).toString('latin1')
+  for (let i = 0; i < 512; i++) {
+    const input = page(
+      `/${damage(i % 2 ? '90ms-RKSJ-H' : 'UniGB-UTF16-V')}`,
+      '0041',
+      damage('Japan1'),
+      '',
+      [streamObject('', damage(font))],
+      '',
+      '/FontDescriptor<</FontFile3 5 0 R>>',
+    )
+    try {
+      const doc = await openPdfPages(input)
+      try {
+        await doc.draw(1)
+      } finally {
+        doc.close()
+      }
+    } catch (error) {
+      expect(error).toBeInstanceOf(ImageError)
+    }
+  }
+}, 3000)
+
+it('warns about strokes that can depend on TrueType instructions', async () => {
+  const bytes = page(
+    '/Identity-H',
+    '0002',
+    'Identity',
+    '',
+    [streamObject('', Buffer.from(textFontFixture()).toString('latin1'))],
+    '',
+    '/FontDescriptor<</FontFile2 5 0 R>>',
+    'DFKaiShu',
+  )
+  const doc = await openPdfPages(bytes)
+  try {
+    expect((await doc.draw(1)).notes[0]?.kind).toContain('TrueType instructions')
+  } finally {
+    doc.close()
+  }
 })

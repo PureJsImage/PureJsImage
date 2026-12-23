@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -19,8 +19,7 @@ afterEach(() => {
 })
 
 // Replace the fixture's name table with a Windows family record.
-function font(name: string, weight = 400, italic = false, width = 5) {
-  const src = textFontFixture()
+function font(name: string, weight = 400, italic = false, width = 5, src = textFontFixture()) {
   const bytes = Buffer.alloc(src.length + 18 + name.length * 2)
   bytes.set(src)
   const style = tableOffset(src, 'OS/2')
@@ -189,3 +188,27 @@ it('finishes 512 seeded damaged font files within the time limit', async () => {
     expect(notes, String(i)).toHaveLength(1)
   }
 }, 2500)
+
+it('selects the language and style before reading a large CFF face', async () => {
+  const dir = folder()
+  for (const [i, name] of ['Noto Sans CJK JP', 'Noto Serif CJK KR', 'Noto Sans CJK KR'].entries()) {
+    const bytes = font(name, 400, false, 5, textFontFixture({ cff: { cid: 3 } }))
+    const path = join(dir, `${i}.otf`)
+    const record = bytes.indexOf('CFF ')
+    // Give the test face a sparse tail. The index still points at the small test glyphs.
+    bytes.writeUInt32BE(16 << 20, record + 12)
+    writeFileSync(path, bytes)
+    truncateSync(path, bytes.readUInt32BE(record + 8) + (16 << 20))
+  }
+  const fonts = systemFonts(undefined, [dir])
+  for (const [label, family] of [
+    ['HYGothic-Medium', 'Sans'],
+    ['HYSMyeongJo-Medium', 'Serif'],
+  ]) {
+    const input = pageFile(
+      'BT /F 10 Tf 10 50 Td <0041> Tj ET',
+      `/Font<</F<</Subtype/Type0/BaseFont/${label}/Encoding/UniKS-UCS2-H/DescendantFonts[<</FontDescriptor<</Flags 2>>>>]>>>>`,
+    )
+    expect((await draw(input, fonts))[0]?.kind).toBe(`${label} drawn with Noto ${family} CJK KR`)
+  }
+})

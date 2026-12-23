@@ -106,6 +106,16 @@ export async function openPageFont(
     ordering && /^(Japan1|Korea1|GB1|CNS1|KR)$/u.test(ordering) ? ordering : cmap?.collection
   const cjk =
     collection && !unknownMap ? (await import('./cjk.ts')).collection(collection) : undefined
+  const language =
+    collection === 'Japan1'
+      ? 'jp'
+      : collection === 'GB1'
+        ? 'sc'
+        : collection === 'CNS1'
+          ? 'tc'
+          : collection
+            ? 'kr'
+            : undefined
   const toUnicode = get('ToUnicode') ? await map(get('ToUnicode')) : undefined
   const vertical = !!cmap?.vertical
   const charProcs = get('CharProcs')
@@ -115,7 +125,9 @@ export async function openPageFont(
   const base = name(enc) ?? (enc instanceof Map ? name(get('BaseEncoding', enc)) : undefined)
   const flags = number(get('Flags', desc), 0)
   const serif =
-    !!(flags & 2) ||
+    (!!(flags & 2) &&
+      !(language && /gothic|sans|kakugo|shingo|yahei|pingfang|jhenghei/u.test(style))) ||
+    (!!language && /mincho|heiseimin|ryumin|song|sung|ming|myeong|batang/u.test(style)) ||
     (!style.includes('sans') &&
       /times|serif|georgia|garamond|baskerville|cambria|palatino|bookman|nimbusroman/u.test(style))
   const symbolic = !!(flags & 4) || (!base && !(flags & 32))
@@ -143,7 +155,7 @@ export async function openPageFont(
       const bytes = embedded ? await file.data(embedded) : supplied(options, label)
       if (bytes) {
         length = bytes.length
-        face = program(bytes)
+        face = program(bytes, !!language && !embedded)
       }
       const ids = stream(get('CIDToGIDMap', font))
       if (ids) mapping = await file.data(ids, false, undefined, 131072)
@@ -163,6 +175,7 @@ export async function openPageFont(
     local = options.fonts(
       {
         label,
+        ...(language && { language }),
         flags,
         serif,
         weight: typeof weight === 'number' && weight >= 1 && weight <= 1000 ? weight : 400,
@@ -202,6 +215,8 @@ export async function openPageFont(
     }
     throwIfAborted(options.signal)
   }
+  // Older DynaFont faces use TrueType programs to position parts of a character.
+  const hintWarning = !textOnly && embedded && /dfkai|mingliu/u.test(style)
   const glyphs = new Map<number, PageGlyph>(),
     shapes = new Map<number, Shape>()
   let reverse: Map<number, string> | undefined
@@ -210,7 +225,7 @@ export async function openPageFont(
     if (!reverse) {
       // A subset can omit ToUnicode while keeping its glyph names or Unicode cmap.
       reverse = new Map()
-      for (const [key, index] of face.names ?? []) {
+      for (const [key, index] of face.names ?? face.post ?? []) {
         const value = unicode(key)
         if (value) reverse.set(index, value)
       }
@@ -306,7 +321,7 @@ export async function openPageFont(
         id < face.count &&
         (id !== 0 || face.names?.get(n) === 0 || cid === 0)
       ) {
-        if (textOnly && text === undefined) text = fromFont(id)
+        if (textOnly && text === undefined && !cjk) text = fromFont(id)
         const needWidth = !composite && !Array.isArray(pdfWidths)
         if (!textOnly || needWidth) {
           shape = shapes.get(id)
@@ -374,13 +389,19 @@ export async function openPageFont(
       ...(vertical ? { origin } : {}),
       ...(substitute
         ? {
-            issue: `Font ${label} replaced`,
+            issue:
+              unknown && language
+                ? `Supply Noto ${serif ? 'Serif' : 'Sans'} CJK ${language.toUpperCase()} for ${label} through fonts.`
+                : `Font ${label} replaced`,
             ...(chosen && { drawnWith: chosen.name, fontHeight: chosen.height }),
           }
-        : unreliable
-          ? { issue: `Check the character mapping of font ${label}` }
-          : {}),
-      ...(unknown && { unknown }),
+        : hintWarning
+          ? { issue: `Check the strokes in ${label}. TrueType instructions are not applied.` }
+          : unreliable
+            ? { issue: `Check the character mapping of font ${label}` }
+            : {}),
+      // A known letter still has a searchable word box without a local font.
+      ...(unknown && !(language && text) && { unknown }),
       ...(text ? { text } : {}),
       ...(shape ? { outline: shape.outline } : {}),
       ...(procedure ? { procedure } : {}),
