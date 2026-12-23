@@ -1,0 +1,162 @@
+import { expect, it } from 'vitest'
+import { ImageError } from '../src/errors.ts'
+import { openPdfPages } from '../src/pdf-pages/index.ts'
+import { streamObject } from './helpers/pdf.ts'
+import { pageFile } from './helpers/pdf-page.ts'
+
+const font = '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>'
+const show = (text: string, x = 10, y = 80) => `BT /F 10 Tf ${x} ${y} Td (${text}) Tj ET`
+async function read(
+  code: string,
+  resources = font,
+  extra: string[] = [],
+  attrs = '',
+  catalog = '',
+) {
+  const doc = await openPdfPages(pageFile(code, resources, extra, attrs, catalog))
+  try {
+    return await doc.text(1)
+  } finally {
+    doc.close()
+  }
+}
+type Page = Awaited<ReturnType<typeof read>>
+const strings = (page: Page) => page.lines.map((line) => line.map((w) => w[0]).join(' '))
+
+it('maps a phrase to the scaled drawing, including a crop across two lines', async () => {
+  const paper = await openPdfPages(
+    pageFile('BT /F 10 Tf 10 80 Td [(Figure) -260 (3)] TJ 0 -14 Td (shows this) Tj ET', font),
+  )
+  const full = await paper.text(1, { width: 200 })
+  expect(strings(full)).toEqual(['Figure 3', 'shows this'])
+  expect(JSON.parse(JSON.stringify(full))).toEqual(full)
+  expect(full).toEqual(await paper.text(1, { height: 200 }))
+  const region = { x: 20, y: 20, width: 90, height: 50 }
+  const page = await paper.text(1, { scale: 2, region })
+  const draw = await paper.draw(1, { scale: 2, region })
+  expect(page).toMatchObject({ width: draw.width, height: draw.height, notes: [] })
+  expect(page.lines[0]).toEqual([
+    ['Figure', 0, 4, 72, 20],
+    ['3', 77, 4, 12, 20],
+  ])
+  expect(page.lines[1]?.[0]).toEqual(['shows', 0, 32, 60, 18])
+  await expect(paper.text(2)).rejects.toBeInstanceOf(ImageError)
+  await expect(paper.text(1, { width: 1, height: 1 })).rejects.toBeInstanceOf(ImageError)
+  await expect(paper.text(1, { region: { ...region, width: 999 } })).rejects.toBeInstanceOf(
+    ImageError,
+  )
+  await expect(paper.text(1, { signal: AbortSignal.abort() })).rejects.toThrow()
+  paper.close()
+  await expect(paper.text(1)).rejects.toBeInstanceOf(ImageError)
+})
+
+it('keeps a scan text layer, visible forms and Type 3 text without running paint programs', async () => {
+  const form = streamObject(
+    '/Subtype/Form/Group<</S/Transparency>>/BBox[0 0 90 95]/Matrix[1 0 0 1 20 0]',
+    show('form'),
+  )
+  const broken = streamObject('/Subtype/Image/Filter/FlateDecode', 'broken')
+  const proc = streamObject('', '/Missing Do')
+  const page = await read(
+    '/X Do /I Do /Bogus sh /P scn BT /F 10 Tf 3 Tr 10 50 Td (scan) Tj /T 10 Tf 0 Tr 0 -20 Td (A) Tj ET',
+    '/XObject<</X 5 0 R/I 6 0 R>>/Font<</F<</Subtype/Type1/BaseFont/Courier>>/T<</Subtype/Type3/FirstChar 65/Widths[600]/CharProcs<</A 7 0 R>>>>>>',
+    [form, broken, proc],
+  )
+  expect(strings(page)).toEqual(['form', 'scan', 'A'])
+  expect(page.lines[0]?.[0]?.[1]).toBe(30)
+  expect(page.notes).toEqual([])
+})
+it('omits off-page, hidden and clipped words and restores the clip', async () => {
+  const page = await read(
+    `q 0 0 40 100 re W n ${show('hide', 50)} Q ${show('out', 110)} /OC /L BDC ${show('off')} EMC ${show('on')}`,
+    `${font}/Properties<</L 5 0 R>>`,
+    ['<</Type/OCG>>'],
+    '',
+    '/OCProperties<</D<</OFF[5 0 R]>>>>',
+  )
+  expect(strings(page)).toEqual(['on'])
+  const empty = await read('10 10 20 20 re f')
+  expect(empty.lines).toEqual([])
+  expect(empty.notes).toEqual([expect.stringContaining('OCR')])
+})
+it('uses ActualText once across runs, then ToUnicode, glyph names and replacement marks', async () => {
+  const page = await read(
+    'BT /F 10 Tf 10 80 Td /Span <</ActualText (one two)>> BDC (AA) Tj (BB) Tj EMC 0 -20 Td (ABCC) Tj 0 -20 Td /Span /Label BDC (C) Tj EMC ET',
+    '/Font<</F<</BaseFont/Example/Encoding<</Differences[65 /X /ffi /unknown]>>/ToUnicode 5 0 R>>>>/Properties<</Label<</ActualText <FEFF03A9>>>>>',
+    [streamObject('', '1 beginbfchar <41> <FB01> endbfchar')],
+  )
+  expect(strings(page)).toEqual(['one two', 'fiffi��', 'Ω'])
+  expect(page.notes).toEqual([expect.stringMatching(/2 .*Example/u)])
+  expect(page.lines[0]?.[0]?.[1]).toBeLessThan(page.lines[0]?.[1]?.[1] ?? 0)
+})
+it('keeps column order, line-end hyphens, spaced letters, bold overprints and superscripts', async () => {
+  const columns = await read(
+    [show('C', 70), show('A-'), show('B', 10, 60), show('D', 70, 60)].join(' '),
+  )
+  expect(strings(columns)).toEqual(['A-', 'B', 'C', 'D'])
+  const page = await read(
+    `${show('Bold')} ${show('Bold', 10.2)} BT /F 10 Tf 10 60 Td 4 Tc (ABC) Tj 0 Tc 0 -20 Td (X) Tj 4 Ts /F 6 Tf (2) Tj ET`,
+  )
+  expect(strings(page)).toEqual(['Bold', 'ABC', 'X 2'])
+  const row = await read([show('7', 75), show('Item'), show('2', 55)].join(' '))
+  expect(strings(row)).toEqual(['Item 2 7'])
+  expect(
+    row.lines
+      .flat()
+      .filter(([, x]) => x >= 50)
+      .map((w) => w[0]),
+  ).toEqual(['2', '7'])
+})
+it('reads a rotated page, arbitrary transforms and Identity-V in the direction of advance', async () => {
+  const rotated = await read(show('up'), font, [], '/Rotate 90')
+  expect(rotated.lines).toEqual([[['up', 78, 10, 10, 12]]])
+  const skew = await read('BT /F 10 Tf .8 .6 -.3 .9 20 30 Tm (diagonal) Tj ET')
+  expect(strings(skew)).toEqual(['diagonal'])
+  const vertical = await read(
+    'BT /F 10 Tf 60 80 Td <00010002> Tj ET',
+    '/Font<</F<</Subtype/Type0/Encoding/Identity-V/DescendantFonts[<</DW 1000>>]/ToUnicode 5 0 R>>>>',
+    [streamObject('', '2 beginbfchar <0001> <65e5> <0002> <672c> endbfchar')],
+  )
+  expect(vertical.lines).toEqual([[['日本', 55, 20, 10, 20]]])
+})
+it('orders Hebrew words from the right and preserves the PDF letter sequence', async () => {
+  const page = await read(
+    show('AB CD'),
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /uni05D0 /uni05D1 /uni05D2 /uni05D3]>>>>>>',
+  )
+  expect(strings(page)).toEqual(['גד אב'])
+  expect(page.notes.join()).toContain('right-to-left')
+})
+it('bounds repeated letters, long words, extreme scales and Unicode expansion', async () => {
+  for (const size of ['0', '.000000001', '1000000000']) {
+    const result = await read(`BT /F ${size} Tf 20 20 Td (A) Tj ET`)
+    expect(result.notes.join()).toContain('size')
+  }
+  for (const spacing of ['-6', '0'])
+    await expect(
+      read(`BT /F 10 Tf ${spacing} Tc (${'A'.repeat(1000000)}) Tj ET`),
+    ).rejects.toBeInstanceOf(ImageError)
+  const huge = await read(show('A'), '/Font<</F<</BaseFont/Courier/ToUnicode 5 0 R>>>>', [
+    streamObject('', `1 beginbfchar <41> <${'0042'.repeat(10000)}> endbfchar`),
+  ])
+  expect(huge.notes.join()).toContain('ToUnicode')
+}, 2000)
+it('finishes 500 seeded damaged content streams with text or an ImageError', async () => {
+  let seed = 23
+  const next = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  const original =
+    'q 10 10 80 80 re W n /Span <</ActualText (abc)>> BDC BT /F 10 Tf 20 70 Td [(hi) -200 (you)] TJ ET EMC Q'
+  for (let i = 0; i < 500; i++) {
+    const data = [...original]
+    for (let j = 0; j < 3; j++) data[next() % data.length] = String.fromCharCode(next() % 256)
+    try {
+      const result = await read(data.join(''))
+      expect(result.lines).toBeDefined()
+    } catch (error) {
+      expect(error).toBeInstanceOf(ImageError)
+    }
+  }
+}, 2000)

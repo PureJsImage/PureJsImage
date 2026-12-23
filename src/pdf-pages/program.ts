@@ -34,6 +34,8 @@ import {
   setInk,
 } from './state.ts'
 
+import type { TextReader } from './text.ts'
+
 export interface Leaf {
   node: Dict
   res: Dict
@@ -60,6 +62,7 @@ export async function program(
   room: Room,
   options: PageFontOptions,
   onTextBox?: (box: Area) => void,
+  reader?: TextReader,
 ) {
   let marks: Mark[] = []
   const notes = new Map<string, Note>()
@@ -96,7 +99,7 @@ export async function program(
     if (!(value instanceof Map)) return
     let found = fonts.get(value)
     if (!found) {
-      found = await openPageFont(file, value, options)
+      found = await openPageFont(file, value, options, !!reader)
       fonts.set(value, found)
     }
     return found
@@ -204,7 +207,7 @@ export async function program(
     )
       return
     const g = file.get(d.get('Group'))
-    if (g || mask || appearance) {
+    if (!reader && (g || mask || appearance)) {
       if (!shape) bad()
       const entry = g ? dict(g) : new Map<string, Value>()
       const { group } = await import('./layers.ts')
@@ -252,6 +255,7 @@ export async function program(
       line = identity,
       textClip: Path | undefined,
       shown = true
+    const text = reader?.stream(resources)
     const warn = (why: string) => note(why, s.clip?.shape)
     async function setMask(state: State, entry: Dict) {
       const mask = file.get(entry.get('SMask'))
@@ -272,15 +276,17 @@ export async function program(
       if (!(v instanceof Uint8Array)) bad()
       if (!v.length) return
       if (!s.font) {
-        if (!shown || s.mode === 3) return
+        if (!shown || (!text && s.mode === 3)) return
         throw unsupportedOperation(
-          'Cannot draw text without a PDF font. Save a copy with embedded fonts.',
+          'Cannot read text without a PDF font. Save a copy with embedded fonts.',
         )
       }
-      room.take(v.length * (s.mode >= 4 ? 480 : 96))
+      room.take(v.length * (text ? 768 : s.mode >= 4 ? 480 : 96))
       for (const glyph of s.font.glyphs(v)) {
         const space = glyph.bytes === 1 && glyph.code === 32
-        if (shown && s.mode !== 3 && !space) {
+        if (text) {
+          if (shown) text.glyph(s, tm, glyph)
+        } else if (shown && s.mode !== 3 && !space) {
           const [x, y] = glyph.origin ?? [0, 0]
           const m = multiply(multiply(s.matrix, tm), [
             s.size * s.horizontal,
@@ -325,7 +331,7 @@ export async function program(
         continue
       }
       const op = v.op
-      if (stencil && colors.has(op)) {
+      if ((stencil && colors.has(op)) || text?.skip(op, args, s, marked.length)) {
         args.length = 0
         continue
       }
@@ -346,8 +352,10 @@ export async function program(
           break
         case 'gs': {
           const entry = dict(resource(file, resources, 'ExtGState', a))
-          graphics(file, s, entry, warn)
-          if (entry.has('SMask')) await setMask(s, entry)
+          if (!text) {
+            graphics(file, s, entry, warn)
+            if (entry.has('SMask')) await setMask(s, entry)
+          }
           if (entry.has('Font')) {
             const [id, size] = list(file.get(entry.get('Font')))
             s.font = await font(file.get(id))
@@ -522,8 +530,9 @@ export async function program(
           if (!shown || !visible(obj.dict.get('OC'))) break
           const kind = op === 'BI' ? 'Image' : name(file.get(obj.dict.get('Subtype')))
           if (kind === 'Form') await form(obj, s, resources, depth)
-          else if (kind === 'Image') await image(obj, s, resources)
-          else warn('Unknown external object skipped')
+          else if (kind === 'Image') {
+            if (!text) await image(obj, s, resources)
+          } else warn('Unknown external object skipped')
           break
         }
         case 'BT':
@@ -639,6 +648,7 @@ export async function program(
       const obj = stream(
         normal instanceof Map ? file.get(normal.get(name(file.get(d.get('AS'))) ?? 'Off')) : normal,
       )
+      if (reader && !obj) continue
       const rect = boxPath(file, identity, d.get('Rect')).fill(room)
       const box = boxPath(file, matrix, d.get('Rect')).fill(room)
       if (!obj) {
@@ -728,7 +738,7 @@ export async function program(
       await form(obj, state, res, 0, undefined, !!state.blend)
     }
   const pageGroup = file.get(node.get('Group'))
-  if (pageGroup) {
+  if (!reader && pageGroup) {
     const g = dict(pageGroup)
     const { group } = await import('./layers.ts')
     const layer = group(marks, true, file.get(g.get('K')) === true)
