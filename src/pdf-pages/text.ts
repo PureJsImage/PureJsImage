@@ -143,6 +143,7 @@ function reader({ file, region, room }: View) {
         text = '�'
       }
       if (!text) return
+      if (s.mode === 3) warn('Invisible text can contain OCR errors. Check the scan.')
       const letter = {
         left,
         right,
@@ -154,7 +155,8 @@ function reader({ file, region, room }: View) {
         end: start + width,
         base: y * dx - x * dy,
         size,
-        space: ((vertical ? -size : scale) * s.char) / s.size,
+        raised: s.rise !== 0,
+        space: s.mode === 3 ? 0 : ((vertical ? -size : scale) * s.char) / s.size,
         text,
       }
       if (actual) actual.first = letter

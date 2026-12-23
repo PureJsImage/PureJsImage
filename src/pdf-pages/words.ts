@@ -15,6 +15,8 @@ export interface Letter extends Box {
   end: number
   base: number
   size: number
+  raised: boolean
+  rowBase?: number
   space: number
   text: string
 }
@@ -103,7 +105,7 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
     if (!a) continue
     // TeX can place a spacing accent over the following letter.
     const next = letters[i + 1]
-    const accent = a.text.length === 1 ? '´¨ˇˆ˜˙˘˚'.indexOf(a.text) : -1
+    const accent = a.text.length === 1 ? '´¨ˇˆ˜˙˘˚`¸¯˝'.indexOf(a.text) : -1
     if (
       accent >= 0 &&
       next &&
@@ -111,7 +113,10 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
       Math.abs(next.base - a.base) < 0.35 * a.size &&
       Math.abs(next.start + next.end - a.start - a.end) < 0.4 * a.size
     ) {
-      next.text += '\u0301\u0308\u030c\u0302\u0303\u0307\u0306\u030a'[accent]
+      next.text = (
+        (next.text === 'ı' ? 'i' : next.text) +
+        '\u0301\u0308\u030c\u0302\u0303\u0307\u0306\u030a\u0300\u0327\u0304\u030b'[accent]
+      ).normalize('NFC')
       union(next, a)
       continue
     }
@@ -137,6 +142,19 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
           rise < 0.64 * last.size &&
           Math.abs(gap) < 0.065 * last.size &&
           !/\p{Ps}$/u.test(last.text)
+        // A separate baseline can mark a citation or an exponent. Keep its box
+        // on this row without turning 10 to the power 3 into 103.
+        if (small && !b.raised) {
+          b.rowBase = last.rowBase ?? last.base
+          warn('Check raised or lowered words in the drawing.')
+        }
+        const caps =
+          !same &&
+          rise < 0.05 * b.size &&
+          Math.abs(gap) < 0.08 * b.size &&
+          Math.min(b.size, last.size) > 0.65 * Math.max(b.size, last.size) &&
+          /\p{Lu}$/u.test(last.text) &&
+          /^\p{Lu}$/u.test(b.text)
         const curved = Math.abs(cross) > 0.001 && gap < 1.25 * b.size && /^\p{Lu}$/u.test(b.text)
         // A repeated gap between individual letters can be tracking set with TJ.
         const tracked =
@@ -150,7 +168,8 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
             /^\p{L}$/u.test(next.text)) ||
             (last.text.length > 1 && Math.abs(tracking - gap) < 0.02 * b.size))
         if (
-          small ||
+          (small && b.raised) ||
+          caps ||
           (same &&
             rise < 0.15 * b.size &&
             (gap < 0.1 * b.size || tracked || curved) &&
@@ -217,6 +236,7 @@ export function lines(
   for (const [, group] of [...groups].sort(
     ([a, u], [b, v]) => weight(b, v) - weight(a, u) || Math.abs(a) - Math.abs(b),
   )) {
+    for (const w of group) if (w.rowBase !== undefined) w.base = w.rowBase
     group.sort((a, b) => a.base - b.base || a.start - b.start)
     const rows: Letter[][] = []
     let first: Letter | undefined

@@ -38,7 +38,11 @@ test('finds a word in a scan text layer and draws that region from a Blob', asyn
     },
     [...input],
   )
-  expect(result).toEqual({ word: ['Hi', 20, 24, 24, 20], black: 24 * 20 * 3, notes: [] })
+  expect(result).toEqual({
+    word: ['Hi', 20, 24, 24, 20],
+    black: 24 * 20 * 3,
+    notes: [expect.stringContaining('OCR')],
+  })
 })
 
 test('reads just the selected amount in an ActualText span', async ({ page }) => {

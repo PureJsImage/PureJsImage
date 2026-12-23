@@ -64,7 +64,7 @@ it('keeps a scan text layer, visible forms and Type 3 text without running paint
   )
   expect(strings(page)).toEqual(['form', 'scan', 'A'])
   expect(page.lines[0]?.[0]?.[1]).toBe(30)
-  expect(page.notes).toEqual([])
+  expect(page.notes.join()).toContain('OCR')
 })
 it('omits off-page, hidden and clipped words and restores the clip', async () => {
   const page = await read(
@@ -192,7 +192,7 @@ it('reads overlaid accents and evenly spaced TJ letters', async () => {
   const page = await read(
     'BT /F 10 Tf 10 80 Td [(A) -220 (B) -220 (C) -220 (D) -220 (E)] TJ 0 -20 Td [(P) <C2> 600 (erez)] TJ ET',
   )
-  expect(strings(page)).toEqual(['ABCDE', 'Pe\u0301rez'])
+  expect(strings(page)).toEqual(['ABCDE', 'Pérez'])
 })
 
 it('keeps numbers and operators apart when their gaps match', async () => {
@@ -394,3 +394,25 @@ it('finishes 512 seeded damaged Unicode maps within the time limit', async () =>
     }
   }
 }, 2500)
+
+it('keeps separately positioned citations and powers on the row with their own boxes', async () => {
+  const page = await read(
+    'BT /F 10 Tf 2 60 Td (Lin) Tj /F 7 Tf 18 4 Td (12) Tj /F 10 Tf 9 -4 Td (, 10) Tj /F 7 Tf 24 4 Td (3) Tj ET',
+  )
+  expect(strings(page)).toEqual(['Lin 12 , 10 3'])
+  expect(page.lines[0]?.[1]).toEqual(['12', 20, 30, 8, 7])
+  expect(page.notes.join()).toContain('raised')
+})
+
+it('joins small capitals, an accent over a dotless i and repeated strokes', async () => {
+  const page = await read(
+    'BT /F 10 Tf 5 80 Td (S) Tj /F 7 Tf (MALL) Tj /F 10 Tf (S) Tj 0 -20 Td [<c2> 600 <f5>] TJ 0 -20 Td [(A) 590 (A) (B) 590 (B)] TJ ET',
+  )
+  expect(strings(page)).toEqual(['SMALLS', 'í', 'AB'])
+})
+
+it('uses painted distances in an invisible OCR layer with changing letter spacing', async () => {
+  const page = await read('BT /F 10 Tf 3 Tr 5 80 Td .7 Tc (a) Tj 0 Tc [-70 (b)] TJ ET')
+  expect(strings(page)).toEqual(['a b'])
+  expect(page.notes.join()).toContain('OCR')
+})
