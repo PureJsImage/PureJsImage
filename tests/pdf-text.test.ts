@@ -587,3 +587,60 @@ it('flags angled labels and detached accents and expands ligatures within a span
   expect(page.notes.join()).toContain('angled')
   expect(page.notes.join()).toContain('accent')
 })
+
+it('keeps repeated digits when a line is much narrower than its font size', async () => {
+  const page = await read('BT /F 10 Tf 10 Tz 10 80 Td (11000.00) Tj ET')
+  expect(strings(page)).toEqual(['11000.00'])
+})
+
+it('keeps two-word labels with a single amount on the same row', async () => {
+  const page = await read(
+    'BT /F 10 Tf 10 80 Td (New York) Tj 60 0 Td (123) Tj -60 -15 Td (New Town) Tj 60 0 Td (456) Tj ET',
+  )
+  expect(strings(page)).toEqual(['New York 123', 'New Town 456'])
+})
+
+it('warns when ToUnicode changes a printed digit', async () => {
+  const input = pageFile(show('123'), font.replace('/Courier', '/Courier/ToUnicode 5 0 R'), [
+    streamObject(
+      '',
+      '1 beginbfchar <31> <0039> endbfchar 1 beginbfrange <32> <33> <0032> endbfrange',
+    ),
+  ])
+  const paper = await openPdfPages(input)
+  const page = await paper.text(1)
+  expect(strings(page)).toEqual(['923'])
+  expect(page.notes.join()).toContain('character map')
+  const plain = await openPdfPages(pageFile(show('123'), font))
+  const ink = async (doc: typeof paper) => {
+    const { dataset } = await doc.draw(1, { region: { x: 10, y: 10, width: 20, height: 12 } })
+    const pixels: number[] = []
+    for await (const band of dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+      pixels.push(...band.data)
+      band.release?.()
+    }
+    return pixels
+  }
+  expect(await ink(paper)).toEqual(await ink(plain))
+  paper.close()
+  plain.close()
+})
+
+it('warns when ActualText crosses lines, even if only the second line is visible', async () => {
+  const paper = await openPdfPages(
+    pageFile(
+      'BT /F 10 Tf 10 80 Td /Span <</ActualText (12 34)>> BDC (12) Tj 0 -20 Td (34) Tj EMC ET',
+      font,
+    ),
+  )
+  try {
+    for (const options of [{}, { region: { x: 10, y: 32, width: 5, height: 10 } }]) {
+      const page = await paper.text(1, options)
+      expect(page.notes.join()).toContain('ActualText')
+      expect(strings(page)).toEqual(['12 34'])
+      expect(page.lines[0]?.[0]?.slice(1)).toEqual(page.lines[0]?.[1]?.slice(1))
+    }
+  } finally {
+    paper.close()
+  }
+})

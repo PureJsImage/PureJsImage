@@ -90,3 +90,20 @@ test('keeps amounts together and citations separate in a table', async ({ page }
   expect(result.rows).toEqual([['+1234,5%', '10', '2']])
   expect(result.notes.join()).toContain('raised')
 })
+
+test('keeps every digit of a compressed amount', async ({ page }) => {
+  const input = pageFile(
+    'BT /F 10 Tf 10 Tz 10 80 Td (11000.00) Tj ET',
+    '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
+  )
+  const words = await page.evaluate(
+    async (bytes) => {
+      const doc = await pageReader.openPdfPages(Uint8Array.from(bytes))
+      const { lines } = await doc.text(1)
+      doc.close()
+      return lines.flat().map(([text]) => text)
+    },
+    [...input],
+  )
+  expect(words).toEqual(['11000.00'])
+})

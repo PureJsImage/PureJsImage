@@ -44,10 +44,21 @@ function page(label: string, text = 'A', extra = '', objects: string[] = []) {
   )
 }
 async function draw(input: Uint8Array, fonts: ReturnType<typeof systemFonts>) {
-  const paper = await openPdfPages(input, { fonts })
+  // Check which faces won without putting private names in the page notes.
+  const names = new Set<string>()
+  const paper = await openPdfPages(input, {
+    fonts(request, room) {
+      const lookup = fonts(request, room)
+      return (letter, code) => {
+        const glyph = lookup(letter, code)
+        if (glyph) names.add(glyph.name)
+        return glyph
+      }
+    },
+  })
   const result = await paper.draw(1)
   paper.close()
-  return result.notes
+  return { notes: result.notes, names: [...names] }
 }
 
 it('finds names inside unrelated file names and keeps PDF widths for both calls', async () => {
@@ -59,9 +70,10 @@ it('finds names inside unrelated file names and keeps PDF widths for both calls'
   const paper = await openPdfPages(page('Helvetica', 'AA', '/FirstChar 65/Widths[1000]'), { fonts })
   expect((await paper.text(1)).lines.flat()).toEqual([['AA', 10, 37, 32, 16]])
   const { notes } = await paper.draw(1)
+  expect((await draw(page('Helvetica'), fonts)).names).toEqual(['Liberation Sans'])
   expect(notes).toEqual([
     {
-      kind: 'Helvetica drawn with Liberation Sans',
+      kind: 'Helvetica drawn with a local font',
       count: 2,
       box: { x: 10, y: 42, width: 24, height: 8 },
     },
@@ -94,13 +106,13 @@ it('resolves subset prefixes, commas, style aliases, and descriptor hints', asyn
     ['TimesNewRomanPSMT', 'Liberation Serif'],
     ['CourierNew', 'Cousine'],
   ] as const) {
-    expect((await draw(page(label), fonts))[0]?.kind).toBe(`${label} drawn with ${name}`)
+    expect((await draw(page(label), fonts)).names).toEqual([name])
   }
-  expect(
-    (await draw(page('Unknown', 'A', '/FontDescriptor<</Flags 2>>'), fonts))[0]?.kind,
-  ).toContain('Liberation Serif')
+  expect((await draw(page('Unknown', 'A', '/FontDescriptor<</Flags 2>>'), fonts)).names).toContain(
+    'Liberation Serif',
+  )
   const narrow = '/FontDescriptor<</Flags 65/FontWeight 600/FontStretch/Condensed>>'
-  expect((await draw(page('Unknown', 'A', narrow), fonts))[0]?.kind).toContain('Compact Mono')
+  expect((await draw(page('Unknown', 'A', narrow), fonts)).names).toContain('Compact Mono')
 })
 
 it('checks each Unicode letter and combines substitutions in one note', async () => {
@@ -114,13 +126,14 @@ it('checks each Unicode letter and combines substitutions in one note', async ()
   writeFileSync(join(system, 'other.ttf'), font('Helvetica'))
   const fonts = systemFonts(dir, [system])
   const encoding = '/Encoding<</Differences[65 /B /A /Z]>>'
-  const notes = await draw(page('Helvetica', 'ABCA', encoding), fonts)
+  const { notes, names } = await draw(page('Helvetica', 'ABCA', encoding), fonts)
+  expect(names).toEqual(['Test', 'Helvetica'])
   expect(notes).toMatchObject([
-    { kind: 'Helvetica drawn with Test, Helvetica, built-in letters', count: 4 },
+    { kind: 'Helvetica drawn with a local font, built-in letters', count: 4 },
   ])
-  expect((await draw(page('Helvetica', 'Z'), fonts))[0]?.kind).toBe('Font Helvetica replaced')
+  expect((await draw(page('Helvetica', 'Z'), fonts)).notes[0]?.kind).toBe('Font Helvetica replaced')
   expect(
-    (await draw(page('Helvetica', 'A', '/Encoding<</Differences[65 /Z]>>'), fonts))[0]?.kind,
+    (await draw(page('Helvetica', 'A', '/Encoding<</Differences[65 /Z]>>'), fonts)).notes[0]?.kind,
   ).toBe('Font Helvetica replaced')
 })
 
@@ -130,15 +143,12 @@ it('uses the standard Symbol and ZapfDingbats encodings without borrowing Latin 
   writeFileSync(join(dir, 'b.ttf'), font('D050000L'))
   writeFileSync(join(dir, 'c.ttf'), font('Helvetica'))
   const fonts = systemFonts(undefined, [dir])
-  expect((await draw(page('Symbol'), fonts))[0]?.kind).toBe('Symbol drawn with Standard Symbols PS')
-  expect((await draw(page('ZapfDingbats'), fonts))[0]?.kind).toBe(
-    'ZapfDingbats drawn with D050000L',
-  )
-  expect((await draw(page('Helvetica'), fonts))[0]?.kind).toBe('Helvetica drawn with Helvetica')
+  expect((await draw(page('Symbol'), fonts)).names).toEqual(['Standard Symbols PS'])
+  expect((await draw(page('ZapfDingbats'), fonts)).names).toEqual(['D050000L'])
+  expect((await draw(page('Helvetica'), fonts)).names).toEqual(['Helvetica'])
   // Check boxes of many forms name a Latin encoding for ZapfDingbats.
   const latin = '/Encoding/WinAnsiEncoding'
-  const notes = await draw(page('ZapfDingbats', 'A', latin), fonts)
-  expect(notes[0]?.kind).toBe('ZapfDingbats drawn with D050000L')
+  expect((await draw(page('ZapfDingbats', 'A', latin), fonts)).names).toEqual(['D050000L'])
   const paper = await openPdfPages(page('ZapfDingbats', '3', latin))
   expect((await paper.text(1)).lines.flat().map((word) => word[0])).toEqual(['✓'])
 })
@@ -161,11 +171,11 @@ it('skips a damaged face, reads a collection and leaves embedded fonts alone', a
   }
   writeFileSync(join(dir, 'b.ttc'), collection)
   const fonts = systemFonts(undefined, [dir])
-  expect((await draw(page('Helvetica'), fonts))[0]?.kind).toBe('Helvetica drawn with Arial')
+  expect((await draw(page('Helvetica'), fonts)).names).toEqual(['Arial'])
   const embedded = page('Helvetica', 'A', '/FontDescriptor<</FontFile2 5 0 R>>', [
     streamObject('', single.toString('latin1')),
   ])
-  expect(await draw(embedded, fonts)).toEqual([])
+  expect((await draw(embedded, fonts)).notes).toEqual([])
 })
 
 it('finishes 512 seeded damaged font files within the time limit', async () => {
@@ -184,7 +194,7 @@ it('finishes 512 seeded damaged font files within the time limit', async () => {
       join(dir, 'damaged.ttf'),
       i % 3 === 0 ? bytes.subarray(0, random() % bytes.length) : bytes,
     )
-    const notes = await draw(input, systemFonts(undefined, [dir]))
+    const { notes } = await draw(input, systemFonts(undefined, [dir]))
     expect(notes, String(i)).toHaveLength(1)
   }
 })
@@ -209,6 +219,13 @@ it('selects the language and style before reading a large CFF face', async () =>
       'BT /F 10 Tf 10 50 Td <0041> Tj ET',
       `/Font<</F<</Subtype/Type0/BaseFont/${label}/Encoding/UniKS-UCS2-H/DescendantFonts[<</FontDescriptor<</Flags 2>>>>]>>>>`,
     )
-    expect((await draw(input, fonts))[0]?.kind).toBe(`${label} drawn with Noto ${family} CJK KR`)
+    expect((await draw(input, fonts)).names).toEqual([`Noto ${family} CJK KR`])
   }
+})
+
+it('keeps a private family name out of drawing notes', async () => {
+  const dir = folder()
+  writeFileSync(join(dir, 'personal.ttf'), font('Private Family'))
+  const { notes } = await draw(page('Courier'), systemFonts(dir, []))
+  expect(notes[0]?.kind).toBe('Courier drawn with a local font')
 })
