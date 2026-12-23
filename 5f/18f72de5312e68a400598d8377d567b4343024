@@ -1,0 +1,23 @@
+browser-tests/image-app.pw.ts
+  s_2e5ebeda0985de::t_30fde3dc109ed3 112-133
+docs-astro/src/scripts/app/runtime.ts
+  s_2e5ebeda0985de::t_88528d51f40502 21-22
+CHANGELOG.md
+  s_2e5ebeda0985de::t_32e0ba39008d9a 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f18f72de5312e68a400598d8377d567b4343024",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
