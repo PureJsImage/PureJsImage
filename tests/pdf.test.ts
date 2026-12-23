@@ -440,3 +440,19 @@ it('refuses a scan with a visible annotation but keeps its figure', async () => 
   expect(await samples(annotated(4), { dataset: 0 })).toEqual(blackWhite)
   expect(await samples(annotated(2))).toEqual(blackWhite)
 })
+
+it('refuses scans that depend on optional layer visibility', async () => {
+  for (const marked of [true, false]) {
+    const items = parts(
+      `q ${draw} Q ${marked ? '/OC /Hidden BDC' : ''} 2 0 0 1 0 0 cm /Y Do ${marked ? 'EMC' : ''}`,
+      gray('\xff\xff'),
+      '',
+      [gray('\0\0', marked ? '' : '/OC 7 0 R'), '<</Type/OCG/Name(hidden)>>'],
+    )
+    items[0] = '<</Type/Catalog/Pages 2 0 R/OCProperties<</OCGs[7 0 R]/D<</OFF[7 0 R]>>>>>>'
+    items[1] = items[1]?.replace('/Resources<<', '/Resources<</Properties<</Hidden 7 0 R>>') ?? ''
+    const input = objects(items)
+    await expect(samples(input)).rejects.toThrow(/PDF program/)
+    expect(await samples(input, { dataset: 1 })).toEqual(Array(6).fill(0))
+  }
+})

@@ -218,6 +218,8 @@ async function content(
         continue
       }
       const op = v.op
+      // Visibility can depend on the viewer's layer settings.
+      if (op === 'BDC' && name(args[0]) === 'OC') page.drawings = true
       if (op === 'q') {
         bound(stack.length < 128)
         stack.push({ ...state })
@@ -280,6 +282,7 @@ async function content(
             ? inline(l, file)
             : (stream(file.get(dict(objects).get(name(args[0]) ?? bad()))) ?? bad())
         const d = s.dict
+        if (d.has('OC')) page.drawings = true
         const type = op === 'BI' ? 'Image' : name(file.get(d.get('Subtype')))
         if (type === 'Form') {
           const child = { ...state }
