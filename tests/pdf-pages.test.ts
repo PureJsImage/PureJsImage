@@ -894,3 +894,15 @@ it('draws thousands of small clips on a large page', async () => {
   const page = await read(pageFile(clips.join(' '), '', [], '', '', '1800 1500'), { scale: 1 })
   expect([page.at(5, 1495), page.at(15, 1495), page.at(1775, 25)]).toEqual([0, white, 0])
 })
+
+it('releases painted paths and shapes outside the drawn part', async () => {
+  // A map with 150,000 round dots needs far more than the limit if every path stays.
+  const dots = Array.from(
+    { length: 150_000 },
+    (_, i) => `${(i % 500) * 2 + 1} ${Math.floor(i / 500) * 2 + 1} m 0 0 l`,
+  )
+  const lines = dots.map((dot) => `${dot} ${dot.split(' ')[0]} 9 l S`).join('\n')
+  const input = pageFile(lines, '', [], '', '', '1000 600')
+  const page = await read(input, { region: { x: 0, y: 580, width: 50, height: 20 }, scale: 1 })
+  expect(page.at(1, 15)).not.toBe(white)
+})
