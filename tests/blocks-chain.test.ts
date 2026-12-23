@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { inspect } from 'node:util'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -96,6 +97,15 @@ describe('an opening', () => {
 })
 
 describe('results', () => {
+  it('says how to get one when a chain is printed', async () => {
+    const image = open()
+    expect(inspect(objects(image))).toBe(
+      'Chain: source > threshold > objects. It has no result yet. Await table() to get one.',
+    )
+    const opened = await image
+    expect(inspect(opened)).toContain('Chain: source. It has no result yet. Await file(), look()')
+  })
+
   it('reads once for results that are asked for in the same turn', async () => {
     const one = countedPhoto()
     const alone = await objects(openImage(one.source)).table()
