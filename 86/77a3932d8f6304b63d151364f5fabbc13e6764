@@ -1,0 +1,37 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_58a83199258da3 7-14
+docs/README.md
+  s_2e5ebeda0985de::t_1f28f2c5c836a7 17
+docs/architecture/image-programs.md
+  s_2e5ebeda0985de::t_759227b5cfa270 534
+docs/convert.md
+  s_2e5ebeda0985de::t_04e96c342e645d 130-131,136
+docs/inspect.md
+  s_2e5ebeda0985de::t_948293df0ba8c5 73
+docs/psd.md
+  s_d1de5a27d66519::t_c686cc19a5bb53 1-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8677a3932d8f6304b63d151364f5fabbc13e6764",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_d1de5a27d66519": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a03b-d912-7dd3-8172-6754fc6b1cec",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
