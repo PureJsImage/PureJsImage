@@ -2,6 +2,7 @@
 import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { openPdfPages } from '../../src/pdf-pages/index.ts'
+import { streamObject } from '../../tests/helpers/pdf.ts'
 import { pageFile } from '../../tests/helpers/pdf-page.ts'
 
 if (process.argv[2] === 'size') {
@@ -36,10 +37,17 @@ if (process.argv[2] === 'size') {
   const content = map
     ? drawMap()
     : `0.9 g 0 0 600 800 re f 0 g BT /A 12 Tf 14 TL 30 770 Td ${"(The quick brown fox jumps over the lazy dog.) ' ".repeat(48)} ET`
+  const depth = Number(process.argv[3] ?? 0)
+  const forms = Array.from({ length: depth }, (_, i) =>
+    streamObject(
+      `/Subtype/Form/BBox[0 0 600 840]/Group<</S/Transparency/I ${i % 2 === 0}>>/Resources<</XObject<</X ${6 + i} 0 R>>/ExtGState<</H<</ca .8>>>>>>`,
+      i + 1 === depth ? '1 0 0 rg 0 0 600 840 re f' : '/H gs /X Do',
+    ),
+  )
   const pdf = pageFile(
-    content,
-    '/Font<</A<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>',
-    [],
+    depth ? '/X Do' : content,
+    depth ? '/XObject<</X 5 0 R>>' : '/Font<</A<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>',
+    forms,
     '',
     '',
     map ? '800 1000' : width === 5000 ? '600 840' : '600 800',
@@ -63,6 +71,7 @@ if (process.argv[2] === 'size') {
   console.log({
     width,
     height: page.height,
+    depth,
     ms: performance.now() - start,
     compile: compiled - start,
     peak,
