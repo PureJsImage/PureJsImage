@@ -1,0 +1,19 @@
+src/readers/pdf/reduced.ts
+  s_8b866d56b95d70::t_2e62f557729281 48-59,66-74,419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f4d312b99d605e30aed5230939f47e7ce46a54da",
+  "prompts": {},
+  "sessions": {
+    "s_8b866d56b95d70": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a375-b9b8-7f22-be1c-54e6a8161605",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
