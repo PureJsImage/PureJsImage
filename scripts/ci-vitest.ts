@@ -11,6 +11,8 @@ if (!file || !dir) throw new Error('Cannot identify the test to record')
 const trace = startRecording(relative(process.cwd(), file), dir)
 // Vitest skips afterAll when it skips a whole file. The log still has its reads.
 trace.save(1)
+// The runner read this before the test process started.
+trace.add('vitest.config.ts')
 
 // Vitest loads modules itself. Watch its map, because vi.resetModules() forgets the older ones.
 let found = false

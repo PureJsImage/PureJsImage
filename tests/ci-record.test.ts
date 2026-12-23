@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -12,20 +12,25 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
+// Start the recorder as a recorded test starts it in a child process. A recording of this file
+// leaves such a child alone.
 function record(code: string) {
-  execFileSync(process.execPath, [
-    '--input-type=module',
-    '-e',
-    `import {startRecording} from './scripts/ci-record.ts'
-    import fs from 'node:fs'
-    import {Worker} from 'node:worker_threads'
-    import {execFile, execFileSync, spawnSync} from 'node:child_process'
-    import {promisify} from 'node:util'
-    const trace=startRecording('${name}',process.argv[1])
-    ${code}
-    trace.save(7)`,
-    dir,
-  ])
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import './scripts/ci-record.ts'
+      const fs = await import('node:fs')
+      const {Worker} = await import('node:worker_threads')
+      const {execFile, execFileSync, spawnSync} = await import('node:child_process')
+      const {promisify} = await import('node:util')
+      ${code}`,
+      dir,
+    ],
+    { env: { ...process.env, PJI_CHILD: JSON.stringify([name, dir, process.cwd(), 'child']) } },
+  )
+  writeFileSync(join(dir, 'test.json'), JSON.stringify({ test: name, reads: [name], ms: 7 }))
   return merge('a'.repeat(40), [name], undefined, [name], dir)
 }
 

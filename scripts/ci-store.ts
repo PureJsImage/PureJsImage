@@ -19,6 +19,8 @@ export const browsers = ['chromium', 'firefox', 'webkit']
 export function inventory(paths: string[]) {
   const names: string[] = []
   for (const path of paths) {
+    // The job that checks types and style always runs this test.
+    if (path === 'tests/project-contract.test.ts') continue
     if (path.startsWith('browser-tests/') && path.endsWith('.pw.ts')) {
       if (browserFiles().testIgnore.some((glob) => matchesGlob(path, glob))) continue
       for (const browser of browsers) {

@@ -115,7 +115,8 @@ export function imports(files: string[], { types = false, skip = /^$/u } = {}) {
     for (const { kind, path } of linksOf(file)) {
       if (!types && /^\w+\s+type\s/u.test(kind)) continue
       if (kind.startsWith('import(') && dirname(path) !== dirname(file)) continue
-      if (!skip.test(path)) seen.add(path)
+      // Its version does not matter here, and globalChange() looks at the dependencies.
+      if (path !== 'package.json' && !skip.test(path)) seen.add(path)
     }
   }
   return [...seen]
