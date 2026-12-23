@@ -293,6 +293,23 @@ Done when: figures equal the output of `pdfimages` pixel for pixel, scanned page
 `pdftoppm` at the same size within a stated tolerance, 512 damaged files end in an error and not in a crash or a hang, and a
 page needs at most 128 MiB. Straightening is within 0.2 degrees on pages turned by known angles.
 
+**State on 22 December 2026.** Points 1 and 2 are merged. Measured against Poppler:
+
+| | 13 public files | 62 files at hand, not used while building |
+| --- | ---: | ---: |
+| Opened | 13 | 60. Poppler opens 59 of them and cannot open the other two |
+| Figures found | 831 of 831 | all but 4 |
+| Scanned pages within the tolerance | 327 of 327 | 5 of 7. One is too large, one holds damaged JPEG 2000 |
+
+- Figures are not always equal pixel for pixel. JPEG and JPEG 2000 pictures differ by rounding, mostly by
+  1 of 255. The first condition therefore holds for lossless pictures only.
+- At first 14 of the 62 files did not open, and none of the public files showed why. Ten count a line
+  end with the compressed data, and in two a single page stopped the whole file. Both are fixed.
+- A large scan as PNG in memory takes 135 MiB above the file, and 83 MiB with a sink. The limit holds
+  only with a sink.
+- Colors of printing inks with complex tint functions are refused with a message: 4 of the 62 files.
+- Points 3 and 4 are still to do.
+
 ### 6. PSD, HTJ2K, OpenEXR and DNG
 
 Four readers that do not depend on each other. Each is a separate import, checked against software

@@ -45,7 +45,7 @@ Chained after `openImage(file)` from `purejsimage`. See [blocks.md](blocks.md) a
 
 From `purejsimage/inspect`. See [inspect.md](inspect.md).
 
-- inspect(reader dataset companions name limits signal): Say what a file is.
+- inspect(reader dataset page companions name limits signal): Say what a file is.
 - preview(width height format quality region range palette contactSheet): PNG or JPEG for viewing.
 - readPoint(x y): One original value with its unit.
 - extract(region): Original values as a NumPy file.
@@ -56,7 +56,7 @@ From `purejsimage/inspect`. See [inspect.md](inspect.md).
 
 From `purejsimage`. See [convert.md](convert.md).
 
-- convert(file, recipe): New size, format or byte limit. Recipe: version format accept width height fit maxPixels region dataset axes at kind stored channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
+- convert(file, recipe): New size, format or byte limit. Recipe: version format accept width height fit maxPixels region dataset page axes at kind stored channel frame component range palette background quality lossless maxBytes maxBase64Bytes choose. Third argument: limits signal codecs sink.
 - convertMany(file, recipes): Several files from one decode.
 - explainConvert(file, recipe): Size, losses and memory without decoding.
 
