@@ -73,16 +73,20 @@ async function collect(files: Files, options: Options, store: Store) {
     if (query) finishQuestion(result.report, query, self)
     return {
       ...result,
-      report: reopen(result.report, (name) =>
-        typeof files === 'string' ? resolve(files, name) : (originals.get(name) ?? name),
-      ),
+      report: reopen(result.report, (name) => {
+        const input = originals.get(name)
+        if (input === undefined)
+          throw invalidInput('The index names a file outside the selection. Use a fresh index.')
+        return input
+      }),
     }
   }
   const snapshot =
-    typeof files === 'string' && index ? folderSnapshot(files, index, signal) : undefined
+    typeof files === 'string' && index ? folderSnapshot(files, index, originals, signal) : undefined
   if (snapshot && query && store.size) {
     const result = await ask(store, options, query, snapshot, nodePlatform)
     if (result) return resultOf(result)
+    originals.clear()
   }
   const inputs: Input[] = []
   const failed = []
@@ -95,8 +99,10 @@ async function collect(files: Files, options: Options, store: Store) {
       if (
         item.input instanceof FileSource &&
         (!index || resolve(item.input.path) !== resolve(index))
-      )
+      ) {
+        originals.set(item.name, item.input.path)
         inputs.push(await local(item.name, item.input, index))
+      }
     }
     for (const s of folder.skipped)
       if (s.reason === 'unreadable')
@@ -116,6 +122,7 @@ async function collect(files: Files, options: Options, store: Store) {
         try {
           if (file === query?.input && !Object.keys(choice).length) self = file
           inputs.push(select(await local(file, await FileSource.open(file), index), choice))
+          originals.set(file, file)
         } catch {
           failed.push({
             file,

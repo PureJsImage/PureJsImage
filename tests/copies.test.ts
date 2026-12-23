@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { crc32 } from 'node:zlib'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { findCopies as browserCopies } from '../src/browser.ts'
@@ -678,4 +679,43 @@ it('does not join two pages through a picture they share', async () => {
   expect(
     result.groups.some((g) => g.files.includes('input-2') && g.files.includes('input-3')),
   ).toBe(false)
+})
+
+it('opens the actual spelling of a name in both fresh and cached searches', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const path = join(root, 'cafe\u0301.png')
+    const index = join(root, '.index')
+    const of = await photo(texture(38)).png().toBuffer({})
+    await writeFile(path, of)
+    const first = await findCopies(root, { index })
+    expect(first.files[0]?.picture.file).toBe(path)
+    const saved = await findCopies(root, { index, of })
+    expect(saved.places[0]?.picture.file).toBe(path)
+    expect(saved.reused).toBe(1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('never returns a saved address outside the files the caller chose', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const index = join(folder, '.index')
+    const of = Buffer.concat([Buffer.from('P5\n8 8\n255\n'), Buffer.alloc(64, 42)])
+    await writeFile(join(folder, 'abc.pgm'), of)
+    await findCopies(folder, { index })
+    // A valid checksum does not mean the file belongs to this folder.
+    const bytes = await readFile(index)
+    const catalog = bytes.readDoubleLE(8)
+    const end = 76 + bytes.readUInt32LE(68)
+    bytes.write(bytes.toString('utf8', 76, end).replaceAll('abc.pgm', '../a.xy'), 76)
+    bytes.writeUInt32LE(crc32(bytes.subarray(76, end + 64)), 72)
+    bytes.writeUInt32LE(crc32(bytes.subarray(64, catalog)), 24)
+    bytes.writeUInt32LE(crc32(bytes.subarray(0, 28)), 28)
+    await writeFile(index, bytes)
+    await expect(findCopies(folder, { index, of })).rejects.toThrow(/index/)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
 })
