@@ -119,6 +119,18 @@ it('keeps the transparency of a figure with a mask', async () => {
   )
   expect(await figure('/SMask 6 0 R', wide)).toEqual([0, 0, 0, 255, 0, 0, 0, 128])
 })
+it('puts a figure with a mask on a color in a JPEG only', async () => {
+  const file = pdf(`${draw} BT (text) Tj ET`, gray('\0\0', '/SMask 6 0 R'), '', [gray('\0\0')])
+  const colors = async (format: 'jpeg' | 'png', background: string) => {
+    const { bytes } = await convert(file, { dataset: 0, format, background })
+    return [...(await sharp(bytes).raw().toBuffer()).subarray(0, format === 'png' ? 4 : 3)]
+  }
+  expect(await colors('jpeg', '#ffffff')).toEqual([255, 255, 255])
+  const [red = 0, green = 0, blue = 0] = await colors('jpeg', '#0000ff')
+  expect(Math.max(red, green)).toBeLessThan(20)
+  expect(blue).toBeGreaterThan(235)
+  expect(await colors('png', '#0000ff')).toEqual([255, 255, 255, 0])
+})
 it('saves a logo with its transparency and says when the format has none', async () => {
   const file = pdf(`${draw} BT (text) Tj ET`, gray('\0\0', '/SMask 6 0 R'), '', [gray('\x80\0')])
   const png = await convert(file, { dataset: 0, format: 'png' })
