@@ -1,0 +1,19 @@
+docs/convert.md
+  s_af9ac363bad3d3::t_e71612fa980376 164-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "59f4303cca70f48f4c064bb7cbb75e94ae79f761",
+  "prompts": {},
+  "sessions": {
+    "s_af9ac363bad3d3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a125-f2dd-7b30-bcd7-a7d40f771f5d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
