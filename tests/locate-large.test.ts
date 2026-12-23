@@ -94,6 +94,14 @@ it('reads tall pictures in bands without a seam', async () => {
   expect(worst).toBeLessThan(1.5)
 })
 
+it('keeps a thin part that has no corners at half its size', async () => {
+  const view = { width, height: 60, data: new Uint8Array(whole.subarray(0, width * 60)) }
+  const data = await cut(whole, 900, 0, 200, 60).extractChannel(0).raw().toBuffer()
+  const found = await search({ width: 200, height: 60, data: new Uint8Array(data) }, view)
+  expect(found?.answer).toBe('yes')
+  if (found?.answer === 'yes') expect(found.toWhole(0, 0).x).toBeCloseTo(900, 0)
+})
+
 it('stops between tiles', async () => {
   const stop = new AbortController(),
     reason = new Error('No longer needed')

@@ -52,6 +52,9 @@ export async function search(p: Picture, view: Picture, signal?: AbortSignal) {
     const small = reduce(part, side)
     sizes.push({ small, own: features(small, 400) })
   }
+  if (!sizes[0]) return
+  // A place needs three corners.
+  if (sizes[0].own.count < 3) return tooLittle
   const tries = []
   for (let y = 0; !y || y < view.height - 96; y += 704)
     for (let x = 0; !x || x < view.width - 96; x += 704) {
