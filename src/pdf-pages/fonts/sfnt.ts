@@ -68,23 +68,26 @@ function lookup(cmap: Table | undefined, count: number, post?: Table) {
   const symbol = maps.get(0x30000),
     roman = maps.get(0x10000)
   const unicode = maps.get(0x3000a) ?? maps.get(0x30001) ?? maps.get(0)
-  return (code: number, name: string, character: string, symbolic: boolean) => {
-    const explicit = gid(name)
-    if (explicit !== undefined) return explicit
-    const cp = character.codePointAt(0) ?? -1
-    if (!symbolic) {
-      const id = unicode?.(cp) || roman?.(mac.indexOf(name))
-      if (id) return id
-    }
-    if (!symbolic && names.has(name)) return names.get(name) ?? 0
-    for (const map of [symbol, roman, unicode]) {
-      if (!map) continue
-      for (const base of [0, 0xf000, 0xf100, 0xf200]) {
-        const id = map(base + code)
+  return {
+    ...(unicode && { unicodeId: unicode }),
+    lookup(code: number, name: string, character: string, symbolic: boolean) {
+      const explicit = gid(name)
+      if (explicit !== undefined) return explicit
+      const cp = character.codePointAt(0) ?? -1
+      if (!symbolic) {
+        const id = unicode?.(cp) || roman?.(mac.indexOf(name))
         if (id) return id
       }
-    }
-    return unicode?.(cp) || names.get(name) || (!maps.size ? code : 0)
+      if (!symbolic && names.has(name)) return names.get(name) ?? 0
+      for (const map of [symbol, roman, unicode]) {
+        if (!map) continue
+        for (const base of [0, 0xf000, 0xf100, 0xf200]) {
+          const id = map(base + code)
+          if (id) return id
+        }
+      }
+      return unicode?.(cp) || names.get(name) || (!maps.size ? code : 0)
+    },
   }
 }
 
@@ -128,7 +131,7 @@ export function program(bytes: Uint8Array): Program {
       cff,
       metrics && hmtx ? (id) => hmtx.u16(Math.min(id, metrics - 1) * 4) / units : undefined,
     )
-    return { ...face, lookup: lookup(all.get('cmap'), face.count) }
+    return { ...face, ...lookup(all.get('cmap'), face.count) }
   }
   const maxp = required(all, 'maxp'),
     count = maxp.u16(4)
@@ -171,7 +174,7 @@ export function program(bytes: Uint8Array): Program {
   const budget = new WorkBudget()
   return {
     count,
-    lookup: lookup(all.get('cmap'), count, all.get('post')),
+    ...lookup(all.get('cmap'), count, all.get('post')),
     draw(id) {
       const outline = face.outline(id, budget)
       const box = face.bounds(face.metricIds[id] ?? id)

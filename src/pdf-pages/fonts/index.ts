@@ -55,6 +55,7 @@ export async function openPageFont(
   file: File,
   d: Dict,
   options: PageFontOptions = {},
+  textOnly = false,
 ): Promise<PageFont> {
   throwIfAborted(options.signal)
   const get = (key: string, obj = d) => file.get(obj.get(key))
@@ -80,7 +81,7 @@ export async function openPageFont(
       return result
     } catch {
       damaged = true
-      return readMap(file, { name: 'Identity-H' })
+      return readMap(file, null)
     }
   }
   const cmap = composite ? await map(enc) : undefined
@@ -148,6 +149,27 @@ export async function openPageFont(
   }
   const glyphs = new Map<number, PageGlyph>(),
     shapes = new Map<number, Shape>()
+  let reverse: Map<number, string> | undefined
+  function fromFont(id: number) {
+    if (!face || !id) return
+    if (!reverse) {
+      // A subset can omit ToUnicode while keeping its glyph names or Unicode cmap.
+      reverse = new Map()
+      for (const [key, index] of face.names ?? []) {
+        const value = unicode(key)
+        if (value) reverse.set(index, value)
+      }
+      if (face.unicodeId) {
+        file.budget.tokens -= 65536
+        bound(file.budget.tokens >= 0)
+        for (let cp = 32; cp < 65536; cp++) {
+          const index = face.unicodeId(cp)
+          if (index && !reverse.has(index)) reverse.set(index, String.fromCharCode(cp))
+        }
+      }
+    }
+    return reverse.get(id)
+  }
   let points = 0
   function resolve(code: number, bytes: number): PageGlyph {
     const mapped = cmap?.get(code, bytes) ?? (composite ? undefined : code)
@@ -198,16 +220,20 @@ export async function openPageFont(
         id < face.count &&
         (id !== 0 || face.names?.get(n) === 0 || cid === 0)
       ) {
-        shape = shapes.get(id)
-        if (!shape) {
-          try {
-            const result = face.draw(id)
-            if (!(Math.abs(result.width) <= 100)) bad()
-            shape = result
-            shapes.set(id, shape)
-            points += shape.outline.length
-          } catch {
-            damaged = true
+        if (textOnly && text === undefined) text = fromFont(id)
+        const needWidth = composite ? !w && dw === null : !Array.isArray(pdfWidths)
+        if (!textOnly || needWidth) {
+          shape = shapes.get(id)
+          if (!shape) {
+            try {
+              const result = face.draw(id)
+              if (!(Math.abs(result.width) <= 100)) bad()
+              shape = result
+              shapes.set(id, shape)
+              points += shape.outline.length
+            } catch {
+              damaged = true
+            }
           }
         }
       }
@@ -227,7 +253,7 @@ export async function openPageFont(
           : (shape?.width ??
             type3Widths.get(n) ??
             metric(style, character ? glyphName(character) : n, code))
-    if (!shape && !procedure) {
+    if (!textOnly && !shape && !procedure) {
       damaged = true
       const outline = strokes(text ?? '□', width, style)
       points += outline.length
@@ -251,8 +277,17 @@ export async function openPageFont(
       ...(procedure ? { procedure } : {}),
     }
   }
+  const ascent = textOnly && get('Ascent', desc),
+    descent = textOnly && get('Descent', desc)
   const resultFont: PageFont & { substitute?: string } = {
     vertical,
+    label,
+    missingMap: !!(cmap?.missing || toUnicode?.missing),
+    ascent: typeof ascent === 'number' && ascent > 0 && ascent < 3000 ? ascent / 1000 : 0.8,
+    descent:
+      typeof descent === 'number' && descent && Math.abs(descent) < 2000
+        ? -Math.abs(descent) / 1000
+        : -0.2,
     ...(damaged ? { substitute: label } : {}),
     glyphs(input) {
       throwIfAborted(options.signal)
