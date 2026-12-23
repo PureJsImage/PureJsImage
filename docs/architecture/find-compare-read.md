@@ -627,6 +627,10 @@ It stays an import of its own, so an app that draws no pages carries none of it.
 **State on 23 December 2026.**
 
 - *Reviews.* Every confirmed defect of the reviews by area and of two more outside reviews is fixed or written down here.
+  Two reviews of the newest code found 17 more, all fixed. The worst: two equal crops inside one part of a large picture gave
+  a sure `yes` for one place, and narrow digits in a PDF lost zeros.
+- *An empty answer.* An agent got the right "nowhere" from `findCopies` after 7 minutes and then drew all 1,064 pages itself,
+  because the note said twice that text and drawings are not searched. The note now says what the answer means for a photo.
 - *What slows agents down.* In one run of all 20 new tasks with one line in the project notes, 19 were right, and one ran out
   of time after 30 minutes. The six slowest tasks were read step by step, and their causes were fixed. Repeated once each, all six were right:
 

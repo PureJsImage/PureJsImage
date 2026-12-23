@@ -251,11 +251,19 @@ content follows the default state of the file.
   browser know (`TextDecoder`) follow the order of the Adobe character collections, so a few ranges replace the large
   tables. Against Poppler 7,256 characters of Japan1, 16,989 of Korea1, 8,880 of GB1 and 13,772 of CNS1 are right and none
   is wrong. Rare Chinese characters, Japanese variants and most of the newer KR collection are missing and give a note.
-  The code adds about 5 kB gzip and loads only for such fonts. On 16 files that the writer never saw, up to 14 pages
-  each, 115 of 136 pages pass. Twelve of them pass since SimSun gets a serif face, which one of these files showed.
-  The others use another replacement typeface than Poppler (we choose a serif face for Mincho), and one Taiwanese font
-  needs TrueType instructions. 83.5% of the words are the same: Poppler returns vertical text letter by letter, and we
-  return the lines in reading order.
+  The code adds about 5 kB gzip and loads only for such fonts. On 20 files that the writer never saw, up to 14 pages
+  each, 115 of 155 pages pass. These files showed two defects, which are fixed: a sans face for SimSun, and dashes that
+  were not turned in vertical text. Of the 40 others, 11 are in a report where we replace Comic Sans with an upright face
+  and Poppler with an italic one, and 9 in a gazette whose headings are a little bolder in Poppler. In the 16 files
+  with horizontal text 93.9% of 14,709 words are the same. The other four cannot be compared this way: Poppler returns
+  vertical text letter by letter, and we return the lines in reading order.
+- [x] 6 Fixes from the new files. In vertical text with a replacement font, dashes, dotted leaders and wave dashes were
+  not turned. Each clip was computed over the whole width of the page, so a Japanese report and a USGS page exceeded the
+  work limit: 2,047 million steps are now 11 million, with the same pixels. Painted paths kept their share of the memory
+  limit, so a map with a dot for every well could not be drawn. All 1,064 pages of 38 public reports draw now.
+- [x] 4 A review of words and fonts by another model found seven defects. Three gave a wrong number without a note: digits
+  in very narrow text (`11000.00` became `100.0`), a character map that disagrees with the printed digits, and a crop of
+  replacement text over several lines. All have tests.
 - [x] 5 Use a separate [page import](../draw-pdf-pages.md). The command draws pages
   with text and keeps original scan pixels. A packed browser bundle of `openPdfPages`
   took 378,937 bytes minified and 144,703 bytes gzip. With `convert` and all its
