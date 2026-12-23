@@ -119,6 +119,7 @@ export const convertPixelBlocks = async function* (
   sampleBitDepths?: readonly number[],
   byteAlpha = false,
   canvasColor?: PixelColorSemantics,
+  observed?: { transparent: boolean },
 ): AsyncGenerator<PixelBlock> {
   validateConvertPixelFormatOptions(options)
   if (!isConvertiblePixelFormat(inputFormat)) {
@@ -178,14 +179,15 @@ export const convertPixelBlocks = async function* (
         throw invalidInput('Pixel conversion received an invalid pixel block')
       }
       const stride = block.width * outputBytesPerPixel
-      if (byteAlpha) {
-        // An upstream decoder may yield the whole frame. Bound the extra
-        // storage for alpha helpers to 64 KiB or a single wide row.
-        const capacity = Math.max(1, Math.floor(65536 / stride))
-        for (let firstRow = 0; firstRow < block.height; firstRow += capacity) {
-          const height = Math.min(capacity, block.height - firstRow)
-          const data = new Uint8Array(stride * height)
+      // An upstream decoder may yield the whole frame. Bound the extra
+      // storage for alpha helpers to 64 KiB or a single wide row.
+      const capacity =
+        byteAlpha || observed ? Math.max(1, Math.floor(65536 / stride)) : block.height
+      for (let firstRow = 0; firstRow < block.height; firstRow += capacity) {
+        const height = Math.min(capacity, block.height - firstRow)
+        const data = new Uint8Array(stride * height)
 
+        if (byteAlpha) {
           // Full-range byte formats only. The executor skips identity conversions.
           const source = block.data
           const alpha = Math.round((options.alpha ?? 1) * 255)
@@ -200,6 +202,7 @@ export const convertPixelBlocks = async function* (
                 data[dst++] = v
               } else if (backgroundValues) {
                 const a = Number(source[i + 3])
+                if (observed && a < 255) observed.transparent = true
                 for (let c = 0; c < 3; c++)
                   data[dst++] = Math.round(
                     (Number(source[i + c]) * a + Number(backgroundValues[c]) * (255 - a)) / 255,
@@ -212,72 +215,65 @@ export const convertPixelBlocks = async function* (
               if (outputBytesPerPixel === 4) data[dst++] = alpha
             }
           }
-          yield {
-            x: block.x,
-            y: block.y + firstRow,
-            width: block.width,
-            height,
-            stride,
-            format: options.format,
-            data,
-            ...(colorSemantics && { colorSemantics }),
-          }
-        }
-        continue
-      }
-      const data = new Uint8Array(stride * block.height)
-      const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-      for (let row = 0; row < block.height; row += 1) {
-        throwIfAborted(abort.signal)
-        for (let x = 0; x < block.width; x += 1) {
-          const source = row * block.stride + x * inputBytesPerPixel
-          const target = row * stride + x * outputBytesPerPixel
-          const first = readSample(block.data, view, source, inputFormat)
-          if (!Number.isFinite(first)) throw invalidInput('Pixel conversion input must be finite')
-          const second =
-            input.channels === 1
-              ? first
-              : readSample(block.data, view, source + input.bytesPerSample, inputFormat)
-          const third =
-            input.channels === 1
-              ? first
-              : readSample(block.data, view, source + input.bytesPerSample * 2, inputFormat)
-          const fourth =
-            input.channels === 4
-              ? readSample(block.data, view, source + input.bytesPerSample * 3, inputFormat)
-              : inputMaximum
-          if (!Number.isFinite(second) || !Number.isFinite(third) || !Number.isFinite(fourth)) {
-            throw invalidInput('Pixel conversion input must be finite')
-          }
-          const sourceAlpha = fourth / alphaMaximum
-          for (let channel = 0; channel < output.channels; channel += 1) {
-            let value: number
-            if (channel === 3) {
-              value = (options.alpha ?? sourceAlpha) * outputMaximum
-            } else {
-              const sourceValue = channel === 0 ? first : channel === 1 ? second : third
-              const normalized = inputFloat
-                ? (sourceValue - (range?.minimum ?? 0)) /
-                  ((range?.maximum ?? 1) - (range?.minimum ?? 0))
-                : sourceValue / (inputMaxima[input.channels === 1 ? 0 : channel] ?? inputMaximum)
-              value = normalized * outputMaximum
-              if (input.channels === 4 && output.channels < 4 && backgroundValues) {
-                value = value * sourceAlpha + (backgroundValues[channel] ?? 0) * (1 - sourceAlpha)
+        } else {
+          const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+          for (let row = 0; row < height; row += 1) {
+            throwIfAborted(abort.signal)
+            for (let x = 0; x < block.width; x += 1) {
+              const source = (firstRow + row) * block.stride + x * inputBytesPerPixel
+              const target = row * stride + x * outputBytesPerPixel
+              const first = readSample(block.data, view, source, inputFormat)
+              if (!Number.isFinite(first))
+                throw invalidInput('Pixel conversion input must be finite')
+              const second =
+                input.channels === 1
+                  ? first
+                  : readSample(block.data, view, source + input.bytesPerSample, inputFormat)
+              const third =
+                input.channels === 1
+                  ? first
+                  : readSample(block.data, view, source + input.bytesPerSample * 2, inputFormat)
+              const fourth =
+                input.channels === 4
+                  ? readSample(block.data, view, source + input.bytesPerSample * 3, inputFormat)
+                  : inputMaximum
+              if (!Number.isFinite(second) || !Number.isFinite(third) || !Number.isFinite(fourth)) {
+                throw invalidInput('Pixel conversion input must be finite')
+              }
+              if (observed && fourth < alphaMaximum) observed.transparent = true
+              const sourceAlpha = fourth / alphaMaximum
+              for (let channel = 0; channel < output.channels; channel += 1) {
+                let value: number
+                if (channel === 3) {
+                  value = (options.alpha ?? sourceAlpha) * outputMaximum
+                } else {
+                  const sourceValue = channel === 0 ? first : channel === 1 ? second : third
+                  const normalized = inputFloat
+                    ? (sourceValue - (range?.minimum ?? 0)) /
+                      ((range?.maximum ?? 1) - (range?.minimum ?? 0))
+                    : sourceValue /
+                      (inputMaxima[input.channels === 1 ? 0 : channel] ?? inputMaximum)
+                  value = normalized * outputMaximum
+                  if (input.channels === 4 && output.channels < 4 && backgroundValues) {
+                    value =
+                      value * sourceAlpha + (backgroundValues[channel] ?? 0) * (1 - sourceAlpha)
+                  }
+                }
+                writeSample(data, target + channel * output.bytesPerSample, value, outputMaximum)
               }
             }
-            writeSample(data, target + channel * output.bytesPerSample, value, outputMaximum)
           }
         }
-      }
-      yield {
-        x: block.x,
-        y: block.y,
-        width: block.width,
-        height: block.height,
-        stride,
-        format: options.format,
-        data,
-        ...(colorSemantics === undefined ? {} : { colorSemantics }),
+        yield {
+          x: block.x,
+          y: block.y + firstRow,
+          width: block.width,
+          height,
+          stride,
+          format: options.format,
+          data,
+          ...(colorSemantics === undefined ? {} : { colorSemantics }),
+        }
       }
     } finally {
       block.release?.()
