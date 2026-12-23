@@ -68,6 +68,9 @@ interface PageGlyph {
   /** The character code in the string, and how many bytes it takes. Word spacing applies to the single byte 32. */
   readonly code: number
   readonly bytes: number
+  /** A replacement or uncertain character mapping. */
+  readonly issue?: string
+  readonly unknown?: boolean
   /** The advance in text units, where 1 is the font size. */
   readonly width: number
   /** Where vertical writing starts. */
@@ -79,7 +82,7 @@ interface PageGlyph {
   readonly procedure?: Type3Procedure
 }
 
-function openPageFont(file: File, font: Dict, options: PageFontOptions): Promise<PageFont>
+function openPageFont(file: File, font: Dict, options?: PageFontOptions, room?: Room): Promise<PageFont>
 ```
 
 **Drawing** (`src/pdf-pages/`): the content stream with all operators, graphics state, paths, clips, strokes, pictures,
@@ -96,6 +99,37 @@ accents, digits, punctuation, Greek capitals and the usual symbols. Each letter 
 so each word is where it belongs. It is readable and it looks plain. `notes` names the font. A caller can give real fonts
 with `fonts: { Helvetica: bytes }`.
 
+## Proposed input for the short functions
+
+Keep the result of `draw` together. A caller should be able to check its notes once and
+use its RGB bands in several places. These calls are a proposal for milestone 5.
+
+```js
+const page = await paper.draw(3, { width: 1200 })
+console.log(page.notes)
+const image = openImage(page)
+const png = await convert(image, { format: 'png' })
+const changes = await image.compare({ with: openImage(previousPage) }).table()
+const view = await openView(page)
+```
+
+Today `openImage` and `openView` take a file, URL, bytes or source with an optional
+picture selection. Neither accepts a dataset. Both paths can use an open session.
+`convert` already takes a chain, and `compare` can take one for the other picture.
+Only the two opening functions need a new input.
+
+Add one adapter in the portable opening code for a result with `dataset`, `width`,
+`height` and `notes`. Check the descriptor and dimensions. Present the dataset as
+one already selected RGB picture through the session shared by `RunInput` and
+`OpenInput`. Use the existing scientific region reader and release each band.
+Keep the limits, cancellation and usage meter on the session. Carry the notes into
+the inspection warnings and keep the dataset out of saved program JSON. Closing a
+view releases its cache. The drawn page remains usable after the PDF closes.
+
+This needs no intermediate PNG or whole page buffer. The adapter can use dataset
+types alone, so opening an ordinary picture will not import the PDF renderer.
+The choice to draw a PDF automatically stays with milestone 5.
+
 ## Memory and speed
 
 Part 1a returns a `ScientificDataset` as `dataset`, with `width`, `height` and `notes`. A dataset
@@ -110,7 +144,10 @@ bytes. A caller that keeps all bands pays for the entire output.
 
 - A page of 1,200 x 1,600 pixels with text takes less than 60 MB above the PDF file itself, and less than one second in
   Node.js on this machine. A page of 5,000 x 7,000 pixels takes the same memory within 10 MB plus its output.
-- Glyph masks are kept for the page by font, glyph, size and quarter pixel, with a limit.
+- Small filled glyphs share masks up to 128 by 128 pixels, with a 4 MiB budget per page.
+  The key includes the outline, transform and horizontal position within a pixel.
+  Strokes and clipping paths keep the original coordinates. A Type 3 glyph reuses parsed
+  instructions. Each use pays for all the operands, including those inside arrays.
 - Inner loops work on typed arrays, one function for each kind of paint.
 
 ## Milestones
@@ -161,7 +198,16 @@ content follows the default state of the file.
 - [ ] 1a Check the additional open pages when available. The open folder was empty on 23 December.
 - [x] 1b [Fonts](../pdf-page-fonts.md). Compared 395 distinct programs with unhinted FreeType. All 314,285 glyph slots
   agreed within 0.001 em per coordinate. Advances agreed to floating-point precision. Page drawing is part 2.
-- [ ] 2 Complete pages
+- [x] 2 Draw and check the open sample with fonts. At 1,200 pixels across, 614 of 701 pages
+  from 77 files passed, counting up to 40 pages per file. All 85 drawings outside the limits
+  had notes. Two maps exceeded the stream or picture limit. All 201,444 scored word boxes
+  with ink in Poppler had ink here. Other ink can hide missing form values.
+- [x] 2 Check text speed and memory. In three fresh Node 26 processes per case, the median
+  was 55 ms for 1,728 painted letters and 66 ms for 10,000 digits at 1,200 by 1,600.
+  Peak RSS rose by at most 11.1 MB and 23.5 MB respectively. The 5,000 by 7,000 version
+  of the first page used at most 12.1 MB extra when each band was released.
+- [ ] 2 Complete pages. The held sample and command remain unchecked. The renderer adds
+  37,561 gzip bytes to the reader before milestone 3, above the 35 kB aim.
 - [ ] 3 Shadings, patterns, transparency
 - [ ] 4 Text with places
 - [ ] 5 Decision about the short functions
