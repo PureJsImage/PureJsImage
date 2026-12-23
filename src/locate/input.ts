@@ -9,7 +9,8 @@ import { type SelectionOptions, selectedDataset, selectPlane } from '../inspect/
 import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { negativeOf, normalize } from './features.ts'
-import { type Location, match, type Picture, result } from './match.ts'
+import { isolated, uncertain } from './isolated.ts'
+import { type Location, match, result } from './match.ts'
 import { judge, type Shift, shift, unsettled } from './shift.ts'
 import { rescale, verify } from './verify.ts'
 
@@ -24,7 +25,7 @@ export interface LocateOptions<Input> extends AbortOptions {
 }
 
 type Source = { input: ImageInput; options: SelectionOptions }
-async function picture({ input, options }: Source, platform: FormatPlatform): Promise<Picture> {
+async function picture({ input, options }: Source, platform: FormatPlatform, natural = false) {
   return withInput(
     input,
     options,
@@ -50,8 +51,16 @@ async function picture({ input, options }: Source, platform: FormatPlatform): Pr
       }
       return {
         width,
+        // Recover the gray before contrast normalization. On a retry,
+        // replace white behind transparent pixels with the paper gray.
+        gray(i: number, paper = 255) {
+          return Math.round(
+            (Number(values[i]) * 255) / opaque +
+              (channels === 4 ? (paper - 255) * (1 - Number(data[i * 4 + 3]) / opaque) : 0),
+          )
+        },
         height,
-        data: normalize(values),
+        data: natural && opaque === 255 ? new Uint8Array(values) : normalize(values),
         originalWidth: region.width,
         originalHeight: region.height,
       }
@@ -76,21 +85,52 @@ export async function locateWith<Input>(
   const p = await picture(await open(first.file, first.options), platform)
   const source = await open(second.file, second.options)
   const w = await picture(source, platform)
-  const found = match(p, w)
+  let raw = false
+  function crop(x: number, y: number, width: number, height: number) {
+    return picture(
+      { input: source.input, options: { ...source.options, region: { x, y, width, height } } },
+      platform,
+      raw,
+    )
+  }
+  const { originalWidth: pageWidth, originalHeight: pageHeight } = w
+  const sx = p.width / p.originalWidth,
+    sy = p.height / p.originalHeight
+  let found = match(p, w)
+  const ratio = (pageWidth * pageHeight) / (p.originalWidth * p.originalHeight)
+  if ((found.answer !== 'yes' || found.same < 0.3) && ratio > 2) {
+    // Accept scan noise and a slow gradient around the median gray.
+    const samples = Uint8Array.from({ length: 509 }, (_, i) =>
+      w.gray(Math.floor((i * w.data.length) / 509)),
+    ).sort()
+    const paper = Number(samples[254])
+    if (samples.filter((v) => Math.abs(v - paper) < 11).length > 254) {
+      raw = true
+      for (const image of [p, w]) {
+        const background = image === p ? paper : 255
+        for (let i = 0; i < image.data.length; i++) image.data[i] = image.gray(i, background)
+      }
+      found = await isolated(p, w, paper, source.options.region ? undefined : crop)
+    } else if (found.answer !== 'yes') {
+      // The view shows a part of this many pixels with enough corners to find it.
+      const zoom = Math.max(pageWidth / w.width, pageHeight / w.height),
+        least = Math.ceil(120 * zoom)
+      if (Math.max(p.originalWidth, p.originalHeight) < least && ratio > 9) found = uncertain()
+      else if (found.answer === 'no' && zoom > 1)
+        found = {
+          ...found,
+          reason: `${found.reason} A copy smaller than ${least} pixels could be missed.`,
+        }
+    }
+  }
   if (found.answer !== 'yes') return found
   const { matrix } = found
-  const sx = p.width / Number(p.originalWidth),
-    sy = p.height / Number(p.originalHeight)
   const input = found.inverted ? negativeOf(p) : p
-  const seen = shift(
-    input,
-    w,
-    rescale(matrix, sx, sy, w.width / Number(w.originalWidth), w.height / Number(w.originalHeight)),
-  )
+  const seen = shift(input, w, rescale(matrix, sx, sy, w.width / pageWidth, w.height / pageHeight))
   // How much larger the area of the whole gets when only that area is read.
   const side = Math.max(p.width, p.height),
     placed = (found.scale * side) / sx
-  const gain = Math.min(side, placed) / Math.min(side, (placed * w.width) / Number(w.originalWidth))
+  const gain = Math.min(side, placed) / Math.min(side, (placed * w.width) / pageWidth)
   const closer = found.kind === 'copy' && unsettled(seen, gain)
   // A small placement can be read once at native resolution. A second
   // overview would throw away exactly the pixels needed for refinement.
@@ -98,9 +138,7 @@ export async function locateWith<Input>(
   if (
     found.kind === 'variant' ||
     !(small || closer) ||
-    (w.width === w.originalWidth && w.height === w.originalHeight) ||
-    !w.originalWidth ||
-    !w.originalHeight ||
+    (w.width === pageWidth && w.height === pageHeight) ||
     source.options.region
   )
     return describe(found, seen)
@@ -108,20 +146,18 @@ export async function locateWith<Input>(
     ys = found.corners.map((v) => v.y)
   const x = Math.max(0, Math.floor(Math.min(...xs)) - 6),
     y = Math.max(0, Math.floor(Math.min(...ys)) - 6)
-  const width = Math.min(w.originalWidth, Math.ceil(Math.max(...xs)) + 6) - x
-  const height = Math.min(w.originalHeight, Math.ceil(Math.max(...ys)) + 6) - y
+  const width = Math.min(pageWidth, Math.ceil(Math.max(...xs)) + 6) - x
+  const height = Math.min(pageHeight, Math.ceil(Math.max(...ys)) + 6) - y
   const native = small && width <= 800 && height <= 800
   if (Math.min(width, height) < 36 || !(native || closer)) return describe(found, seen)
-  const patch = await picture(
-    { input: source.input, options: { ...source.options, region: { x, y, width, height } } },
-    platform,
-  )
+  const patch = await crop(x, y, width, height)
+  const { g = 0, h = 0 } = matrix
   const at = {
     ...matrix,
-    a: matrix.a - x * (matrix.g ?? 0),
-    b: matrix.b - x * (matrix.h ?? 0),
-    c: matrix.c - y * (matrix.g ?? 0),
-    d: matrix.d - y * (matrix.h ?? 0),
+    a: matrix.a - x * g,
+    b: matrix.b - x * h,
+    c: matrix.c - y * g,
+    d: matrix.d - y * h,
     tx: matrix.tx - x,
     ty: matrix.ty - y,
   }
@@ -131,10 +167,7 @@ export async function locateWith<Input>(
   if (!native) return describe(found, again)
   fine.m.tx += x
   fine.m.ty += y
-  return describe(
-    result(p, { ...w, width: w.originalWidth, height: w.originalHeight }, fine, false),
-    again,
-  )
+  return describe(result(p, { ...w, width: pageWidth, height: pageHeight }, fine, false), again)
 }
 
 /** Adds what the moves of small blocks say: a copy, or another photo of the same subject. */

@@ -1144,3 +1144,12 @@ it('leaves room for a corner match among scans with the same layout', async () =
   expect(report.failed).toEqual([])
   expect(report.places.map((p) => p.picture.file)).toEqual([original])
 })
+
+it('gives no warning about pages when grouping ordinary photos', async () => {
+  const images = await Promise.all(
+    [1, 2].map((seed) => photo(texture(seed, 340), 340).jpeg().toBuffer({})),
+  )
+  const report = await findCopies(images)
+  expect(report.failed).toEqual([])
+  expect(report.notes).toEqual([])
+})
