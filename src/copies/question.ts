@@ -12,6 +12,7 @@ import { type Question, split } from './address.ts'
 import { type Catalog, selected } from './catalog.ts'
 import { type Look, settle } from './closer.ts'
 import { candidates, type Store, signatures } from './lists.ts'
+import { rankPages } from './page.ts'
 import { describe } from './picture.ts'
 import { equal, joins, verify } from './search.ts'
 import type { CopyLink, CopyOptions, CopyReport, Entry, Place } from './types.ts'
@@ -106,27 +107,32 @@ export async function shortlist(
   options: CopyOptions,
   asking = false,
 ) {
-  const { ranked, count, scores } = await candidates(
+  const take = asking ? (options.maxChecks ?? 128) : 20
+  const pages = asking && catalog.count <= 512
+  const choices = await candidates(
     store,
     catalog.parts,
     features(a.gray),
     options.signal,
     signatures(a),
     new Set(catalog.removed),
-    asking ? (options.maxChecks ?? 128) : 20,
+    pages ? 512 : take,
   )
+  const hints = pages ? await rankPages(store, catalog, a.gray, choices, options.signal) : undefined
+  const { ranked, count, scores } = choices
+  if (ranked.length > take) ranked.length = take
   const entries = await selected(
     store,
     catalog,
     ranked.slice(0, 20).map((r) => r.id),
   )
-  return { ranked, entries, count, scores, store, catalog }
+  return { ranked, entries, count, scores, store, catalog, hints }
 }
 export async function lookup(
   a: Entry & { detail: Look },
   options: CopyOptions,
   load: (e: Entry, look?: 'detail' | number) => Promise<Entry>,
-  { ranked, entries, count, scores, store, catalog }: Awaited<ReturnType<typeof shortlist>>,
+  { ranked, entries, count, scores, store, catalog, hints }: Awaited<ReturnType<typeof shortlist>>,
   notes: string[],
   more?: (entries: Entry[]) => Promise<void>,
 ) {
@@ -176,9 +182,14 @@ export async function lookup(
     if (
       preferred === undefined &&
       options.maxChecks === undefined &&
-      // A small folder is checked to the end. In a large one, "not found" needs more proof.
-      count > 32 &&
-      misses >= (places.length >= 5 ? 10 : places.length ? 2 : 20)
+      ((count > 32 && misses >= (places.length >= 5 ? 10 : places.length ? 2 : 20)) ||
+        // In a larger collection, a few chance corner matches give little evidence.
+        (!places.length &&
+          catalog.count - removed.size >= 128 &&
+          misses >= 8 &&
+          hints &&
+          !hints.size &&
+          Number(scores[id]) < 100))
     ) {
       settled = true
       break
@@ -225,10 +236,16 @@ export async function lookup(
           prior = fit
         }
       }
+      const page = hints?.get(id)
       found = verify(
         a,
         full,
-        { hash, ...(prior ? { prior } : {}), ...(hash ? { mode: 0 } : {}) },
+        {
+          hash,
+          ...(prior ? { prior } : {}),
+          ...(page ? { page } : {}),
+          ...(hash ? { mode: 0 } : {}),
+        },
         true,
       )
       if (found) found = await settle(a, full, found, a.detail, (look) => load(b, look))
@@ -313,7 +330,7 @@ export async function lookup(
 // its own file was supplied, we already opened and verified this choice.
 export function finishQuestion(report: CopyReport, query: Entry, name: string | undefined) {
   if (!name) {
-    if (!report.places.length)
+    if (!report.places.length && !report.unchecked)
       report.notes.push(
         'No place was confirmed. Check the selected files or try a larger crop with more detail.',
       )

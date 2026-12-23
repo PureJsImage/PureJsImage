@@ -49,22 +49,22 @@ function position(p: Gray, w: Gray, x: number, y: number, radius: number) {
   return { score, x: bx, y: by }
 }
 
-// Working memory for pictures of 48 pixels a side, and 3 more for the edge of the sums.
-const twins = new Float64Array(48 * 48)
-const sums = new Int32Array(51 * 51),
-  squares = new Int32Array(51 * 51)
+// Working memory for pictures of 64 pixels a side, and 4 more for the edge of the sums.
+const twins = new Float64Array(64 * 64)
+const sums = new Int32Array(68 * 68),
+  squares = new Int32Array(68 * 68)
 const values = new Uint8Array(256),
   places = new Uint16Array(256)
 const second = 2 ** 25
 
 /**
- * The best `position` of a small picture anywhere in a picture of at most 48 pixels a side. Many
+ * The best `position` of a small picture anywhere in a picture of at most 64 pixels a side. Many
  * pairs need it, so the sums of `w` come from a table, and a product serves two offsets at once.
  */
-export function cropScore(p: Gray, w: Gray) {
-  if (Math.min(p.width, p.height) < 7) return 0
+export function cropScore(p: Gray, w: Gray, at?: { x: number; y: number; step: number }) {
+  if (Math.min(p.width, p.height) < (at ? 3 : 7)) return 0
   const { width, height, data } = w
-  const step = Math.ceil(Math.max(p.width, p.height) / 16)
+  const step = Math.ceil(Math.max(p.width, p.height) / (at ? 9 : 16))
   let n = 0,
     a = 0,
     aa = 0
@@ -79,17 +79,21 @@ export function cropScore(p: Gray, w: Gray) {
   const variance = n * aa - a * a
   // Each entry holds the samples above and to the left of it in steps of `step`.
   const line = width + step
-  sums.fill(0)
-  squares.fill(0)
-  for (let y = 0, i = 0; y < height; y++)
-    for (let x = 0, k = (y + step) * line + step; x < width; x++, i++, k++) {
-      const v = Number(data[i])
-      const up = k - step * line
-      twins[i] = v + second * Number(data[i + 1] ?? 0)
-      sums[k] = v + Number(sums[k - step]) + Number(sums[up]) - Number(sums[up - step])
-      squares[k] =
-        v * v + Number(squares[k - step]) + Number(squares[up]) - Number(squares[up - step])
-    }
+  // One synchronous sweep of a page can reuse these sums for all turns at this step.
+  if (at?.step !== step) {
+    if (at) at.step = step
+    sums.fill(0)
+    squares.fill(0)
+    for (let y = 0, i = 0; y < height; y++)
+      for (let x = 0, k = (y + step) * line + step; x < width; x++, i++, k++) {
+        const v = Number(data[i])
+        const up = k - step * line
+        twins[i] = v + second * Number(data[i + 1] ?? 0)
+        sums[k] = v + Number(sums[k - step]) + Number(sums[up]) - Number(sums[up - step])
+        squares[k] =
+          v * v + Number(squares[k - step]) + Number(squares[up]) - Number(squares[up - step])
+      }
+  }
   const across = Math.ceil(p.width / step) * step,
     down = Math.ceil(p.height / step) * step * line
   let score = 0
@@ -114,7 +118,13 @@ export function cropScore(p: Gray, w: Gray) {
           Number(squares[k + across]) +
           Number(squares[k])
         const s = (n * ab - a * b) / Math.sqrt(variance * (n * bb - b * b))
-        if (s > score) score = s
+        if (s > score) {
+          score = s
+          if (at) {
+            at.x = left + side
+            at.y = top
+          }
+        }
       }
     }
   return score
