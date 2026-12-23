@@ -492,6 +492,9 @@ it('reads the list of frames of a stack once', async () => {
 it('opens a stack with more pages than an animation can have frames', async () => {
   const input = stackTiff(1500, 16, (frame, samples) => samples.fill(frame & 255))
   expect((await inspect(input)).datasets[0]?.frames).toBe(1500)
+  const result = await findCopies([named('large.tif', input)], { maxEntriesPerFile: 2 })
+  expect(result.files.map((entry) => entry.picture.frame)).toEqual([0, 1])
+  expect(result.notes[0]).toContain('maxEntriesPerFile')
   const { npy } = await extract(input, { frame: 1499 })
   expect(npy.at(-1)).toBe(1499 & 255)
 })
