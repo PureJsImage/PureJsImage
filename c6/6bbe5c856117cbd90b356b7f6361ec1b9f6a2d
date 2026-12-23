@@ -1,0 +1,27 @@
+browser-tests/docs-examples.pw.ts
+  s_2e5ebeda0985de::t_0d7d58b426518e 4,7,9,31-36,94
+browser-tests/docs-preview.ts
+  s_2e5ebeda0985de::t_69e4bb5978b2de 2-10
+browser-tests/short-functions.pw.ts
+  s_2e5ebeda0985de::t_f2cc355ba2e4e6 1-108
+docs-astro/src/components/FindExample.astro
+  s_2e5ebeda0985de::t_6e7d739cc442a4 34
+docs-astro/src/data/docs/start.ts
+  s_2e5ebeda0985de::t_d36df1e305b890 484
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c66bbe5c856117cbd90b356b7f6361ec1b9f6a2d",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
