@@ -162,6 +162,27 @@ function visible(s: State) {
   return r > x && b > y
 }
 
+async function joined(file: File, sources: Stream[]) {
+  const [only] = sources
+  if (only && sources.length === 1) return file.data(only)
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (const src of sources) {
+    const part = await file.data(src)
+    size += part.length + 1
+    bound(size <= 16 << 20)
+    parts.push(part)
+  }
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const part of parts) {
+    out.set(part, at)
+    at += part.length
+    out[at++] = 10
+  }
+  return out
+}
+
 async function content(
   file: File,
   page: Page,
@@ -182,115 +203,113 @@ async function content(
     // The same array of empty content streams can appear on many pages.
     file.budget.tokens -= streams.length
     bound(file.budget.tokens >= 0)
-    for (const item of streams) {
-      const src = stream(file.get(item)) ?? bad()
-      if (active.has(src)) bad()
-      active.add(src)
-      const l = new Lexer(await file.data(src), file.budget)
-      for (;;) {
-        l.skip()
-        if (l.p >= l.b.length) break
-        const v = l.value()
-        if (!v || typeof v !== 'object' || !('op' in v)) {
-          bound(args.length < 512)
-          args.push(v)
-          continue
-        }
-        const op = v.op
-        if (op === 'q') {
-          bound(stack.length < 128)
-          stack.push({ ...state })
-        } else if (op === 'Q') state = stack.pop() ?? bad()
-        else if (op === 'cm') state.matrix = multiply(state.matrix, file.nums(args, 6))
-        else if (op === 'Tr') state.mode = integer(args[0])
-        else if (op === 'Tj' || op === 'TJ' || op === "'" || op === '"') {
-          if (visible(state) && state.mode !== 3) page.text = true
-        } else if (op === 'rg' || op === 'g' || op === 'k')
-          state.color = file.nums(args, op === 'g' ? 1 : op === 'rg' ? 3 : 4)
-        else if (op === 'cs' || op === 'sc' || op === 'scn') state.color = []
-        else if (op === 'gs') {
-          const gs = file.get(resources.get('ExtGState'))
-          const entry = gs instanceof Map ? file.get(gs.get(name(args[0]) ?? '')) : null
-          if (entry instanceof Map) {
-            const mask = file.get(entry.get('SMask'))
-            if (mask instanceof Map) {
-              const group = stream(file.get(mask.get('G'))) ?? bad()
-              const child = { ...state, unsafe: true }
-              if (group.dict.has('Matrix'))
-                child.matrix = multiply(child.matrix, file.nums(group.dict.get('Matrix'), 6))
-              await run(
-                [group],
-                dict(file.get(group.dict.get('Resources')) ?? resources),
-                child,
-                depth + 1,
-              )
-            }
-          }
-          if (
-            !(entry instanceof Map) ||
-            (entry.has('SMask') && name(entry.get('SMask')) !== 'None') ||
-            (entry.has('ca') && entry.get('ca') !== 1) ||
-            (entry.has('BM') && name(entry.get('BM')) !== 'Normal')
-          )
-            state.unsafe = true
-        } else if (op === 're') {
-          bound(rectangles.length < 1024)
-          rectangles.push(rect(state, file.nums(args, 4)))
-        } else if (['m', 'l', 'c', 'v', 'y'].includes(op)) complex = true
-        else if (op === 'W' || op === 'W*') {
-          const [first, second] = rectangles
-          if (!complex && first && rectangles.length === 1) state.clip = first
-          else if (
-            !complex &&
-            first &&
-            second &&
-            rectangles.length === 2 &&
-            first.every((x, i) => x === second[i])
-          )
-            state.clip = op === 'W*' ? [0, 0, 0, 0] : first
-          else state.unsafe = true
-        } else if (['n', 'S', 's', 'F', 'f', 'f*', 'B', 'B*', 'b', 'b*', 'sh'].includes(op)) {
-          if (op !== 'n' && visible(state)) page.drawings = true
-          rectangles = []
-          complex = false
-        } else if (op === 'Do' || op === 'BI') {
-          const s =
-            op === 'BI'
-              ? inline(l, file)
-              : (stream(file.get(dict(objects).get(name(args[0]) ?? bad()))) ?? bad())
-          const d = s.dict
-          const type = op === 'BI' ? 'Image' : name(file.get(d.get('Subtype')))
-          if (type === 'Form') {
-            const child = { ...state }
-            if (d.has('Matrix'))
-              child.matrix = multiply(state.matrix, file.nums(d.get('Matrix'), 6))
-            if (d.has('BBox')) {
-              const a = file.nums(d.get('BBox'), 4)
-              child.clip = rect(child, [
-                a[0] ?? 0,
-                a[1] ?? 0,
-                (a[2] ?? 0) - (a[0] ?? 0),
-                (a[3] ?? 0) - (a[1] ?? 0),
-              ])
-            }
-            await run([s], dict(file.get(d.get('Resources')) ?? resources), child, depth + 1)
-          } else if (type === 'Image') {
-            bound(figures.length < 20000)
-            figures.push({
-              ...state,
-              ...info(file, s),
-              index: figures.length,
-              page: page.page,
-              source: s,
-              resources,
-            })
-            page.count++
-          } else page.drawings = true
-        }
-        args.length = 0
+    const sources = streams.map((item) => stream(file.get(item)) ?? bad())
+    if (sources.some((src) => active.has(src))) bad()
+    for (const src of sources) active.add(src)
+    // The parts of a page are one program. A list can begin in one part and end in the next.
+    const l = new Lexer(await joined(file, sources), file.budget)
+    for (;;) {
+      l.skip()
+      if (l.p >= l.b.length) break
+      const v = l.value()
+      if (!v || typeof v !== 'object' || !('op' in v)) {
+        bound(args.length < 512)
+        args.push(v)
+        continue
       }
-      active.delete(src)
+      const op = v.op
+      if (op === 'q') {
+        bound(stack.length < 128)
+        stack.push({ ...state })
+      } else if (op === 'Q') state = stack.pop() ?? bad()
+      else if (op === 'cm') state.matrix = multiply(state.matrix, file.nums(args, 6))
+      else if (op === 'Tr') state.mode = integer(args[0])
+      else if (op === 'Tj' || op === 'TJ' || op === "'" || op === '"') {
+        if (visible(state) && state.mode !== 3) page.text = true
+      } else if (op === 'rg' || op === 'g' || op === 'k')
+        state.color = file.nums(args, op === 'g' ? 1 : op === 'rg' ? 3 : 4)
+      else if (op === 'cs' || op === 'sc' || op === 'scn') state.color = []
+      else if (op === 'gs') {
+        const gs = file.get(resources.get('ExtGState'))
+        const entry = gs instanceof Map ? file.get(gs.get(name(args[0]) ?? '')) : null
+        if (entry instanceof Map) {
+          const mask = file.get(entry.get('SMask'))
+          if (mask instanceof Map) {
+            const group = stream(file.get(mask.get('G'))) ?? bad()
+            const child = { ...state, unsafe: true }
+            if (group.dict.has('Matrix'))
+              child.matrix = multiply(child.matrix, file.nums(group.dict.get('Matrix'), 6))
+            await run(
+              [group],
+              dict(file.get(group.dict.get('Resources')) ?? resources),
+              child,
+              depth + 1,
+            )
+          }
+        }
+        if (
+          !(entry instanceof Map) ||
+          (entry.has('SMask') && name(entry.get('SMask')) !== 'None') ||
+          (entry.has('ca') && entry.get('ca') !== 1) ||
+          (entry.has('BM') && name(entry.get('BM')) !== 'Normal')
+        )
+          state.unsafe = true
+      } else if (op === 're') {
+        bound(rectangles.length < 1024)
+        rectangles.push(rect(state, file.nums(args, 4)))
+      } else if (['m', 'l', 'c', 'v', 'y'].includes(op)) complex = true
+      else if (op === 'W' || op === 'W*') {
+        const [first, second] = rectangles
+        if (!complex && first && rectangles.length === 1) state.clip = first
+        else if (
+          !complex &&
+          first &&
+          second &&
+          rectangles.length === 2 &&
+          first.every((x, i) => x === second[i])
+        )
+          state.clip = op === 'W*' ? [0, 0, 0, 0] : first
+        else state.unsafe = true
+      } else if (['n', 'S', 's', 'F', 'f', 'f*', 'B', 'B*', 'b', 'b*', 'sh'].includes(op)) {
+        if (op !== 'n' && visible(state)) page.drawings = true
+        rectangles = []
+        complex = false
+      } else if (op === 'Do' || op === 'BI') {
+        const s =
+          op === 'BI'
+            ? inline(l, file)
+            : (stream(file.get(dict(objects).get(name(args[0]) ?? bad()))) ?? bad())
+        const d = s.dict
+        const type = op === 'BI' ? 'Image' : name(file.get(d.get('Subtype')))
+        if (type === 'Form') {
+          const child = { ...state }
+          if (d.has('Matrix')) child.matrix = multiply(state.matrix, file.nums(d.get('Matrix'), 6))
+          if (d.has('BBox')) {
+            const a = file.nums(d.get('BBox'), 4)
+            child.clip = rect(child, [
+              a[0] ?? 0,
+              a[1] ?? 0,
+              (a[2] ?? 0) - (a[0] ?? 0),
+              (a[3] ?? 0) - (a[1] ?? 0),
+            ])
+          }
+          await run([s], dict(file.get(d.get('Resources')) ?? resources), child, depth + 1)
+        } else if (type === 'Image') {
+          bound(figures.length < 20000)
+          figures.push({
+            ...state,
+            ...info(file, s),
+            index: figures.length,
+            page: page.page,
+            source: s,
+            resources,
+          })
+          page.count++
+        } else page.drawings = true
+      }
+      args.length = 0
     }
+    for (const src of sources) active.delete(src)
   }
   if (contents) await run(Array.isArray(contents) ? contents : [contents], res, initial, 0)
 }

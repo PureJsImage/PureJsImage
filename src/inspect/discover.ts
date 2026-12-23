@@ -5,6 +5,7 @@ import { ImageError, limitExceeded, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterDocument } from '../geo/readers/index.ts'
 import { worldFileNames } from '../geo/readers/world-file-names.ts'
 import { type RecognizedInputFormat, recognizeInputFormat } from '../input-format.ts'
+import { pdfStart } from '../readers/pdf/start.ts'
 import type { ReaderIndexEntry } from '../scientific/browser-reader-index.ts'
 import type {
   ScientificDocument,
@@ -177,7 +178,8 @@ export async function discover(
   const recognized = recognizeInputFormat(header)
   if (recognized) state.recognized = recognized
   else state.stray = strayFile(header)
-  if (recognized?.name === 'PDF' && (!readerId || readerId === 'purejsimage/pdf')) {
+  const pdf = recognized?.name === 'PDF' || (!recognized && !state.stray && pdfStart(header) > 0)
+  if (pdf && (!readerId || readerId === 'purejsimage/pdf')) {
     const { readPdf, pdfReaderDescriptor } = await import('../readers/pdf.ts')
     state.selected = pdfReaderDescriptor
     const opened = await readPdf(context, state.limits)

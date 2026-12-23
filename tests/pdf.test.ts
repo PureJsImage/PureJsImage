@@ -159,6 +159,60 @@ it('honors the last update and recovers damaged tables', async () => {
   expect((await inspect(broken)).pdf?.rebuilt).toBe(true)
   expect(await samples(broken)).toEqual(blackWhite)
 })
+it('reads a PDF behind other bytes, with offsets from the header or from the file start', async () => {
+  const plain = pdf()
+  const front = Buffer.from(`Old file header ${'\0'.repeat(420)}`)
+  const fromHeader = Buffer.concat([front, plain])
+  const shifted = plain
+    .toString('latin1')
+    .replace(
+      /^(\d{10}) 00000 n/gmu,
+      (_, n) => `${String(Number(n) + front.length).padStart(10, '0')} 00000 n`,
+    )
+    .replace(/startxref\n(\d+)/u, (_, n) => `startxref\n${Number(n) + front.length}`)
+  const fromFile = Buffer.concat([front, Buffer.from(shifted, 'latin1')])
+  const lost = Buffer.concat([front, Buffer.from(shifted.replace(/startxref\n\d+/u, ''), 'latin1')])
+  for (const [input, rebuilt] of [
+    [fromHeader, false],
+    [fromFile, false],
+    [lost, true],
+  ] as const) {
+    expect(await inspect(input)).toMatchObject({ format: 'PDF', pdf: { pageCount: 1, rebuilt } })
+    expect(await samples(input)).toEqual(blackWhite)
+  }
+  const far = Buffer.concat([Buffer.alloc(1100), plain])
+  await expect(openPdf(far)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+})
+it('finds an object at a wrong place and the end of a stream with a wrong length', async () => {
+  const plain = pdf().toString('latin1')
+  const wrongPlace = plain.replace(
+    /^(\d{9})(\d) 00000 n(?= \n(?:.*\n)?trailer)/mu,
+    '0000000003 00000 n',
+  )
+  const wrongLength = plain.replace(/\/Length 2>>/u, '/Length 7>>')
+  const noLength = plain.replace(/\/Length 2>>/u, '/Length 9 0 R>>')
+  for (const text of [wrongPlace, wrongLength, noLength]) {
+    expect(text).not.toBe(plain)
+    const file = await openPdf(Buffer.from(text, 'latin1'))
+    expect(await samples(file)).toEqual(blackWhite)
+  }
+})
+it('reads a page program whose list goes on in the next part', async () => {
+  const items = parts('2 0 0 1 0 0 cm [ 1', undefined, '', [streamObject('', '0 ] 0 d /X Do')])
+  items[2] = '<</Type/Page/Parent 2 0 R/Contents[4 0 R 6 0 R]>>'
+  const file = await openPdf(objects(items))
+  expect(file.report.pages[0]).toMatchObject({ scan: true, count: 1 })
+  expect(await samples(file)).toEqual(blackWhite)
+})
+it('says that there is nothing to choose in a PDF without figures', async () => {
+  const items = parts('BT (text) Tj ET', undefined, '', [
+    '<</Type/Page/Parent 2 0 R/Contents 4 0 R>>',
+  ])
+  items[1] = (items[1] ?? '').replace('3 0 R', '3 0 R 6 0 R').replace('/Count 1', '/Count 2')
+  await expect(convert(objects(items), { format: 'png' })).rejects.toThrow(
+    /2 pages and no figures\. Rendering a page needs a PDF program/,
+  )
+})
 it('stops page, form and trailer cycles', async () => {
   const items = parts()
   items[2] = '<</Kids[2 0 R]>>'
@@ -202,6 +256,19 @@ it('checks an empty user password and returns permission flags for revisions 2 t
       /password/,
     )
   }
+})
+it('reads key fields that Acrobat fills up to 127 bytes, and flags written without a sign', async () => {
+  const [, security = '', contents = '', pixels = ''] = encrypted.at(-1) ?? []
+  const fill = '00'.repeat(127 - 48)
+  const padded = security
+    .replace(/\/(U|O)<([0-9a-f]{96})>/gu, `/$1<$2${fill}>`)
+    .replace('/P -4', '/P 4294967292')
+  expect(padded.length).toBe(security.length + 4 * (127 - 48) + 8)
+  const text = (value: string) => Buffer.from(value, 'hex').toString('latin1')
+  const items = parts(text(contents), gray(text(pixels)), '', [padded])
+  const file = await openPdf(objects(items, '/Encrypt 6 0 R'))
+  expect(file.report.permissions).toBe(-4)
+  expect(await samples(file)).toEqual(blackWhite)
 })
 it('opens object streams with and without a hybrid table', async () => {
   for (const hybrid of [false, true]) {

@@ -144,10 +144,13 @@ async function modernHash(salt: Uint8Array, revision: number) {
 }
 export async function security(d: Dict, id?: Value): Promise<Security> {
   const r = integer(d.get('R')),
-    permissions = integer(d.get('P'), -2147483648)
+    // Some programs write the 32 flags as a positive number.
+    permissions = integer(d.get('P'), -2147483648) | 0
   if (name(d.get('Filter')) !== 'Standard' || r < 2 || r > 6)
     throw unsupportedOperation('Open this protected file in a PDF program.')
-  const user = bytes(d.get('U'), r >= 5 ? 48 : 32)
+  // Acrobat fills the 48 bytes of newer files up to 127.
+  const user = r >= 5 ? bytes(d.get('U')).subarray(0, 48) : bytes(d.get('U'), 32)
+  if (r >= 5 && user.length !== 48) bad()
   const method =
     r < 4
       ? 'V2'

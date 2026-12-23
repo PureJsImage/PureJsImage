@@ -132,9 +132,10 @@ for (const [index, path] of files.entries()) {
             ...flags,
             '-cropbox',
             '-singlefile',
-            '-rx',
+            // Poppler counts both resolutions before it turns the page.
+            page.rotation % 180 ? '-ry' : '-rx',
             String(((width - 0.0001) * 72) / page.width),
-            '-ry',
+            page.rotation % 180 ? '-rx' : '-ry',
             String(((height - 0.0001) * 72) / page.height),
             input,
           ])

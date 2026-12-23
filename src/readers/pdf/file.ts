@@ -1,6 +1,7 @@
 import { ImageError, unsupportedOperation } from '../../errors.ts'
 import { decodeFilter, filterName } from './filters.ts'
 import { type Security, security } from './security.ts'
+import { pdfStart } from './start.ts'
 import {
   ascii,
   Budget,
@@ -26,26 +27,38 @@ export class File {
   cache = new Map<number, Value>()
   packed = new Map<number, { data: Uint8Array; offset: number }>()
   rebuilt = false
+  /** An object was not at its listed place, or a stream had a wrong length. */
+  repaired = false
+  private found?: Map<number, { offset: number; gen: number }>
   security?: Security
   constructor(bytes: Uint8Array) {
     this.bytes = bytes
   }
   async open() {
-    const b = this.bytes
-    if (ascii(b, 0, 5) !== '%PDF-') bad()
+    const all = this.bytes
+    const start = ascii(all, 0, 5) === '%PDF-' ? 0 : pdfStart(all)
+    if (start < 0) bad()
     const last = [
-      ...ascii(b, Math.max(0, b.length - 4096), b.length).matchAll(/startxref\s+(\d+)/gu),
+      ...ascii(all, Math.max(0, all.length - 4096), all.length).matchAll(/startxref\s+(\d+)/gu),
     ].at(-1)
-    try {
-      if (!last) bad()
-      await this.xref(integer(Number(last[1])))
-      if (!this.trailer.has('Root')) bad()
-    } catch (error) {
-      if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT') throw error
-      this.locations.clear()
-      this.cache.clear()
-      this.trailer.clear()
-      this.rebuild()
+    // Offsets count from the header. Some programs count bytes before it as well.
+    for (const from of start ? [start, 0, -1] : [0, -1]) {
+      this.bytes = from > 0 ? all.subarray(from) : all
+      if (from < 0) {
+        this.rebuild()
+        break
+      }
+      try {
+        if (!last) bad()
+        await this.xref(integer(Number(last[1])))
+        if (!this.trailer.has('Root')) bad()
+        break
+      } catch (error) {
+        if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT') throw error
+        this.locations.clear()
+        this.cache.clear()
+        this.trailer.clear()
+      }
     }
     const encryption = this.get(this.trailer.get('Encrypt'))
     if (this.trailer.has('Encrypt') && !encryption) bad()
@@ -200,6 +213,46 @@ export class File {
     if (this.bytes[l.p] === 10) l.p++
     return { dict: v, id, gen, start: l.p }
   }
+  // One wrong place in the table must not hide the object. Look for it in the file.
+  private listed(offset: number, ref: number, gen: number): Value {
+    try {
+      return this.object(offset, ref, gen)
+    } catch (error) {
+      if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT' || this.rebuilt)
+        throw error
+      const place = this.search().get(ref)
+      if (!place || place.gen !== gen || place.offset === offset) throw error
+      this.repaired = true
+      return this.object(place.offset, ref, gen)
+    }
+  }
+  private search() {
+    if (this.found) return this.found
+    this.found = new Map()
+    const b = this.bytes
+    for (let i = 0; i < b.length; i++) {
+      const digit = b[i] ?? 0
+      if (digit < 48 || digit > 57 || (i && b[i - 1] !== 10 && b[i - 1] !== 13)) continue
+      const m = /^(\d+)\s+(\d+)\s+obj\b/u.exec(ascii(b, i, i + 40))
+      if (!m) continue
+      bound(--this.budget.objects >= 0)
+      this.found.set(integer(Number(m[1])), { offset: i, gen: integer(Number(m[2])) })
+    }
+    return this.found
+  }
+  // The data of a stream with a wrong length ends at the next end marker.
+  private streamEnd(start: number, max: number) {
+    const b = this.bytes,
+      limit = Math.min(b.length - 9, start + max + 2)
+    let p = start
+    while (p <= limit && !(b[p] === 101 && ascii(b, p, p + 9) === 'endstream')) p++
+    this.budget.charge(p - start)
+    if (p > limit) bad()
+    this.repaired = true
+    if (p > start && b[p - 1] === 10) p--
+    if (p > start && b[p - 1] === 13) p--
+    return p
+  }
   get(v?: Value): Value {
     let depth = 0
     while (v && typeof v === 'object' && 'ref' in v) {
@@ -211,7 +264,7 @@ export class File {
         const pack = this.packed.get(ref)
         const value =
           'offset' in loc
-            ? this.object(loc.offset, ref, gen)
+            ? this.listed(loc.offset, ref, gen)
             : pack
               ? new Lexer(pack.data, this.budget, pack.offset).value()
               : bad()
@@ -252,8 +305,14 @@ export class File {
     let b: Uint8Array
     if (s.inline) b = s.inline
     else {
-      const end = start + integer(this.get(d.get('Length')))
-      if (end > this.bytes.length || !/^\s*endstream/u.test(ascii(this.bytes, end, end + 20))) bad()
+      const length = this.get(d.get('Length'))
+      let end = typeof length === 'number' && length >= 0 ? start + integer(length) : -1
+      if (
+        end < 0 ||
+        end > this.bytes.length ||
+        !/^\s*endstream/u.test(ascii(this.bytes, end, end + 20))
+      )
+        end = this.streamEnd(start, max)
       b = this.bytes.subarray(start, end)
     }
     bound(b.length <= max)

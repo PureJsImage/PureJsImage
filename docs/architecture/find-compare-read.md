@@ -307,6 +307,9 @@ page needs at most 128 MiB. Straightening is within 0.2 degrees on pages turned 
   end with the compressed data, and in two a single page stopped the whole file. Both are fixed.
 - A large scan as PNG in memory takes 135 MiB above the file, and 83 MiB with a sink. The limit holds
   only with a sink.
+- 14 more public files showed five defects, all fixed: a PDF behind other bytes, key fields that Acrobat
+  fills to 127 bytes, page programs split inside a list, one wrong place in the table, and a wrong stream
+  length. All 14 open now, and the pages compared with Poppler are within the tolerance.
 - Colors of printing inks with complex tint functions are refused with a message: 4 of the 62 files.
 - Points 3 and 4 are still to do.
 

@@ -221,7 +221,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
     const report: PdfReport = {
       pageCount: pages.length,
       pages: pages.map((p) => ({ ...p })),
-      rebuilt: file.rebuilt,
+      rebuilt: file.rebuilt || file.repaired,
       omittedDatasets: 0,
       ...(file.security ? { permissions: file.security.permissions } : {}),
     }
@@ -238,6 +238,10 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
           return document.openDataset(String(index))
         }
         const number = page ?? (pages.length === 1 ? 1 : undefined)
+        if (number === undefined && !figures.length)
+          throw unsupportedOperation(
+            `This PDF has ${pages.length} pages and no figures. Rendering a page needs a PDF program.`,
+          )
         if (number === undefined)
           throw new ImageError(
             'CHOOSE_DATASET',
