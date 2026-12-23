@@ -1,0 +1,270 @@
+---
+import RecipeCode from '../../components/RecipeCode.astro'
+import TableWrap from '../../components/TableWrap.astro'
+import compareExamples from '../../data/compare-examples.json'
+import { playgroundLink } from '../../data/docs/playground.ts'
+import { docsVersion } from '../../data/docs/version.ts'
+import {
+  claimExample,
+  claimOutput,
+  nucleiExample,
+  nucleiOutput,
+} from '../../data/release-examples.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const title = 'New in PureJsImage 0.29 and 0.30: read a PDF, find a photo, see what changed'
+const description =
+  'Check a number in a PDF, find where a crop comes from and count cells with one JavaScript library. Try eight tools in your browser and copy the code.'
+const released = docsVersion !== '0.29.0'
+const guide = (path: string) => `https://github.com/PureJsImage/PureJsImage/blob/main/docs/${path}`
+const api = (name: string) => `/docs/api/${name}/`
+
+const tools = [
+  [
+    'What is this file?',
+    'Image inspector',
+    '/tools/image-inspector/',
+    'inspect',
+    'inspect',
+    '0.29',
+  ],
+  ['Can it be smaller?', 'Convert an image', '/convert/', 'convert', 'convert', '0.29'],
+  ['How many objects are in it?', 'Playground', '/playground/', 'openImage', 'open-image', '0.29'],
+  [
+    'What does this PDF page say?',
+    'PDF to image and text',
+    '/pdf/',
+    'openPdfPages',
+    'open-pdf-pages',
+    '0.30',
+  ],
+  ['Which files use this picture?', 'Find copies', '/copies/', 'findCopies', 'find-copies', '0.30'],
+  ['Where was this cropped from?', 'Find copies', '/copies/', 'locate', 'locate', '0.30'],
+  ['What changed between these two?', 'What changed', '/compare/', 'compare', 'compare', '0.30'],
+  ['What can a model read in it?', 'What a model sees', '/view/', 'openView', 'open-view', '0.30'],
+] as const
+
+const formats = [
+  [
+    'PDF',
+    'Whole pages, words with their positions, and figures and scans in their original pixels',
+    guide('draw-pdf-pages.md'),
+  ],
+  [
+    'PSD and PSB',
+    'The finished picture, a list of the layers, and each layer with its mask',
+    guide('psd.md'),
+  ],
+  ['DNG', 'Sensor values, the camera preview or a developed photo', guide('dng.md')],
+  [
+    'OpenEXR',
+    'Channels, parts and levels by name, with their original numbers',
+    guide('openexr.md'),
+  ],
+  ['HTJ2K', 'JPH files, raw streams and monochrome DICOM frames', guide('htj2k.md')],
+] as const
+
+const sizes = [
+  ['inspect', 'JPEG', 238, 87],
+  ['openPdfPages', 'PDF pages', 411, 159],
+  ['findCopies', 'JPEG', 509, 190],
+  ['convert', 'JPEG', 683, 260],
+  ['openImage, run and convert', 'every format', 4694, 1632],
+] as const
+
+const settings = compareExamples.find(({ id }) => id === 'settings')
+const nuclei = playgroundLink({
+  sample: 'nuclei',
+  steps: [
+    { subtractBackground: { size: 128 } },
+    { threshold: { above: 'li' } },
+    { fillHoles: {} },
+    { split: {} },
+    { objects: {} },
+    { keep: { area: { min: 50 } } },
+    { outline: {} },
+  ],
+})
+---
+
+<SiteLayout title={`${title} | PureJsImage`} description={description} canonical="https://purejsimage.com/blog/purejsimage-0-30/" current="blog/">
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: title,
+    description,
+    datePublished: '2026-12-23',
+    url: 'https://purejsimage.com/blog/purejsimage-0-30/',
+    author: { '@type': 'Organization', name: 'PureJsImage', url: 'https://purejsimage.com/' },
+  })} />
+  <main id="main">
+    <header class="page-hero"><div class="container">
+      <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · December 23, 2026</p>
+      <h1>New in PureJsImage 0.29 and 0.30: read a PDF, find a photo, see what changed</h1>
+      <p class="page-lede">A report says that a photo takes 15.8 kB as a JPEG at quality 30. Is that right? One script can now read the number in the PDF, find the photo and repeat the test.</p>
+    </div></header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="New in 0.29 and 0.30"><div class="nav-group">
+        <strong>On this page</strong>
+        <a href="#tools">Eight tools to try</a>
+        <a href="#claim">Check a number in a PDF</a>
+        <a href="#find">Find a picture</a>
+        <a href="#changed">See what changed</a>
+        <a href="#model">What a model can read</a>
+        <a href="#count">Count and measure</a>
+        <a href="#fit">Fit a file under a limit</a>
+        <a href="#formats">New formats</a>
+        <a href="#size">Keep your app small</a>
+        <a href="#agents">Use it with an agent</a>
+        <a href="#limits">What it can’t do</a>
+      </div></nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title" id="tools">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>Version 0.29.0 gave each common job one short call, such as <code>inspect</code> and <code>convert</code>. Version 0.30.0 adds PDF pages, picture search and a visual comparison. {released ? <>Both are on npm.</> : <>Version 0.29.0 is on npm, and 0.30.0 comes next.</>} You can try all of it here without installing anything. Your files stay in your browser.</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Your question</th><th scope="col">Try it</th><th scope="col">In code</th><th scope="col">Since</th></tr></thead>
+              <tbody>
+                {tools.map(([question, name, href, call, page, since]) => (
+                  <tr>
+                    <th scope="row">{question}</th>
+                    <td><a href={href}>{name}</a></td>
+                    <td><a href={api(page)}><code>{call}</code></a></td>
+                    <td>{since}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        </section>
+
+        <section id="claim">
+          <h2>Can you check a number in a PDF?</h2>
+          <p>Here is part of page 2 of our <a href="/demo-data/app/pdf/sample.pdf" download="sample.pdf">sample report</a>. PureJsImage drew this picture from the PDF. It has its own PDF renderer in JavaScript, without a canvas, WebAssembly or another package.</p>
+          <figure><img src="/demo-data/app/pdf/table.webp" width="1340" height="700" loading="lazy" decoding="async" alt="Table 1 of the report with file size, bits per pixel and mean CIEDE2000 for quality 90 to 30. The last row says 30, 15.8, 0.38 and 2.57." /></figure>
+          <p>The last column is the mean color difference from the original photo. This script reads the row for quality 30. Then it looks for the photo behind Figure 1, saves that photo at the same quality and measures the difference again.</p>
+          <RecipeCode id="claim-code" label="check.mjs" code={claimExample} />
+          <RecipeCode id="claim-output" label="It prints" code={claimOutput} />
+          <p>Both numbers agree. We expected that, because we made this report with the same library. Another JPEG encoder would give another file size. To run it yourself, put <a href="/demo-data/app/pdf/sample.pdf" download="sample.pdf">sample.pdf</a>, <a href="/assets/readme/hubble-galaxy.jpg" download="galaxy.jpg">galaxy.jpg</a> and <a href="/demo-data/app/harbor.png" download="harbor.png">harbor.png</a> beside the script. It needs Node.js and version 0.30.0.</p>
+          <p>Every word comes with its box, so you can draw that part of the page larger and look at it. <a href="/pdf/">Try it with your own PDF</a>. Read the notes that come with a page before you quote a number. They say when a font was missing or something was skipped.</p>
+        </section>
+
+        <section id="find">
+          <h2>Where does this picture come from?</h2>
+          <p>Someone sends you a cropped screenshot of a figure. <code>findCopies</code> searches a folder for it, including the pictures inside PDF, PSD and TIFF files. It finds copies that were resized, cropped, turned, mirrored or recolored.</p>
+          <RecipeCode id="copies-code" label="Terminal" code="npx purejsimage copies papers --of crop.jpg --sheet found.png" />
+          <figure>
+            <img src="/demo-data/app/copies/sheet.webp" width="1008" height="1195" loading="lazy" decoding="async" alt="Two columns. Each shows the galaxy crop, the same place in galaxy.jpg or in paper.pdf, and the difference in gray. The picture from the PDF is less sharp." />
+            <figcaption>The crop is on top, the place that was found is below it, and the difference is at the bottom. Galaxy: NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</figcaption>
+          </figure>
+          <p>The folder held four files. The crop came from <code>galaxy.jpg</code>, and the same photo is a figure in <code>paper.pdf</code>, at half the size. The sheet lets you check both by eye. For two pictures, <code>locate</code> gives the position, the size and the angle of one in the other.</p>
+          <p>We put a lot of work into the answers other than yes. Two photos taken a second apart look alike, but neither is a copy of the other. <code>locate</code> can answer <code>no</code> or <code>unclear</code> and give a reason. <code>findCopies</code> lists the files that it could not open or did not search to the end. <a href="/copies/">Search a folder in your browser</a> or start with the seven sample files there.</p>
+        </section>
+
+        <section id="changed">
+          <h2>What changed between these two pictures?</h2>
+          <p>You could ask someone to find the differences in two screenshots. Or you could get them on one sheet: before, after and the difference.</p>
+          {settings && <>
+            <figure><a href="/compare/#sheets"><img src={settings.sheet.src} width={settings.sheet.width} height={settings.sheet.height} loading="lazy" decoding="async" alt="A sheet with three changes on a settings page. A purple button turns gray, a green switch turns off and $12 becomes $21." /></a></figure>
+            <RecipeCode id="compare-code" label="Terminal" code="npx purejsimage compare before.png after.png --sheet changes.png" />
+          </>}
+          <p>Add <code>--align auto</code> when the second picture was resized, turned or scanned again. The comparison then lines up the two first. It separates local changes from JPEG noise, and it tells you the smallest solid mark it would have noticed. <a href="/compare/">Compare your own pictures</a>.</p>
+        </section>
+
+        <section id="model">
+          <h2>Can the model read that label?</h2>
+          <p>Vision models get a large picture in a smaller size. A label that you can read may be gone in the copy that the model gets, and the model may guess. <code>view</code> makes that copy and says what is too small in it.</p>
+          <RecipeCode id="view-code" label="Terminal" code="npx purejsimage view harbor.png" />
+          <blockquote>
+            <p>All of harbor.png, 2,560 x 1,600 pixels, made 1.84 times smaller.</p>
+            <p>Letters smaller than about 12 pixels of the file are not readable here, and other small marks can be missing. Codes and numbers below about 19 pixels are easily misread. Zoom to see them.</p>
+          </blockquote>
+          <p>The reply also has the command for zooming in and an estimate of the tokens, here 1,550 for Claude. <a href="/view/">Load the harbor sample</a> and try to read the number on the middle tower before and after you zoom.</p>
+        </section>
+
+        <section id="count">
+          <h2>How many cells are in this image?</h2>
+          <p>Since 0.29.0 you can chain steps on any image and ask for a table, a picture or both. This chain counts cell nuclei under a microscope.</p>
+          <RecipeCode id="nuclei-code" label="nuclei.mjs" code={nucleiExample} />
+          <figure>
+            <img src="/demo-data/app/nuclei-outlined.webp" width="696" height="520" loading="lazy" decoding="async" alt="Gray cell nuclei on black, each with a green outline. Nuclei that touch have separate outlines." />
+            <figcaption>Image from set <a href="https://bbbc.broadinstitute.org/BBBC039">BBBC039v1</a>, Caicedo et al. 2018, Broad Bioimage Benchmark Collection, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>. Outlines added.</figcaption>
+          </figure>
+          <p>The report says what each step did.</p>
+          <RecipeCode id="nuclei-output" label="It prints" code={nucleiOutput} />
+          <p>It found 127 nuclei. The data set comes with outlines drawn by hand, and 123 of our 127 match one of them. We missed 14 and drew 4 that have no match.</p>
+          <p><a href={nuclei}>Open this chain in the playground</a> and move the sliders. The steps are saved as JSON, so the same count runs on the next image from a script, a terminal or a browser. We keep 114 results from programs saved with 0.29.0 and check every new version against them.</p>
+          <p>There are 36 steps, including filters, thresholds, alignment, scale bars and <a href="/docs/blocks/">your own</a>. <a href={guide('blocks.md')}>Read the guide</a>. You can also <a href={guide('scientific-ome-zarr.md#serve-a-program-as-ome-zarr')}>serve a chain as an OME-Zarr image</a>. Programs such as GDAL can open the result, and each block of pixels is calculated when they ask for it.</p>
+        </section>
+
+        <section id="fit">
+          <h2>Can this screenshot fit in 20 kB?</h2>
+          <p>Give <code>convert</code> a limit and it picks the quality and the size. The file never goes over it.</p>
+          <RecipeCode id="fit-code" label="Terminal" code="npx purejsimage convert settings-before.png small.jpg --max-bytes 20000" />
+          <blockquote>
+            <p>JPEG, 770 x 501 pixels, 19,935 bytes, quality 55.</p>
+            <p>Quality 55 and 770 x 501 pixels instead of 1,200 x 780 to stay within 20,000 bytes.</p>
+          </blockquote>
+          <p>Every result lists what the new file no longer holds, such as transparency, camera details or measured values that became colors. The same call reads photos, microscope images and satellite data. <a href="/convert/">Convert a file in your browser</a>.</p>
+        </section>
+
+        <section id="formats">
+          <h2>Which formats are new in 0.30.0?</h2>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Format</th><th scope="col">What you can read</th></tr></thead>
+              <tbody>{formats.map(([name, text, href]) => <tr><th scope="row"><a href={href}>{name}</a></th><td>{text}</td></tr>)}</tbody>
+            </table>
+          </TableWrap>
+          <p>The new formats are read only. See all <a href="/codecs/">image formats</a> and <a href="/scientific-formats/">scientific formats</a>.</p>
+        </section>
+
+        <section id="size">
+          <h2>Does all this make your app bigger?</h2>
+          <p>Only if you use it. Each function can be built on its own with the formats that you choose. An app that converts photos holds no PDF code.</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">One file with</th><th scope="col">Formats</th><th scope="col">Minified</th><th scope="col">Gzip</th></tr></thead>
+              <tbody>{sizes.map(([call, format, minified, gzip]) => <tr><th scope="row">{call}</th><td>{format}</td><td>{minified.toLocaleString('en-US')} kB</td><td>{gzip.toLocaleString('en-US')} kB</td></tr>)}</tbody>
+            </table>
+          </TableWrap>
+          <p>We measured these with esbuild. PDF figures and scans add about 185 kB to the others. <a href={guide('browser-support.md#choose-one-function')}>See how to build one function</a>. No build step? Since 0.29.0 one line in a web page is enough:</p>
+          <RecipeCode id="cdn-code" label="In a page" code="import { convert } from 'https://cdn.jsdelivr.net/npm/purejsimage'" />
+        </section>
+
+        <section id="agents">
+          <h2>How do you use it with a coding agent?</h2>
+          <p>Ask your agent to read <code>node_modules/purejsimage/AGENTS.md</code>. It is a short guide to the version that you installed, with links to one page per job. The errors help too. They name the option or the call to use next.</p>
+          <p>We give coding agents the same tasks with and without the library and check every answer. <a href="/agent-benchmarks/">See the results</a>, including the <a href="/blog/two-wrong-answers/">two answers that were wrong because of us</a>. There is also <a href="/docs/agents/#skill">a skill for image work</a>.</p>
+        </section>
+
+        <section id="limits">
+          <h2>What can’t it do?</h2>
+          <ul>
+            <li><strong>Charts in a PDF:</strong> <code>findCopies</code> searches photos, scans and other stored pictures. A chart that the PDF draws from lines is not searched.</li>
+            <li><strong>PDF fonts:</strong> if a font is missing, the page uses another one and a note says so. Letters can then look different.</li>
+            <li><strong>Scanned pages:</strong> you get the picture, and words only if the PDF has them. The library does not recognize text (OCR).</li>
+            <li><strong>PDFs with a password:</strong> save a copy without the password first.</li>
+            <li><strong>Speed:</strong> it is JavaScript. If you resize many photos on a server and can install native code, <a href="/performance/">Sharp is faster</a>.</li>
+            <li><strong>HEIC photos:</strong> the decoder is experimental and stays <a href={guide('codecs/heif-codec-support.md')}>a separate import</a>, because HEVC patents may apply to your use.</li>
+          </ul>
+          <p>Found a file that comes out wrong? <a href="https://github.com/PureJsImage/PureJsImage/issues">Send us an issue</a> with the file or a small piece of it. Every change is in the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/CHANGELOG.md">changelog</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  table { font-variant-numeric: tabular-nums; }
+  th[scope="row"] { font-size: inherit; letter-spacing: 0; text-transform: none; }
+  #tools td code { white-space: nowrap; }
+  .content :global(#nuclei-output) { white-space: pre-wrap; }
+  @media (max-width: 420px) { th, td { padding-inline: 6px; } }
+  #size td:nth-child(n + 3), #size th:nth-child(n + 3) { text-align: right; white-space: nowrap; }
+  figure { margin: 21px 0 29px; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 11px; }
+  figcaption { margin-top: 9px; color: var(--text-soft); font-size: 14px; }
+  blockquote { margin: 21px 0; padding: 3px 19px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-soft); }
+</style>

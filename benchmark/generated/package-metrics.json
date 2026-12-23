@@ -187,7 +187,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.29.0",
-    "unpackedPackageBytes": 22971733,
+    "unpackedPackageBytes": 22971764,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1736,13 +1736,13 @@
         "packageExports": ["purejsimage/convert"],
         "sourceEntries": ["./src/convert/index.ts"]
       },
-      "gzipBytes": 4031,
+      "gzipBytes": 4032,
       "id": "convert",
       "implementation": "package-core",
       "minifiedJsBytes": 9095,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3601
+      "brotliBytes": 3602
     },
     {
       "category": "purejsimage-entry",
@@ -1766,7 +1766,7 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 1900,
+      "gzipBytes": 1899,
       "id": "blocks",
       "implementation": "package-core",
       "minifiedJsBytes": 3934,

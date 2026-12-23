@@ -4,7 +4,7 @@ type Values = Readonly<Record<string, Json>>
 
 export interface OpenProgram {
   /** One of the examples of the playground. Its file is loaded after a click. */
-  readonly sample: 'docs' | 'galaxy' | 'leica'
+  readonly sample: 'docs' | 'galaxy' | 'leica' | 'nuclei'
   readonly open?: Values
   readonly steps: readonly Values[]
   readonly recipe?: Values

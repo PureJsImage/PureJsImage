@@ -26,6 +26,12 @@ import {
   pdfShellExample,
 } from '../docs-astro/src/data/pdf-examples.ts'
 import { gsfHeights, gsfHeightsBrowser, gsfHeightsOutput } from '../docs-astro/src/data/recipes.ts'
+import {
+  claimExample,
+  claimOutput,
+  nucleiExample,
+  nucleiOutput,
+} from '../docs-astro/src/data/release-examples.ts'
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
@@ -219,7 +225,17 @@ try {
     if (!file && !result.stdout.startsWith('{"page":2,"width":952,'))
       throw new Error(`${line} printed ${result.stdout.slice(0, 80)}`)
   }
-  inputs.delete('sample.pdf')
+  for (const name of ['harbor.png', 'nuclei.tif'])
+    inputs.set(name, readFileSync(join(root, 'docs-astro/public/demo-data/app', name)))
+  for (const [code, output] of [
+    [claimExample, claimOutput],
+    [nucleiExample, nucleiOutput],
+  ] as const) {
+    const { stdout } = run('/blog/purejsimage-0-30/', code, true)
+    if (stdout.trim() !== output)
+      throw new Error(`/blog/purejsimage-0-30/ printed ${JSON.stringify(stdout)}`)
+  }
+  for (const name of ['sample.pdf', 'harbor.png', 'nuclei.tif']) inputs.delete(name)
   for (const [name] of samples) inputs.delete(name)
   for (const problem of problems) {
     if (problem.runtime !== 'Node.js') continue
