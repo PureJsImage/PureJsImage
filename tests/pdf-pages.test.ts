@@ -817,3 +817,25 @@ it('avoids a second round of snapping on the edges of a subpixel frame', async (
   const p = await read(pageFile('.5 w 10 10 50 50 re S'))
   expect([p.at(30, 39), p.at(30, 40)]).toEqual([0x7f7f7f, 0x7f7f7f])
 })
+
+it('reduces even a whole scan to one pixel within a row budget', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 1600/Height 1000/ColorSpace/DeviceGray/BitsPerComponent 8',
+    '\xff'.repeat(800000) + '\0'.repeat(800000),
+  )
+  const p = await read(pdf('1 0 0 1 0 0 cm /X Do', image), { limits: { maxWorkingBytes: 1 << 20 } })
+  expect(p.at(0, 0)).toBe(0x7f7f7f)
+})
+
+it('reports a damaged picture at its own position and rejects it if it is the only mark', async () => {
+  const img = streamObject(
+    '/Subtype/Image/Width 5/Height 4/BitsPerComponent 8/ColorSpace/DeviceGray',
+    'x',
+  )
+  const draw = (code: string) =>
+    read(pageFile(`${code} 35 0 0 20 30 10 cm /X Do`, '/XObject<</X 5 0 R>>', [img]))
+  const p = await draw('0 0 5 5 re f')
+  expect(p.notes[0]?.kind).toContain('Picture skipped')
+  expect(p.notes[0]?.box).toEqual({ x: 30, y: 70, width: 35, height: 20 })
+  await expect(draw('')).rejects.toBeInstanceOf(ImageError)
+})

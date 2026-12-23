@@ -222,7 +222,9 @@ export async function program(
       try {
         pic = await loadPicture(file, obj, resources, m, room, edges)
       } catch (e) {
-        if (!(e instanceof ImageError) || e.code !== 'UNSUPPORTED_OPERATION') throw e
+        throwIfAborted(options.signal)
+        if (!(e instanceof ImageError) || e.code === 'LIMIT_EXCEEDED') throw e
+        failed ??= e
         note(`Picture skipped. ${e.message}`, shape)
         return
       }

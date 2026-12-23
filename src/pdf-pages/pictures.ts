@@ -89,6 +89,57 @@ async function shrink(
   }
   return { pixels: out, alpha: matte, width: w, height: h }
 }
+// The height covered by one output pixel can be the entire image. Keep
+// one source row and one row of sums even in that case.
+async function averageRows(
+  file: File,
+  fig: Figure,
+  w: number,
+  h: number,
+  edges: number,
+  room: Room,
+) {
+  const { width, height } = fig
+  const columns = edges & 1 && width % w !== 0 ? w + 1 : w
+  bound(3 * width + 24 * w <= Math.min(room.left, 4 << 20))
+  const samples = await openRows(file, fig, false)
+  const sums = new Float64Array(3 * w)
+  const pixels = new Uint8Array(w * h * 3)
+  try {
+    for (let j = 0, p = 0; j < h; j++) {
+      const top = Math.floor((j * height) / h),
+        bottom = Math.floor(((j + 1) * height) / h)
+      sums.fill(0)
+      for (let y = top; y < bottom; y++) {
+        if (file.budget.turns.due) await file.budget.turns.next()
+        const row = await samples.read(0, y, width, 1, file.budget.turns.signal)
+        for (let i = 0, k = 0; i < w; i++) {
+          const end = 3 * (i + 1 === w ? width : Math.floor(((i + 1) * width) / columns))
+          let r = 0,
+            g = 0,
+            b = 0
+          while (k < end) {
+            r += Number(row[k++])
+            g += Number(row[k++])
+            b += Number(row[k++])
+          }
+          sums[i * 3] = Number(sums[i * 3]) + r
+          sums[i * 3 + 1] = Number(sums[i * 3 + 1]) + g
+          sums[i * 3 + 2] = Number(sums[i * 3 + 2]) + b
+        }
+      }
+      for (let i = 0, left = 0; i < w; i++) {
+        const right = i + 1 === w ? width : Math.floor(((i + 1) * width) / columns)
+        const count = (bottom - top) * (right - left)
+        for (let c = 0; c < 3; c++) pixels[p++] = Number(sums[3 * i + c]) / count
+        left = right
+      }
+    }
+  } finally {
+    await samples.close()
+  }
+  return pixels
+}
 export async function loadPicture(
   file: File,
   source: Stream,
@@ -185,26 +236,7 @@ export async function loadPicture(
   if (large || (ratio >= 4 && !masked(fig) && (rows || inks?.kind === 'tint') && fig.bits === 8)) {
     bound(!masked(fig))
     if (rows) {
-      const samples = await openRows(file, fig, false)
-      const pixels = new Uint8Array(w * h * 3)
-      try {
-        for (let j = 0; j < h; j++) {
-          const y = Math.floor((j * height) / h)
-          const count = Math.floor(((j + 1) * height) / h) - y
-          bound(count * width * 3 <= Math.min(room.left, 4 << 20))
-          const band = await samples.read(0, y, width, count, file.budget.turns.signal)
-          const small = await shrink(
-            file,
-            { pixels: band, width, height: count, alpha: undefined },
-            w,
-            1,
-            edges,
-          )
-          pixels.set(small.pixels, j * w * 3)
-        }
-      } finally {
-        await samples.close()
-      }
+      const pixels = await averageRows(file, fig, w, h, edges, room)
       return { pixels, width: w, height: h, alpha: undefined, stencil, back, smooth }
     }
     if (inks?.channels !== 1) bad()

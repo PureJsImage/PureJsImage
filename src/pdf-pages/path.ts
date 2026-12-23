@@ -238,7 +238,10 @@ export class Path {
         edges.contour(part, device ? identity : pen.matrix, room),
       )
     } catch (error) {
-      if (error instanceof ImageError && error.message.includes('SVG')) bad()
+      if (error instanceof ImageError && error.message.includes('SVG')) {
+        bound(error.code !== 'LIMIT_EXCEEDED')
+        bad()
+      }
       throw error
     }
     return edges
