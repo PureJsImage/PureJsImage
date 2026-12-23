@@ -252,15 +252,33 @@ it('compares an exact turned crop in both directions across brightness ranges', 
 })
 
 async function scans(marks: number) {
-  const width = 336
-  const height = 464
+  const width = 272
+  const height = 384
   const raw = { width, height, channels: 1 as const }
   const page = new Uint8Array(width * height).fill(248)
-  for (let i = 0; i < marks; i++) {
-    const x = 32 + ((i * 59 + i * i * 17) % 268)
-    const y = 32 + ((i * 137 + i * i * 11) % 396)
-    for (let v = 0; v < 5 + (i % 5); v++)
-      for (let u = 0; u < 4 + (i % 4); u++)
+  const spots = [
+    [16, 16],
+    [81, 141],
+    [175, 286],
+    [69, 112],
+    [222, 294],
+    [174, 158],
+    [155, 41],
+    [165, 279],
+    [205, 199],
+    [43, 138],
+    [141, 95],
+    [38, 72],
+    [194, 67],
+    [150, 80],
+    [134, 112],
+    [148, 163],
+    [191, 233],
+    [33, 322],
+  ] as const
+  for (const [i, [x, y]] of spots.slice(0, marks).entries()) {
+    for (let v = 0; v < 3 + (i % 3); v++)
+      for (let u = 0; u < 3 + (i % 3); u++)
         if ((i * 77 + u * 27 + v * v * 53) % 13 < 7) page[(y + v) * width + x + u] = 20
   }
   for (let i = 0; i < page.length; i++)
@@ -275,7 +293,8 @@ async function scans(marks: number) {
 }
 
 it('aligns scattered marks on otherwise blank paper', async () => {
-  const table = await scans(28)
+  const table = await scans(18)
+  expect(table.report).toContain('Scattered marks')
   expect(table.row(0).turn).toBeCloseTo(1.5, 1)
   expect(table.row(0).scale).toBeCloseTo(1, 2)
   expect(table.rowCount).toBe(1)

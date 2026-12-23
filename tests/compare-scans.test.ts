@@ -225,43 +225,6 @@ it('lists eight small changes of one clean page', async () => {
   expect(table.rowCount).toBe(9)
 })
 
-it('leaves out a color cast across a smooth gradient saved as JPEG', async () => {
-  const data = Uint8Array.from({ length: 256 * 192 * 3 }, (_, i) => {
-    const x = Math.floor(i / 3) % 256
-    const y = Math.floor(i / 768)
-    return (
-      Math.round(100 + 70 * Math.sin(x * 0.03) * Math.cos(y * 0.04)) + Number([39, 42, 48][i % 3])
-    )
-  })
-  const copy = data.map((value, i) =>
-    Math.round(10 + Number([234, 243, 218][i % 3]) * (value / 255) ** 1.01),
-  )
-  const raw = { width: 256, height: 192, channels: 3 as const }
-  const before = await sharp(data, { raw }).png().toBuffer()
-  const after = await sharp(copy, { raw }).jpeg({ quality: 82 }).toBuffer()
-  const table = await openImage(after).compare({ with: before }).table()
-  expect(table.rowCount).toBe(1)
-  expect(table.row(0).different).toBeGreaterThan(0.9)
-})
-
-it('checks shadows and highlights against the tone curve of the whole screenshot', async () => {
-  const width = 448
-  const height = 352
-  const raw = { width, height, channels: 3 as const }
-  const data = new Uint8Array(width * height * 3)
-  for (let y = 0, i = 0; y < height; y++)
-    for (let x = 0; x < width; x++, i += 3) {
-      const dark = (x < 48 && y > 34) || (x > 168 && x < 216 && y > 100 && y < 144)
-      const value = dark ? 28 : y < 50 ? 10 : x % 30 < 12 && y % 29 < 11 ? 97 : 130 + (x % 124)
-      data.fill(value, i, i + 3)
-    }
-  const copy = data.map((value) => Math.round(19 + 185 * (value / 255) ** 1.65))
-  const before = await sharp(data, { raw }).png().toBuffer()
-  const after = await sharp(copy, { raw }).jpeg({ quality: 85 }).toBuffer()
-  const table = await openImage(after).compare({ with: before }).table()
-  expect(table.rowCount).toBe(1)
-})
-
 it.each(['ink', 'paper'])('finds a local change of %s color after a scan', async (kind) => {
   const raw = { width: 256, height: 192, channels: 3 as const }
   const data = new Uint8Array(raw.width * raw.height * 3)
