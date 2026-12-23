@@ -129,6 +129,14 @@ class Inflater {
   #at = 0
 
   constructor(source: ImageSource, { offset, length }: Span) {
+    let stream: DecompressionStream
+    try {
+      stream = new DecompressionStream('deflate')
+    } catch {
+      throw unsupportedOperation(
+        'ZIP in a PSD requires DecompressionStream with deflate. Save with PackBits (RLE) or without compression.',
+      )
+    }
     let position = offset
     const end = offset + length
     const packed = new ReadableStream<Uint8Array<ArrayBuffer>>(
@@ -148,7 +156,7 @@ class Inflater {
       },
       { highWaterMark: 0 },
     )
-    this.#reader = packed.pipeThrough(new DecompressionStream('deflate')).getReader()
+    this.#reader = packed.pipeThrough(stream).getReader()
   }
 
   /** Copy the next `length` bytes into `output`, or pass over them when it is left out. */
