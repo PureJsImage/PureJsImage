@@ -1,6 +1,6 @@
-import type { InverseDct } from '../../../codecs/jpeg-baseline.ts'
+import type { InverseDct } from './jpeg-baseline.ts'
 
-// The rounding of a lossy tile matters when callers ask for exact camera samples.
+// A one-level difference can change a camera sample or shift a Lab color.
 // Matrix form of the 13-bit fixed point cosine basis. Round after the column
 // pass with two fractional bits, then divide by 8 and round after the row pass.
 // Rows 4 through 7 mirror rows 3 through 0 with odd frequencies negated.
@@ -38,7 +38,7 @@ const basis = Int16Array.of(
   -4433,
   -11363,
 )
-export const tileTransform: InverseDct = (
+export const integerIdct: InverseDct = (
   coeff,
   q,
   work,

@@ -24,7 +24,7 @@ async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: A
     const { parseBaselineJpeg, decodeBaselineJpeg } = await import(
       '../../../codecs/jpeg-baseline.ts'
     )
-    const { tileTransform } = await import('./idct.ts')
+    const { integerIdct } = await import('../../../codecs/jpeg-integer-idct.ts')
     const jpeg = parseBaselineJpeg(bytes, false)
     if (!jpeg || jpeg.width !== w || jpeg.height !== h || jpeg.components.length !== d.channels)
       throw unsupportedOperation('Expected a matching baseline JPEG tile in DNG.')
@@ -38,7 +38,7 @@ async function coded(d: Dng, bytes: Uint8Array, w: number, h: number, options: A
       undefined,
       undefined,
       undefined,
-      tileTransform,
+      integerIdct,
     )) {
       if (b.format !== (d.channels === 3 ? 'rgb8' : 'gray8'))
         throw unsupportedOperation('Unexpected DNG JPEG color model.')
