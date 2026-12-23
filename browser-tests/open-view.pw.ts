@@ -31,10 +31,20 @@ test('shows a File to a model and leads back to its pixels', async ({ page }) =>
     async ({ path, data }) => {
       const { openView, inspect }: typeof import('purejsimage') = await import(path)
       const file = new File([Uint8Array.from(data)], 'sensor.dng')
-      const view = await openView({ file, component: 0 }, { maxEdge: 64 })
+      const controller = new AbortController()
+      const view = await openView(
+        { file, component: 0 },
+        { maxEdge: 64, signal: controller.signal },
+      )
       const black = view.overview.range?.black
+      const tokens = view.tiles().tokens
+      controller.abort()
+      const cancelled = await view.zoom(view.overview.region).then(
+        () => false,
+        (error: unknown) => error === controller.signal.reason,
+      )
       await view.close()
-      return { black, next: (await inspect({ file, dataset: 0 })).next }
+      return { black, tokens, cancelled, next: (await inspect({ file, dataset: 0 })).next }
     },
     {
       path: '/open-view/browser.js',
@@ -42,6 +52,7 @@ test('shows a File to a model and leads back to its pixels', async ({ page }) =>
     },
   )
   expect(sensor.black).toBeGreaterThanOrEqual(1024)
+  expect(sensor).toMatchObject({ tokens: 6, cancelled: true })
   expect(sensor.next).toContain('--dataset')
 
   // A red square of 40 pixels around column 1,800 and row 320, in a photo that is stored turned.
