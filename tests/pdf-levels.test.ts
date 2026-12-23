@@ -6,6 +6,7 @@ import { ImageError } from '../src/errors.ts'
 import { findCopies } from '../src/index.ts'
 import { preview } from '../src/inspect/node.ts'
 import { openPdf } from '../src/readers/pdf.ts'
+import { bits, page, region, segment } from './helpers/jbig2.ts'
 import { pdf, streamObject } from './helpers/pdf.ts'
 
 type Dataset = Awaited<ReturnType<Awaited<ReturnType<typeof openPdf>>['select']>>
@@ -273,5 +274,28 @@ it('keeps hidden JPEG samples out of the reduced page', async () => {
   )
   const mask = streamObject(picture(16, 16, 8, 'DeviceGray'), bytes(stripes))
   const file = pdf('16 0 0 16 0 0 cm /X Do', pictureBytes, '/MediaBox[0 0 16 16]', [mask])
+  for (const { most } of await apart(file)) expect(most).toBeLessThan(2)
+})
+
+it('keeps hidden JPEG colors out of a page with JBIG2 text', async () => {
+  const stripes = Buffer.from('\xff\0'.repeat(280), 'latin1')
+  const jpeg = await sharp(stripes, { raw: { width: 16, height: 35, channels: 1 } })
+    .toColourspace('b-w')
+    .jpeg({ quality: 100 })
+    .toBuffer()
+  const color = streamObject(
+    picture(16, 35, 8, 'DeviceGray', '/Filter/DCTDecode/Mask 6 0 R'),
+    bytes(jpeg),
+  )
+  const body = page(16, 35)
+  // Each two-pixel region shows the white sample and hides the black one.
+  for (let y = 0, id = 2; y < 35; y++)
+    for (let x = 0; x < 16; x += 2)
+      body.push(...segment(id++, 38, [...region(2, 1, x, y), 1, ...bits('0000100101')]))
+  const mask = streamObject(
+    '/Subtype/Image/Width 16/Height 35/Filter/JBIG2Decode/ImageMask true',
+    bytes(Uint8Array.from(body)),
+  )
+  const file = pdf('16 0 0 35 0 0 cm /X Do', color, '/MediaBox[0 0 16 35]', [mask])
   for (const { most } of await apart(file)) expect(most).toBeLessThan(2)
 })

@@ -142,10 +142,11 @@ pixel averages the visible samples under it. The last row and column can
 cover fewer samples. With strips, clips or masks of different sizes the reader
 can need the full page to do this.
 
-For a full-page JPEG or JPEG 2000 scan the reader can decode smaller layers
-and average a JBIG2 mask separately. These results approximate the page mean.
-Differences can be large near sharp edges and where the mask hides a contrasting
-color. Use the full size to check fine marks.
+For a full-page JPEG or JPEG 2000 scan the reader can decode a smaller
+background. It reads the ink under a JBIG2 mask at full size to keep hidden
+colors out of the average. A small preview can still need the memory of a
+full JPEG 2000 tile. The background is an approximation. Differences can be
+large near sharp edges. Use the full size to check fine marks.
 
 For uncompressed and Flate pictures, the reader converts only the requested
 columns and rows. It also reads whole pictures in bands. This works for a
