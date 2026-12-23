@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_10e2d9303fa4d6 13
+docs/draw-pdf-pages.md
+  s_2e5ebeda0985de::t_78c0ae0e37fcd9 184-189
+docs/pdf-page-fonts.md
+  s_2e5ebeda0985de::t_a57f52153bb07f 45-68,124-125
+src/pdf-pages/font.ts
+  s_2e5ebeda0985de::t_7eb284a11d3eee 51
+src/pdf-pages/fonts/cid.ts
+  s_2e5ebeda0985de::t_21bb948f4b15ae 1-187
+src/pdf-pages/fonts/cjk.ts
+  s_2e5ebeda0985de::t_fbd71aac1237e6 1-220
+src/pdf-pages/fonts/cmap.ts
+  s_2e5ebeda0985de::t_21814d60002ddf 31-32,50-53,115-120
+src/pdf-pages/fonts/index.ts
+  s_2e5ebeda0985de::t_68f1cb72aa518f 94-119,129-131,159,179,219-220,229,246,255,266-273,308-311,328,366,396-401,404-410
+src/pdf-pages/fonts/program.ts
+  s_2e5ebeda0985de::t_1d998000eddb65 7
+src/pdf-pages/fonts/sfnt.ts
+  s_2e5ebeda0985de::t_0e3832cdef2fa3 73,114-115,124-127
+src/pdf-pages/system-fonts.ts
+  s_2e5ebeda0985de::t_cbc2fc3e1e0a46 8,147-148,207-264,266,269-274,276,323-337,339-340,348,354-356,366-370
+tests/pdf-cjk.test.ts
+  s_2e5ebeda0985de::t_ac02542899fc00 1-222
+tests/pdf-fonts.test.ts
+  s_2e5ebeda0985de::t_01ee6f027e342a 235
+tests/pdf-system-fonts.test.ts
+  s_2e5ebeda0985de::t_be828a89ab1f3b 1,22,191-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86bccd9719b76838bc76e87621404c539daf721f",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
