@@ -93,8 +93,7 @@ without its own. `--fonts DIR` looks in that folder first, and `--fonts none` tu
 In Node.js code, ask for it with `openPdfPages('paper.pdf', { fonts: 'system' })`. Without it the
 library draws the same picture on every computer, with built-in letters. In a browser,
 supply the bytes with `openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`.
-A note such as `Helvetica drawn with a local font` names the font requested by the PDF.
-The note keeps the name of the installed font private.
+A note such as `Helvetica drawn with Liberation Sans` names the font that was used.
 
 If a form, annotation, shading, pattern or font is damaged, the renderer can skip it and
 draw the rest. Check the box in a PDF viewer before using the result. A note can cover
@@ -209,7 +208,6 @@ the area has no readable text. A scan without a text layer needs a separate OCR 
 Start with `paper.text(page)`. Check `notes` before quoting a number. Invisible
 text can come from OCR and can have a different decimal point or sign from the scan.
 Compare the word box with the same region of `paper.draw(page)`.
-If a character map changes a digit, the words follow the map and the drawing can show a different number.
 
 This prints the rows of a table with the amounts right of x = 640. Find that position in the
 heading: `npx purejsimage text report.pdf --page 3 --json` shows the box of each word and the
