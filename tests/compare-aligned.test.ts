@@ -197,3 +197,56 @@ it('keeps exact pixels across tiles when a mirror crop uses a smaller overview',
   const table = await after.compare({ with: before, align: 'auto' }).table()
   expect(table.row(0)).toMatchObject({ mirrored: 1, withX: offset, withWidth: side, different: 0 })
 })
+
+it('measures similarity before tolerance and refuses an empty comparison', async () => {
+  const black = openImage(await png(new Uint8Array(samples.length)))
+  const white = await png(new Uint8Array(samples.length).fill(255))
+  const table = await black.compare({ with: white, tolerance: 255 }).table()
+  expect(table.row(0).different).toBe(0)
+  // scikit-image structural_similarity with data_range=255 and a 7 by 7 window.
+  expect(table.row(0).similarity).toBeCloseTo(0.000099990001, 12)
+  const ignore = [{ x: 0, y: 0, width, height }]
+  await expect(black.compare({ with: white, ignore }).table()).rejects.toThrow(/ignore/)
+})
+
+it('compares an exact turned crop in both directions across brightness ranges', async () => {
+  let seed = 7
+  const grid = Uint8Array.from({ length: 256 * 192 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed >>> 24
+  })
+  const encode = (data: Uint8Array, width: number) =>
+    library
+      .fromRaw(data, { width, height: data.length / width, format: 'gray8' })
+      .png()
+      .toBuffer({})
+  for (const step of [1, 5]) {
+    const page = Uint8Array.from({ length: grid.length }, (_, i) => {
+      const value = Number(grid[Math.floor(i / 256 / step) * 256 + Math.floor((i % 256) / step)])
+      return Math.round(step === 1 ? 40 + 0.6 * value : 85 + 0.25 * value)
+    })
+    page[0] = 0
+    page[1] = 255
+    const part = Uint8Array.from({ length: 128 * 96 }, (_, i) =>
+      Number(page[(150 - (i % 96)) * 256 + Math.floor(i / 96) + 45]),
+    )
+    const whole = await encode(page, 256)
+    const crop = await encode(part, 96)
+    const compare = async (a: Uint8Array, b: Uint8Array) =>
+      (await openImage(a).compare({ with: b, align: 'auto', tolerance: 0 }).table()).row(0)
+    expect(await compare(crop, whole)).toMatchObject({
+      turn: -90,
+      withX: 45,
+      withY: 55,
+      withWidth: 128,
+      withHeight: 96,
+      different: 0,
+    })
+    expect(await compare(whole, crop)).toMatchObject({
+      turn: 90,
+      shiftX: 151,
+      shiftY: -45,
+      different: 0,
+    })
+  }
+})

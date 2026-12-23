@@ -7,7 +7,15 @@ import { type Question, reopen, split } from './address.ts'
 import type { Store } from './lists.ts'
 import { MemoryStore } from './memory.ts'
 import { finishQuestion, question } from './question.ts'
-import { browserInput, checkInput, type Input, type Listed, run, select } from './run.ts'
+import {
+  browserInput,
+  checkInput,
+  fileReuseNote,
+  type Input,
+  type Listed,
+  run,
+  select,
+} from './run.ts'
 import { ask, type Snapshot } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
@@ -74,7 +82,11 @@ export async function findCopies(files: Iterable<Question<Listed>>, options: Opt
             const sources = new Map<string, Input>()
             let count = 0
             for (const item of files) {
-              if (!(item instanceof File) && !('input' in item))
+              if (
+                !item ||
+                typeof item !== 'object' ||
+                (!(item instanceof File) && !('input' in item))
+              )
                 return { sources, count, inventory: '' }
               const { name, input } = namedInput(item)
               if (input === query?.input) self = name
@@ -89,6 +101,7 @@ export async function findCopies(files: Iterable<Question<Listed>>, options: Opt
         : undefined
     if (snapshot && query && store.size) {
       const cached = await ask(store, options, query, snapshot, browserPlatform)
+      if (cached?.report.reused) cached.report.notes.push(fileReuseNote)
       if (cached) return cached
     }
     const inputs = []

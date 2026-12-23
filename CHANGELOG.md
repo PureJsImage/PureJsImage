@@ -46,6 +46,10 @@ All notable changes to PureJsImage are documented in this file.
 - DNG development repairs bad pixels before applying gain maps or polynomial corrections.
 - PSD layer pages no longer repeat or drop layers when a page ends with a layer without pixels.
 - [PDF scans](docs/pdf.md) respect page and clip boundaries. The reader flags missing masks and skips pages where annotations or optional layers could change the picture. Preview reports the first figure on the selected page.
+- `locate` and `compare` check nearby whole pixel positions for exact crops, turns and reflections.
+- `findCopies` keeps pictures in separate parts of a sheet apart. A crop no longer joins pages that have a shared or variant link.
+- `compare` measures structural similarity even when every difference falls within tolerance. It reports an error if there are no pixels to compare.
+- The Node.js copies index checks the file status change time. It can detect edits that keep the same size and modification time.
 - MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
   stayed at 65,535. The table of these values counts from zero in the three scanner files we have.
   Files written by FabIO count from one. Both are read correctly now.

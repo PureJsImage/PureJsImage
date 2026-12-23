@@ -309,3 +309,16 @@ describe('expect', () => {
     expect(abort).toHaveBeenCalledTimes(1)
   })
 })
+
+it('marks a change in opacity in the difference panel', async () => {
+  const rgb = await stored([10, 20, 30, 40, 50, 60], 2, 'rgb8')
+  const rgba = await stored([10, 20, 30, 255, 40, 50, 60, 20], 2, 'rgba8')
+  for (const [data, b] of [
+    [rgb, rgba],
+    [rgba, rgb],
+  ] as const) {
+    const picture = await pixels({ data, inputs: files({ b }), steps: [withFile()] })
+    expect(colorAt(picture, 20, 0)).toBe('gray')
+    expect(colorAt(picture, 21, 0)).toBe('red')
+  }
+})

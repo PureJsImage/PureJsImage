@@ -1,6 +1,7 @@
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { crc32 } from 'node:zlib'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { findCopies as browserCopies } from '../src/browser.ts'
@@ -474,7 +475,7 @@ it('reports omitted candidates and lets the caller check every version', async (
   expect(first.notes.join(' ')).toContain('45 candidates were not checked')
   const second = await browserCopies(files, { of: data, index: first.index, maxChecks: 50 })
   expect(second.places).toHaveLength(50)
-  expect(second.notes).toEqual([])
+  expect(second.notes).toEqual([expect.stringContaining('fresh index')])
   await expect(browserCopies(files, { of: data, maxChecks: 0 })).rejects.toThrow('maxChecks')
 })
 
@@ -616,4 +617,138 @@ it('checks a crop against all the linked versions in an updated index', async ()
     expect(place.box.x).toBeCloseTo(14, 0)
     expect(place.box.y).toBeCloseTo(21, 0)
   }
+})
+
+it('detects an edit that preserves size and modification time in both index paths', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const path = join(root, 'a.png')
+    const before = await photo(texture(1)).png().toBuffer({})
+    const after = await photo(texture(2)).png().toBuffer({})
+    expect(after.length).toBe(before.length)
+    for (const files of [root, [path]]) {
+      const index = join(root, typeof files === 'string' ? '.folder' : '.list')
+      await writeFile(path, before)
+      await utimes(path, 1, 1)
+      await findCopies(files, { index })
+      await writeFile(path, after)
+      await utimes(path, 1, 1)
+      const changed = await findCopies(files, { index, of: before })
+      expect(changed.places).toEqual([])
+      expect(changed.reused).toBe(0)
+      expect((await findCopies(files, { index, of: after })).reused).toBe(1)
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('keeps photos in disjoint parts of one sheet in separate groups', async () => {
+  const a = texture(1, 128, 128)
+  const b = texture(2, 128, 128)
+  const page = new Uint8Array(256 * 128)
+  for (let y = 0; y < 128; y++) {
+    page.set(a.subarray(y * 128, y * 128 + 128), y * 256)
+    page.set(b.subarray(y * 128, y * 128 + 128), y * 256 + 128)
+  }
+  const pictures = await Promise.all(
+    [a, b, page].map((data) =>
+      photo(data, data.length / 128, 128)
+        .png()
+        .toBuffer({}),
+    ),
+  )
+  const result = await findCopies(pictures)
+  expect(result.links).toHaveLength(2)
+  expect(result.groups).toEqual([])
+})
+
+it('does not join two pages through a picture they share', async () => {
+  const crop = texture(1, 128, 128)
+  const page = (seed: number) => {
+    const data = texture(seed, 256, 256)
+    for (let y = 0; y < 128; y++) data.set(crop.subarray(y * 128, y * 128 + 128), y * 256)
+    return photo(data, 256, 256).png().toBuffer({})
+  }
+  const result = await findCopies([
+    await photo(crop, 128, 128).png().toBuffer({}),
+    await page(4),
+    await page(5),
+  ])
+  expect(result.links.some((l) => l.kind === 'shared')).toBe(true)
+  expect(
+    result.groups.some((g) => g.files.includes('input-2') && g.files.includes('input-3')),
+  ).toBe(false)
+})
+
+it('opens the actual spelling of a name in both fresh and cached searches', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const path = join(root, 'cafe\u0301.png')
+    const index = join(root, '.index')
+    const of = await photo(texture(38)).png().toBuffer({})
+    await writeFile(path, of)
+    const first = await findCopies(root, { index })
+    expect(first.files[0]?.picture.file).toBe(path)
+    const saved = await findCopies(root, { index, of })
+    expect(saved.places[0]?.picture.file).toBe(path)
+    expect(saved.reused).toBe(1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('never returns a saved address outside the files the caller chose', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const index = join(folder, '.index')
+    const of = Buffer.concat([Buffer.from('P5\n8 8\n255\n'), Buffer.alloc(64, 42)])
+    await writeFile(join(folder, 'abc.pgm'), of)
+    await findCopies(folder, { index })
+    // A valid checksum does not mean the file belongs to this folder.
+    const bytes = await readFile(index)
+    const catalog = bytes.readDoubleLE(8)
+    const end = 76 + bytes.readUInt32LE(68)
+    bytes.write(bytes.toString('utf8', 76, end).replaceAll('abc.pgm', '../a.xy'), 76)
+    bytes.writeUInt32LE(crc32(bytes.subarray(76, end + 64)), 72)
+    bytes.writeUInt32LE(crc32(bytes.subarray(64, catalog)), 24)
+    bytes.writeUInt32LE(crc32(bytes.subarray(0, 28)), 28)
+    await writeFile(index, bytes)
+    await expect(findCopies(folder, { index, of })).rejects.toThrow(/index/)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('reports folders past the depth limit even on a cached question', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const path = join(root, 'x/'.repeat(17))
+    const of = await photo(texture(9)).png().toBuffer({})
+    const index = join(root, '.index')
+    await mkdir(path, { recursive: true })
+    await writeFile(join(path, 'deep.png'), of)
+    await writeFile(join(root, 'top.png'), of)
+    await findCopies(root, { index })
+    const result = await findCopies(root, { index, of })
+    expect(result.places).toHaveLength(1)
+    expect(result.failed).toMatchObject([{ message: expect.stringContaining('folder') }])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('warns when browser file dates can hide an edit from a saved index', async () => {
+  const bytes = (value: number) =>
+    Buffer.concat([Buffer.from('P5\n8 8\n255\n'), Buffer.alloc(64, value)])
+  const file = (name: string, value: number) => new File([bytes(value)], name, { lastModified: 1 })
+  const { index } = await browserCopies([file('a', 0), file('b', 0)])
+  const changed = [file('a', 0), file('b', 255)]
+  for (const result of [
+    await browserCopies(changed, { index }),
+    await browserCopies(changed, { index, of: bytes(0) }),
+  ]) {
+    expect(result.notes.join(' ')).toContain('fresh index')
+  }
+  expect((await browserCopies(changed)).groups).toEqual([])
 })

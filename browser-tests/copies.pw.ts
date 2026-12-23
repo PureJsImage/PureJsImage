@@ -49,6 +49,7 @@ test('reuses a byte index for selected files and removes a missing copy', async 
         p.picture.file instanceof File ? p.picture.file.name : null,
       ),
       reusedFromDisk: saved.reused,
+      warned: saved.notes.some((message) => message.includes('fresh index')),
       files: first.groups[0]?.files,
       step: first.links[0]?.step,
       reused: next.reused,
@@ -59,6 +60,7 @@ test('reuses a byte index for selected files and removes a missing copy', async 
   expect(result).toEqual({
     places: ['a.gsf', 'b.gsf'],
     reusedFromDisk: 2,
+    warned: true,
     files: ['a.gsf', 'b.gsf'],
     step: 'bytes',
     reused: 1,
@@ -85,4 +87,22 @@ test('zooms into a figure through the returned browser address', async ({ page }
   expect(result.region).toEqual({ x: 19, y: 16, width: 128, height: 112 })
   const pixels = await sharp(Uint8Array.from(result.bytes)).raw().toBuffer()
   expect(pixels.equals(await sharp(crop).raw().toBuffer())).toBe(true)
+})
+
+test('rejects invalid file selections even when reusing an index', async ({ page }) => {
+  const image = encodeGsf({ width: 3, height: 2, values: [0, 1, 2, 3, 4, 5] })
+  const result = await page.evaluate(async (bytes) => {
+    const of = new File([Uint8Array.from(bytes)], 'a.gsf')
+    const { index } = await library.findCopies([of])
+    const errors = []
+    for (const files of [[null], ['a.gsf']]) {
+      try {
+        await Reflect.apply(library.findCopies, undefined, [files, { index, of }])
+      } catch (error) {
+        errors.push(error instanceof library.ImageError ? error.code : String(error))
+      }
+    }
+    return errors
+  }, Array.from(image))
+  expect(result).toEqual(['INVALID_INPUT', 'INVALID_INPUT'])
 })

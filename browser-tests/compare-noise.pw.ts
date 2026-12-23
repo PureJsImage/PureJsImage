@@ -30,6 +30,12 @@ test('marks a local edit in a JPEG with noise in the browser', async ({ page }) 
         .openImage(Uint8Array.from(a))
         .compare({ with: library.openImage(Uint8Array.from(b)) })
         .table()
+      const filtered = await library
+        .openImage(Uint8Array.from(a))
+        .compare({ with: library.openImage(Uint8Array.from(b)), tolerance: 255 })
+        .table()
+      if (filtered.row(0).similarity !== table.row(0).similarity)
+        throw Error('Tolerance changed similarity')
       return { rows: table.rowCount, box: table.row(1), report: table.report }
     },
     { a: Array.from(before), b: Array.from(after) },

@@ -5,13 +5,18 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { maximumDepth } from '../inspect/collection.ts'
 import { relativeName } from '../inspect/source.ts'
-import { FileSource } from '../node-source.ts'
+import { FileSource, type ImageInput } from '../node-source.ts'
 import type { Input } from './run.ts'
 import type { Snapshot } from './snapshot.ts'
 
 // Directory order is stable on an unchanged volume. A different order
 // costs one inventory pass and never authorizes reuse of a changed file.
-export function folderSnapshot(root: string, index: string, signal?: AbortSignal): Snapshot {
+export function folderSnapshot(
+  root: string,
+  index: string,
+  originals: Map<string, ImageInput>,
+  signal?: AbortSignal,
+): Snapshot {
   const excluded = resolve(index)
   return async (wanted, expected) => {
     const sources = new Map<string, Input>()
@@ -32,15 +37,20 @@ export function folderSnapshot(root: string, index: string, signal?: AbortSignal
           const file = /^[a-zA-Z0-9_.-]{1,160}$/.test(item.name)
             ? prefix + item.name
             : relativeName(prefix + item.name)
-          if (item.isDirectory() && depth < maximumDepth) await walk(path, `${file}/`, depth + 1)
+          if (item.isDirectory()) {
+            if (depth >= maximumDepth) throw invalidInput('Search this folder separately.')
+            await walk(path, `${file}/`, depth + 1)
+          }
           if (!item.isFile()) continue
           const info = lstatSync(path, { bigint: true })
-          const stamp = `${info.dev}/${info.ino}/${info.mtimeNs}/${info.size}`
+          const stamp = `${info.dev}/${info.ino}/${info.mtimeNs}/${info.ctimeNs}/${info.size}`
           if (!info.isFile() || (expected && expected.get(file)?.stamp !== stamp))
             throw invalidInput('The folder changed. Run the search again.')
           hash.update(`${file}\0${stamp}\0`)
-          if (wanted.has(file))
+          if (wanted.has(file)) {
             sources.set(file, { file, stamp, source: await FileSource.open(path) })
+            originals.set(file, path)
+          }
           if (++count % 4096 === 0) await new Promise<void>((done) => setImmediate(done))
         }
       } finally {

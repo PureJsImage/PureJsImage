@@ -146,6 +146,41 @@ export function rescale(m: Matrix, px: number, py: number, wx: number, wy: numbe
 }
 
 export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) {
+  const fit = measure(part, whole, initial, adjust)
+  // Normalizing a crop and its page separately can pull an exact turn or
+  // translation off the pixel grid. Check that grid against the pixels.
+  const { a, b, c, d, tx, ty, g, h } = fit.m
+  if (!adjust || g || h || !fit.matched) return fit
+  const unit = (v: number, length: number) => Math.abs(v - Math.round(v)) * length < 2
+  if (
+    !unit(a, part.width) ||
+    !unit(b, part.height) ||
+    !unit(c, part.width) ||
+    !unit(d, part.height)
+  )
+    return fit
+  const grid = {
+    a: Math.round(a),
+    b: Math.round(b),
+    c: Math.round(c),
+    d: Math.round(d),
+    tx,
+    ty,
+  }
+  if (Math.abs(grid.a * grid.d - grid.b * grid.c) !== 1) return fit
+  // Keep the center fixed when removing the small turn or stretch.
+  grid.tx = Math.round(tx + ((a - grid.a) * part.width + (b - grid.b) * part.height) / 2)
+  grid.ty = Math.round(ty + ((c - grid.c) * part.width + (d - grid.d) * part.height) / 2)
+  const exact = measure(part, whole, grid, false)
+  // An extra row of partial blocks can inflate the sum for a worse fit.
+  return exact.same >= fit.same &&
+    exact.matched >= fit.matched * 0.95 &&
+    exact.quality * fit.matched > fit.quality * exact.matched
+    ? exact
+    : fit
+}
+
+function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean) {
   const zoom = Math.hypot(initial.a, initial.c)
   const p = reduce(part, zoom * Math.max(part.width, part.height)),
     w = reduce(whole, Math.max(whole.width, whole.height) / zoom)

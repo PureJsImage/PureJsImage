@@ -307,6 +307,38 @@ export function joins(kind: CopyLink['kind']) {
   return kind !== 'shared' && kind !== 'variant' && kind !== 'separate-shot'
 }
 
+// A contact sheet can contain several pictures that have nothing in common.
+// If their boxes have no common area, keep the placements only in links.
+function separatePlaces(entries: Entry[], links: CopyLink[]) {
+  const pictures = new Map(entries.map(({ facts }) => [facts.file, facts]))
+  const overlap = new Map<string, { left: number; top: number; right: number; bottom: number }>()
+  const parts = new Set<CopyLink>()
+  for (const link of links) {
+    const { to, corners, kind } = link
+    if (kind !== 'inside' && kind !== 'turned' && kind !== 'mirrored') continue
+    const target = pictures.get(to)
+    if (!target) continue
+    const xs = corners.map((p) => p.x),
+      ys = corners.map((p) => p.y)
+    const left = Math.min(...xs),
+      right = Math.max(...xs)
+    const top = Math.min(...ys),
+      bottom = Math.max(...ys)
+    if ((right - left) * (bottom - top) >= 0.94 * target.width * target.height) continue
+    parts.add(link)
+    const box = overlap.get(to) ?? { left: 0, top: 0, right: target.width, bottom: target.height }
+    box.left = Math.max(box.left, left)
+    box.top = Math.max(box.top, top)
+    box.right = Math.min(box.right, right)
+    box.bottom = Math.min(box.bottom, bottom)
+    overlap.set(to, box)
+  }
+  return links.filter((link) => {
+    const box = overlap.get(link.to)
+    return !parts.has(link) || !box || (box.left < box.right && box.top < box.bottom)
+  })
+}
+
 export function groups(entries: Entry[], links: CopyLink[]) {
   const parent = new Map<string, string>()
   function root(file: string) {
@@ -315,20 +347,36 @@ export function groups(entries: Entry[], links: CopyLink[]) {
     if (file !== name) parent.set(file, name)
     return name
   }
-  const apart = links.filter((l) => l.kind === 'separate-shot')
-  const copies = links.filter((l) => joins(l.kind))
-  for (const l of copies) {
-    const a = root(l.from),
+  // A common crop must not join two pages already known to differ.
+  const apart = new Map<string, Set<string>>()
+  for (const { from, to, kind } of links) {
+    if (joins(kind)) continue
+    for (const [a, b] of [
+      [from, to],
+      [to, from],
+    ] as const) {
+      const others = apart.get(a) ?? new Set<string>()
+      others.add(b)
+      apart.set(a, others)
+    }
+  }
+  const copies = separatePlaces(
+    entries,
+    links.filter((l) => joins(l.kind)),
+  )
+  merge: for (const l of copies) {
+    let a = root(l.from),
       b = root(l.to)
-    if (
-      a !== b &&
-      !apart.some((pair) => {
-        const x = root(pair.from),
-          y = root(pair.to)
-        return (a === x && b === y) || (a === y && b === x)
-      })
-    )
-      parent.set(a, b)
+    if (a === b) continue
+    if ((apart.get(a)?.size ?? 0) > (apart.get(b)?.size ?? 0)) [a, b] = [b, a]
+    const blocked = apart.get(a)
+    if (blocked) {
+      for (const file of blocked) if (root(file) === b) continue merge
+      const others = apart.get(b)
+      if (others) for (const file of blocked) others.add(file)
+      apart.delete(a)
+    }
+    parent.set(a, b)
   }
   const byRoot = Map.groupBy(
     copies.filter((l) => root(l.from) === root(l.to)),
