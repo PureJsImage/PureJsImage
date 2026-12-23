@@ -123,8 +123,9 @@ that figure. A bare PDF includes its scanned pages and the figures on other page
 Group and link names stay relative to the folder.
 
 A note names a file with more than 256 entries. Set `maxEntriesPerFile` or
-`--max-entries` up to 1024. A JPEG above four megapixels is decoded at a smaller
-size and has `reduced: true`. It can match by bytes or by view, not by exact pixels.
+`--max-entries` up to 1024. JPEGs over four megapixels and PDF pages over one
+are read smaller and have `reduced: true`. They match by bytes or view, not
+exact pixels.
 
 ## Read the links
 

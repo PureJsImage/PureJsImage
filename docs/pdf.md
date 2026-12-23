@@ -135,6 +135,11 @@ The reader limits input to 256 MiB, pages to 10,000, figures to 20,000 and a
 decoded image to 24 million pixels. It can read smaller JPEG and JPEG 2000
 levels and small regions of single pictures.
 
+`preview` and `findCopies` can read a scanned page 2, 4 or 8 times smaller. Each
+pixel is the mean of the samples under it, so thin text stays gray and does not
+break up. JPEG and JPEG 2000 layers are decoded at a smaller size, which gives
+values close to the mean.
+
 For uncompressed and Flate pictures, the reader converts only the requested
 columns and rows. It also reads whole pictures in bands. This works for a
 single upright picture that fills the page at its original size, including

@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
 import { findCopies } from '../src/index.ts'
+import { preview } from '../src/inspect/node.ts'
 import { openPdf } from '../src/readers/pdf.ts'
 import { pdf, streamObject } from './helpers/pdf.ts'
 
@@ -13,8 +15,8 @@ async function level(dataset: Dataset, resolutionLevel: number) {
     return { width, height, data: Uint8Array.from(data) }
   throw new Error('Missing picture')
 }
-/** The largest difference between a smaller page and the mean of the full page. */
-async function worst(file: Uint8Array, page = 1) {
+/** The largest and the average difference between a smaller page and the mean of the full page. */
+async function apart(file: Uint8Array, page = 1) {
   const dataset = await (await openPdf(file)).select({ page })
   const full = await level(dataset, 0)
   const found = []
@@ -24,7 +26,8 @@ async function worst(file: Uint8Array, page = 1) {
       Math.ceil(full.width / scale),
       Math.ceil(full.height / scale),
     ])
-    let most = 0
+    let most = 0,
+      all = 0
     for (let y = 0; y < small.height; y++)
       for (let x = 0; x < small.width; x++)
         for (let c = 0; c < 3; c++) {
@@ -37,8 +40,9 @@ async function worst(file: Uint8Array, page = 1) {
             }
           const own = Number(small.data[(y * small.width + x) * 3 + c])
           most = Math.max(most, Math.abs(own - sum / count))
+          all += Math.abs(own - sum / count)
         }
-    found.push(most)
+    found.push({ most, average: all / small.data.length })
   }
   return found
 }
@@ -113,14 +117,18 @@ it('gives the mean of the full page at each smaller size', async () => {
   for (const [name, file] of Object.entries(files)) {
     // Rounding, and interpolation where the color has fewer samples than the page.
     const limit = name.startsWith('one bit') || name.endsWith('by row') ? 0.51 : 3
-    for (const most of await worst(file)) expect(most, name).toBeLessThan(limit)
+    for (const { most } of await apart(file)) expect(most, name).toBeLessThan(limit)
   }
+  const shown = await preview(files['one bit'], { page: 1, width: 51, height: 31, format: 'png' })
+  const seen = await sharp(shown.bytes).greyscale().raw().toBuffer()
+  const small = await level(await (await openPdf(files['one bit'])).select({ page: 1 }), 2)
+  expect(seen).toEqual(Buffer.from(small.data.filter((_, i) => i % 3 === 0)))
 })
 
 it('turns a smaller page and keeps JPEG layers, colors for transparent and coarse layers right', async () => {
   const text = streamObject(picture(203, 123, 1, 'DeviceGray'), bytes(marks(203, 123)))
   for (const turn of [90, 180, 270])
-    for (const most of await worst(media(whole, text, [], `/Rotate ${turn}`)))
+    for (const { most } of await apart(media(whole, text, [], `/Rotate ${turn}`)))
       expect(most, String(turn)).toBeLessThan(0.51)
   const jpeg = await sharp(colors(203, 123), { raw: { width: 203, height: 123, channels: 3 } })
     .jpeg({ quality: 95, chromaSubsampling: '4:4:4' })
@@ -130,14 +138,20 @@ it('turns a smaller page and keeps JPEG layers, colors for transparent and coars
     '/Subtype/Image/ImageMask true/Width 160/Height 80/BitsPerComponent 1',
     bytes(marks(160, 80)),
   )
-  for (const most of await worst(media(`${whole}0 0 1 rg ${inside}`, photo, [hard])))
+  for (const { most } of await apart(media(`${whole}0 0 1 rg ${inside}`, photo, [hard])))
     expect(most).toBeLessThan(6)
+  // JPEG 2000 takes its smaller sizes from the wavelets, which are close to the mean.
+  const tile = readFileSync('tests/fixtures/aperio-33003-first-tile.j2k')
+  const slide = streamObject(picture(256, 256, 8, 'DeviceRGB', '/Filter/JPXDecode'), bytes(tile))
+  const drawn = 'q 256 0 0 256 0 0 cm /X Do Q 0 0 1 rg q 160 0 0 80 24 16 cm /Y Do Q'
+  for (const { average } of await apart(pdf(drawn, slide, '/MediaBox[0 0 256 256]', [hard])))
+    expect(average).toBeLessThan(2)
   // Black is transparent here.
   const keyed = streamObject(
     picture(160, 80, 8, 'DeviceGray', '/Mask[0 0]'),
     bytes(Uint8Array.from({ length: 160 * 80 }, (_, i) => (i % 7 ? 200 : 0))),
   )
-  for (const most of await worst(media(whole + inside, paper, [keyed])))
+  for (const { most } of await apart(media(whole + inside, paper, [keyed])))
     expect(most).toBeLessThan(0.51)
 })
 

@@ -52,6 +52,8 @@ All notable changes to PureJsImage are documented in this file.
   `locate` has a `schemaVersion`.
 - `crop()` with a missing or wrong number names its options: `x`, `y`, `width` and `height`.
 - `inspect` says how many pages an ordinary TIFF has and how to open the second one.
+- [Find copies](docs/find-copies.md) is faster with the same report for photos. A run with 400 photos took 40% less processor time. Scanned PDF pages are read about four times faster, and more shared parts of scans are found. In Node.js it uses the SHA-256 of Node.js.
+- `preview` of a large scanned PDF page uses the mean of the samples under each pixel. Thin text no longer breaks up.
 - `convert` takes `kind: 'color'` alone for a DNG, OpenEXR or ordinary photo, as `preview` does. The picture stays the same.
 - A URL as text, or a `file:` URL, gives a message that says what to pass.
 
