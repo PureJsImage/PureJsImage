@@ -42,12 +42,15 @@ in a single byte takes PDF word spacing.
 - `text` uses the PDF's ToUnicode map when available. Glyph names can give a reading too.
   A missing value means the reader could not identify the characters.
 - Check `font.substitute` after reading each string. A damaged glyph can first appear halfway
-  through a page. Report the font name with the affected text.
+  through a page. Each affected glyph has an `issue` for a replacement or an uncertain mapping.
+  A replacement box for an unidentified character also has `unknown` set.
 
 Embedded Type 1, Type 1C, OpenType CFF, TrueType and CID fonts use their own outlines.
 PDF widths take precedence. A missing font can use a caller's file by name or a common
 alias such as Arial for Helvetica. The stroke alphabet covers Latin letters, accents,
-digits, punctuation, Greek capitals and common symbols. A box marks an unknown shape.
+digits, punctuation, Greek capitals and common symbols. Regular proportional digits have
+curved outlines. Zero is narrower than capital O. Bold and fixed width digits keep the
+stroke through zero. A box marks an unknown shape.
 
 Identity-H, Identity-V and embedded CMaps are supported. Large predefined CMap collections
 are omitted. If a page needs one, export the PDF again with embedded fonts and a character

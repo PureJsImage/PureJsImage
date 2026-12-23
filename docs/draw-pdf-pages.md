@@ -1,8 +1,8 @@
 # Draw a PDF page in bands
 
-Use this preview in the source checkout to inspect scans and drawings. It needs a version
-after 0.29.0. There is no package export yet. **Letters appear as boxes.** Read `notes`
-before relying on a drawing. Use a PDF viewer to read the text.
+Use this preview in the source checkout to draw text, scans and graphics. There is no
+package export yet. **Read `notes` before relying on a page**, especially for numbers
+in a table or values in a form.
 
 ## Write a page to a file
 
@@ -46,17 +46,28 @@ Copy any bytes you need to keep first. A dataset stays readable after the docume
 
 Pass an abort signal as `signal` when opening, drawing or reading. Use `limits.maxInputBytes`
 when opening. Set `limits.maxPixels` and `limits.maxDecodedBytes` for the output region.
-`limits.maxWorkingBytes` bounds the drawing budget for paths, picture samples and bands.
+`limits.maxWorkingBytes` sets a budget for paths, font data, picture samples and bands.
+Small letters can share up to 4 MiB of masks per page. Type 3 letters reuse the instructions
+in the file and draw them again with the current position, color and clip.
 The PDF object cache, decoder scratch space and buffers kept by the caller cost extra.
 
 ## Check what changed
 
 Each note gives a kind, a count and a box in scaled page pixels. The box covers all occurrences.
-For an unknown operator it can cover the entire clip or page. A missing font resource for visible
-text stops the draw. The temporary font uses simple widths or an estimate. Box positions cannot
-verify words or numbers.
+For an unknown operator it can cover the entire clip or page.
+
+For example, `Font Helvetica replaced` counts the glyphs drawn with the built-in alphabet
+in the requested area. Spaces with no ink do not count. The reader uses the widths in the PDF
+when available. A box in a word marks a shape it could not find. Check the original before
+quoting that word. If the reader cannot identify any visible letters, the draw can fail.
+Try saving the PDF with embedded fonts and character maps.
+
+To supply a missing font, pass its bytes when opening the document, as in
+`openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`. See [PDF page fonts](pdf-page-fonts.md)
+for the formats and limits. The reader never looks up fonts on your computer.
 
 Pictures can have masks and constant opacity. Blending, transparency groups, graphics state
 soft masks, overprint, patterns and shadings can change the result. Check the notes for these
-effects and for annotations without a saved appearance. Complex pages can reach a work limit
-when reading bands. Try a smaller region or scale.
+effects and for annotations without a saved appearance. A form shows the appearance saved
+in the PDF. When a note warns that a value may be out of date, check it in a PDF viewer.
+Complex pages can reach a work limit when reading bands. Try a smaller region or scale.
