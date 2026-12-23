@@ -346,3 +346,14 @@ it('warns about uncertain letters even when the fallback encoding gives readable
   const page = await read(show('PAY 42'), font.replace('/Courier', '/Courier/Encoding/Unknown'))
   expect(page.notes).toContainEqual(expect.stringMatching(/Courier.*ToUnicode/u))
 })
+
+it('keeps the positions of ActualText words when a crop cuts the span', async () => {
+  const code = 'BT /F 10 Tf 10 50 Td /Span <</ActualText(100 200)>> BDC (100 200) Tj EMC ET'
+  const paper = await openPdfPages(pageFile(code, font))
+  for (const x of [10, 34]) {
+    const region = { x, y: 0, width: 18, height: 100 }
+    const page = await paper.text(1, { region })
+    expect(page.lines).toEqual([[[x === 10 ? '100' : '200', 0, 42, 18, 10]]])
+  }
+  paper.close()
+})

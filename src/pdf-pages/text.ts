@@ -42,7 +42,7 @@ function reader({ file, region, room }: View) {
     bound(notes.size < 1024)
     notes.set(message, (notes.get(message) ?? 0) + 1)
   }
-  let actual: { text: string; first?: Letter } | undefined
+  let actual: { text: string; start?: number; first?: Letter } | undefined
   function stream(resources: Dict) {
     let depth = -1
     let path = new TextClip(),
@@ -137,10 +137,15 @@ function reader({ file, region, room }: View) {
         if (g.text !== ' ' && right > left && bottom > low)
           union(textClip, { left, right, top: low, bottom })
       }
+      // Divide ActualText across the full advance, even when only one word is visible.
+      const start = x * dx + y * dy
+      if (actual) {
+        actual.start ??= start
+        if (actual.first) actual.first.end = Math.max(actual.first.end, start + width)
+      }
       if (right <= left || bottom <= low) return
       if (actual?.first) {
         union(actual.first, { left, right, top: low, bottom })
-        actual.first.end = Math.max(actual.first.end, x * dx + y * dy + width)
         return
       }
       const label = font.label ?? 'unnamed'
@@ -152,7 +157,6 @@ function reader({ file, region, room }: View) {
         text = '�'
       }
       if (!text) return
-      const start = x * dx + y * dy
       const letter = {
         left,
         right,
@@ -160,7 +164,7 @@ function reader({ file, region, room }: View) {
         bottom,
         dx,
         dy,
-        start,
+        start: actual?.start ?? start,
         end: start + width,
         base: y * dx - x * dy,
         size,
