@@ -139,10 +139,10 @@ it('distinguishes a repeated pattern from a grid with distinct cells', async () 
   expect(await locate(grid, { in: jpg })).toMatchObject({ answer: 'yes', kind: 'copy' })
 })
 
-it.each(['white', 'black'])(
+it.each(['white', 'black', '#f1ecdd', '#555'])(
   'places a turned cutout on %s paper among similar shapes',
   async (paper) => {
-    const { part, page } = await sheet(paper, 1)
+    const { part, page } = await sheet(paper, 1, paper === '#555')
     const found = await locate(part, { in: page })
     expect(found).toMatchObject({ answer: 'yes', kind: 'copy' })
     if (found.answer !== 'yes') return
@@ -157,6 +157,61 @@ it.each([0, 2])('asks for a crop when a sheet has %i matching cutouts', async (c
   const { part, page } = await sheet('white', copies)
   expect(await locate(part, { in: page })).toMatchObject({
     answer: 'unclear',
-    reason: expect.stringContaining('Crop'),
+    reason: expect.stringContaining('out of "in"'),
   })
+})
+
+it('gives a size limit when the shapes rule out a cutout', async () => {
+  const { part, page } = await sheet('#444', 0)
+  const narrow = await sharp(part).rotate(90).resize(195, 66, { fit: 'fill' }).png().toBuffer()
+  expect(await locate(narrow, { in: page })).toMatchObject({
+    answer: 'no',
+    reason: expect.stringContaining('pixels'),
+  })
+})
+
+it('asks which object to search for on a busy background', async () => {
+  const part = await png(texture(1, 72, 64))
+  const page = await png(texture(2, 340, 240))
+  expect(await locate(part, { in: page })).toMatchObject({
+    answer: 'unclear',
+    reason: expect.stringContaining('in the original'),
+  })
+})
+
+it('finds the turn of a round cutout by the pattern inside it', async () => {
+  const width = 192,
+    height = 192
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0, i = 0; y < height; y++)
+    for (let x = 0; x < width; x++, i += 4) {
+      const u = x - 96,
+        v = y - 96
+      if (u * u + v * v > 86 * 86) continue
+      data[i] =
+        data[i + 1] =
+        data[i + 2] =
+          135 +
+          Math.sin(x / 4 + y / 8) * 32 +
+          Math.sin(x / 8 - y / 4) * 32 +
+          Math.sin((u * v) / 86) * 27
+      data[i + 3] = 255
+    }
+  const part = await sharp(data, { raw: { width, height, channels: 4 } })
+    .png()
+    .toBuffer()
+  const small = await sharp(part).resize(100).png().toBuffer()
+  const input = await sharp(small).rotate(73, { background: '#0000' }).png().toBuffer()
+  const page = await sharp({
+    create: { width: 1120, height: 430, channels: 3, background: '#eee4d9' },
+  })
+    .composite([{ input }])
+    .jpeg({ quality: 83 })
+    .toBuffer()
+  const found = await locate(part, { in: page })
+  expect(found.answer).toBe('yes')
+  if (found.answer === 'yes') {
+    expect(found.turn).toBeCloseTo(73, 0)
+    expect(found.scale).toBeCloseTo(100 / 192, 2)
+  }
 })

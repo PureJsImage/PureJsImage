@@ -1,29 +1,29 @@
 import { blur, type Gray, reduce } from './features.ts'
-import { type Location, type Picture, result } from './match.ts'
+import { match, type Result, result } from './match.ts'
 import { verify } from './verify.ts'
 
-// Measure the whole cutout as one object. On the page, smoothing joins
-// nearby strokes. Only the original brightness contributes to the moments.
-function marks(image: Gray, paper: number, part = false) {
-  const g = reduce(image, part ? 100 : 280),
-    factor = image.width / g.width
-  const { width, data } = g
-  // The normalized page often has a slightly raised black level after JPEG compression.
-  const ink = blur(g)
-  if (part) ink.fill(1)
-  else {
-    // The blur has no complete window at the edge.
-    for (let i = 0; i < ink.length; i++)
-      ink[i] = Number(
-        i >= 2 * width &&
-          i < ink.length - 2 * width &&
-          i % width >= 2 &&
-          i % width < width - 2 &&
-          Math.abs(paper - Number(ink[i])) > (paper ? 6 : 14),
-      )
+export function uncertain(): Result {
+  return {
+    answer: 'unclear',
+    reason: 'Cut an object out of "in". Search for it in the original.',
   }
+}
+
+// Measure the original as one mark and the page as separate marks.
+function marks(image: Gray, paper: number, part = false) {
+  const g = reduce(image, part ? 150 : 425),
+    { width, data } = g,
+    scale = image.width / width
+  const ink = blur(g)
+  for (let i = 0; i < ink.length; i++)
+    ink[i] = Number(
+      part ||
+        (i >= 2 * width &&
+          i < ink.length - 2 * width &&
+          i % width !== 0 &&
+          Math.abs(Number(ink[i]) - paper) > 11),
+    )
   const queue = new Uint32Array(data.length)
-  // The page has an empty border. In the cutout every pixel belongs to one group.
   const offsets = [-1, 1, -width, width]
   const items = []
   for (let i = 0; i < ink.length; i++) {
@@ -33,66 +33,108 @@ function marks(image: Gray, paper: number, part = false) {
     let x = 0,
       y = 0,
       xx = 0,
-      xy = 0,
       yy = 0,
-      n = 1,
-      z = 0
+      xy = 0,
+      z = 0,
+      n = 1
     for (let j = 0; j < n; j++) {
       const k = Number(queue[j]),
-        u = ((k % width) + 0.5) * factor,
-        v = ((Math.floor(k / width) + 0.5) * image.height) / g.height
-      const t = Math.max(0, Math.abs(paper - Number(data[k])) - (paper ? 3 : 10))
+        u = k % width,
+        v = Math.floor(k / width)
+      const t = Math.max(0, Math.abs(Number(data[k]) - paper) - 8)
       z += t
       x += u * t
       y += v * t
       xx += u * u * t
-      yy += v * v * t
       xy += u * v * t
+      yy += v * v * t
       for (const d of offsets) {
         if (!ink[k + d]) continue
         ink[k + d] = 0
         queue[n++] = k + d
       }
     }
-    if (n < 60 || !z) continue
+    if (n < 30 || !z) continue
     x /= z
     y /= z
     xx = xx / z - x * x
     xy = xy / z - x * y
     yy = yy / z - y * y
-    // The trace gives squared radius. The difference of the two
-    // eigenvalues divided by the trace measures elongation at any size.
-    if (xx + yy < 1) continue
+    const size = xx + yy
+    if (size < 1) continue
+    // The trace gives squared radius. Contrast divided by the trace and
+    // the relative difference of the eigenvalues are independent of scale.
     items.push({
-      x,
-      y,
+      x: (x + 0.5) * scale,
+      y: (y + 0.5) * scale,
+      size: Math.sqrt(size) * scale,
+      mass: z / size,
       angle: Math.atan2(2 * xy, xx - yy) / 2,
-      size: xx + yy,
-      elongation: Math.hypot(2 * xy, xx - yy) / (xx + yy),
-      n,
+      shape: Math.hypot(2 * xy, xx - yy) / size,
     })
   }
-  return items.sort((a, b) => b.n - a.n)
+  return items
 }
-export function isolated(p: Picture, w: Picture, paper: number) {
-  const q = marks(p, paper, true)[0]
-  if (!q) return
-  let best: Location | undefined
-  // Bound the number of pixel checks even on a page full of small marks.
-  for (const r of marks(w, paper).slice(0, 32)) {
-    const scale = Math.sqrt(r.size / q.size)
-    if (scale > 1.2 || Math.abs(r.elongation - q.elongation) > 0.075) continue
-    // A principal axis has two possible directions. Check both and
-    // require a single position with a patch of agreeing pixels.
+
+type Page = Gray & { originalWidth: number; originalHeight: number }
+export async function isolated(
+  p: Page,
+  w: Page,
+  paper: number,
+  crop?: (x: number, y: number, width: number, height: number) => Promise<Page>,
+): Promise<Result> {
+  const q = marks(p, paper, true)[0],
+    all = marks(w, paper)
+  if (!q || !all.length || all.length > 32) return uncertain()
+  // A drawing can split into several marks when printed small. A plausible
+  // piece keeps the answer open even if the complete outline is missing.
+  const parts = marks(reduce(p, 90), paper)
+  let best: Result | undefined,
+    doubt = !parts.length
+  const zoom = w.originalWidth / w.width
+  for (const r of all) {
+    const scale = r.size / q.size
+    const delta = Math.abs(r.shape - q.shape)
+    const diff = Math.abs(Math.log(r.mass / q.mass))
+    if (
+      parts.length > 1 &&
+      parts.some(
+        (t) => 3 * Math.abs(t.shape - r.shape) + Math.abs(Math.log(t.mass / r.mass)) < 0.33,
+      )
+    )
+      doubt = true
+    if (delta > 0.15 || diff > 0.65 || scale > 1.2) continue
+    const round = q.shape < 0.1 && diff < 0.1
+    if ((delta * 3 + diff < 0.16 && (r.size < 14 || q.shape < 0.35)) || round) doubt = true
+    let turn = r.angle - q.angle
+    // A round mark has no stable axis. Ask the corner matcher for the turn
+    // of one native crop in the original. Check that turn against the page.
+    if (crop && doubt && q.shape < 0.15 && diff < 0.22) {
+      const h = Math.ceil(1.7 * r.size * zoom),
+        x = Math.round(r.x * zoom) - h,
+        y = Math.round(r.y * zoom) - h
+      if (
+        h <= 240 &&
+        x >= 0 &&
+        y >= 0 &&
+        x + 2 * h <= w.originalWidth &&
+        y + 2 * h <= w.originalHeight
+      ) {
+        const back = match(await crop(x, y, h * 2, h * 2), p)
+        if (back.answer === 'yes') turn = (-back.turn * Math.PI) / 180
+      }
+      crop = undefined
+    }
+    // Each principal axis has two directions.
     for (const sign of [scale, -scale]) {
-      const turn = r.angle - q.angle
       const a = sign * Math.cos(turn),
         c = sign * Math.sin(turn)
       const m = { a, b: -c, c, d: a, tx: r.x - a * q.x + c * q.y, ty: r.y - c * q.x - a * q.y }
-      const fit = verify(p, w, m, false)
-      if (fit.same < 0.38) continue
-      const fine = verify(p, w, m)
-      const f = fine.quality > fit.quality ? fine : fit
+      // Skip refinement on a clear mismatch. When the shape is ambiguous,
+      // a small error in the turn can hide a match before refinement.
+      if (!doubt && verify(p, w, m, false).same < 0.38) continue
+      const f = verify(p, w, m, 'doubtful')
+      if (f.same > 0.55) doubt = true
       if (
         f.inside > 0.94 &&
         f.same > 0.86 &&
@@ -100,10 +142,18 @@ export function isolated(p: Picture, w: Picture, paper: number) {
         f.connected >= 12 &&
         f.strong >= f.matched * 0.45
       ) {
-        if (best) return
+        if (best) return uncertain()
         best = result(p, w, f, false)
       }
     }
   }
-  return best
+  return (
+    best ??
+    (doubt
+      ? uncertain()
+      : {
+          answer: 'no',
+          reason: `No match. Copies under ${Math.ceil(28 * zoom)} pixels may be missed.`,
+        })
+  )
 }

@@ -127,7 +127,7 @@ test('checks a page with a JPEG 2000 ink layer from a saved index', async ({ pag
 })
 
 test('places a small cutout without a general warning when grouping', async ({ page }) => {
-  const { part, page: paper } = await sheet('black', 1)
+  const { part, page: paper } = await sheet('#7ca1d1', 1)
   const result = await page.evaluate(
     async ([a, b]) => {
       const original = Uint8Array.from(a ?? [])

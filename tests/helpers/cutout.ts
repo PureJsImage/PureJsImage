@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 
 // A cutout with a smooth outline and a few veins. The second leaf has the same outline.
-export async function sheet(background: string, copies: number) {
+export async function sheet(background: string, copies: number, scan = false) {
   function leaf(flip: boolean) {
     const width = 144,
       height = 244
@@ -40,9 +40,27 @@ export async function sheet(background: string, copies: number) {
       top: Math.round(240 - turned.info.height / 2),
     })
   }
-  const page = await sharp({ create: { width: 1240, height: 480, channels: 3, background } })
-    .composite(overlays)
-    .jpeg({ quality: 81 })
-    .toBuffer()
+  const width = 1240,
+    height = 480
+  let paper = sharp({ create: { width, height, channels: 3, background } })
+  if (scan) {
+    const data = await paper.raw().toBuffer()
+    let seed = 31
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i += 3) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        const noise = (seed >>> 29) - 4
+        const delta = Math.round((10 * x) / width) - 5 + noise
+        for (let c = i; c < i + 3; c++) data[c] = Number(data[c]) + delta
+      }
+    }
+    paper = sharp(data, { raw: { width, height, channels: 3 } })
+    // A printed 1 below the first leaf and another against a neighboring leaf.
+    const one = Buffer.from(
+      '<svg width="14" height="20"><path stroke="white" stroke-width="3" fill="none" d="M2 6 L7 2 V18 M2 18 H12"/></svg>',
+    )
+    overlays.push({ input: one, left: 151, top: 323 }, { input: one, left: 461, top: 251 })
+  }
+  const page = await paper.composite(overlays).jpeg({ quality: 81 }).toBuffer()
   return { part, page }
 }

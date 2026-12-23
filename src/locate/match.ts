@@ -76,9 +76,9 @@ export function result(
     answer: 'yes',
     kind: variant ? 'variant' : fit.same < 0.65 || fit.inside < 0.65 ? 'shared' : 'copy',
     reason: variant
-      ? 'Many distinct details line up, but the pixels differ. These may be different versions or photos of the same subject.'
+      ? 'Check for different versions or photos.'
       : fit.same < 0.65 || fit.inside < 0.65
-        ? 'The pictures share a region. Check the matching rectangles.'
+        ? 'Check the shared regions.'
         : 'The details agree at one position.',
     corners: [toWhole(0, 0), toWhole(width, 0), toWhole(width, height), toWhole(0, height)],
     turn: Math.round(angle * 100) / 100 || 0,
@@ -141,12 +141,12 @@ function checkPosition(
   return found
 }
 
-export function match(part: Picture, whole: Picture, retry?: () => Result): Result {
+export function match(part: Picture, whole: Picture): Result {
   const p = reduce(part),
     w = reduce(whole)
   const uncertain = {
     answer: 'unclear',
-    reason: 'Too little distinct detail. Include a larger area with unique features.',
+    reason: 'Include unique detail.',
   } as const
   const done = (found: ReturnType<typeof verify>, inverted: boolean, variant = false) =>
     result(
@@ -166,14 +166,13 @@ export function match(part: Picture, whole: Picture, retry?: () => Result): Resu
     )
   const ambiguous = {
     answer: 'unclear',
-    reason: 'Several places fit. Include more of the surrounding picture.',
+    reason: 'Several places fit. Widen the crop.',
   } as const
   if (Math.min(p.width, p.height, w.width, w.height) < 36) return uncertain
   if (periodic(p) || periodic(w))
     return {
       answer: 'unclear',
-      reason:
-        'The pattern repeats or the picture is plain. Several places fit. Include a distinctive area.',
+      reason: 'Plain or repeated area. Widen the crop.',
     }
   // Test full frame changes exactly before estimating a continuous map.
   const normal = { a: w.width / p.width, d: w.height / p.height, b: 0, c: 0, tx: 0, ty: 0 }
@@ -206,7 +205,7 @@ export function match(part: Picture, whole: Picture, retry?: () => Result): Resu
   }
   const a = featuresOf(p, 1250),
     b = featuresOf(w, 1250)
-  if (Math.min(a.count, b.count) < 4) return retry?.() ?? uncertain
+  if (Math.min(a.count, b.count) < 4) return uncertain
   let possible = false
   for (const inverted of [false, true]) {
     const input = inverted ? negative : p
@@ -261,14 +260,12 @@ export function match(part: Picture, whole: Picture, retry?: () => Result): Resu
       return done(found, inverted, variant)
     }
   }
-  if (retry) return retry()
   if (possible)
     return {
       answer: 'unclear',
-      reason:
-        'Some details line up, but too few nearby blocks agree. Include a larger distinctive region.',
+      reason: 'Few nearby blocks agree. Widen the crop.',
     }
-  return { answer: 'no', reason: 'No consistent group of matching details was found.' }
+  return { answer: 'no', reason: 'No consistent match.' }
 }
 
 function likely(p: Gray, w: Gray, m: Matrix) {
