@@ -9,7 +9,7 @@ All notable changes to PureJsImage are documented in this file.
 Find, compare and look:
 
 - [Draw PDF scans and graphics](docs/draw-pdf-pages.md) in RGB bands from the source checkout. This preview shows boxes for text.
-
+- Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or
   group the pictures that belong together. It finds resized, cropped, turned and recolored copies, parts of a picture, and
   figures inside of larger ones. The report counts what it skipped and says why. In a shell, use
@@ -85,6 +85,9 @@ For contributors:
 
 ### Fixed
 
+- `findCopies` checks TIFF stacks opened by the scientific reader and reports limits on selected pages.
+  It rejects different paths with the same name and detects changes to local files during a search.
+- Saved conversion programs can fill a 16-bit PNG background under a byte limit.
 - TIFF files with up to 16,384 pages open in `inspect`, `openImage` and the other short functions. The limit was 1,000 pages.
   Each page no longer reads the list of all pages again.
 - In Node.js 26, an image or view that was never closed no longer ends the program. The file closes when the object is collected.

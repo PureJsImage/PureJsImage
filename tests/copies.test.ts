@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -485,6 +486,7 @@ it('reads the list of frames of a stack once', async () => {
   ])
   expect(report.failed).toEqual([])
   expect(report.files).toHaveLength(120)
+  expect(report.notes[0]).toContain('stopped comparing frames')
   // The parts that hold one frame, and not the list of all frames again.
   expect(bytes / report.files.length / input.length).toBeLessThan(1)
 })
@@ -492,6 +494,9 @@ it('reads the list of frames of a stack once', async () => {
 it('opens a stack with more pages than an animation can have frames', async () => {
   const input = stackTiff(1500, 16, (frame, samples) => samples.fill(frame & 255))
   expect((await inspect(input)).datasets[0]?.frames).toBe(1500)
+  const result = await findCopies([named('large.tif', input)], { maxEntriesPerFile: 2 })
+  expect(result.files.map((entry) => entry.picture.frame)).toEqual([0, 1])
+  expect(result.notes[0]).toContain('maxEntriesPerFile')
   const { npy } = await extract(input, { frame: 1499 })
   expect(npy.at(-1)).toBe(1499 & 255)
 })
@@ -503,7 +508,7 @@ it('compares the frames of a stack only until they show one scene', async () => 
   const report = await findCopies(files)
   const shots = report.links.filter((l) => l.kind === 'separate-shot')
   expect(shots).toHaveLength(12)
-  expect(report.notes).toEqual([expect.stringContaining('The frames of stack.tif show one scene')])
+  expect(report.notes).toEqual([expect.stringContaining('In stack.tif, 12 pairs looked similar')])
 })
 
 it('keeps a PDF without pictures apart from the files that it cannot read', async () => {
@@ -1196,4 +1201,101 @@ it('gives no warning about pages when grouping ordinary photos', async () => {
   const report = await findCopies(images)
   expect(report.failed).toEqual([])
   expect(report.notes).toEqual([])
+})
+
+it('does not combine pages of two paths with the same name', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  try {
+    const a = join(root, 'a.tif')
+    const b = join(root, 'b.tif')
+    await writeFile(
+      a,
+      stackTiff(2, 16, (i, data) => data.fill(i)),
+    )
+    await writeFile(
+      b,
+      stackTiff(2, 24, (i, data) => data.fill(i)),
+    )
+    const page = (input: string, frame: number) => ({ file: { name: 'same.tif', input }, frame })
+    await expect(findCopies([page(a, 0), page(b, 1)])).rejects.toThrow('different name')
+    expect((await findCopies([page(a, 0), page(a, 1)])).files).toHaveLength(2)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('rejects stale matches when a path changes during a search', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'copies-'))
+  const path = join(root, 'a.tif')
+  const query = join(root, '.query.tif')
+  const index = join(root, '.index')
+  const before = stackTiff(2, 16, (i, data) => data.fill(i))
+  const after = stackTiff(2, 16, (i, data) => data.fill(i + 10))
+  try {
+    for (const mode of ['cached', 'list', 'query']) {
+      await writeFile(path, before)
+      await writeFile(query, before)
+      if (mode === 'cached') await findCopies(root, { index })
+      let changed = false
+      const result = findCopies(mode === 'list' ? [path] : root, {
+        index,
+        of: { file: query, frame: 0 },
+        onProgress({ phase }) {
+          if (changed || phase !== (mode === 'cached' ? 'search' : 'read')) return
+          changed = true
+          writeFileSync(mode === 'query' ? query : path, after)
+        },
+      })
+      await expect(result).rejects.toThrow('changed')
+      expect(changed).toBe(true)
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('keeps comparing pages with a common margin after twelve partial matches', async () => {
+  const input = stackTiff(6, 80, (frame, data) => {
+    let seed = frame + 3
+    for (let i = 0; i < data.length; i++) {
+      const x = i % 80
+      const y = Math.floor(i / 80)
+      if (x < 39)
+        data[i] =
+          (Math.floor(x / 3) * 37 + Math.floor(y / 3) * 179 + Math.floor((y * x) / 133)) % 255
+      else {
+        seed = (seed * 48271) % 2147483647
+        data[i] = seed % 256
+      }
+    }
+  })
+  const report = await findCopies([named('pages.tif', input)])
+  expect(report.links.length).toBeGreaterThan(12)
+  expect(report.notes).toEqual([])
+})
+
+it('finishes verification progress when one chain connects all frames', async () => {
+  const paint = movingCells(96)
+  const input = stackTiff(4, 96, (i, data) => {
+    paint(0, data)
+    data[197 * i] = 120 + i
+  })
+  let last = 0
+  const report = await findCopies([named('chain.tif', input)], {
+    onProgress(event) {
+      if (event.phase === 'verify') last = event.completed
+    },
+  })
+  expect(report.groups[0]?.names).toHaveLength(4)
+  expect(report.links).toHaveLength(3)
+  expect(last).toBe(6)
+})
+
+it('reports a limit on selected pages and reads the rest when it goes up', async () => {
+  const file = new File([stackTiff(5, 16, (i, data) => data.fill(i))], 'pages.tif')
+  const pages = [1, 3, 4].map((frame) => ({ file, frame }))
+  const first = await browserCopies(pages, { maxEntriesPerFile: 1 })
+  expect(first.notes[0]).toContain('maxEntriesPerFile')
+  const next = await browserCopies(pages, { index: first.index, maxEntriesPerFile: 3 })
+  expect(next.files.map((e) => e.picture.frame)).toEqual([1, 3, 4])
 })

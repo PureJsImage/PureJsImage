@@ -110,11 +110,36 @@ uses the declared white point to convert Lab colors to sRGB.
 
 JPEG rounding, JPEG 2000 reconstruction, color profiles and the way a viewer
 samples image edges can change the pixel values. Keep the PDF for the original
-samples. The reader handles one-ink Type 2 tint functions
-with a 256-entry table. It clips the result to the function range when present. More complex
-DeviceN and Separation functions, skewed scans, tilted clips and general
-page graphics need a PDF program. So do scans with preblended masks and
-JPEG or JPEG 2000 pictures with a color key.
+samples. Skewed scans, tilted clips and general page graphics need a PDF program.
+So do scans and ink figures with preblended masks, and JPEG or JPEG 2000 pictures
+with a color key.
+
+## Printing inks
+
+Read a figure with the same [picture script](#save-one-picture). For a report
+with a spot color, set `choice` to `{ dataset: 0 }` to save the first figure.
+The RGB result shows the alternate color supplied by the PDF. It cannot predict
+how a particular ink will look on paper.
+
+| PDF color space or function | What the reader uses |
+| --- | --- |
+| Separation | One tint. `All` marks every plate. `None` leaves the page underneath visible and appears white alone. |
+| DeviceN and NChannel | Up to 32 inks. The tint function supplies gray, RGB, CMYK, calibrated, Lab or ICCBased colors. Plate names and printing attributes do not change the preview. |
+| Indexed | A lookup string or stream, including a table of tints. The reader uses the file's string filter for encrypted strings. |
+| Type 0 | Linear interpolation in up to 12 varying dimensions. Samples can have 1, 2, 4, 8, 12, 16, 24 or 32 bits. Cubic interpolation needs a PDF program. |
+| Type 2 and Type 3 | An exponential curve or a series of functions on successive intervals of one tint. |
+| Type 4 | PDF calculator operators, including conditions. A program may use 64 KiB, 4,096 tokens, 32 levels of braces and 128 stack entries. |
+
+The reader applies the image's Decode array before the tint function. A color
+key uses the original samples. JPEG 2000 uses the precision in the codestream
+and ignores Decode except on stencils. For JPEG 2000 inks and indices, use
+unsigned components of the same depth, up to 16 components, 3 million pixels
+and 12 million samples. Embedded palettes and channel maps need a PDF program.
+
+The reader stores the result for each single ink value it sees, up to 256 KiB
+for 16-bit samples. For several inks it keeps 1,024 combinations and checks all
+the samples before reusing a color. A function can use up to 8 MiB of sample
+tables. If a picture exceeds a size or work limit, export it as RGB.
 
 ## Read a region
 

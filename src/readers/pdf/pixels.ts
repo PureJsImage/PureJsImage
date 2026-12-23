@@ -37,7 +37,7 @@ async function* compressed(
     fig.encoding === 'JPXDecode' &&
     data[20] === 106 &&
     data[21] === 112 &&
-    data[22] === 120 &&
+    (data[22] === 120 || data[22] === 50) &&
     fig.source.dict.has('ColorSpace')
   )
     data = (await import('./jpx.ts')).codestream(data)
@@ -65,7 +65,7 @@ async function* compressed(
         ? 3
         : decoder.pixelFormat === 'rgba8'
           ? 4
-          : unsupported()
+          : unsupported(decoder.pixelFormat)
   // The JPEG decoder expands a gray frame into three equal components.
   const single = color === 'gray' && fig.encoding === 'DCTDecode' && channels === 3
   const count = single ? 1 : channels === 4 ? 3 : channels
@@ -90,12 +90,12 @@ async function* compressed(
         if (single) {
           for (let p = from; p < from + 3 * width; p += 3) {
             if (block.data[p] !== block.data[p + 1] || block.data[p] !== block.data[p + 2])
-              unsupported()
+              unsupported('JPEG with unequal gray components')
             result[to++] = block.data[p] ?? 0
           }
         } else if (channels === 4) {
           for (let p = from; p < from + 4 * width; p += 4) {
-            if (block.data[p + 3] !== 255) unsupported()
+            if (block.data[p + 3] !== 255) unsupported('JPEG 2000 with alpha')
             result[to++] = block.data[p] ?? 0
             result[to++] = block.data[p + 1] ?? 0
             result[to++] = block.data[p + 2] ?? 0
@@ -120,7 +120,8 @@ export async function* compressedRgb(
   const { source: s, resources, encoding, width, height } = fig
   const d = s.dict
   bound(width * height <= 24000000)
-  if (d.has('SMaskInData') && d.get('SMaskInData') !== 0) unsupported()
+  if (d.has('SMaskInData') && d.get('SMaskInData') !== 0)
+    unsupported('JPEG 2000 with embedded mask')
   let space = await spaceOf(file, d, resources)
   const data = await file.data(s, true)
   // The JPEG Adobe marker takes precedence over this PDF instruction.
@@ -130,27 +131,54 @@ export async function* compressedRgb(
       : undefined
   if (transform !== undefined && transform !== 0 && transform !== 1)
     throw unsupportedOperation('Use a PDF program for this JPEG color transform.')
-  const images =
-    encoding === 'JPXDecode' && space.channels === 4
-      ? [
-          await (await import('./jpx.ts')).cmykJpx(
-            data,
-            width,
-            height,
-            resolveLimits({ maxDecodedBytes: 96 << 20 }),
-            file.budget.turns,
-          ),
-        ]
-      : compressed(file.budget.turns, data, fig, scale, region, stripHeight, space.kind, transform)
+  const label = space.label ?? space.kind
+  const jpx = encoding === 'JPXDecode'
+  // Keep the original indices and inks, including the low byte of a 16-bit tint.
+  if (jpx && (space.channels === 4 || space.tint || space.palette)) {
+    const image = await (await import('./jpx.ts')).componentJpx(
+      data,
+      width,
+      height,
+      space.channels,
+      label,
+      resolveLimits({ maxDecodedBytes: 96 << 20 }),
+      file.budget.turns,
+    )
+    if (colorKey && colorKey.ranges.length !== image.count * 2) bad()
+    yield rgb(
+      image.result,
+      width,
+      height,
+      image.bits,
+      space,
+      undefined,
+      colorKey?.ranges,
+      colorKey?.alpha,
+    )
+    return
+  }
+  const images = compressed(
+    file.budget.turns,
+    data,
+    fig,
+    scale,
+    region,
+    stripHeight,
+    space.channels === 1 ? 'gray' : space.kind,
+    transform,
+  )
+  // ISO 32000-1 table 89 ignores Decode for JPX except for stencils.
+  const hasDecode = d.has('Decode') && (!jpx || fig.stencil)
   const profile =
-    space.kind === 'rgb' && space.profile && !d.has('Decode')
+    space.kind === 'rgb' && space.profile && !hasDecode
       ? parseRgbIccTransform(space.profile)
       : undefined
   for await (const image of images) {
     if (space.kind === 'embedded')
       space = { channels: image.count, kind: image.count === 1 ? 'gray' : 'rgb' }
-    if (image.count !== space.channels) unsupported()
-    const decode = d.has('Decode') ? file.nums(d.get('Decode'), space.channels * 2) : undefined
+    if (image.count !== space.channels)
+      unsupported(`${label} with ${image.count} compressed components`)
+    const decode = hasDecode ? file.nums(d.get('Decode'), space.channels * 2) : undefined
     if (colorKey) {
       if (colorKey.ranges.length !== image.count * 2 || stripHeight || scale !== 1) bad()
       yield rgb(
@@ -259,6 +287,7 @@ export async function decode(
     channels === 1 &&
     !space.profile &&
     !space.palette &&
+    !space.tint &&
     !key &&
     !decode &&
     data.length >= expected

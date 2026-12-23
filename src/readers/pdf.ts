@@ -15,7 +15,7 @@ import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.
 import { searchView } from '../search-view.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { Turns } from '../turns.ts'
-import { sameOnEachPage } from './pdf/colors.ts'
+import { noInk, sameOnEachPage } from './pdf/colors.ts'
 import { File } from './pdf/file.ts'
 import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
 import { compose, compressedRgb, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
@@ -396,7 +396,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         if (selected.unsupported === 'damaged')
           throw invalidInput(`Page ${number} is damaged. Try a PDF program to render it.`)
         if (selected.text || selected.drawings) refuse(selected)
-        const layers = figures
+        let layers = figures
           .slice(selected.firstDataset, selected.firstDataset + selected.count)
           .filter((f) => {
             const [x, y, r, b] = bounds(f)
@@ -406,6 +406,12 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
           const issue = layers.find((fig) => fig.scanIssue)?.scanIssue
           if (issue) throw unsupportedOperation(issue)
           refuse(selected)
+        }
+        if (layers.length > 1) {
+          const visible = layers.filter(
+            (f) => !noInk(file, f.resources, f.source.dict.get('ColorSpace')),
+          )
+          if (visible.length) layers = visible
         }
         const search = searchView in options
         return Promise.resolve(dataset(search ? {} : cache, file, limits, layers, selected, search))

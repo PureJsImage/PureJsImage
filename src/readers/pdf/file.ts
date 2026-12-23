@@ -41,6 +41,7 @@ export class File {
     found: undefined as Map<number, { offset: number; gen: number }> | undefined,
     room: mostKept,
     failed: new Map<number, ImageError>(),
+    strings: new WeakMap<Uint8Array, { id: number; gen: number }>(),
     programs: new Map<Stream, Uint8Array | undefined>(),
     programBytes: 0,
   }
@@ -313,6 +314,13 @@ export class File {
           : pack
             ? new Lexer(pack.data, budget, pack.offset)
             : bad()
+      // Object streams and inline images have already been decrypted as a whole.
+      if (this.security && 'offset' in loc) {
+        const owner = { id: ref, gen }
+        l.onString = (value) => {
+          shared.strings.set(value, owner)
+        }
+      }
       l.room = shared.room
       const value = 'offset' in loc ? this.listed(l, loc.offset, ref, gen) : l.value()
       shared.room = l.room
@@ -336,6 +344,12 @@ export class File {
       v = this.cache.get(ref)
     }
     return v ?? null
+  }
+  async string(value: Uint8Array) {
+    const owner = this.shared.strings.get(value)
+    if (!this.security || !owner) return value
+    this.budget.charge(value.length)
+    return this.security.decrypt(owner, value, true)
   }
   nums(v: Value | undefined, count?: number) {
     const a = this.get(v)

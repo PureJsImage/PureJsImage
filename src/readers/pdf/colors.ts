@@ -7,13 +7,15 @@ import {
   parseRgbIccTransform,
   writeCmykIcc,
 } from '../../codecs/icc.ts'
-import { unsupportedOperation } from '../../errors.ts'
+import { ImageError, unsupportedOperation } from '../../errors.ts'
 import type { File } from './file.ts'
+import { tintFunction } from './functions.ts'
 import { bad, bound, type Dict, dict, integer, name, stream, type Value } from './syntax.ts'
+import { type TintColor, tintRows } from './tints.ts'
 
-export function unsupported(): never {
+export function unsupported(kind = 'unknown'): never {
   throw unsupportedOperation(
-    'Unsupported PDF color space or tint function. Export the picture with a PDF program.',
+    `Unsupported PDF color space ${kind}. Export the picture with a PDF program.`,
   )
 }
 const byte = (x: number) => Math.max(0, Math.min(255, Math.round(255 * x)))
@@ -94,6 +96,8 @@ export function paint(v: number[]) {
 export interface Space {
   channels: number
   kind: string
+  label?: string
+  tint?: TintColor
   palette?: Uint8Array
   profile?: Uint8Array
   gamma?: number[]
@@ -112,6 +116,30 @@ export function sameOnEachPage(file: File, v: Value | undefined, depth = 0): boo
   if (id === 'Indexed' || id === 'I') return sameOnEachPage(file, a, depth + 1)
   return (id === 'Separation' || id === 'DeviceN') && sameOnEachPage(file, b, depth + 1)
 }
+// None paints no marks. A figure alone appears on white.
+export function noInk(file: File, res: Dict, v: Value | undefined, depth = 0): boolean {
+  if (depth >= 6) return false
+  const cs = file.get(v)
+  if (Array.isArray(cs)) {
+    const kind = name(file.get(cs[0]))
+    if (kind === 'Indexed' || kind === 'I') return noInk(file, res, cs[1], depth + 1)
+    if (kind === 'Separation') return name(file.get(cs[1])) === 'None'
+    if (kind === 'DeviceN') {
+      const inks = file.get(cs[1])
+      return (
+        Array.isArray(inks) &&
+        inks.length > 0 &&
+        inks.length <= 32 &&
+        inks.every((i) => name(file.get(i)) === 'None')
+      )
+    }
+  } else if (cs && !sameOnEachPage(file, cs)) {
+    const names = file.get(res.get('ColorSpace'))
+    if (names instanceof Map) return noInk(file, res, names.get(name(cs) ?? ''), depth + 1)
+  }
+  return false
+}
+
 async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space> {
   bound(depth < 6)
   const value = file.get(v)
@@ -124,7 +152,7 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
   if (kind === 'ICCBased') {
     const s = stream(d) ?? bad()
     const channels = integer(file.get(s.dict.get('N')))
-    if (![1, 3, 4].includes(channels)) unsupported()
+    if (![1, 3, 4].includes(channels)) unsupported(`ICCBased with ${channels} channels`)
     return {
       channels,
       kind: channels === 1 ? 'gray' : channels === 3 ? 'rgb' : 'cmyk',
@@ -162,44 +190,80 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
     const size = integer(file.get(a[2])) + 1
     if (size > 256) bad()
     const lookup = file.get(a[3])
-    if (file.security && lookup instanceof Uint8Array) unsupported()
-    const table = lookup instanceof Uint8Array ? lookup : await file.data(stream(lookup) ?? bad())
+    const table =
+      lookup instanceof Uint8Array
+        ? await file.string(lookup)
+        : await file.data(stream(lookup) ?? bad())
     return { channels: 1, kind: 'palette', palette: rgb(table, size, 1, 8, base) }
   }
   if (kind === 'Separation' || kind === 'DeviceN') {
     const fn = file.get(a[3])
-    if (kind === 'DeviceN' && (!Array.isArray(d) || d.length !== 1)) unsupported()
-    if (!(fn instanceof Map) || fn.get('FunctionType') !== 2) unsupported()
-    const base = await color(file, file.get(a[2]), res, depth + 1)
-    const c0 = file.nums(fn.get('C0') ?? [0], base.channels),
-      c1 = file.nums(fn.get('C1') ?? [1], base.channels)
-    const power = file.get(fn.get('N'))
-    if (typeof power !== 'number') bad()
-    const range = fn.has('Range') ? file.nums(fn.get('Range'), 2 * base.channels) : undefined
-    const domain = file.nums(fn.get('Domain') ?? [0, 1], 2)
-    const t = new Float64Array(256 * base.channels)
-    for (let i = 0; i < 256; i++) {
-      const x = Math.max(domain[0] ?? 0, Math.min(domain[1] ?? 1, i / 255)) ** power
-      for (let c = 0; c < base.channels; c++) {
-        const start = c0[c] ?? 0
-        const value = start + x * ((c1[c] ?? 0) - start)
-        t[i * base.channels + c] = range
-          ? Math.max(range[2 * c] ?? 0, Math.min(range[2 * c + 1] ?? 1, value))
-          : value
+    const params = stream(fn)?.dict ?? fn
+    const type = params instanceof Map ? file.get(params.get('FunctionType')) : null
+    const inks = kind === 'DeviceN' ? (Array.isArray(d) ? d : bad()) : [d]
+    const channels = inks.length
+    const description = Array.isArray(fn)
+      ? 'array'
+      : typeof type === 'number'
+        ? `type ${type}`
+        : 'of unknown type'
+    const label = `${kind} with ${channels} ink${channels === 1 ? '' : 's'}, tint function ${description}`
+    try {
+      bound(channels <= 32)
+      if (!channels) bad()
+      const names = inks.map((v) => name(file.get(v)) ?? bad())
+      if (kind === 'DeviceN' && names.includes('All')) bad()
+      if (names.every((n) => n === 'None') || names[0] === 'All') {
+        const none = names[0] === 'None'
+        return {
+          kind: 'tint',
+          label,
+          channels,
+          tint: (input, out) => {
+            out.fill(none ? 255 : byte(1 - Number(input[0])))
+          },
+        }
       }
+      const base = await color(file, file.get(a[2]), res, depth + 1)
+      if (base.tint || base.palette) unsupported(base.kind)
+      const evaluate = await tintFunction(file, fn, channels, base.channels)
+      const coordinates = new Float64Array(base.channels)
+      const render = rowColors(1, 8, base)
+      return {
+        kind: 'tint',
+        label,
+        channels,
+        tint: (input, out) => {
+          evaluate(input, coordinates)
+          for (let i = 0; i < base.channels; i++)
+            coordinates[i] = Math.max(
+              base.range?.[2 * i] ?? 0,
+              Math.min(base.range?.[2 * i + 1] ?? 1, Number(coordinates[i])),
+            )
+          render(coordinates, 1, 0, 1, undefined, out)
+        },
+      }
+    } catch (error) {
+      if (error instanceof ImageError)
+        throw new ImageError(error.code, `${label}. ${error.message}`)
+      throw error
     }
-    return { channels: 1, kind: 'tint', palette: rgb(t, 256, 1, 8, base) }
   }
   const names = file.get(res.get('ColorSpace'))
   if (names instanceof Map && names.has(kind))
     return color(file, file.get(names.get(kind)), res, depth + 1)
-  return unsupported()
+  return unsupported(kind)
 }
 export async function spaceOf(file: File, d: Dict, res: Dict) {
   if (file.get(d.get('ImageMask')) === true) return { kind: 'gray', channels: 1 }
   const cs = file.get(d.get('ColorSpace'))
   if (!cs && file.filters(d).at(-1) === 'JPXDecode') return { kind: 'embedded', channels: 3 }
-  return color(file, cs, res)
+  const space = await color(file, cs, res)
+  // A matte must be removed in the original ink space before applying
+  // the function. Doing it on RGB can show a different color.
+  if (space.tint && stream(file.get(d.get('SMask')))?.dict.has('Matte'))
+    unsupported(`${space.label} with a preblended mask`)
+  return space
 }
 function unlab(t: number) {
   return t > 6 / 29 ? t * t * t : ((116 * t - 16) * 27) / 24389
@@ -226,7 +290,9 @@ export function rowColors(
   key?: number[],
 ) {
   const { channels, kind, palette, profile, gamma, matrix, lab } = space
-  if (![1, 2, 4, 8, 16].includes(bits)) unsupported()
+  if (![1, 2, 4, 8, 16].includes(bits))
+    unsupported(`${space.label ?? kind} with ${bits} bits per sample`)
+  if (space.tint) return tintRows(across, bits, channels, decode, key, space.tint)
   const row = Math.ceil((across * channels * bits) / 8)
   const max = (1 << bits) - 1
   const shift = 16 - bits
@@ -247,10 +313,11 @@ export function rowColors(
     left: number,
     width: number,
     alpha?: Uint8Array,
+    target?: Uint8Array,
   ) => {
     if (data.length < row * height) bad()
     const tint = data instanceof Float64Array
-    const out = new Uint8Array(width * height * 3)
+    const out = target ?? new Uint8Array(width * height * 3)
     if (!tint && !table && !key && !profile) {
       if (bits === 8 && kind === 'rgb') {
         if (width === across) out.set(data.subarray(0, out.length))
@@ -262,12 +329,12 @@ export function rowColors(
         return out
       }
       if (bits < 8 && kind === 'gray') {
-        const scale = 255 / max
+        const scale = Math.trunc(255 / max)
         let p = 0
         for (let y = 0; y < height; y++) {
           let bit = y * row * 8 + left * bits
           for (let x = 0; x < width; x++, bit += bits) {
-            const g = (((data[bit >>> 3] ?? 0) >>> (8 - bits - (bit & 7))) & max) * scale
+            const g = ((Number(data[bit >>> 3]) >>> (8 - bits - (bit & 7))) & max) * scale
             out[p++] = g
             out[p++] = g
             out[p++] = g
@@ -312,10 +379,7 @@ export function rowColors(
         if (clear && alpha) alpha[p / 3] = 0
         if (clear) packed = 0xffffff
         else if (palette) {
-          const j = Math.min(
-            palette.length - 3,
-            Math.max(0, kind === 'palette' ? Math.round(a) : byte(a)) * 3,
-          )
+          const j = Math.min(palette.length - 3, Math.max(0, Math.round(a)) * 3)
           packed = ((palette[j] ?? 0) << 16) | ((palette[j + 1] ?? 0) << 8) | (palette[j + 2] ?? 0)
         } else if (channels === 1) {
           const g = gamma ? byte(linearToSrgb(a ** (gamma[0] ?? 0))) : byte(a)

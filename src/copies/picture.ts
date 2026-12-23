@@ -294,7 +294,7 @@ function* selections({ inspection, opened }: Session): Generator<Omit<Address, '
   } else if (opened.kind === 'image' && opened.metadata.pictures) {
     for (let dataset = 0; dataset < opened.metadata.pictures.count; dataset++) yield { dataset }
   } else if (
-    inspection.format === 'tiff' ||
+    inspection.reader?.id === 'purejsimage/tiff' ||
     (opened.kind === 'image' && opened.codec[sourceFacts]?.frameGeometry)
   ) {
     if (inspection.datasetCount > 1) {

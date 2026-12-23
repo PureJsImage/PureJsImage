@@ -8,7 +8,7 @@ import { fileInfo, localInput, namedPath } from '../inspect/node-input.ts'
 import { relativeName, sourceFor } from '../inspect/source.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
 import { type Question, refuseUrl, reopen, split } from './address.ts'
-import { folderSnapshot } from './folder.ts'
+import { fileStamp, folderSnapshot } from './folder.ts'
 import { capacity, type Store } from './lists.ts'
 import { MemoryStore } from './memory.ts'
 import { nodeStore } from './node-store.ts'
@@ -17,12 +17,13 @@ import { browserInput, checkInput, type Input, type Listed, run, select } from '
 import { ask } from './snapshot.ts'
 import type { CopyOptions } from './types.ts'
 
-async function local(file: string, source: FileSource, index?: string) {
-  const info = index ? await stat(source.path, { bigint: true }) : undefined
+async function local(file: string, source: FileSource, indexed: boolean) {
+  const info = indexed ? await stat(source.path, { bigint: true }) : undefined
   return {
     file,
     source,
-    stamp: info ? [info.dev, info.ino, info.mtimeNs, info.ctimeNs, source.size].join('/') : '',
+    listed: source.path,
+    stamp: info ? fileStamp(info) : '',
   }
 }
 
@@ -64,13 +65,30 @@ export async function scan(files: Files, options: Options) {
 
 async function collect(files: Files, options: Options, store: Store) {
   const { index, signal } = options
+  // A match can come entirely from the index. Check the paths even if no decoder reopened them.
+  const checks = new Map<string, string>()
+  async function remember(path: string, name = path) {
+    const input = await local(name, await FileSource.open(path), true)
+    checks.set(path, input.stamp)
+    return input
+  }
+  async function verifyPaths() {
+    for (const [path, before] of checks) {
+      throwIfAborted(signal)
+      const now = await stat(path, { bigint: true }).catch(() => undefined)
+      if (!now || fileStamp(now) !== before)
+        throw invalidInput('A picture changed during the search. Run the search again.')
+    }
+  }
   const query =
     options.of === undefined
       ? undefined
       : await question<ImageInput>(
           options.of,
           async (file) =>
-            typeof file === 'string' ? FileSource.open(await namedPath(file)) : sourceFor(file),
+            typeof file === 'string'
+              ? (await remember(await namedPath(file))).source
+              : sourceFor(file),
           options,
           nodeFormats,
         )
@@ -92,10 +110,16 @@ async function collect(files: Files, options: Options, store: Store) {
     }
   }
   const snapshot =
-    typeof files === 'string' && index ? folderSnapshot(files, index, originals, signal) : undefined
+    typeof files === 'string' && index
+      ? folderSnapshot(files, index, originals, checks, signal)
+      : undefined
   if (snapshot && query && store.size) {
     const result = await ask(store, options, query, snapshot, nodeFormats)
-    if (result) return resultOf(result)
+    if (result) {
+      const answer = await resultOf(result)
+      await verifyPaths()
+      return answer
+    }
     originals.clear()
   }
   const inputs: Input[] = []
@@ -111,7 +135,7 @@ async function collect(files: Files, options: Options, store: Store) {
         (!index || resolve(item.input.path) !== resolve(index))
       ) {
         originals.set(item.name, item.input.path)
-        inputs.push(await local(item.name, item.input, index))
+        inputs.push(await local(item.name, item.input, !!index))
       }
     }
     for (const { path: file, reason } of folder.skipped) {
@@ -138,7 +162,7 @@ async function collect(files: Files, options: Options, store: Store) {
           throw invalidInput('Choose an index path outside the input list.')
         try {
           if (file === query?.input && !Object.keys(choice).length) self = name
-          inputs.push(select(await local(name, await FileSource.open(file), index), choice))
+          inputs.push(select(await remember(file, name), choice))
           originals.set(name, file)
         } catch {
           failed.push({
@@ -154,7 +178,10 @@ async function collect(files: Files, options: Options, store: Store) {
     options,
     nodeFormats,
     query,
-    folder?.verify,
+    async () => {
+      await folder?.verify()
+      await verifyPaths()
+    },
     !!index,
     snapshot,
   )
