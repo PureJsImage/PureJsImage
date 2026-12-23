@@ -56,6 +56,10 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
   expect(await pixelsOf(inkFigure())).toEqual([69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10])
   for (const input of [
     pdf(),
+    pdf(
+      `/DeviceRGB cs 0 0 0 sc ${draw}`,
+      streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40'),
+    ),
     sharedPdf(),
     sharedPdf(true),
     pdf(draw, gray('\0\0', '/SMask 6 0 R /Mask[0 0]'), '', [gray('\xff\0')]),

@@ -704,3 +704,16 @@ it('honors ColorTransform zero for baseline and progressive PDF JPEGs', async ()
     expect(await samples(pdf(draw, image))).toEqual([0, 128, 128, 0, 128, 128])
   }
 })
+
+it('paints a stencil with the selected DeviceRGB fill', async () => {
+  const stencil = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
+  expect(await samples(pdf(`/DeviceRGB cs 1 0 0 sc ${draw}`, stencil))).toEqual([
+    255, 0, 0, 255, 255, 255,
+  ])
+})
+
+it('does not recommend a scan that needs a pattern to color a stencil', async () => {
+  const stencil = streamObject('/Subtype/Image/Width 2/Height 1/ImageMask true', '\x40')
+  const input = pdf(`/Pattern cs /P scn ${draw}`, stencil)
+  expect((await openPdf(input)).report.pages[0]?.scan).toBe(false)
+})
