@@ -75,7 +75,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Geo raster platform | 156.6 KiB | 45.0 KiB | 38.6 KiB |
 | All Geo readers | 995.0 KiB | 315.5 KiB | 255.1 KiB |
 
-The extracted npm package is 21.8 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 21.9 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
