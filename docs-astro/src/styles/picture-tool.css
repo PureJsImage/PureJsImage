@@ -271,3 +271,111 @@
 .pictures .actual .mark {
   display: none;
 }
+
+.pictures #query {
+  padding: 10px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  color: var(--text-soft);
+}
+.pictures #query.active {
+  border-color: var(--brand);
+}
+.pictures #questions [aria-pressed="true"] {
+  color: var(--brand-strong);
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+.pictures #questions button {
+  white-space: normal;
+}
+.pictures #crop {
+  margin-left: auto;
+}
+.pictures .matches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(188px, 100%), 1fr));
+  gap: 12px;
+  margin: 10px 0 20px;
+}
+.pictures .matches article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px;
+  gap: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+  font-size: 0.85rem;
+}
+.pictures #places .matches strong {
+  color: var(--text);
+  font-size: 0.95rem;
+}
+.pictures .matches p {
+  color: var(--brand-strong);
+  font-weight: 550;
+}
+.pictures .matches .line {
+  margin-top: auto;
+  padding-top: 6px;
+}
+.pictures .preview {
+  height: 138px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  margin-bottom: 6px;
+  overflow: auto;
+}
+.pictures .mini {
+  position: relative;
+}
+.pictures .mini img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.copy-zoom {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  max-width: 94vw;
+  max-height: 92vh;
+  overflow-wrap: anywhere;
+}
+.copy-zoom::backdrop {
+  background: #11162dcc;
+}
+.copy-zoom .line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+dialog.copy-zoom button {
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.magnify .scroll {
+  max-height: 68vh;
+  overflow: auto;
+}
+.magnify img {
+  max-width: none;
+  display: block;
+}
+@media (max-width: 520px) {
+  .pictures .matches {
+    grid-template-columns: 1fr;
+  }
+  .pictures #crop {
+    margin-left: 0;
+  }
+}
