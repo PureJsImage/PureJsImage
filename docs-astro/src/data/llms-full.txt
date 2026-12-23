@@ -65,6 +65,33 @@ A browser takes a File, Blob, Uint8Array or URL instead of a path. `convert` tur
 - [openImage()](https://purejsimage.com/docs/api/open-image.md), [run()](https://purejsimage.com/docs/api/run.md) for saved steps and [runMany()](https://purejsimage.com/docs/api/run-many.md) for folders
 - [Guide to every step, result and error](https://purejsimage.com/docs/blocks.md)
 
+## In the next version
+
+Find a picture, compare two versions, read the pictures of a PDF and show a large image to a vision model. npm {{version}} does not have these calls. They need a [source checkout](https://github.com/PureJsImage/PureJsImage). If the installed `AGENTS.md` names `findCopies`, you have them. Try this with the galaxy photo, [paper.pdf](https://purejsimage.com/demo-data/app/copies/paper.pdf) and [crop.jpg](https://purejsimage.com/demo-data/app/copies/crop.jpg).
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { convert, findCopies, openImage, openView } from 'purejsimage'
+
+const { places, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
+console.log(places.length, places[1].picture.dataset, notes.length) // 2 0 0
+
+const view = await openView(places[0].picture)
+const detail = await view.zoom(places[0].box)
+await writeFile('detail.jpg', detail.bytes)
+await view.close()
+
+const figure = await convert('paper.pdf', { dataset: 0, format: 'png' })
+const table = await openImage(figure.bytes).compare({ with: 'galaxy.jpg', align: 'auto' }).table()
+console.log(table.rowCount - 1) // 0
+console.log(table.report)
+```
+
+`findCopies` also takes a folder, and without `of` it groups all copies in it. `compare` lists changed places and ignores compression noise. `openView` says what is too small to read, and `toFile()` turns positions in its pictures into pixels of the file.
+
+- [Four tasks with files to try](https://purejsimage.com/docs/find-and-compare.md)
+- [findCopies()](https://purejsimage.com/docs/api/find-copies.md), [locate()](https://purejsimage.com/docs/api/locate.md) and [openView()](https://purejsimage.com/docs/api/open-view.md)
+
 ## Identify an unknown file
 
 The [interactive inspector](https://purejsimage.com/tools/image-inspector/) opens local files without uploading them. The [guide](https://purejsimage.com/docs/image-inspector.md) has its API and command line. Import `inspect` from `purejsimage/inspect`. It takes a File in a browser and also a path in Node.js. Read `status`, `format` and `datasets[].operations`. Use `preview` for display, `readPoint` or `extract` for native values, `scan` for a collection and `openInspection` for repeated selections. In the CLI, start with `purejsimage inspect FILE`.

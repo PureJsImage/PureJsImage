@@ -36,5 +36,6 @@ export interface Chapter {
     links?: readonly { href: string; label: string; summary?: string }[]
   }[]
   runtime?: 'Node.js' | 'Browser'
+  unreleased?: true
   related: readonly string[]
 }

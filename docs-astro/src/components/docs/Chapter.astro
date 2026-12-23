@@ -35,7 +35,7 @@ const intro = chapter.id === 'index'
     {chapter.id==='resize-and-crop' && index===0 && <ResizeFitDiagram />}
     {chapter.id==='memory' && index===0 && <JpegMemoryDiagram />}
     {section.code && isWorkflow(chapter) && <>
-      <p><Inline text={workflowSetup} /></p>
+      <p><Inline text={workflowSetup(chapter)} /></p>
       {section.code.includes('photo.jpg') && <p>Save the <a href={sample} download="photo.jpg">sample JPEG</a> as <code>photo.jpg</code>.</p>}
     </>}
     {section.code && <Example code={section.code} expected={section.expected} id={`code-${section.id}`} label={intro?'avatar.mjs':chapter.runtime==='Browser'?'Browser · JavaScript':'Node.js · JavaScript'}/>}

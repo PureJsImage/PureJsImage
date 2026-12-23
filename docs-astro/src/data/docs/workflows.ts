@@ -53,6 +53,101 @@ await photo.autoOrient()
     ],
   },
   {
+    id: 'find-and-compare',
+    title: 'Find, compare and read pictures',
+    summary:
+      'Find where a picture occurs, see what changed between two versions, take the figures out of a PDF, and show a large image to a vision model.',
+    runtime: 'Node.js',
+    unreleased: true,
+    related: ['find-copies', 'locate', 'open-view', 'convert', 'inspect'],
+    sections: [
+      {
+        id: 'find',
+        title: 'Find a crop in photos and PDFs',
+        text: 'Pass a folder or a list of files, and the picture as `of`. The search reads the figures of a PDF, the layers of a PSD file and the pages of a TIFF. Each place has a `picture` that you can pass to `openView()`, `convert()` or `openImage()`, and a `box` in its pixels. This code finds the crop in a photo and in a PDF, and saves the same part at full size.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { findCopies, openView } from 'purejsimage'
+
+const { places, notes } = await findCopies(['galaxy.jpg', 'paper.pdf'], { of: 'crop.jpg' })
+for (const { picture, box } of places) console.log(picture, box)
+console.log(notes)
+
+const view = await openView(places[0].picture)
+const detail = await view.zoom(places[0].box)
+await writeFile('detail.jpg', detail.bytes)
+await view.close()`,
+        expected:
+          'It prints galaxy.jpg with a box at (148, 90), and figure 0 of paper.pdf with a box at (74, 45). `notes` is empty, so nothing was skipped.',
+        links: [
+          { href: '/assets/readme/hubble-galaxy.jpg', label: 'Save as galaxy.jpg' },
+          { href: '/demo-data/app/copies/paper.pdf', label: 'Save paper.pdf' },
+          { href: '/demo-data/app/copies/crop.jpg', label: 'Save crop.jpg' },
+          { href: '/copies/', label: 'Find copies in your browser' },
+        ],
+      },
+      {
+        id: 'compare',
+        title: 'List what changed between two versions',
+        text: "With `align: 'auto'` the two pictures can differ in size, position and rotation. Small differences from JPEG compression do not count as changes. Set `tolerance: 0` to see every one.",
+        code: `import { writeFile } from 'node:fs/promises'
+import { openImage } from 'purejsimage'
+
+const changes = openImage('after.png').compare({ with: 'before.png', align: 'auto' })
+const [table, picture] = await Promise.all([changes.table(), changes.file()])
+for (const { x, y, width, height } of table.rows().slice(1)) console.log(x, y, width, height)
+await writeFile('changes.png', picture.bytes)`,
+        expected:
+          'It prints three places, the largest one first: 100 308 84 33, then 532 215 40 44 and 305 43 30 30. The first row of the table covers the whole picture, so the code skips it.',
+        links: [
+          { href: '/demo-data/app/before.png', label: 'Save before.png' },
+          { href: '/demo-data/app/after.png', label: 'Save after.png' },
+          { href: '/compare/', label: 'Compare two pictures in your browser' },
+        ],
+      },
+      {
+        id: 'pdf',
+        title: 'Take the pictures out of a PDF',
+        text: 'Inspect the file first. `datasets` lists the figures, and `pdf.pages` says which pages are scans. Pass `dataset` for a figure or `page` for a scanned page. Pages with text or drawings need a PDF program, but their figures can be read.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { convert, inspect } from 'purejsimage'
+
+const { pdf, datasets } = await inspect('paper.pdf')
+console.log(pdf.pageCount, pdf.pages[0].scan)
+for (const { index, width, height } of datasets) console.log(index, width, height)
+
+const { bytes } = await convert('paper.pdf', { dataset: 0, format: 'png' })
+await writeFile('figure.png', bytes)`,
+        expected: 'It prints 1 false and 0 348 236, and writes the figure at its stored size.',
+        links: [
+          {
+            href: 'https://github.com/PureJsImage/PureJsImage/blob/main/docs/pdf.md',
+            label: 'Scans, masks and limits of the PDF reader',
+          },
+        ],
+      },
+      {
+        id: 'vision',
+        title: 'Show a large image to a vision model',
+        text: 'A model shrinks a large picture before it looks at it, and small text is lost. `openView()` makes an overview at the size that the model takes, and `hidden` says what cannot be read in it. Let the model name a region, zoom there, and convert its answer to pixels of the file with `toFile()`.',
+        code: `import { writeFile } from 'node:fs/promises'
+import { openView } from 'purejsimage'
+
+const view = await openView('galaxy.jpg', { maxEdge: 480 })
+await writeFile('overview.jpg', view.overview.bytes)
+console.log(view.overview.tokens, view.overview.hidden)
+
+const part = await view.zoom({ x: 280, y: 130, width: 160, height: 140 })
+await writeFile('part.jpg', part.bytes)
+const { x, y } = part.toFile(100, 50)
+console.log(x, y)
+await view.close()`,
+        expected:
+          'It prints about 216 tokens, a warning about letters smaller than 9 pixels, and 313 146.',
+        links: [{ href: '/view/', label: 'See what a model sees in your own picture' }],
+      },
+    ],
+  },
+  {
     id: 'orientation',
     title: 'Fix photo orientation',
     summary:

@@ -111,6 +111,10 @@ const agents: Chapter = {
         { href: '/docs/api/convert.md', label: 'convert(): resize, shrink or change the format' },
         { href: '/docs/api/open-image.md', label: 'openImage(): find, count and measure objects' },
         { href: '/docs/api/run-many.md', label: 'runMany(): one table for many files' },
+        {
+          href: '/docs/find-and-compare.md',
+          label: 'Find, compare and read pictures, also in PDFs (unreleased)',
+        },
         { href: '/recipes/thumbnail.md', label: 'Node.js JPEG inside 320 × 320, no enlargement' },
         { href: '/recipes/upload.md', label: 'Browser JPEG to FormData, 100 KB file limit' },
         { href: '/recipes/lambda.md', label: 'Lambda base64 thumbnail, test locally' },
@@ -237,4 +241,5 @@ export function linksFor(data: Method | Chapter) {
 }
 
 export const isWorkflow = (chapter: Chapter) => workflows.some((item) => item.id === chapter.id)
-export const workflowSetup = `Use Node.js 22 or newer with \`npm install purejsimage@${docsVersion}\`. Save this as \`example.mjs\` and run \`node example.mjs\`.`
+export const workflowSetup = ({ unreleased }: Chapter) =>
+  `Use Node.js 22 or newer with ${unreleased ? 'a build from source' : `\`npm install purejsimage@${docsVersion}\``}. Save this as \`example.mjs\` and run \`node example.mjs\`.`

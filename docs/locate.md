@@ -13,18 +13,18 @@ as copies.
 | `variant` | Many distinct details line up, but the pixels differ. Check for an edit or another photo of the same subject. |
 | `shared` | The pictures have a region in common. For example, two different pages may contain the same photo. |
 
-This needs a version after 0.29.0. In a build of this branch, save this as `find.mjs` and run
-`node find.mjs cutout.png poster.tif`. You can try the same detailed photo twice first.
-Its top left should map to (0, 0).
+This needs a version after 0.29.0. Put a photo `galaxy.jpg` and a part of it, `crop.jpg`, in a
+folder. Save this there as `find.mjs` and run `node find.mjs`. You can try the same detailed photo
+twice first. Its top left should map to (0, 0).
 
 ```js
 import { locate } from 'purejsimage'
 
-const [part, whole] = process.argv.slice(2)
-const found = await locate(part, { in: whole })
-console.log(found.answer, found.reason)
+const found = await locate('crop.jpg', { in: 'galaxy.jpg' })
+console.log(found.answer, found.kind) // yes copy
+console.log(found.reason)
 if (found.answer === 'yes') {
-  console.log(found.kind, found.corners, found.share)
+  console.log(found.corners, found.share)
   const { x, y } = found.toWhole(10, 20)
   console.log(x, y, found.toPart(x, y))
 }

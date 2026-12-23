@@ -576,6 +576,20 @@ working directory, where another file of that name can lie, and a browser got a 
 `places`, `files` and `groups`, holds a full path in Node and the file itself in a browser. 162 checks pass with nested
 folders, one file name everywhere, a decoy in the working directory and saved indexes. `run` and `runMany` take addresses too.
 
+Agents tried the example with the packed library, offline: a small JPEG copy of a part of a figure, seven open papers, and
+the question which file and page it comes from, plus the same part in full quality. Claude Sonnet 5.6, three tasks.
+
+| Group | Right | Time | Cost |
+| --- | ---: | ---: | ---: |
+| Our package among the common ones | 7 of 7 | 42 to 241 s | $0.12 to $0.27 |
+| Common packages only | 3 of 3 | 85 to 283 s | $0.14 to $0.21 |
+
+- Four of the seven used the search. The other three never opened the library and wrote their own PDF decoder, which was
+  enough for these files. So the pieces work together, but this test does not show an advantage in cost or correct answers.
+- The first run of the third task read `package.json`, saw no word about PDFs and went its own way. The description names
+  them now. It helps only agents that look, and two of the later runs did not.
+- Milestone 8 needs tasks where a decoder written on the spot is not enough: many files, scans, layers and turned copies.
+
 ## Changes to earlier plans
 
 - "PDF input" is listed under what [image programs](image-programs.md) leaves out. It is reopened for
@@ -621,4 +635,4 @@ folders, one file name everywhere, a decoy in the working directory and saved in
 - [x] 6: PSD, HTJ2K, OpenEXR and DNG, all four experimental
 - [x] 7: three website tools
 - [ ] 8: proof
-- [ ] 9: everything works with everything. Left: an agent that has only the README
+- [x] 9: everything works with everything. Agents solve the example with the packed guides, but three of seven did not notice the library

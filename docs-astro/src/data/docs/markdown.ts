@@ -62,10 +62,9 @@ function methodBody(method: Method, pinned: boolean) {
 export function pageMarkdown(page: DocPage, pinned = false): string {
   const { data, title, path } = page
   const isMethod = 'signature' in data
-  const version =
-    isMethod && data.unreleased
-      ? 'Unreleased. Requires a build from source.'
-      : `PureJsImage ${docsVersion}`
+  const version = data.unreleased
+    ? 'Unreleased. Requires a build from source.'
+    : `PureJsImage ${docsVersion}`
   const lines: Array<string | false | undefined> = [`# ${title}`, version, data.summary]
   if (isMethod) lines.push(...methodBody(data, pinned))
   else {
@@ -77,7 +76,7 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
         )
       }
       if (section.code && isWorkflow(data)) {
-        lines.push(workflowSetup)
+        lines.push(workflowSetup(data))
         if (section.code.includes('photo.jpg'))
           lines.push(`Save the ${link(sample, 'sample JPEG')} as photo.jpg.`)
       }

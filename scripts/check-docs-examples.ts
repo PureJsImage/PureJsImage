@@ -131,6 +131,10 @@ try {
   )
   const samples = [
     ['galaxy.jpg', 'docs-astro/public/assets/readme/hubble-galaxy.jpg'],
+    ['crop.jpg', 'docs-astro/public/demo-data/app/copies/crop.jpg'],
+    ['paper.pdf', 'docs-astro/public/demo-data/app/copies/paper.pdf'],
+    ['before.png', 'docs-astro/public/demo-data/app/before.png'],
+    ['after.png', 'docs-astro/public/demo-data/app/after.png'],
     ['ct-phantom.dcm', 'docs-astro/public/demo-data/scientific/ct-phantom.dcm'],
     ['red.tif', 'docs-astro/public/demo-data/app/vegetation/red.tif'],
     ['nir.tif', 'docs-astro/public/demo-data/app/vegetation/nir.tif'],
@@ -150,10 +154,10 @@ try {
     }
     for (const { id, code, expected } of data.sections) {
       if (code === undefined) continue
-      const { stdout } = run(`${path}#${id}`, code)
+      const { stdout } = run(`${path}#${id}`, code, data.unreleased)
       checkPromise(`${path}#${id}`, expected, stdout)
       // The guides for medical images and maps state every line that their code prints.
-      if (data.id !== 'medical-images' && data.id !== 'maps') continue
+      if (!['medical-images', 'maps'].includes(data.id)) continue
       for (const line of stdout.trim().split('\n'))
         if (!expected?.includes(`\`${line}\``))
           throw new Error(`${path}#${id} does not mention ${JSON.stringify(line)}`)
@@ -173,6 +177,13 @@ try {
       if (!printed.includes(text ?? ''))
         throw new Error(`llms-full.txt promises ${JSON.stringify(text)} but prints ${printed}`)
   }
+  const next = llmsFull.split(/^## /mu).find((part) => part.startsWith('In the next version\n'))
+  const code = next?.match(/^```js\n([\s\S]+?)\n```$/mu)?.[1]
+  if (!code) throw new Error('llms-full.txt does not show the unreleased functions')
+  const printed = run('llms-full.txt, next version', code, true).stdout.split('\n')
+  for (const [, text] of code.matchAll(/^console\.log\(.*\) \/\/ (.+)$/gmu))
+    if (!printed.includes(text ?? ''))
+      throw new Error(`llms-full.txt promises ${JSON.stringify(text)} but prints ${printed}`)
   for (const [name] of samples) inputs.delete(name)
   for (const problem of problems) {
     if (problem.runtime !== 'Node.js') continue
