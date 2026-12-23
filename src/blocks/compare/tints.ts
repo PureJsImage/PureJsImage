@@ -1,5 +1,5 @@
-import { byte, middle } from './light.ts'
-import { type Small, side } from './small.ts'
+import { middle } from './light.ts'
+import { byte, type Small, side } from './small.ts'
 import { curveOf } from './tones.ts'
 
 /** Solve linear equations in place. Each row ends with its right side. */

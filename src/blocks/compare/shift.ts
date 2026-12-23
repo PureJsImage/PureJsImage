@@ -1,5 +1,5 @@
-import { byte, type Light, middle } from './light.ts'
-import { type Small, side } from './small.ts'
+import { type Light, middle } from './light.ts'
+import { byte, type Small, side } from './small.ts'
 
 /** Side of a block with one shift, in pixels of the small copies. */
 const block = 32

@@ -1,7 +1,7 @@
 import { lessDetail } from './align.ts'
-import { cellMeans, contrastOf, type LightMap, middle } from './light.ts'
+import { type LightMap, middle } from './light.ts'
 import { compareScans, type Everywhere } from './scan.ts'
-import type { Small } from './small.ts'
+import { type Small, scanBytes } from './small.ts'
 
 /** The picture and table use the same decision for each cell. */
 export interface Noise {
@@ -121,30 +121,52 @@ export class Evidence {
    * Cells that differ more than the rest of the picture does, or nothing when there is no sign of
    * noise. The counts of all other cells become 0.
    */
-  noise(count: Uint32Array, scale: number | undefined, small: Small): Noise | undefined {
+  noise(
+    count: Uint32Array,
+    scale: number | undefined,
+    small: Small,
+    grow: (bytes: number) => void,
+  ): Noise | undefined {
     if (scale === undefined && !this.#varies) return
+    const other = this.#otherLight()
+    return (
+      (other && this.#scans(count, small, grow)) ||
+      this.#select(count, scale) ||
+      (other === false ? this.#scans(count, small, grow) : undefined)
+    )
+  }
+
+  /**
+   * True when brightness changed by more than one small step for all colors, as paper, a lamp or
+   * more contrast do. Compression and a small shift do not. Undefined when most cells are equal.
+   */
+  #otherLight(): boolean | undefined {
     const a = this.sums
-    const shifts = new Float32Array(count.length)
-    let cells = 0
+    const shifts: number[] = []
+    const levels: number[][] = Array.from({ length: 8 }, () => [])
     let differ = 0
     for (let i = 0; i < a.length; i += fields) {
-      if (!a[i + pixels] || a[i + missing]) continue
-      const shift = Number(a[i + luma]) / Number(a[i + pixels])
+      const n = Number(a[i + pixels])
+      if (!n || a[i + missing]) continue
+      const shift = Number(a[i + luma]) / n
+      const light = Number(a[i + brightness]) / n
       if (Math.abs(shift) > 1) differ++
-      shifts[cells++] = shift
+      shifts.push(shift)
+      // White that is cut off at 255 cannot become brighter.
+      const ends = Math.abs(shift) / 2
+      if (light + ends < 243 && light - ends > 12) levels[light >> 5]?.push(shift)
     }
-    const known = shifts.subarray(0, cells)
-    const usual = middle(known)
-    for (let i = 0; i < cells; i++) known[i] = Math.abs(Number(known[i]) - usual)
-    // Compression and a small brightness shift leave the mean and the contrast of most cells alone.
-    const everywhere = cells >= fewest && differ > cells / 2
-    const contrast = everywhere ? contrastOf(small, cellMeans(small, small.a, small.b)) : 1
-    const other =
-      Math.abs(usual) > 14 || middle(known, 0.9) > 7.5 || Math.abs(Math.log(contrast)) > 0.13
+    if (shifts.length < fewest || differ < shifts.length / 4) return
+    const usual = middle(shifts)
+    const enough = Math.max(20, shifts.length * 0.02)
+    const steps = levels.filter((list) => list.length >= enough).map((list) => middle(list))
     return (
-      (everywhere && other && this.#scans(count, small)) ||
-      this.#select(count, scale) ||
-      (everywhere && !other ? this.#scans(count, small) : undefined)
+      Math.abs(usual) > 14 ||
+      middle(
+        shifts.map((shift) => Math.abs(shift - usual)),
+        0.9,
+      ) > 7.5 ||
+      Math.max(...steps) - Math.min(...steps) > 10
     )
   }
 
@@ -152,15 +174,18 @@ export class Evidence {
    * Two scans or two versions of a photo differ in most cells. Leave out what differs everywhere
    * and keep the cells that still differ, or nothing when the pictures do not fit each other.
    */
-  #scans(count: Uint32Array, small: Small): Noise | undefined {
+  #scans(count: Uint32Array, small: Small, grow: (bytes: number) => void): Noise | undefined {
+    const bytes = scanBytes(small)
+    grow(bytes)
     const { sums: a, size, across } = this
     const place = new Uint32Array(count.length)
-    const { level, match, everywhere, light } = compareScans(small, (found, x, y) => {
-      place[
-        Math.floor((y * small.factor) / size) * across + Math.floor((x * small.factor) / size)
-      ] = found + 1
+    const found = compareScans(small, (number, x, y) => {
+      const line = Math.floor((y * small.factor) / size) * across
+      place[line + Math.floor((x * small.factor) / size)] = number + 1
     })
-    if (match > 0.5) return
+    grow(-bytes)
+    if (!found) return
+    const { level, everywhere, light } = found
     const keep = new Uint8Array(count.length)
     for (let cell = 0; cell < count.length; cell++) {
       if (!count[cell]) continue

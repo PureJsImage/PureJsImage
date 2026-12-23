@@ -1,5 +1,5 @@
-import { byte, middle } from './light.ts'
-import type { Small } from './small.ts'
+import { middle } from './light.ts'
+import { byte, type Small } from './small.ts'
 
 const block = 32
 
@@ -34,12 +34,22 @@ function soften(data: Uint8Array, out: Uint8Array, width: number, height: number
   for (let y = 0, i = 0; y < height; y++)
     for (let x = 0; x < width; x++, i++) {
       const v = Number(data[i])
+      if (v === 0) {
+        out[i] = 0
+        continue
+      }
+      const left = x > 0 ? Number(data[i - 1]) : 0
+      const right = x + 1 < width ? Number(data[i + 1]) : 0
+      const top = y > 0 ? Number(data[i - width]) : 0
+      const bottom = y + 1 < height ? Number(data[i + width]) : 0
+      let bend = 0
       // A neighbor that is missing changes nothing.
-      const left = (x > 0 && data[i - 1]) || v
-      const right = (x + 1 < width && data[i + 1]) || v
-      const top = (y > 0 && data[i - width]) || v
-      const bottom = (y + 1 < height && data[i + width]) || v
-      out[i] = v && Math.round(v + share * (left + right + top + bottom - 4 * v))
+      if (left > 0) bend += left - v
+      if (right > 0) bend += right - v
+      if (top > 0) bend += top - v
+      if (bottom > 0) bend += bottom - v
+      // Never below 0, so this rounds.
+      out[i] = v + share * bend + 0.5
     }
 }
 

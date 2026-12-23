@@ -127,8 +127,12 @@ function strongest(
   m: Matrix | undefined,
   source: EngineImage,
   noise: Noise | undefined,
+  color: number | undefined,
 ) {
-  const light = noise?.scans?.light
+  // The other lamp or paper is not a change.
+  const light = color === undefined ? undefined : noise?.scans?.light
+  const tint = light?.tint[color ?? 0] ?? 0
+  const least = Math.max(filter.tolerance, light?.rest ?? 0)
   for (let row = 0, to = 0; row < part.height; row++)
     for (let column = 0; column < part.width; column++, to++) {
       const left = (part.x + column) * factor - x
@@ -148,15 +152,14 @@ function strongest(
           let p = a[i] ?? 0
           const q = b[i] ?? 0
           if (light) {
-            // The other lamp or paper is not a change.
             const cell =
               Math.floor((y + v) / light.side) * light.across + Math.floor((x + u) / light.side)
-            p = p * Number(light.gain[cell]) + Number(light.offset[cell])
+            p = p * Number(light.gain[cell]) + Number(light.offset[cell]) + tint
           }
           if (ignored(filter.ignore, x + u, y + v) || (m && outside(m, source, x + u, y + v)))
             continue
           const apart = p - q
-          if (Math.abs(apart) <= filter.tolerance) continue
+          if (Math.abs(apart) <= least) continue
           if (Number.isNaN(apart)) {
             if (!(Number.isNaN(p) && Number.isNaN(q))) most = Number.POSITIVE_INFINITY
           } else if (Math.abs(apart) > Math.abs(most)) most = apart
@@ -330,6 +333,7 @@ export function pictureOf(
             fit ? given(aligned, Alignment).found.matrix : undefined,
             other,
             noise,
+            c < pair.colors ? c : undefined,
           )
         }
         // A small change in a picture must be visible. In measured values it is often noise.

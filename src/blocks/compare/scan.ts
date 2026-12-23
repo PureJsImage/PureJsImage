@@ -1,4 +1,4 @@
-import { cellMeans, contrastOf, evenRest, lightOf, middle } from './light.ts'
+import { cellMeans, contrastOf, evenRest, type LightMap, lightOf, middle } from './light.ts'
 import { findPlaces } from './places.ts'
 import { follow, shiftOf } from './shift.ts'
 import { type Small, side } from './small.ts'
@@ -22,12 +22,15 @@ export interface Everywhere {
 
 /**
  * Two scans of one page differ everywhere: paper, lamp, contrast, sharpness and a small shift. Take
- * all of that out of the first picture, and then look for places that still differ.
+ * all of that out of the first picture, and then look for places that still differ. Nothing when the
+ * two pictures do not fit each other.
  */
 export function compareScans(small: Small, mark: (place: number, x: number, y: number) => void) {
   const { width, height } = small
   const means = cellMeans(small, small.a, small.b)
   const contrast = contrastOf(small, means)
+  // The details of two different pages have nothing in common.
+  if (contrast < 0.35 || contrast > 3) return
   const light = lightOf(small, means, contrast)
   const tints = tintsOf(small)
   const followed = follow(small, light, shiftOf(small, light))
@@ -35,14 +38,20 @@ export function compareScans(small: Small, mark: (place: number, x: number, y: n
   evenTones(small, a, b, tints.group)
   evenRest(small, a, b, tints.group)
   const { level, match } = findPlaces(a, b, width, height, tints.strength, mark)
+  if (match > 0.7) return
   const present = means.share.map((share, i) => (share ? i + 1 : 0)).filter((i) => i > 0)
   const apart = present.map((i) => Number(means.second[i - 1]) - Number(means.first[i - 1]))
   const usual = middle(present.map((i) => Number(means.first[i - 1])))
   const lit = present.map((i) => Number(light.gain[i - 1]) * usual + Number(light.offset[i - 1]))
   return {
     level,
-    match,
-    light: { ...light, side: side * small.factor, across: small.across },
+    light: {
+      ...light,
+      side: side * small.factor,
+      across: small.across,
+      tint: [tints.red, -(0.299 * tints.red + 0.114 * tints.blue) / 0.587, tints.blue],
+      rest: 8 + 3 * level,
+    } satisfies LightMap,
     everywhere: {
       brighter: middle(apart),
       contrast,

@@ -182,7 +182,7 @@ export function countChanges(
         throw invalidInput(
           'No pixels to compare. Check the overlap, missing samples and ignore rectangles.',
         )
-      const noise = small && evidence.noise(count, scale, small)
+      const noise = small && evidence.noise(count, scale, small, grow)
       const { found, more } = largestOf(
         join(across, down, count, noise?.scans?.place, (cell) => ({
           left: left[cell] ?? 0,

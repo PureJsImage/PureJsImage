@@ -1,4 +1,4 @@
-import { type Small, side } from './small.ts'
+import { byte, type Small, side } from './small.ts'
 
 /** Sums over any rectangle of cells, one table for each measurement. */
 export class Sums {
@@ -85,6 +85,10 @@ export interface LightMap extends Light {
   /** Side of a cell. */
   readonly side: number
   readonly across: number
+  /** What red, green and blue of the paper gain besides that. */
+  readonly tint: readonly [number, number, number]
+  /** Differences up to this one are left everywhere. */
+  readonly rest: number
 }
 
 /** Moments of both pictures around each cell, with a weight for each cell. */
@@ -222,6 +226,3 @@ export function evenRest(small: Small, a: Uint8Array, b: Uint8Array, group: Uint
     for (let x = 0, line = (y >> 3) * across; x < width; x++, i++)
       if (a[i]) a[i] = byte(Number(a[i]) + Number(rest[line + (x >> 3)]))
 }
-
-/** A brightness from 1 to 255. Zero means that there is no pixel. */
-export const byte = (value: number) => Math.max(1, Math.min(255, Math.round(value)))
