@@ -8,6 +8,7 @@ All notable changes to PureJsImage are documented in this file.
 
 Find, compare and look:
 
+- Read [PDF pictures with printing inks](docs/pdf.md#printing-inks) in Separation, DeviceN and NChannel color spaces.
 - [Find copies](docs/find-copies.md) of a picture in a folder, PDF, PSD or TIFF with `findCopies(folder, { of, index })`, or
   group the pictures that belong together. It finds resized, cropped, turned and recolored copies, parts of a picture, and
   figures inside of larger ones. The report counts what it skipped and says why. In a shell, use
