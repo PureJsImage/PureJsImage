@@ -85,6 +85,7 @@
     "docs/convert.md",
     "docs/index.md",
     "docs/inspect.md",
+    "docs/view.md",
     "THIRD_PARTY_NOTICES"
   ],
   "main": "./dist/index.js",

@@ -56,7 +56,7 @@ const isObject = (value: unknown): value is object => typeof value === 'object' 
  * The options that belong to a call and not to a program. A result can be asked for much later, so
  * changes to the objects of the caller must not reach it. Image data is shared, not copied.
  */
-function inputOf(options: InspectionOptions & KeepOptions) {
+export function inputOf(options: InspectionOptions & KeepOptions) {
   const { name, companions, limits, signal, cacheBytes: keep } = options
   if (name !== undefined && (typeof name !== 'string' || !name))
     throw invalidInput('Set "name" to the file name, such as "scan.tif".')
@@ -90,7 +90,7 @@ function inputOf(options: InspectionOptions & KeepOptions) {
   }
 }
 
-function checkedOpen(value: object) {
+export function checkedOpen(value: object) {
   if ('file' in value)
     throw invalidInput('"file" belongs to a second image. Pass the first image as the input.')
   checkKeys(value, selection, 'open field')

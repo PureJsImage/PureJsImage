@@ -1413,11 +1413,17 @@ describe('package contract', () => {
     const input = new File([readFileSync(file)], 'raman.wdf')
     expect(await browserPublicApi.inspect(input)).toMatchObject(expected)
     const photo = new Blob([readFileSync('docs-astro/public/assets/readme/hubble-galaxy.jpg')])
-    for (const { convert, convertMany, explainConvert } of [publicApi, browserPublicApi]) {
+    for (const { convert, convertMany, explainConvert, openView } of [
+      publicApi,
+      browserPublicApi,
+    ]) {
       const recipe = { format: 'png', width: 32 } as const
       expect(await convert(photo, recipe)).toMatchObject({ mimeType: 'image/png', width: 32 })
       expect((await convertMany(photo, { tiny: recipe })).tiny.width).toBe(32)
       expect((await explainConvert(photo, recipe)).width).toBe(32)
+      const view = await openView(photo, { maxEdge: 64 })
+      expect(Math.max(view.overview.width, view.overview.height)).toBe(64)
+      await view.close()
     }
     const { openImage, run } = publicApi
     const chain = openImage('docs-astro/public/assets/readme/hubble-galaxy.jpg').resize({

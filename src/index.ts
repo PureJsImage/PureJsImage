@@ -70,7 +70,14 @@ export type { Inspection, InspectionOptions } from './inspect/types.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
 export { defaultImageLimits } from './limits.ts'
 export type { Location as LocatedPicture, Result as LocateResult } from './locate/match.ts'
-export { convert, convertMany, explainConvert, inspect, locate } from './node-functions.ts'
+export {
+  convert,
+  convertMany,
+  explainConvert,
+  inspect,
+  locate,
+  openView,
+} from './node-functions.ts'
 export { BufferSink, FileSink } from './node-sink.ts'
 export type { ImageInput } from './node-source.ts'
 export { FileSource } from './node-source.ts'
@@ -129,3 +136,11 @@ export type { ImageSink } from './sink.ts'
 export { Uint8ArraySink } from './sink.ts'
 export type { ImageSource, ImageSourceReadOptions } from './source.ts'
 export { BlobSource, MemorySource } from './source.ts'
+export type {
+  OpenView,
+  OpenViewOptions,
+  TilesOptions,
+  ViewPicture,
+  ViewTiles,
+} from './view/open-view.ts'
+export type { FilePosition, PositionFormula } from './view/positions.ts'

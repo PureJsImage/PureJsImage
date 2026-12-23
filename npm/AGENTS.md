@@ -11,6 +11,7 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 | --- | --- | --- |
 | Say what a file is | `inspect` from `purejsimage` | [docs/inspect.md](docs/inspect.md) |
 | View it or read original values | `preview`, `readPoint`, `extract` from `purejsimage/inspect` | [docs/inspect.md](docs/inspect.md) |
+| Look at a large picture, zoom, find a place in it | `openView` from `purejsimage` | [docs/view.md](docs/view.md) |
 | Resize, shrink or change format | `convert` from `purejsimage` | [docs/convert.md](docs/convert.md) |
 | Filter, turn, draw, keep EXIF | `createImageLibrary` from `purejsimage` | [docs/convert.md](docs/convert.md) |
 | Count, measure and outline objects | `openImage` from `purejsimage` | [docs/blocks.md](docs/blocks.md) |
@@ -32,7 +33,7 @@ console.log(table.report)
 await writeFile('steps.png', steps.bytes)
 ```
 
-Shell: `npx purejsimage inspect FILE`, `convert FILE NEW.webp --width 480`,
+Shell: `npx purejsimage inspect FILE`, `view FILE`, `convert FILE NEW.webp --width 480`,
 `run PROGRAM.json FILE_OR_FOLDER --out table=NEW.csv`.
 
 - Results asked for together read the file once. `runMany` takes a folder.

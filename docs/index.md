@@ -52,6 +52,15 @@ From `purejsimage/inspect`. See [inspect.md](inspect.md).
 - All but inspect also take dataset axes at channel frame level to pick a plane.
 - scan(files), scanDirectory(path), openInspection(file): Many files, or many reads of one.
 
+## Look closely
+
+From `purejsimage`, for a model that looks at pictures. See [view.md](view.md).
+
+- openView(file, for maxEdge maxTokens range component background store): An overview that a model gets without further shrinking. Also takes dataset axes at channel frame.
+- overview, hidden: The picture, and what cannot be seen in it.
+- zoom(x y width height): A part at full size. tiles(most): All parts.
+- toFile(x, y), fromFile(x, y): From a pixel of a picture to pixels of the file, and back.
+
 ## Convert
 
 From `purejsimage`. See [convert.md](convert.md).

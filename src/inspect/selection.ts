@@ -380,7 +380,7 @@ export function selectPlane(
     const key = publicKey(descriptor, axis.id)
     if (
       axis.length > 1 &&
-      !['frame', 'z', 'time', 't'].includes(axis.id.toLowerCase()) &&
+      !['frame', 'page', 'z', 'time', 't'].includes(axis.id.toLowerCase()) &&
       axis.kind !== 'time'
     )
       choose(

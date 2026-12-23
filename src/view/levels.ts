@@ -483,7 +483,7 @@ export async function openLevels(
       const next = Math.min(count, ...[...own.keys()].filter((other) => other > level))
       const upper = levels[level - 1]
       if (item && !item.rows.image.forward) {
-        const step = level ? stored.get(level)?.step : base
+        const step = level ? stored.get(level)?.step : alone ? cutTo(source.step(1), part) : base
         if (step) levels.push(placed(step, base, level))
       } else if (upper && (next < count || level < largest) && !item) {
         levels.push(placed(halved(upper), base, level))
