@@ -133,7 +133,14 @@ export const createImageLibrary = (registration: ImageLibraryRegistration): Imag
 }
 
 export { openImage, run, runMany } from './blocks/open-browser.ts'
-export { convert, convertMany, explainConvert, inspect, locate } from './browser-functions.ts'
+export {
+  convert,
+  convertMany,
+  explainConvert,
+  findCopies,
+  inspect,
+  locate,
+} from './browser-functions.ts'
 export type {
   CreateImageOptions,
   ImageChannel,

@@ -34,3 +34,7 @@ export async function locate(
   const { nodePlatform } = await import('./node-platform.ts')
   return locateWith(part, options, localInput, nodePlatform)
 }
+
+/** Find copies and report shared regions separately. */
+export const findCopies: typeof import('./copies/node.ts').findCopies = async (files, options) =>
+  (await import('./copies/node.ts')).findCopies(files, options)

@@ -34,3 +34,7 @@ export async function locate(
   const { browserPlatform } = await import('./browser-platform.ts')
   return locateWith(part, options, inspectionInput, browserPlatform)
 }
+
+/** Find copies and report shared regions separately. */
+export const findCopies: typeof import('./copies/browser.ts').findCopies = async (files, options) =>
+  (await import('./copies/browser.ts')).findCopies(files, options)

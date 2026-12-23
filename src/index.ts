@@ -70,7 +70,14 @@ export type { Inspection, InspectionOptions } from './inspect/types.ts'
 export type { ImageLimitOptions, ImageLimits } from './limits.ts'
 export { defaultImageLimits } from './limits.ts'
 export type { Location as LocatedPicture, Result as LocateResult } from './locate/match.ts'
-export { convert, convertMany, explainConvert, inspect, locate } from './node-functions.ts'
+export {
+  convert,
+  convertMany,
+  explainConvert,
+  findCopies,
+  inspect,
+  locate,
+} from './node-functions.ts'
 export { BufferSink, FileSink } from './node-sink.ts'
 export type { ImageInput } from './node-source.ts'
 export { FileSource } from './node-source.ts'
