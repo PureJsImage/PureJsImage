@@ -173,6 +173,8 @@ it touches. Water can read as `H2O`. Check the drawing for formulas. Both a
 subscript and a superscript can give `x2`. Some TeX fonts have no character map.
 The reader tries glyph names and known Computer Modern slots. Check signs and
 stacked fractions before using a formula.
+Equations from Word can hold italic letters such as `𝑐𝑜𝑎𝑙`. Search
+`word.normalize('NFKC')` to find `coal` in them.
 
 For a search across a hyphenated line break, try both the printed form and
 `last.slice(0, -1) + first` when the last word ends in `-` and the next line starts
@@ -200,14 +202,15 @@ text can come from OCR and can have a different decimal point or sign from the s
 Compare the word box with the same region of `paper.draw(page)`.
 
 This prints the rows of a table with the amounts right of x = 640. Find that position in the
-heading: `npx purejsimage text report.pdf --page 3 --json` shows the box of each word.
+heading: `npx purejsimage text report.pdf --page 3 --json` shows the box of each word and the
+`width` of the page that the boxes refer to. Ask for the same width in your code.
 
 ```js
 import { openPdfPages } from 'purejsimage/pdf-pages'
 
 const paper = await openPdfPages('report.pdf')
 try {
-  const { lines, notes } = await paper.text(3)
+  const { lines, notes } = await paper.text(3, { width: 952 })
   console.log(notes)
   for (const line of lines) {
     const label = line.filter(([, x]) => x < 640).map(([word]) => word)
@@ -233,7 +236,7 @@ including a little space around the outer letters.
 
 Check the drawing notes before using a number. A PDF can store a field value and a
 separate picture of that field. When there is no picture, the value is drawn.
-When the form requests new pictures with `NeedAppearances`, the preview keeps a picture
+When the form requests new pictures with `NeedAppearances`, the renderer keeps a picture
 whose text matches and replaces one whose text differs. Otherwise it keeps the saved
 picture. A note says which version it used when they differ. A single note counts the
 fields drawn from values and gives their combined box. Font and size can vary by viewer.
@@ -242,18 +245,18 @@ This prints the words of a form, with the values of its fields, and says how the
 
 ```sh
 npx purejsimage text form.pdf --page 1
-npx purejsimage view form.pdf --page 1 --json
+npx purejsimage view form.pdf --page 1
 ```
 
 In code, `paper.text(1)` has the words with their boxes and `paper.draw(1)` has the `notes`.
 
 - Text fields can wrap, align left, center or right, or place one letter in each cell.
-  The preview uses dots for passwords in both the picture and the words. It ignores
+  The renderer uses dots for passwords in both the picture and the words. It ignores
   saved password pictures. This does not remove the password from the PDF.
 - A combo box shows the selected label. A list shows the visible options. Check the
   shading in the drawing to see which options are selected. Check boxes and radio
   buttons use signs. A push button can show its caption.
-- FreeText comments have word boxes. The preview reads simple paragraphs, line
+- FreeText comments have word boxes. The renderer reads simple paragraphs, line
   breaks, alignment, point size and text color. It uses one style for the comment.
   Popup comments follow the page text in annotation order. Each word shares the
   annotation box. Stamps and sticky notes without pictures use small signs.
@@ -261,7 +264,7 @@ In code, `paper.text(1)` has the words with their boxes and `paper.draw(1)` has 
   an annotation visible. Highlights multiply the page color by the highlight color.
   Underlines, strikeouts, squiggles, shapes, ink and link borders can differ by viewer.
 
-The preview compares decoded letters. It cannot verify lettering made of paths,
+The renderer compares decoded letters. It cannot verify lettering made of paths,
 a custom button picture or which items a saved list highlights. Check the original
-form for these cases and for text clipped by a small field. The preview does not run
+form for these cases and for text clipped by a small field. It does not run
 scripts, calculate values or submit the form.
