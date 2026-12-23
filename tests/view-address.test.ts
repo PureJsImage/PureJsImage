@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { convertCommand } from '../src/convert/cli.ts'
 import { inspect, openView } from '../src/index.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
+import { openInspection } from '../src/inspect/node.ts'
 import { viewCommand } from '../src/view/cli.ts'
 import { twoPages } from './helpers/pdf.ts'
 
@@ -95,5 +96,24 @@ it('asks for a page or figure when a command receives a PDF with two scans', asy
     ).toMatchObject(choice)
   } finally {
     await rm(folder, { recursive: true, force: true })
+  }
+})
+
+it('keeps a page or dataset for later reads unless the call picks another', async () => {
+  const scans = await openInspection(twoPages(), { page: 2 })
+  try {
+    const point = { x: 0, y: 0, component: 0 }
+    expect((await scans.readPoint(point)).value).toBe(255)
+    expect((await scans.extract()).selection.page).toBe(2)
+    expect((await scans.readPoint({ ...point, dataset: 0 })).value).toBe(0)
+    expect((await scans.preview()).selection?.page).toBe(2)
+  } finally {
+    await scans.close()
+  }
+  const sensor = await openInspection(file, { dataset: 0 })
+  try {
+    expect((await sensor.preview()).reader).toBe('purejsimage/dng')
+  } finally {
+    await sensor.close()
   }
 })

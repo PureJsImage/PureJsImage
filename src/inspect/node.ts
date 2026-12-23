@@ -102,6 +102,6 @@ export async function openInspection(
   return interactive(
     await acquire(local.input, local.options, discover),
     async () => (await import('../node-platform.ts')).nodePlatform,
-    local.options.signal,
+    local.options,
   )
 }
