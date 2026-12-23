@@ -18,7 +18,8 @@ export function defaultPicture(session: Session, options: SelectionOptions) {
     level !== undefined ||
     axes ||
     at ||
-    kind ||
+    // The picture is in color already.
+    (kind && kind !== 'color') ||
     stored
   )
     return

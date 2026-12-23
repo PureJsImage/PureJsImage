@@ -2,6 +2,7 @@ import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, unsupportedFormat } from '../errors.ts'
 import type { GeoRasterDatasetSummary } from '../geo/readers/index.ts'
 import { rowsByColumns, xyAxes } from '../inspect/describe-dataset.ts'
+import { pageMessage } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import {
   type Axis,
@@ -296,7 +297,7 @@ export async function chooseImage(
     const { choose: _choose, ...rest } = recipe
     return { recipe: rest, changes: [] }
   }
-  if (recipe.page !== undefined) throw invalidInput('Use "page" only for PDF scans.')
+  if (recipe.page !== undefined) throw invalidInput(pageMessage)
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document) {
     const { choose, ...rest } = recipe

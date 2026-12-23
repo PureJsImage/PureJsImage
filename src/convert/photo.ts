@@ -6,7 +6,7 @@ import { observeVariant } from '../execution-plan-contract.ts'
 import { createImageLibraryForPlatform, type ImageLibrary } from '../image-core.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { fixedPhotoAxes, photoGeometry } from '../inspect/geometry.ts'
+import { checkFrame, fixedPhotoAxes, noPhotoPlane, photoGeometry } from '../inspect/geometry.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
 import { pictureAt } from '../inspect/pictures.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
@@ -104,17 +104,9 @@ async function planPhoto(
   const file = { ...whole, ...pictureAt({ kind: 'image', ...whole }, dataset) }
   const { codec, source, metadata, limits } = file
   if (axes) throw fixedPhotoAxes()
-  if (at || channel !== undefined)
-    throw invalidInput(
-      'This file is a picture, without other axes. Choose with "frame" and "region".',
-    )
+  if (at || channel !== undefined) throw noPhotoPlane(recipe)
   const { frames = 1 } = metadata
-  if (frame >= frames)
-    throw invalidInput(
-      frames === 1
-        ? 'This file has one frame. Set "frame" to 0 or leave it out.'
-        : `"frame" is ${frame}. Use 0 to ${frames - 1}.`,
-    )
+  checkFrame(frame, frames)
   if (metadata.unsupportedPreview) throw unsupportedOperation(metadata.unsupportedPreview)
   // TIFF pages may carry different sizes and orientation tags.
   const page =

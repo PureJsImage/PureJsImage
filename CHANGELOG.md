@@ -37,6 +37,8 @@ All notable changes to PureJsImage are documented in this file.
   size when none is named, as they do for time and depth. The result says which page it is.
 - `inspect`, `convert` and `openImage` say what a file is when it is no image: empty, a Git LFS
   pointer, an HTML page or JSON text. Such files often carry the name of an image.
+- A `page`, `frame`, `channel` or `component` that a picture does not have gives the same message in
+  every call. It names the choice to use, such as `component` 0 for the red of a photo.
 - `crop()` with a missing or wrong number names its options: `x`, `y`, `width` and `height`.
 
 ### Fixed

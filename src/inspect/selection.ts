@@ -17,7 +17,7 @@ import { getScientificDatasetIdentity, identifyScientificDataset } from '../scie
 import { axisKey, unitField } from './describe.ts'
 import { orientedDescriptor, xyAxes } from './describe-dataset.ts'
 import { exrChannels } from './exr-channels.ts'
-import { checkedRegion, photoGeometry } from './geometry.ts'
+import { checkedRegion, pageMessage, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session } from './inspect.ts'
 import type { InspectionOptions } from './types.ts'
 
@@ -29,6 +29,10 @@ export interface SelectionOptions extends InspectionOptions {
   readonly channel?: number | string
   readonly component?: number
   readonly stored?: boolean
+  /**
+   * `values` asks for the numbers of a file that also gives a color picture. `mask` and `labels` are
+   * for `openImage` and `openView`.
+   */
   readonly kind?: import('../engine/types.ts').ImageKind
   /** Zero-based pixels of the displayed photo or full-resolution plane, or of an explicit level. */
   readonly region?: Readonly<CropOptions>
@@ -110,7 +114,7 @@ const defaultDataset = ({ opened, main }: Session) =>
 export async function selectedDataset(session: Session, options: SelectionOptions) {
   const { opened } = session
   if (opened.kind === 'native' && opened.pdf) return opened.pdf.select(options)
-  if (options.page !== undefined) throw invalidInput('Use "page" only for PDF scans.')
+  if (options.page !== undefined) throw invalidInput(pageMessage)
   const document = opened.kind === 'native' ? opened.document : await opened.native?.open()
   if (!document)
     throw unsupportedOperation(
@@ -288,16 +292,22 @@ export function fixedChoices(
 ) {
   const fixed = new Map<string, number>()
   const available = descriptor.axes.filter((axis) => !display.includes(axis.id))
-  const set = (axes: readonly ScientificAxisDescriptor[], index: number) => {
-    const axis = axes[0]
-    if (
-      !axis ||
-      axes.length !== 1 ||
-      fixed.has(axis.id) ||
-      !Number.isSafeInteger(index) ||
-      index < 0
-    )
-      throw invalidInput('Choose one index for each distinct non-display axis listed by inspect')
+  const nameOf = (axis: ScientificAxisDescriptor) => `"${publicKey(descriptor, axis.id)}"`
+  const set = (field: string, axes: readonly ScientificAxisDescriptor[], index: number) => {
+    const [axis, ...more] = axes
+    if (!axis || more.length)
+      throw invalidInput(
+        `"${field}" does not name one axis of this image. ${
+          field === 'channel' && descriptor.components.length > 1
+            ? `Set "component" to a number from 0 to ${descriptor.components.length - 1} for one value of each pixel.`
+            : available.length
+              ? `Set "at" to an index along ${available.map(nameOf).join(', ')}.`
+              : 'The image has one plane, so leave it out.'
+        }`,
+      )
+    if (fixed.has(axis.id)) throw invalidInput(`Choose the index along ${nameOf(axis)} once.`)
+    if (!Number.isSafeInteger(index) || index < 0)
+      throw invalidInput(`Set "${field}" to an index from 0 to ${axis.length - 1}.`)
     fixed.set(axis.id, index)
   }
   if (
@@ -307,6 +317,7 @@ export function fixedChoices(
     throw invalidInput('Expected named axis indices')
   for (const [key, index] of Object.entries(options.at ?? {}))
     set(
+      `at.${key}`,
       available.filter((axis) => publicKey(descriptor, axis.id) === key),
       index,
     )
@@ -317,13 +328,16 @@ export function fixedChoices(
         axes[0]?.entries?.flatMap((entry, index) =>
           entry.name === options.channel ? [index] : [],
         ) ?? []
-      if (matches.length !== 1 || matches[0] === undefined)
-        throw invalidInput('Choose a unique channel name or use its zero-based index.')
-      set(axes, matches[0])
-    } else set(axes, options.channel)
+      if (axes[0] && (matches.length !== 1 || matches[0] === undefined))
+        throw invalidInput(
+          `${matches.length ? 'Several channels have' : 'No channel has'} that name. Set "channel" to an index from 0 to ${axes[0].length - 1}.`,
+        )
+      set('channel', axes, matches[0] ?? 0)
+    } else set('channel', axes, options.channel)
   }
   if (options.frame !== undefined)
     set(
+      'frame',
       available.filter((axis) => axis.id === 'frame' || axis.id === 'page' || axis.kind === 'time'),
       options.frame,
     )

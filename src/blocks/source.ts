@@ -2,7 +2,7 @@ import type { Area, EngineImage, ImageKind, Place, SampleType, Tile } from '../e
 import { invalidInput } from '../errors.ts'
 import { halfFloat } from '../float16.ts'
 import { defaultPicture, displayPicture } from '../inspect/display-picture.ts'
-import { fixedPhotoAxes } from '../inspect/geometry.ts'
+import { fixedPhotoAxes, noPhotoPlane, pageMessage } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { pictureAt } from '../inspect/pictures.ts'
 import type { PreviewPlatform } from '../inspect/preview.ts'
@@ -208,7 +208,7 @@ export function usesCodec(session: Session, options: SelectionOptions) {
   if (!plane) return pictureAt(opened, dataset)
   if (opened.native) return
   if (axes) throw fixedPhotoAxes()
-  throw invalidInput('Use a frame and an optional crop for an ordinary image')
+  throw noPhotoPlane(options)
 }
 
 export async function openSource(
@@ -217,8 +217,7 @@ export async function openSource(
   settings: SourceSettings,
   decode: PhotoDecode = {},
 ): Promise<Source> {
-  if (options.page !== undefined && !session.inspection.pdf)
-    throw invalidInput('Use "page" only for PDF scans.')
+  if (options.page !== undefined && !session.inspection.pdf) throw invalidInput(pageMessage)
   const { select, all } = planeChoice(options)
   const photo = usesCodec(session, select) ?? (await displayPicture(session, select))
   if (photo) {

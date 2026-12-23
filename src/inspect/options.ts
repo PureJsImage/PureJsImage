@@ -38,12 +38,14 @@ const calls = { inspect: place, openInspection: inspect, extract, readPoint, pre
 export function checkOptions(call: keyof typeof calls, options: object, session = false) {
   if ('stored' in options && options.stored !== undefined && typeof options.stored !== 'boolean')
     throw invalidInput('Set "stored" to true or false.')
-  if (
-    'kind' in options &&
-    options.kind !== undefined &&
-    !['color', 'values', 'mask', 'labels'].some((k) => k === options.kind)
-  )
-    throw invalidInput('Set "kind" to color, values, mask or labels.')
+  if ('kind' in options && options.kind !== undefined) {
+    const { kind } = options
+    if (kind === 'mask' || kind === 'labels')
+      throw invalidInput(
+        `Set "kind" to "${kind}" in openImage or openView. This call does not use it.`,
+      )
+    if (kind !== 'color' && kind !== 'values') throw invalidInput('Set "kind" to color or values.')
+  }
   const names = Object.keys(calls[call]).filter((name) => !(session && Object.hasOwn(file, name)))
   for (const key of Object.keys(options)) {
     if (names.includes(key)) continue

@@ -11,6 +11,7 @@ import type { Discovery, Opened } from './discover.ts'
 import { InspectionError } from './error.ts'
 import { failure } from './failure.ts'
 import type { Discover } from './formats.ts'
+import { pageMessage } from './geometry.ts'
 import { inspectionLimits } from './limits.ts'
 import { describePictures, pictureAt, pictureIssue } from './pictures.ts'
 import {
@@ -174,7 +175,7 @@ async function prepare(
         if (dataset !== undefined)
           throw new PageError('INVALID_INPUT', 'Choose either "page" or "dataset".')
         if (opened.kind !== 'native' || !opened.pdf)
-          throw new PageError('INVALID_INPUT', 'Use "page" only for PDF scans.')
+          throw new PageError('INVALID_INPUT', pageMessage)
         const { pageCount } = opened.pdf.report
         if (!Number.isSafeInteger(page) || page < 1 || page > pageCount)
           throw new PageError(

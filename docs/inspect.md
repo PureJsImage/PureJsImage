@@ -89,9 +89,11 @@ Every call after `inspect` works on one plane of one dataset.
 | Option | Meaning |
 | --- | --- |
 | `dataset` | The zero-based `index` of the dataset in the file |
-| `channel` | A color channel or spectral band |
+| `page` | A scanned page of a PDF. The first page is 1. All other choices count from 0. |
+| `channel` | A spectral band or an image that the file stores for one channel. OpenEXR also takes a name. |
+| `component` | One value of each pixel, such as 0 for the red of a photo |
 | `at` | Index on any other axis, such as `{ z: 3 }` |
-| `frame` | Frame of an animation or time series |
+| `frame` | Frame of an animation or time series, or a page of a TIFF |
 | `axes` | The two axes to show, such as `['x', 'z']` |
 | `level` | A smaller stored copy of a large image. 0 is full size. |
 | `reader` | A reader id, when the choice must not be automatic |
