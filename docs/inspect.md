@@ -144,20 +144,19 @@ await writeFile('slice.png', tissue.bytes)
 The [sample slice](https://purejsimage.com/demo-data/scientific/ct-phantom.dcm) is computed and holds no
 patient data. PureJsImage is not validated for diagnostic use.
 
-`display` records the range and the palette that were used. A preview is for looking. Its colors are
-not measurements.
+`display` records the range and the palette that were used. Its colors are not measurements.
 
 ## readPoint and extract
 
 - `readPoint(file, { x, y })` returns `value`, `unit`, `valid` and `position`. When the file stores
   counts, `described` is the value they stand for, by the rule in `conversion`. A point with
-  `valid: false` is missing data. 64-bit integers and non-finite values are strings.
+  `valid: false` is missing. 64-bit integers and non-finite values are strings.
 - `extract(file, { region })` returns `npy`, `sidecar`, `sampleType` and `unit`. `npy` holds a
   NumPy file with little-endian samples and the shape `[height, width]`, or
   `[height, width, components]`. `sidecar` is JSON text with the axes, units and source.
-- `extract` writes no file. One call covers up to 64 MiB of samples.
-- For numbers in JavaScript, use `openImage(file, { channel, at }).pixels()`. It gives a typed array,
-  so there is no NumPy header to read. See [results](blocks.md#results).
+- `extract` writes no file. One call covers up to 64 MiB.
+- For numbers in JavaScript, use `openImage(file, { channel, at }).pixels()`. It gives a typed array.
+  See [results](blocks.md#results).
 - Photos have `preview` only. For their pixels, use [`toRaw()`](index.md#convert) or
   [`pixels()`](blocks.md#results).
 
@@ -170,7 +169,7 @@ heights = numpy.load("heights.npy")  # float32, shape (2, 3)
 
 `openInspection` keeps the header in memory between calls. It has `preview`, `readPoint` and
 `extract`, with the options above. A `page` or `dataset` passed to `openInspection` applies to each
-read. Pass either option to a read to choose a different picture for that call.
+read. Pass either to a read to choose another picture for that call.
 
 ```js
 import { openInspection } from 'purejsimage/inspect'
