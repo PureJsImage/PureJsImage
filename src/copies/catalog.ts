@@ -53,6 +53,8 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
     JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(bytes)),
     'catalog',
   )
+  // Earlier group reports did not check for separate shots.
+  if (raw.grouped === true && raw.linked === undefined) damaged()
   const parts = arrayValue(raw.parts, 'parts').map((value) => {
     const item = recordValue(value, 'part')
     const start = index(item.start),
@@ -105,7 +107,7 @@ function parse(bytes: Uint8Array, generation: number, offset: number): Catalog {
       return [requiredString(name, 'name'), index(id)]
     }),
     links: arrayValue(raw.links, 'links').map(readLink),
-    grouped: raw.grouped === true && raw.linked !== undefined,
+    grouped: raw.grouped === true,
   }
 }
 

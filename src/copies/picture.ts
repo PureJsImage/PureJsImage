@@ -67,7 +67,7 @@ async function photograph(
     const scale = Math.min(1, edge / Math.max(width, height))
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))
-    const detail = width >= 192 && height >= 192 ? new Uint8Array(64 * 576) : undefined
+    const detail = !reduced && width >= 192 && height >= 192 ? new Uint8Array(64 * 576) : undefined
     const sums = new Float32Array(w * h)
     const counts = new Uint32Array(w * h)
     if (width > 8_388_608)

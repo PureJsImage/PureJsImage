@@ -36,7 +36,7 @@ export function separate(a: Entry, b: Entry) {
     y = b.facts
   if (x.originalDate && y.originalDate && x.originalDate !== y.originalDate)
     return 'The camera recorded different original dates.'
-  if (x.frameNumber && y.frameNumber && x.frameNumber !== y.frameNumber)
+  if (x.frameNumber !== undefined && y.frameNumber !== undefined && x.frameNumber !== y.frameNumber)
     return 'The camera recorded different image numbers.'
   if (x.format === 'dng' && y.format === 'dng' && (x.width !== y.width || x.height !== y.height))
     return 'The raw pictures have different dimensions. Check the original exposures.'

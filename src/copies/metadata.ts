@@ -63,7 +63,7 @@ export function metadata(bytes: Uint8Array) {
   } else if (bytes[0] === 73 || bytes[0] === 77) exifDate = date(bytes)
   return {
     ...(originalDate ? { originalDate } : {}),
-    ...(frameNumber ? { frameNumber } : {}),
+    ...(frameNumber !== undefined ? { frameNumber } : {}),
     ...(jpegQuality ? { jpegQuality } : {}),
     ...(exifDate ? { exifDate } : {}),
   }
