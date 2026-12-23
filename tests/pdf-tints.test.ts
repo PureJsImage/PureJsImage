@@ -1,0 +1,206 @@
+import { expect, it } from 'vitest'
+import { ImageError } from '../src/errors.ts'
+import { openPdf } from '../src/readers/pdf.ts'
+import { draw, gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
+import { calc, inkSamples, tintPicture } from './helpers/pdf-tint.ts'
+
+async function pixels(
+  bytes: Uint8Array,
+  choice: { dataset: number } | { page: number } = { dataset: 0 },
+) {
+  const plane = await (await openPdf(bytes)).select(choice)
+  for await (const block of plane.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] }))
+    return [...block.data]
+  throw new Error('Missing PDF pixels')
+}
+
+it('matches pdfimages for functions 0, 2, 3 and 4 and one, two, four and six inks', async () => {
+  const expected = [
+    [255, 255, 255, 35, 31, 32],
+    [128, 64, 32, 64, 255, 64],
+    [239, 239, 16, 191, 191, 64],
+    [102, 102, 102, 41, 41, 41],
+    [0, 255, 80, 255, 128, 0],
+    [51, 0, 255, 128, 3, 128],
+  ]
+  for (const [i, file] of inkSamples().entries()) {
+    expect(await pixels(file)).toEqual(expected[i])
+    expect(await pixels(file, { page: 1 })).toEqual(expected[i])
+  }
+})
+const graySpace = '/DeviceGray'
+const blackWhite = [0, 0, 0, 255, 255, 255]
+const unit = '<</FunctionType 2/Domain[0 1]/N 1>>'
+it('reads packed samples at each PDF precision, including 12 and unsigned 32 bits', async () => {
+  for (const bits of [1, 2, 4, 8, 12, 16, 24, 32]) {
+    const table = Buffer.from(
+      ('1'.repeat(bits) + '0'.repeat(bits))
+        .padEnd(8, '0')
+        .match(/.{8}/gu)
+        ?.map((s) => Number.parseInt(s, 2)) ?? [],
+    ).toString('latin1')
+    const fn = streamObject(
+      `/FunctionType 0/Domain[.2 .8]/Size[2]/BitsPerSample ${bits}/Encode[1 0]/Decode[-1 2]/Range[.2 .8]`,
+      table,
+    )
+    expect(await pixels(tintPicture(0, fn, '\0\xff', graySpace))).toEqual([
+      51, 51, 51, 204, 204, 204,
+    ])
+  }
+})
+it('keeps signed Lab coordinates and supports a function per component', async () => {
+  const white = '<</FunctionType 2/Domain[0 1]/C0[100]/C1[0]/N 1>>'
+  const zero = '<</FunctionType 2/Domain[0 1]/C1[0]/N 1>>'
+  expect(
+    await pixels(
+      tintPicture(
+        1,
+        `[${white}${zero}${zero}]`,
+        '\0\xff',
+        '[/Lab <</WhitePoint[.9642 1 .82491]>>]',
+      ),
+    ),
+  ).toEqual([255, 255, 255, 0, 0, 0])
+})
+it('chooses the next interval at a stitching bound and clips the final range', async () => {
+  const fn = `<</FunctionType 3/Domain[0 1]/Range[.1 .9]/Bounds[.5]/Encode[0 1 0 1]/Functions[${unit}${unit}]>>`
+  expect(await pixels(tintPicture(0, fn, '\x7f\x80', graySpace, '/Decode[0 .99609375]'))).toEqual([
+    230, 230, 230, 26, 26, 26,
+  ])
+})
+it('keeps the low bits of 16-bit tints and compares the whole cache key', async () => {
+  const fn = calc(1, 1, '.501 gt {1}{0}ifelse')
+  expect(
+    await pixels(tintPicture(1, fn, '\x80\x40\x80\x43', graySpace, '/BitsPerComponent 16')),
+  ).toEqual(blackWhite)
+  expect(await pixels(tintPicture(2, calc(2, 3, '0'), '\0\x1f\x01\0'))).toEqual([0, 31, 0, 1, 0, 0])
+})
+it('applies color keys before reversed Decode and expands an Indexed DeviceN table', async () => {
+  const fn = calc(2, 3, '0')
+  const mask = tintPicture(
+    2,
+    fn,
+    '\x1e',
+    '/DeviceRGB',
+    '/BitsPerComponent 2/Decode[1 0 0 1]/Mask[0 0 1 1]',
+  )
+  expect(await pixels(mask)).toEqual([255, 255, 255, 0, 0, 170, 0, 255])
+  const indexed = gray(
+    '\0\xff',
+    '/ColorSpace[/Indexed [/DeviceN [/A /B] /DeviceRGB 6 0 R] 1 <00ff8004>]/Decode[1 0]',
+  )
+  expect(await pixels(pdf(draw, indexed, '', [fn]))).toEqual([128, 4, 0, 0, 255, 0])
+})
+it('applies All to each plate and leaves earlier layers visible through None', async () => {
+  const ink = (name: string) =>
+    gray('\0\xff', `/ColorSpace[/Separation /${name} /DeviceGray ${unit}]`)
+  expect(await pixels(pdf(draw, ink('All')))).toEqual([255, 255, 255, 0, 0, 0])
+  const layers = pdf(`${draw} /Y Do`, gray('\0\xff'), '', [ink('None')])
+  expect(await pixels(layers, { page: 1 })).toEqual(blackWhite)
+  expect(await pixels(layers, { dataset: 1 })).toEqual(Array(6).fill(255))
+})
+it('keeps page names separate inside Indexed and DeviceN', async () => {
+  const source = gray('\0\x01', `/ColorSpace[/Indexed [/DeviceN [/A] /Tone ${unit}] 1 <00ff>]`)
+  const items = parts('/X Do /X Do', source)
+  items[1] = '<</Type/Pages/Count 2/Kids[3 0 R 6 0 R]/MediaBox[0 0 2 1]>>'
+  const page = (tone: string) =>
+    `<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources<</XObject<</X 5 0 R>>/ColorSpace<</Tone ${tone}>>>>>>`
+  items[2] = page('/DeviceGray')
+  items.push(page('[/CalGray <</WhitePoint[1 1 1]>>]'))
+  const doc = await openPdf(objects(items))
+  expect(doc.firstOf(3)).toBe(2)
+})
+it('evaluates the PDF calculator operators with typed operands, degrees and nested branches', async () => {
+  const programs = [
+    'dup .5 ge { 1 } { 0 } ifelse exch pop',
+    '0 lt {1} {false not {1} {0} ifelse} ifelse',
+    'pop 2 3 2 copy add 5 eq 3 1 roll mul 6 eq and',
+    'pop 1 2 1 index mul 2 eq exch 1 eq and',
+    'pop -9 abs sqrt 3 eq 5 2 idiv 2 eq and 7 3 mod 1 eq and',
+    'pop 1 neg -1 eq 2 3 exp 8 eq and 1 ln 0 eq and 100 log 2 eq and',
+    'pop 90 sin 1 eq 0 cos 1 eq and -1 0 atan 270 eq and',
+    'pop 1.6 round 2 eq -1.5 round -1 eq and 1.1 ceiling 2 eq and -1.1 floor -2 eq and',
+    'pop -1.9 truncate -1 eq 2 cvr 2 div cvi 1 eq and',
+    'pop 1 2 bitshift 4 eq -1 -31 bitshift 1 eq and 3 1 xor 2 eq and 1 2 or 3 eq and 7 not -8 eq and',
+    'pop 1 2 ne true false xor and 2 2 le and 3 2 gt and false or',
+  ]
+  for (const [i, expr] of programs.entries()) {
+    const program = i < 2 ? expr : `% test\n${expr} {1} {0} ifelse`
+    const file = tintPicture(1, calc(1, 1, program), '\0\xff', graySpace)
+    expect(await pixels(file), expr).toEqual(i === 0 ? blackWhite : Array(6).fill(255))
+  }
+})
+it('reports unsupported ink functions with the space, count and type', async () => {
+  await expect(
+    pixels(tintPicture(2, '<</FunctionType 9/Domain[0 1 0 1]>>', 'abcd')),
+  ).rejects.toThrow(/DeviceN with 2 inks, tint function type 9/)
+  await expect(
+    pixels(
+      tintPicture(
+        0,
+        streamObject(
+          '/FunctionType 0/Domain[0 1]/Range[0 1]/BitsPerSample 8/Order 3/Size[2]',
+          'ab',
+        ),
+        'ab',
+        graySpace,
+      ),
+    ),
+  ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  await expect(pixels(pdf(draw, gray('ab', '/ColorSpace/Pattern')))).rejects.toThrow(/Pattern/)
+})
+it('bounds calculator programs, stack, stitching cycles and sample tables', async () => {
+  for (const program of [
+    'dup '.repeat(130),
+    '1 '.repeat(5000),
+    ' '.repeat(65536),
+    'true {'.repeat(40) + '} if '.repeat(40),
+  ]) {
+    await expect(
+      pixels(tintPicture(1, calc(1, 1, program), 'ab', graySpace)),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  }
+  for (const program of [
+    'pop pop',
+    '1 0 div',
+    '-1 sqrt',
+    'true add',
+    'false { badop } if',
+    '1.0 index',
+    '5 1 roll',
+    'true { 2 }',
+    'true',
+    '2',
+  ]) {
+    await expect(
+      pixels(tintPicture(1, calc(1, 1, program), 'ab', graySpace)),
+    ).rejects.toBeInstanceOf(ImageError)
+  }
+  for (const fn of [
+    '<</FunctionType 3/Domain[0 1]/Bounds[]/Encode[0 1]/Functions[6 0 R]>>',
+    streamObject('/FunctionType 0/Domain[0 1]/Range[0 1]/Size[999999999]/BitsPerSample 32', ''),
+  ]) {
+    await expect(pixels(tintPicture(0, fn, 'ab', graySpace))).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+  }
+})
+it('finishes 512 damaged function objects with pixels or a typed error', async () => {
+  const files = inkSamples()
+  let seed = 847
+  const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0)
+  for (let i = 0; i < 512; i++) {
+    const b = Buffer.from(files[i % files.length] ?? [])
+    const start = b.indexOf('6 0 obj') + 8,
+      end = b.lastIndexOf('endobj')
+    for (let j = 0; j <= i % 5; j++) {
+      const at = start + (next() % (end - start))
+      b[at] = (b[at] ?? 0) ^ (1 << (next() >>> 29))
+    }
+    try {
+      await pixels(b)
+    } catch (e) {
+      expect(e).toBeInstanceOf(ImageError)
+    }
+  }
+}, 2500)

@@ -246,6 +246,7 @@ export async function decode(
     channels === 1 &&
     !space.profile &&
     !space.palette &&
+    !space.tint &&
     !key &&
     !decode &&
     data.length >= expected
