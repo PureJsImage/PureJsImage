@@ -1,11 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
+import packageJson from '../package.json' with { type: 'json' }
 import { checkDevelopment } from '../scripts/format-check/dng.ts'
 import { writerName } from '../scripts/format-check/files.ts'
 import { formats } from '../scripts/format-check/formats.ts'
 import { distance, Oracle, visibleRgb } from '../scripts/format-check/oracle.ts'
 import { checkRegions, regions, scan } from '../scripts/format-check/pixels.ts'
-import { damaged, fingerprint, passedTests } from '../scripts/format-check/report.ts'
+import {
+  damaged,
+  fingerprint,
+  passedTests,
+  withoutVersion,
+} from '../scripts/format-check/report.ts'
+import { releasedText } from '../scripts/release-wording.ts'
 import { ImageError } from '../src/errors.ts'
 
 it('requires the final summary for the right family and no findings', () => {
@@ -52,6 +59,15 @@ it('uses the exact test title and ignores skipped tests', () => {
 })
 it('checks the guide and the corresponding manifest entries', () => {
   for (const f of Object.values(formats)) expect(fingerprint(f), f.guide).toBe(f.claims)
+})
+it('keeps the check of a guide when a release changes its version sentence', () => {
+  for (const f of Object.values(formats)) {
+    const guide = readFileSync(f.guide, 'utf8')
+    const released = releasedText(guide, packageJson.version, '99.0.0')
+    expect(withoutVersion(released), f.guide).toBe(withoutVersion(guide))
+  }
+  expect(withoutVersion('Needs a version after 0.29.0.')).toBe('Needs a version.')
+  expect(withoutVersion('Reads 8 bits.')).not.toBe(withoutVersion('Reads 16 bits.'))
 })
 it('counts five repeatable crops on every level and notices one wrong sample', async () => {
   const read = formats.openexr?.read

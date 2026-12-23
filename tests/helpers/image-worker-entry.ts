@@ -15,7 +15,8 @@ const jpeg: ImageCodec = {
     return jpegCodec.createDecoder(...args)
   },
 }
-globalThis.addEventListener('message', ({ data }: MessageEvent<unknown>) => {
+globalThis.addEventListener('message', ({ data, origin }: MessageEvent<unknown>) => {
+  if (origin && origin !== globalThis.origin) return
   if (data === 'decode-count') globalThis.postMessage(decodes)
   decodes = 0
 })

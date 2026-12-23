@@ -1,7 +1,9 @@
 import { ImageError } from 'purejsimage/browser'
 import { preparePhoto } from './photo.ts'
 
-self.onmessage = async ({ data }: MessageEvent<unknown>) => {
+self.onmessage = async ({ data, origin }: MessageEvent<unknown>) => {
+  // Messages of the page that made this worker have no origin.
+  if (origin && origin !== self.origin) return
   if (
     !data ||
     typeof data !== 'object' ||
