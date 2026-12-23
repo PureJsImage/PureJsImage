@@ -64,7 +64,7 @@ async function photograph(
       ? { width: edge, height: edge }
       : { width: Math.max(size.width, size.height), height: Math.max(size.width, size.height) },
   )
-  const digest = new IncrementalSha256()
+  const digest = platform.sha256?.() ?? new IncrementalSha256()
   let type = ''
   let gray: (Gray & { detail?: Uint8Array }) | undefined
   await image[readPixels](options, async (blocks, width, height, format) => {
@@ -185,7 +185,7 @@ async function plane(session: Session, platform: FormatPlatform, options: Select
       : height
     const bytes = new Uint8Array(band * row)
     const component = new Uint8Array(packed ? band * width * size : 0)
-    const digest = new IncrementalSha256()
+    const digest = platform.sha256?.() ?? new IncrementalSha256()
     for (let y = 0; y < height; y += band) {
       const lines = Math.min(band, height - y)
       const region = { x: 0, y, width, height: lines }

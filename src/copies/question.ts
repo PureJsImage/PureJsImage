@@ -7,7 +7,7 @@ import { label } from '../picture-label.ts'
 import { hammingDistance } from '../similarity.ts'
 import type { ImageInput, ImageSource } from '../source.ts'
 import { withSourceSession } from '../source.ts'
-import { hashImageSource } from '../source-identity.ts'
+import { hashSourceWith, IncrementalSha256 } from '../source-identity.ts'
 import { type Question, split } from './address.ts'
 import { type Catalog, selected } from './catalog.ts'
 import { candidates, type Store, signatures } from './lists.ts'
@@ -24,7 +24,8 @@ export async function question<T extends ImageInput | string>(
   const { file, choice: selection } = split<T>(input)
   const source = await open(file)
   const abort = options.signal ? { signal: options.signal } : {}
-  const digest = (await withSourceSession(source, () => hashImageSource(source, abort))).digest
+  const sha256 = platform.sha256?.() ?? new IncrementalSha256()
+  const { digest } = await withSourceSession(source, () => hashSourceWith(sha256, source, abort))
   const name = typeof file === 'string' ? file : file instanceof File ? file.name : 'question'
   const [e] = await describe(source, name, abort, platform, 1, [], { file: name, ...selection })
   if (!e) throw invalidInput('Choose a picture with a page or dataset.')

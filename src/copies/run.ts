@@ -9,7 +9,7 @@ import { namedInput, sourceFor } from '../inspect/source.ts'
 import type { NamedInput } from '../inspect/types.ts'
 import { features, reduce } from '../locate/features.ts'
 import { type ImageInput, withSourceSession } from '../source.ts'
-import { hashImageSource, IncrementalSha256 } from '../source-identity.ts'
+import { hashSourceWith, IncrementalSha256 } from '../source-identity.ts'
 import {
   append,
   type Catalog,
@@ -268,8 +268,10 @@ async function scanInputs(
     if (!reused.has(file)) {
       const messages: string[] = []
       try {
-        const digest = (await withSourceSession(source, () => hashImageSource(source, abort)))
-          .digest
+        const sha256 = platform.sha256?.() ?? new IncrementalSha256()
+        const { digest } = await withSourceSession(source, () =>
+          hashSourceWith(sha256, source, abort),
+        )
         const twin = !only && byBytes.get(digest)
         if (twin) await add({ ...twin, stamp, facts: { ...twin.facts, file, picture: { file } } })
         else {

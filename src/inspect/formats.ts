@@ -1,6 +1,7 @@
 import type { LoadStep } from '../blocks/kernels.ts'
 import type { ImageCodec } from '../codec.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
+import type { Sha256 } from '../source-identity.ts'
 import type { Discovery, Opened } from './discover.ts'
 import type { PreviewPlatform } from './preview.ts'
 
@@ -27,4 +28,6 @@ export interface Formats {
 export interface FormatPlatform extends PreviewPlatform {
   readonly formats: Formats
   readonly steps: LoadStep
+  /** SHA-256 of the runtime. Without it the one in JavaScript works, with the same result. */
+  readonly sha256?: () => Sha256
 }
