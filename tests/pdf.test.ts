@@ -291,6 +291,7 @@ it('selects a later page without renumbering its figures', async () => {
   expect(report.datasets.map((d) => d.index)).toEqual([1])
   expect(await samples(file, { page: 2 })).toEqual([255, 255, 255, 0, 0, 0])
   await expect(convert(file, { format: 'png' })).rejects.toThrow(/Choose a scan/)
+  await expect(openImage(file).pixels()).rejects.toThrow(/"dataset" starting at 0\.$/u)
 })
 it('samples a scan over the integer rectangle covered by its outer edges', async () => {
   const file = pdf('2.01 0 0 1 0 0 cm /X Do')
