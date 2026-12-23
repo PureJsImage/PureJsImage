@@ -220,3 +220,15 @@ it('warns if the named map and font use different collections', async () => {
   expect(result.lines.flat()[0]?.[0]).toBe('中')
   expect(result.notes.join()).toContain('Check the character map')
 })
+
+it('reads the name of a font in the encoding of its language', async () => {
+  const name = '#82#6C#82#72#83#53#83#56#83#62#83#4E'
+  const doc = await openPdfPages(page('/90ms-RKSJ-H', '93fa', 'Japan1', '', [], '', '', name))
+  try {
+    expect((await doc.draw(1)).notes[0]?.kind).toBe(
+      'Supply Noto Sans CJK JP for MSゴシック through fonts.',
+    )
+  } finally {
+    doc.close()
+  }
+})

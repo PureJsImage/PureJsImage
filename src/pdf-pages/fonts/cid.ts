@@ -9,6 +9,21 @@ export function decoder(label: string) {
   }
 }
 
+const encodings = { jp: 'shift_jis', kr: 'euc-kr', sc: 'gbk', tc: 'big5' } as const
+export type Language = keyof typeof encodings
+
+/** Older files write the name of a font in the encoding of its language, one byte per character. */
+export function fontName(raw: string, language: Language) {
+  const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0))
+  for (const label of ['utf-8', encodings[language]])
+    try {
+      return new TextDecoder(label, { fatal: true }).decode(bytes).normalize('NFKC')
+    } catch {
+      // Another encoding, or one that this runtime does not know.
+    }
+  return raw
+}
+
 export function collection(key: string) {
   const saved = cache.get(key)
   if (saved) return saved

@@ -14,6 +14,7 @@ import {
 import type { FontLookup, PageFont, PageFontOptions, PageGlyph, Type3Procedure } from '../font.ts'
 import type { Room } from '../path.ts'
 import { strokes } from './alphabet.ts'
+import type { Language } from './cid.ts'
 import { type CodeMap, readMap } from './cmap.ts'
 import { mathEncoding, mathName } from './math.ts'
 import { family, metric } from './metrics.ts'
@@ -69,13 +70,13 @@ export async function openPageFont(
   const type3 = name(get('Subtype')) === 'Type3'
   const descriptor = get('FontDescriptor', font)
   const desc = descriptor instanceof Map ? descriptor : new Map<string, Value>()
-  const label =
+  let label =
     name(get('BaseFont')) ??
     name(get('BaseFont', font)) ??
     name(get('FontName', desc)) ??
     name(get('Name')) ??
     'Unknown font'
-  const style = family(label)
+  let style = family(label)
   const enc = get('Encoding')
   let damaged = false
   async function map(value: Value): Promise<CodeMap> {
@@ -107,7 +108,7 @@ export async function openPageFont(
   const conflict = cmap?.collection && cmap.collection !== collection
   const cjk =
     collection && !unknownMap ? (await import('./cid.ts')).collection(collection) : undefined
-  const language =
+  const language: Language | undefined =
     collection === 'Japan1'
       ? 'jp'
       : collection === 'GB1'
@@ -117,6 +118,10 @@ export async function openPageFont(
           : collection
             ? 'kr'
             : undefined
+  if (language && /[\u0080-\u00ff]/u.test(label)) {
+    label = (await import('./cid.ts')).fontName(label, language)
+    style = family(label)
+  }
   const toUnicode = get('ToUnicode') ? await map(get('ToUnicode')) : undefined
   const vertical = !!cmap?.vertical
   const charProcs = get('CharProcs')
@@ -127,8 +132,14 @@ export async function openPageFont(
   const flags = number(get('Flags', desc), 0)
   const serif =
     (!!(flags & 2) &&
-      !(language && /gothic|sans|kakugo|shingo|yahei|pingfang|jhenghei/u.test(style))) ||
-    (!!language && /mincho|heiseimin|ryumin|song|sung|ming|myeong|batang/u.test(style)) ||
+      !(
+        language &&
+        (/gothic|sans|kakugo|shingo|yahei|pingfang|jhenghei/u.test(style) ||
+          /ゴシック|고딕|돋움|굴림|黑[体體]|雅黑/u.test(label))
+      )) ||
+    (!!language &&
+      (/mincho|heiseimin|ryumin|song|sung|ming|myeong|batang/u.test(style) ||
+        /明朝|바탕|명조|宋|明[体體]/u.test(label))) ||
     (!style.includes('sans') &&
       /times|serif|georgia|garamond|baskerville|cambria|palatino|bookman|nimbusroman/u.test(style))
   const symbolic = !!(flags & 4) || (!base && !(flags & 32))

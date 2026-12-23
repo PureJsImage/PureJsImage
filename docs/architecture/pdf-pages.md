@@ -170,8 +170,8 @@ within the time and memory limits.
   special cases. The test set decides which of them we need.
 - **Size.** The aim is less than 60 kB gzip for everything on top of the PDF reader. If it gets larger, the shadings and the
   CMaps for Chinese, Japanese and Korean become parts that load when a page needs them.
-- **The four large CMap collections** for fonts that are not in the file take more space than all other code. They stay out.
-  Files with their own fonts and an `Identity` CMap work. Others get a note.
+- **The four large CMap collections** for fonts that are not in the file take more space than all other code. They stay
+  out. Part 6 replaces them with a few ranges.
 - **Hostile files.** A small content stream can ask for a lot of work: a pattern in a pattern in a form that is drawn 10,000
   times. Each level spends from one budget, as in the present reader.
 
@@ -224,11 +224,12 @@ content follows the default state of the file.
   of 20 MB of drawing commands in small compressed parts. The four others have no note: a map and two charts with thin
   lines (at most 0.7% of the pixels), and a page of patterns whose lines Poppler draws from a smaller copy (13%).
 - [x] 3 The 21 pages with a replaced font. The command uses the fonts of the computer now: 187 of 192 such pages of the open
-  set pass (134 with built-in letters) and 5 of 21 of the held set (2 before). Of the 16 others, seven show form fields or
-  comments that each program draws with its own sizes and borders, four come from one paper whose embedded fonts lack
-  letters, two use the color burn blend mode (ours equals Ghostscript there), and three are a page of standard fonts, a
-  dash at a corner and a Japanese page. Each has a note with the place. The check found that
-  ticked boxes in forms showed a `3`: many forms name a Latin encoding for ZapfDingbats. Fixed, in the picture and in the text.
+  set pass (134 with built-in letters) and 8 of 21 of the held set (2 before). Of the 13 others, four show form fields that
+  each program draws with its own sizes and borders, four come from one paper whose embedded fonts lack letters, two use
+  the color burn blend mode (ours equals Ghostscript there), and three are a page of standard fonts, a dash at a corner and
+  a Japanese page in another typeface. Each has a note with the place. The check found that ticked boxes in forms showed a
+  `3`: many forms name a Latin encoding for ZapfDingbats. Fixed, in the picture and in the text.
+  All 187 held pages together: 170 pass (164 before).
 - [x] 4 Measure [text with places](../draw-pdf-pages.md#find-a-word-and-draw-its-surroundings)
   on all 1,388 pages of 77 open files. At one pixel per point, 412,970 of 427,532 words
   matched Poppler with the same crop and at least 0.5 intersection over union. That is
@@ -242,11 +243,18 @@ content follows the default state of the file.
 - [x] 4 Repeat the word check after the work on signs, accents, table rows and small capitals: 98.05% of 427,532 open words
   match (97.00% before with the same rule). In 3,249 of the 8,316 others Poppler returns control characters for signs that
   the page shows. In 15 tables, 292 of 300 cells were right; the eight others were in one scanned table.
-- [ ] 4 The held set: 95.7% of 93,040 words of 49 files. The largest group are four files in Korean and Japanese whose fonts
-  have no character map. The others are small capitals and map labels, which Poppler splits, and one Judeo-Arabic font
-  without a map. The goal of 99% stays open until part 6.
-- [ ] 6 Chinese, Japanese and Korean pages without a character map or without their fonts. The encodings that Node and every
-  browser know (`TextDecoder`) follow the order of the Adobe character collections, so a few ranges replace the large tables.
+- [x] 4 The held set: 96.9% of 93,040 words of 49 files match (95.7% before part 6). The goal of 99% was set against
+  Poppler and is not reached. The largest groups left are small capitals, which Poppler splits (`S PLINTER`), letters on
+  curved map labels, Hebrew and Arabic letters that it returns one by one, and one Judeo-Arabic font without a map, which
+  has a note.
+- [x] 6 Chinese, Japanese and Korean pages without a character map or without their fonts. The encodings that Node and every
+  browser know (`TextDecoder`) follow the order of the Adobe character collections, so a few ranges replace the large
+  tables. Against Poppler 7,256 characters of Japan1, 16,989 of Korea1, 8,880 of GB1 and 13,772 of CNS1 are right and none
+  is wrong. Rare Chinese characters, Japanese variants and most of the newer KR collection are missing and give a note.
+  The code adds about 5 kB gzip and loads only for such fonts. On 13 files that the writer never saw, 43 of 55 pages pass.
+  The others use another replacement typeface than Poppler (we choose a serif face for Mincho), and one Taiwanese font
+  needs TrueType instructions. 83.5% of the words are the same: Poppler returns vertical text letter by letter, and we
+  return the lines in reading order.
 - [x] 5 Use a separate [page import](../draw-pdf-pages.md). The command draws pages
   with text and keeps original scan pixels. A packed browser bundle of `openPdfPages`
   took 378,937 bytes minified and 144,703 bytes gzip. With `convert` and all its
