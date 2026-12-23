@@ -188,12 +188,12 @@ export const decodeThumbnail: ThumbnailDecoder = async function* (
   counter,
 ) {
   const totalMcus = jpeg.mcusPerLine * jpeg.mcusPerColumn
-  if (
-    jpeg.restartInterval !== 0 ||
-    totalMcus < 4096 ||
-    jpeg.components.reduce((n, c) => n + c.horizontalSampling * c.verticalSampling, 0) > 6
+  const mcuBlocks = jpeg.components.reduce(
+    (n, c) => n + c.horizontalSampling * c.verticalSampling,
+    0,
   )
-    return 0
+  // Building the tables takes longer than it saves below about 1.4 megapixels at 4:2:0
+  if (jpeg.restartInterval !== 0 || mcuBlocks > 6 || totalMcus * mcuBlocks < 32768) return 0
   let first = 0
   // Reuse the prefix-length scratch space for unstuffed entropy bytes
   const bytes = new Uint8Array(65536)

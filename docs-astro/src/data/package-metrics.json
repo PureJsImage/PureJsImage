@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.29.0",
-    "unpackedPackageBytes": 20781555,
+    "unpackedPackageBytes": 20781682,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1707,13 +1707,13 @@
         "packageExports": ["purejsimage/convert"],
         "sourceEntries": ["./src/convert/index.ts"]
       },
-      "gzipBytes": 4104,
+      "gzipBytes": 4105,
       "id": "convert",
       "implementation": "package-core",
       "minifiedJsBytes": 9226,
       "name": "Convert API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 3647
+      "brotliBytes": 3648
     },
     {
       "category": "purejsimage-entry",
@@ -1722,13 +1722,13 @@
         "packageExports": ["purejsimage/blocks"],
         "sourceEntries": ["./src/blocks/index.ts"]
       },
-      "gzipBytes": 3071,
+      "gzipBytes": 3073,
       "id": "blocks",
       "implementation": "package-core",
       "minifiedJsBytes": 6754,
       "name": "Blocks API initial chunk",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 2729
+      "brotliBytes": 2761
     },
     {
       "category": "purejsimage-entry",
@@ -3927,13 +3927,13 @@
         "packageExports": ["purejsimage/codecs/jpeg"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/jpeg.ts"]
       },
-      "gzipBytes": 90966,
+      "gzipBytes": 90968,
       "id": "codec-jpeg",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 248288,
+      "minifiedJsBytes": 248295,
       "name": "Core + JPEG",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 76644
+      "brotliBytes": 76680
     },
     {
       "category": "purejsimage-entry",
@@ -4153,13 +4153,13 @@
         "packageExports": ["purejsimage/codecs/web"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/web.ts"]
       },
-      "gzipBytes": 369223,
+      "gzipBytes": 369229,
       "id": "codecs-web",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 967440,
+      "minifiedJsBytes": 967447,
       "name": "Core + common web codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 304392
+      "brotliBytes": 304542
     },
     {
       "category": "purejsimage-entry",
@@ -4184,13 +4184,13 @@
         "packageExports": ["purejsimage/codecs/all"],
         "sourceEntries": ["./src/index.ts", "./src/codec-entries/all.ts"]
       },
-      "gzipBytes": 658499,
+      "gzipBytes": 658506,
       "id": "codecs-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1825486,
+      "minifiedJsBytes": 1825493,
       "name": "Core + all stable codecs",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 528662
+      "brotliBytes": 529112
     },
     {
       "category": "competitor",
@@ -4199,13 +4199,13 @@
       "entry": {
         "packageExports": ["purejsimage"]
       },
-      "gzipBytes": 117613,
+      "gzipBytes": 117616,
       "id": "purejsimage-matched",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 323875,
+      "minifiedJsBytes": 323882,
       "name": "PureJsImage (matched)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 98065
+      "brotliBytes": 98003
     },
     {
       "category": "competitor",
@@ -4229,13 +4229,13 @@
       "entry": {
         "packageExports": ["purejsimage/codecs/all"]
       },
-      "gzipBytes": 658499,
+      "gzipBytes": 658506,
       "id": "purejsimage-all",
       "implementation": "pure-javascript",
-      "minifiedJsBytes": 1825486,
+      "minifiedJsBytes": 1825493,
       "name": "PureJsImage (all stable codecs)",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 528662
+      "brotliBytes": 529112
     },
     {
       "category": "competitor",
@@ -4763,7 +4763,7 @@
       "gzipBytes": 39264,
       "id": "sharp",
       "implementation": "native-wrapper",
-      "unpackedPackageBytes": 19698667,
+      "unpackedPackageBytes": 20301173,
       "minifiedJsBytes": 131948,
       "name": "Sharp JS wrapper",
       "packageVersions": [
@@ -4772,12 +4772,12 @@
           "version": "1.1.0"
         },
         {
-          "name": "@img/sharp-darwin-arm64",
-          "version": "0.35.5"
+          "name": "@img/sharp-libvips-linux-x64",
+          "version": "1.3.4"
         },
         {
-          "name": "@img/sharp-libvips-darwin-arm64",
-          "version": "1.3.4"
+          "name": "@img/sharp-linux-x64",
+          "version": "0.35.5"
         },
         {
           "name": "detect-libc",
