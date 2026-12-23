@@ -6,7 +6,9 @@ unreleased: true
 
 ## Quick Answer
 
-Use `convert` for a picture and `readPoint` for a sensor value. Check `result.report` to see
+`convert`, `preview`, `openImage`, `locate` and `compare` use the picture by default.
+Use `{ file, dataset: 0 }` for the sensor grid. `readPoint` and `extract` always read sensor
+values. Check the report from `convert` or `openImage(file).pixels()` to see
 whether the picture came from an embedded JPEG or from the raw samples. The camera can apply
 a different tone curve, local contrast, color adjustments and even a monochrome effect to its
 JPEG.
@@ -24,7 +26,7 @@ const info = await inspect(file)
 console.log(info.dng?.pictures) // One 8 x 6 mosaic
 const sample = await readPoint(file, { x: 2, y: 1 })
 console.log(sample.value, sample.sampleType) // 1194 uint16
-const pixels = await openImage(file).pixels()
+const pixels = await openImage({ file, dataset: 0 }).pixels()
 console.log(pixels.data[1]) // 1041
 const values = await extract(file, { region: { x: 1, y: 1, width: 2, height: 1 } })
 await writeFile('samples.npy', values.npy)

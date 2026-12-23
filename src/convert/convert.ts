@@ -81,17 +81,23 @@ const selection = [
   'region',
 ] as const
 
-function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
-  if (
-    (file.codec.format === 'exr' || file.codec.format === 'dng') &&
-    (recipe.dataset !== undefined ||
-      recipe.channel !== undefined ||
-      recipe.at ||
-      recipe.axes ||
-      recipe.stored)
+function selectsSamples(recipe: ConvertRecipe) {
+  return (
+    needsValues(recipe) ||
+    recipe.dataset !== undefined ||
+    recipe.channel !== undefined ||
+    recipe.at !== undefined ||
+    recipe.axes !== undefined ||
+    !!recipe.stored ||
+    recipe.frame !== undefined ||
+    recipe.kind !== undefined
   )
-    return false
-  return !needsValues(recipe)
+}
+
+function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
+  return file.codec.format === 'exr' || file.codec.format === 'dng'
+    ? !selectsSamples(recipe)
+    : !needsValues(recipe)
 }
 
 function checkOptions(options: object, sinks: boolean) {
@@ -387,7 +393,7 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
         const raw = bindImageSourceSignal(await sourceFor(source, signal), signal)
         return withSourceSession(raw, async () => {
           const display = asPicture in opened.document
-          if (display && recipes.every(needsValues)) return use({ session, stored: false })
+          if (display && recipes.every(selectsSamples)) return use({ session, stored: false })
           const found = await storedPicture(session, recipes, raw, formats, abort)
           return use({
             session,

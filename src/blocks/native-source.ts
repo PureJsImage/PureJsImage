@@ -444,6 +444,8 @@ export async function nativeSource(
   }
 
   let { step, known } = await planeStep(request.fixedIndices)
+  if (session.inspection.dng)
+    step = { ...step, notes: [...step.notes, 'DNG sensor values in stored coordinates.'] }
   if (note) step = { ...step, notes: [...step.notes, note] }
   if (array && !choice.axes) step = { ...step, notes: [...step.notes, rowsByColumns(array)] }
   const keys = request.fixedIndices.map(({ axisId }, i) => selection.fixed[i]?.axis ?? axisId)

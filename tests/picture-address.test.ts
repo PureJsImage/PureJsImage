@@ -70,3 +70,19 @@ it('keeps second files outside saved programs, including a named axis and path',
   expect((await run(file, saved, { inputs: { with: bytes } }).table()).row(0).different).toBe(0)
   expect((await first.overlay({ with: red }).pixels()).components).toHaveLength(3)
 })
+
+it('keeps single channel samples and distinguishes pictures from measured values', async () => {
+  const data = await openImage('tests/fixtures/exr/0-f4.exr').pixels()
+  expect(data.sampleType).toBe('float32')
+  expect(data.data[1]).toBeCloseTo(0.13)
+  const rgb = await openImage(file).pixels()
+  expect(Array.from(rgb.data)).toEqual([255, 188, 0, 188, 99, 0])
+  expect(rgb.report).toContain('0 EV')
+  const dng = 'tests/fixtures/dng/sensor.dng'
+  const sensor = { file: dng, dataset: 0 }
+  expect((await openImage(dng).pixels()).report).toContain('Developed DNG')
+  expect((await preview(dng)).reader).toBe('purejsimage/codecs/dng-raw')
+  expect((await preview(sensor)).reader).toBe('purejsimage/dng')
+  expect((await convert(sensor, { format: 'png' })).report).toContain('sensor values')
+  expect(readNpy((await convert(dng, { format: 'npy' })).bytes).data[1]).toBe(1041)
+})

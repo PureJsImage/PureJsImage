@@ -94,6 +94,8 @@ async function describe(opened: Opened, options: InspectionOptions, limits: Insp
 }
 
 export interface Session {
+  source: ImageSource
+  picture?: import('./discover.ts').Photo
   opened: Opened
   inspection: Inspection
   meter: SessionMeter
@@ -340,7 +342,7 @@ async function prepare(
       })
     }
     throwIfAborted(signal)
-    return { opened, inspection, meter }
+    return { opened, inspection, meter, source: context.primary.source }
   } catch (error) {
     if (opened?.kind === 'native') await opened.document.close?.()
     throw error

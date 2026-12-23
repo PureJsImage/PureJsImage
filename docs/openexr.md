@@ -6,8 +6,10 @@ unreleased: true
 
 ## Quick Answer
 
-Use `readPoint`, `extract` or `openImage` with the exact channel name. To see an RGB picture,
-use `convert`. It clips linear light above 1 at 0 EV. The original samples stay in the file.
+For a single part with RGB channels, `convert`, `preview`, `openImage`, `locate` and `compare`
+use the color picture by default. It clips linear light above 1 at 0 EV. Choose a channel
+by name to work with its original values. With a single channel, `openImage` keeps its
+numbers. `readPoint` and `extract` always read the original samples.
 
 This experimental reader needs a version after 0.29.0. The sample below runs in Node.js from
 the built repository. It uses [a two-pixel image](../tests/fixtures/exr/rgb.exr) whose first
@@ -19,13 +21,13 @@ import { convert, openImage } from 'purejsimage'
 import { extract, readPoint } from 'purejsimage/inspect'
 
 const file = 'tests/fixtures/exr/rgb.exr'
-const red = { channel: 'R' }
-const point = await readPoint(file, { ...red, x: 0, y: 0 })
+const red = { file, channel: 'R' }
+const point = await readPoint(red, { x: 0, y: 0 })
 console.log(point.value, point.sampleType) // 2 float32
-const pixels = await openImage(file, red).pixels()
+const pixels = await openImage(red).pixels()
 console.log(pixels.data[1]) // 0.5
 
-const plane = await extract(file, red)
+const plane = await extract(red)
 await writeFile('red.npy', plane.npy)
 const picture = await convert(file, { format: 'png' })
 console.log(picture.report)
@@ -77,7 +79,7 @@ sRGB primaries. It does not transform other primaries. It divides by positive al
 display. With zero alpha the preview pixel is transparent black. The preview clips values
 to 0 through 1, maps NaNs to black and applies the sRGB transfer curve for 8-bit output.
 If RGB is absent, it shows Y in gray, including in Y/RY/BY files. It can also show a lone
-floating-point channel. For a different range, choose a numeric channel and a
+floating-point channel. For a different range, choose a channel by name or index and a
 [display range](convert.md) or work with the extracted samples.
 
 ## Limits

@@ -21,6 +21,7 @@ import { hasAssociatedAlpha, straighten } from '../scientific/straight-alpha.ts'
 import type { ImageInput } from '../source.ts'
 import { axisKey, unitField } from './describe.ts'
 import { discover } from './discover.ts'
+import { displayPicture } from './display-picture.ts'
 import { checkedRegion, fixedPhotoAxes, photoGeometry } from './geometry.ts'
 import { InspectionError, type Session, withInput } from './inspect.ts'
 import { displayPlane, imageConstraint, imageLimits } from './limits.ts'
@@ -589,12 +590,27 @@ export async function previewImage(
   const { inspection, opened } = session
   if (options.page !== undefined && !inspection.pdf)
     throw invalidInput('Use "page" only for PDF scans.')
+  const display =
+    options.range || options.palette || options.contactSheet
+      ? undefined
+      : await displayPicture(session, options)
+  const photo = display ?? (opened.kind === 'image' ? opened : undefined)
   const library = await previewLibrary(
     platform,
     options.format ?? 'png',
-    opened.kind === 'image' ? pictureAt(opened, options.dataset).codec : undefined,
+    photo && pictureAt(photo, options.dataset).codec,
   )
-  return opened.kind === 'image'
-    ? await ordinary(session, library, options, bounds)
-    : await nativePreview(session, library, options, bounds)
+  if (!photo) return nativePreview(session, library, options, bounds)
+  const result = await ordinary(
+    display ? { ...session, opened: display } : session,
+    library,
+    options,
+    bounds,
+  )
+  if (!display) return result
+  const { format, variant } = display.metadata
+  return {
+    ...result,
+    reader: 'purejsimage/codecs/' + (format === 'dng' ? 'dng-' + variant : format),
+  }
 }

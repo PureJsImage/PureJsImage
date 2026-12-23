@@ -15,6 +15,7 @@ import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/
 import { planeChoice, type SourceOptions, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
+import { asPicture } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
 import { axisKey } from '../inspect/describe.ts'
@@ -166,7 +167,11 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     !isPictureFormat(recipe.format)
   const open = {
     ...(recipe.page === undefined ? {} : { page: recipe.page }),
-    ...(dataset === undefined ? {} : { dataset }),
+    ...(dataset !== undefined
+      ? { dataset }
+      : opened.kind === 'native' && asPicture in opened.document
+        ? { dataset: 0 }
+        : {}),
     ...(axes ? { axes } : {}),
     ...(at || two ? { at: at ?? {} } : {}),
     ...(kind ? { kind } : {}),
