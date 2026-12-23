@@ -1,0 +1,23 @@
+src/view/levels.ts
+  s_2e5ebeda0985de::t_63c815c2127f33 486
+src/view/view.ts
+  s_2e5ebeda0985de::t_57ba608605a015 8-16,49,54-67,86-89,221-230,254-255,400-412,417,425-428,430,432-434,450,455,465,544-545,604
+tests/view.test.ts
+  s_2e5ebeda0985de::t_08f19d3fba0aea 532-574
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e2696d83b221fde1b8872448fa691b3485a39ab7",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
