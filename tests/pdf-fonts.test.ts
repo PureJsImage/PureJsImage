@@ -232,7 +232,7 @@ describe('PDF page fonts', () => {
     expect(f.substitute).toBeUndefined()
   })
   it('reports omitted CMaps and damaged fonts', async () => {
-    expect((await cid(textFontFixture(), name('UniJIS-UTF16-H'))).substitute).toBe('Helvetica')
+    expect((await cid(textFontFixture(), name('Unknown-UTF16-H'))).substitute).toBe('Helvetica')
     expect((await simple(bytes('bad'))).substitute).toBe('Helvetica')
   })
   it.each([

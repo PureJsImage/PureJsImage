@@ -103,7 +103,7 @@ export async function openPageFont(
       ? await field('Ordering')
       : undefined
   const collection =
-    ordering && /^(Japan1|Korea1|GB1|CNS1|KR)$/u.test(ordering) ? ordering : undefined
+    ordering && /^(Japan1|Korea1|GB1|CNS1|KR)$/u.test(ordering) ? ordering : cmap?.collection
   const cjk =
     collection && !unknownMap ? (await import('./cjk.ts')).collection(collection) : undefined
   const toUnicode = get('ToUnicode') ? await map(get('ToUnicode')) : undefined
@@ -236,7 +236,7 @@ export async function openPageFont(
     if (unreliable) damaged = true
     const before = points
     const cid = typeof mapped === 'number' && mapped <= 65535 ? mapped : 0
-    const decoded = toUnicode?.get(code, bytes)
+    const decoded = toUnicode?.decode?.(code, bytes) ?? toUnicode?.get(code, bytes)
     const n = composite ? '' : (changes[code] ?? vector[code] ?? '')
     // Forms often name a Latin encoding for these two fonts. They have no Latin letters:
     // code 51 is a check mark in ZapfDingbats, not the digit 3.
@@ -248,10 +248,11 @@ export async function openPageFont(
     const latin = symbols && !base ? undefined : unicode(n)
     const character = (symbols ? symbolText(style, code) : undefined) ?? latin
     const cp = cjk?.chars[cid]
+    const direct = cmap?.decode?.(code, bytes)
     let text =
       typeof decoded === 'string'
         ? decoded
-        : (character ?? (cp ? String.fromCharCode(cp) : undefined))
+        : (character ?? direct ?? (cp ? String.fromCharCode(cp) : undefined))
     if (textOnly && typeof decoded !== 'string') {
       if (toUnicode && !toUnicode.missing && !changes[code]) unreliable = true
       if (math && !changes[code]) {
@@ -286,7 +287,9 @@ export async function openPageFont(
     } else if (face) {
       let id: number | undefined
       if (composite) {
-        if (!embedded && face.lookup && text) id = face.lookup(code, '', text, false)
+        if (!embedded && face.lookup && text)
+          id = face.unicodeId?.(text.codePointAt(0) ?? 0) ?? face.lookup(code, '', text, false)
+        else if (cmap?.collection && !cid) id = undefined
         else if (mapping) id = (mapping[cid * 2] ?? 0) * 256 + (mapping[cid * 2 + 1] ?? 0)
         else id = face.cids ? face.cids[cid] : cid
       } else {
@@ -341,7 +344,7 @@ export async function openPageFont(
     // Raw character codes and glyph numbers are private to the original font.
     // Only a Unicode character can select a glyph in a different font.
     const chosen =
-      substitute && local && !unreliable
+      substitute && local && (!unreliable || direct)
         ? local(character ?? text ?? '', symbols ? code : undefined)
         : undefined
     if (chosen) {

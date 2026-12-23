@@ -28,6 +28,8 @@ function increment(s: string, n: number) {
 }
 
 export interface CodeMap {
+  collection?: string
+  decode?(code: number, size: number): string | undefined
   vertical: boolean
   missing: boolean
   accepts(code: number, size: number): boolean
@@ -45,6 +47,10 @@ export async function readMap(
   const s = stream(v)
   if (!s) {
     const n = name(v) ?? ''
+    if (n && !/^Identity-[HV]$/u.test(n)) {
+      const known = (await import('./cjk.ts')).predefined(n)
+      if (known) return known
+    }
     return {
       vertical: n.endsWith('-V'),
       missing: !/^Identity-[HV]$/u.test(n),
@@ -106,6 +112,12 @@ export async function readMap(
     return range && key >= range.first ? range : undefined
   }
   return {
+    ...(parent?.collection && { collection: parent.collection }),
+    ...(parent?.decode && {
+      decode(c: number, size: number) {
+        if (!find(c + size * 2 ** 32)) return parent.decode?.(c, size)
+      },
+    }),
     vertical: mode === 1 || (mode === null && !!parent?.vertical),
     missing: !!parent?.missing || (!entries.length && !parent),
     accepts(c, size) {
