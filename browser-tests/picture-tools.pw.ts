@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { expect, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
-import { pdf, twoPages } from '../tests/helpers/pdf.ts'
+import { twoPages } from '../tests/helpers/pdf.ts'
+import { pageFile } from '../tests/helpers/pdf-page.ts'
 
 const samples = 'docs-astro/public/demo-data/app'
 async function save(page: Page, name: string) {
@@ -64,7 +65,6 @@ for (const tool of ['view', 'compare']) {
       ['page.html', Buffer.from('<html></html>'), 'contains a web page'],
       ['empty.jpg', Buffer.alloc(0), 'empty.jpg is empty'],
       ['cut.png', Buffer.from('89504e470d0a1a0a', 'hex'), 'cut.png seems incomplete or damaged'],
-      ['drawing.pdf', pdf('1 0 0 1 re f'), 'save the page as a picture'],
     ] as const
     for (const [name, buffer, reason] of bad) {
       await page
@@ -180,6 +180,17 @@ test('compare two scans, explain unclear alignment, and compare layers and frame
   await page.getByRole('button', { name: 'Compare without alignment' }).click()
   await ready(page)
   await expect(page.locator('#summary')).toContainText('100%')
+  await page.locator('#align').uncheck()
+  const buffer = pageFile(
+    'BT /A 10 Tf 10 80 Td (Figure) Tj ET',
+    '/Font<</A<</BaseFont/Helvetica>>>>',
+  )
+  await files.setInputFiles(
+    ['old.pdf', 'new.pdf'].map((name) => ({ name, mimeType: 'application/pdf', buffer })),
+  )
+  await ready(page)
+  await expect(page.locator('#summary')).toContainText('Helvetica')
+  await expect(page.locator('#code')).toContainText('openPdfPages')
   await files.setInputFiles('tests/fixtures/psd/32bit5x5.psb')
   await ready(page)
   await page.getByLabel('After picture').selectOption('2')
@@ -206,6 +217,15 @@ test('view local scans, drawings, measurements and maps', async ({ page }) => {
   await page.getByLabel('File picture').selectOption({ label: 'Page 2' })
   await ready(page)
   await expect(page.locator('#command')).toContainText('--page 2')
+  await files.setInputFiles({
+    name: 'drawing.pdf',
+    mimeType: 'application/pdf',
+    buffer: pageFile('BT /A 10 Tf 10 80 Td (Figure) Tj ET', '/Font<</A<</BaseFont/Helvetica>>>>'),
+  })
+  await ready(page)
+  await expect(page.locator('#summary')).toContainText('Helvetica')
+  await expect(page.locator('#code')).toContainText('openPdfPages')
+  await expect(page.locator('#command')).toContainText('--page 1')
   for (const name of [
     'psd/transparentbg-gimp.psd',
     'exr/rgb.exr',
