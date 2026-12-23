@@ -34,6 +34,14 @@ test('opens a scanned PDF page from a local File', async ({ page, baseURL }) => 
       },
       [...file],
     )
+  const tint = pdf(
+    draw,
+    gray(
+      '\0\xff',
+      '/ColorSpace [/Separation /Spot /DeviceGray <</FunctionType 2/Domain[0 1]/Range[.2 .8]/N 1>>]',
+    ),
+  )
+  expect(await pixelsOf(tint)).toEqual([51, 51, 51, 204, 204, 204])
   expect(await pixelsOf(lab)).toEqual([198, 79, 68, 0, 120, 170])
   expect(await pixelsOf(inkFigure())).toEqual([69, 175, 218, 7, 72, 117, 49, 51, 116, 223, 232, 10])
   for (const input of [

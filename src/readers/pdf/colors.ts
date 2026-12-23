@@ -161,12 +161,19 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
       c1 = file.nums(fn.get('C1') ?? [1], base.channels)
     const power = file.get(fn.get('N'))
     if (typeof power !== 'number') bad()
-    const t = new Uint8Array(256 * base.channels)
-    for (let i = 0; i < 256; i++)
-      for (let c = 0; c < base.channels; c++)
-        t[i * base.channels + c] = byte(
-          (c0[c] ?? 0) + (i / 255) ** power * ((c1[c] ?? 0) - (c0[c] ?? 0)),
-        )
+    const range = fn.has('Range') ? file.nums(fn.get('Range'), 2 * base.channels) : undefined
+    const domain = file.nums(fn.get('Domain') ?? [0, 1], 2)
+    const t = new Float64Array(256 * base.channels)
+    for (let i = 0; i < 256; i++) {
+      const x = Math.max(domain[0] ?? 0, Math.min(domain[1] ?? 1, i / 255)) ** power
+      for (let c = 0; c < base.channels; c++) {
+        const start = c0[c] ?? 0
+        const value = start + x * ((c1[c] ?? 0) - start)
+        t[i * base.channels + c] = range
+          ? Math.max(range[2 * c] ?? 0, Math.min(range[2 * c + 1] ?? 1, value))
+          : value
+      }
+    }
     return { channels: 1, kind: 'tint', palette: rgb(t, 256, 1, 8, base) }
   }
   const names = file.get(res.get('ColorSpace'))
@@ -185,7 +192,7 @@ function unlab(t: number) {
 }
 
 export function rgb(
-  data: Uint8Array,
+  data: Uint8Array | Float64Array,
   width: number,
   height: number,
   bits: number,
@@ -196,6 +203,7 @@ export function rgb(
 ) {
   const { channels, kind, palette, profile, gamma, matrix, lab } = space
   if (![1, 2, 4, 8, 16].includes(bits)) unsupported()
+  const tint = data instanceof Float64Array
   const row = Math.ceil((width * channels * bits) / 8)
   if (data.length < row * height) bad()
   const max = (1 << bits) - 1
@@ -215,12 +223,16 @@ export function rgb(
     let bit = y * row * 8
     for (let x = 0; x < width; x++) {
       let clear = !!key
-      for (let i = 0; i < channels; i++) {
-        const n = sample(data, bit, bits)
-        bit += bits
-        if (key && (n < (key[2 * i] ?? 0) || n > (key[2 * i + 1] ?? 0))) clear = false
-        v[i] = (low[i] ?? 0) + n * (step[i] ?? 0)
-      }
+      // Tint functions already return color coordinates, including signed Lab values.
+      if (tint) {
+        for (let i = 0; i < channels; i++) v[i] = data[(y * width + x) * channels + i] ?? 0
+      } else
+        for (let i = 0; i < channels; i++) {
+          const n = sample(data, bit, bits)
+          bit += bits
+          if (key && (n < (key[2 * i] ?? 0) || n > (key[2 * i + 1] ?? 0))) clear = false
+          v[i] = (low[i] ?? 0) + n * (step[i] ?? 0)
+        }
       const a = v[0] ?? 0,
         b = v[1] ?? 0,
         c = v[2] ?? 0

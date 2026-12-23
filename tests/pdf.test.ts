@@ -663,3 +663,22 @@ it('adapts Lab figures from the declared white point', async () => {
   )
   expect(await samples(pdf(draw, image), { dataset: 0 })).toEqual([198, 79, 68, 0, 120, 170])
 })
+
+it('keeps Lab units in a one-ink DeviceN tint', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace [/DeviceN [/Spot] ' +
+      '[/Lab <</WhitePoint[.9642 1 .82491]/Range[-128 127 -128 127]>>] ' +
+      '<</FunctionType 2/Domain[0 1]/N 1/C0[100 0 0]/C1[0 0 0]>>]',
+    '\0\xff',
+  )
+  expect(await samples(pdf(draw, image), { dataset: 0 })).toEqual([255, 255, 255, 0, 0, 0])
+})
+
+it('clips a Separation tint to the function range', async () => {
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace [/Separation /Spot ' +
+      '/DeviceGray <</FunctionType 2/Domain[0 1]/Range[.2 .8]/N 1>>]',
+    '\0\xff',
+  )
+  expect(await samples(pdf(draw, image))).toEqual([51, 51, 51, 204, 204, 204])
+})
