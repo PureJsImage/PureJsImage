@@ -36,11 +36,50 @@ it('aligns different versions and explains the result in the report', async () =
   expect(table.row(0)).toMatchObject({ variant: 1, shiftX: 0, shiftY: 0 })
   expect(table.row(0).different).toBeCloseTo(0.436, 2)
 })
-it('stops when the images have too little detail', async () => {
+it('compares identical flat pictures but cannot locate them or align other colors', async () => {
   const plain = await png(new Uint8Array(samples.length))
-  await expect(openImage(plain).compare({ with: 'source', align: 'auto' }).table()).rejects.toThrow(
-    /unclear/,
-  )
+  const table = await openImage(plain).compare({ with: plain, align: 'auto' }).table()
+  expect(table.row(0)).toMatchObject({ different: 0, same: 1, scale: 1 })
+  expect((await locate(plain, { in: plain })).answer).toBe('unclear')
+  const solid = (r: number, g: number, a: number, w = 88, h = 76) =>
+    library
+      .fromRaw(
+        Uint8Array.from({ length: w * h * 4 }, (_, i) =>
+          i % 4 === 0 ? r : i % 4 === 1 ? g : i % 4 === 3 ? a : 0,
+        ),
+        { width: w, height: h, format: 'rgba8' },
+      )
+      .png()
+      .toBuffer({})
+  const first = openImage(await solid(150, 0, 255))
+  for (const other of [
+    await solid(0, 77, 255),
+    await solid(0, 77, 255, 44, 38),
+    await solid(150, 0, 254),
+    await solid(150, 0, 255, 70, 76),
+  ]) {
+    await expect(first.compare({ with: other, align: 'auto' }).table()).rejects.toThrow(
+      /Cannot align/,
+    )
+  }
+})
+it('maps a resized gradient to the whole picture', async () => {
+  const ramp = (w: number, h: number, ends = false) =>
+    library
+      .fromRaw(
+        Uint8Array.from({ length: w * h }, (_, i) =>
+          Math.round((255 * ((i % w) + (ends ? 0 : 0.5))) / (ends ? w - 1 : w)),
+        ),
+        { width: w, height: h, format: 'gray8' },
+      )
+      .png()
+      .toBuffer({})
+  for (const ends of [false, true]) {
+    const first = await ramp(128, 100, ends),
+      second = await ramp(64, 50, ends)
+    const table = await openImage(first).compare({ with: second, align: 'auto' }).table()
+    expect(table.row(0)).toMatchObject({ same: 1, scale: 0.5, shiftX: 0, shiftY: 0 })
+  }
 })
 it('filters by component tolerance and rectangles and measures colors in Lab', async () => {
   const a = new Uint8Array(samples.length),
