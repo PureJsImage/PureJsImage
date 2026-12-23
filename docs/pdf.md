@@ -84,7 +84,9 @@ purejsimage convert paper.pdf figure.png --dataset 4
 same choices. Import `preview` from `purejsimage/inspect`. In a browser pass
 a File, Blob or bytes. For direct access, import `openPdf` from
 `purejsimage/readers/pdf`. Call `await openPdf(bytes)`, then
-`await pdf.select({ page: 1 })` to get a dataset with `readPlane`.
+`await pdf.select({ page: 1 })` to get a dataset with `readPlane`. Read all the
+blocks it returns. A block can hold just a band of rows. Its `y` gives the
+first row and its `stride` gives the number of bytes between rows.
 
 Figures give 8-bit RGB at their stored size. A figure with a mask gives RGBA, and
 its hidden pixels are white. PNG and WebP keep the transparency. JPEG goes on white and
@@ -136,9 +138,14 @@ decoded image to 24 million pixels. It can read smaller JPEG and JPEG 2000
 levels and small regions of single pictures.
 
 `preview` and `findCopies` can read a scanned page 2, 4 or 8 times smaller. Each
-pixel is the mean of the samples under it, so thin text stays gray and does not
-break up. JPEG and JPEG 2000 layers are decoded at a smaller size, which gives
-values close to the mean.
+pixel averages the visible samples under it. The last row and column can
+cover fewer samples. With strips, clips or masks of different sizes the reader
+can need the full page to do this.
+
+For a full-page JPEG or JPEG 2000 scan the reader can decode smaller layers
+and average a JBIG2 mask separately. These results approximate the page mean.
+Differences can be large near sharp edges and where the mask hides a contrasting
+color. Use the full size to check fine marks.
 
 For uncompressed and Flate pictures, the reader converts only the requested
 columns and rows. It also reads whole pictures in bands. This works for a
