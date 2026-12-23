@@ -1,7 +1,8 @@
+import { atOnce } from '../engine/turn.ts'
 import { arithmetic, Bitmap, Budget, bad, bound, Input, unsupported } from './jbig2/core.ts'
 import { halftone, type Patterns, patterns } from './jbig2/halftone.ts'
 import { customTable, type Table } from './jbig2/huffman.ts'
-import { generic, mmr, offsets, refine } from './jbig2/regions.ts'
+import { genericSteps, mmr, offsets, refineSteps } from './jbig2/regions.ts'
 import { segments } from './jbig2/segments.ts'
 import { type Dictionary, dictionary, textRegion } from './jbig2/symbols.ts'
 
@@ -14,8 +15,20 @@ interface Options {
 
 type Resource = Dictionary | Bitmap | Table | Patterns
 
+interface Page {
+  width: number
+  height: number
+  data: Uint8Array
+  /** Pixels that were decoded and drawn. A small page can take much more than its size. */
+  work: number
+}
+
 /** Decode one page. Each row starts on a byte boundary, most significant bit first. One means black. */
-export function decodeJbig2(bytes: Uint8Array, options: Options = {}) {
+export const decodeJbig2 = (bytes: Uint8Array, options?: Options): Page =>
+  atOnce(jbig2Steps(bytes, options))
+
+/** The same in short steps, for `inTurns`. */
+export function* jbig2Steps(bytes: Uint8Array, options: Options = {}): Generator<undefined, Page> {
   const b = new Budget(),
     number = options.page ?? 1
   if (!Number.isSafeInteger(number) || number < 1) bad('an invalid page number')
@@ -30,6 +43,7 @@ export function decodeJbig2(bytes: Uint8Array, options: Options = {}) {
     line = 0,
     closed = false
   for (const s of all) {
+    yield
     const { type, id } = s,
       r = new Input(s.data)
     if (seen.has(id) || (s.page && closed)) bad('an invalid segment order')
@@ -70,6 +84,7 @@ export function decodeJbig2(bytes: Uint8Array, options: Options = {}) {
       )
         bad('dimensions that disagree with the PDF')
       page = new Bitmap(b, w, h, (flags >> 2) & 1)
+      b.work += 6 * w * h
     } else if (type === 49) {
       if (!page || !s.page) bad()
       closed = true
@@ -107,7 +122,8 @@ export function decodeJbig2(bytes: Uint8Array, options: Options = {}) {
         if (f & 1) image = mmr(b, w, rows, data)
         else {
           b.reserve(65536)
-          image = generic(b, arithmetic(data), new Uint8Array(65536), w, rows, t, a, !!(f & 8))
+          const contexts = new Uint8Array(65536)
+          image = yield* genericSteps(b, arithmetic(data), contexts, w, rows, t, a, !!(f & 8))
         }
       } else if (type === 40 || type === 42 || type === 43) {
         const f = r.byte(),
@@ -116,7 +132,7 @@ export function decodeJbig2(bytes: Uint8Array, options: Options = {}) {
         if (s.refs.length !== refs.length || refs.length > 1) bad('invalid refinement references')
         const ref = refs[0] ?? page ?? bad()
         b.reserve(8192)
-        image = refine(
+        image = yield* refineSteps(
           b,
           arithmetic(r.rest()),
           new Uint8Array(8192),
@@ -141,5 +157,5 @@ export function decodeJbig2(bytes: Uint8Array, options: Options = {}) {
   if (width & 7)
     for (let i = stride - 1; i < data.length; i += stride)
       data[i] = (data[i] ?? 0) & (255 << (-width & 7))
-  return { width, height, data }
+  return { width, height, data, work: b.spent }
 }

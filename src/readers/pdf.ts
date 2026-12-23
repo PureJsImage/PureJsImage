@@ -67,7 +67,9 @@ function refuse(page: Page): never {
   )
 }
 interface Cache {
-  owner?: ScientificDataset
+  /** The page, or the picture. A thousand figures can show the same picture. */
+  owner?: Page | Figure['source']
+  resources?: Figure['resources']
   level?: number
   top?: number
   strips?: { nextRow: number; height: number; rows: ReturnType<typeof compressedRgb> }
@@ -83,6 +85,8 @@ function dataset(
   page?: Page,
 ): ScientificDataset {
   const first = layers[0] ?? bad()
+  const owner = page ?? first.source
+  const mine = () => cache.owner === owner && cache.resources === first.resources
   const direct = !page || (layers.length === 1 && plain(page, first))
   const mask = !page && masked(first)
   const { width, height } = page ? pageSize(page) : first
@@ -139,7 +143,7 @@ function dataset(
       bound((crop ? w * h : across * down) <= max)
       const top = cache.top ?? 0
       let data =
-        cache.owner === this &&
+        mine() &&
         cache.level === level &&
         y >= top &&
         cache.data &&
@@ -158,30 +162,29 @@ function dataset(
         const previous = cache.strips
         let next: Cache['strips']
         delete cache.strips
-        file.budget.bytes = 512 << 20
+        // Later calls continue the strips, and each call can have its own signal.
+        const own = file.forRead(strip ? undefined : signal)
         try {
           const resume =
-            strip &&
-            cache.owner === this &&
-            previous?.nextRow === y &&
-            h === Math.min(previous.height, down - y)
+            strip && mine() && previous?.nextRow === y && h === Math.min(previous.height, down - y)
           if (previous && !resume) await previous.rows.return()
           if (resume || (strip && y === 0 && first.encoding === 'DCTDecode')) {
-            const rows = resume ? previous.rows : compressedRgb(file, first, 1, undefined, h)
+            const rows = resume ? previous.rows : compressedRgb(own, first, 1, undefined, h)
             const part = await rows.next()
             if (part.done || part.value.length !== across * h * 3) bad()
             data = part.value
             if (y + h < down) next = { nextRow: y + h, height: h, rows }
             else await rows.return()
           } else if (mask) {
-            const { pixels, alpha } = await withOpacity(file, first, scale)
+            const { pixels, alpha } = await withOpacity(own, first, scale)
             data = pixels
             cache.alpha = alpha
           } else
             data = direct
-              ? (await decode(file, first, false, scale, region)).pixels
-              : await compose(file, page, layers)
+              ? (await decode(own, first, false, scale, region)).pixels
+              : await compose(own, page, layers)
         } catch (e) {
+          throwIfAborted(signal)
           if (e instanceof ImageError) throw e
           bad()
         }
@@ -192,7 +195,8 @@ function dataset(
           if (next) cache.strips = next
           else delete cache.strips
           cache.top = crop ? y : 0
-          cache.owner = this
+          cache.owner = owner
+          cache.resources = first.resources
           cache.level = level
           cache.data = data
         }
@@ -229,7 +233,8 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
   const source = context.primary.source
   if (source.size > limits.maxInputBytes || source.size > 256 << 20)
     throw limitExceeded('Split the PDF into smaller files.')
-  const file = new File(await readExactly(source, 0, source.size, context))
+  const { signal } = context
+  const file = new File(await readExactly(source, 0, source.size, context), signal)
   try {
     const { pages, figures } = await readPages(file, await file.open())
     const cache: Cache = {}
@@ -307,6 +312,7 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
     }
     return { kind: 'native' as const, document, pdf }
   } catch (e) {
+    throwIfAborted(signal)
     if (e instanceof ImageError) throw e
     bad()
   }

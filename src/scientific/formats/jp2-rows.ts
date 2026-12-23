@@ -1,6 +1,6 @@
 import { componentValueAt, roundHalfAwayFromZero, tileSteps } from '../../codecs/jpeg2000-decode.ts'
 import type { ParsedCodestream } from '../../codecs/jpeg2000-packets.ts'
-import { inTurns } from '../../engine/turn.ts'
+import { inTurns, Turns } from '../../engine/turn.ts'
 import { type RasterBlock, rasterSampleBytes } from '../../raster.ts'
 
 /** Undo the component transform before adding each unsigned component's midpoint.
@@ -17,6 +17,7 @@ export async function* jp2Rows(
   signal: AbortSignal | undefined,
 ): AsyncGenerator<RasterBlock> {
   const { size, tiles } = parsed
+  const turns = new Turns(signal)
   const left = Math.ceil(size.xOrigin / scale)
   const first = Math.ceil(size.yOrigin / scale)
   const specs = size.components
@@ -48,7 +49,7 @@ export async function* jp2Rows(
       const x0 = Math.max(x, Math.ceil(tile.x0 / scale) - left)
       const x1 = Math.min(x + width, Math.ceil(tile.x1 / scale) - left)
       if (x0 >= x1) continue
-      row.push({ x0, x1, ...(await inTurns(tileSteps(bytes, parsed, tile, scale), signal)) })
+      row.push({ x0, x1, ...(await inTurns(tileSteps(bytes, parsed, tile, scale), turns)) })
     }
     for (let y = y0; y < y1; y += 32) {
       const height = Math.min(y1 - y, 32)

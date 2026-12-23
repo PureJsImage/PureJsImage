@@ -1,4 +1,4 @@
-import { atOnce, inTurns } from '../engine/turn.ts'
+import { atOnce, inTurns, Turns } from '../engine/turn.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { HtDecoder } from './jpeg2000-ht.ts'
@@ -678,6 +678,7 @@ export const reconstructPixelBlocks = async function* (
   const top = Math.ceil(parsed.size.yOrigin / scaleDenominator)
   const regionEndX = region.x + region.width
   const regionEndY = region.y + region.height
+  const turns = new Turns(signal)
   let tileIndex = 0
   while (tileIndex < parsed.tiles.length) {
     const firstTile = parsed.tiles[tileIndex]
@@ -710,7 +711,7 @@ export const reconstructPixelBlocks = async function* (
         }
         return result
       })(),
-      signal,
+      turns,
     )
     for (let outputY = rowStart; outputY < rowEnd; outputY += blockRows) {
       const rows = Math.min(blockRows, rowEnd - outputY)

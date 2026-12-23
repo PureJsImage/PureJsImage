@@ -1,10 +1,11 @@
 import { applyRgbIcc, parseRgbIccTransform } from '../../codecs/icc.ts'
 import { integerIdct } from '../../codecs/jpeg-integer-idct.ts'
 import {
-  decodeCcittGroup3,
-  decodeCcittGroup4,
-  decodeCcittModifiedHuffman,
+  ccittGroup3Steps,
+  ccittGroup4Steps,
+  ccittModifiedHuffmanSteps,
 } from '../../compression/ccitt.ts'
+import { inTurns, type Turns } from '../../engine/turn.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { resolveLimits } from '../../limits.ts'
 import { MemorySource } from '../../source.ts'
@@ -22,6 +23,7 @@ export interface Area {
   height: number
 }
 async function* compressed(
+  turns: Turns,
   data: Uint8Array,
   fig: Figure,
   scale: Scale,
@@ -71,7 +73,9 @@ async function* compressed(
   for await (const block of decoder.decode({
     ...region,
     ...(scale > 1 ? { scaleDenominator: scale } : {}),
+    ...(turns.signal ? { signal: turns.signal } : {}),
   })) {
+    if (turns.due) await turns.next()
     try {
       if (block.width !== width || rows + block.height > height) bad()
       for (let j = 0; j < block.height; j++) {
@@ -124,9 +128,10 @@ export async function* compressedRgb(
             width,
             height,
             resolveLimits({ maxDecodedBytes: 96 << 20 }),
+            file.budget.turns,
           ),
         ]
-      : compressed(data, fig, scale, region, stripHeight, space.kind)
+      : compressed(file.budget.turns, data, fig, scale, region, stripHeight, space.kind)
   const profile =
     space.kind === 'rgb' && space.profile && !d.has('Decode')
       ? parseRgbIccTransform(space.profile)
@@ -147,9 +152,15 @@ async function jbig2(file: File, s: Stream, width: number, height: number) {
   const params = file.params(d, file.filters(d).length - 1)
   const shared = params.get('JBIG2Globals')
   const globals = shared == null ? undefined : await file.data(stream(shared) ?? bad())
-  const { decodeJbig2 } = await import('../../compression/jbig2.ts')
-  return decodeJbig2(await file.data(s, true), { width, height, ...(globals ? { globals } : {}) })
-    .data
+  const { jbig2Steps } = await import('../../compression/jbig2.ts')
+  const options = { width, height, ...(globals ? { globals } : {}) }
+  const { data, work } = await inTurns(
+    jbig2Steps(await file.data(s, true), options),
+    file.budget.turns,
+  )
+  // A page can have thousands of small pictures that all take long.
+  file.budget.charge(4 * work)
+  return data
 }
 
 export async function decode(
@@ -191,12 +202,13 @@ export async function decode(
     const p = file.params(d, file.filters(d).length - 1)
     if (bits !== 1 || channels !== 1 || integer(p.get('Columns') ?? 1728) !== width) bad()
     const k = integer(p.get('K') ?? 0, -2147483648)
-    data =
+    const steps =
       k < 0
-        ? decodeCcittGroup4(data, width, height, row, 1, p.get('EncodedByteAlign') === true)
+        ? ccittGroup4Steps(data, width, height, row, 1, p.get('EncodedByteAlign') === true)
         : !k && p.get('EncodedByteAlign') && !p.get('EndOfLine')
-          ? decodeCcittModifiedHuffman(data, width, height, row, 1)
-          : decodeCcittGroup3(data, width, height, row, 1, k > 0)
+          ? ccittModifiedHuffmanSteps(data, width, height, row, 1)
+          : ccittGroup3Steps(data, width, height, row, 1, k > 0)
+    data = await inTurns(steps, file.budget.turns)
     if (!p.get('BlackIs1')) for (let i = 0; i < data.length; i++) data[i] = 255 - (data[i] ?? 0)
   }
   bound(expected + n * 3 <= 96 << 20)
@@ -246,7 +258,12 @@ export async function withOpacity(file: File, fig: Figure, scale: Scale) {
   const plain =
     spec.bits === 8 && !mask.dict.has('Decode') && ['raw', 'FlateDecode'].includes(spec.encoding)
   const step = plain ? 1 : 3
-  bound(across * down <= 24000000 && pixels.length + step * across * down <= 110 << 20)
+  // A wide picture with a tall mask reads each opacity many times.
+  bound(
+    across * down <= 24000000 &&
+      pixels.length + step * across * down <= 110 << 20 &&
+      Math.max(width, across) * Math.max(height, down) <= 120000000,
+  )
   const opacity = plain
     ? await file.data(mask, true, across * down)
     : (await decode(file, { ...fig, ...spec, source: mask }, true)).pixels
@@ -254,7 +271,9 @@ export async function withOpacity(file: File, fig: Figure, scale: Scale) {
   const matte = mask.dict.has('Matte') ? file.get(mask.dict.get('Matte')) : undefined
   const mixed = Array.isArray(matte) ? file.nums(matte, matte.length).map((v) => v * 255) : []
   const alpha = new Uint8Array(width * height)
+  const { turns } = file.budget
   for (let y = 0, at = 0, p = 0; y < height; y++) {
+    if (turns.due) await turns.next()
     const top = Math.floor((y * down) / height),
       bottom = Math.max(top + 1, Math.floor(((y + 1) * down) / height))
     for (let x = 0; x < width; x++, at++, p += 3) {
@@ -307,8 +326,10 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
   const out = new Uint8Array(width * height * 3).fill(255)
   const sx = width / page.width,
     sy = height / page.height
+  const { turns } = file.budget
   let work = 0
   for (const fig of layers) {
+    if (turns.due) await turns.next()
     const [left, top, right, bottom] = bounds(fig)
     if (left >= right || top >= bottom) continue
     const {
@@ -362,6 +383,7 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
         bit[x - x0] = inside ? Math.floor(u * mw) : 0
       }
       for (let y = y0; y < y1; y++) {
+        if (turns.due) await turns.next()
         const v = 1 - (((y + 0.5) / sy - ty) * a) / det
         if (v < 0 || v >= 1) continue
         const row = Math.floor(v * h) * w * 3,
@@ -379,6 +401,7 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
       continue
     }
     for (let y = y0; y < y1; y++) {
+      if (turns.due) await turns.next()
       const dy = (y + 0.5) / sy - ty
       let p = (y * width + x0) * 3
       for (let x = x0; x < x1; x++, p += 3) {

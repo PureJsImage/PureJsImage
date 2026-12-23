@@ -1,3 +1,4 @@
+import { inTurns, type Turns } from '../../engine/turn.ts'
 import { unsupportedOperation } from '../../errors.ts'
 import type { ImageLimits } from '../../limits.ts'
 import { ascii, bad, bound } from './syntax.ts'
@@ -42,9 +43,10 @@ export async function cmykJpx(
   width: number,
   height: number,
   limits: ImageLimits,
+  turns: Turns,
 ) {
   const { parseCodestream } = await import('../../codecs/jpeg2000-packets.ts')
-  const { componentValueAt, nativeGraySample, reconstructTile } = await import(
+  const { componentValueAt, nativeGraySample, tileSteps } = await import(
     '../../codecs/jpeg2000-decode.ts'
   )
   const b = codestream(data)
@@ -54,7 +56,7 @@ export async function cmykJpx(
   bound(width * height <= 3000000)
   const result = new Uint8Array(width * height * 4)
   for (const tile of parsed.tiles) {
-    const block = reconstructTile(b, parsed, tile, 1)
+    const block = await inTurns(tileSteps(b, parsed, tile, 1), turns)
     if (tile.style.transformComponents) {
       const [l, u, v] = block.components
       if (

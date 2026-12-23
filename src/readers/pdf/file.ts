@@ -19,9 +19,16 @@ import {
 
 type Location = { offset: number; gen: number } | { pack: number; index: number }
 const imageFilters = ['DCTDecode', 'JPXDecode', 'CCITTFaxDecode', 'JBIG2Decode']
+/** Estimated memory of all objects that stay in the cache. */
+const mostKept = 128 << 20
+/** Tokens for one object. Larger ones are lists that figures and pages do not need. */
+const mostTokens = 2_000_000
+const smallStream = 65536
+const mostSmall = 4 << 20
+
 export class File {
   bytes: Uint8Array
-  budget = new Budget()
+  budget: Budget
   trailer: Dict = new Map()
   locations = new Map<number, Location>()
   cache = new Map<number, Value>()
@@ -29,10 +36,24 @@ export class File {
   rebuilt = false
   /** An object was not at its listed place, or a stream had a wrong length. */
   repaired = false
-  private found?: Map<number, { offset: number; gen: number }>
+  /** One read uses its own limits, and the same objects. */
+  private shared = {
+    found: undefined as Map<number, { offset: number; gen: number }> | undefined,
+    room: mostKept,
+    failed: new Map<number, ImageError>(),
+    programs: new Map<Stream, Uint8Array | undefined>(),
+    programBytes: 0,
+  }
   security?: Security
-  constructor(bytes: Uint8Array) {
+  constructor(bytes: Uint8Array, signal?: AbortSignal) {
     this.bytes = bytes
+    this.budget = new Budget(signal)
+  }
+  /** The same file for one read, which has its own signal and limits. */
+  forRead(signal: AbortSignal | undefined) {
+    const file = new File(this.bytes, signal)
+    const { budget } = file
+    return Object.assign(file, this, { budget })
   }
   async open() {
     const all = this.bytes
@@ -57,6 +78,7 @@ export class File {
         if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT') throw error
         this.locations.clear()
         this.cache.clear()
+        this.shared.failed.clear()
         this.trailer.clear()
       }
     }
@@ -78,6 +100,7 @@ export class File {
       }
     let size = 0
     for (const id of packs) {
+      if (this.budget.turns.due) await this.budget.turns.next()
       const s = stream(this.get({ ref: id, gen: 0 })) ?? bad()
       const data = await this.data(s)
       size += data.length
@@ -174,6 +197,9 @@ export class File {
     const b = this.bytes
     for (let i = 0; i < b.length; i++) {
       if (i && b[i - 1] !== 10 && b[i - 1] !== 13) continue
+      // A digit, a space, a tab or the t of trailer.
+      const first = b[i] ?? 0
+      if ((first < 48 || first > 57) && first !== 32 && first !== 9 && first !== 116) continue
       const line = ascii(b, i, i + 60)
       const m = /^[ \t]*(?:(\d+)\s+(\d+)\s+obj\b|trailer\b)/u.exec(line)
       if (!m) continue
@@ -197,8 +223,12 @@ export class File {
       }
     }
   }
-  private object(offset: number, expected?: number, generation?: number): Value {
-    const l = new Lexer(this.bytes, this.budget, offset)
+  private object(
+    offset: number,
+    expected?: number,
+    generation?: number,
+    l = new Lexer(this.bytes, this.budget, offset),
+  ): Value {
     const id = l.uint(),
       gen = l.uint()
     if (l.word() !== 'obj' || (expected !== undefined && (expected !== id || generation !== gen)))
@@ -214,21 +244,23 @@ export class File {
     return { dict: v, id, gen, start: l.p }
   }
   // One wrong place in the table must not hide the object. Look for it in the file.
-  private listed(offset: number, ref: number, gen: number): Value {
+  private listed(l: Lexer, offset: number, ref: number, gen: number): Value {
     try {
-      return this.object(offset, ref, gen)
+      return this.object(offset, ref, gen, l)
     } catch (error) {
       if (!(error instanceof ImageError) || error.code !== 'INVALID_INPUT' || this.rebuilt)
         throw error
       const place = this.search().get(ref)
       if (!place || place.gen !== gen || place.offset === offset) throw error
       this.repaired = true
-      return this.object(place.offset, ref, gen)
+      l.p = place.offset
+      return this.object(place.offset, ref, gen, l)
     }
   }
   private search() {
-    if (this.found) return this.found
-    this.found = new Map()
+    if (this.shared.found) return this.shared.found
+    const found = new Map<number, { offset: number; gen: number }>()
+    this.shared.found = found
     const b = this.bytes
     for (let i = 0; i < b.length; i++) {
       const digit = b[i] ?? 0
@@ -236,22 +268,54 @@ export class File {
       const m = /^(\d+)\s+(\d+)\s+obj\b/u.exec(ascii(b, i, i + 40))
       if (!m) continue
       bound(--this.budget.objects >= 0)
-      this.found.set(integer(Number(m[1])), { offset: i, gen: integer(Number(m[2])) })
+      found.set(integer(Number(m[1])), { offset: i, gen: integer(Number(m[2])) })
     }
-    return this.found
+    return found
   }
   // The data of a stream with a wrong length ends at the next end marker.
   private streamEnd(start: number, max: number) {
     const b = this.bytes,
       limit = Math.min(b.length - 9, start + max + 2)
     let p = start
-    while (p <= limit && !(b[p] === 101 && ascii(b, p, p + 9) === 'endstream')) p++
+    while (
+      p <= limit &&
+      !(b[p] === 101 && b[p + 1] === 110 && b[p + 2] === 100 && ascii(b, p, p + 9) === 'endstream')
+    )
+      p++
     this.budget.charge(p - start)
     if (p > limit) bad()
     this.repaired = true
     if (p > start && b[p - 1] === 10) p--
     if (p > start && b[p - 1] === 13) p--
     return p
+  }
+  private parse(loc: Location, ref: number, gen: number): Value {
+    const { budget, shared } = this
+    // Many pages can use the same damaged object. Read it once.
+    const failure = shared.failed.get(ref)
+    if (failure) throw failure
+    const { tokens } = budget
+    budget.tokens = Math.min(tokens, mostTokens)
+    const allowed = budget.tokens
+    try {
+      const pack = this.packed.get(ref)
+      const l =
+        'offset' in loc
+          ? new Lexer(this.bytes, budget, loc.offset)
+          : pack
+            ? new Lexer(pack.data, budget, pack.offset)
+            : bad()
+      l.room = shared.room
+      const value = 'offset' in loc ? this.listed(l, loc.offset, ref, gen) : l.value()
+      shared.room = l.room
+      return value
+    } catch (error) {
+      if (error instanceof ImageError && error.code === 'INVALID_INPUT')
+        shared.failed.set(ref, error)
+      throw error
+    } finally {
+      budget.tokens += tokens - allowed
+    }
   }
   get(v?: Value): Value {
     let depth = 0
@@ -260,16 +324,7 @@ export class File {
       const { ref, gen } = v
       const loc = this.locations.get(ref)
       if (!loc || ('offset' in loc ? loc.offset < 0 || loc.gen !== gen : gen !== 0)) return null
-      if (!this.cache.has(ref)) {
-        const pack = this.packed.get(ref)
-        const value =
-          'offset' in loc
-            ? this.listed(loc.offset, ref, gen)
-            : pack
-              ? new Lexer(pack.data, this.budget, pack.offset).value()
-              : bad()
-        this.cache.set(ref, value)
-      }
+      if (!this.cache.has(ref)) this.cache.set(ref, this.parse(loc, ref, gen))
       v = this.cache.get(ref)
     }
     return v ?? null
@@ -299,6 +354,24 @@ export class File {
       }
     return out
   }
+  /** The instructions of a page or a form. Many pages can share a small one. */
+  async program(s: Stream) {
+    const { budget, shared } = this
+    const known = shared.programs.get(s)
+    if (known) {
+      budget.charge(known.length)
+      return known
+    }
+    const b = await this.data(s)
+    // Most streams are used once. Keep only those that come back.
+    const again = shared.programs.has(s)
+    if (!again) shared.programs.set(s, undefined)
+    else if (b.length <= smallStream && shared.programBytes + b.length <= mostSmall) {
+      shared.programBytes += b.length + 1024
+      shared.programs.set(s, b.slice())
+    }
+    return b
+  }
   async data(s: Stream, image = false, expected?: number, max = image ? 48 << 20 : 8 << 20) {
     const { dict: d, start } = s
     if (d.has('F')) throw unsupportedOperation('Export the external PDF stream into the file.')
@@ -321,6 +394,7 @@ export class File {
     if (this.security && !s.inline) b = await this.security.decrypt(s, b)
     for (const [i, filter] of filters.entries()) {
       if (image && i === filters.length - 1 && imageFilters.includes(filter)) break
+      bound(--this.budget.streams >= 0)
       b = await decodeFilter(b, filter, this.params(d, i), max, expected)
       this.budget.charge(b.length)
     }
