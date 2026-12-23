@@ -211,3 +211,16 @@ it('does not borrow a different letter from the same byte in a supplied font', a
     paper.close()
   }
 })
+
+it('keeps Courier advances when a supplied font is wider', async () => {
+  const input = pageFile(
+    'BT /F 10 Tf 10 80 Td (AAA) Tj ET',
+    '/Font<</F<</Subtype/Type1/BaseFont/Courier>>>>',
+  )
+  const paper = await openPdfPages(input, { fonts: { Courier: textFontFixture() } })
+  try {
+    expect((await paper.text(1, { scale: 4 })).lines.flat()).toEqual([['AAA', 40, 48, 72, 40]])
+  } finally {
+    paper.close()
+  }
+})

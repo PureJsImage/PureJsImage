@@ -145,6 +145,14 @@ export async function openPageFont(
     (!style.includes('sans') &&
       /times|serif|georgia|garamond|baskerville|cambria|palatino|bookman|nimbusroman/u.test(style))
   const symbolic = !!(flags & 4) || (!base && !(flags & 32))
+  const embedded =
+    stream(get('FontFile', desc)) ??
+    stream(get('FontFile2', desc)) ??
+    stream(get('FontFile3', desc))
+  // A substitute can have different advances from the standard PDF fonts.
+  const useMetrics =
+    !embedded &&
+    /^(?:(?:courier|helvetica|times)(?:bold)?(?:italic)?|symbol|zapfdingbats)$/u.test(style)
   const pdfWidths = get('Widths')
   const first = number(get('FirstChar'), 0)
   room?.take(
@@ -158,10 +166,6 @@ export async function openPageFont(
   const [vy = 880, dy = -1000] = vertical && defaults ? file.nums(defaults, 2) : []
   const dw = get('DW', font)
   const missingWidth = get('MissingWidth', desc)
-  const embedded =
-    stream(get('FontFile', desc)) ??
-    stream(get('FontFile2', desc)) ??
-    stream(get('FontFile3', desc))
   let face: Program | undefined, mapping: Uint8Array | undefined
   if (!type3) {
     let length = 0
@@ -355,7 +359,7 @@ export async function openPageFont(
         (id !== 0 || face.names?.get(n) === 0 || cid === 0)
       ) {
         if (textOnly && text === undefined && !cjk) text = fromFont(id)
-        const needWidth = !composite && !Array.isArray(pdfWidths)
+        const needWidth = !composite && !useMetrics && !Array.isArray(pdfWidths)
         if (!textOnly || needWidth) {
           shape = shapes.get(id)
           if (!shape) {
@@ -383,7 +387,7 @@ export async function openPageFont(
         ? number(stated, 0) * transform[0]
         : Array.isArray(pdfWidths) && missingWidth !== null
           ? number(missingWidth, 0) / 1000
-          : (shape?.width ??
+          : ((useMetrics ? undefined : shape?.width) ??
             type3Widths.get(n) ??
             // A character that a Type 3 font does not list has no width.
             (type3 ? 0 : metric(style, character ? glyphName(character) : n, code)))
