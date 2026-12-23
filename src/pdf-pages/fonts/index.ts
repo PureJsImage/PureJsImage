@@ -264,10 +264,12 @@ export async function openPageFont(
     const character = (symbols ? symbolText(style, code) : undefined) ?? latin
     const cp = cjk?.chars[cid]
     const direct = cmap?.decode?.(code, bytes)
+    if (cjk && !cid) unreliable = true
     let text =
       typeof decoded === 'string'
         ? decoded
         : (character ?? direct ?? (cp ? String.fromCharCode(cp) : undefined))
+    if (direct && typeof decoded === 'string' && decoded !== direct) unreliable = true
     if (textOnly && typeof decoded !== 'string') {
       if (toUnicode && !toUnicode.missing && !changes[code]) unreliable = true
       if (math && !changes[code]) {
@@ -304,7 +306,8 @@ export async function openPageFont(
       if (composite) {
         if (!embedded && face.lookup && text)
           id = face.unicodeId?.(text.codePointAt(0) ?? 0) ?? face.lookup(code, '', text, false)
-        else if (cmap?.collection && !cid) id = undefined
+        else if (cmap?.collection && !cid)
+          id = text ? face.unicodeId?.(text.codePointAt(0) ?? 0) : undefined
         else if (mapping) id = (mapping[cid * 2] ?? 0) * 256 + (mapping[cid * 2 + 1] ?? 0)
         else id = face.cids ? face.cids[cid] : cid
       } else {
@@ -390,9 +393,11 @@ export async function openPageFont(
       ...(substitute
         ? {
             issue:
-              unknown && language
-                ? `Supply Noto ${serif ? 'Serif' : 'Sans'} CJK ${language.toUpperCase()} for ${label} through fonts.`
-                : `Font ${label} replaced`,
+              embedded && unreliable && language
+                ? `Check the character mapping of font ${label}. Export with ToUnicode.`
+                : unknown && language && text
+                  ? `Supply Noto ${serif ? 'Serif' : 'Sans'} CJK ${language.toUpperCase()} for ${label} through fonts.`
+                  : `Font ${label} replaced`,
             ...(chosen && { drawnWith: chosen.name, fontHeight: chosen.height }),
           }
         : hintWarning

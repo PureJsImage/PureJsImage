@@ -33,6 +33,12 @@ export function collection(key: string) {
       chars[i++] = cp
     }
   }
+  // The vertical brackets come in pairs in Unicode's CJK Compatibility Forms.
+  function brackets(start: number) {
+    sequence(start, start + 1, 0xfe3f)
+    sequence(start + 2, start + 3, 0xfe3d)
+    sequence(start + 4, start + 7, 0xfe41)
+  }
   sequence(1, 95, 32)
   if (key === 'Japan1') {
     sequence(231, 324, 32)
@@ -60,7 +66,17 @@ export function collection(key: string) {
     chars.fill(0, 670, 674)
     chars[693] = 8722
     sequence(7887, 7888, 0xfe11)
+    run('shift_jis', 7601, 7607, 0x876f)
     chars[7891] = 0x30fc
+    sequence(7892, 7893, 0xfe31)
+    chars[7894] = 0x301c
+    brackets(7907)
+    sequence(7899, 7900, 0xfe35)
+    sequence(7901, 7902, 0xfe39)
+    sequence(7903, 7904, 0xfe47)
+    sequence(7905, 7906, 0xfe37)
+    sequence(7915, 7916, 0xfe3b)
+    chars[7917] = 0xff1d
     const small = 'ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ'
     for (let i = 0; i < small.length; i++) chars[7918 + i] = small.charCodeAt(i)
   } else if (key === 'Korea1') {
@@ -80,6 +96,19 @@ export function collection(key: string) {
     chars[8154] = chars[96] = 0x20a9
     for (const i of [106, 109, 110, 111, 113, 176, 177, 200, 210, 227]) chars[i] = 0
     chars.copyWithin(8056, 102, 104)
+    chars.copyWithin(8063, 118, 130)
+    chars.copyWithin(8077, 271, 273)
+    chars.copyWithin(8081, 289, 295)
+    chars[8058] = 0x2025
+    chars[8075] = 0x3013
+    chars[8076] = 0xff01
+    chars[8079] = 0xff0c
+    chars[8080] = 0xff0e
+    chars[8087] = 0xff3b
+    chars[8088] = 0xff3d
+    chars[8089] = 0xff3f
+    sequence(8090, 8092, 0xff5b)
+    chars[8093] = 0xffe3
   } else if (key === 'GB1') {
     run('gbk', 96, 189, 0xa1a1)
     run('gbk', 190, 239, 0xa2b1)
@@ -93,6 +122,11 @@ export function collection(key: string) {
     chars[573] = 0xfe10
     chars[574] = 0xfe12
     chars[575] = 0xfe11
+    sequence(580, 581, 0xfe35)
+    sequence(582, 583, 0xfe39)
+    brackets(584)
+    sequence(594, 595, 0xfe3b)
+    sequence(596, 597, 0xfe37)
     chars[7716] = 0x3000
     sequence(29064, 30228, 0xa000)
     sequence(30229, 30283, 0xa490)
@@ -223,7 +257,7 @@ export function predefined(name: string): import('./cmap.ts').CodeMap | undefine
       (lead >= 253 && /pc|90pv/u.test(base ?? ''))
     return size === (single ? 1 : 2)
   }
-  function decode(code: number, size: number) {
+  function character(code: number, size: number) {
     if (!accepts(code, size)) return
     if (form === 'UTF32')
       return code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)
@@ -267,6 +301,17 @@ export function predefined(name: string): import('./cmap.ts').CodeMap | undefine
     if (cp && cp !== 65533 && s.length === (cp > 65535 ? 2 : 1)) return s
     return
   }
+  // The same code supplies both the CID and the word. Resolve it once.
+  let last = -1
+  let text: string | undefined
+  function decode(code: number, size: number) {
+    const index = size * 2 ** 32 + code
+    if (index !== last) {
+      text = character(code, size)
+      last = index
+    }
+    return text
+  }
   const half = base.endsWith('-HW')
   function get(code: number, size: number) {
     const cp = decode(code, size)?.codePointAt(0)
@@ -295,21 +340,34 @@ export function predefined(name: string): import('./cmap.ts').CodeMap | undefine
       if (base === '90pv-RKSJ' && code >= 0x8740 && code <= 0x879f) return
       if (cp === 0x2011) return 14
       if (cp === 0xa5 && half) return 291
-      if (cp === 0xff5e) return 665
-      if (cp === 0x2225) return form ? undefined : 666
+      if (cp === 0xff5e) return vertical ? 7894 : 665
+      if (cp === 0x2225) return form ? undefined : vertical ? 7895 : 666
       if (cp === 0xff0d) return 693
     }
     if (vertical) {
       const id = ids[cp] ?? 0
       if (jis) {
+        if (id === 697) return 7917
         if (id >= 674 && id <= 691) return id + 7225
         if (id >= 660 && id <= 662) return id + 7231
         if (id >= 665 && id <= 669) return id + 7229
         if (id === 649 || id === 650) return id + 7240
       }
-      if (korean && id >= 118 && id <= 129) return id + 7945
+      if (korean) {
+        const v = chars.subarray(8056, 8094).indexOf(cp)
+        if (v >= 0) return 8056 + v
+      }
       if (big && id >= 128 && id <= 157 && id % 4 < 2) return id + 2
       if (gb) {
+        if (cp === 0x3010 || cp === 0x3011) return 594 + cp - 0x3010
+        if (cp === 0xff5b || cp === 0xff5d) return cp === 0xff5b ? 596 : 597
+        if (cp === 0xff01 || cp === 0xff1f) return cp === 0xff01 ? 578 : 579
+        if (cp === 0xff0e) return 7707
+        if (cp === 0xff1d) return 7708
+        if (cp === 0xff3b || cp === 0xff3d) return cp === 0xff3b ? 7709 : 7710
+        if (cp === 0xff3f) return 600
+        if (cp === 0x2014) return 598
+        if (cp === 0x2026) return 599
         if (cp === 0xff0c) return 573
         if (cp === 0xff08 || cp === 0xff09) return 580 + cp - 0xff08
         if (cp === 0x3014 || cp === 0x3015) return 582 + cp - 0x3014
@@ -326,8 +384,16 @@ export function predefined(name: string): import('./cmap.ts').CodeMap | undefine
         const small = chars.subarray(7918, 7940).indexOf(cp)
         if (small >= 0) return 7918 + small
       }
-      if (cp >= 0x3008 && cp <= 0x3011 && gb) return 584 + cp - 0x3008
+      if (cp >= 0x3008 && cp <= 0x300f && gb) return 584 + cp - 0x3008
     }
+    // Do not select a horizontal glyph for an unsupported vertical variant.
+    if (vertical && /^[\p{P}\p{S}]$/u.test(String.fromCodePoint(cp))) return
+    if (
+      vertical &&
+      four &&
+      /[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ]/u.test(String.fromCodePoint(cp))
+    )
+      return
     return ids[cp] || undefined
   }
   return { vertical, missing: !!label && !dec, collection: key, accepts, decode, get }

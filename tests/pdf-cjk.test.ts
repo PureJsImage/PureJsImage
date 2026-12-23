@@ -179,3 +179,25 @@ it('warns about strokes that can depend on TrueType instructions', async () => {
     doc.close()
   }
 })
+
+it('uses the vertical bracket CIDs and advances from W2', async () => {
+  const parsed = await read('/Identity-V', '1edb1ee71ee81edc', 'Japan1')
+  expect(parsed.lines.flat()[0]?.[0]).toBe('︵﹁﹂︶')
+  const custom = await read(
+    '/UniJIS-UCS2-V',
+    'ff08ff09',
+    '',
+    '',
+    [],
+    '',
+    '/W2[7899 7900 -1200 300 880]',
+  )
+  expect(custom.lines.flat()).toEqual([['（）', 7, 20, 10, 22]])
+})
+it('reports a conflict between a Unicode CMap and ToUnicode', async () => {
+  const result = await read('/UniGB-UCS2-H', '4e2d', 'GB1', '/ToUnicode 5 0 R', [
+    streamObject('', '1 beginbfchar <4e2d> <0041> endbfchar'),
+  ])
+  expect(result.lines.flat()[0]?.[0]).toBe('A')
+  expect(result.notes.join()).toContain('Check the character map')
+})
