@@ -45,12 +45,33 @@ function bitMeans(data: Uint8Array, stride: number, colors: Uint8Array, u: Cells
   const before = new Uint32Array(stride + 1)
   const n = u.from.length
   const counts = new Uint32Array(n)
+  // A cropped fax usually has four or eight bits per cell. Each run
+  // fits in two adjacent bytes even when the crop starts within a byte.
+  const narrow = u.to.every((end, i) => end - Number(u.from[i]) <= 8)
+  const shifts = new Uint8Array(n)
+  const masks = new Uint8Array(n)
+  if (narrow)
+    for (let k = 0; k < n; k++) {
+      const a = Number(u.from[k]),
+        size = Number(u.to[k]) - a
+      shifts[k] = 16 - (a & 7) - size
+      masks[k] = (1 << size) - 1
+    }
   return (row, out) => {
     counts.fill(0)
     const first = Number(v.from[row]),
       stop = Number(v.to[row])
     for (let y = first; y < stop; y++) {
       const at = y * stride
+      if (narrow) {
+        for (let k = 0; k < n; k++) {
+          const i = at + (Number(u.from[k]) >> 3)
+          const pair = (Number(data[i]) << 8) | (data[i + 1] ?? 0)
+          const bits = (pair >> Number(shifts[k])) & Number(masks[k])
+          counts[k] = Number(counts[k]) + Number(ones[bits])
+        }
+        continue
+      }
       let sum = 0
       for (let i = 0; i < stride; i++) {
         before[i] = sum
@@ -395,13 +416,7 @@ export async function composeReduced(
       placeRgb(out, across, pixels, fig, sx / scale, sy / scale, x0, y0, x1, y1)
       continue
     }
-    // A JPEG decoder rounds the last partial block up. A page may also
-    // stretch a layer by a pixel when the PDF gives rounded dimensions.
-    const slack = search && fig.encoding === 'DCTDecode' ? 1 : 0
-    const color = await means(
-      fig,
-      await decodedScale(file, fig, Math.max(1, n - slack), Math.max(1, m - slack)),
-    )
+    const color = await means(fig, await decodedScale(file, fig, n, m))
     const ink = fig.stencil ? paint(fig.color) : 0
     const row = new Float64Array(3 * n)
     for (let j = 0; j < m; j++) {
