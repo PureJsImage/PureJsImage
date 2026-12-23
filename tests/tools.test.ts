@@ -256,8 +256,12 @@ describe('an app in one file', () => {
     }
     const { used } = await built('createLocate')
     expect(used.filter((path) => /^src\/(?:copies|convert|view)\//u.test(path))).toEqual([])
-    // Every format of the library is 4 MB.
-    expect((await built('createFindCopies')).size).toBeLessThan(700_000)
+    // Every format of the library is 4 MB. A search writes no picture, so it needs no other codec.
+    const copies = await built('createFindCopies')
+    expect(copies.size).toBeLessThan(500_000)
+    expect(
+      [...used, ...copies.used].filter((path) => /codecs\/png|entries\/png/u.test(path)),
+    ).toEqual([])
   })
 })
 
@@ -268,6 +272,22 @@ it('opens packed gray TIFF with both the reader and the codec', async () => {
   await expect(both.openImage(file, { reader: 'purejsimage/tiff' })).rejects.toMatchObject({
     code: 'UNSUPPORTED_FORMAT',
   })
+})
+
+it('takes the reader ids that inspect prints', async () => {
+  const picture = new File([await readFile('tests/fixtures/color/gray2.png')], 'gray2.png')
+  const { reader } = await inspect(picture)
+  const own = await createInspect({ codecs: [pngCodec] })(picture, { reader: reader?.id ?? '' })
+  expect([reader?.id, own.status, own.image]).toEqual([
+    'purejsimage/png',
+    'open',
+    { ...(await inspect(picture)).image },
+  ])
+  const tiff = new File([await readFile('tests/fixtures/color/gray2.tif')], 'gray2.tif')
+  const only = createInspect({ codecs: [tiffCodec] })
+  const refused = await only(tiff, { reader: 'purejsimage/tiff' })
+  expect(refused.message).toContain('set "reader" to "purejsimage/codecs/tiff"')
+  expect((await only(tiff, { reader: 'purejsimage/codecs/tiff' })).status).toBe('open')
 })
 
 it('recognizes PDF from the header alone', () => {

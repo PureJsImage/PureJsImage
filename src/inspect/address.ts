@@ -67,6 +67,7 @@ export async function inspect(
         }
       },
       discover,
+      true,
     )
   } catch (error) {
     if (error instanceof InspectionError) return error.inspection

@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
@@ -87,7 +88,18 @@ it('gives the mean of the full page at each smaller size', async () => {
     bytes(marks(160, 80)),
   )
   const smooth = streamObject(picture(48, 40, 8, 'DeviceGray'), bytes(soft))
+  const row = (data: Uint8Array) => bytes(deflateSync(data))
+  const veil = Uint8Array.from({ length: 203 * 123 }, (_, i) => (i * 7) % 256)
   const files = {
+    'one color layer by row': media(whole, paper),
+    'compressed color with a soft mask by row': media(
+      whole,
+      streamObject(
+        picture(203, 123, 8, 'DeviceRGB', '/Filter/FlateDecode/SMask 6 0 R'),
+        row(colors(203, 123)),
+      ),
+      [streamObject(picture(203, 123, 8, 'DeviceGray', '/Filter/FlateDecode'), row(veil))],
+    ),
     'one bit': media(whole, text),
     'one bit, other way': media(whole, text.replace('/Width', '/Decode[1 0]/Width')),
     'one bit, two colors': media(
@@ -100,7 +112,7 @@ it('gives the mean of the full page at each smaller size', async () => {
   }
   for (const [name, file] of Object.entries(files)) {
     // Rounding, and interpolation where the color has fewer samples than the page.
-    const limit = name.startsWith('one bit') ? 0.51 : 3
+    const limit = name.startsWith('one bit') || name.endsWith('by row') ? 0.51 : 3
     for (const most of await worst(file)) expect(most, name).toBeLessThan(limit)
   }
 })
@@ -151,8 +163,8 @@ it('compares a large scan at a smaller size and still finds a clipping of it', a
   )
   const report = await findCopies([file, new File([Uint8Array.from(clip)], 'clip.png')])
   expect(report.files).toMatchObject([
-    { file: 'a.pdf#page=1', width, height, reduced: true },
-    { file: 'clip.png' },
+    { name: 'a.pdf#page=1', width, height, reduced: true },
+    { name: 'clip.png' },
   ])
   expect(report.links).toMatchObject([{ from: 'clip.png', to: 'a.pdf#page=1', kind: 'inside' }])
   expect(report.links[0]?.corners[0]?.x).toBeCloseTo(300, -0.5)

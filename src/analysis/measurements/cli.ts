@@ -59,9 +59,7 @@ async function command(args: string[], signal: AbortSignal) {
     const { copiesCommand } = await import('../../copies/cli.ts')
     const { notes, ...report } = await copiesCommand(rest, signal)
     const asFlag = (note: string) =>
-      note
-        .replace(/\bSet maxChecks to (\d+)/u, 'Use --max-checks $1')
-        .replace(/\bRaise maxEntriesPerFile/u, 'Raise --max-entries')
+      note.replace('maxChecks', '--max-checks').replace('maxEntriesPerFile', '--max-entries')
     return { schemaVersion: 1, ...report, notes: notes.map(asFlag) }
   }
   if (action === 'scan')
@@ -73,8 +71,7 @@ async function command(args: string[], signal: AbortSignal) {
     const { locate } = await import('../../node-functions.ts')
     const found = await locate(commandInput(part), {
       in: commandInput(whole),
-      part: { signal },
-      whole: { signal },
+      signal,
     })
     return { schemaVersion: 1, ...found }
   }

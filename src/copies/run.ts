@@ -10,6 +10,7 @@ import type { NamedInput } from '../inspect/types.ts'
 import { features, reduce } from '../locate/features.ts'
 import { type ImageInput, withSourceSession } from '../source.ts'
 import { hashSourceWith, IncrementalSha256 } from '../source-identity.ts'
+import { refuseUrl } from './address.ts'
 import {
   append,
   type Catalog,
@@ -34,7 +35,8 @@ export interface Input extends CollectionSource {
   listed?: Listed
   only?: Address[]
 }
-export function checkInput(files: unknown, options: CopyOptions) {
+export function checkInput(files: unknown, options: CopyOptions & { of?: unknown }) {
+  refuseUrl(files)
   if (typeof files !== 'string' && !Object(files)[Symbol.iterator])
     throw invalidInput(
       'Pass a list of files, or in Node.js the path of a folder. Put one file in an array.',
@@ -50,6 +52,10 @@ export function checkInput(files: unknown, options: CopyOptions) {
   const checks = options.maxChecks ?? 128
   if (!Number.isSafeInteger(checks) || checks < 1 || checks > 1024)
     throw invalidInput('Set maxChecks to an integer from 1 to 1024.')
+  if (options.maxChecks !== undefined && options.of === undefined)
+    throw invalidInput(
+      'Use maxChecks together with "of". It limits the checks for that one picture.',
+    )
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1024)
     throw invalidInput('Set maxEntriesPerFile to an integer from 1 to 1024.')
   if (options.signal !== undefined && !(options.signal instanceof AbortSignal))
@@ -96,7 +102,7 @@ async function prior(store: Store, notes: string[], rebuild: boolean) {
       notes.push('The index is damaged or out of date. Rebuilt it from the selected files.')
     }
   }
-  await store.write(0, Uint8Array.of(67, 80, 89, 52, ...new Uint8Array(60)))
+  await store.write(0, Uint8Array.of(67, 80, 89, 53, ...new Uint8Array(60)))
   return empty()
 }
 
@@ -136,7 +142,7 @@ async function reuse(
     reused.add(file)
     if (!entry) continue
     entries.push(entry)
-    ids.set(entry.facts.file, id)
+    ids.set(entry.facts.name, id)
   }
   catalog.failed = catalog.failed.filter((e) => {
     if (!e.stamp || sources.get(e.file)?.stamp !== e.stamp) return false
@@ -216,7 +222,7 @@ async function scanInputs(
   const byBytes = new Map<string, Entry>()
   for (const e of entries) {
     const key = e.pixels ? `${e.facts.width}/${e.facts.height}/${e.pixels}` : e.digest
-    if (!keys.has(key) && catalog.grouped) unchanged.add(e.facts.file)
+    if (!keys.has(key) && catalog.grouped) unchanged.add(e.facts.name)
     keys.add(key)
     byBytes.set(e.digest, e)
   }
@@ -234,7 +240,7 @@ async function scanInputs(
   async function add(e: Entry) {
     if (persist || question || large) {
       const id = catalog.count + batch.length
-      if (!question) ids.set(e.facts.file, id)
+      if (!question) ids.set(e.facts.name, id)
       const f = features(e.gray)
       if (!question && !large && entries.length < 1280) prepared.set(e, f)
       points.set(id, f.bits.subarray(0, f.count * 4))
@@ -250,7 +256,10 @@ async function scanInputs(
   }
   const cut = (file: string, limit: number) => ({
     file,
-    message: `${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`,
+    message:
+      limit < 1024
+        ? `${file} has more pictures. Raise maxEntriesPerFile to read past ${limit}.`
+        : `${file} has more pictures than the 1024 that were read. Save the rest in another file to check them.`,
     limit,
   })
   // A stopped run loses little more than this many milliseconds of work.
@@ -273,7 +282,8 @@ async function scanInputs(
           hashSourceWith(sha256, source, abort),
         )
         const twin = !only && byBytes.get(digest)
-        if (twin) await add({ ...twin, stamp, facts: { ...twin.facts, file, picture: { file } } })
+        if (twin)
+          await add({ ...twin, stamp, facts: { ...twin.facts, name: file, picture: { file } } })
         else {
           const used = new Set<string>()
           const { name, companions } = collectionInput(file, sources, used)
@@ -281,7 +291,7 @@ async function scanInputs(
             ...result,
             stamp,
             members: Array.from(used, (path) => [path, sources.get(path)?.stamp ?? ''] as const),
-            digest: (used.size ? `set/${file}` : digest) + result.facts.file.slice(file.length),
+            digest: (used.size ? `set/${file}` : digest) + result.facts.name.slice(file.length),
           })
           const results = await describe(
             source,
@@ -336,8 +346,8 @@ async function scanInputs(
   throwIfAborted(options.signal)
   await flush()
   const load = loader(sources, options, platform)
-  entries.sort((a, b) => compareNames(a.facts.file, b.facts.file))
-  if (new Set(entries.map((e) => e.facts.file)).size !== entries.length)
+  entries.sort((a, b) => compareNames(a.facts.name, b.facts.name))
+  if (new Set(entries.map((e) => e.facts.name)).size !== entries.length)
     throw invalidInput(
       'File names overlap with page or dataset names. Rename the conflicting file.',
     )
@@ -348,6 +358,7 @@ async function scanInputs(
     links: [],
     notes: [...notes, ...catalog.notes.map((n) => n.message)],
     failed: catalog.failed.map(({ file, message }) => ({ file, message })),
+    unchecked: 0,
     reused: reused.size,
   }
   const publish = changed || (!question && !catalog.grouped)
@@ -368,7 +379,7 @@ async function scanInputs(
       async function find(entry: Entry) {
         const list = await shortlist(store, catalog, entry, options)
         return list.ranked.map(({ id, score }) => ({
-          file: list.entries.get(id)?.facts.file ?? '',
+          file: list.entries.get(id)?.facts.name ?? '',
           score,
         }))
       }

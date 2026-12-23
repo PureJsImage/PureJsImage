@@ -77,7 +77,8 @@ export function startCopies(
         save(url(result.json), 'copies.json', 'Save JSON'),
       ),
     )
-    dispose = results(report, files, client, job, (limit) => void job((c) => run(c, limit)), of)
+    const more = maxChecks ? undefined : () => void job((c) => run(c, 1024))
+    dispose = results(report, files, client, job, more, of)
     const root = files[0]?.name.split('/')[0]
     example(
       root && files.every((f) => f.name.startsWith(`${root}/`)) ? `./${root}` : './photos',

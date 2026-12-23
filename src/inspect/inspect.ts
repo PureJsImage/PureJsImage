@@ -104,6 +104,7 @@ async function prepare(
   raw: ImageSource,
   options: InspectionOptions,
   discover: Discover,
+  advise: boolean,
 ): Promise<Session> {
   const limits = inspectionLimits(options.limits)
   const { signal, dataset, reader } = options
@@ -216,9 +217,13 @@ async function prepare(
       // An unwritten Zarr chunk has the declared fill value. N5 and Neuroglancer declare none.
       const unwritten = content === 'metadata-only' && id.endsWith('zarr')
       const incomplete = content !== 'data' && !unwritten
-      const advice = incomplete
-        ? undefined
-        : await state.suggest?.(opened, options, { ...reports, limits }, issue)
+      // A program reads the only picture of a file without advice, so it need not load that code.
+      const single =
+        opened.kind === 'image' && !opened.metadata.pictures && (opened.metadata.frames ?? 1) === 1
+      const advice =
+        incomplete || (single && !advise)
+          ? undefined
+          : await state.suggest?.(opened, options, { ...reports, limits }, issue)
       const message = [
         state.note,
         unwritten ? 'This store holds no chunks. Every sample has the fill value.' : undefined,
@@ -322,7 +327,7 @@ const storeReader = /^purejsimage\/(?:n5|neuroglancer|zspy|(?:geo\/geo|ome-|astr
 export async function acquire(input: ImageInput, options: InspectionOptions, discover: Discover) {
   throwIfAborted(options.signal)
   const raw = await sourceFor(input, options.signal)
-  const session = await withSourceSession(raw, () => prepare(input, raw, options, discover))
+  const session = await withSourceSession(raw, () => prepare(input, raw, options, discover, true))
   return { ...session, raw }
 }
 
@@ -331,11 +336,12 @@ export async function withInput<T>(
   options: InspectionOptions,
   execute: (session: Session) => Promise<T>,
   discover: Discover,
+  advise = false,
 ): Promise<T> {
   throwIfAborted(options.signal)
   const raw = await sourceFor(input, options.signal)
   return withSourceSession(raw, async () => {
-    const session = await prepare(input, raw, options, discover)
+    const session = await prepare(input, raw, options, discover, advise)
     try {
       session.meter.beginExecution()
       const value = await execute(session)

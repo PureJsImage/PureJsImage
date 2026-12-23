@@ -10,7 +10,7 @@ import { exrChannels } from '../src/scientific/formats/exr/channels.ts'
 import { exrReader } from '../src/scientific/readers/exr.ts'
 import { MemorySource } from '../src/source.ts'
 import hashes from './fixtures/exr/hashes.json' with { type: 'json' }
-import { largeTiles, mixed, pyramid } from './support/exr.ts'
+import { largeTiles, mixed, pyramid, rgbChannels } from './support/exr.ts'
 import { readNpy } from './support/programs/read-values.ts'
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/exr/${name}`)
@@ -148,3 +148,19 @@ it('bounds 512 seeded damaged files', async () => {
     }
   }
 }, 3000)
+
+it('suggests a working channel for UINT or subsampled OpenEXR color and UINT alpha', async () => {
+  for (const [file, width] of [
+    [rgbChannels(0), 2],
+    [rgbChannels(2, 2), 1],
+    [rgbChannels(2, 1, 0), 2],
+  ] as const) {
+    const report = await inspect(file)
+    expect(report.message).toContain('openImage({ file, channel: "R" })')
+    expect(report.message).not.toContain('openImage(file)')
+    expect(report.next).toEqual(['preview', 'INPUT', '--channel', 'R', '--output', 'preview.png'])
+    const red = await openImage({ file, channel: 'R' }).pixels()
+    expect(red.width).toBe(width)
+  }
+  expect((await inspect(fixture('rgba.exr'))).message).toContain('openImage(file) for RGB')
+})

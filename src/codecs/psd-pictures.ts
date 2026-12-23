@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../abort.ts'
 import { type DecoderOptions, type ImageCodec, type ImageDecoder, sourceFacts } from '../codec.ts'
-import { invalidInput } from '../errors.ts'
+import { ImageError, invalidInput } from '../errors.ts'
 import type { PhotoMetadata } from '../inspect/discover.ts'
 import type { Pictures } from '../inspect/pictures.ts'
 import type { InspectedLayer, InspectedLayers } from '../inspect/types.ts'
@@ -27,8 +27,59 @@ export async function createMergedDecoder(
   const color = planes.slice(0, colors)
   // Photoshop mixes the transparent parts with white. Not every other program does.
   const lights = mode === 'lab' ? color.slice(0, 1) : color
+  // ImageMagick can write the same straight colors in the layer and the merged picture.
+  // Compare one row only when white would have changed a partly transparent sample.
+  async function matchesLayer(row: number, channel: number, colors: Uint8Array, cover: Uint8Array) {
+    try {
+      const [layer] = await readLayers(source, file, start, options)
+      if (
+        layer?.kind !== 'pixels' ||
+        layer.left ||
+        layer.top ||
+        layer.width !== width ||
+        layer.height !== height ||
+        !layer.visible ||
+        layer.opacity !== 255 ||
+        layer.fill !== 255 ||
+        layer.blend !== 'norm' ||
+        layer.mask ||
+        layer.effects ||
+        layer.clipped
+      )
+        return false
+      const samples = new Uint8Array(colors.length)
+      for (const id of [channel, -1]) {
+        const span = layer.channels.find((entry) => entry.id === id)
+        if (!span) return false
+        const plane = await layerPlane(source, span, file, file.big)
+        try {
+          await plane.read(row, 1, samples)
+        } finally {
+          await plane.close()
+        }
+        const expected = id === channel ? colors : cover
+        for (let i = 0; i < samples.length; i++) if (samples[i] !== expected[i]) return false
+      }
+      return true
+    } catch (error) {
+      options.signal?.throwIfAborted()
+      // A layer can be unreadable even when the merged picture is intact.
+      if (!(error instanceof ImageError)) throw error
+      return false
+    }
+  }
+  const check = start.count === 1 && (mode === 'rgb' || mode === 'gray') && depth !== 32
   const onWhite =
-    !!alpha && (adobe || (await mayBeOnWhite(lights, alpha, width, height, depth / 8)))
+    !!alpha &&
+    (adobe ||
+      (await mayBeOnWhite(
+        lights,
+        alpha,
+        width,
+        height,
+        depth / 8,
+        check ? matchesLayer : undefined,
+      )))
   const picture = { width, height, mode, color, onWhite, ...(alpha ? { alpha } : {}) }
   return createPictureDecoder(source, file, picture, options)
 }
@@ -359,7 +410,12 @@ export async function listPictures(
   ]
   const pages = new Set([0])
   for (const layer of drawn) pages.add(Math.floor(layer.index / pageSize))
+  const white =
+    !issue && !opened.adobe && hasMergedAlpha(file, start)
+      ? 'The reader estimates whether partly transparent colors were mixed with white. Check them against an export from the original program.'
+      : undefined
   const notes = [
+    ...(white ? [white] : []),
     ...(pages.size * pageSize < layers.length
       ? [
           'Some pages of the layer list have no pixels and no dataset. Open the file in Photoshop to see those layers.',
@@ -386,6 +442,9 @@ export async function listPictures(
   ]
   return {
     ...metadata,
+    ...(white
+      ? { displayNote: white, displayChange: { code: 'VALUES_TO_COLORS' as const, message: white } }
+      : {}),
     ...(missing.length ? { notDrawn: async () => missing.join(' ') } : {}),
     ...(last ? { pictures } : layers.length ? { pictures: { ...pictures, count: 1 } } : {}),
     ...(issue

@@ -23,12 +23,12 @@ function estimate(table: Uint8Array) {
 
 export function metadata(bytes: Uint8Array) {
   let originalDate: string | undefined,
-    frameNumber: number | undefined,
+    imageNumber: number | undefined,
     jpegQuality: number | undefined,
     exifDate: string | undefined
   function date(tiff: Uint8Array) {
     try {
-      frameNumber = imageNumber(tiff)
+      imageNumber = readImageNumber(tiff)
       const t = summarizeJpegXlExif(tiff).timestamps
       originalDate = t?.original
       return t?.original ?? t?.digitized ?? t?.modified
@@ -63,14 +63,14 @@ export function metadata(bytes: Uint8Array) {
   } else if (bytes[0] === 73 || bytes[0] === 77) exifDate = date(bytes)
   return {
     ...(originalDate ? { originalDate } : {}),
-    ...(frameNumber !== undefined ? { frameNumber } : {}),
+    ...(imageNumber !== undefined ? { imageNumber } : {}),
     ...(jpegQuality ? { jpegQuality } : {}),
     ...(exifDate ? { exifDate } : {}),
   }
 }
 
 // ImageNumber (0x9211) can be in IFD0 or its Exif directory.
-function imageNumber(bytes: Uint8Array) {
+function readImageNumber(bytes: Uint8Array) {
   if (bytes.length < 8 || bytes[0] !== bytes[1] || (bytes[0] !== 73 && bytes[0] !== 77)) return
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
   const le = bytes[0] === 73

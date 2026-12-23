@@ -40,10 +40,30 @@ await writeFile('picture.webp', result.bytes)
 The default uses the largest single-strip JPEG preview with matching dimensions in its JPEG
 header. Its aspect ratio must be within 1% of the default crop. It must cover the requested
 size and give the same output dimensions. A region requires a preview the size of the crop.
-A smaller preview can serve a thumbnail. If none qualifies, the reader develops the raw image.
+A smaller preview can serve a thumbnail. These checks use dimensions. They cannot
+tell whether the camera stored the right photo. If no preview qualifies, the reader
+develops the raw image.
 
-To always develop the image, pass `{ reader: 'purejsimage/codecs/dng-raw' }` as the third
-argument to `convert`. To ask for the largest usable JPEG even at a smaller size, use
+A smaller JPEG can still guide brightness. The reader orders the areas of a 16 by 16 grid
+from dark to light in both pictures. If the orders agree, it adjusts exposure by up to three stops. This
+keeps the detail of the raw image and follows the brightness the camera chose. It
+costs an extra pass over the raw data. The reader samples rows and keeps only the
+grid for the comparison. It considers previews of at least 32 pixels on each side and
+at most 2,097,152 pixels in all. Two different pictures with a similar pattern of
+light and dark can pass this check. The report says when a preview is available to
+guide brightness. It does not give the gain applied.
+
+To ignore previews across a series, use the raw reader. It uses the exposure
+recorded in each file. For example, add this to the Node.js
+example above.
+
+```js
+const raw = await convert(file, { format: 'png' }, { reader: 'purejsimage/codecs/dng-raw' })
+console.log(raw.report) // Look for "Developed DNG"
+await writeFile('developed.png', raw.bytes)
+```
+
+To ask for the largest usable JPEG even at a smaller size, use
 `{ reader: 'purejsimage/codecs/dng-preview' }`. An error during JPEG decoding can still stop
 conversion. Retry with the raw reader.
 
@@ -64,7 +84,7 @@ In an RGB Bayer pattern 0 is red, 1 is green and 2 is blue.
 ## How the picture is made
 
 The reader applies the linearization table, repeating black levels, row and column offsets,
-and white levels. Bayer images use the 5 by 5 Malvar, He and Cutler filters. LinearRaw
+and white levels. It clips values to the black and white range before demosaicing. Bayer images use the 5 by 5 Malvar, He and Cutler filters. LinearRaw
 images already contain one or three samples per pixel.
 
 For color the reader uses AsShotNeutral. It estimates the color temperature from that neutral
@@ -75,14 +95,14 @@ curve. It applies the default crop and orientation. It skips camera look tables,
 mapping and custom profile curves. Underexposed scenes can look much darker than the preview.
 
 The reader handles constant bad pixels and lists of single bad pixels, gain maps, polynomial
-maps and single-plane rectilinear warps. The report names skipped opcodes. A warp that needs
+maps, radial shading correction and single-plane rectilinear warps. The report names skipped opcodes. A warp that needs
 more than 24 MiB of rows stops conversion.
 
 ## Limits
 
 Use classic TIFF DNG 1.x with one primary CFA or LinearRaw image. Development supports
-rectangular RGB Bayer patterns, monochrome and three-channel linear images. Color needs
-AsShotNeutral. Separate planes, interleaved rows and subtiles are unsupported.
+the four rectangular 2 by 2 RGB Bayer patterns, monochrome LinearRaw and three-channel
+LinearRaw. Color needs AsShotNeutral. Separate planes, interleaved rows and subtiles are unsupported.
 
 The reader handles uncompressed samples, interleaved lossless JPEG, Deflate including the
 floating point predictor, 8-bit baseline lossy JPEG and JPEG XL tiles that the built-in

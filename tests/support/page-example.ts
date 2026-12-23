@@ -1,7 +1,7 @@
 // The page blocks need unsigned scan samples. The other examples use measured heights.
 export function pageExample(name: string) {
   if (
-    !['despeckle', 'evenLight', 'pageFacts', 'removeBorders', 'flatten', 'straighten'].includes(
+    !['despeckle', 'evenLight', 'pageFacts', 'removeBorders', 'rectify', 'straighten'].includes(
       name,
     )
   )

@@ -1,8 +1,10 @@
+import { throwIfAborted } from '../../abort.ts'
 import { paint, rgb, spaceOf } from './colors.ts'
 import type { File } from './file.ts'
 import { bounds, type Figure, info, type Page, pageSize } from './pages.ts'
 import { compose, decode, packedBits, type Scale } from './pixels.ts'
 import { placeRgb } from './place.ts'
+import type { openRows } from './rows.ts'
 import { bound, stream } from './syntax.ts'
 
 /** The samples `from` up to `to` along one side of a layer, for each pixel of the smaller page. */
@@ -124,6 +126,29 @@ function shrink(pixels: Uint8Array, width: number, height: number, scale: Scale)
     for (let i = 0; i < row.length; i++) out[y * row.length + i] = Math.round(Number(row[i]))
   }
   return out
+}
+
+/** The mean of each square of a picture that is read by row, without a copy of the whole picture. */
+export async function reduceRows(
+  rows: Awaited<ReturnType<typeof openRows>>,
+  { width, height }: Pick<Figure, 'width' | 'height'>,
+  scale: Scale,
+  signal?: AbortSignal,
+) {
+  try {
+    bound(width * height <= 24000000)
+    const across = Math.ceil(width / scale)
+    const out = new Uint8Array(across * Math.ceil(height / scale) * 3)
+    for (let y = 0; y < height; y += 32) {
+      throwIfAborted(signal)
+      const count = Math.min(32, height - y)
+      const band = await rows.read(0, y, width, count, signal)
+      out.set(shrink(band, width, count, scale), (y / scale) * across * 3)
+    }
+    return out
+  } finally {
+    await rows.close()
+  }
 }
 
 /** The smallest decoded size of a layer that still has a sample for each pixel of the page. */

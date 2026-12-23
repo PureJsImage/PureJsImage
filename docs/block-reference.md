@@ -49,7 +49,7 @@ pixels to 0. Use `kind: 'mask'` to read a mask with gaps directly.
 | `evenLight` | Lighten shadows on paper while keeping the colors of photos. Use an 8 or 16 bit scan. |  |
 | `pageFacts` | Estimate whether a page is empty or shows a spread. Read empty, twoPages and splitX from the table. Check the split before cropping. |  |
 | `straighten` | Turn lines up to 15 degrees back to horizontal. Check the angle and confidence in the report. The page keeps its size. |  |
-| `flatten` | Fit the four corners of a page to the image rectangle. Use a dark background or give the corners in order. | `corners` |
+| `rectify` | Fit the four corners of a page to the image rectangle. Use a dark background or give the corners in order. | `corners` |
 | `expect` | Fail when a result is not as expected, so that a saved program can check new files. It runs for every kind of result. The image and the table go on unchanged. A missing pixel is not marked. When it fails, a file that goes to a sink is aborted and not closed. | `rows`, `marked` |
 
 Without valid samples `statistics` gives `finiteCount` 0 and `NaN`. JSON writes `NaN` as `null`.

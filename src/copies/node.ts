@@ -4,7 +4,7 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { enumerate } from '../inspect/directory.ts'
 import { nodeFormats } from '../inspect/node-formats.ts'
-import { fileInfo } from '../inspect/node-input.ts'
+import { fileInfo, namedPath } from '../inspect/node-input.ts'
 import { sourceFor } from '../inspect/source.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
 import { type Question, reopen, split } from './address.ts'
@@ -63,7 +63,8 @@ async function collect(files: Files, options: Options, store: Store) {
       ? undefined
       : await question<ImageInput>(
           options.of,
-          (file) => (typeof file === 'string' ? FileSource.open(file) : sourceFor(file)),
+          async (file) =>
+            typeof file === 'string' ? FileSource.open(await namedPath(file)) : sourceFor(file),
           options,
           nodeFormats,
         )

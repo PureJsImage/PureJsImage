@@ -98,7 +98,7 @@ it('finds known line angles and turns the ink back to horizontal', async () => {
 it('keeps a featureless page and says what to do next', async () => {
   const p = await scan(120, 120, (x) => x + 100)
     .straighten()
-    .flatten()
+    .rectify()
     .pixels()
   expect(p.report).toMatch(/CHECK .*lines/u)
   expect(p.report).toMatch(/CHECK .*corners/u)
@@ -121,7 +121,7 @@ it('rectifies a trapezoid from the edges or from four points', async () => {
       return Math.abs(x + 0.5 - (140 - (y + 0.5 - 40) / 12)) < 4 ? 0 : 230
     })
   for (const options of [{}, { corners }]) {
-    const p = await sheet().flatten(options).pixels()
+    const p = await sheet().rectify(options).pixels()
     expect(p.report).toContain('Corners clockwise')
     for (const y of [12, 128, 275, 310]) {
       expect(p.data[y * width + 100]).toBeLessThan(40)
@@ -130,12 +130,12 @@ it('rectifies a trapezoid from the edges or from four points', async () => {
   }
   // The rectangle center maps to the intersection of the two diagonals.
   const ramp = await scan(400, 320, (_, y) => Math.floor(y / 2))
-    .flatten({ corners })
+    .rectify({ corners })
     .pixels()
   expect(ramp.data[160 * 400 + 200]).toBe(71)
   await expect(
     sheet()
-      .flatten({ corners: [...corners].reverse() })
+      .rectify({ corners: [...corners].reverse() })
       .pixels(),
   ).rejects.toThrow('clockwise')
 })

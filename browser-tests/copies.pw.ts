@@ -50,8 +50,8 @@ test('reuses a byte index for selected files and removes a missing copy', async 
       ),
       reusedFromDisk: saved.reused,
       warned: saved.notes.some((message) => message.includes('fresh index')),
-      files: first.groups[0]?.files,
-      step: first.links[0]?.step,
+      files: first.groups[0]?.names,
+      foundBy: first.links[0]?.foundBy,
       reused: next.reused,
       groups: next.groups,
     }
@@ -62,7 +62,7 @@ test('reuses a byte index for selected files and removes a missing copy', async 
     reusedFromDisk: 2,
     warned: true,
     files: ['a.gsf', 'b.gsf'],
-    step: 'bytes',
+    foundBy: 'bytes',
     reused: 1,
     groups: [],
   })

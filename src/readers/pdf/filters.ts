@@ -1,3 +1,4 @@
+import { paeth } from '../../codecs/png-common.ts'
 import { inflateWebPng } from '../../codecs/png-inflate.ts'
 import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { bad, bound, type Dict, hex, integer, space } from './syntax.ts'
@@ -121,57 +122,93 @@ export function sample(b: Uint8Array, bit: number, bits: number) {
   if (bits === 16) return ((b[i] ?? 0) << 8) | (b[i + 1] ?? 0)
   return ((b[i] ?? 0) >>> (8 - bits - (bit & 7))) & ((1 << bits) - 1)
 }
-function predict(b: Uint8Array, d: Dict) {
+export function predictor(d: Dict) {
   const mode = integer(d.get('Predictor') ?? 1)
-  if (mode === 1) return b
+  if (mode === 1) return
   const colors = integer(d.get('Colors') ?? 1, 1),
     bits = integer(d.get('BitsPerComponent') ?? 8, 1)
   const samples = colors * integer(d.get('Columns') ?? 1, 1)
   const row = Math.ceil((samples * bits) / 8),
     step = Math.ceil((colors * bits) / 8)
-  if (![1, 2, 4, 8, 16].includes(bits)) bad()
-  if (mode === 2) {
-    if (b.length % row) bad()
-    for (let y = 0; y < b.length; y += row)
-      for (let i = colors; i < samples; i++) {
-        const bit = y * 8 + i * bits,
-          at = bit >> 3
-        const v = sample(b, bit, bits) + sample(b, bit - colors * bits, bits)
-        if (bits === 16) {
-          b[at] = v >> 8
-          b[at + 1] = v
-        } else {
-          const shift = 8 - bits - (bit & 7),
-            mask = ((1 << bits) - 1) << shift
-          b[at] = ((b[at] ?? 0) & ~mask) | ((v << shift) & mask)
+  if (![1, 2, 4, 8, 16].includes(bits) || (mode !== 2 && (mode < 10 || mode > 15))) bad()
+  const stride = mode === 2 ? row : row + 1
+  // Keep the last reconstructed PNG row when a new band arrives.
+  let previous: Uint8Array | undefined
+  function undo(b: Uint8Array) {
+    if (b.length % stride) bad()
+    if (mode === 2) {
+      for (let y = 0; y < b.length; y += row)
+        for (let i = colors; i < samples; i++) {
+          const bit = y * 8 + i * bits,
+            at = bit >> 3
+          const v = sample(b, bit, bits) + sample(b, bit - colors * bits, bits)
+          if (bits === 16) {
+            b[at] = v >> 8
+            b[at + 1] = v
+          } else {
+            const shift = 8 - bits - (bit & 7),
+              mask = ((1 << bits) - 1) << shift
+            b[at] = ((b[at] ?? 0) & ~mask) | ((v << shift) & mask)
+          }
         }
-      }
-    return b
-  }
-  if (mode < 10 || mode > 15 || b.length % (row + 1)) bad()
-  let p = 0
-  for (let i = 0; i < b.length; ) {
-    const f = b[i++] ?? 0
-    if (f > 4) bad()
-    for (let x = 0; x < row; x++) {
-      const a = x >= step ? (b[p - step] ?? 0) : 0,
-        u = p >= row ? (b[p - row] ?? 0) : 0,
-        c = x >= step && p >= row ? (b[p - row - step] ?? 0) : 0
-      let v = 0
-      if (f === 4) {
-        const da = Math.abs(u - c),
-          du = Math.abs(a - c),
-          dc = Math.abs(a + u - 2 * c)
-        v = da <= du && da <= dc ? a : du <= dc ? u : c
-      } else if (f) v = f === 1 ? a : f === 2 ? u : (a + u) >> 1
-      b[p++] = (b[i++] ?? 0) + v
+      return b
     }
+    let p = 0
+    for (let i = 0; i < b.length; ) {
+      const f = b[i++] ?? 0
+      if (f > 4) bad()
+      const above = p ? b : previous
+      let up = p ? p - row : 0
+      for (let x = 0; x < row; x++, up++) {
+        const a = x >= step ? (b[p - step] ?? 0) : 0,
+          u = above?.[up] ?? 0,
+          c = x >= step ? (above?.[up - step] ?? 0) : 0
+        const v = f === 4 ? paeth(a, u, c) : f === 3 ? (a + u) >> 1 : f === 2 ? u : f === 1 ? a : 0
+        b[p++] = (b[i++] ?? 0) + v
+      }
+    }
+    if (p) {
+      previous ??= new Uint8Array(row)
+      previous.set(b.subarray(p - row, p))
+    }
+    return b.subarray(0, p)
   }
-  return b.subarray(0, p)
+  return { row, stride, undo }
 }
 
 async function* pieces(b: Uint8Array, end: number) {
-  for (let i = 0; i < end; i += 8192) yield Uint8Array.from(b.subarray(i, Math.min(end, i + 8192)))
+  const step = end < 1 << 20 ? 2048 : 8192
+  for (let i = 0; i < end; i += step) yield Uint8Array.from(b.subarray(i, Math.min(end, i + step)))
+}
+
+// Some writers include the line ending in Length. A checksum can also end
+// in whitespace. Retry only on failure and never emit the same prefix twice.
+export async function* inflate(b: Uint8Array, max: number) {
+  if (typeof DecompressionStream !== 'function')
+    throw unsupportedOperation('Use a runtime with DecompressionStream for Flate PDF streams.')
+  let sent = 0
+  for (let end = b.length; ; end--) {
+    let skip = sent
+    try {
+      for await (const chunk of inflateWebPng(pieces(b, end), max)) {
+        if (skip >= chunk.length) {
+          skip -= chunk.length
+          continue
+        }
+        sent += chunk.length - skip
+        yield skip ? chunk.subarray(skip) : chunk
+        skip = 0
+      }
+      if (skip) bad()
+      return
+    } catch (error) {
+      if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') bound(false)
+      if (b.length - end === 2 || !space(b[end - 1] ?? 1))
+        throw invalidInput(
+          'A compressed part of the PDF is damaged. Save a new copy with a PDF program.',
+        )
+    }
+  }
 }
 
 export async function decodeFilter(
@@ -190,31 +227,18 @@ export async function decodeFilter(
   else if (filter === 'RunLengthDecode') runs(b, out)
   else if (filter === 'LZWDecode') lzw(b, out, integer(d.get('EarlyChange') ?? 1))
   else if (filter === 'FlateDecode') {
-    if (typeof DecompressionStream !== 'function')
-      throw unsupportedOperation('Use a runtime with DecompressionStream for Flate PDF streams.')
     if (expected && expected <= max) out.data = new Uint8Array(expected)
-    // Many writers count the line end after the data in Length. The runtime refuses any
-    // byte after the end, and the last byte of the data itself can look like a line end.
-    for (let end = b.length; ; end--) {
-      out.n = 0
-      try {
-        for await (const chunk of inflateWebPng(pieces(b, end), max)) {
-          out.reserve(chunk.length)
-          out.data.set(chunk, out.n)
-          out.n += chunk.length
-        }
-        break
-      } catch (error) {
-        if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') throw error
-        if (b.length - end === 2 || !space(b[end - 1] ?? 1))
-          throw invalidInput(
-            'A compressed part of the PDF is damaged. Save a new copy with a PDF program.',
-          )
-      }
+    for await (const chunk of inflate(b, max)) {
+      out.reserve(chunk.length)
+      out.data.set(chunk, out.n)
+      out.n += chunk.length
     }
   } else
     throw unsupportedOperation(
       'Unsupported PDF stream filter. Export this picture with a PDF program.',
     )
-  return filter === 'FlateDecode' || filter === 'LZWDecode' ? predict(out.bytes(), d) : out.bytes()
+  const data = out.bytes()
+  return filter === 'FlateDecode' || filter === 'LZWDecode'
+    ? (predictor(d)?.undo(data) ?? data)
+    : data
 }

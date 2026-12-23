@@ -362,11 +362,11 @@ export async function describe(
                 ? 'Only a preview fits. Extract a smaller plane to compare exact samples.'
                 : ''
           const facts = {
-            file: name,
+            name,
             picture,
             width,
             height,
-            bytes: source.size,
+            byteLength: source.size,
             format,
             ...extra,
             ...(times?.original ? { originalDate: times.original } : {}),

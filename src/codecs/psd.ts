@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../abort.ts'
-import { type ImageCodec, type ImageMetadata, sourceFacts } from '../codec.ts'
+import { type ImageCodec, type ImageMetadata, withFacts } from '../codec.ts'
 import { ImageError, unsupportedOperation } from '../errors.ts'
 import type { ImageLimits } from '../limits.ts'
 import { exifOrientation, normalizeExifOrientation } from '../metadata.ts'
@@ -104,40 +104,8 @@ export function mergedIssue({ file, merged, start }: PsdOpened): string | undefi
   return `This PSD has no merged picture. It was saved without "Maximize Compatibility", so the stored one is blank.${start.count ? '' : ' It has no layers either.'}`
 }
 
-export const psdCodec: ImageCodec = {
-  format: 'psd',
-  mimeTypes: ['image/vnd.adobe.photoshop', 'image/x-photoshop', 'application/x-photoshop'],
-  minimumBytes: psdHeaderBytes,
-  detect: isPsd,
-  metadata: async (source, limits, options) => (await openPsd(source, limits, options)).metadata,
-  async preservedMetadata(source, limits, options) {
-    const file = await readPsdFile(source, limits, options)
-    const read = (wanted: boolean, id: number) =>
-      wanted ? readResource(source, file, id, maximumMetadata) : undefined
-    const exif = await read(options?.exif !== false, resource.exif)
-    // CMYK and Lab become sRGB, so their profile does not describe the output.
-    const keepsColor = file.mode === 'rgb' || file.mode === 'gray' || file.mode === 'indexed'
-    const icc = await read(options?.icc !== false && keepsColor, resource.icc)
-    const xmp = await read(options?.xmp !== false, resource.xmp)
-    // The pixels are stored upright, whatever the EXIF of the photo said.
-    const turned = exif && (exifOrientation(exif) ?? 1) !== 1
-    return {
-      ...(exif ? { exif: turned ? normalizeExifOrientation(exif) : exif } : {}),
-      ...(icc ? { icc } : {}),
-      ...(xmp ? { xmp } : {}),
-    }
-  },
-  async createDecoder(source, limits, options = {}) {
-    const opened = await openPsd(source, limits, options)
-    const issue = mergedIssue(opened)
-    if (issue)
-      throw unsupportedOperation(
-        opened.file.mode === 'multichannel' ? issue : `${issue} ${maximize}`,
-      )
-    const { createMergedDecoder } = await import('./psd-pictures.ts')
-    return createMergedDecoder(source, opened, options)
-  },
-  [sourceFacts]: {
+export const psdCodec: ImageCodec = /* @__PURE__ */ withFacts(
+  {
     streamsRows: true,
     grayIsPicture: true,
     async picture(source, limits, options) {
@@ -158,4 +126,38 @@ export const psdCodec: ImageCodec = {
       }
     },
   },
-}
+  {
+    format: 'psd',
+    mimeTypes: ['image/vnd.adobe.photoshop', 'image/x-photoshop', 'application/x-photoshop'],
+    minimumBytes: psdHeaderBytes,
+    detect: isPsd,
+    metadata: async (source, limits, options) => (await openPsd(source, limits, options)).metadata,
+    async preservedMetadata(source, limits, options) {
+      const file = await readPsdFile(source, limits, options)
+      const read = (wanted: boolean, id: number) =>
+        wanted ? readResource(source, file, id, maximumMetadata) : undefined
+      const exif = await read(options?.exif !== false, resource.exif)
+      // CMYK and Lab become sRGB, so their profile does not describe the output.
+      const keepsColor = file.mode === 'rgb' || file.mode === 'gray' || file.mode === 'indexed'
+      const icc = await read(options?.icc !== false && keepsColor, resource.icc)
+      const xmp = await read(options?.xmp !== false, resource.xmp)
+      // The pixels are stored upright, whatever the EXIF of the photo said.
+      const turned = exif && (exifOrientation(exif) ?? 1) !== 1
+      return {
+        ...(exif ? { exif: turned ? normalizeExifOrientation(exif) : exif } : {}),
+        ...(icc ? { icc } : {}),
+        ...(xmp ? { xmp } : {}),
+      }
+    },
+    async createDecoder(source, limits, options = {}) {
+      const opened = await openPsd(source, limits, options)
+      const issue = mergedIssue(opened)
+      if (issue)
+        throw unsupportedOperation(
+          opened.file.mode === 'multichannel' ? issue : `${issue} ${maximize}`,
+        )
+      const { createMergedDecoder } = await import('./psd-pictures.ts')
+      return createMergedDecoder(source, opened, options)
+    },
+  },
+)

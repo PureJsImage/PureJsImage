@@ -80,6 +80,7 @@ const selection = [
   'region',
 ] as const
 
+/** Does the recipe name a plane? A `kind` alone asks for the colors that the picture has. */
 function selectsSamples(recipe: ConvertRecipe) {
   return (
     needsValues(recipe) ||
@@ -88,8 +89,7 @@ function selectsSamples(recipe: ConvertRecipe) {
     recipe.at !== undefined ||
     recipe.axes !== undefined ||
     !!recipe.stored ||
-    recipe.frame !== undefined ||
-    recipe.kind !== undefined
+    recipe.frame !== undefined
   )
 }
 

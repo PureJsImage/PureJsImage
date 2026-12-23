@@ -173,6 +173,15 @@ class Steps implements Omit<Chain, keyof BlockMethods<Chain>> {
     return typeof value === 'object' && value !== null && #state in value ? value.#state : undefined
   }
 
+  static printed(chain: Steps): string {
+    const steps = chain.#checked
+    const names = ['source', ...steps.map(({ block }) => block)].join(' > ')
+    const calls = steps.some(({ definition }) => definition.table)
+      ? 'table()'
+      : 'file(), look() or pixels()'
+    return `Chain: ${names}. It has no result yet. Await ${calls} to get one.`
+  }
+
   #next(change: Partial<ChainState>): Chain {
     // Outputs belong to a finished program. A chain that goes on has other ones.
     const { outputs: _outputs, ...state } = this.#state
@@ -472,6 +481,14 @@ function installMethods() {
           throw invalidInput(`There is no method ${name}(). Use ${callMeantBy(name)}.`)
         }),
       )
+  // console.log in Node.js asks for this. Without it a chain prints as "Steps {}".
+  Object.defineProperty(
+    Steps.prototype,
+    Symbol.for('nodejs.util.inspect.custom'),
+    method(function (this: Steps) {
+      return Steps.printed(this)
+    }),
+  )
   methodsReady = true
 }
 

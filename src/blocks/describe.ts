@@ -13,7 +13,6 @@ import { text as despeckle } from './despeckle/block.ts'
 import { text as evenLight } from './evenLight/block.ts'
 import { text as expect } from './expect/block.ts'
 import { text as fillHoles } from './fillHoles/block.ts'
-import { text as flatten } from './flatten/block.ts'
 import { text as flip } from './flip/block.ts'
 import { text as gray } from './gray/block.ts'
 import { text as keep } from './keep/block.ts'
@@ -29,6 +28,7 @@ import { text as outline } from './outline/block.ts'
 import { text as overlay } from './overlay/block.ts'
 import { text as pageFacts } from './pageFacts/block.ts'
 import { text as project } from './project/block.ts'
+import { text as rectify } from './rectify/block.ts'
 import { text as region } from './region/block.ts'
 import { text as removeBorders } from './removeBorders/block.ts'
 import { text as resize } from './resize/block.ts'
@@ -77,7 +77,7 @@ const texts = {
   evenLight,
   pageFacts,
   straighten,
-  flatten,
+  rectify,
   expect,
 } satisfies { readonly [Name in keyof typeof builtIn]: BlockText<(typeof builtIn)[Name]> }
 

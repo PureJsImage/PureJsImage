@@ -7,7 +7,7 @@ import { integrations } from '../docs-astro/src/data/integrations.ts'
 test('the homepage loads the YouTube story only on request', async ({ page }) => {
   const playlist = 'https://www.youtube.com/playlist?list=PLBcQMC3bJffc'
   const requests: string[] = []
-  await page.route(/https:\/\/(?:www\.youtube(?:-nocookie)?\.com|i\.ytimg\.com)\//, (route) => {
+  await page.route(/^https:\/\/(?:www\.youtube(?:-nocookie)?\.com|i\.ytimg\.com)\//, (route) => {
     requests.push(route.request().url())
     return route.fulfill({ contentType: 'text/html', body: '' })
   })

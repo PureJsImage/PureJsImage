@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { openImage } from '../src/blocks/open-node.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
 import { psdCodec } from '../src/codec-entries/psd.ts'
@@ -248,11 +248,119 @@ describe('a PSD without a merged picture', () => {
   })
 })
 
-it('suggests another compression for a merged PSD with separate ZIP streams', async () => {
-  const { deflateSync } = await import('node:zlib')
-  const planes = [0, 1, 2].map((i) => Uint8Array.from(samples(i)))
-  const raw = makePsd({ width, height, planes, compression: 0 })
-  const header = raw.subarray(0, raw.length - planes.length * count - 2)
-  const input = bytes(header, u16(2), ...planes.map((p) => deflateSync(p)))
-  await expect(convert(input, { format: 'png' })).rejects.toThrow(/PackBits/)
+it('reads separate ZIP streams in a merged PSD or PSB', async () => {
+  for (const compression of [2, 3] as const)
+    for (const depth of [8, 16, 32] as const) {
+      const input = made(3, { compression, depth, big: depth === 16, separate: true })
+      const expected = made(3, { depth })
+      for (const region of [{}, { x: 1, y: 1, width: 3, height: 2 }])
+        expect((await pixelsOf(input, region)).pixels).toEqual(
+          (await pixelsOf(expected, region)).pixels,
+        )
+      const corrupt = input.slice()
+      corrupt[corrupt.length - 1] = (corrupt.at(-1) ?? 0) ^ 1
+      await expect(pixelsOf(corrupt)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(pixelsOf(input.slice(0, -1))).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+    }
+})
+
+it('finds the next ZIP stream across read boundaries and stored Deflate blocks', async () => {
+  let seed = 11
+  const planes = [0, 1, 2].map((n) =>
+    Uint8Array.from({ length: 512 * 256 }, () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed >>> (n === 1 ? 29 : 24)
+    }),
+  )
+  for (const separate of [false, true]) {
+    const input = makePsd({ width: 512, height: 256, planes, compression: 2, separate })
+    const { pixels } = await pixelsOf(input, { x: 511, width: 1 })
+    for (const row of [0, 63, 64, 127, 128, 255])
+      expect([...pixels.subarray(row * 3, row * 3 + 3)]).toEqual(
+        planes.map((p) => p[row * 512 + 511]),
+      )
+  }
+})
+
+it('keeps pale colors when the merged samples match the only layer', async () => {
+  // ImageMagick writes straight color in both the layer and the merged picture.
+  for (const depth of [8, 16] as const) {
+    const planes = [200, 190, 180, 127].map((value) => plane([255, value], depth))
+    const layer = {
+      name: 'L1',
+      width: 2,
+      height: 1,
+      channels: planes.map((p, i) => [i === 3 ? -1 : i, p] as const),
+    }
+    for (const compression of [0, 1, 2] as const) {
+      const make = (merged: Uint8Array[]) =>
+        makePsd({
+          width: 2,
+          height: 1,
+          depth,
+          big: depth === 16,
+          compression,
+          separate: true,
+          transparent: true,
+          layers: [layer],
+          planes: merged,
+        })
+      const input = make(planes)
+      const original = await openImage({ file: input, dataset: 1 }).pixels()
+      expect((await openImage(input).pixels()).data).toEqual(original.data)
+      const { pixels } = await pixelsOf(input, { x: 1, width: 1 })
+      expect(pixels).toEqual((await pixelsOf(input)).pixels.slice(depth / 2))
+      const white = make([228, 223, 218, 127].map((value) => plane([255, value], depth)))
+      const red = (await openImage(white).pixels()).data[4]
+      expect(red).toBe(depth === 8 ? 201 : 51602)
+    }
+  }
+})
+
+it('warns about ambiguous white in a merged picture from another writer', async () => {
+  const input = made(4, { layers: [{ name: 'a' }], transparent: true })
+  expect((await inspect(input)).message).toContain('mixed with white')
+  expect((await convert(input, { format: 'png' })).report).toContain('mixed with white')
+  const adobe = made(4, { layers: [{ name: 'a' }], transparent: true, resources: [version(true)] })
+  expect((await inspect(adobe)).message).not.toContain('mixed with white')
+})
+
+it('keeps a near-white gray sample on a faint layer', async () => {
+  const gray = Uint8Array.of(254)
+  const alpha = Uint8Array.of(30)
+  const file = makePsd({
+    width: 1,
+    height: 1,
+    mode: 'gray',
+    planes: [gray, alpha],
+    transparent: true,
+    layers: [
+      {
+        name: 'L1',
+        width: 1,
+        height: 1,
+        channels: [
+          [0, gray],
+          [-1, alpha],
+        ],
+      },
+    ],
+  })
+  expect([...(await pixelsOf(file)).pixels]).toEqual([254, 254, 254, 30])
+})
+
+it('suggests PackBits when the runtime cannot open ZIP streams', async () => {
+  const zip = made(3, { compression: 2 })
+  const packed = made(3, { compression: 1 })
+  vi.stubGlobal('DecompressionStream', undefined)
+  try {
+    await expect(pixelsOf(zip)).rejects.toMatchObject({
+      name: 'ImageError',
+      code: 'UNSUPPORTED_OPERATION',
+      message: expect.stringMatching(/DecompressionStream.*PackBits/),
+    })
+    expect((await pixelsOf(packed)).pixels.length).toBe(count * 3)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

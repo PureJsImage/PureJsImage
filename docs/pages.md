@@ -34,11 +34,11 @@ estimates use a gray copy at most 1,024 pixels on its longest side. Making it ta
 up to 9 MiB. The decoder, tile cache and output need their own memory.
 `pixels()` returns the whole result in memory.
 
-- Use `flatten()` first for a light sheet on a darker surface. It checks contrast along
+- Use `rectify()` first for a light sheet on a darker surface. It checks contrast along
   four edges and fits the sheet to the input width and height. This can stretch it.
   It cannot undo a bend in the paper. The report gives the corners. If the outline is
   unclear, the pixels stay unchanged and a `CHECK` line asks for corners.
-- Supply corners as `flatten({ corners: [{ x: 80, y: 40 }, { x: 320, y: 40 }, { x: 360, y: 280 }, { x: 40, y: 280 }] })`
+- Supply corners as `rectify({ corners: [{ x: 80, y: 40 }, { x: 320, y: 40 }, { x: 360, y: 280 }, { x: 40, y: 280 }] })`
   for a trapezoid in a 400 by 320 photo. Count clockwise from the top left. Positions
   are pixel edges. The image runs from (0, 0) to (400, 320).
 - Use `removeBorders()` before straightening a flatbed scan. It paints rows and columns
@@ -73,7 +73,7 @@ image, or 0 if no split was found. The step leaves the image intact.
 
 For the command line, save this as `page.json` and run
 `purejsimage run page.json scan.png --out table=facts.csv`.
-Use `purejsimage blocks flatten` to see the corner settings.
+Use `purejsimage blocks rectify` to see the corner settings.
 
 ```json
 {"version":1,"steps":[{"removeBorders":{}},{"straighten":{}},{"evenLight":{}},{"threshold":{"below":"local"}},{"despeckle":{}},{"pageFacts":{}}]}

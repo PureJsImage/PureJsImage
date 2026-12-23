@@ -881,7 +881,7 @@ const forModel: OpenViewOptions = { for: 'claude', at: { z: 3 } }
 export const lookClosely = async (file: File): Promise<FilePosition> => {
   const view: OpenView = await openView(file, forModel)
   const part: ViewPicture = await view.zoom({ x: 0, y: 0, width: 100, height: 100 })
-  for await (const { bytes } of view.tiles({ most: 4 })) part.bytes.set(bytes.subarray(0, 1))
+  for await (const { bytes } of view.tiles({ maxTiles: 4 })) part.bytes.set(bytes.subarray(0, 1))
   // @ts-expect-error A part needs four numbers.
   await view.zoom({ x: 0, y: 0 })
   return part.toFile(12, 7)

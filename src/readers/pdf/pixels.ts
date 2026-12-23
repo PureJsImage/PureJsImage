@@ -1,4 +1,5 @@
 import { applyRgbIcc, parseRgbIccTransform } from '../../codecs/icc.ts'
+import { integerIdct } from '../../codecs/jpeg-integer-idct.ts'
 import {
   decodeCcittGroup3,
   decodeCcittGroup4,
@@ -26,6 +27,8 @@ async function* compressed(
   scale: Scale,
   region?: Area,
   stripHeight?: number,
+  color?: string,
+  pdfColorTransform?: 0 | 1,
 ) {
   const limits = resolveLimits({ maxPixels: 24000000, maxDecodedBytes: 96 << 20 })
   if (
@@ -39,7 +42,11 @@ async function* compressed(
   const source = new MemorySource(data)
   const decoder =
     fig.encoding === 'DCTDecode'
-      ? await (await import('../../codecs/jpeg-decoder-entry.ts')).decodeJpeg(source, limits)
+      ? await (await import('../../codecs/jpeg-decode.ts')).createJpegDecoder(source, limits, {
+          clampChroma: true,
+          ...(pdfColorTransform !== undefined && { pdfColorTransform }),
+          ...(color === 'Lab' && { fullSizeTransform: integerIdct }),
+        })
       : data[0] === 255 && data[1] === 79
         ? (await import('../../codecs/jpeg2000-codestream.ts')).codestreamDecoder(data, limits)
         : await (await import('../../codecs/jpeg2000-file.ts')).createJpeg2000Decoder(
@@ -57,7 +64,9 @@ async function* compressed(
         : decoder.pixelFormat === 'rgba8'
           ? 4
           : unsupported()
-  const count = channels === 4 ? 3 : channels
+  // The JPEG decoder expands a gray frame into three equal components.
+  const single = color === 'gray' && fig.encoding === 'DCTDecode' && channels === 3
+  const count = single ? 1 : channels === 4 ? 3 : channels
   const step = stripHeight ?? height
   let result = new Uint8Array(width * Math.min(step, height) * count)
   let rows = 0
@@ -74,7 +83,13 @@ async function* compressed(
           result = new Uint8Array(width * Math.min(step, height - rows) * count)
         }
         let to = (rows++ % step) * width * count
-        if (channels === 4) {
+        if (single) {
+          for (let p = from; p < from + 3 * width; p += 3) {
+            if (block.data[p] !== block.data[p + 1] || block.data[p] !== block.data[p + 2])
+              unsupported()
+            result[to++] = block.data[p] ?? 0
+          }
+        } else if (channels === 4) {
           for (let p = from; p < from + 4 * width; p += 4) {
             if (block.data[p + 3] !== 255) unsupported()
             result[to++] = block.data[p] ?? 0
@@ -103,6 +118,13 @@ export async function* compressedRgb(
   if (d.has('SMaskInData') && d.get('SMaskInData') !== 0) unsupported()
   let space = await spaceOf(file, d, resources)
   const data = await file.data(s, true)
+  // The JPEG Adobe marker takes precedence over this PDF instruction.
+  const transform =
+    encoding === 'DCTDecode'
+      ? file.params(d, file.filters(d).length - 1).get('ColorTransform')
+      : undefined
+  if (transform !== undefined && transform !== 0 && transform !== 1)
+    throw unsupportedOperation('Use a PDF program for this JPEG color transform.')
   const images =
     encoding === 'JPXDecode' && space.channels === 4
       ? [
@@ -113,7 +135,7 @@ export async function* compressedRgb(
             resolveLimits({ maxDecodedBytes: 96 << 20 }),
           ),
         ]
-      : compressed(data, fig, scale, region, stripHeight)
+      : compressed(data, fig, scale, region, stripHeight, space.kind, transform)
   const profile =
     space.kind === 'rgb' && space.profile && !d.has('Decode')
       ? parseRgbIccTransform(space.profile)
@@ -299,16 +321,14 @@ export async function withOpacity(file: File, fig: Figure, scale: Scale) {
   }
   return { pixels, alpha }
 }
-export function plain(page: Page, fig: Figure) {
+export function plain(page: Page, fig: Figure, allowMask = false) {
   const { width, height } = pageSize(page)
   const { dict: d } = fig.source
   const [a, b, c, e, x, y] = fig.matrix
   const box = bounds(fig)
   const close = (a: number, b: number) => Math.abs(a - b) * page.scale < 1e-8
   return (
-    !fig.stencil &&
-    !d.has('SMask') &&
-    !d.has('Mask') &&
+    (allowMask || (!fig.stencil && !d.has('SMask') && !d.has('Mask'))) &&
     fig.width === width &&
     fig.height === height &&
     !b &&

@@ -234,8 +234,9 @@ function report(
   viewer: Viewer,
   values: Values,
 ) {
-  const { width, height, position, range, background, shows, hidden, region, tokens } = picture
-  const { fullSize, stored, notes, grid } = viewer
+  const { width, height, position, range, unit, background, shows, hidden, region, tokens } =
+    picture
+  const { fullSizeEdge, stored, notes, grid } = viewer
   const [first] = position
   const name = nameOf(file)
   const kept = {
@@ -260,9 +261,10 @@ function report(
     fileSize: { width: grid.width, height: grid.height },
     region,
     ...(range ? { range } : {}),
+    ...(unit ? { unit } : {}),
     ...(background ? { background } : {}),
     zoom: `${commandFor(file, values, kept)} --zoom X,Y,WIDTH,HEIGHT`,
-    zoomHelp: `Shows a part. X,Y is its top left corner. All four numbers are pixels of ${name}. A part of up to ${fullSize} x ${fullSize} pixels comes at full size.`,
+    zoomHelp: `Shows a part. X,Y is its top left corner. All four numbers are pixels of ${name}. A part of up to ${fullSizeEdge} x ${fullSizeEdge} pixels comes at full size.`,
     tokens,
     tokensHelp: `An estimate of what the picture costs a ${values.for ?? 'Claude'} model.`,
     ...(notes.length ? { notes } : {}),

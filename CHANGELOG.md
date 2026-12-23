@@ -6,15 +6,21 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Added
 
+- Read [Flate and uncompressed PDF pictures](docs/pdf.md#read-a-region) in bands. A small crop no longer needs a full RGB copy.
+
+- Read [PSD and PSB](docs/psd.md) pictures with a separate ZIP stream for each channel. For OpenEXR with UINT or subsampled color, `inspect` now suggests a channel.
+
+- `console.log` of an unfinished chain in Node.js lists its steps and names the call that gives a result.
 - Programs saved by 0.29.0 or later keep working in later versions, with the same steps, values and defaults. A test runs 114 of them. See [saved chains](docs/blocks.md#save-a-chain-and-run-it-again).
 - [Check a format](docs/architecture/format-check.md) against other readers, real files, damaged files and three browsers with `node scripts/format-check.ts`.
 - Use the same DNG preview, OpenEXR channels and JPEG 2000 map reader in one-file apps and the short functions. See [how to add a format](docs/architecture/add-a-format.md).
 - Build an app as one file with one short function and only the formats it needs. `purejsimage/tools` has [`createInspect`, `createConvert`, `createLocate`, `createFindCopies` and `createOpenView`](docs/browser-support.md#choose-one-function). `inspect` with JPEG takes 230 KB in place of 4 MB. Pass `pdfReader` from `purejsimage/readers/pdf` to read PDF.
+- [CI test selection](docs/ci.md) lists which changed files selected each check and estimates how much test time was saved.
 - [Find copies in your browser](docs/copies-tool.md). Search a folder for a picture, zoom into a match and save the list as CSV or JSON.
 - The [API reference](https://purejsimage.com/api/#one-call) has every option and result of `locate`, `findCopies`, `openView` and `compare`, and a page for each function in `purejsimage/tools`. The homepage starts with the five tasks: inspect, convert, find, compare and view.
 - See [what a model sees](docs/view-tool.md) and [what changed](docs/compare-tool.md) in your browser. Find edits through JPEG noise by default or set a fixed tolerance. Save the pictures and comparison table locally.
 - [Compare pictures](docs/locate.md#compare-after-alignment) to find local edits after resizing or compression. Set `tolerance: 0` to see every pixel difference. `purejsimage compare` takes `--align auto` and `--tolerance`.
-- [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Open a match with `openView(place.picture)`. Check `notes` for skipped candidates and `links` for likely separate shots. `purejsimage copies FOLDER --of PICTURE` answers the same question in a shell, and `--sheet` writes a contact sheet.
+- [Find copies](docs/find-copies.md) in a folder, PDF, PSD or TIFF. Ask where a picture occurs with `findCopies(folder, { of, index })`. Open a match with `openView(place.picture)`. `kind: 'contains'` marks a file that is a part of your picture. `unchecked` counts skipped candidates, `notes` says why, and `links` has likely separate shots. `purejsimage copies FOLDER --of PICTURE` answers the same question in a shell, and `--sheet` writes a contact sheet.
 - `purejsimage view FILE`, and `openView` in code, for coding agents and models that look at
   pictures. It writes an overview that the model gets without further shrinking. The JSON says what
   is too small to see, gives the formula from the picture to pixels of the file, and names the
@@ -45,10 +51,19 @@ All notable changes to PureJsImage are documented in this file.
 - `run`, `look` and `compare` take `--page` for a scanned page of a PDF. The JSON of `copies` and
   `locate` has a `schemaVersion`.
 - `crop()` with a missing or wrong number names its options: `x`, `y`, `width` and `height`.
+- `inspect` says how many pages an ordinary TIFF has and how to open the second one.
+- `convert` takes `kind: 'color'` alone for a DNG, OpenEXR or ordinary photo, as `preview` does. The picture stays the same.
+- A URL as text, or a `file:` URL, gives a message that says what to pass.
 
 ### Fixed
 
-- PSD ZIP errors suggest another compression. A separate ZIP stream for each channel can cause this error even when the file is intact.
+- [DNG](docs/dng.md) checks both even and odd rows and columns before using a smaller preview for brightness.
+- [PDF](docs/pdf.md) pictures respect JPEG color transforms, Lab tints, tint ranges, CMYK limits and device colors on stencils.
+
+- [DNG development](docs/dng.md) clips sensor values before demosaicing and corrects dark corners. A matching smaller preview can guide brightness.
+- [PDF figures](docs/pdf.md) use the declared Lab white point and keep JPEG padding out of the picture. Gray JPEGs honor the PDF decode values.
+- A runtime without `DecompressionStream` now reports an `ImageError` for ZIP in PSD and PSB files and suggests PackBits.
+- Keep pale colors in single-layer [PSD and PSB](docs/psd.md) exports from ImageMagick. The report warns when the reader has to guess whether the writer mixed in white.
 - DNG previews and region reads use the default crop even when the embedded JPEG is larger.
 - PSD reports distinguish faint layers from transparent ones and nearly full opacity from full opacity.
 - Reduced JPEG 2000 and HTJ2K images keep the correct rows and columns when the image starts between samples of the smaller grid.

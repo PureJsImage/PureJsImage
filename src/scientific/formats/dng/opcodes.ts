@@ -89,9 +89,23 @@ function lens(b: DataView) {
   if (x < 0 || x > 1 || y < 0 || y > 1) invalid()
   return { a, b: b1, c, e, p, q, x, y }
 }
+function vignette(b: DataView, d: Dng, beforeWarp: boolean) {
+  if (b.byteLength !== 56) invalid()
+  const k = Float64Array.from({ length: 7 }, (_, i) => b.getFloat64(8 * i))
+  const [a = 0, b1 = 0, c = 0, e = 0, f = 0, x = 0, y = 0] = k
+  if (!k.every(Number.isFinite) || x < 0 || x > 1 || y < 0 || y > 1) invalid()
+  const width = d.right - d.left,
+    height = d.bottom - d.top
+  const cx = x * width,
+    cy = y * height
+  const scale = 1 / (Math.max(cx, width - cx) ** 2 + Math.max(cy, height - cy) ** 2)
+  return { a, b: b1, c, e, f, cx, cy, scale, beforeWarp }
+}
+
 export async function opcodes(d: Dng, warnings: string[]) {
   const gains: ReturnType<typeof gainMap>[] = []
   const curves: ReturnType<typeof polynomial>[] = []
+  let shading: ReturnType<typeof vignette> | undefined
   let warp: ReturnType<typeof lens>
   let bad: number | undefined
   const points = new Set<number>()
@@ -113,6 +127,7 @@ export async function opcodes(d: Dng, warnings: string[]) {
       offset += length
       if (id === 9 && tag === 51009 && !curves.length) gains.push(gainMap(b, d))
       else if (id === 8 && tag === 51009) curves.push(polynomial(b, d))
+      else if (id === 3 && tag === 51022 && !shading) shading = vignette(b, d, !warp)
       else if (id === 1 && tag === 51022 && !warp) {
         warp = lens(b)
         if (!warp) warnings.push('Skipped multi-plane WarpRectilinear.')
@@ -131,7 +146,7 @@ export async function opcodes(d: Dng, warnings: string[]) {
     }
     if (offset !== data.byteLength) invalid()
   }
-  return { gains, curves, warp, bad, points }
+  return { gains, curves, warp, shading, bad, points }
 }
 export type Opcodes = Awaited<ReturnType<typeof opcodes>>
 export function correct(line: Float32Array, y: number, d: Dng, ops: Opcodes) {
@@ -170,5 +185,23 @@ export function correct(line: Float32Array, y: number, d: Dng, ops: Opcodes) {
         for (let k = m.degree; k >= 0; k--) z = z * v + (m.coeff[k] ?? 0)
         line[i] = z
       }
+  }
+}
+
+// FixVignetteRadial uses the distance to the farthest corner as one radius.
+export function correctShading(
+  line: Float32Array,
+  y: number,
+  lens: NonNullable<Opcodes['shading']>,
+) {
+  const { a, b, c, e, f, cx, cy, scale } = lens
+  const dy2 = (y + 0.5 - cy) ** 2
+  for (let i = 0, x = 0.5 - cx; i < line.length; i += 3, x++) {
+    const t = (x * x + dy2) * scale
+    const gain = 1 + t * (a + t * (b + t * (c + t * (e + t * f))))
+    if (!(gain >= 0 && gain <= 3.4e38)) invalid()
+    line[i] = (line[i] ?? 0) * gain
+    line[i + 1] = (line[i + 1] ?? 0) * gain
+    line[i + 2] = (line[i + 2] ?? 0) * gain
   }
 }

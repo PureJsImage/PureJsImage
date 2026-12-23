@@ -16,6 +16,7 @@ permissions:
 # The calling CI workflow owns cancellation for the entire pull request.
 jobs:
   validate:
+    if: inputs.formats != '[]'
     name: ${{ matrix.format }} corpus
     runs-on: ubuntu-latest
     timeout-minutes: 20

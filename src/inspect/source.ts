@@ -84,7 +84,9 @@ async function httpInput<T extends InspectionOptions>(input: URL, options: T) {
   throwIfAborted(options.signal)
   const url = new URL(input.href)
   if (url.protocol !== 'http:' && url.protocol !== 'https:')
-    throw invalidInput('Use an HTTP or HTTPS URL')
+    throw invalidInput(
+      'Use an HTTP or HTTPS URL. For a local file pass a File, or its path in Node.js.',
+    )
   if (url.username || url.password) throw invalidInput('Use a URL without embedded credentials')
   const name = options.name ?? urlName(url)
   const { HttpRangeSource } = await import('../sources/http-range.ts')
@@ -204,7 +206,11 @@ export function namedInput(file: File | NamedInput): NamedInput {
 export function sourceFor(input: ImageInput, signal?: AbortSignal) {
   // Both runtimes share one set of types, so a path can get here without a type error.
   if (typeof input === 'string')
-    throw invalidInput('A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.')
+    throw invalidInput(
+      /^https?:/iu.test(input)
+        ? 'Pass new URL(...) for an HTTP or HTTPS URL.'
+        : 'A browser cannot open a path. Pass a File, Blob, Uint8Array or URL.',
+    )
   return createImageSource(input, inputLimits, {
     buffering: 'none',
     ...(signal ? { signal } : {}),

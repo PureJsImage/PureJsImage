@@ -81,8 +81,13 @@ export interface ViewPicture {
   readonly hidden: string
   /** The way back to pixels of the file. More than one for a long image that is cut into strips. */
   readonly position: readonly PositionFormula[]
-  /** The values that became black and white. Omitted for colors that are shown as they are. */
-  readonly range?: { readonly black: number; readonly white: number; readonly unit?: string }
+  /**
+   * The values that became black and white, as the option `range` takes them. Omitted for colors that
+   * are shown as they are.
+   */
+  readonly range?: Range
+  /** The unit of `range`, when the file names one. */
+  readonly unit?: string
   /** What lies behind transparent pixels. Omitted when there are none. */
   readonly background?: string
   /** The pixel of the file under a pixel of this picture. */
@@ -101,7 +106,7 @@ export interface ViewTiles extends AsyncIterable<ViewPicture> {
 
 export interface TilesOptions {
   /** Refuse to make more parts than this. Default 40. */
-  readonly most?: number
+  readonly maxTiles?: number
 }
 
 /** An open image that a model can look at. */
@@ -114,7 +119,7 @@ export interface OpenView {
   /** What cannot be seen in the overview. Give this to the model together with it. */
   readonly hidden: string
   /** Side of the largest square that `zoom` gives at full size. */
-  readonly fullSize: number
+  readonly fullSizeEdge: number
   /** What was decided about the file, as sentences. */
   readonly notes: readonly string[]
   /** A part, at full size when it fits. Positions are pixels of the file, as `toFile` gives them. */
@@ -133,7 +138,6 @@ const context = { step: 0, block: 'view', images: new Map() }
 const tileSize = 512
 /** Neighboring parts share this many pixels, so that a word at an edge is whole in one of them. */
 const overlap = 92
-const mostTiles = 40
 /**
  * Font sizes in pixels of the picture. From 6 pixels on, two models read nearly every word in our
  * tests. They still misread codes and numbers without a word about it, and stopped at 10 pixels.
@@ -252,7 +256,7 @@ function starts(length: number, part: number, count: number) {
 }
 
 /** Count parts before allocating their rectangles. A large slide can have millions. */
-function fullSizeParts({ width, height }: Grid, size: ModelSize, most: number) {
+function fullSizeParts({ width, height }: Grid, size: ModelSize, maxTiles: number) {
   let best: { across: number; down: number; width: number; height: number } | undefined
   for (let side = size.square; side < size.maxEdge + size.square; side += size.square) {
     const w = Math.min(width, side, size.maxEdge)
@@ -269,9 +273,9 @@ function fullSizeParts({ width, height }: Grid, size: ModelSize, most: number) {
   const total = across * down
   const picture = arrange({ x: 0, y: 0, width: w, height: h }, size)
   const tokens = total * tokensOf(picture.width, picture.height, size)
-  if (total > most)
+  if (total > maxTiles)
     throw limitExceeded(
-      `All of this image at full size is ${count(total)} parts, about ${count(tokens)} tokens. The limit is ${most}. Use "zoom" for the parts that matter, or raise "most".`,
+      `All of this image at full size is ${count(total)} parts, about ${count(tokens)} tokens. The limit is ${maxTiles}. Use "zoom" for the parts that matter, or raise "maxTiles".`,
     )
   const columns = starts(width, w, across)
   const regions = starts(height, h, down).flatMap((y) =>
@@ -509,10 +513,8 @@ export class Viewer {
     this.#file.main.select.signal?.throwIfAborted()
     const [black, white] = (this.#range && tile?.range) ?? []
     const unit = tile?.range && tile.pixels().components[0]?.unit
-    const range =
-      black === undefined || white === undefined
-        ? undefined
-        : { black, white, ...(unit ? { unit } : {}) }
+    const range: Range | undefined =
+      black === undefined || white === undefined ? undefined : [black, white]
     const { pieces, scale } = plan
     return Object.freeze({
       bytes,
@@ -523,9 +525,10 @@ export class Viewer {
       region: Object.freeze(mirrored(grid, area)),
       scale,
       shows: this.#shows(mirrored(grid, area), plan, background),
-      hidden: this.#hidden(area, plan, range, seen, holes),
+      hidden: this.#hidden(area, plan, range, unit, seen, holes),
       position: formulas(grid, pieces),
       ...(range ? { range } : {}),
+      ...(range && unit ? { unit } : {}),
       ...(background ? { background } : {}),
       toFile: (x: number, y: number) => toFile(grid, pieces, x, y),
       fromFile: (x: number, y: number) => fromFile(grid, pieces, x, y),
@@ -571,7 +574,8 @@ export class Viewer {
   #hidden(
     area: Area,
     { scale }: Arrangement,
-    range: ViewPicture['range'],
+    range: Range | undefined,
+    unit: string | undefined,
     seen: Span,
     holes: boolean,
   ) {
@@ -585,7 +589,7 @@ export class Viewer {
           : this.#choice || this.#others.length
             ? 'Nothing in this picture. Every pixel of it is shown.'
             : 'Nothing. Every pixel of the file is shown.'
-    const { black = 0, white = 0, unit } = range ?? {}
+    const [black, white] = range ?? [0, 0]
     const value = (number: number) => `${number}${unit ? ` ${unit}` : ''}`
     const [below, above] = black < white ? ['black', 'white'] : ['white', 'black']
     const cut = range
@@ -596,12 +600,12 @@ export class Viewer {
   }
 
   /** All parts at full size. */
-  tiles({ most = mostTiles }: TilesOptions = {}): ViewTiles {
+  tiles({ maxTiles = 40 }: TilesOptions = {}): ViewTiles {
     this.#file.main.select.signal?.throwIfAborted()
     const { grid, size } = this
-    if (!Number.isSafeInteger(most) || most < 1)
-      throw invalidInput('Set "most" to a whole number above 0.')
-    const { regions, tokens } = fullSizeParts(grid, size, most)
+    if (!Number.isSafeInteger(maxTiles) || maxTiles < 1)
+      throw invalidInput('Set "maxTiles" to a whole number above 0.')
+    const { regions, tokens } = fullSizeParts(grid, size, maxTiles)
     const pictures = async function* (viewer: Viewer) {
       for (const region of regions) yield await viewer.picture(region)
     }
@@ -613,7 +617,7 @@ export class Viewer {
     }
   }
 
-  get fullSize() {
+  get fullSizeEdge() {
     return largestSquare(this.size)
   }
 
@@ -644,7 +648,7 @@ export async function openViewOf(
   const viewer = await Viewer.open(input, options)
   try {
     const overview = await viewer.picture()
-    const { grid, fullSize, notes } = viewer
+    const { grid, fullSizeEdge, notes } = viewer
     const signal = options?.signal
     signal?.throwIfAborted()
     const cancel = () => void viewer.close().catch(() => {})
@@ -654,7 +658,7 @@ export async function openViewOf(
       height: grid.height,
       overview,
       hidden: overview.hidden,
-      fullSize,
+      fullSizeEdge,
       notes,
       zoom: async (region: Readonly<CropOptions>) => {
         if (region === undefined)
