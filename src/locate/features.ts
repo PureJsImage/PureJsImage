@@ -48,42 +48,137 @@ export function reduce(g: Gray, side = 800): Gray {
       parts[k++] = Math.min(i + 1, right) - Math.max(i, x * dx)
     ends[x + 1] = k
   }
+  if (dx <= 2 && dy <= 2 && g.width > 2) {
+    // At most three columns and three rows meet in a sample. The unused ones weigh nothing.
+    const taps = new Float64Array(3 * width)
+    for (let x = 0; x < width; x++) {
+      const from = Number(first[x]),
+        at = Math.min(from, g.width - 3),
+        k = Number(ends[x])
+      for (let i = k; i < Number(ends[x + 1]); i++)
+        taps[3 * x + from - at + i - k] = Number(parts[i])
+      first[x] = at
+    }
+    const area = dx * dy
+    const ring = new Float64Array(3 * width)
+    let ready = 0
+    for (let y = 0; y < height; y++) {
+      const top = Math.floor(y * dy),
+        end = Math.min(g.height, (y + 1) * dy)
+      for (; ready < end; ready++) {
+        const row = ready * g.width,
+          to = (ready % 3) * width
+        for (let x = 0, k = 0; x < width; x++, k += 3) {
+          const i = row + Number(first[x])
+          ring[to + x] =
+            Number(g.data[i]) * Number(taps[k]) +
+            Number(g.data[i + 1]) * Number(taps[k + 1]) +
+            Number(g.data[i + 2]) * Number(taps[k + 2])
+        }
+      }
+      const weight = (j: number) => (j < end ? Math.min(j + 1, end) - Math.max(j, y * dy) : 0)
+      const a = weight(top),
+        b = weight(top + 1),
+        c = weight(top + 2)
+      const p = (top % 3) * width,
+        q = ((top + 1) % 3) * width,
+        r = ((top + 2) % 3) * width,
+        to = y * width
+      for (let x = 0; x < width; x++)
+        data[to + x] =
+          (a * Number(ring[p + x]) + b * Number(ring[q + x]) + c * Number(ring[r + x])) / area + 0.5
+    }
+    return { width, height, data }
+  }
+  // Two rows of the result can share a source row, so its sums stay for the next one.
+  const across = new Float64Array(width)
+  let known = -1
   for (let y = 0; y < height; y++) {
     sums.fill(0)
     const end = Math.min(g.height, (y + 1) * dy)
     for (let j = Math.floor(y * dy); j < end; j++) {
-      const weight = Math.min(j + 1, end) - Math.max(j, y * dy)
-      const row = j * g.width
-      for (let x = 0, k = 0; x < width; x++) {
-        const stop = Number(ends[x + 1])
-        let sum = 0
-        for (let i = row + Number(first[x]); k < stop; k++, i++)
-          sum += Number(g.data[i]) * Number(parts[k])
-        sums[x] = Number(sums[x]) + weight * sum
+      if (j !== known) {
+        known = j
+        const row = j * g.width
+        for (let x = 0, k = 0; x < width; x++) {
+          const stop = Number(ends[x + 1])
+          let sum = 0
+          for (let i = row + Number(first[x]); k < stop; k++, i++)
+            sum += Number(g.data[i]) * Number(parts[k])
+          across[x] = sum
+        }
       }
+      const weight = Math.min(j + 1, end) - Math.max(j, y * dy)
+      for (let x = 0; x < width; x++) sums[x] = Number(sums[x]) + weight * Number(across[x])
     }
     for (let x = 0; x < width; x++) data[y * width + x] = Math.round((sums[x] ?? 0) / (dx * dy))
   }
   return { width, height, data }
 }
 
+// Weights 1, 4, 6, 4 and 1 in both directions. Two sums of 16 bits share a number, and the sums of
+// the last five rows wait in a ring. A row goes on into the next one at its ends.
 export function blur({ width: w, height: h, data }: Gray) {
-  const mid = new Uint16Array(w * h),
+  const half = w >> 1,
+    stride = half + 1
+  const ring = new Int32Array(5 * stride),
     out = new Uint8Array(w * h)
-  for (let i = 2; i < data.length - 2; i++)
-    mid[i] =
-      Number(data[i - 2]) +
-      Number(data[i + 2]) +
-      4 * (Number(data[i - 1]) + Number(data[i + 1])) +
-      6 * Number(data[i])
-  for (let i = 2 * w; i < data.length - 2 * w; i++)
-    out[i] =
-      (Number(mid[i - 2 * w]) +
-        Number(mid[i + 2 * w]) +
-        4 * (Number(mid[i - w]) + Number(mid[i + w])) +
-        6 * Number(mid[i]) +
-        128) >>
-      8
+  let a = 0,
+    b = 0,
+    c = Number(data[0]),
+    d = Number(data[1])
+  for (let y = 0, i = 2; y < h; y++) {
+    const last = y * w + w + 2 > data.length ? data.length : Infinity
+    const row = (y % 5) * stride
+    for (let k = 0; k < half; k++, i += 2) {
+      const e = i < last ? Number(data[i]) : 0,
+        f = i + 1 < last ? Number(data[i + 1]) : 0
+      ring[row + k] = (a + e + 4 * (b + d) + 6 * c) | ((b + f + 4 * (c + e) + 6 * d) << 16)
+      a = c
+      b = d
+      c = e
+      d = f
+    }
+    if (w & 1) {
+      const e = i < last ? Number(data[i]) : 0
+      ring[row + half] = a + e + 4 * (b + d) + 6 * c
+      a = b
+      b = c
+      c = d
+      d = e
+      i++
+    }
+    // The first two and the last two samples have no complete window.
+    if (y === 0) ring[row] = 0
+    if (y === h - 1) {
+      ring[row + half] = 0
+      ring[row + half - 1] = w & 1 ? Number(ring[row + half - 1]) & 0xffff : 0
+    }
+    if (y < 4) continue
+    const top = ((y + 1) % 5) * stride,
+      above = ((y + 2) % 5) * stride,
+      center = ((y + 3) % 5) * stride,
+      below = ((y + 4) % 5) * stride
+    let at = (y - 2) * w
+    for (let k = 0; k < half; k++, at += 2) {
+      const sum =
+        Number(ring[top + k]) +
+        Number(ring[row + k]) +
+        4 * (Number(ring[above + k]) + Number(ring[below + k])) +
+        6 * Number(ring[center + k]) +
+        0x800080
+      out[at] = sum >> 8
+      out[at + 1] = sum >> 24
+    }
+    if (w & 1)
+      out[at] =
+        (Number(ring[top + half]) +
+          Number(ring[row + half]) +
+          4 * (Number(ring[above + half]) + Number(ring[below + half])) +
+          6 * Number(ring[center + half]) +
+          128) >>
+        8
+  }
   return out
 }
 
@@ -94,34 +189,62 @@ function corners(w: number, h: number, data: Uint8Array, want: number) {
     cols = Math.ceil(w / cell)
   const score = new Float32Array(cols * Math.ceil(h / cell)),
     at = new Uint32Array(score.length)
-  const row = new Int32Array(3 * w)
+  const xx = new Int32Array(w),
+    yy = new Int32Array(w),
+    xy = new Int32Array(w)
   for (let y = 11; y < h - 11; y++) {
-    for (let x = 10; x < w - 10; x++) {
-      const i = y * w + x,
-        dx = Number(data[i + 1]) - Number(data[i - 1]),
-        dy = Number(data[i + w]) - Number(data[i - w])
-      const j = i - 5 * w,
-        ux = y < 16 ? 0 : Number(data[j + 1]) - Number(data[j - 1]),
-        uy = y < 16 ? 0 : Number(data[j + w]) - Number(data[j - w])
-      row[x] = Number(row[x]) + dx * dx - ux * ux
-      row[w + x] = Number(row[w + x]) + dy * dy - uy * uy
-      row[2 * w + x] = Number(row[2 * w + x]) + dx * dy - ux * uy
-    }
-    if (y < 16) continue
+    const i = y * w,
+      j = i - 5 * w
+    const full = y >= 16
+    const base = Math.floor((y - 2) / cell) * cols
+    let left = Number(data[i + 9]),
+      middle = Number(data[i + 10])
+    let left5 = Number(data[j + 9]),
+      middle5 = Number(data[j + 10])
     let a = 0,
       b = 0,
       c = 0
-    const base = Math.floor((y - 2) / cell) * cols
-    for (let x = 10; x < w - 12; x++) {
-      a += Number(row[x]) - Number(row[x - 5])
-      b += Number(row[w + x]) - Number(row[w + x - 5])
-      c += Number(row[2 * w + x]) - Number(row[2 * w + x - 5])
-      if (x < 16 || a + b < 900) continue
+    // The window ends at column x, so its center is two columns to the left.
+    let k = base + Math.floor(14 / cell),
+      next = (Math.floor(14 / cell) + 1) * cell + 2
+    let best = Math.max(800, Number(score[k]))
+    for (let x = 10; x < w - 10; x++) {
+      const right = Number(data[i + x + 1])
+      const dx = right - left,
+        dy = Number(data[i + w + x]) - Number(data[i - w + x])
+      left = middle
+      middle = right
+      let sx = Number(xx[x]) + dx * dx,
+        sy = Number(yy[x]) + dy * dy,
+        sxy = Number(xy[x]) + dx * dy
+      if (full) {
+        const right5 = Number(data[j + x + 1])
+        const ux = right5 - left5,
+          uy = Number(data[j + w + x]) - Number(data[j - w + x])
+        left5 = middle5
+        middle5 = right5
+        sx -= ux * ux
+        sy -= uy * uy
+        sxy -= ux * uy
+      }
+      xx[x] = sx
+      yy[x] = sy
+      xy[x] = sxy
+      if (!full) continue
+      a += sx - Number(xx[x - 5])
+      b += sy - Number(yy[x - 5])
+      c += sxy - Number(xy[x - 5])
+      if (x === next) {
+        next += cell
+        best = Math.max(800, Number(score[++k]))
+      }
+      // The strength is at most twice the smaller sum. Only a few places need the root.
+      if (x < 16 || x >= w - 12 || 2 * a <= best || 2 * b <= best || a + b < 900) continue
       const strength = a + b - Math.sqrt((a - b) ** 2 + 4 * c * c)
-      const k = base + Math.floor((x - 2) / cell)
-      if (strength > 800 && strength > Number(score[k])) {
+      if (strength > best) {
         score[k] = strength
-        at[k] = (y - 2) * w + x - 2
+        best = Number(score[k])
+        at[k] = i - 2 * w + x - 2
       }
     }
   }
@@ -150,6 +273,8 @@ function pattern() {
   return offsets
 }
 const offsets = pattern()
+// Half the width of each row in a circle with a radius of 10 pixels.
+const disk = Uint8Array.from({ length: 21 }, (_, i) => Math.sqrt(100 - (i - 10) ** 2))
 
 export function features(g: Gray, limit = 1000): Features {
   const make = () => new Float32Array(limit)
@@ -170,12 +295,15 @@ export function features(g: Gray, limit = 1000): Features {
       let mx = 0,
         my = 0
       for (let v = -10; v <= 10; v++) {
-        const end = Math.floor(Math.sqrt(100 - v * v))
+        const end = Number(disk[v + 10]),
+          row = i + v * w
+        let sum = 0
         for (let u = -end; u <= end; u++) {
-          const p = Number(data[i + v * w + u])
+          const p = Number(data[row + u])
           mx += p * u
-          my += p * v
+          sum += p
         }
+        my += sum * v
       }
       const a = Math.atan2(my, mx),
         c = Math.cos(a),
@@ -184,6 +312,8 @@ export function features(g: Gray, limit = 1000): Features {
       y[count] = ((Math.floor(i / w) + 0.5) * g.height) / h
       size[count] = g.width / w
       angle[count] = a
+      // Adding 32.5 rounds the offsets, which are at most 11, after the fraction is cut off.
+      const from = i - 32 * w - 32
       for (let k = 0; k < 4; k++) {
         let normal = 0,
           mirror = 0
@@ -193,16 +323,25 @@ export function features(g: Gray, limit = 1000): Features {
             v = Number(offsets[p + 1]),
             r = Number(offsets[p + 2]),
             t = Number(offsets[p + 3])
-          if (
-            Number(data[i + Math.round(c * u - s * v) + w * Math.round(s * u + c * v)]) <
-            Number(data[i + Math.round(c * r - s * t) + w * Math.round(s * r + c * t)])
-          )
-            normal |= 1 << j
-          if (
-            Number(data[i + Math.round(c * u + s * v) + w * Math.round(s * u - c * v)]) <
-            Number(data[i + Math.round(c * r + s * t) + w * Math.round(s * r - c * t)])
-          )
-            mirror |= 1 << j
+          const cu = c * u + 32.5,
+            sv = s * v,
+            su = s * u + 32.5,
+            cv = c * v,
+            cr = c * r + 32.5,
+            st = s * t,
+            sr = s * r + 32.5,
+            ct = c * t
+          // The sign of the difference is the bit, so no branch has to guess it.
+          normal |=
+            ((Number(data[from + ((cu - sv) | 0) + w * ((su + cv) | 0)]) -
+              Number(data[from + ((cr - st) | 0) + w * ((sr + ct) | 0)])) >>>
+              31) <<
+            j
+          mirror |=
+            ((Number(data[from + ((cu + sv) | 0) + w * ((su - cv) | 0)]) -
+              Number(data[from + ((cr + st) | 0) + w * ((sr - ct) | 0)])) >>>
+              31) <<
+            j
         }
         bits[4 * count + k] = normal
         flipped[4 * count + k] = mirror
