@@ -10,6 +10,7 @@ export type {
   PixelRange,
   PixelTransferFunction,
 } from './color.ts'
+export type { PictureAddress } from './picture.ts'
 
 import type { ImageLibraryRegistration } from './accelerator.ts'
 

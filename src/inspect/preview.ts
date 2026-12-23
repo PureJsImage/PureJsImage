@@ -32,7 +32,7 @@ import {
   planeAxes,
   type Selection,
   type SelectionOptions,
-  selectedDataset,
+  selectedSamples,
   selectPlane,
 } from './selection.ts'
 import { type SheetCell, sheetGrid } from './sheet.ts'
@@ -186,7 +186,14 @@ async function ordinary(
 ) {
   if (session.opened.kind !== 'image') throw invalidInput('Expected a still image')
   const opened = pictureAt(session.opened, options.dataset)
-  if (opened.native && (options.range || options.palette)) {
+  if (
+    opened.native &&
+    (options.range ||
+      options.palette ||
+      options.component !== undefined ||
+      options.at ||
+      options.channel !== undefined)
+  ) {
     return {
       reader: opened.native.reader,
       ...(await nativePreview(session, library, options, bounds)),
@@ -194,6 +201,7 @@ async function ordinary(
   }
   if (options.axes) throw fixedPhotoAxes()
   if (
+    options.component !== undefined ||
     options.at ||
     options.channel !== undefined ||
     options.level !== undefined ||
@@ -307,9 +315,10 @@ async function scientificImage(
     const { range } = options
     const component = resolveScientificPlaneComponents(dataset.descriptor, request.fixedIndices)[0]
     // The renderer counts in stored numbers. A scale of 0 says nothing about them.
-    const { scale, offset, unit } = component?.conversion?.scale
-      ? component.conversion
-      : { scale: 1, offset: 0, unit: component?.unit }
+    const { scale, offset, unit } =
+      !options.stored && component?.conversion?.scale
+        ? component.conversion
+        : { scale: 1, offset: 0, unit: component?.unit }
     const [min = 0, max = 0] = (range ?? [])
       .map((value) => (value - offset) / scale)
       .sort((a, b) => a - b)
@@ -454,7 +463,7 @@ async function nativePreview(
   options: PreviewOptions,
   bounds: Bounds,
 ) {
-  const dataset = await selectedDataset(session, options)
+  const dataset = await selectedSamples(session, options)
   const limit = session.inspection.limits.maxWorkingBytes
   if (!options.contactSheet) {
     const native = selectPlane(session, dataset, options, bounds)

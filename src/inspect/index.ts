@@ -1,3 +1,4 @@
+import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { discover } from './discover.ts'
 import { acquire, inspect as inspectSource } from './inspect.ts'
@@ -24,30 +25,49 @@ export type {
   NamedInput,
 } from './types.ts'
 
-export async function inspect(input: ImageInput | URL, options: InspectionOptions = {}) {
+export async function inspect(
+  input: PictureInput<ImageInput | URL, SelectionOptions>,
+  options: InspectionOptions = {},
+) {
   checkOptions('inspect', options)
-  const source = await inspectionInput(input, options)
+  const address = splitPicture<ImageInput | URL, InspectionOptions & SelectionOptions>(
+    input,
+    options,
+  )
+  const source = await inspectionInput(address.file, address.options)
   return inspectSource(source.input, source.options, discover)
 }
 
-export async function readPoint(input: ImageInput | URL, options: PointOptions) {
+export async function readPoint(
+  input: PictureInput<ImageInput | URL, SelectionOptions>,
+  options: PointOptions,
+) {
   checkOptions('readPoint', options)
-  const source = await inspectionInput(input, options)
+  const address = splitPicture<ImageInput | URL, PointOptions & SelectionOptions>(input, options)
+  const source = await inspectionInput(address.file, address.options)
   const native = await import('./native.ts')
   return native.readPoint(source.input, source.options)
 }
 
-export async function extract(input: ImageInput | URL, options: SelectionOptions = {}) {
+export async function extract(
+  input: PictureInput<ImageInput | URL, SelectionOptions>,
+  options: SelectionOptions = {},
+) {
   checkOptions('extract', options)
-  const source = await inspectionInput(input, options)
+  const address = splitPicture<ImageInput | URL, SelectionOptions>(input, options)
+  const source = await inspectionInput(address.file, address.options)
   const native = await import('./native.ts')
   return native.extract(source.input, source.options)
 }
 
 /** Create a bounded display image. For original values use readPoint or extract. */
-export async function preview(input: ImageInput | URL, options: PreviewOptions = {}) {
+export async function preview(
+  input: PictureInput<ImageInput | URL, SelectionOptions>,
+  options: PreviewOptions = {},
+) {
   checkOptions('preview', options)
-  const source = await inspectionInput(input, options)
+  const address = splitPicture<ImageInput | URL, PreviewOptions & SelectionOptions>(input, options)
+  const source = await inspectionInput(address.file, address.options)
   const { previewWithPlatform } = await import('./preview.ts')
   const { browserPlatform } = await import('../browser-platform.ts')
   return previewWithPlatform(source.input, source.options, browserPlatform)

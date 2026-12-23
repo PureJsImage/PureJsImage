@@ -74,6 +74,7 @@ export { convert, convertMany, explainConvert, inspect, locate } from './node-fu
 export { BufferSink, FileSink } from './node-sink.ts'
 export type { ImageInput } from './node-source.ts'
 export { FileSource } from './node-source.ts'
+export type { PictureAddress } from './picture.ts'
 export type {
   AlphaRemoval,
   AvifEncodeOptions,

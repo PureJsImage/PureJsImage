@@ -26,8 +26,8 @@ export const explainConvert: Convert['explainConvert'] = async (input, recipe, o
   (await import('./convert/index.ts')).explainConvert(input, recipe, options)
 
 export async function locate(
-  part: import('./source.ts').ImageInput | URL,
-  options: import('./locate/input.ts').LocateOptions<import('./source.ts').ImageInput | URL>,
+  part: import('./locate/input.ts').LocateInput<ImageInput | URL>,
+  options: import('./locate/input.ts').LocateOptions<ImageInput | URL>,
 ) {
   const { locateWith } = await import('./locate/input.ts')
   const { inspectionInput } = await import('./inspect/source.ts')

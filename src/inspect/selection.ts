@@ -27,6 +27,9 @@ export interface SelectionOptions extends InspectionOptions {
   readonly level?: number
   readonly frame?: number
   readonly channel?: number | string
+  readonly component?: number
+  readonly stored?: boolean
+  readonly kind?: import('../engine/types.ts').ImageKind
   /** Zero-based pixels of the displayed photo or full-resolution plane, or of an explicit level. */
   readonly region?: Readonly<CropOptions>
 }
@@ -39,6 +42,7 @@ export interface SelectedIndex {
 }
 
 export interface Selection {
+  readonly component?: number
   readonly page?: number
   readonly dataset: number
   readonly level: number
@@ -66,7 +70,10 @@ export function choose(
   throw new InspectionError({ ...session.inspection, status: 'ambiguous', code, message })
 }
 
-function namedDataset(session: Session, options: SelectionOptions) {
+export function namedDataset(
+  session: Session,
+  options: Pick<SelectionOptions, 'dataset' | 'channel'>,
+) {
   const { opened } = session
   if (
     options.dataset !== undefined ||
@@ -98,6 +105,17 @@ function namedDataset(session: Session, options: SelectionOptions) {
 
 const defaultDataset = ({ opened, main }: Session) =>
   main ?? (opened.kind === 'native' ? (mainDatasetIndex(opened.document.datasets) ?? 0) : 0)
+
+/** Native inspection reads keep one component here. Programs use the component block. */
+export async function selectedSamples(session: Session, options: SelectionOptions) {
+  const dataset = await selectedDataset(session, options)
+  if (options.component === undefined) return dataset
+  return (await import('./component.ts')).oneComponent(
+    dataset,
+    options.component,
+    session.inspection.limits.maxWorkingBytes,
+  )
+}
 
 export async function selectedDataset(session: Session, options: SelectionOptions) {
   const { opened } = session
@@ -410,6 +428,7 @@ export function selectPlane(
     request,
     ...(reduced && region ? { previewSize: reduced.target } : {}),
     selection: {
+      ...(options.component === undefined ? {} : { component: options.component }),
       ...(session.inspection.pdf && options.dataset === undefined
         ? { page: options.page ?? 1 }
         : {}),
