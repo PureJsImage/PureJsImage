@@ -144,7 +144,7 @@ function reader({ file, region, room }: View) {
         return
       }
       const label = font.label ?? 'unnamed'
-      if (!actual && font.missingMap)
+      if (!actual && (font.missingMap || g.issue))
         warn(`Check the character map in ${label}. Export with ToUnicode.`)
       let text = actual?.text ?? g.text
       if (!actual && (!text || (/[\p{Cc}\p{Cs}\ufffd]/u.test(text) && !/^\s+$/u.test(text)))) {

@@ -341,3 +341,8 @@ it('charges CID width tables to the working limit when reading text', async () =
   })
   paper.close()
 })
+
+it('warns about uncertain letters even when the fallback encoding gives readable text', async () => {
+  const page = await read(show('PAY 42'), font.replace('/Courier', '/Courier/Encoding/Unknown'))
+  expect(page.notes).toContainEqual(expect.stringMatching(/Courier.*ToUnicode/u))
+})
