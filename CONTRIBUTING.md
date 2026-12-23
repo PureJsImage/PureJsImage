@@ -91,6 +91,8 @@ and full runs. Other jobs can use `npm ci --workspaces=false` to skip the hosts.
 
 ## New functionality
 
+For a new codec or reader, follow [Add an image format](docs/architecture/add-a-format.md).
+
 Explain why a new feature belongs in PureJsImage and weigh its value against bundle size, memory,
 maintenance cost, and API surface.
 

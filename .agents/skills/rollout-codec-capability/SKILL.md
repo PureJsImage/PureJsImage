@@ -10,6 +10,8 @@ claim. Never make generated documentation authoritative.
 
 ## Establish the current contract
 
+For a new format, follow [Add an image format](../../../docs/architecture/add-a-format.md) for reader selection, one-file apps and size tests.
+
 1. Read `AGENTS.md`, `CONTRIBUTING.md`, `capabilities/manifest.json`,
    `scripts/capability-manifest.ts`, and `scripts/render-capabilities.ts`.
 2. Inspect the relevant codec source, its focused tests and fixtures, and its manifest entry. Check
