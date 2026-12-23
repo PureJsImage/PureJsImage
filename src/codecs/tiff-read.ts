@@ -2489,7 +2489,7 @@ const reversePredictor = (
 
 export { decodeLzw as decodeTiffLzw, reversePredictor as reverseTiffPredictor }
 
-const reverseFloatingPredictor = (
+export const reverseFloatingPredictor = (
   data: Uint8Array,
   rowBytes: number,
   rows: number,
