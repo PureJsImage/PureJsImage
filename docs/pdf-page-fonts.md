@@ -52,6 +52,10 @@ digits, punctuation, Greek capitals and common symbols. Regular proportional dig
 curved outlines. Zero is narrower than capital O. Bold and fixed width digits keep the
 stroke through zero. A box marks an unknown shape.
 
+The substitute adds serifs for Times and other serif names, or when the font descriptor
+sets the serif flag. The letters can differ from those in a viewer even when their
+positions agree. Pass the original font bytes to check a layout closely.
+
 Identity-H, Identity-V and embedded CMaps are supported. Large predefined CMap collections
 are omitted. If a page needs one, export the PDF again with embedded fonts and a character
 map. The reader also reports substitutions for damaged fonts it cannot repair.

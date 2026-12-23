@@ -195,10 +195,10 @@ content follows the default state of the file.
   pages and 34 real pages without visible text passed. The sample used the first three pages
   where available from each of 27 files. The other 35 pages had visible text. All 35 failed
   with the temporary boxes. The 2,000 damaged content streams completed within the test limit.
-- [ ] 1a Check the additional open pages when available. The open folder was empty on 23 December.
+- [x] 1a Include the additional open files in the complete page check below.
 - [x] 1b [Fonts](../pdf-page-fonts.md). Compared 395 distinct programs with unhinted FreeType. All 314,285 glyph slots
   agreed within 0.001 em per coordinate. Advances agreed to floating-point precision. Page drawing is part 2.
-- [x] 2 Draw and check the open sample with fonts. At 1,200 pixels across, 614 of 701 pages
+- [x] 2 Check the open sample before adding paint. At 1,200 pixels across, 614 of 701 pages
   from 77 files passed, counting up to 40 pages per file. All 85 drawings outside the limits
   had notes. Two maps exceeded the stream or picture limit. All 201,444 scored word boxes
   with ink in Poppler had ink here. Other ink can hide missing form values.
@@ -206,13 +206,27 @@ content follows the default state of the file.
   was 55 ms for 1,728 painted letters and 66 ms for 10,000 digits at 1,200 by 1,600.
   Peak RSS rose by at most 11.1 MB and 23.5 MB respectively. The 5,000 by 7,000 version
   of the first page used at most 12.1 MB extra when each band was released.
-- [ ] 2 Complete pages. The held sample and command remain unchecked. The renderer adds
-  37,561 gzip bytes to the reader before milestone 3, above the 35 kB aim.
+- [ ] 2 Complete pages. The held sample and command remain unchecked. Before adding paint,
+  the renderer added 37,561 gzip bytes to the reader, above the 35 kB aim.
 - [x] 3 Drawing tests for shading types 1 through 7, tiling patterns, transparency and inks.
-  At 1,200 pixels across, 25 of 29 generated pages passed against Poppler and 27 against
+  At 1,200 pixels across, 26 of 29 generated pages passed against Poppler and 27 against
   Ghostscript. Each page passed against at least one. Poppler timed out on the tiny grid.
   Run `PAINT=1 node benchmark/pdf-pages/compare.ts OUT`. Add `GS=1` for Ghostscript.
-- [ ] 3 Check complete pages against the 97% target on the held set after fonts land.
+- [x] 2 and 3 Compare complete pages with text and paint. The default passed on 641 of 701
+  open pages from 77 documents. Of 510 pages without a replacement font, 508 passed.
+  Of 191 pages with a replacement, 133 passed by default and 189 with local fonts.
+  Supplying the same font files as Poppler raised the total to 697 of 701.
+  All 204,906 word boxes with ink in Poppler had ink in both runs. Four pages still
+  differed with supplied fonts. Two had form fields, one had a negative dash phase
+  and one had shading edge differences. Each had notes. The default result of 91.44%
+  falls short of 97%. The combined preview adds 53,158 gzip bytes to the reader.
+  Run `COUNT=40 NOTES=1 node benchmark/pdf-pages/compare.ts OUT FILE.pdf` on each file.
+  Add `SUBSTITUTES=1` for the placement check with the local fonts from `pdffonts -subst`.
+- [x] 3 Measure the combined preview in fresh Node 26 processes. The median of three
+  runs was 67 ms for the same 1,728 letters and 78 ms for 10,000 digits. Peak RSS
+  rose by at most 11.4 MB and 24.7 MB. The larger page took 309 ms and at most
+  11.3 MB extra. The two large maps now draw and pass at 1,200 pixels across.
+- [ ] 3 Check complete pages against the 97% target on the held set.
 - [x] 4 Measure [text with places](../draw-pdf-pages.md#find-a-word-and-draw-its-surroundings)
   on all 1,388 pages of 77 open files. At one pixel per point, 417,402 of 427,532 words
   matched Poppler with the same crop and at least 0.5 intersection over union. That is

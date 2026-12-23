@@ -67,6 +67,11 @@ To supply a missing font, pass its bytes when opening the document, as in
 `openPdfPages(bytes, { fonts: { Helvetica: fontBytes } })`. See [PDF page fonts](pdf-page-fonts.md)
 for the formats and limits. The reader never looks up fonts on your computer.
 
+If a form, annotation, shading, pattern or font is damaged, the preview can skip it and
+draw the rest. Check the box in a PDF viewer before using the result. A note can cover
+the whole page when the file gives no bounds. A page with only unreadable content
+can still fail. Cancellation and work limits stop the draw.
+
 A form shows its saved appearance. Check the value in a viewer if a note says it may be out of date.
 
 ## Colors, patterns and transparency
@@ -91,7 +96,21 @@ RGB screen preview in Poppler. Turning on overprint alone adds no note. For a pr
 check the separate inks in a viewer with overprint simulation. CMYK blending can give
 different colors. The preview flags DeviceCMYK groups in `notes`.
 
+## Large maps
+
+The preview can read a large map one content stream at a time. It can replace several
+short lines with one segment when the intermediate points stay within an eighth of
+a pixel. Check the map at a larger scale if a note mentions dense paths.
+
+A large spot color JPEG can be read at a reduced size. The preview reads the rows of
+a compressed gray mask separately. This avoids keeping a second full size picture.
+For pictures above 24 million pixels, draw at most a quarter of the source width
+and height. The upper limit is 160 million pixels. These limits apply to supported
+8-bit images that can be reduced during decoding.
+
 Complex pages can reach a work limit when reading bands. Try a smaller region or scale.
+A smaller region still needs the page instructions. Split a map into sheets if the
+instructions alone exceed the limit.
 
 ## Find a word and draw its surroundings
 
