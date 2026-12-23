@@ -1,0 +1,19 @@
+docs/find-copies.md
+  s_65b09198d4dfca::t_45adb94de28dc5 126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2fb48afa944c916e9863a275190e498d9f384bcc",
+  "prompts": {},
+  "sessions": {
+    "s_65b09198d4dfca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a388-b137-7031-bbb7-4796ba876d89",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
