@@ -255,8 +255,11 @@ describe('an app in one file', () => {
       expect(used.filter((path) => /blocks\/(?:objects|threshold|text)\//u.test(path))).toEqual([])
     }
     const { used } = await built('createLocate')
-    expect(used.filter((path) => /^src\/(?:copies|convert|view)\//u.test(path))).toEqual([])
-    // Every format of the library is 4 MB. A search writes no picture, so it needs no other codec.
+    // A sheet keeps to the size that models take, and that is a small table.
+    expect(
+      used.filter((path) => /^src\/(?:copies|convert|view)\/(?!model-sizes)/u.test(path)),
+    ).toEqual([])
+    // Every format of the library is 4 MB. A search needs no other codec.
     const copies = await built('createFindCopies')
     expect(copies.size).toBeLessThan(500_000)
     expect(

@@ -4,7 +4,7 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { enumerate } from '../inspect/directory.ts'
 import { nodeFormats } from '../inspect/node-formats.ts'
-import { fileInfo, namedPath } from '../inspect/node-input.ts'
+import { fileInfo, localInput, namedPath } from '../inspect/node-input.ts'
 import { relativeName, sourceFor } from '../inspect/source.ts'
 import { FileSource, type ImageInput } from '../node-source.ts'
 import { type Question, refuseUrl, reopen, split } from './address.ts'
@@ -76,16 +76,19 @@ async function collect(files: Files, options: Options, store: Store) {
         )
   const originals = new Map<string, ImageInput>()
   let self: string | undefined
-  function resultOf(result: Awaited<ReturnType<typeof run>>) {
+  async function resultOf(result: Awaited<ReturnType<typeof run>>) {
     if (query) finishQuestion(result.report, query, self)
+    const report = reopen(result.report, (name) => {
+      const input = originals.get(name)
+      if (input === undefined)
+        throw invalidInput('The index names a file outside the selection. Use a fresh index.')
+      return input
+    })
+    if (!query || !options.sheet) return { ...result, report }
+    const { withSheet } = await import('./sheet.ts')
     return {
       ...result,
-      report: reopen(result.report, (name) => {
-        const input = originals.get(name)
-        if (input === undefined)
-          throw invalidInput('The index names a file outside the selection. Use a fresh index.')
-        return input
-      }),
+      report: await withSheet(report, query, localInput, nodeFormats, signal),
     }
   }
   const snapshot =

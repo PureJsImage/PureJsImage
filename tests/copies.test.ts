@@ -136,7 +136,12 @@ it('updates a folder index, reports failures and makes a sheet', async () => {
       [{ file: path('c.png') }, 'identical'],
     ])
     expect(asked.groups).toEqual([])
-    await expect(ask('--of', path('a.png'), '--sheet', path('b.png'))).rejects.toThrow('--sheet')
+    expect(asked.notes.at(-1)).toContain('Use --sheet NEW.png to see each place')
+    const seen = await ask('--of', path('a.png'), '--sheet', path('b.png'))
+    expect(seen).toMatchObject({ sheet: path('b.png'), places: asked.places })
+    expect(seen.notes.join()).not.toContain('--sheet')
+    await library.open(await readFile(path('b.png')))
+    await rm(path('b.png'))
     await expect(ask('--max-checks', '5')).rejects.toThrow('--of PICTURE')
     await expect(findCopies(path('a.png'))).rejects.toThrow('This path is a file')
     expect((await (await library.open(await readFile(path('out.png')))).metadata()).width).toBe(320)

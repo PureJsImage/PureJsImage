@@ -89,3 +89,39 @@ test('recognizes repeating tiles after the browser resizes a preview', async ({ 
   })
   expect(result).toMatchObject({ answer: 'unclear', reason: expect.stringContaining('repeat') })
 })
+
+test('draws sheets of places that the browser shows', async ({ page }) => {
+  const { part, whole } = editedPair(160, 30)
+  await load(page)
+  const sheets = await page.evaluate(
+    async ({ a, b }) => {
+      const [part, whole] = [Uint8Array.from(a), Uint8Array.from(b)]
+      const found = await library.locate(part, { in: whole, sheet: true })
+      const { places, sheet } = await library.findCopies([new File([whole], 'whole.png')], {
+        of: part,
+        sheet: true,
+      })
+      const changes = await library
+        .openImage(part)
+        .compare({ with: library.openImage(whole), align: 'auto' })
+        .look({ sheet: true })
+      return Promise.all(
+        [found.sheet, places.length ? sheet : undefined, changes].map(async (made) => {
+          if (!made) throw Error('Expected a sheet')
+          const bytes = Uint8Array.from(made.bytes)
+          const image = await createImageBitmap(new Blob([bytes], { type: made.mimeType }))
+          return {
+            size: [made.width, made.height],
+            shown: [image.width, image.height],
+          }
+        }),
+      )
+    },
+    { a: Array.from(part), b: Array.from(whole) },
+  )
+  expect(sheets).toHaveLength(3)
+  for (const { size, shown } of sheets) {
+    expect(shown).toEqual(size)
+    expect(Math.max(...size)).toBeLessThanOrEqual(1568)
+  }
+})

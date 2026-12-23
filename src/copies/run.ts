@@ -46,7 +46,7 @@ export function checkInput(files: unknown, options: CopyOptions & { of?: unknown
     throw invalidInput('Pass an options object to findCopies.')
   checkKeys(
     options,
-    ['index', 'signal', 'onProgress', 'of', 'maxChecks', 'maxEntriesPerFile'],
+    ['index', 'signal', 'onProgress', 'of', 'maxChecks', 'maxEntriesPerFile', 'sheet'],
     'copies option',
   )
   const limit = entryLimit(options)
@@ -57,6 +57,10 @@ export function checkInput(files: unknown, options: CopyOptions & { of?: unknown
     throw invalidInput(
       'Use maxChecks together with "of". It limits the checks for that one picture.',
     )
+  if (options.sheet !== undefined && typeof options.sheet !== 'boolean')
+    throw invalidInput('Set "sheet" to true or false.')
+  if (options.sheet && options.of === undefined)
+    throw invalidInput('Use sheet together with "of". It shows each place of that one picture.')
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1024)
     throw invalidInput('Set maxEntriesPerFile to an integer from 1 to 1024.')
   if (options.signal !== undefined && !(options.signal instanceof AbortSignal))

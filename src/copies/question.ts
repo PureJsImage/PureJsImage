@@ -53,7 +53,7 @@ export async function question<T extends ImageInput | string>(
     }
     return read
   }
-  return { ...original, input: file, detail }
+  return { ...original, input: file, asked: input, detail }
 }
 
 // A question can be the larger picture. Then its corners lie around the whole file, and a match of

@@ -63,8 +63,6 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
     throw invalidInput(
       'Use purejsimage copies FOLDER [--of PICTURE] [--index FILE] [--sheet NEW.png].',
     )
-  if (of !== undefined && path !== undefined)
-    throw invalidInput('Use --sheet without --of. The sheet shows groups of copies.')
   if (checks !== undefined && of === undefined)
     throw invalidInput('Use --max-checks together with --of PICTURE.')
   if (path !== undefined) {
@@ -84,13 +82,28 @@ export async function copiesCommand(args: string[], signal: AbortSignal) {
       )
     },
     ...(index !== undefined ? { index } : {}),
-    ...(of !== undefined ? { of } : {}),
+    ...(of !== undefined ? { of, sheet: path !== undefined } : {}),
     ...(checks !== undefined ? { maxChecks: indexArgument(checks, '--max-checks') } : {}),
     ...(entries !== undefined
       ? { maxEntriesPerFile: indexArgument(entries, '--max-entries') }
       : {}),
   })
-  if (path)
-    await writeFiles([{ path, data: await sheet(report.groups, cache.entries, signal) }], signal)
-  return report
+  const { sheet: places, ...facts } = report
+  if (path === undefined) {
+    const shown =
+      of === undefined
+        ? report.groups.length && 'the groups'
+        : report.places.length && 'each place next to the picture'
+    return shown
+      ? { ...facts, notes: [...facts.notes, `Use --sheet NEW.png to see ${shown}.`] }
+      : facts
+  }
+  if (of !== undefined && !places)
+    return {
+      ...facts,
+      notes: [...facts.notes, 'There is no place to show, so no sheet was written.'],
+    }
+  const data = places?.bytes ?? (await sheet(report.groups, cache.entries, signal))
+  await writeFiles([{ path, data }], signal)
+  return { ...facts, sheet: path }
 }
