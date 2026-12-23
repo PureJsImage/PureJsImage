@@ -1,0 +1,32 @@
+src/scientific/formats/jp2-map.ts
+  s_d25a21fd3566b8::t_48c45ae947e51c 160-162
+src/scientific/readers/jp2.ts
+  s_d25a21fd3566b8::t_3dc0d5b0d5c3b3 7,41,46
+  s_d25a21fd3566b8::t_48c45ae947e51c 28-29,74-75
+  s_d25a21fd3566b8::t_516615701d4283 49
+src/scientific/reader-signatures.ts
+  s_d25a21fd3566b8::t_f3dfdc198e9054 1,6
+tests/jpeg2000-ht.test.ts
+  s_d25a21fd3566b8::t_0c0ad5f6d97604 88-89
+  s_d25a21fd3566b8::t_b3135461bcc69d 91,98,111,118,147-182
+  s_d25a21fd3566b8::t_ea9c03fa0da200 1-82,119-146
+  s_d25a21fd3566b8::t_e845b1e3743c77 83-87,90,92-97,99-110,112-117
+src/input-format.ts
+  s_d25a21fd3566b8::t_f3dfdc198e9054 1-2,244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3cb97fcbe672cf722d5a20b7d68a0f052fca29b9",
+  "prompts": {},
+  "sessions": {
+    "s_d25a21fd3566b8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a026-9986-75f1-b6cc-6a179a76ccb0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
