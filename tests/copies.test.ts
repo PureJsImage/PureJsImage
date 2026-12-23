@@ -16,7 +16,6 @@ import { extract, inspect, preview, scan } from '../src/inspect/node.ts'
 import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { figureCrop } from './helpers/copy-figure.ts'
-import { sheet } from './helpers/cutout.ts'
 import { editedPair } from './helpers/locate.ts'
 import { gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
 import { maskedScan } from './helpers/pdf-ink.ts'
@@ -1146,8 +1145,11 @@ it('leaves room for a corner match among scans with the same layout', async () =
   expect(report.places.map((p) => p.picture.file)).toEqual([original])
 })
 
-it('omits generic search advice when grouping pictures', async () => {
-  const { part, page } = await sheet('white', 1)
-  const report = await findCopies([part, page])
-  expect(report.notes.join(' ')).not.toMatch(/small pictures on a page.*of:/)
+it('gives no warning about pages when grouping ordinary photos', async () => {
+  const images = await Promise.all(
+    [1, 2].map((seed) => photo(texture(seed, 340), 340).jpeg().toBuffer({})),
+  )
+  const report = await findCopies(images)
+  expect(report.failed).toEqual([])
+  expect(report.notes).toEqual([])
 })
