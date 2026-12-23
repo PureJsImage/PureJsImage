@@ -1,0 +1,29 @@
+docs-astro/src/scripts/pictures/controls.ts
+  s_bd87d185c46c9a::t_0ec9c2796378d3 151-152,163-176,180,182,188-194
+  s_bd87d185c46c9a::t_c554649f825497 195-204,208-210
+browser-tests/picture-tools.pw.ts
+  s_bd87d185c46c9a::t_811f35979ed530 6,183-193,220-224
+  s_bd87d185c46c9a::t_0722a165dbfeaa 5,225-228
+docs-astro/src/components/app/PictureTool.astro
+  s_bd87d185c46c9a::t_c42cd7521c4cf5 121
+docs-astro/src/scripts/pictures/main.ts
+  s_bd87d185c46c9a::t_11ce7eb9983699 149-153,166-167,176-184,241-242,280
+docs-astro/src/scripts/pictures/work.ts
+  s_bd87d185c46c9a::t_de9fba06b58ec1 28-29,65-85,87-88,100-110,134-137,150-155,164-168,185-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "35bd8e0cf6b4f52a9af8bee9cd6755576579eae3",
+  "prompts": {},
+  "sessions": {
+    "s_bd87d185c46c9a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3f7-02cb-70f3-b2d9-aeeffa5b2399",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
