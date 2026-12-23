@@ -60,6 +60,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Apply masks and clips before shrinking [PDF scans](docs/pdf.md#limits). Stop PDF and [DNG](docs/dng.md) reads on cancellation. Warn when a DNG preview can change exposure.
+
 - [DNG](docs/dng.md) checks both even and odd rows and columns before using a smaller preview for brightness.
 - [PDF](docs/pdf.md) pictures respect JPEG color transforms, Lab tints, tint ranges, CMYK limits and device colors on stencils.
 

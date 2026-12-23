@@ -391,6 +391,7 @@ it('uses a smaller matching preview to guide exposure and ignores a reversed one
   const result = await sharp(auto.bytes).raw().toBuffer()
   expect(auto.width).toBe(64)
   expect(auto.report).toContain('guides brightness')
+  expect(auto.report).toContain('A different picture can pass')
   expect(Math.abs((result[0] ?? 0) + (result[63 * 3] ?? 0) - 263)).toBeLessThanOrEqual(3)
   const base = await convert(file, { format: 'png' }, { reader: 'purejsimage/codecs/dng-raw' })
   const other = await convert(await camera(169, 94), { format: 'png' })
@@ -541,4 +542,35 @@ it('stops decoding a JPEG XL tile when the signal is aborted', async () => {
   const { user, system } = process.cpuUsage(start)
   // The whole tile takes about two seconds.
   expect(user + system).toBeLessThan(1_000_000)
+})
+
+it('stops between two developed rows of the same DNG strip', async () => {
+  const codec = await dngReader.display?.('dng-raw', {
+    limits: inspectionLimits(undefined),
+    candidates: [],
+  })
+  if (!codec?.createDecoder) throw Error('Missing raw reader')
+  const decoder = await codec.createDecoder(new MemorySource(sensor), defaultImageLimits)
+  const control = new AbortController()
+  const rows = decoder.decode({ signal: control.signal })[Symbol.asyncIterator]()
+  expect((await rows.next()).done).toBe(false)
+  control.abort(new Error('Stop after one row'))
+  await expect(rows.next()).rejects.toBe(control.signal.reason)
+})
+
+it('stops between sensor bands from one Deflate strip', async () => {
+  const file = makeDng({
+    height: 65,
+    compression: 8,
+    pixels: deflateSync(new Uint8Array(8 * 65 * 2)),
+  })
+  const doc = await dngReader.open({ primary: { id: 'primary', source: new MemorySource(file) } })
+  const dataset = await doc.openDataset('raw')
+  const control = new AbortController()
+  const rows = dataset
+    .readPlane({ displayAxes: ['x', 'y'], fixedIndices: [], signal: control.signal })
+    [Symbol.asyncIterator]()
+  expect((await rows.next()).done).toBe(false)
+  control.abort(new Error('Stop after one band'))
+  await expect(rows.next()).rejects.toBe(control.signal.reason)
 })

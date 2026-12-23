@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { deflateSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
 import { makeDng, opcode } from '../tests/support/dng.ts'
@@ -90,4 +91,43 @@ test('samples both phases of alternating DNG rows for exposure', async ({ page }
   )
   const rgb = await sharp(Buffer.from(result)).raw().toBuffer()
   expect([rgb[0], rgb[384]]).toEqual([50, 99])
+})
+
+declare const sensorReader: typeof import('../src/scientific/readers/dng.ts')
+test('stops between sensor bands of a compressed DNG strip', async ({ page }) => {
+  await loadBundles(page, { sensorReader: 'src/scientific/readers/dng.ts' })
+  const file = makeDng({
+    height: 65,
+    compression: 8,
+    pixels: deflateSync(new Uint8Array(8 * 65 * 2)),
+  })
+  const cancelled = await page.evaluate(
+    async (bytes) => {
+      const data = Uint8Array.from(bytes)
+      const source = {
+        size: data.length,
+        async read(offset: number, length: number) {
+          return data.slice(offset, offset + length)
+        },
+      }
+      const doc = await sensorReader.dngReader.open({ primary: { id: 'primary', source } })
+      const plane = await doc.openDataset('raw')
+      const control = new AbortController()
+      try {
+        for await (const block of plane.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          signal: control.signal,
+        })) {
+          if (block.y !== 0) return false
+          control.abort()
+        }
+      } catch (error) {
+        return error === control.signal.reason
+      }
+      return false
+    },
+    [...file],
+  )
+  expect(cancelled).toBe(true)
 })

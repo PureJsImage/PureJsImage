@@ -1,4 +1,4 @@
-import type { AbortOptions } from '../../../abort.ts'
+import { type AbortOptions, throwIfAborted } from '../../../abort.ts'
 import type { ImageDecoder } from '../../../codec.ts'
 import { linearToSrgb } from '../../../codecs/icc.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../../errors.ts'
@@ -244,31 +244,35 @@ async function* rgb(s: Settings, options: AbortOptions, step: number) {
   const input = calibrated(s, options)
   let ring: Float32Array[] = []
   const delay = mosaic ? 2 : 0
-  for (let y = -delay; y < height + lag; y++) {
-    if (y + delay < height) {
-      const r = await input.next()
-      if (r.done) throw invalidInput('Missing DNG samples.')
-      ring = r.value
-    }
-    if (y < 0 || (step > 1 && (y + d.top - d.info.crop.y) % step)) continue
-    if (y < height) {
-      const out = at(rows, y)
-      if (mosaic) demosaic(ring, y, height, d.info.cfa, out)
-      else if (d.channels === 3) out.set(at(ring, y))
-      else {
-        const mono = at(ring, y)
-        for (let x = 0; x < width; x++) out[x * 3] = out[x * 3 + 1] = out[x * 3 + 2] = mono[x] ?? 0
+  try {
+    for (let y = -delay; y < height + lag; y++) {
+      if (y + delay < height) {
+        const r = await input.next()
+        if (r.done) throw invalidInput('Missing DNG samples.')
+        ring = r.value
       }
-      if (s.ops.shading?.beforeWarp) correctShading(out, y, s.ops.shading)
+      if (y < 0 || (step > 1 && (y + d.top - d.info.crop.y) % step)) continue
+      if (y < height) {
+        const out = at(rows, y)
+        if (mosaic) demosaic(ring, y, height, d.info.cfa, out)
+        else if (d.channels === 3) out.set(at(ring, y))
+        else {
+          const mono = at(ring, y)
+          for (let x = 0; x < width; x++)
+            out[x * 3] = out[x * 3 + 1] = out[x * 3 + 2] = mono[x] ?? 0
+        }
+        if (s.ops.shading?.beforeWarp) correctShading(out, y, s.ops.shading)
+      }
+      if (y >= lag) {
+        if (lens) resample(rows, warped, y - lag, s, lens)
+        const line = lens ? warped : at(rows, y)
+        if (s.ops.shading && !s.ops.shading.beforeWarp) correctShading(line, y - lag, s.ops.shading)
+        yield line
+      }
     }
-    if (y >= lag) {
-      if (lens) resample(rows, warped, y - lag, s, lens)
-      const line = lens ? warped : at(rows, y)
-      if (s.ops.shading && !s.ops.shading.beforeWarp) correctShading(line, y - lag, s.ops.shading)
-      yield line
-    }
+  } finally {
+    await input.return()
   }
-  await input.return()
 }
 
 const curve = Uint8Array.from({ length: 65536 }, (_, i) =>
@@ -302,6 +306,7 @@ async function* render(s: Settings, options: AbortOptions, step: number) {
   const [red = 1, green = 1, blue = 1] = s.neutral
   let y = Math.ceil((d.top - crop.y) / step) * step
   for await (const line of rgb(s, options, step)) {
+    throwIfAborted(options.signal)
     if (y >= 0 && y < height) {
       const data = new Uint8Array(width * 3)
       for (let x = (crop.x - d.left) * 3, k = 0; k < data.length; x += 3, k += 3) {

@@ -6,14 +6,22 @@ import { ImageError } from '../src/errors.ts'
 import { findCopies } from '../src/index.ts'
 import { preview } from '../src/inspect/node.ts'
 import { openPdf } from '../src/readers/pdf.ts'
+import { bits, page, region, segment } from './helpers/jbig2.ts'
 import { pdf, streamObject } from './helpers/pdf.ts'
 
 type Dataset = Awaited<ReturnType<Awaited<ReturnType<typeof openPdf>>['select']>>
 async function level(dataset: Dataset, resolutionLevel: number) {
   const request = { displayAxes: ['x', 'y'], fixedIndices: [], resolutionLevel } as const
-  for await (const { width, height, data } of dataset.readPlane(request))
-    return { width, height, data: Uint8Array.from(data) }
-  throw new Error('Missing picture')
+  const bands: Uint8Array[] = []
+  let width = 0,
+    height = 0
+  for await (const block of dataset.readPlane(request)) {
+    width = block.width
+    height += block.height
+    bands.push(block.data)
+  }
+  if (!height) throw new Error('Missing picture')
+  return { width, height, data: Buffer.concat(bands) }
 }
 /** The largest and the average difference between a smaller page and the mean of the full page. */
 async function apart(file: Uint8Array, page = 1) {
@@ -221,3 +229,73 @@ it('ends each of 512 damaged pages at a smaller size with pixels or an ImageErro
   }
   expect(pictures).toBeGreaterThan(100)
 }, 2500)
+
+it('applies a one-bit mask before averaging the visible samples', async () => {
+  const mask = streamObject('/Subtype/Image/Width 8/Height 136/ImageMask true', '\x55'.repeat(136))
+  const stripes = streamObject(picture(8, 136, 1, 'DeviceGray', '/Mask 6 0 R'), '\xaa'.repeat(136))
+  const file = pdf('8 0 0 136 0 0 cm /X Do', stripes, '/MediaBox[0 0 8 136]', [mask])
+  for (const { most } of await apart(file)) expect(most).toBe(0)
+})
+
+it('includes both strips when they meet inside a smaller pixel', async () => {
+  const strip = (height: number, value: number) =>
+    streamObject(picture(8, height, 8, 'DeviceGray'), String.fromCharCode(value).repeat(8 * height))
+  const file = pdf(
+    'q 8 0 0 3 0 0 cm /X Do Q 8 0 0 5 0 3 cm /Y Do',
+    strip(3, 0),
+    '/MediaBox[0 0 8 8]',
+    [strip(5, 255)],
+  )
+  for (const { most } of await apart(file)) expect(most).toBeLessThanOrEqual(0.5)
+})
+
+it('keeps hidden colors out of the mean with a larger soft mask', async () => {
+  const mask = streamObject(picture(8, 8, 8, 'DeviceGray'), '\xff\xff\0\0'.repeat(16))
+  const stripes = streamObject(picture(4, 4, 8, 'DeviceGray', '/SMask 6 0 R'), '\xff\0'.repeat(8))
+  const file = pdf('8 0 0 8 0 0 cm /X Do', stripes, '/MediaBox[0 0 8 8]', [mask])
+  for (const { most } of await apart(file)) expect(most).toBe(0)
+})
+
+it('counts the white margin when a clip ends inside a smaller pixel', async () => {
+  const black = streamObject(picture(16, 16, 8, 'DeviceGray'), '\0'.repeat(256))
+  const file = pdf('0 0 15 16 re W n 16 0 0 16 0 0 cm /X Do', black, '/MediaBox[0 0 16 16]')
+  for (const { most } of await apart(file)) expect(most).toBeLessThanOrEqual(0.5)
+})
+
+it('keeps hidden JPEG samples out of the reduced page', async () => {
+  const stripes = Buffer.from('\xff\0'.repeat(128), 'latin1')
+  const jpeg = await sharp(stripes, { raw: { width: 16, height: 16, channels: 1 } })
+    .toColourspace('b-w')
+    .jpeg({ quality: 100 })
+    .toBuffer()
+  const pictureBytes = streamObject(
+    picture(16, 16, 8, 'DeviceGray', '/Filter/DCTDecode/SMask 6 0 R'),
+    bytes(jpeg),
+  )
+  const mask = streamObject(picture(16, 16, 8, 'DeviceGray'), bytes(stripes))
+  const file = pdf('16 0 0 16 0 0 cm /X Do', pictureBytes, '/MediaBox[0 0 16 16]', [mask])
+  for (const { most } of await apart(file)) expect(most).toBeLessThan(2)
+})
+
+it('keeps hidden JPEG colors out of a page with JBIG2 text', async () => {
+  const stripes = Buffer.from('\xff\0'.repeat(280), 'latin1')
+  const jpeg = await sharp(stripes, { raw: { width: 16, height: 35, channels: 1 } })
+    .toColourspace('b-w')
+    .jpeg({ quality: 100 })
+    .toBuffer()
+  const color = streamObject(
+    picture(16, 35, 8, 'DeviceGray', '/Filter/DCTDecode/Mask 6 0 R'),
+    bytes(jpeg),
+  )
+  const body = page(16, 35)
+  // Each two-pixel region shows the white sample and hides the black one.
+  for (let y = 0, id = 2; y < 35; y++)
+    for (let x = 0; x < 16; x += 2)
+      body.push(...segment(id++, 38, [...region(2, 1, x, y), 1, ...bits('0000100101')]))
+  const mask = streamObject(
+    '/Subtype/Image/Width 16/Height 35/Filter/JBIG2Decode/ImageMask true',
+    bytes(Uint8Array.from(body)),
+  )
+  const file = pdf('16 0 0 35 0 0 cm /X Do', color, '/MediaBox[0 0 16 35]', [mask])
+  for (const { most } of await apart(file)) expect(most).toBeLessThan(2)
+})

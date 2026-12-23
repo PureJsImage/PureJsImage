@@ -45,13 +45,15 @@ tell whether the camera stored the right photo. If no preview qualifies, the rea
 develops the raw image.
 
 A smaller JPEG can still guide brightness. The reader orders the areas of a 16 by 16 grid
-from dark to light in both pictures. If the orders agree, it adjusts exposure by up to three stops. This
-keeps the detail of the raw image and follows the brightness the camera chose. It
-costs an extra pass over the raw data. The reader samples rows and keeps only the
-grid for the comparison. It considers previews of at least 32 pixels on each side and
+from dark to light in both pictures. If the orders agree closely, it adjusts exposure
+by up to three stops. A crop, rotation, dark corners or strong local contrast can
+make a preview of the same photo fail this check. In that case the reader keeps
+the recorded exposure. The check costs an extra pass over the raw data.
+The reader samples rows and keeps only the grid for the comparison.
+It considers previews of at least 32 pixels on each side and
 at most 2,097,152 pixels in all. Two different pictures with a similar pattern of
 light and dark can pass this check. The report says when a preview is available to
-guide brightness. It does not give the gain applied.
+guide brightness. It does not say whether the check passed or give the gain applied.
 
 To ignore previews across a series, use the raw reader. It uses the exposure
 recorded in each file. For example, add this to the Node.js
@@ -97,7 +99,8 @@ mapping and custom profile curves. Underexposed scenes can look much darker than
 The reader handles constant bad pixels and lists of single bad pixels, gain maps, polynomial
 maps, radial shading correction and single-plane rectilinear warps. The report names skipped opcodes. A warp that needs
 more than 24 MiB of rows stops conversion. So do gain maps and polynomials that visit each sample
-more than eight times on average, and lists of more than a million bad pixels.
+more than eight times on average, lists of more than 64 opcodes and more than
+a million bad pixels.
 
 ## Limits
 

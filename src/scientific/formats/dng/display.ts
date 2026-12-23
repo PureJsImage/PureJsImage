@@ -104,7 +104,7 @@ export function dngDisplay(
       ? `Used the ${width} x ${height} embedded JPEG preview in the DNG.`
       : (await developmentNote(d)) +
         (guide
-          ? ' A smaller preview guides brightness if the pictures match. Choose dng-raw for baseline exposure alone.'
+          ? ' A smaller preview guides brightness if the light and dark areas agree. A different picture can pass this check. Choose dng-raw for baseline exposure alone.'
           : '')
     const metadata = {
       format: 'dng',
