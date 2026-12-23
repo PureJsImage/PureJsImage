@@ -357,6 +357,8 @@ export async function program(
     let tm = identity,
       line = identity,
       textClip: Path | undefined,
+      textStart = -1,
+      knockout = false,
       shown = true
     const text = reader?.stream(resources)
     const warn = (why: string) => note(why, s.clip?.shape)
@@ -391,6 +393,7 @@ export async function program(
         )
       }
       room.take(v.length * (text ? 768 : s.mode >= 4 ? 480 : 96))
+      if (shown && s.textKnockout && (s.ca < 1 || s.CA < 1 || s.soft || s.blend)) knockout = true
       for (const glyph of s.font.glyphs(v)) {
         const space = glyph.bytes === 1 && glyph.code === 32
         if (text) {
@@ -726,9 +729,29 @@ export async function program(
           break
         }
         case 'BT':
+          knockout = false
+          textStart = marks.length
           tm = line = identity
           break
         case 'ET':
+          // A transparent text object normally knocks out earlier letters where they overlap.
+          if (knockout && textStart >= 0 && marks.length > textStart) {
+            const { group } = await import('./layers.ts')
+            const letters = marks.splice(textStart)
+            let left = Infinity,
+              top = Infinity,
+              right = -Infinity,
+              bottom = -Infinity
+            for (const { shape } of letters) {
+              left = Math.min(left, Math.floor(shape.left))
+              top = Math.min(top, Math.floor(shape.top))
+              right = Math.max(right, Math.ceil(shape.right))
+              bottom = Math.max(bottom, Math.ceil(shape.bottom))
+            }
+            const box = rectangle(identity, left, top, right - left, bottom - top).fill(room)
+            add(initial(identity), box, false, undefined, group(letters, false, true))
+          }
+          textStart = -1
           if (textClip) {
             s.clip = { shape: textClip.fill(room), parent: s.clip }
             textClip = undefined

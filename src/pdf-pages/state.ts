@@ -101,6 +101,7 @@ export interface State extends Pen {
   stroke: Ink
   blend: number
   ais: boolean
+  textKnockout: boolean
   soft: SoftMask | undefined
   ca: number
   CA: number
@@ -129,6 +130,7 @@ export function initial(matrix: Matrix): State {
     stroke: { space: 'DeviceGray', rgb: 0 },
     blend: 0,
     ais: false,
+    textKnockout: true,
     soft: undefined,
     ca: 1,
     CA: 1,
@@ -274,6 +276,9 @@ export function graphics(file: File, s: State, entry: Dict, note: (why: string) 
         }
         break
       }
+      case 'TK':
+        s.textKnockout = v !== false
+        break
       case 'AIS':
         s.ais = v === true
         break
@@ -285,7 +290,6 @@ export function graphics(file: File, s: State, entry: Dict, note: (why: string) 
       case 'Font':
       case 'RI':
       case 'OPM':
-      case 'TK':
       case 'SM':
         break
       default:

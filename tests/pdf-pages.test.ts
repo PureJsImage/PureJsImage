@@ -870,3 +870,18 @@ it('advances a full em when a CID font omits both W and DW', async () => {
   expect((await paper.text(1)).lines[0]?.[0]?.[3]).toBe(40)
   paper.close()
 })
+
+it('knocks out overlapping transparent letters unless TK is false', async () => {
+  for (const setting of ['', '/TK true', '/TK false']) {
+    const page = await read(
+      pageFile(
+        '/G gs BT /A 20 Tf 10 50 Td (A) Tj 5 0 Td (A) Tj ET',
+        `${fonts}/ExtGState<</G<</ca .5${setting}>>>>`,
+        boxes,
+      ),
+    )
+    const single = page.at(12, 45)
+    expect(Math.abs((single & 255) - 127)).toBeLessThanOrEqual(1)
+    expect(page.at(18, 45)).toBe(setting === '/TK false' ? 0x404040 : single)
+  }
+})
