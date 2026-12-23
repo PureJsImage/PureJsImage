@@ -30,14 +30,13 @@ function ink(data: Buffer, x: number, y: number, right: number, bottom: number) 
       if (Number(data[p]) < 215) return true
   return false
 }
-function words(path: string, range: string[], a: Buffer, b: Buffer, h: number) {
+function words(path: string, range: string[], a: Buffer, b: Buffer, h: number, scale: number) {
   const xml = execFileSync('pdftotext', ['-cropbox', ...range, '-bbox', path, '-'], {
     encoding: 'utf8',
     timeout: 10000,
     maxBuffer: 8 << 20,
   })
-  const page = /<page width="([\d.]+)" height="([\d.]+)"/.exec(xml)
-  const scale = width / Number(page?.[1])
+  // Word coordinates follow rotation. The XML page dimensions precede it.
   let missing = 0,
     total = 0
   for (const match of xml.matchAll(
@@ -116,7 +115,7 @@ for (const path of files) {
           if (pos < a.length) a.set(band.data.subarray(0, a.length - pos), pos)
           band.release?.()
         }
-        const { missing, total } = words(path, range, a, b, height)
+        const { missing, total } = words(path, range, a, b, height, width / page.width)
         const blur = (data: Buffer) => sharp(data, { raw }).blur(1).raw().toBuffer()
         const u = await blur(a),
           v = await blur(b)
@@ -154,7 +153,9 @@ for (const path of files) {
             max.toFixed(2),
             `${missing}/${total}`,
             ok ? 'PASS' : 'FAIL',
-            result.notes.map((n) => n.kind).join(', '),
+            process.env.NOTES
+              ? JSON.stringify(result.notes)
+              : result.notes.map((n) => n.kind).join(', '),
           ].join('\t'),
         )
         const score = percent + max / 80
