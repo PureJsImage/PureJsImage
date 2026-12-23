@@ -124,6 +124,7 @@ export class Lexer {
     const s = this.word()
     return /^\d+$/u.test(s) ? integer(Number(s)) : bad()
   }
+  onString?: (value: Uint8Array) => void
   private literal() {
     const { b } = this
     const start = ++this.p
@@ -182,7 +183,11 @@ export class Lexer {
     this.skip()
     const { b } = this,
       c = b[this.p]
-    if (c === 40) return this.literal()
+    if (c === 40) {
+      const value = this.literal()
+      this.onString?.(value)
+      return value
+    }
     if (c === 47) {
       this.p++
       const s = this.p
@@ -207,7 +212,9 @@ export class Lexer {
       if (this.p >= b.length) bad()
       this.budget.charge(this.p - start)
       this.keep(256 + this.p - start)
-      return hex(b, start, this.p++)
+      const value = hex(b, start, this.p++)
+      this.onString?.(value)
+      return value
     }
     if (c === 60) {
       this.p += 2

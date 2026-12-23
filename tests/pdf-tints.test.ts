@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { ImageError } from '../src/errors.ts'
 import { openPdf } from '../src/readers/pdf.ts'
 import { draw, gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
+import { encrypted } from './helpers/pdf-encrypted.ts'
 import { calc, inkSamples, tintPicture } from './helpers/pdf-tint.ts'
 
 async function pixels(
@@ -204,3 +205,18 @@ it('finishes 512 damaged function objects with pixels or a typed error', async (
     }
   }
 }, 2500)
+it('uses the string filter for palettes inside protected images', async () => {
+  const bytes = (s: string) => Buffer.from(s, 'hex').toString('latin1')
+  for (const [revision, security, contents, data] of encrypted) {
+    // The image and its two-entry palette are both bytes 00 ff in object 5.
+    const table = revision === 4 ? '(\\000\\377)' : `<${data}>`
+    const encryption = revision === 4 ? security.replace('/StrF/StdCF', '/StrF/Identity') : security
+    const image = gray(
+      bytes(data),
+      `/ColorSpace [/Indexed [/Separation /S /DeviceGray ${unit}] 1 ${table}]`,
+    )
+    const items = parts(bytes(contents), image, '', [encryption])
+    const id = '<00000000000000000000000000000000>'
+    expect(await pixels(objects(items, `/ID[${id}${id}]/Encrypt 6 0 R`))).toEqual(blackWhite)
+  }
+})

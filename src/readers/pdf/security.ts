@@ -3,7 +3,7 @@ import { bad, type Dict, dict, hex, integer, name, type Stream, type Value } fro
 
 export interface Security {
   permissions: number
-  decrypt(s: Stream, b: Uint8Array): Promise<Uint8Array>
+  decrypt(s: Pick<Stream, 'id' | 'gen'>, b: Uint8Array, isString?: boolean): Promise<Uint8Array>
 }
 function join(...parts: Uint8Array[]) {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
@@ -151,15 +151,17 @@ export async function security(d: Dict, id?: Value): Promise<Security> {
   // Acrobat fills the 48 bytes of newer files up to 127.
   const user = r >= 5 ? bytes(d.get('U')).subarray(0, 48) : bytes(d.get('U'), 32)
   if (r >= 5 && user.length !== 48) bad()
-  const method =
-    r < 4
-      ? 'V2'
-      : name(d.get('StmF')) === 'Identity'
-        ? 'None'
-        : name(dict(dict(d.get('CF')).get(name(d.get('StmF')) ?? 'StdCF')).get('CFM'))
-  if (!['None', 'V2', 'AESV2', 'AESV3'].includes(method ?? ''))
-    throw unsupportedOperation('Unsupported PDF encryption method.')
-  if ((r >= 5 || method === 'AESV2') && !globalThis.crypto?.subtle)
+  function filter(field: 'StrF' | 'StmF') {
+    if (r < 4) return 'V2'
+    const id = name(d.get(field)) ?? (field === 'StrF' ? 'Identity' : 'StdCF')
+    if (id === 'Identity') return 'None'
+    const method = name(dict(dict(d.get('CF')).get(id)).get('CFM'))
+    if (method !== 'None' && method !== 'V2' && method !== 'AESV2' && method !== 'AESV3')
+      throw unsupportedOperation('Unsupported PDF encryption method.')
+    return method
+  }
+  const streamMethod = filter('StmF')
+  if ((r >= 5 || streamMethod === 'AESV2') && !globalThis.crypto?.subtle)
     throw unsupportedOperation('Use a secure context with Web Crypto for AES PDF files.')
   let key: Uint8Array
   if (r >= 5) {
@@ -198,7 +200,10 @@ export async function security(d: Dict, id?: Value): Promise<Security> {
   }
   return {
     permissions,
-    async decrypt({ id, gen }, data) {
+    async decrypt({ id, gen }, data, isString = false) {
+      const method = isString ? filter('StrF') : streamMethod
+      if (method === 'AESV2' && !globalThis.crypto?.subtle)
+        throw unsupportedOperation('Use a secure context with Web Crypto for AES PDF files.')
       if (method === 'None') return data
       const suffix = Uint8Array.of(id, id >> 8, id >> 16, gen, gen >> 8)
       const salt = method === 'AESV2' ? Uint8Array.of(115, 65, 108, 84) : new Uint8Array()

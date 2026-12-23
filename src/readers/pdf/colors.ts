@@ -190,8 +190,10 @@ async function color(file: File, v: Value, res: Dict, depth = 0): Promise<Space>
     const size = integer(file.get(a[2])) + 1
     if (size > 256) bad()
     const lookup = file.get(a[3])
-    if (file.security && lookup instanceof Uint8Array) unsupported()
-    const table = lookup instanceof Uint8Array ? lookup : await file.data(stream(lookup) ?? bad())
+    const table =
+      lookup instanceof Uint8Array
+        ? await file.string(lookup)
+        : await file.data(stream(lookup) ?? bad())
     return { channels: 1, kind: 'palette', palette: rgb(table, size, 1, 8, base) }
   }
   if (kind === 'Separation' || kind === 'DeviceN') {
