@@ -1,0 +1,24 @@
+tests/helpers/picture-matrix.ts
+  s_5929b63100a662::t_c5147345ba15c1 1-5,7-74
+  s_5929b63100a662::t_6b5a162f78f928 6
+tests/picture-address.test.ts
+  s_5929b63100a662::t_c5147345ba15c1 1-2,4-5,15-16,18,20,24-174,235,238,248-276
+browser-tests/picture-address.pw.ts
+  s_5929b63100a662::t_3a78d746f56646 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "895ec01e810c86510165667a21dc94201e5d0852",
+  "prompts": {},
+  "sessions": {
+    "s_5929b63100a662": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a05e-e499-7620-b523-90c1bd98d70a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
