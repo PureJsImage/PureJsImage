@@ -1,0 +1,37 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_ed158d3a46fb53 16
+browser-tests/pdf-text.pw.ts
+  s_2e5ebeda0985de::t_2d65c1efb6b1af 41-45,75-92
+docs/draw-pdf-pages.md
+  s_2e5ebeda0985de::t_6a7c7725d0ccfa 162,170-180,196-231,235,241,244-245,248-249
+docs/pdf-page-fonts.md
+  s_2e5ebeda0985de::t_d6261356c23eb7 1,3-5,45-73
+src/pdf-pages/columns.ts
+  s_2e5ebeda0985de::t_2b8206343e072d 3-14,18,21-39,41,114-117
+src/pdf-pages/fonts/index.ts
+  s_2e5ebeda0985de::t_42a766385c57b1 18,161,236-247
+src/pdf-pages/fonts/math.ts
+  s_2e5ebeda0985de::t_bb49a684b93ba0 1-33
+src/pdf-pages/text.ts
+  s_2e5ebeda0985de::t_cd5eb6a2a86bef 141,146,158-159
+src/pdf-pages/words.ts
+  s_2e5ebeda0985de::t_55b4ddd421f969 18-19,75-76,84,107-112,115-148,154,158,172-178,187-199,212-221,223-225,229-230,269-270,279,292,296-300
+tests/pdf-text.test.ts
+  s_2e5ebeda0985de::t_d8cebef3a3f601 79,207,372-533
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0b3ce4f31deb434c5f3c1594a3e809b3315723b8",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
