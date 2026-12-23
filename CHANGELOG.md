@@ -4,6 +4,11 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Read [HTJ2K](docs/htj2k.md) pictures in JPH files, raw streams and monochrome DICOM frames.
+  This decoder is experimental.
+
 ### Changed
 
 - `inspect`, `convert` and `openImage` say what a file is when it is no image: empty, a Git LFS
