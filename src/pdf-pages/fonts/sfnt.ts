@@ -10,16 +10,45 @@ function mapping(table: Table, glyphs: number) {
   const format = table.u16(0)
   if (format === 4) return cmap4(table, glyphs)
   if (format === 12) return cmap12(table, glyphs)
+  if (format === 0) table.check(6, 256)
   if (format === 0) return (c: number) => (c >= 0 && c < 256 ? table.u8(6 + c) : 0)
   if (format === 6) {
     const first = table.u16(6),
       last = first + table.u16(8)
+    table.check(10, 2 * (last - first))
     return (c: number) => (c >= first && c < last ? table.u16(10 + 2 * (c - first)) : 0)
   }
   return undefined
 }
 
-function lookup(cmap: Table | undefined, count: number) {
+// A subset may retain only its PostScript names. Format 2 puts the
+// custom names after the array of indices into the Macintosh name list.
+function postNames(t: Table | undefined, count: number) {
+  const names = new Map<string, number>()
+  if (!t || t.length < 34 || t.u32(0) !== 0x20000 || t.u16(32) !== count || count > 8192)
+    return names
+  const custom: string[] = []
+  let at = 34 + count * 2
+  if (at > t.length) return names
+  for (let id = 0; id < count; id++) {
+    const index = t.u16(34 + id * 2)
+    while (index >= 258 + custom.length && at < t.length && custom.length < count) {
+      const length = t.u8(at++)
+      if (at + length > t.length) return names
+      custom.push(
+        String.fromCharCode(...new Uint8Array(t.view.buffer, t.view.byteOffset + at, length)),
+      )
+      at += length
+    }
+    const n =
+      index >= 258 ? custom[index - 258] : index >= 3 && index <= 97 ? mac[index + 29] : undefined
+    if (n) names.set(n, id)
+  }
+  return names
+}
+
+function lookup(cmap: Table | undefined, count: number, post?: Table) {
+  const names = postNames(post, count)
   const maps = new Map<number, (code: number) => number>()
   if (cmap) {
     const n = cmap.u16(2)
@@ -46,6 +75,7 @@ function lookup(cmap: Table | undefined, count: number) {
       const id = unicode?.(cp) || roman?.(mac.indexOf(name))
       if (id) return id
     }
+    if (!symbolic && names.has(name)) return names.get(name) ?? 0
     for (const map of [symbol, roman, unicode]) {
       if (!map) continue
       for (const base of [0, 0xf000, 0xf100, 0xf200]) {
@@ -53,7 +83,7 @@ function lookup(cmap: Table | undefined, count: number) {
         if (id) return id
       }
     }
-    return unicode?.(cp) || (!maps.size ? code : 0)
+    return unicode?.(cp) || names.get(name) || (!maps.size ? code : 0)
   }
 }
 
@@ -114,12 +144,16 @@ export function program(bytes: Uint8Array): Program {
     starts[i] = start
   }
   const sorted = ordered ? undefined : starts.slice().sort()
+  // Repeated offsets in a damaged table must not multiply the scan by the glyph count.
+  let remaining = 32 << 20
   const face = glyfFace(
     (id) => {
       const start = starts[id] ?? bad()
       let end = starts[id + 1] ?? bad()
       if (sorted && start !== end)
         end = sorted[lowerBound(sorted.length, (i) => sorted[i] ?? 0, start + 1)] ?? glyf.length
+      remaining -= end - start
+      bound(remaining >= 0)
       return glyf.slice(start, end - start)
     },
     count,
@@ -136,7 +170,7 @@ export function program(bytes: Uint8Array): Program {
   const budget = new WorkBudget()
   return {
     count,
-    lookup: lookup(all.get('cmap'), count),
+    lookup: lookup(all.get('cmap'), count, all.get('post')),
     draw(id) {
       const outline = face.outline(id, budget)
       const box = face.bounds(face.metricIds[id] ?? id)

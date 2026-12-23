@@ -48,7 +48,11 @@ export function type1(input: Uint8Array): Program {
   for (const m of enc.matchAll(/\bdup\s+(\d{1,3})\s*\/([^\s/]+)\s+put/gu))
     if (Number(m[1]) < 256) codes[Number(m[1])] = m[2] ?? ''
   let start = header.length + 5
-  while (space(file[start] ?? -1)) start++
+  // A binary eexec stream may itself start with a whitespace byte.
+  if (file[start] === 13 && file[start + 1] === 10) start += 2
+  else if (space(file[start] ?? -1)) start++
+  if (/^[\s]+[a-f\d]{4}/iu.test(ascii(file, start, start + 40)))
+    while (space(file[start] ?? -1)) start++
   const encrypted = file.subarray(start)
   let body = encrypted
   if (/^[a-f\d]{4}$/iu.test(ascii(encrypted, 0, 4))) {
@@ -81,7 +85,7 @@ export function type1(input: Uint8Array): Program {
       p++
       bound(p - first <= 4096)
     }
-    return ascii(data, first, p)
+    return String.fromCharCode(...data.subarray(first, p))
   }
   let prev = '',
     size = ''
@@ -97,7 +101,7 @@ export function type1(input: Uint8Array): Program {
       p += n
       bound(glyphs.length + subrs.size < 16384)
       if (chars) {
-        if (!prev.startsWith('/')) bad()
+        if (!prev.startsWith('/') || prev.length > 256) bad()
         names.set(prev.slice(1), glyphs.length)
         glyphs.push(code)
       } else subrs.set(Number(prev), code)

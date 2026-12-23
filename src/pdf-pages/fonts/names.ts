@@ -64,7 +64,8 @@ export function unicode(n: string): string | undefined {
     const cp = Number.parseInt(key.slice(1), 16)
     if (cp <= 0x10ffff) return String.fromCodePoint(cp)
   }
-  return byName.get(key) ?? byName.get(key.replace(/(small|oldstyle|superior|inferior)$/u, ''))
+  const base = key.replace(/(small|oldstyle|superior|inferior)$/u, '')
+  return byName.get(key) ?? (base.length === 1 ? base : byName.get(base))
 }
 export function glyphName(c: string) {
   return byChar.get(c) ?? c
@@ -148,3 +149,105 @@ export const sids = [
   ),
   ...[...'ÁÂÄÀÅÃÇÉÊËÈÍÎÏÌÑÓÔÖÒÕŠÚÛÜÙÝŸŽáâäàåãçéêëèíîïìñóôöòõšúûüùýÿž'].map(glyphName),
 ]
+
+// Expert charsets reuse the ISO punctuation and add small caps and figures.
+const digits = win.slice(48, 58)
+sids.push(
+  ...'exclamsmall Hungarumlautsmall dollaroldstyle dollarsuperior ampersandsmall Acutesmall parenleftsuperior parenrightsuperior twodotenleader onedotenleader'.split(
+    ' ',
+  ),
+  ...digits.map((n) => `${n}oldstyle`),
+  ...'commasuperior threequartersemdash periodsuperior questionsmall asuperior bsuperior centsuperior dsuperior esuperior isuperior lsuperior msuperior nsuperior osuperior rsuperior ssuperior tsuperior ff ffi ffl parenleftinferior parenrightinferior Circumflexsmall hyphensuperior Gravesmall'.split(
+    ' ',
+  ),
+  ...expert.slice(97, 127),
+  ...'exclamdownsmall centoldstyle Lslashsmall Scaronsmall Zcaronsmall Dieresissmall Brevesmall Caronsmall Dotaccentsmall Macronsmall figuredash hypheninferior Ogoneksmall Ringsmall Cedillasmall questiondownsmall oneeighth threeeighths fiveeighths seveneighths onethird twothirds zerosuperior'.split(
+    ' ',
+  ),
+  ...digits.slice(4).map((n) => `${n}superior`),
+  ...digits.map((n) => `${n}inferior`),
+  'centinferior',
+  'dollarinferior',
+  'periodinferior',
+  'commainferior',
+  ...[...'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖŒØÙÚÛÜÝÞŸ'].map((c) => `${glyphName(c)}small`),
+  ...'001.000 001.001 001.002 001.003 Black Bold Book Light Medium Regular Roman Semibold'.split(
+    ' ',
+  ),
+)
+const span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
+export const expertSet = [
+  0,
+  1,
+  ...span(229, 238),
+  13,
+  14,
+  15,
+  99,
+  ...span(239, 248),
+  27,
+  28,
+  ...span(249, 266),
+  109,
+  110,
+  ...span(267, 318),
+  158,
+  155,
+  163,
+  ...span(319, 326),
+  150,
+  164,
+  169,
+  ...span(327, 378),
+]
+export const expertSubset = expertSet.filter(
+  (i) =>
+    i <= 228 ||
+    (i <= 270 && ![229, 230, 233, 234, 252].includes(i)) ||
+    [272, 300, 301, 302, 305, 314, 315].includes(i) ||
+    (i >= 320 && i <= 346),
+)
+
+// CFF ExpertEncoding assigns the Expert charset in order, with gaps for unused codes.
+export const expertCodes: string[] = []
+let index = 1
+for (const [first, last] of [
+  [32, 34],
+  [36, 63],
+  [65, 69],
+  [73, 73],
+  [76, 79],
+  [82, 84],
+  [86, 91],
+  [93, 126],
+  [161, 163],
+  [166, 170],
+  [172, 172],
+  [175, 175],
+  [178, 179],
+  [182, 184],
+  [188, 197],
+  [200, 255],
+] as const) {
+  for (let code = first; code <= last; code++)
+    expertCodes[code] = sids[expertSet[index++] ?? 0] ?? '.notdef'
+}
+
+// These two Core 14 fonts assign pictures or Greek letters to Latin codes.
+export function symbolText(style: string, code: number) {
+  if (code === 32) return ' '
+  if (style === 'zapfdingbats') {
+    if (code >= 33 && code <= 126)
+      return '✁✂✃✄☎✆✇✈✉☛☞✌✍✎✏✐✑✒✓✔✕✖✗✘✙✚✛✜✝✞✟✠✡✢✣✤✥✦✧★✩✪✫✬✭✮✯✰✱✲✳✴✵✶✷✸✹✺✻✼✽✾✿❀❁❂❃❄❅❆❇❈❉❊❋●❍■❏❐❑❒▲▼◆❖◗❘❙❚❛❜❝❞'[
+        code - 33
+      ]
+    if (code >= 172 && code <= 181) return String.fromCharCode(0x2460 + code - 172)
+    return undefined
+  }
+  if (code >= 65 && code <= 90) return 'ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ'[code - 65]
+  if (code >= 97 && code <= 122) return 'αβχδεφγηιϕκλμνοπθρστυϖωξψζ'[code - 97]
+  if (code >= 160 && code < 224)
+    return '€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…⏐⎯↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓'[code - 160]
+  if (code >= 33 && code <= 64) return '!∀#∃%&∋()∗+,−./0123456789:;<=>?≅'[code - 33]
+  return undefined
+}

@@ -3,7 +3,7 @@ import { cffData } from '../../text/cff-data.ts'
 import { emptyOutline, WorkBudget } from '../../text/outlines.ts'
 import type { Table } from '../../text/tables.ts'
 import { type2Glyph } from '../../text/type2.ts'
-import { sids, standard } from './names.ts'
+import { expertCodes, expertSet, expertSubset, sids, standard } from './names.ts'
 import type { Program } from './program.ts'
 
 export function compact(t: Table, advance?: (id: number) => number): Program {
@@ -19,30 +19,31 @@ export function compact(t: Table, advance?: (id: number) => number): Program {
   if (!count) bad()
   const charset = top.get(15)?.[0] ?? 0
   const names = new Map<string, number>()
-  const cids = new Uint16Array(65536)
+  const cids = new Uint16Array(cid ? 65536 : 0)
   const codes: string[] = []
   const byId: string[] = []
   function label(sid: number) {
     if (sid < 391) return sids[sid] ?? bad()
     const entry = strings.get(sid - 391)
     bound(entry.length <= 256)
-    let s = ''
-    for (let j = 0; j < entry.length; j++) s += String.fromCharCode(entry.u8(j))
-    return s
+    return String.fromCharCode(
+      ...new Uint8Array(entry.view.buffer, entry.view.byteOffset, entry.length),
+    )
   }
   if (cid) {
     for (let i = 1; i < count; i++) cids[ids[i] ?? 0] = i
   } else {
     bound(count <= 8192)
+    const charsetIds = charset === 1 ? expertSet : charset === 2 ? expertSubset : ids
     for (let i = 0; i < count; i++) {
-      const n = label(charset === 0 ? i : (ids[i] ?? 0))
+      const n = label(charset === 0 ? i : (charsetIds[i] ?? bad()))
       names.set(n, i)
       byId.push(n)
     }
     let at = top.get(16)?.[0] ?? 0
     if (at === 0) Object.assign(codes, standard)
+    else if (at === 1) Object.assign(codes, expertCodes)
     else {
-      if (at === 1) bad()
       const format = t.u8(at++),
         n = t.u8(at++)
       if ((format & 127) > 1) bad()
