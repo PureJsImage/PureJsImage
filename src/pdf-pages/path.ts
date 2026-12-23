@@ -20,6 +20,8 @@ export function point([a, b, c, d, e, f]: Matrix, x: number, y: number) {
 export class Room {
   left = 128 << 20
   remaining = 6_000_000
+  /** Work for painting cached pattern cells. A gradient in a cell can cost 200 steps per pixel. */
+  cells = 100_000_000
   spend(count: number) {
     this.remaining -= count
     bound(this.remaining >= 0)

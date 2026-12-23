@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { streamObject } from './helpers/pdf.ts'
 import { pageFile } from './helpers/pdf-page.ts'
-import { shadings, tiles, transparency } from './helpers/pdf-paint.ts'
+import { shadings, tiled, tiles, transparency } from './helpers/pdf-paint.ts'
 
 type Paper = Awaited<ReturnType<typeof openPdfPages>>
 async function read(input: Uint8Array, options?: Parameters<Paper['draw']>[1]) {
@@ -156,6 +156,25 @@ it('tiles rotated, colored, nested and uncolored patterns with gaps and overlaps
     expect(p.notes, key).toEqual([])
     expect([p.at(1, 98), p.at(14, 98), p.at(24, 98)], key).toEqual(values)
   }
+})
+it('draws a costly gradient in a cached cell, as browsers print a CSS background', async () => {
+  // Color wheels and CSS gradients become calculations with many steps for each pixel.
+  const steps = 'dup mul sqrt '.repeat(30)
+  const cell = tiled(
+    '/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 60 60]/XStep 60/YStep 60/Resources<</Shading<</S 6 0 R>>>>',
+    '/S sh',
+    undefined,
+    [
+      `<</ShadingType 1/ColorSpace/DeviceRGB/Domain[0 60 0 60]/Function 7 0 R>>`,
+      streamObject(`/FunctionType 4/Domain[0 60 0 60]${range}`, `{ pop 60 div ${steps} 0 exch 0 }`),
+    ],
+  )
+  const p = await read(cell, { width: 400 })
+  expect(p.notes).toEqual([])
+  const pixels = [...p.pixels]
+  const green = (x: number) => Number(pixels[(100 * 400 + x) * 3 + 1])
+  expect(Math.abs(green(120) - 127)).toBeLessThan(4)
+  expect(Math.abs(green(360) - 127)).toBeLessThan(4)
 })
 it('reads just the detail of a very large cell', async () => {
   const p = await read(tiles.large, {

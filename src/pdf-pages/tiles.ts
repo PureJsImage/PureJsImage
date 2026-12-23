@@ -49,10 +49,10 @@ export async function tile(
     const n = width * height
     room.take(n * (2 + cell.scratch) + 8 * (width + 2) + height * 4)
     const scan = new Scanner(width, height)
-    scan.work = room.remaining
+    scan.work = room.cells
     const painter = new Painter(scan, new Uint8Array(n), new Uint8Array(n))
     const src = painter.layer(cell, area, new Uint8Array(n * cell.scratch))
-    room.remaining = scan.work
+    room.cells = scan.work
     const tinyX = dx * sx < 1,
       tinyY = dy * sy < 1
     if ((tinyX || tinyY) && overlap === 1) {
