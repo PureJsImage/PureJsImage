@@ -5,6 +5,8 @@ import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { pdf, streamObject, twoPages } from './helpers/pdf.ts'
 import { examples, pageFile } from './helpers/pdf-page.ts'
 
+import { textFontFixture } from './text-font-fixture.ts'
+
 const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
 type Doc = Awaited<ReturnType<typeof openPdfPages>>
 async function read(input: Uint8Array, options?: Parameters<Doc['draw']>[1]) {
@@ -186,15 +188,35 @@ it('explains skipped and substituted content and bounds its location', async () 
     /Blend.*soft mask.*Overprint.*Shading.*Pattern/,
   )
 })
-const fonts = '/Font<</A<</BaseFont/Demo/FirstChar 65/Widths[600 200]>>>>'
+const descriptor = '/FontDescriptor<</FontFile2 5 0 R>>'
+const boxes = [
+  streamObject(
+    '',
+    Buffer.from(
+      textFontFixture({
+        square: [
+          [
+            [0, 0],
+            [0, 12],
+            [10, 12],
+            [10, 0],
+          ],
+        ],
+      }),
+    ).toString('latin1'),
+  ),
+]
+const fonts = `/Font<</A<</Subtype/TrueType/BaseFont/Demo/FirstChar 65/Widths[600 200]/Encoding<</Differences[65 /g2 /g2]>>${descriptor}>>>>`
+
 it('places boxes using font widths, text spacing, rise, TJ, leading and both quotes', async () => {
   const p = await read(
     pageFile(
       `BT /A 10 Tf 1 Tc 2 Tw 200 Tz 2 Ts 1 0 0 1 5 70 Tm [(A) -100 (B)] TJ 0 -15 TD (A) Tj (B) ' 3 0 (A A) " ET`,
       fonts,
+      boxes,
     ),
   )
-  expect(p.notes[0]?.count).toBe(6)
+  expect(p.notes).toEqual([])
   expect([
     p.at(16, 25),
     p.at(18, 25),
@@ -210,6 +232,7 @@ it('applies text clips at ET and supports every render mode', async () => {
       pageFile(
         `2 w BT /A 20 Tf ${mode} Tr 10 10 Td (A) Tj ET ${mode >= 4 ? '1 0 0 rg 0 0 100 100 re f' : ''}`,
         fonts,
+        boxes,
       ),
     )
     expect(p.at(14, 80)).toBe(mode >= 4 ? 0xff0000 : mode === 1 || mode === 3 ? white : 0)
@@ -249,7 +272,7 @@ it('finishes 2000 seeded damaged content streams within a bounded draw', async (
       chars[at] = String.fromCharCode((chars[at]?.charCodeAt(0) ?? 0) ^ (1 + (rand() % 255)))
     }
     try {
-      await read(pageFile(chars.join(''), fonts), {
+      await read(pageFile(chars.join(''), fonts, boxes), {
         width: 8,
         limits: { maxWorkingBytes: 1 << 20, maxPixels: 64 },
       })
@@ -318,11 +341,12 @@ it('reads the font from gs and uses a vertical origin and rotated text matrix', 
   const p = await read(
     pageFile(
       'BT /G gs 0 1 -1 0 20 20 Tm [<0001> 100 <0002>] TJ ET',
-      '/ExtGState<</G<</Font[<</Encoding/Identity-V/BaseFont/V>> 10]>>>>',
+      `/ExtGState<</G<</Font[<</Subtype/Type0/Encoding/Identity-V/BaseFont/V/DescendantFonts[<</DW 600/CIDToGIDMap 6 0 R${descriptor}>>]>> 10]>>>>`,
+      [...boxes, streamObject('', '\0\0\0\x02\0\x02')],
     ),
   )
   expect([p.at(25, 80), p.at(36, 80), p.at(30, 80)]).toEqual([0, 0, white])
-  expect(p.notes[0]?.count).toBe(2)
+  expect(p.notes).toEqual([])
 })
 it('keeps screen annotations upright at the original size and skips NoView', async () => {
   const appearance = streamObject('/Subtype/Form/BBox[0 0 1 1]', '0 0 1 1 re f')
