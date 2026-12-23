@@ -35,6 +35,8 @@ export async function createMergedDecoder(
 
 const hasPixels = ({ mode }: PsdFile, { kind, width, height, channels }: PsdLayer): boolean =>
   kind !== 'group' &&
+  // Photoshop allows no layers in black and white.
+  mode !== 'bitmap' &&
   width > 0 &&
   height > 0 &&
   colorChannels[mode] > 0 &&
