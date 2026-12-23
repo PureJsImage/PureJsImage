@@ -1,9 +1,8 @@
 import type { AbortOptions } from '../../../abort.ts'
-import { openTiffDocument } from '../../../codecs/tiff.ts'
+import type { TiffTags } from '../../../codecs/tiff-read.ts'
 import { isTiff } from '../../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../../errors.ts'
 import type { ImageSource } from '../../../source.ts'
-import type { TiffDirectory } from '../../../tiff/types.ts'
 
 export async function isDng(source: ImageSource, options: AbortOptions) {
   if (source.size < 8) return false
@@ -27,7 +26,7 @@ export async function isDng(source: ImageSource, options: AbortOptions) {
 }
 
 export async function numbers(
-  d: TiffDirectory,
+  d: TiffTags,
   tag: number,
   fallback: readonly number[] = [],
   max = 64,
@@ -40,7 +39,7 @@ export async function numbers(
     throw invalidInput(`Invalid DNG tag ${tag}`)
   return v.values
 }
-export async function one(d: TiffDirectory, tag: number, fallback: number) {
+export async function one(d: TiffTags, tag: number, fallback: number) {
   return (await numbers(d, tag, [], 1))[0] ?? fallback
 }
 
@@ -52,7 +51,8 @@ export type DngPicture = {
   readonly compression: number
 }
 export async function header(source: ImageSource, options: AbortOptions) {
-  const t = await openTiffDocument(source, {
+  const { readTiffTags } = await import('../../../codecs/tiff-tags.ts')
+  const t = await readTiffTags(source, {
     maxFrames: 64,
     ...(options.signal ? { signal: options.signal } : {}),
   })
@@ -60,7 +60,7 @@ export async function header(source: ImageSource, options: AbortOptions) {
   if (!root || (await numbers(root, 50706))[0] !== 1)
     throw unsupportedOperation('Expected a DNG 1.x file. Export the camera file as DNG.')
   const pictures: DngPicture[] = []
-  let raw: TiffDirectory | undefined
+  let raw: TiffTags | undefined
   for (const d of t.directories) {
     const { index, width, height, compression, photometric: p } = d
     const type = await one(d, 254, 0)

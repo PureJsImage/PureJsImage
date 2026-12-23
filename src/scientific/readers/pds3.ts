@@ -1,5 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { storedUnit } from '../../netcdf/cf.ts'
+import { storedUnit } from '../../netcdf/stored-unit.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { imageAxes, imageRecords, imageStrides, scaleImage } from '../formats/planetary-image.ts'
 import {

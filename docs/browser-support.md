@@ -214,6 +214,23 @@ const findCopies = createFindCopies({ codecs: [jpegCodec], readers: [pdfReader] 
 PDF adds 135 KB, with the decoders for scans. `createConvert` makes files from a recipe. For steps such as
 `threshold` use `createTools`. The report of `createInspect` names no next command.
 
+For a page that only resizes PNG files, use `createConvert`. Pass a `File` from a file picker to
+`thumbnail`. The result holds the PNG bytes, width and height.
+
+```js
+import { pngCodec } from 'purejsimage/codecs/png'
+import { createConvert } from 'purejsimage/tools'
+
+const convert = createConvert({ codecs: [pngCodec] })
+
+export function thumbnail(file) {
+  return convert(file, { format: 'png', width: 160 })
+}
+```
+
+Both `createConvert` and `createTools` leave out the code for making several outputs at once and
+estimating memory. For those jobs, import `convertMany` or `explainConvert` from `purejsimage/convert`.
+
 ### Make a smaller page
 
 Use the reader and the codec directly when a page only draws one map. This is all the code for a
