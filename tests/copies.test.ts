@@ -1318,3 +1318,34 @@ it('reports the page on stderr and estimates a second search only after building
     await rm(folder, { recursive: true, force: true })
   }
 })
+
+it('checks a saved figure without reopening the PDF or dropping its pixel digest', async () => {
+  const data = Buffer.from(
+    Uint8Array.from({ length: 512 * 96 }, (_, i) => {
+      const x = (i % 512) >> 3,
+        y = i >> 12
+      return (x * 17 + y * 41 + x * y * 37) & 255
+    }),
+  )
+  const image = streamObject(
+    '/Subtype/Image/Width 512/Height 96/BitsPerComponent 8/ColorSpace/DeviceGray',
+    data.toString('latin1'),
+  )
+  const bytes = pdf('1 0 0 1 0 0 cm /X Do', image)
+  const file = new File([Uint8Array.from(bytes)], 'paper.pdf')
+  const of = Buffer.concat([Buffer.from('P5\n512 96\n255\n'), data])
+  const first = await browserCopies([file], { of })
+  expect(first.places).toMatchObject([{ picture: { dataset: 0 }, same: 1 }])
+  const read = vi.spyOn(file, 'slice')
+  const again = await browserCopies([file], { of, index: first.index })
+  expect(again.places).toEqual(first.places)
+  expect(read).not.toHaveBeenCalled()
+  const rgb = Buffer.from(
+    Uint8Array.from({ length: data.length * 3 }, (_, i) => Number(data[Math.floor(i / 3)])),
+  )
+  const exact = await browserCopies([file], {
+    of: Buffer.concat([Buffer.from('P6\n512 96\n255\n'), rgb]),
+    index: first.index,
+  })
+  expect(exact.places[0]?.foundBy).toBe('pixels')
+})
