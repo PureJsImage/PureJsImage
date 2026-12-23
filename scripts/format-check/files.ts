@@ -18,6 +18,16 @@ export function paths(dirs: string[], format: Format) {
   return files.sort()
 }
 
+export async function writerName(format: Format, oracle: Oracle) {
+  const value = await format.writer(oracle)
+  return (
+    value
+      .split(/\s+(?:v(?:er(?:sion)?)?\.?\s*)?\d/iu)[0]
+      ?.trim()
+      .slice(0, 120) ?? ''
+  )
+}
+
 export async function examine(path: string, format: Format) {
   const bytes = readFileSync(path)
   const oracle = new Oracle(path, bytes)
@@ -28,11 +38,7 @@ export async function examine(path: string, format: Format) {
   const differences: string[] = [],
     regionErrors: string[] = []
   try {
-    writer =
-      (await format.writer(oracle))
-        .split(/\s+(?:v(?:er(?:sion)?)?\.?\s*)?\d/iu)[0]
-        ?.trim()
-        .slice(0, 120) ?? ''
+    writer = await writerName(format, oracle)
   } catch (e) {
     writerError = message(e)
   }
@@ -63,7 +69,7 @@ export async function examine(path: string, format: Format) {
   const opened =
     !result.code &&
     (result.hashes.length > 0 ||
-      oracle.results.some((c) => c.name === 'Poppler inventory' && c.pass))
+      oracle.results.some((c) => c.name === format.emptyInventory && c.pass))
   return {
     path,
     sha256,

@@ -15,6 +15,7 @@ export interface Format {
   extensions: string[]
   family: string
   required: string[]
+  emptyInventory?: string
   guide: string
   manifest: string[]
   claims: string
@@ -120,13 +121,16 @@ export const formats: Record<string, Format> = {
     read: (file) => scientific(dngReader, file),
     missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
     huge: () => resizeHeader('dng/sensor.dng', 18, true),
-    writer: async (o) =>
-      o
+    async writer(o) {
+      const [software, maker] = o
         .python(
-          'import tifffile as t; p=t.TiffFile(path).pages[0]; print(p.tags.valueof(272) or p.software or "")',
+          'import tifffile as t; p=t.TiffFile(path).pages[0]; print(p.software or ""); print(p.tags.valueof(271) or "")',
         )
         .toString()
-        .trim(),
+        .split('\n')
+      // Several phones use the same writer. Some cameras store only a firmware version.
+      return software && !/^\s*v?[\d.]+\s*$/iu.test(software) ? software : (maker ?? '')
+    },
     compare: (o) => o.dng(),
     tests: {
       'scientific-dng': {
@@ -204,6 +208,7 @@ export const formats: Record<string, Format> = {
   pdf: {
     extensions: ['pdf'],
     family: 'pdf',
+    emptyInventory: 'Poppler inventory',
     required: [
       'Poppler inventory',
       'pdfimages lossless',

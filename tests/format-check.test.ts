@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
+import { writerName } from '../scripts/format-check/files.ts'
 import { formats } from '../scripts/format-check/formats.ts'
 import { distance, Oracle, visibleRgb } from '../scripts/format-check/oracle.ts'
 import { checkRegions, regions, scan } from '../scripts/format-check/pixels.ts'
@@ -17,6 +18,20 @@ it('requires the final summary for the right family and no findings', () => {
     summary.replace('exr', 'psd'),
   ])
     expect(damaged(log, 'exr').pass).toBe(false)
+})
+it('counts one DNG writer across phones and ignores bare firmware versions', async () => {
+  const f = formats.dng
+  if (!f) throw Error('Missing DNG description')
+  const o = new Oracle('camera.dng', Buffer.alloc(0))
+  const tags = vi.spyOn(o, 'python')
+  for (const maker of ['Google', 'Huawei']) {
+    tags.mockReturnValue(Buffer.from(`HDR+ 1.0\n${maker}\n`))
+    expect(await writerName(f, o)).toBe('HDR+')
+  }
+  tags.mockReturnValue(Buffer.from('15.2\nApple\n'))
+  expect(await writerName(f, o)).toBe('Apple')
+  tags.mockReturnValue(Buffer.from('\n\n'))
+  expect(await writerName(f, o)).toBe('')
 })
 it('uses the exact test title and ignores skipped tests', () => {
   expect([
