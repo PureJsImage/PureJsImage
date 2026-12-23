@@ -268,6 +268,18 @@ export const sourceFacts: unique symbol = Symbol('sourceFacts')
 
 /** @internal */
 export interface SourceFacts {
+  readonly streamsRows?: boolean
+  readonly separateDecoderBudget?: boolean
+  readonly deepSamples?: boolean
+  readonly deepColor?: boolean
+  /** Display samples may use only part of each byte or word. */
+  readonly normalizeDepth?: boolean
+  readonly frameGeometry?: boolean
+  readonly measuredReader?: boolean
+  readonly grayIsPicture?: boolean
+  readonly iccOnly?: boolean
+  readonly display?: 'camera' | 'channels'
+
   /** The header of a picture with its animation and with what decoding it needs. */
   readonly picture?: (
     source: ImageSource,

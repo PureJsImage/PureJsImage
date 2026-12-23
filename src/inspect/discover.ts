@@ -22,7 +22,9 @@ import type { suggest } from './suggest.ts'
 import type { InspectedDataset, Inspection, InspectionLimits } from './types.ts'
 
 export interface PhotoMetadata extends ImageMetadata {
-  readonly dngNote?: string
+  readonly displayId?: string
+  readonly displayNote?: string
+  readonly displayChange?: import('../programs/types.ts').Change
   readonly animation?: NonNullable<Inspection['image']>['animation']
   readonly decodedBytes?: number
   readonly decoderBytes?: number

@@ -1,3 +1,4 @@
+import { sourceFacts } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { resolveLimits } from '../limits.ts'
 import type { CropOptions } from '../pipeline.ts'
@@ -136,7 +137,7 @@ export async function selectedDataset(session: Session, options: SelectionOption
     const orientation = opened.orientations?.get(entry.id)
     return orientation ? orientedTiff(dataset, orientation, budget) : dataset
   }
-  if (opened.codec.format !== 'tiff') return dataset
+  if (!opened.codec[sourceFacts]?.frameGeometry) return dataset
   const frame = options.frame ?? options.at?.frame ?? 0
   const metadata =
     frame === 0

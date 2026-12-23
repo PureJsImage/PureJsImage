@@ -20,7 +20,7 @@ export async function image(
   const { source } = context.primary
   // For dual-purpose files the canvas limits apply to preview. They must
   // not prevent a native point or region read from the same document.
-  const dual = codec.format === 'tiff' || codec.format === 'jp2'
+  const dual = codec[sourceFacts]?.measuredReader
   const limits = resolveLimits(dual ? { maxInputBytes: state.limits.maxInputBytes } : state.limits)
   validateInputSize(source.size, limits)
   if (header.length < codec.minimumBytes || !codec.detect(header))

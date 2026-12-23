@@ -1,4 +1,5 @@
 import type { DecoderOptions, ImageCodec } from '../codec.ts'
+import { sourceFacts } from '../codec.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
 import type { photoGeometry } from '../inspect/geometry.ts'
@@ -47,10 +48,9 @@ export async function* smallerRows(
   const { x, y, width, height } = area
   const whole = !x && !y && width === geometry.width && height === geometry.height
   const upright = (whole ? opened : opened.crop(geometry.stored(area))).autoOrient()
-  const image =
-    codec.format === 'jpegxl'
-      ? upright.convertPixelFormat({ format: format === 'rgba8' ? 'rgba8' : 'rgb8' })
-      : upright
+  const image = codec[sourceFacts]?.normalizeDepth
+    ? upright.convertPixelFormat({ format: format === 'rgba8' ? 'rgba8' : 'rgb8' })
+    : upright
   const ready = Promise.withResolvers<AsyncIterable<PixelBlock>>()
   const done = Promise.withResolvers<void>()
   const running = image

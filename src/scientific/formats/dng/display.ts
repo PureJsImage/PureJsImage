@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../../../abort.ts'
 import type { ImageCodec } from '../../../codec.ts'
+import { sourceFacts } from '../../../codec.ts'
 import { decodeJpeg } from '../../../codecs/jpeg-decoder-entry.ts'
 import { isTiff } from '../../../codecs/tiff-signature.ts'
 import { ImageError, invalidInput, unsupportedOperation } from '../../../errors.ts'
@@ -99,12 +100,15 @@ export function dngDisplay(
       hasAlpha: false,
       colorSpace: 'srgb',
       variant: jpeg ? 'preview' : 'raw',
-      dngNote: variant,
+      displayNote: variant,
+      displayId: jpeg ? 'dng-preview' : 'dng-raw',
+      displayChange: { code: jpeg ? 'LEVEL_USED' : 'VALUES_TO_COLORS', message: variant },
     }
     return { d, jpeg, metadata }
   }
   return {
     format: 'dng',
+    [sourceFacts]: { display: 'camera' },
     mimeTypes: ['image/x-adobe-dng'],
     minimumBytes: 8,
     detect: isTiff,

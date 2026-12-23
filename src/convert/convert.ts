@@ -95,9 +95,7 @@ function selectsSamples(recipe: ConvertRecipe) {
 }
 
 function takesPicture(file: PhotoFile, recipe: ConvertRecipe) {
-  return file.codec.format === 'exr' || file.codec.format === 'dng'
-    ? !selectsSamples(recipe)
-    : !needsValues(recipe)
+  return file.codec[sourceFacts]?.display ? !selectsSamples(recipe) : !needsValues(recipe)
 }
 
 function checkOptions(options: object, sinks: boolean) {
@@ -141,8 +139,8 @@ const pictureOnly = [
 ]
 
 /** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
-const holdsValues = (metadata: PhotoMetadata) =>
-  isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && metadata.format !== 'psd'
+const holdsValues = (metadata: PhotoMetadata, codec: ImageCodec) =>
+  isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && !codec[sourceFacts]?.grayIsPicture
 
 async function pictureMetadata(
   codec: ImageCodec,
@@ -151,8 +149,8 @@ async function pictureMetadata(
   signal: AbortOptions,
 ): Promise<PhotoMetadata> {
   const facts = codec[sourceFacts]?.picture
-  if (facts) return facts(source, imageLimits(limits, codec.format), signal)
-  return codec.metadata(source, imageLimits(limits, codec.format), signal)
+  if (facts) return facts(source, imageLimits(limits, codec), signal)
+  return codec.metadata(source, imageLimits(limits, codec), signal)
 }
 
 /**
@@ -189,9 +187,9 @@ async function quickPhoto(
   }
   const codec = supplied ?? (format ? await formats.codec(format) : undefined)
   if (!codec) return
-  validateInputSize(source.size, imageLimits(limits, codec.format))
+  validateInputSize(source.size, imageLimits(limits, codec))
   const metadata = await pictureMetadata(codec, source, limits, signal)
-  if (holdsValues(metadata)) return
+  if (holdsValues(metadata, codec)) return
   const placed =
     /\.(?:jpe?g|png)$/iu.test(name) && (await hasBeside(worldFileNames(name), options, file))
   return { codec, source, metadata, limits, placed }
@@ -234,15 +232,15 @@ async function storedPicture(
     )
     const { format } = codec
     try {
-      const metadata = await codec.metadata(source, imageLimits(limits, format), signal)
-      const id = format === 'dng' ? `dng-${metadata.variant}` : format
+      const metadata = await codec.metadata(source, imageLimits(limits, codec), signal)
+      const id = metadata.displayId ?? format
       return {
         whole: true,
         file: { codec, metadata, source, limits, reader: `purejsimage/codecs/${id}` },
       }
     } catch (error) {
       if (
-        format !== 'dng' &&
+        codec[sourceFacts]?.display !== 'camera' &&
         error instanceof ImageError &&
         (error.code === 'UNSUPPORTED_OPERATION' || error.code === 'LIMIT_EXCEEDED')
       )
@@ -258,7 +256,7 @@ async function storedPicture(
   const codec = await formats.codec(format)
   if (!codec?.createDecoder) return
   const { limits } = inspection
-  const codecLimits = imageLimits(limits, format)
+  const codecLimits = imageLimits(limits, codec)
   let metadata: PhotoMetadata
   try {
     metadata = await codec.metadata(source, codecLimits, signal)
@@ -266,7 +264,7 @@ async function storedPicture(
     throwIfAborted(signal.signal)
     return
   }
-  if (holdsValues(metadata)) return
+  if (holdsValues(metadata, codec)) return
   if (datasets.length > 1 || !mapReaders.includes(reader.id)) return { whole: false }
   const result = await document.openDataset(entry.id, signal)
   const { descriptor } = 'scientificDataset' in result ? result.scientificDataset : result
@@ -381,11 +379,11 @@ export function createConvert<Source>(host: ConvertHost<Source>) {
       const execute = async (session: Session) => {
         const { opened, inspection } = session
         if (opened.kind === 'image') {
-          const stored = !holdsValues(opened.metadata)
+          const stored = !holdsValues(opened.metadata, opened.codec)
           const photo = {
             ...opened,
             limits: inspection.limits,
-            ...(opened.codec.format === 'dng' && reader ? { reader } : {}),
+            ...(opened.codec[sourceFacts]?.display === 'camera' && reader ? { reader } : {}),
           }
           return use({ session, stored, ...(stored ? { photo } : {}) })
         }

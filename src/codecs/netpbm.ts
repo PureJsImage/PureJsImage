@@ -1,4 +1,5 @@
 import type { ImageCodec, ImageMetadata } from '../codec.ts'
+import { sourceFacts } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import { netpbmMime } from '../netpbm-mime.ts'
@@ -345,6 +346,7 @@ const metadata = (description: NetpbmDescription): ImageMetadata => ({
 })
 
 export const netpbmCodec: ImageCodec = {
+  [sourceFacts]: { deepSamples: true },
   format: 'netpbm',
   mimeTypes: ['image/x-portable-anymap', ...Object.values(netpbmMime)],
   minimumBytes: 2,

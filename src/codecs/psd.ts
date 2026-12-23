@@ -138,6 +138,8 @@ export const psdCodec: ImageCodec = {
     return createMergedDecoder(source, opened, options)
   },
   [sourceFacts]: {
+    streamsRows: true,
+    grayIsPicture: true,
     async picture(source, limits, options) {
       const opened = await openPsd(source, limits, options)
       const { listPictures } = await import('./psd-pictures.ts')

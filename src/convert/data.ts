@@ -15,7 +15,7 @@ import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/
 import { planeChoice, type SourceOptions, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
 import type { ImageCodec } from '../codec.ts'
-import { asPicture } from '../codec.ts'
+import { asPicture, sourceFacts } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
 import { createImageLibraryForPlatform } from '../image-core.ts'
 import { axisKey } from '../inspect/describe.ts'
@@ -187,9 +187,9 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   if (photo) {
     const { codec, source, metadata, native } = photo
     const missing = await metadata.notDrawn?.()
-    const limits = imageLimits(inspection.limits, codec.format)
+    const limits = imageLimits(inspection.limits, codec)
     const page =
-      frame && codec.format === 'tiff'
+      frame && codec[sourceFacts]?.frameGeometry
         ? await codec.metadata(source, limits, { frame, ...abort })
         : metadata
     const { orientation } = page

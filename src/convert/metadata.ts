@@ -194,7 +194,7 @@ export async function heldMetadata(
     const facts = codec[sourceFacts]?.held
     if (facts) return await facts(source, frame, signal ? { signal } : {})
     if (!codec.preservedMetadata) return {}
-    if (format === 'jp2') {
+    if (codec[sourceFacts]?.iccOnly) {
       const { icc } = await codec.preservedMetadata(source, limits, { icc: true, exif: false })
       return { icc: icc !== undefined }
     }
