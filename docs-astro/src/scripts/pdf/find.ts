@@ -36,19 +36,19 @@ export function findPhrase(lines: Lines, query: string, most: number): Match[] {
   const words = lines.flatMap((line, i) => line.map((word) => ({ word, line: i })))
   const found = new Map<number, number>()
   // A word that is split at the end of a line can match with its hyphen and without it.
-  for (const join of [false, true]) {
+  for (const join of wanted.includes('-') ? [' ', '', '-'] : [' ', '']) {
     const starts: number[] = []
     let text = ''
     for (const [i, { word, line }] of words.entries()) {
       starts.push(text.length)
       const next = words[i + 1]
       const split =
-        join &&
+        join !== ' ' &&
         next &&
         next.line !== line &&
-        /\p{L}-$/u.test(word[0]) &&
+        /\p{L}[-‐‑]$/u.test(word[0]) &&
         /^\p{Ll}/u.test(next.word[0])
-      text += split ? plain(word[0]).slice(0, -1) : `${plain(word[0])} `
+      text += split ? plain(word[0]).slice(0, -1) + join : `${plain(word[0])} `
     }
     let word = 0
     for (let at = text.indexOf(wanted); at >= 0; at = text.indexOf(wanted, at + wanted.length)) {
