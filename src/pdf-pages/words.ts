@@ -24,7 +24,32 @@ export function union(a: Box, b: Box) {
   a.bottom = Math.max(a.bottom, b.bottom)
 }
 type Word = [text: string, x: number, y: number, width: number, height: number]
-const rtl = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u
+const rtl = /[\u05d0-\u05f4\u0620-\u064a\u066e-\u06d5\u0750-\u077f\ufb1d-\ufdff\ufe70-\ufefc]/u
+const byPosition = (a: Letter, b: Letter) => a.start - b.start
+const angle = (a: Letter) => Math.round((Math.atan2(a.dy, a.dx) * 90) / Math.PI)
+
+// Start in visual order. Reverse the opposite-direction runs before reversing
+// the whole line. Keep a glyph's Unicode sequence (including ligatures) intact.
+function logical<T extends string | Letter>(parts: T[]) {
+  const text = (p: T | undefined) => (typeof p === 'string' ? p : (p?.text ?? ''))
+  let balance = 0
+  for (const part of parts) balance += rtl.test(text(part)) ? 1 : /\p{L}/u.test(text(part)) ? -1 : 0
+  const reverse = balance > 0 || (rtl.test(text(parts[0])) && rtl.test(text(parts.at(-1))))
+  let start = 0
+  for (let i = 0; i <= parts.length; i++) {
+    if (i < parts.length && rtl.test(text(parts[i])) !== reverse) continue
+    for (let l = start, r = i - 1; l < r; l++, r--) {
+      const t = parts[l],
+        u = parts[r]
+      if (t && u) {
+        parts[l] = u
+        parts[r] = t
+      }
+    }
+    start = i + 1
+  }
+  return reverse ? parts.reverse() : parts
+}
 
 function duplicate(a: Letter, b: Letter) {
   return (
@@ -37,7 +62,7 @@ function duplicate(a: Letter, b: Letter) {
 
 // A single ActualText span can supply several words. Divide its box along the baseline.
 function parts(a: Letter) {
-  const text = a.text.replace(/[ﬀ-ﬆ]/gu, (c) => c.normalize('NFKD'))
+  const text = a.text.replace(/[ﬀ-ﬆ\ufb50-\ufdff\ufe70-\ufefc]/gu, (c) => c.normalize('NFKC'))
   if (!/\s/u.test(text)) {
     a.text = text
     return [a]
@@ -58,11 +83,17 @@ function parts(a: Letter) {
     return b
   })
 }
-function words(letters: Letter[]) {
+function words(letters: Letter[], mixed = false) {
+  let clusters: string[] = []
+  function finish() {
+    if (!last || !rtl.test(last.text)) return
+    let suffix = ''
+    if (/[.,!?]$/u.test(last.text)) suffix = clusters.pop() ?? ''
+    last.text = logical(clusters).join('') + suffix
+  }
   const result: Letter[] = []
   let last: Letter | undefined, previous: Letter | undefined
-  let remaining = 200000,
-    tracking = 0
+  let tracking = 0
   for (let i = 0; i < letters.length; i++) {
     const a = letters[i]
     if (!a) continue
@@ -80,12 +111,11 @@ function words(letters: Letter[]) {
       union(next, a)
       continue
     }
-    remaining -= a.text.length
-    bound(remaining >= 0)
     if (previous && duplicate(previous, a)) continue
     previous = a
     for (const b of parts(a)) {
       if (!b) {
+        if (mixed) finish()
         last = undefined
         continue
       }
@@ -95,8 +125,7 @@ function words(letters: Letter[]) {
         last.dx * b.dx + last.dy * b.dy > 0.9999 &&
         Math.abs(last.size - b.size) < b.size * 0.1
       ) {
-        const backwards = b.start < last.start && rtl.test(b.text)
-        const gap = backwards ? last.start - b.end : b.start - last.end - last.space
+        const gap = b.start - last.end - last.space
         // A repeated gap between individual letters can be tracking set with TJ.
         const tracked =
           gap >= 0.1 * b.size &&
@@ -111,8 +140,8 @@ function words(letters: Letter[]) {
         if ((gap < 0.1 * b.size || tracked) && gap > -0.2 * b.size) {
           last.text += b.text
           bound(last.text.length <= 8192)
-          if (backwards) last.start = b.start
-          else last.end = b.end
+          if (mixed) clusters.push(b.text)
+          last.end = b.end
           tracking = tracked ? gap : 0
           last.space = b.space
           union(last, b)
@@ -120,10 +149,15 @@ function words(letters: Letter[]) {
         }
       }
       tracking = 0
+      if (mixed) {
+        finish()
+        clusters = [b.text]
+      }
       result.push(b)
       last = b
     }
   }
+  if (mixed) finish()
   return result
 }
 
@@ -202,8 +236,14 @@ function columns(rows: Letter[][], depth = 0): Letter[][] {
 }
 
 export function lines(letters: Letter[], region: Area, warn: (message: string) => void) {
-  const runs = words(letters)
-  const angle = (a: Letter) => Math.round((Math.atan2(a.dy, a.dx) * 90) / Math.PI)
+  let count = 0,
+    mixed = false
+  for (const a of letters) {
+    count += a.text.length
+    mixed ||= rtl.test(a.text)
+  }
+  bound(count <= 200000)
+  const runs = mixed ? letters : words(letters)
   runs.sort((a, b) => angle(a) - angle(b) || a.base - b.base || a.start - b.start)
   const rows: Letter[][] = []
   let first: Letter | undefined
@@ -217,16 +257,20 @@ export function lines(letters: Letter[], region: Area, warn: (message: string) =
       first = w
     } else rows.at(-1)?.push(w)
   }
-  for (const row of rows) row.sort((a, b) => a.start - b.start)
+  for (const row of rows) row.sort(byPosition)
   const result: Word[][] = []
-  for (const row of columns(rows)) {
+  for (const row of columns(
+    mixed ? rows.map((r) => words(r, true)).filter((r) => r.length) : rows,
+  )) {
+    if (mixed && row.some((a) => rtl.test(a.text))) {
+      warn('Check mixed right-to-left text. Word order follows positions.')
+      logical(row)
+    }
     const line: Word[] = []
-    let last: Letter | undefined,
-      reverse = 0
+    let last: Letter | undefined
     for (const w of row) {
       if (last && duplicate(last, w)) continue
       last = w
-      if (rtl.test(w.text)) reverse++
       const x = Math.min(region.x + region.width - 1, Math.round(w.left)),
         y = Math.min(region.y + region.height - 1, Math.round(w.top))
       line.push([
@@ -237,8 +281,6 @@ export function lines(letters: Letter[], region: Area, warn: (message: string) =
         Math.max(1, Math.round(w.bottom) - y),
       ])
     }
-    if (reverse) warn('Check right-to-left text. Letters follow PDF order.')
-    if (reverse > line.length / 2) line.reverse()
     result.push(line)
   }
   return result

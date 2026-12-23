@@ -119,12 +119,12 @@ it('reads a rotated page, arbitrary transforms and Identity-V in the direction o
   )
   expect(vertical.lines).toEqual([[['日本', 55, 20, 10, 20]]])
 })
-it('orders Hebrew words from the right and preserves the PDF letter sequence', async () => {
+it('orders Hebrew words and letters from the right', async () => {
   const page = await read(
     show('AB CD'),
     '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /uni05D0 /uni05D1 /uni05D2 /uni05D3]>>>>>>',
   )
-  expect(strings(page)).toEqual(['גד אב'])
+  expect(strings(page)).toEqual(['דג בא'])
   expect(page.notes.join()).toContain('right-to-left')
 })
 it('bounds repeated letters, long words, extreme scales and Unicode expansion', async () => {
@@ -215,4 +215,26 @@ it('reads successive invoice rows across before moving down', async () => {
     ].join(' '),
   )
   expect(strings(rows)).toEqual(['Part Qty Sum', 'A 1 10', 'B 2 20'])
+})
+
+it('reads Hebrew, Arabic forms, Latin and digits in either drawing order', async () => {
+  const font =
+    '/Font<</F<</BaseFont/Courier/Encoding<</Differences[65 /uni05D1 /uni05D0 /uni05D3 /uni05D2 /uniFE94 /uniFEF4 /uniFE91 /uniFEAE /uniFECC /uniFEDF /uniFE8D]>>>>>>'
+  for (const backwards of [false, true]) {
+    function row(text: string, y: number) {
+      const letters = [...text].map((c, i) => show(c, 1 + 6 * i, y))
+      return (backwards ? letters.reverse() : letters).join(' ')
+    }
+    const page = await read(
+      [
+        row('EFGHIJK', 85),
+        row('AB 123 CD', 65),
+        row('AB xy 45 CD', 45),
+        row('xy AB12CD z', 25),
+        row('AB 45', 10),
+      ].join(' '),
+      font,
+    )
+    expect(strings(page)).toEqual(['العربية', 'גד 123 אב', 'גד xy 45 אב', 'xy גד12אב z', '45 אב'])
+  }
 })
