@@ -179,6 +179,12 @@ For a search across a hyphenated line break, try both the printed form and
 with a letter. Keep both boxes. Check that the lines belong to the same paragraph.
 The hyphen in a name or a part number can be part of the spelling.
 
+For Chinese, Japanese and Korean, a word is a run between gaps, including punctuation
+and Latin letters that touch the run. Search inside a run with
+`lines.flat().filter(([word]) => word.includes('東京'))` and use its box to zoom.
+Vertical columns read from right to left, with [font choices and missing letters](pdf-page-fonts.md#chinese-japanese-and-korean)
+listed in the notes.
+
 Hebrew and Arabic letters follow their positions from right to left. Search in
 typing order with `word.includes('العربية')` to allow for a trailing comma.
 Arabic presentation forms become ordinary letters.

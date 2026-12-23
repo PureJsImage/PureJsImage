@@ -42,6 +42,30 @@ A collection contributes at most 32 faces. The outline reader takes up to
 8 MiB of tables per face and tries up to 32 faces per page. Damaged or larger
 fonts can be skipped. Browsers can use the font bytes you provide.
 
+## Chinese, Japanese and Korean
+
+Run the Node.js example above with a report that uses Japanese, Korean or Chinese.
+If a font is missing, check the name in the drawing notes. Noto CJK has separate
+faces for Japan (JP), Korea (KR), simplified Chinese (SC) and traditional Chinese (TC).
+The system search reads the face names inside a collection. It reads large outline
+tables in 16 KiB blocks and keeps up to 1 MiB of blocks per table. PDF widths and
+vertical advances still determine the letter positions.
+
+In a browser, supply a single TrueType or OpenType face under the font name from
+the note. For example, use `{ fonts: { 'HeiseiMin-W3': fontBytes } }` with the
+Japanese serif face. Keep the bytes unchanged. The reader accepts up to 32 MiB
+for a supplied CJK face. A box means that the reader could not draw the letter.
+Check strokes in older DFKai and MingLiU fonts in a PDF viewer. Their TrueType
+instructions can move parts of a character.
+
+The reader uses ToUnicode first. It can also read named Unicode maps and common
+Japanese, Korean, GB and Big5 encodings. For Identity maps it knows common
+Adobe Japan1, Korea1, GB1 and CNS1 characters and a small part of Adobe KR.
+Rare characters, alternate forms and some vertical symbols can be missing.
+A known word can still lack the glyph number needed for its width or outline.
+Check both sets of notes. If the runtime lacks a legacy decoder or the reader
+reports an unknown letter, export the file with ToUnicode and embedded fonts.
+
 ## Read one string
 
 This part is for work on the renderer. The font reader is internal and has no public import.
@@ -97,8 +121,7 @@ The substitute adds serifs for Times and other serif names, or when the font des
 sets the serif flag. The letters can differ from those in a viewer even when their
 positions agree. Pass the original font bytes to check a layout closely.
 
-Identity-H, Identity-V and embedded CMaps are supported. Large predefined CMap collections
-are omitted. If a page needs one, export the PDF again with embedded fonts and a character
-map. The reader also reports substitutions for damaged fonts it cannot repair.
+Identity-H, Identity-V and embedded CMaps can use the character mappings above.
+The reader also reports substitutions for damaged fonts it cannot repair.
 It limits a string to 262,144 bytes and a font to 8,192 distinct codes and 450,000 cached
 outline points. Split unusually large text runs or pages if a work limit is reached.
