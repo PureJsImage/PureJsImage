@@ -208,3 +208,32 @@ it('measures similarity before tolerance and refuses an empty comparison', async
   const ignore = [{ x: 0, y: 0, width, height }]
   await expect(black.compare({ with: white, ignore }).table()).rejects.toThrow(/ignore/)
 })
+
+it('compares an exact turned crop when its brightness range differs from the page', async () => {
+  let seed = 7
+  const page = Uint8Array.from({ length: 256 * 192 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return Math.round(40 + 0.6 * (seed >>> 24))
+  })
+  page[0] = 0
+  page[1] = 255
+  const part = Uint8Array.from({ length: 128 * 96 }, (_, i) =>
+    Number(page[(150 - (i % 96)) * 256 + Math.floor(i / 96) + 45]),
+  )
+  const encode = (data: Uint8Array, width: number) =>
+    library
+      .fromRaw(data, { width, height: data.length / width, format: 'gray8' })
+      .png()
+      .toBuffer({})
+  const whole = await encode(page, 256)
+  const crop = await encode(part, 96)
+  const table = await openImage(crop).compare({ with: whole, align: 'auto', tolerance: 0 }).table()
+  expect(table.row(0)).toMatchObject({
+    turn: -90,
+    withX: 45,
+    withY: 55,
+    withWidth: 128,
+    withHeight: 96,
+    different: 0,
+  })
+})

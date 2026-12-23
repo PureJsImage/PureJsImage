@@ -146,6 +146,33 @@ export function rescale(m: Matrix, px: number, py: number, wx: number, wy: numbe
 }
 
 export function verify(part: Gray, whole: Gray, initial: Matrix, adjust = true) {
+  const fit = measure(part, whole, initial, adjust)
+  // Normalizing a crop and its page separately can pull an exact turn or
+  // translation off the pixel grid. Check that grid against the pixels.
+  const { a, b, c, d, tx, ty, g, h } = fit.m
+  if (!adjust || g || h || !fit.matched) return fit
+  const unit = (v: number, length: number) => Math.abs(v - Math.round(v)) * length < 1
+  if (
+    !unit(a, part.width) ||
+    !unit(b, part.height) ||
+    !unit(c, part.width) ||
+    !unit(d, part.height)
+  )
+    return fit
+  const grid = {
+    a: Math.round(a),
+    b: Math.round(b),
+    c: Math.round(c),
+    d: Math.round(d),
+    tx: Math.round(tx),
+    ty: Math.round(ty),
+  }
+  if (Math.abs(grid.a * grid.d - grid.b * grid.c) !== 1) return fit
+  const exact = measure(part, whole, grid, false)
+  return exact.same >= fit.same && exact.quality > fit.quality ? exact : fit
+}
+
+function measure(part: Gray, whole: Gray, initial: Matrix, adjust: boolean) {
   const zoom = Math.hypot(initial.a, initial.c)
   const p = reduce(part, zoom * Math.max(part.width, part.height)),
     w = reduce(whole, Math.max(whole.width, whole.height) / zoom)
