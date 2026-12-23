@@ -59,6 +59,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Read empty JPEG 2000 packets with EPH and later quality layers that add coding passes without new bytes. Cancelling a JPEG 2000 decode stops the next block.
+
 - [DNG](docs/dng.md) checks both even and odd rows and columns before using a smaller preview for brightness.
 - [PDF](docs/pdf.md) pictures respect JPEG color transforms, Lab tints, tint ranges, CMYK limits and device colors on stencils.
 

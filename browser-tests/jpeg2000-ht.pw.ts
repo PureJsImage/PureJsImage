@@ -76,3 +76,23 @@ test('stops HTJ2K output between tile rows', async ({ page }) => {
   )
   expect(result).toBe(1)
 })
+
+test('reads empty packets and later MQ passes without extra bytes', async ({ page }) => {
+  await loadBundles(page, { jp2: 'src/codec-entries/jpeg2000.ts' })
+  for (const file of ['empty.j2k', 'layers.j2k']) {
+    const result = await page.evaluate(
+      async (bytes) => {
+        const decoder = jp2.createJpeg2000CodestreamDecoder(Uint8Array.from(bytes))
+        const output: number[] = []
+        for await (const block of decoder.decode()) output.push(...block.data)
+        return output
+      },
+      [...(await readFile(`tests/fixtures/htj2k/${file}`))],
+    )
+    const expected =
+      file === 'empty.j2k'
+        ? new Uint8Array(128 * 128).fill(128)
+        : Uint8Array.from({ length: 48 * 48 }, (_, i) => 17 * i + Math.floor((i * i) / 7))
+    expect(result).toEqual([...expected])
+  }
+})

@@ -352,3 +352,16 @@ it.each([0, 1])('honors cancellation after %i HTJ2K blocks', async (count) => {
   await expect(blocks.next()).rejects.toBe(reason)
   expect((await blocks.next()).done).toBe(true)
 })
+
+it.each(['empty.j2k', 'layers.j2k'])('reads classic JPEG 2000 packets in %s', async (file) => {
+  const decoder = createJpeg2000CodestreamDecoder(fixture(file))
+  const rows: Uint8Array[] = []
+  for await (const block of decoder.decode()) rows.push(block.data)
+  const expected =
+    file === 'empty.j2k'
+      ? Buffer.alloc(128 * 128, 128)
+      : Buffer.from(
+          Uint8Array.from({ length: 48 * 48 }, (_, i) => 17 * i + Math.floor((i * i) / 7)),
+        )
+  expect(Buffer.concat(rows)).toEqual(expected)
+})

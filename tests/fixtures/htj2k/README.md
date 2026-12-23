@@ -38,3 +38,18 @@ for offset in [8, 12, 16, 20, 32, 36]:
 with open('tests/fixtures/htj2k/offset.jhc', 'wb') as stream:
     stream.write(data)
 ```
+
+## Classic JPEG 2000 packets
+
+These two files exercise the same packet reader. I generated both under MIT.
+For layers.j2k, save a 48 by 48 Pillow L image with OpenJPEG 2.5.4.
+Pixel i is (17i + floor(i² / 7)) mod 256. Use num_resolutions=2,
+codeblock_size=(4, 4), precinct_size=(16, 16), quality_layers=[32, 12, 3, 1]
+and plt=True. OpenJPEG reads the original bytes.
+
+For empty.j2k, FFmpeg writes seven empty packets with SOP and EPH.
+OpenJPEG reads gray 128 everywhere.
+
+```sh
+ffmpeg -f lavfi -i color=gray:size=128x128 -frames:v 1 -pix_fmt gray -c:v jpeg2000 -threads 1 -pred 1 -format j2k -sop 1 -eph 1 empty.j2k
+```
