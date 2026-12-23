@@ -1,0 +1,105 @@
+CHANGELOG.md
+  s_2e5ebeda0985de::t_c53f42334a145c 9
+docs/architecture/find-compare-read.md
+  s_2e5ebeda0985de::t_95fd5f9d19dff0 633-642
+docs/browser-support.md
+  s_2e5ebeda0985de::t_bee3ca023da66e 182,193-216
+docs/convert.md
+  s_af9ac363bad3d3::t_7218b5833d495c 22,60,62,98,141,226
+docs/index.md
+  s_2e5ebeda0985de::t_01b2d3da317aa1 88-89
+src/blocks/block.ts
+  s_2e5ebeda0985de::t_5211e0224b0e63 4,108-109
+src/blocks/connect.ts
+  s_2e5ebeda0985de::t_b4578993107fbc 76,133,136
+src/blocks/kernels.ts
+  s_2e5ebeda0985de::t_831ad8ffc999ce 1-53
+src/blocks/sources.ts
+  s_2e5ebeda0985de::t_7244009dff2873 12,165-166,281-282
+src/browser-functions.ts
+  s_2e5ebeda0985de::t_9134b7d99b0ef5 40-41
+src/convert/data.ts
+  s_2e5ebeda0985de::t_1130f0f93b96a5 287,301
+src/copies/browser.ts
+  s_2e5ebeda0985de::t_12fd59b4208985 2-3,56-63,69,109,121
+src/copies/node.ts
+  s_2e5ebeda0985de::t_dd76c8351b1cdc 6,68,87,142
+src/copies/picture.ts
+  s_2e5ebeda0985de::t_29f9ff59564c28 5,9,46,139,265,349
+src/copies/question.ts
+  s_2e5ebeda0985de::t_2b86ef8498a2db 4,22
+src/copies/run.ts
+  s_2e5ebeda0985de::t_b7b54a0d7b9cbe 6,144
+src/copies/snapshot.ts
+  s_2e5ebeda0985de::t_a8dea32b0c1119 4,26,58
+src/inspect/browser-formats.ts
+  s_2e5ebeda0985de::t_0a8099406cd992 1,6-10
+src/inspect/discover.ts
+  s_2e5ebeda0985de::t_b967239f635403 220-222
+src/inspect/formats.ts
+  s_2e5ebeda0985de::t_bad6835c9442c2 1,3-4,10-16,25
+src/inspect/given-formats.ts
+  s_2e5ebeda0985de::t_164b229c0de8d6 6,9-10,12,18-21,32-39,62-63
+src/inspect/node-formats.ts
+  s_2e5ebeda0985de::t_8dfa2b299ca365 1,6
+src/locate/input.ts
+  s_2e5ebeda0985de::t_ba5e956dd787a6 3,6,22,54,62
+src/node-functions.ts
+  s_2e5ebeda0985de::t_1396f7de15b646 38-39
+src/readers/pdf.ts
+  s_2e5ebeda0985de::t_433a75e1609e3b 3-4,279-292
+src/tools.ts
+  s_2e5ebeda0985de::t_c2403bd5b5f8e6 4,7,9-10,16-17,19-27,34-36,50
+src/tools/convert-parts.ts
+  s_2e5ebeda0985de::t_e7346e8a2a5832 1-118
+src/tools/convert.ts
+  s_2e5ebeda0985de::t_cfacb55529c122 1-48
+src/tools/copies-parts.ts
+  s_2e5ebeda0985de::t_2587ecda5c9e78 1-50
+src/tools/copies.ts
+  s_2e5ebeda0985de::t_71a880d950cf3e 1-23
+src/tools/formats.ts
+  s_2e5ebeda0985de::t_c03f13fd8fcd50 1-41
+src/tools/inspect-parts.ts
+  s_2e5ebeda0985de::t_a8a3aa9cfc4d9f 1-30
+src/tools/inspect.ts
+  s_2e5ebeda0985de::t_c3b88a6df1a15e 1-20
+src/tools/locate-parts.ts
+  s_2e5ebeda0985de::t_dcbcde48efb65c 1-52
+src/tools/locate.ts
+  s_2e5ebeda0985de::t_4cc6b1faa4387d 1-18
+src/tools/view-parts.ts
+  s_2e5ebeda0985de::t_fad9ecc14cb6b6 1-66
+src/tools/view.ts
+  s_2e5ebeda0985de::t_39b7cfe537f265 1-24
+src/view/answers.ts
+  s_2e5ebeda0985de::t_c2a592d826d6f8 12,35-39
+src/view/program.ts
+  s_2e5ebeda0985de::t_be3b65c4e1093b 78
+tests/tools.test.ts
+  s_2e5ebeda0985de::t_2b7ca712fe0f57 7-8,13,18-25,101-138,146,153,156-165,197-208,215,220,222-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b7da431348306a6cb4d1117ca7ef2a9725f0cdba",
+  "prompts": {},
+  "sessions": {
+    "s_2e5ebeda0985de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2fec65-575c-471a-862c-495add3d6249",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_af9ac363bad3d3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a125-f2dd-7b30-bcd7-a7d40f771f5d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
