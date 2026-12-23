@@ -138,7 +138,7 @@ function reader({ file, region, room }: View) {
       if (!actual && (font.missingMap || g.issue))
         warn(`Check the character map in ${label}. Export with ToUnicode.`)
       let text = actual?.text ?? g.text
-      if (!actual && (!text || (/[\p{Cc}\p{Cs}\ufffd]/u.test(text) && !/^\s+$/u.test(text)))) {
+      if (!actual && (!text || /[\p{Cc}\p{Cs}\p{Co}\ufffd]/u.test(text))) {
         warn(`Unknown letter in ${label}. Export with ToUnicode.`)
         text = '�'
       }

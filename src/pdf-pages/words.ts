@@ -119,19 +119,33 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
       last.end = a.end
       continue
     }
-    // TeX can place a spacing accent over the following letter.
+    // The accent can come before or after the letter it covers.
+    const marks = '\u0301\u0308\u030c\u0302\u0303\u0307\u0306\u030a\u0300\u0327\u0304\u030b'
     const accent = a.text.length === 1 ? '´¨ˇˆ˜˙˘˚`¸¯˝'.indexOf(a.text) : -1
+    const mark =
+      accent >= 0
+        ? marks[accent]
+        : a.text.length === 1 && a.text.charCodeAt(0) >= 768 && marks.includes(a.text) && a.text
     if (
-      accent >= 0 &&
+      mark &&
+      last &&
+      /\p{L}$/u.test(last.text) &&
+      Math.abs(last.base - a.base) < 0.35 * a.size &&
+      Math.abs(last.end - a.end) < 0.1 * a.size
+    ) {
+      last.text = (last.text.replace(/ı$/u, 'i') + mark).normalize('NFC')
+      bound(last.text.length <= 8192)
+      union(last, a)
+      continue
+    }
+    if (
+      mark &&
       next &&
       /^\p{L}$/u.test(next.text) &&
       Math.abs(next.base - a.base) < 0.35 * a.size &&
       Math.abs(next.start + next.end - a.start - a.end) < 0.4 * a.size
     ) {
-      next.text = (
-        (next.text === 'ı' ? 'i' : next.text) +
-        '\u0301\u0308\u030c\u0302\u0303\u0307\u0306\u030a\u0300\u0327\u0304\u030b'[accent]
-      ).normalize('NFC')
+      next.text = ((next.text === 'ı' ? 'i' : next.text) + mark).normalize('NFC')
       union(next, a)
       continue
     }
@@ -188,6 +202,7 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
           (gap < 0.11 * b.size && Math.abs(b.end - b.start - 0.5 * b.size) < 0.001 * b.size) ||
           (gap < 0.21 * b.size &&
             ((b.text === '%' && /\d$/u.test(last.text)) ||
+              ((b.text === '.' || b.text === '·') && last.text.endsWith(b.text)) ||
               (/^[+−-]$/u.test(last.text) && /^\d/u.test(b.text) && gap < 0.18 * b.size)))
         if (
           (small && b.raised) ||
@@ -196,6 +211,8 @@ function words(letters: Letter[], warn: (message: string) => void, mixed = false
         ) {
           if (small)
             warn('Joined raised or lowered text. Check formulas and footnotes in the drawing.')
+          else if (gap >= 0.1 * b.size || curved)
+            warn('Inferred a word from spaced letters. Check word breaks in the drawing.')
           last.text += b.text
           bound(last.text.length <= 8192)
           if (mixed) clusters.push(b.text)

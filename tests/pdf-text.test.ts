@@ -469,3 +469,22 @@ it('reads a table in one column separately from prose beside it', async () => {
     ...Array<string>(5).fill('over in prose'),
   ])
 })
+
+it('reads a mark placed after a letter, named ligatures and a spaced ellipsis', async () => {
+  const page = await read(
+    'BT /F 8 Tf 5 70 Td [(e) 600 <c2> (X) -350 (.) -160 (.) -160 (.)] TJ ET',
+    font.replace('/Courier', '/Courier/Encoding<</Differences[88 /f_f_i]>>'),
+  )
+  expect(strings(page)).toEqual(['éffi ...'])
+  expect(page.notes.join()).toContain('word breaks')
+})
+
+it('warns about inferred math signs, private glyphs and control bytes', async () => {
+  const page = await read(
+    show('ABC'),
+    font.replace('/Courier', '/Courier/Encoding<</Differences[65 /equalx /uniE001 /uni0009]>>'),
+  )
+  expect(strings(page)).toEqual(['=��'])
+  expect(page.notes.join()).toContain('character map')
+  expect(page.notes.join()).toContain('Unknown letter')
+})

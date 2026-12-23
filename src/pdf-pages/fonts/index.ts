@@ -212,13 +212,16 @@ export async function openPageFont(
     const character = symbols ? symbolText(style, code) : unicode(n)
     let text = typeof decoded === 'string' ? decoded : character
     if (textOnly && typeof decoded !== 'string') {
-      if (toUnicode && !changes[code]) unreliable = true
+      if (toUnicode && !toUnicode.missing && !changes[code]) unreliable = true
       if (math && !changes[code]) {
         text = math[code]
         unreliable = true
       } else if (!text && n) {
-        text = style === 'dingbats' && n === 'a19' ? '✓' : mathName(n)
+        if (/^f_f(?:_[il])?$|^f_[il]$/u.test(n)) text = n.replaceAll('_', '')
+        else text = style === 'dingbats' && n === 'a19' ? '✓' : mathName(n)
       }
+      if (text && (n === 'equalx' || (/\p{Sm}/u.test(text) && text.charCodeAt(0) > 127)))
+        unreliable = true
     }
     if (
       !text?.length &&
