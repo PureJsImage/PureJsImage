@@ -15,3 +15,11 @@ export const sampleTypes: Readonly<Record<SampleFormat, string>> = {
 }
 
 export const needsMissingTag = (format: SampleFormat) => sampleTypes[format] === tagged
+
+/** Suggest a writer for a familiar file extension. Only the exact format key is accepted. */
+export function sampleFormatHint(value: string) {
+  return value
+    .replace(/^tif$/u, 'tiff')
+    .replace(/^ome[ ._-]?tiff?$/u, 'ome-tiff')
+    .replace(/^(?:ome[ ._-]?)?zarr$/u, 'ome-zarr')
+}

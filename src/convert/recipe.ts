@@ -1,6 +1,6 @@
 import { type ImageError, invalidInput } from '../errors.ts'
 import type { CropOptions } from '../pipeline.ts'
-import { holdsPlanes, sampleTypes } from '../programs/planes.ts'
+import { holdsPlanes, sampleFormatHint, sampleTypes } from '../programs/planes.ts'
 import type {
   Output,
   OutputFormat,
@@ -142,14 +142,13 @@ function oneOf(field: string, value: unknown, allowed: readonly string[]) {
   if (typeof value === 'string' && allowed.includes(value)) return
   const plain =
     typeof value === 'string'
-      ? value
-          .toLowerCase()
-          .replace(/^(?:image\/|\.)/u, '')
-          .replace(/^jpe?g$/u, 'jpeg')
-          .replace(/^tif$/u, 'tiff')
-          .replace(/^ome[ ._-]?tiff?$/u, 'ome-tiff')
-          .replace(/^(?:ome[ ._-]?)?zarr$/u, 'ome-zarr')
-          .replace(/^gr[ae]y$/u, 'grayscale')
+      ? sampleFormatHint(
+          value
+            .toLowerCase()
+            .replace(/^(?:image\/|\.)/u, '')
+            .replace(/^jpe?g$/u, 'jpeg')
+            .replace(/^gr[ae]y$/u, 'grayscale'),
+        )
       : ''
   throw invalidInput(
     allowed.includes(plain)
