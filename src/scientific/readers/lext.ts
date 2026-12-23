@@ -1,13 +1,12 @@
-import { readTiffDocument } from '../../codecs/tiff-read.ts'
+import { readTiffTags, type TiffTags } from '../../codecs/tiff-read.ts'
 import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { bindImageSourceSignal, MemorySource } from '../../source.ts'
-import type { TiffDirectory } from '../../tiff/types.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { elements, instrumentXml, numeric } from './instrument-xml.ts'
 import { indexAxis } from './microscopy-shared.ts'
 
 export const lextReaderDescriptor = instrument('lext', 'Olympus LEXT', ['lext'])
-async function scalar(page: TiffDirectory, id: number, fallback?: number) {
+async function scalar(page: TiffTags, id: number, fallback?: number) {
   const tag = await page.getTag(id, { maxBytes: 8 })
   if (!tag && fallback !== undefined) return fallback
   if (tag?.kind !== 'numbers' || tag.values.length !== 1 || tag.values[0] === undefined)
@@ -18,7 +17,7 @@ export const lextReader = arrayReader(
   lextReaderDescriptor,
   (b) => b[0] === 73 && b[1] === 73 && b[2] === 42 && b[3] === 0,
   async (bytes, signal) => {
-    const doc = await readTiffDocument(bindImageSourceSignal(new MemorySource(bytes), signal), {
+    const doc = await readTiffTags(bindImageSourceSignal(new MemorySource(bytes), signal), {
       maxFrames: 16,
       maxSegmentCount: 1024,
     })
@@ -34,7 +33,7 @@ export const lextReader = arrayReader(
     if (value('HeightDataUnitZ') !== 2) throw unsupportedOperation('Unsupported LEXT height unit')
     const scale = value('HeightDataPerPixelZ') * 1e-6
     if (!(scale > 0)) throw invalidInput('Invalid LEXT height scale')
-    let page: TiffDirectory | undefined
+    let page: TiffTags | undefined
     for (const p of pages) {
       const description = await p.getTag(270, { maxBytes: 256 })
       if (description?.kind !== 'ascii' || description.value.trim() !== 'HEIGHT') continue

@@ -131,3 +131,23 @@ it('leaves a codec out of an app that uses only another function of its module',
     expect(await text(name), name).not.toContain(`image/${type}`)
   }
 })
+
+it('reads TIFF tags without bundling pixel decoders for instrument files', async () => {
+  const { metafile } = await build({
+    entryPoints: ['lext', 'eer', 'scanimage', 'jpk'].map(
+      (name) => `src/scientific/readers/${name}.ts`,
+    ),
+    bundle: true,
+    write: false,
+    metafile: true,
+    format: 'esm',
+    outdir: 'unused',
+  })
+  for (const file of Object.values(metafile.outputs)) {
+    const used = Object.keys(file.inputs)
+    expect(used).toContain('src/codecs/tiff-read.ts')
+    expect(
+      used.filter((path) => /\/(?:jpeg-baseline|jpeg2000-packets|tiff-lerc)\.ts$/u.test(path)),
+    ).toEqual([])
+  }
+})
