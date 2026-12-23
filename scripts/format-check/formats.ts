@@ -117,7 +117,7 @@ export const formats: Record<string, Format> = {
     required: ['sensor', 'DNG development'],
     guide: 'docs/dng.md',
     manifest: ['purejsimage/dng'],
-    claims: '34ec19a50fbd676548970051bdf0ba0d5f3adec44e73fe199f28fc634e7aa17d',
+    claims: '9b4d64821c924e194c2d1ef7819f6ad3dc6a85aae32377e0ba19e0699c0c6de9',
     review: pending,
     read: (file) => scientific(dngReader, file),
     missing: /DNG.*(?:compression|opcode|pattern).*unsupported/i,
@@ -229,7 +229,7 @@ export const formats: Record<string, Format> = {
     ],
     guide: 'docs/pdf.md',
     manifest: [],
-    claims: '92b8817df768ac69bb4ad36a85b9044e3e916ddfca49ef89e446180f041ecae7',
+    claims: 'f01c0443ecfba90eecfa78b0d1555ae8e1d77bece0d2bbe9c88f463bd2a7ed0c',
     review: pending,
     async *read(file) {
       const pdf = await openPdf(file)
