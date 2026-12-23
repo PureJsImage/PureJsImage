@@ -1,0 +1,25 @@
+tests/fixtures/dng/generate.ts
+  s_1894f6c6ca4906::t_41af2fe4520437 2,6-12
+tests/fixtures/pdf/generate.ts
+  s_1894f6c6ca4906::t_bf788781f8a5d7 1-5
+tests/scientific-exr.test.ts
+  s_1894f6c6ca4906::t_5576ac1a32a8b9 9
+tests/tools.test.ts
+  s_1894f6c6ca4906::t_76857291b43087 8,10,13,18-19,21,272-382
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab97b611f8707b4fd436dd6aac6ef1f75b2799ce",
+  "prompts": {},
+  "sessions": {
+    "s_1894f6c6ca4906": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a131-2abd-79f0-ae58-a0722b8c6002",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
