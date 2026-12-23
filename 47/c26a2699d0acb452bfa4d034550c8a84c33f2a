@@ -1,0 +1,21 @@
+tests/fixtures/analysis-formats.txt
+  s_5929b63100a662::t_19bb36e98daf2c 17
+tests/picture-address.test.ts
+  s_5929b63100a662::t_7a5f44de74bb86 115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "47c26a2699d0acb452bfa4d034550c8a84c33f2a",
+  "prompts": {},
+  "sessions": {
+    "s_5929b63100a662": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a05e-e499-7620-b523-90c1bd98d70a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
