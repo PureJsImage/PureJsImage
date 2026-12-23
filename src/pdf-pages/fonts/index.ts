@@ -98,6 +98,10 @@ export async function openPageFont(
   const changes = composite ? [] : differences(file, enc)
   const base = name(enc) ?? (enc instanceof Map ? name(get('BaseEncoding', enc)) : undefined)
   const flags = number(get('Flags', desc), 0)
+  const serif =
+    !!(flags & 2) ||
+    (!style.includes('sans') &&
+      /times|serif|georgia|garamond|baskerville|cambria|palatino|bookman|nimbusroman/u.test(style))
   const symbolic = !!(flags & 4) || (!base && !(flags & 32))
   const pdfWidths = get('Widths')
   const first = number(get('FirstChar'), 0)
@@ -282,7 +286,7 @@ export async function openPageFont(
     let unknown = false
     if (substitute) {
       damaged = true
-      const replacement = text && strokes(text, width, style)
+      const replacement = text && strokes(text, width, style, serif)
       unknown = !replacement
       const outline = replacement || strokes('□', width, style) || bad()
       points += outline.length

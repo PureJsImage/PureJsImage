@@ -18,7 +18,7 @@ const paths: Record<string, string> = {
   t: '28 9 65 18 65 18 52 27 52 27 45 18 45 18 12 -18 6 23 6 27 7 27 0 -7 -4 9 11 9 45 2 45 2 52 9 52',
   a: '56 5 37 -6 53 27 53 -47 53 47 36 47 12 -47 6 53 6 53 0 -40 -3 39 7 -33 -1 20 -1 -3 -1 3 14 -3 29 23 30 -38 31 38 35 -38 46 26 46 -15 46 14 37 / 38 27 -35 25 22 23 -12 22 12 14 -12 6 22 6 -38 6 38 20',
 }
-export function roundLetter(ch: string, width: number, slant: number) {
+export function roundLetter(ch: string, width: number, slant: number, height: number) {
   const path = paths[ch === '9' ? '6' : ch]
   if (!path) return
   const [advance, ...parts] = path.split(' ')
@@ -33,7 +33,7 @@ export function roundLetter(ch: string, width: number, slant: number) {
     const u = Number(parts[i++]),
       v = Number(parts[i++])
     const x = Math.abs(u) / Number(advance)
-    const y = (ch === '9' ? 69 - v : v) / 100
+    const y = (height * (ch === '9' ? 69 - v : v)) / 100
     out.x[n] = Math.abs(width) * (ch === '9' ? 1 - x : x) + slant * y
     out.y[n] = y
     out.flags[n++] = u < 0 ? 0 : 1

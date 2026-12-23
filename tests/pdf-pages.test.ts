@@ -767,3 +767,19 @@ it('aligns narrow filled table borders to the pixel grid', async () => {
   const p = await read(pageFile('10.1 30.4 80 1.4 re f 20.1 40 1.6 30 re f'))
   expect([p.at(12, 68), p.at(12, 69), p.at(21, 55)]).toEqual([0, 0, 0])
 })
+
+it('adds serifs to a substitute by name or by its font descriptor', async () => {
+  const sample = async (label: string, flags: number) =>
+    read(
+      pageFile(
+        'BT /F 70 Tf 12 24 Td (H) Tj ET',
+        `/Font<</F<</BaseFont/${label}/Widths[720]/FirstChar 72/Encoding/WinAnsiEncoding/FontDescriptor<</Flags ${flags}>>>>>>`,
+      ),
+    )
+  const times = await sample('Times-Roman', 32)
+  expect((await sample('Unknown', 34)).data).toEqual(times.data)
+  const sans = await sample('SansSerif', 32)
+  expect(sans.at(13, 75)).toBe(white)
+  expect(times.at(13, 75)).toBe(0)
+  expect(times.notes[0]?.kind).toBe('Font Times-Roman replaced')
+})
