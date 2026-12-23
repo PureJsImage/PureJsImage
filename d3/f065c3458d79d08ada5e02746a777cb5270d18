@@ -1,0 +1,33 @@
+src/pdf-pages/font.ts
+  s_50a79e91bc931c::t_db3f5a82a1d624 33-34
+src/pdf-pages/fonts/index.ts
+  s_50a79e91bc931c::t_d36d2c285b57ea 321
+src/pdf-pages/fonts/program.ts
+  s_50a79e91bc931c::t_669ac4f91f7e85 5
+src/pdf-pages/fonts/sfnt.ts
+  s_50a79e91bc931c::t_ddc53f6c0b6496 124-126,136,179
+src/pdf-pages/glyph.ts
+  s_50a79e91bc931c::t_d343f181cc685a 68,72-75
+src/pdf-pages/path.ts
+  s_50a79e91bc931c::t_171df61a5d50c3 45-56
+src/pdf-pages/program.ts
+  s_50a79e91bc931c::t_ae08f89c372977 389-391,545-549
+tests/pdf-pages.test.ts
+  s_50a79e91bc931c::t_9eefdba09b3ef4 755-769
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d3f065c3458d79d08ada5e02746a777cb5270d18",
+  "prompts": {},
+  "sessions": {
+    "s_50a79e91bc931c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a3-fc1c-7360-8ae1-b613ddaa83a5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
