@@ -1,0 +1,23 @@
+docs/draw-pdf-pages.md
+  s_50a79e91bc931c::t_7fe80b32dfcd4d 3-5,49-51,57-67,71-73
+docs/pdf-page-fonts.md
+  s_50a79e91bc931c::t_7fe80b32dfcd4d 45-46,51-53
+CHANGELOG.md
+  s_50a79e91bc931c::t_7fe80b32dfcd4d 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e260cf0f9dcd25dd61e222a7750e7f01da13165c",
+  "prompts": {},
+  "sessions": {
+    "s_50a79e91bc931c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a3-fc1c-7360-8ae1-b613ddaa83a5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
