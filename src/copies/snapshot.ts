@@ -2,7 +2,7 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import { collectionInput } from '../inspect/collection.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
-import { cutShort, openCatalog } from './catalog.ts'
+import { cutShort, nothingFound, openCatalog, outcome } from './catalog.ts'
 import type { Look } from './closer.ts'
 import { DamagedIndex, damaged, type Store } from './lists.ts'
 import { whole } from './pack.ts'
@@ -81,7 +81,8 @@ export async function ask(
   throwIfAborted(options.signal)
   options.onProgress?.({ phase: 'search', file: query.facts.name, completed: 1, total: 1 })
   throwIfAborted(options.signal)
-  const notes = catalog.notes.map((n) => n.message)
+  const told = outcome(catalog)
+  const notes = [...catalog.notes.map((n) => n.message), ...told.notes]
   const load = loader(sources, options, platform)
   async function more(entries: Entry[]) {
     const names = new Set<string>()
@@ -102,9 +103,9 @@ export async function ask(
     ...result,
     links: [],
     groups: [],
-    failed: catalog.failed.map(({ file, message }) => ({ file, message })),
+    failed: told.failed,
     notes,
     reused: count,
   }
-  return { report, cache: { entries: [] } }
+  return { report, cache: { entries: [] }, nothing: nothingFound(catalog) }
 }

@@ -77,7 +77,7 @@ async function collect(files: Files, options: Options, store: Store) {
   const originals = new Map<string, ImageInput>()
   let self: string | undefined
   function resultOf(result: Awaited<ReturnType<typeof run>>) {
-    if (query) finishQuestion(result.report, query, self)
+    if (query) finishQuestion(result.report, query, self, result.nothing)
     return {
       ...result,
       report: reopen(result.report, (name) => {

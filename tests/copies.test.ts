@@ -463,6 +463,28 @@ it('finds both instances of a figure inside a scanned PDF', async () => {
   await expect(findCopies(files, { maxEntriesPerFile: 0 })).rejects.toThrow('maxEntriesPerFile')
 })
 
+it('keeps a PDF without pictures apart from the files that it cannot read', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'copies-'))
+  const index = join(folder, 'index')
+  const photos = join(folder, 'photos')
+  try {
+    await mkdir(photos)
+    await writeFile(join(photos, 'a.png'), await photo(texture(3)).png().toBuffer())
+    const b = await photo(texture(4)).png().toBuffer()
+    await writeFile(join(photos, 'broken.pdf'), '%PDF-1.7')
+    await writeFile(join(photos, 'letter.pdf'), pdf('BT ET'))
+    const first = await findCopies(photos, { index, of: b })
+    expect(first.failed.map((f) => f.file)).toEqual(['broken.pdf'])
+    expect(first.notes).toContainEqual(expect.stringMatching(/^No pictures in letter\.pdf\./))
+    expect(first.notes).toContainEqual(expect.stringContaining('covered 1 picture.'))
+    const again = await findCopies(photos, { index, of: b })
+    expect({ ...again, reused: 0 }).toEqual({ ...first, reused: 0 })
+    expect(again.reused).toBe(3)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
 it('goes on after a killed run, and reads only the cut files again for a higher limit', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'copies-'))
   let clock = vi.spyOn(performance, 'now')
