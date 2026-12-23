@@ -896,13 +896,19 @@ it('draws thousands of small clips on a large page', async () => {
 })
 
 it('releases painted paths and shapes outside the drawn part', async () => {
-  // A map with 150,000 round dots needs far more than the limit if every path stays.
-  const dots = Array.from(
-    { length: 150_000 },
-    (_, i) => `${(i % 500) * 2 + 1} ${Math.floor(i / 500) * 2 + 1} m 0 0 l`,
-  )
-  const lines = dots.map((dot) => `${dot} ${dot.split(' ')[0]} 9 l S`).join('\n')
-  const input = pageFile(lines, '', [], '', '', '1000 600')
+  // The lines of 40,000 large dots on the right take more than the limit if they stay.
+  const dots = Array.from({ length: 40_000 }, (_, i) => {
+    const place = `${1000 + (i % 200) * 5} ${Math.floor(i / 200) * 3}`
+    return `${place} m ${place} l S`
+  })
+  const input = pageFile(`1 J 500 w ${dots.join(' ')} 0 0 20 20 re f`, '', [], '', '', '2000 600')
   const page = await read(input, { region: { x: 0, y: 580, width: 50, height: 20 }, scale: 1 })
-  expect(page.at(1, 15)).not.toBe(white)
+  expect([page.at(5, 5), page.at(30, 5)]).toEqual([0, white])
+})
+
+it('says nothing about settings that only a printing press uses', async () => {
+  const settings = '/ExtGState<</S<</BG 5 0 R/UCR 5 0 R/HT 5 0 R/TR 5 0 R>>>>'
+  const code = [streamObject('/FunctionType 4/Domain[0 1]/Range[0 1]', '{}')]
+  const page = await read(pageFile('/S gs 0 0 50 50 re f', settings, code))
+  expect(page.notes.map((note) => note.kind)).toEqual(['Graphics setting /TR skipped'])
 })
