@@ -112,7 +112,29 @@ Limits: one model, tasks that we wrote, and one attempt per task in the last fou
 group ran 25 of the 40 tasks once, to save cost. The grader of one task was corrected after the first
 run, and all attempts were graded again.
 
+### All 40 tasks again, with a repaired test box
+
+The box of the rounds below replaced text of the form `${name}` in the commands of the agents with nothing. This broke
+scripts in 71 of 120 attempts with common tools and in 67 of 120 with 0.29.0. Both groups were hit about equally
+often. Do not quote those numbers. On 23 December 2026 all 40 tasks ran again in the repaired box, twice for each group.
+[Every attempt](../../benchmark/agent-tasks/results/2026-12-23-earlier-tasks.json).
+
+| | Common tools | With 0.29.0 | With the new version |
+| --- | ---: | ---: | ---: |
+| Right | 63 of 80 (79%) | 75 of 80 (94%) | 78 of 80 (98%) |
+| Wrong | 3 | 2 | 2 |
+| No answer | 14 | 3 | 0 |
+| Cost for each right answer | $0.28 | $0.25 | $0.24 |
+| Ran our code | - | 42 of 80 | 42 of 80 |
+
+- The MAR345 bug and the CT slices in HTJ2K, which caused four of the five misses with 0.29.0, are fixed. The fifth
+  attempt ran out of time with right files.
+- One miss with the new version imported an internal Zarr file of the package. The other never used the package.
+- The groups ran at different hours on a busy computer, so their times are not compared.
+
 ### All 40 tasks with 0.29.0
+
+These numbers come from the damaged box. They stay here as a record.
 
 Run on 22 December 2026 with the published 0.29.0 from npm, the same model, box and tasks. Each group
 has three attempts at each task. The 59 attempts with common tools from the table above count again,

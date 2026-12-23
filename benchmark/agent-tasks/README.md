@@ -7,8 +7,10 @@ tools. These are tasks and scripted checks.
 
 Agents ran 40 other, harder tasks. See the
 [results](../../docs/architecture/image-programs-evidence.md#agent-test-with-40-tasks) and
-every attempt [with 0.29.0](results/2026-12-22-0.29.0.json) and
-[in earlier groups](results/2026-12-22.json).
+every attempt [of the current round](results/2026-12-23-earlier-tasks.json).
+The files of 22 December, [with 0.29.0](results/2026-12-22-0.29.0.json) and
+[in earlier groups](results/2026-12-22.json), come from a test box that damaged some commands.
+They stay here as a record. Do not quote them.
 
 ## Rehearse and score
 

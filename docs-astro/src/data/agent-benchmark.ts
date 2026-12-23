@@ -1,4 +1,4 @@
-import earlierRun from '../../../benchmark/agent-tasks/results/2026-12-22-0.29.0.json' with {
+import earlierRun from '../../../benchmark/agent-tasks/results/2026-12-23-earlier-tasks.json' with {
   type: 'json',
 }
 import findRun from '../../../benchmark/agent-tasks/results/2026-12-23-find-compare-read.json' with {
@@ -125,10 +125,11 @@ export const find = round(
 )
 export const earlier = round(
   earlierRun,
-  '2026-12-22-0.29.0.json',
+  '2026-12-23-earlier-tasks.json',
   [
     { id: 'common', name: 'Common tools' },
-    { id: 'purejsimage', name: `With PureJsImage ${earlierRun.package}` },
+    { id: 'previous', name: 'With PureJsImage 0.29.0' },
+    { id: 'purejsimage', name: 'With the new version' },
   ],
   [
     { id: 'web', name: 'Web pictures and phone photos' },
@@ -139,4 +140,7 @@ export const earlier = round(
 )
 
 /** Each miss of a group with PureJsImage, read from the logs. */
-export const misses: readonly string[] = []
+export const misses: readonly string[] = [
+  'Volume in OME-Zarr: one agent imported an internal file of the package and took big-endian numbers for little-endian ones. The other agent used the public functions and got it right.',
+  'Two pixel sizes in one microscope file: one agent did not use PureJsImage, took one of the sizes and did not say that they disagree.',
+]

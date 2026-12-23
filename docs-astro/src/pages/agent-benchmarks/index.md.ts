@@ -44,7 +44,8 @@ of time. For some attempts that ran out of time we do not know the cost and toke
 
 ## Convert, measure and combine pictures
 
-These tasks are from the test of version 0.29.0. We ran them again with the new version.
+These tasks are from the test of version 0.29.0. We ran them again with common tools, with 0.29.0
+and with the new version.
 
 ${tables(earlier)}
 
