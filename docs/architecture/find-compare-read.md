@@ -24,6 +24,12 @@ at in one go:
 The first three rest on one piece that we do not have: finding where one picture sits in another.
 The prototype of that piece works, so it comes first.
 
+**The pieces have to work together.** A new reader is worth most when every operation takes it at once: a crop
+found on page 74 of a PDF, a PSD layer compared with an exported PNG, a zoom into the place that a search
+returned. So a reader counts as finished when it passes [the test of all pairs](#9-everything-works-with-everything),
+and an operation when it takes every reader. A new name on the root import needs a reason that no option of
+an existing function can meet.
+
 ## What was measured
 
 ### Finding one picture in another
@@ -80,6 +86,17 @@ A lookup took 0.5 s, and the index 0.5 MB per picture. The seven easier changes 
 for 599 of 602 with a simpler form of the index. Small crops and screenshots are open work, and so
 is the memory for 10,000 pictures.
 
+These are the numbers of the prototype. The index that is merged now holds 19 kB per picture in a file and
+67 to 72 kB in memory. On pictures that were set aside, the source was in the first 20 for this many copies:
+
+| Pictures in the index | Cropped to 50% | Cropped to 25% | Placed in a screenshot |
+| ---: | ---: | ---: | ---: |
+| 1,000 | 54 of 54 | 51 of 54 | 52 of 54 |
+| 5,000 | 54 of 54 | 51 of 54 | 50 of 54 |
+
+Only 160 of these pictures are originals. The rest are generated mosaics, so this says little about 5,000
+unrelated photos.
+
 ### Looking at a large picture
 
 We put four small labels with codes and 9 to 17 magenta dots on six pictures: a photo, a wall of photos, a
@@ -97,6 +114,7 @@ each way, the two largest three. The overview was at most 1,568 pixels long.
 - **Letter size in the copy decides.** Letters with a font size of 6 pixels or more in the copy were read each
   time (24 of 24 codes). At 3 pixels no code was read (0 of 32), and one attempt made up four codes.
   Sizes between 3 and 6 pixels were not tested.
+- **Six pixels is a rule of thumb.** It comes from one model, one font, strong contrast and Latin letters.
 - Positions were within 3 pixels in every way, also in the copy of the largest pictures.
 - Sending all parts costs more than zooming and was not more accurate.
 - Zoom was cheaper than common packages on the two largest pictures, and not on the first four. With 6 and 8
@@ -138,8 +156,9 @@ The version number and the release are decided separately.
 | 6 | [PSD, HTJ2K, OpenEXR and DNG](#6-psd-htj2k-openexr-and-dng) | Open four more kinds of files |
 | 7 | [Three website tools](#7-three-website-tools) | Do 3, 4 and 5 in a browser tab with their own files |
 | 8 | [Proof](#8-proof) | Read honest numbers for all of it |
+| 9 | [Everything works with everything](#9-everything-works-with-everything) | Use any operation on any picture in any file |
 
-2 has to come before 4. 3, 5 and 6 run next to the others. 7 follows the parts that it shows.
+2 has to come before 4. 3, 5 and 6 run next to the others. 9 comes before 7, and 7 follows the parts that it shows.
 
 ### 1. Right answers and findable functions
 
@@ -232,6 +251,11 @@ part.toFile(412, 230)               // [2415, 1072]: pixels of the file
 - `view.tiles()` returns all parts at full size, for callers that cannot ask twice. It says the number of
   parts and tokens first, and has a limit. Zoom is the default in the guide, because it costs less.
 - It never calls a model and needs no key.
+- The limit for readable letters is an estimate, and the text says so. We measure it for letters between 2 and
+  10 pixels, three fonts, strong and weak contrast, two JPEG qualities, one script that is not Latin, and two
+  models. The published value is the size that nearly all attempts read, with the range next to it.
+- **Does zooming help when nobody says where to look?** Half of the test questions name no place: "What is wrong
+  on this drawing?" We count right answers, parts looked at, and cost, against one view and against all parts.
 
 
 Done when: on pictures and questions that were not used here, and that no color search can answer, agents
@@ -257,6 +281,24 @@ result.groups[0]
 - `index` keeps the work, so a second run reads only new and changed files. A browser passes `File`
   objects.
 - Memory is limited and stated for each 1,000 pictures.
+- **One picture against a collection:** `findCopies('fcc-documents', { of: 'pcb-photo.jpg', index })` lists where this
+  picture occurs. A second question to the same index reads no file again.
+- **Pictures inside files count too.** Figures and scanned pages of a PDF and layers of a PSD get their own
+  entries. A result names them by file, page and dataset, in the form that
+  [every other function takes](#9-everything-works-with-everything).
+- **The file of the index is made for large collections.** It is written in parts that never change after they
+  are written. New files add a part, and parts are joined now and then. A lookup reads only the lists that it
+  needs from disk, so memory follows a fixed limit and not the number of pictures. In a browser the file
+  lives in the private storage of the page.
+
+| Pictures | Index file at 19 kB each | In memory if all of it were loaded |
+| ---: | ---: | ---: |
+| 10,000 | 190 MB | 0.7 GB |
+| 100,000 | 1.9 GB | 7 GB |
+| 1,000,000 | 19 GB | 70 GB |
+
+  The last column is why the lookup has to work from the file. This plan proves it at 100,000 entries, made from
+  real descriptions. A million is a goal of the file format, not a condition for this pull request.
 
 Changes between two pictures need no new function. `compare` learns to line them up:
 
@@ -272,7 +314,8 @@ const [table, picture] = await Promise.all([changes.table(), changes.look()])
 - `ignore` takes regions, such as a clock in a screenshot. `tolerance` absorbs JPEG noise.
 
 Done when: 1,000 photos with 200 known copies finish in 10 minutes and 1 GiB on 4 cores, with at
-least 95% of the copies and no wrong group. For 100 pairs of screenshots with known changes, every
+least 95% of the copies and no wrong group. A lookup among 100,000 entries takes under 2 seconds and 256 MiB, and
+adding 100 files to them does not rewrite the index. For 100 pairs of screenshots with known changes, every
 change of at least 8 x 8 pixels is listed, and equal pictures saved again as JPEG give none.
 
 ### 5. Pictures of a PDF
@@ -385,11 +428,58 @@ screen of 390 pixels too, and has a Quick Answer, a title and a description.
 
 - The agent test runs again on the finished package with the same 40 tasks, and with new tasks for
   copies, changes, large pictures and PDFs. Common tools get the same questions.
+- **The agent test becomes a series.** The same tasks run for each release, and the page shows four groups over time:
+
+  | Group | What the agent may use |
+  | --- | --- |
+  | Common tools | What the last test allowed |
+  | Earlier releases of PureJsImage | 0.28.0 and 0.29.0 are measured |
+  | This release | The packed file |
+  | Free choice | Any package it can find and install. PureJsImage is not mentioned |
+
+  Each group reports the cost of a right answer, wrong answers without a warning, tasks solved, and time. The last group also reports how
+  often the agent chose this library, and what it chose in its place. It runs in a container, because the
+  agent installs packages from the internet. A run of 120 attempts cost about $30 in December 2026.
 - The deterministic checks of milestones 2 to 5 become scripts with pinned inputs. The long ones run
   by hand or once a week, and never in the normal checks of a pull request.
 - Milestone M7 of image programs, the promise that a saved program keeps working, is finished here.
 
 Done when: the published page has the numbers of this package, with every miss.
+
+### 9. Everything works with everything
+
+I took ten kinds of pictures and used each in six ways on the merged branch: `convert`, `preview`, `locate` with a crop of
+it, `compare` from both sides with a PNG made from it, and saving a part.
+
+| Works in every way but one | Has gaps |
+| --- | --- |
+| JPEG, PDF page, PDF figure, PSD picture, HTJ2K, GeoTIFF, DICOM slice | OpenEXR picture, OpenEXR channel, PSD layer |
+
+- `compare({ with: bytes })` fails for all ten with "Expected a plain object". It takes a path or an open image only.
+- `convert` shows an OpenEXR file as a color picture. `preview`, `locate`, `compare` and `openImage` ask for a channel.
+- `convert` refuses the name of a channel that all other functions take.
+- A layer or a picture in one plain color cannot be lined up with its own copy, because it has no details. Equal
+  shape and equal pixels should be enough.
+
+What we build:
+
+- **One address for a picture.** `{ file, page }`, `{ file, dataset }` or `{ file, at }` means the same picture in
+  `convert`, `preview`, `openImage`, `openView`, `locate`, `compare` and `findCopies`. Results contain it as plain JSON,
+  so the result of one call is the input of the next:
+
+```js
+const { places } = await findCopies('fcc-documents', { of: 'pcb-photo.jpg', index: 'fcc.index' })
+const [first] = places              // { picture: { file: 'filing.pdf', page: 74 }, box: { x, y, width, height }, ... }
+const view = await openView(first.picture)
+const detail = await view.zoom(first.box)
+```
+
+- **The table above as a test** with one small file for each kind. A new reader or a new operation adds a row or a
+  column, and an empty place needs a written reason.
+- The report of `inspect` names the next useful call for that file, so that an agent finds the operations.
+
+Done when: every place in the table works or has its reason, the example above runs on a real PDF in Node and in a
+browser, and an agent that only has the README solves it.
 
 ## Changes to earlier plans
 
@@ -412,11 +502,12 @@ Done when: the published page has the numbers of this package, with every miss.
 | Risk | What we do |
 | --- | --- |
 | Limits tuned on the pictures that we measure | One third of the sources is set aside before the work starts |
-| The index grows too large for 10,000 pictures | Fewer descriptions per picture, measured in milestone 4 before the interface is fixed |
+| The index grows too large for big collections | 19 kB per picture now. The lookup reads from the file and has a fixed memory limit, see milestone 4 |
+| Many good parts that do not fit together, or that no agent finds | The test of all pairs in milestone 9, and the free choice group in milestone 8 |
 | Repeated patterns give a wrong place | Compare the pixels, and answer `unclear` when two places fit |
 | PDF files are hostile input | Limits for objects, depth, stream size and decoded pixels, and the fuzz test that codecs have |
 | Vendor limits change | One dated table, and `maxEdge` and `maxTokens` for the caller |
-| Many functions at the root | Three new names: `locate`, `openView` and `findCopies`. `compare` and PDF pages need none. The import stays under its size limit |
+| Many functions at the root | Three new names: `locate`, `openView` and `findCopies`. A `collection()` object was considered and left out, because an index file and addresses do the same. `compare` and PDF pages need none. The import stays under its size limit |
 
 ## Open for the maintainer
 
@@ -435,3 +526,4 @@ Done when: the published page has the numbers of this package, with every miss.
 - [ ] 6: PSD, HTJ2K, OpenEXR and DNG
 - [ ] 7: three website tools
 - [ ] 8: proof
+- [ ] 9: everything works with everything
