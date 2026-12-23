@@ -160,6 +160,9 @@ it('counts adjacent 64-bit integers as different', async () => {
 it('gives equal images similarity one without a complete window', async () => {
   const result = await table({ data: doubles(0), steps: [{ compare: { with: 'source' } }] })
   expect(result.rows[0]?.similarity).toBe(1)
+  // With a tolerance the pixels can differ, so there is no number.
+  const steps = [{ compare: { with: 'source' as const, tolerance: 1 } }]
+  expect((await table({ data: doubles(0), steps })).rows[0]?.similarity).toBeNaN()
 })
 
 it('keeps the small differences in a 64-bit color average', async () => {

@@ -210,12 +210,11 @@ named inputs such as `{ name: 'a.png', input: bytes }`. Use distinct names.
 
 Unchanged files reuse their saved results. Removed names disappear. Node checks
 the device, inode, size, modification time and status change time.
-For a `File`, a note says when the search reused results based on the name,
-size and modification time. If edits preserve these identifiers, use a fresh
-index. Named byte arrays get read each time. A folder scan skips hidden files and
-symbolic links. Check `failed` for names the scanner cannot use and folders
-more than 16 levels deep. A new question reads the query, checks file metadata
-and can reopen a few candidates to verify their pixels.
+Browsers know only the name, size and modification time of a `File`. A note says
+when that decided. If edits preserve them, use a fresh index. Named byte arrays
+get read each time. A folder scan skips hidden files and symbolic links.
+`failed` lists unusable names and folders over 16 levels deep. A new question
+reads the query and can reopen candidates to check their pixels.
 
 ## Space
 

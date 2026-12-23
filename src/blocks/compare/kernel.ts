@@ -170,7 +170,12 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
     block: 256,
     bytes: changeBytes(apart),
     begin: ([aligned], grow) =>
-      countChanges(apart, grow, fit ? given(aligned, Alignment).found.scale : undefined),
+      countChanges(
+        apart,
+        grow,
+        fit ? given(aligned, Alignment).found.scale : undefined,
+        filter.tolerance,
+      ),
   })
   const table = numbered
     ? matched(context, key, a, b)

@@ -65,6 +65,7 @@ export function countChanges(
   image: EngineImage,
   grow: (bytes: number) => void,
   scale: number | undefined,
+  tolerance: number,
 ): Scan<Changes> {
   const { size, across, down } = cellsOf(image)
   const cells = across * down
@@ -173,7 +174,8 @@ export function countChanges(
           ...{ left: 0, top: 0, right: image.width, bottom: image.height },
           ...{ pixels, measured, different, sum, largest, delta },
         },
-        similarity: windows ? similar / windows : Number.NaN,
+        // Small images have no window. Equal ones are still equal, but a tolerance hides differences.
+        similarity: windows ? similar / windows : different || tolerance ? Number.NaN : 1,
         rectangles: largestOf(
           join(across, down, count, (cell) => ({
             left: left[cell] ?? 0,

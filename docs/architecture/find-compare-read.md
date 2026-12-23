@@ -176,8 +176,9 @@ The version number and the release are decided separately.
 | 9 | [Everything works with everything](#9-everything-works-with-everything) | Use any operation on any picture in any file |
 | 10 | [Polish before the release](#10-polish-before-the-release) | Rely on it from the first day |
 | 11 | [Grow without weight](#11-grow-without-weight) | Ship a small app, however large the library gets |
+| 12 | [Checks that follow the change](#12-checks-that-follow-the-change) | Wait minutes for a pull request, not for every format |
 
-2 has to come before 4. 3, 5 and 6 run next to the others. 9 comes before 7, and 7 follows the parts that it shows. 10 and 11 run next to 8 and add no new format.
+2 has to come before 4. 3, 5 and 6 run next to the others. 9 comes before 7, and 7 follows the parts that it shows. 10, 11 and 12 run next to 8 and add no new format.
 
 ### 1. Right answers and findable functions
 
@@ -666,6 +667,49 @@ A format leaves the experimental state when a script says so, not after a waitin
 PSD, DNG, OpenEXR and HTJ2K go through it in this pull request. A format that fails stays experimental, and the plan
 says which check failed. HEIC stays opt-in because of patents, whatever this table says.
 
+### 12. Checks that follow the change
+
+Requested by the maintainer on 22 December 2026, to be done before the pull request opens: a change that never touches
+JPEG XL or PDF code must not run their tests.
+
+`scripts/ci-scope.ts` allows a short list of paths and runs everything for all others. Every file in `src` that is not a
+codec, `package.json`, every script, every generated file, and every renamed or deleted file is outside that list. Measured on 710 test
+files of the fast tier with 2,452 s of test time:
+
+| How the tests are chosen | Last 22 pull requests | Last 209 commits |
+| --- | --- | --- |
+| Today: allowed paths | all 22 ran everything | 153 ran everything |
+| Import lists | not better for large pull requests | a typical commit runs 24.7% of the test time |
+| What each test really read | not better for large pull requests | a typical commit runs 4.3% of the test time |
+
+Import lists are too wide, because one short function can load every format. So each check is recorded while it runs: the
+modules it loaded, the files and folders it read, and the programs it started. The result of a check can only change
+when something that it read changes. This also holds for new files, because folders and searches are recorded, and for
+missing files, because questions for them are recorded.
+
+The design:
+
+1. **One recorder for every kind of check**: test files, browser test files, codec corpus runs, package and integration checks.
+   A check has a name and the list of what it read.
+2. **The list is made on `main`** by the nightly full run, and brought up to date after a merge. It is stored in the
+   cache of Actions, not in the repository. Pull requests only read it, so a pull request from a fork cannot change it.
+3. **A pull request compares itself with the commit of that list** and runs the checks whose files differ. Types, style and
+   generated files are always checked, because that takes about a minute.
+4. **Some files select everything**: the lock file when a dependency changed, the test and compiler settings, the Node version, and the
+   recorder itself. A changed version number alone does not. Without a list, everything runs.
+5. **The nightly full run is the safety net.** A failure there that the selection had missed counts as a defect of the
+   selection and gets a test.
+6. **The log says why.** For each check it names the changed file that selected it, and it lists what was left out.
+
+Done when:
+
+- Ten faults put into different source files on purpose are each found by the selected tests, and no test that fails in the full run was
+  left out.
+- A change in the PDF reader runs no JPEG XL test, no codec corpus and only the browser tests that open a PDF, and the other
+  way round.
+- A pull request with a small change is done in 5 minutes. PR 117 took 7.5 minutes on 38 jobs.
+- Large and shared changes still run everything that they can reach, and the nightly run still covers all of it.
+
 ## Changes to earlier plans
 
 - "PDF input" is listed under what [image programs](image-programs.md) leaves out. It is reopened for
@@ -714,3 +758,4 @@ says which check failed. HEIC stays opt-in because of patents, whatever this tab
 - [x] 9: everything works with everything. Agents solve the example with the packed guides, but three of seven did not notice the library
 - [ ] 10: polish before the release
 - [ ] 11: grow without weight, and the stable check for four formats
+- [ ] 12: checks that follow the change
