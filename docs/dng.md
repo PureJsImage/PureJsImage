@@ -44,8 +44,8 @@ A smaller preview can serve a thumbnail. These checks use dimensions. They canno
 tell whether the camera stored the right photo. If no preview qualifies, the reader
 develops the raw image.
 
-A smaller JPEG can still guide brightness. The reader compares light and dark areas in
-an 8 by 8 grid. If the patterns agree, it adjusts exposure by up to three stops. This
+A smaller JPEG can still guide brightness. The reader orders the areas of a 16 by 16 grid
+from dark to light in both pictures. If the orders agree, it adjusts exposure by up to three stops. This
 keeps the detail of the raw image and follows the brightness the camera chose. It
 costs an extra pass over the raw data. The reader samples rows and keeps only the
 grid for the comparison. It considers previews of at least 32 pixels on each side and
