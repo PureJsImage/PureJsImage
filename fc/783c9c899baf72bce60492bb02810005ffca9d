@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_410500f752570e::t_5743602d5e1cb3 18
+browser-tests/docs.pw.ts
+  s_410500f752570e::t_6b503083c41303 130-133
+docs-astro/src/data/docs/start.ts
+  s_410500f752570e::t_a17c48c70cbb02 364-365,377-378
+docs/find-copies.md
+  s_410500f752570e::t_de0e1c1933975f 55-56,122
+docs/picture-addresses.md
+  s_410500f752570e::t_bce100b0b371f8 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fc783c9c899baf72bce60492bb02810005ffca9d",
+  "prompts": {},
+  "sessions": {
+    "s_410500f752570e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a10e-969f-7d83-af02-68db51135c4f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
