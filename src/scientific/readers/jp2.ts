@@ -191,7 +191,8 @@ export const jp2Reader: ScientificReader = {
           const parsed = parseCodestream(bytes, limits, { Ht: HtDecoder })
           validateContainerSize(container, parsed.size)
           counts.starts++
-          for (const block of jp2Rows(bytes, parsed, sampleType, scale, x, width, top, bottom)) {
+          const area = [scale, x, width, top, bottom] as const
+          for await (const block of jp2Rows(bytes, parsed, sampleType, ...area, signal)) {
             throwIfAborted(signal)
             counts.tiles++
             yield block

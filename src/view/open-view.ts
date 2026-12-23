@@ -636,8 +636,23 @@ export class Viewer {
   }
 }
 
+/** Report a cancelled read with the reason of the signal, and not as a damaged file. */
+async function cancellable<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  try {
+    return await work
+  } catch (error) {
+    signal?.throwIfAborted()
+    throw error
+  }
+}
+
 /** Open an image, and make the first picture of it. */
-export async function openViewOf(
+export const openViewOf = (
+  input: Omit<OpenInput, 'select'>,
+  options?: OpenViewOptions,
+): Promise<OpenView> => cancellable(openAndLook(input, options), options?.signal)
+
+async function openAndLook(
   input: Omit<OpenInput, 'select'>,
   options?: OpenViewOptions,
 ): Promise<OpenView> {
@@ -659,7 +674,7 @@ export async function openViewOf(
       zoom: async (region: Readonly<CropOptions>) => {
         if (region === undefined)
           throw invalidInput('Zoom needs { x, y, width, height } in pixels of the file.')
-        return viewer.picture(region)
+        return cancellable(viewer.picture(region), signal)
       },
       tiles: (options?: TilesOptions) => viewer.tiles(options),
       toFile: overview.toFile,

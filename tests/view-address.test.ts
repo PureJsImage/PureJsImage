@@ -38,6 +38,18 @@ it('stops reading cached pictures when the caller cancels the view', async () =>
   }
 })
 
+it('stops a JPEG 2000 tile in the middle and gives the reason of the signal', async () => {
+  const photo = 'benchmark/corpus/files/jp2/wikimedia-blue-marble-openjpeg-lossless.jp2'
+  const controller = new AbortController()
+  const reason = new Error('The person closed the page')
+  const start = performance.now()
+  const opening = openView(photo, { signal: controller.signal })
+  // The whole picture is one tile, and its decoder does not wait for anything.
+  setTimeout(() => controller.abort(reason), 300)
+  await expect(opening).rejects.toBe(reason)
+  expect(performance.now() - start).toBeLessThan(2500)
+})
+
 it('counts the tokens of the enlarged picture before making a small tile', async () => {
   const view = await openView(file, { maxEdge: 96 })
   try {

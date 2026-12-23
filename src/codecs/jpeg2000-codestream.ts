@@ -74,12 +74,13 @@ export class Jpeg2000Decoder implements ImageDecoder {
     const scaledWidth = Math.ceil(size.xSize / scale) - Math.ceil(size.xOrigin / scale)
     const scaledHeight = Math.ceil(size.ySize / scale) - Math.ceil(size.yOrigin / scale)
     const region = decodeRegion(scaledWidth, scaledHeight, request)
-    return this.#decodeRegion(region, scale)
+    return this.#decodeRegion(region, scale, request.signal)
   }
 
   async *#decodeRegion(
     region: ReturnType<typeof decodeRegion>,
     scale: 1 | 2 | 4 | 8,
+    signal: AbortSignal | undefined,
   ): AsyncGenerator<PixelBlock> {
     const { reconstructPixelBlocks } = await import('./jpeg2000-decode.ts')
     yield* reconstructPixelBlocks(
@@ -89,6 +90,7 @@ export class Jpeg2000Decoder implements ImageDecoder {
       region,
       scale,
       this.#layout,
+      signal,
     )
   }
 }
