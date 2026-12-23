@@ -18,7 +18,6 @@ import { geoExtensions } from './geo-extensions.generated.ts'
 import { imageCodec } from './image-codec.ts'
 import { bestReader, image, openedArrays, openGeo, tiffPicture } from './open-with.ts'
 import type { Pictures } from './pictures.ts'
-import { strayFile } from './stray.ts'
 import type { suggest } from './suggest.ts'
 import type { InspectedDataset, Inspection, InspectionLimits } from './types.ts'
 
@@ -56,7 +55,8 @@ export type Opened =
     }
 
 export interface Discovery {
-  suggest?: typeof suggest
+  /** Only a report needs it, so a table or a picture does not load it. */
+  suggest?: (...input: Parameters<typeof suggest>) => Promise<ReturnType<typeof suggest>>
   limits: Required<InspectionLimits>
   recognized?: RecognizedInputFormat
   candidates: string[]
@@ -182,13 +182,13 @@ export async function discover(
   companionNames: string[],
   state: Discovery,
 ): Promise<Opened> {
-  state.suggest = (await import('./suggest.ts')).suggest
+  state.suggest = async (...input) => (await import('./suggest.ts')).suggest(...input)
   const { name } = context.primary
   const { readerId } = context
   const extension = name?.match(/\.([^./]+)$/u)?.[1]?.toLowerCase() ?? ''
   const recognized = recognizeInputFormat(header)
   if (recognized) state.recognized = recognized
-  else state.stray = strayFile(header)
+  else state.stray = (await import('./stray.ts')).strayFile(header)
   if (!readerId || readerId === 'purejsimage/dng') {
     if (
       readerId ||

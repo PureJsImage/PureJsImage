@@ -13,7 +13,6 @@ import {
   type Step,
   stepKey,
 } from '../step.ts'
-import { local } from './local.ts'
 
 type Buffer = ReturnType<typeof scratch>
 type Marks = { [index: number]: number }
@@ -89,7 +88,7 @@ export async function connect(
   context: Context,
 ): Promise<Step> {
   const chosen = measured(input, values, context)
-  if (values.below === 'local') return local(chosen, values, context)
+  if (values.below === 'local') return (await import('./local.ts')).local(chosen, values, context)
   const { image, channel, missing } = chosen
   const automatic: Automatic[] = []
   for (const parameter of sides) {

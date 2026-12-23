@@ -19,7 +19,8 @@ test('loads HTTP ranges only for a URL and reads a remote grid in a browser', as
   await page.route('/inspect/*.js', (route) => {
     const name = basename(route.request().url())
     const body = scripts.get(name)
-    if (!body) throw new Error('Missing browser module')
+    // esbuild also writes chunks without any text.
+    if (body === undefined) throw new Error('Missing browser module')
     loaded.push(name)
     return route.fulfill({ contentType: 'text/javascript', body })
   })
