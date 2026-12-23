@@ -389,6 +389,11 @@ hold except the time of a lookup that finds nothing. The defects below, which no
   pictures saved again as JPEG gave none, so this condition holds. A harder set that was set aside before tuning, with resizing down to 37%, WebP and
   brighter copies, gave 927 of 1,000 changes, 13 wrong places next to them and 20 on 200 unchanged copies. A shift of one color by 20 of 255
   is missed in 70 of 200 cases, and the report says that small edits can be lost.
+- **`compare` said "100% of the pixels differ" for two scans of one page.** It now takes paper, light, contrast,
+  sharpness and a small shift out of the places, and says so. On 122 pairs with other sources than those used to
+  tune it, it lists 296 of 333 known changes and 28 wrong places. Before it listed 4, with 145 wrong places. Of 48
+  unchanged pairs, 46 have no place at all. It misses about half of the words that only changed color. The table
+  has up to 20 places instead of five, because a page often has more than five changes.
 
 ### 5. Pictures of a PDF
 

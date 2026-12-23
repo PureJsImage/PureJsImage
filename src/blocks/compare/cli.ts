@@ -27,8 +27,13 @@ const options = {
   tolerance: string,
 } as const
 
-/** The report names parameters of the block. */
-const asFlags = (text: string) => text.replaceAll('Set tolerance to 0', 'Use --tolerance 0')
+/** The report names parameters of the block, and the command has a first and a second picture. */
+const asFlags = (text: string) =>
+  text
+    .replaceAll('Set tolerance to 0', 'Use --tolerance 0')
+    .replaceAll(/This picture(?= is| has)/gu, 'The second picture')
+    .replaceAll('than "with"', 'than the first')
+    .replaceAll('The picture "with"', 'The first picture')
 
 /** `purejsimage compare BEFORE AFTER [--output NEW.png]`. Images that differ are not an error. */
 export async function compareCommand(args: string[], signal: AbortSignal) {

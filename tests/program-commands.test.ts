@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksCommand } from '../src/blocks/cli/blocks.ts'
 import { lookCommand } from '../src/blocks/cli/look.ts'
@@ -270,6 +271,29 @@ describe('compare command', () => {
     expect([picture.width, picture.height]).toEqual([304, 72])
     await expect(run(before, after, '--output', output)).rejects.toThrow('exists already')
     expect(await readdir(folder)).toEqual(['difference.png'])
+  })
+
+  it('says which of the two pictures is darker', async () => {
+    const page = await sharp({
+      create: { width: 160, height: 160, channels: 3, background: '#f0f0f0' },
+    })
+      .composite([
+        {
+          input: { create: { width: 90, height: 60, channels: 3, background: '#303030' } },
+          left: 40,
+          top: 50,
+        },
+      ])
+      .png()
+      .toBuffer()
+    const [first, second] = [join(folder, 'first.png'), join(folder, 'second.png')]
+    await writeFile(first, page)
+    await writeFile(second, await sharp(page).linear(0.7, 10).png().toBuffer())
+    const { report } = await run(first, second)
+    expect(report).toContain(
+      'The second picture is darker than the first, and it has less contrast',
+    )
+    expect(report).toContain('Use --tolerance 0 to count every difference')
   })
 
   it('compares one selected part, and gives no rectangles for equal images', async () => {

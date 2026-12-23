@@ -89,29 +89,38 @@ file (`with`) first and the current picture second.
 
 Try saving the same photo as a JPEG. The first row can show differences at almost every pixel.
 If no local change stands out, the table has just that row. Add a solid square to the photo and
-save it again. Look for its position in the next row and in the difference panel of `changes.look()`.
+save it again. Look for it in the next row and in the picture of `changes.look()`.
 
 ### Read the places
 
-The first row measures the full overlap. The next rows give up to five of the largest changed
-places. On 8-bit RGB and gray pictures, `compare` looks for small differences spread across the
-picture, even without `align`. If it finds them, the report and the `noise` column give an estimate
-out of 255. This is the 80th percentile of the mean absolute brightness difference in blocks
-with many small differences.
+The first row measures the full overlap. The next rows give up to 20 of the largest changed
+places. The list stops at five when noise was found and `with` is the smaller picture. On 8-bit
+RGB and gray pictures, `compare` looks for small differences spread across the picture, even
+without `align`. If it finds them, the report and the `noise` column give an estimate out of 255.
 
-The comparison allows for a small overall brightness shift. It looks for differences that persist
-across a block and for changes to small details inside it. It allows larger errors at sharp edges.
-The rows and the difference panel show the blocks that stand out. Blocks start at 8 by 8 pixels
-and grow for pictures that need more than 262,144 blocks. With no sign of noise, a single changed
-pixel still counts.
+The rows and the difference panel show the blocks that stand out from a small overall brightness
+shift and from the usual error at sharp edges. Blocks start at 8 by 8 pixels and grow for pictures
+that need more than 262,144 blocks. With no sign of noise, a single changed pixel still counts.
 
-A short list can miss weak edits. In a test on 10 screenshots and 10 photos reduced to 37% and
-saved at JPEG quality 50, the list included all 20 strong 8 by 8 squares. It included only 4 of 20
-shifts of 20 in the red channel over 16 by 16 pixels. Compression can also make a sharp edge
-look like an edit. Check the original files when a small change matters.
+A list can miss weak edits. In a test on 20 pictures reduced to 37% and saved at JPEG quality 50,
+the list had all 20 strong 8 by 8 squares. It had only 4 of 20 shifts of 20 in the red channel over
+16 by 16 pixels. Compression can also make a sharp edge look like an edit. Check the original files
+when a small change matters.
 
 Set `tolerance: 0` to see every difference. Any explicit `tolerance` turns off the noise estimate.
 A pixel then counts if a component differs by more than that many sample units.
+
+### Compare two scans or photos
+
+Two scans of one page differ almost everywhere in paper, light, contrast and sharpness. So do two
+versions of a photo when one was made brighter or warmer. `compare` takes this out of its places
+and says so: "This picture is darker than "with", and it has less contrast." The first row still
+counts every difference.
+
+In a test on 122 pairs of scans, photos and screenshots not used to tune it, the list had 296 of
+333 changes and 28 wrong places. It missed about half of the words that only changed color, and some
+digits, thin lines and pale marks. At least the outer 8 pixels are not judged. A gray scan cannot
+show a change of color. If the pictures do not fit each other, every difference counts.
 
 ### Read the alignment and numbers
 

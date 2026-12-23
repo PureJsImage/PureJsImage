@@ -128,7 +128,7 @@ const usage = {
       'purejsimage compare original.png small.jpg --align auto',
     ],
     result:
-      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to five changed rectangles. The picture shows BEFORE, AFTER and the difference. Images that differ exit 0. The selection applies to both files. Use --align auto for a resized, cropped or turned copy. Compression noise is not listed as a change. Use --tolerance 0 to count every difference.',
+      'Print the share of pixels that differ, the mean and largest difference, the similarity and up to 20 changed rectangles. The picture shows BEFORE, AFTER and the difference. Images that differ exit 0. The selection applies to both files. Use --align auto for a resized, cropped or turned copy. Compression noise is not listed as a change. Another paper, light or contrast is named in the report and left out of the list. Use --tolerance 0 to count every difference.',
   },
   blocks: {
     line: 'blocks [NAME]: the steps for a program, or everything about one of them',

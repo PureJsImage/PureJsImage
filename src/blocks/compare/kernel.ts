@@ -24,12 +24,14 @@ import {
   stepKey,
   withoutObjects,
 } from '../step.ts'
+import { Table } from '../table.ts'
 import { Alignment, alignment, lessDetail, softened, warped } from './align.ts'
 import { Changes, changeBytes, changeTable, countChanges } from './changes.ts'
 import { differenceImage, Extent, type Pair } from './difference.ts'
 import { filterOf } from './filter.ts'
 import { matchTable } from './objects.ts'
 import { layoutOf, pictureOf, Scale } from './picture.ts'
+import { reportText } from './report.ts'
 
 const readingsOf = (components: readonly Component[]): readonly Reading[] =>
   components.map(({ missing }, channel) => ({ channel, missing }))
@@ -102,6 +104,14 @@ function matched(context: Context, key: string, a: Step, b: Step) {
   return derived(context, `${key}:table`, runs, ([one, two]) =>
     matchTable(given(one, Runs), given(two, Runs), a.image, a.layout),
   )
+}
+
+function positionText({ found: { kind, reason, scale } }: Alignment) {
+  const less =
+    scale < lessDetail
+      ? ` "with" is ${Number((1 / scale).toPrecision(3))} times smaller, so detail that it cannot hold is left out of the comparison.`
+      : ''
+  return `${kind === 'copy' ? 'One picture is a copy of the other. ' : ''}${reason}${less}`
 }
 
 /** Compare an image with another one. The table has the numbers, and the picture shows both. */
@@ -235,19 +245,25 @@ export function connect(whole: Step, values: OperationJsonObject, context: Conte
       scaleY: a.layout.scaleY,
     },
     table,
-    ...(fit
+    ...(fit || automatic
       ? {
-          found: derived(context, `${key}:position`, [fit], ([aligned]) => {
-            const position = given(aligned, Alignment).found
-            const { kind, reason, scale } = position
-            const less =
-              scale < lessDetail
-                ? ` "with" is ${Number((1 / scale).toPrecision(3))} times smaller, so detail that it cannot hold is left out of the comparison.`
-                : ''
-            return new Finding(
-              `${kind === 'copy' ? 'One picture is a copy of the other. ' : ''}${reason}${less}`,
-            )
-          }),
+          found: derived(
+            context,
+            `${key}:report`,
+            [table, ...(automatic ? [changes] : []), ...(fit ? [fit] : [])],
+            ([numbers, ...made]) => {
+              const all = made.find((one) => one instanceof Changes)
+              const aligned = made.find((one) => one instanceof Alignment)
+              return new Finding(
+                [
+                  ...(all ? [reportText(all, given(numbers, Table))] : []),
+                  ...(aligned ? [positionText(aligned)] : []),
+                ]
+                  .filter(Boolean)
+                  .join('. '),
+              )
+            },
+          ),
         }
       : {}),
     notes,

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { expect, type Page, test } from '@playwright/test'
+import sharp from 'sharp'
 import { pdf, twoPages } from '../tests/helpers/pdf.ts'
 
 const samples = 'docs-astro/public/demo-data/app'
@@ -261,6 +262,36 @@ test('the smaller JPEG shows three edits even when almost every pixel differs', 
   }
   await expect(headline).toHaveText('No local change stands out from compression')
   await expect(page.locator('#summary p')).toContainText('99.')
+})
+
+test('say what differs in the whole scan and list only the changed place', async ({ page }) => {
+  const [width, height] = [480, 320]
+  const data = new Uint8Array(width * height * 3).fill(246)
+  const box = (left: number, top: number, wide: number, tall: number) => {
+    for (let y = top; y < top + tall; y++)
+      data.fill(40, 3 * (y * width + left), 3 * (y * width + left + wide))
+  }
+  // Lines of words with different lengths.
+  for (let y = 24, i = 0; y < 290; y += 22)
+    for (let x = 24; x < 400; x += 50 + ((7 * i) % 23), i++) box(x, y, 18 + ((11 * i) % 25), 9)
+  const raw = { width, height, channels: 3 as const }
+  const before = await sharp(data, { raw }).png().toBuffer()
+  box(432, 200, 30, 30)
+  const after = await sharp(data, { raw })
+    .linear([0.75, 0.72, 0.6], [12, 12, 12])
+    .jpeg({ quality: 85 })
+    .toBuffer()
+  await page.goto('/compare/')
+  await page.locator('#files').setInputFiles([
+    { name: 'first.png', mimeType: 'image/png', buffer: before },
+    { name: 'second.jpg', mimeType: 'image/jpeg', buffer: after },
+  ])
+  await ready(page)
+  await expect(page.locator('#summary p').first()).toHaveText(
+    'After is darker and warmer in color than Before, and it has less contrast. The places leave this out.',
+  )
+  await expect(page.locator('#summary strong')).toHaveText('1 likely change')
+  await expect(page.locator('#places button')).toHaveText([/X 432, Y 200/])
 })
 
 test('explain unrelated pictures and different sizes without losing the original error', async ({
