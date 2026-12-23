@@ -388,3 +388,30 @@ it('stops before reading another PSD channel when cancelled during a read', asyn
   await expect(blocks.next()).rejects.toBe(reason)
   expect(reads).toBe(1)
 })
+
+it('closes the ZIP reader if cancellation interrupts the PSD transparency check', async () => {
+  const bytes = made(4, {
+    compression: 2,
+    transparent: true,
+    layers: [{ name: 'a', width, height }],
+  })
+  const control = new AbortController()
+  const reason = new Error('Stop opening')
+  const stop = vi.spyOn(ReadableStreamDefaultReader.prototype, 'cancel')
+  const source = {
+    size: bytes.length,
+    async read(offset: number, length: number) {
+      if (offset > 0 && offset + length === bytes.length && bytes[offset] === 0x78)
+        control.abort(reason)
+      return bytes.subarray(offset, offset + length)
+    },
+  }
+  try {
+    await expect(
+      psdCodec.createDecoder?.(source, defaultImageLimits, { signal: control.signal }),
+    ).rejects.toBe(reason)
+    expect(stop).toHaveBeenCalled()
+  } finally {
+    stop.mockRestore()
+  }
+})

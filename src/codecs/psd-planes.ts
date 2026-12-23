@@ -146,7 +146,9 @@ class Inflater {
         pull: async (controller) => {
           try {
             if (position >= end) return controller.close()
+            throwIfAborted(signal)
             const bytes = await source.read(position, Math.min(32_768, end - position))
+            throwIfAborted(signal)
             if (!bytes.length) throw cutOff()
             position += bytes.length
             controller.enqueue(Uint8Array.from(bytes))
@@ -183,6 +185,7 @@ class Inflater {
     try {
       throwIfAborted(this.#signal)
       next = await this.#reader.read()
+      throwIfAborted(this.#signal)
     } catch (error) {
       throwIfAborted(this.#signal)
       if (this.#sourceError) throw this.#sourceError
