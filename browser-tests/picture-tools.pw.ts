@@ -1,0 +1,186 @@
+import { readFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
+import { expect, type Page, test } from '@playwright/test'
+import { twoPages } from '../tests/helpers/pdf.ts'
+
+const samples = 'docs-astro/public/demo-data/app'
+async function save(page: Page, name: string) {
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name, exact: true }).click()
+  const file = await download
+  return readFile(await file.path())
+}
+async function ready(page: Page) {
+  await expect(
+    page.locator('#answer:not([inert])'),
+    await page.locator('#message').innerText(),
+  ).toBeVisible({ timeout: 20000 })
+}
+async function drag(page: Page) {
+  const frame = page.locator('.frame').first()
+  await frame.scrollIntoViewIfNeeded()
+  const bounds = await frame.boundingBox()
+  if (!bounds) throw new Error('No picture')
+  const { x, y, width, height } = bounds
+  await page.mouse.move(x + width * 0.15, y + height * 0.75)
+  await page.mouse.down()
+  await page.mouse.move(x + width * 0.32, y + height * 0.9, { steps: 4 })
+  await page.mouse.up()
+  await ready(page)
+}
+
+for (const tool of ['view', 'compare']) {
+  test(`${tool} starts small, stops and recovers from unreadable files`, async ({ page }) => {
+    const scripts: Promise<number>[] = []
+    const record = (r: import('@playwright/test').Response) => {
+      if (r.request().resourceType() === 'script')
+        scripts.push(r.body().then((bytes) => gzipSync(bytes).length))
+    }
+    page.on('response', record)
+    await page.goto(`/${tool}/`)
+    page.off('response', record)
+    const inline = await page.locator('script:not([src])').allTextContents()
+    const bytes = (await Promise.all(scripts)).reduce(
+      (a, b) => a + b,
+      gzipSync(inline.join('')).length,
+    )
+    expect(bytes).toBeLessThan(60000)
+    expect(page.workers()).toHaveLength(0)
+    await page.route('**/demo-data/app/*.png', () => {})
+    await page.locator('#sample').press('Enter')
+    await page.getByRole('button', { name: 'Stop' }).press('Enter')
+    await expect(page.locator('#message')).toContainText('Stopped')
+    await page
+      .locator('#files')
+      .setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('unreadable') })
+    await expect(page.locator('#message')).toContainText('choose another file', { timeout: 20000 })
+    await expect(page.locator('#answer')).toBeHidden()
+    await page
+      .locator('#files')
+      .setInputFiles(
+        tool === 'view'
+          ? `${samples}/after.png`
+          : [`${samples}/before.png`, `${samples}/after.png`],
+      )
+    await ready(page)
+    await expect(page.locator('#code')).toContainText('after.png')
+    if (tool === 'compare') {
+      await page.locator('#files').setInputFiles(`${samples}/before.png`)
+      await expect(page.getByRole('button', { name: 'Choose a second file' })).toBeVisible()
+      const event = page.waitForEvent('filechooser')
+      await page.getByRole('button', { name: 'Choose a second file' }).press('Enter')
+      await (await event).setFiles(`${samples}/after.png`)
+      await ready(page)
+      await expect(page.locator('#summary')).toContainText('1.7055%')
+    }
+  })
+  test(`${tool} sample fits a phone, saves results and works with keys and a drag`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/${tool}/`)
+    await page.locator('#sample').press('Enter')
+    await ready(page)
+    await page.getByText('Run this in Node.js').click()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    for (const frame of await page.locator('.frame').all()) {
+      expect(
+        await frame.evaluate((f) => f.clientWidth <= (f.parentElement?.clientWidth ?? 0)),
+      ).toBe(true)
+    }
+    const summary = page.locator('#summary')
+    if (tool === 'view') {
+      await expect(summary).toContainText('1389 × 868')
+      await expect(page.locator('.stats').first()).toContainText('1550 tokens')
+      for (const name of ['Save overview', 'Save detail']) {
+        expect((await save(page, name)).subarray(1, 4).toString()).toBe('PNG')
+      }
+      await page.getByRole('button', { name: 'Actual size' }).first().click()
+      expect(await page.locator('.actual img').evaluate((img) => img.clientWidth)).toBe(1389)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        390,
+      )
+      await page.getByRole('button', { name: 'Fit picture' }).click()
+      await page.locator('#x').fill('31')
+      await page.locator('#x').press('Enter')
+      await expect(page.locator('#command')).toContainText('--zoom 31,640,320,320')
+      await page.locator('.draw').click({ position: { x: 2, y: 2 } })
+      await expect(page.locator('#command')).toContainText('--zoom 0,0,320,320')
+      await drag(page)
+      await expect(page.locator('#width')).not.toHaveValue('320')
+      await page.locator('#model').selectOption('gpt')
+      await ready(page)
+      await expect(page.locator('#command')).toContainText('--for gpt')
+    } else {
+      await expect(summary).toContainText('1.7055%')
+      await expect(page.locator('#places button')).toHaveCount(3)
+      expect((await save(page, 'Save comparison')).subarray(1, 4).toString()).toBe('PNG')
+      expect((await save(page, 'Save CSV')).toString()).toContain('0.0170546875')
+      await page.locator('#places button').first().press('Enter')
+      await expect(page.locator('.mark')).toHaveCount(3)
+      await page.locator('#box button').press('Enter')
+      await ready(page)
+      await expect(summary).toContainText('0.96514%')
+      await page.locator('#skips button').press('Enter')
+      await ready(page)
+      await expect(summary).toContainText('1.7055%')
+      await drag(page)
+      await expect(page.locator('#places button')).toHaveCount(2)
+      await page.locator('#skips button').click()
+      await ready(page)
+      await page.locator('#tolerance').fill('200')
+      await page.locator('#tolerance').press('Tab')
+      await ready(page)
+      await expect(summary).toContainText('1.166%')
+      await expect(page.locator('#command')).toContainText('"tolerance": 200')
+    }
+  })
+}
+
+test('compare two scans, explain unclear alignment, and compare layers and frames', async ({
+  page,
+}) => {
+  await page.goto('/compare/')
+  const files = page.locator('#files')
+  await files.setInputFiles({ name: 'paper.pdf', mimeType: 'application/pdf', buffer: twoPages() })
+  await expect(page.locator('#message')).toContainText('Cannot align', { timeout: 20000 })
+  await page.getByRole('button', { name: 'Compare without alignment' }).click()
+  await ready(page)
+  await expect(page.locator('#summary')).toContainText('100%')
+  await files.setInputFiles('tests/fixtures/psd/32bit5x5.psb')
+  await ready(page)
+  await page.getByLabel('After picture').selectOption('2')
+  await ready(page)
+  await page.getByLabel('Before picture').selectOption('1')
+  await ready(page)
+  await expect(page.locator('#summary')).toContainText('40%')
+  const animation = await page.request.get('/demo-data/jpegxl-animation.jxl')
+  await files.setInputFiles({
+    name: 'motion.jxl',
+    mimeType: 'image/jxl',
+    buffer: await animation.body(),
+  })
+  await ready(page)
+  await expect(page.locator('#summary')).toContainText('43.75%')
+  await expect(page.locator('#code')).toContainText('"frame":1')
+})
+
+test('view local scans, drawings, measurements and maps', async ({ page }) => {
+  await page.goto('/view/')
+  const files = page.locator('#files')
+  await files.setInputFiles({ name: 'paper.pdf', mimeType: 'application/pdf', buffer: twoPages() })
+  await ready(page)
+  await page.getByLabel('File picture').selectOption({ label: 'Page 2' })
+  await ready(page)
+  await expect(page.locator('#command')).toContainText('--page 2')
+  for (const name of [
+    'psd/transparentbg-gimp.psd',
+    'exr/rgb.exr',
+    'dng/sensor.dng',
+    'cog/classic-deflate-rgb-nodata.tif',
+  ]) {
+    await files.setInputFiles(`tests/fixtures/${name}`)
+    await ready(page)
+    await expect(page.locator('#code')).toContainText(name.split('/')[1] ?? name)
+  }
+})
