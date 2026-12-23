@@ -10,7 +10,8 @@ import {
   requiredString,
 } from '../scientific/input-values.ts'
 import { selection } from './address.ts'
-import { whole } from './pack.ts'
+import { damaged, type Store } from './lists.ts'
+import { maxScan, packedView, unpack, whole } from './pack.ts'
 import type { CopyFile, CopyLink, Entry } from './types.ts'
 
 const maxViews = 128 * 160 * 160
@@ -36,11 +37,22 @@ function thumbnail(e: Entry) {
   return { ...e, packed: true, gray: { ...gray, data } }
 }
 
-export function save(batch: Entry[]) {
+// Store page views after the thumbnails. Ranking can skip all of them.
+export function save(batch: Entry[], views: Uint8Array[]) {
   const entries = batch.map(thumbnail)
   const header = new TextEncoder().encode(
     JSON.stringify({
-      entries: entries.map(({ gray, ...rest }) => ({ ...rest, w: gray.width, h: gray.height })),
+      entries: entries.map(({ gray, ...rest }, i) => {
+        const original = batch[i]
+        const item = { ...rest, w: gray.width, h: gray.height }
+        if (original?.facts.format !== 'PDF' || !original.facts.reduced) return item
+        const view = packedView(original.gray)
+        if (!view) return { ...item, scan: null }
+        const { width, height, bits, shift = 0 } = view
+        if (Math.max(width, height) !== 512 || bits.length > maxScan) return { ...item, scan: null }
+        views.push(bits)
+        return { ...item, scan: [width, height, bits.length, crc32(bits), shift] }
+      }),
     }),
   )
   if (header.length > maxHeader)
@@ -155,7 +167,39 @@ export function readLink(value: unknown): CopyLink {
     }),
   }
 }
-export function load(bytes: Uint8Array, wanted?: number[]): Entry[] {
+// Keep only the location of a saved view. A long-lived entry must not
+// hold the other pictures in its block in memory.
+function pageView(value: unknown, store: Store, at: number, end: number) {
+  const scan = arrayValue(value, 'scan')
+  const width = positiveInteger(scan[0], 'width')
+  const height = positiveInteger(scan[1], 'height')
+  const size = positiveInteger(scan[2], 'size')
+  const crc = index(scan[3])
+  const shift = scan[4]
+  if (
+    Math.max(width, height) !== 512 ||
+    size > maxScan ||
+    at + size > end ||
+    (shift !== 0 && shift !== 1 && shift !== 2)
+  )
+    bad()
+  return {
+    size,
+    async read() {
+      const bits = await store.read(at, size)
+      if (crc32(bits) !== crc) damaged()
+      return unpack({ width, height, bits, shift })
+    },
+  }
+}
+
+export function load(
+  bytes: Uint8Array,
+  store: Store,
+  start: number,
+  end: number,
+  wanted?: number[],
+): Entry[] {
   if (bytes.length < 12 || bytes.length > maxIndex) bad()
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const length = view.getUint32(4, true)
@@ -214,7 +258,17 @@ export function load(bytes: Uint8Array, wanted?: number[]): Entry[] {
         data[i] = 17 * (i & 1 ? value & 15 : value >> 4)
       }
     offset += length
+    let view: Entry['view']
+    // An older block may have ranked the page with a different ink layer.
+    if (details.format === 'PDF' && details.reduced && item.scan === undefined) bad()
+    if (item.scan != null) {
+      if (!details.reduced || details.format !== 'PDF') bad()
+      const scan = pageView(item.scan, store, start, end)
+      view = scan.read
+      start += scan.size
+    }
     return {
+      ...(view && { view }),
       facts: details,
       members,
       stamp,
@@ -224,7 +278,7 @@ export function load(bytes: Uint8Array, wanted?: number[]): Entry[] {
       gray: { width, height, data },
     }
   })
-  if (offset !== bytes.length) bad()
+  if (offset !== bytes.length || start !== end) bad()
   return entries
 }
 export function failure(value: unknown): Failure {

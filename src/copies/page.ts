@@ -76,6 +76,7 @@ export async function rankPages(
   if (!list.length) return hints
   const { ranked, scores } = choices
   const removed = new Set(catalog.removed)
+  const scans: { id: number; score: number }[] = []
   let scanned = 0
   for (const block of catalog.blocks) {
     const views = await readBlock(store, block)
@@ -97,9 +98,15 @@ export async function rankPages(
         choices.count++
       }
       hints.set(id, prior)
-      scores[id] = Math.max(Number(scores[id]), 1000 + score * 1000)
+      if (b.facts.reduced && b.facts.format === 'PDF') scans.push({ id, score })
+      else scores[id] = Math.max(Number(scores[id]), 1000 + score * 1000)
     }
   }
+  // Similar margins and columns can fill all twenty checks on a shelf
+  // of scans. Leave room for pages that agree on individual corners.
+  scans.sort((a, b) => b.score - a.score)
+  for (const [i, { id, score }] of scans.entries())
+    scores[id] = Math.max(Number(scores[id]), i < 8 ? 1000 + score * 1000 : score)
   for (const r of ranked) r.score = Number(scores[r.id])
   ranked.sort((a, b) => b.score - a.score)
   return hints

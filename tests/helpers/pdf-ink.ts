@@ -39,3 +39,34 @@ export async function thinInk(mode: 'plain' | 'stretch' | 'paper' = 'plain') {
   items[1] = items[1]?.replace('[0 0 2 1]', '[0 0 256 256]') ?? ''
   return objects(items)
 }
+
+export function maskedScan() {
+  // A solid black layer made with imagecodecs.jpeg2k_encode(numpy.zeros((1024,1024),numpy.uint8),codecformat='J2K').
+  const black = Buffer.from(
+    '/0//UQApAAAAAAQAAAAEAAAAAAAAAAAAAAAEAAAABAAAAAAAAAAAAAABBwEB/1IADAAAAAEABQQEAAH/XAATQEBISFBISFBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAAeAAH/k9+AQBFQVK//b4+NgICAgID/2Q==',
+    'base64',
+  )
+  const cover = page(1024, 1024)
+  const word = bits(`00100110101000000101000${'11'.repeat(31)}`)
+  const samples = Buffer.alloc(512 * 512, 255)
+  for (let i = 0; i < 96; i++) {
+    const x = (i * 177) % 480,
+      y = (i * i * 13) % 496
+    cover.push(...segment(i + 2, 38, [...region(56, 32, x * 2, y * 2), 1, ...word]))
+    for (let j = y; j < y + 16; j++) samples.fill(0, 512 * j + x, 512 * j + x + 28)
+  }
+  const size = '/Subtype/Image/Width 1024/Height 1024'
+  const image = streamObject(
+    `${size}/Filter/JPXDecode/ColorSpace/DeviceGray/Mask 6 0 R`,
+    black.toString('latin1'),
+  )
+  const mask = streamObject(
+    `${size}/Filter/JBIG2Decode/ImageMask true`,
+    Buffer.from(cover).toString('latin1'),
+  )
+  const items = parts('1024 0 0 1024 0 0 cm /X Do', image, '', [mask])
+  items[1] = items[1]?.replace('[0 0 2 1]', '[0 0 1024 1024]') ?? ''
+  const file = new File([Uint8Array.from(objects(items))], 'scan.pdf')
+  const of = Buffer.concat([Buffer.from('P5\n512 512\n255\n'), samples])
+  return { file, of }
+}

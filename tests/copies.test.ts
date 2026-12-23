@@ -17,7 +17,8 @@ import { nodeRuntime } from '../src/node-runtime.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { figureCrop } from './helpers/copy-figure.ts'
 import { editedPair } from './helpers/locate.ts'
-import { gray, pdf } from './helpers/pdf.ts'
+import { gray, objects, parts, pdf, streamObject } from './helpers/pdf.ts'
+import { maskedScan } from './helpers/pdf-ink.ts'
 import { smallTiff } from './helpers/small-tiff.ts'
 import { makeDng } from './support/dng.ts'
 import { makePsd } from './support/make-psd.ts'
@@ -1049,4 +1050,73 @@ it('finds a small turned picture on the first check among similar pages', async 
   expect(found?.corners[0]?.x).toBeCloseTo(160, 0)
   expect(found?.corners[0]?.y).toBeCloseTo(240, 0)
   expect(result.unchecked).toBe(1)
+})
+
+it('checks a masked scan from the index and reopens it if the view is damaged', async () => {
+  const { file, of } = maskedScan()
+  const first = await browserCopies([file])
+  const read = vi.spyOn(file, 'slice')
+  const next = await browserCopies([file], { of, index: first.index })
+  expect(next.places).toMatchObject([{ picture: { page: 1 }, same: 1, scale: 2 }])
+  expect(read).not.toHaveBeenCalled()
+  const bytes = Buffer.from(first.index)
+  const root = bytes.readDoubleLE(8)
+  // The scan follows the block header and one four-bit thumbnail.
+  const start = 76 + bytes.readUInt32LE(68) + (64 * 64) / 2
+  bytes[start] = Number(bytes[start]) ^ 1
+  if (root < 1048576) bytes.writeUInt32LE(crc32(bytes.subarray(64, root)), 24)
+  bytes.writeUInt32LE(crc32(bytes.subarray(0, 28)), 28)
+  const repaired = await browserCopies([file], { of, index: bytes })
+  expect(repaired.places).toEqual(next.places)
+  expect(repaired.notes.join(' ')).toMatch(/damaged/)
+  expect(read).toHaveBeenCalled()
+})
+
+it('ranks the requested page first when the scans look alike', async () => {
+  const size = '/Subtype/Image/Width 128/Height 8192/BitsPerComponent 1/ColorSpace/DeviceGray'
+  const image = streamObject(size, '\xff'.repeat(1024 * 128))
+  const items = parts('128 0 0 8192 0 0 cm /X Do', image)
+  items[1] =
+    items[1]
+      ?.replace('[0 0 2 1]', '[0 0 128 8192]')
+      .replace('3 0 R', '3 0 R 6 0 R')
+      .replace('/Count 1', '/Count 2') ?? ''
+  items.push(items[2] ?? '')
+  const bytes = objects(items)
+  const report = await browserCopies([new File([Uint8Array.from(bytes)], 'pages.pdf')], {
+    of: { file: bytes, page: 2 },
+    maxChecks: 1,
+  })
+  expect(report.places).toMatchObject([{ picture: { page: 2 }, foundBy: 'bytes' }])
+})
+
+it('leaves room for a corner match among scans with the same layout', async () => {
+  // Nine scans repeat the same grid. Only the original has the texture inside it.
+  const grid = texture(12, 8, 8)
+  const page = Buffer.alloc(64 * 2048, 255)
+  const crop = texture(19, 64, 64)
+  const source = texture(43, 240, 240)
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const i = y * 64 + x
+      const bright = Number(grid[(y >> 3) * 8 + (x >> 3)]) > 127
+      crop[i] = (Number(crop[i]) >> 1) + (bright ? 128 : 0)
+    }
+    source.set(crop.subarray(y * 64, y * 64 + 64), 240 * (y + 72) + 72)
+  }
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 32; x++)
+      page[(320 + y) * 64 + 16 + x] = Number(grid[(y >> 5) * 8 + (x >> 2)]) > 127 ? 255 : 0
+  const size = '/Subtype/Image/Width 512/Height 2048/BitsPerComponent 1/ColorSpace/DeviceGray'
+  const items = parts('512 0 0 2048 0 0 cm /X Do', streamObject(size, page.toString('latin1')))
+  items[1] = items[1]?.replace('[0 0 2 1]', '[0 0 512 2048]') ?? ''
+  const file = Uint8Array.from(objects(items))
+  const scans = Array.from({ length: 9 }, (_, i) => new File([file], `${i}.pdf`))
+  // Add noise to the question.
+  for (let i = 0; i < crop.length; i++) crop[i] = (Number(crop[i]) * 3 + Number(source[i])) >> 2
+  const of = Buffer.concat([Buffer.from('P5\n64 64\n255\n'), crop])
+  const original = new File([Buffer.from('P5\n240 240\n255\n'), source], 'source.pgm')
+  const report = await browserCopies([...scans, original], { of, maxChecks: 9 })
+  expect(report.failed).toEqual([])
+  expect(report.places.map((p) => p.picture.file)).toEqual([original])
 })

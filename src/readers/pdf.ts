@@ -20,6 +20,7 @@ import { bounds, type Figure, type Page, type Picture, pageSize, readPages } fro
 import { compose, compressedRgb, decode, masked, plain, withOpacity } from './pdf/pixels.ts'
 import { composeReduced, reduceRows } from './pdf/reduced.ts'
 import { canReadRows, openRows } from './pdf/rows.ts'
+import { searchView } from './pdf/search.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }
@@ -89,6 +90,7 @@ function dataset(
   limits: Required<InspectionLimits>,
   layers: Figure[],
   page?: Page,
+  search = false,
 ): ScientificDataset {
   const first = layers[0] ?? bad()
   const owner = page ?? first.source
@@ -253,7 +255,14 @@ function dataset(
                   ? await compose(own, page ?? bad(), layers)
                   : storage && (first.bits > 1 || masked(first))
                     ? await reduceRows(await openRows(own, first, true), first, scale, signal)
-                    : await composeReduced(own, page ?? bad(), layers, scale, maxWorkingBytes)
+                    : await composeReduced(
+                        own,
+                        page ?? bad(),
+                        layers,
+                        scale,
+                        maxWorkingBytes,
+                        search,
+                      )
         } catch (e) {
           throwIfAborted(signal)
           if (e instanceof ImageError) throw e
@@ -357,7 +366,8 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         }
         return repeated.get(index)
       },
-      select({ page, dataset: index }: { page?: number; dataset?: number }) {
+      select(options: { page?: number; dataset?: number }) {
+        const { page, dataset: index } = options
         if (index !== undefined) {
           if (page !== undefined) throw invalidInput('Choose either "page" or "dataset".')
           if (!Number.isSafeInteger(index) || !figures[index])
@@ -397,7 +407,8 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
           if (issue) throw unsupportedOperation(issue)
           refuse(selected)
         }
-        return Promise.resolve(dataset(cache, file, limits, layers, selected))
+        const search = searchView in options
+        return Promise.resolve(dataset(search ? {} : cache, file, limits, layers, selected, search))
       },
     }
     throwIfAborted(signal)

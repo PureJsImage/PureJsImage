@@ -643,8 +643,10 @@ come first.
 - *Small photos on pages.* In folders with up to 512 pictures, `findCopies` also looks at a small view of each page. On 60 posters it
   finds 6 of 8 photos, before 2. On 120 pages from sources that were set aside it finds 3 of 8, before 1. A photo that takes about
   a tenth of the page width is still missed.
-- *Scanned PDFs.* 38 reports with 2,275 pictures, 770 of them full scans, need more than five minutes for the first question. Each
-  check decodes the page again, so later questions take minutes too.
+- *Scanned PDFs.* 38 reports with 2,275 pictures, 770 of them full scans, take 5 minutes for the first question and 1 to 5 seconds
+  for each later one, before 176 seconds. All five answers are right. On 304 public pages the search finds 9 of 10 clippings, before 3,
+  with 103 seconds of processor time for the first question, before 293. The index keeps a small gray view of each scan, so it grew
+  from 10 to 29 MB there. Photos add nothing.
 
 ### 11. Grow without weight
 

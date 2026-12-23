@@ -16,15 +16,17 @@ import { label } from '../picture-label.ts'
 import { readPixels } from '../pipeline.ts'
 import { orderedPixelBlocks, pixelStorage } from '../pixel.ts'
 import { rasterSampleBytes } from '../raster.ts'
+import { searchView } from '../readers/pdf/search.ts'
 import { copyNativePlane } from '../scientific/native-plane.ts'
 import type { ImageSource } from '../source.ts'
 import { IncrementalSha256 } from '../source-identity.ts'
 import { patchRow } from './detail.ts'
 import { metadata } from './metadata.ts'
+import { scanView } from './pack.ts'
 import type { Address, Entry } from './types.ts'
 
 const usualEdge = 512
-function hash(gray: Gray) {
+export function hash(gray: Gray) {
   const small = reduce(gray, 32)
   const data = new Uint8Array(4096)
   for (let y = 0; y < 32; y++)
@@ -238,7 +240,13 @@ async function plane(
     pixels = `${sampleType}/${channels}/${digest.digest()}`
   }
   try {
-    const { image } = await previewImage(session, selection, platform, {
+    const scan =
+      reduced &&
+      typeof verify === 'boolean' &&
+      session.opened.kind === 'native' &&
+      session.opened.pdf
+    const view = scan ? { ...selection, [searchView]: true } : selection
+    const { image } = await previewImage(session, view, platform, {
       width: edge,
       height: edge,
     })
@@ -249,11 +257,13 @@ async function plane(
       const v = (77 * Number(d[p]) + 150 * Number(d[p + 1]) + 29 * Number(d[p + 2])) / 256
       values[i] = 255 + ((v - 255) * Number(d[p + 3])) / 255
     }
+    const gray = { width: raw.width, height: raw.height, data: normalize(values) }
+    if (scan) scanView(gray)
     return {
       width,
       height,
       pixels,
-      gray: { width: raw.width, height: raw.height, data: normalize(values) },
+      gray,
       multi,
       reduced,
       note: packed

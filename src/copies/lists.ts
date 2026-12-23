@@ -2,6 +2,8 @@ import { throwIfAborted } from '../abort.ts'
 import { crc32 } from '../codecs/crc32.ts'
 import { ImageError } from '../errors.ts'
 import { type Features, pop } from '../locate/features.ts'
+import { IncrementalSha256 } from '../source-identity.ts'
+import type { Entry } from './types.ts'
 
 // Two independent sets of 16 tests select lists. A further 64 tests
 // distinguish corners within a list. Only locate can confirm a match.
@@ -187,15 +189,14 @@ export async function addPart(store: Store, parts: Part[], item: Part) {
 
 // Use the same lists for byte and sample digests and four bands of the
 // whole picture hash. Verify the full digest before claiming equality.
-export function signatures({
-  digest,
-  pixels,
-  hash,
-}: {
-  digest: string
-  pixels: string
-  hash: string
-}) {
+export function signatures({ digest, pixels, hash, facts }: Entry) {
+  // Parsing the suffix as hex stops at '#'. Every two-digit page number
+  // in the same file would then get the votes of an exact copy.
+  if (facts.format === 'PDF' && facts.reduced) {
+    const key = new IncrementalSha256()
+    key.update(new TextEncoder().encode(digest))
+    digest = key.digest()
+  }
   const data = new Uint32Array(16)
   for (const [i, key] of [digest, pixels, hash, hash].entries()) {
     if (!key) continue
