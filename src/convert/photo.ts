@@ -293,7 +293,7 @@ const sourceLine = ({ file, geometry, recipe }: Plan) => {
   const { metadata } = file
   const print = metadata.colorSpace === 'cmyk' || metadata.colorSpace === 'ycck'
   const { region, dataset } = recipe
-  return `From ${formatName(metadata.format)}${dataset ? `, "dataset" ${dataset}` : ''}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
+  return `From ${file.codec[sourceFacts]?.name ?? formatName(metadata.format)}${dataset ? `, "dataset" ${dataset}` : ''}, ${dimensions(geometry)} pixels${print ? ' in CMYK' : ''}${
     region ? `, cut to ${dimensions(region)} at ${region.x}, ${region.y}` : ''
   }.`
 }

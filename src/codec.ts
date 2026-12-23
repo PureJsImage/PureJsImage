@@ -268,6 +268,8 @@ export const sourceFacts: unique symbol = Symbol('sourceFacts')
 
 /** @internal */
 export interface SourceFacts {
+  /** Display name when capitalizing the format key is not enough. */
+  readonly name?: string
   readonly cameraMetadata?: boolean
   readonly limitMessage?: (message: string) => string | undefined
   readonly decodedBytes?: (metadata: ImageMetadata, header: Uint8Array) => number

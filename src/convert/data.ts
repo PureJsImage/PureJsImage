@@ -208,7 +208,7 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
         ...(missing ? [change('PARTS_NOT_DRAWN', missing)] : []),
         ...metadataChanges(await heldMetadata(codec, source, limits, frame ?? 0, signal)),
       ],
-      from: formatName(metadata.format),
+      from: codec[sourceFacts]?.name ?? formatName(metadata.format),
     }
   }
   const image = await selectedDataset(session, { ...select, ...abort })

@@ -16,8 +16,6 @@ const names: Readonly<Record<string, string>> = {
   webp: 'WebP',
   'ome-tiff': 'OME-TIFF',
   'ome-zarr': 'OME-Zarr',
-  jp2: 'JPEG 2000',
-  jpegxl: 'JPEG XL',
   hdr: 'Radiance HDR',
   netpbm: 'Netpbm',
 }

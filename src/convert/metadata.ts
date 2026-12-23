@@ -16,6 +16,12 @@ export const isGray = ({
   colorSpace !== 'indexed' &&
   (chromaSubsampling === '400' || /gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
 
+export const headerBytes = 2048
+
+/** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
+export const holdsValues = (metadata: PhotoMetadata, codec: ImageCodec) =>
+  isGray(metadata) && (metadata.bitDepth ?? 8) > 8 && !codec[sourceFacts]?.grayIsPicture
+
 /** What a file holds beside its pixels. A missing field means that it could not be checked. */
 export interface Held {
   readonly exif?: boolean

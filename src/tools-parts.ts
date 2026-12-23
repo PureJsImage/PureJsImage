@@ -67,6 +67,7 @@ import * as deflate from './compression/deflate.ts'
 import * as choice from './convert/choice.ts'
 import * as data from './convert/data.ts'
 import * as photo from './convert/photo.ts'
+import * as storedPicture from './convert/stored-picture.ts'
 import * as executor from './executor.ts'
 import * as explain from './explain.ts'
 import * as describeDataset from './inspect/describe-dataset.ts'
@@ -95,6 +96,7 @@ import * as tiff from './writers/tiff.ts'
  * has nowhere to load them from, so `createTools` imports them as usual. A test names a missing part.
  */
 export const parts: readonly object[] = [
+  storedPicture,
   blurBlock,
   calculateBlock,
   colorPlanes,

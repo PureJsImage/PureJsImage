@@ -3,7 +3,7 @@ import { sourceFacts } from '../codec.ts'
 import { isJpeg2000 } from './jpeg2000-signature.ts'
 
 export const jpeg2000Codec: ImageCodec = {
-  [sourceFacts]: { deepColor: true, measuredReader: true, iccOnly: true },
+  [sourceFacts]: { name: 'JPEG 2000', deepColor: true, measuredReader: true, iccOnly: true },
   format: 'jp2',
   mimeTypes: ['image/jp2', 'image/jph', 'image/jphc'],
   minimumBytes: 12,
