@@ -40,6 +40,7 @@ import { delmicReaderDescriptor } from '../src/scientific/readers/delmic.ts'
 import { dicomReaderDescriptor } from '../src/scientific/readers/dicom.ts'
 import { digitalMicrographReaderDescriptor } from '../src/scientific/readers/digital-micrograph.ts'
 import { digitalSurfReaderDescriptor } from '../src/scientific/readers/digital-surf.ts'
+import { dngReaderDescriptor } from '../src/scientific/readers/dng.ts'
 import { dsn6ReaderDescriptor } from '../src/scientific/readers/dsn6.ts'
 import { dvReaderDescriptor } from '../src/scientific/readers/dv.ts'
 import { ebsdTextReaderDescriptor } from '../src/scientific/readers/ebsd-text.ts'
@@ -183,6 +184,7 @@ const runtimeCodecs: readonly ImageCodec[] = [
 ]
 
 const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
+  dngReaderDescriptor,
   exrReaderDescriptor,
   gsfReaderDescriptor,
   enviReaderDescriptor,
