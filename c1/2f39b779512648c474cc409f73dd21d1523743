@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_ef6011e80e73e9::t_017d97fe0ae018 19
+docs/find-copies.md
+  s_ef6011e80e73e9::t_ef8a5e1c467fc2 70-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c12f39b779512648c474cc409f73dd21d1523743",
+  "prompts": {},
+  "sessions": {
+    "s_ef6011e80e73e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a312-55b0-75d2-a456-f1b5f50efc5f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
