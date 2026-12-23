@@ -41,6 +41,28 @@ function hash(gray: Gray) {
   return fingerprint(data)
 }
 
+/** Brightness from 0 to 255 of a row over white paper. */
+function grayBytes(data: Uint8Array, channels: number, line: Float64Array) {
+  if (channels === 1) line.set(data)
+  else
+    for (let x = 0, p = 0; x < line.length; x++, p += channels)
+      line[x] = (77 * Number(data[p]) + 150 * Number(data[p + 1]) + 29 * Number(data[p + 2])) / 256
+  if (channels === 4)
+    for (let x = 0, p = 3; x < line.length; x++, p += 4)
+      line[x] = 255 + ((Number(line[x]) - 255) * Number(data[p])) / 255
+}
+function graySamples(data: Uint8Array, channels: number, bytes: number, line: Float64Array) {
+  const view = new DataView(data.buffer, data.byteOffset, data.length)
+  const sample = (p: number) => (bytes === 2 ? view.getUint16(p) / 257 : view.getFloat32(p) * 255)
+  for (let x = 0, p = 0; x < line.length; x++, p += channels * bytes) {
+    const v =
+      channels === 1
+        ? sample(p)
+        : (77 * sample(p) + 150 * sample(p + bytes) + 29 * sample(p + 2 * bytes)) / 256
+    line[x] = channels === 4 ? 255 + ((v - 255) * sample(p + 3 * bytes)) / 255 : v
+  }
+}
+
 // Sum each box while the decoder still owns its rows. Hash all channels,
 // including hidden colors under transparency, before making a gray view.
 async function photograph(
@@ -73,60 +95,52 @@ async function photograph(
       h = Math.max(1, Math.round(height * scale))
     const detail = !reduced && width >= 192 && height >= 192 ? new Uint8Array(64 * 576) : undefined
     const sums = new Float32Array(w * h)
-    const counts = new Uint32Array(w * h)
     if (width > 8_388_608)
       throw invalidInput('Choose a picture with rows up to 8388608 pixels wide.')
     const columns = Uint16Array.from({ length: width }, (_, x) =>
       Math.floor(((x + 0.5) * w) / width),
     )
+    const across = new Uint32Array(w),
+      down = new Uint32Array(h)
+    for (const column of columns) across[column] = Number(across[column]) + 1
+    const line = new Float64Array(width)
     const { channels, bytesPerSample } = pixelStorage(format)
     const size = channels * bytesPerSample
     type = `${(format.includes('f') ? 'float' : 'uint') + String(bytesPerSample * 8)}/${channels}`
     for await (const block of orderedPixelBlocks(blocks, width, height, format, options.signal)) {
       try {
-        const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.length)
-        const sample = (p: number) =>
-          bytesPerSample === 2 ? view.getUint16(p) / 257 : view.getFloat32(p) * 255
         for (let y = 0; y < block.height; y++) {
           const start = y * block.stride
-          if (!reduced && !verify) digest.update(block.data.subarray(start, start + width * size))
-          const patch = detail ? patchRow(block.y + y, height) : -1
-          const row = Math.floor(((block.y + y + 0.5) * h) / height) * w
-          for (let x = 0, p = start; x < width; x++, p += size) {
+          const bytes = block.data.subarray(start, start + width * size)
+          if (!reduced && !verify) digest.update(bytes)
+          if (bytesPerSample === 1) grayBytes(bytes, channels, line)
+          else graySamples(bytes, channels, bytesPerSample, line)
+          const top = Math.floor(((block.y + y + 0.5) * h) / height),
+            row = top * w
+          down[top] = Number(down[top]) + 1
+          for (let x = 0; x < width; x++) {
             const i = row + Number(columns[x])
-            const d = block.data
-            let v =
-              bytesPerSample === 1
-                ? channels === 1
-                  ? Number(d[p])
-                  : (77 * Number(d[p]) + 150 * Number(d[p + 1]) + 29 * Number(d[p + 2])) / 256
-                : channels === 1
-                  ? sample(p)
-                  : (77 * sample(p) +
-                      150 * sample(p + bytesPerSample) +
-                      29 * sample(p + 2 * bytesPerSample)) /
-                    256
-            if (channels === 4)
-              v =
-                255 +
-                ((v - 255) *
-                  (bytesPerSample === 1 ? Number(d[p + 3]) : sample(p + 3 * bytesPerSample))) /
-                  255
-            if (patch >= 0 && detail) {
-              const band = Math.floor((x * 8) / width)
-              const dx = x - Math.floor(((band + 0.5) * width) / 8) + 12
-              if (dx >= 0 && dx < 24)
-                detail[patch + band * 576 + dx] = Math.max(0, Math.min(255, v))
-            }
-            sums[i] = Number(sums[i]) + v
-            counts[i] = Number(counts[i]) + 1
+            sums[i] = Number(sums[i]) + Number(line[x])
           }
+          const patch = detail ? patchRow(block.y + y, height) : -1
+          if (patch >= 0 && detail)
+            for (let band = 0; band < 8; band++) {
+              const left = Math.floor(((band + 0.5) * width) / 8) - 12
+              for (let dx = 0; dx < 24; dx++)
+                if (Math.floor(((left + dx) * 8) / width) === band)
+                  detail[patch + band * 576 + dx] = Math.max(
+                    0,
+                    Math.min(255, Number(line[left + dx])),
+                  )
+            }
         }
       } finally {
         block.release?.()
       }
     }
-    for (let i = 0; i < sums.length; i++) sums[i] = Number(sums[i]) / Number(counts[i])
+    for (let y = 0, i = 0; y < h; y++)
+      for (let x = 0; x < w; x++, i++)
+        sums[i] = Number(sums[i]) / (Number(across[x]) * Number(down[y]))
     gray = { width: w, height: h, ...(detail ? { detail } : {}), data: normalize(sums) }
   })
   if (!gray) throw invalidInput('The decoder returned no pixels.')
