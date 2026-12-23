@@ -8,7 +8,7 @@ export const openTiffDocument = async (
   source: ImageSource,
   options?: Readonly<TiffDocumentOptions>,
 ): Promise<TiffDocument> => {
-  const { readTiffDocument } = await import('./tiff-read.ts')
+  const { readTiffDocument } = await import('./tiff-decode.ts')
   return readTiffDocument(source, options)
 }
 
@@ -34,16 +34,16 @@ export const createTiffInput = (options: Readonly<TiffCodecOptions> = {}): Image
     selection: { frames: true, resolutionLevels: true },
     detect: isTiff,
     async metadata(source, limits, decoderOptions) {
-      const { readTiffMetadata } = await import('./tiff-read.ts')
+      const { readTiffMetadata } = await import('./tiff-decode.ts')
       return readTiffMetadata(source, limits, decoderOptions, options.openJpegXlSequence)
     },
     async preservedMetadata(source, limits, preserveOptions) {
-      const { preserveTiffMetadata } = await import('./tiff-read.ts')
+      const { preserveTiffMetadata } = await import('./tiff-decode.ts')
       return preserveTiffMetadata(source, limits, preserveOptions, options.openJpegXlSequence)
     },
     [sourceFacts]: { cameraMetadata: true, frameGeometry: true, measuredReader: true, held },
     async createDecoder(source, limits, decoderOptions) {
-      const { createTiffDecoder } = await import('./tiff-read.ts')
+      const { createTiffDecoder } = await import('./tiff-decode.ts')
       return createTiffDecoder(
         source,
         limits,
