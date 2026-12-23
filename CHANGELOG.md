@@ -39,6 +39,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- DNG development repairs bad pixels before applying gain maps or polynomial corrections.
+
 - PSD layer pages no longer repeat or drop layers when a page ends with a layer without pixels.
 
 - MAR345 files from scanners: values above 65,535 were one pixel too early, and the pixel next to them
