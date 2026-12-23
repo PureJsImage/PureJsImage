@@ -637,3 +637,17 @@ describe('convert command', () => {
     expect(JSON.parse(stdout)).toMatchObject({ suggested: { format: 'png' } })
   })
 })
+
+it('refuses a picture with a very long side before it plans the work', async () => {
+  const header = "{'descr': '|u1', 'fortran_order': False, 'shape': (2000000, 1), }".padEnd(117)
+  const file = Buffer.concat([
+    Buffer.from([0x93, 78, 85, 77, 80, 89, 1, 0, 118, 0]),
+    Buffer.from(`${header}\n`),
+    Buffer.alloc(2_000_000, 7),
+  ])
+  await expect(convertPortable(file, { format: 'png' })).rejects.toThrow(
+    /1 x 2000000 pixels, and a side can have 100000\. Choose a smaller region/u,
+  )
+  // Files that keep the values have no such limit.
+  expect((await convertPortable(file, { format: 'npy' })).size).toBe(2_000_128)
+})

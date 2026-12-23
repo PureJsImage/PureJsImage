@@ -303,9 +303,13 @@ export function makePlan(
           refusal: {
             problem,
             enough() {
-              for (let bytes = memory.limit; bytes < 2 ** 40; bytes *= 1.25)
+              // Room for everything that this job reads. An eighth stays free in every limit.
+              const most = Math.max(memory.limit, endless.peak * (8 / 7))
+              if (most >= 2 ** 40) return
+              const factor = Math.max(1.25, (most / memory.limit) ** (1 / 8))
+              for (let bytes = memory.limit; bytes < most; bytes *= factor)
                 if (!attempt(bytes).problem) return Math.ceil(bytes)
-              return
+              return Math.ceil(most)
             },
           },
         }

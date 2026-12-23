@@ -18,6 +18,7 @@ import type { EngineValue } from '../../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
 import { createImageLibraryForPlatform } from '../../image-core.ts'
 import type { FormatPlatform } from '../../inspect/formats.ts'
+import { resolveLimits } from '../../limits.ts'
 import type { PixelBlock } from '../../pixel.ts'
 import type { Change, OutputOptions, PictureFormat } from '../../programs/types.ts'
 import type { ImageSink } from '../../sink.ts'
@@ -200,6 +201,12 @@ export async function fileOf(
   const drawing = await drawingOf(context, step, { ...recipe, deep })
   const { image } = drawing.step
   const { width, height } = image
+  // The encoders check this as well, but only after the work is planned.
+  const { maxWidth } = resolveLimits(limits)
+  if (Math.max(width, height) > maxWidth)
+    throw limitExceeded(
+      `The picture would have ${width} x ${height} pixels, and a side can have ${maxWidth}. Choose a smaller region, or make it smaller with resize.`,
+    )
   const { stride, backwards } = drawing
   // Every quality that is tried needs all rows again, so they are kept.
   const whole = !format || backwards || byteLimit(recipe) < Number.POSITIVE_INFINITY
