@@ -1,0 +1,21 @@
+src/resize.ts
+  s_ac299f814ee6da::t_4781cb0da6a4a4 2436-2453
+src/codecs/jpegxl-gain-map.ts
+  s_ac299f814ee6da::t_4781cb0da6a4a4 13,18,304
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e988213b3e49eaf2379b41e8d053a91d414891e6",
+  "prompts": {},
+  "sessions": {
+    "s_ac299f814ee6da": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a0-2b87-74a0-aecf-88c7ebe3a357",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
