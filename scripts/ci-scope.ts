@@ -255,6 +255,7 @@ const guides: Readonly<Record<string, number>> = {
   'docs/convert.md': 1,
   'docs/index.md': 1,
   'docs/inspect.md': 1,
+  'docs/view.md': 1,
   'npm/AGENTS.md': 2,
 }
 
