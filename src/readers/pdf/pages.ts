@@ -37,6 +37,7 @@ export interface Figure extends Picture, State {
   source: Stream
   resources: Dict
   index: number
+  scanIssue?: string
 }
 export interface Page {
   /** Why the page cannot be read as a scan. With `damaged` and `complex`, some figures can be missing. */
@@ -72,6 +73,9 @@ export function bounds({ matrix: [a, b, c, d, e, f], clip: [x, y, r, s] }: State
     Math.min(r, e + Math.max(0, a) + Math.max(0, c)),
     Math.min(s, f + Math.max(0, b) + Math.max(0, d)),
   ]
+}
+function axisAligned([a, b, c, d]: Matrix) {
+  return (!a && !d) || (!b && !c)
 }
 function rect(state: State, v: number[]): Box {
   const [x = 0, y = 0, w = 0, h = 0] = v
@@ -136,6 +140,8 @@ function inline(l: Lexer, file: File) {
   if (l.word() !== 'EI') bad()
   return { dict: d, start: 0, id: 0, gen: 0, inline: Uint8Array.from(data) }
 }
+export const compressedColorKey =
+  'Use a PDF program for a JPEG or JPEG 2000 picture with a color key.'
 export function info(file: File, s: Stream) {
   const d = s.dict
   const stencil = file.get(d.get('ImageMask')) === true
@@ -147,13 +153,23 @@ export function info(file: File, s: Stream) {
     1,
   )
   bound(width <= 100000 && height <= 100000)
-  const mask = stream(file.get(d.get('SMask'))) ?? stream(file.get(d.get('Mask')))
+  const soft = file.get(d.get('SMask'))
+  if (d.get('SMask') != null && !stream(soft) && name(soft) !== 'None') bad()
+  const value = stream(soft) ?? file.get(d.get('Mask'))
+  const mask = stream(value)
+  if (d.get('Mask') != null && !mask && !Array.isArray(value)) bad()
+  const scanIssue = mask?.dict.has('Matte')
+    ? 'Use a PDF program for preblended masks.'
+    : Array.isArray(value) && (encoding === 'DCTDecode' || encoding === 'JPXDecode')
+      ? compressedColorKey
+      : undefined
   return {
     width,
     height,
     bits,
     encoding,
     stencil,
+    ...(scanIssue ? { scanIssue } : {}),
     ...(mask ? { mask: file.filters(mask.dict).at(-1) ?? 'raw' } : {}),
   }
 }
@@ -199,6 +215,7 @@ async function content(
     const stack: State[] = [],
       args: Value[] = []
     let rectangles: Box[] = [],
+      winding = 0,
       complex = false
     // The same array of empty content streams can appear on many pages.
     file.budget.tokens -= streams.length
@@ -218,6 +235,8 @@ async function content(
         continue
       }
       const op = v.op
+      // Visibility can depend on the viewer's layer settings.
+      if (op === 'BDC' && name(args[0]) === 'OC') page.drawings = true
       if (op === 'q') {
         bound(stack.length < 128)
         stack.push({ ...state })
@@ -256,7 +275,11 @@ async function content(
           state.unsafe = true
       } else if (op === 're') {
         bound(rectangles.length < 1024)
-        rectangles.push(rect(state, file.nums(args, 4)))
+        if (!axisAligned(state.matrix)) complex = true
+        const v = file.nums(args, 4)
+        const [a, b, c, d] = state.matrix
+        winding += Math.sign((a * d - b * c) * (v[2] ?? 0) * (v[3] ?? 0))
+        rectangles.push(rect(state, v))
       } else if (['m', 'l', 'c', 'v', 'y'].includes(op)) complex = true
       else if (op === 'W' || op === 'W*') {
         const [first, second] = rectangles
@@ -268,11 +291,12 @@ async function content(
           rectangles.length === 2 &&
           first.every((x, i) => x === second[i])
         )
-          state.clip = op === 'W*' ? [0, 0, 0, 0] : first
+          state.clip = op === 'W*' || !winding ? [0, 0, 0, 0] : first
         else state.unsafe = true
       } else if (['n', 'S', 's', 'F', 'f', 'f*', 'B', 'B*', 'b', 'b*', 'sh'].includes(op)) {
         if (op !== 'n' && visible(state)) page.drawings = true
         rectangles = []
+        winding = 0
         complex = false
       } else if (op === 'Do' || op === 'BI') {
         const s =
@@ -280,11 +304,13 @@ async function content(
             ? inline(l, file)
             : (stream(file.get(dict(objects).get(name(args[0]) ?? bad()))) ?? bad())
         const d = s.dict
+        if (d.has('OC')) page.drawings = true
         const type = op === 'BI' ? 'Image' : name(file.get(d.get('Subtype')))
         if (type === 'Form') {
           const child = { ...state }
           if (d.has('Matrix')) child.matrix = multiply(state.matrix, file.nums(d.get('Matrix'), 6))
           if (d.has('BBox')) {
+            if (!axisAligned(child.matrix)) child.unsafe = true
             const a = file.nums(d.get('BBox'), 4)
             child.clip = rect(child, [
               a[0] ?? 0,
@@ -313,6 +339,12 @@ async function content(
   }
   if (contents) await run(Array.isArray(contents) ? contents : [contents], res, initial, 0)
 }
+export function pageSize(page: Page) {
+  const width = Math.max(1, Math.round(page.width * page.scale)),
+    height = Math.max(1, Math.round(page.height * page.scale))
+  bound(width <= 100000 && height <= 100000 && width * height <= 24000000)
+  return { width, height }
+}
 // Measure the union, so repeated logos cannot add up to a scan.
 function classify(file: File, page: Page, figures: Figure[]) {
   if (page.text || page.drawings) return
@@ -323,7 +355,7 @@ function classify(file: File, page: Page, figures: Figure[]) {
     const [x, y, r, b] = bounds(fig)
     if (x >= r || y >= b) continue
     const [a, c, d, e] = fig.matrix
-    if (fig.unsafe || !((!a && !e) || (!c && !d))) return
+    if (fig.unsafe || fig.scanIssue || !axisAligned(fig.matrix)) return
     const source = fig.source.dict
     const mask =
       fig.mask && (stream(file.get(source.get('SMask'))) ?? stream(file.get(source.get('Mask'))))
@@ -344,8 +376,15 @@ function classify(file: File, page: Page, figures: Figure[]) {
       }
     }
   }
-  page.scan = covered >= 0.9 * grid.length
+  if (covered < 0.9 * grid.length) return
+  pageSize(page)
+  page.scan = true
 }
+function pageBox(file: File, value: Value | undefined): Box {
+  const [x = 0, y = 0, r = 0, b = 0] = file.nums(value, 4)
+  return [Math.min(x, r), Math.min(y, b), Math.max(x, r), Math.max(y, b)]
+}
+
 export async function readPages(file: File, root: Dict) {
   const pages: Page[] = [],
     figures: Figure[] = []
@@ -363,11 +402,12 @@ export async function readPages(file: File, root: Dict) {
       return
     }
     bound(pages.length < 10000)
-    const box = file.nums(attrs.get('CropBox') ?? attrs.get('MediaBox'), 4)
-    const x = box[0] ?? 0,
-      y = box[1] ?? 0,
-      r = box[2] ?? 0,
-      b = box[3] ?? 0
+    const media = pageBox(file, attrs.get('MediaBox') ?? attrs.get('CropBox'))
+    const crop = attrs.has('CropBox') ? pageBox(file, attrs.get('CropBox')) : media
+    const x = Math.max(media[0], crop[0]),
+      y = Math.max(media[1], crop[1]),
+      r = Math.min(media[2], crop[2]),
+      b = Math.min(media[3], crop[3])
     if (!(r > x && b > y)) bad()
     const rotation = ((integer(attrs.get('Rotate') ?? 0, -36000) % 360) + 360) % 360
     if (rotation % 90)
@@ -410,6 +450,19 @@ export async function readPages(file: File, root: Dict) {
         dict(attrs.get('Resources') ?? new Map()),
         { matrix, clip: [0, 0, width, height], color: [0], mode: 0, unsafe: false },
       )
+      // An annotation can paint over a scan without appearing in Contents.
+      const annotations = file.get(node.get('Annots'))
+      if (annotations !== null && !page.text && !page.drawings) {
+        if (!Array.isArray(annotations)) bad()
+        budget.tokens -= annotations.length
+        bound(budget.tokens >= 0)
+        for (const item of annotations) {
+          const annotation = dict(file.get(item))
+          if (integer(file.get(annotation.get('F')) ?? 0) & 2) continue
+          page.drawings = true
+          break
+        }
+      }
       classify(file, page, figures)
     } catch (error) {
       if (!(error instanceof ImageError)) throw error

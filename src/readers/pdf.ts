@@ -11,8 +11,8 @@ import {
 import { arrayDocument, type ScientificOpenContext } from '../scientific/reader.ts'
 import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
 import { File } from './pdf/file.ts'
-import { bounds, type Figure, type Page, type Picture, readPages } from './pdf/pages.ts'
-import { compose, compressedRgb, decode, masked, onWhite, pageSize, plain } from './pdf/pixels.ts'
+import { bounds, type Figure, type Page, type Picture, pageSize, readPages } from './pdf/pages.ts'
+import { compose, compressedRgb, decode, masked, onWhite, plain } from './pdf/pixels.ts'
 import { bad, bound, name } from './pdf/syntax.ts'
 
 export type { Page as PdfPage, Picture as PdfPicture }
@@ -254,13 +254,17 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
         if (selected.unsupported === 'damaged')
           throw invalidInput(`Page ${number} is damaged. Try a PDF program to render it.`)
         if (selected.text || selected.drawings) refuse(selected)
-        if (!selected.scan) refuse(selected)
         const layers = figures
           .slice(selected.firstDataset, selected.firstDataset + selected.count)
           .filter((f) => {
             const [x, y, r, b] = bounds(f)
             return x < r && y < b
           })
+        if (!selected.scan) {
+          const issue = layers.find((fig) => fig.scanIssue)?.scanIssue
+          if (issue) throw unsupportedOperation(issue)
+          refuse(selected)
+        }
         return Promise.resolve(dataset(cache, file, limits, layers, selected))
       },
     }
@@ -273,9 +277,14 @@ export async function readPdf(context: ScientificOpenContext, limits: Required<I
 export type PdfSelection = Awaited<ReturnType<typeof readPdf>>['pdf']
 /** Read from bytes, a Blob, or an ImageSource. Page numbers start at one. */
 export async function openPdf(input: ImageInput, limits?: InspectionLimits) {
+  const resolved = inspectionLimits(limits)
   const source = await createImageSource(input, resolveLimits())
-  const opened = await withSourceSession(source, () =>
-    readPdf({ primary: { id: 'primary', source } }, inspectionLimits(limits)),
-  )
+  const opened = await withSourceSession(source, () => {
+    if (limits?.maxMetadataBytes !== undefined && source.size > resolved.maxMetadataBytes)
+      throw limitExceeded(
+        'The PDF reader needs the entire file. Raise maxMetadataBytes or split the PDF.',
+      )
+    return readPdf({ primary: { id: 'primary', source } }, resolved)
+  })
   return opened.pdf
 }

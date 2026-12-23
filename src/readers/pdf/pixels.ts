@@ -9,7 +9,7 @@ import { resolveLimits } from '../../limits.ts'
 import { MemorySource } from '../../source.ts'
 import { paint, rgb, spaceOf, unsupported } from './colors.ts'
 import type { File } from './file.ts'
-import { bounds, type Figure, info, type Page } from './pages.ts'
+import { bounds, compressedColorKey, type Figure, info, type Page, pageSize } from './pages.ts'
 import { placeRgb } from './place.ts'
 import { bad, bound, integer, type Stream, stream } from './syntax.ts'
 
@@ -152,8 +152,9 @@ export async function decode(
     height = fig.height,
     n = width * height
   bound(n <= 24000000)
+  const mask = layer && !stream(file.get(d.get('SMask'))) ? file.get(d.get('Mask')) : null
   if (encoding === 'DCTDecode' || encoding === 'JPXDecode') {
-    if (layer && Array.isArray(file.get(d.get('Mask')))) unsupported()
+    if (Array.isArray(mask)) throw unsupportedOperation(compressedColorKey)
     for await (const pixels of compressedRgb(file, fig, scale, region))
       return { pixels, alpha: undefined }
     bad()
@@ -163,7 +164,6 @@ export async function decode(
   const row = Math.ceil((width * bits * channels) / 8)
   const expected = row * height
   const decode = d.has('Decode') ? file.nums(d.get('Decode'), channels * 2) : undefined
-  const mask = layer ? file.get(d.get('Mask')) : null
   const key = Array.isArray(mask) ? file.nums(mask, channels * 2) : undefined
   const alpha = key ? new Uint8Array(n).fill(255) : undefined
   let data: Uint8Array
@@ -218,10 +218,7 @@ export const masked = (fig: Figure) =>
 /** A figure with its mask on white, as a page shows it. The color under a mask is often black. */
 export async function onWhite(file: File, fig: Figure, scale: Scale) {
   const { dict: d } = fig.source
-  const compressed = fig.encoding === 'DCTDecode' || fig.encoding === 'JPXDecode'
-  const { pixels, alpha } = await decode(file, fig, !compressed, scale)
-  if (alpha)
-    for (let i = 0; i < alpha.length; i++) if (!alpha[i]) pixels.fill(255, i * 3, i * 3 + 3)
+  const { pixels } = await decode(file, fig, true, scale)
   const soft = stream(file.get(d.get('SMask')))
   const mask = soft ?? stream(file.get(d.get('Mask')))
   if (!mask) return pixels
@@ -231,10 +228,11 @@ export async function onWhite(file: File, fig: Figure, scale: Scale) {
   const plain =
     spec.bits === 8 && !mask.dict.has('Decode') && ['raw', 'FlateDecode'].includes(spec.encoding)
   const step = plain ? 1 : 3
-  bound(pixels.length + step * across * down <= 110 << 20)
+  bound(across * down <= 24000000 && pixels.length + step * across * down <= 110 << 20)
   const opacity = plain
     ? await file.data(mask, true, across * down)
     : (await decode(file, { ...fig, ...spec, source: mask }, true)).pixels
+  if (opacity.length < across * down * step) bad()
   const matte = mask.dict.has('Matte') ? file.get(mask.dict.get('Matte')) : undefined
   const mixed = Array.isArray(matte) ? file.nums(matte, matte.length).map((v) => v * 255) : []
   const width = Math.ceil(fig.width / scale),
@@ -255,19 +253,12 @@ export async function onWhite(file: File, fig: Figure, scale: Scale) {
         const value = pixels[p + k] ?? 0
         // With a matte color the stored value is mixed with it already.
         const behind = mixed[mixed.length === 3 ? k : 0]
-        pixels[p + k] = Math.round(
-          behind === undefined ? value + (255 - value) * clear : value + (255 - behind) * clear,
-        )
+        const blended = value + (255 - (behind ?? value)) * clear
+        pixels[p + k] = clear === 1 ? 255 : Math.max(0, Math.min(255, Math.round(blended)))
       }
     }
   }
   return pixels
-}
-export function pageSize(page: Page) {
-  const width = Math.max(1, Math.round(page.width * page.scale)),
-    height = Math.max(1, Math.round(page.height * page.scale))
-  bound(width <= 100000 && height <= 100000 && width * height <= 24000000)
-  return { width, height }
 }
 export function plain(page: Page, fig: Figure) {
   const { width, height } = pageSize(page)
@@ -330,8 +321,6 @@ export async function compose(file: File, page: Page, layers: Figure[]) {
       work <= 120000000 &&
         out.length + 4 * w * h + (packed ? stride * mh : 4 * mw * mh) <= 110 << 20,
     )
-    if (mask?.dict.has('Matte'))
-      throw unsupportedOperation('Use a PDF program for preblended masks.')
     const { pixels, alpha } = await decode(file, fig, true)
     const opacity =
       mask && spec

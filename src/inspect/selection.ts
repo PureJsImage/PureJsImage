@@ -412,16 +412,22 @@ export function selectPlane(
       : undefined
   const request = reduced?.request ?? source
   const { x, y, width, height, resolutionLevel: level } = request
+  const scan =
+    session.opened.kind === 'native' && options.dataset === undefined
+      ? session.opened.pdf?.report.pages[(options.page ?? 1) - 1]
+      : undefined
   return {
     dataset,
     request,
     ...(reduced && region ? { previewSize: reduced.target } : {}),
     selection: {
       ...(options.component === undefined ? {} : { component: options.component }),
-      ...(session.inspection.pdf && options.dataset === undefined
-        ? { page: options.page ?? 1 }
-        : {}),
-      dataset: options.dataset ?? namedDataset(session, options) ?? defaultDataset(session),
+      ...(scan ? { page: scan.page } : {}),
+      dataset:
+        scan?.firstDataset ??
+        options.dataset ??
+        namedDataset(session, options) ??
+        defaultDataset(session),
       level,
       axes: [publicKey(descriptor, displayAxes[0]), publicKey(descriptor, displayAxes[1])],
       fixed: request.fixedIndices.map(({ axisId, index }) =>

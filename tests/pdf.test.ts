@@ -311,6 +311,7 @@ it('selects a later page without renumbering its figures', async () => {
   const report = await inspect(file, { page: 2 })
   expect(report.pdf?.pages).toMatchObject([{ page: 2, count: 1, firstDataset: 1 }])
   expect(report.datasets.map((d) => d.index)).toEqual([1])
+  expect((await preview(file, { page: 2 })).selection).toMatchObject({ page: 2, dataset: 1 })
   expect(await samples(file, { page: 2 })).toEqual([255, 255, 255, 0, 0, 0])
   await expect(convert(file, { format: 'png' })).rejects.toThrow(/Choose a scan/)
   await expect(openImage(file).pixels()).rejects.toThrow(/"dataset" starting at 0\.$/u)
@@ -422,5 +423,144 @@ it('uses shared JBIG2 symbols in figures and packed page masks', async () => {
     expect(report.message).toContain('For the scan')
     expect(await samples(input)).toEqual(blackWhite)
     if (!mask) expect(await samples(input, { dataset: 0 })).toEqual(blackWhite)
+  }
+})
+
+it('refuses a scan with a visible annotation but keeps its figure', async () => {
+  const annotated = (flags: number) => {
+    const items = parts()
+    items[2] = '<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots[6 0 R]>>'
+    items.push(
+      `<</Type/Annot/Subtype/Square/Rect[0 0 2 1]/F ${flags}/AP<</N 7 0 R>>>>`,
+      streamObject('/Subtype/Form/BBox[0 0 2 1]/Resources<<>>', '0 g 0 0 2 1 re f'),
+    )
+    return objects(items)
+  }
+  expect((await inspect(annotated(4))).pdf?.pages[0]).toMatchObject({ scan: false, drawings: true })
+  await expect(samples(annotated(4))).rejects.toThrow(/drawings/)
+  expect(await samples(annotated(4), { dataset: 0 })).toEqual(blackWhite)
+  expect(await samples(annotated(2))).toEqual(blackWhite)
+})
+
+it('refuses scans that depend on optional layer visibility', async () => {
+  for (const marked of [true, false]) {
+    const items = parts(
+      `q ${draw} Q ${marked ? '/OC /Hidden BDC' : ''} 2 0 0 1 0 0 cm /Y Do ${marked ? 'EMC' : ''}`,
+      gray('\xff\xff'),
+      '',
+      [gray('\0\0', marked ? '' : '/OC 7 0 R'), '<</Type/OCG/Name(hidden)>>'],
+    )
+    items[0] = '<</Type/Catalog/Pages 2 0 R/OCProperties<</OCGs[7 0 R]/D<</OFF[7 0 R]>>>>>>'
+    items[1] = items[1]?.replace('/Resources<<', '/Resources<</Properties<</Hidden 7 0 R>>') ?? ''
+    const input = objects(items)
+    await expect(samples(input)).rejects.toThrow(/PDF program/)
+    expect(await samples(input, { dataset: 1 })).toEqual(Array(6).fill(0))
+  }
+})
+
+it('lets a soft mask override a color key on a page and a figure', async () => {
+  const file = pdf(draw, gray('\0\0', '/SMask 6 0 R /Mask[0 0]'), '', [gray('\xff\0')])
+  expect(await samples(file)).toEqual(blackWhite)
+  expect(await samples(file, { dataset: 0 })).toEqual(blackWhite)
+})
+
+it('refuses a JPEG color key instead of showing the hidden pixels', async () => {
+  const jpeg = await sharp(Buffer.alloc(6), { raw: { width: 2, height: 1, channels: 3 } })
+    .jpeg()
+    .toBuffer()
+  const image = streamObject(
+    '/Subtype/Image/Width 2/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/DCTDecode/Mask[0 0 0 0 0 0]',
+    jpeg.toString('latin1'),
+  )
+  const file = pdf(draw, image)
+  expect((await inspect(file)).pdf?.pages[0]?.scan).toBe(false)
+  await expect(samples(file, { dataset: 0 })).rejects.toThrow(/color key/)
+  await expect(samples(file)).rejects.toThrow(/color key/)
+})
+
+it('rejects a short soft mask instead of turning missing pixels white', async () => {
+  const file = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [gray('\xff')])
+  await expect(samples(file, { dataset: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  const large = gray('', '/Width 5000/Height 5000')
+  const oversized = pdf(draw, gray('\0\0', '/SMask 6 0 R'), '', [large])
+  await expect(samples(oversized, { dataset: 0 })).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+})
+
+it('clamps the result when a preblended white pixel rounds above white', async () => {
+  const file = pdf(draw, gray('\x81\x80', '/SMask 6 0 R'), '', [gray('\x80\x80', '/Matte [0]')])
+  expect((await inspect(file)).pdf?.pages[0]?.scan).toBe(false)
+  expect(await samples(file, { dataset: 0 })).toEqual(Array(6).fill(255))
+})
+
+it('clips the crop box to the physical page before rotating it', async () => {
+  const file = pdf(draw, undefined, '/CropBox[-1 0 3 1]/Rotate 90')
+  expect((await inspect(file)).pdf?.pages[0]).toMatchObject({ width: 1, height: 2, scan: true })
+  expect(await samples(file)).toEqual(blackWhite)
+  expect(await samples(pdf(draw, undefined, '/CropBox[2 1 0 0]'))).toEqual(blackWhite)
+})
+
+it('respects winding when two rectangles clip the same part of a scan', async () => {
+  const clipped = (second: string) =>
+    pdf(`q ${draw} Q 0 0 2 1 re ${second} W n 2 0 0 1 0 0 cm /Y Do`, gray('\xff\xff'), '', [
+      gray('\0\0'),
+    ])
+  expect(await samples(clipped('2 0 -2 1 re'))).toEqual(Array(6).fill(255))
+  expect(await samples(clipped('0 0 2 1 re'))).toEqual(Array(6).fill(0))
+})
+
+it('refuses a tilted clip even if the image itself is upright', async () => {
+  const turn = '1 1 -1 1 1 -.5 cm'
+  const back = '.5 -.5 .5 .5 -.25 .75 cm'
+  const file = pdf(
+    `q ${draw} Q ${turn} 0 0 1 1 re W n ${back} 2 0 0 1 0 0 cm /Y Do`,
+    gray('\xff\xff'),
+    '',
+    [gray('\0\0')],
+  )
+  await expect(samples(file)).rejects.toThrow(/PDF program/)
+  const form = streamObject('/Subtype/Form/BBox[0 0 1 1]', `${back} 2 0 0 1 0 0 cm /Y Do`)
+  await expect(samples(pdf(`${turn} /X Do`, form, '', [gray('\0\0')]))).rejects.toThrow(
+    /PDF program/,
+  )
+})
+
+it('checks a direct PDF metadata budget before reading the file', async () => {
+  const bytes = pdf()
+  let reads = 0
+  const source = {
+    size: bytes.length,
+    async read(offset: number, length: number) {
+      reads++
+      return bytes.subarray(offset, offset + length)
+    },
+  }
+  await expect(openPdf(source, { maxMetadataBytes: bytes.length - 1 })).rejects.toMatchObject({
+    code: 'LIMIT_EXCEEDED',
+  })
+  expect(reads).toBe(0)
+  expect((await openPdf(source, { maxMetadataBytes: bytes.length })).report.pageCount).toBe(1)
+})
+
+it('skips a page over the pixel limit when recommending a scan', async () => {
+  const items = parts(`q ${draw} Q .0001 0 0 .0001 0 0 cm /X Do`)
+  items[1] = items[1]?.replace('3 0 R', '3 0 R 6 0 R').replace('/Count 1', '/Count 2') ?? ''
+  items.push('<</Type/Page/Parent 2 0 R/Contents 7 0 R>>', streamObject('', draw))
+  const file = objects(items)
+  const result = await inspect(file)
+  expect(result.pdf?.pages[0]).toMatchObject({ scan: false, unsupported: 'complex' })
+  expect(result.message).toContain('For the scan on page 2')
+  await expect(samples(file)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  expect(await samples(file, { dataset: 0 })).toEqual(blackWhite)
+})
+
+it('flags a missing mask object instead of revealing the whole image', async () => {
+  for (const key of ['SMask', 'Mask']) {
+    const file = pdf(draw, gray('\0\0', `/${key} 6 0 R`))
+    expect((await inspect(file)).pdf?.pages[0]).toMatchObject({
+      scan: false,
+      unsupported: 'damaged',
+    })
+    await expect(samples(file)).rejects.toThrow(/damaged/)
+    await expect(samples(file, { dataset: 0 })).rejects.toBeInstanceOf(ImageError)
   }
 })
