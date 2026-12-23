@@ -1,0 +1,41 @@
+src/copies/search.ts
+  s_c74b0464e1d414::t_c2cb5a0371d843 83,105-106
+  s_c74b0464e1d414::t_aa5f8462b217cb 11,77-78
+src/copies/question.ts
+  s_c74b0464e1d414::t_def3e570d15abe 15,112,121-123,188
+  s_c74b0464e1d414::t_f67f4fa3d7e3dc 110,129,135
+  s_c74b0464e1d414::t_c2cb5a0371d843 111,119,239
+  s_c74b0464e1d414::t_1a281fcc0caee9 185-187,189-192,243-248,333
+src/copies/patch.ts
+  s_c74b0464e1d414::t_63f97afa9dab1d 52-55,61,121-127
+  s_c74b0464e1d414::t_c2cb5a0371d843 64,67,82-96
+  s_c74b0464e1d414::t_def3e570d15abe 65
+tests/locate.test.ts
+  s_c74b0464e1d414::t_679a41a9099926 1,120-139
+src/copies/page.ts
+  s_c74b0464e1d414::t_def3e570d15abe 1-2,13,20,39,45-46,63-71,73,75-105
+  s_c74b0464e1d414::t_63f97afa9dab1d 8-12,14-19,21-32,34-38,41,43-44,47-56,58-62,106
+  s_c74b0464e1d414::t_c2cb5a0371d843 40
+  s_c74b0464e1d414::t_2b1454d0a20a7d 3-7,33,42,57,72,74
+tests/copies.test.ts
+  s_c74b0464e1d414::t_679a41a9099926 15,949-1042
+  s_c74b0464e1d414::t_a24a715be87dfc 1043-1049
+src/copies/run.ts
+  s_c74b0464e1d414::t_f5dfcbe54ef7db 348-351,371-373
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b8acd138699cd85ca1c14b368b4cbbed86cb928",
+  "prompts": {},
+  "sessions": {
+    "s_c74b0464e1d414": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a2b9-c3e7-73f3-afb1-f4a66d25b183",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
