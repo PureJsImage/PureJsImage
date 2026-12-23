@@ -1,0 +1,25 @@
+src/pdf-pages/fonts/alphabet.ts
+  s_50a79e91bc931c::t_b53202a0ba3152 187-226,232,248-251,270,274,290-302
+src/pdf-pages/fonts/index.ts
+  s_50a79e91bc931c::t_8016fb57b0c8d4 101-104,289
+src/pdf-pages/fonts/round.ts
+  s_50a79e91bc931c::t_d95a6902f4b23a 21,36
+tests/pdf-pages.test.ts
+  s_50a79e91bc931c::t_37bea3064a22d8 770-785
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e3f1514bb2b3580ec2eef4381b8cb64707f8f961",
+  "prompts": {},
+  "sessions": {
+    "s_50a79e91bc931c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a3-fc1c-7360-8ae1-b613ddaa83a5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
