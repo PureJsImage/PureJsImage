@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_ac299f814ee6da::t_bc5239a2092c50 73
+docs/browser-support.md
+  s_ac299f814ee6da::t_bc5239a2092c50 217-233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "11a69872bb0082863bbe635595da6251b80c14ed",
+  "prompts": {},
+  "sessions": {
+    "s_ac299f814ee6da": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3a0-2b87-74a0-aecf-88c7ebe3a357",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
