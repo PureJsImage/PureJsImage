@@ -236,8 +236,12 @@ export async function search(
       completed: n,
       total: n,
     })
+    // Release each set of corners after its last vote, before opening the pairs.
+    prepared.clear()
     let completed = 0
+    const total = queries.size
     for (const [i, f] of queries) {
+      queries.delete(i)
       if (completed % 16 === 15) await nextTurn()
       throwIfAborted(options.signal)
       const entry = distinct[i]
@@ -254,7 +258,7 @@ export async function search(
         phase: 'search',
         file: entry.facts.name,
         completed: ++completed,
-        total: queries.size,
+        total,
       })
     }
     completed = 0
