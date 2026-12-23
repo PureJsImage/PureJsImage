@@ -104,7 +104,7 @@ describe('openView', () => {
     expect([view.width, view.height]).toEqual([3000, 2000])
     expect(overview.region).toEqual({ x: 0, y: 0, width: 3000, height: 2000 })
     expect(view.hidden).toBe(
-      'Letters smaller than about 14 pixels of the file are not readable here, and other small marks can be missing. Zoom to see them.',
+      'Letters smaller than about 14 pixels of the file are not readable here, and other small marks can be missing. Codes and numbers below about 23 pixels are easily misread. Zoom to see them.',
     )
     for (const dot of dots) {
       const pixel = await middleOf(overview, dot.color)

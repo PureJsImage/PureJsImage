@@ -1,10 +1,8 @@
 import { invalidInput } from '../errors.ts'
 import type { ImageInput } from '../source.ts'
-import { selectedSamples } from './component.ts'
 import type { Discover } from './formats.ts'
 import { InspectionError, withInput } from './inspect.ts'
-import { pictureAt } from './pictures.ts'
-import { type SelectionOptions, selectPlane } from './selection.ts'
+import type { SelectionOptions } from './selection.ts'
 import type { Inspection } from './types.ts'
 
 /** Inspect headers and dataset descriptions. This does not verify every pixel. */
@@ -40,6 +38,7 @@ export async function inspect(
           !axes &&
           (!opened.native || component === undefined)
         ) {
+          const { pictureAt } = await import('./pictures.ts')
           const { metadata } = pictureAt(opened, options.dataset)
           if (
             frame !== undefined &&
@@ -59,6 +58,8 @@ export async function inspect(
             message: 'Use openImage(address) with the same address to read this picture.',
           }
         }
+        const { selectedSamples } = await import('./component.ts')
+        const { selectPlane } = await import('./selection.ts')
         const dataset = await selectedSamples(session, options)
         const { selection } = selectPlane(session, dataset, options)
         const { next: _next, ...facts } = inspection

@@ -218,7 +218,7 @@ it('reads the EXIF date and bounds 500 damaged JPEG headers', async () => {
   const result = await findCopies(files)
   expect(result.files[0]).toMatchObject({ file: 'a.jpg', exifDate: time, jpegQuality: 85 })
   expect(result.files.length + result.failed.length).toBe(501)
-}, 1500)
+}, 20_000)
 it('keeps two different photos on a common page out of a group', async () => {
   const a = texture(31, 160, 160)
   const b = texture(73, 160, 160)

@@ -1,3 +1,5 @@
+import type { RasterSampleType } from './raster.ts'
+
 export const littleEndian = new Uint8Array(Uint16Array.of(1).buffer)[0] === 1
 
 // The pipeline uses big-endian bytes. Swap bytes, not values, to preserve float bits.
@@ -15,4 +17,13 @@ export const swapSampleBytes = (bytes: Uint8Array, size: number): void => {
   } else {
     for (let i = 0; i < bytes.length; i += 4) view.setUint32(i, view.getUint32(i, true))
   }
+}
+
+export const rasterSampleBytes = (sampleType: RasterSampleType): 1 | 2 | 4 | 8 => {
+  if (sampleType === 'uint8' || sampleType === 'int8') return 1
+  if (sampleType === 'uint16' || sampleType === 'int16' || sampleType === 'float16') return 2
+  if (sampleType === 'uint32' || sampleType === 'int32' || sampleType === 'float32') {
+    return 4
+  }
+  return 8
 }

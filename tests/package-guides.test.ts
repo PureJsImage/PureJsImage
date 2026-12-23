@@ -27,7 +27,7 @@ describe('packed guides', () => {
       'docs/convert.md': 10,
       'docs/index.md': 12,
       'docs/inspect.md': 10,
-      'docs/view.md': 6,
+      'docs/view.md': 7,
     }
     expect(guides.toSorted()).toEqual(Object.keys(limits))
     for (const [name, limit] of Object.entries(limits))

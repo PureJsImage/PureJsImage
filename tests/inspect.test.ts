@@ -75,7 +75,6 @@ describe('portable file inspection', () => {
     expect(ranges.slice(1)).toEqual([
       [0, 2048],
       [encoded.length - 4, 4],
-      [encoded.length - 4, 4],
     ])
     await session.close()
     await expect(session.readPoint(point)).rejects.toThrow('closed')

@@ -25,7 +25,7 @@ and the token estimate:
   "picture": "map-view.jpg",
   "pictureSize": { "width": 1269, "height": 952 },
   "shows": "All of map.png, 8,000 x 6,000 pixels, made 6.3 times smaller.",
-  "hidden": "Letters smaller than about 38 pixels of the file are not readable here, and other small marks can be missing. Zoom to see them.",
+  "hidden": "Letters smaller than about 38 pixels of the file are not readable here, and other small marks can be missing. Codes and numbers below about 63 pixels are easily misread. Zoom to see them.",
   "position": { "x": "px * 6.304177", "y": "py * 6.302521" },
   "zoom": "npx purejsimage view map.png --zoom X,Y,WIDTH,HEIGHT"
 }
@@ -74,8 +74,17 @@ and [OpenAI](https://developers.openai.com/api/docs/guides/images-vision) named 
 picture at the default size is taken by all of these models. For another model, set `maxEdge` and
 `maxTokens`, or `--max-edge` and `--max-tokens`. Tokens are an estimate from the rule of the vendor.
 
-`hidden` counts letters as readable from a font size of 6 pixels in the picture. In our tests a model
-read every code at that size and none at 3 pixels. Sizes between were not tested.
+`hidden` counts words as readable from a font size of 6 pixels in the picture, and codes and numbers
+from 10. We asked Claude Sonnet 5.6 and Haiku 5.5 to read 1,152 groups each, in 16 pictures:
+
+| Font size in the picture | Words read | Codes read | Codes misread without a warning |
+| ---: | ---: | ---: | ---: |
+| 4 | 90%, 35% | 23%, 0% | 17%, 0% |
+| 6 | 100%, 96% | 90%, 65% | 10%, 27% |
+| 8 | 100%, 100% | 100%, 94% | 0%, 6% |
+| 10 | 100%, 100% | 100%, 100% | 0%, 0% |
+
+Chinese characters needed 8 and 10 pixels.
 
 ## What you get for each kind of image
 

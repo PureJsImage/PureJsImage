@@ -3,7 +3,10 @@ import { throwIfAborted } from './abort.ts'
 import { invalidInput } from './errors.ts'
 import { halfFloat } from './float16.ts'
 import type { PixelBlock } from './pixel.ts'
+import { rasterSampleBytes } from './sample-bytes.ts'
 import type { ScientificPlaneStorage } from './scientific/dataset.ts'
+
+export { rasterSampleBytes }
 
 export type RasterSampleType =
   | 'uint8'
@@ -71,15 +74,6 @@ export interface RasterDisplayRange {
 export interface RasterDisplayOptions {
   readonly channels: readonly [number] | readonly [number, number, number]
   readonly ranges: readonly RasterDisplayRange[]
-}
-
-export const rasterSampleBytes = (sampleType: RasterSampleType): 1 | 2 | 4 | 8 => {
-  if (sampleType === 'uint8' || sampleType === 'int8') return 1
-  if (sampleType === 'uint16' || sampleType === 'int16' || sampleType === 'float16') return 2
-  if (sampleType === 'uint32' || sampleType === 'int32' || sampleType === 'float32') {
-    return 4
-  }
-  return 8
 }
 
 const readSample = (

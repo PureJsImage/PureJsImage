@@ -19,7 +19,7 @@ import { imageCodec } from './image-codec.ts'
 import { bestReader, image, openedArrays, openGeo, tiffPicture } from './open-with.ts'
 import type { Pictures } from './pictures.ts'
 import { strayFile } from './stray.ts'
-import { suggest } from './suggest.ts'
+import type { suggest } from './suggest.ts'
 import type { InspectedDataset, Inspection, InspectionLimits } from './types.ts'
 
 export interface PhotoMetadata extends ImageMetadata {
@@ -182,7 +182,7 @@ export async function discover(
   companionNames: string[],
   state: Discovery,
 ): Promise<Opened> {
-  state.suggest = suggest
+  state.suggest = (await import('./suggest.ts')).suggest
   const { name } = context.primary
   const { readerId } = context
   const extension = name?.match(/\.([^./]+)$/u)?.[1]?.toLowerCase() ?? ''

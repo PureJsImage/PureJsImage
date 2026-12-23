@@ -433,7 +433,7 @@ it('reads a whole slide in a browser with few reads', async () => {
     expect(table.rowCount).toBe(20)
     const read = slices.mock.calls.map(([start = 0, end = 0]) => end - start)
     // It was read in 2,175 parts with 8 MB before. Now each part of the file is read once.
-    expect(read.length).toBe(10)
+    expect(read.length).toBe(7)
     expect(read.reduce((sum, bytes) => sum + bytes)).toBeLessThan(1.01 * slide.length)
   } finally {
     slices.mockRestore()

@@ -1,4 +1,4 @@
-import { rasterSampleBytes } from '../raster.ts'
+import { rasterSampleBytes } from '../sample-bytes.ts'
 import type {
   ScientificAxisDescriptor,
   ScientificComponentDescriptor,

@@ -135,8 +135,12 @@ const tileSize = 512
 /** Neighboring parts share this many pixels, so that a word at an edge is whole in one of them. */
 const overlap = 92
 const mostTiles = 40
-/** The font size in pixels that models read each time in our tests. At 3 pixels they read nothing. */
+/**
+ * Font sizes in pixels of the picture. From 6 pixels on, two models read nearly every word in our
+ * tests. They still misread codes and numbers without a word about it, and stopped at 10 pixels.
+ */
 const readable = 6
+const exact = 10
 
 const sizeOptions = ['for', 'maxEdge', 'maxTokens'] as const
 const ownOptions = [...sizeOptions, 'range', 'component', 'background', 'store'] as const
@@ -535,7 +539,7 @@ export class Viewer {
     const all = area.width === grid.width && area.height === grid.height
     const small =
       scale > 1
-        ? `Letters smaller than about ${count(Math.ceil(readable * scale))} pixels of the file are not readable here, and other small marks can be missing. Zoom to see them.`
+        ? `Letters smaller than about ${count(Math.ceil(readable * scale))} pixels of the file are not readable here, and other small marks can be missing. Codes and numbers below about ${count(Math.ceil(exact * scale))} pixels are easily misread. Zoom to see them.`
         : all
           ? 'Nothing. Every pixel of the file is shown.'
           : 'Nothing in this part. Every pixel of it is shown.'

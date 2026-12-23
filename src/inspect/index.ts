@@ -1,6 +1,5 @@
 import { type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
-import { inspect as inspectSource } from './address.ts'
 import { discover } from './discover.ts'
 import { acquire } from './inspect.ts'
 import type { PointOptions } from './native.ts'
@@ -33,6 +32,7 @@ export async function inspect(
   const address = splitPicture<ImageInput | URL, SelectionOptions>(input, options)
   checkOptions('inspect', address.options)
   const source = await inspectionInput(address.file, address.options)
+  const { inspect: inspectSource } = await import('./address.ts')
   return inspectSource(source.input, source.options, discover)
 }
 

@@ -235,20 +235,32 @@ export function companionSet(files: InspectionOptions['companions']) {
   return { names, resolver }
 }
 
-/** Share the discovery prefix with all probes, without read-ahead on later small regions. */
+/** Each format check and the reader that opens the file ask for the same directory. */
+const rememberedReads = 8
+const rememberedBytes = 4096
+
+/**
+ * Share the prefix and the first small reads behind it with all probes and the reader, without
+ * read-ahead on later small regions.
+ */
 export async function discoverySource(source: ImageSource, signal?: AbortSignal) {
   const header = Uint8Array.from(
     await source.read(0, Math.min(discoveryBytes, source.size), signal ? { signal } : {}),
   )
+  const known = [{ start: 0, bytes: header }]
   const shared: ImageSource = {
     ...sameSourceBuffers(source),
     size: source.size,
     async read(offset, length, options) {
       throwIfAborted(options?.signal)
       const end = offset + readLength(source.size, offset, length)
-      return end <= header.length
-        ? header.subarray(offset, end)
-        : source.read(offset, length, options)
+      for (const { start, bytes } of known)
+        if (offset >= start && end <= start + bytes.length)
+          return bytes.subarray(offset - start, end - start)
+      const bytes = await source.read(offset, length, options)
+      if (end - offset <= rememberedBytes && known.length <= rememberedReads)
+        known.push({ start: offset, bytes: Uint8Array.from(bytes) })
+      return bytes
     },
   }
   return { header, shared }
