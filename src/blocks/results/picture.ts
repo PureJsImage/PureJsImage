@@ -130,6 +130,19 @@ export class Painting {
     this.data = new Uint8Array(rows * stride)
   }
 
+  #samples?: Uint16Array
+
+  /** The completed rows for fromRaw. Change the byte order only once across encoding trials. */
+  samples() {
+    if (!this.#drawing.format.endsWith('16')) return this.data
+    if (!this.#samples) {
+      const { data } = this
+      swapSampleBytes(data, 2)
+      this.#samples = new Uint16Array(data.buffer, data.byteOffset, data.byteLength / 2)
+    }
+    return this.#samples
+  }
+
   /** Gives the rows when the last tile of them has arrived. */
   add(tile: Tile): PixelBlock | undefined {
     const { step, stride, format, backwards, paint } = this.#drawing

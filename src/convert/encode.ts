@@ -167,7 +167,7 @@ export async function renderPicture(
 ) {
   const codec = await outputCodec(format, codecs, platform)
   const library = createImageLibraryForPlatform([codec], platform)
-  const image = library.fromRaw(painting.data, {
+  const image = library.fromRaw(painting.samples(), {
     width,
     height,
     format: drawing.format,
