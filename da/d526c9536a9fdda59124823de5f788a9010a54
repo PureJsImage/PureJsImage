@@ -1,0 +1,25 @@
+scripts/format-check/limit.ts
+  s_a23309d8c45670::t_bf98a2af4fd8de 17
+  s_a23309d8c45670::t_173dd2985df9da 3
+scripts/format-check/peak.ts
+  s_a23309d8c45670::t_bf98a2af4fd8de 1-11
+tests/format-check.test.ts
+  s_a23309d8c45670::t_bf98a2af4fd8de 92-97
+  s_a23309d8c45670::t_e4930755339c25 2,98-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dad526c9536a9fdda59124823de5f788a9010a54",
+  "prompts": {},
+  "sessions": {
+    "s_a23309d8c45670": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a13f-c19e-7d20-953b-5cfb0fa7030e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
