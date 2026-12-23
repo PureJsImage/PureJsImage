@@ -1,4 +1,5 @@
 import type { Area, EngineImage, Scan, Tile } from '../../engine/types.ts'
+import { invalidInput } from '../../errors.ts'
 import type { Location } from '../../locate/match.ts'
 import type { Layout, Step } from '../step.ts'
 import { sourceArea } from '../step.ts'
@@ -161,6 +162,10 @@ export function countChanges(
     finish: () => {
       const without = (bits: Uint8Array | undefined, change: Change) =>
         areaOf(change) - (bits ? marked(bits, image.width, change) : 0)
+      if (!pixels)
+        throw invalidInput(
+          'No pixels to compare. Check the overlap, missing samples and ignore rectangles.',
+        )
       const noise = evidence?.select(count, scale)
       return new Changes({
         noise,
@@ -168,7 +173,7 @@ export function countChanges(
           ...{ left: 0, top: 0, right: image.width, bottom: image.height },
           ...{ pixels, measured, different, sum, largest, delta },
         },
-        similarity: different === 0 ? 1 : windows ? similar / windows : Number.NaN,
+        similarity: windows ? similar / windows : Number.NaN,
         rectangles: largestOf(
           join(across, down, count, (cell) => ({
             left: left[cell] ?? 0,

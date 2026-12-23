@@ -129,4 +129,5 @@ Without `align`, the existing size and position rules apply. Numbered objects us
 The first row still gives `different`, `mean`, `largest` and `similarity` before noise filtering.
 RGB tables include `ciede2000`, the mean CIEDE2000 difference assuming sRGB and D65 white.
 Pixels within tolerance contribute zero. Structural similarity uses the original samples in
-complete windows outside ignored regions.
+complete 7 by 7 windows outside ignored regions, even with a tolerance. Without
+a complete window, similarity is undefined. Leave some pixels outside `ignore`.

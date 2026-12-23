@@ -197,3 +197,14 @@ it('keeps exact pixels across tiles when a mirror crop uses a smaller overview',
   const table = await after.compare({ with: before, align: 'auto' }).table()
   expect(table.row(0)).toMatchObject({ mirrored: 1, withX: offset, withWidth: side, different: 0 })
 })
+
+it('measures similarity before tolerance and refuses an empty comparison', async () => {
+  const black = openImage(await png(new Uint8Array(samples.length)))
+  const white = await png(new Uint8Array(samples.length).fill(255))
+  const table = await black.compare({ with: white, tolerance: 255 }).table()
+  expect(table.row(0).different).toBe(0)
+  // scikit-image structural_similarity with data_range=255 and a 7 by 7 window.
+  expect(table.row(0).similarity).toBeCloseTo(0.000099990001, 12)
+  const ignore = [{ x: 0, y: 0, width, height }]
+  await expect(black.compare({ with: white, ignore }).table()).rejects.toThrow(/ignore/)
+})
