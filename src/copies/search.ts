@@ -276,8 +276,8 @@ export async function search(
       }
       return known
     }
-    // The frames of a stack look alike. One chain through the copies says as much as every pair,
-    // and a dozen separate shots show that the others are separate shots too.
+    // A shared part of two pages says nothing about the other pages of a stack.
+    // Stop only after twelve separate shots. Keep one chain through the copies.
     const shots = new Map<string, number>()
     const chain = new Map<number, number>()
     const end = (i: number) => {
@@ -313,7 +313,7 @@ export async function search(
         )
         links.push(settled)
         if (stack && joins(settled.kind)) chain.set(end(i), end(j))
-        else if (stack) {
+        else if (stack && settled.kind === 'separate-shot') {
           shots.set(file, separate + 1)
           if (separate === 11) alike(file)
         }

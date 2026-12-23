@@ -507,7 +507,9 @@ it('compares the frames of a stack only until they show one scene', async () => 
   const report = await findCopies(files)
   const shots = report.links.filter((l) => l.kind === 'separate-shot')
   expect(shots).toHaveLength(12)
-  expect(report.notes).toEqual([expect.stringContaining('The frames of stack.tif show one scene')])
+  expect(report.notes).toEqual([
+    expect.stringContaining('12 pairs looked like separate shots in stack.tif'),
+  ])
 })
 
 it('keeps a PDF without pictures apart from the files that it cannot read', async () => {
@@ -1251,4 +1253,24 @@ it('rejects stale matches when a path changes during a search', async () => {
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+it('keeps comparing pages with a common margin after twelve partial matches', async () => {
+  const input = stackTiff(6, 80, (frame, data) => {
+    let seed = frame + 3
+    for (let i = 0; i < data.length; i++) {
+      const x = i % 80
+      const y = Math.floor(i / 80)
+      if (x < 39)
+        data[i] =
+          (Math.floor(x / 3) * 37 + Math.floor(y / 3) * 179 + Math.floor((y * x) / 133)) % 255
+      else {
+        seed = (seed * 48271) % 2147483647
+        data[i] = seed % 256
+      }
+    }
+  })
+  const report = await findCopies([named('pages.tif', input)])
+  expect(report.links.length).toBeGreaterThan(12)
+  expect(report.notes).toEqual([])
 })

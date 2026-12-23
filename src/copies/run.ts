@@ -404,7 +404,7 @@ async function scanInputs(
         load,
         prepared,
         (file) => {
-          const message = `The frames of ${file} show one scene, so only some were compared with each other. Equal frames are linked.`
+          const message = `After 12 pairs looked like separate shots in ${file}, the search stopped comparing frames with each other. Equal frames are linked.`
           if (catalog.notes.some((note) => note.message === message)) return
           catalog.notes.push({ file, message })
           report.notes.push(message)
