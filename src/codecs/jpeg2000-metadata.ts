@@ -444,7 +444,7 @@ const parseJp2Header = async (
   if (!sawIhdr) throw invalidInput('JP2 header is missing ihdr')
 }
 
-// For an unspecified colour space, follow the common 4:2:2 and 4:2:0
+// For an unspecified color space, follow the common 4:2:2 and 4:2:0
 // convention. Only the second and third components may be subsampled.
 const subsampledChroma = ({ components }: SizeMarker): boolean => {
   const [y, u, v] = components
@@ -459,6 +459,39 @@ const subsampledChroma = ({ components }: SizeMarker): boolean => {
   )
 }
 
+export const rawCodestreamHeader = (
+  size: SizeMarker,
+  codestreamLength: number,
+  colorSpace?: Jp2ColorSpace,
+): Jp2Header => {
+  const count = size.components.length
+  const ht = (size.capabilities & 0x4000) !== 0
+  const space =
+    colorSpace ?? (count === 1 ? 'gray' : ht && subsampledChroma(size) ? 'sycc' : 'srgb')
+  const rgba = ht && count === 4 && colorSpace === undefined
+  if (!rgba && count !== (space === 'gray' ? 1 : 3))
+    throw unsupportedOperation(
+      `JPEG 2000 ${space} decoding does not support ${count} components. Use a container with channel definitions.`,
+    )
+  return {
+    ...(ht ? { mimeType: 'image/jphc' as const } : {}),
+    width: size.xSize - size.xOrigin,
+    height: size.ySize - size.yOrigin,
+    components: count,
+    bitDepths: size.components.map((c) => c.precision),
+    signed: size.components.map((c) => c.signed),
+    colorSpace: space,
+    channelMappings: size.components.map((_, component) => ({ component })),
+    channelDefinitions: size.components.map((_, channel) =>
+      channel === 3
+        ? { channel, type: 1, association: 0 }
+        : { channel, type: 0, association: channel + 1 },
+    ),
+    codestreamOffset: 0,
+    codestreamLength,
+  }
+}
+
 export const describeContainer = async (
   source: ImageSource,
   limits: ImageLimits,
@@ -470,26 +503,7 @@ export const describeContainer = async (
     if (length < 38 || length > 38 + maximumComponents * 3)
       throw invalidInput('Invalid HTJ2K SIZ length')
     const size = parseSizeMarker(await readExactly(source, 6, length - 2), limits)
-    const count = size.components.length
-    if (count !== 1 && count !== 3 && count !== 4)
-      throw unsupportedOperation('Use JPH with channel definitions for this HTJ2K component layout')
-    return {
-      mimeType: 'image/jphc',
-      width: size.xSize - size.xOrigin,
-      height: size.ySize - size.yOrigin,
-      components: count,
-      bitDepths: size.components.map((c) => c.precision),
-      signed: size.components.map((c) => c.signed),
-      colorSpace: count === 1 ? 'gray' : subsampledChroma(size) ? 'sycc' : 'srgb',
-      channelMappings: size.components.map((_, component) => ({ component })),
-      channelDefinitions: size.components.map((_, channel) =>
-        channel === 3
-          ? { channel, type: 1, association: 0 }
-          : { channel, type: 0, association: channel + 1 },
-      ),
-      codestreamOffset: 0,
-      codestreamLength: source.size,
-    }
+    return rawCodestreamHeader(size, source.size)
   }
   if (!isJp2(signatureBytes)) throw invalidInput('JP2 signature box is invalid')
   const mutable: MutableJp2Header = { colors: [] }
@@ -853,11 +867,10 @@ export const parseCodingStyle = (
   ) {
     throw unsupportedOperation('JPEG 2000 code-block dimensions are unsupported')
   }
-  if ((blockStyle & 0xc0) === 0xc0)
+  if ((blockStyle & 0x80) !== 0)
     throw unsupportedOperation(
       'This decoder cannot switch block coders within one HTJ2K tile component. Use one coder per component.',
     )
-  if ((blockStyle & 0x80) !== 0) throw invalidInput('JPEG 2000 reserved code-block flags are set')
   if ((blockStyle & 0x15) !== 0) {
     throw unsupportedOperation(
       'JPEG 2000 arithmetic bypass, pass termination, and predictable termination styles are not implemented',

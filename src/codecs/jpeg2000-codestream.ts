@@ -1,13 +1,12 @@
 import type { DecodeRequest, ImageDecoder } from '../codec.ts'
-import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { invalidInput } from '../errors.ts'
 import { type ImageLimitOptions, resolveLimits, validateInputSize } from '../limits.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import {
   displayLayout,
-  type Jp2ChannelDefinition,
-  type Jp2ChannelMapping,
   type Jp2DisplayLayout,
   type Jp2Header,
+  rawCodestreamHeader,
 } from './jpeg2000-metadata.ts'
 import { type ParsedCodestream, parseCodestream } from './jpeg2000-packets.ts'
 
@@ -106,37 +105,12 @@ export const createJpeg2000CodestreamDecoder = (
   const limits = resolveLimits(options)
   validateInputSize(codestream.byteLength, limits)
   const parsed = parseCodestream(codestream, limits)
-  const width = parsed.size.xSize - parsed.size.xOrigin
-  const height = parsed.size.ySize - parsed.size.yOrigin
-  const components = parsed.size.components
-  const requestedColorSpace = options.colorSpace ?? (components.length === 1 ? 'gray' : 'rgb')
-  if (
-    (requestedColorSpace === 'gray' && components.length !== 1) ||
-    (requestedColorSpace !== 'gray' && components.length !== 3)
-  ) {
-    throw unsupportedOperation(
-      `JPEG 2000 ${requestedColorSpace} decoding does not support ${components.length} components`,
-    )
-  }
-  const container: Jp2Header = {
-    width,
-    height,
-    components: components.length,
-    bitDepths: Object.freeze(components.map((component) => component.precision)),
-    signed: Object.freeze(components.map((component) => component.signed)),
-    colorSpace:
-      requestedColorSpace === 'gray' ? 'gray' : requestedColorSpace === 'ycbcr' ? 'sycc' : 'srgb',
-    channelMappings: Object.freeze(
-      components.map((_, component): Jp2ChannelMapping => ({ component })),
-    ),
-    channelDefinitions: Object.freeze(
-      Array.from(
-        { length: requestedColorSpace === 'gray' ? 1 : 3 },
-        (_, channel): Jp2ChannelDefinition => ({ channel, type: 0, association: channel + 1 }),
-      ),
-    ),
-    codestreamOffset: 0,
-    codestreamLength: codestream.byteLength,
-  }
+  const colorSpace =
+    options.colorSpace === 'rgb'
+      ? 'srgb'
+      : options.colorSpace === 'ycbcr'
+        ? 'sycc'
+        : options.colorSpace
+  const container = rawCodestreamHeader(parsed.size, codestream.byteLength, colorSpace)
   return new Jpeg2000Decoder({ container, codestream, parsed }, displayLayout(container))
 }

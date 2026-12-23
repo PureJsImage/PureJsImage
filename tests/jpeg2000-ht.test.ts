@@ -203,3 +203,15 @@ it('checks 512 seeded mutations of a JPH container and its packets', async () =>
     }
   }
 }, 3000)
+
+it('keeps the fourth component in the raw HTJ2K decoder', async () => {
+  // OpenJPH 0.33.0, 3 by 2 RGBA, bytes 0 through 23, one resolution.
+  const stream = hex(
+    'ff4fff510032400000000003000000020000000000000000000000030000000200000000000000000004070101070101070101070101ff500008000200000000ff52000c00020001010004044001ff5c00042040ff64001700014f70656e4a50482056657220302e33332e302eff90000a0000000000390001ff93c05600fdf2fa6ebbfa000000f9b600c04ac002fdb400c04802fdb400c05600f9f0f86c3afa000000f9b600ffd9',
+  )
+  const result: number[] = []
+  for await (const block of createJpeg2000CodestreamDecoder(stream).decode())
+    result.push(...block.data)
+  expect(result).toEqual(Array.from({ length: 24 }, (_, i) => i))
+  expect([...(await pixels(stream))]).toEqual(result)
+})
